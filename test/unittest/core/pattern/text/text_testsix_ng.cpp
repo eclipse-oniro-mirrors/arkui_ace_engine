@@ -1020,7 +1020,7 @@ HWTEST_F(TextTestSixNg, TextPatternResetAISelected001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1028,7 +1028,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call IsAskCeliaSupported and verify result
+     * @tc.steps: step2. Call IsAskCeliaSupported and verify result.
      */
     bool result = pattern->IsAskCeliaSupported();
     EXPECT_FALSE(result);
@@ -1042,7 +1042,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1050,7 +1050,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call HandleOnCopy
+     * @tc.steps: step2. Call HandleOnCopy.
      */
     pattern->HandleOnCopy();
     EXPECT_NE(pattern, nullptr);
@@ -1064,7 +1064,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1072,7 +1072,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call HandleOnAskCelia
+     * @tc.steps: step2. Call HandleOnAskCelia.
      */
     pattern->HandleOnAskCelia();
     EXPECT_NE(pattern, nullptr);
@@ -1086,7 +1086,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternHandleAIMenuOption001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1094,7 +1094,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleAIMenuOption001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call HandleAIMenuOption with test option
+     * @tc.steps: step2. Call HandleAIMenuOption with test option.
      */
     pattern->HandleAIMenuOption("test_option");
     EXPECT_NE(pattern, nullptr);
