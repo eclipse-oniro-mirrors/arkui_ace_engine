@@ -3684,11 +3684,6 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     super(...arguments);
     this.selectedIndex = -1;
     this.componentPadding = 0;
-    // Integer-px padding reused for both the indicator's y position and its measured
-    // height so top/bottom gaps stay equal. vp2px can yield a fractional padding
-    // (e.g. 2vp -> 3.6px on a 1.8 DPI device); feeding the raw float to both y and
-    // height lets the engine round them independently (position floored, size
-    // ceiled) and breaks symmetry. Rounding once makes top == bottom by construction.
     this.vertPadding = 0;
     this.multiply = false;
     this.refHeight = 0;
@@ -3725,8 +3720,6 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
       }
     }
     this.refHeight = refSize.height;
-    // Round padding to integer px before deriving the vertical size so the
-    // indicator height and its y position share the same rounding (see vertPadding).
     this.vertPadding = Math.floor(this.componentPadding);
     this.selHeight = Math.max(0, refSize.height - 2 * this.vertPadding);
     this.buttonWidth = buttonWidth;

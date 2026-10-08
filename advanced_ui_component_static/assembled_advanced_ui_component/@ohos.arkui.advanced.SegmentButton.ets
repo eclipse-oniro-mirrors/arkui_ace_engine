@@ -2451,11 +2451,6 @@ function numberToShadowStyle(num: int): ShadowStyle {
 export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   selectedIndex: int = -1
   componentPadding: double = 0
-  // Integer-px padding reused for both the indicator's y position and its measured
-  // height so top/bottom gaps stay equal. The raw vp2px padding can be fractional
-  // (e.g. 2vp -> 3.6px on a 1.8 DPI device); feeding it to both y and height lets
-  // the engine round them independently (position floored, size ceiled) and breaks
-  // symmetry. Rounding once makes top == bottom by construction.
   vertPadding: double = 0
   multiply: boolean = false
   refHeight: double = 0
@@ -2495,8 +2490,6 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     }
 
     this.refHeight = refSize.height
-    // Round padding to integer px before deriving the vertical size so the
-    // indicator height and its y position share the same rounding (see vertPadding).
     this.vertPadding = Math.floor(this.componentPadding)
     this.selHeight = Math.max(0, refSize.height - 2 * this.vertPadding)
     this.buttonWidth = buttonWidth
