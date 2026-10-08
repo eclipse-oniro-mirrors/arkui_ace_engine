@@ -2287,6 +2287,14 @@ function getBackgroundBorderRadius(options: SegmentButtonOptions, defaultRadius:
 class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   selectedIndex: number = -1
   componentPadding: number = 0
+  // Vertically-rounded padding (integer px) so the selection indicator's top
+  // and bottom gaps stay equal. vp2px can yield a fractional padding (e.g.
+  // 2vp -> 3.6px on a 1.8 DPI device). If we feed the raw float to both the
+  // indicator's y position and its measured height, the engine rounds them
+  // independently (position floored to 3, size ceiled to 51), which breaks
+  // symmetry (top 3 / bottom 4). Rounding once and reusing the same value for
+  // both y and height makes top == bottom by construction.
+  vertPadding: number = 0
   multiply: boolean = false
   refHeight: number = 0
   selHeight: number = 0
@@ -2326,7 +2334,10 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     }
 
     this.refHeight = refSize.height
-    this.selHeight = Math.max(0, refSize.height - 2 * this.componentPadding)
+    // Round padding to integer px before deriving the vertical size, so the
+    // indicator height and its y position share the same rounding (see vertPadding).
+    this.vertPadding = Math.floor(this.componentPadding)
+    this.selHeight = Math.max(0, refSize.height - 2 * this.vertPadding)
     this.buttonWidth = buttonWidth
 
     const fullSizeConstraint: Size = { width: refSize.width, height: refSize.height }
@@ -2385,7 +2396,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
         if (this.multiply) {
           selChild.layout({ x: 0, y: 0 })
         } else {
-          selChild.layout({ x: this.getButtonX(Math.max(0, this.selectedIndex)), y: this.componentPadding })
+          selChild.layout({ x: this.getButtonX(Math.max(0, this.selectedIndex)), y: this.vertPadding })
         }
       }
     }
