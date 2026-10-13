@@ -3685,6 +3685,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     this.selectedIndex = -1;
     this.componentPadding = 0;
     this.vertPadding = 0;
+    this.horizPadding = 0;
     this.multiply = false;
     this.refHeight = 0;
     this.selHeight = 0;
@@ -3695,7 +3696,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   }
   getButtonX(index) {
     const effectiveIndex = this.shouldMirror ? this.buttonCount - 1 - index : index;
-    return this.componentPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex;
+    return this.horizPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex;
   }
   onMeasure(self, constraint) {
     const childCount = self.getChildrenCount();
@@ -3712,7 +3713,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     if (buttonLayer) {
       this.buttonCount = buttonLayer.getChildrenCount();
       if (this.buttonCount > 0) {
-        const contentWidth = refSize.width - 2 * this.componentPadding;
+        const contentWidth = refSize.width - 2 * this.horizPadding;
         buttonWidth = (contentWidth - (this.buttonCount - 1) * this.rowSpace) / this.buttonCount;
         if (buttonWidth < 0) {
           buttonWidth = 0;
@@ -3721,6 +3722,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     }
     this.refHeight = refSize.height;
     this.vertPadding = Math.floor(this.componentPadding);
+    this.horizPadding = Math.floor(this.componentPadding);
     this.selHeight = Math.max(0, refSize.height - 2 * this.vertPadding);
     this.buttonWidth = buttonWidth;
     const fullSizeConstraint = { width: refSize.width, height: refSize.height };

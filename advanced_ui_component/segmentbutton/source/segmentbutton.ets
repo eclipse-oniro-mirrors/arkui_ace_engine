@@ -2288,6 +2288,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   selectedIndex: number = -1
   componentPadding: number = 0
   vertPadding: number = 0
+  horizPadding: number = 0
   multiply: boolean = false
   refHeight: number = 0
   selHeight: number = 0
@@ -2298,7 +2299,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
 
   getButtonX(index: number): number {
     const effectiveIndex = this.shouldMirror ? this.buttonCount - 1 - index : index
-    return this.componentPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex
+    return this.horizPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex
   }
 
   onMeasure(self: FrameNode, constraint: LayoutConstraint): void {
@@ -2318,7 +2319,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     if (buttonLayer) {
       this.buttonCount = buttonLayer.getChildrenCount()
       if (this.buttonCount > 0) {
-        const contentWidth = refSize.width - 2 * this.componentPadding
+        const contentWidth = refSize.width - 2 * this.horizPadding
         buttonWidth = (contentWidth - (this.buttonCount - 1) * this.rowSpace) / this.buttonCount
         if (buttonWidth < 0) {
           buttonWidth = 0
@@ -2328,6 +2329,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
 
     this.refHeight = refSize.height
     this.vertPadding = Math.floor(this.componentPadding)
+    this.horizPadding = Math.floor(this.componentPadding)
     this.selHeight = Math.max(0, refSize.height - 2 * this.vertPadding)
     this.buttonWidth = buttonWidth
 
