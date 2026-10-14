@@ -2451,8 +2451,7 @@ function numberToShadowStyle(num: int): ShadowStyle {
 export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   selectedIndex: int = -1
   componentPadding: double = 0
-  vertPadding: double = 0
-  horizPadding: double = 0
+  floorPadding: double = 0
   multiply: boolean = false
   refHeight: double = 0
   selHeight: double = 0
@@ -2463,7 +2462,7 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
 
   getButtonX(index: int): double {
     const effectiveIndex = this.shouldMirror ? this.buttonCount - 1 - index : index
-    return this.horizPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex
+    return this.floorPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex
   }
 
   onMeasure(self: FrameNode, constraint: LayoutConstraint): void {
@@ -2482,7 +2481,7 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     if (buttonLayer) {
       this.buttonCount = buttonLayer.getChildrenCount()
       if (this.buttonCount > 0) {
-        const contentWidth = refSize.width - 2 * this.horizPadding
+        const contentWidth = refSize.width - 2 * this.floorPadding
         buttonWidth = (contentWidth - (this.buttonCount - 1) * this.rowSpace) / this.buttonCount
         if (buttonWidth < 0) {
           buttonWidth = 0
@@ -2491,9 +2490,9 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     }
 
     this.refHeight = refSize.height
-    this.vertPadding = Math.floor(this.componentPadding)
-    this.horizPadding = Math.floor(this.componentPadding)
-    this.selHeight = Math.max(0, refSize.height - 2 * this.vertPadding)
+    // Floor padding to align with framework behavior (measure_utils.cpp uses floor for px conversion)
+    this.floorPadding = Math.floor(this.componentPadding)
+    this.selHeight = Math.max(0, refSize.height - 2 * this.floorPadding)
     this.buttonWidth = buttonWidth
 
     const fullSizeConstraint: Size = { width: refSize.width, height: refSize.height } as Size
@@ -2547,7 +2546,7 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
           selChild.layout({ x: 0.0, y: 0.0 } as NodePosition)
         } else {
           const selIdx: int = this.selectedIndex > 0 ? this.selectedIndex : 0
-          selChild.layout({ x: this.getButtonX(selIdx), y: this.vertPadding } as NodePosition)
+          selChild.layout({ x: this.getButtonX(selIdx), y: this.floorPadding } as NodePosition)
         }
       }
     }
