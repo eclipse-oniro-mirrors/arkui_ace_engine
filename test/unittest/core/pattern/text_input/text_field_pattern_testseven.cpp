@@ -572,4 +572,26 @@ HWTEST_F(TextFieldPatternTestSeven, CreateTextDragInfo002, TestSize.Level0)
     auto dragInfo = pattern->CreateTextDragInfo();
     EXPECT_EQ(dragInfo.dragBackgroundColor.value_or(Color::WHITE), Color::WHITE);
 }
+
+/**
+ * @tc.name: GetInspectorId004
+ * @tc.desc: Test GetInspectorId with a parent and an unset inspector id
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternTestSeven, GetInspectorId004, TestSize.Level0)
+{
+    auto parentNode = FrameNode::CreateFrameNode("parent", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(parentNode, nullptr);
+ 
+    CreateTextField(DEFAULT_TEXT);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+    frameNode_->SetParent(parentNode);
+    frameNode_->ResetInspectorId();
+    ASSERT_NE(frameNode_->GetParent(), nullptr);
+    ASSERT_FALSE(frameNode_->GetInspectorId().has_value());
+ 
+    EXPECT_EQ(pattern_->GetInspectorId(), "");
+}
 }
