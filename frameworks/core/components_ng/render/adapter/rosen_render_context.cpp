@@ -1818,18 +1818,16 @@ void RosenRenderContext::OnPixelStretchEffectUpdate(const PixStretchEffectOption
     if (option.IsPercentOption()) {
         pixStretchVector.SetValues(static_cast<float>(option.left.Value()), static_cast<float>(option.top.Value()),
             static_cast<float>(option.right.Value()), static_cast<float>(option.bottom.Value()));
-        Rosen::PixelStretchConfig config;
-        config.vector = pixStretchVector;
-        config.usePercent = true;
-        rsNode_->SetPixelStretch(config);
+        auto ngFilter = Rosen::RSNGFilterHelper::CreateNGPixelStretchFilter(
+            pixStretchVector, static_cast<int>(Rosen::Drawing::TileMode::CLAMP), true);
+        rsNode_->SetCoverageNGFilter(ngFilter);
     } else {
         pixStretchVector.SetValues(static_cast<float>(option.left.ConvertToPx()),
             static_cast<float>(option.top.ConvertToPx()), static_cast<float>(option.right.ConvertToPx()),
             static_cast<float>(option.bottom.ConvertToPx()));
-        Rosen::PixelStretchConfig config;
-        config.vector = pixStretchVector;
-        config.usePercent = false;
-        rsNode_->SetPixelStretch(config);
+        auto ngFilter = Rosen::RSNGFilterHelper::CreateNGPixelStretchFilter(
+            pixStretchVector, static_cast<int>(Rosen::Drawing::TileMode::CLAMP), false);
+        rsNode_->SetCoverageNGFilter(ngFilter);
     }
     RequestNextFrame();
 }
