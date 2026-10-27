@@ -54,6 +54,8 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "fallback_executor_test.cpp",
     "frame_node_finder_test.cpp",
     "json_utils_test.cpp",
+    "key_command_parser_test.cpp",
+    "key_executor_test.cpp",
     "mock_backpress_executor.cpp",
     "relaxed_event_factory_test.cpp",
     "scroll_command_parser_test.cpp",

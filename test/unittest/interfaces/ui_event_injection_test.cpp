@@ -60,6 +60,11 @@ ArkUI_Int32 g_mockErrorCode = 0;
 std::string g_mockErrorMsg;
 std::string g_mockFuncName;
 std::string g_mockFormattedError;
+bool g_relaxedSlotCalled = false;
+int32_t g_relaxedCapturedInstanceId = -1;
+std::string g_relaxedCapturedJson;
+void* g_relaxedCapturedUserData = nullptr;
+void (*g_relaxedCapturedCallback)(ArkUI_Int32, void*) = nullptr;
 
 void CompleteCapturedCommand(ArkUI_Int32 result = OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_SUCCESS)
 {
@@ -126,8 +131,22 @@ ArkUI_Int32 MockInjectCompositeCommand(const ArkUIInjectCommandParams* params)
     return static_cast<ArkUI_Int32>(result);
 }
 
+ArkUI_Int32 MockInjectRelaxedCommand(const ArkUIInjectRelaxedCommandParams* params)
+{
+    const auto result = g_mockResult;
+    g_relaxedSlotCalled = true;
+    g_relaxedCapturedInstanceId = params->instanceId;
+    if (params->json != nullptr && params->jsonSize > 0) {
+        g_relaxedCapturedJson = std::string(params->json, params->jsonSize);
+    }
+    g_relaxedCapturedCallback = result == ARKUI_ERROR_CODE_NO_ERROR ? params->callback : nullptr;
+    g_relaxedCapturedUserData = result == ARKUI_ERROR_CODE_NO_ERROR ? params->userData : nullptr;
+    return static_cast<ArkUI_Int32>(result);
+}
+
 const ArkUIFrameNodeModifier g_mockFrameNodeModifier = {
     .injectCompositeCommand = MockInjectCompositeCommand,
+    .injectRelaxedCommand = MockInjectRelaxedCommand,
 };
 
 const ArkUIFrameNodeModifier g_mockFrameNodeModifierNullSlot = {};
@@ -222,6 +241,11 @@ ArkUIFullNodeAPI* GetFullImplForErrorMessage()
 {
     return &g_mockImpl;
 }
+
+ArkUIFullNodeAPI* GetFullImplForAnyThread()
+{
+    return GetOrCreateFullImpl();
+}
 } // namespace OHOS::Ace::NodeModel
 
 extern "C" {
@@ -263,6 +287,11 @@ public:
         g_mockErrorMsg.clear();
         g_mockFuncName.clear();
         g_mockFormattedError.clear();
+        g_relaxedSlotCalled = false;
+        g_relaxedCapturedInstanceId = -1;
+        g_relaxedCapturedJson.clear();
+        g_relaxedCapturedUserData = nullptr;
+        g_relaxedCapturedCallback = nullptr;
         testCtx_.context.id = 0;
         uiContext_ = reinterpret_cast<ArkUI_ContextHandle>(&testCtx_);
     }
@@ -270,6 +299,7 @@ public:
     void TearDown() override
     {
         EXPECT_EQ(g_capturedCallback, nullptr); // Every accepted mock command must complete in its test.
+        EXPECT_EQ(g_relaxedCapturedCallback, nullptr); // Every accepted relaxed command must complete in its test.
         for (auto* w : wrappers_) {
             OH_ArkUI_NativeModule_UIJsonWrapperDestroy(w);
         }
@@ -302,6 +332,33 @@ static void Callback(OH_ArkUI_NativeModule_UIEventInjection_ResultCode result, v
         state.result = result;
         ++state.count;
     }
+}
+
+struct RelaxedCallbackState {
+    int32_t count = 0;
+    OH_ArkUI_NativeModule_UIEventInjection_ResultCode result =
+        OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_SUCCESS;
+};
+
+static void RelaxedCallback(OH_ArkUI_NativeModule_UIEventInjection_ResultCode result, void* userData)
+{
+    if (userData != nullptr) {
+        auto& state = *static_cast<RelaxedCallbackState*>(userData);
+        state.result = result;
+        ++state.count;
+    }
+}
+
+static void CompleteCapturedRelaxedCommand(OH_ArkUI_NativeModule_UIEventInjection_ResultCode result =
+    OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_SUCCESS)
+{
+    auto callback = g_relaxedCapturedCallback;
+    auto* userData = g_relaxedCapturedUserData;
+    g_relaxedCapturedCallback = nullptr;
+    g_relaxedCapturedUserData = nullptr;
+    ASSERT_NE(callback, nullptr);
+    auto typedCallback = reinterpret_cast<OH_ArkUI_NativeModule_UIEventInjectionCallback>(callback);
+    typedCallback(result, userData);
 }
 
 // Merged: InjectNullUiContext001 + InjectNullCommand001 + InjectNullCallbackRejected001
@@ -640,4 +697,135 @@ HWTEST_F(UIEventInjectionTest, GetErrorMessageNoErrorAfterSuccess001, TestSize.L
     EXPECT_EQ(msgStr.find("errorMessage: callback must not be null"), std::string::npos);
     CompleteCapturedCommand();
     EXPECT_EQ(slot.count, 1);
+}
+
+// ============ OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction Tests ============
+
+// Covers relaxed impl: NULL uiContext -> 190001, NULL command -> 401, NULL json data -> 401.
+HWTEST_F(UIEventInjectionTest, InjectRelaxedNullParamRejections001, TestSize.Level1)
+{
+    auto* cmd = MakeCommand("{\"schemaVersion\":1,\"cmd\":{\"type\":\"backpress\"}}");
+    ASSERT_NE(cmd, nullptr);
+
+    // NULL uiContext -> 190001
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        nullptr, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    EXPECT_EQ(g_mockErrorCode, ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    EXPECT_EQ(g_mockFuncName, "OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction");
+    EXPECT_FALSE(g_relaxedSlotCalled);
+
+    // NULL command -> 401
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, nullptr, nullptr, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(g_mockErrorCode, ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_FALSE(g_relaxedSlotCalled);
+
+    // NULL json data from wrapper -> 401
+    g_returnNullJsonData = true;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, RelaxedCallback, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_FALSE(g_relaxedSlotCalled);
+    g_returnNullJsonData = false;
+}
+
+// Covers relaxed impl: empty json payload -> 401 (jsonSize == 0).
+HWTEST_F(UIEventInjectionTest, InjectRelaxedEmptyJsonRejected001, TestSize.Level1)
+{
+    auto* cmd = MakeCommand("");
+    ASSERT_NE(cmd, nullptr);
+    RelaxedCallbackState callbackResult;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, RelaxedCallback, &callbackResult), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(callbackResult.count, 0);
+    EXPECT_FALSE(g_relaxedSlotCalled);
+}
+
+// Covers relaxed impl: NULL callback is allowed (unlike the composite API).
+HWTEST_F(UIEventInjectionTest, InjectRelaxedNullCallbackAllowed001, TestSize.Level1)
+{
+    auto* cmd = MakeCommand("{\"schemaVersion\":1,\"cmd\":{\"type\":\"backpress\"}}");
+    ASSERT_NE(cmd, nullptr);
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_TRUE(g_relaxedSlotCalled);
+    EXPECT_EQ(g_relaxedCapturedCallback, nullptr);
+    EXPECT_EQ(g_relaxedCapturedUserData, nullptr);
+}
+
+// Covers relaxed impl: valid call delegates to the slot with captured params.
+HWTEST_F(UIEventInjectionTest, InjectRelaxedDelegatesToSlot001, TestSize.Level1)
+{
+    testCtx_.context.id = 888;
+    const char* json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"key\",\"action_info\":{\"code\":2049}}}";
+    auto* cmd = MakeCommand(json);
+    ASSERT_NE(cmd, nullptr);
+    g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;
+
+    RelaxedCallbackState state;
+    auto ret = OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, RelaxedCallback, &state);
+
+    EXPECT_EQ(ret, ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_TRUE(g_relaxedSlotCalled);
+    EXPECT_EQ(g_relaxedCapturedInstanceId, testCtx_.context.id);
+    EXPECT_EQ(g_relaxedCapturedJson, std::string(json));
+    EXPECT_EQ(g_relaxedCapturedUserData, &state);
+    EXPECT_EQ(reinterpret_cast<OH_ArkUI_NativeModule_UIEventInjectionCallback>(g_relaxedCapturedCallback),
+        RelaxedCallback);
+    EXPECT_EQ(state.count, 0);
+
+    CompleteCapturedRelaxedCommand();
+    EXPECT_EQ(state.count, 1);
+    EXPECT_EQ(state.result, OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_SUCCESS);
+
+    ret = OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(uiContext_, cmd, RelaxedCallback, &state);
+    EXPECT_EQ(ret, ARKUI_ERROR_CODE_NO_ERROR);
+
+    CompleteCapturedRelaxedCommand(OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_COMMAND_NOT_SUPPORTED);
+    EXPECT_EQ(state.count, 2);
+    EXPECT_EQ(state.result, OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_COMMAND_NOT_SUPPORTED);
+}
+
+// Covers relaxed impl: slot return code is propagated unchanged.
+HWTEST_F(UIEventInjectionTest, InjectRelaxedReturnCodePropagated001, TestSize.Level1)
+{
+    auto* cmd = MakeCommand("{\"cmd\":\"x\"}");
+    ASSERT_NE(cmd, nullptr);
+
+    g_mockResult = ARKUI_ERROR_CODE_PARAM_INVALID;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, RelaxedCallback, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+
+    g_mockResult = ARKUI_ERROR_CODE_UI_CONTEXT_INVALID;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, RelaxedCallback, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+}
+
+// Covers relaxed impl: unavailable native module -> UI_CONTEXT_INVALID.
+HWTEST_F(UIEventInjectionTest, InjectRelaxedInitFailureChain001, TestSize.Level1)
+{
+    auto* cmd = MakeCommand("{\"cmd\":\"x\"}");
+    ASSERT_NE(cmd, nullptr);
+
+    g_implInitialized = false;
+    g_returnNullImpl = true;
+    {
+        RelaxedCallbackState callbackResult;
+        EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+            uiContext_, cmd, RelaxedCallback, &callbackResult), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+        EXPECT_EQ(callbackResult.count, 0);
+        EXPECT_FALSE(g_relaxedSlotCalled);
+    }
+    g_returnNullImpl = false;
+    g_implInitialized = true;
+
+    g_returnNullSlot = true;
+    {
+        RelaxedCallbackState callbackResult;
+        EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+            uiContext_, cmd, RelaxedCallback, &callbackResult), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+        EXPECT_EQ(callbackResult.count, 0);
+        EXPECT_FALSE(g_relaxedSlotCalled);
+    }
+    g_returnNullSlot = false;
 }
