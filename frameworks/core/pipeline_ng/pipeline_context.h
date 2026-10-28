@@ -62,6 +62,7 @@ namespace OHOS::Ace::NG {
 }
 
 namespace OHOS::Ace {
+struct InspectorWindowSnapshot;
 class AIWriteAdapter;
 class RRect;
 #ifndef CROSS_PLATFORM
@@ -100,6 +101,7 @@ class ToolbarManager;
 class UIExtensionManager;
 class AccessibilityManagerNG;
 class ForceSplitManager;
+class HandednessManager;
 class RecoverableManager;
 class FormVisibleManager;
 class FormEventManager;
@@ -139,7 +141,7 @@ public:
         RefPtr<AssetManager> assetManager, const RefPtr<Frontend>& frontend, int32_t instanceId);
     PipelineContext();
 
-    ~PipelineContext() override = default;
+    ~PipelineContext() override;
 
     static RefPtr<PipelineContext> GetCurrentContext();
 
@@ -271,6 +273,7 @@ public:
     bool OnNonPointerEvent(const NonPointerEvent& event) override;
 
     void ProcessCommand(const std::string& command);
+    void ProcessCommandWithResult(const std::string& command, const std::function<void(const CommandResult&)>& finish);
 
     // ReDispatch KeyEvent from Web process.
     void ReDispatch(KeyEvent& keyEvent);
@@ -894,6 +897,8 @@ public:
 
     const RefPtr<ForceSplitManager>& GetForceSplitManager() const;
 
+    const RefPtr<HandednessManager>& GetHandednessManager() const;
+
     const RefPtr<RecoverableManager>& GetRecoverableManager() const;
 
     double CalcPageWidth(double rootWidth) const override;
@@ -1055,6 +1060,8 @@ public:
     void GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
         ParamConfig config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
 
+    void SetInspectorWindowSnapshotCallback(std::function<std::optional<InspectorWindowSnapshot>()>&& callback);
+    const std::string& GetInspectorAppTitle() const { return inspectorAppTitle_; }
     void GetInspectorTree(bool onlyNeedVisible, ParamConfig config = ParamConfig());
     void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config);
     UITreeRequestState& GetUITreeRequestState();
@@ -1391,6 +1398,8 @@ protected:
     void PostKeyboardAvoidTask();
 
 private:
+    std::function<std::optional<InspectorWindowSnapshot>()> inspectorWindowSnapshot_;
+    std::string inspectorAppTitle_;
     RefPtr<ContainerModalPattern> GetContainerModalPatternForTitleHeight();
 
     void ExecuteSurfaceChangedCallbacks(int32_t newWidth, int32_t newHeight, WindowSizeChangeReason type);
@@ -1699,6 +1708,7 @@ private:
     std::once_flag scrollPlaceholderOnceFlag_;
     RefPtr<NavigationManager> navigationMgr_;
     RefPtr<ForceSplitManager> forceSplitMgr_;
+    RefPtr<HandednessManager> handednessManager_;
     RefPtr<RecoverableManager> recoverableMgr_;
     RefPtr<FormVisibleManager> formVisibleMgr_;
     RefPtr<FormEventManager> formEventMgr_;

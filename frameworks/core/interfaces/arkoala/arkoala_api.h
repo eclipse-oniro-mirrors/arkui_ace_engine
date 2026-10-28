@@ -3934,6 +3934,8 @@ struct ArkUICommonModifier {
     ArkUINodeHandle (*getNextFocus)(ArkUINodeHandle node, FocusMove idx);
     ArkUI_Bool (*getFocusBoxStyle)(ArkUINodeHandle node, ArkUI_Float32* values, ArkUI_Uint32* color);
     ArkUI_Bool (*getLinearGradientBlur)(ArkUINodeHandle node, OH_ArkUI_LinearGradientBlurOptions* options);
+    void (*setShadowClipMode)(ArkUINodeHandle node, ArkUI_Int32 clipMode);
+    void (*resetShadowClipMode)(ArkUINodeHandle node);
 };
 
 struct ArkUICommonShapeModifier {
@@ -5819,6 +5821,8 @@ struct ArkUITabsModifier {
     void (*resetSidebarBottomBar)(ArkUINodeHandle node);
     void (*setSidebarSearchable)(ArkUINodeHandle node, struct ArkUITabsSidebarSearchableOptions* options);
     void (*resetSidebarSearchable)(ArkUINodeHandle node);
+    void (*setShowSidebarControlButton)(ArkUINodeHandle node, ArkUI_Bool showControlButton);
+    void (*resetShowSidebarControlButton)(ArkUINodeHandle node);
     void (*setBarDisplayModeBreakpoint)(ArkUINodeHandle node, struct ArkUITabBarDisplayModeBreakpoint* breakpoint);
     void (*resetBarDisplayModeBreakpoint)(ArkUINodeHandle node);
     void (*setOnBarDisplayModeChange)(ArkUINodeHandle node, void* callback);

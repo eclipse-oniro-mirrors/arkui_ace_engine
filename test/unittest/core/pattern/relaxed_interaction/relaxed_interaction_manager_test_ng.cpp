@@ -18,6 +18,8 @@
 #include "base/utils/system_properties.h"
 #include "core/components_ng/relaxed_interaction/executor_choreographer.h"
 #include "core/components_ng/relaxed_interaction/utils/workflow_dumper.h"
+#include "core/components_ng/relaxed_interaction/executor_generator.h"
+#include "core/components_ng/relaxed_interaction/base_command_parser.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -519,7 +521,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_NullCallbackAllowed
 
 /**
  * @tc.name: Completion_InvokedWhenClearWithPendingCommand
- * @tc.desc: Test pending completion callback is invoked with FAILED when Clear is called
+ * @tc.desc: Test explicit Clear(FAILED) invokes pending completion with FAILED
  * @tc.type: FUNC
  */
 HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InvokedWhenClearWithPendingCommand, TestSize.Level1)
@@ -534,7 +536,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InvokedWhenClearWit
     EXPECT_EQ(result, ProcessResult::SUCCESS);
     EXPECT_EQ(callbackCount, 0);
 
-    manager_->Clear();
+    manager_->Clear(ExecutionState::FAILED);
     EXPECT_EQ(callbackCount, 1);
     EXPECT_EQ(callbackState, ExecutionState::FAILED);
 }
@@ -564,7 +566,8 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_QueuedCommandsExecu
     EXPECT_EQ(result2, ProcessResult::SUCCESS);
 
     auto state = manager_->ExecuteNextStep();
-    EXPECT_EQ(state, ExecutionState::RUNNING);
+    EXPECT_EQ(state, ExecutionState::SUCCESS);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
     EXPECT_EQ(successCallbackCount, 1);
     EXPECT_EQ(droppedCallbackCount, 0);
 
@@ -584,7 +587,8 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FireAndForgetDoesNo
         callbackState = state;
     }), ProcessResult::SUCCESS);
 
-    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
     EXPECT_EQ(callbackCount, 0);
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
     EXPECT_EQ(callbackCount, 1);
@@ -601,7 +605,8 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FailureDoesNotUseNe
         results.push_back(state);
     }), ProcessResult::SUCCESS);
 
-    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
     ASSERT_EQ(results.size(), 1u);
     EXPECT_EQ(results[0], ExecutionState::FAILED);
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
@@ -622,7 +627,8 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_CallbackSubmissionR
         }), ProcessResult::SUCCESS);
     }), ProcessResult::SUCCESS);
 
-    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
     EXPECT_EQ(firstCount, 1);
     EXPECT_EQ(secondCount, 0);
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
@@ -649,7 +655,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_ClearPreservesNewCa
         EXPECT_EQ(state, ExecutionState::FAILED);
     }), ProcessResult::SUCCESS);
 
-    manager_->Clear();
+    manager_->Clear(ExecutionState::FAILED);
     EXPECT_EQ(cancelledCount, 2);
     EXPECT_EQ(newCount, 0);
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
@@ -676,7 +682,8 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FallbackStaysWithin
 
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
     EXPECT_TRUE(results.empty());
-    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
     ASSERT_EQ(results.size(), 1u);
     EXPECT_EQ(results[0], ExecutionState::SUCCESS);
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
@@ -1011,6 +1018,125 @@ HWTEST_F(
 
     auto state = manager_->ExecuteNextStep();
     EXPECT_EQ(state, ExecutionState::FAILED);
+}
+
+class CallbackCommandParser : public BaseCommandParser {
+public:
+    CallbackCommandParser() : BaseCommandParser(nullptr) {}
+    std::vector<std::unique_ptr<BaseExecutor>> Parse(const std::unique_ptr<JsonValue>&) override
+    {
+        return std::move(executors);
+    }
+    std::vector<std::unique_ptr<BaseExecutor>> executors;
+};
+
+class RelaxedInteractionManagerCallbackTest : public RelaxedInteractionManagerTestBase {
+public:
+    CallbackCommandParser* Prepare(std::initializer_list<ExecutorResult> results)
+    {
+        auto parser = std::make_unique<CallbackCommandParser>();
+        auto raw = parser.get();
+        for (auto result : results) {
+            parser->executors.emplace_back(std::make_unique<MockExecutor>(result));
+        }
+        manager_->executorGenerator_->parserRegistry_[BACKPRESS] = std::move(parser);
+        return raw;
+    }
+};
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, PendingFallbackAndFinalCallback, TestSize.Level1)
+{
+    auto parser = Prepare({ ExecutorResult::PENDING, ExecutorResult::SUCCESS });
+    auto executor = static_cast<MockExecutor*>(parser->executors.front().get());
+    int count = 0;
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState state) {
+        EXPECT_EQ(state, ExecutionState::SUCCESS);
+        ++count;
+    }), ProcessResult::SUCCESS);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(count, 0);
+    executor->SetResult(ExecutorResult::FAILED);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(count, 0);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_EQ(count, 1);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 1);
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, QueuedCommandsAreIsolatedAndReentrant, TestSize.Level1)
+{
+    int count = 0;
+    Prepare({ ExecutorResult::SUCCESS, ExecutorResult::FAILED });
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [this, &count](ExecutionState state) {
+        EXPECT_EQ(state, ExecutionState::SUCCESS);
+        ++count;
+        Prepare({ ExecutorResult::FAILED });
+        EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState next) {
+            EXPECT_EQ(next, ExecutionState::FAILED);
+            ++count;
+        }), ProcessResult::SUCCESS);
+    }), ProcessResult::SUCCESS);
+    Prepare({ ExecutorResult::FAILED });
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState state) {
+        EXPECT_EQ(state, ExecutionState::FAILED);
+        ++count;
+    }), ProcessResult::SUCCESS);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_EQ(count, 1);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 2);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 3);
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, LegacySuccessClearsLegacyQueueAndPreservesCallbackRequest,
+    TestSize.Level1)
+{
+    Prepare({ ExecutorResult::SUCCESS, ExecutorResult::FAILED });
+    EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON), ProcessResult::SUCCESS);
+    Prepare({ ExecutorResult::FAILED });
+    EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON), ProcessResult::SUCCESS);
+    int count = 0;
+    Prepare({ ExecutorResult::SUCCESS });
+    EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState) { ++count; }),
+        ProcessResult::SUCCESS);
+    Prepare({ ExecutorResult::FAILED, ExecutorResult::SUCCESS });
+    EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON), ProcessResult::SUCCESS);
+    Prepare({ ExecutorResult::FAILED });
+    EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState state) {
+        EXPECT_EQ(state, ExecutionState::FAILED);
+        ++count;
+    }), ProcessResult::SUCCESS);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_EQ(count, 0);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_EQ(count, 1);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_EQ(count, 1);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::SUCCESS);
+    EXPECT_EQ(count, 1);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 2);
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, InvalidCommandAndClearNeverCompleteAnUnexecutedCommand,
+    TestSize.Level1)
+{
+    int count = 0;
+    auto callback = [&count](ExecutionState) { ++count; };
+    EXPECT_EQ(manager_->ProcessCommand(INVALID_JSON_SYNTAX, callback), ProcessResult::PARSE_ERROR);
+    EXPECT_EQ(manager_->ProcessCommand(INVALID_CMD_MISSING_TYPE, callback), ProcessResult::VALIDATION_ERROR);
+    EXPECT_EQ(manager_->ProcessCommand(INVALID_CMD_UNKNOWN_TYPE, callback), ProcessResult::NO_VALID_CMD);
+    Prepare({ ExecutorResult::PENDING });
+    EXPECT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, callback), ProcessResult::SUCCESS);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    manager_->Clear();
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 0);
 }
 
 } // namespace OHOS::Ace::NG

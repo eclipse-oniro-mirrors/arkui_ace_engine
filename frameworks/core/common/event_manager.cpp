@@ -31,11 +31,13 @@
 #include "core/components_ng/manager/interaction_observer/ui_info_collection_manager.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
 #include "core/components_ng/manager/gesture/active_recognizer_manager.h"
+#include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/pattern/window_scene/helper/window_scene_helper.h"
 #include "core/event/focus_axis_event.h"
 #include "core/event/crown_event.h"
 #include "core/event/coasting_axis_event_generator.h"
 #include "core/event/resample_algo.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/pipeline/base/render_node.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #ifdef RELAXED_INTERACTION_SUPPORT
@@ -1109,6 +1111,34 @@ void EventManager::CheckUpEvent(const TouchEvent& touchEvent)
     }
 }
 
+void EventManager::UpdateHandednessOnTouchDown(const TouchEvent& event)
+{
+    auto container = Container::GetContainer(instanceId_);
+    CHECK_NULL_VOID(container);
+    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+    CHECK_NULL_VOID(pipeline);
+    auto handednessMgr = pipeline->GetHandednessManager();
+    CHECK_NULL_VOID(handednessMgr);
+    const auto& resultIter = touchTestResults_.find(event.id);
+    if (resultIter != touchTestResults_.end() && !resultIter->second.empty()) {
+        auto frameNode = resultIter->second.front()->GetAttachedNode().Upgrade();
+        if (frameNode) {
+            handednessMgr->SetLastFocusNodeId(frameNode->GetId());
+        }
+    }
+}
+
+void EventManager::UpdateHandednessOnTouchUp(const TouchEvent& event)
+{
+    auto container = Container::GetContainer(instanceId_);
+    CHECK_NULL_VOID(container);
+    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+    CHECK_NULL_VOID(pipeline);
+    auto handednessMgr = pipeline->GetHandednessManager();
+    CHECK_NULL_VOID(handednessMgr);
+    handednessMgr->SetOperatingHand(event.operatingHand);
+}
+
 void EventManager::UpdateDragInfo(TouchEvent& point)
 {
     if (point.type == TouchType::PULL_MOVE || point.pullType == TouchType::PULL_MOVE ||
@@ -1278,6 +1308,11 @@ bool EventManager::DispatchTouchEvent(const TouchEvent& event, bool sendOnTouch)
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
     AddDumpTouchInfo(event);
 #endif
+    if (event.type == TouchType::DOWN) {
+        UpdateHandednessOnTouchDown(event);
+    } else if (event.type == TouchType::UP) {
+        UpdateHandednessOnTouchUp(event);
+    }
     if (event.sourceType == SourceType::TOUCH) {
         NG::GestureExtraHandler::NotifiyTouchEvent(event);
     }
@@ -3644,12 +3679,39 @@ void EventManager::ProcessCommand(const std::string& command, std::function<void
 #endif
 }
 
+void EventManager::ProcessCommandWithResult(const std::string& command, std::function<void()> requestFrameCallback,
+    const std::function<void(const NG::CommandResult&)>& finishCallback)
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    auto relaxedInteractionManager = GetOrCreateRelaxedInteractionManager();
+    if (!relaxedInteractionManager) {
+        finishCallback(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL));
+        return;
+    }
+    auto result = relaxedInteractionManager->ProcessCommand(command,
+        [finishCallback](NG::ExecutionState state) {
+            finishCallback(state == NG::ExecutionState::SUCCESS
+                ? NG::CommandResult::Success()
+                : NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL));
+        });
+    if (result == NG::ProcessResult::SUCCESS) {
+        requestFrameCallback();
+        return;
+    }
+    finishCallback(NG::CommandResult::Error(result == NG::ProcessResult::NO_VALID_CMD
+        ? NG::CommandErrorType::INVALID_COMMAND
+        : NG::CommandErrorType::INVALID_PARAM));
+#else
+    finishCallback(NG::CommandResult::Error(NG::CommandErrorType::INVALID_COMMAND));
+#endif
+}
+
 void EventManager::FlushRelaxedInteraction(std::function<void()> requestFrameCallback)
 {
 #ifdef RELAXED_INTERACTION_SUPPORT
     CHECK_NULL_VOID(relaxedInteractionManager_);
     auto state = relaxedInteractionManager_->ExecuteNextStep();
-    if (state == NG::ExecutionState::RUNNING) {
+    if (state == NG::ExecutionState::RUNNING || relaxedInteractionManager_->HasPendingWorkflow()) {
         requestFrameCallback();
     }
 #endif

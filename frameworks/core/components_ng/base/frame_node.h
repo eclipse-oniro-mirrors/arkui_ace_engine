@@ -94,6 +94,7 @@ class ExposureProcessor;
 }
 
 namespace OHOS::Ace::NG {
+struct CommandResult;
 class InspectorFilter;
 class PipelineContext;
 class Pattern;
@@ -335,6 +336,7 @@ enum class LpxAttribute {
     LPX_TEXT_INDENT,
     LPX_TEXT_SPAN,
     LPX_SAFE_AREA_INSET_SPACING,
+    LPX_SHADOW_SHAPE,
     ALWAYS
 };
 
@@ -544,7 +546,7 @@ public:
         if (ACE_UNLIKELY(pattern_ && ShouldDetectAceObjTypeConvertion() && !DynamicCast<T>(pattern_))) {
             LOGF_ABORT("bad type conversion: from [%{public}s] to [%{public}s]", GetPatternTypeName(), T::TypeName());
         }
-        return reinterpret_cast<T*>(RawPtr(pattern_));
+        return CastComponentPtr<T>(RawPtr(pattern_), 0);
     }
 
     template<typename T>
@@ -575,7 +577,7 @@ public:
             LOGF_ABORT(
                 "bad type conversion: from [%{public}s] to [%{public}s]", GetLayoutPropertyTypeName(), T::TypeName());
         }
-        return reinterpret_cast<T*>(RawPtr(layoutProperty_));
+        return CastComponentPtr<T>(RawPtr(layoutProperty_), 0);
     }
 
     template<typename T>
@@ -592,7 +594,7 @@ public:
             LOGF_ABORT(
                 "bad type conversion: from [%{public}s] to [%{public}s]", GetPaintPropertyTypeName(), T::TypeName());
         }
-        return reinterpret_cast<T*>(RawPtr(paintProperty_));
+        return CastComponentPtr<T>(RawPtr(paintProperty_), 0);
     }
 
     template<typename T>
@@ -1658,6 +1660,7 @@ public:
     }
 
     int32_t OnRecvCommand(const std::string& command) override;
+    CommandResult OnRecvCommandWithResult(const std::string& command);
 
     std::vector<std::pair<float, float>> GetSpecifiedContentOffsets(const std::string& content);
     void HighlightSpecifiedContent(
@@ -1708,6 +1711,12 @@ public:
     void UnRegisterLpxAttribute(LpxAttribute attribute);
     void RegisterLpxUpdateCallback(LpxAttribute attribute, std::function<void()>&& callback);
     void UnRegisterLpxUpdateCallback(LpxAttribute attribute);
+    void DumpInspectorTreeInfo(std::shared_ptr<JsonValue>& json, ParamConfig config) override;
+    void SetInspectorMenuBinding(std::optional<bool> showInSubWindow)
+    {
+        inspectorMenuShowInSubWindow_ = showInSubWindow;
+    }
+    void DumpInspectorResponseRegions(std::shared_ptr<JsonValue>& json, const InspectorTreeRequestContext& context);
     void FireLpxUpdateCallbacks();
     bool IsNeedLazyLayout() const;
     void MeasureSafeAreaInset() override;
@@ -1726,6 +1735,19 @@ protected:
 
 private:
     void NotifyVisibleChange(VisibleType preVisibility, VisibleType currentVisibility, bool notifyPageScene);
+
+    // Preserve the static fast path; virtual-base downcasts require type information.
+    template<typename T, typename O>
+    static auto CastComponentPtr(O* ptr, int) -> decltype(static_cast<T*>(ptr))
+    {
+        return static_cast<T*>(ptr);
+    }
+
+    template<typename T, typename O>
+    static T* CastComponentPtr(O* ptr, long)
+    {
+        return DynamicCast<T>(ptr);
+    }
 
     static bool ShouldDetectAceObjTypeConvertion();
     void DispatchAreaChangeWithThrottle(const RectF& currFrameRect, const OffsetF& currParentOffsetToWindow);
@@ -1972,6 +1994,8 @@ private:
     bool isMeasureBoundary_ = false;
     bool hasPendingRequest_ = false;
     bool isPrivacySensitive_ = false;
+    // Only ordinary bindMenu sets this preference; no value means no ordinary menu binding.
+    std::optional<bool> inspectorMenuShowInSubWindow_;
 
     // for container, this flag controls only the last child in touch area is consuming event.
     bool exclusiveEventForChild_ = false;

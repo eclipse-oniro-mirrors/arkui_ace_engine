@@ -2270,6 +2270,14 @@ void TabsPattern::UpdateSideBarIfNeeded()
     // adaptable/sidebar -> bottom/top
     if (newIsNonSidebar) {
         ClearDividerDragEvent();
+        // Remove CollapseButton (direct child of tabsNode) when leaving sidebar mode.
+        // sideBarNode_ and sideBarDividerNode_ are kept for reuse on the next switch;
+        // their visibility is managed by the layout algorithm's Measure().
+        if (collapseButtonNode_) {
+            host->RemoveChild(collapseButtonNode_);
+            host->MarkNeedSyncRenderTree();
+            collapseButtonNode_ = nullptr;
+        }
         // Keep sideBarTabBarItemId on each TabContentNode so that GetOrCreateTabItemNode
         // can reuse existing tab item nodes on the next bottom->sidebar switch.
         // Resetting the ids here would cause fresh ids to be generated, leading to
@@ -2301,6 +2309,8 @@ void TabsPattern::UpdateSideBarIfNeeded()
     }
     // Sync properties to SideBarPattern, then trigger its OnModifyDone
     SyncPropertiesToSideBar();
+    // Create or remove collapse button based on showSidebarControlButton_
+    UpdateCollapseButtonIfNeeded();
     // Register all existing TabContent tab items.
     // First time: update=false to create items and bind click events.
     // Subsequent switches: update=true to update existing items in place
@@ -2361,8 +2371,8 @@ TabsItemDivider TabsPattern::GetEffectiveSidebarDividerConfig() const
         auto divider = property->GetSidebarDividerValue();
         return divider;
     }
-    if (property->HasDivider()) {
-        auto divider = property->GetDividerValue();
+    if (property->HasDividerForSideBar()) {
+        auto divider = property->GetDividerForSideBarValue();
         return divider;
     }
     return TabsItemDivider();
@@ -2398,9 +2408,9 @@ void TabsPattern::UpdateSidebarDividerColor()
             color = currentDivider.color;
             hasColor = true;
         }
-    } else if (tabsProperty->HasDivider()) {
+    } else if (tabsProperty->HasDividerForSideBar()) {
         if (tabsProperty->HasDividerColorSetByUser() && tabsProperty->GetDividerColorSetByUserValue()) {
-            auto currentDivider = tabsProperty->GetDividerValue();
+            auto currentDivider = tabsProperty->GetDividerForSideBarValue();
             color = currentDivider.color;
             hasColor = true;
         }
@@ -2557,14 +2567,17 @@ void TabsPattern::SyncPropertiesToSideBar()
     // 5. Sync searchable
     sideBarPattern->SetSideBarSearchableOptions(searchableOptions_);
 
-    // 4. Replay bar modifier on the sidebar node first (matches tabBar execution order
+    // 4. Sync showSidebarControlButton
+    sideBarPattern->SetShowSidebarControlButton(showSidebarControlButton_);
+
+    // 5. Replay bar modifier on the sidebar node first (matches tabBar execution order
     // where barModifier is applied before bar* properties, so bar* can override modifier)
     if (barModifierApply_) {
         auto apply = barModifierApply_;
         apply(sideBarNode_);
     }
 
-    // 5. Sync bar* attributes (divider, background color, background blur style) to the sidebar.
+    // 6. Sync bar* attributes (divider, background color, background blur style) to the sidebar.
     // Applied after modifier so that bar* properties take precedence, consistent with tabBar.
     UpdateSideBarAttributes();
 
@@ -2587,6 +2600,31 @@ void TabsPattern::SyncPropertiesToSideBar()
     // After all properties are synced, explicitly trigger SideBar Pattern's OnModifyDone
     sideBarNode_->MarkModifyDone();
     sideBarNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void TabsPattern::UpdateCollapseButtonIfNeeded()
+{
+    auto host = AceType::DynamicCast<TabsNode>(GetHost());
+    CHECK_NULL_VOID(host);
+    CHECK_NULL_VOID(sideBarNode_);
+    auto sideBarPattern = sideBarNode_->GetPattern<TabsSideBarPattern>();
+    CHECK_NULL_VOID(sideBarPattern);
+
+    if (showSidebarControlButton_ && !collapseButtonNode_) {
+        collapseButtonNode_ = sideBarPattern->CreateCollapseButton(host);
+        if (collapseButtonNode_) {
+            sideBarPattern->UpdateCollapseButtonIcon();
+            collapseButtonNode_->MarkModifyDone();
+            host->MarkNeedSyncRenderTree();
+            host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
+    } else if (!showSidebarControlButton_ && collapseButtonNode_) {
+        host->RemoveChild(collapseButtonNode_);
+        host->MarkNeedSyncRenderTree();
+        host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        collapseButtonNode_ = nullptr;
+        sideBarPattern->ClearCollapseButtonState();
+    }
 }
 
 void TabsPattern::RegisterSideBarTabItems(bool update)
@@ -2778,8 +2816,8 @@ std::optional<Dimension> TabsPattern::GetEffectiveSidebarWidth() const
         return std::nullopt;
     }
     // sidebarWidth API was never called: fall back to barWidth
-    if (property->HasBarWidth()) {
-        auto width = property->GetBarWidthValue();
+    if (property->HasBarWidthForSideBar()) {
+        auto width = property->GetBarWidthForSideBarValue();
         if (width.IsNonNegative()) {
             return width;
         }
@@ -3153,7 +3191,11 @@ void TabsPattern::ApplyEnteringElementInitialTransform(TabBarDisplayMode toMode)
     CHECK_NULL_VOID(host);
     auto tabBar = AceType::DynamicCast<FrameNode>(host->GetTabBar());
     auto tabBarDivider = AceType::DynamicCast<FrameNode>(host->GetDivider());
-    ApplyEnteringBottomTabBarInitialTransform(tabBar, tabBarDivider);
+    auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
+    bool keepNode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
+    if (!keepNode) {
+        ApplyEnteringBottomTabBarInitialTransform(tabBar, tabBarDivider);
+    }
 }
 
 void TabsPattern::ApplyEnteringSidebarInitialTransform(float outsideX)
@@ -3226,8 +3268,10 @@ void TabsPattern::ResetDisplayModeSwitchTransforms()
     auto tabBarDivider = AceType::DynamicCast<FrameNode>(host->GetDivider());
     auto bgMaskNode = host->HasBackgroundMaskNode() ?
         AceType::DynamicCast<FrameNode>(host->GetBackgroundMask()) : nullptr;
+    auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
+    bool keepMode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
 
-    if (tabBar) {
+    if (tabBar && !keepMode) {
         auto renderContext = tabBar->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformScale({ baseFloatingScale_, baseFloatingScale_ });
@@ -3241,7 +3285,7 @@ void TabsPattern::ResetDisplayModeSwitchTransforms()
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformTranslate({ 0.0f, 0.0f, 0.0f });
     }
-    if (sideBarDivider) {
+    if (sideBarDivider && !keepMode) {
         auto renderContext = sideBarDivider->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformTranslate({ 0.0f, 0.0f, 0.0f });
@@ -3338,6 +3382,8 @@ void TabsPattern::ApplyNonFloatingTabBarAnimClosure(bool toSidebar, float outsid
     auto tabBarDivider = AceType::DynamicCast<FrameNode>(tabsNode->GetDivider());
     auto bgMaskNode = tabsNode->HasBackgroundMaskNode() ?
         AceType::DynamicCast<FrameNode>(tabsNode->GetBackgroundMask()) : nullptr;
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    bool keepMode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
 
     float sideTranslateX = toSidebar ? 0.0f : outsideX;
     if (sideBar) {
@@ -3350,7 +3396,7 @@ void TabsPattern::ApplyNonFloatingTabBarAnimClosure(bool toSidebar, float outsid
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformTranslate({ sideTranslateX, 0.0f, 0.0f });
     }
-    if (tabBar) {
+    if (tabBar && !keepMode) {
         auto renderContext = tabBar->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         if (toSidebar) {
@@ -3361,7 +3407,7 @@ void TabsPattern::ApplyNonFloatingTabBarAnimClosure(bool toSidebar, float outsid
             renderContext->UpdateOpacity(1.0);
         }
     }
-    if (tabBarDivider) {
+    if (tabBarDivider && !keepMode) {
         auto renderContext = tabBarDivider->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         if (toSidebar) {

@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "core/components_ng/base/inspector_tree_request_context.h"
 #include "core/components_ng/pattern/select/select_pattern.h"
 #include "core/accessibility/accessibility_manager.h"
 
@@ -801,15 +802,12 @@ void SelectPattern::SetFocusStyle()
     CHECK_NULL_VOID(pipeline);
     auto selectTheme = pipeline->GetTheme<SelectTheme>(host->GetThemeScopeId());
     CHECK_NULL_VOID(selectTheme);
-    auto&& graphics = selectRenderContext->GetOrCreateGraphics();
-    CHECK_NULL_VOID(graphics);
     auto&& transform = selectRenderContext->GetOrCreateTransform();
     CHECK_NULL_VOID(transform);
-
     ShadowStyle shadowStyle = selectTheme->GetSelectNormalShadow();
     Shadow shadow;
     GetShadowFromTheme(shadowStyle, shadow);
-    if (!graphics->HasBackShadow() || graphics->GetBackShadowValue() == shadow) {
+    if (!selectRenderContext->HasBackShadow() || selectRenderContext->GetBackShadowValue(Shadow()) == shadow) {
         shadowModify_ = true;
         shadowStyle = selectTheme->GetSelectFocusedShadow();
         GetShadowFromTheme(shadowStyle, shadow);
@@ -3348,4 +3346,29 @@ std::optional<DividerMode> SelectPattern::GetDividerMode() const
 {
     return dividerMode_;
 }
+void SelectPattern::DumpInspectorTreeInfo(
+    std::shared_ptr<JsonValue>& attrs, InspectorTreeRequestContext& context)
+{
+    Pattern::DumpInspectorTreeInfo(attrs, context);
+    const auto menu = GetMenuNode();
+    const auto layout = menu ? menu->GetLayoutProperty<MenuLayoutProperty>() : nullptr;
+    if (layout && layout->GetShowInSubWindowValue(false)) {
+        return;
+    }
+    auto wrapper = menuWrapper_ ? menuWrapper_->GetPattern<MenuWrapperPattern>() : nullptr;
+    attrs->Put("expanded", wrapper && wrapper->IsShow());
+}
+
+void SelectPattern::AddInspectorTreeInfo(
+    std::shared_ptr<JsonValue>& attrs, InspectorTreeRequestContext& context)
+{
+    if (context.config.interactionInfo) {
+        if (attrs->Contains("selected")) {
+            attrs->Replace("selected", selected_ >= 0);
+        } else {
+            attrs->Put("selected", selected_ >= 0);
+        }
+    }
+}
+
 } // namespace OHOS::Ace::NG

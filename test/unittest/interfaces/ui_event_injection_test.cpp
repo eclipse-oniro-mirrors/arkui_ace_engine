@@ -26,6 +26,7 @@
 #include "interfaces/native/native_interface.h"
 #include "interfaces/native/node/node_model.h"
 #include "frameworks/core/interfaces/arkoala/arkoala_api.h"
+#include "frameworks/core/interfaces/native/node/relaxed_command_processor.h"
 
 using namespace testing;
 using namespace testing::ext;

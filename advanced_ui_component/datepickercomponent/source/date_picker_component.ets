@@ -47,7 +47,8 @@ export class DatePickerComponentResult {
 export class CommonOptions {
   public start?: Date;
   public end?: Date;
-  public selected?: Date | DatePickerComponentResult;
+  public selected?: Date;
+  public extendSelected?: Date | DatePickerComponentResult;
   public loop?: boolean;
   public onChange?: Callback<DatePickerComponentResult>;
   public onScrollStop?: Callback<DatePickerComponentResult>;
@@ -158,6 +159,7 @@ export struct DatePickerComponent {
   private initFlag: boolean = true;
   private lunarCalendar: i18n.Calendar | null = null;
   private subscriber: commonEventManager.CommonEventSubscriber | null = null;
+  private isComponentActive: boolean = false;
   private formatter: intl.NumberFormat | null = null;
   private yearFormatter: intl.NumberFormat | null = null;
   private userLunar: boolean = false;  // Save user-set lunar value
@@ -208,10 +210,12 @@ export struct DatePickerComponent {
       this.initArrays();
     }
     
+    this.isComponentActive = true;
     this.createLocaleChangeSubscriber();
   }
   
   aboutToDisappear(): void {
+    this.isComponentActive = false;
     this.lunarCalendar = null;
     
     // Unsubscribe from locale change events
@@ -232,6 +236,14 @@ export struct DatePickerComponent {
     
     commonEventManager.createSubscriber(subscribeInfo)
       .then((commonEventSubscriber: commonEventManager.CommonEventSubscriber) => {
+        if (!this.isComponentActive) {
+          commonEventManager.unsubscribe(commonEventSubscriber, (err) => {
+            if (err) {
+              console.error(`Component destroyed, unsubscribe failed. code: ${err.code}, message: ${err.message}.`);
+            }
+          });
+          return;
+        }
         this.subscriber = commonEventSubscriber;
         commonEventManager.subscribe(this.subscriber, (err, data) => {
           if (err) {
@@ -1383,15 +1395,21 @@ private formatHour(hour24: number): string {
     let selectedValid = false;
     let selectedIsResult = false;
 
-    if (dateOptions.selected !== undefined && dateOptions.selected !== null) {
-      if (dateOptions.selected instanceof Date) {
-        selectedDate = this.validateDate(dateOptions.selected);
+    // extendSelected takes priority over selected; when both are set, selected does not take effect.
+    const effectiveSelected: Date | DatePickerComponentResult | undefined =
+      (dateOptions.extendSelected !== undefined && dateOptions.extendSelected !== null)
+        ? dateOptions.extendSelected
+        : dateOptions.selected;
+
+    if (effectiveSelected !== undefined && effectiveSelected !== null) {
+      if (effectiveSelected instanceof Date) {
+        selectedDate = this.validateDate(effectiveSelected);
         if (selectedDate !== undefined) {
           selectedValid = true;
         }
       } else {
-        // selected is a DatePickerComponentResult: restore a prior selection result.
-        const result: DatePickerComponentResult = dateOptions.selected as DatePickerComponentResult;
+        // effectiveSelected is a DatePickerComponentResult: restore a prior selection result.
+        const result: DatePickerComponentResult = effectiveSelected as DatePickerComponentResult;
         // Each set field takes effect; each omitted field uses the corresponding
         // part of the system date.
         const m = result.month ?? now.getMonth();
@@ -1587,15 +1605,21 @@ private formatHour(hour24: number): string {
     let selectedTime: Date | undefined = undefined;
     let selectedValid = false;
 
-    if (timeOptions.selected !== undefined && timeOptions.selected !== null) {
-      if (timeOptions.selected instanceof Date) {
-        selectedTime = this.validateTime(timeOptions.selected);
+    // extendSelected takes priority over selected; when both are set, selected does not take effect.
+    const effectiveSelected: Date | DatePickerComponentResult | undefined =
+      (timeOptions.extendSelected !== undefined && timeOptions.extendSelected !== null)
+        ? timeOptions.extendSelected
+        : timeOptions.selected;
+
+    if (effectiveSelected !== undefined && effectiveSelected !== null) {
+      if (effectiveSelected instanceof Date) {
+        selectedTime = this.validateTime(effectiveSelected);
         if (selectedTime !== undefined) {
           selectedValid = true;
         }
       } else {
-        // selected is a DatePickerComponentResult: restore a prior selection result.
-        const result: DatePickerComponentResult = timeOptions.selected as DatePickerComponentResult;
+        // effectiveSelected is a DatePickerComponentResult: restore a prior selection result.
+        const result: DatePickerComponentResult = effectiveSelected as DatePickerComponentResult;
         // Each set field takes effect; each omitted field uses the corresponding
         // part of the system time.
         const h = result.hour ?? now.getHours();

@@ -44,6 +44,7 @@
 
 namespace OHOS::Ace {
 namespace NG {
+struct CommandResult;
 class FrameNode;
 class GestureDebugBoundaryManager;
 class SelectOverlayManager;
@@ -496,6 +497,8 @@ public:
     
     RefPtr<NG::ActiveRecognizerManager> GetOrCreateActiveRecognizerManager();
     void ProcessCommand(const std::string& command, std::function<void()> requestFrameCallback);
+    void ProcessCommandWithResult(const std::string& command, std::function<void()> requestFrameCallback,
+        const std::function<void(const NG::CommandResult&)>& finishCallback);
     void FlushRelaxedInteraction(std::function<void()> requestFrameCallback);
 
 private:
@@ -530,6 +533,8 @@ private:
     void SetResponseLinkRecognizers(
         const TouchTestResult& result, const ResponseLinkResult& responseLinkRecognizers, bool isPostEvent = false);
     void FalsifyHoverCancelEventAndDispatch(const TouchEvent& touchPoint);
+    void UpdateHandednessOnTouchDown(const TouchEvent& event);
+    void UpdateHandednessOnTouchUp(const TouchEvent& event);
     void UpdateDragInfo(TouchEvent& point);
     void UpdateInfoWhenFinishDispatch(const TouchEvent& point, bool sendOnTouch);
     void EraseEventRefereeWithStrategy(const TouchEvent& point);

@@ -145,6 +145,10 @@ declare enum ShadowStyle {
   OUTLINE_MD = 8,
   COSINE = 9,
 }
+declare enum ShadowClipMode {
+  DEFAULT_SHAPE = 0,
+  BOUNDS_SHAPE,
+}
 declare interface BlurOptions {
   low?: number;
   high?: number;
@@ -1391,6 +1395,11 @@ declare interface ItemDragInfo {
   y: number;
 }
 declare interface EditModeOptions {}
+declare interface PlaceholderOptions {
+  id?: string;
+  size?: SizeOptions;
+}
+declare type PlaceholderProvider = (index: number) => PlaceholderOptions | undefined;
 declare interface Scroller {}
 declare enum FocusWrapMode {
   DEFAULT = 0,
