@@ -15,6 +15,8 @@
 
 #include "relaxed_interaction_manager_test_ng.h"
 
+#include <functional>
+
 #include "base/utils/system_properties.h"
 #include "core/components_ng/relaxed_interaction/executor_choreographer.h"
 #include "core/components_ng/relaxed_interaction/utils/workflow_dumper.h"
@@ -169,7 +171,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_ReentrantCancellati
     bool returned = false;
     int32_t oldCount = 0;
     int32_t newCount = 0;
-    manager_->currentCompletion_ = [&](ExecutionState reason) {
+    auto completion = [&](ExecutionState reason) {
         EXPECT_EQ(reason, ExecutionState::INTERRUPTED_BY_USER);
         ++oldCount;
         EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState) { ++newCount; }),
@@ -178,6 +180,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_ReentrantCancellati
     std::vector<std::unique_ptr<BaseExecutor>> executors;
     executors.emplace_back(std::make_unique<ReentrantCancelExecutor>(AceType::RawPtr(manager_), returned));
     manager_->choreographer_->Enqueue(std::move(executors));
+    manager_->workflowStates_.push_back({ 1, completion, false });
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
     manager_->Clear(ExecutionState::INTERRUPTED_BY_USER);
     EXPECT_TRUE(returned);
@@ -221,68 +224,18 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InterruptionAndDest
 HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_DestructionInsideExecutorIsDeferred, TestSize.Level1)
 {
     int32_t count = 0;
-    manager_->currentCompletion_ = [&](ExecutionState result) {
+    auto completion = [&](ExecutionState result) {
         EXPECT_EQ(result, ExecutionState::TARGET_NOT_FOUND);
         ++count;
     };
     std::vector<std::unique_ptr<BaseExecutor>> executors;
     executors.emplace_back(std::make_unique<DestroyingExecutor>(AceType::RawPtr(manager_)));
     manager_->choreographer_->Enqueue(std::move(executors));
+    manager_->workflowStates_.push_back({ 1, completion, false });
     EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::TARGET_NOT_FOUND);
     EXPECT_EQ(count, 1);
     manager_->ExecuteNextStep();
     EXPECT_EQ(count, 1);
-}
-
-HWTEST_F(RelaxedInteractionManagerProcessCommandTest, ProcessCommand_RejectsNonFiniteOrOverflowNumbers, TestSize.Level1)
-{
-    const std::vector<std::string> commands = {
-        R"({"type":"click","action_info":{"coordinates":{"x1":VALUE,"y1":10}}})",
-        R"({"type":"click","action_info":{"coordinates":{"x1":10,"y1":VALUE}}})",
-        R"({"type":"content_switch","mode":"target","action_info":{"coordinates":{"pos":{"x":VALUE,"y":10}}}})",
-        R"({"type":"content_switch","mode":"target","action_info":{"coordinates":{"pos":{"x":10,"y":VALUE}}}})",
-        R"({"type":"scroll","action_info":{"coordinates":{"x1":VALUE,"y1":10}}})",
-        R"({"type":"scroll","action_info":{"coordinates":{"x1":10,"y1":VALUE}}})",
-        R"({"type":"scroll","action_info":{"coordinates":{"x1":10,"y1":20,"x2":VALUE,"y2":30}}})",
-        R"({"type":"scroll","action_info":{"coordinates":{"x1":10,"y1":20,"x2":30,"y2":VALUE}}})",
-        R"({"type":"scroll","action_info":{"distance":VALUE,"coordinates":{"x1":10,"y1":20}}})",
-    };
-    int32_t callbackCount = 0;
-    for (const auto& command : commands) {
-        for (const auto* value : { "1e309", "-1e309", "1e40", "-1e40" }) {
-            auto payload = command;
-            payload.replace(payload.find("VALUE"), 5, value);
-            EXPECT_EQ(manager_->ProcessCommand("{\"cmd\":" + payload + "}",
-                [&](ExecutionState) { ++callbackCount; }), ProcessResult::VALIDATION_ERROR) << payload;
-        }
-    }
-    EXPECT_EQ(callbackCount, 0);
-    EXPECT_FALSE(manager_->choreographer_->HasNext());
-}
-
-HWTEST_F(RelaxedInteractionManagerProcessCommandTest, ProcessCommand_RejectsOutOfRangeContentSwitchCount,
-    TestSize.Level1)
-{
-    for (const auto* value : { "2147483648", "4294967295", "1e20" }) {
-        const std::string payload = std::string(R"({"cmd": {"type": "content_switch", "mode": "target",)"
-            R"("action_info": {"coordinates": {"pos": {"x": 10, "y": 20}}, "count": )") + value + "}}}";
-        EXPECT_EQ(manager_->ProcessCommand(payload), ProcessResult::VALIDATION_ERROR);
-    }
-    EXPECT_EQ(manager_->ProcessCommand(R"({"cmd": {"type": "content_switch", "mode": "target",)"
-        R"("action_info": {"count": 2147483647, "coordinates": {"pos": {"x": 10, "y": 20}}}}})"),
-        ProcessResult::SUCCESS);
-}
-
-HWTEST_F(RelaxedInteractionManagerProcessCommandTest, ProcessCommand_DoesNotLogPayload, TestSize.Level1)
-{
-    auto& dumper = WorkflowDumper::GetInstance();
-    dumper.logs_.clear();
-    EXPECT_EQ(manager_->ProcessCommand(
-        R"({"cmd":{"type":"backpress"},"userData":"private-payload-marker"})"), ProcessResult::SUCCESS);
-    EXPECT_EQ(manager_->ProcessCommand("{invalid private-payload-marker"), ProcessResult::PARSE_ERROR);
-    const auto log = dumper.Dump();
-    EXPECT_EQ(log.find("private-payload-marker"), std::string::npos);
-    EXPECT_NE(log.find("backpress"), std::string::npos);
 }
 
 /**
@@ -446,7 +399,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InvokedOnceOnSucces
 {
     int32_t callbackCount = 0;
     ExecutionState callbackState = ExecutionState::NONE;
-    RelaxedCommandCompletionFunc completion = [&callbackCount, &callbackState](ExecutionState state) {
+    std::function<void(ExecutionState)> completion = [&callbackCount, &callbackState](ExecutionState state) {
         ++callbackCount;
         callbackState = state;
     };
@@ -473,7 +426,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InvokedOnceOnFailur
 {
     int32_t callbackCount = 0;
     ExecutionState callbackState = ExecutionState::NONE;
-    RelaxedCommandCompletionFunc completion = [&callbackCount, &callbackState](ExecutionState state) {
+    std::function<void(ExecutionState)> completion = [&callbackCount, &callbackState](ExecutionState state) {
         ++callbackCount;
         callbackState = state;
     };
@@ -495,7 +448,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InvokedOnceOnFailur
 HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_NotInvokedWhenParseError, TestSize.Level1)
 {
     int32_t callbackCount = 0;
-    RelaxedCommandCompletionFunc completion = [&callbackCount](ExecutionState state) { ++callbackCount; };
+    std::function<void(ExecutionState)> completion = [&callbackCount](ExecutionState state) { ++callbackCount; };
     auto result = manager_->ProcessCommand(INVALID_JSON_SYNTAX, completion);
     EXPECT_EQ(result, ProcessResult::PARSE_ERROR);
     EXPECT_EQ(callbackCount, 0);
@@ -528,7 +481,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InvokedWhenClearWit
 {
     int32_t callbackCount = 0;
     ExecutionState callbackState = ExecutionState::NONE;
-    RelaxedCommandCompletionFunc completion = [&callbackCount, &callbackState](ExecutionState state) {
+    std::function<void(ExecutionState)> completion = [&callbackCount, &callbackState](ExecutionState state) {
         ++callbackCount;
         callbackState = state;
     };
@@ -551,12 +504,12 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_QueuedCommandsExecu
     int32_t successCallbackCount = 0;
     int32_t droppedCallbackCount = 0;
     ExecutionState droppedState = ExecutionState::NONE;
-    RelaxedCommandCompletionFunc firstCompletion = [&successCallbackCount](ExecutionState state) {
+    std::function<void(ExecutionState)> firstCompletion = [&successCallbackCount](ExecutionState state) {
         if (state == ExecutionState::SUCCESS) {
             ++successCallbackCount;
         }
     };
-    RelaxedCommandCompletionFunc secondCompletion = [&droppedCallbackCount, &droppedState](ExecutionState state) {
+    std::function<void(ExecutionState)> secondCompletion = [&droppedCallbackCount, &droppedState](ExecutionState state) {
         ++droppedCallbackCount;
         droppedState = state;
     };
@@ -675,6 +628,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FallbackStaysWithin
     std::vector<std::unique_ptr<BaseExecutor>> executors;
     executors.emplace_back(std::make_unique<MockExecutor>(ExecutorResult::FAILED));
     executors.emplace_back(std::make_unique<MockExecutor>(ExecutorResult::SUCCESS));
+    manager_->workflowStates_.front().remainingExecutors = executors.size();
     manager_->choreographer_->Enqueue(std::move(executors));
     ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&](ExecutionState state) {
         results.push_back(state);

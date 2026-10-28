@@ -17,6 +17,7 @@
 
 #include <vector>
 
+#include "mock_pipeline_destruction.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "core/components_ng/relaxed_interaction/executors/key_executor.h"
 #include "core/event/key_event.h"
@@ -37,10 +38,15 @@ protected:
                 const auto& key = static_cast<const KeyEvent&>(event);
                 events_.push_back(key);
                 if (destroyOnDown_ && key.action == KeyAction::DOWN) {
-                    context_->SetDestroyed();
+                    SetDestroyedContextForTest(context_.GetRawPtr());
                 }
                 return key.action == KeyAction::DOWN ? downHandled_ : upHandled_;
             });
+    }
+
+    void TearDown() override
+    {
+        SetDestroyedContextForTest(nullptr);
     }
 
     RefPtr<MockPipelineContext> context_;
