@@ -1575,6 +1575,7 @@ void OH_ArkUI_TextContentBaseController_Dispose(ArkUI_TextContentBaseController*
 
 void OH_ArkUI_TextContentBaseController_DeleteBackward(ArkUI_TextContentBaseController* controller)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextContentBaseController_DeleteBackward");
     CHECK_NULL_VOID(controller);
     auto fullImpl = OHOS::Ace::NodeModel::GetFullImpl();
     switch (controller->textFieldType) {
@@ -1598,6 +1599,7 @@ void OH_ArkUI_TextLayoutManager_Dispose(ArkUI_TextLayoutManager* layoutManager)
 
 ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetLineCount(ArkUI_TextLayoutManager* layoutManager, int32_t* outLineCount)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetLineCount");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -1616,6 +1618,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetRectsForRange(ArkUI_TextLayoutMana
     int32_t end, OH_Drawing_RectWidthStyle widthStyle, OH_Drawing_RectHeightStyle heightStyle,
     OH_Drawing_TextBox** outTextBoxes)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetRectsForRange");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -1640,6 +1643,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetRectsForRange(ArkUI_TextLayoutMana
 ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetGlyphPositionAtCoordinate(
     ArkUI_TextLayoutManager* layoutManager, double dx, double dy, OH_Drawing_PositionAndAffinity** outPos)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetGlyphPositionAtCoordinate");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -1690,6 +1694,7 @@ static void AssignLineMetrics(const ArkUITextLineMetrics& lineMetrics, OH_Drawin
 ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetLineMetrics(ArkUI_TextLayoutManager* layoutManager,
     int32_t lineNumber, OH_Drawing_LineMetrics* outMetrics)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetLineMetrics");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     CHECK_NULL_RETURN_WITH_MESSAGE(outMetrics, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "outMetrics is null");
@@ -2060,6 +2065,7 @@ ArkUI_ErrorCode OH_ArkUI_TextEditorSelectionMenuOptions_GetHapticFeedbackMode(
 ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinate(
     ArkUI_TextLayoutManager* layoutManager, double dx, double dy, OH_Drawing_PositionAndAffinity** outPos)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinate");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -2083,6 +2089,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinate(
 ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRange(ArkUI_TextLayoutManager* layoutManager,
     OH_Drawing_Range* charRange, OH_Drawing_Range** outGlyphRange, OH_Drawing_Range** outActualCharRange)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRange");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -2124,6 +2131,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRange(ArkUI_
 ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetCharacterRangeForGlyphRange(ArkUI_TextLayoutManager* layoutManager,
     OH_Drawing_Range* glyphRange, OH_Drawing_Range** outCharRange, OH_Drawing_Range** outActualGlyphRange)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetCharacterRangeForGlyphRange");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -2166,6 +2174,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinateWithE
     ArkUI_TextLayoutManager* layoutManager, double dx, double dy,
     OH_ArkUI_TextEncoding encoding, OH_Drawing_PositionAndAffinity** outPos)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinateWithEncoding");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -2191,6 +2200,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRangeWithEnc
     OH_ArkUI_TextEncoding encoding,
     OH_Drawing_Range** outGlyphRange, OH_Drawing_Range** outActualCharRange)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRangeWithEncoding");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;
@@ -2234,6 +2244,7 @@ ArkUI_ErrorCode OH_ArkUI_TextLayoutManager_GetCharacterRangeForGlyphRangeWithEnc
     OH_ArkUI_TextEncoding encoding,
     OH_Drawing_Range** outCharRange, OH_Drawing_Range** outActualGlyphRange)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextLayoutManager_GetCharacterRangeForGlyphRangeWithEncoding");
     CHECK_NULL_RETURN_WITH_MESSAGE(
         layoutManager, ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "layoutManager is null");
     ArkUI_NodeHandle node = layoutManager->node;

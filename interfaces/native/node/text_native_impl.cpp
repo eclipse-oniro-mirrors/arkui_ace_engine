@@ -16,6 +16,7 @@
 
 #include <securec.h>
 
+#include "config_manager.h"
 #include "node_extened.h"
 #include "node_model.h"
 
@@ -501,6 +502,7 @@ ArkUI_ErrorCode OH_ArkUI_TextSelectionMenuOptions_RegisterOnMenuHideCallback(
 void OH_ArkUI_TextContentBaseController_ScrollToVisible(
     ArkUI_TextContentBaseController* controller, int32_t start, int32_t end)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextContentBaseController_ScrollToVisible");
     CHECK_NULL_VOID(controller);
     auto fullImpl = OHOS::Ace::NodeModel::GetFullImpl();
     if (controller->textFieldType == NODE_TEXT_INPUT_TEXT_CONTENT_CONTROLLER_BASE) {
@@ -763,6 +765,7 @@ void OH_ArkUI_TextController_Destroy(OH_ArkUI_TextController* controller)
 ArkUI_ErrorCode OH_ArkUI_TextController_SetStyledString(
     OH_ArkUI_TextController* controller, ArkUI_StyledString_Descriptor* descriptor)
 {
+    CHECK_UI_THREAD("OH_ArkUI_TextController_SetStyledString");
     CHECK_NULL_RETURN_WITH_MESSAGE(controller && controller->node && descriptor,
         ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "controller, node, or descriptor is null");
     OHOS::Ace::NodeModel::GetFullImpl()->getNodeModifiers()->getTextModifier()->setStyledString(
