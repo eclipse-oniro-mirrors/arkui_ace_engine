@@ -245,6 +245,7 @@ int32_t OH_ArkUI_UnregisterLayoutCallbackOnNodeHandle(ArkUI_NodeHandle node)
 int32_t OH_ArkUI_RegisterSystemFontStyleChangeEvent(
     ArkUI_NodeHandle node, void* userData, void (*onFontStyleChange)(ArkUI_SystemFontStyleEvent* event, void* userData))
 {
+    CHECK_UI_THREAD("OH_ArkUI_RegisterSystemFontStyleChangeEvent");
     if (node == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -257,6 +258,7 @@ int32_t OH_ArkUI_RegisterSystemFontStyleChangeEvent(
 
 void OH_ArkUI_UnregisterSystemFontStyleChangeEvent(ArkUI_NodeHandle node)
 {
+    CHECK_UI_THREAD("OH_ArkUI_UnregisterSystemFontStyleChangeEvent");
     if (node == nullptr) {
         return;
     }

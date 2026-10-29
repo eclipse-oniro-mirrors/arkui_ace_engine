@@ -378,6 +378,8 @@ TEST_P(UiThreadTableLogTest, LogModeProducesDiagnostic)
 namespace {
 #define SCOPE_ENTRY(api) { #api, [] { CallWithDefaultArgs(api); } }
 const ScopeEntry SCOPE_ENTRIES[] = {
+    SCOPE_ENTRY(OH_ArkUI_RegisterSystemFontStyleChangeEvent),
+    SCOPE_ENTRY(OH_ArkUI_UnregisterSystemFontStyleChangeEvent),
     SCOPE_ENTRY(OH_ArkUI_TextContentBaseController_DeleteBackward),
     SCOPE_ENTRY(OH_ArkUI_TextContentBaseController_ScrollToVisible),
     SCOPE_ENTRY(OH_ArkUI_TextController_SetStyledString),
