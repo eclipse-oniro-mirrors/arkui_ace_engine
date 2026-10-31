@@ -710,7 +710,7 @@ HWTEST_F(TextTestNg, TLVUtilReadPixelMap001, TestSize.Level1)
     buffer.insert(buffer.end(), reinterpret_cast<uint8_t*>(&pixelMapLength),
         reinterpret_cast<uint8_t*>(&pixelMapLength) + sizeof(pixelMapLength));
     auto result = util.ReadPixelMap(buffer, cursor);
-    EXPECT_NE(result, nullptr);
+    EXPECT_EQ(result, nullptr);
 }
 
 /**

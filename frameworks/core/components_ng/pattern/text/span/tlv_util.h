@@ -213,7 +213,7 @@ public:
 
     static uint8_t ReadUint8(std::vector<uint8_t>& buff, int32_t& cursor)
     {
-        if (static_cast<size_t>(cursor + 1) > buff.size()) {
+        if (cursor < 0 || static_cast<size_t>(cursor + 1) > buff.size()) {
             return TLV_END;
         }
         return buff[cursor++];
@@ -235,7 +235,7 @@ public:
         uint8_t shift = 0;
         uint32_t item = 0;
         do {
-            if (static_cast<size_t>(cursor + 1) > buff.size()) {
+            if (cursor < 0 || static_cast<size_t>(cursor + 1) > buff.size()) {
                 return static_cast<int32_t>(TLV_END);
             }
             item = uint32_t(buff[cursor++]);

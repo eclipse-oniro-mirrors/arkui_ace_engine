@@ -336,7 +336,8 @@ RefPtr<Ace::PixelMap> TLVUtil::ReadPixelMap(std::vector<uint8_t>& buff, int32_t&
         return nullptr;
     }
     auto pixelMapLength = ReadInt32(buff, cursor);
-    if (pixelMapLength == 0) {
+    if (pixelMapLength <= 0 || cursor < 0 || static_cast<size_t>(cursor) >= buff.size() ||
+        static_cast<size_t>(pixelMapLength) > buff.size() - static_cast<size_t>(cursor)) {
         return nullptr;
     }
     std::vector<uint8_t> pixelMapSubVec(buff.begin() + cursor, buff.begin() + cursor + pixelMapLength);

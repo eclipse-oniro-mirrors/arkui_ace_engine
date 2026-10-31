@@ -1259,7 +1259,7 @@ void SpanString::DecodeTlvExt(std::vector<uint8_t>& buff, SpanString* spanString
     
     for (uint8_t tag = TLVUtil::ReadUint8(buff, cursor); tag != TLV_END; tag = TLVUtil::ReadUint8(buff, cursor)) {
         auto buffLength = TLVUtil::ReadInt32(buff, cursor);
-        if (buffLength == 0) {
+        if (buffLength <= 0) {
             continue;
         }
         auto lastCursor = cursor;
@@ -1269,6 +1269,10 @@ void SpanString::DecodeTlvExt(std::vector<uint8_t>& buff, SpanString* spanString
                 auto start = TLVUtil::ReadInt32(buff, cursor);
                 auto length = TLVUtil::ReadInt32(buff, cursor);
                 auto endOfUserDataArrBuff = lastCursor + buffLength;
+                if (endOfUserDataArrBuff < cursor ||
+                    static_cast<size_t>(endOfUserDataArrBuff) > buff.size()) {
+                    break;
+                }
                 std::vector<uint8_t> bufferSubVec(buff.begin() + cursor, buff.begin() + endOfUserDataArrBuff);
                 ContainerScope scope(instanceId);
                 auto container = AceEngine::Get().GetContainer(instanceId);
@@ -1318,7 +1322,7 @@ void SpanString::DecodeSpanItemListExt(std::vector<uint8_t>& buff, int32_t& curs
 {
     CHECK_NULL_VOID(spanStr);
     int32_t spanLength = TLVUtil::ReadInt32(buff, cursor);
-    for (auto i = 0; i < spanLength; i++) {
+    for (auto i = 0; i < spanLength && static_cast<size_t>(cursor) < buff.size(); i++) {
         auto spanItemType = TLVUtil::ReadInt32(buff, cursor);
         if (spanItemType == static_cast<int32_t>(SpanItemType::IMAGE)) {
             auto imageSpanItem = NG::ImageSpanItem::DecodeTlv(buff, cursor);

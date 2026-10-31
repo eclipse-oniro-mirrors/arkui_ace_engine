@@ -13,11 +13,16 @@
  * limitations under the License.
  */
 
+#include "test/mock/frameworks/base/thread/mock_task_executor.h"
+#include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
+#include <limits>
+
 #include "base/image/drawing_lattice.h"
 #include "base/image/image_resizable_slice.h"
+#include "core/common/ace_engine.h"
 #include "core/components_ng/pattern/text/span_node.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 
@@ -1210,6 +1215,75 @@ HWTEST_F(SpanStringTestThreeNg, Tlv005, TestSize.Level1)
     cursor = 0;
     readPixelMap = TLVUtil::ReadPixelMap(buffer, cursor);
     EXPECT_FALSE(writePixelMap == readPixelMap);
+}
+
+/**
+ * @tc.name: TlvReadPixelMapInvalidLength
+ * @tc.desc: A truncated pixel map with an oversized length must not read past the buffer.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvReadPixelMapInvalidLength, TestSize.Level1)
+{
+    std::vector<uint8_t> buffer;
+    TLVUtil::WriteUint8(buffer, TLV_PIXEL_MAP_TAG);
+    TLVUtil::WriteInt32(buffer, std::numeric_limits<int32_t>::max());
+    auto headerSize = buffer.size();
+    TLVUtil::WriteUint8(buffer, 0xAB);
+    int32_t cursor = 0;
+
+    EXPECT_EQ(TLVUtil::ReadPixelMap(buffer, cursor), nullptr);
+    EXPECT_EQ(cursor, static_cast<int32_t>(headerSize));
+}
+
+/**
+ * @tc.name: TlvReadNegativeCursor
+ * @tc.desc: TLV byte and integer reads reject a negative cursor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvReadNegativeCursor, TestSize.Level1)
+{
+    std::vector<uint8_t> buffer = { 0x01 };
+    int32_t cursor = -1;
+    EXPECT_EQ(TLVUtil::ReadUint8(buffer, cursor), TLV_END);
+    EXPECT_EQ(cursor, -1);
+    EXPECT_EQ(TLVUtil::ReadInt32(buffer, cursor), static_cast<int32_t>(TLV_END));
+    EXPECT_EQ(cursor, -1);
+}
+
+/**
+ * @tc.name: DecodeTlvExtOversizedLength
+ * @tc.desc: An extension length that wraps past INT32_MAX must not reach the unmarshalling callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, DecodeTlvExtOversizedLength, TestSize.Level1)
+{
+    constexpr int32_t instanceId = 987654;
+    auto container = AceType::MakeRefPtr<MockContainer>();
+    container->SetTaskExecutor(AceType::MakeRefPtr<MockTaskExecutor>());
+    AceEngine::Get().AddContainer(instanceId, container);
+
+    int32_t callbackCount = 0;
+    auto decode = [&](int32_t bufferLength) {
+        std::vector<uint8_t> buffer { TLV_END, TLV_CUSTOM_MARSHALL_BUFFER_START };
+        TLVUtil::WriteInt32(buffer, bufferLength);
+        TLVUtil::WriteInt32(buffer, 0);
+        TLVUtil::WriteInt32(buffer, 0);
+        TLVUtil::WriteUint8(buffer, 0xAB);
+        TLVUtil::WriteUint8(buffer, TLV_END);
+        std::function<RefPtr<ExtSpan>(const std::vector<uint8_t>&, int32_t, int32_t)> callback =
+            [&](const std::vector<uint8_t>& data, int32_t, int32_t) -> RefPtr<ExtSpan> {
+            ++callbackCount;
+            EXPECT_EQ(data, (std::vector<uint8_t> { 0xAB }));
+            return nullptr;
+        };
+        SpanString::DecodeTlv(buffer, std::move(callback), instanceId);
+    };
+
+    decode(3);
+    EXPECT_EQ(callbackCount, 1);
+    decode(std::numeric_limits<int32_t>::max());
+    EXPECT_EQ(callbackCount, 1);
+    AceEngine::Get().RemoveContainer(instanceId);
 }
 
 /**
