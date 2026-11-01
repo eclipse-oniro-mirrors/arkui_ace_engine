@@ -68,6 +68,7 @@
 #include "core/components_ng/syntax/repeat_virtual_scroll_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
 #include "core/components_ng/syntax/arkoala_lazy_node.h"
+#include "core/components_ng/manager/material/material_processor.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -346,6 +347,16 @@ void SwiperPattern::OnIndexChange(bool isInLayout)
         FireUnselectedEvent(oldIndex, targetIndex);
         // lazyBuild feature.
         SetLazyLoadFeature(true);
+    } else if (!hasReportedInitialTabs_) {
+        hasReportedInitialTabs_ = true;
+        auto host = GetHost();
+        CHECK_NULL_VOID(host);
+        if (auto ctx = host->GetContext()) {
+            auto currentFrameNode = GetCurrentFrameNode(targetIndex);
+            if (currentFrameNode) {
+                ctx->ReportPageContextStats(currentFrameNode->GetId(), PageLogContainerType::TabContainer, targetIndex);
+            }
+        }
     }
     // interrupt FAST_ANIMATION and end in JUMP_NEAR_VALUE Page
     if (oldIndex == targetIndex && fastAnimationRunning_) {
@@ -1377,11 +1388,14 @@ bool SwiperPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty,
     HandleTabsAncestor();
     if (hasTabsAncestor_) {
         auto host = GetHost();
-        auto item = TotalCount() > 0 ? GetCurrentFrameNode(props->GetIndexValue(0)) : nullptr;
+        const auto itemIndex = props->GetIndexValue(0);
+        auto item = TotalCount() > 0 ? GetCurrentFrameNode(itemIndex) : nullptr;
         const auto itemId = item ? item->GetId() : -1;
+        // Compare one layout snapshot: oldIndex_ may already advance when an animation finishes.
         const bool replaced = !isInit && lastTabContentId_ != -1 && itemId != -1 &&
-            lastTabContentId_ != itemId && props->GetIndexValue(0) == changeEndOldIndex;
+            lastTabContentId_ != itemId && itemIndex == lastTabContentIndex_;
         lastTabContentId_ = itemId;
+        lastTabContentIndex_ = itemIndex;
         if (replaced) {
             auto pipeline = GetContext();
             auto manager = pipeline ? pipeline->GetContentChangeManager() : nullptr;
@@ -1840,10 +1854,17 @@ void SwiperPattern::FireChangeEvent(int32_t preIndex, int32_t currentIndex, bool
         swiperController_->FireOnChangeEvent(currentIndex);
     }
 
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
     if (jumpIndex_) {
-        auto host = GetHost();
-        CHECK_NULL_VOID(host);
         host->OnAccessibilityEvent(AccessibilityEventType::SCROLL_END);
+    }
+    if (auto ctx = host->GetContext()) {
+        auto currentFrameNode = GetCurrentFrameNode(currentIndex);
+        if (currentFrameNode) {
+            ctx->ReportPageContextStats(
+                currentFrameNode->GetId(), PageLogContainerType::TabContainer, currentIndex);
+        }
     }
 }
 
@@ -8078,6 +8099,11 @@ void SwiperPattern::FromJson(const std::unique_ptr<JsonValue>& json)
         MarkDirtyNodeSelf();
     }
     Pattern::FromJson(json);
+}
+
+CommandResult SwiperPattern::OnInjectionEventWithResult(const std::string& command)
+{
+    return ConvertLegacyInjectionEventResult(command, { "change" }, CommandErrorType::EXECUTE_FAIL);
 }
 
 int32_t SwiperPattern::OnInjectionEvent(const std::string& command)

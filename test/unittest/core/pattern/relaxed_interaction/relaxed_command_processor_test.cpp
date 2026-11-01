@@ -14,6 +14,7 @@
  */
 
 #include "gtest/gtest.h"
+#include "mock_pipeline_destruction.h"
 
 #include <functional>
 #include <map>
@@ -144,6 +145,7 @@ public:
 
     void TearDown() override
     {
+        SetDestroyedContextForTest(nullptr);
         executor_->Drain();
         g_completions.clear();
         MockContainer::TearDown();
@@ -185,7 +187,10 @@ HWTEST_F(RelaxedCommandProcessorTest, Completion_RestoresTypedCallbackAndMapsRes
 HWTEST_F(RelaxedCommandProcessorTest, Rejection_DoesNotRetainCallback, TestSize.Level1)
 {
     for (const auto* command : {
-             "{}", "invalid", R"({"schemaVersion":2,"cmd":{"type":"backpress"}})",
+             "{}", "invalid", "[]", R"({"schemaVersion":1,"cmd":[]})",
+             R"({"schemaVersion":"1","cmd":{"type":"backpress"}})",
+             R"({"schemaVersion":1,"cmd":{"type":"backpress"},"fallback_cmd":{}})",
+             R"({"schemaVersion":2,"cmd":{"type":"backpress"}})",
              R"({"schemaVersion":1,"cmd":{"type":"unknown"}})",
              R"({"schemaVersion":1,"cmd":{"type":"key","action_info":{"keyCode":2049}}})",
              R"({"schemaVersion":1,"cmd":{"type":"key","action_info":{"code":999}}})",
@@ -207,7 +212,9 @@ HWTEST_F(RelaxedCommandProcessorTest, Rejection_DoesNotRetainCallback, TestSize.
 
 HWTEST_F(RelaxedCommandProcessorTest, NullCallback_IsAccepted, TestSize.Level1)
 {
-    ASSERT_EQ(Submit(COMMAND, nullptr), ARKUI_ERROR_CODE_NO_ERROR);
+    auto command = COMMAND;
+    command.push_back('\0');
+    ASSERT_EQ(Submit(command, nullptr), ARKUI_ERROR_CODE_NO_ERROR);
     executor_->Drain();
     ASSERT_EQ(g_completions[31].size(), 1u);
     g_completions[31].back()(ExecutionState::SUCCESS);
@@ -217,6 +224,8 @@ HWTEST_F(RelaxedCommandProcessorTest, InvalidContextAndTaskExecutor_AreRejected,
 {
     EXPECT_EQ(InjectRelaxedCommandImpl(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
     ArkUIInjectRelaxedCommandParams params = {};
+    EXPECT_EQ(InjectRelaxedCommandImpl(&params), ARKUI_ERROR_CODE_PARAM_INVALID);
+    params.json = COMMAND.data();
     EXPECT_EQ(InjectRelaxedCommandImpl(&params), ARKUI_ERROR_CODE_PARAM_INVALID);
     MockContainer::Current()->SetTaskExecutor(nullptr);
     EXPECT_EQ(Submit(COMMAND, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
@@ -287,6 +296,38 @@ HWTEST_F(RelaxedCommandProcessorTest, UnregisteredOrReplacedInstance_CompletesWi
     EXPECT_EQ(second.count, 1);
     EXPECT_EQ(second.result, OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_TARGET_NOT_FOUND);
     EXPECT_TRUE(g_command.empty());
+}
+
+HWTEST_F(RelaxedCommandProcessorTest, ExpiredOwner_CompletesWithTargetNotFound, TestSize.Level1)
+{
+    CompletionState state;
+    ASSERT_EQ(Submit(COMMAND, &state), ARKUI_ERROR_CODE_NO_ERROR);
+    MockContainer::TearDown();
+    executor_->Drain();
+    EXPECT_EQ(state.count, 1);
+    EXPECT_EQ(state.result, OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_TARGET_NOT_FOUND);
+    EXPECT_TRUE(g_command.empty());
+}
+
+HWTEST_F(RelaxedCommandProcessorTest, MissingOrDestroyedPipeline_CompletesWithTargetNotFound, TestSize.Level1)
+{
+    for (bool destroyed : { false, true }) {
+        auto pipeline = MockPipelineContext::GetCurrent();
+        auto owner = AceType::MakeRefPtr<MockContainer>(destroyed ? pipeline : nullptr);
+        owner->SetTaskExecutor(executor_);
+        MockContainer::SetGetContainerCallback([owner](int32_t) -> RefPtr<Container> { return owner; });
+        CompletionState state;
+        ASSERT_EQ(Submit(COMMAND, &state), ARKUI_ERROR_CODE_NO_ERROR);
+        if (destroyed) {
+            SetDestroyedContextForTest(pipeline.GetRawPtr());
+        }
+        executor_->Drain();
+        EXPECT_EQ(state.count, 1);
+        EXPECT_EQ(state.result, OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_TARGET_NOT_FOUND);
+        EXPECT_TRUE(g_command.empty());
+        SetDestroyedContextForTest(nullptr);
+        MockContainer::SetGetContainerCallback(nullptr);
+    }
 }
 
 HWTEST_F(RelaxedCommandProcessorTest, ConcurrentInstances_DoNotShareCallbacksOrBusyGate, TestSize.Level1)

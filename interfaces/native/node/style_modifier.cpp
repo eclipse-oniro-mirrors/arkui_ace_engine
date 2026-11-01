@@ -19951,8 +19951,20 @@ int32_t SetWaterFlowScrollToIndex(ArkUI_NodeHandle node, const ArkUI_AttributeIt
         extraOffset = item->value[NUM_3].f32;
     }
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getWaterFlowModifier()->setScrollToIndex(
-        node->uiNodeHandle, values[NUM_0], values[NUM_1], values[NUM_2], extraOffset);
+    auto* modifier = fullImpl->getNodeModifiers()->getWaterFlowModifier();
+    ArkUIScrollToIndexOptions options { values[NUM_1], values[NUM_2], extraOffset, 0 };
+    const bool fastScroll = item->size > NUM_4 && InRegion(NUM_1, NUM_2, item->value[NUM_4].i32) &&
+        values[NUM_1] != DEFAULT_FALSE && modifier->getWaterFlowLayoutMode &&
+        modifier->getWaterFlowLayoutMode(node->uiNodeHandle) == ARKUI_WATER_FLOW_LAYOUT_MODE_SLIDING_WINDOW;
+    if (fastScroll) {
+        // Only the fast path converts the offset; the original path keeps its raw value.
+        options.fastScrollMode = item->value[NUM_4].i32;
+        const int32_t unit = GetDefaultUnit(node, UNIT_VP);
+        if (unit != UNIT_PX) {
+            options.extraOffset = fullImpl->getBasicAPI()->convertLengthMetricsUnit(extraOffset, unit, UNIT_PX);
+        }
+    }
+    modifier->setScrollToIndex(node->uiNodeHandle, values[NUM_0], &options);
     return ERROR_CODE_NO_ERROR;
 }
 
@@ -20933,6 +20945,22 @@ bool IsNodeAttributeSupported(int32_t nodeType, int32_t attribute, int32_t attri
         case NODE_SCROLL_BAR_DISPLAY_MODE:
         case NODE_SCROLL_BAR_COLOR:
         case NODE_SCROLL_BAR_WIDTH:
+        case NODE_SCROLL_OFFSET:
+        case NODE_SCROLL_EDGE:
+        case NODE_SCROLL_FADING_EDGE:
+        case NODE_SCROLL_SIZE:
+        case NODE_SCROLL_CONTENT_START_OFFSET:
+        case NODE_SCROLL_CONTENT_END_OFFSET:
+        case NODE_SCROLL_FLING_SPEED_LIMIT:
+        case NODE_SCROLL_CLIP_CONTENT:
+        case NODE_SCROLL_BACK_TO_TOP:
+        case NODE_SCROLL_BAR_MARGIN:
+        case NODE_SCROLL_ENABLE_BOUNCES_ZOOM:
+        case NODE_SCROLL_ENABLE_SCROLL_WITH_MOUSE:
+        case NODE_SCROLL_AUTO_ADJUST_MARGIN:
+        case NODE_SCROLL_BAR_HEIGHT:
+        case NODE_SCROLL_STATE:
+        case NODE_SCROLL_ENABLE_SCROLL_WITH_KEYBOARD:
         case NODE_TEXT_ALIGN:
         case NODE_TEXT_CASE:
         case NODE_TEXT_COPY_OPTION:

@@ -15,6 +15,7 @@
 
 #include "gtest/gtest.h"
 
+#include <functional>
 #include <vector>
 
 #include "mock_pipeline_destruction.h"
@@ -25,23 +26,51 @@
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
+namespace {
+PipelineBase* g_destroyedContext = nullptr;
+}
+
+void SetDestroyedContextForTest(PipelineBase* context)
+{
+    g_destroyedContext = context;
+}
+
+extern "C" bool RealPipelineIsDestroyed(PipelineBase* context)
+    asm("__real__ZN4OHOS3Ace12PipelineBase11IsDestroyedEv");
+extern "C" bool WrapPipelineIsDestroyed(PipelineBase* context)
+    asm("__wrap__ZN4OHOS3Ace12PipelineBase11IsDestroyedEv");
+
+extern "C" bool WrapPipelineIsDestroyed(PipelineBase* context)
+{
+    return context == g_destroyedContext || RealPipelineIsDestroyed(context);
+}
+
+class KeyPipelineContext : public MockPipelineContext {
+public:
+    bool OnNonPointerEvent(const NonPointerEvent& event) override
+    {
+        return onEvent ? onEvent(event) : false;
+    }
+
+    std::function<bool(const NonPointerEvent&)> onEvent;
+};
+
 class KeyExecutorTest : public testing::Test {
 protected:
     void SetUp() override
     {
-        context_ = AceType::MakeRefPtr<MockPipelineContext>();
-        EXPECT_CALL(*context_, OnNonPointerEvent(testing::_)).Times(testing::AnyNumber())
-            .WillRepeatedly([this](const NonPointerEvent& event) {
-                if (event.eventType != UIInputEventType::KEY) {
-                    return false;
-                }
-                const auto& key = static_cast<const KeyEvent&>(event);
-                events_.push_back(key);
-                if (destroyOnDown_ && key.action == KeyAction::DOWN) {
-                    SetDestroyedContextForTest(context_.GetRawPtr());
-                }
-                return key.action == KeyAction::DOWN ? downHandled_ : upHandled_;
-            });
+        context_ = AceType::MakeRefPtr<KeyPipelineContext>();
+        context_->onEvent = [this](const NonPointerEvent& event) {
+            if (event.eventType != UIInputEventType::KEY) {
+                return false;
+            }
+            const auto& key = static_cast<const KeyEvent&>(event);
+            events_.push_back(key);
+            if (destroyOnDown_ && key.action == KeyAction::DOWN) {
+                SetDestroyedContextForTest(context_.GetRawPtr());
+            }
+            return key.action == KeyAction::DOWN ? downHandled_ : upHandled_;
+        };
     }
 
     void TearDown() override
@@ -49,7 +78,7 @@ protected:
         SetDestroyedContextForTest(nullptr);
     }
 
-    RefPtr<MockPipelineContext> context_;
+    RefPtr<KeyPipelineContext> context_;
     std::vector<KeyEvent> events_;
     bool downHandled_ = true;
     bool upHandled_ = true;

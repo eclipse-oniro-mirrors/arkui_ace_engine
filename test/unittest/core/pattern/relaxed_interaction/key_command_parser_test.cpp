@@ -20,6 +20,7 @@
 #include "base/json/json_util.h"
 #include "core/components_ng/relaxed_interaction/base_executor.h"
 #include "core/components_ng/relaxed_interaction/parsers/key_command_parser.h"
+#include "core/event/key_event.h"
 
 using namespace testing::ext;
 
@@ -113,11 +114,23 @@ HWTEST_F(KeyCommandParserParseTest, Parse_InvalidKeyCode_ReturnsEmpty, TestSize.
 HWTEST_F(KeyCommandParserParseTest, Parse_NonIntegralOrOutOfRangeKeyCode_ReturnsEmpty, TestSize.Level1)
 {
     KeyCommandParser parser { WeakPtr<PipelineContext>() };
-    for (const auto* value : { "2049.5", "2147483648", "-2147483649", "1e309" }) {
+    for (const auto* value : { "2049.5", "2147483648", "-2147483649", "-1", "1e309" }) {
         auto json = JsonUtil::ParseJsonString(
             std::string(R"({"type":"key","action_info":{"code":)") + value + "}}");
         ASSERT_NE(json, nullptr);
         EXPECT_TRUE(parser.Parse(json).empty()) << value;
     }
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_RejectsNonObjectAndAcceptsWristTurn, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto array = JsonUtil::ParseJsonString("[]");
+    EXPECT_TRUE(parser.Parse(array).empty());
+    const auto code = static_cast<int32_t>(KeyCode::KEY_WRIST_TURN);
+    auto command = JsonUtil::ParseJsonString(
+        std::string(R"({"type":"key","action_info":{"code":)") + std::to_string(code) + "}}");
+    EXPECT_TRUE(KeyCommandParser::Validate(command));
+    EXPECT_EQ(parser.Parse(command).size(), 1u);
 }
 } // namespace OHOS::Ace::NG

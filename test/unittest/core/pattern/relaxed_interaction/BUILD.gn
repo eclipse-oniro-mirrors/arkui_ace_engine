@@ -68,6 +68,7 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "fallback_command_parser_test.cpp",
     "fallback_executor_test.cpp",
     "frame_node_finder_test.cpp",
+    "injection_lifecycle_test.cpp",
     "json_utils_test.cpp",
     "key_command_parser_test.cpp",
     "key_executor_test.cpp",

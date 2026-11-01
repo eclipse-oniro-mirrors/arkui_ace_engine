@@ -20,6 +20,8 @@
 #include "core/components_ng/relaxed_interaction/base_command_parser.h"
 #include "core/components_ng/relaxed_interaction/base_executor.h"
 #include "core/components_ng/relaxed_interaction/executor_generator.h"
+#include "core/components_ng/relaxed_interaction/executors/scroll_simulating_executor.h"
+#include "core/components_ng/relaxed_interaction/parsers/scroll_command_parser.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -199,20 +201,53 @@ HWTEST_F(ExecutorGeneratorParseCommandTest, ValidateCommand_MatchesExecutionPara
              VALID_SCROLL_JSON, VALID_KEY_JSON }) {
         auto json = JsonUtil::ParseJsonString(command);
         EXPECT_TRUE(ExecutorGenerator::ValidateCommand(json)) << command;
-        EXPECT_FALSE(generator.ParseCommand(json).empty()) << command;
+        EXPECT_FALSE(generator.ParseInjectionCommand(json).empty()) << command;
     }
     for (const auto* command : {
+             "[]", "{}", R"({"cmd":[]})",
              R"({"cmd":{"type":"click","action_info":{"coordinates":{"x1":1}}}})",
              R"({"cmd":{"type":"scroll","action_info":{"distance":-1,"coordinates":{"x1":1,"y1":2}}}})",
              R"({"cmd":{"type":"key","action_info":{"code":999}}})" }) {
         auto json = JsonUtil::ParseJsonString(command);
         EXPECT_FALSE(ExecutorGenerator::ValidateCommand(json)) << command;
-        EXPECT_TRUE(generator.ParseCommand(json).empty()) << command;
+        EXPECT_TRUE(generator.ParseInjectionCommand(json).empty()) << command;
     }
     auto missingMode = JsonUtil::ParseJsonString(
         R"({"cmd":{"type":"content_switch","action_info":{"coordinates":{"pos":{"x":1,"y":2}}}}})");
     EXPECT_FALSE(ExecutorGenerator::ValidateCommand(missingMode));
     EXPECT_FALSE(generator.ParseCommand(missingMode).empty());
+    std::unique_ptr<JsonValue> missing;
+    EXPECT_FALSE(ExecutorGenerator::ValidateCommand(missing));
+    EXPECT_TRUE(generator.ParseInjectionCommand(missing).empty());
+}
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_CompletesEndPointForEveryDirection, TestSize.Level1)
+{
+    struct DirectionCase {
+        const char* direction;
+        float x2;
+        float y2;
+    };
+    ScrollCommandParser parser(mockPipelineContext_);
+    for (const auto& item : { DirectionCase { "left", 130.0f, 20.0f },
+             DirectionCase { "right", -110.0f, 20.0f }, DirectionCase { "up", 10.0f, 140.0f },
+             DirectionCase { "backward", 10.0f, 140.0f }, DirectionCase { "down", 10.0f, -100.0f },
+             DirectionCase { "forward", 10.0f, -100.0f } }) {
+        auto json = JsonUtil::ParseJsonString(std::string(R"({"mode":"simulating","action_info":{)"
+            R"("coordinates":{"x1":10,"y1":20},"distance":120,"direction":")") + item.direction + "\"}}");
+        auto executors = parser.ParseInjectionCommand(json);
+        ASSERT_EQ(executors.size(), 1u);
+        auto executor = static_cast<ScrollSimulatingExecutor*>(executors[0].get());
+        EXPECT_TRUE(executor->cmd_.isY2Set);
+        EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.coordinates.x2, item.x2);
+        EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.coordinates.y2, item.y2);
+    }
+    std::unique_ptr<JsonValue> missing;
+    EXPECT_TRUE(parser.ParseInjectionCommand(missing).empty());
+    for (const auto* invalid : { "[]", "{}" }) {
+        auto json = JsonUtil::ParseJsonString(invalid);
+        EXPECT_TRUE(parser.ParseInjectionCommand(json).empty());
+    }
 }
 
 // ============ Constructor Tests ============
@@ -309,12 +344,13 @@ HWTEST_F(ExecutorGeneratorParseRegularCmdTest, ParseRegularCmd_TapType, TestSize
     EXPECT_EQ(result[0]->GetType(), "smart_gesture");
 }
 
-HWTEST_F(ExecutorGeneratorParseRegularCmdTest, ParseRegularCmd_KeyType, TestSize.Level1)
+HWTEST_F(ExecutorGeneratorParseRegularCmdTest, ParseInjectionCommand_KeyDoesNotChangeLegacyParser, TestSize.Level1)
 {
     ExecutorGenerator generator(mockPipelineContext_);
     auto json = JsonUtil::ParseJsonString(VALID_KEY_JSON);
-    auto result = generator.ParseCommand(json);
-    EXPECT_EQ(result.size(), EXPECTED_SINGLE_EXECUTOR_COUNT);
+    EXPECT_TRUE(generator.ParseCommand(json).empty());
+    auto result = generator.ParseInjectionCommand(json);
+    ASSERT_EQ(result.size(), EXPECTED_SINGLE_EXECUTOR_COUNT);
     EXPECT_EQ(result[0]->GetType(), KEY);
 }
 
@@ -495,7 +531,7 @@ HWTEST_F(ExecutorGeneratorParseRegularCmdTest, ParseRegularCmd_TypeNotString_Ret
 HWTEST_F(ExecutorGeneratorConstructorTest, Constructor_RegisterDefaultParsers_AllRegistered, TestSize.Level1)
 {
     ExecutorGenerator generator(mockPipelineContext_);
-    EXPECT_EQ(generator.parserRegistry_.size(), 8u);
+    EXPECT_EQ(generator.parserRegistry_.size(), 7u);
     EXPECT_NE(generator.parserRegistry_.find(BACKPRESS), generator.parserRegistry_.end());
     EXPECT_NE(generator.parserRegistry_.find(FALLBACK), generator.parserRegistry_.end());
     EXPECT_NE(generator.parserRegistry_.find(CLICK), generator.parserRegistry_.end());
@@ -503,7 +539,6 @@ HWTEST_F(ExecutorGeneratorConstructorTest, Constructor_RegisterDefaultParsers_Al
     EXPECT_NE(generator.parserRegistry_.find(SCROLL), generator.parserRegistry_.end());
     EXPECT_NE(generator.parserRegistry_.find(TAP), generator.parserRegistry_.end());
     EXPECT_NE(generator.parserRegistry_.find(SLIDE), generator.parserRegistry_.end());
-    EXPECT_NE(generator.parserRegistry_.find(KEY), generator.parserRegistry_.end());
 }
 
 HWTEST_F(ExecutorGeneratorConstructorTest, Destructor_Cleanup_Success, TestSize.Level1)

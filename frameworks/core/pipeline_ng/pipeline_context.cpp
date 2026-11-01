@@ -16,12 +16,14 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/base/ui_tree_collector.h"
+#include "core/components_ng/base/inspector_occlusion_collector.h"
 #include "core/accessibility/accessibility_manager.h"
 #include "core/accessibility/accessibility_manager_ng.h"
 
 #include <cmath>
 #include <cstdlib>
 #include <unistd.h>
+#include <unordered_set>
 #include "base/resource/data_provider_manager.h"
 #include "core/components_ng/base/inspector_tree_request_context.h"
 #include "base/json/json_util_internal.h"
@@ -40,6 +42,7 @@
 #include "core/components_ng/manager/frame_rate/frame_rate_manager.h"
 #include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/components_ng/manager/full_screen/full_screen_manager.h"
+#include "core/components_ng/manager/material/material_processor.h"
 #include "core/components_ng/manager/memory/memory_manager.h"
 #include "core/components_ng/manager/post_event/post_event_manager.h"
 #include "core/components_ng/manager/privacy_sensitive/privacy_sensitive_manager.h"
@@ -48,6 +51,7 @@
 #include "core/components_ng/manager/shared_overlay/shared_overlay_manager.h"
 #include "core/components_ng/manager/toolbar/toolbar_manager.h"
 #include "core/event/key_event.h"
+#include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 
 #ifdef ENABLE_ROSEN_BACKEND
 #include "render_service_client/core/transaction/rs_transaction.h"
@@ -105,7 +109,6 @@
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
-#include "core/components_ng/manager/material/material_processor.h"
 #ifdef SMART_GESTURE_SUPPORTED
 #include "core/components_ng/manager/smart_gesture/smart_gesture_manager.h"
 #endif
@@ -114,7 +117,10 @@
 #include "core/components_ng/pattern/container_modal/container_modal_view_factory.h"
 #include "core/components_ng/pattern/container_modal/enhance/container_modal_pattern_enhance.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
+#include "core/components_ng/pattern/navigation/navdestination_node_base.h"
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
+#include "core/components_ng/pattern/navigation/navigation_title_util.h"
+#include "core/components_ng/pattern/navigation/title_bar_node.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/components_ng/pattern/root/root_pattern.h"
 #include "core/components_ng/pattern/select_overlay/magnifier_controller.h"
@@ -189,6 +195,16 @@ constexpr char PID_FLAG[] = "pidflag";
 namespace OHOS::Ace::NG {
 namespace {
 constexpr Dimension CARET_AVOID_OFFSET = 24.0_vp;
+
+bool InterruptRelaxedInteractionByMouse(const MouseEvent& event, const RefPtr<EventManager>& eventManager)
+{
+    if (!event.isInjected && (event.action == MouseAction::PRESS || event.action == MouseAction::PULL_DOWN) &&
+        eventManager) {
+        eventManager->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        return true;
+    }
+    return false;
+}
 
 void ShouldAddToHistory(std::vector<TouchEvent>& history, const TouchEvent& event, const TouchEvent& movePoint)
 {
@@ -347,16 +363,51 @@ void AddJsonChild(
 constexpr uint32_t AI_CALL_NODE_INVALID = 3;
 constexpr uint32_t AI_CALL_NODE_AMBIGUOUS = 5;
 
-std::vector<RefPtr<NG::FrameNode>> CollectCandidateNavDestinationNodes(const std::list<RefPtr<NG::FrameNode>>& navNodes)
+bool IsNavDestinationCandidate(const RefPtr<NG::FrameNode>& node)
 {
-    std::vector<RefPtr<NG::FrameNode>> result;
-    for (const auto& node : navNodes) {
-        CHECK_NULL_CONTINUE(node);
-        if (node->GetTag() == V2::NAVDESTINATION_VIEW_ETS_TAG) {
-            result.emplace_back(node);
+    return node && node->GetTag() == V2::NAVDESTINATION_VIEW_ETS_TAG;
+}
+
+void CollectVisibleNavDestinations(const RefPtr<NG::UINode>& node, std::vector<RefPtr<NG::FrameNode>>& result)
+{
+    CHECK_NULL_VOID(node);
+    auto frameNode = AceType::DynamicCast<NG::FrameNode>(node);
+    if (frameNode) {
+        if (!frameNode->IsVisibleAndActive()) {
+            return;
+        }
+        if (IsNavDestinationCandidate(frameNode)) {
+            result.emplace_back(frameNode);
         }
     }
-    return result;
+    for (const auto& child : node->GetChildren()) {
+        CHECK_NULL_CONTINUE(child);
+        CollectVisibleNavDestinations(child, result);
+    }
+}
+
+std::unique_ptr<JsonValue> BuildCandidateNodeData(const RefPtr<NG::FrameNode>& node)
+{
+    auto nodeJson = JsonUtil::Create(true);
+    CHECK_NULL_RETURN(nodeJson, nullptr);
+    nodeJson->Put("nodeId", node->GetId());
+    auto rect = node->GetTransformRectRelativeToWindow();
+    auto rectJson = JsonUtil::Create(true);
+    CHECK_NULL_RETURN(rectJson, nullptr);
+    rectJson->Put("left", static_cast<double>(rect.Left()));
+    rectJson->Put("top", static_cast<double>(rect.Top()));
+    rectJson->Put("width", static_cast<double>(rect.Width()));
+    rectJson->Put("height", static_cast<double>(rect.Height()));
+    nodeJson->PutRef("rect", std::move(rectJson));
+    std::string title;
+    auto navDestination = AceType::DynamicCast<NG::NavDestinationNodeBase>(node);
+    if (navDestination) {
+        auto titleBarNode = AceType::DynamicCast<NG::TitleBarNode>(navDestination->GetTitleBarNode());
+        title = NG::NavigationTitleUtil::GetTitleString(titleBarNode, navDestination->GetPrevTitleIsCustomValue(false));
+    }
+    nodeJson->Put("title", title.c_str());
+    nodeJson->Put("aiCallerBound", node->HasAICallerHelper());
+    return nodeJson;
 }
 
 std::string BuildExeAppAIFunctionAmbiguousData(
@@ -367,13 +418,19 @@ std::string BuildExeAppAIFunctionAmbiguousData(
     root->Put("funcName", funcName.c_str());
     auto candidateNodeIds = JsonUtil::CreateArray();
     CHECK_NULL_RETURN(candidateNodeIds, root->ToString());
+    auto candidateNodesJson = JsonUtil::CreateArray();
+    CHECK_NULL_RETURN(candidateNodesJson, root->ToString());
     for (const auto& node : candidateNodes) {
         CHECK_NULL_CONTINUE(node);
         auto nodeId = JsonUtil::ParseJsonString(std::to_string(node->GetId()));
         CHECK_NULL_CONTINUE(nodeId);
         candidateNodeIds->PutRef(std::move(nodeId));
+        auto nodeJson = BuildCandidateNodeData(node);
+        CHECK_NULL_CONTINUE(nodeJson);
+        candidateNodesJson->PutRef(std::move(nodeJson));
     }
     root->PutRef("candidateNodeIds", std::move(candidateNodeIds));
+    root->PutRef("candidateNodes", std::move(candidateNodesJson));
     return root->ToString();
 }
 
@@ -2667,6 +2724,9 @@ void PipelineContext::StartWindowSizeChangeAnimate(int32_t width, int32_t height
             safeAreaManager_->UpdateKeyboardOffset(0.0);
             FlushSafeArea(width, height, safeAvoidArea);
             SetRootRect(width, height, 0.0);
+            if (textFieldManager_) {
+                DynamicCast<TextFieldManagerNG>(textFieldManager_)->AvoidKeyBoardInNavigation();
+            }
             FlushUITasks();
             if (textFieldManager_) {
                 DynamicCast<TextFieldManagerNG>(textFieldManager_)->ScrollTextFieldToSafeArea();
@@ -3905,6 +3965,12 @@ void PipelineContext::OnAxisEvent(const AxisEvent& event)
 void PipelineContext::OnTouchEvent(const TouchEvent& point, const RefPtr<FrameNode>& node, bool isSubPipe)
 {
     CHECK_RUN_ON(UI);
+    if (!point.isInjected && !point.isGenerate && eventManager_) {
+        eventManager_->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        if (IsDestroyed()) {
+            return;
+        }
+    }
     ACE_BENCH_MARK_TRACE("OnTouchEvent_start type:%d", static_cast<int32_t>(point.type));
 
     TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW, "OnTouchEvent type:%{public}d, isGenerate:%{public}d",
@@ -5228,6 +5294,9 @@ void PipelineContext::UpdateLastMoveEvent(const MouseEvent& event)
 void PipelineContext::OnMouseEvent(const MouseEvent& event, const RefPtr<FrameNode>& node)
 {
     CHECK_RUN_ON(UI);
+    if (InterruptRelaxedInteractionByMouse(event, eventManager_) && IsDestroyed()) {
+        return;
+    }
     ACE_BENCH_MARK_TRACE("OnMouseEvent_start type:%d button:%d", static_cast<int32_t>(event.action),
         static_cast<int32_t>(event.button));
 
@@ -5550,6 +5619,12 @@ void PipelineContext::ReDispatch(KeyEvent& keyEvent)
 
 bool PipelineContext::OnNonPointerEvent(const NonPointerEvent& event)
 {
+    if (!event.isInjected && eventManager_) {
+        eventManager_->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        if (IsDestroyed()) {
+            return false;
+        }
+    }
     ContainerScope scope(instanceId_);
     return eventManager_->OnNonPointerEvent(event);
 }
@@ -5636,6 +5711,12 @@ MouseEvent ConvertAxisToMouse(const AxisEvent& event)
 
 void PipelineContext::OnAxisEvent(const AxisEvent& event, const RefPtr<FrameNode>& node)
 {
+    if (!event.isInjected && eventManager_) {
+        eventManager_->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        if (IsDestroyed()) {
+            return;
+        }
+    }
     ACE_BENCH_MARK_TRACE("OnAxisEvent_start type:%d", event.action);
     eventManager_->NotifyAxisEvent(event);
     if (!axisEventChecker_.IsAxisEventSequenceCorrect(event)) {
@@ -6128,6 +6209,9 @@ void PipelineContext::Destroy()
     CHECK_RUN_ON(UI);
     CloseUITreeRequests(*this);
     SetDestroyed();
+    if (eventManager_) {
+        eventManager_->ClearRelaxedInteraction(ExecutionState::TARGET_NOT_FOUND);
+    }
     if (contentChangeMgr_) {
         contentChangeMgr_->InvalidateCapiContentChangeSubscriptions();
     }
@@ -6685,10 +6769,47 @@ void PipelineContext::RegisterMaterialNode(const RefPtr<FrameNode>& node)
     materialProcessor_->Register(node);
 }
 
+void PipelineContext::RegisterPageContextNode(const RefPtr<FrameNode>& node)
+{
+    CHECK_NULL_VOID(materialProcessor_);
+    materialProcessor_->RegisterPageContextNode(node);
+}
+
 void PipelineContext::UnregisterMaterialNode(int32_t nodeId)
 {
     CHECK_NULL_VOID(materialProcessor_);
     materialProcessor_->Unregister(nodeId);
+}
+
+void PipelineContext::UnregisterPageContextNode(int32_t nodeId)
+{
+    CHECK_NULL_VOID(materialProcessor_);
+    materialProcessor_->UnregisterPageContextNode(nodeId);
+}
+
+void PipelineContext::ReportPageContextStats(int32_t targetContainerId, PageLogContainerType type, int32_t tabIndex)
+{
+    CHECK_NULL_VOID(materialProcessor_);
+    materialProcessor_->ReportPageContextStats(targetContainerId, type, tabIndex);
+}
+
+void PipelineContext::AddTaskOverlayNodeMaterialArea(const RefPtr<FrameNode>& targetNode, const std::string& source)
+{
+    CHECK_NULL_VOID(targetNode);
+    auto wk = WeakPtr<FrameNode>(targetNode);
+    AddAfterLayoutTask([wk, source]() {
+        auto node = wk.Upgrade();
+        CHECK_NULL_VOID(node);
+        auto pipeline = node->GetContext();
+        CHECK_NULL_VOID(pipeline);
+        pipeline->ReportOverlayNodeMaterialArea(node, source);
+    });
+}
+
+void PipelineContext::ReportOverlayNodeMaterialArea(const RefPtr<FrameNode>& host, const std::string& source)
+{
+    CHECK_NULL_VOID(materialProcessor_);
+    materialProcessor_->ReportOverlayNodeMaterialArea(host, source);
 }
 
 void PipelineContext::AddAfterRenderTask(std::function<void()>&& task)
@@ -7856,6 +7977,31 @@ UITreeRequestState& PipelineContext::GetUITreeRequestState()
     return *uiTreeRequestState_;
 }
 
+#ifndef CROSS_PLATFORM
+namespace {
+// Keeps an occluded node whose subtree still holds a retained node, so no descendant is lost.
+bool MarkOcclusionKeepIds(const RefPtr<FrameNode>& node, const InspectorOcclusionCollector::Decisions& decisions,
+    std::unordered_set<int32_t>& keepIds)
+{
+    if (!node) {
+        return false;
+    }
+    auto found = decisions.find(node->GetId());
+    bool keep = found == decisions.end() || found->second != OcclusionDecision::OCCLUDED;
+    for (const auto& weakChild : node->GetFrameChildren()) {
+        auto child = weakChild.Upgrade();
+        if (MarkOcclusionKeepIds(child, decisions, keepIds)) {
+            keep = true;
+        }
+    }
+    if (keep) {
+        keepIds.insert(node->GetId());
+    }
+    return keep;
+}
+} // namespace
+#endif
+
 void PipelineContext::CollectInspectorTreeInto(
     std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config)
 {
@@ -7863,6 +8009,17 @@ void PipelineContext::CollectInspectorTreeInto(
         return;
     }
     if (onlyNeedVisible) {
+#ifndef CROSS_PLATFORM
+        if (config.filterOccludedNodes && config.collectionState && !config.collectionState->occlusionEnabled) {
+            auto& state = *config.collectionState;
+            state.occlusionDecisions = InspectorOcclusionCollector::Collect(
+                rootNode_, static_cast<double>(config.occlusionOpacityThreshold), GetInstanceId());
+            if (!state.occlusionDecisions.empty()) {
+                MarkOcclusionKeepIds(rootNode_, state.occlusionDecisions, state.occlusionKeepIds);
+            }
+            state.occlusionEnabled = true;
+        }
+#endif
         DumpVisibleInspectorTree(root, config);
     } else {
 #ifndef CROSS_PLATFORM
@@ -8554,10 +8711,9 @@ bool PipelineContext::CheckSourceTypeChange(SourceType currentSourceType)
 std::pair<uint32_t, std::string> PipelineContext::ExeAppAIFunctionCallback(const std::string& funcName,
     const std::string& params, const sptr<IRemoteObject>& remoteObj, int32_t nodeId)
 {
-    std::list<RefPtr<NG::FrameNode>> navNodes;
     CHECK_NULL_RETURN(rootNode_, std::make_pair(AI_CALL_NODE_INVALID, ""));
-    rootNode_->FindTopNavDestination(navNodes);
-    auto candidateNodes = CollectCandidateNavDestinationNodes(navNodes);
+    std::vector<RefPtr<NG::FrameNode>> candidateNodes;
+    CollectVisibleNavDestinations(rootNode_, candidateNodes);
     CHECK_NULL_RETURN(!candidateNodes.empty(), std::make_pair(AI_CALL_NODE_INVALID, ""));
     if (nodeId != -1) {
         for (const auto& node : candidateNodes) {
@@ -8576,19 +8732,31 @@ std::pair<uint32_t, std::string> PipelineContext::ExeAppAIFunctionCallback(const
 
 void PipelineContext::OnDumpBindAICaller(const std::vector<std::string>& params) const
 {
-    std::list<RefPtr<NG::FrameNode>> navNodes;
+    if (params.size() < PARAM_NUM) {
+        return;
+    }
     CHECK_NULL_VOID(rootNode_);
-    rootNode_->FindTopNavDestination(navNodes);
-    CHECK_NULL_VOID(!navNodes.empty());
-    auto topNavNode = navNodes.back();
-    CHECK_NULL_VOID(topNavNode);
-    if (params.size() > 1) {
-        if (params[1] == "-bind") {
-            auto myAICaller = std::make_shared<TestAICaller>();
-            topNavNode->SetAICallerHelper(myAICaller);
-        } else if (params[1] == "-unbind") {
-            topNavNode->SetAICallerHelper(nullptr);
+    std::vector<RefPtr<NG::FrameNode>> candidateNodes;
+    CollectVisibleNavDestinations(rootNode_, candidateNodes);
+    CHECK_NULL_VOID(!candidateNodes.empty());
+    auto targetNode = candidateNodes.back();
+    if (params.size() > PARAM_NUM) {
+        auto nodeId = StringUtils::StringToInt(params[PARAM_NUM], -1);
+        targetNode = nullptr;
+        for (const auto& node : candidateNodes) {
+            CHECK_NULL_CONTINUE(node);
+            if (node->GetId() == nodeId) {
+                targetNode = node;
+                break;
+            }
         }
+    }
+    CHECK_NULL_VOID(targetNode);
+    if (params[1] == "-bind") {
+        auto myAICaller = std::make_shared<TestAICaller>();
+        targetNode->SetAICallerHelper(myAICaller);
+    } else if (params[1] == "-unbind") {
+        targetNode->SetAICallerHelper(nullptr);
     }
 }
 
@@ -8685,7 +8853,7 @@ void PipelineContext::GetStateMgmtInfo(const std::string& componentName, const s
     std::vector<int32_t> matchNodeIds;
     rootNode_->GetNodeListByComponentName(0, matchNodeIds, componentName, onlyVisible);
     if (matchNodeIds.empty()) {
-        LOGE("GetStateMgmtInfo can't find componentName: %s", componentName.c_str());
+        LOGD("GetStateMgmtInfo can't find componentName: %s", componentName.c_str());
         return;
     }
     auto frontend = weakFrontend_.Upgrade();
@@ -8857,6 +9025,17 @@ const RefPtr<ForceSplitManager>& PipelineContext::GetForceSplitManager() const
     return forceSplitMgr_;
 }
 
+void PipelineContext::SetTransPageEnabled(bool enabled)
+{
+    CHECK_NULL_VOID(forceSplitMgr_);
+    forceSplitMgr_->SetTransPageEnabled(enabled);
+}
+
+bool PipelineContext::IsTransPageEnabled() const
+{
+    return forceSplitMgr_ ? forceSplitMgr_->IsTransPageEnabled() : true;
+}
+
 const RefPtr<RecoverableManager>& PipelineContext::GetRecoverableManager() const
 {
     return recoverableMgr_;
@@ -8905,6 +9084,17 @@ void PipelineContext::ProcessCommand(const std::string& command)
 #ifdef RELAXED_INTERACTION_SUPPORT
     CHECK_NULL_VOID(eventManager_);
     eventManager_->ProcessCommand(command, [this]() { RequestFrame(); });
+#endif
+}
+
+ProcessResult PipelineContext::ProcessCommand(const std::string& command,
+    const std::function<void(ExecutionState)>& completion)
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    CHECK_NULL_RETURN(eventManager_, ProcessResult::NO_VALID_CMD);
+    return eventManager_->ProcessCommand(command, [this]() { RequestFrame(); }, completion);
+#else
+    return ProcessResult::NO_VALID_CMD;
 #endif
 }
 

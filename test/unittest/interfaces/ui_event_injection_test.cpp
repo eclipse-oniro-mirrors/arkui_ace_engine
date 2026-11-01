@@ -820,6 +820,25 @@ HWTEST_F(UIEventInjectionTest, InjectRelaxedInitFailureChain001, TestSize.Level1
     g_returnNullImpl = false;
     g_implInitialized = true;
 
+    g_returnNullNodeModifiers = true;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    EXPECT_FALSE(g_relaxedSlotCalled);
+    g_returnNullNodeModifiers = false;
+
+    auto getModifiers = OHOS::Ace::NodeModel::g_mockImpl.getNodeModifiers;
+    OHOS::Ace::NodeModel::g_mockImpl.getNodeModifiers = nullptr;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    OHOS::Ace::NodeModel::g_mockImpl.getNodeModifiers = []() -> const ArkUINodeModifiers* {
+        static const ArkUINodeModifiers modifiers = {};
+        return &modifiers;
+    };
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    EXPECT_FALSE(g_relaxedSlotCalled);
+    OHOS::Ace::NodeModel::g_mockImpl.getNodeModifiers = getModifiers;
+
     g_returnNullSlot = true;
     {
         RelaxedCallbackState callbackResult;
