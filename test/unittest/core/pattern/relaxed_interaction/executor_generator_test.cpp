@@ -205,6 +205,9 @@ HWTEST_F(ExecutorGeneratorParseCommandTest, ValidateCommand_MatchesExecutionPara
     }
     for (const auto* command : {
              "[]", "{}", R"({"cmd":[]})",
+             R"({"cmd":{"type":"content_switch"}})",
+             R"({"cmd":{"type":"content_switch","mode":"target","action_info":)"
+             R"({"count":0,"coordinates":{"pos":{"x":1,"y":2}}}}})",
              R"({"cmd":{"type":"click","action_info":{"coordinates":{"x1":1}}}})",
              R"({"cmd":{"type":"scroll","action_info":{"distance":-1,"coordinates":{"x1":1,"y1":2}}}})",
              R"({"cmd":{"type":"key","action_info":{"code":999}}})" }) {
@@ -248,6 +251,43 @@ HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_CompletesEndPointFor
         auto json = JsonUtil::ParseJsonString(invalid);
         EXPECT_TRUE(parser.ParseInjectionCommand(json).empty());
     }
+}
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_ValidatesOptionalEndPoints, TestSize.Level1)
+{
+    for (const auto* endPoint : { R"(,"x2":"invalid")", R"(,"y2":"invalid")" }) {
+        auto json = JsonUtil::ParseJsonString(std::string(R"({"mode":"simulating","action_info":{)"
+            R"("coordinates":{"x1":10,"y1":20)") + endPoint + R"(},"distance":120}})");
+        EXPECT_FALSE(ScrollCommandParser::Validate(json));
+    }
+    std::unique_ptr<JsonValue> missing;
+    EXPECT_FALSE(ScrollCommandParser::Validate(missing));
+    auto array = JsonUtil::ParseJsonString("[]");
+    EXPECT_FALSE(ScrollCommandParser::Validate(array));
+}
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_DefaultDistanceUsesTargetContext, TestSize.Level1)
+{
+    auto json = JsonUtil::ParseJsonString(
+        R"({"mode":"simulating","action_info":{"coordinates":{"x1":10,"y1":20}}})");
+    auto context = AceType::MakeRefPtr<MockPipelineContext>();
+    for (const auto height : { 0.0f, 900.0f }) {
+        context->rootHeight_ = height;
+        ScrollCommandParser parser(context);
+        auto executors = parser.ParseInjectionCommand(json);
+        ASSERT_EQ(executors.size(), 1u);
+        auto* executor = static_cast<ScrollSimulatingExecutor*>(executors[0].get());
+        if (height > 0.0f) {
+            EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.distance, height / 3.0f);
+        } else {
+            EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.distance, parser.GetDefaultScrollDistance());
+        }
+    }
+    ScrollCommandParser parser { WeakPtr<PipelineContext>() };
+    auto executors = parser.ParseInjectionCommand(json);
+    ASSERT_EQ(executors.size(), 1u);
+    EXPECT_FLOAT_EQ(static_cast<ScrollSimulatingExecutor*>(executors[0].get())->cmd_.actionInfo.distance,
+        parser.GetDefaultScrollDistance());
 }
 
 // ============ Constructor Tests ============

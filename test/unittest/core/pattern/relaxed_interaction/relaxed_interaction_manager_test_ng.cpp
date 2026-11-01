@@ -17,6 +17,7 @@
 
 #include <functional>
 
+#include "mock_pipeline_destruction.h"
 #include "base/utils/system_properties.h"
 #include "core/components_ng/relaxed_interaction/executor_choreographer.h"
 #include "core/components_ng/relaxed_interaction/utils/workflow_dumper.h"
@@ -189,10 +190,10 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_ReentrantCancellati
     bool returned = false;
     int32_t oldCount = 0;
     int32_t newCount = 0;
-    auto completion = [&](ExecutionState reason) {
+    auto completion = [this, &oldCount, &newCount](ExecutionState reason) {
         EXPECT_EQ(reason, ExecutionState::INTERRUPTED_BY_USER);
         ++oldCount;
-        EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState) { ++newCount; }, true),
+        EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&newCount](ExecutionState) { ++newCount; }, true),
             ProcessResult::SUCCESS);
     };
     std::vector<std::unique_ptr<BaseExecutor>> executors;
@@ -228,7 +229,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InterruptionAndDest
 {
     for (const auto reason : { ExecutionState::INTERRUPTED_BY_USER, ExecutionState::TARGET_NOT_FOUND }) {
         std::vector<ExecutionState> results;
-        auto callback = [&](ExecutionState state) { results.push_back(state); };
+        auto callback = [&results](ExecutionState state) { results.push_back(state); };
         ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, callback, true), ProcessResult::SUCCESS);
         ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, callback, true), ProcessResult::SUCCESS);
         manager_->Clear(reason);
@@ -244,7 +245,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_InterruptionAndDest
 HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_DestructionInsideExecutorIsDeferred, TestSize.Level1)
 {
     int32_t count = 0;
-    auto completion = [&](ExecutionState result) {
+    auto completion = [&count](ExecutionState result) {
         EXPECT_EQ(result, ExecutionState::TARGET_NOT_FOUND);
         ++count;
     };
@@ -530,7 +531,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_QueuedCommandsExecu
             ++successCallbackCount;
         }
     };
-    std::function<void(ExecutionState)> secondCompletion = [&droppedCallbackCount, &droppedState](ExecutionState state) {
+    auto secondCompletion = [&droppedCallbackCount, &droppedState](ExecutionState state) {
         ++droppedCallbackCount;
         droppedState = state;
     };
@@ -556,7 +557,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FireAndForgetDoesNo
     int32_t callbackCount = 0;
     ExecutionState callbackState = ExecutionState::NONE;
     ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, nullptr, true), ProcessResult::SUCCESS);
-    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&callbackCount, &callbackState](ExecutionState state) {
         ++callbackCount;
         callbackState = state;
     }), ProcessResult::SUCCESS);
@@ -572,10 +573,10 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FireAndForgetDoesNo
 HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FailureDoesNotUseNextCommandAsFallback, TestSize.Level1)
 {
     std::vector<ExecutionState> results;
-    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&results](ExecutionState state) {
         results.push_back(state);
     }), ProcessResult::SUCCESS);
-    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&results](ExecutionState state) {
         results.push_back(state);
     }, true), ProcessResult::SUCCESS);
 
@@ -592,10 +593,10 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_CallbackSubmissionR
 {
     int32_t firstCount = 0;
     int32_t secondCount = 0;
-    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [this, &firstCount, &secondCount](ExecutionState state) {
         ++firstCount;
         EXPECT_EQ(state, ExecutionState::SUCCESS);
-        EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState nextState) {
+        EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&secondCount](ExecutionState nextState) {
             ++secondCount;
             EXPECT_EQ(nextState, ExecutionState::SUCCESS);
         }, true), ProcessResult::SUCCESS);
@@ -616,15 +617,15 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_ClearPreservesNewCa
 {
     int32_t cancelledCount = 0;
     int32_t newCount = 0;
-    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [this, &cancelledCount, &newCount](ExecutionState state) {
         ++cancelledCount;
         EXPECT_EQ(state, ExecutionState::FAILED);
-        EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState nextState) {
+        EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&newCount](ExecutionState nextState) {
             ++newCount;
             EXPECT_EQ(nextState, ExecutionState::SUCCESS);
         }, true), ProcessResult::SUCCESS);
     }, true), ProcessResult::SUCCESS);
-    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&cancelledCount](ExecutionState state) {
         ++cancelledCount;
         EXPECT_EQ(state, ExecutionState::FAILED);
     }, true), ProcessResult::SUCCESS);
@@ -642,7 +643,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_ClearPreservesNewCa
 HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FallbackStaysWithinItsCommand, TestSize.Level1)
 {
     std::vector<ExecutionState> results;
-    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, [&results](ExecutionState state) {
         results.push_back(state);
     }, true), ProcessResult::SUCCESS);
     manager_->choreographer_->Clear();
@@ -651,7 +652,7 @@ HWTEST_F(RelaxedInteractionManagerCompletionTest, Completion_FallbackStaysWithin
     executors.emplace_back(std::make_unique<MockExecutor>(ExecutorResult::SUCCESS));
     manager_->workflowStates_.front().remainingExecutors = executors.size();
     manager_->choreographer_->Enqueue(std::move(executors));
-    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&](ExecutionState state) {
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&results](ExecutionState state) {
         results.push_back(state);
     }), ProcessResult::SUCCESS);
 
@@ -1040,6 +1041,59 @@ HWTEST_F(RelaxedInteractionManagerCallbackTest, CallbackEntryPreservesLegacyComm
         EXPECT_EQ(count, 1);
     }
     EXPECT_EQ(manager_->ProcessCommand(VALID_KEY_JSON, nullptr), ProcessResult::NO_VALID_CMD);
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, InjectionRejectsUnsupportedCommandType, TestSize.Level1)
+{
+    EXPECT_EQ(manager_->ProcessCommand(INVALID_CMD_UNKNOWN_TYPE, nullptr, true), ProcessResult::NO_VALID_CMD);
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, ActiveExecutorKeepsWorkflowPending, TestSize.Level1)
+{
+    Prepare({ ExecutorResult::PENDING });
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, nullptr, true), ProcessResult::SUCCESS);
+    ASSERT_EQ(manager_->ExecuteNextStep(), ExecutionState::RUNNING);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    manager_->Clear(ExecutionState::TARGET_NOT_FOUND);
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, InterruptionWithExpiredContextCompletesOnce, TestSize.Level1)
+{
+    auto context = AceType::MakeRefPtr<MockPipelineContext>();
+    manager_ = AceType::MakeRefPtr<RelaxedInteractionManager>(WeakPtr<PipelineContext>(context));
+    Prepare({ ExecutorResult::PENDING });
+    int count = 0;
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState state) {
+        EXPECT_EQ(state, ExecutionState::INTERRUPTED_BY_USER);
+        ++count;
+    }, true), ProcessResult::SUCCESS);
+    context.Reset();
+    manager_->Clear(ExecutionState::INTERRUPTED_BY_USER);
+    EXPECT_EQ(count, 0);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 1);
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
+}
+
+HWTEST_F(RelaxedInteractionManagerCallbackTest, InterruptionWithDestroyedContextCompletesOnce, TestSize.Level1)
+{
+    struct ResetDestruction {
+        ~ResetDestruction() { SetDestroyedContextForTest(nullptr); }
+    } resetDestruction;
+    Prepare({ ExecutorResult::PENDING });
+    int count = 0;
+    ASSERT_EQ(manager_->ProcessCommand(VALID_BACKPRESS_JSON, [&count](ExecutionState state) {
+        EXPECT_EQ(state, ExecutionState::INTERRUPTED_BY_USER);
+        ++count;
+    }, true), ProcessResult::SUCCESS);
+    SetDestroyedContextForTest(mockPipelineContext_.GetRawPtr());
+    manager_->Clear(ExecutionState::INTERRUPTED_BY_USER);
+    EXPECT_EQ(count, 0);
+    EXPECT_EQ(manager_->ExecuteNextStep(), ExecutionState::FAILED);
+    EXPECT_EQ(count, 1);
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
 }
 
 HWTEST_F(RelaxedInteractionManagerCallbackTest, RepeatedClearKeepsDestructionAndFailurePriority, TestSize.Level1)

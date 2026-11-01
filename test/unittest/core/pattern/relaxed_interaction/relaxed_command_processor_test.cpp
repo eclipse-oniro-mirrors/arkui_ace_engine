@@ -24,7 +24,11 @@
 #include <thread>
 #include <vector>
 
+#include "base/log/log_wrapper.h"
+#include "base/utils/system_properties.h"
 #include "core/common/container_scope.h"
+#include "core/components_ng/relaxed_interaction/parsers/key_command_parser.h"
+#include "core/components_ng/relaxed_interaction/parsers/scroll_command_parser.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 #include "core/interfaces/native/node/relaxed_command_processor.h"
 #include "interfaces/native/ui_event_injection.h"
@@ -43,6 +47,24 @@ ProcessResult g_processResult = ProcessResult::SUCCESS;
 std::string g_command;
 int32_t g_processScope = -1;
 std::thread::id g_processThread;
+
+class ScopedLogSuppression {
+public:
+    ScopedLogSuppression() : level_(LogWrapper::GetLogLevel()), debug_(SystemProperties::GetDebugEnabled())
+    {
+        LogWrapper::SetLogLevel(LogLevel::FATAL);
+        SystemProperties::debugEnabled_ = false;
+    }
+    ~ScopedLogSuppression()
+    {
+        LogWrapper::SetLogLevel(level_);
+        SystemProperties::debugEnabled_ = debug_;
+    }
+
+private:
+    LogLevel level_;
+    bool debug_;
+};
 
 class QueuedExecutor : public MockTaskExecutor {
 public:
@@ -208,6 +230,42 @@ HWTEST_F(RelaxedCommandProcessorTest, Rejection_DoesNotRetainCallback, TestSize.
     hidden.push_back('\0');
     hidden += "hidden";
     EXPECT_EQ(Submit(hidden, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+}
+
+HWTEST_F(RelaxedCommandProcessorTest, LogSettingsDoNotChangeValidationOrCompletion, TestSize.Level1)
+{
+    ScopedLogSuppression suppression;
+    MockContainer::getContainerCallback_ = [](int32_t instanceId) -> RefPtr<Container> {
+        return instanceId == 31 ? MockContainer::Current() : nullptr;
+    };
+    CompletionState state;
+    EXPECT_EQ(InjectRelaxedCommandImpl(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(Submit("invalid", &state), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(Submit(COMMAND, &state, -1), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    executor_->reject_ = true;
+    EXPECT_EQ(Submit(COMMAND, &state), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(state.count, 0);
+    executor_->reject_ = false;
+    ASSERT_EQ(Submit(COMMAND, &state), ARKUI_ERROR_CODE_NO_ERROR);
+    executor_->Drain();
+    ASSERT_EQ(g_completions[31].size(), 1u);
+    g_completions[31][0](ExecutionState::SUCCESS);
+    EXPECT_EQ(state.count, 1);
+    EXPECT_EQ(state.result, OH_ARKUI_NATIVE_MODULE_UI_EVENT_INJECTION_RESULT_SUCCESS);
+
+    for (const auto* invalid : { "[]", "{}", R"({"action_info":{}})",
+             R"({"action_info":{"code":"invalid"}})", R"({"action_info":{"code":2049.5}})" }) {
+        EXPECT_FALSE(KeyCommandParser::Validate(JsonUtil::ParseJsonString(invalid)));
+    }
+    EXPECT_TRUE(KeyCommandParser::Validate(
+        JsonUtil::ParseJsonString(R"({"action_info":{"code":2049}})")));
+    ScrollCommandParser parser { WeakPtr<PipelineContext>() };
+    auto json = JsonUtil::ParseJsonString(
+        R"({"mode":"simulating","action_info":{"coordinates":{"x1":10,"y1":20}}})");
+    EXPECT_EQ(parser.Parse(json).size(), 1u);
+    SystemProperties::debugEnabled_ = true;
+    EXPECT_TRUE(KeyCommandParser::Validate(
+        JsonUtil::ParseJsonString(R"({"action_info":{"code":2049}})")));
 }
 
 HWTEST_F(RelaxedCommandProcessorTest, NullCallback_IsAccepted, TestSize.Level1)

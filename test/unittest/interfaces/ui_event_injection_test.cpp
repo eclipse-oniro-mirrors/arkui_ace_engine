@@ -154,6 +154,9 @@ const ArkUIFrameNodeModifier g_mockFrameNodeModifierNullSlot = {};
 
 const ArkUIFrameNodeModifier* MockGetFrameNodeModifier()
 {
+    if (g_returnNullFrameNodeModifier) {
+        return nullptr;
+    }
     return g_returnNullSlot ? &g_mockFrameNodeModifierNullSlot : &g_mockFrameNodeModifier;
 }
 
@@ -269,6 +272,7 @@ public:
 
     void SetUp() override
     {
+        OHOS::Ace::NodeModel::g_mockImpl.getBasicAPI = OHOS::Ace::NodeModel::MockGetBasicAPI;
         g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;
         g_slotCalled = false;
         g_returnNullImpl = false;
@@ -848,4 +852,39 @@ HWTEST_F(UIEventInjectionTest, InjectRelaxedInitFailureChain001, TestSize.Level1
         EXPECT_FALSE(g_relaxedSlotCalled);
     }
     g_returnNullSlot = false;
+
+    g_returnNullFrameNodeModifier = true;
+    EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(
+        uiContext_, cmd, nullptr, nullptr), ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+    EXPECT_FALSE(g_relaxedSlotCalled);
+    g_returnNullFrameNodeModifier = false;
+}
+
+HWTEST_F(UIEventInjectionTest, InjectRelaxedIncompleteErrorApiPreservesReturnCode001, TestSize.Level1)
+{
+    const ArkUIBasicAPI* (*getters[])() = {
+        nullptr,
+        []() -> const ArkUIBasicAPI* { return nullptr; },
+        []() -> const ArkUIBasicAPI* {
+            static const ArkUIBasicAPI api = {
+                .setErrorFunctionName = OHOS::Ace::NodeModel::MockSetErrorFunctionName,
+            };
+            return &api;
+        },
+        []() -> const ArkUIBasicAPI* {
+            static const ArkUIBasicAPI api = {
+                .setErrorCodeAndMessage = OHOS::Ace::NodeModel::MockSetErrorCodeAndMessage,
+            };
+            return &api;
+        },
+    };
+    for (auto getter : getters) {
+        OHOS::Ace::NodeModel::g_mockImpl.getBasicAPI = getter;
+        EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectRelaxedInteraction(nullptr, nullptr, nullptr, nullptr),
+            ARKUI_ERROR_CODE_UI_CONTEXT_INVALID);
+        EXPECT_EQ(g_mockErrorCode, 0);
+        EXPECT_TRUE(g_mockFuncName.empty());
+        EXPECT_FALSE(g_relaxedSlotCalled);
+    }
+    OHOS::Ace::NodeModel::g_mockImpl.getBasicAPI = OHOS::Ace::NodeModel::MockGetBasicAPI;
 }

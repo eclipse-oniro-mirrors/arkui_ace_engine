@@ -96,3 +96,27 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
 
   external_deps = [ "hilog:libhilog" ]
 }
+
+config("relaxed_injection_loader_config") {
+  ldflags = [ "-Wl,--wrap=dlopen,--wrap=dlsym" ]
+}
+
+source_set("relaxed_injection_loader_mock") {
+  testonly = true
+  public_configs = [ ":relaxed_injection_loader_config" ]
+}
+
+ace_unittest("relaxed_injection_boundary_test_ng") {
+  module_name = "Gesture-BasicAndCombinationGesture"
+  type = "new"
+  sources = [
+    "$ace_root/frameworks/core/components_ng/relaxed_interaction/executors/backpress_executor.cpp",
+    "$ace_root/interfaces/native/node/node_model.cpp",
+    "relaxed_injection_boundary_test.cpp",
+  ]
+  deps = [ ":relaxed_injection_loader_mock" ]
+  external_deps = [
+    "image_framework:image_native",
+    "resource_management:global_resmgr",
+  ]
+}

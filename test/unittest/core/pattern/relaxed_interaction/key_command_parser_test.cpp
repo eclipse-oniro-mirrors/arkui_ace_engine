@@ -19,6 +19,7 @@
 
 #include "base/json/json_util.h"
 #include "core/components_ng/relaxed_interaction/base_executor.h"
+#include "core/components_ng/relaxed_interaction/executor_generator.h"
 #include "core/components_ng/relaxed_interaction/parsers/key_command_parser.h"
 #include "core/event/key_event.h"
 
@@ -51,6 +52,21 @@ const std::string INVALID_KEY_CODE_JSON = R"({
 })";
 
 const std::string EMPTY_JSON = R"({})";
+
+class JsonWithoutValue final : public JsonValue {
+public:
+    explicit JsonWithoutValue(bool nested = false)
+        : JsonValue(JsonUtil::ParseJsonString("{}")->ReleaseJsonObject(), true), nested_(nested)
+    {}
+
+    std::unique_ptr<JsonValue> GetValue(const std::string&) const override
+    {
+        return nested_ ? std::make_unique<JsonWithoutValue>() : nullptr;
+    }
+
+private:
+    bool nested_;
+};
 }
 
 class KeyCommandParserParseTest : public testing::Test {};
@@ -73,6 +89,15 @@ HWTEST_F(KeyCommandParserParseTest, Parse_NullJson_ReturnsEmpty, TestSize.Level1
     std::unique_ptr<JsonValue> json = nullptr;
     auto executors = parser.Parse(json);
     EXPECT_TRUE(executors.empty());
+}
+
+HWTEST_F(KeyCommandParserParseTest, ValidationRejectsNullMemberValues, TestSize.Level1)
+{
+    std::unique_ptr<JsonValue> missingValue = std::make_unique<JsonWithoutValue>();
+    EXPECT_FALSE(ExecutorGenerator::ValidateCommand(missingValue));
+    EXPECT_FALSE(KeyCommandParser::Validate(missingValue));
+    std::unique_ptr<JsonValue> missingCode = std::make_unique<JsonWithoutValue>(true);
+    EXPECT_FALSE(KeyCommandParser::Validate(missingCode));
 }
 
 HWTEST_F(KeyCommandParserParseTest, Parse_EmptyJson_ReturnsEmpty, TestSize.Level1)
