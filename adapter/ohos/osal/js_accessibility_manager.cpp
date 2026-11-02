@@ -372,7 +372,10 @@ void UpdatePaintNodeRender(const RefPtr<NG::FrameNode>& focusNode)
 
     if (accessibilityProperty->IsMatchAccessibilityResponseRegion(false)) {
         auto rectInt = accessibilityProperty->GetAccessibilityResponseRegionRect(false);
-        renderContext->UpdateAccessibilityFocusRect(rectInt);
+        // The rect is in the focus node's unscaled local pixels, while the paint node's frame
+        // bakes the intermediate ancestor scale into its size; map it into paint-local
+        // coordinates (UpdateRenderWithFocusNode above refreshed the mapping) before painting.
+        renderContext->UpdateAccessibilityFocusRect(pattern->MapFocusRectToPaintLocal(rectInt));
     } else {
         renderContext->UpdateAccessibilityRoundRect();
     }

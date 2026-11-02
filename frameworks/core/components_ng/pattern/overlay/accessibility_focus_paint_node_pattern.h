@@ -21,10 +21,7 @@
 #include "core/components_ng/render/render_context.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
-#define CENTER_DIVISOR 2
-
 namespace OHOS::Ace::NG {
-
 class AccessibilityFocusPaintNodePattern : public Pattern {
     DECLARE_ACE_TYPE(AccessibilityFocusPaintNodePattern, Pattern);
 
@@ -58,173 +55,18 @@ public:
         CHECK_NULL_VOID(focusNode);
         auto host = GetHost();
         CHECK_NULL_VOID(host);
-        ChangePaintNodeLayoutInner(focusNode, host, 0, 0);
-    }
-
-    void SetPosition(const NG::OffsetF& offset, const RefPtr<NG::FrameNode>& frameNode)
-    {
-        CHECK_NULL_VOID(frameNode);
-        auto renderContext = frameNode->GetRenderContext();
-        CHECK_NULL_VOID(renderContext);
-        renderContext->UpdatePosition(
-            { Dimension(offset.GetX(), DimensionUnit::PX), Dimension(offset.GetY(), DimensionUnit::PX) });
-    }
-
-    void ChangeSize(float width, float height, const RefPtr<NG::FrameNode>& frameNode)
-    {
-        CHECK_NULL_VOID(frameNode);
-        NG::CalcSize idealSize = { NG::CalcLength(width), NG::CalcLength(height) };
-        NG::MeasureProperty layoutConstraint;
-        layoutConstraint.selfIdealSize = idealSize;
-        layoutConstraint.maxSize = idealSize;
-        frameNode->UpdateLayoutConstraint(layoutConstraint);
-    }
-
-    void ChangelRotate(float degree, const RefPtr<NG::FrameNode>& frameNode)
-    {
-        auto value = NG::Vector5F(0, 0, 1, degree, 0);
-        CHECK_NULL_VOID(frameNode);
-        auto context = frameNode->GetRenderContext();
-        CHECK_NULL_VOID(context);
-        context->UpdateTransformRotate(value);
-    }
-
-    OffsetF GetPaintRectCenter(const RefPtr<NG::FrameNode>& focusNode)
-    {
-        CHECK_NULL_RETURN(focusNode, OffsetF());
-        auto context = focusNode->GetRenderContext();
-        CHECK_NULL_RETURN(context, OffsetF());
-        auto paintRect = context->GetPaintRectWithoutTransform();
-        auto offset = paintRect.GetOffset();
-        PointF pointNode(offset.GetX() + paintRect.Width() / CENTER_DIVISOR,
-            offset.GetY() + paintRect.Height() / CENTER_DIVISOR);
-        context->GetPointTransformRotate(pointNode);
-        auto parent = focusNode->GetAncestorNodeOfFrame(true);
-        while (parent) {
-            auto renderContext = parent->GetRenderContext();
-            CHECK_NULL_RETURN(renderContext, OffsetF());
-            offset = renderContext->GetPaintRectWithoutTransform().GetOffset();
-            pointNode.SetX(offset.GetX() + pointNode.GetX());
-            pointNode.SetY(offset.GetY() + pointNode.GetY());
-            renderContext->GetPointTransformRotate(pointNode);
-            parent = parent->GetAncestorNodeOfFrame(true);
-        }
-        return OffsetF(pointNode.GetX(), pointNode.GetY());
-    }
-
-    void IntersectRectF(RectF& finalRect, RectF parentRect)
-    {
-        auto left = std::max(finalRect.GetX(), parentRect.GetX());
-        auto top = std::max(finalRect.GetY(), parentRect.GetY());
-        auto right = std::min(finalRect.Width() + finalRect.GetX(), parentRect.Width() + parentRect.GetX());
-        auto bottom = std::min(finalRect.Height() + finalRect.GetY(), parentRect.Height() + parentRect.GetY());
-        if (left < right && top < bottom) {
-            finalRect = RectF(left, top, right - left, bottom - top);
-        } else {
-            finalRect = RectF();
-        }
-    }
-
-    bool IsScrollable(const RefPtr<NG::FrameNode>& frameNode)
-    {
-        CHECK_NULL_RETURN(frameNode, false);
-        auto tag = frameNode->GetTag();
-        return (tag == V2::LIST_ETS_TAG || tag == V2::SCROLL_ETS_TAG || tag == V2::TEXT_PICKER_ETS_TAG ||
-            tag == V2::WATERFLOW_ETS_TAG || tag == V2::SWIPER_ETS_TAG || tag == V2::GRID_ETS_TAG);
-    }
-
-    RectF GetScrollableAncestorClip(const RefPtr<NG::FrameNode>& frameNode)
-    {
-        RectF rect;
-        auto pipeline = frameNode->GetContextRefPtr();
-        CHECK_NULL_RETURN(pipeline, rect);
-        rect = pipeline->GetRootRect();
-        auto parentFrameNode = frameNode->GetAncestorNodeOfFrame(true);
-        while (parentFrameNode) {
-            if (!IsScrollable(parentFrameNode)) {
-                parentFrameNode = parentFrameNode->GetAncestorNodeOfFrame(true);
-                continue;
-            }
-            auto parentContent = parentFrameNode->GetTransformRectRelativeToWindow();
-            IntersectRectF(rect, parentContent);
-            parentFrameNode = parentFrameNode->GetAncestorNodeOfFrame(true);
-        }
-        return rect;
-    }
-
-    RectF ApplyFrameNodeTranformToRectWithoutRotate(const RectF& rect, const RefPtr<NG::FrameNode>& parent) const
-    {
-        RectF newRect = rect;
-        if (!parent) {
-            return newRect;
-        }
-        auto parentRenderContext = parent->GetRenderContext();
-        if (!parentRenderContext) {
-            return newRect;
-        }
-        auto parentScale = parentRenderContext->GetTransformScale();
-        auto offset = rect.GetOffset();
-        if (parentScale) {
-            newRect.SetWidth(rect.Width() * parentScale.value().x);
-            newRect.SetHeight(rect.Height() * parentScale.value().y);
-            offset = OffsetF(offset.GetX() * parentScale.value().x, offset.GetY() * parentScale.value().y);
-        }
-        offset += parentRenderContext->GetPaintRectWithTransformWithoutDegree().GetOffset();
-        newRect.SetOffset(offset);
-        return newRect;
-    }
-
-    RectF GetTransformRectRelativeToWindowWithoutRotate(const RefPtr<NG::FrameNode>& frameNode) const
-    {
-        CHECK_NULL_RETURN(frameNode, RectF());
-        auto context = frameNode->GetRenderContext();
-        CHECK_NULL_RETURN(context, RectF());
-        RectF rect = context->GetPaintRectWithTransformWithoutDegree();
-        auto parent = frameNode->GetAncestorNodeOfFrame(true);
-        while (parent) {
-            rect = ApplyFrameNodeTranformToRectWithoutRotate(rect, parent);
-            parent = parent->GetAncestorNodeOfFrame(true);
-        }
-        return rect;
+        ChangePaintNodeLayoutInner(focusNode, host);
     }
 
     void ChangePaintNodeLayoutInner(
-        const RefPtr<NG::FrameNode>& focusNode, const RefPtr<NG::FrameNode>& paintNode, int32_t left, int32_t top)
-    {
-        CHECK_NULL_VOID(focusNode);
-        auto trueCenter = GetPaintRectCenter(focusNode);
-        auto rect = GetTransformRectRelativeToWindowWithoutRotate(focusNode);
-        RectF showRect(trueCenter.GetX() - (rect.Width() / CENTER_DIVISOR) - left,
-            trueCenter.GetY() - (rect.Height() / CENTER_DIVISOR) - top,
-            rect.Width(), rect.Height());
-        auto scrollableAncestorsClip = GetScrollableAncestorClip(focusNode);
-        IntersectRectF(showRect, scrollableAncestorsClip);
-        auto host = GetHost();
-        CHECK_NULL_VOID(host);
+        const RefPtr<NG::FrameNode>& focusNode, const RefPtr<NG::FrameNode>& paintNode);
 
-        auto geometryNode = focusNode->GetGeometryNode();
-        CHECK_NULL_VOID(geometryNode);
-        auto focusNodeGeoNode = geometryNode->Clone();
-        focusNodeGeoNode->SetFrameOffset(NG::OffsetF(std::round(showRect.GetX()), std::round(showRect.GetY())));
-        focusNodeGeoNode->SetFrameHeight(std::round(showRect.Height()));
-        focusNodeGeoNode->SetFrameWidth(std::round(showRect.Width()));
-        host->SetGeometryNode(focusNodeGeoNode);
-        host->ForceSyncGeometryNode();
-
-        auto paintRenderContext = host->GetRenderContext();
-        CHECK_NULL_VOID(paintRenderContext);
-        auto focusRenderContext = focusNode->GetRenderContext();
-        CHECK_NULL_VOID(focusRenderContext);
-        auto pipeline = focusNode->GetContextRefPtr();
-        CHECK_NULL_VOID(pipeline);
-        auto accessibilityManager = pipeline->GetAccessibilityManager();
-        CHECK_NULL_VOID(accessibilityManager);
-        auto degree = accessibilityManager->GetTransformDegreeRelativeToWindow(focusNode);
-        paintRenderContext->UpdateTransformRotate(NG::Vector5F(0, 0, 1, degree, 0));
-        if (focusRenderContext->HasOpacity()) {
-            paintRenderContext->UpdateOpacity(focusRenderContext->GetOpacityValue());
-        }
-    }
+    // Converts a rect measured in the focus node's unscaled local pixels — the unit returned by
+    // AccessibilityProperty::GetAccessibilityResponseRegionRect — into the paint node's local
+    // coordinates. GetPaintLayout bakes the intermediate ancestor scale into the frame size and
+    // anchors the frame at the visible (clipped) sub-rect, so the raw focus-local rect has to
+    // be scaled by the same factor and re-anchored before it is painted on the paint node.
+    RectT<int32_t> MapFocusRectToPaintLocal(const RectT<int32_t>& focusRect) const;
 
     void OnDetachFromFocusNode()
     {
@@ -244,8 +86,24 @@ public:
     }
 
 private:
+    struct PaintLayout {
+        RectF rect;
+        Matrix4 transform = Matrix4::CreateIdentity();
+        // Positive column norms of the focus-to-root transform; reflection and rotation stay
+        // in `transform`, only the scale is baked into `rect`'s size.
+        SizeF scale = SizeF(1.0f, 1.0f);
+        // Top-left of the visible sub-rect in the focus node's unscaled local units.
+        OffsetF visibleOrigin;
+    };
+
+    PaintLayout GetPaintLayout(const RefPtr<FrameNode>& focusNode);
+
     WeakPtr<FrameNode> focusNode_;
     WeakPtr<UINode> rootNode_;
+    // Mapping parameters of the most recent ChangePaintNodeLayoutInner run; identity defaults
+    // keep MapFocusRectToPaintLocal exact for ordinary windows before the first layout.
+    SizeF paintScale_ = SizeF(1.0f, 1.0f);
+    OffsetF visibleOrigin_;
 };
 } // namespace OHOS::Ace::NG
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_ROOT_ACCESSIBILITY_FOCUS_PAINT_NODE_PATTERN_H

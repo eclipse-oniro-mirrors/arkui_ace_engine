@@ -16,12 +16,17 @@
 #include "accessibility_property.h"
 #include "core/accessibility/accessibility_manager.h"
 
+#include <array>
+#include <vector>
+
+#include "base/geometry/point.h"
 #include "base/json/json_util.h"
 #include "base/utils/multi_thread.h"
 #include "core/accessibility/accessibility_constants.h"
 #include "core/accessibility/node_utils/accessibility_frame_node_utils.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/inspector_filter.h"
+#include "core/components_ng/pattern/overlay/accessibility_focus_paint_node_pattern.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "interfaces/native/native_type.h"
 
@@ -2016,5 +2021,202 @@ bool AccessibilityProperty::IsAccessibilityHoverConsume(const NG::PointF& point)
 void AccessibilityProperty::SetCustomAccessibilityProperty(const RefPtr<CustomAccessibilityProperty>& property)
 {
     customAccessibilityProperty_ = property;
+}
+
+// Out-of-line geometry computation for the accessibility focus paint node pattern,
+// paired with the focus draw level handling above; see accessibility_focus_paint_node_pattern.h.
+namespace AccessibilityFocusPaintUtils {
+
+void IntersectRectF(RectF& finalRect, RectF parentRect)
+{
+    auto left = std::max(finalRect.GetX(), parentRect.GetX());
+    auto top = std::max(finalRect.GetY(), parentRect.GetY());
+    auto right = std::min(finalRect.Width() + finalRect.GetX(), parentRect.Width() + parentRect.GetX());
+    auto bottom = std::min(finalRect.Height() + finalRect.GetY(), parentRect.Height() + parentRect.GetY());
+    if (left < right && top < bottom) {
+        finalRect = RectF(left, top, right - left, bottom - top);
+    } else {
+        finalRect = RectF();
+    }
+}
+
+bool IsScrollable(const RefPtr<NG::FrameNode>& frameNode)
+{
+    CHECK_NULL_RETURN(frameNode, false);
+    auto tag = frameNode->GetTag();
+    return (tag == V2::LIST_ETS_TAG || tag == V2::SCROLL_ETS_TAG || tag == V2::TEXT_PICKER_ETS_TAG ||
+        tag == V2::WATERFLOW_ETS_TAG || tag == V2::SWIPER_ETS_TAG || tag == V2::GRID_ETS_TAG);
+}
+
+RectF TransformPaintRect(const RectF& rect, Matrix4 transform)
+{
+    const std::array<Point, 4> corners = { Point(rect.Left(), rect.Top()), Point(rect.Right(), rect.Top()),
+        Point(rect.Right(), rect.Bottom()), Point(rect.Left(), rect.Bottom()) };
+    auto point = transform * corners.front();
+    auto left = point.GetX();
+    auto top = point.GetY();
+    auto right = left;
+    auto bottom = top;
+    for (const auto& corner : corners) {
+        point = transform * corner;
+        left = std::min(left, point.GetX());
+        top = std::min(top, point.GetY());
+        right = std::max(right, point.GetX());
+        bottom = std::max(bottom, point.GetY());
+    }
+    return RectF(left, top, right - left, bottom - top);
+}
+
+bool GetRootTransformAndClip(const RefPtr<FrameNode>& focus, const RefPtr<FrameNode>& root,
+    Matrix4& transform, RectF& clipRect)
+{
+    CHECK_NULL_RETURN(focus, false);
+    if (!root) {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY,
+            "Paint root of focus %{public}d is null, collapse accessibility focus paint", focus->GetId());
+        return false;
+    }
+    auto rootContext = root->GetRenderContext();
+    CHECK_NULL_RETURN(rootContext, false);
+    std::vector<RefPtr<FrameNode>> ancestors;
+    auto node = focus;
+    while (node && node != root) {
+        ancestors.push_back(node);
+        node = node->GetAncestorNodeOfFrame(true);
+    }
+    if (!node) {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY,
+            "Ancestor chain of focus %{public}d does not reach paint root %{public}d, "
+            "collapse accessibility focus paint", focus->GetId(), root->GetId());
+        return false;
+    }
+
+    // Root's transform (including WindowBoundary rotation) is inherited by the paint node.
+    // Compose only the descendants' transforms and clips in root-local coordinates.
+    clipRect = RectF(OffsetF(), rootContext->GetPaintRectWithoutTransform().GetSize());
+    transform = Matrix4::CreateIdentity();
+    for (auto iter = ancestors.rbegin(); iter != ancestors.rend(); ++iter) {
+        auto context = (*iter)->GetRenderContext();
+        CHECK_NULL_RETURN(context, false);
+        auto rect = context->GetPaintRectWithoutTransform();
+        transform *= context->GetMatrixWithTransformRotate() *
+            Matrix4::CreateTranslate(rect.GetX(), rect.GetY(), 0);
+        if (*iter != focus && IsScrollable(*iter)) {
+            IntersectRectF(clipRect, TransformPaintRect(RectF(OffsetF(), rect.GetSize()), transform));
+        }
+    }
+    return true;
+}
+
+bool NormalizePaintTransform(Matrix4& transform, SizeF& size, SizeF& scale)
+{
+    const auto scaleX = std::hypot(transform.Get(0, 0), transform.Get(1, 0));
+    const auto scaleY = std::hypot(transform.Get(0, 1), transform.Get(1, 1));
+    if (!std::isfinite(scaleX) || !std::isfinite(scaleY) || NearZero(scaleX) || NearZero(scaleY)) {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY,
+            "Invalid focus transform scale (%{public}f, %{public}f), collapse accessibility focus paint",
+            scaleX, scaleY);
+        return false;
+    }
+    const auto inverseScaleX = scaleX != 0.0 ? 1.0 / scaleX : 0.0;
+    const auto inverseScaleY = scaleY != 0.0 ? 1.0 / scaleY : 0.0;
+    // Bake scale into geometry to retain stroke width; keep rotation and reflection for response-region axes.
+    transform *= Matrix4::CreateScale(inverseScaleX, inverseScaleY, 1);
+    if (NearZero(transform.Determinant())) {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY,
+            "Degenerate focus transform determinant %{public}f, collapse accessibility focus paint",
+            transform.Determinant());
+        return false;
+    }
+    // Report the positive column norms so focus-local rects (response regions) can be mapped
+    // into the scaled paint-local space; reflection stays in the matrix, not in these factors.
+    scale = SizeF(scaleX, scaleY);
+    size = SizeF(size.Width() * scaleX, size.Height() * scaleY);
+    return true;
+}
+
+} // namespace AccessibilityFocusPaintUtils
+
+void AccessibilityFocusPaintNodePattern::ChangePaintNodeLayoutInner(
+    const RefPtr<NG::FrameNode>& focusNode, const RefPtr<NG::FrameNode>& paintNode)
+{
+    CHECK_NULL_VOID(focusNode);
+    CHECK_NULL_VOID(paintNode);
+    auto paintContext = paintNode->GetRenderContext();
+    CHECK_NULL_VOID(paintContext);
+    auto focusContext = focusNode->GetRenderContext();
+    CHECK_NULL_VOID(focusContext);
+    auto geometryNode = focusNode->GetGeometryNode();
+    CHECK_NULL_VOID(geometryNode);
+
+    auto layout = GetPaintLayout(focusNode);
+    auto paintGeometry = geometryNode->Clone();
+    paintGeometry->SetFrameOffset(layout.rect.GetOffset());
+    paintGeometry->SetFrameSize(layout.rect.GetSize());
+    paintNode->SetGeometryNode(paintGeometry);
+    paintNode->ForceSyncGeometryNode();
+    paintContext->UpdateTransformCenter(DimensionOffset(Dimension(0), Dimension(0)));
+    paintContext->UpdateTransformRotate(NG::Vector5F(0, 0, 1, 0, 0));
+    paintContext->UpdateTransformMatrix(layout.transform);
+    // Cache the focus-local -> paint-local mapping parameters for response-region rects.
+    paintScale_ = layout.scale;
+    visibleOrigin_ = layout.visibleOrigin;
+    if (focusContext->HasOpacity()) {
+        paintContext->UpdateOpacity(focusContext->GetOpacityValue());
+    }
+}
+
+AccessibilityFocusPaintNodePattern::PaintLayout AccessibilityFocusPaintNodePattern::GetPaintLayout(
+    const RefPtr<FrameNode>& focusNode)
+{
+    auto root = AceType::DynamicCast<FrameNode>(rootNode_.Upgrade());
+    auto paintToRoot = Matrix4::CreateIdentity();
+    RectF clipRect;
+    if (!AccessibilityFocusPaintUtils::GetRootTransformAndClip(focusNode, root, paintToRoot, clipRect)) {
+        return PaintLayout();
+    }
+    auto focusContext = focusNode->GetRenderContext();
+    CHECK_NULL_RETURN(focusContext, PaintLayout());
+    auto size = focusContext->GetPaintRectWithoutTransform().GetSize();
+    SizeF scale(1.0f, 1.0f);
+    if (!AccessibilityFocusPaintUtils::NormalizePaintTransform(paintToRoot, size, scale)) {
+        return PaintLayout();
+    }
+    RectF paintRect(OffsetF(), size);
+    AccessibilityFocusPaintUtils::IntersectRectF(
+        clipRect, AccessibilityFocusPaintUtils::TransformPaintRect(paintRect, paintToRoot));
+    if (clipRect.IsEmpty()) {
+        return PaintLayout();
+    }
+    AccessibilityFocusPaintUtils::IntersectRectF(paintRect,
+        AccessibilityFocusPaintUtils::TransformPaintRect(clipRect, Matrix4::Invert(paintToRoot)));
+    auto origin = paintToRoot * Point(paintRect.GetX(), paintRect.GetY());
+    OffsetF offset(std::round(origin.GetX()), std::round(origin.GetY()));
+    PaintLayout layout;
+    layout.rect = RectF(offset, SizeF(std::round(paintRect.Width()), std::round(paintRect.Height())));
+    layout.transform = Matrix4::CreateTranslate(-offset.GetX(), -offset.GetY(), 0) * paintToRoot *
+        Matrix4::CreateTranslate(paintRect.GetX(), paintRect.GetY(), 0);
+    layout.scale = scale;
+    // The frame's top-left is the visible sub-rect's top-left; paintRect is in scaled-local
+    // units, so divide back to the focus node's unscaled local units for the re-anchoring.
+    layout.visibleOrigin = OffsetF(paintRect.GetX() / scale.Width(), paintRect.GetY() / scale.Height());
+    return layout;
+}
+
+RectT<int32_t> AccessibilityFocusPaintNodePattern::MapFocusRectToPaintLocal(
+    const RectT<int32_t>& focusRect) const
+{
+    // Response-region rects arrive in the focus node's unscaled local pixels, anchored at the
+    // focus frame's top-left. The paint node's frame bakes the ancestor scale into its size
+    // (NormalizePaintTransform) and is anchored at the visible sub-rect's top-left, so apply
+    // the same scale and re-anchor to keep the painted ring on the focus's response region.
+    // Reflection is deliberately not applied here — it stays in the render matrix. The member
+    // defaults (identity scale, zero origin) keep ordinary windows bit-identical.
+    const auto left = std::round((focusRect.GetX() - visibleOrigin_.GetX()) * paintScale_.Width());
+    const auto top = std::round((focusRect.GetY() - visibleOrigin_.GetY()) * paintScale_.Height());
+    const auto width = std::round(focusRect.Width() * paintScale_.Width());
+    const auto height = std::round(focusRect.Height() * paintScale_.Height());
+    return RectT<int32_t>(static_cast<int32_t>(left), static_cast<int32_t>(top),
+        static_cast<int32_t>(width), static_cast<int32_t>(height));
 }
 } // namespace OHOS::Ace::NG
