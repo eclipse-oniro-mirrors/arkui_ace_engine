@@ -52,12 +52,12 @@ bool ValidateCommand(const std::string& command, std::string& type)
         return false;
     }
     auto json = JsonUtil::ParseJsonString(command);
-    if (!json->IsValid() || !json->IsObject() || json->Contains(FALLBACK_CMD_KEY)) {
+    if (!json || !json->IsValid() || !json->IsObject() || json->Contains(FALLBACK_CMD_KEY)) {
         return false;
     }
     auto version = json->GetValue("schemaVersion");
     auto cmd = json->GetValue(CMD_KEY);
-    if (!version->IsNumber() || version->GetDouble() != 1.0 || !cmd->IsObject()) {
+    if (!version || !version->IsNumber() || version->GetDouble() != 1.0 || !cmd || !cmd->IsObject()) {
         return false;
     }
     type = cmd->GetString(TYPE_KEY);

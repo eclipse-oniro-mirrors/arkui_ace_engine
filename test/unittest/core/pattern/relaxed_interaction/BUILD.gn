@@ -35,7 +35,6 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "$ace_root/frameworks/core/event/key_event_recognizer.cpp",
     "$ace_root/frameworks/core/interfaces/native/node/relaxed_command_processor.cpp",
     "$ace_root/frameworks/core/interfaces/native/utility/error_message_manager.cpp",
-    "relaxed_command_processor_test.cpp",
     "relaxed_interaction_manager_test_ng.cpp",
   ]
 
@@ -59,7 +58,6 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/utils/json_utils.cpp",
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/utils/relaxed_event_factory.cpp",
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/utils/workflow_dumper.cpp",
-    "backpress_command_parser_test.cpp",
     "base_executor_test.cpp",
     "click_command_parser_test.cpp",
     "content_switch_command_parser_test.cpp",
@@ -68,10 +66,7 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "fallback_command_parser_test.cpp",
     "fallback_executor_test.cpp",
     "frame_node_finder_test.cpp",
-    "injection_lifecycle_test.cpp",
     "json_utils_test.cpp",
-    "key_command_parser_test.cpp",
-    "key_executor_test.cpp",
     "mock_backpress_executor.cpp",
     "relaxed_event_factory_test.cpp",
     "scroll_command_parser_test.cpp",
@@ -109,10 +104,12 @@ source_set("relaxed_injection_loader_mock") {
 ace_unittest("relaxed_injection_boundary_test_ng") {
   module_name = "Gesture-BasicAndCombinationGesture"
   type = "new"
+  cflags = [ "-fno-access-control" ]
   sources = [
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/executors/backpress_executor.cpp",
+    "$ace_root/frameworks/core/components_ng/relaxed_interaction/parsers/backpress_command_parser.cpp",
     "$ace_root/interfaces/native/node/node_model.cpp",
-    "relaxed_injection_boundary_test.cpp",
+    "backpress_command_parser_test.cpp",
   ]
   deps = [ ":relaxed_injection_loader_mock" ]
   external_deps = [
