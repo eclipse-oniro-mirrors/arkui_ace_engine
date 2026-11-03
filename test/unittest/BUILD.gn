@@ -17,6 +17,10 @@ import("//foundation/arkui/ace_engine/build/ace_ext.gni")
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 import("capi/capi_common.gni")
 
+if (enable_ace_host_product) {
+  is_host_product = true
+}
+
 group("unittest") {
   testonly = true
   deps = []
@@ -26,6 +30,7 @@ group("unittest") {
         "adapter/ohos/entrance/ui_session:ui_content_stub_unittest",
         "base:base_unittest",
         "bridge/common/media_query:media_query_test_ng",
+        "capi/utils/interaction_observer:capi_interaction_observer_test",
         "capi/utils/page_text:capi_page_text_test",
         "core:core_unittest",
         "frameworks:frameworks_unittest",
@@ -46,6 +51,11 @@ group("unittest") {
 }
 
 if (!is_host_product) {
+  group("linux_unittest_runtime_check") {
+    testonly = true
+    deps = [ "capi/runtime_check:runtime_check_unittest(${host_toolchain})" ]
+  }
+
   group("linux_unittest_capi") {
     testonly = true
     deps = [ "capi:capi_unittest(${host_toolchain})" ]
@@ -281,12 +291,17 @@ ohos_static_library("ace_components_base") {
     "$ace_root/frameworks/core/components_ng/base/distributed_ui.cpp",
     "$ace_root/frameworks/core/components_ng/base/extension_handler.cpp",
     "$ace_root/frameworks/core/components_ng/base/frame_node.cpp",
+    "$ace_root/frameworks/core/components_ng/base/frame_node_adopted_compensation.cpp",
     "$ace_root/frameworks/core/components_ng/base/frame_node_multi_thread.cpp",
     "$ace_root/frameworks/core/components_ng/base/geometry_node.cpp",
     "$ace_root/frameworks/core/components_ng/base/inspector.cpp",
+    "$ace_root/frameworks/core/components_ng/base/inspector_external_subtree.cpp",
     "$ace_root/frameworks/core/components_ng/base/inspector_filter.cpp",
+    "$ace_root/frameworks/core/components_ng/base/inspector_tree_provider_registry.cpp",
+    "$ace_root/frameworks/core/components_ng/base/inspector_tree_request_context.cpp",
     "$ace_root/frameworks/core/components_ng/base/mixed_mount_registry.cpp",
     "$ace_root/frameworks/core/components_ng/base/modifier.cpp",
+    "$ace_root/frameworks/core/components_ng/base/native_node_tree_scope.cpp",
     "$ace_root/frameworks/core/components_ng/base/navigation_register.cpp",
     "$ace_root/frameworks/core/components_ng/base/node_render_status_monitor.cpp",
     "$ace_root/frameworks/core/components_ng/base/observer_handler.cpp",
@@ -305,6 +320,7 @@ ohos_static_library("ace_components_base") {
     "$ace_root/frameworks/core/components_ng/base/view_partial_update_model_ng.cpp",
     "$ace_root/frameworks/core/components_ng/base/view_stack_processor.cpp",
     "$ace_root/frameworks/core/components_ng/base/xbar_proxy_wrapper.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/command/command_result.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/pattern.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.cpp",
     "$ace_root/frameworks/core/components_ng/syntax/with_env_node.cpp",
@@ -473,6 +489,7 @@ ohos_static_library("ace_components_manager") {
     "$ace_root/adapter/ohos/capability/feature_config/extra_modules/extra_modules_manager_impl.cpp",
     "$ace_root/frameworks/core/components_ng/manager/avoid_info/avoid_info_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/content_change_manager/content_change_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/content_change_manager/content_change_manager_capi.cpp",
     "$ace_root/frameworks/core/components_ng/manager/display_sync/ui_display_sync.cpp",
     "$ace_root/frameworks/core/components_ng/manager/display_sync/ui_display_sync_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/drag_drop/drag_drop_behavior_reporter/drag_drop_behavior_reporter.cpp",
@@ -506,6 +523,8 @@ ohos_static_library("ace_components_manager") {
     "$ace_root/frameworks/core/components_ng/manager/full_screen/full_screen_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/gesture/active_recognizer_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/gesture_debug/gesture_debug_boundary_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/interaction_observer/ui_info_collection_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/interaction_observer/ui_interaction_json_builder.cpp",
     "$ace_root/frameworks/core/components_ng/manager/memory/memory_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/navigation/navigation_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/search_scene_click_matcher.cpp",
@@ -733,6 +752,7 @@ ohos_static_library("ace_core_extra") {
     "$ace_root/frameworks/core/accessibility/native_interface_accessibility_provider.cpp",
     "$ace_root/frameworks/core/accessibility/node_utils/accessibility_frame_node_utils.cpp",
     "$ace_root/frameworks/core/accessibility/node_utils/cmp_accessibility_registry.cpp",
+    "$ace_root/frameworks/core/accessibility/third_provider_tree_exporter.cpp",
     "$ace_root/frameworks/core/common/agingadapation/aging_adapation_dialog_util.cpp",
     "$ace_root/frameworks/core/common/back_press_handler_manager.cpp",
     "$ace_root/frameworks/core/common/container_scope.cpp",
@@ -740,6 +760,7 @@ ohos_static_library("ace_core_extra") {
     "$ace_root/frameworks/core/common/event_manager.cpp",
     "$ace_root/frameworks/core/common/event_manager_pen.cpp",
     "$ace_root/frameworks/core/common/force_split/force_split_utils.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/handedness/handedness_manager.cpp",
     "$ace_root/frameworks/core/common/ime/text_editing_value.cpp",
     "$ace_root/frameworks/core/common/ime/text_input_action.cpp",
     "$ace_root/frameworks/core/common/ime/text_input_client.cpp",
@@ -820,6 +841,7 @@ ohos_static_library("ace_core_extra") {
   external_deps = [
     "bounds_checking_function:libsec_static",
     "c_utils:utils",
+    "cJSON:cjson_static",
     "googletest:gmock",
     "googletest:gtest_main",
     "icu:static_icui18n",
@@ -913,6 +935,7 @@ ohos_static_library("ace_components_mock") {
     "$ace_root/test/mock/frameworks/core/common/mock_setting_data_manager.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_stylus_detector_default.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_stylus_detector_mgr.cpp",
+    "$ace_root/test/mock/frameworks/core/common/mock_text_ai_utils.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_text_share_adapter.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_text_translation_adapter.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_text_translation_mgr.cpp",
@@ -1075,6 +1098,7 @@ ohos_static_library("ace_components_pattern") {
     "$ace_root/frameworks/core/components_ng/pattern/checkboxgroup/checkboxgroup_pattern_multi_thread.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/common_text/counter_decorator.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/common_text/counter_foreground_modifier.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/common_text/preview_text_decoration_utils.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/common_text/text_border_utils.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/common_text/text_margin_utils.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/common_view/common_view_model_ng.cpp",

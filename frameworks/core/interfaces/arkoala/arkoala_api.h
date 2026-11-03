@@ -50,7 +50,7 @@ class SymbolEffectOptions;
 extern "C" {
 #endif
 
-#define ARKUI_FULL_API_VERSION 144
+#define ARKUI_FULL_API_VERSION 145
 // When changing ARKUI_BASIC_API_VERSION, ARKUI_FULL_API_VERSION must be
 // increased as well.
 #define ARKUI_NODE_API_VERSION 145
@@ -129,6 +129,7 @@ struct _ArkUIRenderModifier;
 struct _ArkUIRSProperty;
 struct ArkUI_GridLayoutOptions;
 struct ArkUI_AccessibilityProvider;
+struct ArkUI_AccessibilityElementInfo;
 struct OH_ArkUI_AnimationGroup;
 typedef struct ArkUI_InnerColor ArkUI_InnerColor;
 typedef struct ArkUI_ImmersiveMaterial ArkUI_ImmersiveMaterial;
@@ -826,6 +827,8 @@ struct ArkUIRichEditorTextStyle {
     int32_t strokeWidth;
     uint32_t strokeColor;
     std::vector<ArkUIShadowOptions> textShadow;
+    float textBackgroundBorderWidth = 0.0f;
+    uint32_t textBackgroundBorderColor = 0x00000000;
 };
 
 struct ArkUIImagePropertiesStruct {
@@ -1180,6 +1183,8 @@ struct ArkUITextBackgroundStyleOptions {
     ArkUI_Float32 topRight;
     ArkUI_Float32 bottomLeft;
     ArkUI_Float32 bottomRight;
+    ArkUI_Float32 borderWidth = 0.0f;
+    ArkUI_Uint32 borderColor = 0x00000000;
 };
 
 struct ArkUIWaterFlowNestedScrollOptions {
@@ -3087,6 +3092,8 @@ struct ArkUIBackgroundColorStyle {
     float topRightRadius;
     float bottomLeftRadius;
     float bottomRightRadius;
+    float borderWidth = 0.0f;
+    ArkUI_Uint32 borderColor = 0x00000000;
 };
 
 struct ArkUIUrlStyle {
@@ -3934,6 +3941,8 @@ struct ArkUICommonModifier {
     ArkUINodeHandle (*getNextFocus)(ArkUINodeHandle node, FocusMove idx);
     ArkUI_Bool (*getFocusBoxStyle)(ArkUINodeHandle node, ArkUI_Float32* values, ArkUI_Uint32* color);
     ArkUI_Bool (*getLinearGradientBlur)(ArkUINodeHandle node, OH_ArkUI_LinearGradientBlurOptions* options);
+    void (*setShadowClipMode)(ArkUINodeHandle node, ArkUI_Int32 clipMode);
+    void (*resetShadowClipMode)(ArkUINodeHandle node);
 };
 
 struct ArkUICommonShapeModifier {
@@ -5819,6 +5828,8 @@ struct ArkUITabsModifier {
     void (*resetSidebarBottomBar)(ArkUINodeHandle node);
     void (*setSidebarSearchable)(ArkUINodeHandle node, struct ArkUITabsSidebarSearchableOptions* options);
     void (*resetSidebarSearchable)(ArkUINodeHandle node);
+    void (*setShowSidebarControlButton)(ArkUINodeHandle node, ArkUI_Bool showControlButton);
+    void (*resetShowSidebarControlButton)(ArkUINodeHandle node);
     void (*setBarDisplayModeBreakpoint)(ArkUINodeHandle node, struct ArkUITabBarDisplayModeBreakpoint* breakpoint);
     void (*resetBarDisplayModeBreakpoint)(ArkUINodeHandle node);
     void (*setOnBarDisplayModeChange)(ArkUINodeHandle node, void* callback);
@@ -7533,7 +7544,7 @@ struct ArkUIWaterFlowModifier {
     ArkUI_Int32 (*getWaterFlowEnableScrollInteraction)(ArkUINodeHandle node);
     ArkUI_Float32 (*getWaterFlowFriction)(ArkUINodeHandle node);
     void (*setScrollToIndex)(
-        ArkUINodeHandle node, ArkUI_Int32 index, ArkUI_Int32 animation, ArkUI_Int32 alignment, ArkUI_Float32 options);
+        ArkUINodeHandle node, ArkUI_Int32 index, const ArkUIScrollToIndexOptions* options);
     void (*setWaterflowFooter)(ArkUINodeHandle node, ArkUINodeHandle footer);
     void (*resetWaterflowFooter)(ArkUINodeHandle node);
     ArkUINodeHandle (*getScrollController)(ArkUINodeHandle node);
@@ -9827,6 +9838,7 @@ struct ArkUIXComponentModifier {
     void (*setXComponentHdrBrightness)(
         ArkUINodeHandle node, ArkUI_Float32 hdrBrightness, ArkUI_Int32 hdrType);
     void (*resetXComponentHdrBrightness)(ArkUINodeHandle node);
+    void (*setXComponentExtraFlag)(ArkUINodeHandle node, ArkUI_Uint32 flag);
     void (*setXComponentEnableTransparentLayer)(ArkUINodeHandle node, ArkUI_Bool enable);
     void (*resetXComponentEnableTransparentLayer)(ArkUINodeHandle node);
     void (*setXComponentBufferQueueCount)(ArkUINodeHandle node, ArkUI_Int32 bufferQueueCount);
@@ -9964,6 +9976,8 @@ struct ArkUIInjectCommandParams {
     void* userData;
 };
 
+struct ArkUIInjectRelaxedCommandParams;
+
 struct ArkUIFrameNodeModifier {
     ArkUI_Bool (*isModifiable)(ArkUINodeHandle node);
     ArkUINodeHandle (*createFrameNode)();
@@ -10074,6 +10088,10 @@ struct ArkUIFrameNodeModifier {
         ArkUINodeHandle exportedRoot);
     ArkUI_Int32 (*unbindAccessibilityExportTree)(ArkUINodeHandle owner, ArkUI_Int64 bindId);
     ArkUI_Int32 (*injectCompositeCommand)(const ArkUIInjectCommandParams* params);
+    ArkUI_Int32 (*registerAccessibilityHoverEventHandler)(ArkUINodeHandle node, void* userData,
+        void (*handler)(void*, int32_t, int32_t, int32_t, ArkUI_AccessibilityElementInfo*));
+    ArkUI_Int32 (*unregisterAccessibilityHoverEventHandler)(ArkUINodeHandle node);
+    ArkUI_Int32 (*injectRelaxedCommand)(const ArkUIInjectRelaxedCommandParams* params);
 };
 
 struct ArkUINodeContentEvent {
@@ -10416,6 +10434,9 @@ struct ArkUINDKRenderNodeModifier {
     ArkUI_Int32 (*setContentBlurOption)(ArkUIRenderNodeHandle node, ArkUI_Float32 blurRadius);
     ArkUI_Int32 (*resetContentBlurOption)(ArkUIRenderNodeHandle node);
     ArkUIRSNodeHandle (*getRSNode)(ArkUIRenderNodeHandle node);
+    ArkUI_Int32 (*adoptChildWithPolicy)(ArkUINodeHandle node, ArkUINodeHandle child, ArkUI_Int32 policy);
+    ArkUI_Int32 (*setAdoptedChildOverlayPositionCompensation)(ArkUINodeHandle adoptedChild,
+        ArkUI_Float32 offsetX, ArkUI_Float32 offsetY, ArkUIMatrix4Handle transform);
 };
 
 struct ArkUIDynamicLayoutModifier {
@@ -10677,6 +10698,14 @@ struct ArkUIMultiThreadManagerAPI {
     void (*markNodeTreeNotFree)(ArkUINodeHandle node);
     ArkUI_Bool (*debugThreadSafeNodeEnabled)();
     void (*setNeedMarkNodeTreeFree)(ArkUI_Bool needMarkNodeTreeFree);
+    void* (*beginNodeTreeOperation)(ArkUINodeHandle* nodes, ArkUI_Int32 count, const char* apiName);
+    void (*endNodeTreeOperation)(void* operation);
+    void (*setNodeTreeOperationCheckMode)(ArkUI_Int32 mode);
+    ArkUI_Bool (*isThreadSafeNodeScope)();
+    ArkUI_Bool (*isNeedMarkNodeTreeFree)();
+    ArkUI_Bool (*needsNodeTreeOperationCheck)();
+    void (*includeNodeTreeOperationResult)(void* operation, ArkUINodeHandle node);
+    void (*prepareNodeTreeOperationChildren)(void* operation, ArkUINodeHandle parent);
 };
 
 struct ArkUIDialogAPI {
@@ -10741,6 +10770,7 @@ struct ArkUIDialogAPI {
         ArkUI_Int32 (*intArray)[2], ArkUI_Uint32 (*uintArray)[4], ArkUI_Bool (*boolArray)[2]);
     ArkUI_Int32 (*openCustomDialogWithErrorCallback)(ArkUIDialogHandle handle, void* userData,
         void (*callback)(int32_t errorCode, int32_t dialogId, void* userData));
+    ArkUI_Int32 (*setAdaptToHandedness)(ArkUIDialogHandle handle, ArkUI_Int32 mode);
 };
 
 struct ArkUIBasicNodeAPI {

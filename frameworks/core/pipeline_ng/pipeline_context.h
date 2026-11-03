@@ -58,9 +58,11 @@ class RSUIDirector;
 namespace OHOS::Ace::NG {
     class RecycleManager;
     class RenderContext;
+    struct UITreeRequestState;
 }
 
 namespace OHOS::Ace {
+struct InspectorWindowSnapshot;
 class AIWriteAdapter;
 class RRect;
 #ifndef CROSS_PLATFORM
@@ -99,6 +101,7 @@ class ToolbarManager;
 class UIExtensionManager;
 class AccessibilityManagerNG;
 class ForceSplitManager;
+class HandednessManager;
 class RecoverableManager;
 class FormVisibleManager;
 class FormEventManager;
@@ -107,9 +110,12 @@ class RecycleManager;
 class BackPressHandlerManager;
 class DragDropManager;
 class MaterialProcessor;
+enum class PageLogContainerType : int32_t;
 class DynamicComponentSafeManager;
 class EnvironmentManager;
 enum class FocusActiveReason : int32_t;
+enum class ExecutionState;
+enum class ProcessResult;
 
 enum class MockFlushEventType : int32_t {
     REJECT = -1,
@@ -138,7 +144,7 @@ public:
         RefPtr<AssetManager> assetManager, const RefPtr<Frontend>& frontend, int32_t instanceId);
     PipelineContext();
 
-    ~PipelineContext() override = default;
+    ~PipelineContext() override;
 
     static RefPtr<PipelineContext> GetCurrentContext();
 
@@ -269,7 +275,10 @@ public:
     // if return false, then this event needs platform to handle it.
     bool OnNonPointerEvent(const NonPointerEvent& event) override;
 
+    ProcessResult ProcessCommand(const std::string& command,
+        const std::function<void(ExecutionState)>& completion);
     void ProcessCommand(const std::string& command);
+    void ProcessCommandWithResult(const std::string& command, const std::function<void(const CommandResult&)>& finish);
 
     // ReDispatch KeyEvent from Web process.
     void ReDispatch(KeyEvent& keyEvent);
@@ -468,6 +477,7 @@ public:
     void UpdateCutoutSafeArea(const SafeAreaInsets& cutoutSafeArea, bool checkSystemWindow = false) override;
     void UpdateNavSafeArea(const SafeAreaInsets& navSafeArea, bool checkSystemWindow = false) override;
     void UpdateFloatNavSafeArea(const SafeAreaInsets& floatNavSafeArea) override;
+    void UpdateTitleButtonSafeArea(const SafeAreaInsets& titleButtonSafeArea) override;
 
     void UpdateSystemSafeAreaWithoutAnimation(
         const SafeAreaInsets& systemSafeArea, bool checkSceneBoardWindow = false) override;
@@ -479,6 +489,8 @@ public:
         const SafeAreaInsets& navSafeArea, bool checkSceneBoardWindow = false) override;
     
     void UpdateFloatNavSafeAreaWithoutAnimation(const SafeAreaInsets& floatNavSafeArea) override;
+
+    void UpdateTitleButtonSafeAreaWithoutAnimation(const SafeAreaInsets& titleButtonSafeArea) override;
 
     void UpdateOriginAvoidArea(const Rosen::AvoidArea& avoidArea, uint32_t type,
         WindowSizeChangeReason reason) override;
@@ -890,6 +902,13 @@ public:
 
     const RefPtr<ForceSplitManager>& GetForceSplitManager() const;
 
+    const RefPtr<HandednessManager>& GetHandednessManager() const;
+
+    // Runtime control of the force split transPages behavior. Non-virtual forwarding
+    // helpers keep bridges free of direct force_split_manager.h includes.
+    void SetTransPageEnabled(bool enabled);
+    bool IsTransPageEnabled() const;
+
     const RefPtr<RecoverableManager>& GetRecoverableManager() const;
 
     double CalcPageWidth(double rootWidth) const override;
@@ -1039,7 +1058,8 @@ public:
     }
 
     void GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>& root, std::shared_ptr<JsonValue>& overlayContent,
-        std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& overlayArray) const;
+        std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& overlayArray,
+        ParamConfig config = {}) const;
 
     // Collect Inspector-style visible starting nodes. Delegates the pure
     // algorithm to DumpUtil so both Inspector dump and PageScene
@@ -1050,7 +1070,11 @@ public:
     void GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
         ParamConfig config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
 
+    void SetInspectorWindowSnapshotCallback(std::function<std::optional<InspectorWindowSnapshot>()>&& callback);
+    const std::string& GetInspectorAppTitle() const { return inspectorAppTitle_; }
     void GetInspectorTree(bool onlyNeedVisible, ParamConfig config = ParamConfig());
+    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config);
+    UITreeRequestState& GetUITreeRequestState();
 
     void GetHitTestInfos(InteractionParamConfig config);
 
@@ -1333,6 +1357,13 @@ public:
     void RegisterMaterialNode(const RefPtr<FrameNode>& node);
     void UnregisterMaterialNode(int32_t nodeId);
 
+    void RegisterPageContextNode(const RefPtr<FrameNode>& node);
+    void UnregisterPageContextNode(int32_t nodeId);
+    void ReportPageContextStats(int32_t targetContainerId, PageLogContainerType type, int32_t tabIndex = -1);
+
+    void AddTaskOverlayNodeMaterialArea(const RefPtr<FrameNode>& targetNode, const std::string& source);
+    void ReportOverlayNodeMaterialArea(const RefPtr<FrameNode>& host, const std::string& source = "");
+
 protected:
     void StartWindowSizeChangeAnimate(int32_t width, int32_t height, WindowSizeChangeReason type,
         const std::shared_ptr<Rosen::RSTransaction>& rsTransaction = nullptr,
@@ -1384,6 +1415,8 @@ protected:
     void PostKeyboardAvoidTask();
 
 private:
+    std::function<std::optional<InspectorWindowSnapshot>()> inspectorWindowSnapshot_;
+    std::string inspectorAppTitle_;
     RefPtr<ContainerModalPattern> GetContainerModalPatternForTitleHeight();
 
     void ExecuteSurfaceChangedCallbacks(int32_t newWidth, int32_t newHeight, WindowSizeChangeReason type);
@@ -1692,6 +1725,7 @@ private:
     std::once_flag scrollPlaceholderOnceFlag_;
     RefPtr<NavigationManager> navigationMgr_;
     RefPtr<ForceSplitManager> forceSplitMgr_;
+    RefPtr<HandednessManager> handednessManager_;
     RefPtr<RecoverableManager> recoverableMgr_;
     RefPtr<FormVisibleManager> formVisibleMgr_;
     RefPtr<FormEventManager> formEventMgr_;
@@ -1757,6 +1791,7 @@ private:
     RefPtr<MaterialProcessor> materialProcessor_;
     bool isRightMouseMappingActive_ = false;
     std::function<void()> onRightMouseMappingCancel_;
+    std::unique_ptr<NG::UITreeRequestState> uiTreeRequestState_;
 };
 
 /**

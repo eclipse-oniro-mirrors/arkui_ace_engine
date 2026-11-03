@@ -53,7 +53,7 @@ SafeAreaInsets DeriveInsetsFromHelper(
 {
     AvoidConfig config;
     config.avoidSafeArea = true;
-    config.avoidDisplayLimit = true;
+    config.avoidDisplayLimit = false;
     SubwindowType subwindowType = SubwindowType::TYPE_TOP_MOST_TOAST;
     if (showMode == ToastShowMode::SYSTEM_TOP_MOST) {
         subwindowType = SubwindowType::TYPE_SYSTEM_TOP_MOST_TOAST;
@@ -412,6 +412,7 @@ bool ToastPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, 
     ACE_UINODE_TRACE(host);
     auto context = IsDefaultToast() ? host->GetContextRefPtr() : DialogManager::GetMainPipelineContext(host);
     CHECK_NULL_RETURN(context, false);
+    context->ReportOverlayNodeMaterialArea(host, "Toast OnDirtyLayoutWrapperSwap");
     auto toastNode = dirty->GetHostNode();
     CHECK_NULL_RETURN(toastNode, false);
     ACE_UINODE_TRACE(toastNode);

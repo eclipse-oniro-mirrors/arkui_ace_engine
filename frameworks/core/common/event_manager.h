@@ -44,6 +44,9 @@
 
 namespace OHOS::Ace {
 namespace NG {
+enum class ExecutionState;
+enum class ProcessResult;
+struct CommandResult;
 class FrameNode;
 class GestureDebugBoundaryManager;
 class SelectOverlayManager;
@@ -495,8 +498,13 @@ public:
     }
     
     RefPtr<NG::ActiveRecognizerManager> GetOrCreateActiveRecognizerManager();
+    NG::ProcessResult ProcessCommand(const std::string& command, std::function<void()> requestFrameCallback,
+        const std::function<void(NG::ExecutionState)>& completion);
     void ProcessCommand(const std::string& command, std::function<void()> requestFrameCallback);
+    void ProcessCommandWithResult(const std::string& command, std::function<void()> requestFrameCallback,
+        const std::function<void(const NG::CommandResult&)>& finishCallback);
     void FlushRelaxedInteraction(std::function<void()> requestFrameCallback);
+    void ClearRelaxedInteraction(NG::ExecutionState reason);
 
 private:
     RefPtr<NG::ActiveRecognizerManager> activeRecognizerManager_;
@@ -519,6 +527,7 @@ private:
     bool DispatchMultiContainerEvent(const TouchEvent& point);
     void DispatchTouchEventAndCheck(const TouchEvent& event, bool sendOnTouch = true);
     void DispatchTouchEventInOldPipeline(const TouchEvent& point, bool dispatchSuccess);
+    bool DispatchTouchEventToPipelines(TouchEvent& point, bool sendOnTouch);
     void DispatchTouchEventToTouchTestResult(const TouchEvent& touchEvent, TouchTestResult touchTestResult,
         bool sendOnTouch);
     void HandleEscapeRecognizer(const TouchEvent& touchEvent);
@@ -529,6 +538,8 @@ private:
     void SetResponseLinkRecognizers(
         const TouchTestResult& result, const ResponseLinkResult& responseLinkRecognizers, bool isPostEvent = false);
     void FalsifyHoverCancelEventAndDispatch(const TouchEvent& touchPoint);
+    void UpdateHandednessOnTouchDown(const TouchEvent& event);
+    void UpdateHandednessOnTouchUp(const TouchEvent& event);
     void UpdateDragInfo(TouchEvent& point);
     void UpdateInfoWhenFinishDispatch(const TouchEvent& point, bool sendOnTouch);
     void EraseEventRefereeWithStrategy(const TouchEvent& point);

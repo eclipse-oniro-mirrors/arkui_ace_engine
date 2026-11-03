@@ -1919,6 +1919,7 @@ void FrontendDelegateDeclarative::ShowDialog(const PromptDialogAttr& dialogAttr,
         .dialogLevelUniqueId = dialogAttr.dialogLevelUniqueId,
         .dialogImmersiveMode = dialogAttr.dialogImmersiveMode, .systemMaterial = dialogAttr.systemMaterial,
         .distortionMode = dialogAttr.distortionMode, .edgeLightMode = dialogAttr.edgeLightMode,
+        .adaptToHandedness = dialogAttr.adaptToHandedness,
     };
 #if defined(PREVIEW)
     if (dialogProperties.isShowInSubWindow) {
@@ -2050,6 +2051,7 @@ DialogProperties FrontendDelegateDeclarative::ParsePropertiesFromAttr(const Prom
         .displayModeInSubWindow = dialogAttr.displayModeInSubWindow,
         .systemMaterial = dialogAttr.systemMaterial,
         .distortionMode = dialogAttr.distortionMode, .edgeLightMode = dialogAttr.edgeLightMode,
+        .adaptToHandedness = dialogAttr.adaptToHandedness,
     };
     ParsePartialPropertiesFromAttr(dialogProperties, dialogAttr);
     return dialogProperties;
@@ -2104,8 +2106,7 @@ void FrontendDelegateDeclarative::CloseCustomDialog(const int32_t dialogId, std:
 {
     auto task = [dialogId, callback](const RefPtr<NG::OverlayManager>& overlayManager) mutable {
         CHECK_NULL_VOID(overlayManager);
-        auto needCallback = true;
-        auto finalCallback = [&needCallback, callback](int32_t errorCode) {
+        auto finalCallback = [callback](int32_t errorCode) {
             callback(errorCode);
         };
         overlayManager->CloseCustomDialog(dialogId, std::move(finalCallback));
@@ -2343,6 +2344,7 @@ void FrontendDelegateDeclarative::ShowActionMenu(const PromptDialogAttr& dialogA
         .systemMaterial = dialogAttr.systemMaterial,
         .distortionMode = dialogAttr.distortionMode,
         .edgeLightMode = dialogAttr.edgeLightMode,
+        .adaptToHandedness = dialogAttr.adaptToHandedness,
     };
 #if defined(PREVIEW)
     if (dialogProperties.isShowInSubWindow) {

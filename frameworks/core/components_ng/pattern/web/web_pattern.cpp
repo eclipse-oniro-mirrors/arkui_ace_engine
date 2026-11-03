@@ -18,8 +18,10 @@
 
 #include <securec.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iomanip>
 
 #include <string>
@@ -170,6 +172,7 @@ constexpr int32_t MAXIMUM_ROTATION_DELAY_TIME = 800;
 // SerializeWebState serializes the web back-forward navigation history (access stack).
 // The official @ohos.web.webview API documentation recommends not restoring state > 512KB.
 constexpr size_t MAX_WEB_STATE_SIZE = 512 * 1024; // 512KB, per SDK restoreWebState recommendation
+constexpr size_t MAX_DATA_URI_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 constexpr int32_t RESERVED_DEVICEID1 = 0xAAAAAAFF;
 constexpr int32_t RESERVED_DEVICEID2 = 0xAAAAAAFE;
 constexpr int32_t LONG_PRESS_DURATION_MS = 650;
@@ -680,6 +683,12 @@ constexpr int32_t ZOOM_CONVERT_NUM = 10;
 constexpr int32_t POPUP_CALCULATE_RATIO = 2;
 constexpr int32_t MIN_ACCESSIBILITY_FOCUS_SIZE = 2;
 constexpr int32_t MENU_WINDOW_ENTER_LIMIT_TIME = 300;
+constexpr int32_t MAX_ACCESSIBILITY_TREE_DEPTH = 256;
+constexpr int32_t IMAGE_RENDERING_AUTO = 0;
+constexpr int32_t IMAGE_RENDERING_OPTIMIZE_SPEED = 1;
+constexpr int32_t IMAGE_RENDERING_OPTIMIZE_QUALITY = 2;
+constexpr int32_t IMAGE_RENDERING_PIXELATED = 3;
+constexpr int32_t IMAGE_RENDERING_WEBKIT_OPTIMIZE_CONTRAST = 4;
 
 constexpr int32_t PINCH_START_TYPE = 1;
 constexpr int32_t PINCH_UPDATE_TYPE = 3;
@@ -814,8 +823,6 @@ void WebPattern::CloseContextSelectionMenu()
 {
     if (contextSelectOverlay_ && contextSelectOverlay_->IsCurrentMenuVisibile()) {
         contextSelectOverlay_->CloseOverlay(true, CloseReason::CLOSE_REASON_NORMAL);
-        // Set isEscKeyFromOverlayOrFullScreen_ to true, so that the next ESC key event will not be sent to web.
-        isEscKeyFromOverlayOrFullScreen_ = true;
     }
 }
 
@@ -823,8 +830,6 @@ void WebPattern::CloseDefaultContextMenu()
 {
     if (contextMenuOverlay_ && contextMenuOverlay_->IsCurrentMenuVisibile()) {
         contextMenuOverlay_->CloseOverlay(true, CloseReason::CLOSE_REASON_NORMAL);
-        // Set isEscKeyFromOverlayOrFullScreen_ to true, so that the next ESC key event will not be sent to web.
-        isEscKeyFromOverlayOrFullScreen_ = true;
     }
 }
 
@@ -843,8 +848,6 @@ void WebPattern::RemovePreviewMenuNode()
     parent->RemoveChild(previewNode);
     previewImageNodeId_.reset();
     parent->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
-    // Set isEscKeyFromOverlayOrFullScreen_ to true, so that the next ESC key event will not be sent to web.
-    isEscKeyFromOverlayOrFullScreen_ = true;
 }
 
 bool WebPattern::IsPreviewMenuNotNeedShowPreview()
@@ -2884,13 +2887,35 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
         std::string linkUrl = delegate_->dragData_->GetLinkURL();
         std::string linkTitle = delegate_->dragData_->GetLinkTitle();
         std::string fileUri;
+        std::string fullName;
         if (!fileName.empty()) {
+            // Only build a data: URI when we know the exact dir Blink wrote to. When tempDir_ is
+            // empty the hardcoded fallback path may not match Blink's actual write location, so
+            // skip BuildImageDataUri (fullName stays empty) and rely on the file:// fallback below.
+            if (!delegate_->tempDir_.empty()) {
+                fullName = delegate_->tempDir_ + "/dragdrop/" + fileName;
+            }
             fileUri = OnDragFileNameStart(aceUnifiedData, fileName);
         } else {
             TAG_LOGW(AceLogTag::ACE_WEB, "DragDrop event start, dragdata has no image file uri, just pass");
         }
-        if (!fileUri.empty() && !htmlContent.empty()) {
-            RewriteHtmlImgSrc(htmlContent, fileUri);
+        // Embed the image as a data: URI in the HTML so the <img src> is self-contained.
+        // A file:// URI baked into HTML is not portable: it points into the source app's sandbox
+        // and is unreachable on a cross-device drop target (UDMF cannot transform URIs inside HTML
+        // text). The data: URI is decoded the same way on both same-device and cross-device targets.
+        // When fullName is unknown (tempDir_ empty) or BuildImageDataUri fails (file missing / too
+        // large), fall back to the file:// URI so the same-device behavior of the prior fix is
+        // preserved rather than silently dropping the rewrite.
+        if (!htmlContent.empty()) {
+            std::string dataUri;
+            if (!fullName.empty()) {
+                dataUri = BuildImageDataUri(fullName, fileName);
+            }
+            if (!dataUri.empty()) {
+                RewriteHtmlImgSrc(htmlContent, dataUri);
+            } else if (!fileUri.empty()) {
+                RewriteHtmlImgSrc(htmlContent, fileUri);
+            }
         }
         if (!plainContent.empty()) {
             isDragEndMenuShow_ = true;
@@ -2954,6 +2979,79 @@ std::string WebPattern::OnDragFileNameStart(const RefPtr<UnifiedData>& aceUnifie
         return "";
     }
     return udmfUri;
+}
+
+std::string WebPattern::BuildImageDataUri(const std::string& fullName, const std::string& fileName)
+{
+    // Read back the temp file Blink wrote and embed it as a base64 data: URI so the HTML <img src>
+    // is self-contained and portable across devices. UDMF cannot transform URIs baked into HTML
+    // text, so a file:// URI here would be unreachable on a cross-device drop target.
+    std::ifstream file(fullName, std::ifstream::binary);
+    if (!file.is_open()) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri open failed, path:%{public}s", fullName.c_str());
+        return "";
+    }
+    file.seekg(0, std::ios::end);
+    auto endPos = file.tellg();
+    // tellg() returns -1 on failure; casting that to size_t yields SIZE_MAX and the subsequent
+    // vector allocation would abort (OpenHarmony disables exceptions). Bail out and let the
+    // caller fall back to the file:// path.
+    if (endPos < 0 || file.fail()) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri tellg failed, path:%{public}s", fullName.c_str());
+        return "";
+    }
+    auto size = static_cast<size_t>(endPos);
+    file.seekg(0, std::ios::beg);
+    if (size == 0) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri empty file, path:%{public}s", fullName.c_str());
+        return "";
+    }
+    // Cap the inlined image to avoid OOM and UI-thread jank: the raw bytes, the base64 string
+    // (~1.33x) and the final HTML all live in memory at once. Beyond the threshold, fall back
+    // to file:// (same-device still works; cross-device stays at the prior behavior).
+    if (size > MAX_DATA_URI_FILE_SIZE) {
+        TAG_LOGW(AceLogTag::ACE_WEB,
+            "BuildImageDataUri skip, file too large:%{public}zu, max:%{public}zu, path:%{public}s",
+            size, MAX_DATA_URI_FILE_SIZE, fullName.c_str());
+        return "";
+    }
+    std::vector<uint8_t> buffer(size);
+    if (!file.read(reinterpret_cast<char*>(buffer.data()), size)) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri read failed, path:%{public}s", fullName.c_str());
+        return "";
+    }
+    // Map the file extension to a mime type. Blink's GetSafeFilenameForImageFileContents
+    // produces extensions matching the source image format (bmp/png/webp/jpeg/etc.).
+    std::string ext;
+    auto dotPos = fileName.rfind('.');
+    if (dotPos != std::string::npos) {
+        ext = fileName.substr(dotPos + 1);
+        // Cast through unsigned char before calling ::tolower — passing a negative char value
+        // (non-ASCII byte) directly to std::tolower is undefined behavior.
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    }
+    std::string mime = "image/png"; // fallback; PNG is a safe default for unknown extensions
+    if (ext == "bmp") {
+        mime = "image/bmp";
+    } else if (ext == "webp") {
+        mime = "image/webp";
+    } else if (ext == "jpg" || ext == "jpeg") {
+        mime = "image/jpeg";
+    } else if (ext == "gif") {
+        mime = "image/gif";
+    } else if (ext == "png") {
+        mime = "image/png";
+    }
+    std::string encoded = Base64Util::Encode(buffer.data(), size);
+    if (encoded.empty()) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri base64 encode failed, path:%{public}s", fullName.c_str());
+        return "";
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB,
+        "BuildImageDataUri mime:%{public}s, file size:%{public}zu, data uri size:%{public}zu",
+        mime.c_str(), size, encoded.size() + mime.size() + sizeof("data:;base64,") - 1);
+    return "data:" + mime + ";base64," + encoded;
 }
 
 void WebPattern::HandleOnDropMove(const RefPtr<OHOS::Ace::DragEvent>& info)
@@ -3711,13 +3809,10 @@ bool WebPattern::IsShouldTriggerBack(const KeyEvent& event, bool isUsed)
     }
     bool shouldTriggerBack = false;
     if (isEscKey && isKeyUp) {
-        if (isEscKeyFromOverlayOrFullScreen_) {
-            shouldTriggerBack = false;
-        } else if (!isEscKeyDownConsumed_ && !isUsed) {
+        if (!isEscKeyDownConsumed_ && !isUsed) {
             shouldTriggerBack = true;
         }
         isEscKeyDownConsumed_ = true;
-        isEscKeyFromOverlayOrFullScreen_ = false;
     }
     return shouldTriggerBack;
 }
@@ -3752,7 +3847,6 @@ bool WebPattern::HandleEscToBackSupport(PipelineContext* pipeline)
 bool WebPattern::HandleKeyEvent(const KeyEvent& keyEvent)
 {
     if (IsContextMenuShow() && keyEvent.code == KeyCode::KEY_ESCAPE && keyEvent.action == KeyAction::DOWN) {
-        isEscKeyFromOverlayOrFullScreen_ = true;
         bool isKeyNull = !(keyEvent.HasKey(KeyCode::KEY_ALT_LEFT) || keyEvent.HasKey(KeyCode::KEY_ALT_RIGHT) ||
                            keyEvent.HasKey(KeyCode::KEY_SHIFT_LEFT) || keyEvent.HasKey(KeyCode::KEY_SHIFT_RIGHT) ||
                            keyEvent.HasKey(KeyCode::KEY_CTRL_LEFT) || keyEvent.HasKey(KeyCode::KEY_CTRL_RIGHT) ||
@@ -3765,6 +3859,14 @@ bool WebPattern::HandleKeyEvent(const KeyEvent& keyEvent)
     }
     if (keyEvent.code == KeyCode::KEY_ESCAPE && keyEvent.action == KeyAction::DOWN) {
         isEscKeyDownConsumed_ = false;
+        auto host = GetHost();
+        CHECK_NULL_RETURN(host, false);
+        auto pipelineContext = host->GetContext();
+        if (pipelineContext) {
+            auto overlayManager = pipelineContext->GetOverlayManager();
+            isEscKeyDownConsumed_ = overlayManager && dataListNodeId_.has_value() &&
+                                    overlayManager->GetMenuNode(dataListNodeId_.value()) != nullptr;
+        }
     }
     bool ret = false;
     auto host = GetHost();
@@ -5848,7 +5950,6 @@ bool WebPattern::ParseTouchInfo(const TouchEventInfo& info, std::list<TouchInfo>
 void WebPattern::RequestFullScreen()
 {
     isFullScreen_ = true;
-    isEscKeyFromOverlayOrFullScreen_ = true;
 }
 
 void WebPattern::ExitFullScreen()
@@ -5947,7 +6048,7 @@ bool WebPattern::IsSelectInfoValid()
 std::optional<RectF> WebPattern::GetViewPort() const
 {
     CHECK_NULL_RETURN(GetHost(), std::nullopt);
-    auto parentNode = GetHost()->GetAncestorNodeOfFrame(true);
+    auto parentNode = GetHost()->GetCoordinateAncestorNodeOfFrame(true);
     while (parentNode) {
         auto scrollablePattern = AceType::DynamicCast<NestableScrollContainer>(parentNode->GetPattern());
         auto geometryNode = parentNode->GetGeometryNode();
@@ -5955,7 +6056,7 @@ std::optional<RectF> WebPattern::GetViewPort() const
             auto offsetRelativeToWindow = parentNode->GetOffsetRelativeToWindow();
             return RectF(offsetRelativeToWindow, geometryNode->GetFrameRect().GetSize());
         }
-        parentNode = parentNode->GetAncestorNodeOfFrame(true);
+        parentNode = parentNode->GetCoordinateAncestorNodeOfFrame(true);
     }
     return std::nullopt;
 }
@@ -9636,7 +9737,6 @@ void WebPattern::OnShowAutofillPopupV2(
     CHECK_NULL_VOID(overlayManager);
     menu->GetOrCreateFocusHub()->SetFocusable(false);
     overlayManager->ShowMenu(dataListNode->GetId(), OffsetF(), menu);
-    isEscKeyFromOverlayOrFullScreen_ = true;
 }
 
 void WebPattern::OnHideAutofillPopup()
@@ -9809,14 +9909,7 @@ void WebPattern::WebNodeInfoToJsonValue(std::shared_ptr<OHOS::Ace::JsonValue>& j
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::ERROR, webNodeInfo->GetError());
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::CHILD_IDS, VectorIntToString(webNodeInfo->GetChildIds()));
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::PARENT_ID, webNodeInfo->GetParentId(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ROWS, webNodeInfo->GetGridRows(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_COLS, webNodeInfo->GetGridColumns(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_SEL_MODE, webNodeInfo->GetGridSelectedMode(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_ROW, webNodeInfo->GetGridItemRow(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_ROW_SPAN, webNodeInfo->GetGridItemRowSpan(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_COL, webNodeInfo->GetGridItemColumn(), -1);
-    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_COL_SPAN,
-        webNodeInfo->GetGridItemColumnSpan(), -1);
+    PutGridAccessibilityFields(jsonNode, webNodeInfo);
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::PAGE_ID, webNodeInfo->GetPageId(), -1);
 
     if (webNodeInfo->GetRectWidth() != 0 || webNodeInfo->GetRectHeight() != 0) {
@@ -9843,7 +9936,34 @@ void WebPattern::WebNodeInfoToJsonValue(std::shared_ptr<OHOS::Ace::JsonValue>& j
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::DELETABLE, webNodeInfo->GetIsDeletable());
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::FOCUS, webNodeInfo->GetIsAccessibilityFocus());
     JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::NODE_TAG, nodeTag);
+    PutCssAccessibilityFields(jsonNode, webNodeInfo);
     isArray ? jsonNodeArray->PutRef(std::move(jsonNode)) : jsonNodeArray->PutRef(nodeTag.c_str(), std::move(jsonNode));
+}
+
+void WebPattern::PutGridAccessibilityFields(
+    std::unique_ptr<OHOS::Ace::JsonValue>& jsonNode, std::shared_ptr<OHOS::NWeb::NWebAccessibilityNodeInfo> webNodeInfo)
+{
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ROWS, webNodeInfo->GetGridRows(), -1);
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_COLS, webNodeInfo->GetGridColumns(), -1);
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_SEL_MODE, webNodeInfo->GetGridSelectedMode(), -1);
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_ROW, webNodeInfo->GetGridItemRow(), -1);
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_ROW_SPAN, webNodeInfo->GetGridItemRowSpan(), -1);
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::GRID_ITEM_COL, webNodeInfo->GetGridItemColumn(), -1);
+    JsonNodePutDefaultValue(
+        jsonNode, WebAccessibilityType::GRID_ITEM_COL_SPAN, webNodeInfo->GetGridItemColumnSpan(), -1);
+}
+
+void WebPattern::PutCssAccessibilityFields(
+    std::unique_ptr<OHOS::Ace::JsonValue>& jsonNode, std::shared_ptr<OHOS::NWeb::NWebAccessibilityNodeInfo> webNodeInfo)
+{
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::ZINDEX, webNodeInfo->GetZIndex());
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::FONT_SIZE, webNodeInfo->GetFontSize());
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::IMAGE_RENDERING, webNodeInfo->GetImageRendering());
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::BG_SIZE_TYPE, webNodeInfo->GetBgSizeType());
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::BG_COLOR, CssBgColorToHexString(webNodeInfo->GetBgColor()));
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::CSS_VISIBLE, webNodeInfo->GetCssVisible());
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::BG_IMG, webNodeInfo->GetBgImg());
+    JsonNodePutDefaultValue(jsonNode, WebAccessibilityType::BG_SIZE, webNodeInfo->GetBgSize());
 }
 
 void WebPattern::GetWebAllInfosImpl(WebNodeInfoCallback cb, int32_t webId, bool needFilter)
@@ -9907,6 +10027,127 @@ void WebPattern::GetAllWebAccessibilityNodeInfos(WebNodeInfoCallback cb, int32_t
         TAG_LOGD(AceLogTag::ACE_WEB, "GetAllAccessibilityInfo time cost: %{public}f", diff.count());
         },
         TaskExecutor::TaskType::UI, WEB_ACCESSIBILITY_DELAY_TIME, "GetAllWebAccessibilityNodeInfos");
+}
+
+std::string WebPattern::CssBgColorToHexString(uint32_t color)
+{
+    std::ostringstream oss;
+    oss << "0x" << std::uppercase << std::hex << std::setfill('0') << std::setw(8) << color;
+    return oss.str();
+}
+
+std::string WebPattern::CssFontSizeToString(int32_t fontSize)
+{
+    return std::to_string(fontSize) + "px";
+}
+
+std::string WebPattern::CssImageRenderingToString(int32_t imageRendering)
+{
+    switch (imageRendering) {
+        case IMAGE_RENDERING_AUTO:
+            return "auto";
+        case IMAGE_RENDERING_OPTIMIZE_SPEED:
+            return "optimizespeed";
+        case IMAGE_RENDERING_OPTIMIZE_QUALITY:
+            return "optimizequality";
+        case IMAGE_RENDERING_PIXELATED:
+            return "pixelated";
+        case IMAGE_RENDERING_WEBKIT_OPTIMIZE_CONTRAST:
+            return "webkit-optimize-contrast";
+        default:
+            TAG_LOGW(AceLogTag::ACE_WEB, "Unknown imageRendering value:%{public}d", imageRendering);
+            return "auto";
+    }
+}
+
+void WebPattern::WebNodeInfoToJsonValueAccessibility(std::shared_ptr<OHOS::Ace::JsonValue>& jsonNode,
+    std::shared_ptr<OHOS::NWeb::NWebAccessibilityNodeInfo> webNodeInfo, int32_t depth)
+{
+    CHECK_NULL_VOID(webNodeInfo);
+    CHECK_NULL_VOID(jsonNode);
+    if (depth > MAX_ACCESSIBILITY_TREE_DEPTH) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "Accessibility tree depth exceeds limit:%{public}d", depth);
+        return;
+    }
+    jsonNode->Put("$type", webNodeInfo->GetComponentType().c_str());
+    jsonNode->Put("type", "build-in");
+    std::string idStr = std::to_string(webNodeInfo->GetAccessibilityId());
+    jsonNode->Put("$ID", idStr.c_str());
+
+    int32_t rectX = webNodeInfo->GetRectX();
+    int32_t rectY = webNodeInfo->GetRectY();
+    int32_t rectWidth = webNodeInfo->GetRectWidth();
+    int32_t rectHeight = webNodeInfo->GetRectHeight();
+    std::string rectStr = "[" + std::to_string(rectX) + ", " + std::to_string(rectY) + ", " +
+                          std::to_string(rectWidth) + ", " + std::to_string(rectHeight) + "]";
+    jsonNode->Put("$rect", rectStr.c_str());
+
+    auto attrsJson = JsonUtil::Create(true);
+    attrsJson->Put("text", webNodeInfo->GetContent().c_str());
+    attrsJson->Put("cssVisible", webNodeInfo->GetCssVisible());
+    std::string fontSizeStr = CssFontSizeToString(webNodeInfo->GetFontSize());
+    attrsJson->Put("fontSize", fontSizeStr.c_str());
+    std::string bgColorStr = CssBgColorToHexString(webNodeInfo->GetBgColor());
+    attrsJson->Put("backgroundColor", bgColorStr.c_str());
+    attrsJson->Put("backgroundImg", webNodeInfo->GetBgImg().c_str());
+    attrsJson->Put("backgroundSize", webNodeInfo->GetBgSize().c_str());
+    std::string imageRenderingStr = CssImageRenderingToString(webNodeInfo->GetImageRendering());
+    attrsJson->Put("imageRendering", imageRenderingStr.c_str());
+    std::string zIndexStr = std::to_string(webNodeInfo->GetZIndex());
+    attrsJson->Put("zindex", zIndexStr.c_str());
+    jsonNode->Put("$attrs", attrsJson);
+
+    auto childrenJson = JsonUtil::CreateArray(true);
+    auto childIds = webNodeInfo->GetChildIds();
+    for (auto childId : childIds) {
+        auto childNodeInfo = delegate_->GetAccessibilityNodeInfoById(childId);
+        if (childNodeInfo) {
+            std::shared_ptr<JsonValue> childJsonShared = JsonUtil::Create(true);
+            WebNodeInfoToJsonValueAccessibility(childJsonShared, childNodeInfo, depth + 1);
+            childrenJson->PutRef(std::move(childJsonShared));
+        }
+    }
+    jsonNode->Put("$children", childrenJson);
+}
+
+void WebPattern::ToJsonValueAccessibilityImpl(WebNodeInfoCallback cb, int32_t webId)
+{
+    CHECK_NULL_VOID(delegate_);
+    std::shared_ptr<OHOS::NWeb::NWebAccessibilityNodeInfo> rootWebNode = delegate_->GetAccessibilityNodeInfoById(-1);
+    CHECK_NULL_VOID(rootWebNode);
+    std::shared_ptr<JsonValue> jsonRoot = JsonUtil::Create(true);
+    WebNodeInfoToJsonValueAccessibility(jsonRoot, rootWebNode, 0);
+    int rootChildCount = static_cast<int>(rootWebNode->GetChildIds().size());
+    TAG_LOGD(AceLogTag::ACE_WEB, "ToJsonValueAccessibilityImpl root child count:%{public}d", rootChildCount);
+    cb(jsonRoot, webId);
+}
+
+void WebPattern::ToJsonValueAccessibility(WebNodeInfoCallback cb, int32_t webId)
+{
+    CHECK_NULL_VOID(cb);
+    auto pipelineContext = GetContext();
+    CHECK_NULL_VOID(pipelineContext);
+    auto taskExecutor = pipelineContext->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+    if (taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
+        ToJsonValueAccessibilityImpl(cb, webId);
+    } else {
+        taskExecutor->PostTask(
+            [weak = WeakClaim(this), cb, webId]() {
+                auto pattern = weak.Upgrade();
+                CHECK_NULL_VOID(pattern);
+                pattern->ToJsonValueAccessibilityImpl(cb, webId);
+            },
+            TaskExecutor::TaskType::UI, "ArkUIWebToJsonValueAccessibility");
+    }
+}
+
+std::string WebPattern::GetAccessibilityJsonString(int32_t webId)
+{
+    std::string result;
+    ToJsonValueAccessibility(
+        [&result](std::shared_ptr<JsonValue>& jsonRoot, int32_t webId) { result = jsonRoot->ToString(); }, webId);
+    return result;
 }
 
 void WebPattern::RegisterWebComponentClickCallback(WebComponentClickCallback&& callback)
@@ -10375,6 +10616,64 @@ int32_t WebPattern::OnInjectionEvent(const std::string &command)
         }
     }
     return static_cast<int>(WebCommandResult::FAILED);
+}
+
+namespace {
+CommandResult ConvertWebCommandResult(int32_t result)
+{
+    if (result == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+        return CommandResult::Success();
+    }
+    if (result == static_cast<int32_t>(WebCommandResult::JSON_INVALID_EVENT_TYPE) ||
+        result == static_cast<int32_t>(WebCommandResult::JSON_VALUE_ERROR_EVENT_TYPE)) {
+        return CommandResult::Error(CommandErrorType::INVALID_COMMAND);
+    }
+    if (result == static_cast<int32_t>(WebCommandResult::INPUT_TYPE_INVALID) ||
+        result == static_cast<int32_t>(WebCommandResult::INPUT_EVENT_TYPE_MISMATCH) ||
+        result == static_cast<int32_t>(WebCommandResult::SELECT_NOT_MULTIPLE) ||
+        result == static_cast<int32_t>(WebCommandResult::SELECT_OPTION_DISABLED)) {
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+    }
+    if ((result >= static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID) &&
+        result <= static_cast<int32_t>(WebCommandResult::JSON_INVALID_PARAM)) ||
+        result >= static_cast<int32_t>(WebCommandResult::JSON_INVALID_INPUT_XPATH)) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+    }
+    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+}
+} // namespace
+
+CommandResult WebPattern::OnInjectionEventWithResult(const std::string& command)
+{
+    auto json = JsonUtil::ParseJsonString(command);
+    if (!json || !json->IsValid() || (!json->IsObject() && !json->IsArray())) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+    }
+    if (json->IsArray()) {
+        if (json->GetArraySize() == 0) {
+            return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+        }
+        for (int32_t index = 0; index < json->GetArraySize(); ++index) {
+            auto item = json->GetArrayItem(index);
+            if (!item || !item->IsObject()) {
+                return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+            }
+            auto result = OnInjectionEventWithResult(item->ToString());
+            if (!result.success) {
+                return result;
+            }
+        }
+        return CommandResult::Success();
+    }
+    auto batchCommand = json->GetValue("command");
+    if (!batchCommand || !batchCommand->IsString() || batchCommand->GetString() != "inputAutoFill") {
+        auto type = json->GetValue("event_type");
+        if (!type || !type->IsString()) {
+            return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+        }
+    }
+    const int32_t result = OnInjectionEvent(command);
+    return ConvertWebCommandResult(result);
 }
 
 int WebPattern::SendCommandToNWeb(std::unique_ptr<JsonValue> comJson)
@@ -11366,7 +11665,7 @@ bool WebPattern::CheckVisible()
         return false;
     }
 
-    auto parent = host->GetAncestorNodeOfFrame(true);
+    auto parent = host->GetCoordinateAncestorNodeOfFrame(true);
     while (parent) {
         if (parent->IsWindowBoundary()) {
             TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::CheckVisible IsWindowBoundary is true");
@@ -11376,7 +11675,7 @@ bool WebPattern::CheckVisible()
             TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::CheckVisible parent is inactive or invisible");
             return false;
         }
-        parent = parent->GetAncestorNodeOfFrame(true);
+        parent = parent->GetCoordinateAncestorNodeOfFrame(true);
     }
     return true;
 }

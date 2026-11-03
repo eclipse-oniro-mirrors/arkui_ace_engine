@@ -665,9 +665,7 @@ void TimePickerRowPattern::CreateAmPmNode()
             ElementRegister::GetInstance()->MakeUniqueId(), []() -> RefPtr<Pattern> {
                 auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
                 CHECK_NULL_RETURN(buttonModifier, nullptr);
-                auto* rawPattern = reinterpret_cast<Pattern*>(buttonModifier->createButtonPattern());
-                CHECK_NULL_RETURN(rawPattern, nullptr);
-                return AceType::Claim(rawPattern);
+                return buttonModifier->createButtonPattern();
             });
         auto blendNodeId = ElementRegister::GetInstance()->MakeUniqueId();
         auto columnBlendNode = FrameNode::GetOrCreateFrameNode(TimePickerUtil::COLUMN_ETS_TAG, blendNodeId,
@@ -724,9 +722,7 @@ void TimePickerRowPattern::CreateOrDeleteSecondNode()
                 ElementRegister::GetInstance()->MakeUniqueId(), []() -> RefPtr<Pattern> {
                     auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
                     CHECK_NULL_RETURN(buttonModifier, nullptr);
-                    auto* rawPattern = reinterpret_cast<Pattern*>(buttonModifier->createButtonPattern());
-                    CHECK_NULL_RETURN(rawPattern, nullptr);
-                    return AceType::Claim(rawPattern);
+                    return buttonModifier->createButtonPattern();
                 });
             auto blendNodeId = ElementRegister::GetInstance()->MakeUniqueId();
             auto columnBlendNode = FrameNode::GetOrCreateFrameNode(TimePickerUtil::COLUMN_ETS_TAG, blendNodeId,
@@ -2644,6 +2640,17 @@ void TimePickerRowPattern::BeforeCreateLayoutWrapper()
     }
 }
 
+CommandResult TimePickerRowPattern::OnInjectionEventWithResult(const std::string& command)
+{
+    return ConvertLegacyInjectionEventResult(command, { "setTimePickerTime", "setTimePickerDialogTime" },
+        CommandErrorType::INVALID_PARAM, [this](const std::unique_ptr<JsonValue>& json) {
+        if ((json->GetString("cmd") == "setTimePickerDialogTime") != GetIsShowInDialog()) {
+            return CommandResult::Error(CommandErrorType::INVALID_COMMAND);
+        }
+        return CommandResult::Success();
+    });
+}
+
 int32_t TimePickerRowPattern::OnInjectionEvent(const std::string& command)
 {
     auto host = GetHost();
@@ -2788,4 +2795,13 @@ bool TimePickerRowPattern::ReportCommandResult(int32_t nodeId, const std::string
 #endif
     return true;
 }
+void TimePickerRowPattern::DumpInspectorTreeInfo(
+    std::shared_ptr<JsonValue>& attrs, InspectorTreeRequestContext& context)
+{
+    Pattern::DumpInspectorTreeInfo(attrs, context);
+    if (!GetIsShowInDialog()) {
+        attrs->Put("expanded", true);
+    }
+}
+
 } // namespace OHOS::Ace::NG

@@ -276,6 +276,8 @@ class RichEditorPattern
         ICounterHost, IPasswordIconHost);
 
 public:
+    void DumpInspectorTreeInfo(std::shared_ptr<JsonValue>& attrs, InspectorTreeRequestContext& context) override;
+
     RefPtr<NG::FrameNode> GetHost() const override { return TextPattern::GetHost(); }
     RichEditorPattern(bool isStyledStringMode = false);
     ~RichEditorPattern() override;
@@ -352,7 +354,6 @@ public:
     bool IsPreviewTextInputting();
     std::vector<RectF> GetPreviewTextRects();
     float GetPreviewTextUnderlineWidth() const;
-    PreviewTextStyle GetPreviewTextStyle() const;
     void SetSupportPreviewText(bool isTextPreviewSupported);
     bool IsSupportPreviewText();
 
@@ -479,6 +480,7 @@ public:
     void DeleteBackward(int32_t length = 1) override;
     void DeleteBackward(int32_t length, TextChangeReason reason, bool isByIME = false);
     int32_t OnInjectionEvent(const std::string& command) override;
+    CommandResult OnInjectionEventWithResult(const std::string& command) override;
     void DeleteBackwardFunction();
     void ReportSelectionChangeEvent(int32_t nodeId, const std::string& str, int32_t start, int32_t end);
     void ReportCommandExecution(int32_t nodeId, const std::string& command);
@@ -664,6 +666,9 @@ public:
     std::u16string GetLeftTextOfCursor(int32_t number) override;
     std::u16string GetRightTextOfCursor(int32_t number) override;
     int32_t GetTextIndexAtCursor() override;
+    RichTextDataInfo GetLeftRichTextOfCursor(int32_t number) override;
+    RichTextDataInfo GetRightRichTextOfCursor(int32_t number) override;
+    RichTextDataInfo BuildRichText(int32_t start, int32_t end);
     void ProcessOverlay(const OverlayRequest& request = OverlayRequest()) override;
     void ShowSelectOverlay(const RectF& firstHandle, const RectF& secondHandle, bool isCopyAll = false,
         TextResponseType responseType = TextResponseType::LONG_PRESS, bool handlReverse = false);
@@ -700,8 +705,12 @@ public:
     RefPtr<SpanString> ToStyledString(int32_t start, int32_t end);
     SelectionInfo FromStyledString(const RefPtr<SpanString>& spanString);
     bool BeforeAddSymbol(RichEditorChangeValue& changeValue, const SymbolSpanOptions& options);
-    void AfterContentChange(RichEditorChangeValue& changeValue);
-    void ReportAfterContentChangeEvent();
+    void AfterContentChange(RichEditorChangeValue& changeValue,
+        const std::optional<std::u16string>& addText = std::nullopt,
+        const std::optional<std::u16string>& deleteText = std::nullopt);
+    void ReportAfterContentChangeEvent(
+        const std::optional<std::u16string>& addText = std::nullopt,
+        const std::optional<std::u16string>& deleteText = std::nullopt);
     void ReportTextChange();
     void ReportEditorEvent(const std::string& eventType);
     void DeleteToMaxLength(std::optional<int32_t> length);
@@ -808,6 +817,10 @@ public:
     void OnScrollEndCallback() override;
     bool IsScrollable() const override;
     void SetScrollable(bool scrollable);
+    bool IsReverse() const override
+    {
+        return false;
+    }
     bool IsAtomicNode() const override;
     RefPtr<FrameNode> GetClientHost() const override;
     bool IsSelectAreaVisible();
@@ -888,6 +901,10 @@ public:
     void UpdateSelectionType(const SelectionInfo& textSelectInfo);
     std::list<RefPtr<SpanItem>>::iterator GetSpanIter(int32_t index);
     SpanItemType GetSpanType(int32_t index);
+
+    // RichEditor has no approved fields from TextPattern's advanced entry.
+    void DumpAdvanceInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config) override
+    {}
 
     void DumpAdvanceInfo() override {}
     void DumpAdvanceInfo(std::unique_ptr<JsonValue>& json) override  {}
@@ -1122,13 +1139,15 @@ public:
     bool HasCounterTextOverflowColor() const override;
     Color GetCounterTextOverflowColor() const override;
     float GetFontScaleFromEnv(const RefPtr<FrameNode>& host) const override;
+    bool IsUnspecifiedOrTextType() const;
     bool IsUnderlineMode() const override;
     bool IsUnderlineAndButtonMode() const override;
     TextDirection GetLayoutDirection() const override;
     TextDirection GetNonAutoLayoutDirection() const override;
     std::optional<MarginProperty> GetMarginProperty() const override;
     bool NeedRestoreMeasureConstraint() const override;
-
+    float GetPaddingLeft() const override;
+    float GetPaddingRight() const override;
     // ===== counter behavior logic (RichEditor-specific) =====
     void ProcessCounter();
     void AddCounterNode();
@@ -1152,12 +1171,30 @@ public:
     RefPtr<TextComponentDecorator> GetCounterDecorator() const override;
     std::vector<RefPtr<TextInputResponseArea>> GetAllResponseArea() const override
     {
-        return { cleanNodeResponseArea_ };
+        return { cleanNodeResponseArea_, passwordResponseArea_ };
     }
 
     void MarkCancelButtonDirty() { cancelButtonDirty_ = true; }
     bool RequestKeyboard(bool isFocusViewChanged, bool needStartTwinkling, bool needShowSoftKeyboard,
         SourceType sourceType = SourceType::NONE);
+
+    // Tab focus navigation (shared logic via CleanNodeHostBase CRTP)
+    bool HandleOnTab(bool backward) override;
+    bool HandleSwithFocus(FocuseIndex index);
+    void FocusForwardStopTwinkling();
+    void PaintCancelRect();
+    void PaintTextRect();
+    void GetInnerFocusPaintRect(RoundRect& paintRect);
+    bool CancelNodeIsShow() const;
+    bool ProcessFocusIndexAction();
+    bool HandleSpaceKeyClickEvent();
+    void CleanNodeResponseKeyEvent();
+    FocuseIndex GetFocusIndex() const
+    {
+        return focusIndex_;
+    }
+    const std::unordered_map<FocuseIndex, FocuseIndex>& GetFocusForwardMap() const;
+    const std::unordered_map<FocuseIndex, FocuseIndex>& GetFocusBackwardMap() const;
 
     Color GetUnderlineColor() const;
     Dimension GetUnderlineWidth() const;
@@ -1167,6 +1204,7 @@ public:
     {
         return frameRect_;
     }
+
 protected:
     RefPtr<TextSelectOverlay> GetOrCreateSelectOverlay() override;
     RefPtr<TextSelectOverlay> GetSelectOverlay() const override;
@@ -1759,6 +1797,7 @@ private:
     bool lastContentEmptyForCancel_ = true;
     bool cancelButtonDirty_ = true;
     bool cancelButtonTouched_ = false;
+    FocuseIndex focusIndex_ = FocuseIndex::TEXT;
     std::string lastReportSelectionText_ = "";
 
     // ===== counter members =====

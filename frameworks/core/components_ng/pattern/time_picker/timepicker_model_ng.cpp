@@ -163,9 +163,7 @@ RefPtr<FrameNode> TimePickerModelNG::CreateButtonNode()
     return FrameNode::GetOrCreateFrameNode(TimePickerUtil::BUTTON_ETS_TAG, buttonId, []() -> RefPtr<Pattern> {
         auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
         CHECK_NULL_RETURN(buttonModifier, nullptr);
-        auto* rawPattern = reinterpret_cast<Pattern*>(buttonModifier->createButtonPattern());
-        CHECK_NULL_RETURN(rawPattern, nullptr);
-        return AceType::Claim(rawPattern);
+        return buttonModifier->createButtonPattern();
     });
 }
 
@@ -586,6 +584,7 @@ void TimePickerDialogModelNG::SetTimePickerDialogShow(PickerDialogInfo& pickerDi
     properties.systemMaterial = pickerDialog.systemMaterial;
     properties.distortionMode = pickerDialog.distortionMode;
     properties.edgeLightMode = pickerDialog.edgeLightMode;
+    properties.adaptToHandedness = pickerDialog.adaptToHandedness;
 
     std::map<std::string, PickerTime> timePickerProperty;
     timePickerProperty["start"] = pickerDialog.parseStartTime;

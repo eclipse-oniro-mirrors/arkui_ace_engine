@@ -15,6 +15,7 @@
 
 #define NAPI_VERSION 8 
 
+#include "core/components_ng/base/inspector_tree_request_context.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_pattern.h"
 #include "core/components_ng/pattern/rich_editor/plain_text_span_string.h"
 #include "core/pipeline/container_window_manager.h"
@@ -163,7 +164,6 @@ const auto MAGNIFIER_ANIMATION_CURVE = AceType::MakeRefPtr<InterpolatingSpring>(
 constexpr int32_t MAGNIFIER_ANIMATION_DURATION = 100;
 
 constexpr int32_t ERROR_BAD_PARAMETERS = -1;
-constexpr char PREVIEW_STYLE_NORMAL[] = "normal";
 constexpr char PREVIEW_STYLE_UNDERLINE[] = "underline";
 static constexpr char16_t LINE_SEPARATOR[] = u"\n";
 // hen do ai anaylsis, we should limit the left an right limit of the string
@@ -185,6 +185,8 @@ constexpr std::string_view EDITOR_FOCUS_EVENT = "focus";
 const static std::regex REMOVE_SPACE_CHARS{std::string(SPACE_CHARS)};
 const auto URL_SPAN_FILTER = [](const RefPtr<SpanItem>& span){ return (span->urlOnRelease); };
 const auto LPX_UNIT_SPAN_FILTER = [](const RefPtr<SpanItem>& span) { return span && span->HasLpxUnitStyle(); };
+const BorderRadiusProperty ZERO_BORDER_RADIUS_PROPERTY(0.0_vp);
+constexpr Dimension BORDER_DEFAULT_WIDTH = 0.0_vp;
 
 std::list<RefPtr<FrameNode>> GetDragImageChildren(const RefPtr<FrameNode>& contentHost)
 {
@@ -199,6 +201,16 @@ std::list<RefPtr<FrameNode>> GetDragImageChildren(const RefPtr<FrameNode>& conte
     }
     return imageChildren;
 }
+
+// Tab focus navigation maps (TEXT -> CANCEL -> UNIT, pre-defined for future password icon).
+static std::unordered_map<FocuseIndex, FocuseIndex> focusForwardMap_ = {
+    { FocuseIndex::TEXT, FocuseIndex::CANCEL },
+    { FocuseIndex::CANCEL, FocuseIndex::UNIT }
+};
+static std::unordered_map<FocuseIndex, FocuseIndex> focusBackwardMap_ = {
+    { FocuseIndex::UNIT, FocuseIndex::CANCEL },
+    { FocuseIndex::CANCEL, FocuseIndex::TEXT }
+};
 } // namespace
 
 RichEditorPattern::RichEditorPattern(bool isStyledStringMode) :
@@ -783,16 +795,24 @@ void RichEditorPattern::AddPlaceholderSpan(const BuilderSpanOptions& options, bo
     AddPlaceholderSpan(options.customNode, baseOption, reason);
 }
 
+bool RichEditorPattern::IsUnspecifiedOrTextType() const
+{
+    auto inputType = GetTextInputType();
+    return inputType == TextInputType::UNSPECIFIED || inputType == TextInputType::TEXT;
+}
+
 bool RichEditorPattern::IsUnderlineMode() const
 {
     auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
     CHECK_NULL_RETURN(layoutProperty, false);
-    return layoutProperty->GetShowUnderlineValue(false);
+    return layoutProperty->GetShowUnderlineValue(false) && IsUnspecifiedOrTextType();
 }
 
 bool RichEditorPattern::IsUnderlineAndButtonMode() const
 {
-    return IsUnderlineMode() && IsShowCancelButtonMode();
+    auto cleanNodeStyle = GetCleanNodeStyle();
+    auto isCancelMode = IsShowCancelButtonMode() && !(cleanNodeStyle == CleanNodeStyle::INVISIBLE);
+    return IsUnderlineMode() && (isCancelMode || IsInPasswordMode());
 }
 
 void RichEditorPattern::UpdateUnderlineStyle()
@@ -800,6 +820,8 @@ void RichEditorPattern::UpdateUnderlineStyle()
     if (!IsUnderlineMode()) {
         return;
     }
+    auto richEditorTheme = GetTheme<RichEditorTheme>();
+    CHECK_NULL_VOID(richEditorTheme);
     auto theme = GetTheme<TextFieldTheme>();
     CHECK_NULL_VOID(theme);
     auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
@@ -814,7 +836,14 @@ void RichEditorPattern::UpdateUnderlineStyle()
     } else {
         underlineColor_ = IsDisabled() ? theme->GetDisableUnderlineColor() : underlineColor;
     }
+    if (IsDisabled()) {
+        auto disabledAlpha = richEditorTheme->GetDisabledAlpha();
+        IF_TRUE(!NearZero(disabledAlpha), {
+            underlineColor_ = underlineColor_.BlendOpacity(1.0f / static_cast<double>(disabledAlpha));
+        });
+    }
     underlineWidth_ = HasFocus() ? TYPING_UNDERLINE_WIDTH : UNDERLINE_WIDTH;
+    IF_PRESENT(GetHost(), MarkDirtyNode(PROPERTY_UPDATE_RENDER));
 }
 
 void RichEditorPattern::UpdateUnderlineErrorStyle()
@@ -829,6 +858,7 @@ void RichEditorPattern::UpdateUnderlineErrorStyle()
     auto userColor = layoutProperty->GetUnderlineColorValue(UserUnderlineColor());
     underlineWidth_ = ERROR_UNDERLINE_WIDTH;
     underlineColor_ = userColor.error.value_or(theme->GetErrorUnderlineColor());
+    IF_PRESENT(GetHost(), MarkDirtyNode(PROPERTY_UPDATE_RENDER));
 }
 
 Color RichEditorPattern::GetUnderlineColor() const
@@ -897,7 +927,6 @@ void RichEditorPattern::OnModifyDone()
     RegisterTranslateListener();
     InitMargin();
     ProcessCounter();
-    UpdateUnderlineStyle();
     InitPasswordMode();
 }
 
@@ -1071,6 +1100,146 @@ void RichEditorPattern::HandleCleanNodeClicked()
     }
     IF_TRUE(isEditing_, StartTwinkling());
     ClearTextForDisplayIfEmpty();
+}
+
+bool RichEditorPattern::HandleOnTab(bool backward)
+{
+    return CleanNodeHostBase::HandleOnTabImpl(backward);
+}
+
+const std::unordered_map<FocuseIndex, FocuseIndex>& RichEditorPattern::GetFocusForwardMap() const
+{
+    return focusForwardMap_;
+}
+
+const std::unordered_map<FocuseIndex, FocuseIndex>& RichEditorPattern::GetFocusBackwardMap() const
+{
+    return focusBackwardMap_;
+}
+
+bool RichEditorPattern::HandleSwithFocus(FocuseIndex index)
+{
+    if (index == FocuseIndex::TEXT) {
+        focusIndex_ = FocuseIndex::TEXT;
+        PaintTextRect();
+        StartTwinkling();
+        return true;
+    }
+    if (index == FocuseIndex::CANCEL) {
+        if (!CancelNodeIsShow()) {
+            TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleSwithFocus skip CANCEL, cancel node not shown");
+            return false;
+        }
+        FocusForwardStopTwinkling();
+        focusIndex_ = FocuseIndex::CANCEL;
+        PaintCancelRect();
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleSwithFocus switched to CANCEL");
+        return true;
+    }
+    // UNIT branch reserved for future password icon support.
+    return false;
+}
+
+void RichEditorPattern::FocusForwardStopTwinkling()
+{
+    StopTwinkling();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+}
+
+void RichEditorPattern::PaintTextRect()
+{
+    RoundRect focusRect;
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_VOID(focusHub);
+    focusHub->PaintInnerFocusState(focusRect);
+}
+
+void RichEditorPattern::PaintCancelRect()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_VOID(focusHub);
+    RoundRect focusRect;
+    GetInnerFocusPaintRect(focusRect);
+    focusHub->PaintInnerFocusState(focusRect);
+}
+
+void RichEditorPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
+{
+    if (focusIndex_ != FocuseIndex::CANCEL) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    CHECK_NULL_VOID(cleanNodeResponseArea_);
+    auto stackNode = cleanNodeResponseArea_->GetFrameNode();
+    CHECK_NULL_VOID(stackNode);
+    auto stackGeometryNode = stackNode->GetGeometryNode();
+    CHECK_NULL_VOID(stackGeometryNode);
+    auto stackRect = stackGeometryNode->GetFrameRect();
+    auto imageNode = stackNode->GetFirstChild();
+    CHECK_NULL_VOID(imageNode);
+    auto imageFrameNode = AceType::DynamicCast<FrameNode>(imageNode);
+    CHECK_NULL_VOID(imageFrameNode);
+    auto imageGeometryNode = imageFrameNode->GetGeometryNode();
+    CHECK_NULL_VOID(imageGeometryNode);
+    auto imageRect = imageGeometryNode->GetFrameRect();
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    auto isRTL = layoutProperty->GetNonAutoLayoutDirection() == TextDirection::RTL;
+    RectF rect;
+    if (isRTL) {
+        rect = RectF(stackRect.GetX() + stackRect.Width() - imageRect.Width(),
+            stackRect.GetY(), imageRect.Width(), imageRect.Height());
+    } else {
+        rect = RectF(stackRect.GetX(), stackRect.GetY(), imageRect.Width(), imageRect.Height());
+    }
+    paintRect.SetRect(rect);
+    if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_EIGHTEEN)) {
+        cleanNodeResponseArea_->CreateIconRect(paintRect, true);
+        float cornerRadius = paintRect.GetRect().Width() / 2;
+        paintRect.SetCornerRadius(cornerRadius);
+    }
+}
+
+bool RichEditorPattern::CancelNodeIsShow() const
+{
+    CHECK_NULL_RETURN(cleanNodeResponseArea_, false);
+    return cleanNodeResponseArea_->IsShow();
+}
+
+bool RichEditorPattern::ProcessFocusIndexAction()
+{
+    if (focusIndex_ == FocuseIndex::CANCEL) {
+        CleanNodeResponseKeyEvent();
+        return false;
+    }
+    return true;
+}
+
+bool RichEditorPattern::HandleSpaceKeyClickEvent()
+{
+    if (focusIndex_ == FocuseIndex::CANCEL) {
+        CHECK_NULL_RETURN(cleanNodeResponseArea_, false);
+        auto frameNode = cleanNodeResponseArea_->GetFrameNode();
+        CHECK_NULL_RETURN(frameNode, false);
+        auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+        CHECK_NULL_RETURN(gestureHub, false);
+        gestureHub->ActClick();
+        return true;
+    }
+    return false;
+}
+
+void RichEditorPattern::CleanNodeResponseKeyEvent()
+{
+    CHECK_NULL_VOID(!IsDragging());
+    HandleCleanNodeClicked();
 }
 
 bool RichEditorPattern::IsContentEmpty() const
@@ -1681,6 +1850,43 @@ RefPtr<FrameNode> RichEditorPattern::GetContentHost() const
     return contentPattern_->GetHost();
 }
 
+void RichEditorPattern::DumpInspectorTreeInfo(
+    std::shared_ptr<JsonValue>& attrs, InspectorTreeRequestContext& context)
+{
+    const auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    const bool password = IsInPasswordMode();
+    const bool canExport = context.CanExportText(
+        InspectorTextKind::EDITABLE_TEXT, password, IsSetObscured() || IsPasswordObscured());
+    std::u16string content;
+    if (canExport) {
+        for (const auto& span : spans_) {
+            if (span && span->spanItemType == SpanItemType::NORMAL) {
+                content += span->content;
+            }
+        }
+    }
+    attrs->Put("content", StringUtils::Str16ToStr8(content).c_str());
+    if (!context.config.accessibilityInfo) {
+        return;
+    }
+    attrs->Put("password", password);
+    attrs->Put("multiLine", !isSingleLineMode_);
+    const auto property = host->GetAccessibilityProperty<AccessibilityProperty>();
+    CHECK_NULL_VOID(property);
+    attrs->Put("selectionStart", property->GetTextSelectionStart());
+    attrs->Put("selectionEnd", property->GetTextSelectionEnd());
+    attrs->Put("inputType", static_cast<int32_t>(property->GetTextInputType()));
+    const auto limit = GetMaxLength();
+    if (HasMaxLength() && limit >= 0) {
+        attrs->Put("textLengthLimit", limit);
+    }
+    const auto error = property->GetErrorText();
+    if (!error.empty()) {
+        attrs->Put("error", error.c_str());
+    }
+}
+
 void RichEditorPattern::OnAttachToFrameNode()
 {
     ACE_SCOPED_TRACE("RichEditorPattern::OnAttachToFrameNode");
@@ -2162,6 +2368,35 @@ void RichEditorPattern::RequestKeyboardForStylus()
     RequestKeyboard(false, true, true);
 }
 
+CommandResult RichEditorPattern::OnInjectionEventWithResult(const std::string& command)
+{
+    auto json = JsonUtil::ParseJsonString(command);
+    if (json && json->IsObject() && json->GetString("cmd") == "requestKeyboard") {
+        auto host = GetHost();
+        CHECK_NULL_RETURN(host, CommandResult::Error(CommandErrorType::EXECUTE_FAIL));
+        auto hub = host->GetEventHub<EventHub>();
+        if (!hub || !hub->IsEnabled()) {
+            return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+        }
+        RequestFocusImpl();
+        if (!RequestKeyboard(true, true, true, SourceType::MOUSE)) {
+            return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+        }
+        ReportRichEditorRequestKeyboardEvent(host->GetId());
+        return CommandResult::Success();
+    }
+    return ConvertLegacyInjectionEventResult(command,
+        { "addText", "deleteText", "setText", "clear", "selectText", "copy", "cut",
+            "setCaretPosition", "requestKeyboard" }, CommandErrorType::INVALID_PARAM,
+        [this](const std::unique_ptr<JsonValue>& json) {
+            const auto name = json->GetString("cmd");
+            if ((name == "copy" || name == "cut") && copyOption_ == CopyOptions::None) {
+                return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+            }
+            return CommandResult::Success();
+        });
+}
+
 bool RichEditorPattern::ParseCommand(const std::string& command)
 {
     auto host = GetHost();
@@ -2433,7 +2668,9 @@ bool RichEditorPattern::BeforeAddSymbol(RichEditorChangeValue& changeValue, cons
     return ret;
 }
 
-void RichEditorPattern::AfterContentChange(RichEditorChangeValue& changeValue)
+void RichEditorPattern::AfterContentChange(RichEditorChangeValue& changeValue,
+    const std::optional<std::u16string>& addText,
+    const std::optional<std::u16string>& deleteText)
 {
     auto eventHub = GetEventHub<RichEditorEventHub>();
     ReportTextChange();
@@ -2441,10 +2678,12 @@ void RichEditorPattern::AfterContentChange(RichEditorChangeValue& changeValue)
         eventHub->FireOnDidChange(changeValue);
     }
     ForceTriggerAvoidOnCaretChange();
-    ReportAfterContentChangeEvent();
+    ReportAfterContentChangeEvent(addText, deleteText);
 }
 
-void RichEditorPattern::ReportAfterContentChangeEvent()
+void RichEditorPattern::ReportAfterContentChangeEvent(
+    const std::optional<std::u16string>& addText,
+    const std::optional<std::u16string>& deleteText)
 {
     std::string currentContent;
     if (isSpanStringMode_) {
@@ -2453,6 +2692,22 @@ void RichEditorPattern::ReportAfterContentChangeEvent()
         std::u16string u16Str;
         GetContentBySpans(u16Str);
         currentContent = UtfUtils::Str16DebugToStr8(u16Str);
+    }
+
+    if ((addText.has_value() || deleteText.has_value()) && suppressAccessibilityEvent_) {
+        if (currentContent != textCache_) {
+            auto removedStr = deleteText.has_value() ? UtfUtils::Str16DebugToStr8(deleteText.value()) : "";
+            auto addedStr = addText.has_value() ? UtfUtils::Str16DebugToStr8(addText.value()) : "";
+            TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "incremental addLen=%{public}zu, removedLen=%{public}zu",
+                addedStr.length(), removedStr.length());
+            IF_TRUE(!removedStr.empty(),
+                OnAccessibilityEventTextChange(TextChangeType::REMOVE, removedStr));
+            IF_TRUE(!addedStr.empty(),
+                OnAccessibilityEventTextChange(TextChangeType::ADD, addedStr));
+        }
+        textCache_ = currentContent;
+        suppressAccessibilityEvent_ = true;
+        return;
     }
 
     auto weakThis = AceType::WeakClaim(this);
@@ -2690,6 +2945,92 @@ std::u16string RichEditorPattern::GetRightTextOfCursor(int32_t number)
 int32_t RichEditorPattern::GetTextIndexAtCursor()
 {
     return caretPosition_;
+}
+
+RichTextDataInfo RichEditorPattern::GetLeftRichTextOfCursor(int32_t number)
+{
+    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "GetLeftRichTextOfCursor length: %{public}d", number);
+    if (number < 0) {
+        TAG_LOGW(AceLogTag::ACE_RICH_TEXT, "GetLeftRichTextOfCursor length is invalid.");
+        return RichTextDataInfo{};
+    }
+    auto end = IsSelected() ? std::min(textSelector_.GetStart(), textSelector_.GetEnd()) : caretPosition_;
+    return BuildRichText(std::max(0, end - number), end);
+}
+
+RichTextDataInfo RichEditorPattern::GetRightRichTextOfCursor(int32_t number)
+{
+    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "GetRightRichTextOfCursor length: %{public}d", number);
+    if (number < 0) {
+        TAG_LOGW(AceLogTag::ACE_RICH_TEXT, "GetRightRichTextOfCursor length is invalid.");
+        return RichTextDataInfo{};
+    }
+    auto start = IsSelected() ? std::max(textSelector_.GetStart(), textSelector_.GetEnd()) : caretPosition_;
+    auto end = GetTextContentLength() - start > number ? start + number : GetTextContentLength();
+    return BuildRichText(start, end);
+}
+
+namespace {
+// SpanItemType -> RichSpanType; nullopt means the type is skipped during export.
+std::optional<RichSpanType> ToRichSpanType(SpanItemType itemType)
+{
+    static const std::unordered_map<SpanItemType, RichSpanType> spanTypeTable = {
+        { SpanItemType::NORMAL, RichSpanType::TEXT },
+        { SpanItemType::IMAGE, RichSpanType::IMAGE },
+        { SpanItemType::SYMBOL, RichSpanType::SYMBOL },
+        { SpanItemType::CustomSpan, RichSpanType::CUSTOM },
+        { SpanItemType::PLACEHOLDER, RichSpanType::CUSTOM },
+    };
+    auto it = spanTypeTable.find(itemType);
+    return it != spanTypeTable.end() ? std::optional<RichSpanType>(it->second) : std::nullopt;
+}
+
+// SYMBOL/CustomSpan/PLACEHOLDER return whole content: partial cut would break atomic span semantics.
+std::u16string GetSpanContent(
+    const RefPtr<SpanItem>& span, int32_t overlapStart, int32_t spanStart, int32_t overlapEnd)
+{
+    if (span->spanItemType == SpanItemType::IMAGE) {
+        auto imageSpanItem = AceType::DynamicCast<ImageSpanItem>(span);
+        CHECK_NULL_RETURN(imageSpanItem, u" ");
+        return imageSpanItem->options.imageTag.value_or(u" ");
+    }
+    if (span->spanItemType == SpanItemType::NORMAL) {
+        int32_t pos = overlapStart - spanStart;
+        int32_t len = overlapEnd - overlapStart;
+        int32_t contentLen = static_cast<int32_t>(span->content.length());
+        CHECK_NULL_RETURN(pos >= 0 && len >= 0 && pos <= contentLen && len <= contentLen - pos, u"");
+        return span->content.substr(pos, len);
+    }
+    return span->content;
+}
+} // namespace
+
+RichTextDataInfo RichEditorPattern::BuildRichText(int32_t start, int32_t end)
+{
+    if (start < 0 || end < 0 || start > end) {
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "BuildRichText invalid range: [%{public}d-%{public}d]", start, end);
+        return RichTextDataInfo{};
+    }
+    RichTextDataInfo result;
+    for (const auto& span : spans_) {
+        CHECK_NULL_CONTINUE(span->position != -1);
+        int32_t spanStart = span->rangeStart;
+        int32_t spanEnd = span->position;
+        CHECK_NULL_CONTINUE(spanEnd > start && spanStart < end);
+        auto richType = ToRichSpanType(span->spanItemType);
+        CHECK_NULL_CONTINUE(richType);
+        int32_t overlapStart = std::max(spanStart, start);
+        int32_t overlapEnd = std::min(spanEnd, end);
+        result.spans.emplace_back(RichTextSpanInfo{
+            .type = richType.value(),
+            .range = { .start = overlapStart - start, .end = overlapEnd - start },
+            .content = StringUtils::Str16ToStr8(GetSpanContent(span, overlapStart, spanStart, overlapEnd)),
+        });
+    }
+    TAG_LOGI(AceLogTag::ACE_RICH_TEXT,
+        "BuildRichText result: range=[%{public}d-%{public}d], spanCount=%{public}zu",
+        start, end, result.spans.size());
+    return result;
 }
 
 void RichEditorPattern::ClearContent(const RefPtr<UINode>& child)
@@ -4155,6 +4496,11 @@ void RichEditorPattern::ScheduleCaretTwinkling()
 
 void RichEditorPattern::StartTwinkling()
 {
+    if (focusIndex_ == FocuseIndex::CANCEL) {
+        focusIndex_ = FocuseIndex::TEXT;
+        PaintTextRect();
+        IF_TRUE(auto focusHub = GetFocusHub(), focusHub->PaintFocusState(false));
+    }
     caretTwinklingTask_.Cancel();
     caretVisible_ = true;
     MarkContentNodeForRender();
@@ -4702,6 +5048,7 @@ void RichEditorPattern::HandleBlurEventReset()
     needSelectAll_ = false;
     StopTwinkling();
     cancelButtonTouched_ = false;
+    focusIndex_ = FocuseIndex::TEXT;
 }
 
 bool RichEditorPattern::IsCloseKeyboard()
@@ -4768,6 +5115,7 @@ void RichEditorPattern::HandleBlurEvent()
 void RichEditorPattern::HandleFocusEvent(FocusReason focusReason)
 {
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleFocusEvent frameId:%{public}d reason:%{public}d", frameId_, focusReason);
+    focusIndex_ = FocuseIndex::TEXT;
 
     auto textFieldManager = GetTextFieldManager();
     bool continueFeature = textFieldManager && textFieldManager->GetCustomKeyboardContinueFeature();
@@ -6542,9 +6890,8 @@ std::optional<MiscServices::TextConfig> RichEditorPattern::GetMiscTextConfig()
     std::u16string abilityName = TruncateText(UtfUtils::Str8ToStr16(AceApplicationInfo::GetInstance()
         .GetAbilityName()), MAX_ABILITY_NAME_SIZE);
 
-    if (auto manager = pipeline->GetSafeAreaManager(); manager) {
-        positionY -= manager->GetKeyboardOffset();
-    }
+    auto manager = pipeline->GetSafeAreaManager();
+    positionY -= manager ? manager->GetKeyboardOffset() : 0;
     OffsetF caretLeftTopPoint(caretOffset.GetX() + parentGlobalOffset.GetX(), caretTop);
     OffsetF caretRightBottomPoint(caretLeftTopPoint.GetX() + GetCaretWidth(), caretLeftTopPoint.GetY() + caretHeight);
     HandlePointWithTransform(caretLeftTopPoint);
@@ -6563,8 +6910,7 @@ std::optional<MiscServices::TextConfig> RichEditorPattern::GetMiscTextConfig()
         .enterKeyType = (int32_t)GetTextInputActionValue(GetDefaultTextInputAction()),
         .isTextPreviewSupported = isTextPreviewSupported_ && (!isSpanStringMode_ || isAPI18Plus),
         .immersiveMode = static_cast<int32_t>(keyboardAppearance_),
-        .placeholder = placeholder,
-        .abilityName = abilityName };
+        .placeholder = placeholder, .abilityName = abilityName, .isRichText = true };
     auto start = textSelector_.IsValid() ? textSelector_.GetStart() : caretPosition_;
     auto end = textSelector_.IsValid() ? textSelector_.GetEnd() : caretPosition_;
     MiscServices::TextConfig textConfig = { .inputAttribute = inputAttribute,
@@ -6725,6 +7071,10 @@ void RichEditorPattern::OnColorModeChange(uint32_t colorMode)
 {
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "OnColorModeChange, mode=%{public}u", colorMode);
     Pattern::OnColorModeChange(colorMode);
+    if (cancelButtonDirty_) {
+        cancelButtonDirty_ = false;
+        IF_PRESENT(cleanNodeResponseArea_, Refresh());
+    }
 }
 
 void RichEditorPattern::UpdatePlaceholderFontColor(const Color& color)
@@ -7345,32 +7695,13 @@ std::vector<RectF> RichEditorPattern::GetPreviewTextRects()
     return rects;
 }
 
-PreviewTextStyle RichEditorPattern::GetPreviewTextStyle() const
-{
-    auto previewTextStyle = PreviewTextStyle::NORMAL;
-    auto property = GetLayoutProperty<RichEditorLayoutProperty>();
-    if (property && property->HasPreviewTextStyle()) {
-        auto style = property->GetPreviewTextStyle();
-        CHECK_NULL_RETURN(style.has_value(), previewTextStyle);
-        if (style.value() == PREVIEW_STYLE_NORMAL) {
-            previewTextStyle = PreviewTextStyle::NORMAL;
-        } else if (style.value() == PREVIEW_STYLE_UNDERLINE) {
-            previewTextStyle = PreviewTextStyle::UNDERLINE;
-        } else {
-            TAG_LOGW(
-                AceLogTag::ACE_RICH_TEXT, "invalid previewTextStyle of RichEditorLayoutProperty");
-        }
-    }
-    return previewTextStyle;
-}
-
 const Color& RichEditorPattern::GetPreviewTextDecorationColor() const
 {
     auto pipeline = PipelineBase::GetCurrentContextSafelyWithCheck();
     CHECK_NULL_RETURN(pipeline, Color::TRANSPARENT);
     auto theme = pipeline->GetTheme<RichEditorTheme>();
     CHECK_NULL_RETURN(theme, Color::TRANSPARENT);
-    if (GetPreviewTextStyle() == PreviewTextStyle::UNDERLINE) {
+    if (GetPreviewStyling().underlineShape == PreviewTextStyle::UNDERLINE) {
         return theme->GetPreviewUnderLineColor();
     }
     return Color::TRANSPARENT;
@@ -7639,7 +7970,8 @@ void RichEditorPattern::ProcessInsertValueMore(const std::u16string& text, Opera
         record.deleteCaretPosition = dragRange_.first;
     }
     IF_TRUE(shouldCommitInput, AddInsertOperationRecord(record));
-    AfterContentChange(changeValue);
+    // record.addText is set in ProcessInsertValue; record.deleteText is set by DeleteSelectionOrPreviewText
+    AfterContentChange(changeValue, record.addText, record.deleteText);
 }
 
 // operationType: when type is IME, it controls whether to perform ime callbacks
@@ -7648,6 +7980,11 @@ void RichEditorPattern::ProcessInsertValue(const std::u16string& insertValue, Op
     bool shouldCommitInput)
 {
     CONTENT_MODIFY_LOCK(this);
+    if (focusIndex_ == FocuseIndex::CANCEL && insertValue == u" ") {
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "ProcessInsertValue intercepted space for cancel button click");
+        HandleSpaceKeyClickEvent();
+        return;
+    }
     auto text = insertValue;
     auto wasNonEmpty = !text.empty();
     auto insertValueLength = static_cast<int32_t>(text.length());
@@ -8270,7 +8607,11 @@ void RichEditorPattern::DeleteToMaxLength(std::optional<int32_t> length)
     int32_t textContentLength = GetTextContentLength();
     if (isSpanStringMode_) {
         bool ret = DeleteValueInStyledString(maxLength, textContentLength - maxLength);
-        IF_TRUE(!ret && GetTextContentLength() <= maxLength, HandleCounterWithLength(DEFAULT_LENGTH, maxLength));
+        IF_TRUE(!ret && GetTextContentLength() <= maxLength,
+        {
+            HandleCounterWithLength(DEFAULT_LENGTH, maxLength);
+            IF_PRESENT(GetHost(), MarkDirtyNode(PROPERTY_UPDATE_RENDER));
+        });
     } else {
         while (textContentLength > maxLength) {
             textContentLength -= CalculateDeleteLength(CUSTOM_CONTENT_LENGTH, true);
@@ -9255,6 +9596,11 @@ RefPtr<GestureEventHub> RichEditorPattern::GetGestureEventHub() {
 bool RichEditorPattern::OnKeyEvent(const KeyEvent& keyEvent)
 {
     ReportShiftAndDirectionEvent(keyEvent);
+    if (keyEvent.action == KeyAction::DOWN && keyEvent.code == KeyCode::KEY_SPACE &&
+        focusIndex_ != FocuseIndex::TEXT) {
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "OnKeyEvent intercepted space for cancel button click");
+        return HandleSpaceKeyClickEvent();
+    }
     return TextInputClient::HandleKeyEvent(keyEvent);
 }
 
@@ -10104,7 +10450,7 @@ void RichEditorPattern::HandleMouseEvent(const MouseInfo& info)
 
     if (currentMouseStyle_ == MouseFormat::DEFAULT && !IsDragging()) {
         auto localLoc = info.GetLocalLocation();
-        if (GetTextRect().IsInRegion({ localLoc.GetX(), localLoc.GetY() })) {
+        if (!(cleanNodeResponseArea_ && IsOnCancelButtonHoverArea(localLoc))) {
             ChangeMouseStyle(MouseFormat::TEXT_CURSOR);
         }
     }
@@ -12608,7 +12954,7 @@ RectF RichEditorPattern::GetVisibleContentRect()
     contentRect.SetOffset(contentRect.GetOffset() + paintOffset);
     auto host = GetHost();
     CHECK_NULL_RETURN(host, contentRect);
-    auto parent = host->GetAncestorNodeOfFrame(false);
+    auto parent = host->GetCoordinateAncestorNodeOfFrame(false);
     return SelectOverlayClient::GetVisibleContentRect(parent, contentRect);
 }
 
@@ -12706,7 +13052,7 @@ bool RichEditorPattern::IsTouchInFrameArea(const PointF& touchPoint)
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     auto viewPort = RectF(parentGlobalOffset_, frameRect_.GetSize());
-    auto parent = host->GetAncestorNodeOfFrame(false);
+    auto parent = host->GetCoordinateAncestorNodeOfFrame(false);
     viewPort = SelectOverlayClient::GetVisibleContentRect(parent, viewPort);
     return viewPort.IsInRegion(touchPoint);
 }
@@ -13084,6 +13430,10 @@ void RichEditorPattern::PerformAction(TextInputAction action, bool forceCloseKey
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "PerformAction, action=%{public}d", action);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    if (!ProcessFocusIndexAction()) {
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "PerformAction skipped, focusIndex not on text");
+        return;
+    }
     // When the Enter key is triggered, perform a line feed operation.
     // When inputType is configured (via NODE_TEXT_EDITOR_TYPE), align with TextInput: do not insert newline.
     bool inputTypeConfigured = IsInPlainTextInputMode();
@@ -15320,7 +15670,11 @@ void RichEditorPattern::ReceivePreviewTextStyle(const std::string& style)
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "previewTextStyle: [%{public}s]", style.c_str());
     auto property = GetLayoutProperty<RichEditorLayoutProperty>();
     CHECK_NULL_VOID(property && !style.empty());
-    property->UpdatePreviewTextStyle(style);
+    PreviewTextStyling previewTextStyling;
+    if (style == PREVIEW_STYLE_UNDERLINE) {
+        previewTextStyling.underlineShape = PreviewTextStyle::UNDERLINE;
+    }
+    SetPreviewTextStyling(previewTextStyling);
 }
 
 bool RichEditorPattern::IsPreviewTextInputting()
@@ -16491,7 +16845,7 @@ void RichEditorPattern::SetThemeBorderAttr()
         {
             auto radius = textFieldTheme->GetBorderRadius();
             BorderRadiusProperty borderRadius(radius.GetX(), radius.GetY(), radius.GetY(), radius.GetX());
-            renderContext->UpdateBorderRadius(borderRadius);
+            renderContext->UpdateBorderRadius(IsUnderlineMode() ? ZERO_BORDER_RADIUS_PROPERTY : borderRadius);
         },
         {
             BorderRadiusProperty borderRadius;
@@ -16502,7 +16856,7 @@ void RichEditorPattern::SetThemeBorderAttr()
     APPLY_BORDER_ATTR(HasBorderWidthFlagByUser,
         {
             BorderWidthProperty borderWidth;
-            borderWidth.SetBorderWidth(textFieldTheme->GetTextInputWidth());
+            borderWidth.SetBorderWidth(IsUnderlineMode() ? BORDER_DEFAULT_WIDTH : textFieldTheme->GetTextInputWidth());
             renderContext->UpdateBorderWidth(borderWidth);
             layoutProperty->UpdateBorderWidth(borderWidth);
         },
@@ -16599,6 +16953,32 @@ std::optional<MarginProperty> RichEditorPattern::GetMarginProperty() const
 bool RichEditorPattern::NeedRestoreMeasureConstraint() const
 {
     return true;
+}
+
+float RichEditorPattern::GetPaddingLeft() const
+{
+    auto theme = GetTheme<RichEditorTheme>();
+    CHECK_NULL_RETURN(theme, 0.0f);
+    auto themePadding = theme->GetPadding();
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, themePadding.Left().ConvertToPx());
+    const auto& paddingProperty = layoutProperty->GetPaddingProperty();
+    CHECK_NULL_RETURN(paddingProperty, themePadding.Left().ConvertToPx());
+    return static_cast<float>(
+        paddingProperty->left.value_or(CalcLength(themePadding.Left())).GetDimension().ConvertToPx());
+}
+ 
+float RichEditorPattern::GetPaddingRight() const
+{
+    auto theme = GetTheme<RichEditorTheme>();
+    CHECK_NULL_RETURN(theme, 0.0f);
+    auto themePadding = theme->GetPadding();
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, themePadding.Right().ConvertToPx());
+    const auto& paddingProperty = layoutProperty->GetPaddingProperty();
+    CHECK_NULL_RETURN(paddingProperty, themePadding.Right().ConvertToPx());
+    return static_cast<float>(
+        paddingProperty->right.value_or(CalcLength(themePadding.Right())).GetDimension().ConvertToPx());
 }
 
 // ===== counter behavior logic =====

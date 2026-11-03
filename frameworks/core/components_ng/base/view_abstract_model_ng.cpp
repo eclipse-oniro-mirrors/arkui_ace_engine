@@ -280,6 +280,8 @@ void ViewAbstractModelNG::BindMenu(
     CHECK_NULL_VOID(targetNode);
     auto targetId = targetNode->GetId();
     ACE_UPDATE_LAYOUT_PROPERTY(LayoutProperty, IsBindOverlay, true);
+    targetNode->SetInspectorMenuBinding((!params.empty() || buildFunc) ?
+        std::make_optional(menuParam.isShowInSubWindow) : std::nullopt);
     if (CheckMenuIsShow(menuParam, targetId, targetNode)) {
         TAG_LOGI(AceLogTag::ACE_MENU, "hide menu done %{public}d %{public}d.", menuParam.isShowInSubWindow, targetId);
     } else if (menuParam.isShow) {
@@ -2322,5 +2324,15 @@ void ViewAbstractModelNG::ResetAccessibilityCustomActions()
     auto frameNode = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
     CHECK_NULL_VOID(frameNode);
     ResetAccessibilityCustomActions(frameNode);
+}
+
+void ViewAbstractModelNG::SetShadowShape(const RefPtr<BasicShape>& basicShape)
+{
+    ViewAbstract::SetShadowShape(basicShape);
+}
+
+void ViewAbstractModelNG::SetShadowClipMode(ShadowClipMode clipMode)
+{
+    ViewAbstract::SetShadowClipMode(clipMode);
 }
 } // namespace OHOS::Ace::NG

@@ -16,11 +16,13 @@
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/refresh/refresh_pattern.h"
 #include "core/components_ng/pattern/scrollable/scrollable_pattern.h"
+#include "core/components_ng/pattern/command/command_validation.h"
 #include "core/components_ng/pattern/scrollable/item_snap_prediction.h"
 #include "core/components_ng/base/modifier.h"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 #include <string_view>
@@ -145,6 +147,16 @@ bool UpdateCurrentOffsetByTargetId(int32_t targetId)
 
     ScrollablePattern::ScrollToTarget(scrollable, target, 0.0f, ScrollAlign::NONE);
     return true;
+}
+
+void PutScrollEventPresence(std::unique_ptr<JsonValue>& json, const char* key, bool hasEvent,
+    const ParamConfig& config)
+{
+    if (config.IsPublicTree()) {
+        json->Put(key, hasEvent);
+    } else {
+        json->Put(key, hasEvent ? "true" : "false");
+    }
 }
 } // namespace
 using std::chrono::high_resolution_clock;
@@ -1193,7 +1205,9 @@ float ScrollablePattern::ResolveItemSnapTarget(const ScrollSnapStrategy& strateg
         // The provider contract exposes the positive-forward velocity.
         auto resolved = strategy.calculateSnapOffset(velocityPos);
         if (std::isfinite(resolved)) {
-            return -ScrollSnapUtils::ClampSnapOffset(static_cast<float>(resolved), minOffset, maxOffset);
+            // Retain the requested target: a lazy layout's current bound may still be an estimate.
+            const double limit = std::numeric_limits<float>::max();
+            return -static_cast<float>(std::clamp(resolved, -limit, limit));
         }
     }
     // Provider fallback: the built-in alignment target when an align is also configured,
@@ -1240,12 +1254,22 @@ bool ScrollablePattern::StartItemSnapWithProvider(const ScrollSnapStrategy& stra
     float direction = !NearZero(motionVelocity) ? (motionVelocity > 0.0f ? 1.0f : -1.0f)
                                                 : (motionDelta >= 0.0f ? 1.0f : -1.0f);
     auto targetGetter = [weak = WeakClaim(this), strategy, currentOffset, minOffset, maxOffset,
-                            predictDeltaPos = motionDelta](float handoffVelocity) -> float {
+                            predictDeltaPos = motionDelta, target = std::optional<float>()](
+                            float handoffVelocity) mutable -> float {
         auto pattern = weak.Upgrade();
-        CHECK_NULL_RETURN(pattern, -currentOffset);
-        // The handoff velocity arrives in the drag frame; the selection runs positive-forward.
-        return pattern->ResolveItemSnapTarget(
-            strategy, currentOffset, minOffset, maxOffset, -handoffVelocity, predictDeltaPos);
+        // A vanished owner has no target. Abort queued stages instead of reusing a stale offset.
+        CHECK_NULL_RETURN(pattern, std::numeric_limits<float>::quiet_NaN());
+        auto scroll = pattern->GetScrollable();
+        CHECK_NULL_RETURN(scroll, std::numeric_limits<float>::quiet_NaN());
+        if (!target) {
+            // Call the provider once; subsequent stages only refresh the layout-dependent bound.
+            target = -pattern->ResolveItemSnapTarget(
+                strategy, currentOffset, minOffset, maxOffset, -handoffVelocity, predictDeltaPos);
+        }
+        const auto bounded = ScrollSnapUtils::ClampSnapOffset(
+            target.value(), pattern->GetItemSnapMinOffset(), pattern->GetItemSnapMaxOffset());
+        // Sliding-window calibration can move the content coordinate independently of the spring.
+        return scroll->GetCurrentPos() + pattern->GetItemSnapCurrentOffset() - bounded;
     };
     scrollable->StartItemSnapTwoStageAnimation(-(approachOffset * direction),
         snapAnimationOptions.animationVelocity, snapAnimationOptions.fromScrollBar, std::move(targetGetter),
@@ -1686,6 +1710,7 @@ void ScrollablePattern::InitTouchEvent(const RefPtr<GestureEventHub>& gestureHub
         switch (changedTouch.GetTouchType()) {
             case TouchType::DOWN:
                 pattern->activeTouchFingerIds_.insert(fingerId);
+                pattern->ContentChangeOnTouchDown();
                 scrollable->HandleTouchDown();
                 pattern->OnTouchDown(info);
                 break;
@@ -1695,6 +1720,7 @@ void ScrollablePattern::InitTouchEvent(const RefPtr<GestureEventHub>& gestureHub
                     pattern->activeTouchFingerIds_.empty()) {
                     scrollable->HandleTouchUp();
                 }
+                pattern->ContentChangeOnTouchEnd();
                 break;
             case TouchType::CANCEL:
                 pattern->activeTouchFingerIds_.erase(fingerId);
@@ -1702,6 +1728,7 @@ void ScrollablePattern::InitTouchEvent(const RefPtr<GestureEventHub>& gestureHub
                     pattern->activeTouchFingerIds_.empty()) {
                     scrollable->HandleTouchCancel();
                 }
+                pattern->ContentChangeOnTouchEnd();
                 break;
             default:
                 break;
@@ -1816,6 +1843,10 @@ void ScrollablePattern::SetEdgeEffect(EdgeEffect edgeEffect)
             CHECK_NULL_VOID(pattern);
             auto host = pattern->GetHost();
             CHECK_NULL_VOID(host);
+            auto fade = AceType::DynamicCast<ScrollFadeEffect>(pattern->scrollEffect_);
+            if (fade && fade->HasVisibleEffect()) {
+                pattern->ContentChangeOnScrollUpdate();
+            }
             host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
         });
         SetEdgeEffectCallback(fadeEdgeEffect);
@@ -2663,13 +2694,71 @@ void ScrollablePattern::StopAnimate()
     }
 }
 
+void ScrollablePattern::UpdateCapiScrollEventSource(bool isScrollTo)
+{
+    auto host = GetHost();
+    auto context = GetContext();
+    auto manager = context ? context->GetContentChangeManager() : nullptr;
+    if (host && manager) {
+        if (isScrollTo) {
+            manager->MarkCapiScrollToEventSource(host->GetId());
+        } else {
+            manager->ClearCapiScrollEventSource(host->GetId());
+        }
+    }
+}
+
+void ScrollablePattern::ScheduleCapiScrollCommand(bool isScrollTo, bool isScrollBy)
+{
+    auto context = GetContext();
+    auto manager = context ? context->GetContentChangeManager() : nullptr;
+    if (capiScrollDetached_ || !manager || !manager->HasCapiContentChangeSubscriptions()) {
+        return;
+    }
+    constexpr uint32_t SCROLL_BY_SOURCE = 1;
+    constexpr uint32_t SCROLL_TO_SOURCE = 2;
+    capiCommandSource_ = isScrollTo ? SCROLL_TO_SOURCE : (isScrollBy ? SCROLL_BY_SOURCE : 0);
+    if (capiCommandOffset_) {
+        return;
+    }
+    capiCommandOffset_ = GetTotalOffset();
+    context->AddAfterLayoutTask([weak = WeakClaim(this)]() {
+        auto pattern = weak.Upgrade();
+        if (!pattern || !pattern->capiCommandOffset_) {
+            return;
+        }
+        const auto previous = pattern->capiCommandOffset_.value();
+        const auto source = pattern->capiCommandSource_;
+        pattern->capiCommandOffset_.reset();
+        if (NearEqual(previous, pattern->GetTotalOffset())) {
+            return;
+        }
+        auto context = pattern->GetContext();
+        auto manager = context ? context->GetContentChangeManager() : nullptr;
+        if (manager) {
+            manager->ReportCapiScrollCommand(pattern->GetHost(), source);
+        }
+    });
+}
+
+void ScrollablePattern::MarkCapiScrollByEventSource()
+{
+    auto host = GetHost();
+    auto context = GetContext();
+    if (host && context && context->GetContentChangeManager()) {
+        context->GetContentChangeManager()->MarkCapiScrollByEventSource(host->GetId());
+    }
+}
+
 void ScrollablePattern::ScrollTo(float position)
 {
     StopAnimate();
+    auto host = GetHost();
+    ScheduleCapiScrollCommand(true);
     SetAnimateCanOverScroll(GetCanStayOverScroll());
     UpdateCurrentOffset(GetTotalOffset() - position, SCROLL_FROM_JUMP);
     SetIsOverScroll(GetCanStayOverScroll());
-    ContentChangeReport(GetHost(), ContentChangeManager::SCROLL_TO);
+    ContentChangeReport(host, ContentChangeManager::SCROLL_TO, false);
 }
 
 void ScrollablePattern::HandleAnimateFromUserStop()
@@ -2728,6 +2817,7 @@ void ScrollablePattern::SmartGesturePerformScroll(float position)
 void ScrollablePattern::AnimateTo(
     float position, float duration, const RefPtr<Curve>& curve, bool smooth, bool canOverScroll, bool useTotalOffset)
 {
+    const bool isScrollTo = TakeCapiScrollToEventReportRequest();
     StopScrollableAndAnimate();
     startingFastScroll_ = false;
     if (NearEqual(position, GetTotalOffset())) {
@@ -2753,7 +2843,15 @@ void ScrollablePattern::AnimateTo(
         PlayCurveAnimation(position, duration, curve, canOverScroll);
     }
     if (!GetIsDragging()) {
+        capiScrollToRequest_ = isScrollTo;
+        capiBlockedCommandStart_ = !canOverScroll && !GetCanStayOverScroll() &&
+            ((GreatNotEqual(position, GetTotalOffset()) && IsAtBottom()) ||
+                (LessNotEqual(position, GetTotalOffset()) && IsAtTop()));
         FireOnScrollStart(false);
+        capiBlockedCommandStart_ = false;
+        capiScrollToRequest_ = false;
+    } else {
+        UpdateCapiScrollEventSource(isScrollTo);
     }
 #ifndef CROSS_PLATFORM
     PerfMonitor::GetPerfMonitor()->EndCommercial(PerfConstants::APP_LIST_FLING, false);
@@ -2827,6 +2925,7 @@ void ScrollablePattern::OnAnimateFinish()
 void ScrollablePattern::PlaySpringAnimation(float position, const SpringCurveOption& curveOption, bool useTotalOffset,
     bool isFormUser)
 {
+    ++animationGeneration_;
     if (!springOffsetProperty_) {
         InitSpringOffsetProperty();
         CHECK_NULL_VOID(springOffsetProperty_);
@@ -2955,6 +3054,7 @@ void ScrollablePattern::ProcessSpringOffsetCallback(float offset)
     }
 
     bool stopAnimation = false;
+    const auto generation = animationGeneration_;
     // Check if we should trigger the skip for back to top optimization
     // Add skip distance to delta when reaching animation midpoint
     const float adjustment = CalcSpringAdjustOffset(offset);
@@ -2981,6 +3081,9 @@ void ScrollablePattern::ProcessSpringOffsetCallback(float offset)
         delta = 0;
     }
     const bool updated = UpdateCurrentOffset(delta, source);
+    if (generation != animationGeneration_) {
+        return;
+    }
     fastScrollSkip_ = fastScrollSkip_ || (skipped && updated && !NearZero(delta));
     if (!updated || stopAnimation || isAnimateOverScroll_) {
         if (isAnimateOverScroll_ && GetCanStayOverScroll()) {
@@ -3069,6 +3172,7 @@ void ScrollablePattern::InitOption(AnimationOption& option, float duration, cons
 
 void ScrollablePattern::StopAnimation(std::shared_ptr<AnimationUtils::Animation> animation)
 {
+    ++animationGeneration_;
     SetAnimateCanOverScroll(false);
     isAnimationStop_ = true;
     currentVelocity_ = 0.0;
@@ -3257,6 +3361,24 @@ ScrollSource ScrollablePattern::ConvertScrollSource(int32_t source)
         sourceType = scrollSourceMap[idx].value;
     }
     return sourceType;
+}
+
+ScrollablePattern::ItemLazySyntax ScrollablePattern::FindItemLazySyntax(const RefPtr<UINode>& host)
+{
+    ItemLazySyntax found;
+    CHECK_NULL_RETURN(host, found);
+    for (const auto& child : host->GetChildren()) {
+        found.arkoala = found.arkoala || AceType::InstanceOf<ArkoalaLazyNode>(child);
+        found.repeatV2 = found.repeatV2 || AceType::InstanceOf<RepeatVirtualScroll2Node>(child);
+        // Lazy syntax nested inside an item belongs to that item's own layout.
+        if (AceType::InstanceOf<FrameNode>(child) || AceType::InstanceOf<LazyForEachNode>(child)) {
+            continue;
+        }
+        const auto nested = FindItemLazySyntax(child);
+        found.arkoala = found.arkoala || nested.arkoala;
+        found.repeatV2 = found.repeatV2 || nested.repeatV2;
+    }
+    return found;
 }
 
 int32_t ScrollablePattern::ScrollToTarget(
@@ -3551,6 +3673,7 @@ ScrollResult ScrollablePattern::HandleScroll(float offset, int32_t source, Neste
     ScrollResult result = { 0, false };
     auto host = GetHost();
     CHECK_NULL_RETURN(host, result);
+    int32_t savedQuerySource = scrollSourceForQuery_;
     auto nestedScroll = GetNestedScroll();
     auto parent = GetNestedScrollParent();
     auto initOffset = offset;
@@ -3585,6 +3708,10 @@ ScrollResult ScrollablePattern::HandleScroll(float offset, int32_t source, Neste
     }
     bool moved = HandleScrollImpl(offset, source);
     NotifyMoved(moved);
+    if (NearZero(offset) && (source == SCROLL_FROM_UPDATE || source == SCROLL_FROM_AXIS ||
+        source == SCROLL_FROM_CROWN)) {
+        scrollSourceForQuery_ = savedQuerySource;
+    }
     return result;
 }
 
@@ -3978,6 +4105,7 @@ void ScrollablePattern::NotifyFRCSceneInfo(const std::string& scene, double velo
 
 void ScrollablePattern::FireOnScrollStart(bool withPerfMonitor)
 {
+    const bool isScrollTo = TakeCapiScrollToEventReportRequest();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto hub = host->GetEventHub<ScrollableEventHub>();
@@ -3986,6 +4114,7 @@ void ScrollablePattern::FireOnScrollStart(bool withPerfMonitor)
     if (scrollStop_ && !GetScrollAbort()) {
         OnScrollStop(hub->GetOnScrollStop(), hub->GetJSFrameNodeOnScrollStop());
     }
+    UpdateCapiScrollEventSource(isScrollTo);
 #ifndef CROSS_PLATFORM
     RecordScrollEvent(Recorder::EventType::SCROLL_START);
     UiSessionManager::GetInstance()->ReportScrollEvent("onScrollStart");
@@ -4127,8 +4256,24 @@ void ScrollablePattern::FireObserverOnScrollStop()
     }
 }
 
+void ScrollablePattern::ContentChangeOnScrollUpdate()
+{
+    if (capiScrollStartPending_ && !capiScrollDetached_) {
+        capiScrollStartPending_ = false;
+        capiScrollStarted_ = true;
+        auto pipeline = GetContext();
+        auto manager = pipeline ? pipeline->GetContentChangeManager() : nullptr;
+        if (manager) {
+            manager->ReportCapiScrollStartEvent(GetHost());
+        }
+    }
+}
+
 void ScrollablePattern::FireObserverOnDidScroll(float finalOffset)
 {
+    if (!NearZero(finalOffset)) {
+        ContentChangeOnScrollUpdate();
+    }
     CHECK_NULL_VOID(positionController_);
     auto obsMgr = positionController_->GetObserverManager();
     auto observer = positionController_->GetObserver();
@@ -4284,15 +4429,15 @@ void ScrollablePattern::OnScrollStop(
     } else {
         ACE_SCOPED_TRACE("ScrollAbort, no OnScrollStop, id:%d, tag:%s",
             static_cast<int32_t>(host->GetAccessibilityId()), host->GetTag().c_str());
-#ifndef CROSS_PLATFORM
         if (pipeline) {
             auto mgr = pipeline->GetContentChangeManager();
-            if (mgr && mgr->IsStartEventReportEnabled() && AnimateStoped() && IsScrollableStopped() &&
+            if (mgr && AnimateStoped() && IsScrollableStopped() &&
                 !GetIsDragging() && ScrollBarIdle() && InnerScrollBarIdle()) {
-                mgr->OnContentChangeInterrupted(host, ChangeType::SCROLL);
+                capiScrollStartPending_ = false;
+                capiScrollStarted_ = false;
+                mgr->OnScrollInterrupted(host, mgr->IsStartEventReportEnabled());
             }
         }
-#endif
     }
     if (pipeline) {
         pipeline->GetFocusManager()->SetNeedTriggerScroll(false);
@@ -5038,6 +5183,166 @@ void ScrollablePattern::GetEventDumpInfo()
                           : DumpLog::GetInstance().AddDesc("nodeOnReachEnd: false");
 }
 
+void ScrollablePattern::DumpAdvancePhysicsInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    if (!config.IsPublicTree()) {
+        json->Put("friction", friction_);
+        json->Put("flingSpeedLimit", std::to_string(GetMaxFlingVelocity()).c_str());
+        return;
+    }
+    CHECK_NULL_VOID(scrollableEvent_);
+    auto scrollable = scrollableEvent_->GetScrollable();
+    CHECK_NULL_VOID(scrollable);
+    json->Put("friction", scrollable->GetFriction());
+    json->Put("flingSpeedLimit", scrollable->GetMaxFlingVelocity());
+}
+
+void ScrollablePattern::DumpAdvanceScrollEventInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto hub = host->GetEventHub<ScrollableEventHub>();
+    CHECK_NULL_VOID(hub);
+    auto scrollHub = host->GetEventHub<ScrollEventHub>();
+    if (scrollHub) {
+        auto onWillScroll = scrollHub->GetOnWillScrollEvent();
+        PutScrollEventPresence(json, "hasOnWillScroll", static_cast<bool>(onWillScroll), config);
+        if (!config.IsPublicTree()) {
+            auto onJSFrameNodeScrollWillScroll = scrollHub->GetJSFrameNodeOnScrollWillScroll();
+            json->Put("nodeOnWillScroll", onJSFrameNodeScrollWillScroll ? "true" : "false");
+        }
+
+        auto onDidScroll = scrollHub->GetOnDidScrollEvent();
+        PutScrollEventPresence(json, "hasOnDidScroll", static_cast<bool>(onDidScroll), config);
+        if (!config.IsPublicTree()) {
+            auto onJSFrameNodeScrollDidScroll = scrollHub->GetJSFrameNodeOnScrollDidScroll();
+            json->Put("nodeOnDidScroll", onJSFrameNodeScrollDidScroll ? "true" : "false");
+        }
+    } else {
+        auto onWillScroll = hub->GetOnWillScroll();
+        PutScrollEventPresence(json, "hasOnWillScroll", static_cast<bool>(onWillScroll), config);
+        if (!config.IsPublicTree()) {
+            auto onJSFrameNodeWillScroll = hub->GetJSFrameNodeOnWillScroll();
+            json->Put("nodeOnWillScroll", onJSFrameNodeWillScroll ? "true" : "false");
+        }
+
+        auto onDidScroll = hub->GetOnDidScroll();
+        PutScrollEventPresence(json, "hasOnDidScroll", static_cast<bool>(onDidScroll), config);
+        if (!config.IsPublicTree()) {
+            auto onJSFrameNodeDidScroll = hub->GetJSFrameNodeOnDidScroll();
+            json->Put("nodeOnDidScroll", onJSFrameNodeDidScroll ? "true" : "false");
+        }
+    }
+}
+
+void ScrollablePattern::DumpAdvanceInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    if (!config.IsPublicTree() || config.visualProperties) {
+        GetEdgeEffectDumpInfo(json);
+    }
+    if (!config.IsPublicTree() || config.visualProperties) {
+        json->Put("edgeEffectAlwaysEnabled", edgeEffectAlwaysEnabled_);
+    }
+    if (!config.IsPublicTree()) {
+        json->Put("isScrollable", IsScrollable());
+        GetEventDumpInfo(json);
+    }
+    if (!config.IsPublicTree() || config.functionalProperties) {
+        json->Put("NestedScroll", GetNestedScroll().ToString().c_str());
+    }
+    if (!config.IsPublicTree()) {
+        DumpAdvanceDiagnostics(json);
+    }
+    if (!config.IsPublicTree() || config.functionalProperties) {
+        json->Put("backToTop", backToTop_);
+        json->Put("enableScrollInteraction", GetScrollEnabled());
+    }
+    if (!config.IsPublicTree() || config.functionalProperties) {
+        DumpAdvancePhysicsInfo(json, config);
+    }
+    if (!config.IsPublicTree()) {
+        DumpAdvanceDiagnosticsDetails(json);
+    }
+    if (!config.IsPublicTree()) {
+        return;
+    }
+    if (config.visualProperties) {
+        DumpAdvanceVisualProperties(json, config);
+    }
+    if (config.functionalProperties) {
+        DumpAdvanceFunctionalProperties(json, config);
+    }
+}
+
+void ScrollablePattern::DumpAdvanceDiagnostics(std::unique_ptr<JsonValue>& json)
+{
+    json->Put("isSearchRefresh", GetIsSearchRefresh());
+    json->Put("isFixedNestedScrollMode", GetIsFixedNestedScrollMode());
+    auto parent = GetNestedScrollParent();
+    if (parent && parent->GetHost()) {
+        std::unique_ptr<JsonValue> children = JsonUtil::Create(true);
+        children->Put("id", parent->GetHost()->GetId());
+        children->Put("tag", parent->GetHost()->GetTag().c_str());
+        json->Put("nestedScrollParent", children);
+    } else {
+        json->Put("nestedScrollParent", "null");
+    }
+    GetAxisDumpInfo(json);
+    GetPanDirectionDumpInfo(json);
+    GetPaintPropertyDumpInfo(json);
+}
+
+void ScrollablePattern::DumpAdvanceDiagnosticsDetails(std::unique_ptr<JsonValue>& json)
+{
+    auto layoutProperty = GetLayoutProperty<ScrollableLayoutProperty>();
+    if (layoutProperty) {
+        layoutProperty->DumpInfo(json);
+    }
+    std::unique_ptr<JsonValue> children = JsonUtil::CreateArray(true);
+    for (const auto& info : eventsFiredInfos_) {
+        std::unique_ptr<JsonValue> child = JsonUtil::Create(true);
+        info.ToJson(child);
+        children->Put(child);
+    }
+    json->Put("eventsFiredInfos", children);
+    std::unique_ptr<JsonValue> childreninfo = JsonUtil::Create(true);
+    for (const auto& info : scrollableFrameInfos_) {
+        std::unique_ptr<JsonValue> child = JsonUtil::Create(true);
+        info.ToJson(child);
+        childreninfo->Put(child);
+    }
+    json->Put("scrollableFrameInfos", childreninfo);
+    if (scrollBar_) {
+        scrollBar_->DumpAdvanceInfo(json);
+    } else {
+        json->Put("inner ScrollBar", "null");
+    }
+}
+
+void ScrollablePattern::DumpAdvanceVisualProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    auto property = GetPaintProperty<ScrollablePaintProperty>();
+    if (property) {
+        property->DumpInfo(json, config, GetDefaultScrollBarDisplayMode());
+    }
+    auto layoutProperty = GetLayoutProperty<ScrollableLayoutProperty>();
+    if (layoutProperty) {
+        layoutProperty->DumpInfo(json, config);
+    }
+    if (scrollBar_) {
+        scrollBar_->DumpAdvanceInfo(json, config);
+    }
+}
+
+void ScrollablePattern::DumpAdvanceFunctionalProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    GetEventDumpInfo(json, config);
+    // The visual branch already includes both sets of scroll bar properties when both options are enabled.
+    if (scrollBar_ && !config.visualProperties) {
+        scrollBar_->DumpAdvanceInfo(json, config);
+    }
+}
+
 void ScrollablePattern::DumpAdvanceInfo()
 {
     GetEdgeEffectDumpInfo();
@@ -5251,105 +5556,54 @@ void ScrollablePattern::GetPanDirectionDumpInfo(std::unique_ptr<JsonValue>& json
 
 void ScrollablePattern::GetEventDumpInfo(std::unique_ptr<JsonValue>& json)
 {
+    ScrollablePattern::GetEventDumpInfo(json, ParamConfig());
+}
+
+void ScrollablePattern::GetEventDumpInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto hub = host->GetEventHub<ScrollableEventHub>();
     CHECK_NULL_VOID(hub);
     auto onScrollStart = hub->GetOnScrollStart();
-    json->Put("hasOnScrollStart", onScrollStart ? "true" : "false");
-    auto onJSFrameNodeScrollStart = hub->GetJSFrameNodeOnScrollStart();
-    json->Put("nodeOnScrollStart", onJSFrameNodeScrollStart ? "true" : "false");
-    auto onScrollStop = hub->GetOnScrollStop();
-    json->Put("hasOnScrollStop", onScrollStop ? "true" : "false");
-    auto onJSFrameNodeScrollStop = hub->GetJSFrameNodeOnScrollStop();
-    json->Put("nodeOnScrollStop", onJSFrameNodeScrollStop ? "true" : "false");
-
-    auto scrollHub = host->GetEventHub<ScrollEventHub>();
-    if (scrollHub) {
-        auto onWillScroll = scrollHub->GetOnWillScrollEvent();
-        json->Put("hasOnWillScroll", onWillScroll ? "true" : "false");
-        auto onJSFrameNodeScrollWillScroll = scrollHub->GetJSFrameNodeOnScrollWillScroll();
-        json->Put("nodeOnWillScroll", onJSFrameNodeScrollWillScroll ? "true" : "false");
-
-        auto onDidScroll = scrollHub->GetOnDidScrollEvent();
-        json->Put("hasOnDidScroll", onDidScroll ? "true" : "false");
-        auto onJSFrameNodeScrollDidScroll = scrollHub->GetJSFrameNodeOnScrollDidScroll();
-        json->Put("nodeOnDidScroll", onJSFrameNodeScrollDidScroll ? "true" : "false");
-    } else {
-        auto onWillScroll = hub->GetOnWillScroll();
-        json->Put("hasOnWillScroll", onWillScroll ? "true" : "false");
-        auto onJSFrameNodeWillScroll = hub->GetJSFrameNodeOnWillScroll();
-        json->Put("nodeOnWillScroll", onJSFrameNodeWillScroll ? "true" : "false");
-
-        auto onDidScroll = hub->GetOnDidScroll();
-        json->Put("hasOnDidScroll", onDidScroll ? "true" : "false");
-        auto onJSFrameNodeDidScroll = hub->GetJSFrameNodeOnDidScroll();
-        json->Put("nodeOnDidScroll", onJSFrameNodeDidScroll ? "true" : "false");
+    PutScrollEventPresence(json, "hasOnScrollStart", static_cast<bool>(onScrollStart), config);
+    if (!config.IsPublicTree()) {
+        auto onJSFrameNodeScrollStart = hub->GetJSFrameNodeOnScrollStart();
+        json->Put("nodeOnScrollStart", onJSFrameNodeScrollStart ? "true" : "false");
     }
+    auto onScrollStop = hub->GetOnScrollStop();
+    PutScrollEventPresence(json, "hasOnScrollStop", static_cast<bool>(onScrollStop), config);
+    if (!config.IsPublicTree()) {
+        auto onJSFrameNodeScrollStop = hub->GetJSFrameNodeOnScrollStop();
+        json->Put("nodeOnScrollStop", onJSFrameNodeScrollStop ? "true" : "false");
+    }
+
+    DumpAdvanceScrollEventInfo(json, config);
     auto onScrollFrameBegin = hub->GetOnScrollFrameBegin();
-    json->Put("hasOnScrollBegin", onScrollFrameBegin ? "true" : "false");
-    auto onJSFrameNodeScrollFrameBegin = hub->GetJSFrameNodeOnScrollFrameBegin();
-    json->Put("nodeOnScrollBegin", onJSFrameNodeScrollFrameBegin ? "true" : "false");
+    PutScrollEventPresence(json, "hasOnScrollBegin", static_cast<bool>(onScrollFrameBegin), config);
+    if (!config.IsPublicTree()) {
+        auto onJSFrameNodeScrollFrameBegin = hub->GetJSFrameNodeOnScrollFrameBegin();
+        json->Put("nodeOnScrollBegin", onJSFrameNodeScrollFrameBegin ? "true" : "false");
+    }
 
     auto onReachStart = hub->GetOnReachStart();
-    json->Put("hasOnReachStart", onReachStart ? "true" : "false");
-    auto onJSFrameNodeReachStart = hub->GetJSFrameNodeOnReachStart();
-    json->Put("nodeOnReachStart", onJSFrameNodeReachStart ? "true" : "false");
+    PutScrollEventPresence(json, "hasOnReachStart", static_cast<bool>(onReachStart), config);
+    if (!config.IsPublicTree()) {
+        auto onJSFrameNodeReachStart = hub->GetJSFrameNodeOnReachStart();
+        json->Put("nodeOnReachStart", onJSFrameNodeReachStart ? "true" : "false");
+    }
 
     auto onReachEnd = hub->GetOnReachEnd();
-    json->Put("hasOnReachEnd", onReachEnd ? "true" : "false");
-    auto onJSFrameNodeReachEnd = hub->GetJSFrameNodeOnReachEnd();
-    json->Put("nodeOnReachEnd", onJSFrameNodeReachEnd ? "true" : "false");
+    PutScrollEventPresence(json, "hasOnReachEnd", static_cast<bool>(onReachEnd), config);
+    if (!config.IsPublicTree()) {
+        auto onJSFrameNodeReachEnd = hub->GetJSFrameNodeOnReachEnd();
+        json->Put("nodeOnReachEnd", onJSFrameNodeReachEnd ? "true" : "false");
+    }
 }
 
 void ScrollablePattern::DumpAdvanceInfo(std::unique_ptr<JsonValue>& json)
 {
-    GetEdgeEffectDumpInfo(json);
-    json->Put("edgeEffectAlwaysEnabled", edgeEffectAlwaysEnabled_);
-    json->Put("isScrollable", IsScrollable());
-    GetEventDumpInfo(json);
-    json->Put("NestedScroll", GetNestedScroll().ToString().c_str());
-    json->Put("isSearchRefresh", GetIsSearchRefresh());
-    json->Put("isFixedNestedScrollMode", GetIsFixedNestedScrollMode());
-    auto parent = GetNestedScrollParent();
-    if (parent && parent->GetHost()) {
-        std::unique_ptr<JsonValue> children = JsonUtil::Create(true);
-        children->Put("id", parent->GetHost()->GetId());
-        children->Put("tag", parent->GetHost()->GetTag().c_str());
-        json->Put("nestedScrollParent", children);
-    } else {
-        json->Put("nestedScrollParent", "null");
-    }
-    GetAxisDumpInfo(json);
-    GetPanDirectionDumpInfo(json);
-    GetPaintPropertyDumpInfo(json);
-    json->Put("backToTop", backToTop_);
-    json->Put("enableScrollInteraction", GetScrollEnabled());
-    json->Put("friction", friction_);
-    json->Put("flingSpeedLimit", std::to_string(GetMaxFlingVelocity()).c_str());
-    auto layoutProperty = GetLayoutProperty<ScrollableLayoutProperty>();
-    if (layoutProperty) {
-        layoutProperty->DumpInfo(json);
-    }
-    std::unique_ptr<JsonValue> children = JsonUtil::CreateArray(true);
-    for (const auto& info : eventsFiredInfos_) {
-        std::unique_ptr<JsonValue> child = JsonUtil::Create(true);
-        info.ToJson(child);
-        children->Put(child);
-    }
-    json->Put("eventsFiredInfos", children);
-    std::unique_ptr<JsonValue> childreninfo = JsonUtil::Create(true);
-    for (const auto& info : scrollableFrameInfos_) {
-        std::unique_ptr<JsonValue> child = JsonUtil::Create(true);
-        info.ToJson(child);
-        childreninfo->Put(child);
-    }
-    json->Put("scrollableFrameInfos", childreninfo);
-    if (scrollBar_) {
-        scrollBar_->DumpAdvanceInfo(json);
-    } else {
-        json->Put("inner ScrollBar", "null");
-    }
+    ScrollablePattern::DumpAdvanceInfo(json, ParamConfig());
 }
 
 void ScrollablePattern::GetEdgeEffectDumpInfo(std::unique_ptr<JsonValue>& json)
@@ -5476,6 +5730,7 @@ void ScrollablePattern::OnAttachToMainTree()
     auto host = GetHost();
     // call OnAttachToMainTreeMultiThread by multi thread
     THREAD_SAFE_NODE_CHECK(host, OnAttachToMainTree);
+    capiScrollDetached_ = false;
     CHECK_NULL_VOID(host);
     if (refreshCoordination_ && !refreshCoordination_->IsValid()) {
         refreshCoordination_->UpdateRefreshNode();
@@ -5786,38 +6041,86 @@ void ScrollablePattern::OnSyncGeometryNode(const DirtySwapConfig& config)
 
 void ScrollablePattern::ContentChangeReport(const RefPtr<FrameNode>& keyNode, uint32_t type)
 {
-#ifndef CROSS_PLATFORM
+    ContentChangeReport(keyNode, type, true);
+}
+
+void ScrollablePattern::ContentChangeReport(const RefPtr<FrameNode>& keyNode, uint32_t type, bool reportCapi)
+{
     auto pipeline = GetContext();
     CHECK_NULL_VOID(pipeline);
     auto mgr = pipeline->GetContentChangeManager();
     CHECK_NULL_VOID(mgr);
-    mgr->OnScrollChangeEnd(keyNode, type);
-#endif
+    const bool blocked = type == ContentChangeManager::NONE && capiBlockedCommandEnd_;
+    if (type == ContentChangeManager::NONE) {
+        capiBlockedCommandEnd_ = false;
+    }
+    const bool hasMovement = type != ContentChangeManager::NONE || capiScrollStarted_;
+    const bool deferCapiEnd = type == ContentChangeManager::NONE && capiSnapTakeover_ &&
+        (!activeTouchFingerIds_.empty() || !IsScrollableStopped() || !AnimateStoped() || GetIsDragging());
+    if (type == ContentChangeManager::NONE && !deferCapiEnd) {
+        capiScrollStartPending_ = false;
+        capiScrollStarted_ = false;
+        capiSnapTakeover_ = false;
+    }
+    mgr->OnScrollChangeEnd(
+        keyNode, type, reportCapi && hasMovement && !blocked && !capiScrollDetached_ && !deferCapiEnd);
+    if (!deferCapiEnd && (blocked || !hasMovement) && keyNode) {
+        mgr->ClearCapiScrollEventSource(keyNode->GetId());
+    }
+}
+
+void ScrollablePattern::ContentChangeOnTouchDown()
+{
+    auto scrollable = GetScrollable();
+    if (capiScrollStarted_ && scrollable && scrollable->IsSnapAnimationRunning()) {
+        capiSnapTakeover_ = true;
+    }
+}
+
+void ScrollablePattern::ContentChangeOnTouchEnd()
+{
+    if (!capiSnapTakeover_ || !activeTouchFingerIds_.empty() ||
+        !IsScrollableStopped() || !AnimateStoped() || GetIsDragging()) {
+        return;
+    }
+    capiSnapTakeover_ = false;
+    capiScrollStartPending_ = false;
+    capiScrollStarted_ = false;
+    auto pipeline = GetContext();
+    auto manager = pipeline ? pipeline->GetContentChangeManager() : nullptr;
+    if (manager && !capiScrollDetached_) {
+        manager->ReportCapiScrollEndEvent(GetHost());
+    }
 }
 
 void ScrollablePattern::ContentChangeByDetaching(PipelineContext* pipeline)
 {
-#ifndef CROSS_PLATFORM
+    capiScrollDetached_ = true;
+    capiSnapTakeover_ = false;
+    capiScrollStartPending_ = false;
+    capiScrollStarted_ = false;
+    capiCommandOffset_.reset();
     CHECK_NULL_VOID(pipeline);
     auto mgr = pipeline->GetContentChangeManager();
     CHECK_NULL_VOID(mgr);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     mgr->OnScrollRemoved(host->GetId());
-#endif
 }
 
 void ScrollablePattern::ContentChangeOnScrollStart(const RefPtr<FrameNode>& keyNode)
 {
-#ifndef CROSS_PLATFORM
-    CHECK_NULL_VOID(keyNode);
+    CHECK_NULL_VOID(keyNode && keyNode->IsOnMainTree());
+    // A new continuous interaction supersedes any command that has not reached layout yet.
+    capiCommandOffset_.reset();
     auto pipeline = GetContext();
     CHECK_NULL_VOID(pipeline);
     auto mgr = pipeline->GetContentChangeManager();
     CHECK_NULL_VOID(mgr);
-    mgr->OnScrollChangeStart(keyNode);
-    mgr->OnContentChangeStart(keyNode, ChangeType::SCROLL);
-#endif
+    mgr->OnScrollChangeStart(keyNode, false);
+    capiBlockedCommandEnd_ = capiBlockedCommandStart_;
+    capiScrollStartPending_ = !capiBlockedCommandStart_ && !capiScrollStarted_;
+    mgr->OnContentChangeStart(keyNode, ChangeType::SCROLL, false);
 }
 
 std::string ScrollablePattern::ParseCommand(const std::string& command, ScrollOnInjectionEventInfo& info)
@@ -5932,6 +6235,82 @@ void ScrollablePattern::FillReportOnItemStopParams(std::unique_ptr<JsonValue>& p
     auto index = GetFirstIndex();
     params->Put("topIndex", index);
     return;
+}
+
+namespace {
+bool ValidateScrollCommandParameters(const std::unique_ptr<JsonValue>& json, const std::string& name)
+{
+    return !((json->Contains("eventId") && !IsCommandNumber(json, "eventId", true)) ||
+        (json->Contains("ratio") && (!IsCommandNumber(json, "ratio") ||
+            json->GetDouble("ratio") <= 0 || json->GetDouble("ratio") > 1)) ||
+        (name == "scrollByOffset" && !IsCommandNumber(json, "offset")) ||
+        (name == "scrollByTargetId" && !IsCommandNumber(json, "targetId", true)));
+}
+} // namespace
+
+CommandResult ScrollablePattern::OnInjectionEventByRatioWithResult(const std::string& command)
+{
+    auto json = JsonUtil::ParseJsonString(command);
+    if (!json || !json->IsObject()) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+    }
+    auto cmd = json->GetValue("cmd");
+    if (!cmd || !cmd->IsString()) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+    }
+    auto name = cmd->GetString();
+    if (name != "scrollForward" && name != "scrollBackward" && name != "scrollByOffset" &&
+        name != "scrollByTargetId") {
+        return CommandResult::Error(CommandErrorType::INVALID_COMMAND);
+    }
+    if (!ValidateScrollCommandParameters(json, name)) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+    }
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, CommandResult::Error(CommandErrorType::EXECUTE_FAIL));
+    auto eventHub = host->GetEventHub<EventHub>();
+    if (!eventHub || !eventHub->IsEnabled() || !IsScrollable()) {
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+    }
+    auto reportId = json->GetInt("eventId", host->GetId());
+    lastScrollFromInjection_ = true;
+    SetAccessibilityScrollSource(AccessibilityScrollSource::ACCESSIBILITY);
+    return ExecuteScrollCommandWithResult(json, name, reportId);
+}
+
+CommandResult ScrollablePattern::ExecuteScrollCommandWithResult(
+    const std::unique_ptr<JsonValue>& json, const std::string& name, int32_t reportId)
+{
+    if (name == "scrollByOffset") {
+        auto offset = json->GetDouble("offset");
+        if ((IsAtBottom() && offset > 0) || (IsAtTop() && offset < 0)) {
+            return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+        }
+        HandleScrollByOffset(offset, reportId);
+    } else if (name == "scrollByTargetId") {
+        SetIsOverScroll(false);
+        StopAnimate();
+        auto success = UpdateCurrentOffsetByTargetId(json->GetInt("targetId"));
+        ReportScroll(success, success ? ScrollError::SCROLL_NO_ERROR : ScrollError::SCROLL_ERROR_OTHER, reportId);
+        if (!success) {
+            return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+        }
+    } else {
+        const bool reverse = name == "scrollForward";
+        if (json->Contains("ratio")) {
+            auto error = ScrollByRatio(reverse, json->GetDouble("ratio"));
+            ReportScroll(error == ScrollError::SCROLL_NO_ERROR, error, reportId);
+            if (error != ScrollError::SCROLL_NO_ERROR) {
+                return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+            }
+        } else {
+            if ((reverse && IsAtTop()) || (!reverse && IsAtBottom())) {
+                return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+            }
+            ScrollPage(reverse);
+        }
+    }
+    return CommandResult::Success();
 }
 
 int32_t ScrollablePattern::OnInjectionEventByRatio(const std::string& command)

@@ -23,6 +23,7 @@
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.h"
+#include "core/components_ng/property/calc_length.h"
 #include "core/components_ng/property/measure_utils.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "ui/base/geometry/ng/offset_t.h"
@@ -74,6 +75,9 @@ const Dimension FLOATING_BAR_PADDING_4 = Dimension(4, Ace::DimensionUnit::VP);
 const Dimension FLOATING_BAR_PADDING_12 = Dimension(12, Ace::DimensionUnit::VP);
 
 const Dimension SIDE_BAR_DEFAULT_WIDTH = 240.0_vp;
+const Dimension COLLAPSE_BUTTON_SIZE = 40.0_vp;
+const Dimension COLLAPSE_BUTTON_PADDING = 16.0_vp;
+const Dimension COLLAPSE_BUTTON_VERTICAL_PADDING = 8.0_vp;
 
 constexpr int32_t SWIPER_INDEX = 0;
 constexpr int32_t SIDEBAR_DIVIDER_INDEX = 1;
@@ -88,24 +92,35 @@ void TabsLayoutAlgorithm::UpdateSideBarAndSideBarDividerVisibility(LayoutWrapper
     CHECK_NULL_VOID(host);
     auto tabsPattern = host->GetPattern<TabsPattern>();
     CHECK_NULL_VOID(tabsPattern);
+    auto sideBar = tabsPattern->GetSideBarNode();
+    CHECK_NULL_VOID(sideBar);
+    // If the sidebar was collapsed by the showSidebarControlButton, keep it collapsed
+    // when the layout algorithm restores visibility (e.g. switching back from bottom tab bar).
+    // However, during the collapse/expand animation, keep sidebar VISIBLE so RSNode can
+    // animate the transform translate. The animation handler manages visibility separately.
+    bool isCollapsed = false;
+    bool isCollapseAnimating = false;
+    auto sideBarPattern = sideBar->GetPattern<TabsSideBarPattern>();
+    if (sideBarPattern) {
+        isCollapsed = sideBarPattern->IsCollapsed();
+        isCollapseAnimating = sideBarPattern->IsCollapseAnimating();
+    }
+    bool effectiveVisible = isCollapseAnimating || (isVisible && !isCollapsed);
     auto sideBarDivider = tabsPattern->GetSideBarDividerNode();
     if (sideBarDivider) {
         auto property = sideBarDivider->GetLayoutProperty();
         if (property) {
-            property->UpdateVisibility(isVisible ? VisibleType::VISIBLE : VisibleType::GONE);
+            property->UpdateVisibility(effectiveVisible ? VisibleType::VISIBLE : VisibleType::GONE);
         }
     }
-    auto sideBar = tabsPattern->GetSideBarNode();
-    CHECK_NULL_VOID(sideBar);
     auto property = sideBar->GetLayoutProperty();
     if (property) {
-        property->UpdateVisibility(isVisible ? VisibleType::VISIBLE : VisibleType::GONE);
+        property->UpdateVisibility(effectiveVisible ? VisibleType::VISIBLE : VisibleType::GONE);
     }
     if (!isVisible) {
         return;
     }
     // When sidebar becomes visible, apply per-item defaultVisibility filtering
-    auto sideBarPattern = sideBar->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_VOID(sideBarPattern);
     auto tabListNode = sideBarPattern->GetTabListNode();
     CHECK_NULL_VOID(tabListNode);
@@ -174,6 +189,10 @@ float TabsLayoutAlgorithm::MeasureSideBar(
     CHECK_NULL_RETURN(sideBarWrapper, 0.0f);
     auto geometryNode = sideBarWrapper->GetGeometryNode();
     CHECK_NULL_RETURN(geometryNode, 0.0f);
+    if (sideBar->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE) != VisibleType::VISIBLE) {
+        geometryNode->SetFrameSize(SizeF(0.0f, 0.0f));
+        return 0.0f;
+    }
     auto childLayoutConstraint = layoutProperty->CreateChildConstraint();
     // Calculate effective sidebar width:
     // 1. If a drag width has been set (realSideBarWidthPx has value), use it
@@ -220,6 +239,10 @@ float TabsLayoutAlgorithm::MeasureSideBarDivider(
     auto geometryNode = sideBarDividerWrapper->GetGeometryNode();
     CHECK_NULL_RETURN(geometryNode, 0.0f);
     auto childLayoutConstraint = layoutProperty->CreateChildConstraint();
+    if (sideBarDivider->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE) != VisibleType::VISIBLE) {
+        geometryNode->SetFrameSize(SizeF(0.0f, 0.0f));
+        return 0.0f;
+    }
     // Sidebar divider spec:
     // - not set / undefined / null → not shown (width 0)
     // - valid DividerStyle (strokeWidth is required) → width = strokeWidth
@@ -233,8 +256,8 @@ float TabsLayoutAlgorithm::MeasureSideBarDivider(
         TabsItemDivider divider;
         if (layoutProperty->HasSidebarDivider()) {
             divider = layoutProperty->GetSidebarDividerValue();
-        } else if (layoutProperty->HasDivider()) {
-            divider = layoutProperty->GetDividerValue();
+        } else if (layoutProperty->HasDividerForSideBar()) {
+            divider = layoutProperty->GetDividerForSideBarValue();
         } else {
             break;
         }
@@ -324,17 +347,32 @@ void TabsLayoutAlgorithm::MeasureInSideBarMode(LayoutWrapper* layoutWrapper,
     if (swiperWrapper) {
         swiperWrapper->GetLayoutProperty()->UpdateLayoutDirection(layoutProperty->GetNonAutoLayoutDirection());
     }
-    SizeF swiperSize;
     if (swiperWrapper && swiperWrapper->GetHostNode() && swiperWrapper->GetHostNode()->TotalChildCount() > 0) {
-        swiperSize = MeasureSwiperInSideBarMode(
+        MeasureSwiperInSideBarMode(
             layoutProperty, swiperWrapper, idealSize, sideBarWidth, dividerStrokeWidth);
     } else if (swiperWrapper && swiperWrapper->GetGeometryNode()) {
         swiperWrapper->GetGeometryNode()->SetFrameSize(SizeF());
     }
+    // Measure collapse button (direct child of tabsNode, stays visible when sidebar collapsed)
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    auto buttonNode = tabsPattern->GetCollapseButtonNode();
+    if (buttonNode) {
+        auto buttonIndex = tabsNode->GetChildIndexById(buttonNode->GetId());
+        if (buttonIndex >= 0) {
+            auto buttonWrapper = layoutWrapper->GetOrCreateChildByIndex(buttonIndex);
+            if (buttonWrapper) {
+                auto buttonLayoutConstraint = layoutProperty->CreateChildConstraint();
+                buttonLayoutConstraint.selfIdealSize.SetWidth(COLLAPSE_BUTTON_SIZE.ConvertToPx());
+                buttonLayoutConstraint.selfIdealSize.SetHeight(COLLAPSE_BUTTON_SIZE.ConvertToPx());
+                buttonWrapper->Measure(buttonLayoutConstraint);
+            }
+        }
+    }
     if (tabsNode->HasEffectNode()) {
-        auto effectWrapper = layoutWrapper->GetChildByIndex(itemIndex_.effectIndex);
+        auto effectWrapper = layoutWrapper->GetChildByIndex(tabsNode->GetEffectNodeIndex());
         if (effectWrapper) {
-            MeasureEffectNode(layoutProperty, effectWrapper, needMeasureEnterComponents ? idealSize : swiperSize);
+            MeasureEffectNode(layoutProperty, effectWrapper, idealSize);
         }
     }
     if (!needMeasureEnterComponents) {
@@ -407,12 +445,11 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     auto preDisplayMode = tabsPattern->GetCurrentBarDisplayMode();
     auto curDisplayMode = tabsPattern->CalculateTabBarDisplayMode(idealSize.Width());
     // When first layout, if sideBar exists (using new displayMode feature), need to initialize visibility.
+    // Also fire the callback on first layout if the developer registered one, so they receive
+    // the initial displayMode (e.g. BOTTOMTABBAR when barStyle defaults to bottom).
     // Otherwise, keep original behavior to avoid affecting developers who don't use new features.
     bool firstLayout = !preDisplayMode.has_value();
     bool displayModeChanged = preDisplayMode.has_value() && preDisplayMode.value() != curDisplayMode;
-    if (firstLayout) {
-        displayModeChanged = tabsPattern->GetSideBarNode() != nullptr;
-    }
     bool shouldAnimate = CheckIfNeedModeChangeAnimation(layoutProperty, tabsPattern, displayModeChanged, firstLayout);
     if (shouldAnimate && preDisplayMode.has_value() &&
         (preDisplayMode.value() == TabBarDisplayMode::TOP_TABBAR || curDisplayMode == TabBarDisplayMode::TOP_TABBAR)) {
@@ -424,9 +461,12 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     // The animation-start pass additionally measures+layouts the entering component. The
     // re-entrant layout inside the animation closure is NOT the start pass.
     measuringForAnimStart_ = shouldAnimate;
+    bool needUpdateVisibility = (displayModeChanged || (firstLayout && tabsPattern->GetSideBarNode() != nullptr)) &&
+        !isReentrantDuringAnim;
 
     bool preIsDisableSwipe = tabsPattern->GetIsRealDisableSwipe();
     TabBarDisplayMode effectiveMode = curDisplayMode;
+    bool keepMode = layoutProperty->GetKeepTabBarInSideBarValue(false);
 
     if (shouldAnimate) {
         // Animate path: keep layout in the old mode for this pass so the "from" state is
@@ -440,7 +480,9 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         // element can render during the animation. The entering components were previously
         // GONE because they belonged to the non-active mode.
         UpdateSideBarAndSideBarDividerVisibility(layoutWrapper, true);
-        UpdateTabBarAndDividerVisibility(layoutWrapper, true);
+        if (!keepMode) {
+            UpdateTabBarAndDividerVisibility(layoutWrapper, true);
+        }
         UpdateBgMaskNodeVisibility(layoutWrapper, true);
         auto context = tabsNode->GetContext();
         CHECK_NULL_VOID(context);
@@ -463,14 +505,16 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         // are still executed so the mode is updated and the developer callback fires at
         // animation start (matching Navigation's behavior), not at animation finish.
         tabsPattern->SetCurrentBarDisplayMode(curDisplayMode);
-        if (displayModeChanged) {
-            if (!isReentrantDuringAnim) {
-                UpdateSideBarAndSideBarDividerVisibility(layoutWrapper, curDisplayMode == TabBarDisplayMode::SIDEBAR);
-                UpdateTabBarAndDividerVisibility(layoutWrapper,
-                    curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR || curDisplayMode == TabBarDisplayMode::TOP_TABBAR);
-                UpdateBgMaskNodeVisibility(layoutWrapper,
-                    curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR || curDisplayMode == TabBarDisplayMode::TOP_TABBAR);
+        if (needUpdateVisibility) {
+            UpdateSideBarAndSideBarDividerVisibility(layoutWrapper, curDisplayMode == TabBarDisplayMode::SIDEBAR);
+            if (!keepMode) {
+                UpdateTabBarAndDividerVisibility(layoutWrapper, curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR ||
+                                                                    curDisplayMode == TabBarDisplayMode::TOP_TABBAR);
             }
+            UpdateBgMaskNodeVisibility(layoutWrapper,
+                curDisplayMode == TabBarDisplayMode::BOTTOMTABBAR || curDisplayMode == TabBarDisplayMode::TOP_TABBAR);
+        }
+        if (firstLayout || displayModeChanged) {
             auto context = tabsNode->GetContext();
             CHECK_NULL_VOID(context);
             context->AddAfterLayoutTask([weakTabsPattern = WeakPtr<TabsPattern>(tabsPattern), curDisplayMode]() {
@@ -494,7 +538,8 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         });
     }
     if (effectiveMode == TabBarDisplayMode::SIDEBAR) {
-        MeasureInSideBarMode(layoutWrapper, layoutProperty, idealSize, shouldAnimate || isReentrantDuringAnim);
+        MeasureInSideBarMode(
+            layoutWrapper, layoutProperty, idealSize, shouldAnimate || isReentrantDuringAnim || keepMode);
         return;
     }
 
@@ -509,7 +554,7 @@ void TabsLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     // Only measure effectNode when it actually exists — otherwise
     // GetOrCreateChildByIndex(effectIndex) may return a different child.
     if (tabsNode->HasEffectNode()) {
-        auto effectWrapper = layoutWrapper->GetOrCreateChildByIndex(itemIndex_.effectIndex);
+        auto effectWrapper = layoutWrapper->GetOrCreateChildByIndex(tabsNode->GetEffectNodeIndex());
         if (effectWrapper) {
             MeasureEffectNode(layoutProperty, effectWrapper, idealSize);
         }
@@ -596,7 +641,8 @@ void TabsLayoutAlgorithm::LayoutInSideBarMode(LayoutWrapper* layoutWrapper)
     CHECK_NULL_VOID(geometryNode);
     auto frameSize = geometryNode->GetFrameSize();
     auto swiperWrapper = layoutWrapper->GetOrCreateChildByIndex(itemIndex_.swiperIndex);
-    auto effectWrapper = tabsNode->HasEffectNode() ? layoutWrapper->GetChildByIndex(itemIndex_.effectIndex) : nullptr;
+    auto effectWrapper =
+        tabsNode->HasEffectNode() ? layoutWrapper->GetChildByIndex(tabsNode->GetEffectNodeIndex()) : nullptr;
     if (!swiperWrapper || !sideBarDividerWrapper || !sideBarWrapper) {
         return;
     }
@@ -623,6 +669,38 @@ void TabsLayoutAlgorithm::LayoutInSideBarMode(LayoutWrapper* layoutWrapper)
         sideBarGeo->SetMarginFrameOffset(offsetList[SIDEBAR_INDEX]);
         sideBarWrapper->Layout();
     }
+
+    // Layout collapse button (top corner of tabsNode, independent of sidebar)
+    auto buttonNode = tabsPattern->GetCollapseButtonNode();
+    if (buttonNode) {
+        auto buttonIndex = tabsNode->GetChildIndexById(buttonNode->GetId());
+        if (buttonIndex >= 0) {
+            auto buttonWrapper = layoutWrapper->GetOrCreateChildByIndex(buttonIndex);
+            if (buttonWrapper) {
+                auto buttonGeo = buttonWrapper->GetGeometryNode();
+                if (buttonGeo) {
+                    float buttonSize = COLLAPSE_BUTTON_SIZE.ConvertToPx();
+                    float padding = COLLAPSE_BUTTON_PADDING.ConvertToPx();
+                    float verticalPadding = COLLAPSE_BUTTON_VERTICAL_PADDING.ConvertToPx();
+                    auto paddingOffset = layoutProperty->CreatePaddingAndBorder().Offset();
+                    auto sideBarPosition = layoutProperty->GetSidebarPositionValue(BarPosition::START);
+                    bool isRTL = layoutProperty->GetNonAutoLayoutDirection() == TextDirection::RTL;
+                    bool isEnd = (isRTL && sideBarPosition == BarPosition::START) ||
+                                (!isRTL && sideBarPosition == BarPosition::END);
+                    OffsetF buttonOffset;
+                    if (isEnd) {
+                        buttonOffset = OffsetF(frameSize.Width() - buttonSize - padding + paddingOffset.GetX(),
+                            verticalPadding + paddingOffset.GetY());
+                    } else {
+                        buttonOffset = OffsetF(padding + paddingOffset.GetX(),
+                            verticalPadding + paddingOffset.GetY());
+                    }
+                    buttonGeo->SetMarginFrameOffset(buttonOffset);
+                    buttonWrapper->Layout();
+                }
+            }
+        }
+    }
     if (measuringForAnimStart_ || tabsPattern->IsOnDisplayModeSwitchAnimation()) {
         // Animation-start or re-entrant layout: also layout the bottom-mode components
         // (tabbar + divider + effectNode + bgMaskNode) at their correct bottom-mode positions.
@@ -630,10 +708,15 @@ void TabsLayoutAlgorithm::LayoutInSideBarMode(LayoutWrapper* layoutWrapper)
         LayoutBackgroundMask(layoutWrapper);
         measuringForAnimStart_ = false;
     } else if (effectWrapper) {
-        auto geometryNode = effectWrapper->GetGeometryNode();
-        CHECK_NULL_VOID(geometryNode);
-        geometryNode->SetMarginFrameOffset(offsetList[EFFECT_NODE_INDEX]);
-        effectWrapper->Layout();
+        bool keepMode = layoutProperty->GetKeepTabBarInSideBarValue(false);
+        if (keepMode) {
+            LayoutBottomComponentsForAnimation(layoutWrapper, layoutProperty, tabsNode, geometryNode);
+        } else {
+            auto geometryNode = effectWrapper->GetGeometryNode();
+            CHECK_NULL_VOID(geometryNode);
+            geometryNode->SetMarginFrameOffset(offsetList[EFFECT_NODE_INDEX]);
+            effectWrapper->Layout();
+        }
     }
 }
 
@@ -644,7 +727,7 @@ void TabsLayoutAlgorithm::LayoutBottomComponentsForAnimation(LayoutWrapper* layo
     auto tabBarWrapper = layoutWrapper->GetChildByIndex(itemIndex_.tabBarIndex);
     auto tabBarDividerWrapper = layoutWrapper->GetOrCreateChildByIndex(itemIndex_.dividerIndex);
     auto effectWrapper = tabsNode->HasEffectNode()
-        ? layoutWrapper->GetChildByIndex(itemIndex_.effectIndex) : nullptr;
+        ? layoutWrapper->GetChildByIndex(tabsNode->GetEffectNodeIndex()) : nullptr;
     CHECK_NULL_VOID(tabBarWrapper);
     CHECK_NULL_VOID(tabBarDividerWrapper);
 
@@ -708,7 +791,7 @@ void TabsLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     auto tabBarWrapper = layoutWrapper->GetChildByIndex(itemIndex_.tabBarIndex);
     auto dividerWrapper = layoutWrapper->GetOrCreateChildByIndex(itemIndex_.dividerIndex);
     auto effectWrapper = tabsNode->HasEffectNode()
-        ? layoutWrapper->GetChildByIndex(itemIndex_.effectIndex) : nullptr;
+        ? layoutWrapper->GetChildByIndex(tabsNode->GetEffectNodeIndex()) : nullptr;
     auto swiperWrapper = layoutWrapper->GetOrCreateChildByIndex(itemIndex_.swiperIndex);
     if (!tabBarWrapper || !dividerWrapper || !swiperWrapper) {
         return;
@@ -752,12 +835,70 @@ void TabsLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
 
     LayoutBackgroundMask(layoutWrapper);
 
-    tabsPattern->ClampTabBarTransformOffset();
-
     if (measuringForAnimStart_ || tabsPattern->IsOnDisplayModeSwitchAnimation()) {
         LayoutSidebarForAnimation(layoutWrapper, layoutProperty, geometryNode);
         measuringForAnimStart_ = false;
     }
+
+    UpdateFloatingBarTransform(layoutWrapper);
+    tabsPattern->ClampTabBarTransformOffset();
+}
+
+void TabsLayoutAlgorithm::UpdateFloatingBarTransform(LayoutWrapper* layoutWrapper) const
+{
+    if (!isFloatingBar_ && !isFloatingTopBar_) {
+        return;
+    }
+    auto host = layoutWrapper->GetHostNode();
+    CHECK_NULL_VOID(host);
+    auto tabsPattern = host->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    if (tabsPattern->IsOnDisplayModeSwitchAnimation() ||
+        (isFloatingBar_ && tabsPattern->IsTabBarFollowingHand())) {
+        return;
+    }
+    auto layoutProperty = AceType::DynamicCast<TabsLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(layoutProperty);
+    auto geometryNode = layoutWrapper->GetGeometryNode();
+    CHECK_NULL_VOID(geometryNode);
+    auto tabBarWrapper = layoutWrapper->GetChildByIndex(itemIndex_.tabBarIndex);
+    CHECK_NULL_VOID(tabBarWrapper);
+    auto tabBar = tabBarWrapper->GetHostNode();
+    CHECK_NULL_VOID(tabBar);
+    auto renderContext = tabBar->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+
+    std::optional<Dimension> offsetX;
+    std::optional<Dimension> offsetY;
+    if (isFloatingTopBar_) {
+        auto style = layoutProperty->GetBarTopFloatingStyle();
+        if (style.has_value()) {
+            offsetX = style->offsetX;
+            offsetY = style->offsetY;
+        }
+    } else {
+        auto style = layoutProperty->GetBarFloatingStyle();
+        if (style.has_value()) {
+            offsetX = style->offsetX;
+            offsetY = style->offsetY;
+        }
+    }
+    auto tabsFrameSize = geometryNode->GetFrameSize();
+    auto scaleProperty = ScaleProperty::CreateScaleProperty();
+    double result = 0.0;
+    float translateX = 0.0f;
+    float translateY = 0.0f;
+    if (offsetX.has_value() && offsetX->NormalizeToPx(scaleProperty.vpScale, scaleProperty.fpScale,
+        scaleProperty.lpxScale, tabsFrameSize.Width(), result)) {
+        translateX = static_cast<float>(result);
+    }
+    if (offsetY.has_value() && offsetY->NormalizeToPx(scaleProperty.vpScale, scaleProperty.fpScale,
+        scaleProperty.lpxScale, tabsFrameSize.Height(), result)) {
+        translateY = static_cast<float>(result);
+    }
+    renderContext->UpdateTransformTranslate({translateX, translateY, 0.0f});
+    float scale = isFloatingTopBar_ ? 1.0f : tabsPattern->GetBaseFloatingScale();
+    renderContext->UpdateTransformScale({scale, scale});
 }
 
 void TabsLayoutAlgorithm::LayoutSidebarForAnimation(LayoutWrapper* layoutWrapper,
@@ -784,7 +925,8 @@ void TabsLayoutAlgorithm::LayoutSidebarForAnimation(LayoutWrapper* layoutWrapper
         return;
     }
     MinusPaddingToSize(layoutProperty->CreatePaddingAndBorder(), frameSizeForSideBar);
-    auto effectWrapper = tabsNode->HasEffectNode() ? layoutWrapper->GetChildByIndex(itemIndex_.effectIndex) : nullptr;
+    auto effectWrapper =
+        tabsNode->HasEffectNode() ? layoutWrapper->GetChildByIndex(tabsNode->GetEffectNodeIndex()) : nullptr;
     auto offsets = LayoutOffsetListInSideBarMode(layoutWrapper, sideBarWrapper, effectWrapper, frameSizeForSideBar);
     auto sideBarGeo = sideBarWrapper->GetGeometryNode();
     if (sideBarGeo) {
@@ -863,65 +1005,43 @@ void TabsLayoutAlgorithm::UpdateTopBarMargin(LayoutWrapper* layoutWrapper, Offse
         barTopMargin = barTopFloatingStyle->barTopMargin.value().ConvertToPxWithSize(tabHeight);
     }
 
-    auto hostNode = layoutWrapper->GetHostNode();
-    CHECK_NULL_VOID(hostNode);
-
     barOffset += OffsetF(0.0f, barTopMargin);
+    auto tabsGeo = layoutWrapper->GetGeometryNode();
+    CHECK_NULL_VOID(tabsGeo);
+    auto tabsFrameSize = tabsGeo->GetMarginFrameSize();
+    auto tabBarWrapper = layoutWrapper->GetChildByIndex(itemIndex_.tabBarIndex);
+    CHECK_NULL_VOID(tabBarWrapper);
+    auto tabBarGeo = tabBarWrapper->GetGeometryNode();
+    CHECK_NULL_VOID(tabBarGeo);
+    auto tabBarSize = tabBarGeo->GetMarginFrameSize();
 
-    auto context = hostNode->GetContext();
-    if (context) {
-        auto tabsGeo = layoutWrapper->GetGeometryNode();
-        CHECK_NULL_VOID(tabsGeo);
-        auto tabsFrameSize = tabsGeo->GetMarginFrameSize();
+    auto innerSafePadding = layoutProperty->GetOrCreateSafeAreaPadding();
+    float safeLeft = innerSafePadding.left.value_or(0.0f);
+    float safeRight = innerSafePadding.right.value_or(0.0f);
+    float safeTop = innerSafePadding.top.value_or(0.0f);
+    float safeBottom = innerSafePadding.bottom.value_or(0.0f);
 
-        auto tabBarWrapper = layoutWrapper->GetChildByIndex(itemIndex_.tabBarIndex);
-        CHECK_NULL_VOID(tabBarWrapper);
-        auto tabBarGeo = tabBarWrapper->GetGeometryNode();
-        CHECK_NULL_VOID(tabBarGeo);
-        auto tabBarSize = tabBarGeo->GetMarginFrameSize();
-
-        auto tabsFrameOffset = tabsGeo->GetFrameOffset();
-        auto safeArea = context->GetSafeArea();
-        auto titleHeight = context->GetContainerModalTitleHeight();
-        float titleAvoidance = titleHeight > 0 ? static_cast<float>(titleHeight) : 0.0f;
-        float safeTopPx = static_cast<float>(safeArea.top_.Length()) + titleAvoidance;
-        float safeBottomPx = static_cast<float>(safeArea.bottom_.Length());
-        float safeLeftPx = static_cast<float>(safeArea.left_.Length());
-        float safeRightPx = static_cast<float>(safeArea.right_.Length());
-
-        bool tabsOverlapsTopSafe = LessNotEqual(tabsFrameOffset.GetY(), safeTopPx);
-        bool tabsOverlapsBottomSafe = GreatNotEqual(tabsFrameOffset.GetY() + tabsFrameSize.Height(),
-            safeArea.bottom_.IsValid() ? safeArea.bottom_.start : std::numeric_limits<float>::max());
-        bool tabsOverlapsLeftSafe = LessNotEqual(tabsFrameOffset.GetX(), safeLeftPx);
-        bool tabsOverlapsRightSafe = GreatNotEqual(tabsFrameOffset.GetX() + tabsFrameSize.Width(),
-            safeArea.right_.IsValid() ? safeArea.right_.start : std::numeric_limits<float>::max());
-
-        float minX = tabsOverlapsLeftSafe ? std::max(0.0f, safeLeftPx - tabsFrameOffset.GetX()) : 0.0f;
-        float maxX = tabsFrameSize.Width() - tabBarSize.Width() -
-            (tabsOverlapsRightSafe ? std::max(0.0f, safeRightPx - tabsFrameOffset.GetX()) : 0.0f);
-        float minY = tabsOverlapsTopSafe ? std::max(0.0f, safeTopPx - tabsFrameOffset.GetY()) : 0.0f;
-        float maxY = tabsFrameSize.Height() - tabBarSize.Height() -
-            (tabsOverlapsBottomSafe ? std::max(0.0f, safeBottomPx -
-                (tabsFrameOffset.GetY() + tabsFrameSize.Height())) : 0.0f);
-
-        if (LessNotEqual(maxX, minX)) {
-            maxX = minX;
-        }
-        if (LessNotEqual(maxY, minY)) {
-            maxY = minY;
-        }
-        if (LessNotEqual(barOffset.GetX(), minX)) {
-            barOffset.SetX(minX);
-        }
-        if (GreatNotEqual(barOffset.GetX(), maxX)) {
-            barOffset.SetX(maxX);
-        }
-        if (LessNotEqual(barOffset.GetY(), minY)) {
-            barOffset.SetY(minY);
-        }
-        if (GreatNotEqual(barOffset.GetY(), maxY)) {
-            barOffset.SetY(maxY);
-        }
+    float minX = safeLeft;
+    float maxX = tabsFrameSize.Width() - tabBarSize.Width() - safeRight;
+    float minY = safeTop;
+    float maxY = tabsFrameSize.Height() - tabBarSize.Height() - safeBottom;
+    if (LessNotEqual(maxX, minX)) {
+        maxX = minX;
+    }
+    if (LessNotEqual(maxY, minY)) {
+        maxY = minY;
+    }
+    if (LessNotEqual(barOffset.GetX(), minX)) {
+        barOffset.SetX(minX);
+    }
+    if (GreatNotEqual(barOffset.GetX(), maxX)) {
+        barOffset.SetX(maxX);
+    }
+    if (LessNotEqual(barOffset.GetY(), minY)) {
+        barOffset.SetY(minY);
+    }
+    if (GreatNotEqual(barOffset.GetY(), maxY)) {
+        barOffset.SetY(maxY);
     }
 }
 
@@ -976,9 +1096,9 @@ void TabsLayoutAlgorithm::CalcEffectNodeOffsetInSideBarMode(LayoutWrapper* layou
     auto effectNodeFrameSize = effectNodeGeometryNode->GetMarginFrameSize();
     auto barPosition = GetBarPosition(layoutWrapper);
     if (barPosition == BarPosition::START) {
-        offsetList[EFFECT_NODE_INDEX] = OffsetF(offsetList[SWIPER_INDEX].GetX(), paddingOffset.GetY());
+        offsetList[EFFECT_NODE_INDEX] = OffsetF(paddingOffset.GetX(), paddingOffset.GetY());
     } else {
-        offsetList[EFFECT_NODE_INDEX] = OffsetF(offsetList[SWIPER_INDEX].GetX(),
+        offsetList[EFFECT_NODE_INDEX] = OffsetF(paddingOffset.GetX(),
             frameSize.Height() - effectNodeFrameSize.Height() + paddingOffset.GetY());
     }
 }
@@ -1022,8 +1142,8 @@ std::vector<OffsetF> TabsLayoutAlgorithm::LayoutOffsetListInSideBarMode(LayoutWr
     TabsItemDivider effectiveDivider;
     if (layoutProperty->HasSidebarDivider()) {
         effectiveDivider = layoutProperty->GetSidebarDividerValue();
-    } else if (layoutProperty->HasDivider()) {
-        effectiveDivider = layoutProperty->GetDividerValue();
+    } else if (layoutProperty->HasDividerForSideBar()) {
+        effectiveDivider = layoutProperty->GetDividerForSideBarValue();
     }
     if (!effectiveDivider.isNull && effectiveDivider.startMargin.Value() > 0.0f &&
         effectiveDivider.startMargin.Unit() != DimensionUnit::PERCENT) {
@@ -1449,15 +1569,9 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
             }
         }
         float gridMaxWidth = CalcTopBarGridMaxWidth(tabWidth, barSideMargin);
-        auto hostNode = layoutWrapper->GetHostNode();
-        if (hostNode) {
-            auto context = hostNode->GetContext();
-            if (context) {
-                auto safeArea = context->GetSafeArea();
-                float safeMaxWidth = tabWidth - safeArea.left_.Length() - safeArea.right_.Length();
-                gridMaxWidth = std::min(gridMaxWidth, safeMaxWidth);
-            }
-        }
+        auto innerSafePadding = layoutProperty->GetOrCreateSafeAreaPadding();
+        float safeMaxWidth = tabWidth - innerSafePadding.left.value_or(0.0f) - innerSafePadding.right.value_or(0.0f);
+        gridMaxWidth = std::min(gridMaxWidth, safeMaxWidth);
         if (barTopFloatingStyle.has_value()) {
             if (barTopFloatingStyle->maxWidth.has_value() &&
                 barTopFloatingStyle->maxWidth->IsNonNegative()) {

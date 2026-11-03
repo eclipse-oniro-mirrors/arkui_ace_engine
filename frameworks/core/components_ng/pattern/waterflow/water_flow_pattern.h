@@ -27,12 +27,14 @@ class WaterFlowAccessibilityProperty;
 class WaterFlowEventHub;
 class WaterFlowLayoutProperty;
 class WaterFlowSections;
+struct WaterFlowFastScrollState;
 
 class ACE_EXPORT WaterFlowPattern : public ScrollablePattern {
     DECLARE_ACE_TYPE(WaterFlowPattern, ScrollablePattern);
 
 public:
     ~WaterFlowPattern() override;
+    void OnDetachFromMainTree() override;
 
     bool UpdateCurrentOffset(float delta, int32_t source) override;
     bool IsScrollable() const override;
@@ -68,6 +70,8 @@ public:
     float GetItemSnapCalibrationMargin() const override;
 
     using LayoutMode = WaterFlowLayoutMode;
+    // Replaying the active mode preserves snap geometry and retained height, including modifier/C API
+    // reset to an already active TOP_DOWN. Discarding them requires data, section or layout invalidation.
     void SetLayoutMode(LayoutMode mode);
     LayoutMode GetLayoutMode() const
     {
@@ -145,6 +149,9 @@ public:
 
     void ScrollToIndex(int32_t index, bool smooth = false, ScrollAlign align = ScrollAlign::START,
         std::optional<float> extraOffset = std::nullopt) override;
+    void ScrollToIndexFastScroll(int32_t index, bool smooth, ScrollAlign align,
+        std::optional<float> extraOffset, FastScrollMode mode) override;
+    void OnTouchDown(const TouchEventInfo& info) override;
 
     double GetStoredOffset() const
     {
@@ -178,6 +185,8 @@ public:
     void OnSectionChanged(int32_t start);
 
     void DumpInfo() override;
+
+    void DumpAdvanceInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config) override;
     void DumpAdvanceInfo() override;
     void GetEventDumpInfo() override;
     void GetEventDumpInfo(std::unique_ptr<JsonValue>& json) override;
@@ -263,6 +272,11 @@ public:
 
     int32_t GetFirstIndex() const override;
 private:
+    void DumpAdvanceVisualProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config);
+    void DumpAdvanceFunctionalProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config);
+
+    void DumpAdvanceLayoutProperties(JsonValue& json);
+
     DisplayMode GetDefaultScrollBarDisplayMode() const override
     {
         return DisplayMode::OFF;
@@ -284,6 +298,16 @@ private:
     void CheckBackToTopFallback();
     void OnScrollEndCallback() override;
     bool ScrollToTargetIndex(int32_t index);
+    void CancelFastScroll() override;
+    bool AdjustOffsetForEdgeEffect(float& delta, int32_t source);
+    void UpdateScrollTargetsAfterLayout(const RefPtr<LayoutWrapper>& dirty);
+    void ResumeFastScrollAnimation(float position, float coordinateCorrection);
+    void UpdateFastScroll(float coordinateCorrection);
+    void UpdateLegacyScrollTarget(float coordinateCorrection);
+    void RemeasureLegacyScrollTarget();
+    void FinishLegacyScroll();
+    std::shared_ptr<WaterFlowFastScrollState> fastScrollState_;
+    uint64_t fastScrollSerial_ = 0;
     bool NeedRender();
     void FireOnReachStart(const OnReachEvent& onReachStart, const OnReachEvent& onJSFrameNodeReachStart) override;
     void FireOnReachEnd(const OnReachEvent& onReachEnd, const OnReachEvent& onJSFrameNodeReachEnd) override;
@@ -294,6 +318,7 @@ private:
     void ReportOnItemWaterFlowEvent(const std::string& event);
     void ReportOnItemWaterFlowScrollEvent(const std::string& event, int32_t startindex, int32_t endindex);
     int32_t OnInjectionEvent(const std::string& command) override;
+    CommandResult OnInjectionEventWithResult(const std::string& command) override;
     void PostAsyncLoadTask();
 
     /**
@@ -351,6 +376,11 @@ private:
 
     std::vector<int32_t> sectionChangeStartPos_;
     std::optional<ExpandEdges> safeAreaPad_;
+
+    std::optional<ScrollToIndexTarget> legacyScrollTarget_;
+    bool legacyScrollFinishing_ = false;
+    bool legacyScrollRetried_ = false;
+    bool pendingMisalignmentCheck_ = false;
 };
 } // namespace OHOS::Ace::NG
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_WATERFLOW_WATER_FLOW_PATTERN_H

@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <cmath>
+
 #include <gmock/gmock.h>
 
 #include "core/common/thp_extra_manager.h"
@@ -41,6 +43,7 @@
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/inspector.h"
+#include "core/components_ng/base/ui_tree_collector.h"
 #include "core/components_ng/manager/avoid_info/avoid_info_manager.h"
 #include "core/components_ng/manager/content_change_manager/content_change_manager.h"
 #include "core/components_ng/manager/focus/focus_manager.h"
@@ -51,6 +54,7 @@
 #include "core/components_ng/manager/form_visible/form_visible_manager.h"
 #include "core/components_ng/manager/frame_rate/frame_rate_manager.h"
 #include "core/components_ng/manager/full_screen/full_screen_manager.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
 #include "core/components_ng/manager/memory/memory_manager.h"
 #include "core/components_ng/manager/post_event/post_event_manager.h"
 #include "core/components_ng/manager/privacy_sensitive/privacy_sensitive_manager.h"
@@ -322,10 +326,22 @@ void MockPipelineContext::SetContainerModalTitleHeight(int32_t height)
 {
     g_containerModalTitleHeight = height;
 }
+
+void MockPipelineContext::SetContainerModalTitleHeightWithVp(double heightVp)
+{
+    if (std::isfinite(heightVp) == false) {
+        return;
+    }
+    if (heightVp < 0) {
+        heightVp = 0;
+    }
+    g_containerModalTitleHeight = static_cast<int32_t>(std::ceil(heightVp * PipelineBase::dipScale_));
+}
 // mock_pipeline_context =======================================================
 
 // pipeline_context ============================================================
-PipelineContext::PipelineContext(): safeAreaManager_(MakeRefPtr<SafeAreaManager>())
+PipelineContext::PipelineContext()
+    : safeAreaManager_(MakeRefPtr<SafeAreaManager>()), uiTreeRequestState_(std::make_unique<NG::UITreeRequestState>())
 {
     InitManagers();
     if (navigationMgr_) {
@@ -341,6 +357,8 @@ PipelineContext::PipelineContext(): safeAreaManager_(MakeRefPtr<SafeAreaManager>
         recycleManager_ = std::make_unique<RecycleManager>();
     }
 }
+
+PipelineContext::~PipelineContext() = default;
 
 // Host test binary does not link the real pipeline_context.cpp; provide the same lazy
 // creation so syntax-side observation hooks resolve and exercise the real manager.
@@ -419,6 +437,22 @@ RefPtr<PipelineContext> PipelineContext::GetContextByContainerId(int32_t /* cont
 void PipelineContext::AddWindowFocusChangedCallback(int32_t nodeId) {}
 
 void PipelineContext::RemoveWindowFocusChangedCallback(int32_t nodeId) {}
+
+UITreeRequestState& PipelineContext::GetUITreeRequestState()
+{
+    return *uiTreeRequestState_;
+}
+
+// TreeJson unit fixtures exercise real per-node traversal and the request lifecycle.
+// Page/navigation/overlay start selection remains a production integration test.
+void PipelineContext::CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool visible, ParamConfig config)
+{
+#ifndef CROSS_PLATFORM
+    if (rootNode_) {
+        rootNode_->DumpSimplifyTreeWithParamConfig(0, root, visible, config);
+    }
+#endif
+}
 
 void PipelineContext::SetupRootElement()
 {
@@ -523,6 +557,7 @@ void PipelineContext::FlushRebuildRenderTree()
 
 void PipelineContext::Destroy()
 {
+    CloseUITreeRequests(*this);
     dragDropManager_.Reset();
     rootNode_.Reset();
 }
@@ -1160,6 +1195,10 @@ void PipelineContext::UpdateNavSafeAreaWithoutAnimation(
 
 void PipelineContext::UpdateFloatNavSafeAreaWithoutAnimation(const SafeAreaInsets& floatNavSafeArea) {}
 
+void PipelineContext::UpdateTitleButtonSafeArea(const SafeAreaInsets& titleButtonSafeArea) {}
+
+void PipelineContext::UpdateTitleButtonSafeAreaWithoutAnimation(const SafeAreaInsets& titleButtonSafeArea) {}
+
 void PipelineContext::ApplyDefaultImmersiveStrategy(const std::unordered_set<ImmersiveStrategy>& types)
 {
     CHECK_NULL_VOID(safeAreaManager_);
@@ -1478,6 +1517,11 @@ const RefPtr<ForceSplitManager>& PipelineContext::GetForceSplitManager() const
     return forceSplitMgr_;
 }
 
+const RefPtr<HandednessManager>& PipelineContext::GetHandednessManager() const
+{
+    return handednessManager_;
+}
+
 const RefPtr<RecoverableManager>& PipelineContext::GetRecoverableManager() const
 {
     return recoverableMgr_;
@@ -1510,6 +1554,7 @@ void PipelineContext::InitManagers()
     toolbarManager_ = MakeRefPtr<ToolbarManager>();
     navigationMgr_ = MakeRefPtr<NavigationManager>();
     forceSplitMgr_ = MakeRefPtr<ForceSplitManager>();
+    handednessManager_ = MakeRefPtr<HandednessManager>(WeakClaim(this));
     recoverableMgr_ = MakeRefPtr<RecoverableManager>();
     formVisibleMgr_ = MakeRefPtr<FormVisibleManager>();
     formEventMgr_ = MakeRefPtr<FormEventManager>();
@@ -2112,7 +2157,10 @@ bool PipelineContext::GetIsRequestVsync()
 
 RectF PipelineContext::GetRootRect()
 {
-    return {};
+    CHECK_NULL_RETURN(rootNode_, RectF());
+    auto geometryNode = rootNode_->GetGeometryNode();
+    CHECK_NULL_RETURN(geometryNode, RectF());
+    return geometryNode->GetFrameRect();
 }
 
 void PipelineContext::SetAreaChangeNodeMinDepth(int32_t depth) {}
@@ -2198,7 +2246,19 @@ void PipelineContext::UnRegisterListenerForTranslate(int32_t nodeId)
 
 void PipelineContext::RegisterMaterialNode(const RefPtr<FrameNode>& node) {}
 
+void PipelineContext::RegisterPageContextNode(const RefPtr<FrameNode>& node) {}
+
 void PipelineContext::UnregisterMaterialNode(int32_t nodeId) {}
+
+void PipelineContext::UnregisterPageContextNode(int32_t nodeId) {}
+
+void PipelineContext::ReportPageContextStats(
+    int32_t targetContainerId, PageLogContainerType type, int32_t tabIndex)
+{}
+
+void PipelineContext::AddTaskOverlayNodeMaterialArea(const RefPtr<FrameNode>& targetNode, const std::string& source) {}
+
+void PipelineContext::ReportOverlayNodeMaterialArea(const RefPtr<FrameNode>& host, const std::string& source) {}
 } // namespace OHOS::Ace::NG
 
 namespace OHOS::Ace {

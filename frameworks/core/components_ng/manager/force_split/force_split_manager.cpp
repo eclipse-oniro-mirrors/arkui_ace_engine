@@ -48,11 +48,11 @@ bool ForceSplitManager::IsForceSplitEnable(bool isRouter) const
 
 void ForceSplitManager::SetForceSplitEnable(bool isForceSplit, ForceSplitMode mode)
 {
-    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "%{public}s forceSplit, mode:%{public}d",
-        (isForceSplit ? "enable" : "disable"), static_cast<int32_t>(mode));
     if (isForceSplitEnable_ == isForceSplit && mode_ == mode) {
         return;
     }
+    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "%{public}s forceSplit, mode:%{public}d",
+        (isForceSplit ? "enable" : "disable"), static_cast<int32_t>(mode));
     /**
      * There are following scenarios:
      * 1. isForceSplit -> false
@@ -436,7 +436,12 @@ bool ForceSplitManager::IsTransitionShouldMovePageToPrimary(const std::string& f
     }
     if (behaviorMode_ == ForceSplitBehaviorMode::DISPLACE) {
         // In displace mode, except for the fromPage or toPage that belong to transPages,
-        // all transitions will trigger secondary push to primary by default
+        // all transitions will trigger secondary push to primary by default.
+        // When transPage is disabled at runtime, skip the transPages check so that
+        // transition pages also participate in the secondary push to primary.
+        if (!transPageEnabled_) {
+            return true;
+        }
         return !IsTransPage(from) && !IsTransPage(to);
     }
     return IsPagePair(from, to);

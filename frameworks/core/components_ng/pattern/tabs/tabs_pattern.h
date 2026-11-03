@@ -202,6 +202,7 @@ public:
         UpdateSideBarDivider();
     }
     int32_t OnInjectionEvent(const std::string& command) override;
+    CommandResult OnInjectionEventWithResult(const std::string& command) override;
     void OnColorConfigurationUpdate() override;
     void OnColorModeChange(uint32_t colorMode) override;
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
@@ -237,6 +238,16 @@ public:
         return lastFloatingTopBar_;
     }
     void SetFloatingScaleEnabled(bool isFloatingScaleEnabled);
+
+    float GetBaseFloatingScale() const
+    {
+        return baseFloatingScale_;
+    }
+
+    bool IsTabBarFollowingHand() const
+    {
+        return floatingBarPosition_ != FloatingBarPosition::CENTER || floatTabBarFollowHandAnimationCount_ > 0;
+    }
 
     void SetSidebarHeaderNode(const RefPtr<NG::UINode>& header)
     {
@@ -277,10 +288,34 @@ public:
         return sideBarDividerNode_;
     }
 
+    RefPtr<FrameNode> GetCollapseButtonNode() const
+    {
+        return collapseButtonNode_;
+    }
+
     void SetTabsSidebarSearchableOptions(const TabsSidebarSearchableOptions& options)
     {
         searchableOptions_ = options;
     }
+
+    void SetShowSidebarControlButton(bool showControlButton)
+    {
+        if (showSidebarControlButton_ == showControlButton) {
+            return;
+        }
+        showSidebarControlButton_ = showControlButton;
+        if (sideBarNode_) {
+            SyncPropertiesToSideBar();
+            UpdateCollapseButtonIfNeeded();
+        }
+    }
+
+    bool GetShowSidebarControlButton() const
+    {
+        return showSidebarControlButton_;
+    }
+
+    void UpdateCollapseButtonIfNeeded();
 
     const TabsSidebarSearchableOptions& GetTabsSidebarSearchableOptions() const
     {
@@ -345,6 +380,26 @@ public:
         return realSideBarWidthPx_;
     }
 
+    void SetRealSideBarWidthPx(float width)
+    {
+        realSideBarWidthPx_ = width;
+    }
+
+    void ClearRealSideBarWidthPx()
+    {
+        realSideBarWidthPx_.reset();
+    }
+
+    float GetPreSideBarWidthPx() const
+    {
+        return preSideBarWidthPx_;
+    }
+
+    void SetPreSideBarWidthPx(float width)
+    {
+        preSideBarWidthPx_ = width;
+    }
+
     std::optional<Dimension> GetEffectiveSidebarWidth() const;
 
     void SetSidebarWidthCalled()
@@ -370,6 +425,16 @@ public:
     bool IsOnDisplayModeSwitchAnimation() const
     {
         return isOnDisplayModeSwitchAnimation_;
+    }
+
+    void SetTabBarClickIntercept(bool active)
+    {
+        tabBarClickIntercept_ = active;
+    }
+
+    bool GetTabBarClickIntercept() const
+    {
+        return tabBarClickIntercept_;
     }
 
 private:
@@ -535,10 +600,12 @@ private:
     std::optional<TabBarLayoutStyle> layoutStyle_;
     RefPtr<FrameNode> sideBarNode_ = nullptr;
     RefPtr<FrameNode> sideBarDividerNode_ = nullptr;
+    RefPtr<FrameNode> collapseButtonNode_ = nullptr;
     RefPtr<NG::UINode> sidebarHeaderNode_;
     RefPtr<NG::UINode> sidebarFooterNode_;
     RefPtr<NG::UINode> sidebarBottomBarNode_;
     TabsSidebarSearchableOptions searchableOptions_;
+    bool showSidebarControlButton_ = false;
     std::function<void(WeakPtr<NG::FrameNode>)> barModifierApply_;
     bool hasBarBlurStyle_ = false;
     BlurStyleOption barBlurStyleOption_;
@@ -572,6 +639,7 @@ private:
     std::optional<TabBarDisplayMode> displayModeAnimTarget_;
     std::shared_ptr<AnimationUtils::Animation> sidebarTranslateAnim_;
     std::shared_ptr<AnimationUtils::Animation> tabBarEnterExitAnim_;
+    bool tabBarClickIntercept_ = false;
 };
 
 } // namespace OHOS::Ace::NG

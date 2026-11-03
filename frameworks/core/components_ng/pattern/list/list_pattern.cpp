@@ -15,6 +15,7 @@
 
 #include "core/components_ng/pattern/list/list_pattern.h"
 
+#include <cmath>
 #include <limits>
 #include <set>
 #include <vector>
@@ -27,6 +28,7 @@
 #include "base/log/log_wrapper.h"
 #include "base/utils/multi_thread.h"
 #include "base/utils/system_properties.h"
+#include "base/utils/time_util.h"
 #include "base/memory/referenced.h"
 #include "core/animation/curves.h"
 #include "core/common/vibrator/vibrator_utils.h"
@@ -55,9 +57,9 @@
 #include "core/components_ng/pattern/scrollable/scrollable.h"
 #include "core/components_ng/pattern/scrollable/scrollable_accessibility_utils.h"
 #include "core/components_ng/pattern/scrollable/scrollable_animation_consts.h"
+#include "core/components_ng/pattern/scrollable/scrollable_utils.h"
 #include "core/components_ng/pattern/scrollable/scrollable_properties.h"
 #include "core/components_ng/pattern/scrollable/selectable_theme.h"
-#include "core/components_ng/pattern/scrollable/scrollable_utils.h"
 #include "core/components_ng/property/measure_utils.h"
 #ifndef ACE_UNITTEST
 #include "core/components_ng/render/adapter/rosen_render_context.h"
@@ -394,17 +396,22 @@ RefPtr<FrameNode> CreatePlaceholderShellNode(
         }
     }
     if (options.size.has_value()) {
-        // The provider size is a plain northbound number, so it carries the ArkTS
-        // Length convention (vp). CalcLength's single-argument constructor defaults
-        // to DimensionUnit::PX, which would reserve 100 physical px for a
-        // {width:100, height:100} option (one third of the intended 100vp slot on a
-        // 3.16-density screen), so the unit must be stated explicitly here.
+        // Options carry unit-preserving Dimensions (bridges map plain numbers to vp;
+        // strings keep PERCENT/PX/...). Pass through untranslated so PERCENT resolves
+        // against the List cross-axis constraint at measure.
+        // The scroll_placeholder_types.h contract — invalid dimensions are ignored in
+        // favor of the component's own estimate — is enforced here: the layout chain
+        // clamps a negative ideal size to 0 and passes a NaN through untouched, so a
+        // non-finite or non-positive value never reaches the ideal size at all.
+        auto isValidDimension = [](const Dimension& dim) {
+            return std::isfinite(dim.Value()) && !LessNotEqual(dim.Value(), 0.0);
+        };
         CalcSize idealSize;
-        if (options.size->width.has_value()) {
-            idealSize.SetWidth(CalcLength(options.size->width.value(), DimensionUnit::VP));
+        if (options.size->width.has_value() && isValidDimension(options.size->width.value())) {
+            idealSize.SetWidth(CalcLength(options.size->width.value()));
         }
-        if (options.size->height.has_value()) {
-            idealSize.SetHeight(CalcLength(options.size->height.value(), DimensionUnit::VP));
+        if (options.size->height.has_value() && isValidDimension(options.size->height.value())) {
+            idealSize.SetHeight(CalcLength(options.size->height.value()));
         }
         shell->GetLayoutProperty()->UpdateUserDefinedIdealSize(idealSize);
     }
@@ -477,6 +484,15 @@ void MountPlaceholderShellOnHost(const RefPtr<FrameNode>& host, const RefPtr<Fra
 std::optional<ScrollPlaceholderOptions> ListPattern::PredictScrollPlaceholderDefer(
     const RefPtr<ScrollPlaceholderManager>& manager, const RefPtr<FrameNode>& host, int32_t index)
 {
+    // Placeholder deferral is a scroll-time feature. The initial viewport (no scroll
+    // event yet) and a settled list must always build real items: deferring there
+    // mounts invisible shells the real-build queue can never deliver on (the startup
+    // frame is the one frame that is guaranteed to be over budget).
+    constexpr int64_t SCROLL_ACTIVE_WINDOW_NS = 200000000; // 200ms, covers fling frame gaps
+    int64_t nowNs = GetSysTimestamp();
+    if (lastScrollCallbackNs_ <= 0 || nowNs - lastScrollCallbackNs_ > SCROLL_ACTIVE_WINDOW_NS) {
+        return std::nullopt;
+    }
     ScrollPlaceholderPredictParams params;
     params.componentType = ScrollPlaceholderComponentType::LIST;
     params.hostNodeId = host->GetId();
@@ -622,17 +638,22 @@ bool ListPattern::CommitScrollPlaceholderRealBuild(int32_t index)
         return false;
     }
     ACE_SCOPED_TRACE("ScrollPlaceholder::BuildReal hostId:%d index:%d", host->GetId(), index);
+    // Take the entry out FIRST: the acquisition below re-enters
+    // CreateScrollPlaceholderShell, whose dedup check must not resolve to our own shell.
+    ScrollPlaceholderItemInfo info = iter->second;
+    scrollPlaceholderItems_.erase(iter);
     auto realWrapper = host->GetOrCreateChildByIndex(static_cast<uint32_t>(index), true);
     if (!realWrapper) {
-        // Keep the placeholder; the item rebuilds through the layout path.
+        // The queue task is consumed either way: retire the orphan shell so future
+        // acquisitions take the normal path instead of hitting the shell forever.
+        RetireScrollPlaceholderShell(info.shell, info.templateId);
         return false;
     }
     // Transaction: the real node is in the tree; the remeasure re-lays the item
-    // range (anchors follow the existing item size-change rules). The shell stays
+    // range (anchors follow the existing item-size change rules). The shell stays
     // mounted until that layout completes, then the reconcile retires it (content
     // back to the pool, shell unmounted outside the transaction).
-    retiringPlaceholderShells_.emplace_back(iter->second.shell, iter->second.templateId);
-    scrollPlaceholderItems_.erase(iter);
+    retiringPlaceholderShells_.emplace_back(info.shell, info.templateId);
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
     return true;
 }
@@ -1660,20 +1681,34 @@ void ListPattern::SetLayoutAlgorithmSnapParam(const RefPtr<ListLayoutAlgorithm>&
 
 void ListPattern::SetLayoutAlgorithmClipContent(const RefPtr<ListLayoutAlgorithm>& listLayoutAlgorithm)
 {
+    CHECK_NULL_VOID(listLayoutAlgorithm);
+    // Activation gate: List reads the clip value from the paint property, while Grid gates through
+    // the layout property (ADR-1). A stored DEFAULT (written by ResetContentClip) is resolved
+    // dynamically here, so both follow a change of the immersive strategy set.
     auto paintProperty = GetPaintProperty<ScrollablePaintProperty>();
-    if (!paintProperty || !paintProperty->HasContentClip()) {
+    const bool hasClip = paintProperty && paintProperty->HasContentClip();
+    auto mode = ContentClipMode::DEFAULT;
+    RefPtr<ShapeRect> clipShape;
+    if (hasClip) {
+        const auto& clip = paintProperty->GetContentClipValue();
+        mode = clip.first;
+        clipShape = clip.second;
+    }
+    if (mode == ContentClipMode::DEFAULT) {
+        mode = ScrollableUtils::ResolveEffectiveDefaultContentClip(GetHost(), AceType::RawPtr(paintProperty));
+    }
+    if (!hasClip && mode != ContentClipMode::SAFE_AREA) {
         safeAreaPad_.reset();
         return;
     }
-    auto clip = paintProperty->GetContentClipValue();
-    listLayoutAlgorithm->SetContentClipMode(clip.first);
-    if (clip.first != ContentClipMode::SAFE_AREA) {
+    listLayoutAlgorithm->SetContentClipMode(mode);
+    if (mode != ContentClipMode::SAFE_AREA) {
         safeAreaPad_.reset();
     }
-    if (clip.first == ContentClipMode::SAFE_AREA && safeAreaPad_.has_value()) {
+    if (mode == ContentClipMode::SAFE_AREA && safeAreaPad_.has_value()) {
         listLayoutAlgorithm->SetContentClipExpend(safeAreaPad_.value());
-    } else if (clip.first == ContentClipMode::CUSTOM) {
-        listLayoutAlgorithm->SetContentClipShape(clip.second);
+    } else if (mode == ContentClipMode::CUSTOM) {
+        listLayoutAlgorithm->SetContentClipShape(clipShape);
     }
 }
 
@@ -2030,6 +2065,7 @@ bool ListPattern::IsOutOfBoundary(bool useCurrentDelta)
 
 bool ListPattern::OnScrollCallback(float offset, int32_t source)
 {
+    lastScrollCallbackNs_ = GetSysTimestamp();
     if (source == SCROLL_FROM_START) {
         auto item = swiperItem_.Upgrade();
         if (item) {
@@ -2153,55 +2189,38 @@ void ListPattern::StartListSnapAnimation(float scrollSnapDelta, float scrollSnap
 
 void ListPattern::SetEdgeEffectCallback(const RefPtr<ScrollEdgeEffect>& scrollEffect)
 {
+    auto leadingCallback = [weak = AceType::WeakClaim(this)]() -> double {
+        auto list = weak.Upgrade();
+        CHECK_NULL_RETURN(list, 0.0);
+        auto endPos = list->endMainPos_;
+        auto startPos = list->startMainPos_;
+        float leading = list->contentMainSize_ - (endPos - startPos) - list->contentEndOffset_;
+        if (list->isStackFromEnd_) {
+            return leading;
+        }
+        return (list->startIndex_ == 0) ? std::min(leading, list->contentStartOffset_) : leading;
+    };
+    auto trailingCallback = [weak = AceType::WeakClaim(this)]() -> double {
+        auto list = weak.Upgrade();
+        CHECK_NULL_RETURN(list, 0.0);
+        auto startMainPos = list->startMainPos_;
+        auto endMainPos = list->endMainPos_;
+        auto contentMainSize = list->contentMainSize_ - list->contentEndOffset_ - list->contentStartOffset_;
+        if (list->startIndex_ == 0 && GreatNotEqual(contentMainSize, endMainPos - startMainPos) &&
+            list->isStackFromEnd_) {
+            return contentMainSize - endMainPos + startMainPos;
+        }
+        return list->contentStartOffset_;
+    };
     scrollEffect->SetCurrentPositionCallback([weak = AceType::WeakClaim(this)]() -> double {
         auto list = weak.Upgrade();
         CHECK_NULL_RETURN(list, 0.0);
         return list->startMainPos_ - list->currentDelta_;
     });
-    scrollEffect->SetLeadingCallback([weak = AceType::WeakClaim(this)]() -> double {
-        auto list = weak.Upgrade();
-        auto endPos = list->endMainPos_;
-        auto startPos = list->startMainPos_;
-        float leading = list->contentMainSize_ - (endPos - startPos) - list->contentEndOffset_;
-        if (list->isStackFromEnd_) {
-            return leading;
-        }
-        return (list->startIndex_ == 0) ? std::min(leading, list->contentStartOffset_) : leading;
-    });
-    scrollEffect->SetTrailingCallback([weak = AceType::WeakClaim(this)]() -> double {
-        auto list = weak.Upgrade();
-        CHECK_NULL_RETURN(list, 0.0);
-        auto startMainPos = list->startMainPos_;
-        auto endMainPos = list->endMainPos_;
-        auto contentMainSize = list->contentMainSize_ - list->contentEndOffset_ - list->contentStartOffset_;
-        if (list->startIndex_ == 0 && GreatNotEqual(contentMainSize, endMainPos - startMainPos) &&
-            list->isStackFromEnd_) {
-            return contentMainSize - endMainPos + startMainPos;
-        }
-        return list->contentStartOffset_;
-    });
-    scrollEffect->SetInitLeadingCallback([weak = AceType::WeakClaim(this)]() -> double {
-        auto list = weak.Upgrade();
-        auto endPos = list->endMainPos_;
-        auto startPos = list->startMainPos_;
-        float leading = list->contentMainSize_ - (endPos - startPos) - list->contentEndOffset_;
-        if (list->isStackFromEnd_) {
-            return leading;
-        }
-        return (list->startIndex_ == 0) ? std::min(leading, list->contentStartOffset_) : leading;
-    });
-    scrollEffect->SetInitTrailingCallback([weak = AceType::WeakClaim(this)]() -> double {
-        auto list = weak.Upgrade();
-        CHECK_NULL_RETURN(list, 0.0);
-        auto startMainPos = list->startMainPos_;
-        auto endMainPos = list->endMainPos_;
-        auto contentMainSize = list->contentMainSize_ - list->contentEndOffset_ - list->contentStartOffset_;
-        if (list->startIndex_ == 0 && GreatNotEqual(contentMainSize, endMainPos - startMainPos) &&
-            list->isStackFromEnd_) {
-            return contentMainSize - endMainPos + startMainPos;
-        }
-        return list->contentStartOffset_;
-    });
+    scrollEffect->SetLeadingCallback(leadingCallback);
+    scrollEffect->SetTrailingCallback(trailingCallback);
+    scrollEffect->SetInitLeadingCallback(leadingCallback);
+    scrollEffect->SetInitTrailingCallback(trailingCallback);
 }
 
 void ListPattern::InitOnKeyEvent(const RefPtr<FocusHub>& focusHub)
@@ -2695,6 +2714,7 @@ int32_t ListPattern::GetFirstIndex() const
 void ListPattern::ScrollTo(float position)
 {
     StopAnimate();
+    ScheduleCapiScrollCommand(true);
     jumpIndex_.reset();
     targetIndex_.reset();
     currentDelta_ = 0.0f;
@@ -2705,7 +2725,7 @@ void ListPattern::ScrollTo(float position)
     isScrollEnd_ = true;
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    ContentChangeReport(host, ContentChangeManager::SCROLL_TO);
+    ContentChangeReport(host, ContentChangeManager::SCROLL_TO, false);
 }
 
 void ListPattern::ResetScrollToIndexParams()
@@ -3083,6 +3103,9 @@ void ListPattern::ApplyFastScrollPreparationResult(const RefPtr<ListLayoutAlgori
 
 void ListPattern::ScrollToIndex(int32_t index, bool smooth, ScrollAlign align, std::optional<float> extraOffset)
 {
+    if (!smooth) {
+        ScheduleCapiScrollCommand(true);
+    }
     SetScrollSource(SCROLL_FROM_JUMP);
     // When snap align scrolling with the mouse wheel, do not interrupt the animation.
     if (!smooth && !lastSnapTargetIndex_.has_value()) {
@@ -3110,7 +3133,7 @@ void ListPattern::ScrollToIndex(int32_t index, bool smooth, ScrollAlign align, s
             jumpIndexInGroup_.reset();
             auto host = GetHost();
             CHECK_NULL_VOID(host);
-            ContentChangeReport(host, ContentChangeManager::SCROLL_TO_INDEX);
+            ContentChangeReport(host, ContentChangeManager::SCROLL_TO_INDEX, false);
         }
         MarkDirtyNodeSelf();
     }
@@ -3144,6 +3167,9 @@ bool ListPattern::CheckTargetValid(int32_t index, int32_t indexInGroup)
 
 void ListPattern::ScrollToItemInGroup(int32_t index, int32_t indexInGroup, bool smooth, ScrollAlign align)
 {
+    if (!smooth) {
+        ScheduleCapiScrollCommand(true);
+    }
     SetScrollSource(SCROLL_FROM_JUMP);
     if (!smooth) {
         StopAnimate();
@@ -3380,6 +3406,7 @@ void ListPattern::ScrollPage(bool reverse, bool smooth, AccessibilityScrollType 
         }
     } else {
         StopAnimate();
+        ScheduleCapiScrollCommand(false);
         UpdateCurrentOffset(distance, SCROLL_FROM_JUMP);
         isScrollEnd_ = true;
     }
@@ -4676,6 +4703,139 @@ void ListPattern::OnRestoreInfo(const std::string& restoreInfo)
     jumpIndex_ = StringUtils::StringToInt(restoreInfo);
 }
 
+void ListPattern::DumpAdvanceListConfiguration(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    const bool isPublicTree = config.IsPublicTree();
+    const bool visual = !isPublicTree || config.visualProperties;
+    const bool functional = !isPublicTree || config.functionalProperties;
+    if (visual) {
+        if (isPublicTree) {
+            json->Put("lanes", lanes_);
+            json->Put("laneGutter", laneGutter_);
+        } else {
+            json->Put("lanes", std::to_string(lanes_).c_str());
+            json->Put("laneGutter", std::to_string(laneGutter_).c_str());
+        }
+    }
+    if (!isPublicTree) {
+        json->Put("dragFromSpring", dragFromSpring_);
+        json->Put("isScrollEnd", isScrollEnd_);
+    }
+    if (visual) {
+        json->Put("IsAtTop", IsAtTop());
+        json->Put("IsAtBottom", IsAtBottom());
+    }
+    if (functional) {
+        json->Put("multiSelectable", multiSelectable_);
+    }
+    if (visual) {
+        json->Put("chainAnimation", chainAnimation_);
+    }
+    if (functional) {
+        json->Put("maintainVisibleContentPosition", maintainVisibleContentPosition_);
+    }
+    if (!isPublicTree) {
+        auto host = GetHost();
+        CHECK_NULL_VOID(host);
+        auto listLayoutProperty = host->GetLayoutProperty<ListLayoutProperty>();
+        if (listLayoutProperty) {
+            listLayoutProperty->DumpInfo(json);
+        }
+        return;
+    }
+    if (config.visualProperties) {
+        DumpAdvanceVisualProperties(json, config);
+    }
+    if (config.functionalProperties) {
+        DumpAdvanceFunctionalProperties(json, config);
+    }
+}
+
+void ListPattern::DumpAdvanceInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    ScrollablePattern::DumpAdvanceInfo(json, config);
+    if (!config.IsPublicTree()) {
+        json->Put("maxListItemIndex", maxListItemIndex_);
+        json->Put("startIndex", startIndex_);
+        json->Put("endIndex", endIndex_);
+        json->Put("centerIndex", centerIndex_);
+    }
+    if (!config.IsPublicTree() || config.visualProperties) {
+        json->Put("startMainPos", startMainPos_);
+        json->Put("endMainPos", endMainPos_);
+        json->Put("currentOffset", currentOffset_);
+        json->Put("contentMainSize", contentMainSize_);
+        // Preserve resolved offsets over the layout property's configured strings in public output.
+        if (config.IsPublicTree() && json->Contains("contentStartOffset")) {
+            json->Replace("contentStartOffset", contentStartOffset_);
+        } else {
+            json->Put("contentStartOffset", contentStartOffset_);
+        }
+        if (config.IsPublicTree() && json->Contains("contentEndOffset")) {
+            json->Replace("contentEndOffset", contentEndOffset_);
+        } else {
+            json->Put("contentEndOffset", contentEndOffset_);
+        }
+    }
+    if (!config.IsPublicTree()) {
+        DumpAdvanceDiagnostics(json);
+    }
+    DumpAdvanceListConfiguration(json, config);
+}
+
+void ListPattern::DumpAdvanceDiagnostics(std::unique_ptr<JsonValue>& json)
+{
+    json->Put("currentDelta", currentDelta_);
+    json->Put("crossMatchChild", crossMatchChild_);
+    json->Put("smooth", smooth_);
+    json->Put("jumpIndex", jumpIndex_.has_value() ? std::to_string(jumpIndex_.value()).c_str() : "null");
+    json->Put(
+        "jumpIndexInGroup", jumpIndexInGroup_.has_value() ? std::to_string(jumpIndexInGroup_.value()).c_str() : "null");
+    json->Put("targetIndex", targetIndex_.has_value() ? std::to_string(targetIndex_.value()).c_str() : "null");
+    json->Put("predictSnapOffset",
+        predictSnapOffset_.has_value() ? std::to_string(predictSnapOffset_.value()).c_str() : "null");
+    json->Put("predictSnapEndPos",
+        predictSnapEndPos_.has_value() ? std::to_string(predictSnapEndPos_.value()).c_str() : "null");
+    json->Put("paintStateFlag", paintStateFlag_);
+    json->Put("isFramePaintStateValid", isFramePaintStateValid_);
+    CreatePositionInfo(json);
+    json->Put("scrollStop", scrollStop_);
+    std::unique_ptr<JsonValue> lanesChildrenArray = JsonUtil::CreateArray(true);
+    for (auto item : lanesItemRange_) {
+        std::unique_ptr<JsonValue> child = JsonUtil::Create(true);
+        child->Put("lanesItemRange.first", std::to_string(item.first).c_str());
+        child->Put("lanesItemRange.second", std::to_string(item.second).c_str());
+        lanesChildrenArray->Put(child);
+    }
+    json->Put("lanesItemRange", lanesChildrenArray);
+}
+
+void ListPattern::DumpAdvanceVisualProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    auto property = GetLayoutProperty<ListLayoutProperty>();
+    CHECK_NULL_VOID(property);
+    auto visualConfig = config;
+    visualConfig.functionalProperties = false;
+    property->DumpInfo(json, visualConfig);
+}
+
+void ListPattern::DumpAdvanceFunctionalProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config)
+{
+    auto property = GetLayoutProperty<ListLayoutProperty>();
+    if (property) {
+        auto functionalConfig = config;
+        functionalConfig.visualProperties = false;
+        property->DumpInfo(json, functionalConfig);
+        json->Put("stackFromEnd", property->GetStackFromEndValue(false));
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto hub = host->GetEventHub<ListEventHub>();
+    CHECK_NULL_VOID(hub);
+    json->Put("hasOnScrollIndex", static_cast<bool>(hub->GetOnScrollIndex()));
+    json->Put("hasOnScrollChange", static_cast<bool>(hub->GetOnScrollVisibleContentChange()));
+}
+
 void ListPattern::DumpAdvanceInfo()
 {
     ScrollablePattern::DumpAdvanceInfo();
@@ -5380,55 +5540,7 @@ void ListPattern::DumpInfo()
 
 void ListPattern::DumpAdvanceInfo(std::unique_ptr<JsonValue>& json)
 {
-    ScrollablePattern::DumpAdvanceInfo(json);
-    json->Put("maxListItemIndex", maxListItemIndex_);
-    json->Put("startIndex", startIndex_);
-    json->Put("endIndex", endIndex_);
-    json->Put("centerIndex", centerIndex_);
-    json->Put("startMainPos", startMainPos_);
-    json->Put("endMainPos", endMainPos_);
-    json->Put("currentOffset", currentOffset_);
-    json->Put("contentMainSize", contentMainSize_);
-    json->Put("contentStartOffset", contentStartOffset_);
-    json->Put("contentEndOffset", contentEndOffset_);
-    json->Put("currentDelta", currentDelta_);
-    json->Put("crossMatchChild", crossMatchChild_);
-    json->Put("smooth", smooth_);
-    json->Put("jumpIndex", jumpIndex_.has_value() ? std::to_string(jumpIndex_.value()).c_str() : "null");
-    json->Put(
-        "jumpIndexInGroup", jumpIndexInGroup_.has_value() ? std::to_string(jumpIndexInGroup_.value()).c_str() : "null");
-    json->Put("targetIndex", targetIndex_.has_value() ? std::to_string(targetIndex_.value()).c_str() : "null");
-    json->Put("predictSnapOffset",
-        predictSnapOffset_.has_value() ? std::to_string(predictSnapOffset_.value()).c_str() : "null");
-    json->Put("predictSnapEndPos",
-        predictSnapEndPos_.has_value() ? std::to_string(predictSnapEndPos_.value()).c_str() : "null");
-    json->Put("paintStateFlag", paintStateFlag_);
-    json->Put("isFramePaintStateValid", isFramePaintStateValid_);
-    CreatePositionInfo(json);
-    json->Put("scrollStop", scrollStop_);
-    std::unique_ptr<JsonValue> lanesChildrenArray = JsonUtil::CreateArray(true);
-    for (auto item : lanesItemRange_) {
-        std::unique_ptr<JsonValue> child = JsonUtil::Create(true);
-        child->Put("lanesItemRange.first", std::to_string(item.first).c_str());
-        child->Put("lanesItemRange.second", std::to_string(item.second).c_str());
-        lanesChildrenArray->Put(child);
-    }
-    json->Put("lanesItemRange", lanesChildrenArray);
-    json->Put("lanes", std::to_string(lanes_).c_str());
-    json->Put("laneGutter", std::to_string(laneGutter_).c_str());
-    json->Put("dragFromSpring", dragFromSpring_);
-    json->Put("isScrollEnd", isScrollEnd_);
-    json->Put("IsAtTop", IsAtTop());
-    json->Put("IsAtBottom", IsAtBottom());
-    json->Put("multiSelectable", multiSelectable_);
-    json->Put("chainAnimation", chainAnimation_);
-    json->Put("maintainVisibleContentPosition", maintainVisibleContentPosition_);
-    auto host = GetHost();
-    CHECK_NULL_VOID(host);
-    auto listLayoutProperty = host->GetLayoutProperty<ListLayoutProperty>();
-    if (listLayoutProperty) {
-        listLayoutProperty->DumpInfo(json);
-    }
+    ListPattern::DumpAdvanceInfo(json, ParamConfig());
 }
 
 void ListPattern::DumpSimplifyInfo(std::shared_ptr<JsonValue>& json)
@@ -6483,6 +6595,11 @@ void ListPattern::ReportOnItemListScrollEvent(const std::string& event, int32_t 
     UiSessionManager::GetInstance()->ReportComponentChangeEvent("result", result->ToString(),
         ComponentEventType::COMPONENT_EVENT_SCROLL);
 #endif
+}
+
+CommandResult ListPattern::OnInjectionEventWithResult(const std::string& command)
+{
+    return OnInjectionEventByRatioWithResult(command);
 }
 
 int32_t ListPattern::OnInjectionEvent(const std::string& command)

@@ -14,6 +14,7 @@
  */
 
 #include "common_module.h"
+#include "modal_ui_extension/modal_ui_extension_module.h"
 
 #include <array>
 
@@ -126,6 +127,15 @@ ani_boolean IsEasySplit([[maybe_unused]] ani_env* env, ani_object obj, ani_int i
         return ANI_FALSE;
     }
     return modifier->getCommonAniModifier()->isEasySplit(instanceId);
+}
+
+ani_boolean IsTransPageEnabled([[maybe_unused]] ani_env* env, ani_object obj, ani_int instanceId)
+{
+    const auto* modifier = GetNodeAniModifier();
+    if (!modifier || !modifier->getCommonAniModifier() || !env) {
+        return ANI_TRUE;
+    }
+    return modifier->getCommonAniModifier()->isTransPageEnabled(instanceId);
 }
 
 ani_object GetHostContext([[maybe_unused]] ani_env* env, ani_object obj, ani_int key)

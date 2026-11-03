@@ -132,7 +132,10 @@ void TabsPattern::OnAttachToFrameNode()
     auto tabTheme = host->GetTheme<TabTheme>(true);
     CHECK_NULL_VOID(tabTheme);
     host->GetRenderContext()->SetClipToFrame(!tabTheme->GetIsChangeFocusTextStyle());
-    // expand to navigation bar by default
+    // Expand to navigation bar by default (bottom-only, for bottom tab bar mode).
+    // SetCurrentBarDisplayMode() upgrades this to TOP + BOTTOM
+    // when the actual display mode resolves to SIDEBAR, and restores these
+    // bottom-only defaults when it resolves back to BOTTOMTABBAR.
     host->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
         { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_BOTTOM });
 }
@@ -633,6 +636,7 @@ TabBarDisplayMode TabsPattern::CalculateTabBarDisplayMode(float width)
         auto customBreakpoint = property->GetBarDisplayModeBreakpointValue();
         if (!customBreakpoint.isNull) {
             switch (currentBreakpoint) {
+                case WidthBreakpoint::WIDTH_XS:
                 case WidthBreakpoint::WIDTH_SM:
                     return customBreakpoint.sm;
                 case WidthBreakpoint::WIDTH_MD:
@@ -660,10 +664,32 @@ void TabsPattern::SetCurrentBarDisplayMode(TabBarDisplayMode mode)
     currentBarDisplayMode_ = mode;
     auto tabsNode = AceType::DynamicCast<TabsNode>(GetHost());
     CHECK_NULL_VOID(tabsNode);
+    // Adjust safe-area expansion on the host based on the actual
+    // display mode. Only SIDEBAR mode needs expansion into
+    // both top (status bar) and bottom (navigation bar) safe areas so that
+    // sidebar children (divider, header/bottom bar, mask nodes) can render
+    // into the safe areas — consistent with Navigation.
+    // BOTTOMTABBAR restores the bottom-only defaults from OnAttachToFrameNode.
+    auto property = tabsNode->GetLayoutProperty();
+    if (property) {
+        if (mode == TabBarDisplayMode::SIDEBAR) {
+            property->UpdateSafeAreaExpandOpts(
+                { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_TOP + SAFE_AREA_EDGE_BOTTOM });
+        } else {
+            property->UpdateSafeAreaExpandOpts(
+                { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_BOTTOM });
+        }
+    }
     auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
     CHECK_NULL_VOID(swiperNode);
     auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
     CHECK_NULL_VOID(swiperPattern);
+    // In sidebar mode the sidebar occupies the swiper's main axis (width). When sidebar width
+    // >= container width, contentMainSize_ becomes 0 and itemPosition_ is empty, which would
+    // cause SwipeTo/SwipeToWithoutAnimation to early-return and BeforeCreateLayoutWrapper to
+    // discard a pending targetIndex_. This flag bypasses those checks so tab switch requests
+    // are preserved. Only enabled for SIDEBAR mode to avoid affecting other swiper scenarios.
+    swiperPattern->SetIsTabsSidebarDisplayMode(mode == TabBarDisplayMode::SIDEBAR);
     auto controller = AceType::DynamicCast<TabsControllerNG>(swiperPattern->GetSwiperController());
     if (controller) {
         controller->SetBarDisplayMode(mode);
@@ -1348,6 +1374,11 @@ bool TabsPattern::GetTargetIndex(const std::string& command, int32_t& targetInde
     return true;
 }
 
+CommandResult TabsPattern::OnInjectionEventWithResult(const std::string& command)
+{
+    return ConvertLegacyInjectionEventResult(command, { "changeIndex" }, CommandErrorType::EXECUTE_FAIL);
+}
+
 int32_t TabsPattern::OnInjectionEvent(const std::string& command)
 {
     int32_t targetIndex = 0;
@@ -1438,21 +1469,6 @@ void TabsPattern::InitFloatingBar()
             renderContext->ResetBorder();
         }
         ApplySystemMaterial();
-        if (renderContext) {
-            auto style = property->GetBarFloatingStyle();
-            float offsetX = 0.0f;
-            float offsetY = 0.0f;
-            if (style.has_value()) {
-                if (style->offsetX.has_value()) {
-                    offsetX = style->offsetX.value().ConvertToPx();
-                }
-                if (style->offsetY.has_value()) {
-                    offsetY = style->offsetY.value().ConvertToPx();
-                }
-            }
-            renderContext->UpdateTransformTranslate({offsetX, offsetY, 0.0f});
-            renderContext->UpdateTransformScale({baseFloatingScale_, baseFloatingScale_});
-        }
     } else if (shouldTopFloating) {
         isFloatingBar_ = false;
         isFloatingTopBar_ = true;
@@ -1493,18 +1509,6 @@ void TabsPattern::InitFloatingBar()
                 borderColor.SetColor(tabTheme->GetTopTabBarBackgroundColor());
                 renderContext->UpdateBorderColor(borderColor);
             }
-            float offsetX = 0.0f;
-            float offsetY = 0.0f;
-            if (topStyle.has_value()) {
-                if (topStyle->offsetX.has_value()) {
-                    offsetX = topStyle->offsetX.value().ConvertToPx();
-                }
-                if (topStyle->offsetY.has_value()) {
-                    offsetY = topStyle->offsetY.value().ConvertToPx();
-                }
-            }
-            renderContext->UpdateTransformTranslate({offsetX, offsetY, 0.0f});
-            renderContext->UpdateTransformScale({1.0f, 1.0f});
         }
     } else {
         isFloatingBar_ = false;
@@ -1987,36 +1991,26 @@ void TabsPattern::ClampTabBarTransformOffset()
     float barHeight = tabBarGeo->GetFrameSize().Height();
     float tabsWidth = tabsGeo->GetFrameSize().Width();
     float tabsHeight = tabsGeo->GetFrameSize().Height();
-    float tabsOffsetX = tabsGeo->GetFrameOffset().GetX();
-    float tabsOffsetY = tabsGeo->GetFrameOffset().GetY();
 
+    // Keep the floating bar inside the Tabs container, further constrained by the
+    // component-level safe area (safeAreaPadding + safeAreaInset). The system safe
+    // area is already handled by the Tabs host via SafeAreaExpandOpts.
     float minOffsetX = -barLeft;
     float maxOffsetX = tabsWidth - barLeft - barWidth;
     float minOffsetY = -barTop;
     float maxOffsetY = tabsHeight - barTop - barHeight;
 
-    auto context = tabsNode->GetContext();
-    if (context) {
-        auto safeArea = context->GetSafeArea();
-        auto titleHeight = context->GetContainerModalTitleHeight();
-        float titleAvoidance = titleHeight > 0 ? static_cast<float>(titleHeight) : 0.0f;
-        float safeLeftPx = static_cast<float>(safeArea.left_.Length());
-        float safeRightPx = static_cast<float>(safeArea.right_.Length());
-        float safeTopPx = static_cast<float>(safeArea.top_.Length()) + titleAvoidance;
-        float safeBottomPx = static_cast<float>(safeArea.bottom_.Length());
-
-        if (LessNotEqual(tabsOffsetX, safeLeftPx)) {
-            minOffsetX = std::max(minOffsetX, safeLeftPx - tabsOffsetX - barLeft);
-        }
-        if (GreatNotEqual(tabsOffsetX + tabsWidth, safeRightPx)) {
-            maxOffsetX = std::min(maxOffsetX, tabsOffsetX + tabsWidth - safeRightPx - barLeft - barWidth);
-        }
-        if (LessNotEqual(tabsOffsetY, safeTopPx)) {
-            minOffsetY = std::max(minOffsetY, safeTopPx - tabsOffsetY - barTop);
-        }
-        if (GreatNotEqual(tabsOffsetY + tabsHeight, safeBottomPx)) {
-            maxOffsetY = std::min(maxOffsetY, tabsOffsetY + tabsHeight - safeBottomPx - barTop - barHeight);
-        }
+    auto layoutProperty = tabsNode->GetLayoutProperty();
+    if (layoutProperty) {
+        auto innerSafePadding = layoutProperty->GetOrCreateSafeAreaPadding();
+        float safeLeft = innerSafePadding.left.value_or(0.0f);
+        float safeRight = innerSafePadding.right.value_or(0.0f);
+        float safeTop = innerSafePadding.top.value_or(0.0f);
+        float safeBottom = innerSafePadding.bottom.value_or(0.0f);
+        minOffsetX = std::max(minOffsetX, safeLeft - barLeft);
+        maxOffsetX = std::min(maxOffsetX, tabsWidth - safeRight - barLeft - barWidth);
+        minOffsetY = std::max(minOffsetY, safeTop - barTop);
+        maxOffsetY = std::min(maxOffsetY, tabsHeight - safeBottom - barTop - barHeight);
     }
 
     float clampedX = std::clamp(offsetX, minOffsetX, std::max(minOffsetX, maxOffsetX));
@@ -2189,6 +2183,12 @@ RefPtr<FrameNode> TabsPattern::CreateSideBarNode()
     auto renderContext = sideBarNode->GetRenderContext();
     CHECK_NULL_RETURN(renderContext, nullptr);
     renderContext->UpdateClipEdge(true);
+    // Expand sidebar background/blur into status bar (top) and navigation bar (bottom).
+    auto sideBarLayoutProperty = sideBarNode->GetLayoutProperty();
+    if (sideBarLayoutProperty) {
+        sideBarLayoutProperty->UpdateSafeAreaExpandOpts(
+            { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_TOP + SAFE_AREA_EDGE_BOTTOM });
+    }
     return sideBarNode;
 }
 
@@ -2204,7 +2204,14 @@ RefPtr<FrameNode> TabsPattern::CreateSideBarDividerNode()
         static_cast<int32_t>(DEFAULT_DIVIDER_STROKE_WIDTH.Unit()));
     CHECK_NULL_RETURN(nodeModifiers->setDividerVertical, nullptr);
     nodeModifiers->setDividerVertical(arkUINodeHandle, true);
-    return Referenced::Claim<FrameNode>(reinterpret_cast<FrameNode*>(arkUINodeHandle));
+    auto dividerNode = Referenced::Claim<FrameNode>(reinterpret_cast<FrameNode*>(arkUINodeHandle));
+    CHECK_NULL_RETURN(dividerNode, nullptr);
+    auto dividerLayoutProperty = dividerNode->GetLayoutProperty();
+    CHECK_NULL_RETURN(dividerLayoutProperty, nullptr);
+    // Expand divider background/blur into status bar (top) and navigation bar (bottom).
+    dividerLayoutProperty->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_TOP + SAFE_AREA_EDGE_BOTTOM });
+    return dividerNode;
 }
 
 void TabsPattern::UpdateSideBarIfNeeded()
@@ -2232,6 +2239,14 @@ void TabsPattern::UpdateSideBarIfNeeded()
     // adaptable/sidebar -> bottom/top
     if (newIsNonSidebar) {
         ClearDividerDragEvent();
+        // Remove CollapseButton (direct child of tabsNode) when leaving sidebar mode.
+        // sideBarNode_ and sideBarDividerNode_ are kept for reuse on the next switch;
+        // their visibility is managed by the layout algorithm's Measure().
+        if (collapseButtonNode_) {
+            host->RemoveChild(collapseButtonNode_);
+            host->MarkNeedSyncRenderTree();
+            collapseButtonNode_ = nullptr;
+        }
         // Keep sideBarTabBarItemId on each TabContentNode so that GetOrCreateTabItemNode
         // can reuse existing tab item nodes on the next bottom->sidebar switch.
         // Resetting the ids here would cause fresh ids to be generated, leading to
@@ -2256,21 +2271,15 @@ void TabsPattern::UpdateSideBarIfNeeded()
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     } else {
         // Nodes already exist (kept from a previous sidebar→bottom switch).
-        // Make them visible again and sync any property changes.
-        if (sideBarNode_) {
-            auto property = sideBarNode_->GetLayoutProperty();
-            CHECK_NULL_VOID(property);
-            property->UpdateVisibility(VisibleType::VISIBLE);
-        }
-        if (sideBarDividerNode_) {
-            auto property = sideBarDividerNode_->GetLayoutProperty();
-            CHECK_NULL_VOID(property);
-            property->UpdateVisibility(VisibleType::VISIBLE);
-        }
+        // Don't set visibility here — the layout algorithm's Measure() will
+        // call UpdateSideBarAndSideBarDividerVisibility based on the resolved
+        // display mode (which depends on width for SIDEBAR_ADAPTABLE).
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     }
     // Sync properties to SideBarPattern, then trigger its OnModifyDone
     SyncPropertiesToSideBar();
+    // Create or remove collapse button based on showSidebarControlButton_
+    UpdateCollapseButtonIfNeeded();
     // Register all existing TabContent tab items.
     // First time: update=false to create items and bind click events.
     // Subsequent switches: update=true to update existing items in place
@@ -2331,8 +2340,8 @@ TabsItemDivider TabsPattern::GetEffectiveSidebarDividerConfig() const
         auto divider = property->GetSidebarDividerValue();
         return divider;
     }
-    if (property->HasDivider()) {
-        auto divider = property->GetDividerValue();
+    if (property->HasDividerForSideBar()) {
+        auto divider = property->GetDividerForSideBarValue();
         return divider;
     }
     return TabsItemDivider();
@@ -2368,17 +2377,27 @@ void TabsPattern::UpdateSidebarDividerColor()
             color = currentDivider.color;
             hasColor = true;
         }
-    } else if (tabsProperty->HasDivider()) {
+    } else if (tabsProperty->HasDividerForSideBar()) {
         if (tabsProperty->HasDividerColorSetByUser() && tabsProperty->GetDividerColorSetByUserValue()) {
-            auto currentDivider = tabsProperty->GetDividerValue();
+            auto currentDivider = tabsProperty->GetDividerForSideBarValue();
             color = currentDivider.color;
             hasColor = true;
         }
     }
     if (hasColor) {
+        // The sidebar divider expands into the status bar and navigation bar via
+        // SafeAreaExpandOpts, which enlarges the RSNode Bounds but NOT the Line drawn
+        // by DividerPaintMethod (dividerLength_ stays at FrameRect height).
+        // To make the divider visually span the full expanded height, we follow the
+        // same approach as Navigation (navigation_model_ng.cpp:457-459): set the
+        // DividerColor (Line) to transparent and use BackgroundColor instead, since
+        // BackgroundColor fills the entire RSNode Bounds including the safe area.
         auto renderProp = sideBarDividerNode_->GetPaintProperty<DividerRenderProperty>();
         CHECK_NULL_VOID(renderProp);
-        renderProp->UpdateDividerColor(color);
+        renderProp->UpdateDividerColor(Color::TRANSPARENT);
+        auto renderContext = sideBarDividerNode_->GetRenderContext();
+        CHECK_NULL_VOID(renderContext);
+        renderContext->UpdateBackgroundColor(color);
     }
 }
 
@@ -2387,9 +2406,11 @@ void TabsPattern::UpdateSideBarDivider()
     CHECK_NULL_VOID(sideBarDividerNode_);
     auto divider = GetEffectiveSidebarDividerConfig();
     if (!divider.isNull) {
-        // Use DividerPattern's own properties for both line width and color,
-        // so DividerPaintMethod renders the full divider without needing RenderContext background.
-        // strokeWidth defaults to 0; only use the developer's value when it is positive and non-percent.
+        // strokeWidth controls the divider width. When strokeWidth is 0 the default
+        // DEFAULT_DIVIDER_STROKE_WIDTH set in CreateSideBarDividerNode is used.
+        // Color is handled by UpdateSidebarDividerColor() via RenderContext BackgroundColor
+        // (not DividerColor) so that it fills the entire safe-area-expanded Bounds.
+        // Only use the developer's value when it is positive and non-percent.
         auto dividerLayoutProp = sideBarDividerNode_->GetLayoutProperty<DividerLayoutProperty>();
         if (dividerLayoutProp) {
             Dimension effectiveStrokeWidth(0.0f);
@@ -2432,32 +2453,43 @@ void TabsPattern::UpdateSideBarBackgroundColor()
     auto theme = host->GetTheme<TabTheme>(true);
     auto renderContext = sideBarNode_->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    bool hasColor = false;
+    // Priority: explicit bar*/sidebar* API color > barModifier color > theme default
+    bool hasExplicitColor = false;
+    bool needSetDefaultColor = false;
     Color color;
-    if (theme) {
-        color = theme->GetSideBarBackgroundColor();
-        hasColor = true;
-    }
     if (tabsProperty->HasSidebarBackgroundColor()) {
+        needSetDefaultColor = true;
         if (tabsProperty->HasSidebarBackgroundColorSetByUser() &&
             tabsProperty->GetSidebarBackgroundColorSetByUserValue()) {
             color = tabsProperty->GetSidebarBackgroundColorValue();
-            hasColor = true;
+            hasExplicitColor = true;
         }
     } else if (tabsProperty->HasBarBackgroundColorForSideBar()) {
+        needSetDefaultColor = true;
         if (tabsProperty->HasBarBackgroundColorSetByUser() && tabsProperty->GetBarBackgroundColorSetByUserValue()) {
             color = tabsProperty->GetBarBackgroundColorForSideBarValue();
-            hasColor = true;
+            hasExplicitColor = true;
         }
     } else if (tabsProperty->HasBarBackgroundColor()) {
+        needSetDefaultColor = true;
         if (tabsProperty->HasBarBackgroundColorSetByUser() && tabsProperty->GetBarBackgroundColorSetByUserValue()) {
             color = tabsProperty->GetBarBackgroundColorValue();
-            hasColor = true;
+            hasExplicitColor = true;
         }
     }
-    if (hasColor) {
+    if (hasExplicitColor) {
         renderContext->UpdateBackgroundColor(color);
+        return;
     }
+    // Check if barModifier set a background color on the sidebar node via
+    // ViewAbstract::SetBackgroundColor (which sets IsUserSetBackgroundColor=true).
+    // If so, keep the modifier's color instead of overwriting with theme default.
+    auto sideBarLayoutProperty = sideBarNode_->GetLayoutProperty();
+    if (sideBarLayoutProperty && sideBarLayoutProperty->GetIsUserSetBackgroundColor() && !needSetDefaultColor) {
+        return;
+    }
+    CHECK_NULL_VOID(theme);
+    renderContext->UpdateBackgroundColor(theme->GetSideBarBackgroundColor());
 }
 
 void TabsPattern::UpdateSideBarBackgroundBlurStyle()
@@ -2515,14 +2547,17 @@ void TabsPattern::SyncPropertiesToSideBar()
     // 5. Sync searchable
     sideBarPattern->SetSideBarSearchableOptions(searchableOptions_);
 
-    // 4. Replay bar modifier on the sidebar node first (matches tabBar execution order
+    // 4. Sync showSidebarControlButton
+    sideBarPattern->SetShowSidebarControlButton(showSidebarControlButton_);
+
+    // 5. Replay bar modifier on the sidebar node first (matches tabBar execution order
     // where barModifier is applied before bar* properties, so bar* can override modifier)
     if (barModifierApply_) {
         auto apply = barModifierApply_;
         apply(sideBarNode_);
     }
 
-    // 5. Sync bar* attributes (divider, background color, background blur style) to the sidebar.
+    // 6. Sync bar* attributes (divider, background color, background blur style) to the sidebar.
     // Applied after modifier so that bar* properties take precedence, consistent with tabBar.
     UpdateSideBarAttributes();
 
@@ -2545,6 +2580,31 @@ void TabsPattern::SyncPropertiesToSideBar()
     // After all properties are synced, explicitly trigger SideBar Pattern's OnModifyDone
     sideBarNode_->MarkModifyDone();
     sideBarNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void TabsPattern::UpdateCollapseButtonIfNeeded()
+{
+    auto host = AceType::DynamicCast<TabsNode>(GetHost());
+    CHECK_NULL_VOID(host);
+    CHECK_NULL_VOID(sideBarNode_);
+    auto sideBarPattern = sideBarNode_->GetPattern<TabsSideBarPattern>();
+    CHECK_NULL_VOID(sideBarPattern);
+
+    if (showSidebarControlButton_ && !collapseButtonNode_) {
+        collapseButtonNode_ = sideBarPattern->CreateCollapseButton(host);
+        if (collapseButtonNode_) {
+            sideBarPattern->UpdateCollapseButtonIcon();
+            collapseButtonNode_->MarkModifyDone();
+            host->MarkNeedSyncRenderTree();
+            host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
+    } else if (!showSidebarControlButton_ && collapseButtonNode_) {
+        host->RemoveChild(collapseButtonNode_);
+        host->MarkNeedSyncRenderTree();
+        host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        collapseButtonNode_ = nullptr;
+        sideBarPattern->ClearCollapseButtonState();
+    }
 }
 
 void TabsPattern::RegisterSideBarTabItems(bool update)
@@ -2735,13 +2795,37 @@ std::optional<Dimension> TabsPattern::GetEffectiveSidebarWidth() const
         }
         return std::nullopt;
     }
-    // sidebarWidth API was never called: fall back to barWidth
-    if (property->HasBarWidth()) {
-        auto width = property->GetBarWidthValue();
+    // sidebarWidth API was never called: fall back to barWidth.
+    // If barWidth was called (even with undefined), use it exclusively —
+    // don't fall through to barModifier. undefined means "use default".
+    if (property->HasBarWidthForSideBar()) {
+        auto width = property->GetBarWidthForSideBarValue();
         if (width.IsNonNegative()) {
             return width;
         }
+        return std::nullopt;
     }
+    // Fall back to barModifier-set width on the sidebar node's own layout property.
+    // The barModifier (CommonModifier) sets width via UpdateUserDefinedIdealSize
+    // during SyncPropertiesToSideBar(), which runs before layout.
+    do {
+        CHECK_NULL_BREAK(sideBarNode_);
+        auto sideBarLayoutProperty = sideBarNode_->GetLayoutProperty();
+        CHECK_NULL_BREAK(sideBarLayoutProperty);
+        const auto& calcLayout = sideBarLayoutProperty->GetCalcLayoutConstraint();
+        CHECK_NULL_BREAK(calcLayout);
+        if (!calcLayout->selfIdealSize.has_value()) {
+            break;
+        }
+        const auto& idealWidth = calcLayout->selfIdealSize->Width();
+        if (!idealWidth.has_value()) {
+            break;
+        }
+        auto dim = idealWidth->GetDimension();
+        if (dim.IsNonNegative() && dim.Unit() != DimensionUnit::AUTO) {
+            return dim;
+        }
+    } while (false);
     TAG_LOGD(AceLogTag::ACE_TABS, "No valid sidebarWidth/barWidth, use default width");
     return std::nullopt;
 }
@@ -3111,7 +3195,11 @@ void TabsPattern::ApplyEnteringElementInitialTransform(TabBarDisplayMode toMode)
     CHECK_NULL_VOID(host);
     auto tabBar = AceType::DynamicCast<FrameNode>(host->GetTabBar());
     auto tabBarDivider = AceType::DynamicCast<FrameNode>(host->GetDivider());
-    ApplyEnteringBottomTabBarInitialTransform(tabBar, tabBarDivider);
+    auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
+    bool keepNode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
+    if (!keepNode) {
+        ApplyEnteringBottomTabBarInitialTransform(tabBar, tabBarDivider);
+    }
 }
 
 void TabsPattern::ApplyEnteringSidebarInitialTransform(float outsideX)
@@ -3184,8 +3272,10 @@ void TabsPattern::ResetDisplayModeSwitchTransforms()
     auto tabBarDivider = AceType::DynamicCast<FrameNode>(host->GetDivider());
     auto bgMaskNode = host->HasBackgroundMaskNode() ?
         AceType::DynamicCast<FrameNode>(host->GetBackgroundMask()) : nullptr;
+    auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
+    bool keepMode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
 
-    if (tabBar) {
+    if (tabBar && !keepMode) {
         auto renderContext = tabBar->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformScale({ baseFloatingScale_, baseFloatingScale_ });
@@ -3199,7 +3289,7 @@ void TabsPattern::ResetDisplayModeSwitchTransforms()
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformTranslate({ 0.0f, 0.0f, 0.0f });
     }
-    if (sideBarDivider) {
+    if (sideBarDivider && !keepMode) {
         auto renderContext = sideBarDivider->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformTranslate({ 0.0f, 0.0f, 0.0f });
@@ -3296,6 +3386,8 @@ void TabsPattern::ApplyNonFloatingTabBarAnimClosure(bool toSidebar, float outsid
     auto tabBarDivider = AceType::DynamicCast<FrameNode>(tabsNode->GetDivider());
     auto bgMaskNode = tabsNode->HasBackgroundMaskNode() ?
         AceType::DynamicCast<FrameNode>(tabsNode->GetBackgroundMask()) : nullptr;
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    bool keepMode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
 
     float sideTranslateX = toSidebar ? 0.0f : outsideX;
     if (sideBar) {
@@ -3308,7 +3400,7 @@ void TabsPattern::ApplyNonFloatingTabBarAnimClosure(bool toSidebar, float outsid
         CHECK_NULL_VOID(renderContext);
         renderContext->UpdateTransformTranslate({ sideTranslateX, 0.0f, 0.0f });
     }
-    if (tabBar) {
+    if (tabBar && !keepMode) {
         auto renderContext = tabBar->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         if (toSidebar) {
@@ -3319,7 +3411,7 @@ void TabsPattern::ApplyNonFloatingTabBarAnimClosure(bool toSidebar, float outsid
             renderContext->UpdateOpacity(1.0);
         }
     }
-    if (tabBarDivider) {
+    if (tabBarDivider && !keepMode) {
         auto renderContext = tabBarDivider->GetRenderContext();
         CHECK_NULL_VOID(renderContext);
         if (toSidebar) {
@@ -3518,10 +3610,12 @@ void TabsPattern::SetElementVisibilityForMode(TabBarDisplayMode targetMode)
         AceType::DynamicCast<FrameNode>(host->GetBackgroundMask()) : nullptr;
 
     if (targetMode == TabBarDisplayMode::SIDEBAR) {
-        if (tabBar) {
+        auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
+        bool keepMode = layoutProperty && layoutProperty->GetKeepTabBarInSideBarValue(false);
+        if (tabBar && !keepMode) {
             tabBar->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
         }
-        if (tabBarDivider) {
+        if (tabBarDivider && !keepMode) {
             tabBarDivider->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
         }
         if (bgMaskNode) {

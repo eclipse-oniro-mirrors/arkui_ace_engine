@@ -129,6 +129,7 @@ enum class TextContentType;
 enum class TextResponseType;
 enum class TextSpanType;
 enum class ToggleType;
+enum class HandednessFollowMode;
 struct BarItem;
 struct KeyboardOptions;
 struct NavDestinationTransition;
@@ -693,6 +694,7 @@ namespace Converter {
     template<> ACE_FORCE_EXPORT DimensionRect Convert(const Ark_Rectangle &src);
     template<> ACE_FORCE_EXPORT DistortionMode Convert(const Ark_DistortionMode& options);
     template<> ACE_FORCE_EXPORT EdgeLightMode Convert(const Ark_EdgeLightMode& options);
+    template<> ACE_FORCE_EXPORT HandednessFollowMode Convert(const Ark_HandednessFollowMode& options);
     template<> EdgesParam Convert(const Ark_Edges& src);
     template<> EdgesParam Convert(const Ark_LocalizedEdges& src);
     template<> ACE_FORCE_EXPORT EffectOption Convert(const Ark_BackgroundEffectOptions& src);
@@ -926,6 +928,8 @@ namespace Converter {
     template<> void AssignCast(std::optional<DynamicRangeMode>& dst, const Ark_DynamicRangeMode& src);
     template<> ACE_FORCE_EXPORT void AssignCast(std::optional<EdgeEffect>& dst, const Ark_EdgeEffect& src);
     template<> ACE_FORCE_EXPORT void AssignCast(std::optional<EdgeLightMode>& dst, const Ark_EdgeLightMode& src);
+    template<> ACE_FORCE_EXPORT void AssignCast(std::optional<HandednessFollowMode>& dst,
+        const Ark_HandednessFollowMode& src);
     template<> void AssignCast(std::optional<EdgeLightPosition>& dst, const Ark_EdgeLightPosition& src);
     template<> void AssignCast(std::optional<EffectLayer>& dst, const Ark_EffectLayer& src);
     template<> void AssignCast(std::optional<UnionMode>& dst, const Ark_UnionMode& src);
@@ -1164,6 +1168,8 @@ namespace Converter {
     template<> void AssignCast(std::optional<ImmersiveOptions>& dst, const Ark_ImmersiveOptionsInner& src);
     template<> void AssignCast(std::optional<BlurSnapshotOptions>& dst, const Ark_BlurSnapshotOptions& src);
     template<> void AssignCast(std::optional<LightEffectOptions>& dst, const Ark_LightEffectOptionsInner& src);
+    template<> void AssignCast(std::optional<SheetTitleBarHoverMode>& dst, const Ark_SheetTitleBarHoverMode& src);
+    template<> void AssignCast(std::optional<ShadowClipMode>& dst, const Ark_ShadowClipMode& src);
 #ifndef WINDOWS_PLATFORM
 #if defined(ARKUI_CAPI_UNITTEST) || defined(LINUX_PLATFORM) || defined(MAC_PLATFORM) || defined(CROSS_PLATFORM)
     template<> void AssignCast(std::optional<WebContextMenuItemId>& dst, const WebContextMenuItemId& src);
@@ -1191,11 +1197,10 @@ namespace Converter {
         return std::nullopt;
     }
 
-    class ConverterState {
-    public:
-        inline static DimensionUnit defDimensionUnit = DimensionUnit::VP;
-        inline static double defShadowBlurRadius = -1.0;
-    };
+    namespace ConverterState {
+        extern ACE_FORCE_EXPORT DimensionUnit defDimensionUnit;
+        extern ACE_FORCE_EXPORT double defShadowBlurRadius;
+    } // namespace OHOS::Ace::NG::Converter::ConverterState
 
     template<> inline Dimension Convert(const Ark_LengthMetricsProxy& src)
     {
