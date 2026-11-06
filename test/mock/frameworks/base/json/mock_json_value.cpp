@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -301,13 +302,16 @@ int64_t JsonValue::GetInt64(const std::string& key, int64_t defaultVal) const
 
 double JsonValue::GetDouble() const
 {
-    return 0.0;
+    const auto text = GetString();
+    return std::strtod(text.c_str(), nullptr);
 }
 
 double JsonValue::GetDouble(const std::string& key, double defaultVal) const
 {
-    (void)key;
-    return defaultVal;
+    const auto text = GetString(key);
+    char* end = nullptr;
+    const auto value = std::strtod(text.c_str(), &end);
+    return end != text.c_str() && *end == '\0' ? value : defaultVal;
 }
 
 std::string JsonValue::GetString() const

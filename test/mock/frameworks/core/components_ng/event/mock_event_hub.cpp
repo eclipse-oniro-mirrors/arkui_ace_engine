@@ -14,6 +14,7 @@
  */
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/event/event_hub.h"
+#include "core/components_ng/event/event_hub_callback_sets.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/event/input_event_hub.h"
@@ -68,6 +69,11 @@ void EventHub::SetEnabled(bool enabled)
 void EventHub::SetEnabledInternal(bool enabled)
 {
     enabled_ = enabled;
+}
+
+void EventHub::RestoreEnabled()
+{
+    enabled_ = developerEnabled_;
 }
 
 void EventHub::FireOnAppear() {}

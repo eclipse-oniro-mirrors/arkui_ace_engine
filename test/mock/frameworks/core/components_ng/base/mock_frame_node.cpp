@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <type_traits>
+
 #include "base/json/json_util.h"
 #include "core/common/recorder/exposure_processor.h"
 #include "core/components_ng/animation/geometry_transition.h"
@@ -257,7 +259,7 @@ RefPtr<FrameNode> FrameNode::CreateFrameNode(
     return frameNode;
 }
 
-RefPtr<FrameNode> FrameNode::GetFrameNode(const std::string& tag, int32_t nodeId)
+RefPtr<FrameNode> FrameNode::GetFrameNode(std::string_view tag, int32_t nodeId)
 {
     return nullptr;
 }
@@ -469,7 +471,23 @@ void FrameNode::NotifyWebPattern(bool) {}
 void FrameNode::OnGenerateOneDepthAllFrame(std::list<RefPtr<FrameNode>>&) {}
 void FrameNode::OnGenerateOneDepthVisibleFrame(std::list<RefPtr<FrameNode>>&) {}
 void FrameNode::OnGenerateOneDepthVisibleFrameWithOffset(std::list<RefPtr<FrameNode>>&, OffsetF&) {}
-void FrameNode::OnGenerateOneDepthVisibleFrameWithTransition(std::vector<RefPtr<FrameNode>>& visibleNode) {}
+void FrameNode::OnGenerateOneDepthVisibleFrameWithTransition(std::vector<RefPtr<FrameNode>>& visibleNode)
+{
+    if (isLayoutNode_) {
+        UINode::GenerateOneDepthVisibleFrameWithTransition(visibleNode);
+        if (safeAreaInsetNode_) {
+            visibleNode.emplace_back(safeAreaInsetNode_);
+        }
+        if (overlayNode_) {
+            visibleNode.emplace_back(overlayNode_);
+        }
+        return;
+    }
+    auto context = GetRenderContext();
+    if (context && isActive_ && (IsVisible() || context->HasTransitionOutAnimation())) {
+        visibleNode.emplace_back(Claim(this));
+    }
+}
 bool FrameNode::OnRemoveFromParent(bool)
 {
     return false;
@@ -577,8 +595,19 @@ bool FrameNode::IsOutOfTouchTestRegion(const PointF&, const TouchEvent&, std::ve
 {
     return false;
 }
-RefPtr<FrameNode> FrameNode::GetAncestorNodeOfFrame(bool) const
+RefPtr<FrameNode> FrameNode::GetAncestorNodeOfFrame(bool checkBoundary) const
 {
+    if (checkBoundary && IsWindowBoundary()) {
+        return nullptr;
+    }
+    auto parent = GetParent();
+    while (parent) {
+        auto frame = AceType::DynamicCast<FrameNode>(parent);
+        if (frame) {
+            return frame;
+        }
+        parent = parent->GetParent();
+    }
     return nullptr;
 }
 RectF FrameNode::GetTransformRectRelativeToWindow(bool) const
@@ -786,10 +815,18 @@ void FrameNode::ChangeSensitiveStyle(bool isSensitive)
 
 void FrameNode::SetOverlayNode(const RefPtr<FrameNode>& overlayNode)
 {
-    (void)overlayNode;
+    overlayNode_ = overlayNode;
 }
 
-void FrameNode::SetFocusPaintNode(const RefPtr<FrameNode>& accessibilityFocusPaintNode) {}
+void FrameNode::SetFocusPaintNode(const RefPtr<FrameNode>& accessibilityFocusPaintNode)
+{
+    accessibilityFocusPaintNode_ = accessibilityFocusPaintNode;
+}
+
+void FrameNode::SetSafeAreaInsetNode(const RefPtr<FrameNode>& safeAreaInsetNode)
+{
+    safeAreaInsetNode_ = safeAreaInsetNode;
+}
 
 RefPtr<AccessibilityProperty>& FrameNode::GetOrCreateAccessibilityProperty()
 {
@@ -804,7 +841,12 @@ RefPtr<AccessibilityProperty>& FrameNode::GetOrCreateAccessibilityProperty()
 template<typename T>
 ACE_FORCE_EXPORT RefPtr<T> FrameNode::GetAccessibilityProperty() const
 {
-    return DynamicCast<T>(const_cast<FrameNode*>(this)->GetOrCreateAccessibilityProperty());
+    const auto& accessibilityProperty = const_cast<FrameNode*>(this)->GetOrCreateAccessibilityProperty();
+    if constexpr (std::is_same_v<AccessibilityProperty*, T*>) {
+        return accessibilityProperty;
+    } else {
+        return DynamicCast<T>(accessibilityProperty);
+    }
 }
 
 template RefPtr<AccessibilityProperty> FrameNode::GetAccessibilityProperty<AccessibilityProperty>() const;
@@ -820,5 +862,70 @@ void FrameNode::SetLayoutProperty(const RefPtr<LayoutProperty>& layoutProperty)
 }
 void FrameNode::SetVisibleAreaInnerCallback(const std::vector<double>&, const VisibleCallbackInfo&, bool) {}
 void FrameNode::SetVisibleAreaUserCallback(const std::vector<double>&, const VisibleCallbackInfo&) {}
+
+void FrameNode::RemoveExtraCustomProperty(const std::string&) {}
+
+void FrameNode::OnNodeTransformInfoUpdate(bool) {}
+
+void FrameNode::UpdateAccessibilityNodeRect() {}
+
+void FrameNode::AddExtraCustomProperty(const std::string& key, void* extraData)
+{
+    extraCustomPropertyMap_[key] = extraData;
+}
+
+void FrameNode::OnSyncGeometryFrameFinish(const RectF& paintRect)
+{
+    syncedFramePaintRect_ = paintRect;
+}
+
+bool FrameNode::SelfExpansive()
+{
+    auto property = GetLayoutProperty();
+    if (!property) {
+        return false;
+    }
+    const auto& options = property->GetSafeAreaExpandOpts();
+    return options && (options->Expansive() || options->switchToNone);
+}
+
+bool FrameNode::ParentExpansive()
+{
+    auto parent = GetAncestorNodeOfFrame(false);
+    if (!parent || !parent->GetLayoutProperty()) {
+        return false;
+    }
+    const auto& options = parent->GetLayoutProperty()->GetSafeAreaExpandOpts();
+    return options && options->Expansive();
+}
+
+void FrameNode::AddFrameNodeChangeInfoFlag(FrameNodeChangeInfoFlag flag)
+{
+    changeInfoFlag_ |= flag;
+}
+
+void FrameNode::OnNodeTransitionInfoUpdate()
+{
+    AddFrameNodeChangeInfoFlag(FRAME_NODE_CHANGE_TRANSITION_START);
+}
+
+MountPolicy FrameNode::GetMountPolicy()
+{
+    return mountPolicy_;
+}
+
+void FrameNode::SetMountPolicy(MountPolicy policy)
+{
+    mountPolicy_ = policy;
+}
+
+void FrameNode::OnPixelRoundFinish(const SizeF& size)
+{
+    if (pattern_) {
+        pattern_->OnPixelRoundFinish(size);
+    }
+}
+
+void FrameNode::OnAccessibilityEventForVirtualNode(AccessibilityEventType eventType, int64_t accessibilityId) {}
 
 } // namespace OHOS::Ace::NG

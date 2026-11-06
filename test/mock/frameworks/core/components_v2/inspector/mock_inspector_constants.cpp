@@ -19,6 +19,8 @@ namespace OHOS::Ace::V2 {
 const char ROOT_ETS_TAG[] = "root";
 const char STAGE_ETS_TAG[] = "stage";
 const char PAGE_ETS_TAG[] = "page";
+const char WINDOW_SCENE_ETS_TAG[] = "WindowScene";
+const char NODE_CONTAINER_ETS_TAG[] = "NodeContainer";
 const char TEXT_ETS_TAG[] = "Text";
 const char IMAGE_ETS_TAG[] = "Image";
 const char JS_VIEW_ETS_TAG[] = "JsView";
@@ -40,4 +42,5 @@ const char SHEET_WRAPPER_TAG[] = "SheetWrapper";
 const char JS_WITH_ENV_ETS_TAG[] = "WithEnv";
 const char OVERLAY_ETS_TAG[] = "overlay";
 const char ORDER_OVERLAY_ETS_TAG[] = "OrderOverlay";
+const char ACCESSIBILITY_FOCUS_PAINT_NODE_TAG[] = "Accessibility_focus_paint_node";
 } // namespace OHOS::Ace::V2

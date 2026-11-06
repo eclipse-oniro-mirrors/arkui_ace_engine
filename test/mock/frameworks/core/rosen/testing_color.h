@@ -88,6 +88,11 @@ enum TestingColorPlaceholder : uint8_t {
 
 class TestingColor {
 public:
+    static uint32_t ColorQuadSetARGB(uint32_t alpha, uint32_t red, uint32_t green, uint32_t blue)
+    {
+        return ((alpha & 255) << 24) | ((red & 255) << 16) | ((green & 255) << 8) | (blue & 255);
+    }
+    void SetColorQuad(uint32_t value) { *this = TestingColor(value); }
     typedef float scalar;
     constexpr static uint32_t COLOR_TRANSPARENT = 0;
     constexpr static uint32_t COLOR_BLACK = 0xFF000000;

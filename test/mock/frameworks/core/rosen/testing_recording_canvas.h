@@ -30,6 +30,8 @@ public:
         return nullptr;
     }
 
+    template<typename... Args>
+    void DrawPixelMapRect(Args&&...) {}
     void Clear() const {}
 
     void SetIsCustomTextType(bool isCustomTextType)

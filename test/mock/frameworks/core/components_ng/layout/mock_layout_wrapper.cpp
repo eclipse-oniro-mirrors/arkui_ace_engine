@@ -40,4 +40,11 @@ bool LayoutWrapper::SkipMeasureContent() const
 {
     return false;
 }
+void LayoutWrapper::AdjustNotExpandNode() {}
+
+RectF LayoutWrapper::GetBackGroundAccumulatedSafeAreaExpand()
+{
+    auto geometry = GetGeometryNode();
+    return geometry ? RectF(OffsetF(), geometry->GetFrameSize()) : RectF();
+}
 } // namespace OHOS::Ace::NG

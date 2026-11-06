@@ -90,17 +90,20 @@ RefPtr<Container> Container::GetActive()
 
 RefPtr<TaskExecutor> Container::CurrentTaskExecutor()
 {
-    return MockContainer::Current()->GetTaskExecutor();
+    auto container = MockContainer::Current();
+    return container ? container->GetTaskExecutor() : nullptr;
 }
 
 RefPtr<TaskExecutor> Container::CurrentTaskExecutorSafely()
 {
-    return MockContainer::Current()->GetTaskExecutor();
+    auto container = MockContainer::Current();
+    return container ? container->GetTaskExecutor() : nullptr;
 }
 
 RefPtr<TaskExecutor> Container::CurrentTaskExecutorSafelyWithCheck()
 {
-    return MockContainer::Current()->GetTaskExecutor();
+    auto container = MockContainer::Current();
+    return container ? container->GetTaskExecutor() : nullptr;
 }
 
 void Container::UpdateCurrent(int32_t id)
