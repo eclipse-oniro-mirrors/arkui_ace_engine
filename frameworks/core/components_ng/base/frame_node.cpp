@@ -3062,6 +3062,8 @@ bool FrameNode::IsFrameDisappear(uint64_t timestamp, int32_t isVisibleChangeMinD
     auto isOnShow = context->GetOnShow();
     auto isOnMainTree = AllowVisibleAreaCheck();
     auto isSelfVisible = IsVisible();
+    const auto& renderContext = GetRenderContext();
+    auto isOnRenderTree = !renderContext || renderContext->IsOnRenderTree();
     if (!isSelfVisible) {
         SetVisibleAreaChangeTriggerReason(VisibleAreaChangeTriggerReason::SELF_INVISIBLE);
     }
@@ -3071,7 +3073,10 @@ bool FrameNode::IsFrameDisappear(uint64_t timestamp, int32_t isVisibleChangeMinD
     if (!isOnShow) {
         SetVisibleAreaChangeTriggerReason(VisibleAreaChangeTriggerReason::BACKGROUND);
     }
-    bool isFrameDisappear = !isOnShow || !isOnMainTree || !isSelfVisible;
+    if (!isOnRenderTree) {
+        SetVisibleAreaChangeTriggerReason(VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
+    }
+    bool isFrameDisappear = !isOnShow || !isOnMainTree || !isSelfVisible || !isOnRenderTree;
     if (isFrameDisappear) {
         // if in this branch, next time cache is not trusted
         ClearCachedIsFrameDisappear();
@@ -3302,12 +3307,18 @@ void FrameNode::ThrottledVisibleTask()
 
     auto pipeline = GetContext();
     CHECK_NULL_VOID(pipeline);
-    auto visibleResult = GetCacheVisibleRect(pipeline->GetVsyncTime());
-    RectF frameRect = userCallback.measureFromViewport ? visibleResult.innerFrameRect : visibleResult.frameRect;
-    RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect : visibleResult.visibleRect;
-    double ratio = IsFrameDisappear() ? VISIBLE_RATIO_MIN
-                                      : std::clamp(CalculateCurrentVisibleRatio(visibleRect, frameRect),
-                                            VISIBLE_RATIO_MIN, VISIBLE_RATIO_MAX);
+    double ratio = VISIBLE_RATIO_MIN;
+    const auto& renderContext = GetRenderContext();
+    if (!renderContext || renderContext->IsOnRenderTree()) {
+        auto visibleResult = GetCacheVisibleRect(pipeline->GetVsyncTime());
+        RectF frameRect = userCallback.measureFromViewport ? visibleResult.innerFrameRect : visibleResult.frameRect;
+        RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect : visibleResult.visibleRect;
+        ratio = IsFrameDisappear() ? VISIBLE_RATIO_MIN
+                                   : std::clamp(CalculateCurrentVisibleRatio(visibleRect, frameRect),
+                                         VISIBLE_RATIO_MIN, VISIBLE_RATIO_MAX);
+    } else {
+        SetVisibleAreaChangeTriggerReason(VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
+    }
     if (!NearEqual(ratio, lastThrottledVisibleRatio_)) {
         ProcessAllVisibleCallback(userRatios, userCallback, ratio, lastThrottledVisibleCbRatio_, true);
         lastThrottledVisibleRatio_ = ratio;

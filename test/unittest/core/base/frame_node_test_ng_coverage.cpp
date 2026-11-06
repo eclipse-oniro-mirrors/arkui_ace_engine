@@ -38,7 +38,34 @@ using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
-namespace {} // namespace
+namespace {
+class VisibleAreaRenderContext : public MockRenderContext {
+public:
+    RectF GetPaintRectWithTransform() override
+    {
+        ++paintRectReadCount_;
+        return MockRenderContext::GetPaintRectWithTransform();
+    }
+
+    int32_t paintRectReadCount_ = 0;
+};
+
+RefPtr<FrameNode> CreateVisibleAreaTestNode(const RefPtr<MockRenderContext>& renderContext)
+{
+    auto frameNode = FrameNode::CreateFrameNode(
+        "frameNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>(), true);
+    frameNode->isActive_ = true;
+    frameNode->onMainTree_ = true;
+    frameNode->GetContext()->onShow_ = true;
+    frameNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    frameNode->renderContext_ = renderContext;
+    if (renderContext) {
+        renderContext->SetHostNode(frameNode);
+        renderContext->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 100.0f, 100.0f));
+    }
+    return frameNode;
+}
+} // namespace
 
 /**
  * @tc.name: FrameNodeGetIsLayoutNode01
@@ -1818,6 +1845,187 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear07, TestSize.Level1)
      */
     layoutProperty2->propVisibility_ = VisibleType::VISIBLE;
     EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_3, 3));
+}
+
+/**
+ * @tc.name: FrameNodeIsFrameDisappearByRenderTree01
+ * @tc.desc: Test IsFrameDisappear prunes node not on render tree (NOT_ON_RENDER_TREE)
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree01, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a frameNode visible by component flags but not on render tree.
+     */
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    renderContext->SetIsOnRenderTree(false);
+    auto frameNode = CreateVisibleAreaTestNode(renderContext);
+    frameNode->cachedIsFrameDisappear_ = { TIMESTAMP_1, false };
+
+    /**
+     * @tc.steps: step2. attach a render context that is not on the render tree.
+     * @tc.expected: IsFrameDisappear returns true with NOT_ON_RENDER_TREE reason.
+     */
+    EXPECT_TRUE(frameNode->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_EQ(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
+    EXPECT_EQ(frameNode->cachedIsFrameDisappear_.first, 0);
+}
+
+/**
+ * @tc.name: FrameNodeIsFrameDisappearByRenderTree02
+ * @tc.desc: Test IsFrameDisappear keeps unset render context behavior unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree02, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. explicitly clear the render context of a visible frameNode.
+     * @tc.expected: null render context does not trigger pruning.
+     */
+    auto frameNode = CreateVisibleAreaTestNode(nullptr);
+    EXPECT_FALSE(frameNode->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_NE(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
+}
+
+/**
+ * @tc.name: FrameNodeIsFrameDisappearByRenderTree03
+ * @tc.desc: In-tree nodes keep ancestor visibility checks and recover after reattachment.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree03, TestSize.Level1)
+{
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    auto frameNode = CreateVisibleAreaTestNode(renderContext);
+    auto parentNode = CreateVisibleAreaTestNode(AceType::MakeRefPtr<MockRenderContext>());
+    frameNode->SetParent(parentNode);
+    EXPECT_FALSE(frameNode->IsFrameDisappear(TIMESTAMP_1));
+
+    renderContext->SetIsOnRenderTree(false);
+    EXPECT_TRUE(frameNode->IsFrameDisappear(TIMESTAMP_2));
+    EXPECT_EQ(frameNode->cachedIsFrameDisappear_.first, 0);
+
+    renderContext->SetIsOnRenderTree(true);
+    EXPECT_FALSE(frameNode->IsFrameDisappear(TIMESTAMP_2));
+    parentNode->GetLayoutProperty()->UpdateVisibility(VisibleType::INVISIBLE);
+    EXPECT_TRUE(frameNode->IsFrameDisappear(TIMESTAMP_3));
+    EXPECT_EQ(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::ANCESTOR_INVISIBLE);
+}
+
+/**
+ * @tc.name: FrameNodeVisibleAreaByRenderTree01
+ * @tc.desc: Exact callbacks report zero once when detached and restore visibility on reattachment.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeVisibleAreaByRenderTree01, TestSize.Level1)
+{
+    std::vector<std::pair<bool, double>> events;
+    auto renderContext = AceType::MakeRefPtr<VisibleAreaRenderContext>();
+    auto frameNode = CreateVisibleAreaTestNode(renderContext);
+    frameNode->eventHub_->GetVisibleAreaRatios(true) = { 0.0, 1.0 };
+    frameNode->eventHub_->GetVisibleAreaCallback(true).callback = [&events](bool visible, double ratio) {
+        events.emplace_back(visible, ratio);
+    };
+    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_1);
+    ASSERT_EQ(events.size(), 1);
+    EXPECT_TRUE(events.back().first);
+    EXPECT_DOUBLE_EQ(events.back().second, 1.0);
+
+    renderContext->SetIsOnRenderTree(false);
+    renderContext->paintRectReadCount_ = 0;
+    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_2);
+    ASSERT_EQ(events.size(), 2);
+    EXPECT_FALSE(events.back().first);
+    EXPECT_DOUBLE_EQ(events.back().second, 0.0);
+    EXPECT_EQ(renderContext->paintRectReadCount_, 0);
+    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_3);
+    EXPECT_EQ(events.size(), 2);
+    EXPECT_EQ(renderContext->paintRectReadCount_, 0);
+
+    renderContext->SetIsOnRenderTree(true);
+    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_4);
+    ASSERT_EQ(events.size(), 3);
+    EXPECT_TRUE(events.back().first);
+    EXPECT_DOUBLE_EQ(events.back().second, 1.0);
+    EXPECT_GT(renderContext->paintRectReadCount_, 0);
+}
+
+/**
+ * @tc.name: FrameNodeThrottledVisibleTaskByRenderTree01
+ * @tc.desc: Detached approximate listeners skip geometry and report zero only once.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeThrottledVisibleTaskByRenderTree01, TestSize.Level1)
+{
+    std::vector<std::pair<bool, double>> events;
+    auto renderContext = AceType::MakeRefPtr<VisibleAreaRenderContext>();
+    renderContext->SetIsOnRenderTree(false);
+    auto frameNode = CreateVisibleAreaTestNode(renderContext);
+    frameNode->eventHub_->GetThrottledVisibleAreaRatios() = { 0.0, 1.0 };
+    auto& callbackInfo = frameNode->eventHub_->GetThrottledVisibleAreaCallback();
+    callbackInfo.callback = [&events](bool visible, double ratio) { events.emplace_back(visible, ratio); };
+    callbackInfo.period = 100;
+    frameNode->lastThrottledVisibleRatio_ = 1.0;
+    frameNode->lastThrottledVisibleCbRatio_ = 1.0;
+
+    frameNode->throttledCallbackOnTheWay_ = true;
+    frameNode->ThrottledVisibleTask();
+    ASSERT_EQ(events.size(), 1);
+    EXPECT_FALSE(events.back().first);
+    EXPECT_DOUBLE_EQ(events.back().second, 0.0);
+    EXPECT_DOUBLE_EQ(frameNode->lastThrottledVisibleRatio_, 0.0);
+    EXPECT_EQ(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
+    EXPECT_FALSE(frameNode->throttledCallbackOnTheWay_);
+    EXPECT_EQ(callbackInfo.period, 100);
+    EXPECT_EQ(renderContext->paintRectReadCount_, 0);
+
+    frameNode->throttledCallbackOnTheWay_ = true;
+    frameNode->ThrottledVisibleTask();
+    EXPECT_EQ(events.size(), 1);
+    EXPECT_EQ(renderContext->paintRectReadCount_, 0);
+    EXPECT_FALSE(frameNode->throttledCallbackOnTheWay_);
+}
+
+/**
+ * @tc.name: FrameNodeThrottledVisibleTaskByRenderTree02
+ * @tc.desc: Approximate listeners resume geometry and callbacks after reattachment for both viewport modes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FrameNodeThrottledVisibleTaskByRenderTree02, TestSize.Level1)
+{
+    for (bool measureFromViewport : { false, true }) {
+        std::vector<std::pair<bool, double>> events;
+        auto renderContext = AceType::MakeRefPtr<VisibleAreaRenderContext>();
+        auto frameNode = CreateVisibleAreaTestNode(renderContext);
+        frameNode->eventHub_->GetThrottledVisibleAreaRatios() = { 0.0, 1.0 };
+        auto& callbackInfo = frameNode->eventHub_->GetThrottledVisibleAreaCallback();
+        callbackInfo.callback = [&events](bool visible, double ratio) { events.emplace_back(visible, ratio); };
+        callbackInfo.measureFromViewport = measureFromViewport;
+
+        frameNode->throttledCallbackOnTheWay_ = true;
+        frameNode->ThrottledVisibleTask();
+        ASSERT_EQ(events.size(), 1);
+        EXPECT_TRUE(events.back().first);
+        EXPECT_DOUBLE_EQ(events.back().second, 1.0);
+        EXPECT_GT(renderContext->paintRectReadCount_, 0);
+
+        renderContext->SetIsOnRenderTree(false);
+        renderContext->paintRectReadCount_ = 0;
+        frameNode->throttledCallbackOnTheWay_ = true;
+        frameNode->ThrottledVisibleTask();
+        ASSERT_EQ(events.size(), 2);
+        EXPECT_FALSE(events.back().first);
+        EXPECT_DOUBLE_EQ(events.back().second, 0.0);
+        EXPECT_EQ(renderContext->paintRectReadCount_, 0);
+
+        renderContext->SetIsOnRenderTree(true);
+        frameNode->throttledCallbackOnTheWay_ = true;
+        frameNode->ThrottledVisibleTask();
+        ASSERT_EQ(events.size(), 3);
+        EXPECT_TRUE(events.back().first);
+        EXPECT_DOUBLE_EQ(events.back().second, 1.0);
+        EXPECT_GT(renderContext->paintRectReadCount_, 0);
+        EXPECT_FALSE(frameNode->throttledCallbackOnTheWay_);
+    }
 }
 
 /**

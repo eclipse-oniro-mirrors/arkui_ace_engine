@@ -35,6 +35,16 @@ public:
     MockRenderContext() = default;
     ~MockRenderContext() override = default;
 
+    bool IsOnRenderTree() override
+    {
+        return isOnRenderTree_;
+    }
+
+    void SetIsOnRenderTree(bool isOnRenderTree)
+    {
+        isOnRenderTree_ = isOnRenderTree;
+    }
+
     MOCK_METHOD1(GetPointWithTransform, void(PointF&));
     MOCK_METHOD1(AnimateHoverEffectScale, void(bool));
     MOCK_METHOD4(SetBounds, void(float, float, float, float));
@@ -333,6 +343,7 @@ public:
     TransitionFinishCallback transitionUserCallback_ = nullptr;
     std::optional<SysOptions> sysOptions_;
 private:
+    bool isOnRenderTree_ = true;
     size_t animationsCount_ = 0;
     bool isHasBackgroundColor_ = false;
     bool isUniRenderEnabled_ = true;
