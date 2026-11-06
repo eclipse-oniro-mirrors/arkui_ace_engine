@@ -13,11 +13,54 @@
  * limitations under the License.
  */
 
-#ifndef RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_BEHIND_WINDOW_FILTER_MODIFIER_H
-#define RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_BEHIND_WINDOW_FILTER_MODIFIER_H
-
+#ifndef FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_BEHIND_WINDOW_FILTER_MODIFIER_H
+#define FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_BEHIND_WINDOW_FILTER_MODIFIER_H
+#include "modifier_ng/rs_modifier_ng.h"
+#include "ui/rs_render_context_types.h"
 namespace OHOS::Rosen::ModifierNG {
-class RSBehindWindowFilterModifier;
+class RSBehindWindowFilterModifier : public RSModifier {
+public:
+    RSModifierType GetType() const override
+    {
+        return RSModifierType::BEHIND_WINDOW_FILTER;
+    }
+    void SetBehindWindowFilterRadius(float behindWindowFilterRadius)
+    {
+        behindWindowFilterRadius_ = behindWindowFilterRadius;
+    }
+    void SetBehindWindowFilterSaturation(float behindWindowFilterSaturation)
+    {
+        behindWindowFilterSaturation_ = behindWindowFilterSaturation;
+    }
+    void SetBehindWindowFilterBrightness(float behindWindowFilterBrightness)
+    {
+        behindWindowFilterBrightness_ = behindWindowFilterBrightness;
+    }
+    void SetBehindWindowFilterMaskColor(const Color behindWindowFilterMaskColor)
+    {
+        behindWindowFilterMaskColor_ = behindWindowFilterMaskColor;
+    }
+    float GetBehindWindowFilterRadius() const
+    {
+        return behindWindowFilterRadius_;
+    }
+    float GetBehindWindowFilterSaturation() const
+    {
+        return behindWindowFilterSaturation_;
+    }
+    float GetBehindWindowFilterBrightness() const
+    {
+        return behindWindowFilterBrightness_;
+    }
+    Color GetBehindWindowFilterMaskColor() const
+    {
+        return behindWindowFilterMaskColor_;
+    }
+    float behindWindowFilterRadius_ {};
+    float behindWindowFilterSaturation_ {};
+    float behindWindowFilterBrightness_ {};
+    Color behindWindowFilterMaskColor_ {};
+};
 } // namespace OHOS::Rosen::ModifierNG
 
-#endif // RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_BEHIND_WINDOW_FILTER_MODIFIER_H
+#endif // FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_BEHIND_WINDOW_FILTER_MODIFIER_H

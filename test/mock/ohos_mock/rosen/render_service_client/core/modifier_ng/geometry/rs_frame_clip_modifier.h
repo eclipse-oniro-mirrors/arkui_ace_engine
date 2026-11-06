@@ -13,11 +13,23 @@
  * limitations under the License.
  */
 
-#ifndef RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_GEOMETRY_RS_FRAME_CLIP_MODIFIER_H
-#define RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_GEOMETRY_RS_FRAME_CLIP_MODIFIER_H
-
+#ifndef FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_GEOMETRY_RS_FRAME_CLIP_MODIFIER_H
+#define FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_GEOMETRY_RS_FRAME_CLIP_MODIFIER_H
+#include "modifier_ng/rs_modifier_ng.h"
+#include "ui/rs_render_context_types.h"
 namespace OHOS::Rosen::ModifierNG {
-class RSFrameClipModifier;
+class RSFrameClipModifier : public RSModifier {
+public:
+    RSModifierType GetType() const override
+    {
+        return RSModifierType::CLIP_TO_FRAME;
+    }
+    void SetClipToFrame(bool clipToFrame) {}
+    void SetCustomClipToFrame(const Vector4f& value) { customClipToFrame_ = value; }
+    Vector4f GetCustomClipToFrame() const { return customClipToFrame_; }
+    Vector4f customClipToFrame_;
+    void SetFrameGravity(const Gravity& gravity) {}
+};
 } // namespace OHOS::Rosen::ModifierNG
 
-#endif // RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_GEOMETRY_RS_FRAME_CLIP_MODIFIER_H
+#endif // FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_GEOMETRY_RS_FRAME_CLIP_MODIFIER_H

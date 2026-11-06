@@ -13,11 +13,27 @@
  * limitations under the License.
  */
 
-#ifndef RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_MASK_MODIFIER_H
-#define RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_MASK_MODIFIER_H
-
+#ifndef FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_MASK_MODIFIER_H
+#define FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_MASK_MODIFIER_H
+#include "modifier_ng/rs_modifier_ng.h"
+#include "ui/rs_render_context_types.h"
 namespace OHOS::Rosen::ModifierNG {
-class RSMaskModifier;
+class RSMaskModifier : public RSModifier {
+public:
+    RSModifierType GetType() const override
+    {
+        return RSModifierType::MASK;
+    }
+    void SetMask(const std::shared_ptr<RSMask>& mask)
+    {
+        mask_ = mask;
+    }
+    const std::shared_ptr<RSMask> GetMask() const
+    {
+        return mask_;
+    }
+    std::shared_ptr<RSMask> mask_ {};
+};
 } // namespace OHOS::Rosen::ModifierNG
 
-#endif // RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_MASK_MODIFIER_H
+#endif // FOUNDATION_ACE_TEST_MOCK_OHOS_MOCK_RENDER_SERVICE_CLIENT_CORE_MODIFIER_NG_APPEARANCE_RS_MASK_MODIFIER_H
