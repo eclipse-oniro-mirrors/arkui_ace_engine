@@ -45,6 +45,8 @@ struct DynamicInitialConfig {
 struct ForceSplitConfig {
     bool isRouter;
     std::string configJsonStr;
+    float lastWideDragRatio = 0.5f;
+    float lastSquareDragRatio = 0.5f;
 };
 
 struct FrameMetrics {
