@@ -1591,9 +1591,9 @@ HWTEST_F(RelaxedCommandProcessorTest, Rejection_DoesNotRetainCallback, TestSize.
 HWTEST_F(RelaxedCommandProcessorTest, LogSettingsDoNotChangeValidationOrCompletion, TestSize.Level1)
 {
     ScopedLogSuppression suppression;
-    MockContainer::getContainerCallback_ = [](int32_t instanceId) -> RefPtr<Container> {
+    MockContainer::SetGetContainerCallback([](int32_t instanceId) -> RefPtr<Container> {
         return instanceId == 31 ? MockContainer::Current() : nullptr;
-    };
+    });
     CompletionState state;
     EXPECT_EQ(InjectRelaxedCommandImpl(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(Submit("invalid", &state), ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -1622,6 +1622,7 @@ HWTEST_F(RelaxedCommandProcessorTest, LogSettingsDoNotChangeValidationOrCompleti
     SystemProperties::debugEnabled_ = true;
     EXPECT_TRUE(KeyCommandParser::Validate(
         JsonUtil::ParseJsonString(R"({"action_info":{"code":2049}})")));
+    MockContainer::SetGetContainerCallback(nullptr);
 }
 
 HWTEST_F(RelaxedCommandProcessorTest, NullCallback_IsAccepted, TestSize.Level1)
