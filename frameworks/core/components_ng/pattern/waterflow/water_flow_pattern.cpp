@@ -588,13 +588,18 @@ void WaterFlowPattern::ClearSnapFollow()
 float WaterFlowPattern::SnapAnchorOffset(
     ScrollSnapAlign align, const SnapItemGeometry& geometry, float viewport) const
 {
-    float offset = geometry.contentStart;
+    // Content insets shift the snap line the same way scrollToIndex and Grid snap do.
+    // START rests contentStartOffset below the viewport start; END rests contentEndOffset
+    // above the viewport end. CENTER stays on the viewport center.
+    const float startInset = layoutInfo_->contentStartOffset_;
+    const float endInset = layoutInfo_->contentEndOffset_;
     if (align == ScrollSnapAlign::CENTER) {
-        offset += (geometry.mainSize - viewport) / 2.0f;
-    } else if (align == ScrollSnapAlign::END) {
-        offset += geometry.mainSize - viewport;
+        return geometry.contentStart + (geometry.mainSize - viewport) / 2.0f;
     }
-    return offset;
+    if (align == ScrollSnapAlign::END) {
+        return geometry.contentStart + geometry.mainSize - viewport + endInset;
+    }
+    return geometry.contentStart - startInset;
 }
 
 std::optional<float> WaterFlowPattern::ResolveSnapAnchorOffset(
@@ -774,13 +779,7 @@ std::vector<SnapCandidate> WaterFlowPattern::BuildItemSnapCandidates(ScrollSnapA
     }
     const auto viewport = GetMainContentSize();
     for (const auto& geometry : snapItemGeometryCache_) {
-        float offset = geometry.contentStart;
-        if (align == ScrollSnapAlign::CENTER) {
-            offset += (geometry.mainSize - viewport) / 2.0f;
-        } else if (align == ScrollSnapAlign::END) {
-            offset += geometry.mainSize - viewport;
-        }
-        candidates.push_back({ offset, geometry.index });
+        candidates.push_back({ SnapAnchorOffset(align, geometry, viewport), geometry.index });
     }
     ScrollSnapUtils::NormalizeCandidates(candidates);
     return candidates;
