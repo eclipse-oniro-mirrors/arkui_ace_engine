@@ -279,7 +279,15 @@ void MenuPattern::OnAttachToFrameNode()
     DisableTabInMenu();
     auto pipelineContext = host->GetContextWithCheck();
     CHECK_NULL_VOID(pipelineContext);
-    InitTheme(host, host->GetTheme<SelectTheme>(true));
+    auto selectTheme = host->GetTheme<SelectTheme>(true);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    InitTheme(host, selectTheme);
+    if (selectTheme && (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_ELEVEN) ||
+        !renderContext->IsUniRenderEnabled())) {
+        auto bgColor = selectTheme->GetBackgroundColor();
+        renderContext->UpdateBackgroundColor(bgColor);
+    }
     auto targetNode = FrameNode::GetFrameNode(targetTag_, targetId_);
     CHECK_NULL_VOID(targetNode);
     auto eventHub = targetNode->GetEventHub<EventHub>();
@@ -628,6 +636,24 @@ void InnerMenuPattern::BeforeCreateLayoutWrapper()
         SetType(MenuType::MULTI_MENU);
         ApplyMultiMenuTheme();
     }
+}
+
+void InnerMenuPattern::OnAttachToFrameNode()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    MenuView::RegisterAccessibilityChildActionNotify(host);
+    InitTheme(host, host->GetTheme<SelectTheme>(true));
+}
+
+void InnerMenuPattern::OnColorConfigurationUpdate()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContextWithCheck();
+    CHECK_NULL_VOID(pipeline);
+    auto menuTheme = pipeline->GetTheme<SelectTheme>();
+    UpdateChildrenColorConfiguration(menuTheme);
 }
 
 void InnerMenuPattern::OnModifyDone()
@@ -1522,10 +1548,6 @@ void MenuPattern::InitTheme(const RefPtr<FrameNode>& host, const RefPtr<SelectTh
     CHECK_NULL_VOID(pipeline);
     auto expandDisplay = theme->GetExpandDisplay();
     expandDisplay_ = expandDisplay;
-    if (Container::LessThanAPIVersion(PlatformVersion::VERSION_ELEVEN) || !renderContext->IsUniRenderEnabled()) {
-        auto bgColor = theme->GetBackgroundColor();
-        renderContext->UpdateBackgroundColor(bgColor);
-    }
     Shadow shadow;
     auto defaultShadowStyle = GetMenuDefaultShadowStyle(pipeline);
     if (ShouldUpdateShadow() && GetShadowFromTheme(defaultShadowStyle, shadow, pipeline)) {
@@ -3364,9 +3386,6 @@ void MenuPattern::OnColorConfigurationUpdate()
     auto menuTheme = pipeline->GetTheme<SelectTheme>();
     CHECK_NULL_VOID(menuTheme);
 
-    auto menuPattern = host->GetPattern<MenuPattern>();
-    CHECK_NULL_VOID(menuPattern);
-
     auto renderContext = host->GetRenderContext();
     if (Container::LessThanAPIVersion(PlatformVersion::VERSION_ELEVEN) || !renderContext->IsUniRenderEnabled()
         || menuTheme->GetMenuBlendBgColor()) {
@@ -3376,6 +3395,16 @@ void MenuPattern::OnColorConfigurationUpdate()
     } else {
         renderContext->UpdateBackBlurStyle(renderContext->GetBackBlurStyle());
     }
+    UpdateChildrenColorConfiguration(menuTheme);
+}
+
+void MenuPattern::UpdateChildrenColorConfiguration(const RefPtr<SelectTheme>& menuTheme)
+{
+    CHECK_NULL_VOID(menuTheme);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto menuPattern = host->GetPattern<MenuPattern>();
+    CHECK_NULL_VOID(menuPattern);
 
     if (!isSelectMenu_) {
         auto optionNode = menuPattern->GetOptions();
