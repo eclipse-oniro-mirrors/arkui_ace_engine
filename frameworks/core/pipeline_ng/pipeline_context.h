@@ -1067,7 +1067,7 @@ public:
 
     void GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>& root, std::shared_ptr<JsonValue>& overlayContent,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& overlayArray,
-        ParamConfig config = {}) const;
+        const ParamConfig& config = {}) const;
 
     // Collect Inspector-style visible starting nodes. Delegates the pure
     // algorithm to DumpUtil so both Inspector dump and PageScene
@@ -1076,12 +1076,12 @@ public:
     DumpStartNodeSet GetDumpStartNodes() const;
 
     void GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
-        ParamConfig config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
+        const ParamConfig& config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
 
     void SetInspectorWindowSnapshotCallback(std::function<std::optional<InspectorWindowSnapshot>()>&& callback);
     const std::string& GetInspectorAppTitle() const { return inspectorAppTitle_; }
     void GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config = ParamConfig());
-    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config);
+    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, const ParamConfig& config);
     UITreeRequestState& GetUITreeRequestState();
 
     void GetHitTestInfos(InteractionParamConfig config);
@@ -1442,15 +1442,15 @@ private:
 
     bool ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
-        bool isInSubWindow, ParamConfig config, double rootNodeFinalOpacity) const;
+        bool isInSubWindow, const ParamConfig& config, double rootNodeFinalOpacity) const;
 
-    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, ParamConfig config,
+    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, const ParamConfig& config,
         double parentFinalOpacity = 1.0) const;
 
     void DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root, RefPtr<NG::FrameNode> startNode,
-        const std::vector<RefPtr<NG::FrameNode>>& navNodes, ParamConfig config) const;
+        const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config) const;
 
-    void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, ParamConfig config) const;
+    void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, const ParamConfig& config) const;
 
     uint64_t GetResampleStamp() const;
     void ConsumeTouchEvents(std::list<TouchEvent>& touchEvents, std::unordered_map<int, TouchEvent>& idToTouchPoints);
