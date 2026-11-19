@@ -512,6 +512,7 @@ public:
     const ExternalDrawCallback& GetExternalDrawCallback();
     std::optional<void*> GetDrawParagraph();
     void UpdateStyledStringByColorMode(bool needUpdateSpanStyleHash = true);
+    void UpdateVibrancyModeIfNeeded();
     virtual void MarkContentNodeForRender() {};
     float TextContentAlignOffsetY();
     bool AllowVisibleAreaCheck() const override;

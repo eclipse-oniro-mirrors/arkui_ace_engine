@@ -51,6 +51,7 @@
 #include "core/components_ng/pattern/text/text_model_ng.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/pipeline/pipeline_base.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace {
 
@@ -341,6 +342,20 @@ void JSText::SetTextColor(const JSCallbackInfo& info)
         RegisterResource<Color>("TextColor", resourceObject, textColor, true);
     }
     TextModel::GetInstance()->SetTextColor(textColor);
+}
+
+void JSText::SetVibrancyMode(const JSCallbackInfo& info)
+{
+    if (info.Length() < 1) {
+        return;
+    }
+    if (info[0]->IsNumber()) {
+        auto modeValue = info[0]->ToNumber<int32_t>();
+        if (modeValue >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+            modeValue <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+            TextModel::GetInstance()->SetVibrancyMode(static_cast<VibrancyMode>(modeValue));
+        }
+    }
 }
 
 void JSText::SetTextShadow(const JSCallbackInfo& info)
@@ -1500,6 +1515,7 @@ void JSText::JSBind(BindingTarget globalObj)
     JSClass<JSText>::StaticMethod("height", &JSText::SetHeight);
     JSClass<JSText>::StaticMethod("font", &JSText::SetFont, opt);
     JSClass<JSText>::StaticMethod("fontColor", &JSText::SetTextColor, opt);
+    JSClass<JSText>::StaticMethod("vibrancyMode", &JSText::SetVibrancyMode, opt);
     JSClass<JSText>::StaticMethod("textShadow", &JSText::SetTextShadow, opt);
     JSClass<JSText>::StaticMethod("fontSize", &JSText::SetFontSize, opt);
     JSClass<JSText>::StaticMethod("fontWeight", &JSText::SetFontWeight, opt);
