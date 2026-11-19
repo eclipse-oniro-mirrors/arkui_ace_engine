@@ -1940,4 +1940,31 @@ HWTEST_F(WaterFlowScrollSnapTestNg, ItemSnapCalibrationMarginCappedAtViewport, T
     EXPECT_NEAR(pattern_->GetItemSnapCalibrationMargin(), static_cast<float>(capped / count), 0.5f);
     EXPECT_LT(pattern_->GetItemSnapCalibrationMargin(), static_cast<float>(raw / count));
 }
+
+/**
+ * @tc.name: MouseWheelKeepsDistance
+ * @tc.desc: A configured strategy must not replace the wheel delta with an item snap.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, MouseWheelKeepsDistance, TestSize.Level1)
+{
+    CreateUnequalItems();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    GestureEvent wheel;
+    wheel.SetInputEventType(InputEventType::AXIS);
+    wheel.SetSourceTool(SourceTool::MOUSE);
+    scrollable->HandleDragStart(wheel);
+    wheel.SetMainDelta(-37.0);
+    scrollable->HandleDragUpdate(wheel);
+    scrollable->HandleDragEnd(wheel);
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
 } // namespace OHOS::Ace::NG
