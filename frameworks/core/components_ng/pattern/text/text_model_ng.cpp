@@ -189,7 +189,7 @@ void TextModelNG::SetVibrancyMode(VibrancyMode mode)
 {
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     CHECK_NULL_VOID(frameNode);
-    ViewAbstract::SetVibrancyMode(AceType::RawPtr(frameNode), mode);
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
 }
 
 void TextModelNG::SetTextColor(FrameNode* frameNode, const Color& value)
