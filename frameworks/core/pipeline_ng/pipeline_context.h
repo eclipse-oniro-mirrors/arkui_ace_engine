@@ -1080,7 +1080,7 @@ public:
 
     void SetInspectorWindowSnapshotCallback(std::function<std::optional<InspectorWindowSnapshot>()>&& callback);
     const std::string& GetInspectorAppTitle() const { return inspectorAppTitle_; }
-    void GetInspectorTree(bool onlyNeedVisible, ParamConfig config = ParamConfig());
+    void GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config = ParamConfig());
     void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config);
     UITreeRequestState& GetUITreeRequestState();
 

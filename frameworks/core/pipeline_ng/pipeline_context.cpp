@@ -4836,7 +4836,6 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
         auto snapshot = inspectorWindowSnapshot_ ? inspectorWindowSnapshot_() :
             std::make_optional(InspectorWindowSnapshot {});
         InspectorTreeRequestContext context(config, snapshot.value_or(InspectorWindowSnapshot {}));
-        config.inspectorContext = &context;
         std::shared_ptr<JsonValue> root;
         {
             JsonWriteErrorScope errors;
@@ -4848,7 +4847,7 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
                 auto appInfo = root->GetObject("appInfo");
                 appInfo->Put("WindowTitle", context.window.windowTitle.c_str());
                 appInfo->Put("PID", context.window.pid);
-                rootNode_->DumpSimplifyTreeWithParamConfig(0, root, params[1] == "1", config);
+                rootNode_->DumpSimplifyTreeWithParamConfig(0, root, params[1] == "1", context.config);
                 if (!context.ShouldStop()) {
                     context.FinalizeNativeTree(root);
                 }
@@ -7977,13 +7976,12 @@ void PipelineContext::SetInspectorWindowSnapshotCallback(
     inspectorWindowSnapshot_ = std::move(callback);
 }
 
-void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
+void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config)
 {
     CHECK_NULL_VOID(taskExecutor_);
     auto snapshot = inspectorWindowSnapshot_ ? inspectorWindowSnapshot_() :
         std::make_optional(InspectorWindowSnapshot {});
     InspectorTreeRequestContext context(config, snapshot.value_or(InspectorWindowSnapshot {}));
-    config.inspectorContext = &context;
     std::shared_ptr<JsonValue> root;
     {
         JsonWriteErrorScope errors;
@@ -8000,7 +7998,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
                              "[config.rectCulling:%d][config.minOpacity:%f]",
                 onlyNeedVisible, config.interactionInfo, config.accessibilityInfo, config.cacheNodes, config.withWeb,
                 config.rectCulling, config.minOpacity);
-            CollectInspectorTreeInto(root, onlyNeedVisible, config);
+            CollectInspectorTreeInto(root, onlyNeedVisible, context.config);
             if (!context.ShouldStop()) {
                 context.FinalizeNativeTree(root);
             }
