@@ -32,6 +32,7 @@
 #include "core/pipeline_ng/pipeline_context.h"
 #include "base/log/event_report.h"
 #include "core/pipeline/base/constants.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 #include "core/components/common/properties/os_content.h"
 
 namespace OHOS::Ace::NG {
@@ -887,10 +888,22 @@ void Scrollable::ProcessDragUpdateScroll(const GestureEvent& info)
 
 void Scrollable::ProcessAxisUpdateEvent(float mainDelta, bool fromScrollBar)
 {
+    // Grid wheel input preserves its pixel delta even when item snap is configured.
+    const bool allowSnap = nodeTag_ != V2::GRID_ETS_TAG;
+    if (!allowSnap && IsSnapAnimationRunning()) {
+        CancelItemSnapChain();
+        StopSnapAnimation();
+        currentPos_ = 0.0;
+    }
+    UpdateAxisMotion(mainDelta, fromScrollBar, allowSnap);
+}
+
+void Scrollable::UpdateAxisMotion(float mainDelta, bool fromScrollBar, bool allowSnap)
+{
     auto context = context_.Upgrade();
     CHECK_NULL_VOID(context);
     auto currentVsyncTime = context->GetVsyncTime();
-    if (HandleAxisSnapUpdate(mainDelta, fromScrollBar)) {
+    if (allowSnap && HandleAxisSnapUpdate(mainDelta, fromScrollBar)) {
         return;
     }
     lastAxisVsyncTime_ = currentVsyncTime;
@@ -1099,7 +1112,7 @@ void Scrollable::ProcessAxisScroll(float mainDelta)
         HandleOverScroll(0);
         SetCanStayOverScroll(false);
     } else {
-        ProcessAxisUpdateEvent(mainDelta);
+        UpdateAxisMotion(mainDelta, false, true);
     }
 }
 

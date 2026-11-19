@@ -65,6 +65,61 @@ ScrollSnapStrategy MakeProviderStrategy(std::function<double(double)> snapFunc)
 class GridScrollSnapTestNg : public GridTestNg {};
 
 /**
+ * @tc.name: ContentMouseWheelKeepsDistance
+ * @tc.desc: Wheel input on a snapping Grid scrolls by the wheel delta, not a row.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, ContentMouseWheelKeepsDistance, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    GestureEvent wheel;
+    wheel.SetInputEventType(InputEventType::AXIS);
+    wheel.SetSourceTool(SourceTool::MOUSE);
+    scrollable->HandleDragStart(wheel);
+    wheel.SetMainDelta(-37.0);
+    scrollable->HandleDragUpdate(wheel);
+    scrollable->HandleDragEnd(wheel);
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ScrollBarMouseWheelKeepsDistance
+ * @tc.desc: A wheel routed by the scrollbar also keeps its non-row-sized delta.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, ScrollBarMouseWheelKeepsDistance, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollBarMode(DisplayMode::ON);
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    auto bar = pattern_->GetScrollBar();
+    ASSERT_NE(bar, nullptr);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    ASSERT_TRUE(bar->GetScrollPositionCallback()(-37.0, SCROLL_FROM_AXIS, true));
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
  * @tc.name: SelectWithScroll_001
  * @tc.desc: A mouse release can start snap before the last box-selection motion frame.
  * @tc.type: FUNC

@@ -221,6 +221,7 @@ public:
     bool HandleOverScroll(double velocity);
     ScrollResult HandleScroll(double offset, int32_t source, NestedState state);
     void ProcessAxisUpdateEvent(float mainDelta, bool fromScrollBar = false);
+    void UpdateAxisMotion(float mainDelta, bool fromScrollBar, bool allowSnap);
     void ProcessAxisEndEvent();
     void ProcessAxisScroll(float mainDelta);
     void LayoutDirectionEst(double correctVelocity, double velocityScale, bool isScrollFromTouchPad);
