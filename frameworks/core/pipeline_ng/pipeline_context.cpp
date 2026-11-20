@@ -7868,7 +7868,8 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
 }
 
 void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root,
-    RefPtr<NG::FrameNode> startNode, const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config) const
+    RefPtr<NG::FrameNode> startNode, const std::vector<RefPtr<NG::FrameNode>>& navNodes,
+    const ParamConfig& config) const
 {
     CHECK_NULL_VOID(startNode);
     auto startNodeRect = startNode->GetTransformRectRelativeToWindow();

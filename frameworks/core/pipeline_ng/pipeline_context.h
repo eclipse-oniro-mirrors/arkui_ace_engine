@@ -1444,8 +1444,8 @@ private:
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
         bool isInSubWindow, const ParamConfig& config, double rootNodeFinalOpacity) const;
 
-    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, const ParamConfig& config,
-        double parentFinalOpacity = 1.0) const;
+    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
+        const ParamConfig& config, double parentFinalOpacity = 1.0) const;
 
     void DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root, RefPtr<NG::FrameNode> startNode,
         const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config) const;
