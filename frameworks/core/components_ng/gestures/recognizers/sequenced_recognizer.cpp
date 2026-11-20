@@ -221,21 +221,7 @@ bool SequencedRecognizer::HandleEvent(const TouchEvent& point)
             SendTouchEventToNextRecognizer(curRecognizer);
         }
     }
-    switch (point.type) {
-        case TouchType::DOWN:
-            if (touchPoints_.size() == 1 && curRecognizer->IsAllowedType(point.sourceTool)) {
-                deadlineTimer_.Cancel();
-            }
-            [[fallthrough]];
-        case TouchType::MOVE:
-        case TouchType::UP:
-        case TouchType::CANCEL:
-            curRecognizer->HandleEvent(point);
-            AddGestureProcedure(point, curRecognizer);
-            break;
-        default:
-            break;
-    }
+    DispatchToCurrentRecognizer(point, curRecognizer);
 
     if (point.type == TouchType::UP) {
         StopLongPressRepeatTimer(point.id);
@@ -379,6 +365,46 @@ void SequencedRecognizer::SendTouchEventToNextRecognizer(
         }
         curRecognizer->HandleEvent(item.second);
         AddGestureProcedure(item.second, curRecognizer);
+    }
+}
+
+void SequencedRecognizer::SendCancelToSucceedRecognizers(const TouchEvent& point)
+{
+    if (currentIndex_ < 0 || currentIndex_ >= static_cast<int32_t>(recognizers_.size())) {
+        return;
+    }
+    auto iter = recognizers_.begin();
+    std::advance(iter, currentIndex_);
+    for (auto seqIter = std::next(iter); seqIter != recognizers_.end(); ++seqIter) {
+        if (*seqIter && (*seqIter)->GetRefereeState() == RefereeState::SUCCEED &&
+            (*seqIter)->CheckTouchId(point.id)) {
+            (*seqIter)->HandleEvent(point);
+            AddGestureProcedure(point, *seqIter);
+        }
+    }
+}
+
+void SequencedRecognizer::DispatchToCurrentRecognizer(
+    const TouchEvent& point, const RefPtr<NGGestureRecognizer>& curRecognizer)
+{
+    switch (point.type) {
+        case TouchType::DOWN:
+            if (touchPoints_.size() == 1 && curRecognizer->IsAllowedType(point.sourceTool)) {
+                deadlineTimer_.Cancel();
+            }
+            [[fallthrough]];
+        case TouchType::MOVE:
+        case TouchType::UP:
+            curRecognizer->HandleEvent(point);
+            AddGestureProcedure(point, curRecognizer);
+            break;
+        case TouchType::CANCEL:
+            curRecognizer->HandleEvent(point);
+            AddGestureProcedure(point, curRecognizer);
+            SendCancelToSucceedRecognizers(point);
+            break;
+        default:
+            break;
     }
 }
 
