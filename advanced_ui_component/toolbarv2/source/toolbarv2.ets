@@ -23,6 +23,8 @@ import { BusinessError } from '@ohos.base';
 import promptAction from '@ohos.promptAction';
 import uiMaterial from '@ohos.arkui.uiMaterial';
 
+interface IToolbarBridge {}
+
 export enum ToolBarV2ItemState {
   ENABLE = 1,
   DISABLE = 2,

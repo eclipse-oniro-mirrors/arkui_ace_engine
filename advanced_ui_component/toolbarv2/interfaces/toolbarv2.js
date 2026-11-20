@@ -33,6 +33,7 @@ const DividerModifier = requireNapi('arkui.modifier').DividerModifier;
 const hilog = requireNapi('hilog');
 const promptAction = requireNapi('promptAction');
 const uiMaterial = requireNapi('arkui.uiMaterial');
+interface IToolbarBridge {}
 export var ToolBarV2ItemState;
 (function (ToolBarV2ItemState) {
     ToolBarV2ItemState[ToolBarV2ItemState['ENABLE'] = 1] = 'ENABLE';
