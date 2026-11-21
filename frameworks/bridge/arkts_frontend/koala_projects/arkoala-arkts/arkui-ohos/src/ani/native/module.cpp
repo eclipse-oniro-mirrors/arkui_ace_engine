@@ -1862,6 +1862,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsFromRectShapePtr)
         },
         ani_native_function {
+            "_Extractors_ToAnimatableRectShapePtr",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToAnimatableRectShapePtr)
+        },
+        ani_native_function {
+            "_Extractors_FromAnimatableRectShapePtr",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsFromAnimatableRectShapePtr)
+        },
+        ani_native_function {
             "_Extractors_ToCircleShapePtr",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToCircleShapePtr)

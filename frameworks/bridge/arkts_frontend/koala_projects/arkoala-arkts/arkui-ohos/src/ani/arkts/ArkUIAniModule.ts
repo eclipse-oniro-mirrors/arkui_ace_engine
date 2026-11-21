@@ -42,7 +42,7 @@ import { SymbolGlyphModifier } from 'arkui.SymbolGlyphModifier';
 import { TextModifier } from 'arkui.TextModifier'
 import { NodeAdapter, FrameNode } from 'arkui.FrameNode'
 import { Scene } from '@ohos.graphics.scene';
-import { RectShape, CircleShape, EllipseShape, PathShape } from '@ohos.arkui.shape';
+import { RectShape, CircleShape, EllipseShape, PathShape, AnimatableRectShape } from '@ohos.arkui.shape';
 import curves from '@ohos.curves';
 import matrix4 from '@ohos.matrix4';
 import uiEffect from '@ohos.graphics.uiEffect';
@@ -96,6 +96,8 @@ export class ArkUIAniModule {
     native static _Extractors_FromTextParagraphPtr(ptr: KPointer): text.Paragraph;
     native static _Extractors_ToRectShapePtr(value: RectShape): KPointer;
     native static _Extractors_FromRectShapePtr(ptr: KPointer): RectShape;
+    native static _Extractors_ToAnimatableRectShapePtr(value: AnimatableRectShape): KPointer;
+    native static _Extractors_FromAnimatableRectShapePtr(ptr: KPointer): AnimatableRectShape;
     native static _Extractors_ToCircleShapePtr(value: CircleShape): KPointer;
     native static _Extractors_FromCircleShapePtr(ptr: KPointer): CircleShape;
     native static _Extractors_ToEllipseShapePtr(value: EllipseShape): KPointer;

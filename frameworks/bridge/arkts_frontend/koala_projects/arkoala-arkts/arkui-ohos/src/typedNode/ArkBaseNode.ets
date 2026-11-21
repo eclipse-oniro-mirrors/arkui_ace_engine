@@ -38,7 +38,7 @@ import { LengthMetrics } from "../Graphics"
 import {  PixelMap, UniformDataType } from "#external"
 import { ResizableOptions } from "../component/image"
 import { Filter, VisualEffect, BrightnessBlender } from "#external"
-import { CircleShape, EllipseShape, PathShape, RectShape } from "@ohos.arkui.shape"
+import { CircleShape, EllipseShape, PathShape, RectShape, AnimatableRectShape } from "@ohos.arkui.shape"
 import { FocusBoxStyle, FocusPriority } from "../component/focus"
 import { GestureInfo, BaseGestureEvent, GestureJudgeResult, GestureType, GestureMask } from "../component/gesture"
 import { ComponentContent } from 'arkui/ComponentContent'
@@ -586,7 +586,11 @@ export class ArkBaseNode extends ComponentBase implements CommonAttribute {
         return this
     }
     public clipShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this {
-        this.getPeer().setClipShapeAttribute(value);
+        this.getPeer().setClipShape0Attribute(value);
+        return this
+    }
+    public clipShape(value: AnimatableRectShape | undefined): this {
+        this.getPeer().setClipShape1Attribute(value);
         return this
     }
     public mask(value: ProgressMask | undefined): this {

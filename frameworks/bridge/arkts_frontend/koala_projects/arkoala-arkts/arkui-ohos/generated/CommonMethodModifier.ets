@@ -33,7 +33,7 @@ import { FocusBoxStyle, FocusPriority } from './component/focus'
 import { default as matrix4 } from '@ohos.matrix4'
 import { CustomBuilder, CustomBuilderT } from './component/builder'
 import { default as uniformTypeDescriptor } from '@ohos.data.uniformTypeDescriptor'
-import { CircleShape, EllipseShape, PathShape, RectShape } from '@ohos.arkui.shape'
+import { CircleShape, EllipseShape, PathShape, RectShape, AnimatableRectShape } from '@ohos.arkui.shape'
 import { GestureInfo, BaseGestureEvent, GestureJudgeResult, GestureRecognizer, TouchRecognizer, GestureMask } from './component/gesture'
 import { default as uiMaterial } from '@ohos.arkui.uiMaterial'
 import { default as dragController } from '@ohos.arkui.dragController'
@@ -183,6 +183,7 @@ export class CommonMethodModifier implements CommonMethod {
     public _CommonMethod_shadowClipMode_0_0value?: ShadowClipMode | undefined
     public _clip_0_0value?: boolean | undefined
     public _clipShape_0_0value?: CircleShape | EllipseShape | PathShape | RectShape | undefined
+    public _clipShape_1_0value?: AnimatableRectShape | undefined
     public _mask_0_0value?: ProgressMask | undefined
     public _maskShape_0_0value?: CircleShape | EllipseShape | PathShape | RectShape | undefined
     public _key_0_0value?: string | undefined
@@ -2498,7 +2499,7 @@ export class CommonMethodModifier implements CommonMethod {
         if (flagArray[123] != 0) {
             switch (flagArray[123]) {
                 case 1: {
-                    peer.setClipShapeAttribute((this._clipShape_0_0value as CircleShape | EllipseShape | PathShape | RectShape | undefined));
+                    peer.setClipShape0Attribute((this._clipShape_0_0value as CircleShape | EllipseShape | PathShape | RectShape | undefined));
                     flagArray[123] = 2;
                     break;
                 }
@@ -2508,7 +2509,7 @@ export class CommonMethodModifier implements CommonMethod {
                 }
                 default: {
                     flagArray[123] = 0;
-                    peer.setClipShapeAttribute(undefined);
+                    peer.setClipShape0Attribute(undefined);
                 }
             }
         }
@@ -4343,6 +4344,23 @@ export class CommonMethodModifier implements CommonMethod {
                 default: {
                     flagArray[231] = 0;
                     peer.setAdvancedBlendMode1Attribute((undefined as BlenderBase | undefined), (undefined as BlendApplyType | undefined));
+                }
+            }
+        }
+        if (flagArray[232] != 0) {
+            switch (flagArray[232]) {
+                case 1: {
+                    peer.setClipShape1Attribute((this._clipShape_1_0value as AnimatableRectShape | undefined));
+                    flagArray[232] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[232] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[232] = 0;
+                    peer.setClipShape1Attribute(undefined);
                 }
             }
         }
@@ -7182,6 +7200,18 @@ export class CommonMethodModifier implements CommonMethod {
                 }
             }
         }
+        if (flagArray[232] != 0) {
+            switch (flagArray[232]) {
+                case 1:
+                case 3: {
+                    this.clipShape((modifier._clipShape_1_0value as AnimatableRectShape | undefined));
+                    break;
+                }
+                default: {
+                    this.clipShape(undefined);
+                }
+            }
+        }
     }
     width(value: Length | LayoutPolicy | undefined): this {
         if (((this._flagArray[0]) == (0)) || (true)) {
@@ -8450,6 +8480,16 @@ export class CommonMethodModifier implements CommonMethod {
             this._state.fireChange()
         } else {
             this._flagArray[123] = 3
+        }
+        return this
+    }
+    clipShape(value: AnimatableRectShape | undefined): this {
+        if (((this._flagArray[232]) == (0)) || (true)) {
+            this._flagArray[232] = 1
+            this._clipShape_1_0value = value
+            this._state.fireChange()
+        } else {
+            this._flagArray[232] = 3
         }
         return this
     }

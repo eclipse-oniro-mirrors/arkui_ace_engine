@@ -42,7 +42,7 @@ enum class ShapeType {
     PATH,
 };
 
-enum class BasicShapeType { NONE, INSET, CIRCLE, ELLIPSE, POLYGON, PATH, RECT };
+enum class BasicShapeType { NONE, INSET, CIRCLE, ELLIPSE, POLYGON, PATH, RECT, ANIMATABLE_RECT };
 
 class BasicShape : public AceType {
     DECLARE_ACE_TYPE(BasicShape, AceType);

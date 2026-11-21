@@ -184,6 +184,7 @@ static const std::unordered_set<std::string> supportedTargetsInCustomEnv = {
     "__CircleShape__",
     "__EllipseShape__",
     "__PathShape__",
+    "__AnimatableRectShape__",
     "ContentSlot",
     "ArkUINativeNodeContent",
     "GestureRecognizer",

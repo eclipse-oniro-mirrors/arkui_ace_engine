@@ -18,7 +18,7 @@
  */
 import { memo_stable } from '@koalaui/runtime/annotations';
 import { Resource } from 'global.resource';
-import { CircleShape, EllipseShape, PathShape, RectShape } from '@ohos.arkui.shape';
+import { CircleShape, EllipseShape, PathShape, RectShape, AnimatableRectShape } from '@ohos.arkui.shape';
 import { LengthMetrics } from 'arkui.Graphics';
 import { FocusBoxStyle, FocusPriority } from 'arkui.component.focus';
 import { ComponentContent } from 'arkui.ComponentContent';
@@ -363,6 +363,7 @@ export interface CommonMethod {
     shadow(value: ShadowOptions | ShadowStyle | undefined): this;
     clip(value: boolean | undefined): this;
     clipShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this;
+    clipShape(value: AnimatableRectShape | undefined): this;
     mask(value: ProgressMask | undefined): this;
     maskShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this;
     key(value: string | undefined): this;
@@ -633,7 +634,7 @@ export declare class ArkCommonMethodPeer extends PeerNode {
     public clip1Attribute(value: boolean | undefined): void;
     public clip2Attribute(value: boolean | undefined): void;
     public clipShape0Attribute(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): void;
-    public clipShape1Attribute(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): void;
+    public clipShape1Attribute(value: AnimatableRectShape | undefined): void;
     public mask0Attribute(value: ProgressMask | undefined): void;
     public mask1Attribute(value: ProgressMask | undefined): void;
     public mask2Attribute(value: ProgressMask | undefined): void;
@@ -931,6 +932,7 @@ export declare class ArkCommonMethodPeer extends PeerNode {
     public shadow(value: ShadowOptions | ShadowStyle | undefined): this;
     public clip(value: boolean | undefined): this;
     public clipShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this;
+    public clipShape(value: AnimatableRectShape | undefined): this;
     public mask(value: ProgressMask | undefined): this;
     public maskShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this;
     public key(value: string | undefined): this;
@@ -1328,6 +1330,7 @@ export declare class ArkCommonMethodStyle implements CommonMethod {
     public shadow(value: ShadowOptions | ShadowStyle | undefined): this;
     public clip(value: boolean | undefined): this;
     public clipShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this;
+    public clipShape(value: AnimatableRectShape | undefined): this;
     public mask(value: ProgressMask | undefined): this;
     public maskShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this;
     public key(value: string | undefined): this;

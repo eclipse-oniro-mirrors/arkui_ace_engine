@@ -785,6 +785,7 @@ namespace Converter {
     template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_EllipseShape& src);
     template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_PathShape& src);
     template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_RectShape& src);
+    template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_AnimatableRectShape& src);
     template<> ACE_FORCE_EXPORT RefPtr<ChainedTransitionEffect> Convert(const Ark_TransitionEffect& src);
     template<> ACE_FORCE_EXPORT RefPtr<Curve> Convert(const Ark_String& src);
     template<> ACE_FORCE_EXPORT RefPtr<Curve> Convert(const Ark_curves_ICurve& src);

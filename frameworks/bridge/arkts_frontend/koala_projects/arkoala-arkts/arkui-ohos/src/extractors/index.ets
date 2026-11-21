@@ -62,6 +62,7 @@ import {
   CircleShape,
   EllipseShape,
   PathShape,
+  AnimatableRectShape,
 } from "@ohos.arkui.shape";
 import { FrameNode } from "arkui.FrameNode";
 import { RenderNode } from "arkui.RenderNode";
@@ -459,6 +460,14 @@ export namespace extractors {
   }
   export function fromRectShapePtr(ptr: KPointer): RectShape {
     return ArkUIAniModule._Extractors_FromRectShapePtr(ptr);
+  }
+
+  export function toAnimatableRectShapePtr(value: AnimatableRectShape): KPointer {
+    let result = ArkUIAniModule._Extractors_ToAnimatableRectShapePtr(value);
+    return result;
+  }
+  export function fromAnimatableRectShapePtr(ptr: KPointer): AnimatableRectShape {
+    return ArkUIAniModule._Extractors_FromAnimatableRectShapePtr(ptr);
   }
 
   export function toCircleShapePtr(value: CircleShape): KPointer {
