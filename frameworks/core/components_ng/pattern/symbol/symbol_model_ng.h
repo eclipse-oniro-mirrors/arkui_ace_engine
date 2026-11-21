@@ -19,6 +19,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/symbol/symbol_effect_options.h"
 #include "core/components_ng/pattern/symbol/symbol_model.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 class ACE_EXPORT SymbolModelNG : public SymbolModel {
@@ -73,6 +74,7 @@ public:
         const char* fontFamilyName);
     static void SetMinFontScale(FrameNode* frameNode, const float value);
     static void SetMaxFontScale(FrameNode* frameNode, const float value);
+    static void SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode);
     static void UpdateSymbolEffect(FrameNode* frameNode, const std::uint32_t symbolEffectType, const bool isActive,
         const std::int16_t isTxtActiveSource);
     static void SetSymbolShadow(FrameNode* frameNode, const SymbolShadow& symbolShadow);

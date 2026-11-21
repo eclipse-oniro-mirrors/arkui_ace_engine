@@ -2515,6 +2515,7 @@
       "OHOS::Ace::NG::SymbolEffectOptions::SetTriggerNum(int)";
       "OHOS::Ace::NG::SymbolEffectOptions::SymbolEffectOptions()";
       "OHOS::Ace::NG::SymbolEffectOptions::UpdateFlags(OHOS::Ace::NG::SymbolEffectOptions const&)";
+      "OHOS::Ace::NG::SymbolModelNG::SetVibrancyMode(OHOS::Ace::NG::FrameNode*, OHOS::Ace::VibrancyMode)";
       "OHOS::Ace::NG::SymbolSourceInfo::~SymbolSourceInfo()";
       "OHOS::Ace::NG::SymbolSourceInfo::GetUnicode() const";
       "OHOS::Ace::NG::SymbolSourceInfo::operator==(OHOS::Ace::NG::SymbolSourceInfo const&) const";
@@ -2816,7 +2817,6 @@
       "OHOS::Ace::NG::TextPattern::UpdateSelectorOnHandleMove(OHOS::Ace::NG::OffsetT<float> const&, float, bool)";
       "OHOS::Ace::NG::TextPattern::UpdateSelectOverlayOrCreate(OHOS::Ace::NG::SelectOverlayInfo&, bool)";
       "OHOS::Ace::NG::TextPattern::UpdateSpanItemDragStatus(std::__h::list<OHOS::Ace::ResultObject, std::__h::allocator<OHOS::Ace::ResultObject>> const&, bool)";
-      "OHOS::Ace::NG::TextPattern::UpdateVibrancyModeIfNeeded()";
       "OHOS::Ace::NG::TextPattern::OnInjectionEvent(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::TextPattern::GetFallbackLineSpacingStyleOptimizeFlag()";
       "OHOS::Ace::NG::TextPattern::GetIsFontColorResource()";

@@ -6728,6 +6728,8 @@ struct ArkUITextAreaModifier {
     void (*resetTextAreaGradient)(ArkUINodeHandle node);
     void (*setTextAreaColorShaderColor)(ArkUINodeHandle node, ArkUI_Uint32 color, void* colorShaderColorRawPtr);
     void (*resetTextAreaColorShaderColor)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUITextInputModifier {

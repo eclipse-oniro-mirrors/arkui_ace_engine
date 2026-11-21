@@ -585,6 +585,8 @@ void TextAreaBridge::RegisterTextAreaAttributes(Local<panda::ObjectRef> object, 
         "setOnClick",
         "setHeightJs",
         "setBackBorder",
+        "setVibrancyMode", 
+        "resetVibrancyMode"
     };
 
     Local<JSValueRef> functionValues[] = {
@@ -782,6 +784,8 @@ void TextAreaBridge::RegisterTextAreaAttributes(Local<panda::ObjectRef> object, 
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextAreaBridge::SetOnClick),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextAreaBridge::SetHeightJs),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextAreaBridge::SetBackBorder),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextAreaBridge::SetVibrancyMode),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextAreaBridge::ResetVibrancyMode),
     };
 
     auto textArea = panda::ObjectRef::NewWithNamedProperties(
@@ -4931,6 +4935,37 @@ ArkUINativeModuleValue TextAreaBridge::SetBackBorder(ArkUIRuntimeCallInfo* runti
     ArkUINodeHandle nativeNode = nullptr;
     CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
     GetArkUINodeModifiers()->getTextAreaModifier()->setTextAreaBackBorder(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TextAreaBridge::SetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    Local<JSValueRef> vibrancyModeArg = runtimeCallInfo->GetCallArgRef(NUM_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    int32_t vibrancyMode = static_cast<int32_t>(VibrancyMode::DISABLED);
+    if (vibrancyModeArg->IsNumber()) {
+        int32_t value = vibrancyModeArg->Int32Value(vm);
+        if (value >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+            value <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+            vibrancyMode = value;
+        }
+    }
+    GetArkUINodeModifiers()->getTextAreaModifier()->setVibrancyMode(nativeNode, vibrancyMode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TextAreaBridge::ResetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    GetArkUINodeModifiers()->getTextAreaModifier()->resetVibrancyMode(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 } // namespace OHOS::Ace::NG

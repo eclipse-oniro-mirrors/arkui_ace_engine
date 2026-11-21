@@ -349,13 +349,15 @@ void JSText::SetVibrancyMode(const JSCallbackInfo& info)
     if (info.Length() < 1) {
         return;
     }
+    auto modeValue = static_cast<int32_t>(VibrancyMode::DISABLED);
     if (info[0]->IsNumber()) {
-        auto modeValue = info[0]->ToNumber<int32_t>();
-        if (modeValue >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
-            modeValue <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
-            TextModel::GetInstance()->SetVibrancyMode(static_cast<VibrancyMode>(modeValue));
+        auto value = info[0]->ToNumber<int32_t>();
+        if (value >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+            value <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+            modeValue = value;
         }
     }
+    TextModel::GetInstance()->SetVibrancyMode(static_cast<VibrancyMode>(modeValue));
 }
 
 void JSText::SetTextShadow(const JSCallbackInfo& info)

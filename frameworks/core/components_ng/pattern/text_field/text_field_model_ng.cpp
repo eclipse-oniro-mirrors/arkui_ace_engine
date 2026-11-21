@@ -3006,6 +3006,12 @@ EllipsisMode TextFieldModelNG::GetEllipsisMode(FrameNode* frameNode)
     return value;
 }
 
+void TextFieldModelNG::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
+}
+
 void TextFieldModelNG::SetStopBackPress(bool isStopBackPress)
 {
     ACE_UPDATE_LAYOUT_PROPERTY(TextFieldLayoutProperty, StopBackPress, isStopBackPress);
