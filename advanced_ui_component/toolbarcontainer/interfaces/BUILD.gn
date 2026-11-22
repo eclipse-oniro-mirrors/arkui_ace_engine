@@ -50,6 +50,7 @@ ohos_shared_library("toolbarcontainer") {
 
   external_deps = [
     "hilog:libhilog",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
   ]
