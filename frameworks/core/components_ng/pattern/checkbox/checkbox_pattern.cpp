@@ -13,20 +13,20 @@
  * limitations under the License.
  */
 
-#include "base/utils/multi_thread.h"
-#include "core/components_ng/event/state_style_manager.h"
 #include "core/components_ng/pattern/checkbox/checkbox_pattern.h"
+#include "core/components_ng/pattern/stage/stage_manager.h"
+#include "core/components_ng/event/state_style_manager.h"
 
 #include "base/log/dump_log.h"
+#include "base/utils/multi_thread.h"
 #include "core/components/checkable/checkable_theme.h"
 #include "core/components_ng/pattern/checkbox/toggle_checkbox_pattern.h"
-#include "core/components_ng/pattern/overlay/group_manager.h"
 #include "core/components_ng/pattern/checkboxgroup/checkboxgroup_paint_property.h"
 #include "core/components_ng/pattern/checkboxgroup/checkboxgroup_pattern.h"
+#include "core/components_ng/pattern/overlay/group_manager.h"
 #include "core/components_ng/pattern/stage/page_event_hub.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
-#include "core/components_ng/pattern/stage/stage_manager.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -162,6 +162,7 @@ void CheckBoxPattern::UpdateIndicator()
                 SetBuilderNodeHidden();
             }
         } else {
+            paintProperty->UpdateCheckBoxSelect(false);
             SetBuilderNodeHidden();
         }
     } else if (builderNode_) {
@@ -1079,6 +1080,9 @@ void CheckBoxPattern::FireBuilder()
 
 RefPtr<FrameNode> CheckBoxPattern::BuildContentModifierNode()
 {
+    if (!makeFunc_.has_value() && !toggleMakeFunc_.has_value()) {
+        return nullptr;
+    }
     auto host = GetHost();
     CHECK_NULL_RETURN(host, nullptr);
     auto eventHub = host->GetEventHub<CheckBoxEventHub>();
@@ -1278,7 +1282,7 @@ int32_t CheckBoxPattern::ParseCommand(const std::string& command, bool& selectSt
     if (cmdType != "selectCheckBox") {
         return RET_FAILED;
     }
-
+ 
     if (!json->Contains("selectStatus") || !json->GetValue("selectStatus")->IsBool()) {
         return RET_FAILED;
     }

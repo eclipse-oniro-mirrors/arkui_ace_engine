@@ -139,14 +139,14 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg001, TestSize.Level1)
     eventHub->MarkModifyDone();
     /**
      * @tc.steps: step3. Get EventHub's properties.
-     * @tc.expected: These properties are null when GetEventHub functions have not been invoked.
+     * @tc.expected: These properties are null when GetOrCreateEventHub functions have not been invoked.
      */
     EXPECT_EQ(eventHub->GetGestureEventHub(), nullptr);
     EXPECT_EQ(eventHub->GetInputEventHub(), nullptr);
     EXPECT_EQ(eventHub->GetOnDragStart(), nullptr);
 
     /**
-     * @tc.steps: step4. Invoke GetEventHub functions.
+     * @tc.steps: step4. Invoke GetOrCreateEventHub functions.
      * @tc.expected: These eventHub properties are not null.
      */
     eventHub->GetOrCreateGestureEventHub();

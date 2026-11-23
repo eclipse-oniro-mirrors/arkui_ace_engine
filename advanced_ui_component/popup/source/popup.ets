@@ -404,10 +404,14 @@ export struct PopupComponent {
 
   private getMessagePadding(): LocalizedPadding {
     let padding: LocalizedPadding
+    if (this.title.text !== '' && this.title.text !== void (0)) {
+      padding = { start: LengthMetrics.vp(this.theme.button.margin.start.value / 2) }
+    } else {
       padding = {
         start: LengthMetrics.vp(this.theme.button.margin.start.value / 2),
         end: LengthMetrics.vp(this.theme.closeButton.margin.end.value)
       }
+    }
     return padding
   }
 
@@ -589,6 +593,7 @@ export struct PopupComponent {
     } else {
       this.applySizeOptions = this.getApplyMaxSize();
       let maxHeightInDisplay = this.applySizeOptions?.maxHeight as number;
+      maxHeightInDisplay = maxHeightInDisplay * this.displayDpiScale;
       if (this.applyHeight && !forceChange) {
         scrollMaxHeight = Math.min(this.applyHeight, maxHeightInDisplay)
       } else {
@@ -601,7 +606,7 @@ export struct PopupComponent {
     totalSpacing += this.theme.title.margin.bottom!.value;
     scrollMaxHeight -= totalSpacing * this.displayDpiScale;
     if (Math.floor(this.textHeight) > Math.floor(scrollMaxHeight + 1)) {
-      this.scrollMaxHeight = scrollMaxHeight;
+      this.scrollMaxHeight = scrollMaxHeight / this.displayDpiScale;
     } else {
       this.scrollMaxHeight = undefined;
     }
@@ -705,7 +710,9 @@ export struct PopupComponent {
       return applyMaxSize = { maxWidth: 400, maxHeight: 480 }
     }
     let densityPixels = defaultDisplaySync.densityPixels;
-    this.displayDpiScale = (this.getUIContext()?.vp2px(1) ?? densityPixels) / densityPixels;
+    if (densityPixels > 0) {
+      this.displayDpiScale = (this.getUIContext()?.vp2px(1) ?? densityPixels) / densityPixels;
+    }
     if (this.maxWidth !== undefined) {
       if (typeof this.maxWidth === 'number' && this.maxWidth >= 0) {
         maxWidthSize = this.maxWidth;

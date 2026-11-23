@@ -34,7 +34,6 @@
 #include "core/components_ng/pattern/menu/menu_item/menu_item_pattern.h"
 
 namespace OHOS::Ace::NG {
-
 using namespace testing;
 using namespace testing::ext;
 

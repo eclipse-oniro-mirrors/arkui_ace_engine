@@ -15,7 +15,6 @@
 
 #include "gtest/gtest.h"
 #include "ui/base/geometry/ng/size_t.h"
-
 #define private public
 #define protected public
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
@@ -1074,10 +1073,12 @@ HWTEST_F(DialogLayoutTestNg, DialogViewTest001, TestSize.Level1)
  */
 HWTEST_F(DialogLayoutTestNg, CustomDialogControllerModelTest001, TestSize.Level1)
 {
-    DialogProperties props { .type = DialogType::ACTION_SHEET,
+    DialogProperties props {
+        .type = DialogType::ACTION_SHEET,
         .title = "dialog test",
         .content = "dialog content test",
-        .dialogLevelMode = LevelMode::EMBEDDED };
+        .dialogLevelMode = LevelMode::EMBEDDED
+    };
     CustomDialogControllerModelNG controllerModel;
     controllerModel.SetOpenDialogWithNode(props, nullptr);
 }
@@ -1111,7 +1112,6 @@ HWTEST_F(DialogLayoutTestNg, CustomDialogControllerModelTest002, TestSize.Level1
     CustomDialogControllerModelNG controllerModel;
     controllerModel.SetCloseDialogForNDK(dialogNode.rawPtr_);
 }
-
 /**
  * @tc.name: DialogLayoutAlgorithmGetEmbeddedDialogOffsetY
  * @tc.desc: Test DialogLayoutAlgorithm::GetEmbeddedDialogOffsetY function

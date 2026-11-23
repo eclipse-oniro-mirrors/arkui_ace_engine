@@ -26,6 +26,7 @@
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
 #include "base/geometry/ng/offset_t.h"
+#include "core/components_ng/base/view_abstract_model.h"
 
 namespace OHOS::Ace {
 class Color;
@@ -33,7 +34,6 @@ class CalcDimension;
 class ResourceObject;
 class Offset;
 class PopupParam;
-class SpanString;
 } // namespace OHOS::Ace
 
 namespace OHOS::Ace::NG {
@@ -68,6 +68,8 @@ struct ArkUIBubbleInnerModifier {
     void (*registerDoubleBindCallback)(const RefPtr<BubblePattern>& pattern,
         const std::function<void(const std::string&)>& callback);
     void (*setIsTipsAppearing)(const RefPtr<BubblePattern>& pattern, bool isTipsAppearing);
+    void (*updatePopupTheme)(const RefPtr<BubblePattern>& pattern, bool colorMode);
+    void (*updateBubbleText)(const RefPtr<BubblePattern>& pattern);
     void (*addPipelineCallBack)(const RefPtr<BubblePattern>& pattern);
     void (*setInteractiveDismiss)(const RefPtr<BubblePattern>& pattern, bool interactiveDismiss);
     void (*updateOnWillDismiss)(const RefPtr<BubblePattern>& pattern, std::function<void(int32_t)> onWillDismiss);
@@ -107,11 +109,14 @@ struct ArkUIBubbleInnerModifier {
     PopupInfo (*getPopupInfoWithTargetId)(const RefPtr<UINode>& customNode, const int32_t targetId);
     RefPtr<OverlayManager> (*getPopupOverlayManager)(const RefPtr<UINode>& customNode, const int32_t targetId);
     void (*resetBubbleProperty)(int32_t popupId);
+
     void (*setCustomNode)(const RefPtr<BubblePattern>& pattern, const WeakPtr<UINode>& customNode);
     void (*setMouseOffset)(const RefPtr<BubblePattern>& pattern, const Offset& offset);
-    void (*updateColor)(const RefPtr<BubblePattern>& pattern, int32_t type, const Color& color);
+    void (*updateColor)(const RefPtr<BubblePattern>& pattern, const PopupType& type, const Color& color);
+
     void (*parseOptionsDimension)(const RefPtr<BubblePattern>& pattern,
-        const RefPtr<ResourceObject>& dimensionResObj, int32_t type);
+        const RefPtr<ResourceObject>& dimensionResObj, const PopupOptionsType& type);
+
     int32_t (*finishOpenPopup)(const RefPtr<UINode>& customNode, const int32_t targetId);
     void (*addBubbleGradientResObj)(const RefPtr<BubblePattern>& pattern, const std::string& key,
         const RefPtr<ResourceObject>& resObj, uint32_t index, bool isOutlineGradient);

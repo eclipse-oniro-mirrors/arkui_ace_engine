@@ -103,6 +103,18 @@ void SetIsTipsAppearing(const RefPtr<BubblePattern>& pattern, bool isTipsAppeari
     pattern->SetIsTipsAppearing(isTipsAppearing);
 }
 
+void UpdatePopupTheme(const RefPtr<BubblePattern>& pattern, bool colorMod)
+{
+    CHECK_NULL_VOID(pattern);
+    pattern->UpdatePopupTheme(colorMod);
+}
+
+void UpdateBubbleText(const RefPtr<BubblePattern>& pattern)
+{
+    CHECK_NULL_VOID(pattern);
+    pattern->UpdateBubbleText();
+}
+
 void AddPipelineCallBack(const RefPtr<BubblePattern>& pattern)
 {
     CHECK_NULL_VOID(pattern);
@@ -216,29 +228,14 @@ std::function<void()> CreateHidePopupOnFinish(const RefPtr<BubblePattern>& popup
     if (popupInfo != registeredPopups.end() && popupInfo->second.popupNode == popupNode) {
         reportTrigger = popupInfo->second.target;
     }
-    // Fire onWillDisappear callback
-    auto popupParam = popupPattern->GetPopupParam();
-    if (popupParam) {
-        popupParam->FireOnWillDisappear();
-    }
-
     auto overlayRef = AceType::Claim(overlayManager);
-    return [params, reportTrigger, popupNodeWk = WeakPtr<FrameNode>(popupNode),
+    return [popupPattern, reportTrigger, params, popupNodeWk = WeakPtr<FrameNode>(popupNode),
         rootNodeWk = WeakPtr<UINode>(rootNode), overlayManagerWk = WeakPtr<OverlayManager>(overlayRef)]() {
         auto rootNode = rootNodeWk.Upgrade();
         auto popupNode = popupNodeWk.Upgrade();
         auto overlayManager = overlayManagerWk.Upgrade();
         CHECK_NULL_VOID(rootNode && popupNode && overlayManager);
         ACE_UINODE_TRACE(popupNode);
-
-        // Fire onDidDisappear callback
-        auto popupPattern = popupNode->GetPattern<BubblePattern>();
-        if (popupPattern) {
-            auto popupParam = popupPattern->GetPopupParam();
-            if (popupParam) {
-                popupParam->FireOnDidDisappear();
-            }
-        }
 
         auto popupMap = overlayManager->GetPopupMap();
         auto popupInfoInMap = popupMap.find(params.targetId);
@@ -305,10 +302,9 @@ void StartExitAnimation(const RefPtr<BubblePattern>& popupPattern, const RefPtr<
     }
 }
 
-void UpdateColor(const RefPtr<BubblePattern>& pattern, int32_t typeAsInt, const Color& color)
+void UpdateColor(const RefPtr<BubblePattern>& pattern, const PopupType& type, const Color& color)
 {
     CHECK_NULL_VOID(pattern);
-    auto type = static_cast<PopupType>(typeAsInt);
     switch (type) {
         case POPUPTYPE_TEXTCOLOR:
             pattern->UpdateBubbleText(color);
@@ -325,11 +321,10 @@ void UpdateColor(const RefPtr<BubblePattern>& pattern, int32_t typeAsInt, const 
 }
 
 void ParseOptionsDimension(const RefPtr<BubblePattern>& pattern,
-    const RefPtr<ResourceObject>& dimensionResObj, int32_t typeAsInt)
+    const RefPtr<ResourceObject>& dimensionResObj, const PopupOptionsType& type)
 {
     CHECK_NULL_VOID(pattern);
     CHECK_NULL_VOID(dimensionResObj);
-    auto type = static_cast<PopupOptionsType>(typeAsInt);
     CalcDimension dimension;
     auto host = pattern->GetHost();
     CHECK_NULL_VOID(host);
@@ -617,6 +612,8 @@ const ArkUIBubbleInnerModifier* GetBubbleInnerModifier()
         .setPopupParam = SetPopupParam,
         .registerDoubleBindCallback = RegisterDoubleBindCallback,
         .setIsTipsAppearing = SetIsTipsAppearing,
+        .updatePopupTheme = UpdatePopupTheme,
+        .updateBubbleText = UpdateBubbleText,
         .addPipelineCallBack = AddPipelineCallBack,
         .setInteractiveDismiss = SetInteractiveDismiss,
         .updateOnWillDismiss = UpdateOnWillDismiss,

@@ -78,11 +78,6 @@ constexpr Dimension SLIDER_INSET_BLOCK_SIZE = Dimension(15.0);
 constexpr Dimension SLIDER_OUTSET_BLOCK_HOTSIZE = Dimension(50.0);
 constexpr Dimension SLIDER_INSET_BLOCK_HOTSIZE = Dimension(60.0);
 constexpr Dimension SLIDER_NONE_BLOCK_HOTSIZE = Dimension(45.0);
-constexpr float SLIDER_CONTENT_MODIFIER_TRACK_THICKNESS = 10.0f;
-constexpr float SLIDER_CONTENT_MODIFIER_TRACK_BORDER_RADIUS = 10.0f;
-constexpr float SLIDER_CONTENT_MODIFIER_SELECTED_BORDER_RADIUS = 10.0f;
-constexpr float SLIDER_CONTENT_MODIFIER_STEP_SIZE = 10.0f;
-constexpr float SLIDER_CONTENT_MODIFIER_STEP_RATIO = 10000.0f;
 constexpr float CONTAINER_WIDTH = 300.0f;
 constexpr float CONTAINER_HEIGHT = 300.0f;
 const SizeF CONTAINER_SIZE(CONTAINER_WIDTH, CONTAINER_HEIGHT);
@@ -114,7 +109,6 @@ public:
     static void TearDownTestSuite();
 
 private:
-    void SetSliderContentModifier(SliderContentModifier& sliderContentModifier);
     void MockCanvasFunction(Testing::MockCanvas& canvas);
     void MockTipsCanvasFunction(Testing::MockCanvas& canvas);
     void MockParagraphFunction(RefPtr<MockParagraph>& paragraph, Testing::MockCanvas& canvas);
@@ -133,23 +127,6 @@ void SliderTestNg::TearDownTestSuite()
 void SliderTestNg::TearDown()
 {
     MockParagraph::TearDown();
-}
-
-void SliderTestNg::SetSliderContentModifier(SliderContentModifier& sliderContentModifier)
-{
-    sliderContentModifier.InitializeShapeProperty();
-    sliderContentModifier.SetTrackThickness(SLIDER_CONTENT_MODIFIER_TRACK_THICKNESS);
-    sliderContentModifier.SetTrackBorderRadius(SLIDER_CONTENT_MODIFIER_TRACK_BORDER_RADIUS);
-    sliderContentModifier.SetSelectedBorderRadius(SLIDER_CONTENT_MODIFIER_SELECTED_BORDER_RADIUS);
-    sliderContentModifier.SetTrackBackgroundColor(SliderModelNG::CreateSolidGradient(TEST_COLOR));
-    sliderContentModifier.SetShowSteps(true);
-    sliderContentModifier.SetStepSize(SLIDER_CONTENT_MODIFIER_STEP_SIZE);
-    sliderContentModifier.SetStepColor(TEST_COLOR);
-    sliderContentModifier.SetStepRatio(SLIDER_CONTENT_MODIFIER_STEP_RATIO);
-    sliderContentModifier.SetBackgroundSize(POINTF_START, POINTF_END);
-    sliderContentModifier.SetSelectColor(SliderModelNG::CreateSolidGradient(TEST_COLOR));
-    SizeF blockSize;
-    sliderContentModifier.SetBlockSize(blockSize);
 }
 
 void SliderTestNg::MockCanvasFunction(Testing::MockCanvas& canvas)
@@ -1024,7 +1001,7 @@ HWTEST_F(SliderTestNg, SliderLayoutAlgorithm002, TestSize.Level1)
     sliderLayoutAlgorithm->Layout(&layoutWrapper);
     EXPECT_EQ(bubbleGeometryNode->frame_.rect_.GetOffset(), OffsetF(0, 0));
     /**
-     * @tc.cases: case2. when sliderPaintProperty's direction is VERTICAL.
+     * @tc.cases: case2. when sliderPaintProperty's direction is HORIZONTAL.
      */
     sliderLayoutProperty->UpdateDirection(Axis::VERTICAL);
     sliderLayoutAlgorithm->Measure(&layoutWrapper);

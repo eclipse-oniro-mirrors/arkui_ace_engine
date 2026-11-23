@@ -17,15 +17,16 @@
 #include <string>
 
 #include "ani_utils.h"
+#include "core/common/container.h"
 #include "overlay_params.h"
 
 #include "base/log/log_wrapper.h"
 #include "bridge/arkts_frontend/ani_local_scope.h"
-#include "core/common/container.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/overlay/dialog_manager_static.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
-#include "frameworks/core/interfaces/native/ani/frame_node_peer_impl.h"
+#include "core/interfaces/native/implementation/frame_node_peer_impl.h"
+#include "core/interfaces/native/implementation/level_order_peer.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "ui/base/referenced.h"
 
@@ -191,7 +192,7 @@ static ani_status CreateAniBoolean(ani_env* env, bool value, ani_object& result)
     ani_status state;
     ani_class booleanClass;
     if ((state = env->FindClass("std.core.Boolean", &booleanClass)) != ANI_OK) {
-        TAG_LOGE(AceLogTag::ACE_OVERLAY, "FindClass std.core.Boolean failed, %{public}d", state);
+        TAG_LOGE(AceLogTag::ACE_OVERLAY, "FindClass std/core/Boolean failed, %{public}d", state);
         return state;
     }
     ani_method booleanClassCtor;

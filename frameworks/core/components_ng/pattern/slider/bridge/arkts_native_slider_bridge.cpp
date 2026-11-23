@@ -1292,12 +1292,11 @@ ArkUINativeModuleValue SliderBridge::SetOnChange(ArkUIRuntimeCallInfo* runtimeCa
         return panda::JSValueRef::Undefined(vm);
     }
     panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
-    std::function<void(float, int32_t)> callback = [vm, node = AceType::WeakClaim(frameNode),
-                                                       func = panda::CopyableGlobal(vm, func),
-                                                       isJsView](float number, int32_t mode) {
+    std::function<void(float, int32_t)> callback = [vm, frameNode, func = panda::CopyableGlobal(vm, func), isJsView](
+                                                       float number, int32_t mode) {
         panda::LocalScope pandaScope(vm);
         panda::TryCatch trycatch(vm);
-        PipelineContext::SetCallBackNode(node);
+        PipelineContext::SetCallBackNode(AceType::WeakClaim(frameNode));
 
         panda::Local<panda::NumberRef> numberParam = panda::NumberRef::New(vm, number);
         panda::Local<panda::NumberRef> modeParam = panda::NumberRef::New(vm, mode);
@@ -1399,9 +1398,7 @@ ArkUINativeModuleValue SliderBridge::SetPrefix(ArkUIRuntimeCallInfo* runtimeCall
     auto prefixNode = nodePtr(prefixArg->ToNativePointer(vm)->Value());
     CHECK_NULL_RETURN(prefixNode, panda::NativePointerRef::New(vm, nullptr));
 
-    std::string text = "";
-    std::string desc = "";
-    std::string level = "";
+    std::string text, desc, level;
     bool group = false;
     ParsePrefixOrSuffixOptions(runtimeCallInfo, text, desc, level, group);
     ArkUISliderCustomContentOptions options;
@@ -1462,9 +1459,7 @@ ArkUINativeModuleValue SliderBridge::JsSetPrefix(ArkUIRuntimeCallInfo* runtimeCa
         }
     }
 
-    std::string text = "";
-    std::string desc = "";
-    std::string level = "";
+    std::string text, desc, level;
     bool group = false;
 
     if (!thirdArg.IsNull() && !thirdArg->IsUndefined() && thirdArg->IsObject(vm)) {
@@ -1503,9 +1498,7 @@ ArkUINativeModuleValue SliderBridge::SetSuffix(ArkUIRuntimeCallInfo* runtimeCall
     auto suffixNode = nodePtr(suffixArg->ToNativePointer(vm)->Value());
     CHECK_NULL_RETURN(suffixNode, panda::NativePointerRef::New(vm, nullptr));
 
-    std::string text = "";
-    std::string desc = "";
-    std::string level = "";
+    std::string text, desc, level;
     bool group = false;
     ParsePrefixOrSuffixOptions(runtimeCallInfo, text, desc, level, group);
     ArkUISliderCustomContentOptions options;
@@ -1567,9 +1560,7 @@ ArkUINativeModuleValue SliderBridge::JsSetSuffix(ArkUIRuntimeCallInfo* runtimeCa
         }
     }
 
-    std::string text = "";
-    std::string desc = "";
-    std::string level = "";
+    std::string text, desc, level;
     bool group = false;
 
     if (!thirdArg.IsNull() && !thirdArg->IsUndefined() && thirdArg->IsObject(vm)) {
@@ -1595,11 +1586,8 @@ ArkUINativeModuleValue SliderBridge::SetDigitalCrownSensitivity(ArkUIRuntimeCall
     EcmaVM* vm = runtimeCallInfo->GetVM();
     CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
 #ifdef SUPPORT_DIGITAL_CROWN
-    EcmaVM* vm = runtimeCallInfo->GetVM();
-    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
     Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
     if (!IsJsView(firstArg, vm)) {
-        throw new Error('The method does not support attributeModifier.');
         return panda::JSValueRef::Undefined(vm);
     }
 
@@ -1613,7 +1601,7 @@ ArkUINativeModuleValue SliderBridge::SetDigitalCrownSensitivity(ArkUIRuntimeCall
         GetArkUINodeModifiers()->getSliderModifier()->resetDigitalCrownSensitivity(nullptr);
     } else {
         GetArkUINodeModifiers()->getSliderModifier()->setDigitalCrownSensitivity(
-            nullptr, static_cast<CrownSensitivity>(sensitivity));
+            nullptr, sensitivity);
     }
 #endif
     return panda::JSValueRef::Undefined(vm);

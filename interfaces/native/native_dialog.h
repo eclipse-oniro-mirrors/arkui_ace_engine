@@ -334,7 +334,6 @@ typedef struct {
     * @return Returns <b>0</b> if the operation is successful; returns <b>401</b> if a parameter error occurs.
     */
     int32_t (*close)(ArkUI_NativeDialogHandle handle);
-
     /**
     * @brief Registers a listener for the dismiss event of the custom dialog box.
     *
@@ -778,8 +777,9 @@ int32_t OH_ArkUI_CustomDialog_OpenDialog(ArkUI_CustomDialogOptions* options, voi
  * @param errorCode the error code.
  *        {@link ARKUI_ERROR_CODE_NO_ERROR} The operation is successful.
  *        {@link ARKUI_ERROR_CODE_PARAM_INVALID} A parameter error occurs.
- *        {@link ARKUI_ERROR_CODE_DIALOG_CANNOT_BE_OPENED_BY_MODAL_UEC_WINDOW}
- *        The dialog cannot be opened due to the modal UEC window.
+ *        {@link ARKUI_ERROR_CODE_DIALOG_NODE_MOUNT_FAILURE} The dialog cannot be opened due to node mount failure.
+ *        {@link ARKUI_ERROR_CODE_DIALOG_SUBWINDOW_CREATE_FAILURE} The dialog cannot be opened due to
+ *          subwindow create failure.
  * @param dialogId Dialog id. Returns -1 when the dialog cannot be displayed.
  * @param userData Indicates the pointer to the custom data.
  * @since 26.1.0
@@ -1282,17 +1282,17 @@ int32_t OH_ArkUI_CustomDialog_SetBackgroundEffect(
 int32_t OH_ArkUI_NativeModule_CustomDialog_SetSystemMaterialInOptions(
     ArkUI_CustomDialogOptions* options, ArkUI_ImmersiveMaterialHandle material);
 
- /**
-  * @brief Sets the system material of the dialog box.
-  *
-  * @param handle Indicates the pointer to the custom dialog box controller.
-  * @param material Pointer to material object. The type is {@link ArkUI_ImmersiveMaterialHandle}.
-  * @return <ul>
-  *         <li>{@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.</li>
-  *         <li>{@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.</li>
-  *         </ul>
-  * @since 26.0.0
-  */
+/**
+ * @brief Sets the system material of the dialog box.
+ *
+ * @param handle Indicates the pointer to the custom dialog box controller.
+ * @param material Pointer to material object. The type is {@link ArkUI_ImmersiveMaterialHandle}.
+ * @return <ul>
+ *         <li>{@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.</li>
+ *         <li>{@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.</li>
+ *         </ul>
+ * @since 26.0.0
+ */
 int32_t OH_ArkUI_NativeModule_CustomDialog_SetSystemMaterial(
     ArkUI_NativeDialogHandle handle, ArkUI_ImmersiveMaterialHandle material);
 

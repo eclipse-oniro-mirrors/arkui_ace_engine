@@ -473,6 +473,11 @@ public:
     void SetShowDefaultSelectedIcon(bool show);
     void SetCheckMarkVisibleType(VisibleType type);
     void OnColorConfigurationUpdate() override;
+    void SetOnClickEventSet(bool isSet)
+    {
+        onClickEventSet_ = isSet;
+    }
+
     float GetLeftRowMinWidth()
     {
         return leftRowMinWidth_;
@@ -482,13 +487,10 @@ public:
     {
         leftRowMinWidth_ = width;
     }
+
     mutable RefPtr<UINode> detachedProxy_ = nullptr;
     void HandleCloseSubMenu();
     void DoCloseSubMenu();
-    void SetOnClickEventSet(bool isSet)
-    {
-        onClickEventSet_ = isSet;
-    }
 
     void SetDetachedFreeRootProxy(const RefPtr<UINode>& node)
     {
@@ -593,6 +595,9 @@ friend class ServiceCollaborationMenuAceHelper;
     bool UseDefaultThemeIcon(const ImageSourceInfo& imageSourceInfo);
 
     void OnPress(const UIState& state);
+    void UpdateDividerSelectedStatus(bool isSelected);
+    void UpdateDividerHoverStatus(bool isHover);
+    void UpdateDividerPressStatus(bool isPress);
     bool OnSelectProcess();
     void OptionOnModifyDone(const RefPtr<FrameNode>& host);
     void UpdateIconSrc();
@@ -605,11 +610,7 @@ friend class ServiceCollaborationMenuAceHelper;
     void ClearFocusStyle();
     void PostHoverSubMenuTask();
     void PerformHideSubMenu(std::function<void()> callback);
-    void UpdateDividerSelectedStatus(bool isSelected);
-    void UpdateDividerHoverStatus(bool isHover);
-    void UpdateDividerPressStatus(bool isPress);
     void ShowSubMenuWithAnimation(const RefPtr<FrameNode>& subMenu);
-
     RefPtr<FrameNode> CreateCheckMarkNode(const RefPtr<FrameNode>& parent, uint32_t index);
     // make render after measure and layout
     inline bool OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, const DirtySwapConfig& config) override
@@ -658,8 +659,9 @@ friend class ServiceCollaborationMenuAceHelper;
     RefPtr<FrameNode> startIcon_ = nullptr;
     RefPtr<FrameNode> endIcon_ = nullptr;
     RefPtr<FrameNode> checkMarkNode_ = nullptr;
+    RefPtr<FrameNode> endRowNode_ = nullptr;
     RefPtr<FrameNode> selectIcon_ = nullptr;
-    RefPtr<FrameNode> expandIcon_ = nullptr;
+
     RefPtr<FrameNode> embeddedMenu_ = nullptr;
     RefPtr<FrameNode> clickableArea_ = nullptr;
     RefPtr<FrameNode> bottomDivider_ = nullptr;
@@ -668,13 +670,14 @@ friend class ServiceCollaborationMenuAceHelper;
     RefPtr<TouchEventImpl> onTouchEvent_;
     std::function<void(UIState)> onPressEvent_;
     RefPtr<InputEvent> onHoverEvent_;
-    RefPtr<FrameNode> endRowNode_ = nullptr;
+    RefPtr<FrameNode> expandIcon_ = nullptr;
     std::vector<RefPtr<FrameNode>> expandableItems_;
     bool onTouchEventSet_ = false;
     bool onPressEventSet_ = false;
     bool onHoverEventSet_ = false;
     bool onKeyEventSet_ = false;
     bool onClickEventSet_ = false;
+    float leftRowMinWidth_ = 0.0f;
     bool isStackSubmenuHeader_ = false;
     bool expandingModeSet_ = false;
 
@@ -711,7 +714,6 @@ friend class ServiceCollaborationMenuAceHelper;
     std::optional<PointF> lastInnerPosition_ = std::nullopt;
     std::optional<PointF> lastOutterPosition_ = std::nullopt;
     bool leaveFromBottom_ = false;
-    float leftRowMinWidth_ = 0.0f;
 
     ACE_DISALLOW_COPY_AND_MOVE(MenuItemPattern);
 };

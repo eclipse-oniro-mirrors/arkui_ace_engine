@@ -324,23 +324,25 @@ DialogProperties CreateDialogProperties(const DialogPropsForUpdate props)
     AddOnWillDismiss(dialogProps, props.onWillDismiss);
     auto onDidAppear = Converter::OptConvert<VoidCallback>(props.onDidAppear);
     if (onDidAppear) {
-        dialogProps.onDidAppear = GetSyncInvoker(onDidAppear.value());
+        dialogProps.onDidAppear = [arkCallback = CallbackHelper(onDidAppear.value())]() { arkCallback.InvokeSync(); };
     }
     auto onDidDisappear = Converter::OptConvert<VoidCallback>(props.onDidDisappear);
     if (onDidDisappear) {
-        dialogProps.onDidDisappear = GetAsyncInvoker(onDidDisappear.value());
+        dialogProps.onDidDisappear = [arkCallback = CallbackHelper(onDidDisappear.value())]() { arkCallback.Invoke(); };
     }
     auto onWillAppear = Converter::OptConvert<VoidCallback>(props.onWillAppear);
     if (onWillAppear) {
-        dialogProps.onWillAppear = GetAsyncInvoker(onWillAppear.value());
+        dialogProps.onWillAppear = [arkCallback = CallbackHelper(onWillAppear.value())]() { arkCallback.Invoke(); };
     }
     auto onWillDisappear = Converter::OptConvert<VoidCallback>(props.onWillDisappear);
     if (onWillDisappear) {
-        dialogProps.onWillDisappear = GetAsyncInvoker(onWillDisappear.value());
+        dialogProps.onWillDisappear = [arkCallback = CallbackHelper(onWillDisappear.value())]() {
+            arkCallback.Invoke();
+        };
     }
     auto cancelCallbackOpt = Converter::OptConvert<VoidCallback>(props.cancel);
     if (cancelCallbackOpt) {
-        auto cancelFunc = GetAsyncInvoker(*cancelCallbackOpt);
+        auto cancelFunc = [arkCallback = CallbackHelper(*cancelCallbackOpt)]() -> void { arkCallback.Invoke(); };
         dialogProps.onCancel = cancelFunc;
     }
     dialogProps.onLanguageChange = [props, updateDialogProperties = UpdateDynamicDialogProperties](

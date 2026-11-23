@@ -116,7 +116,7 @@ HWTEST_F(DialogManagerTestNg, DialogManagerTest001, TestSize.Level1)
     EXPECT_EQ(ret, nullptr);
     ret = dialogManager.FindPageNodeOverlay(dialogNodeOnTree);
     EXPECT_EQ(ret, nullptr);
-    DialogManagerTestNg::SetUpTestCase();
+    DialogManagerTestNg::TearDownTestCase();
 }
 
 /**
@@ -144,7 +144,7 @@ HWTEST_F(DialogManagerTestNg, DialogManagerTest002, TestSize.Level1)
     EXPECT_EQ(ret, nullptr);
     ret = dialogManager.GetEmbeddedOverlay(-1, context);
     EXPECT_EQ(ret, nullptr);
-    DialogManagerTestNg::SetUpTestCase();
+    DialogManagerTestNg::TearDownTestCase();
 }
 
 /**
@@ -179,7 +179,7 @@ HWTEST_F(DialogManagerTestNg, DialogManagerTest003, TestSize.Level1)
     ret = dialogManager.GetEmbeddedOverlayWithNode(navDialogNode);
     EXPECT_EQ(ret, nullptr);
     dialogManager.GetDialogNodeByContentNode(columnNode);
-    DialogManagerTestNg::SetUpTestCase();
+    DialogManagerTestNg::TearDownTestCase();
 }
 
 /**

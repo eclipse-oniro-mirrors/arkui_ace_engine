@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "core/components_ng/pattern/dialog/dialog_pattern.h"
+#include "core/pipeline/container_window_manager.h"
 
 #include <climits>
 #include <cstdint>
@@ -80,7 +81,6 @@
 #include "core/event/touch_event.h"
 #include "core/interfaces/native/node/node_button_modifier.h"
 #include "core/pipeline/base/element_register.h"
-#include "core/pipeline/container_window_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
 namespace OHOS::Ace::NG {
@@ -543,7 +543,6 @@ void DialogPattern::UpdateDialogShadow(const RefPtr<RenderContext>& renderContex
         renderContext->UpdateBackShadow(shadow);
     }
 }
-
 // set render context properties of content frame
 void DialogPattern::UpdateContentRenderContext(const RefPtr<FrameNode>& contentNode, const DialogProperties& props)
 {
@@ -907,9 +906,11 @@ RefPtr<FrameNode> DialogPattern::BuildMainTitle(const DialogProperties& dialogPr
         titlePadding.bottom = CalcLength(dialogTheme_->GetTitlePaddingBottom());
     }
     titleProp->UpdatePadding(titlePadding);
+
     // XTS inspector value
     title_ = dialogProperties.title;
     subtitle_ = dialogProperties.subtitle;
+
     auto titleRow = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<LinearLayoutPattern>(false));
     CHECK_NULL_RETURN(titleRow, nullptr);
@@ -1201,8 +1202,10 @@ RefPtr<FrameNode> DialogPattern::CreateButton(
     CHECK_NULL_RETURN(textNode, nullptr);
     textNode->MountToParent(buttonNode);
     textNode->MarkModifyDone();
+
     AddButtonColorCallback(params, buttonNode);
     SetButtonEnabled(buttonNode, params.enabled);
+
     auto hub = buttonNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(hub, nullptr);
     // bind click event
@@ -1233,7 +1236,7 @@ RefPtr<FrameNode> DialogPattern::CreateButton(
     // update background color
     auto renderContext = buttonNode->GetRenderContext();
     CHECK_NULL_RETURN(renderContext, nullptr);
-    renderContext->UpdateBackgroundColor(bgColor.value());
+    renderContext->UpdateBackgroundColor(bgColor.value_or(Color::TRANSPARENT));
     buttonModifier->updateBackgroundColorFlagByUserToLayoutProp(
         reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(buttonNode)), true);
 
@@ -1294,6 +1297,7 @@ void DialogPattern::UpdateDialogButtonProperty(
     buttonPadding.left = CalcLength(DIALOG_BUTTON_PADDING);
     buttonPadding.right = CalcLength(DIALOG_BUTTON_PADDING);
     buttonProp->UpdatePadding(buttonPadding);
+
     if (!isVertical) {
         // set flex grow to fill horizontal space
         buttonProp->UpdateLayoutWeight(1);
@@ -1328,6 +1332,7 @@ RefPtr<FrameNode> DialogPattern::CreateDivider(
     auto dividerPaintProps = dividerNode->GetPaintProperty<DividerRenderProperty>();
     CHECK_NULL_RETURN(dividerPaintProps, nullptr);
     dividerPaintProps->UpdateDividerColor(color);
+
     // add divider margin
     MarginProperty margin = {
         .left = CalcLength((space.ConvertToPx() * 2 - dividerWidth.ConvertToPx()) / 2),
@@ -1380,6 +1385,7 @@ RefPtr<FrameNode> DialogPattern::BuildButtons(
     actionPadding.bottom = isVertical ? CalcLength(dialogTheme_->GetButtonPaddingBottomVertical())
                                       : CalcLength(dialogTheme_->GetButtonPaddingBottom());
     container->GetLayoutProperty()->UpdatePadding(actionPadding);
+
     AddButtonAndDivider(buttons, container, isVertical);
     container->MarkModifyDone();
     buttonContainer_ = container;
@@ -2031,7 +2037,7 @@ void DialogPattern::UpdateButtonsPropertyForEachButton(RefPtr<FrameNode> buttonF
     // update background color
     auto renderContext = buttonFrameNode->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    renderContext->UpdateBackgroundColor(bgColor.value());
+    renderContext->UpdateBackgroundColor(bgColor.value_or(Color::TRANSPARENT));
     auto buttonTextNode = DynamicCast<FrameNode>(buttonFrameNode->GetFirstChild());
     CHECK_NULL_VOID(buttonTextNode);
     auto buttonTextLayoutProperty = buttonTextNode->GetLayoutProperty<TextLayoutProperty>();
@@ -2348,14 +2354,14 @@ bool DialogPattern::GetWindowButtonRect(NG::RectF& floatButtons)
     TAG_LOGD(AceLogTag::ACE_DIALOG, "Window title builder shown");
     return false;
 }
-
+ 
 void DialogPattern::OnAvoidInfoChange(const ContainerModalAvoidInfo& info)
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
-
+ 
 void DialogPattern::RegisterAvoidInfoChangeListener(const RefPtr<FrameNode>& hostNode)
 {
     CHECK_NULL_VOID(hostNode);
@@ -2365,7 +2371,7 @@ void DialogPattern::RegisterAvoidInfoChangeListener(const RefPtr<FrameNode>& hos
     CHECK_NULL_VOID(mgr);
     mgr->AddAvoidInfoListener(WeakClaim(this));
 }
-
+ 
 void DialogPattern::UnRegisterAvoidInfoChangeListener(FrameNode* hostNode)
 {
     CHECK_NULL_VOID(hostNode);
@@ -2374,13 +2380,6 @@ void DialogPattern::UnRegisterAvoidInfoChangeListener(FrameNode* hostNode)
     auto mgr = pipeline->GetAvoidInfoManager();
     CHECK_NULL_VOID(mgr);
     mgr->RemoveAvoidInfoListener(WeakClaim(this));
-}
-
-RefPtr<LayoutAlgorithm> DialogPattern::CreateLayoutAlgorithm()
-{
-    auto context = GetContext();
-    return context == nullptr ? AceType::MakeRefPtr<DialogLayoutAlgorithm>()
-                              : AceType::MakeRefPtr<DialogLayoutAlgorithm>(WeakClaim(context));
 }
 
 void DialogPattern::UpdateFontScale()
@@ -3100,6 +3099,13 @@ void DialogPattern::RemoveForceSplitRatioListener()
     forceSplitMgr->RemoveForceSplitRatioListener(host->GetId());
 }
 
+RefPtr<LayoutAlgorithm> DialogPattern::CreateLayoutAlgorithm()
+{
+    auto context = GetContext();
+    return context == nullptr ? AceType::MakeRefPtr<DialogLayoutAlgorithm>()
+                              : AceType::MakeRefPtr<DialogLayoutAlgorithm>(WeakClaim(context));
+}
+
 CommandResult DialogPattern::ResolveMenuCommandTarget(
     const std::unique_ptr<JsonValue>& params, RefPtr<FrameNode>& target)
 {
@@ -3612,7 +3618,6 @@ void DialogPattern::ReportActionMenuOnInjectionEvent(bool result, const std::str
         ComponentEventType::COMPONENT_EVENT_DIALOG);
 #endif
 }
-
 bool DialogPattern::NeedDistortion()
 {
     if (needDistortion_.has_value()) {

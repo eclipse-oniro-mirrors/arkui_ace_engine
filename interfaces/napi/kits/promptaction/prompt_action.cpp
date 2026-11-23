@@ -363,7 +363,8 @@ void GetToastShadow(napi_env env, napi_value shadowNApi, std::optional<Shadow>& 
         if (ParseResourceParam(env, offsetXApi, recv)) {
             CalcDimension offsetX;
             if (ParseResource(recv, offsetX)) {
-                shadowProps.SetOffsetX(offsetX.Value());
+                double xValue = isRtl ? offsetX.Value() * (-1) : offsetX.Value();
+                shadowProps.SetOffsetX(xValue);
             }
         } else {
             CalcDimension offsetX;
@@ -651,7 +652,6 @@ void CloseToast(napi_env env, int32_t toastId, NG::ToastShowMode showMode)
 
 napi_value JSPromptCloseToast(napi_env env, napi_callback_info info)
 {
-    TAG_LOGD(AceLogTag::ACE_DIALOG, "closeToast enter");
     size_t argc = 1;
     napi_value args[1];
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
@@ -1855,7 +1855,7 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
     if (valueTypeOfThis == napi_undefined) {
         return nullptr;
     }
-    
+
     auto asyncContext = std::make_shared<PromptAsyncContext>();
     asyncContext->env = env;
     asyncContext->instanceId = Container::CurrentIdSafely();
@@ -2962,7 +2962,6 @@ void OpenCustomDialog(napi_env env, std::shared_ptr<PromptAsyncContext>& asyncCo
 
 napi_value JSPromptOpenCustomDialog(napi_env env, napi_callback_info info)
 {
-    TAG_LOGD(AceLogTag::ACE_DIALOG, "openCustomDialog enter");
     size_t argc = 2;
     napi_value argv[2] = { nullptr };
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -3091,7 +3090,6 @@ std::function<void(RefPtr<NG::FrameNode> dialogNode)> GetDialogCallback(PromptDi
 
 napi_value JSPromptOpenCustomDialogWithController(napi_env env, napi_callback_info info)
 {
-    TAG_LOGD(AceLogTag::ACE_DIALOG, "openCustomDialogWithController enter");
     size_t argc = OPEN_CUSTOM_DIALOG_WITH_CONTROLLER_PARAM_TOTAL;
     napi_value argv[OPEN_CUSTOM_DIALOG_WITH_CONTROLLER_PARAM_TOTAL] = { nullptr };
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -3169,7 +3167,6 @@ void ParseDialogOptions(napi_env env, napi_value arg, std::shared_ptr<PromptAsyn
 
 napi_value JSPromptPresentCustomDialog(napi_env env, napi_callback_info info)
 {
-    TAG_LOGD(AceLogTag::ACE_DIALOG, "presentCustomDialog enter");
     size_t argc = PRESENT_CUSTOM_DIALOG_PARAM_TOTAL;
     napi_value argv[PRESENT_CUSTOM_DIALOG_PARAM_TOTAL] = { nullptr };
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -3277,7 +3274,6 @@ void CloseCustomDialog(napi_env env, std::shared_ptr<PromptAsyncContext>& asyncC
 
 napi_value JSPromptCloseCustomDialog(napi_env env, napi_callback_info info)
 {
-    TAG_LOGD(AceLogTag::ACE_DIALOG, "closeCustomDialog enter");
     size_t argc = 1;
     napi_value argv[1] = { 0 };
     int32_t dialogId = -1;
@@ -3370,7 +3366,6 @@ void UpdateCustomDialog(napi_env env, std::shared_ptr<PromptAsyncContext>& async
 
 napi_value JSPromptUpdateCustomDialog(napi_env env, napi_callback_info info)
 {
-    TAG_LOGD(AceLogTag::ACE_DIALOG, "updateCustomDialog enter");
     size_t argc = CUSTOM_DIALOG_PARAM_NUM;
     napi_value argv[CUSTOM_DIALOG_PARAM_NUM] = { nullptr };
     WeakPtr<NG::UINode> nodeWk;

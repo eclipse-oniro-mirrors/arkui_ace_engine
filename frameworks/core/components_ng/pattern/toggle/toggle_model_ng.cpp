@@ -14,11 +14,11 @@
  */
 
 #include "core/components_ng/pattern/toggle/toggle_model_ng.h"
+#include "core/components_ng/event/state_style_manager.h"
 
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/toggle/toggle_theme.h"
 #include "core/components_ng/base/view_abstract_model.h"
-#include "core/components_ng/event/state_style_manager.h"
 #include "core/components_ng/pattern/toggle/switch_pattern.h"
 #include "core/interfaces/native/node/node_button_modifier.h"
 #include "core/interfaces/native/node/node_checkbox_modifier.h"
@@ -547,7 +547,7 @@ void ToggleModelNG::SetUnselectedColor(FrameNode* frameNode, const Color& unsele
         paintProperty->UpdateUnselectedColor(unselectedColor);
     }
 }
-
+ 
 void ToggleModelNG::SetUnselectedColorSetByUser(FrameNode* frameNode, const bool flag)
 {
     auto paintProperty = frameNode->GetPaintProperty<SwitchPaintProperty>();
@@ -996,13 +996,13 @@ void ToggleModelNG::CreateWithButtonResourceObj(FrameNode* node, const ToggleCol
 }
 
 void ToggleModelNG::CreateWithResourceObj(
-    const FrameNode* node, const ToggleColorType toggleColorType, const RefPtr<ResourceObject>& resObj)
+    FrameNode* node, const ToggleColorType toggleColorType, const RefPtr<ResourceObject>& resObj)
 {
     CHECK_NULL_VOID(node);
     std::string key = "toggle" + ColorTypeToString(toggleColorType);
-    CreateWithSwitchResourceObj(const_cast<FrameNode*>(node), toggleColorType, resObj, key);
-    CreateWithCheckBoxResourceObj(const_cast<FrameNode*>(node), toggleColorType, resObj, key);
-    CreateWithButtonResourceObj(const_cast<FrameNode*>(node), toggleColorType, resObj, key);
+    CreateWithSwitchResourceObj(node, toggleColorType, resObj, key);
+    CreateWithCheckBoxResourceObj(node, toggleColorType, resObj, key);
+    CreateWithButtonResourceObj(node, toggleColorType, resObj, key);
 }
 
 void ToggleModelNG::CreateWithDimensionVpResourceObj(
@@ -1024,7 +1024,8 @@ void ToggleModelNG::CreateWithResourceObj(
         pattern->RemoveResObj(key);
         return;
     }
-    auto&& updateFunc = [toggleDimensionType, weak = AceType::WeakClaim(node)](const RefPtr<ResourceObject>& resObj) {
+    auto&& updateFunc = [toggleDimensionType, weak = AceType::WeakClaim(node)](
+        const RefPtr<ResourceObject>& resObj) {
         auto frameNode = weak.Upgrade();
         CHECK_NULL_VOID(frameNode);
         CHECK_NULL_VOID(resObj);
