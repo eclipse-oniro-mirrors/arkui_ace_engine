@@ -1,3 +1,18 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the 'License');
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an 'AS IS' BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
     var c = arguments.length,
         r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
@@ -419,7 +434,7 @@ let ToolBarConfigs = class ToolBarConfigs {
         this.floatingConfigs = params.floatingConfigs;
         this.controller = params.controller;
         this.callbacks = params.callbacks;
-        this.hiddenController = params.hiddenController;
+        this.hideController = params.hideController;
     }
 };
 __decorate([
@@ -586,6 +601,8 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.buoyIconColor = undefined;
         this.buoyText = undefined;
         this.buoyTextColor = undefined;
+        this.buoyBuilder = undefined;
+        this.buoyHasBuilder = false;
     }
 
     _setAreaRect(placement, x, y, w, h) {
@@ -689,6 +706,9 @@ __decorate([
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'buoyTextColor', void 0);
+__decorate([
+    Trace
+], ToolBarContainerBridge.prototype, 'buoyHasBuilder', void 0);
 ToolBarContainerBridge = __decorate([
     ObservedV2
 ], ToolBarContainerBridge);
@@ -720,7 +740,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 771, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 773, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1562,12 +1582,12 @@ let ToolBarRuntimeState = class ToolBarRuntimeState {
         this.handXScale = 1;
         this.handYScale = 1;
         this.hiddenVisibility = Visibility.Visible;
-        this.hiddenByScroll = false;
+        this.hideByScroll = false;
         this.displayVisibility = Visibility.Visible;
         this.hiddenOpacity = 1;
         this.hiddenOffsetX = 0;
         this.hiddenOffsetY = 0;
-        this.hiddenAnimTimers = [];
+        this.hideAnimTimers = [];
         this.dockAreaPriority = 0;
     }
 };
@@ -1682,6 +1702,7 @@ export class ToolBarContainer extends ViewV2 {
         this.runtimeStates = [];
         this.activeToolBarIndex = undefined;
         this.mirrorSafeArea = new MirrorSafeAreaState();
+        this.resetComputed('draggableConfigFingerprint');
         this.resetComputed('minimizeConfigFingerprint');
         this.resetMonitorsOnReuse();
     }
@@ -1734,7 +1755,7 @@ export class ToolBarContainer extends ViewV2 {
                 () => this.doPin(index), () => this.doUnpin(index), () => this.doMinimize(index),
                 () => this.doRestore(index), () => this.doGetState(index), () => this.doGetDockArea(index),
                 () => this.doGetDirection(index));
-            config.hiddenController?.__bindToToolBar(() => this.runtimeStates[index].hiddenVisibility,
+            config.hideController?.__bindToToolBar(() => this.runtimeStates[index].hiddenVisibility,
                 (slide) => this.setToolBarHiddenVisibility(index, Visibility.Hidden, slide),
                 (slide) => this.setToolBarHiddenVisibility(index, Visibility.Visible, slide),
                 () => this.doGetState(index), () => this.doGetDirection(index));
@@ -1750,8 +1771,8 @@ export class ToolBarContainer extends ViewV2 {
         }
     }
 
-    ensureHiddenControllerVisibility(index, dir) {
-        const controller = this.toolbars[index].hiddenController;
+    ensureHideControllerVisibility(index, dir) {
+        const controller = this.toolbars[index].hideController;
         if (!(controller instanceof ToolBarScrollController)) {
             return;
         }
@@ -1763,7 +1784,7 @@ export class ToolBarContainer extends ViewV2 {
         const isWithMini = mode === ToolBarHideMode.SCROLL_UP_WITHMINI ||
             mode === ToolBarHideMode.SCROLL_DOWN_WITHMINI;
         const unsupported = dir === Axis.Vertical || (rs.state === ToolBarState.MINIMIZED && !isWithMini);
-        if (unsupported && rs.hiddenVisibility !== Visibility.Visible && rs.hiddenByScroll) {
+        if (unsupported && rs.hiddenVisibility !== Visibility.Visible && rs.hideByScroll) {
             this.setToolBarHiddenVisibility(index, Visibility.Visible, false);
         }
     }
@@ -1774,12 +1795,12 @@ export class ToolBarContainer extends ViewV2 {
             if (visibility === Visibility.Visible && rs.displayVisibility !== Visibility.Visible) {
                 this.playToolBarShowAnimation(index, slide);
             } else if (visibility === Visibility.Hidden && !slide) {
-                rs.hiddenByScroll = false;
+                rs.hideByScroll = false;
             }
             return;
         }
         rs.hiddenVisibility = visibility;
-        rs.hiddenByScroll = visibility === Visibility.Hidden ? slide : false;
+        rs.hideByScroll = visibility === Visibility.Hidden ? slide : false;
         if (visibility === Visibility.Visible) {
             this.playToolBarShowAnimation(index, slide);
         } else {
@@ -1789,10 +1810,10 @@ export class ToolBarContainer extends ViewV2 {
 
     clearToolBarHiddenAnimation(index) {
         const rs = this.runtimeStates[index];
-        for (let i = 0; i < rs.hiddenAnimTimers.length; i++) {
-            clearTimeout(rs.hiddenAnimTimers[i]);
+        for (let i = 0; i < rs.hideAnimTimers.length; i++) {
+            clearTimeout(rs.hideAnimTimers[i]);
         }
-        rs.hiddenAnimTimers = [];
+        rs.hideAnimTimers = [];
     }
 
     getHiddenAnimCurve() {
@@ -1850,7 +1871,7 @@ export class ToolBarContainer extends ViewV2 {
                 }
             });
         }, this.getHiddenPhaseDelay(HIDE_ANIM_PHASE_MS));
-        rs.hiddenAnimTimers.push(phaseTimer);
+        rs.hideAnimTimers.push(phaseTimer);
     }
 
     playToolBarHideAnimation(index, slide) {
@@ -1901,9 +1922,9 @@ export class ToolBarContainer extends ViewV2 {
                     rs.displayVisibility = Visibility.Hidden;
                 }
             }, this.getHiddenPhaseDelay(HIDE_ANIM_FINISH_DELAY_MS));
-            rs.hiddenAnimTimers.push(finishTimer);
+            rs.hideAnimTimers.push(finishTimer);
         }, this.getHiddenPhaseDelay(HIDE_ANIM_PHASE_MS));
-        rs.hiddenAnimTimers.push(phaseTimer);
+        rs.hideAnimTimers.push(phaseTimer);
     }
 
     setupBridgeCallbacks(index) {
@@ -1913,7 +1934,7 @@ export class ToolBarContainer extends ViewV2 {
         }
         bridge.onDragStart = () => {
             const rs = this.runtimeStates[index];
-            if (!this.isDraggable(index)) {
+            if (!this.isDraggable(index) || this.hasOtherDragging(index)) {
                 return;
             }
             rs.isDragging = true;
@@ -2081,6 +2102,16 @@ export class ToolBarContainer extends ViewV2 {
             return false;
         }
         return this.toolbars[index].floatingConfigs?.draggable ?? true;
+    }
+
+    hasOtherDragging(index) {
+        const count = this.getToolBarCount();
+        for (let i = 0; i < count; i++) {
+            if (i !== index && this.runtimeStates[i].isDragging) {
+                return true;
+            }
+        }
+        return false;
     }
 
     isEdgeOccupiedByOther(index, area, dir) {
@@ -2278,7 +2309,32 @@ export class ToolBarContainer extends ViewV2 {
         bridge.buoyIconColor = minimizeConfigs?.iconColor;
         bridge.buoyText = minimizeConfigs?.text;
         bridge.buoyTextColor = minimizeConfigs?.textColor;
+        bridge.buoyHasBuilder = minimizeConfigs?.builder !== undefined;
+        bridge.buoyBuilder = minimizeConfigs?.builder;
         bridge.setGroupFade?.(bridge.buoyVisible);
+    }
+
+    syncToolBarSizeForDirection(index, dir) {
+        const rs = this.runtimeStates[index];
+        this.updateToolBarExpectedAxis(index);
+        const baseLimit =
+            ToolBarPositionUtils.getContainerRectWithDockOffsetApplied(this.containerWidth, this.containerHeight,
+                this.containerConfigs?.dockOffset);
+        let occupy = new ToolBarDockOffset(0, 0, 0, 0);
+        if (rs.state !== ToolBarState.MINIMIZED) {
+            const tw = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, baseLimit.w);
+            const th = Math.min(dir === Axis.Horizontal ? rs.expectedCross : rs.expectedMain, baseLimit.h);
+            this.bridges[index]?.setConstraintMaxSize?.(tw, th);
+            this.bridges[index]?.updateComputedAdvAreaRects?.(this.containerWidth, this.containerHeight);
+            occupy = this.getOccupiedPadding(index, dir);
+        }
+        const limit =
+            ToolBarPositionUtils.getContainerRectWithDockOffsetApplied(this.containerWidth, this.containerHeight,
+                this.containerConfigs?.dockOffset, dir, occupy);
+        rs.width = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, limit.w);
+        rs.height = Math.min(dir === Axis.Horizontal ? rs.expectedCross : rs.expectedMain, limit.h);
+        this.bridges[index]?.setConstraintMaxSize?.(rs.width, rs.height);
+        this.bridges[index]?.updateComputedAdvAreaRects?.(this.containerWidth, this.containerHeight);
     }
 
     syncAllToolBarLayouts(reason = ToolBarLayoutChangeReason.COMMAD) {
@@ -2300,7 +2356,7 @@ export class ToolBarContainer extends ViewV2 {
             this.updateToolBarExpectedAxis(i);
             const dir = this.getEffectiveDirection(i);
             this.bridges[i]?.setDirection?.(dir);
-            this.ensureHiddenControllerVisibility(i, dir);
+            this.ensureHideControllerVisibility(i, dir);
             this.bridges[i]?.setAdvAreaAlign?.(DockAreaUtils.getDockAreaAdvAlign(rs.dockArea, dir));
             if (rs.state !== ToolBarState.MINIMIZED) {
                 const tw = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, baseLimit.w);
@@ -2533,6 +2589,12 @@ export class ToolBarContainer extends ViewV2 {
 
     dockToArea(index, state, area, direction) {
         const rs = this.runtimeStates[index];
+        const fromBuoy = rs.state === ToolBarState.MINIMIZED || rs.dragVisualMinimized;
+        if (fromBuoy && direction !== undefined) {
+            rs.direction = direction;
+            this.bridges[index]?.setDirection?.(direction);
+            this.syncToolBarSizeForDirection(index, direction);
+        }
         setTimeout(() => {
             Context.animateTo({
                 duration: AnimateUtils.getMoveSpringDuration(),
@@ -2718,6 +2780,23 @@ export class ToolBarContainer extends ViewV2 {
 
     isBuoyVisible(index) {
         return this.isMinimized(index) || this.runtimeStates[index].dragVisualMinimized;
+    }
+
+    get draggableConfigFingerprint() {
+        let fingerprint = '';
+        for (let i = 0; i < this.toolbars.length; i++) {
+            fingerprint += `${i}:${this.toolbars[i].floatingConfigs?.draggable ?? 'und'};`;
+        }
+        return fingerprint;
+    }
+
+    onDraggableConfigChange() {
+        setTimeout(() => {
+            const count = this.getToolBarCount();
+            for (let i = 0; i < count; i++) {
+                this.syncBuoyBridgeState(i);
+            }
+        }, 0);
     }
 
     get minimizeConfigFingerprint() {
@@ -2954,6 +3033,9 @@ export class ToolBarContainer extends ViewV2 {
                 this.runtimeStates[index].hiddenOpacity);
             Stack.onTouch((event) => {
                 const rs = this.runtimeStates[index];
+                if (this.hasOtherDragging(index)) {
+                    return;
+                }
                 if (index !== this.activeToolBarIndex) {
                     this.activeToolBarIndex = index;
                 }
@@ -2974,7 +3056,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2776, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2835, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3067,7 +3149,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 2825,
+                                    line: 2887,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);
@@ -3145,6 +3227,12 @@ __decorate([
 __decorate([
     Monitor('containerConfigs.adaptToHandedness')
 ], ToolBarContainer.prototype, 'onAdaptToHandednessChange', null);
+__decorate([
+    Computed
+], ToolBarContainer.prototype, 'draggableConfigFingerprint', null);
+__decorate([
+    Monitor('draggableConfigFingerprint')
+], ToolBarContainer.prototype, 'onDraggableConfigChange', null);
 __decorate([
     Computed
 ], ToolBarContainer.prototype, 'minimizeConfigFingerprint', null);

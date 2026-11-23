@@ -853,6 +853,8 @@ interface IToolBarBridge {
   buoyIconColor?: ColorMetrics;
   buoyText?: ResourceStr;
   buoyTextColor?: ColorMetrics;
+  buoyBuilder?: () => void;
+  buoyHasBuilder?: boolean;
   setGroupFade?: (active: boolean) => void;
   updateAxisConfigChange?: () => void;
 
@@ -868,6 +870,22 @@ interface IToolBarBridge {
   animScaleX?: number;
   animScaleY?: number;
   onAccessorReady?: () => void;
+}
+
+@ComponentV2
+struct BuoyCustomBuilderHost {
+  @Require
+  @BuilderParam
+  content: () => void;
+
+  build() {
+    Stack() {
+      this.content()
+    }
+    .width('100%')
+    .height('100%')
+    .alignContent(Alignment.Center)
+  }
 }
 
 @ComponentV2
@@ -1080,7 +1098,6 @@ export struct ToolBarV2 {
           if (this.bridge) {
             this.bridge.directionValue = dir as Axis;
           }
-          this.advAreaManualMainSizes = new Map();
           this.advAreaResizePlacement = undefined;
           this.advAreaResizeIsStart = false;
           this.advAreaResizeLimitedByToolbar = false;
@@ -2007,8 +2024,8 @@ export struct ToolBarV2 {
   renderAdvAreaResizeHandle(placement: ToolBarV2ItemPlacement, isStart: boolean): void {
     Column() {
       Path()
-        .width(this.isVertical() ? 28 : GROUP_RESIZE_HANDLE_SIZE)
-        .height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : 28)
+        .width(this.isVertical() ? this.getAdvAreaResizeHandleLength() : GROUP_RESIZE_HANDLE_SIZE)
+        .height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : this.getAdvAreaResizeHandleLength())
         .commands(this.getAdvAreaResizeHandleArcCommands(placement, isStart))
         .stroke('#66000000')
         .strokeWidth(3)
@@ -2177,9 +2194,13 @@ export struct ToolBarV2 {
     return radius - Math.sqrt(Math.max(0, radius * radius - limited * limited));
   }
 
+  private getAdvAreaResizeHandleLength(): number {
+    return this.getEffectiveToolBarCross() * 0.4;
+  }
+
   private getAdvAreaResizeHandleArcCommands(placement: ToolBarV2ItemPlacement, isStart: boolean): string {
     const px = (value: number): number => this.getUIContext().vp2px(value);
-    const length = 28;
+    const length = this.getAdvAreaResizeHandleLength();
     const groupLength = this.getEffectiveToolBarCross();
     const radius = this.getAdvAreaResizeHandleEdgeRadius(placement, isStart);
     const base = isStart ? 18 : 6;
@@ -2228,10 +2249,6 @@ export struct ToolBarV2 {
     for (let i = 0; i < placements.length; i++) {
       this.bridge?._setAreaRect(placements[i], 0, 0, 0, 0);
     }
-    const metrics = this.computeAdvZoneWidths(new Set(this.advHiddenItems), this.advTitleRenderWidth);
-    if (!this.bridge || !metrics) {
-      return;
-    }
     const vertical = this.isVertical();
     const mainReference = vertical ? (crossRef ?? 0) : (mainRef ?? 0);
     const crossReference = vertical ? (mainRef ?? 0) : (crossRef ?? 0);
@@ -2241,6 +2258,15 @@ export struct ToolBarV2 {
     const configCross = this.getEffectiveToolBarCross(crossReference);
     const mainSize = capMain !== undefined && capMain > 0 ? Math.min(configMain, capMain) : configMain;
     const crossSize = capCross !== undefined && capCross > 0 ? Math.min(configCross, capCross) : configCross;
+    if (mainSize > 0) {
+      this.advBudgetSeeded = false;
+      this.advStableBudget = -1;
+      this.computeAdvVisibility(mainSize, false, true);
+    }
+    const metrics = this.computeAdvZoneWidths(new Set(this.advHiddenItems), this.advTitleRenderWidth);
+    if (!this.bridge || !metrics) {
+      return;
+    }
     const zones = this.getComputedAdvZones(metrics, mainSize);
     for (let zi = 0; zi < zones.length; zi++) {
       const zone = zones[zi];
@@ -3940,11 +3966,11 @@ export struct ToolBarV2 {
   }
 
   private applyAdvVisibilityState(hiddenItems: AdvancedToolBarV2Item[], titleWidth: number,
-    mainOffset: number, mainClamped: boolean): void {
+    mainOffset: number, mainClamped: boolean, animateVisible: boolean = true): void {
     // 宽度变化或收纳集合变化会引起重新布局（item 位移、区域宽高变化）。
     // 统一用 stiffness 228 / damping 22 的弹簧收敛；拖拽区域宽度时必须跟手，
     // 所以拖拽期间不加动效，直接落位。
-    const animate = this.advAreaResizePlacement === undefined && this.advIsMeasuring === false;
+    const animate = animateVisible && this.advAreaResizePlacement === undefined && this.advIsMeasuring === false;
     const commit = (): void => {
       let hiddenChanged = false;
       if (this.advMainClamped !== mainClamped) {
@@ -3981,14 +4007,14 @@ export struct ToolBarV2 {
   }
 
   private commitAdvVisibility(ordered: Array<AdvPriorityEntry>, hidden: Set<AdvancedToolBarV2Item>,
-    metrics: AdvZoneMetrics, titleWidth: number): void {
+    metrics: AdvZoneMetrics, titleWidth: number, budget: number, animateVisible: boolean = true,
+    forceFresh: boolean = false): void {
     const finalHidden: AdvancedToolBarV2Item[] = [];
     for (let i = 0; i < ordered.length; i++) {
       if (hidden.has(ordered[i].item)) {
         finalHidden.push(ordered[i].item);
       }
     }
-    const budget = this.getAdvMainAxisBudget();
     const mainOffset = this.computeAdvMainOffset(metrics, budget);
     const mainClamped = this.isAdvMainOffsetClamped(metrics, budget, mainOffset);
 
@@ -3996,12 +4022,12 @@ export struct ToolBarV2 {
     // 直接应用就会出现一帧“被隐藏的 item 全被放出来”。
     // 因此：收起立刻生效；放出推迟到尺寸稳定（连续两次计算预算一致）之后。
     // 预置预算不能算“稳定”：否则新实例会用上一次的宽度提前放出 item
-    const budgetStable = !this.advBudgetSeeded && this.advStableBudget === budget;
+    const budgetStable = !forceFresh && !this.advBudgetSeeded && this.advStableBudget === budget;
     const wasStable = this.advStableBudget >= 0;
     this.advStableBudget = budget;
 
     let effectiveHidden: AdvancedToolBarV2Item[] = finalHidden;
-    if (!budgetStable) {
+    if (!budgetStable && !forceFresh) {
       const previous = this.advHiddenItems;
       for (let i = 0; i < previous.length; i++) {
         if (!effectiveHidden.includes(previous[i])) {
@@ -4014,7 +4040,7 @@ export struct ToolBarV2 {
       }
     }
 
-    this.applyAdvVisibilityState(effectiveHidden, titleWidth, mainOffset, mainClamped);
+    this.applyAdvVisibilityState(effectiveHidden, titleWidth, mainOffset, mainClamped, animateVisible);
     this.lastAdvZoneMetrics = metrics;
     this.storeAdvVisibilityCache(effectiveHidden, budget);
   }
@@ -4461,14 +4487,15 @@ export struct ToolBarV2 {
     this.setAdvAreaManualSize(placement, Math.min(Math.max(natural, bounds[0]), maxSize));
   }
 
-  private computeAdvVisibility(): void {
-    if (this.advIsMeasuring || this.advIsComputingVisibility) {
+  private computeAdvVisibility(budgetOverride?: number, animateVisible: boolean = true,
+    forceFresh: boolean = false): void {
+    if (!forceFresh && (this.advIsMeasuring || this.advIsComputingVisibility)) {
       // 测量中先跳过，但不能就这么丢掉：补一次下一帧的重算，
       // 否则会停在“全部放出”的中间态
       this.scheduleAdvVisibilityRecompute();
       return;
     }
-    const budget = this.getAdvMainAxisBudget();
+    const budget = budgetOverride ?? this.getAdvMainAxisBudget();
     if (budget <= 0) {
       return;
     }
@@ -4518,7 +4545,7 @@ export struct ToolBarV2 {
         cursor++;
         metrics = this.computeAdvZoneWidths(hidden, titleTextWidth);
       }
-      this.commitAdvVisibility(ordered, hidden, metrics, titleTextWidth);
+      this.commitAdvVisibility(ordered, hidden, metrics, titleTextWidth, budget, animateVisible, forceFresh);
     } finally {
       this.advIsComputingVisibility = false;
     }
@@ -5065,37 +5092,50 @@ export struct ToolBarV2 {
 
   @Builder
   buoyIconContent(): void {
-    Column({ space: BUOY_TEXT_SPACE }) {
-      if (this.getBuoySymbolModifier() !== undefined) {
-        SymbolGlyph()
-          .fontSize(this.getBuoyIconContentSizeVp())
-          .symbolEffect(new SymbolEffect(), false)
-          .attributeModifier(this.getBuoySymbolModifier())
-          .fontColor([this.getBuoyIconColor()])
-      } else if (this.getBuoySymbolResource() !== undefined) {
-        SymbolGlyph(this.getBuoySymbolResource() as Resource)
-          .fontSize(this.getBuoyIconContentSizeVp())
-          .fontColor([this.getBuoyIconColor()])
-      } else if (this.getBuoyImageResource() !== undefined) {
-        Image(this.getBuoyImageResource())
-          .width(this.getBuoyIconContentSizeVp())
-          .height(this.getBuoyIconContentSizeVp())
-          .fillColor(this.getBuoyIconColor())
-      }
-      if (this.getBuoyText() !== undefined) {
-        Text(this.getBuoyText() as ResourceStr)
-          .fontSize(BUOY_TEXT_SIZE)
-          .fontColor(this.getBuoyTextColor())
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .textAlign(TextAlign.Center)
-          .width('100%')
+    Column() {
+      if (this.bridge?.buoyHasBuilder === true && this.bridge?.buoyBuilder !== undefined) {
+        BuoyCustomBuilderHost({ content: this.bridge.buoyBuilder })
+      } else {
+        Column({ space: BUOY_TEXT_SPACE }) {
+          if (this.getBuoySymbolModifier() !== undefined) {
+            SymbolGlyph()
+              .fontSize(this.getBuoyIconContentSizeVp())
+              .symbolEffect(new SymbolEffect(), false)
+              .attributeModifier(this.getBuoySymbolModifier())
+              .fontColor([this.getBuoyIconColor()])
+          } else if (this.getBuoySymbolResource() !== undefined) {
+            SymbolGlyph(this.getBuoySymbolResource() as Resource)
+              .fontSize(this.getBuoyIconContentSizeVp())
+              .fontColor([this.getBuoyIconColor()])
+          } else if (this.getBuoyImageResource() !== undefined) {
+            Image(this.getBuoyImageResource())
+              .width(this.getBuoyIconContentSizeVp())
+              .height(this.getBuoyIconContentSizeVp())
+              .fillColor(this.getBuoyIconColor())
+          }
+          if (this.getBuoyText() !== undefined) {
+            Text(this.getBuoyText() as ResourceStr)
+              .fontSize(BUOY_TEXT_SIZE)
+              .fontColor(this.getBuoyTextColor())
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .textAlign(TextAlign.Center)
+              .width('100%')
+          }
+        }
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .width('100%')
+        .height('100%')
       }
     }
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
     .width('100%')
     .height('100%')
+    .accessibilityText('展开工具栏')
+    .accessibilityGroup(true)
+    .accessibilityLevel('yes')
     .gesture(
       GestureGroup(GestureMode.Exclusive,
         PanGesture({ fingers: 1, distance: 5 })

@@ -31,7 +31,7 @@ import { curves } from '@kit.ArkUI'
 //尺寸类常量
 const DEFAULT_DOCK_OFFSET: number = 16;
 const DEFAULT_GUTTER: number = 8;
-const DEFAULT_BUOY_SIZE: number = 48;
+const DEFAULT_BUOY_SIZE: number = 48; //??
 const DEFAULT_BUOY_ICON_SIZE: number = 24;
 const RESOURCE_TYPE_SYMBOL: number = 40000;
 
@@ -474,7 +474,7 @@ export interface ToolBarParams {
   floatingConfigs?: ToolBarFloatingConfigs;
   controller?: ToolBarController;
   callbacks?: ToolBarCallbacks;
-  hiddenController?: ToolBarHideController;
+  hideController?: ToolBarHideController;
 }
 
 @ObservedV2
@@ -489,7 +489,7 @@ export class ToolBarConfigs {
   public controller?: ToolBarController;
   @Trace
   public callbacks?: ToolBarCallbacks;
-  public hiddenController?: ToolBarHideController;
+  public hideController?: ToolBarHideController;
 
   constructor(params: ToolBarParams) {
     this.toolBarList = params.toolBarList;
@@ -498,7 +498,7 @@ export class ToolBarConfigs {
     this.floatingConfigs = params.floatingConfigs;
     this.controller = params.controller;
     this.callbacks = params.callbacks;
-    this.hiddenController = params.hiddenController;
+    this.hideController = params.hideController;
   }
 }
 
@@ -688,6 +688,8 @@ class ToolBarContainerBridge {
   @Trace public buoyIconColor: ColorMetrics | undefined = undefined;
   @Trace public buoyText: ResourceStr | undefined = undefined;
   @Trace public buoyTextColor: ColorMetrics | undefined = undefined;
+  public buoyBuilder: (() => void) | undefined = undefined;
+  @Trace public buoyHasBuilder: boolean = false;
 
   _setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
     const rect = new AdvAreaRect(placement, x, y, w, h);
@@ -1452,12 +1454,12 @@ class ToolBarRuntimeState {
   @Trace public handXScale: number = 1;
   @Trace public handYScale: number = 1;
   @Trace public hiddenVisibility: Visibility = Visibility.Visible;
-  public hiddenByScroll: boolean = false;
+  public hideByScroll: boolean = false;
   @Trace public displayVisibility: Visibility = Visibility.Visible;
   @Trace public hiddenOpacity: number = 1;
   @Trace public hiddenOffsetX: number = 0;
   @Trace public hiddenOffsetY: number = 0;
-  public hiddenAnimTimers: number[] = [];
+  public hideAnimTimers: number[] = [];
   //多工具栏仲裁用
   public dockAreaPriority = 0;
 }
@@ -1545,7 +1547,7 @@ export struct ToolBarContainer {
         (): DockArea => this.doGetDockArea(index),
         (): Axis => this.doGetDirection(index)
       );
-      config.hiddenController?.__bindToToolBar(
+      config.hideController?.__bindToToolBar(
         (): Visibility => this.runtimeStates[index].hiddenVisibility,
         (slide: boolean) => this.setToolBarHiddenVisibility(index, Visibility.Hidden, slide),
         (slide: boolean) => this.setToolBarHiddenVisibility(index, Visibility.Visible, slide),
@@ -1564,8 +1566,8 @@ export struct ToolBarContainer {
     }
   }
 
-  private ensureHiddenControllerVisibility(index: number, dir: Axis): void {
-    const controller = this.toolbars[index].hiddenController;
+  private ensureHideControllerVisibility(index: number, dir: Axis): void {
+    const controller = this.toolbars[index].hideController;
     if (!(controller instanceof ToolBarScrollController)) {
       return;
     }
@@ -1577,7 +1579,7 @@ export struct ToolBarContainer {
     const isWithMini = mode === ToolBarHideMode.SCROLL_UP_WITHMINI ||
       mode === ToolBarHideMode.SCROLL_DOWN_WITHMINI;
     const unsupported = dir === Axis.Vertical || (rs.state === ToolBarState.MINIMIZED && !isWithMini);
-    if (unsupported && rs.hiddenVisibility !== Visibility.Visible && rs.hiddenByScroll) {
+    if (unsupported && rs.hiddenVisibility !== Visibility.Visible && rs.hideByScroll) {
       this.setToolBarHiddenVisibility(index, Visibility.Visible, false);
     }
   }
@@ -1588,12 +1590,12 @@ export struct ToolBarContainer {
       if (visibility === Visibility.Visible && rs.displayVisibility !== Visibility.Visible) {
         this.playToolBarShowAnimation(index, slide);
       } else if (visibility === Visibility.Hidden && !slide) {
-        rs.hiddenByScroll = false;
+        rs.hideByScroll = false;
       }
       return;
     }
     rs.hiddenVisibility = visibility;
-    rs.hiddenByScroll = visibility === Visibility.Hidden ? slide : false;
+    rs.hideByScroll = visibility === Visibility.Hidden ? slide : false;
     if (visibility === Visibility.Visible) {
       this.playToolBarShowAnimation(index, slide);
     } else {
@@ -1603,10 +1605,10 @@ export struct ToolBarContainer {
 
   private clearToolBarHiddenAnimation(index: number): void {
     const rs = this.runtimeStates[index];
-    for (let i = 0; i < rs.hiddenAnimTimers.length; i++) {
-      clearTimeout(rs.hiddenAnimTimers[i]);
+    for (let i = 0; i < rs.hideAnimTimers.length; i++) {
+      clearTimeout(rs.hideAnimTimers[i]);
     }
-    rs.hiddenAnimTimers = [];
+    rs.hideAnimTimers = [];
   }
 
   private getHiddenAnimCurve(): ICurve {
@@ -1664,7 +1666,7 @@ export struct ToolBarContainer {
         }
       });
     }, this.getHiddenPhaseDelay(HIDE_ANIM_PHASE_MS));
-    rs.hiddenAnimTimers.push(phaseTimer);
+    rs.hideAnimTimers.push(phaseTimer);
   }
 
   private playToolBarHideAnimation(index: number, slide: boolean): void {
@@ -1715,9 +1717,9 @@ export struct ToolBarContainer {
           rs.displayVisibility = Visibility.Hidden;
         }
       }, this.getHiddenPhaseDelay(HIDE_ANIM_FINISH_DELAY_MS));
-      rs.hiddenAnimTimers.push(finishTimer);
+      rs.hideAnimTimers.push(finishTimer);
     }, this.getHiddenPhaseDelay(HIDE_ANIM_PHASE_MS));
-    rs.hiddenAnimTimers.push(phaseTimer);
+    rs.hideAnimTimers.push(phaseTimer);
   }
 
   private setupBridgeCallbacks(index: number): void {
@@ -1728,7 +1730,7 @@ export struct ToolBarContainer {
 
     bridge.onDragStart = () => {
       const rs = this.runtimeStates[index];
-      if (!this.isDraggable(index)) {
+      if (!this.isDraggable(index) || this.hasOtherDragging(index)) {
         return;
       }
       rs.isDragging = true;
@@ -1909,6 +1911,16 @@ export struct ToolBarContainer {
       return false;
     }
     return this.toolbars[index].floatingConfigs?.draggable ?? true;
+  }
+
+  private hasOtherDragging(index: number): boolean {
+    const count = this.getToolBarCount();
+    for (let i = 0; i < count; i++) {
+      if (i !== index && this.runtimeStates[i].isDragging) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private isEdgeOccupiedByOther(index: number, area: DockArea, dir: Axis): boolean { //想要以展开态吸附的边，是否整个边已被占用
@@ -2106,7 +2118,30 @@ export struct ToolBarContainer {
     bridge.buoyIconColor = minimizeConfigs?.iconColor;
     bridge.buoyText = minimizeConfigs?.text;
     bridge.buoyTextColor = minimizeConfigs?.textColor;
+    bridge.buoyHasBuilder = minimizeConfigs?.builder !== undefined;
+    bridge.buoyBuilder = minimizeConfigs?.builder as (() => void) | undefined;
     bridge.setGroupFade?.(bridge.buoyVisible);
+  }
+
+  private syncToolBarSizeForDirection(index: number, dir: Axis): void {
+    const rs = this.runtimeStates[index];
+    this.updateToolBarExpectedAxis(index);
+    const baseLimit = ToolBarPositionUtils.getContainerRectWithDockOffsetApplied(this.containerWidth,
+      this.containerHeight, this.containerConfigs?.dockOffset);
+    let occupy = new ToolBarDockOffset(0, 0, 0, 0);
+    if (rs.state !== ToolBarState.MINIMIZED) {
+      const tw = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, baseLimit.w);
+      const th = Math.min(dir === Axis.Horizontal ? rs.expectedCross : rs.expectedMain, baseLimit.h);
+      this.bridges[index]?.setConstraintMaxSize?.(tw, th);
+      this.bridges[index]?.updateComputedAdvAreaRects?.(this.containerWidth, this.containerHeight);
+      occupy = this.getOccupiedPadding(index, dir);
+    }
+    const limit = ToolBarPositionUtils.getContainerRectWithDockOffsetApplied(this.containerWidth,
+      this.containerHeight, this.containerConfigs?.dockOffset, dir, occupy);
+    rs.width = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, limit.w);
+    rs.height = Math.min(dir === Axis.Horizontal ? rs.expectedCross : rs.expectedMain, limit.h);
+    this.bridges[index]?.setConstraintMaxSize?.(rs.width, rs.height);
+    this.bridges[index]?.updateComputedAdvAreaRects?.(this.containerWidth, this.containerHeight);
   }
 
   private syncAllToolBarLayouts(reason: ToolBarLayoutChangeReason = ToolBarLayoutChangeReason.COMMAD) {
@@ -2128,7 +2163,7 @@ export struct ToolBarContainer {
       this.updateToolBarExpectedAxis(i);
       const dir = this.getEffectiveDirection(i);
       this.bridges[i]?.setDirection?.(dir);
-      this.ensureHiddenControllerVisibility(i, dir);
+      this.ensureHideControllerVisibility(i, dir);
       this.bridges[i]?.setAdvAreaAlign?.(DockAreaUtils.getDockAreaAdvAlign(rs.dockArea, dir));
       if (rs.state !== ToolBarState.MINIMIZED) {
         const tw = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, baseLimit.w);
@@ -2323,7 +2358,7 @@ export struct ToolBarContainer {
     if (!this.isIndexValid(index)) {
       return DockArea.BOTTOM;
     }
-    return this.runtimeStates[index].dockArea; // QPY：许多的this.runtimeStates[index]这种写法，会不会数组越界？感觉直接传对象更好吧
+    return this.runtimeStates[index].dockArea;
   }
 
   private doGetDirection(index: number): Axis {
@@ -2368,6 +2403,12 @@ export struct ToolBarContainer {
 
   private dockToArea(index: number, state: ToolBarState, area: DockArea, direction?: Axis): void {
     const rs = this.runtimeStates[index];
+    const fromBuoy = rs.state === ToolBarState.MINIMIZED || rs.dragVisualMinimized;
+    if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
+      rs.direction = direction;
+      this.bridges[index]?.setDirection?.(direction);
+      this.syncToolBarSizeForDirection(index, direction);
+    }
 
     setTimeout(() => {
       animateTo({
@@ -2545,6 +2586,25 @@ export struct ToolBarContainer {
 
   private isBuoyVisible(index: number): boolean { //用于控制悬浮球的显示
     return this.isMinimized(index) || this.runtimeStates[index].dragVisualMinimized;
+  }
+
+  @Computed
+  get draggableConfigFingerprint(): string {
+    let fingerprint = '';
+    for (let i = 0; i < this.toolbars.length; i++) {
+      fingerprint += `${i}:${this.toolbars[i].floatingConfigs?.draggable ?? 'und'};`;
+    }
+    return fingerprint;
+  }
+
+  @Monitor('draggableConfigFingerprint')
+  onDraggableConfigChange(): void {
+    setTimeout(() => {
+      const count = this.getToolBarCount();
+      for (let i = 0; i < count; i++) {
+        this.syncBuoyBridgeState(i);
+      }
+    }, 0);
   }
 
   @Computed
@@ -2792,6 +2852,9 @@ export struct ToolBarContainer {
     .opacity((this.containerWidth > 0 && this.containerHeight > 0 ? 1 : 0) * this.runtimeStates[index].hiddenOpacity)
     .onTouch((event: TouchEvent) => {
       const rs = this.runtimeStates[index];
+      if (this.hasOtherDragging(index)) {
+        return;
+      }
       if (index !== this.activeToolBarIndex) {
         this.activeToolBarIndex = index;
       }
