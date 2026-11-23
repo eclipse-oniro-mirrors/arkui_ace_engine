@@ -470,6 +470,10 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, TextAreaShaderStyleModifier.identity, TextAreaShaderStyleModifier, value);
         return this;
       }
+      vibrancyMode(value: any): this {
+        modifierWithKey(this._modifiersWithKeys, TextAreaVibrancyModeModifier.identity, TextAreaVibrancyModeModifier, value);
+        return this;
+      }
     }
 
     class TextAreaFontStyleModifier extends ModifierWithKey<any> {
@@ -2089,6 +2093,26 @@ function loadComponent(): ComponentObj | undefined {
       }
     }
     (TextAreaShaderStyleModifier as any).identity = Symbol('textAreaShaderStyle');
+    class TextAreaVibrancyModeModifier extends ModifierWithKey<any> {
+      constructor(value: any) {
+        super(value);
+      }
+      applyPeer(node: any, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().textArea.resetVibrancyMode(node);
+        }
+        else if (!isNumber(this.value)) {
+          getUINativeModule().textArea.resetVibrancyMode(node);
+        }
+        else {
+          getUINativeModule().textArea.setVibrancyMode(node, this.value);
+        }
+      }
+      checkObjectDiff(): boolean {
+        return !isBaseOrResourceEqual(this.stageValue, this.value);
+      }
+    }
+    (TextAreaVibrancyModeModifier as any).identity = Symbol('textAreaVibrancyMode');
 
     loadComponent.componentObj = { 'component': ArkTextAreaComponent };
   }
@@ -2201,6 +2225,9 @@ class JSTextArea extends JSViewAbstract {
   }
   static maxFontScale(value: any): void {
     getUINativeModule().textArea.setMaxFontScale(true, value);
+  }
+  static vibrancyMode(value: any): void {
+    getUINativeModule().textArea.setVibrancyMode(true, value);
   }
   static inputFilter(value: any, error: any): void {
     getUINativeModule().textArea.setInputFilterJs(true, value, error);
