@@ -4374,6 +4374,8 @@ struct ArkUITextModifier {
     void (*setStrokeJoinStyle)(ArkUINodeHandle node, ArkUI_Int32 strokeJoinStyle);
     void (*resetStrokeJoinStyle)(ArkUINodeHandle node);
     ArkUI_Int32 (*getStrokeJoinStyle)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUIButtonModifier {
@@ -8798,6 +8800,8 @@ struct ArkUISymbolGlyphModifier {
         ArkUI_Int32* resIndexes, void** resObjects, ArkUI_Int32 resSize);
     bool (*getIsFontColorResource)(ArkUINodeHandle node);
     void (*unRegisterJsFontColor)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUISymbolSpanModifier {

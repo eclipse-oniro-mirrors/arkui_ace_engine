@@ -414,6 +414,7 @@ public:
     static void SetEllipsisMode(FrameNode* frameNode, EllipsisMode modal);
     static EllipsisMode GetEllipsisMode(FrameNode* frameNode);
     static void SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode);
+    static void ResetVibrancyMode(FrameNode* frameNode);
     static void SetStopBackPress(FrameNode* frameNode, bool isStopBackPress);
     static void SetKeyboardAppearance(FrameNode* frameNode, KeyboardAppearance value);
     static int32_t GetKeyboardAppearance(FrameNode* frameNode);

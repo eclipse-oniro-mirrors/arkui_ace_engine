@@ -3012,6 +3012,11 @@ void TextFieldModelNG::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
     ViewAbstract::SetVibrancyMode(frameNode, mode);
 }
 
+void TextFieldModelNG::ResetVibrancyMode(FrameNode* frameNode)
+{
+    SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+}
+
 void TextFieldModelNG::SetStopBackPress(bool isStopBackPress)
 {
     ACE_UPDATE_LAYOUT_PROPERTY(TextFieldLayoutProperty, StopBackPress, isStopBackPress);

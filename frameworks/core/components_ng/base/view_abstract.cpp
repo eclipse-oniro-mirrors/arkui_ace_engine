@@ -10167,7 +10167,7 @@ void ViewAbstract::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
     auto renderContext = frameNode->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
     // only EXQUISITE level devices take effect
-    if (SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
+    if (SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::GENTLE) {
         return;
     }
     renderContext->UpdateVibrancyMode(mode);

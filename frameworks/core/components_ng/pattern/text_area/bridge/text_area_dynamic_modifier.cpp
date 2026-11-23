@@ -2691,7 +2691,7 @@ void ResetVibrancyMode(ArkUINodeHandle node)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
-    TextFieldModelNG::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+    TextFieldModelNG::ResetVibrancyMode(frameNode);
 }
 
 void SetStopBackPress(ArkUINodeHandle node, ArkUI_Uint32 value)

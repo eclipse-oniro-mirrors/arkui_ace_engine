@@ -155,6 +155,20 @@ class SymbolFontColorModifier extends ModifierWithKey<object> {
     }
   }
 
+  class SymbolVibrancyModeModifier extends ModifierWithKey<number> {
+    constructor(value: number) {
+      super(value);
+    }
+    static identity: Symbol = Symbol('symbolGlyphVibrancyMode');
+    applyPeer(node: KNode, reset: boolean): void {
+      if (reset) {
+        getUINativeModule().symbolGlyph.resetVibrancyMode(node);
+      } else {
+        getUINativeModule().symbolGlyph.setVibrancyMode(node, this.value);
+      }
+    }
+  }
+
   class SymbolContentModifier extends ModifierWithKey<Resource> {
     constructor(value: Resource) {
       super(value);
@@ -220,6 +234,10 @@ class SymbolFontColorModifier extends ModifierWithKey<object> {
     }
     shaderStyle(value: ShaderStyle): SymbolGlyphAttribute {
         modifierWithKey(this._modifiersWithKeys, ShaderStyleModifier.identity, ShaderStyleModifier, value);
+        return this;
+    }
+    vibrancyMode(value: number): SymbolGlyphAttribute {
+        modifierWithKey(this._modifiersWithKeys, SymbolVibrancyModeModifier.identity, SymbolVibrancyModeModifier, value);
         return this;
     }
   }

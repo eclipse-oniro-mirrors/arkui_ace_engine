@@ -30,7 +30,6 @@
 #include "frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_utils.h"
 #include "frameworks/core/common/resource/resource_parse_utils.h"
 #include "frameworks/core/components_ng/pattern/symbol/symbol_model.h"
-#include "frameworks/core/components_ng/pattern/symbol/symbol_model_ng.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -910,7 +909,7 @@ ArkUINativeModuleValue SymbolGlyphBridge::SetVibrancyMode(ArkUIRuntimeCallInfo* 
             modeValue = value;
         }
     }
-    SymbolModelNG::SetVibrancyMode(frameNode, static_cast<VibrancyMode>(modeValue));
+    GetArkUINodeModifiers()->getSymbolGlyphModifier()->setVibrancyMode(nativeNode, modeValue);
     return panda::JSValueRef::Undefined(vm);
 }
 
@@ -923,7 +922,7 @@ ArkUINativeModuleValue SymbolGlyphBridge::ResetVibrancyMode(ArkUIRuntimeCallInfo
     CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
     auto* frameNode = reinterpret_cast<FrameNode*>(nativeNode);
     CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
-    SymbolModelNG::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+    GetArkUINodeModifiers()->getSymbolGlyphModifier()->resetVibrancyMode(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 
