@@ -1180,7 +1180,12 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
     }
 
     getBuoyIconSize(index) {
-        return 48;
+        const size = this.toolbars[index]?.floatingConfigs?.minimizeConfigs?.buoySize;
+        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : DEFAULT_BUOY_SIZE;
+        const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
+        const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
+        const value = Number.isFinite(requested) ? requested : DEFAULT_BUOY_SIZE;
+        return Math.max(36, Math.min(maxSize, value));
     }
 
     getDockAreas(index) {
@@ -1679,7 +1684,12 @@ export class ToolBarContainer extends ViewV2 {
         this.runtimeStates = [];
         this.bridges = [];
         this.activeToolBarIndex = undefined;
-        this.readyCount = 0;
+        this.bridgeReady = [];
+        this.configRefs = [];
+        this.configIds = new Map();
+        this.nextConfigId = 1;
+        this.toolBarListInitialized = false;
+        this.toolBarSyncScheduled = false;
         this.layoutOrder = [];
         this.mirrorSafeArea = new MirrorSafeAreaState();
         this.handRecognizer = new HandednessAdaptationRecognizer({
@@ -1702,6 +1712,7 @@ export class ToolBarContainer extends ViewV2 {
         this.runtimeStates = [];
         this.activeToolBarIndex = undefined;
         this.mirrorSafeArea = new MirrorSafeAreaState();
+        this.resetComputed('toolBarConfigFingerprint');
         this.resetComputed('draggableConfigFingerprint');
         this.resetComputed('minimizeConfigFingerprint');
         this.resetMonitorsOnReuse();
@@ -1722,6 +1733,15 @@ export class ToolBarContainer extends ViewV2 {
         return Math.min(this.toolbars.length, this.runtimeStates.length, this.bridges.length, getMaxToolBars());
     }
 
+    getToolBarConfigKey(config) {
+        let id = this.configIds.get(config);
+        if (id === undefined) {
+            id = this.nextConfigId++;
+            this.configIds.set(config, id);
+        }
+        return `toolbar_${id}`;
+    }
+
     isIndexValid(index) {
         return index >= 0 && index < this.getToolBarCount();
     }
@@ -1730,45 +1750,216 @@ export class ToolBarContainer extends ViewV2 {
         const count = Math.min(this.toolbars.length, getMaxToolBars());
         this.runtimeStates = [];
         this.bridges = [];
-        this.readyCount = 0;
+        this.bridgeReady = [];
+        this.configRefs = [];
+        this.toolBarListInitialized = false;
         if (this.containerConfigs?.safeArea) {
             this.syncMirrorSafeArea(this.containerConfigs.safeArea);
         }
         for (let i = 0; i < count; i++) {
             this.runtimeStates.push(new ToolBarRuntimeState());
             this.bridges.push(new ToolBarContainerBridge());
-        }
-        for (let i = 0; i < count; i++) {
-            this.bridges[i].onAccessorReady = () => {
-                this.readyCount++;
-                if (this.readyCount >= count) {
-                    this.syncAllToolBarLayouts(ToolBarLayoutChangeReason.INIT);
-                }
-            };
+            this.bridgeReady.push(false);
         }
         for (let index = 0; index < count; index++) {
-            const config = this.toolbars[index];
-            this.runtimeStates[index].dockArea = config.initialParams.dockArea;
-            this.runtimeStates[index].state = config.initialParams.state ?? ToolBarState.FLOATING;
-            this.runtimeStates[index].direction = config.initialParams.direction ?? Axis.Horizontal;
-            config.controller?.__bindToToolBar((area, direction) => this.doSetDock(index, area, direction),
-                () => this.doPin(index), () => this.doUnpin(index), () => this.doMinimize(index),
-                () => this.doRestore(index), () => this.doGetState(index), () => this.doGetDockArea(index),
-                () => this.doGetDirection(index));
-            config.hideController?.__bindToToolBar(() => this.runtimeStates[index].hiddenVisibility,
-                (slide) => this.setToolBarHiddenVisibility(index, Visibility.Hidden, slide),
-                (slide) => this.setToolBarHiddenVisibility(index, Visibility.Visible, slide),
-                () => this.doGetState(index), () => this.doGetDirection(index));
+            this.initRuntimeState(index);
+            this.attachBridgeReady(index);
+            this.bindToolBarConfig(index);
             this.setupBridgeCallbacks(index);
             this.syncBuoyBridgeState(index);
+            this.configRefs.push(this.toolbars[index]);
         }
+        this.toolBarListInitialized = true;
         this.initLayoutOrder();
     }
 
+    initRuntimeState(index) {
+        const config = this.toolbars[index];
+        const rs = this.runtimeStates[index];
+        rs.dockArea = config.initialParams.dockArea;
+        rs.state = config.initialParams.state ?? ToolBarState.FLOATING;
+        rs.direction = config.initialParams.direction ?? Axis.Horizontal;
+    }
+
+    attachBridgeReady(index) {
+        const bridge = this.bridges[index];
+        if (!bridge) {
+            return;
+        }
+        bridge.onAccessorReady = () => {
+            this.bridgeReady[index] = true;
+            this.trySyncAfterAccessorsReady();
+        };
+    }
+
+    trySyncAfterAccessorsReady() {
+        const count = this.getToolBarCount();
+        if (count <= 0) {
+            return;
+        }
+        for (let i = 0; i < count; i++) {
+            if (this.bridgeReady[i] !== true) {
+                return;
+            }
+        }
+        this.syncAllToolBarLayouts(ToolBarLayoutChangeReason.INIT);
+    }
+
+    bindToolBarConfig(index) {
+        const config = this.toolbars[index];
+        config.controller?.__bindToToolBar((area, direction) => this.doSetDock(index, area, direction),
+            () => this.doPin(index), () => this.doUnpin(index), () => this.doMinimize(index),
+            () => this.doRestore(index), () => this.doGetState(index), () => this.doGetDockArea(index),
+            () => this.doGetDirection(index));
+        config.hideController?.__bindToToolBar(() => this.runtimeStates[index].hiddenVisibility,
+            (slide) => this.setToolBarHiddenVisibility(index, Visibility.Hidden, slide),
+            (slide) => this.setToolBarHiddenVisibility(index, Visibility.Visible, slide), () => this.doGetState(index),
+            () => this.doGetDirection(index));
+    }
+
+    scheduleToolBarReconcile() {
+        if (this.toolBarSyncScheduled) {
+            return;
+        }
+        this.toolBarSyncScheduled = true;
+        setTimeout(() => {
+            this.toolBarSyncScheduled = false;
+            this.reconcileToolBars();
+        }, 0);
+    }
+
+    get toolBarConfigFingerprint() {
+        let fingerprint = '';
+        for (let i = 0; i < this.toolbars.length; i++) {
+            fingerprint += `${i}:${this.getToolBarConfigKey(this.toolbars[i])};`;
+        }
+        return fingerprint;
+    }
+
+    onToolBarConfigFingerprintChange() {
+        this.scheduleToolBarReconcile();
+    }
+
+    onToolbarsChange() {
+        this.scheduleToolBarReconcile();
+    }
+
+    onToolbarsLengthChange() {
+        this.scheduleToolBarReconcile();
+    }
+
+    reconcileToolBars() {
+        if (!this.toolBarListInitialized) {
+            return;
+        }
+        const target = Math.min(this.toolbars.length, getMaxToolBars());
+        const oldRefs = this.configRefs;
+        const oldStates = this.runtimeStates.slice();
+        const oldBridges = this.bridges.slice();
+        const oldReady = this.bridgeReady.slice();
+        for (let i = 0; i < oldRefs.length; i++) {
+            const oldConfig = oldRefs[i];
+            if (oldConfig !== undefined && this.toolbars.indexOf(oldConfig) < 0) {
+                oldConfig.controller?.__bindToToolBar();
+                oldConfig.hideController?.__bindToToolBar();
+            }
+        }
+        const nextStates = [];
+        const nextBridges = [];
+        const nextReady = [];
+        const newConfigs = [];
+        const usedConfigs = [];
+        const usedBridges = [];
+        for (let i = 0; i < oldRefs.length; i++) {
+            usedConfigs.push(false);
+            usedBridges.push(false);
+        }
+        for (let i = 0; i < target; i++) {
+            const config = this.toolbars[i];
+            let oldIndex = -1;
+            for (let j = 0; j < oldRefs.length; j++) {
+                if (!usedConfigs[j] && oldRefs[j] === config) {
+                    oldIndex = j;
+                    break;
+                }
+            }
+            if (oldIndex >= 0) {
+                usedConfigs[oldIndex] = true;
+                nextStates.push(oldStates[oldIndex]);
+                if (!usedBridges[oldIndex]) {
+                    usedBridges[oldIndex] = true;
+                    nextBridges.push(oldBridges[oldIndex]);
+                    nextReady.push(oldReady[oldIndex]);
+                } else {
+                    nextBridges.push(new ToolBarContainerBridge());
+                    nextReady.push(false);
+                }
+                newConfigs.push(false);
+            } else {
+                nextStates.push(new ToolBarRuntimeState());
+                let bridgeIndex = -1;
+                for (let j = 0; j < oldBridges.length; j++) {
+                    if (!usedBridges[j]) {
+                        bridgeIndex = j;
+                        break;
+                    }
+                }
+                if (bridgeIndex >= 0) {
+                    usedBridges[bridgeIndex] = true;
+                    nextBridges.push(oldBridges[bridgeIndex]);
+                    nextReady.push(oldReady[bridgeIndex]);
+                } else {
+                    nextBridges.push(new ToolBarContainerBridge());
+                    nextReady.push(false);
+                }
+                newConfigs.push(true);
+            }
+        }
+        for (let i = 0; i < oldRefs.length; i++) {
+            if (!usedConfigs[i]) {
+                this.clearToolBarHiddenAnimation(i);
+                if (oldStates[i].isDragging) {
+                    oldRefs[i]?.callbacks?.onDragEnd?.();
+                }
+            }
+        }
+        const activeConfig = this.activeToolBarIndex !== undefined ? oldRefs[this.activeToolBarIndex] : undefined;
+        this.runtimeStates = nextStates;
+        this.bridges = nextBridges;
+        this.bridgeReady = nextReady;
+        for (let i = 0; i < target; i++) {
+            if (newConfigs[i]) {
+                this.initRuntimeState(i);
+            }
+            this.attachBridgeReady(i);
+            this.bindToolBarConfig(i);
+            this.setupBridgeCallbacks(i);
+            this.syncBuoyBridgeState(i);
+        }
+        this.configRefs = this.toolbars.slice(0, target);
+        this.initLayoutOrder();
+        this.activeToolBarIndex = activeConfig !== undefined ? this.configRefs.indexOf(activeConfig) : undefined;
+        if (this.activeToolBarIndex !== undefined && this.activeToolBarIndex < 0) {
+            this.activeToolBarIndex = undefined;
+        }
+        this.trySyncAfterAccessorsReady();
+    }
+
     aboutToDisappear() {
+        for (let i = 0; i < this.configRefs.length; i++) {
+            const config = this.configRefs[i];
+            config.controller?.__bindToToolBar();
+            config.hideController?.__bindToToolBar();
+        }
         for (let i = 0; i < this.runtimeStates.length; i++) {
             this.clearToolBarHiddenAnimation(i);
+            const rs = this.runtimeStates[i];
+            rs.isDragging = false;
+            rs.dragVisualMinimized = false;
+            rs.dragOffsetX = 0;
+            rs.dragOffsetY = 0;
         }
+        this.activeToolBarIndex = undefined;
     }
 
     ensureHideControllerVisibility(index, dir) {
@@ -1997,6 +2188,9 @@ export class ToolBarContainer extends ViewV2 {
             this.abortDragSession(index);
         };
         bridge.onBuoyTap = () => {
+            if (!this.isDraggable(index)) {
+                return;
+            }
             this.doRestore(index, true);
         };
         bridge.updateAxisConfigChange = () => {
@@ -2609,13 +2803,11 @@ export class ToolBarContainer extends ViewV2 {
 
     getBuoyIconSize(index) {
         const size = this.toolbars[index].floatingConfigs?.minimizeConfigs?.buoySize;
-        if (size !== undefined) {
-            const sizeVp = CommonUtils.lengthMetricsToVp(size);
-            if (Number.isFinite(sizeVp) && sizeVp > 0) {
-                return Math.max(36, Math.min(72, sizeVp));
-            }
-        }
-        return DEFAULT_BUOY_SIZE;
+        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : DEFAULT_BUOY_SIZE;
+        const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
+        const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
+        const value = Number.isFinite(requested) ? requested : DEFAULT_BUOY_SIZE;
+        return Math.max(36, Math.min(maxSize, value));
     }
 
     getBuoyIconContentSize(index) {
@@ -3028,7 +3220,7 @@ export class ToolBarContainer extends ViewV2 {
             });
             Stack.zIndex(this.getToolBarZIndex(index));
             Stack.visibility(this.runtimeStates[index].displayVisibility);
-            Stack.hitTestBehavior(HitTestMode.Default);
+            Stack.hitTestBehavior(HitTestMode.Transparent);
             Stack.opacity((this.containerWidth > 0 && this.containerHeight > 0 ? 1 : 0) *
                 this.runtimeStates[index].hiddenOpacity);
             Stack.onTouch((event) => {
@@ -3056,7 +3248,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2835, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 3029, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3122,7 +3314,7 @@ export class ToolBarContainer extends ViewV2 {
                 this.toolBarBuilder.bind(this)(index);
             };
             this.forEachUpdateFunction(elmtId, this.toolbars.slice(0, this.getToolBarCount()), forEachItemGenFunction,
-                (config, index) => `overlay_${index}`, true, true);
+                (config, index) => `${index}_${this.getToolBarConfigKey(config)}`, true, true);
         }, ForEach);
         ForEach.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -3149,7 +3341,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 2887,
+                                    line: 3081,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);
@@ -3227,6 +3419,18 @@ __decorate([
 __decorate([
     Monitor('containerConfigs.adaptToHandedness')
 ], ToolBarContainer.prototype, 'onAdaptToHandednessChange', null);
+__decorate([
+    Computed
+], ToolBarContainer.prototype, 'toolBarConfigFingerprint', null);
+__decorate([
+    Monitor('toolBarConfigFingerprint')
+], ToolBarContainer.prototype, 'onToolBarConfigFingerprintChange', null);
+__decorate([
+    Monitor('toolbars')
+], ToolBarContainer.prototype, 'onToolbarsChange', null);
+__decorate([
+    Monitor('toolbars.length')
+], ToolBarContainer.prototype, 'onToolbarsLengthChange', null);
 __decorate([
     Computed
 ], ToolBarContainer.prototype, 'draggableConfigFingerprint', null);

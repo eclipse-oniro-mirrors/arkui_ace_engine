@@ -88,9 +88,11 @@ interface AdvCachedVisibility {
 const advVisibilityCache: Map<string, AdvCachedVisibility> = new Map();
 // 收纳/返场动效：100% -> 80% 缩放 + 不透明度 100% -> 0%，反向自动对称
 const ADV_ITEM_SPRING_STIFFNESS: number = 224;
+const ADV_ITEM_OPACITY_SPRING_STIFFNESS: number = 324;
 const ADV_ITEM_SPRING_DAMPING: number = 22;
+const ADV_ITEM_OPACITY_SPRING_DAMPING: number = 36;
 const ADV_ITEM_SPRING_DURATION: number = 500;
-const ADV_ITEM_SCALE_MIN: number = 0.8;
+const ADV_ITEM_SCALE_MIN: number = 0.4;
 // 规格里的模糊度 0->1 归一化到 0->8vp 的模糊半径，系数可按手感调
 // 规格原文：模糊度 0 -> 1
 const ADV_ITEM_BLUR_RADIUS: number = 1;
@@ -661,32 +663,32 @@ export interface ToolBarV2StyleOptions {
   stateEffect?: boolean;
 }
 
-export enum ToolBarResizePreferrence {
+export enum ToolBarResizeMode {
   NONE = 0,
   ENABLED = 1,
-  START = 2,
-  END = 3
+  START_PREFERRED = 2,
+  END_PREFERRED = 3
 }
 
 export interface ToolBarResizeConfigsOptions {
-  leadingResizeMode?: ToolBarResizePreferrence;
-  mainResizeMode?: ToolBarResizePreferrence;
-  trailingResizeMode?: ToolBarResizePreferrence;
+  leading?: ToolBarResizeMode;
+  main?: ToolBarResizeMode;
+  trailing?: ToolBarResizeMode;
 }
 
 @ObservedV2
 export class ToolBarResizeConfigs {
   @Trace
-  public leadingResizeMode?: ToolBarResizePreferrence;
+  public leading?: ToolBarResizeMode;
   @Trace
-  public mainResizeMode?: ToolBarResizePreferrence;
+  public main?: ToolBarResizeMode;
   @Trace
-  public trailingResizeMode?: ToolBarResizePreferrence;
+  public trailing?: ToolBarResizeMode;
 
   constructor(init?: ToolBarResizeConfigsOptions) {
-    this.leadingResizeMode = init?.leadingResizeMode;
-    this.mainResizeMode = init?.mainResizeMode;
-    this.trailingResizeMode = init?.trailingResizeMode;
+    this.leading = init?.leading;
+    this.main = init?.main;
+    this.trailing = init?.trailing;
   }
 }
 
@@ -812,11 +814,16 @@ function advLayoutCurve(): ICurve {
 // 因此不会出现“幽灵悬浮在其他 item 之上”的问题。
 function advItemTransition(): TransitionEffect {
   const effect = TransitionEffect.scale({ x: ADV_ITEM_SCALE_MIN, y: ADV_ITEM_SCALE_MIN })
-    .combine(TransitionEffect.OPACITY)
     .animation({
       curve: curves.springCurve(0, 1, ADV_ITEM_SPRING_STIFFNESS, ADV_ITEM_SPRING_DAMPING),
       duration: ADV_ITEM_SPRING_DURATION,
-    });
+    })
+    .combine(
+      TransitionEffect.OPACITY.animation({
+        curve: curves.springCurve(0, 1, ADV_ITEM_OPACITY_SPRING_STIFFNESS, ADV_ITEM_OPACITY_SPRING_DAMPING),
+        duration: ADV_ITEM_SPRING_DURATION,
+      })
+    );
   return TransitionEffect.asymmetric(effect, effect);
 }
 
@@ -1049,39 +1056,39 @@ export struct ToolBarV2 {
   }
 
   @Computed
-  get leadingResizeMode(): ToolBarResizePreferrence {
+  get leadingResizeMode(): ToolBarResizeMode {
     return this.normalizeAdvAreaResizeMode(
-      this.advancedToolBarModifier?.resizeConfigsValue?.leadingResizeMode);
+      this.advancedToolBarModifier?.resizeConfigsValue?.leading);
   }
 
   @Computed
-  get mainResizeMode(): ToolBarResizePreferrence {
+  get mainResizeMode(): ToolBarResizeMode {
     return this.normalizeAdvAreaResizeMode(
-      this.advancedToolBarModifier?.resizeConfigsValue?.mainResizeMode);
+      this.advancedToolBarModifier?.resizeConfigsValue?.main);
   }
 
   @Computed
-  get trailingResizeMode(): ToolBarResizePreferrence {
+  get trailingResizeMode(): ToolBarResizeMode {
     return this.normalizeAdvAreaResizeMode(
-      this.advancedToolBarModifier?.resizeConfigsValue?.trailingResizeMode);
+      this.advancedToolBarModifier?.resizeConfigsValue?.trailing);
   }
 
   @Monitor('leadingResizeMode')
   onLeadingResizeModeChange(monitor: IMonitor): void {
     this.onAdvAreaResizeModeChange(ToolBarV2ItemPlacement.LEADING,
-      monitor.value<ToolBarResizePreferrence>()?.now ?? ToolBarResizePreferrence.NONE);
+      monitor.value<ToolBarResizeMode>()?.now ?? ToolBarResizeMode.NONE);
   }
 
   @Monitor('mainResizeMode')
   onMainResizeModeChange(monitor: IMonitor): void {
     this.onAdvAreaResizeModeChange(ToolBarV2ItemPlacement.MAIN,
-      monitor.value<ToolBarResizePreferrence>()?.now ?? ToolBarResizePreferrence.NONE);
+      monitor.value<ToolBarResizeMode>()?.now ?? ToolBarResizeMode.NONE);
   }
 
   @Monitor('trailingResizeMode')
   onTrailingResizeModeChange(monitor: IMonitor): void {
     this.onAdvAreaResizeModeChange(ToolBarV2ItemPlacement.TRAILING,
-      monitor.value<ToolBarResizePreferrence>()?.now ?? ToolBarResizePreferrence.NONE);
+      monitor.value<ToolBarResizeMode>()?.now ?? ToolBarResizeMode.NONE);
   }
 
   aboutToAppear(): void {
@@ -1987,7 +1994,7 @@ export struct ToolBarV2 {
         }
       }
       .margin(this.isBuoyMode() ? 0 : this.getAdvZoneMargin(placement))
-      .hitTestBehavior(HitTestMode.Transparent)
+      .hitTestBehavior(HitTestMode.Default)
       .onAreaChange((_oldValue: Area, newValue: Area) => {
         if (this.bridge) {
           let rx = Number(newValue.position.x) || 0;
@@ -2038,7 +2045,11 @@ export struct ToolBarV2 {
     .backgroundColor(Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-    .hitTestBehavior(HitTestMode.Block)
+    .opacity(this.isBuoyMode() ? this.advGroupFadeProgress : 1)
+    .hitTestBehavior(this.isBuoyMode() ? HitTestMode.None : HitTestMode.Block)
+    .enabled(!this.isBuoyMode())
+    .visibility(this.isBuoyMode() && this.advGroupFadeProgress <= 0.01 ?
+      Visibility.Hidden : Visibility.Visible)
     .gesture(
       PanGesture({ fingers: 1, distance: 1 })
         .onActionStart(() => {
@@ -4131,31 +4142,31 @@ export struct ToolBarV2 {
     return bounds[1] - bounds[0] > ADV_FIT_EPSILON;
   }
 
-  private getAdvAreaResizeMode(placement: ToolBarV2ItemPlacement): ToolBarResizePreferrence {
+  private getAdvAreaResizeMode(placement: ToolBarV2ItemPlacement): ToolBarResizeMode {
     const configs = this.advancedToolBarModifier?.resizeConfigsValue;
     if (configs === undefined) {
-      return ToolBarResizePreferrence.NONE;
+      return ToolBarResizeMode.NONE;
     }
     if (placement === ToolBarV2ItemPlacement.LEADING) {
-      return this.normalizeAdvAreaResizeMode(configs.leadingResizeMode);
+      return this.normalizeAdvAreaResizeMode(configs.leading);
     }
     if (placement === ToolBarV2ItemPlacement.TRAILING) {
-      return this.normalizeAdvAreaResizeMode(configs.trailingResizeMode);
+      return this.normalizeAdvAreaResizeMode(configs.trailing);
     }
-    return this.normalizeAdvAreaResizeMode(configs.mainResizeMode);
+    return this.normalizeAdvAreaResizeMode(configs.main);
   }
 
-  private normalizeAdvAreaResizeMode(mode?: ToolBarResizePreferrence): ToolBarResizePreferrence {
-    if (mode === ToolBarResizePreferrence.ENABLED ||
-      mode === ToolBarResizePreferrence.START ||
-      mode === ToolBarResizePreferrence.END) {
+  private normalizeAdvAreaResizeMode(mode?: ToolBarResizeMode): ToolBarResizeMode {
+    if (mode === ToolBarResizeMode.ENABLED ||
+      mode === ToolBarResizeMode.START_PREFERRED ||
+      mode === ToolBarResizeMode.END_PREFERRED) {
       return mode;
     }
-    return ToolBarResizePreferrence.NONE;
+    return ToolBarResizeMode.NONE;
   }
 
-  private onAdvAreaResizeModeChange(placement: ToolBarV2ItemPlacement, mode: ToolBarResizePreferrence): void {
-    if (mode === ToolBarResizePreferrence.NONE) {
+  private onAdvAreaResizeModeChange(placement: ToolBarV2ItemPlacement, mode: ToolBarResizeMode): void {
+    if (mode === ToolBarResizeMode.NONE) {
       this.clearAdvAreaManualSize(placement);
     }
     this.advBudgetSeeded = false;
@@ -4181,11 +4192,8 @@ export struct ToolBarV2 {
   }
 
   private shouldRenderAdvAreaResizeHandle(placement: ToolBarV2ItemPlacement, isStart: boolean): boolean {
-    if (this.isBuoyMode()) {
-      return false;
-    }
     const mode = this.getAdvAreaResizeMode(placement);
-    if (mode === ToolBarResizePreferrence.NONE) {
+    if (mode === ToolBarResizeMode.NONE) {
       return false;
     }
     if (!this.isAdvAreaResizable(placement)) {
@@ -4198,10 +4206,10 @@ export struct ToolBarV2 {
       return isStart;
     }
     if (placement === ToolBarV2ItemPlacement.MAIN) {
-      if (mode === ToolBarResizePreferrence.START) {
+      if (mode === ToolBarResizeMode.START_PREFERRED) {
         return isStart;
       }
-      if (mode === ToolBarResizePreferrence.END) {
+      if (mode === ToolBarResizeMode.END_PREFERRED) {
         return !isStart;
       }
       return true;
@@ -4427,11 +4435,16 @@ export struct ToolBarV2 {
     if (placement === undefined) {
       return;
     }
-    this.snapAdvAreaWidthOnResizeEnd(placement);
-    this.advAreaResizePlacement = undefined;
-    this.advAreaResizeIsStart = false;
-    this.advAreaResizeLimitedByToolbar = false;
-    this.bridge?.onGroupResizeEnd?.();
+    this.getUIContext().animateTo({
+      curve: advLayoutCurve(),
+      duration: ADV_LAYOUT_SPRING_DURATION,
+    }, () => {
+      this.snapAdvAreaWidthOnResizeEnd(placement);
+      this.advAreaResizePlacement = undefined;
+      this.advAreaResizeIsStart = false;
+      this.advAreaResizeLimitedByToolbar = false;
+      this.bridge?.onGroupResizeEnd?.();
+    });
   }
 
   private snapAdvAreaWidthOnResizeEnd(placement: ToolBarV2ItemPlacement): void {
@@ -5161,7 +5174,7 @@ export struct ToolBarV2 {
           }),
         TapGesture({ count: 1 })
           .onAction(() => {
-            if (this.bridge?.buoyMinimized === true) {
+            if (this.bridge?.buoyMinimized === true && this.bridge?.buoyDraggable === true) {
               this.bridge?.onBuoyTap?.();
             }
           })
