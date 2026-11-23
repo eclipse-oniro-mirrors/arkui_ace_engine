@@ -315,6 +315,14 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, TabsOnBarDisplayModeChangeModifier.identity, TabsOnBarDisplayModeChangeModifier, event);
         return this;
       }
+      sidebarResizable(value: boolean): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabSidebarResizableModifier.identity, TabSidebarResizableModifier, value);
+        return this;
+      }
+      onSidebarStatusChange(event: (status: TabsSidebarStatus) => void): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsOnSidebarStatusChangeModifier.identity, TabsOnSidebarStatusChangeModifier, event);
+        return this;
+      }
       sidebarWidth(value: Optional<Length>): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabSidebarWidthModifier.identity, TabSidebarWidthModifier, value);
         return this;
@@ -1408,6 +1416,40 @@ function loadComponent(): ComponentObj | undefined {
       }
     }
 
+    class TabSidebarResizableModifier extends ModifierWithKey<boolean> {
+      constructor(value: boolean) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('sidebarResizable');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetTabSidebarResizable(node);
+        } else {
+          getUINativeModule().tabs.setTabSidebarResizable(node, this.value);
+        }
+      }
+
+      checkObjectDiff(): boolean {
+        return this.stageValue !== this.value;
+      }
+    }
+
+    class TabsOnSidebarStatusChangeModifier extends ModifierWithKey<(status: TabsSidebarStatus) => void> {
+      constructor(value: (status: TabsSidebarStatus) => void) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('onSidebarStatusChange');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetOnSidebarStatusChange(node);
+        } else {
+          getUINativeModule().tabs.setOnSidebarStatusChange(node, this.value);
+        }
+      }
+    }
+
     class TabSidebarWidthModifier extends ModifierWithKey<Optional<Length>> {
       constructor(value: Optional<Length>) {
         super(value);
@@ -1802,6 +1844,14 @@ class JSTabs extends JSContainerBase {
 
   static onBarDisplayModeChange(value: any): void {
     getUINativeModule().tabs.setOnBarDisplayModeChange(true, value);
+  }
+
+  static sidebarResizable(value: boolean): void {
+    getUINativeModule().tabs.setTabSidebarResizable(true, value);
+  }
+
+  static onSidebarStatusChange(value: any): void {
+    getUINativeModule().tabs.setOnSidebarStatusChange(true, value);
   }
 
   static sidebarWidth(value: any): void {

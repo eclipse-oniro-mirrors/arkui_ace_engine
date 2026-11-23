@@ -29,6 +29,8 @@
 #include "core/animation/curves.h"
 #include "core/components/common/properties/animation_option.h"
 #include "core/components/tab_bar/tab_theme.h"
+#include "core/components/theme/theme_constants.h"
+#include "core/components/theme/theme_manager.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/image/image_layout_property.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -47,6 +49,7 @@
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
+#include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_v2/inspector/inspector_constants.h"
@@ -60,6 +63,32 @@ constexpr float SIDEBAR_TAB_FONT_SCALE_THRESHOLD_LEVEL8 = 1.75f;
 constexpr float SIDEBAR_TAB_FONT_SCALE_THRESHOLD_LEVEL10 = 2.0f;
 const Dimension SIDEBAR_TAB_ITEM_FOCUS_WIDTH = 2.0_vp;
 constexpr char TABS_SIDE_BAR_SECTION_HEADER_TAG[] = "TabsSidebarSectionHeader";
+// Thin divider replacing a section header in the narrow (<=96vp) collapsed layout; matches the header-tablist divider style.
+constexpr char TABS_SIDE_BAR_SECTION_DIVIDER_TAG[] = "TabsSidebarSectionDivider";
+const Dimension TAB_SIDEBAR_SECTION_DIVIDER_WIDTH = 30.0_vp;
+const Dimension TAB_SIDEBAR_SECTION_DIVIDER_HEIGHT = 1.0_vp;
+const Dimension TAB_SIDEBAR_SECTION_DIVIDER_TOP_MARGIN = 16.0_vp;
+const Dimension TAB_SIDEBAR_SECTION_DIVIDER_BOTTOM_MARGIN = 24.0_vp;
+const Color TAB_SIDEBAR_SECTION_DIVIDER_COLOR = Color(0x19182431); // fallback: sys.color.interactive_pressed
+
+// --- Tab item layout switch (ROW <-> COLUMN) breakpoint constants ---
+// 96vp collapse breakpoint must match TAB_SIDEBAR_COLLAPSE_BREAKPOINT (tabs_side_bar_pattern.cpp)
+// and DEFAULT_RESIZABLE_MIN_SIDEBAR_WIDTH (tabs_pattern.cpp).
+const Dimension TAB_SIDEBAR_COLLAPSE_BREAKPOINT_LOCAL = 96.0_vp;
+const Dimension TAB_SIDEBAR_COLLAPSE_ICON_TEXT_SPACE = 4.0_vp;   // icon-text gap (rowNode.space)
+const Dimension TAB_SIDEBAR_COLLAPSE_TAB_SPACING = 16.0_vp;      // gap between tab items (columnNode.space)
+const Dimension TAB_SIDEBAR_COLLAPSE_TAB_ITEM_SIZE = 56.0_vp;    // fixed tab item width & height
+const Dimension TAB_SIDEBAR_COLLAPSE_TEXT_MAX_WIDTH = 48.0_vp;   // text max width (tab width - 2*4vp padding)
+const Dimension TAB_SIDEBAR_COLLAPSE_TEXT_INNER_PADDING = 4.0_vp; // text left/right padding inside tab item
+const Dimension TAB_SIDEBAR_COLLAPSE_TEXT_FONT_SIZE = 10.0_fp;  // caption_M token
+// Spring curve for layout-switch position/scale transition: InterpolatingSpring(0, 1, stiffness=228, damping=24).
+constexpr float TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_VELOCITY = 0.0f;
+constexpr float TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_MASS = 1.0f;
+constexpr float TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_STIFFNESS = 228.0f;
+constexpr float TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_DAMPING = 24.0f;
+// Text scale to bridge the ROW 16fp <-> COLUMN 10fp font change: ROW->COLUMN start 1.6, COLUMN->ROW start 0.625.
+constexpr float TAB_SIDEBAR_ROW_TEXT_FONT_SCALE = 1.6f;
+constexpr float TAB_SIDEBAR_COLUMN_TEXT_FONT_SCALE = 0.625f;
 
 // Get vertical margin for text node based on font scale.
 // Default: padding_level4, >=1.75: padding_level8, >=2.0: padding_level10
@@ -644,19 +673,79 @@ void TabsSideBarTabListPattern::CreateOrUpdateTabItemTextAndIcon(
             auto builderNode = tabContentPattern->FireCustomStyleNode();
             rowNode->ReplaceChild(AceType::DynamicCast<FrameNode>(rowNode->GetChildren().back()), builderNode);
         }
-        auto oldIcon = AceType::DynamicCast<FrameNode>(rowNode->GetChildren().front());
-        CHECK_NULL_VOID(oldIcon);
-        if (tabBarParam.GetSymbol().has_value() && oldIcon->GetTag() != V2::SYMBOL_ETS_TAG) {
-            auto icon = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
-                ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
-            rowNode->ReplaceChild(oldIcon, icon);
-        } else if (!tabBarParam.GetIcon().empty() && oldIcon->GetTag() != V2::IMAGE_ETS_TAG) {
-            auto icon = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
-                ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ImagePattern>(); });
-            rowNode->ReplaceChild(oldIcon, icon);
+        // Resolve target composition from tabBarParam; existing row children may
+        // reflect a different prior composition, so reconcile by tag.
+        bool wantIcon = tabBarParam.GetSymbol().has_value() || !tabBarParam.GetIcon().empty();
+        bool wantText = !tabBarParam.GetText().empty();
+        auto& rowChildren = rowNode->GetChildren();
+        RefPtr<FrameNode> curIcon;
+        RefPtr<FrameNode> curText;
+        for (const auto& child : rowChildren) {
+            auto fn = AceType::DynamicCast<FrameNode>(child);
+            if (!fn) {
+                continue;
+            }
+            const auto& tag = fn->GetTag();
+            if (tag == V2::IMAGE_ETS_TAG || tag == V2::SYMBOL_ETS_TAG) {
+                curIcon = fn;
+            } else if (tag == V2::TEXT_ETS_TAG) {
+                curText = fn;
+            }
         }
-        iconNode = AceType::DynamicCast<FrameNode>(rowNode->GetChildren().front());
-        textNode = AceType::DynamicCast<FrameNode>(rowNode->GetChildren().back());
+        if (wantIcon) {
+            bool wantSymbol = tabBarParam.GetSymbol().has_value();
+            if (curIcon) {
+                if (wantSymbol && curIcon->GetTag() != V2::SYMBOL_ETS_TAG) {
+                    auto icon = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+                        ElementRegister::GetInstance()->MakeUniqueId(),
+                        []() { return AceType::MakeRefPtr<TextPattern>(); });
+                    rowNode->ReplaceChild(curIcon, icon);
+                    curIcon = icon;
+                } else if (!wantSymbol && curIcon->GetTag() != V2::IMAGE_ETS_TAG) {
+                    auto icon = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+                        ElementRegister::GetInstance()->MakeUniqueId(),
+                        []() { return AceType::MakeRefPtr<ImagePattern>(); });
+                    rowNode->ReplaceChild(curIcon, icon);
+                    curIcon = icon;
+                }
+            } else {
+                if (wantSymbol) {
+                    curIcon = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+                        ElementRegister::GetInstance()->MakeUniqueId(),
+                        []() { return AceType::MakeRefPtr<TextPattern>(); });
+                } else {
+                    curIcon = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+                        ElementRegister::GetInstance()->MakeUniqueId(),
+                        []() { return AceType::MakeRefPtr<ImagePattern>(); });
+                }
+                // Mount icon before text so the row reads [icon, text].
+                if (curText) {
+                    curIcon->MountToParent(rowNode, 0);
+                } else {
+                    curIcon->MountToParent(rowNode);
+                }
+            }
+            iconNode = curIcon;
+        } else if (curIcon) {
+            rowNode->RemoveChild(curIcon);
+            curIcon = nullptr;
+        }
+        if (wantText) {
+            if (!curText) {
+                if (isFrameNode) {
+                    curText = tabContentPattern->FireCustomStyleNode();
+                } else {
+                    curText = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+                        ElementRegister::GetInstance()->MakeUniqueId(),
+                        []() { return AceType::MakeRefPtr<TextPattern>(); });
+                }
+                curText->MountToParent(rowNode);
+            }
+            textNode = curText;
+        } else if (curText) {
+            rowNode->RemoveChild(curText);
+            curText = nullptr;
+        }
     }
     // Set left/right margin on icon for edge spacing and half of the icon-text gap
     if (iconNode) {
@@ -686,7 +775,9 @@ void TabsSideBarTabListPattern::CreateOrUpdateTabItemTextAndIcon(
             textLayoutProperty->UpdateMargin(textMargin);
         }
     }
+    // Re-measure: children may have been added/removed so the remaining child re-fills the row.
     rowNode->MarkModifyDone();
+    rowNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
 void TabsSideBarTabListPattern::UpdateTabBarItemTextProperties(
@@ -820,6 +911,59 @@ void TabsSideBarTabListPattern::UpdateTabBarItemIconProperties(
     imagePaintProperty->UpdateSvgFillColor(iconColor);
 }
 
+void TabsSideBarTabListPattern::ApplyCurrentLayoutModeToTabItem(
+    const RefPtr<FrameNode>& tabItemNode, const RefPtr<FrameNode>& rowNode,
+    const RefPtr<FrameNode>& iconNode, const RefPtr<FrameNode>& textNode,
+    bool hasIcon, bool hasText)
+{
+    CHECK_NULL_VOID(tabItemNode);
+    CHECK_NULL_VOID(rowNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    auto sideBarNode = tabsPattern->GetSideBarNode();
+    CHECK_NULL_VOID(sideBarNode);
+    auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+    CHECK_NULL_VOID(sideBarPattern);
+    // Guard: tab-item layout switching is a sidebarResizable feature. Without it,
+    // tab items stay at their creation-default (expanded) layout.
+    auto tabsLayoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    CHECK_NULL_VOID(tabsLayoutProperty);
+    if (!tabsLayoutProperty->GetSidebarResizableValue(false)) {
+        return;
+    }
+    // Read live sidebar width vs the breakpoint (cached state is deferred via AddAfterLayoutTask during drag).
+    float widthPx = tabsPattern->GetSideBarActualWidthPx();
+    if (widthPx <= 0.0f) {
+        // Sidebar not laid out yet — fall back to cached state; UpdateLayoutModeByWidth will correct it later.
+        if (!sideBarPattern->IsCollapsedLayoutMode()) {
+            return;
+        }
+    }
+    float collapseBreakpointPx = static_cast<float>(TAB_SIDEBAR_COLLAPSE_BREAKPOINT_LOCAL.ConvertToPx());
+    bool isCollapsed = (widthPx > 0.0f) ? LessOrEqual(widthPx, collapseBreakpointPx)
+                                        : sideBarPattern->IsCollapsedLayoutMode();
+    // Expanded mode is the creation default, so only apply properties in collapsed mode.
+    if (!isCollapsed) {
+        return;
+    }
+    TabItemType type;
+    if (hasIcon && hasText) {
+        type = TabItemType::ICON_AND_TEXT;
+    } else if (hasText) {
+        type = TabItemType::TEXT_ONLY;
+    } else if (hasIcon) {
+        type = TabItemType::ICON_ONLY;
+    } else {
+        return;
+    }
+    auto tabTheme = tabsNode->GetTheme<TabTheme>(true);
+    CHECK_NULL_VOID(tabTheme);
+    ApplyTabItemLayoutProperties(rowNode, iconNode, textNode, tabItemNode,
+        isCollapsed, tabTheme, type);
+}
+
 void TabsSideBarTabListPattern::AddOrUpdateTabItemWithIconAndText(
     const TabBarParam& tabBarParam, const RefPtr<FrameNode>& tabItemNode, const RefPtr<FrameNode>& swiperNode,
     const RefPtr<TabContentPattern>& tabContentPattern, int32_t position, int32_t myIndex)
@@ -855,6 +999,17 @@ void TabsSideBarTabListPattern::AddOrUpdateTabItemWithIconAndText(
     UpdateTabBarItemTextProperties(tabBarParam, textNode, swiperPattern, tabContentPattern, myIndex, indicator);
     // Update property of image/symbol.
     UpdateTabBarItemIconProperties(tabBarParam, iconNode, tabContentPattern, myIndex, indicator);
+
+    // Apply current breakpoint layout so dynamically added/reconfigured tab items match (no-op in expanded mode).
+    bool hasIcon = tabBarParam.GetSymbol().has_value() || !tabBarParam.GetIcon().empty();
+    bool hasText = !tabBarParam.GetText().empty();
+    RefPtr<FrameNode> rowNode;
+    if (!tabItemNode->GetChildren().empty()) {
+        rowNode = AceType::DynamicCast<FrameNode>(tabItemNode->GetChildren().front());
+    }
+    if (rowNode && rowNode->GetTag() == V2::ROW_ETS_TAG) {
+        ApplyCurrentLayoutModeToTabItem(tabItemNode, rowNode, iconNode, textNode, hasIcon, hasText);
+    }
 
     tabItemNode->MarkModifyDone();
     textNode->MarkModifyDone();
@@ -1260,11 +1415,157 @@ RefPtr<FrameNode> TabsSideBarTabListPattern::CreateOrUpdateSectionHeader(
     return headerNode;
 }
 
+RefPtr<FrameNode> TabsSideBarTabListPattern::CreateSectionDivider()
+{
+    auto dividerNode = FrameNode::CreateFrameNode(TABS_SIDE_BAR_SECTION_DIVIDER_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    CHECK_NULL_RETURN(dividerNode, nullptr);
+    // Divider color: sys.color.interactive_pressed (per spec).
+    Color dividerColor = TAB_SIDEBAR_SECTION_DIVIDER_COLOR;
+    auto host = GetHost();
+    if (host) {
+        auto pipeline = host->GetContextRefPtr();
+        if (pipeline) {
+            auto themeManager = pipeline->GetThemeManager();
+            if (themeManager) {
+                auto themeConstants = themeManager->GetThemeConstants();
+                if (themeConstants) {
+                    dividerColor = themeConstants->GetColorByName("sys.color.interactive_pressed");
+                }
+            }
+        }
+    }
+    auto renderContext = dividerNode->GetRenderContext();
+    if (renderContext) {
+        renderContext->UpdateBackgroundColor(dividerColor);
+    }
+    auto layoutProperty = dividerNode->GetLayoutProperty();
+    if (layoutProperty) {
+        layoutProperty->UpdateUserDefinedIdealSize(CalcSize(
+            CalcLength(TAB_SIDEBAR_SECTION_DIVIDER_WIDTH), CalcLength(TAB_SIDEBAR_SECTION_DIVIDER_HEIGHT)));
+        // Center horizontally within the sidebar.
+        layoutProperty->UpdateAlignment(Alignment::TOP_CENTER);
+        MarginProperty margin;
+        margin.top = CalcLength(TAB_SIDEBAR_SECTION_DIVIDER_TOP_MARGIN);
+        margin.bottom = CalcLength(TAB_SIDEBAR_SECTION_DIVIDER_BOTTOM_MARGIN);
+        layoutProperty->UpdateMargin(margin);
+    }
+    return dividerNode;
+}
+
+void TabsSideBarTabListPattern::UpdateSectionHeadersForLayoutMode(bool isCollapsedLayout)
+{
+    auto columnNode = GetTabItemContainerNode();
+    CHECK_NULL_VOID(columnNode);
+
+    std::vector<RefPtr<UINode>> dividersToRemove;
+    for (const auto& child : columnNode->GetChildren()) {
+        if (child && child->GetTag() == TABS_SIDE_BAR_SECTION_DIVIDER_TAG) {
+            dividersToRemove.push_back(child);
+        }
+    }
+    for (const auto& divider : dividersToRemove) {
+        columnNode->RemoveChild(divider);
+    }
+
+    std::vector<int32_t> headerIndices;
+    int32_t childIdx = 0;
+    for (const auto& child : columnNode->GetChildren()) {
+        if (child && child->GetTag() == TABS_SIDE_BAR_SECTION_HEADER_TAG) {
+            auto frameNode = AceType::DynamicCast<FrameNode>(child);
+            if (frameNode) {
+                auto prop = frameNode->GetLayoutProperty();
+                if (prop) {
+                    prop->UpdateVisibility(isCollapsedLayout ? VisibleType::GONE : VisibleType::VISIBLE);
+                }
+            }
+            headerIndices.push_back(childIdx);
+        }
+        childIdx++;
+    }
+
+    if (!isCollapsedLayout || headerIndices.empty()) {
+        columnNode->MarkNeedSyncRenderTree();
+        columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        return;
+    }
+
+    // 3. A section's tabs are the children between its header and the next header; check if any is VISIBLE.
+    const auto& childrenList = columnNode->GetChildren();
+    std::vector<RefPtr<UINode>> children(childrenList.begin(), childrenList.end());
+    int32_t totalChildren = static_cast<int32_t>(children.size());
+    auto isVisibleTabItem = [](const RefPtr<UINode>& child) -> bool {
+        if (!child ||
+            child->GetTag() == TABS_SIDE_BAR_SECTION_HEADER_TAG ||
+            child->GetTag() == TABS_SIDE_BAR_SECTION_DIVIDER_TAG) {
+            return false;
+        }
+        auto frameNode = AceType::DynamicCast<FrameNode>(child);
+        if (!frameNode) {
+            return false;
+        }
+        auto prop = frameNode->GetLayoutProperty();
+        return prop &&
+            prop->GetVisibility().value_or(VisibleType::VISIBLE) == VisibleType::VISIBLE;
+    };
+    std::vector<bool> sectionHasVisibleTabs(headerIndices.size(), false);
+    for (size_t i = 0; i < headerIndices.size(); ++i) {
+        int32_t start = headerIndices[i] + 1;
+        int32_t end = (i + 1 < headerIndices.size()) ? headerIndices[i + 1] : totalChildren;
+        for (int32_t j = start; j < end; ++j) {
+            if (isVisibleTabItem(children[j])) {
+                sectionHasVisibleTabs[i] = true;
+                break;
+            }
+        }
+    }
+
+    bool hasVisibleContentBeforeFirst = false;
+    for (int32_t j = 0; j < headerIndices.front(); ++j) {
+        if (isVisibleTabItem(children[j])) {
+            hasVisibleContentBeforeFirst = true;
+            break;
+        }
+    }
+
+    // 5. Insert a divider before each section that has visible tabs and visible
+    //    content above it (skips a redundant top divider, never appends a trailing
+    //    one, and yields one divider per visible section). Insert in reverse order
+    //    so earlier indices stay valid.
+    for (int32_t i = static_cast<int32_t>(headerIndices.size()) - 1; i >= 0; --i) {
+        if (!sectionHasVisibleTabs[i]) {
+            continue;
+        }
+        // Skip if no visible content precedes this section (first visible block needs no divider).
+        bool visibleBefore = hasVisibleContentBeforeFirst;
+        for (int32_t k = 0; k < i; ++k) {
+            if (sectionHasVisibleTabs[k]) {
+                visibleBefore = true;
+                break;
+            }
+        }
+        if (!visibleBefore) {
+            continue;
+        }
+        auto dividerNode = CreateSectionDivider();
+        if (dividerNode) {
+            dividerNode->MountToParent(columnNode, headerIndices[i]);
+        }
+    }
+    columnNode->MarkNeedSyncRenderTree();
+    columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
 void TabsSideBarTabListPattern::ApplySectionLayout(
     const std::vector<SectionInfo>& sections, const std::vector<int32_t>& unsectionedIndices)
 {
     auto columnNode = GetTabItemContainerNode();
     CHECK_NULL_VOID(columnNode);
+
+    // Read the live collapsed-layout state — the cached member isn't refreshed
+    // when width transitions through HIDDEN (0), so a stale cache would render
+    // full headers instead of thin dividers.
+    bool collapsedLayout = ResolveCollapsedLayoutMode();
 
     // --- Capture old positions (Y offset relative to column) for animation ---
     // Only capture if a section toggle triggered this rebuild.
@@ -1349,22 +1650,33 @@ void TabsSideBarTabListPattern::ApplySectionLayout(
         }
     }
     // Then add sectioned tabs with section headers
+    int32_t mountedSectionCount = 0;
     for (const auto& sec : sections) {
-        // Check if section has any visible tabs
-        bool hasVisible = false;
-        for (int32_t tabIndex : sec.tabIndices) {
-            if (IsTabVisible(tabIndex)) {
-                hasVisible = true;
-                break;
-            }
-        }
-        if (!hasVisible) {
-            continue; // Skip sections with no visible tabs
-        }
+        // Always create the section header so collapsed sections can still be clicked to expand.
         // Create section header
         int32_t sectionId = ElementRegister::GetInstance()->MakeUniqueId();
         auto headerNode = CreateOrUpdateSectionHeader(sec.title, sectionId, sec.titleStyle);
         if (headerNode) {
+            // Narrow layout: hide the header and show a divider; skip the first section's divider (no unsectioned tabs precede it).
+            if (collapsedLayout) {
+                auto headerProp = headerNode->GetLayoutProperty();
+                if (headerProp) {
+                    headerProp->UpdateVisibility(VisibleType::GONE);
+                }
+                bool skipDivider = (unsectionedIndices.empty() && mountedSectionCount == 0);
+                if (!skipDivider) {
+                    auto dividerNode = CreateSectionDivider();
+                    if (dividerNode) {
+                        dividerNode->MountToParent(columnNode, insertIndex);
+                        insertIndex++;
+                    }
+                }
+            } else {
+                auto headerProp = headerNode->GetLayoutProperty();
+                if (headerProp) {
+                    headerProp->UpdateVisibility(VisibleType::VISIBLE);
+                }
+            }
             headerNode->MountToParent(columnNode, insertIndex);
             insertIndex++;
             // Bind click event for collapse/expand
@@ -1379,6 +1691,7 @@ void TabsSideBarTabListPattern::ApplySectionLayout(
                 gestureHub->AddClickEvent(AceType::MakeRefPtr<ClickEvent>(std::move(clickEvent)));
             }
         }
+        mountedSectionCount++;
         // Add tab items for this section
         auto collapsedIt = sectionCollapsedState_.find(sec.title);
         bool collapsed = (collapsedIt != sectionCollapsedState_.end()) ? collapsedIt->second : false;
@@ -1420,6 +1733,24 @@ void TabsSideBarTabListPattern::ApplySectionLayout(
     }
     columnNode->MarkNeedSyncRenderTree();
     columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+
+    // Clean() above removed the header-tablist divider too; EnsureHeaderTabListDivider
+    // only runs on a 96vp breakpoint transition, so re-attach it here (visible when narrow).
+    {
+        auto tabsNodeForDivider = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+        if (tabsNodeForDivider) {
+            auto tabsPatternForDivider = tabsNodeForDivider->GetPattern<TabsPattern>();
+            if (tabsPatternForDivider) {
+                auto sideBarNodeForDivider = tabsPatternForDivider->GetSideBarNode();
+                if (sideBarNodeForDivider) {
+                    auto sideBarPatternForDivider = sideBarNodeForDivider->GetPattern<TabsSideBarPattern>();
+                    if (sideBarPatternForDivider) {
+                        sideBarPatternForDivider->ReattachHeaderTabListDivider(collapsedLayout);
+                    }
+                }
+            }
+        }
+    }
 
     // --- Schedule expand/collapse animation after layout pass ---
     if (hasPendingAnimation) {
@@ -2340,7 +2671,8 @@ void TabsSideBarTabListPattern::RemoveSectionHeaders(const RefPtr<UINode>& colum
     CHECK_NULL_VOID(columnNode);
     auto children = columnNode->GetChildren();
     for (const auto& child : children) {
-        if (child && child->GetTag() == TABS_SIDE_BAR_SECTION_HEADER_TAG) {
+        if (child && (child->GetTag() == TABS_SIDE_BAR_SECTION_HEADER_TAG ||
+                      child->GetTag() == TABS_SIDE_BAR_SECTION_DIVIDER_TAG)) {
             columnNode->RemoveChild(child);
         }
     }
@@ -2391,6 +2723,22 @@ void TabsSideBarTabListPattern::ReorderWithoutSections(const RefPtr<UINode>& col
     }
     columnNode->MarkNeedSyncRenderTree();
     columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+
+    // MovePosition on tab items (slot 0,1,2,...) pushes the header-tablist
+    // divider toward the end; re-attach it at index 0 with current layout state.
+    auto tabsNodeForDivider = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    if (tabsNodeForDivider) {
+        auto tabsPatternForDivider = tabsNodeForDivider->GetPattern<TabsPattern>();
+        if (tabsPatternForDivider) {
+            auto sideBarNodeForDivider = tabsPatternForDivider->GetSideBarNode();
+            if (sideBarNodeForDivider) {
+                auto sideBarPatternForDivider = sideBarNodeForDivider->GetPattern<TabsSideBarPattern>();
+                if (sideBarPatternForDivider) {
+                    sideBarPatternForDivider->ReattachHeaderTabListDivider(ResolveCollapsedLayoutMode());
+                }
+            }
+        }
+    }
 }
 
 int32_t TabsSideBarTabListPattern::InsertSectionHeader(
@@ -2398,8 +2746,15 @@ int32_t TabsSideBarTabListPattern::InsertSectionHeader(
     SidebarSectionTitleStyle titleStyle)
 {
     CHECK_NULL_RETURN(columnNode, slot);
+    bool collapsedLayout = ResolveCollapsedLayoutMode();
     auto headerNode = CreateOrUpdateSectionHeader(title, ElementRegister::GetInstance()->MakeUniqueId(), titleStyle);
     CHECK_NULL_RETURN(headerNode, slot);
+    if (collapsedLayout) {
+        auto headerProp = headerNode->GetLayoutProperty();
+        if (headerProp) {
+            headerProp->UpdateVisibility(VisibleType::GONE);
+        }
+    }
     headerNode->MountToParent(columnNode, slot);
     auto gestureHub = headerNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(gestureHub, slot + 1);
@@ -2545,6 +2900,15 @@ void TabsSideBarTabListPattern::ReorderWithSections(const RefPtr<UINode>& column
     int32_t insertSlot = 0;
     std::string currentSection;
     bool inSection = false;
+    bool collapsedLayout = ResolveCollapsedLayoutMode();
+    // In collapsed layout, a section divider goes before a section's first
+    // visible tab, not the header. Skip when no visible content (unsectioned
+    // tab or a section with non-collapsed visible tabs) precedes it, so the
+    // first visible block has no top divider and a trailing collapsed section
+    // (no visible tab follows) contributes no divider at all.
+    bool hasVisibleContentAbove = false;
+    // Whether the divider for the current section has already been inserted.
+    bool dividerInsertedForCurrentSection = false;
     for (int32_t idx : finalOrder) {
         auto titleOpt = GetEffectiveSectionTitle(idx, customization);
         if (!titleOpt.has_value()) {
@@ -2553,8 +2917,8 @@ void TabsSideBarTabListPattern::ReorderWithSections(const RefPtr<UINode>& column
         } else if (!inSection || currentSection != titleOpt.value()) {
             currentSection = titleOpt.value();
             inSection = true;
+            dividerInsertedForCurrentSection = false;
             if (sectionsWithVisibleTab.count(currentSection) > 0) {
-                // Section has no visible tabs — skip header
                 auto titleStyle = GetEffectiveSectionTitleStyle(idx, customization);
                 insertSlot = InsertSectionHeader(columnNode, currentSection, insertSlot, titleStyle);
             }
@@ -2574,14 +2938,47 @@ void TabsSideBarTabListPattern::ReorderWithSections(const RefPtr<UINode>& column
         if (keepVisibleForCollapseAnim && baseVisible) {
             tabVisible = true;
         }
+        // Insert the section divider just before the first actually-visible
+        // tab of the section. A section whose tabs are all collapsed (no
+        // visible tab follows) never reaches this branch, so it contributes no
+        // divider. The first visible block (no content above) also gets none.
+        if (collapsedLayout && tabVisible && inSection && !dividerInsertedForCurrentSection) {
+            if (hasVisibleContentAbove) {
+                auto dividerNode = CreateSectionDivider();
+                if (dividerNode) {
+                    dividerNode->MountToParent(columnNode, insertSlot);
+                    insertSlot++;
+                }
+            }
+            dividerInsertedForCurrentSection = true;
+        }
         MoveOrMountTabItem(columnNode, it->second, insertSlot, idx, tabVisible);
         if (!hasPendingAnimation) {
             ClearResidualTransform(it->second);
+        }
+        if (tabVisible) {
+            hasVisibleContentAbove = true;
         }
         insertSlot++;
     }
     columnNode->MarkNeedSyncRenderTree();
     columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+
+    // MovePosition on tab items (slot 0,1,2,...) pushes the header-tablist
+    // divider toward the end; re-attach it at index 0 with current layout state.
+    auto tabsNodeForDivider = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    if (tabsNodeForDivider) {
+        auto tabsPatternForDivider = tabsNodeForDivider->GetPattern<TabsPattern>();
+        if (tabsPatternForDivider) {
+            auto sideBarNodeForDivider = tabsPatternForDivider->GetSideBarNode();
+            if (sideBarNodeForDivider) {
+                auto sideBarPatternForDivider = sideBarNodeForDivider->GetPattern<TabsSideBarPattern>();
+                if (sideBarPatternForDivider) {
+                    sideBarPatternForDivider->ReattachHeaderTabListDivider(ResolveCollapsedLayoutMode());
+                }
+            }
+        }
+    }
 
     if (hasPendingAnimation) {
         ScheduleSectionAnimation(finalOrder, customization, oldTabOffsets, oldHeaderOffsets);
@@ -2640,5 +3037,466 @@ void TabsSideBarTabListPattern::ApplyTabViewCustomization(
         return;
     }
     ReorderWithSections(columnNode, finalOrder, tabItemNodes, visibilityMap, customization);
+}
+
+bool TabsSideBarTabListPattern::ResolveCollapsedLayoutMode() const
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    CHECK_NULL_RETURN(tabsNode, isCollapsedLayout_);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_RETURN(tabsPattern, isCollapsedLayout_);
+    auto sideBarNode = tabsPattern->GetSideBarNode();
+    CHECK_NULL_RETURN(sideBarNode, isCollapsedLayout_);
+    auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+    CHECK_NULL_RETURN(sideBarPattern, isCollapsedLayout_);
+    return sideBarPattern->IsCollapsedLayoutMode();
+}
+
+void TabsSideBarTabListPattern::UpdateTabItemLayoutMode(bool isCollapsedLayout)
+{
+    // Cache the collapsed-layout state for ApplySectionLayout (section header/divider handling).
+    bool layoutModeChanged = (isCollapsedLayout_ != isCollapsedLayout);
+    isCollapsedLayout_ = isCollapsedLayout;
+    auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    CHECK_NULL_VOID(tabsNode);
+    auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
+    CHECK_NULL_VOID(swiperNode);
+    auto columnNode = GetTabItemContainerNode();
+    CHECK_NULL_VOID(columnNode);
+    // Toggle section header/divider visibility without a full rebuild (a rebuild would clear layout-switch animation state).
+    if (layoutModeChanged) {
+        UpdateSectionHeadersForLayoutMode(isCollapsedLayout);
+    }
+    auto tabTheme = tabsNode->GetTheme<TabTheme>(true);
+    CHECK_NULL_VOID(tabTheme);
+    int32_t tabContentNum = swiperNode->TotalChildCount();
+    if (tabContentNum <= 0) {
+        return;
+    }
+    auto targetDirection = isCollapsedLayout ? FlexDirection::COLUMN : FlexDirection::ROW;
+    // Collect items needing a switch; the spring transition is coordinated across all of them.
+    std::vector<TabItemLayoutSwitchInfo> switchItems;
+    for (int32_t i = 0; i < tabContentNum; ++i) {
+        auto info = CollectTabItemSwitchInfo(swiperNode, i, targetDirection);
+        if (info.has_value()) {
+            switchItems.push_back(std::move(info.value()));
+        }
+    }
+    if (switchItems.empty()) {
+        return;
+    }
+    UpdateTabItemColumnContainer(columnNode, isCollapsedLayout);
+    // Coordinated spring transition: capture old positions, apply new layout, animate on next pass.
+    PlayTabItemLayoutSwitchAnimation(std::move(switchItems), isCollapsedLayout, tabTheme);
+}
+
+std::optional<TabsSideBarTabListPattern::TabItemLayoutSwitchInfo>
+TabsSideBarTabListPattern::CollectTabItemSwitchInfo(
+    const RefPtr<FrameNode>& swiperNode, int32_t index, FlexDirection targetDirection)
+{
+    auto tabContentNode = AceType::DynamicCast<FrameNode>(swiperNode->GetChildByIndex(index));
+    CHECK_NULL_RETURN(tabContentNode, std::nullopt);
+    auto tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
+    CHECK_NULL_RETURN(tabContentPattern, std::nullopt);
+    // SUBTABBATSTYLE (text-only) and custom content/builder items manage their own layout; skip them.
+    if (tabContentPattern->GetTabBarStyle() == TabBarStyle::SUBTABBATSTYLE) {
+        return std::nullopt;
+    }
+    const auto& tabBarParam = tabContentPattern->GetTabBarParam();
+    if (tabBarParam.HasContent() || tabBarParam.HasBuilder()) {
+        return std::nullopt;
+    }
+    bool hasIcon = tabBarParam.GetSymbol().has_value() || !tabBarParam.GetIcon().empty();
+    bool hasText = !tabBarParam.GetText().empty();
+    // All three types get narrow-layout properties; only ICON_AND_TEXT switches flexDirection + animates.
+    TabItemType type;
+    if (hasIcon && hasText) {
+        type = TabItemType::ICON_AND_TEXT;
+    } else if (hasText) {
+        type = TabItemType::TEXT_ONLY;
+    } else if (hasIcon) {
+        type = TabItemType::ICON_ONLY;
+    } else {
+        return std::nullopt;
+    }
+    auto tabItemNode = FindTabItemNodeBySwiperIndex(index);
+    CHECK_NULL_RETURN(tabItemNode, std::nullopt);
+    if (tabItemNode->GetChildren().empty()) {
+        return std::nullopt;
+    }
+    auto rowNode = AceType::DynamicCast<FrameNode>(tabItemNode->GetChildren().front());
+    CHECK_NULL_RETURN(rowNode, std::nullopt);
+    if (rowNode->GetTag() != V2::ROW_ETS_TAG) {
+        return std::nullopt;
+    }
+    auto linearLayoutProperty = rowNode->GetLayoutProperty<LinearLayoutProperty>();
+    if (!linearLayoutProperty) {
+        return std::nullopt;
+    }
+    // Skip ICON_AND_TEXT already at target direction; TEXT_ONLY/ICON_ONLY are always collected (need narrow props).
+    if (type == TabItemType::ICON_AND_TEXT &&
+        linearLayoutProperty->GetFlexDirection().value_or(FlexDirection::ROW) == targetDirection) {
+        return std::nullopt;
+    }
+    const auto& rowChildren = rowNode->GetChildren();
+    if (rowChildren.empty()) {
+        return std::nullopt;
+    }
+    // Resolve icon/text by tag, not position — child order isn't guaranteed [icon, text] after type transitions.
+    RefPtr<FrameNode> iconNode;
+    RefPtr<FrameNode> textNode;
+    for (const auto& child : rowChildren) {
+        auto fn = AceType::DynamicCast<FrameNode>(child);
+        if (!fn) {
+            continue;
+        }
+        const auto& tag = fn->GetTag();
+        if (tag == V2::IMAGE_ETS_TAG || tag == V2::SYMBOL_ETS_TAG) {
+            if (!iconNode) {
+                iconNode = fn;
+            }
+        } else if (tag == V2::TEXT_ETS_TAG) {
+            if (!textNode) {
+                textNode = fn;
+            }
+        }
+    }
+    if (type == TabItemType::ICON_AND_TEXT) {
+        if (!iconNode || !textNode) {
+            return std::nullopt;
+        }
+    } else if (type == TabItemType::TEXT_ONLY) {
+        if (!textNode) {
+            return std::nullopt;
+        }
+    } else { // ICON_ONLY
+        if (!iconNode) {
+            return std::nullopt;
+        }
+    }
+    return TabItemLayoutSwitchInfo{ tabItemNode, rowNode, iconNode, textNode, type };
+}
+
+void TabsSideBarTabListPattern::UpdateTabItemColumnContainer(
+    const RefPtr<FrameNode>& columnNode, bool isCollapsedLayout)
+{
+    auto columnLayoutProperty = columnNode->GetLayoutProperty<LinearLayoutProperty>();
+    if (!columnLayoutProperty) {
+        return;
+    }
+    // COLUMN: 16vp space + cross-axis centered so 56vp tab items center in the narrow sidebar.
+    columnLayoutProperty->UpdateSpace(
+        isCollapsedLayout ? TAB_SIDEBAR_COLLAPSE_TAB_SPACING : Dimension(0.0_vp));
+    columnLayoutProperty->UpdateCrossAxisAlign(
+        isCollapsedLayout ? FlexAlign::CENTER : FlexAlign::FLEX_START);
+    columnLayoutProperty->UpdatePadding(PaddingProperty());
+    columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void TabsSideBarTabListPattern::ApplyTabItemLayoutProperties(
+    const RefPtr<FrameNode>& rowNode, const RefPtr<FrameNode>& iconNode,
+    const RefPtr<FrameNode>& textNode, const RefPtr<FrameNode>& tabItemNode,
+    bool isCollapsedLayout, const RefPtr<TabTheme>& tabTheme, TabItemType type)
+{
+    CHECK_NULL_VOID(rowNode);
+    CHECK_NULL_VOID(tabItemNode);
+    CHECK_NULL_VOID(tabTheme);
+    ApplyRowNodeLayoutProperties(rowNode, isCollapsedLayout, type);
+    ApplyTabItemNodeLayoutProperties(tabItemNode, isCollapsedLayout, tabTheme);
+    if (iconNode) {
+        ApplyIconNodeLayoutProperties(iconNode, isCollapsedLayout, type);
+    }
+    if (textNode) {
+        ApplyTextNodeLayoutProperties(textNode, isCollapsedLayout, tabTheme, type);
+    }
+    rowNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    tabItemNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void TabsSideBarTabListPattern::ApplyRowNodeLayoutProperties(
+    const RefPtr<FrameNode>& rowNode, bool isCollapsedLayout, TabItemType type)
+{
+    auto rowLayoutProperty = rowNode->GetLayoutProperty<LinearLayoutProperty>();
+    CHECK_NULL_VOID(rowLayoutProperty);
+    // Only ICON_AND_TEXT switches flexDirection; TEXT_ONLY/ICON_ONLY stay ROW.
+    if (type == TabItemType::ICON_AND_TEXT) {
+        auto targetDirection = isCollapsedLayout ? FlexDirection::COLUMN : FlexDirection::ROW;
+        rowLayoutProperty->UpdateFlexDirection(targetDirection);
+        rowLayoutProperty->SetIsVertical(isCollapsedLayout);
+    }
+    if (isCollapsedLayout) {
+        // Narrow mode: centered, fixed 56vp width so the tab item is a square.
+        if (type == TabItemType::ICON_AND_TEXT) {
+            rowLayoutProperty->UpdateSpace(TAB_SIDEBAR_COLLAPSE_ICON_TEXT_SPACE);
+        } else {
+            rowLayoutProperty->UpdateSpace(Dimension(0.0_vp));
+        }
+        rowLayoutProperty->UpdateMainAxisAlign(FlexAlign::CENTER);
+        rowLayoutProperty->UpdateCrossAxisAlign(FlexAlign::CENTER);
+        rowLayoutProperty->UpdateUserDefinedIdealSize(
+            CalcSize(CalcLength(TAB_SIDEBAR_COLLAPSE_TAB_ITEM_SIZE), std::nullopt));
+    } else {
+        // Expanded ROW: start-aligned, full width.
+        rowLayoutProperty->UpdateSpace(Dimension(0.0_vp));
+        rowLayoutProperty->UpdateMainAxisAlign(FlexAlign::FLEX_START);
+        rowLayoutProperty->UpdateCrossAxisAlign(FlexAlign::CENTER);
+        rowLayoutProperty->UpdateUserDefinedIdealSize(
+            CalcSize(CalcLength(1.0, DimensionUnit::PERCENT), std::nullopt));
+    }
+}
+
+void TabsSideBarTabListPattern::ApplyTabItemNodeLayoutProperties(
+    const RefPtr<FrameNode>& tabItemNode, bool isCollapsedLayout, const RefPtr<TabTheme>& tabTheme)
+{
+    auto itemProperty = tabItemNode->GetLayoutProperty();
+    CHECK_NULL_VOID(itemProperty);
+    auto itemHeight = tabTheme->GetSideBarListItemHeight();
+    if (isCollapsedLayout) {
+        // COLUMN: fixed 56vp × 56vp to prevent content from stretching.
+        itemProperty->UpdateUserDefinedIdealSize(CalcSize(
+            CalcLength(TAB_SIDEBAR_COLLAPSE_TAB_ITEM_SIZE),
+            CalcLength(TAB_SIDEBAR_COLLAPSE_TAB_ITEM_SIZE)));
+        itemProperty->UpdateCalcMinSize(CalcSize(std::nullopt, CalcLength(itemHeight)));
+        itemProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    } else {
+        // ROW: WRAP content with minHeight 56vp (original configuration).
+        itemProperty->UpdateUserDefinedIdealSize(CalcSize(
+            CalcLength(1.0, DimensionUnit::PERCENT), std::nullopt));
+        itemProperty->UpdateCalcMinSize(CalcSize(std::nullopt, CalcLength(itemHeight)));
+        itemProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, false);
+    }
+}
+
+void TabsSideBarTabListPattern::ApplyIconNodeLayoutProperties(
+    const RefPtr<FrameNode>& iconNode, bool isCollapsedLayout, TabItemType type)
+{
+    auto iconLayoutProperty = iconNode->GetLayoutProperty();
+    CHECK_NULL_VOID(iconLayoutProperty);
+    MarginProperty iconMargin;
+    if (isCollapsedLayout) {
+        // Narrow mode: no edge margin (row CENTER centers the icon).
+        iconMargin.left = CalcLength(0.0_vp);
+        iconMargin.right = CalcLength(0.0_vp);
+    } else {
+        // Expanded mode: edge margin on both sides.
+        iconMargin.left = CalcLength(SIDEBAR_TAB_ITEM_MARGIN);
+        iconMargin.right = CalcLength(SIDEBAR_TAB_ITEM_MARGIN);
+    }
+    iconLayoutProperty->UpdateMargin(iconMargin);
+}
+
+void TabsSideBarTabListPattern::ApplyTextNodeLayoutProperties(
+    const RefPtr<FrameNode>& textNode, bool isCollapsedLayout, const RefPtr<TabTheme>& tabTheme,
+    TabItemType type)
+{
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    if (textLayoutProperty) {
+        if (isCollapsedLayout) {
+            // ICON_AND_TEXT: 10fp (caption_M). TEXT_ONLY: font unchanged (user spec). Both centered, 48vp max, weight 0.
+            if (type == TabItemType::ICON_AND_TEXT) {
+                textLayoutProperty->UpdateFontSize(TAB_SIDEBAR_COLLAPSE_TEXT_FONT_SIZE);
+            }
+            textLayoutProperty->UpdateLayoutWeight(0); // don't stretch in narrow mode
+            textLayoutProperty->UpdateTextAlign(TextAlign::CENTER);
+            // 48vp max width (tab 56vp - 2*4vp padding) so long labels ellipsis.
+            textLayoutProperty->UpdateCalcMaxSize(
+                CalcSize(CalcLength(TAB_SIDEBAR_COLLAPSE_TEXT_MAX_WIDTH), std::nullopt));
+            textLayoutProperty->UpdateMaxLines(1);
+            textLayoutProperty->UpdateTextOverflow(TextOverflow::ELLIPSIS);
+        } else {
+            textLayoutProperty->UpdateFontSize(tabTheme->GetSideBarTextFontSize());
+            textLayoutProperty->UpdateLayoutWeight(1); // fill remaining Row width
+            textLayoutProperty->UpdateTextAlign(TextAlign::START);
+            // Clear narrow-mode max width. UpdateCalcMaxSize(nullopt) won't clear it (skips empty), so ResetCalcMaxSize is required.
+            textLayoutProperty->ResetCalcMaxSize();
+        }
+    }
+    auto textLayoutProp = textNode->GetLayoutProperty();
+    if (!textLayoutProp) {
+        return;
+    }
+    MarginProperty textMargin;
+    if (isCollapsedLayout) {
+        // Narrow mode: 4vp left/right padding, no vertical margin.
+        textMargin.left = CalcLength(TAB_SIDEBAR_COLLAPSE_TEXT_INNER_PADDING);
+        textMargin.right = CalcLength(TAB_SIDEBAR_COLLAPSE_TEXT_INNER_PADDING);
+        textMargin.top = CalcLength(0.0_vp);
+        textMargin.bottom = CalcLength(0.0_vp);
+    } else {
+        textMargin.left = CalcLength(SIDEBAR_TAB_ITEM_MARGIN);
+        textMargin.right = CalcLength(SIDEBAR_TAB_ITEM_MARGIN);
+        auto context = textNode->GetContextRefPtr();
+        auto fontScale = context ? context->GetFontScaleFromEnv(textNode) : 1.0f;
+        auto verticalMargin = GetVerticalMarginForFontScale(fontScale, tabTheme);
+        textMargin.top = CalcLength(verticalMargin);
+        textMargin.bottom = CalcLength(verticalMargin);
+    }
+    textLayoutProp->UpdateMargin(textMargin);
+}
+
+void TabsSideBarTabListPattern::PlayTabItemLayoutSwitchAnimation(
+    std::vector<TabItemLayoutSwitchInfo>&& items, bool isCollapsedLayout,
+    const RefPtr<TabTheme>& tabTheme)
+{
+    if (items.empty()) {
+        return;
+    }
+    // Only ICON_AND_TEXT needs the spring animation; TEXT_ONLY/ICON_ONLY just get narrow-layout properties.
+    std::vector<TabItemLayoutSwitchInfo> animItems;
+    for (const auto& it : items) {
+        if (it.type == TabItemType::ICON_AND_TEXT) {
+            animItems.push_back(it);
+        }
+    }
+    // Allow overlapping animations: a new layout-switch can start while a
+    // previous one is still running (e.g. rapid drag across the 96vp breakpoint).
+    bool hasSpringAnimation = !animItems.empty();
+    if (hasSpringAnimation) {
+        tabItemLayoutSwitchAnimationRunning_ = true;
+    }
+    // 1. Clear residual transforms and capture old positions (ICON_AND_TEXT only).
+    auto capturedAnimItems = CaptureOldAnimPositions(animItems);
+    // 2. Apply new layout to ALL items (MarkDirty computes new positions next pass).
+    for (const auto& it : items) {
+        ApplyTabItemLayoutProperties(it.rowNode, it.iconNode, it.textNode, it.tabItemNode,
+            isCollapsedLayout, tabTheme, it.type);
+    }
+    auto columnNode = GetTabItemContainerNode();
+    if (columnNode) {
+        columnNode->MarkNeedSyncRenderTree();
+        columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+    // 3. Launch the spring; text scale bridges the 16fp<->10fp change (1.6 / 0.625).
+    if (hasSpringAnimation) {
+        float textStartScale = isCollapsedLayout ? TAB_SIDEBAR_ROW_TEXT_FONT_SCALE
+                                                 : TAB_SIDEBAR_COLUMN_TEXT_FONT_SCALE;
+        LaunchTabItemSpringAnimation(std::move(capturedAnimItems), textStartScale);
+    }
+}
+
+std::vector<TabsSideBarTabListPattern::TabItemAnimItem>
+TabsSideBarTabListPattern::CaptureOldAnimPositions(const std::vector<TabItemLayoutSwitchInfo>& items)
+{
+    std::vector<TabItemAnimItem> animItems;
+    animItems.reserve(items.size());
+    for (const auto& it : items) {
+        TabItemAnimItem ai;
+        ai.iconNode = it.iconNode;
+        ai.textNode = it.textNode;
+        // Clear residual transform/scale before capturing so oldOffset reflects the settled position.
+        if (it.iconNode) {
+            auto rc = it.iconNode->GetRenderContext();
+            if (rc) {
+                rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                rc->UpdateTransformScale({ 1.0f, 1.0f });
+            }
+        }
+        if (it.textNode) {
+            auto rc = it.textNode->GetRenderContext();
+            if (rc) {
+                rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                rc->UpdateTransformScale({ 1.0f, 1.0f });
+            }
+        }
+        if (it.iconNode && it.iconNode->GetGeometryNode()) {
+            ai.oldIconOffset = it.iconNode->GetGeometryNode()->GetMarginFrameOffset();
+        }
+        if (it.textNode && it.textNode->GetGeometryNode()) {
+            ai.oldTextOffset = it.textNode->GetGeometryNode()->GetMarginFrameOffset();
+        }
+        animItems.push_back(std::move(ai));
+    }
+    return animItems;
+}
+
+void TabsSideBarTabListPattern::LaunchTabItemSpringAnimation(
+    std::vector<TabItemAnimItem> animItems, float textStartScale)
+{
+    auto columnNode = GetTabItemContainerNode();
+    auto pipeline = columnNode ? columnNode->GetContextRefPtr() : PipelineContext::GetCurrentContext();
+    CHECK_NULL_VOID(pipeline);
+    auto weakPattern = AceType::WeakClaim(this);
+    pipeline->AddAfterLayoutTask(
+        [animItems = std::move(animItems), weakPattern, textStartScale]() {
+            auto pattern = weakPattern.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            // Initial transforms: translate back to old positions, scale text to the old font size.
+            for (const auto& ai : animItems) {
+                if (ai.iconNode) {
+                    auto rc = ai.iconNode->GetRenderContext();
+                    auto geom = ai.iconNode->GetGeometryNode();
+                    if (rc && geom) {
+                        OffsetF delta = ai.oldIconOffset - geom->GetMarginFrameOffset();
+                        rc->UpdateTransformTranslate(TranslateOptions(delta.GetX(), delta.GetY(), 0.0f));
+                    }
+                }
+                if (ai.textNode) {
+                    auto rc = ai.textNode->GetRenderContext();
+                    auto geom = ai.textNode->GetGeometryNode();
+                    if (rc && geom) {
+                        OffsetF delta = ai.oldTextOffset - geom->GetMarginFrameOffset();
+                        rc->UpdateTransformTranslate(TranslateOptions(delta.GetX(), delta.GetY(), 0.0f));
+                        rc->UpdateTransformScale({ textStartScale, textStartScale });
+                    }
+                }
+            }
+            // Launch spring to settle transforms to 0 / scale to 1.0.
+            auto springCurve = AceType::MakeRefPtr<InterpolatingSpring>(
+                TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_VELOCITY,
+                TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_MASS,
+                TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_STIFFNESS,
+                TAB_SIDEBAR_LAYOUT_SWITCH_SPRING_DAMPING);
+            AnimationOption option;
+            option.SetCurve(springCurve);
+            option.SetDuration(400); // Spring curves ignore duration; framework requires a value.
+            option.SetFillMode(FillMode::FORWARDS);
+            auto animItemsForAnim = animItems;
+            auto animItemsForFinish = animItems;
+            auto currentPipeline = PipelineContext::GetCurrentContext();
+            CHECK_NULL_VOID(currentPipeline);
+            AnimationUtils::Animate(option,
+                [animItemsForAnim]() {
+                    for (const auto& ai : animItemsForAnim) {
+                        if (ai.iconNode) {
+                            if (auto rc = ai.iconNode->GetRenderContext()) {
+                                rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                            }
+                        }
+                        if (ai.textNode) {
+                            if (auto rc = ai.textNode->GetRenderContext()) {
+                                rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                                rc->UpdateTransformScale({ 1.0f, 1.0f });
+                            }
+                        }
+                    }
+                },
+                [animItemsForFinish = std::move(animItemsForFinish), weakPattern]() {
+                    auto pipeline = PipelineContext::GetCurrentContext();
+                    auto resetTransforms = [animItemsForFinish, weakPattern]() {
+                        for (const auto& ai : animItemsForFinish) {
+                            if (ai.iconNode) {
+                                if (auto rc = ai.iconNode->GetRenderContext()) {
+                                    rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                                }
+                            }
+                            if (ai.textNode) {
+                                if (auto rc = ai.textNode->GetRenderContext()) {
+                                    rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                                    rc->UpdateTransformScale({ 1.0f, 1.0f });
+                                }
+                            }
+                        }
+                        if (auto pattern = weakPattern.Upgrade()) {
+                            pattern->tabItemLayoutSwitchAnimationRunning_ = false;
+                        }
+                    };
+                    if (pipeline) {
+                        pipeline->AddAfterLayoutTask(resetTransforms);
+                    } else {
+                        resetTransforms();
+                    }
+                },
+                nullptr, currentPipeline);
+        });
 }
 } // namespace OHOS::Ace::NG

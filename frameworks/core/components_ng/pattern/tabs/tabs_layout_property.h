@@ -83,6 +83,7 @@ public:
         value->propKeepTabBarInSideBar_ = CloneKeepTabBarInSideBar();
         value->propShowBottomBarOnSidebarCollapse_ = CloneShowBottomBarOnSidebarCollapse();
         value->propActivedVibrancyMode_ = CloneActivedVibrancyMode();
+        value->propSidebarResizable_ = CloneSidebarResizable();
         return value;
     }
 
@@ -127,6 +128,7 @@ public:
         ResetDividerColorSetByUser();
         ResetBarBackgroundColorSetByUser();
         ResetKeepTabBarInSideBar();
+        ResetSidebarResizable();
         ResetBarTopFloatingStyle();
         ResetShowBottomBarOnSidebarCollapse();
         ResetActivedVibrancyMode();
@@ -184,6 +186,7 @@ public:
         json->PutExtAttr("keepTabBarInSideBar", propKeepTabBarInSideBar_.value_or(false) ? "true" : "false", filter);
         json->PutExtAttr("showBottomBarOnSidebarCollapse",
             propShowBottomBarOnSidebarCollapse_.value_or(false) ? "true" : "false", filter);
+        json->PutExtAttr("sidebarResizable", propSidebarResizable_.value_or(false) ? "true" : "false", filter);
         if (propCachedMaxCount_.has_value()) {
             auto cacheInfo = JsonUtil::Create(true);
             cacheInfo->Put("count", propCachedMaxCount_.value());
@@ -242,6 +245,7 @@ public:
         }
         auto maxWidth = propBarFloatingStyle_.value().maxWidth;
         root->Put("maxWidth", maxWidth.has_value() ? maxWidth.value().ToString().c_str() : "");
+        root->Put("adaptiveTabItemLayout", propBarFloatingStyle_.value().adaptiveTabItemLayout.value_or(false));
         json->PutExtAttr("barFloatingStyle", root, filter);
     }
 
@@ -343,6 +347,7 @@ public:
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(KeepTabBarInSideBar, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(ShowBottomBarOnSidebarCollapse, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(ActivedVibrancyMode, VibrancyMode, PROPERTY_UPDATE_NORMAL);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(SidebarResizable, bool, PROPERTY_UPDATE_MEASURE);
 };
 
 } // namespace OHOS::Ace::NG

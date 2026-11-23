@@ -60,6 +60,8 @@ public:
             bottomTabSymbolOff_ = colors->IconTertiary();
             iconEmphasize_ = colors->IconEmphasize();
             fontEmphasize_ = colors->FontEmphasize();
+            iconPrimary_ = colors->IconPrimary();
+            fontPrimary_ = colors->FontPrimary();
             topTabBarBackgroundColor_ = colors->CompBackgroundSecondary();
         }
     }

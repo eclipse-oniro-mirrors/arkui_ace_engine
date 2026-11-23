@@ -37,6 +37,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/pattern/image/image_layout_property.h"
+#include "core/components_ng/pattern/linear_layout/linear_layout_property.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/pattern/scroll/scroll_spring_effect.h"
 #include "core/components_ng/pattern/swiper/swiper_event_hub.h"
@@ -81,6 +82,29 @@ const auto TRANSLATE_THRESHOLD = 26.0f;
 const auto TRANSLATE_FRAME_RATE = 120;
 const auto TRANSLATE_FRAME_RATE_RANGE =
     AceType::MakeRefPtr<FrameRateRange>(0, TRANSLATE_FRAME_RATE, TRANSLATE_FRAME_RATE);
+
+// Adaptive tab item layout: horizontal mode triggers when height/width < 0.8 and width >= 600vp.
+constexpr float WIDTH_HEIGHT_RATIO_THRESHOLD = 0.8f;
+const Dimension ADAPTIVE_BREAKPOINT_600 = Dimension(600, DimensionUnit::VP);
+const Dimension ADAPTIVE_BREAKPOINT_840 = Dimension(840, DimensionUnit::VP);
+const Dimension ADAPTIVE_BREAKPOINT_1140 = Dimension(1140, DimensionUnit::VP);
+// Tier 0 (600-840vp): icon 20. (Bar height handled in TabsLayoutAlgorithm.)
+const Dimension ADAPTIVE_ICON_SIZE_TIER0 = Dimension(20, DimensionUnit::VP);
+// Tier 1 (840-1140vp): icon 24.
+const Dimension ADAPTIVE_ICON_SIZE_TIER1 = Dimension(24, DimensionUnit::VP);
+// Tier 2 (>1140vp): tier 1 scaled by 1.15.
+constexpr float ADAPTIVE_TIER2_SCALE = 1.15f;
+// Horizontal item margins (vp): icon leading 16, icon-text gap 8, text trailing 16.
+const Dimension ADAPTIVE_ITEM_LEADING_MARGIN = Dimension(16, DimensionUnit::VP);
+const Dimension ADAPTIVE_ICON_TEXT_SPACING = Dimension(8, DimensionUnit::VP);
+const Dimension ADAPTIVE_ITEM_TRAILING_MARGIN = Dimension(16, DimensionUnit::VP);
+
+// Spring (InterpolatingSpring 228/24) — same params as the sidebar breakpoint switch.
+constexpr float ADAPTIVE_SPRING_VELOCITY = 0.0f;
+constexpr float ADAPTIVE_SPRING_MASS = 1.0f;
+constexpr float ADAPTIVE_SPRING_STIFFNESS = 228.0f;
+constexpr float ADAPTIVE_SPRING_DAMPING = 24.0f;
+
 constexpr std::string_view TAB_BAR_PROPERTY_NAME = "tabBar";
 constexpr std::string_view INDICATOR_OFFSET_PROPERTY_NAME = "indicatorOffset";
 constexpr std::string_view INDICATOR_WIDTH_PROPERTY_NAME = "translateWidth";
@@ -142,6 +166,29 @@ RefPtr<FrameNode> TabBarPattern::GetTextNodeFromColumn(const RefPtr<UINode>& col
         return AceType::DynamicCast<FrameNode>(contentChild->GetChildren().back());
     }
     return AceType::DynamicCast<FrameNode>(columnFrame->GetChildren().back());
+}
+
+// When a badge wraps the column, the real flex container holding [icon,text] is
+// the badge's contentChild (column > badge > contentChild), not the column itself.
+RefPtr<FrameNode> TabBarPattern::GetFlexContainerFromColumn(const RefPtr<FrameNode>& columnNode)
+{
+    CHECK_NULL_RETURN(columnNode, nullptr);
+    if (columnNode->GetChildren().empty()) {
+        return columnNode;
+    }
+    auto firstChild = AceType::DynamicCast<FrameNode>(columnNode->GetChildren().front());
+    if (firstChild && firstChild->GetTag() == BADGE_ETS_TAG) {
+        const auto& badgeChildren = firstChild->GetChildren();
+        if (!badgeChildren.empty()) {
+            auto contentChild = AceType::DynamicCast<FrameNode>(badgeChildren.front());
+            if (contentChild) {
+                return contentChild;
+            }
+        }
+        // Badge has no contentChild yet — fall back to column (no-op layout).
+        return columnNode;
+    }
+    return columnNode;
 }
 
 TabBarPattern::TabBarPattern() = default;
@@ -1261,6 +1308,389 @@ void TabBarPattern::OnModifyDone()
     auto tabBarDirection = layoutProperty->GetLayoutDirection();
     isRTL_ = tabBarDirection == TextDirection::RTL ||
              (tabBarDirection == TextDirection::AUTO && tabsDirection == TextDirection::RTL);
+
+    // Adaptive item layout is applied post-measure from OnDirtyLayoutWrapperSwap, not here (pre-measure geometry is 0).
+}
+
+// Switch tab items between vertical (icon-over-text) and horizontal (icon-left-text)
+// tiers by tabs height/width ratio and width breakpoints; debounced via adaptiveTabItemLayoutMode_.
+void TabBarPattern::UpdateAdaptiveTabItemLayout()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    // Only the bottom floating bar participates in the adaptive item layout.
+    if (!isFloatingBar_) {
+        return;
+    }
+    auto tabsNode = AceType::DynamicCast<TabsNode>(host->GetParent());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsLayoutProperty = AceType::DynamicCast<TabsLayoutProperty>(tabsNode->GetLayoutProperty());
+    CHECK_NULL_VOID(tabsLayoutProperty);
+    auto barFloatingStyle = tabsLayoutProperty->GetBarFloatingStyle();
+    bool hasStyle = barFloatingStyle.has_value();
+    bool adaptiveEnabled = hasStyle && barFloatingStyle->adaptiveTabItemLayout.value_or(false);
+    if (!hasStyle || !adaptiveEnabled) {
+        if (adaptiveTabItemLayoutMode_ != 0) {
+            adaptiveTabItemLayoutMode_ = 0;
+            auto tabTheme = host->GetTheme<TabTheme>(true);
+            CHECK_NULL_VOID(tabTheme);
+            int32_t childCount = GetChildrenSize();
+            for (int32_t i = 0; i < childCount; ++i) {
+                auto columnNode = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(i));
+                if (!columnNode) {
+                    continue;
+                }
+                ApplyAdaptiveVerticalItemLayout(columnNode, tabTheme, i);
+            }
+            host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
+        return;
+    }
+    auto tabsGeometryNode = tabsNode->GetGeometryNode();
+    CHECK_NULL_VOID(tabsGeometryNode);
+    float tabsWidth = tabsGeometryNode->GetMarginFrameSize().Width();
+    float tabsHeight = tabsGeometryNode->GetMarginFrameSize().Height();
+    // tabs geometry not ready yet; skip to avoid false tier detection.
+    if (LessOrEqual(tabsWidth, 0.0f) || LessOrEqual(tabsHeight, 0.0f)) {
+        return;
+    }
+    float breakpoint600 = ADAPTIVE_BREAKPOINT_600.ConvertToPx();
+    float breakpoint840 = ADAPTIVE_BREAKPOINT_840.ConvertToPx();
+    float breakpoint1140 = ADAPTIVE_BREAKPOINT_1140.ConvertToPx();
+    // Horizontal mode (landscape) requires height/width < 0.8 and width >= 600vp.
+    bool isHorizontalMode = LessNotEqual(tabsHeight / tabsWidth, WIDTH_HEIGHT_RATIO_THRESHOLD) &&
+                            GreatOrEqual(tabsWidth, breakpoint600);
+    int32_t targetMode = 0; // 0 = vertical (default)
+    if (isHorizontalMode) {
+        if (LessNotEqual(tabsWidth, breakpoint840)) {
+            targetMode = 1; // tier 0
+        } else if (LessNotEqual(tabsWidth, breakpoint1140)) {
+            targetMode = 2; // tier 1
+        } else {
+            targetMode = 3; // tier 2
+        }
+    }
+    if (targetMode == adaptiveTabItemLayoutMode_) {
+        // tier 没变,直接跳过。adaptive 设置的属性(FlexDirection/fontSize/textColor/align/margin)
+        // 由 AddBottomStyleTabBarItem 源头保护(adaptive 启用时跳过重置),不会丢失。
+        return;
+    }
+    adaptiveTabItemLayoutMode_ = targetMode;
+    auto tabTheme = host->GetTheme<TabTheme>(true);
+    CHECK_NULL_VOID(tabTheme);
+    int32_t childCount = GetChildrenSize();
+    // Capture icon/text offsets+sizes BEFORE applying the new tier so the spring can animate old→new.
+    struct OldItemOffsets {
+        RefPtr<FrameNode> column;
+        OffsetF iconOffset;
+        OffsetF textOffset;
+        float iconSize = 0.0f;
+        float textSize = 0.0f;
+        bool hasIcon = false;
+        bool hasText = false;
+    };
+    std::vector<OldItemOffsets> oldOffsets;
+    for (int32_t i = 0; i < childCount; ++i) {
+        auto columnNode = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(i));
+        if (!columnNode) {
+            continue;
+        }
+        OldItemOffsets entry;
+        entry.column = columnNode;
+        auto iconNode = GetIconNodeFromColumn(columnNode);
+        auto textNode = GetTextNodeFromColumn(columnNode);
+        // Clear residual transform/scale before capturing so the new tier switch
+        // can interrupt an in-flight spring cleanly (no StopAnimation needed).
+        if (iconNode) {
+            auto rc = iconNode->GetRenderContext();
+            if (rc) {
+                rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                rc->UpdateTransformScale({ 1.0f, 1.0f });
+            }
+        }
+        if (textNode) {
+            auto rc = textNode->GetRenderContext();
+            if (rc) {
+                rc->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                rc->UpdateTransformScale({ 1.0f, 1.0f });
+            }
+        }
+        if (iconNode) {
+            auto geo = iconNode->GetGeometryNode();
+            if (geo) {
+                entry.iconOffset = geo->GetMarginFrameOffset();
+                entry.iconSize = geo->GetMarginFrameSize().Width();
+                entry.hasIcon = true;
+            }
+        }
+        if (textNode) {
+            auto geo = textNode->GetGeometryNode();
+            if (geo) {
+                entry.textOffset = geo->GetMarginFrameOffset();
+                entry.textSize = geo->GetMarginFrameSize().Height();
+                entry.hasText = true;
+            }
+        }
+        oldOffsets.emplace_back(std::move(entry));
+    }
+    for (int32_t i = 0; i < childCount; ++i) {
+        auto columnNode = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(i));
+        if (!columnNode) {
+            continue;
+        }
+        if (targetMode == 0) {
+            ApplyAdaptiveVerticalItemLayout(columnNode, tabTheme, i);
+        } else {
+            float iconSizePx = 0.0f;
+            float textSizePx = 0.0f;
+            float scale = (targetMode == 3) ? ADAPTIVE_TIER2_SCALE : 1.0f;
+            if (targetMode == 1) {
+                iconSizePx = ADAPTIVE_ICON_SIZE_TIER0.ConvertToPx();
+                textSizePx = tabTheme->GetCaptionLFontSize().ConvertToPx();
+            } else {
+                iconSizePx = ADAPTIVE_ICON_SIZE_TIER1.ConvertToPx();
+                textSizePx = tabTheme->GetBodyMFontSize().ConvertToPx();
+            }
+            if (targetMode == 3) {
+                iconSizePx *= scale;
+                textSizePx *= scale;
+            }
+            float spacingPx = ADAPTIVE_ICON_TEXT_SPACING.ConvertToPx();
+            float leadingMarginPx = ADAPTIVE_ITEM_LEADING_MARGIN.ConvertToPx();
+            float trailingMarginPx = ADAPTIVE_ITEM_TRAILING_MARGIN.ConvertToPx();
+            ApplyAdaptiveHorizontalItemLayout(columnNode, tabTheme, i, iconSizePx, textSizePx,
+                spacingPx, leadingMarginPx, trailingMarginPx);
+        }
+    }
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    // Schedule the spring after the next measure, so icon/text nodes have their NEW positions to spring from the old offsets.
+    auto weakHost = WeakClaim(RawPtr(host));
+    auto context = host->GetContextRefPtr();
+    if (context) {
+        context->AddAfterLayoutTask(
+            [weakHost, offsets = std::move(oldOffsets)]() {
+                auto host = weakHost.Upgrade();
+                CHECK_NULL_VOID(host);
+                auto pattern = host->GetPattern<TabBarPattern>();
+                CHECK_NULL_VOID(pattern);
+                for (const auto& e : offsets) {
+                    if (!e.column) {
+                        continue;
+                    }
+                    pattern->PlayAdaptiveItemPositionSpringAnimation(
+                        e.column, e.iconOffset, e.iconSize, e.textOffset, e.textSize);
+                }
+            });
+    }
+}
+
+// Apply horizontal (icon-left, text-right) item layout with adaptive specs.
+void TabBarPattern::ApplyAdaptiveHorizontalItemLayout(const RefPtr<FrameNode>& columnNode,
+    const RefPtr<TabTheme>& tabTheme, int32_t childIndex, float iconSizePx, float textSizePx,
+    float iconTextSpacingPx, float leadingMarginPx, float trailingMarginPx)
+{
+    CHECK_NULL_VOID(columnNode);
+    CHECK_NULL_VOID(tabTheme);
+    auto flexContainer = GetFlexContainerFromColumn(columnNode);
+    CHECK_NULL_VOID(flexContainer);
+    auto linearLayoutProperty = flexContainer->GetLayoutProperty<LinearLayoutProperty>();
+    CHECK_NULL_VOID(linearLayoutProperty);
+    linearLayoutProperty->UpdateFlexDirection(FlexDirection::ROW);
+    linearLayoutProperty->UpdateSpace(Dimension(iconTextSpacingPx, DimensionUnit::PX));
+    linearLayoutProperty->UpdateMainAxisAlign(FlexAlign::CENTER);
+    linearLayoutProperty->UpdateCrossAxisAlign(FlexAlign::CENTER);
+    linearLayoutProperty->SetIsVertical(false);
+
+    auto iconNode = GetIconNodeFromColumn(columnNode);
+    auto textNode = GetTextNodeFromColumn(columnNode);
+    bool hasIcon = iconNode != nullptr;
+    bool hasText = textNode != nullptr;
+
+    if (hasIcon) {
+        MarginProperty iconMargin;
+        iconMargin.left = CalcLength(leadingMarginPx, DimensionUnit::PX);
+        iconMargin.right = CalcLength(0, DimensionUnit::PX);
+        if (iconNode->GetTag() == V2::SYMBOL_ETS_TAG) {
+            auto symbolLayoutProperty = iconNode->GetLayoutProperty<TextLayoutProperty>();
+            if (symbolLayoutProperty) {
+                symbolLayoutProperty->UpdateMargin(iconMargin);
+            }
+        } else {
+            auto imageLayoutProperty = iconNode->GetLayoutProperty<ImageLayoutProperty>();
+            if (imageLayoutProperty) {
+                imageLayoutProperty->UpdateMargin(iconMargin);
+                imageLayoutProperty->UpdateUserDefinedIdealSize(
+                    CalcSize(CalcLength(iconSizePx, DimensionUnit::PX), CalcLength(iconSizePx, DimensionUnit::PX)));
+            }
+            auto imagePaintProperty = iconNode->GetPaintProperty<ImageRenderProperty>();
+            if (imagePaintProperty) {
+                Color iconColor = (childIndex == indicator_)
+                    ? tabTheme->GetIconEmphasize()
+                    : tabTheme->GetIconPrimary();
+                imagePaintProperty->UpdateSvgFillColor(iconColor);
+            }
+        }
+    }
+    if (hasText) {
+        MarginProperty textMargin;
+        if (hasIcon) {
+            textMargin.left = CalcLength(0, DimensionUnit::PX);
+            textMargin.right = CalcLength(trailingMarginPx, DimensionUnit::PX);
+        } else {
+            textMargin.left = CalcLength(leadingMarginPx, DimensionUnit::PX);
+            textMargin.right = CalcLength(trailingMarginPx, DimensionUnit::PX);
+        }
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        if (textLayoutProperty) {
+            textLayoutProperty->UpdateMargin(textMargin);
+            textLayoutProperty->UpdateFontSize(Dimension(textSizePx, DimensionUnit::PX));
+            textLayoutProperty->UpdateTextAlign(TextAlign::LEFT);
+            // ROW 布局下 text 需要 FlexShrink 才能在 column 宽度内被压缩,
+            // 配合 MaxLines(1) + ELLIPSIS 才能截断成 "..." 而不是被 column clip 掉。
+            textLayoutProperty->UpdateFlexShrink(1.0f);
+            textLayoutProperty->UpdateMaxLines(1);
+            textLayoutProperty->UpdateTextOverflow(TextOverflow::ELLIPSIS);
+            Color textColor = (childIndex == indicator_)
+                ? tabTheme->GetFontEmphasize()
+                : tabTheme->GetFontPrimary();
+            textLayoutProperty->UpdateTextColor(textColor);
+        }
+    }
+    // Mark both the flex container (possibly contentChild inside a badge) and the column dirty.
+    if (flexContainer != columnNode) {
+        flexContainer->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+    columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+// Restore the default vertical (icon-over-text) item layout with default sizes.
+void TabBarPattern::ApplyAdaptiveVerticalItemLayout(const RefPtr<FrameNode>& columnNode,
+    const RefPtr<TabTheme>& tabTheme, int32_t childIndex)
+{
+    CHECK_NULL_VOID(columnNode);
+    CHECK_NULL_VOID(tabTheme);
+    auto flexContainer = GetFlexContainerFromColumn(columnNode);
+    CHECK_NULL_VOID(flexContainer);
+    auto linearLayoutProperty = flexContainer->GetLayoutProperty<LinearLayoutProperty>();
+    CHECK_NULL_VOID(linearLayoutProperty);
+    linearLayoutProperty->UpdateFlexDirection(FlexDirection::COLUMN);
+    linearLayoutProperty->UpdateSpace(tabTheme->GetBottomTabBarSpace());
+    linearLayoutProperty->UpdateMainAxisAlign(FlexAlign::CENTER);
+    linearLayoutProperty->UpdateCrossAxisAlign(FlexAlign::CENTER);
+    linearLayoutProperty->SetIsVertical(true);
+
+    auto iconNode = GetIconNodeFromColumn(columnNode);
+    auto textNode = GetTextNodeFromColumn(columnNode);
+    static const MarginProperty zeroMargin = { CalcLength(0.0_vp), CalcLength(0.0_vp), {}, {}, {}, {} };
+    if (iconNode) {
+        if (iconNode->GetTag() == V2::SYMBOL_ETS_TAG) {
+            auto symbolLayoutProperty = iconNode->GetLayoutProperty<TextLayoutProperty>();
+            if (symbolLayoutProperty) {
+                symbolLayoutProperty->UpdateMargin(zeroMargin);
+            }
+        } else {
+            auto imageLayoutProperty = iconNode->GetLayoutProperty<ImageLayoutProperty>();
+            if (imageLayoutProperty) {
+                imageLayoutProperty->UpdateMargin(zeroMargin);
+                imageLayoutProperty->UpdateUserDefinedIdealSize(
+                    CalcSize(CalcLength(tabTheme->GetBottomTabImageSize()),
+                        CalcLength(tabTheme->GetBottomTabImageSize())));
+            }
+            auto imagePaintProperty = iconNode->GetPaintProperty<ImageRenderProperty>();
+            if (imagePaintProperty) {
+                Color iconColor = (childIndex == indicator_)
+                    ? tabTheme->GetBottomTabIconOn()
+                    : tabTheme->GetBottomTabIconOff();
+                imagePaintProperty->UpdateSvgFillColor(iconColor);
+            }
+        }
+    }
+    if (textNode) {
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        if (textLayoutProperty) {
+            textLayoutProperty->UpdateMargin(zeroMargin);
+            textLayoutProperty->UpdateFontSize(tabTheme->GetBottomTabTextSize());
+            textLayoutProperty->UpdateTextAlign(TextAlign::CENTER);
+            // Reset adaptive horizontal 模式设的 FlexShrink/MaxLines/TextOverflow,
+            // 避免切回垂直模式时残留影响布局。
+            textLayoutProperty->UpdateFlexShrink(0.0f);
+            textLayoutProperty->ResetMaxLines();
+            textLayoutProperty->ResetTextOverflow();
+        }
+    }
+    // Mark both the flex container (possibly contentChild inside a badge) and the column dirty.
+    if (flexContainer != columnNode) {
+        flexContainer->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+    columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+// Spring icon/text from old offset/size to new (post-measure). Visually holds each
+// node at its old spot via transformTranslate/scale, then springs both to 0/1.0.
+// Curve: InterpolatingSpring(0,1,228,24), mirroring the sidebar breakpoint switch.
+void TabBarPattern::PlayAdaptiveItemPositionSpringAnimation(const RefPtr<FrameNode>& columnNode,
+    const OffsetF& oldIconOffset, float oldIconSize,
+    const OffsetF& oldTextOffset, float oldTextSize)
+{
+    CHECK_NULL_VOID(columnNode);
+    auto iconNode = GetIconNodeFromColumn(columnNode);
+    auto textNode = GetTextNodeFromColumn(columnNode);
+    auto springCurve = AceType::MakeRefPtr<InterpolatingSpring>(
+        ADAPTIVE_SPRING_VELOCITY, ADAPTIVE_SPRING_MASS,
+        ADAPTIVE_SPRING_STIFFNESS, ADAPTIVE_SPRING_DAMPING);
+    AnimationOption option;
+    option.SetCurve(springCurve);
+    option.SetDuration(400); // Spring curves ignore duration; framework requires a value.
+    option.SetFillMode(FillMode::FORWARDS);
+    auto animateNode = [](const RefPtr<FrameNode>& node, const OffsetF& oldOffset, float oldSize,
+        const AnimationOption& opt) {
+        CHECK_NULL_VOID(node);
+        auto geom = node->GetGeometryNode();
+        auto rc = node->GetRenderContext();
+        CHECK_NULL_VOID(geom);
+        CHECK_NULL_VOID(rc);
+        OffsetF newOffset = geom->GetMarginFrameOffset();
+        OffsetF delta = oldOffset - newOffset;
+        float newSize = geom->GetMarginFrameSize().Width();
+        float startScale = (newSize > 0.0f) ? (oldSize / newSize) : 1.0f;
+        bool hasTranslate = !NearZero(delta.GetX()) || !NearZero(delta.GetY());
+        bool hasScale = !NearZero(startScale - 1.0f);
+        if (!hasTranslate && !hasScale) {
+            return;
+        }
+        rc->UpdateTransformTranslate(TranslateOptions(delta.GetX(), delta.GetY(), 0.0f));
+        if (hasScale) {
+            rc->UpdateTransformScale({ startScale, startScale });
+        }
+        auto weakNode = WeakPtr<FrameNode>(node);
+        AnimationUtils::Animate(opt,
+            [weakNode, hasScale]() {
+                if (auto n = weakNode.Upgrade()) {
+                    if (auto r = n->GetRenderContext()) {
+                        r->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                        if (hasScale) {
+                            r->UpdateTransformScale({ 1.0f, 1.0f });
+                        }
+                    }
+                }
+            },
+            [weakNode, hasScale]() {
+                if (auto n = weakNode.Upgrade()) {
+                    if (auto r = n->GetRenderContext()) {
+                        r->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                        if (hasScale) {
+                            r->UpdateTransformScale({ 1.0f, 1.0f });
+                        }
+                    }
+                }
+            });
+    };
+    if (iconNode) {
+        animateNode(iconNode, oldIconOffset, oldIconSize, option);
+    }
+    if (textNode) {
+        animateNode(textNode, oldTextOffset, oldTextSize, option);
+    }
 }
 
 void TabBarPattern::ResetOnForceMeasure(int32_t index)
@@ -1474,6 +1904,34 @@ bool TabBarPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty,
 {
     if (config.skipMeasure && config.skipLayout) {
         return false;
+    }
+    // Apply adaptive item layout AFTER layout (post-measure) so the tier check sees fresh tabs geometry.
+    // Only schedule the task when adaptiveTabItemLayout could be enabled — avoids queuing a no-op
+    // AfterLayoutTask on every tabBar layout for non-adaptive bars (the task would early-return
+    // inside UpdateAdaptiveTabItemLayout, but the queue entry itself is needless work).
+    auto adaptiveHost = GetHost();
+    bool adaptiveMaybeEnabled = false;
+    auto tabsHost = adaptiveHost ? AceType::DynamicCast<TabsNode>(adaptiveHost->GetParent()) : nullptr;
+    if (tabsHost) {
+        auto tabsLayoutProp = tabsHost->GetLayoutProperty<TabsLayoutProperty>();
+        if (tabsLayoutProp && tabsLayoutProp->HasBarFloatingStyle()) {
+            auto barFloatingStyle = tabsLayoutProp->GetBarFloatingStyle();
+            adaptiveMaybeEnabled = barFloatingStyle.has_value() &&
+                barFloatingStyle->adaptiveTabItemLayout.value_or(false);
+        }
+    }
+    if (adaptiveMaybeEnabled) {
+        auto weakHost = WeakClaim(RawPtr(adaptiveHost));
+        auto pipeline = PipelineContext::GetCurrentContext();
+        if (pipeline) {
+            pipeline->AddAfterLayoutTask([weakHost]() {
+                auto host = weakHost.Upgrade();
+                CHECK_NULL_VOID(host);
+                auto tabBar = host->GetPattern<TabBarPattern>();
+                CHECK_NULL_VOID(tabBar);
+                tabBar->UpdateAdaptiveTabItemLayout();
+            });
+        }
     }
     auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
@@ -2474,7 +2932,11 @@ void TabBarPattern::UpdateTextColorAndFontWeight(int32_t indicator)
         if (isSelected) {
             UpdateSelectedTextColor(tabTheme, axis, textLayoutProperty, index, columnId);
         } else {
-            auto defaultColor = useNewMaterial_ ? tabTheme->GetFontPrimary() : tabTheme->GetSubTabTextOffColor();
+            // Adaptive horizontal mode uses font_primary (new-material token)
+            // for unselected text (set in ApplyAdaptiveHorizontalItemLayout); use
+            // the same token here so a click-triggered re-color doesn't jump.
+            auto defaultColor = (useNewMaterial_ || IsAdaptiveTabItemLayoutActive())
+                ? tabTheme->GetFontPrimary() : tabTheme->GetSubTabTextOffColor();
             if (isFloatingTopBar_) {
                 defaultColor = tabTheme->GetSubTabTextOffColor();
             }
@@ -2499,7 +2961,11 @@ void TabBarPattern::UpdateSelectedTextColor(const RefPtr<TabTheme>& tabTheme, OH
                                  selectedModes_[index] == SelectedMode::BOARD && axis == Axis::HORIZONTAL
                              ? tabTheme->GetSubTabBoardTextOnColor()
                              : tabTheme->GetSubTabTextOnColor();
-    auto defaultColor = useNewMaterial_ ? tabTheme->GetFontEmphasize() : selectedColor;
+    // Adaptive horizontal mode uses font_emphasize (new-material token) for
+    // selected text (set in ApplyAdaptiveHorizontalItemLayout); use the same
+    // token here so a click-triggered re-color doesn't jump to selectedColor.
+    auto defaultColor = (useNewMaterial_ || IsAdaptiveTabItemLayoutActive())
+        ? tabTheme->GetFontEmphasize() : selectedColor;
     if (isFloatingTopBar_) {
         defaultColor = tabTheme->GetFontPrimary();
     }
@@ -2534,12 +3000,21 @@ void TabBarPattern::UpdateImageColor(int32_t indicator)
         ImageSourceInfo info;
         auto imageSourceInfo = imageLayoutProperty->GetImageSourceInfo().value_or(info);
         if (index >= 0 && index < static_cast<int32_t>(iconStyles_.size())) {
+            // In adaptive horizontal mode the icon colors are set by
+            // ApplyAdaptiveHorizontalItemLayout using the new-material tokens
+            // (icon_emphasize / icon_primary). Use the same tokens here so a
+            // click-triggered UpdateImageColor doesn't jump to the legacy
+            // bottom-tab tokens (bottomTabIconOn/Off).
+            Color defaultSelected = IsAdaptiveTabItemLayoutActive()
+                ? tabTheme->GetIconEmphasize() : tabTheme->GetBottomTabIconOn();
+            Color defaultUnselected = IsAdaptiveTabItemLayoutActive()
+                ? tabTheme->GetIconPrimary() : tabTheme->GetBottomTabIconOff();
             if (indicator == index) {
                 imagePaintProperty->UpdateSvgFillColor(iconStyles_[index].selectedColor.has_value() ?
-                    iconStyles_[index].selectedColor.value() : tabTheme->GetBottomTabIconOn());
+                    iconStyles_[index].selectedColor.value() : defaultSelected);
             } else {
                 imagePaintProperty->UpdateSvgFillColor(iconStyles_[index].unselectedColor.has_value() ?
-                    iconStyles_[index].unselectedColor.value() : tabTheme->GetBottomTabIconOff());
+                    iconStyles_[index].unselectedColor.value() : defaultUnselected);
             }
         }
         imageLayoutProperty->UpdateImageSourceInfo(imageSourceInfo);
@@ -4379,6 +4854,9 @@ void TabBarPattern::AdjustEllipseBadgePosition()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    // In horizontal tiers the contentChild (badge frame) spans icon+spacing+text,
+    // so the default badge position lands on the text, not the icon — override positionX.
+    bool isHorizontalTier = adaptiveTabItemLayoutMode_ > 0;
     for (const auto& child : host->GetChildren()) {
         auto column = AceType::DynamicCast<FrameNode>(child);
         if (!column || column->GetChildren().empty()) {
@@ -4393,7 +4871,51 @@ void TabBarPattern::AdjustEllipseBadgePosition()
         if (!isPositionXy.has_value() || !isPositionXy.value()) {
             continue;
         }
-        TabContentModelNG::ScheduleEllipsePositionAdjustment(badgeNode);
+        if (!isHorizontalTier) {
+            TabContentModelNG::ScheduleEllipsePositionAdjustment(badgeNode);
+            continue;
+        }
+        // Horizontal tier: anchor the badge to the icon (read inside an after-layout task, geometry not final yet).
+        auto iconNode = GetIconNodeFromColumn(column);
+        auto weakBadge = WeakPtr<FrameNode>(badgeNode);
+        auto weakIcon = WeakPtr<FrameNode>(iconNode);
+        auto pipeline = PipelineContext::GetCurrentContext();
+        CHECK_NULL_VOID(pipeline);
+        pipeline->AddAfterLayoutTask([weakBadge, weakIcon]() {
+            auto badgeNode = weakBadge.Upgrade();
+            CHECK_NULL_VOID(badgeNode);
+            auto badgeGeometry = badgeNode->GetGeometryNode();
+            CHECK_NULL_VOID(badgeGeometry);
+            float badgeWidth = badgeGeometry->GetFrameRect().Width();
+            if (badgeWidth <= 0.0f) {
+                return;
+            }
+            auto pipeline = PipelineContext::GetCurrentContext();
+            CHECK_NULL_VOID(pipeline);
+            float vpToPx = pipeline->GetDipScale();
+            float eightVpPx = 8.0f * vpToPx;
+            // In horizontal layout the icon is the first child of the contentChild.
+            float iconWidthPx = 0.0f;
+            if (auto iconNode = weakIcon.Upgrade()) {
+                if (auto iconGeom = iconNode->GetGeometryNode()) {
+                    iconWidthPx = iconGeom->GetFrameRect().Width();
+                }
+            }
+            float positionXPx;
+            if (iconWidthPx > 0.0f) {
+                // Shift left so the badge's right edge sits 8vp from the icon's right edge.
+                positionXPx = iconWidthPx - eightVpPx;
+            } else {
+                // Fallback to whole-item right edge if icon geometry is missing.
+                positionXPx = badgeWidth - eightVpPx;
+            }
+            auto badgeLayoutProperty = badgeNode->GetLayoutProperty<BadgeLayoutProperty>();
+            CHECK_NULL_VOID(badgeLayoutProperty);
+            badgeLayoutProperty->UpdateIsPositionXy(true);
+            badgeLayoutProperty->UpdateBadgePositionX(Dimension(positionXPx, DimensionUnit::PX));
+            badgeLayoutProperty->UpdateBadgePositionY(Dimension(-4.0, DimensionUnit::VP));
+            badgeNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+        });
     }
 }
 } // namespace OHOS::Ace::NG

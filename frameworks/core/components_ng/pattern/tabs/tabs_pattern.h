@@ -101,6 +101,7 @@ public:
     void SetOnUnselectedEvent(std::function<void(const BaseEventInfo*)>&& event);
 
     void SetOnBarDisplayModeChangeEvent(std::function<void(TabBarDisplayMode)>&& event);
+    void SetOnSidebarStatusChangeEvent(std::function<void(TabsSidebarStatus)>&& event);
 
     void SetOnContentDidScroll(ContentDidScrollEvent&& onContentDidScroll);
 
@@ -188,6 +189,7 @@ public:
     }
 
     void FireBarDisplayModeChangeEvent(TabBarDisplayMode mode);
+    void FireSidebarStatusChangeEvent(TabsSidebarStatus status);
 
     void StartDisplayModeSwitchAnimation(TabBarDisplayMode fromMode, TabBarDisplayMode toMode);
 
@@ -523,6 +525,12 @@ public:
         realSideBarWidthPx_.reset();
     }
 
+    // Sidebar rendered width px (realSideBarWidthPx_ > geometry width > 0); used for the 96vp collapse breakpoint.
+    float GetSideBarActualWidthPx() const;
+
+    // Breakpoint response via AddAfterLayoutTask: OnModifyDone is not called during drag-triggered layout.
+    void ScheduleSideBarBreakpointUpdate();
+
     float GetPreSideBarWidthPx() const
     {
         return preSideBarWidthPx_;
@@ -554,6 +562,18 @@ public:
     };
     SideBarDragRange CalcSideBarDragRange(float tabsWidth);
     void ClampSideBarWidthToRange();
+
+    // Evaluate sidebar status (HIDDEN/COLLAPSED/EXPANDED) from geometry + collapse state.
+    TabsSidebarStatus EvaluateSidebarStatus();
+    // Fires only when sidebarResizable is true and the layout style is a sidebar variant (SIDEBAR/SIDEBAR_ADAPTABLE).
+    bool ShouldFireSidebarStatusChange() const;
+    // Fires onSidebarStatusChange via AddAfterLayoutTask only on status change (avoids reentry in layout pass).
+    void NotifySidebarStatusChange();
+    // Fires onSidebarStatusChange for a status, deferred to after layout; caller dedups via lastSidebarStatus_.
+    void FireSidebarStatusChangeDeferred(TabsSidebarStatus status);
+    // Used by TabsSideBarPattern to dedup the collapse-button-click callback before animation.
+    std::optional<TabsSidebarStatus> GetLastSidebarStatus() const { return lastSidebarStatus_; }
+    void SetLastSidebarStatus(TabsSidebarStatus status) { lastSidebarStatus_ = status; }
 
     bool IsOnDisplayModeSwitchAnimation() const
     {
@@ -800,6 +820,7 @@ private:
     AnimationStartEventPtr animationStartEvent_;
     AnimationEndEventPtr animationEndEvent_;
     std::function<void(TabBarDisplayMode)> onBarDisplayModeChangeEvent_;
+    std::function<void(TabsSidebarStatus)> onSidebarStatusChangeEvent_;
     std::function<bool(int32_t, int32_t)> callback_;
     bool interceptStatus_ = false;
     BarPosition barPosition_ = BarPosition::END; // default accessibilityZIndex is consistent with BarPosition::END
@@ -853,6 +874,11 @@ private:
     float maxSideBarWidth_ = -1.0f;
     bool strategyEnabled_ = false;
     BarOverlapMode computedBarOverlapMode_ = BarOverlapMode::STANDARD;
+
+    // Last reported sidebar status; the callback fires only on enum change, not every drag frame.
+    std::optional<TabsSidebarStatus> lastSidebarStatus_;
+    // Drag delta below min; exceeding TAB_SIDEBAR_AUTO_COLLAPSE_THRESHOLD auto-collapses to HIDDEN (with control button).
+    float autoCollapseAccumDelta_ = 0.0f;
 
     // Display mode switch animation state.
     // sidebar translate + tabbar scale/opacity run as independent animations; a counter

@@ -236,6 +236,16 @@ public:
         return bottomTabHorizontalTextSize_;
     }
 
+    const Dimension& GetCaptionLFontSize() const
+    {
+        return captionLFontSize_;
+    }
+
+    const Dimension& GetBodyMFontSize() const
+    {
+        return bodyMFontSize_;
+    }
+
     const Dimension& GetSubTitleM() const
     {
         return subTitleM_;
@@ -650,6 +660,8 @@ protected:
     Color iconPrimary_;
     Color fontEmphasize_;
     Color fontPrimary_;
+    Dimension captionLFontSize_ = 12.0_fp;
+    Dimension bodyMFontSize_ = 14.0_fp;
 
     Dimension sideBarListItemCornerRadius_;
     Color sideBarListItemActivedColor_;

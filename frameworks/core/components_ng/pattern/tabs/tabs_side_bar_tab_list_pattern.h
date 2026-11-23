@@ -180,6 +180,62 @@ public:
         builderNode_.erase(tabContentId);
     }
 
+    // Switch tab item layout (ROW<->COLUMN) across the 96vp collapse breakpoint; called by TabsSideBarPattern::UpdateLayoutModeByWidth.
+    void UpdateTabItemLayoutMode(bool isCollapsedLayout);
+
+    // Live collapsed-layout state for ApplySectionLayout; the cached member goes stale across HIDDEN (0) width transitions.
+    bool ResolveCollapsedLayoutMode() const;
+
+    // Tab item composition: ICON_AND_TEXT switches direction + animates; TEXT_ONLY/ICON_ONLY just get narrow-layout props.
+    enum class TabItemType {
+        ICON_AND_TEXT,
+        TEXT_ONLY,
+        ICON_ONLY,
+    };
+
+    // Apply ROW/COLUMN layout properties to a single tab item; does NOT start animation (used for setup and within the switch flow).
+    void ApplyTabItemLayoutProperties(const RefPtr<FrameNode>& rowNode,
+        const RefPtr<FrameNode>& iconNode, const RefPtr<FrameNode>& textNode,
+        const RefPtr<FrameNode>& tabItemNode, bool isCollapsedLayout,
+        const RefPtr<TabTheme>& tabTheme, TabItemType type);
+
+    // Play InterpolatingSpring(228,24) position+scale transition on ROW<->COLUMN switch; transformScale bridges the 16fp<->10fp font change (icon+text only).
+    struct TabItemLayoutSwitchInfo {
+        RefPtr<FrameNode> tabItemNode;
+        RefPtr<FrameNode> rowNode;
+        RefPtr<FrameNode> iconNode;
+        RefPtr<FrameNode> textNode;
+        TabItemType type = TabItemType::ICON_AND_TEXT;
+    };
+    void PlayTabItemLayoutSwitchAnimation(
+        std::vector<TabItemLayoutSwitchInfo>&& items, bool isCollapsedLayout,
+        const RefPtr<TabTheme>& tabTheme);
+
+    // --- ApplyTabItemLayoutProperties sub-functions (split by node) ---
+    void ApplyRowNodeLayoutProperties(
+        const RefPtr<FrameNode>& rowNode, bool isCollapsedLayout, TabItemType type);
+    void ApplyTabItemNodeLayoutProperties(
+        const RefPtr<FrameNode>& tabItemNode, bool isCollapsedLayout, const RefPtr<TabTheme>& tabTheme);
+    void ApplyIconNodeLayoutProperties(
+        const RefPtr<FrameNode>& iconNode, bool isCollapsedLayout, TabItemType type);
+    void ApplyTextNodeLayoutProperties(
+        const RefPtr<FrameNode>& textNode, bool isCollapsedLayout, const RefPtr<TabTheme>& tabTheme,
+        TabItemType type);
+    // --- PlayTabItemLayoutSwitchAnimation sub-functions (split by phase) ---
+    // Captured old position + node ref for the spring animation.
+    struct TabItemAnimItem {
+        RefPtr<FrameNode> iconNode;
+        RefPtr<FrameNode> textNode;
+        OffsetF oldIconOffset;
+        OffsetF oldTextOffset;
+    };
+    // Clear residual transforms and capture old offsets for all items.
+    std::vector<TabItemAnimItem> CaptureOldAnimPositions(
+        const std::vector<TabItemLayoutSwitchInfo>& items);
+    // Launch the InterpolatingSpring(228,24) animation after the new layout pass computes the new icon/text positions.
+    void LaunchTabItemSpringAnimation(
+        std::vector<TabItemAnimItem> animItems, float textStartScale);
+
 private:
     void OnModifyDone() override;
     void OnFontScaleConfigurationUpdate() override;
@@ -192,6 +248,17 @@ private:
     void UpdateTabItemTextAndIconColor(int32_t selectedIndex);
     void UpdateTextColorAndIconColor(const RefPtr<FrameNode>& rowNode, Color textColor, Color iconColor,
         bool isSelected, const RefPtr<TabContentPattern>& tabContentPattern);
+    // --- UpdateTabItemLayoutMode helpers ---
+    // Collect a tab item's switch info; skips SUBTABBATSTYLE/custom/builder items (they manage their own layout).
+    std::optional<TabItemLayoutSwitchInfo> CollectTabItemSwitchInfo(
+        const RefPtr<FrameNode>& swiperNode, int32_t index, FlexDirection targetDirection);
+    // Update column spacing/alignment (16vp + CENTER in COLUMN; 0 + FLEX_START in ROW).
+    void UpdateTabItemColumnContainer(const RefPtr<FrameNode>& columnNode, bool isCollapsedLayout);
+    // Apply the current breakpoint layout to a just-created/updated tab item so it matches the live narrow/expanded state.
+    void ApplyCurrentLayoutModeToTabItem(
+        const RefPtr<FrameNode>& tabItemNode, const RefPtr<FrameNode>& rowNode,
+        const RefPtr<FrameNode>& iconNode, const RefPtr<FrameNode>& textNode,
+        bool hasIcon, bool hasText);
     void AddOrUpdateTabItemWithContent(
         const TabBarParam& tabBarParam, const RefPtr<FrameNode>& tabItemNode, int32_t tabContentId, int32_t myIndex);
     void AddOrUpdateTabItemWithBuilder(
@@ -220,6 +287,10 @@ private:
     void SortSections(std::vector<SectionInfo>& sections);
     RefPtr<FrameNode> CreateOrUpdateSectionHeader(const std::string& title, int32_t sectionId,
         SidebarSectionTitleStyle titleStyle = SidebarSectionTitleStyle::STANDARD);
+    // Create a thin divider node (30vp x 1vp, interactive_pressed color) replacing section headers in the narrow (<=96vp) collapsed layout.
+    RefPtr<FrameNode> CreateSectionDivider();
+    // Toggle section header visibility and insert/remove section dividers at the 96vp breakpoint WITHOUT a full rebuild.
+    void UpdateSectionHeadersForLayoutMode(bool isCollapsedLayout);
     void ApplySectionLayout(const std::vector<SectionInfo>& sections,
         const std::vector<int32_t>& unsectionedIndices);
     // Play expand/collapse animation after section layout rebuild.
@@ -298,6 +369,12 @@ private:
     bool pendingAnimationIsCollapse_ = false;
     // True while a section expand/collapse animation is running — ignore click events.
     bool sectionAnimationRunning_ = false;
+
+    // True while a ROW<->COLUMN tab item layout switch spring animation is running.
+    bool tabItemLayoutSwitchAnimationRunning_ = false;
+
+    // True when the sidebar is in the narrow (<=96vp) collapsed layout (section headers hidden, replaced by thin dividers).
+    bool isCollapsedLayout_ = false;
 
     // Cached customization for incremental rebuilds (e.g. section collapse toggle).
     std::optional<TabViewCustomization> tabViewCustomization_;

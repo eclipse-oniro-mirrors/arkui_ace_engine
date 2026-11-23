@@ -1116,6 +1116,12 @@ let TabBarDisplayMode;
   TabBarDisplayMode[TabBarDisplayMode.SIDEBAR = 1] = 'SIDEBAR';
   TabBarDisplayMode[TabBarDisplayMode.TOP_TABBAR = 2] = 'TOP_TABBAR';
 })(TabBarDisplayMode || (TabBarDisplayMode = {}));
+let TabsSidebarStatus;
+(function (TabsSidebarStatus) {
+  TabsSidebarStatus[TabsSidebarStatus.HIDDEN = 0] = 'HIDDEN';
+  TabsSidebarStatus[TabsSidebarStatus.COLLAPSED = 1] = 'COLLAPSED';
+  TabsSidebarStatus[TabsSidebarStatus.EXPANDED = 2] = 'EXPANDED';
+})(TabsSidebarStatus || (TabsSidebarStatus = {}));
 
 let TabVisibility;
 (function (TabVisibility) {

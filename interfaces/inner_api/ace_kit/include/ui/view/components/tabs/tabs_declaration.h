@@ -42,6 +42,12 @@ enum class TabBarDisplayMode {
     TOP_TABBAR,
 };
 
+enum class TabsSidebarStatus {
+    HIDDEN = 0,
+    COLLAPSED,
+    EXPANDED,
+};
+
 enum class TabVisibility {
     VISIBLE = 0,
     HIDDEN,

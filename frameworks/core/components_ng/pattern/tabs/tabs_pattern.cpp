@@ -80,6 +80,10 @@ constexpr char APP_TABS_NO_ANIMATION_SWITCH[] = "APP_TABS_NO_ANIMATION_SWITCH";
 
 // Sidebar divider drag constants
 constexpr Dimension DEFAULT_MIN_SIDE_BAR_WIDTH = 240.0_vp;
+// When SidebarResizable == true and minSidebarWidth is unset, this is the default min during drag.
+constexpr Dimension DEFAULT_RESIZABLE_MIN_SIDEBAR_WIDTH = 96.0_vp;
+// Dragging this much further toward collapse after reaching min triggers auto-hide (HIDDEN) when the control button is shown.
+constexpr Dimension TAB_SIDEBAR_AUTO_COLLAPSE_THRESHOLD = 20.0_vp;
 constexpr Dimension TABS_DEFAULT_DRAG_REGION = 12.0_vp;
 constexpr float TABS_DEFAULT_HALF = 2.0f;
 constexpr Dimension TABS_DIVIDER_HOT_ZONE_HORIZONTAL_PADDING = 2.0_vp;
@@ -526,6 +530,11 @@ void TabsPattern::SetOnBarDisplayModeChangeEvent(std::function<void(TabBarDispla
     onBarDisplayModeChangeEvent_ = std::move(event);
 }
 
+void TabsPattern::SetOnSidebarStatusChangeEvent(std::function<void(TabsSidebarStatus)>&& event)
+{
+    onSidebarStatusChangeEvent_ = std::move(event);
+}
+
 void TabsPattern::OnUpdateShowDivider()
 {
     auto host = AceType::DynamicCast<TabsNode>(GetHost());
@@ -721,6 +730,7 @@ void TabsPattern::SetCurrentBarDisplayMode(TabBarDisplayMode mode)
         auto pattern = weakThis.Upgrade();
         CHECK_NULL_VOID(pattern);
         pattern->UpdateCollapseButtonForDisplayMode(mode);
+        // onSidebarStatusChange is intentionally NOT fired here; it only fires in the SidebarResizable + divider-drag path on state transitions.
     });
     // SIDEBAR_ADAPTABLE switches the display mode during layout; sync the
     // sidebar immersive material after layout so the TabBar material follows
@@ -741,6 +751,90 @@ void TabsPattern::FireBarDisplayModeChangeEvent(TabBarDisplayMode mode)
     if (onBarDisplayModeChangeEvent_) {
         onBarDisplayModeChangeEvent_(mode);
     }
+}
+
+void TabsPattern::FireSidebarStatusChangeEvent(TabsSidebarStatus status)
+{
+    if (onSidebarStatusChangeEvent_) {
+        onSidebarStatusChangeEvent_(status);
+    }
+}
+
+float TabsPattern::GetSideBarActualWidthPx() const
+{
+    // Priority 1: realSideBarWidthPx_ updated on drag before geometry catches up.
+    if (realSideBarWidthPx_.has_value() && realSideBarWidthPx_.value() > 0.0f) {
+        return realSideBarWidthPx_.value();
+    }
+    // Priority 2: sidebar geometry width (post-layout).
+    if (sideBarNode_) {
+        auto sideBarGeo = sideBarNode_->GetGeometryNode();
+        if (sideBarGeo) {
+            float w = sideBarGeo->GetFrameSize().Width();
+            if (w > 0.0f) {
+                return w;
+            }
+        }
+    }
+    return 0.0f;
+}
+
+TabsSidebarStatus TabsPattern::EvaluateSidebarStatus()
+{
+    // HIDDEN is bound solely to isCollapsed_ (button-click or 20vp auto-collapse), NOT width==0. Only the sidebarResizable path calls this.
+    if (sideBarNode_) {
+        auto sideBarPattern = sideBarNode_->GetPattern<TabsSideBarPattern>();
+        if (sideBarPattern && sideBarPattern->IsCollapsed()) {
+            return TabsSidebarStatus::HIDDEN;
+        }
+    }
+    // COLLAPSED only at the 96vp breakpoint regardless of the user's minSidebarWidth (min=200 dragged to 200 is EXPANDED). minSideBarWidth_ > 0 guards the never-dragged initial state (-1.0f).
+    if (realSideBarWidthPx_.has_value() && minSideBarWidth_ > 0.0f) {
+        float collapseBreakpointPx = static_cast<float>(DEFAULT_RESIZABLE_MIN_SIDEBAR_WIDTH.ConvertToPx());
+        if (NearEqual(realSideBarWidthPx_.value(), collapseBreakpointPx)) {
+            return TabsSidebarStatus::COLLAPSED;
+        }
+    }
+    // Priority 3: EXPANDED (never dragged, or width != 96vp).
+    return TabsSidebarStatus::EXPANDED;
+}
+
+bool TabsPattern::ShouldFireSidebarStatusChange() const
+{
+    auto host = AceType::DynamicCast<TabsNode>(GetHost());
+    CHECK_NULL_RETURN(host, false);
+    auto property = host->GetLayoutProperty<TabsLayoutProperty>();
+    CHECK_NULL_RETURN(property, false);
+    if (!property->GetSidebarResizableValue(false)) {
+        return false;
+    }
+    // Use the current display mode, not the static barLayoutStyle: SIDEBAR_ADAPTABLE is BOTTOMTABBAR in portrait (no sidebar), so the callback must not fire there.
+    return GetActiveBarDisplayMode() == TabBarDisplayMode::SIDEBAR;
+}
+
+void TabsPattern::NotifySidebarStatusChange()
+{
+    auto status = EvaluateSidebarStatus();
+    // Only fire on enum state change, not on every drag frame.
+    if (lastSidebarStatus_.has_value() && lastSidebarStatus_.value() == status) {
+        return;
+    }
+    lastSidebarStatus_ = status;
+    FireSidebarStatusChangeDeferred(status);
+}
+
+void TabsPattern::FireSidebarStatusChangeDeferred(TabsSidebarStatus status)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    // Defer the JS callback to after layout to avoid reentry during a layout pass.
+    context->AddAfterLayoutTask([weakThis = WeakClaim(this), status]() {
+        auto pattern = weakThis.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        pattern->FireSidebarStatusChangeEvent(status);
+    });
 }
 
 void TabsPattern::OnAfterModifyDone()
@@ -3227,8 +3321,9 @@ TabsPattern::SideBarDragRange TabsPattern::CalcSideBarDragRange(float tabsWidth)
     bool hasMin = minSidebarOpt.has_value() && minSidebarOpt->IsNonNegative();
     bool hasMax = maxSidebarOpt.has_value() && maxSidebarOpt->IsNonNegative();
     bool hasContent = minContentOpt.has_value() && minContentOpt->IsNonNegative();
-    // Not draggable: all three range properties unset
-    if (!hasMin && !hasMax && !hasContent) {
+    bool sidebarResizable = property->GetSidebarResizableValue(false);
+    bool legacyDraggable = hasMin || hasMax || hasContent;
+    if (!sidebarResizable && !legacyDraggable) {
         range.draggable = false;
         return range;
     }
@@ -3242,11 +3337,15 @@ TabsPattern::SideBarDragRange TabsPattern::CalcSideBarDragRange(float tabsWidth)
         }
     }
     range.draggable = true;
-    // Calculate minRange
+    // minRange: explicit minSidebarWidth wins; SidebarResizable raises floor to 96vp default; legacy keeps 0.0f.
     if (hasMin) {
         range.minPx = minSidebarOpt->ConvertToPxWithSize(tabsWidth);
     } else {
         range.minPx = 0.0f;
+    }
+    if (sidebarResizable) {
+        float defaultMinPx = static_cast<float>(DEFAULT_RESIZABLE_MIN_SIDEBAR_WIDTH.ConvertToPx());
+        range.minPx = std::max(range.minPx, defaultMinPx);
     }
     // Calculate maxRange
     float maxFromContent = tabsWidth - dividerWidth;
@@ -3284,18 +3383,24 @@ bool TabsPattern::IsDividerDraggable() const
     CHECK_NULL_RETURN(host, false);
     auto property = host->GetLayoutProperty<TabsLayoutProperty>();
     CHECK_NULL_RETURN(property, false);
+    // Only draggable while the sidebar is actually displayed: SIDEBAR_ADAPTABLE portrait is BOTTOMTABBAR with the divider GONE, so reject explicitly.
+    // Guard: the display-mode check is a sidebarResizable feature; legacy min/max/content draggability is preserved regardless of display mode.
+    bool sidebarResizable = property->GetSidebarResizableValue(false);
+    if (sidebarResizable && GetActiveBarDisplayMode() != TabBarDisplayMode::SIDEBAR) {
+        return false;
+    }
+    // SidebarResizable is the explicit drag switch: draggable with a 96vp default min and 20vp auto-collapse threshold (the latter only with showSidebarControlButton).
+    if (sidebarResizable) {
+        return true;
+    }
+    // Legacy: draggable when any of min/max/content range properties is set (extension, not replacement of the legacy path).
     auto minSidebarWidth = property->GetMinSidebarWidth();
     auto maxSidebarWidth = property->GetMaxSidebarWidth();
     auto minContentWidth = property->GetMinContentWidth();
     bool hasMin = minSidebarWidth.has_value() && minSidebarWidth->IsNonNegative();
     bool hasMax = maxSidebarWidth.has_value() && maxSidebarWidth->IsNonNegative();
     bool hasContent = minContentWidth.has_value() && minContentWidth->IsNonNegative();
-    if (!hasMin && !hasMax && !hasContent) {
-        return false;
-    }
-    // px-level min >= max check is deferred to CalcSideBarDragRange (called in HandleDividerDragStart),
-    // because it requires tabsWidth from geometry which may not be available at this point.
-    return true;
+    return hasMin || hasMax || hasContent;
 }
 
 void TabsPattern::ClampSideBarWidthToRange()
@@ -3357,6 +3462,11 @@ void TabsPattern::HandleDividerDragStart()
     if (!IsDividerDraggable()) {
         return;
     }
+    // Block divider dragging while the sidebar collapse/expand switch animation runs — it conflicts with the animated width changes.
+    if (IsSidebarCollapseSwitchBusy()) {
+        isInDividerDrag_ = false;
+        return;
+    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto geometryNode = host->GetGeometryNode();
@@ -3394,13 +3504,24 @@ void TabsPattern::HandleDividerDragUpdate(float xOffset)
     if (!isInDividerDrag_) {
         return;
     }
+    // If the collapse/expand switch animation started mid-drag (auto-collapse threshold crossed), end the drag and let the animation own the width transition — do NOT restore the width.
+    if (IsSidebarCollapseSwitchBusy()) {
+        isInDividerDrag_ = false;
+        SetMouseStyle(MouseFormat::DEFAULT);
+        autoCollapseAccumDelta_ = 0.0f;
+        return;
+    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
+    bool fireCallback = ShouldFireSidebarStatusChange();
+    // Record pre-update status to fire onSidebarStatusChange exactly on EXPANDED↔COLLAPSED transitions (HIDDEN fired at the CollapseSideBar call site).
+    std::optional<TabsSidebarStatus> prevStatus =
+        fireCallback ? std::make_optional(EvaluateSidebarStatus()) : std::nullopt;
     // When the sidebar is on the right (sidebarPosition == END, adjusted for RTL),
     // dragging the divider leftwards (xOffset < 0) should widen the sidebar, and
     // dragging rightwards should narrow it — the opposite of the left-sidebar case.
     // Negate xOffset so the same width-update formula works for both sides.
-    auto layoutProperty = host->GetLayoutProperty<TabsLayoutProperty>();
     if (layoutProperty) {
         bool isRTL = layoutProperty->GetNonAutoLayoutDirection() == TextDirection::RTL;
         auto sideBarPos = layoutProperty->GetSidebarPositionValue(BarPosition::START);
@@ -3411,33 +3532,111 @@ void TabsPattern::HandleDividerDragUpdate(float xOffset)
         }
     }
     auto newWidth = preSideBarWidthPx_ + xOffset;
-    newWidth = std::max(minSideBarWidth_, std::min(newWidth, maxSideBarWidth_));
+    if (GreatOrEqual(newWidth, minSideBarWidth_)) {
+        // Normal range: clamp to [min, max], clear any accumulated collapse delta.
+        autoCollapseAccumDelta_ = 0.0f;
+        newWidth = std::min(newWidth, maxSideBarWidth_);
+    } else {
+        // Dragged below min: with sidebarResizable + control button, pin at min and accumulate the collapse delta (auto-collapse past threshold); otherwise min is a hard floor.
+        bool sidebarResizable = layoutProperty && layoutProperty->GetSidebarResizableValue(false);
+        if (sidebarResizable && showSidebarControlButton_) {
+            // xOffset is the TOTAL displacement from dragStart, not a per-frame delta, so use the absolute distance dragged below min (summing += would trip the threshold instantly).
+            float belowMin = minSideBarWidth_ - newWidth;
+            newWidth = minSideBarWidth_;
+            autoCollapseAccumDelta_ = belowMin;
+            float thresholdPx = static_cast<float>(TAB_SIDEBAR_AUTO_COLLAPSE_THRESHOLD.ConvertToPx());
+            if (GreatOrEqual(autoCollapseAccumDelta_, thresholdPx)) {
+                auto sideBarPattern =
+                    sideBarNode_ ? sideBarNode_->GetPattern<TabsSideBarPattern>() : nullptr;
+                if (sideBarPattern) {
+                    // Fire HIDDEN before CollapseSideBar takes over the slide-out animation.
+                    if (prevStatus.has_value() && prevStatus.value() != TabsSidebarStatus::HIDDEN) {
+                        lastSidebarStatus_ = TabsSidebarStatus::HIDDEN;
+                        FireSidebarStatusChangeDeferred(TabsSidebarStatus::HIDDEN);
+                    }
+                    sideBarPattern->CollapseSideBar();
+                    autoCollapseAccumDelta_ = 0.0f;
+                    return; // CollapseSideBar takes over; do not update width here.
+                }
+            }
+        } else {
+            newWidth = minSideBarWidth_;
+        }
+    }
     if (realSideBarWidthPx_.has_value() && NearEqual(realSideBarWidthPx_.value(), newWidth)) {
         return;
     }
     realSideBarWidthPx_ = newWidth;
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    ScheduleSideBarBreakpointUpdate();
+    // Fire onSidebarStatusChange on EXPANDED↔COLLAPSED transitions during drag; HIDDEN is fired at the CollapseSideBar() call site above.
+    if (prevStatus.has_value()) {
+        auto curStatus = EvaluateSidebarStatus();
+        if (curStatus != prevStatus.value() && curStatus != TabsSidebarStatus::HIDDEN) {
+            lastSidebarStatus_ = curStatus;
+            FireSidebarStatusChangeDeferred(curStatus);
+        }
+    }
+}
+
+void TabsPattern::ScheduleSideBarBreakpointUpdate()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    // OnModifyDone is not called during drag-triggered layout, so defer the breakpoint check to AddAfterLayoutTask (after the sidebar width is applied).
+    auto sideBarPattern = sideBarNode_ ? sideBarNode_->GetPattern<TabsSideBarPattern>() : nullptr;
+    if (!sideBarPattern) {
+        return;
+    }
+    auto context = host->GetContext();
+    if (!context) {
+        return;
+    }
+    context->AddAfterLayoutTask(
+        [weakSideBar = WeakPtr<TabsSideBarPattern>(sideBarPattern)]() {
+            auto sbPattern = weakSideBar.Upgrade();
+            CHECK_NULL_VOID(sbPattern);
+            sbPattern->NotifySideBarWidthChangedForBreakpoint();
+        });
 }
 
 void TabsPattern::HandleDividerDragEnd()
 {
+    if (!isInDividerDrag_) {
+        return;
+    }
     TAG_LOGI(AceLogTag::ACE_TABS, "Divider dragEnd width:%{public}f", realSideBarWidthPx_.value_or(-1.0f));
     isInDividerDrag_ = false;
     SetMouseStyle(MouseFormat::DEFAULT);
     preSideBarWidthPx_ = realSideBarWidthPx_.value_or(preSideBarWidthPx_);
+    autoCollapseAccumDelta_ = 0.0f;
+    // Transitions are fired during drag in HandleDividerDragUpdate; dragEnd emits no extra callback.
 }
 
 void TabsPattern::HandleDividerDragCancel()
 {
+    if (!isInDividerDrag_) {
+        return;
+    }
     TAG_LOGI(AceLogTag::ACE_TABS, "Divider dragCancel restore width:%{public}f", preSideBarWidthPx_);
     isInDividerDrag_ = false;
     SetMouseStyle(MouseFormat::DEFAULT);
     // Restore to the width before drag started.
     realSideBarWidthPx_ = preSideBarWidthPx_;
+    autoCollapseAccumDelta_ = 0.0f;
+    // If the width was restored across a breakpoint, emit the transition.
     auto host = GetHost();
     if (host) {
+        if (ShouldFireSidebarStatusChange()) {
+            auto status = EvaluateSidebarStatus();
+            if (!lastSidebarStatus_.has_value() || lastSidebarStatus_.value() != status) {
+                lastSidebarStatus_ = status;
+                FireSidebarStatusChangeDeferred(status);
+            }
+        }
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     }
+    ScheduleSideBarBreakpointUpdate();
 }
 
 void TabsPattern::InitDividerMouseEvent(const RefPtr<InputEventHub>& inputHub)
@@ -4144,38 +4343,22 @@ void TabsPattern::StartSidebarCollapseSwitchAnimation()
     // property flip then takes effect on the NEXT switch).
     sidebarCollapseSwitchWithBottomBar_ = withBottomBar;
 
-    // Initial transforms on the entering element (its geometry comes from the
-    // pass-1 animation-start layout).
-    if (toCollapsed) {
-        // Sidebar keeps its current in-place state as the exit start. The
-        // bottom tab bar additionally enters when enabled: from below the
-        // screen edge (non-floating) or scaled down at the bottom center
-        // (floating).
-        // Explicitly establish the exit-start translate (0) BEFORE the
-        // animation starts: the very first collapse may run with an unset
-        // translate render property on the sidebar/divider, and the pass-2
-        // target write inside the animation then jumps straight to the outside
-        // position instead of interpolating (subsequent cycles already have
-        // the property — the expand path's entering transform and the finish
-        // reset both write it). The expand arm below establishes its start
-        // transform the same way.
-        ApplySideBarTranslate(0.0f);
-        if (withBottomBar) {
-            ApplyEnteringBottomTabBarInitialTransform(tabBar, tabBarDivider);
-        }
-    } else {
-        // Sidebar + sidebar divider enter from outside; the bottom tab bar
-        // keeps its shown state as the exit start.
-        ApplyEnteringSidebarInitialTransform(CalcSidebarOutsideTranslateX());
-        if (!withBottomBar) {
-            // Expand without the bar joining the switch animation (non-bottom
-            // placement, or keepMode): hiding the bar with the sidebar restore
-            // is an invariant, and non-bottom placements never animate — hide
-            // any still-visible bar instantly here, BEFORE StartAnimation (i.e.
-            // outside any animation scope), restoring the SIDEBAR arrangement's
-            // hidden invariant. keepMode keeps the bar visible (skipped inside).
-            HideTabBarForSidebarRestore();
-        }
+    // Wrap the entering element's start-position transforms in ExecuteWithoutAnimation so RSNode applies them instantly instead of interpolating from a stale value (previous FORWARDS fill or unset first-collapse property), which would produce a visible jump at animation start.
+    AnimationUtils::ExecuteWithoutAnimation(
+        [&]() {
+            if (toCollapsed) {
+                ApplySideBarTranslate(0.0f);
+                if (withBottomBar) {
+                    ApplyEnteringBottomTabBarInitialTransform(tabBar, tabBarDivider);
+                }
+            } else {
+                ApplyEnteringSidebarInitialTransform(CalcSidebarOutsideTranslateX());
+            }
+        },
+        context);
+    if (!toCollapsed && !withBottomBar) {
+        // Expand without the bar joining the switch animation: hide any still-visible bar instantly BEFORE StartAnimation (non-bottom placements never animate; hiding the bar with the sidebar restore is an invariant). This is a visibility flip, so it stays outside the transform-only ExecuteWithoutAnimation scope above.
+        HideTabBarForSidebarRestore();
     }
 
     // The bottom bar exit target (expand direction) needs the bar height,
@@ -4452,6 +4635,7 @@ void TabsPattern::OnSidebarCollapseSwitchAnimationFinished(bool toCollapsed, boo
             sideBarDivider->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
         }
         ApplySideBarTranslate(0.0f);
+        // lastSidebarStatus_ was already updated and the callback fired at collapse-button-click time, before the animation started.
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
         return;
     }
@@ -4464,6 +4648,7 @@ void TabsPattern::OnSidebarCollapseSwitchAnimationFinished(bool toCollapsed, boo
     // the standard displayModeChanged machinery; a sidebar-only expand
     // (collapse ran without the bar) never switched the mode at all.
     bottomBarShownAfterCollapse_ = false;
+    // lastSidebarStatus_ was already updated and the callback fired at collapse-button-click time, before the animation started.
     if (!withBottomBar) {
         // Final steady-state layout pass in the resolved arrangement.
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);

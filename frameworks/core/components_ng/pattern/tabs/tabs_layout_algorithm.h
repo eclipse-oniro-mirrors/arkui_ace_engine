@@ -131,6 +131,10 @@ private:
     SizeF MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutConstraintF childLayoutConstraint);
     std::optional<float> CalcFloatingBarWidth(LayoutWrapper* layoutWrapper, float barHeight);
     float CalcTopBarGridMaxWidth(float tabWidth, float barSideMargin);
+    // Returns the adaptive bottom floating bar height (px) for the current tabs
+    // width/height when adaptiveTabItemLayout is enabled, or std::nullopt when the
+    // capability is disabled / not applicable (caller falls back to default height).
+    std::optional<float> CalcAdaptiveFloatingBarHeight(LayoutWrapper* layoutWrapper) const;
     std::optional<float> ParseBarWidthAndMargin(LayoutWrapper* layoutWrapper, float tabsWidth, float tabsHeight);
     void UpdateBarMargin(LayoutWrapper* layoutWrapper, OffsetF& barOffset) const;
     void UpdateTopBarMargin(LayoutWrapper* layoutWrapper, OffsetF& barOffset) const;

@@ -2073,6 +2073,8 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     sidebarTitleBar(value: Optional<TabsSidebarTitleBarOptions>): TabsAttribute;
     barDisplayModeBreakpoint(value: TabsBreakpointType<TabBarDisplayMode>): TabsAttribute;
     onBarDisplayModeChange(event: (mode: TabBarDisplayMode) => void): TabsAttribute;
+    sidebarResizable(value: boolean): TabsAttribute;
+    onSidebarStatusChange(event: (status: TabsSidebarStatus) => void): TabsAttribute;
     sidebarWidth(value: Optional<Length>): TabsAttribute;
     minSidebarWidth(value: Optional<Length>): TabsAttribute;
     maxSidebarWidth(value: Optional<Length>): TabsAttribute;
