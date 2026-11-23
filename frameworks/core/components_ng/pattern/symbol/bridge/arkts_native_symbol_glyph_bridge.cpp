@@ -500,7 +500,8 @@ void SymbolGlyphBridge::RegisterSymbolGlyphAttributes(Local<panda::ObjectRef> ob
         "setFontWeight", "resetFontWeight", "setRenderingStrategy", "resetRenderingStrategy", "setEffectStrategy",
         "resetEffectStrategy", "setSymbolEffectOptions", "resetSymbolEffectOptions", "setSymbolGlyphInitialize",
         "resetSymbolGlyphInitialize", "setMinFontScale", "resetMinFontScale", "setMaxFontScale", "resetMaxFontScale",
-        "setVibrancyMode", "resetVibrancyMode", "setSymbolShadow", "resetSymbolShadow", "setShaderStyle", "resetShaderStyle", "clip" };
+        "setVibrancyMode", "resetVibrancyMode", "setSymbolShadow", "resetSymbolShadow", "setShaderStyle",
+        "resetShaderStyle", "clip" };
     Local<JSValueRef> funcValues[] = {
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::CreateSymbolGlyph),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::SetFontColor),

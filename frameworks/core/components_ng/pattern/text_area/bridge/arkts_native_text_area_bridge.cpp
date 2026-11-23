@@ -585,7 +585,7 @@ void TextAreaBridge::RegisterTextAreaAttributes(Local<panda::ObjectRef> object, 
         "setOnClick",
         "setHeightJs",
         "setBackBorder",
-        "setVibrancyMode", 
+        "setVibrancyMode",
         "resetVibrancyMode"
     };
 
