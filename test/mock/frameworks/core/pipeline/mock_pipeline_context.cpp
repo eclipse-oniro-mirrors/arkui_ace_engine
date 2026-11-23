@@ -304,13 +304,12 @@ void MockPipelineContext::SetContainerCustomTitleVisible(bool visible)
     g_isContainerCustomTitleVisible = visible;
 }
 
-void PipelineContext::GetComponentOverlayInspector(
-    std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
-    ParamConfig config, bool isInSubWindow, double parentFinalOpacity) const {}
-
-void PipelineContext::GetOverlayInspector(
-    std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, ParamConfig config,
+void PipelineContext::GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root,
+    RefPtr<NG::FrameNode> startNode, const ParamConfig& config, bool isInSubWindow,
     double parentFinalOpacity) const {}
+
+void PipelineContext::GetOverlayInspector(std::shared_ptr<JsonValue>& root,
+    RefPtr<NG::FrameNode> startNode, const ParamConfig& config, double parentFinalOpacity) const {}
 
 void MockPipelineContext::SetContainerControlButtonVisible(bool visible)
 {
@@ -445,7 +444,8 @@ UITreeRequestState& PipelineContext::GetUITreeRequestState()
 
 // TreeJson unit fixtures exercise real per-node traversal and the request lifecycle.
 // Page/navigation/overlay start selection remains a production integration test.
-void PipelineContext::CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool visible, ParamConfig config)
+void PipelineContext::CollectInspectorTreeInto(
+    std::shared_ptr<JsonValue>& root, bool visible, const ParamConfig& config)
 {
 #ifndef CROSS_PLATFORM
     if (rootNode_) {
