@@ -19,6 +19,7 @@
 #include "core/components_ng/pattern/navrouter/navdestination_group_node.h"
 #include "core/components_ng/pattern/navrouter/navdestination_pattern.h"
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
+#include "core/components_ng/pattern/tabs/tab_content_event_hub.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "frameworks/core/common/container.h"
 
@@ -252,6 +253,59 @@ void MemoryManager::UnregisterNavDestinationHiddenChange(int32_t imageNodeId)
     }
     TAG_LOGD(AceLogTag::ACE_IMAGE, "UnregisterNavDestinationHiddenChange imageNodeId:%{public}d", imageNodeId);
     imageNavDestMap_.erase(iter);
+}
+
+bool MemoryManager::RegisterTabContentHiddenChange(
+    const RefPtr<FrameNode>& imageNode, OnTabContentHiddenChangeCallback&& callback)
+{
+    CHECK_NULL_RETURN(imageNode, false);
+    int32_t imageNodeId = imageNode->GetId();
+    if (imageNode->GetTag() != V2::IMAGE_ETS_TAG) {
+        return false;
+    }
+    auto iter = imageTabContentMap_.find(imageNodeId);
+    if (iter != imageTabContentMap_.end() && iter->second.Upgrade()) {
+        return true;
+    }
+    auto parent = imageNode->GetAncestorNodeOfFrame(false);
+    while (parent) {
+        if (parent->GetTag() == V2::TAB_CONTENT_ITEM_ETS_TAG) {
+            auto eventHub = parent->GetEventHub<TabContentEventHub>();
+            CHECK_NULL_RETURN(eventHub, false);
+            auto tabContentWeak = WeakPtr<FrameNode>(parent);
+            auto wrappedCallback = [tabContentWeak, callback = std::move(callback)](bool isShown) {
+                auto tabContentNode = tabContentWeak.Upgrade();
+                CHECK_NULL_VOID(tabContentNode);
+                callback(isShown);
+            };
+            eventHub->AddOnHiddenChange(imageNodeId, std::move(wrappedCallback));
+            imageTabContentMap_[imageNodeId] = WeakPtr<FrameNode>(parent);
+            TAG_LOGD(AceLogTag::ACE_IMAGE, "RegisterTabContentHiddenChange imageId:%{public}d tabContentId:%{public}d",
+                imageNodeId, parent->GetId());
+            return true;
+        }
+        parent = parent->GetAncestorNodeOfFrame(false);
+    }
+    return false;
+}
+
+void MemoryManager::UnregisterTabContentHiddenChange(int32_t imageNodeId)
+{
+    auto iter = imageTabContentMap_.find(imageNodeId);
+    if (iter == imageTabContentMap_.end()) {
+        TAG_LOGD(AceLogTag::ACE_IMAGE,
+            "UnregisterTabContentHiddenChange not registered, imageNodeId:%{public}d", imageNodeId);
+        return;
+    }
+    auto tabContentNode = iter->second.Upgrade();
+    if (tabContentNode) {
+        auto eventHub = tabContentNode->GetEventHub<TabContentEventHub>();
+        if (eventHub) {
+            eventHub->RemoveOnHiddenChange(imageNodeId);
+        }
+    }
+    TAG_LOGD(AceLogTag::ACE_IMAGE, "UnregisterTabContentHiddenChange imageNodeId:%{public}d", imageNodeId);
+    imageTabContentMap_.erase(iter);
 }
 
 bool MemoryManager::CheckNeedSkipRecycle(int32_t imageNodeId)
