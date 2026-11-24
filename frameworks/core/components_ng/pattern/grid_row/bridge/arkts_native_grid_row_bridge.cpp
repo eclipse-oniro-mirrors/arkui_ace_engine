@@ -62,7 +62,7 @@ FrameNode* GetFrameNode(ArkUINodeHandle nativeNode)
                       : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
 
-void ParseColumns(ArkUIRuntimeCallInfo* runtimeCallInfo, EcmaVM* vm, int32_t* containerSizeArray)
+void ParseColumns(ArkUIRuntimeCallInfo* runtimeCallInfo, EcmaVM* vm, int32_t* containerSizeArray, int32_t arraySize)
 {
     Local<JSValueRef> xs = runtimeCallInfo->GetCallArgRef(XS + 1);
     Local<JSValueRef> sm = runtimeCallInfo->GetCallArgRef(SM + 1);
@@ -554,7 +554,7 @@ ArkUINativeModuleValue GridRowBridge::SetColumns(ArkUIRuntimeCallInfo* runtimeCa
         return panda::JSValueRef::Undefined(vm);
     }
     int32_t containerSizeArray[MAX_NUMBER_BREAKPOINT];
-    ParseColumns(runtimeCallInfo, vm, containerSizeArray);
+    ParseColumns(runtimeCallInfo, vm, containerSizeArray, MAX_NUMBER_BREAKPOINT);
     GetArkUINodeModifiers()->getGridRowModifier()->setColumns(nativeNode, containerSizeArray, MAX_NUMBER_BREAKPOINT);
     return panda::JSValueRef::Undefined(vm);
 }
