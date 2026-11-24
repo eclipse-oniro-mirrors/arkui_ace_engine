@@ -32,6 +32,7 @@
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
 #include "core/interfaces/native/utility/callback_helper.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 namespace OHOS::Ace::NG {
 
@@ -2136,4 +2137,52 @@ HWTEST_F(TextAreaModifierTest, setEditMenuOptionsTest, TestSize.Level1)
     EXPECT_FALSE(selectOverlayInfo.onCreateCallback.onMenuItemClick(params[1]));
 }
 #endif
+
+/**
+ * @tc.name: setVibrancyModeTest
+ * @tc.desc: Verify TextArea vibrancyMode stores all supported modes in the render context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaModifierTest, setVibrancyModeTest, TestSize.Level1)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
+        g_uiMaterialLevel = level;
+        for (const auto mode : { VibrancyMode::AUTO, VibrancyMode::BRIGHTEN, VibrancyMode::DARKEN }) {
+            modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(mode));
+            EXPECT_TRUE(renderContext->HasVibrancyMode());
+            EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), mode);
+        }
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: resetVibrancyModeTest
+ * @tc.desc: Verify resetting TextArea vibrancyMode disables the effect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaModifierTest, resetVibrancyModeTest, TestSize.Level1)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    ASSERT_NE(modifier_->resetVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(VibrancyMode::BRIGHTEN));
+    modifier_->resetVibrancyMode(node_);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    g_uiMaterialLevel = backupLevel;
+}
+
 } // namespace OHOS::Ace::NG
