@@ -2787,6 +2787,7 @@ struct ArkUIBarItem {
     ArkUIOptionalBool isEnable;
     ArkUI_Bool isStringText;
     ArkUI_Bool isStringIcon;
+    ArkUIOptionalUint materialColor;
 
     struct resourceUpdater {
         OHOS::Ace::RefPtr<OHOS::Ace::ResourceObject> resObj;

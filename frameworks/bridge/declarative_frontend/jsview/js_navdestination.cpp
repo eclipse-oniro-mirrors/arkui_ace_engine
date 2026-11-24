@@ -487,6 +487,22 @@ void JSNavDestination::SetBackButtonIcon(const JSCallbackInfo& info)
     }
     std::string backButtonAccessibilityText;
     bool configChange = SystemProperties::ConfigChangePerform();
+    std::optional<Color> backColor = std::nullopt;
+    RefPtr<ResourceObject> backColorResObj = nullptr;
+    if (info.Length() > 2 && info[2]->IsObject()) {
+        auto optionsObj = JSRef<JSObject>::Cast(info[2]);
+        auto jsMaterialColor = optionsObj->GetProperty("materialColor");
+        if (!jsMaterialColor->IsNull() && !jsMaterialColor->IsUndefined()) {
+            Color materialColor;
+            if (ParseJsColor(jsMaterialColor, materialColor, backColorResObj)) {
+                backColor = materialColor;
+            }
+        }
+    }
+    {
+        auto frameNode = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
+        NG::NavDestinationModelNG::SetBackButtonMaterialColor(frameNode, backColor, backColorResObj);
+    }
     if (info.Length() > 1) {
         if (!info[1]->IsNull() && !info[1]->IsUndefined()) {
             ParseBackButtonText(info, pixMap, imageOption, iconSymbol, src, nameList, backButtonIconResObj);

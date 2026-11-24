@@ -19,6 +19,7 @@
 #include <string>
 
 #include "base/geometry/dimension.h"
+#include "core/common/resource/resource_object.h"
 #include "core/components_ng/base/navigation_register.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
 #include "core/components_ng/pattern/navigation/navigation_declaration.h"
@@ -44,6 +45,8 @@ public:
         const std::string& src, const ImageOption& imageOption, RefPtr<PixelMap>& pixMap,
         const std::vector<std::string>& nameList, bool userDefinedAccessibilityText = false,
         const std::string& backButtonAccessibilityText = "");
+    static void SetBackButtonMaterialColor(FrameNode* frameNode, const std::optional<Color>& color,
+        const RefPtr<ResourceObject>& resObj);
     static void SetHideNavBar(FrameNode* frameNode, bool hideNavBar);
     static void SetHideTitleBar(FrameNode* frameNode, bool hideTitleBar, bool animated = false);
     static void SetHideBackButton(FrameNode* frameNode, bool hideBackButton);
