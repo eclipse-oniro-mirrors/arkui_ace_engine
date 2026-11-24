@@ -29091,6 +29091,12 @@ typedef struct GENERATED_ArkUIWaterFlowModifier {
     void (*setCachedCount1)(Ark_NativePointer node,
                             const Opt_Int32* count,
                             const Opt_Boolean* show);
+    void (*setHeader)(Ark_NativePointer node,
+                      const Opt_Union_CustomNodeBuilder_ComponentContentBase* value);
+    void (*setFooter)(Ark_NativePointer node,
+                      const Opt_Union_CustomNodeBuilder_ComponentContentBase* value);
+    void (*setSticky)(Ark_NativePointer node,
+                      const Opt_StickyStyle* value);
 } GENERATED_ArkUIWaterFlowModifier;
 
 typedef struct GENERATED_ArkUIWebModifier {

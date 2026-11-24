@@ -27,6 +27,12 @@ public:
     static uint64_t BeginEdgeUpdate(FrameNode* frameNode, bool header);
     static void SetEdge(FrameNode* frameNode, bool header, const RefPtr<UINode>& content, uint64_t generation);
     static void SetSticky(FrameNode* frameNode, StickyStyle style);
+    static void SetStickyValue(FrameNode* frameNode, int32_t style);
+    static void ResetSticky(FrameNode* frameNode);
+    static int32_t GetStickyValue(FrameNode* frameNode);
+    static void SetEdgeContentNode(FrameNode* frameNode, FrameNode* content, bool isHeader);
+    static void ResetEdgeContentNode(FrameNode* frameNode, bool isHeader);
+    static UINode* GetEdgeContentNode(FrameNode* frameNode, bool isHeader);
     void Create() override;
     void SetFooter(std::function<void()>&& footer) override;
     void SetFooterWithFrameNode(const RefPtr<NG::UINode>& footer) override;

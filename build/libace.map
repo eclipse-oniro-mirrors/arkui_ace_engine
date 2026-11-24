@@ -4748,8 +4748,8 @@
       "OHOS::Ace::NG::StickyHeaderPattern::SetSticky(OHOS::Ace::NG::StickyStyle)";
       "OHOS::Ace::NG::StickyHeaderPattern::PublishNextStickyHeaderGap(std::__h::optional<float> const&)";
       "OHOS::Ace::NG::StickyHeaderPattern::NotifyStickyHeaderChange()";
-      "OHOS::Ace::NG::StickyHeaderPattern::SetEdgeGeometry(OHOS::Ace::NG::OffsetT<float> const&, float, std::__h::optional<float>)";
-      "OHOS::Ace::NG::StickyHeaderPattern::UpdateStickyEdgePositions(float, float)";
+      "OHOS::Ace::NG::StickyHeaderPattern::SetEdgeGeometry(OHOS::Ace::NG::OffsetT<float> const&, float, std::__h::optional<float>, std::__h::optional<float>)";
+      "OHOS::Ace::NG::StickyHeaderPattern::UpdateStickyEdgePositions(float, float, bool, float, float)";
       "OHOS::Ace::NG::StickyHeaderPattern::DetachStickyEdges(OHOS::Ace::NG::FrameNode*)";
       "vtable for OHOS::Ace::NG::StickyHeaderPattern";
       "VTT for OHOS::Ace::NG::StickyHeaderPattern";

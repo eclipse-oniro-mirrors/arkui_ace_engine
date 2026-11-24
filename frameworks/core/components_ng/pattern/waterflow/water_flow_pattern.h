@@ -176,8 +176,14 @@ public:
 
     void SetEdge(bool isHeader, const RefPtr<UINode>& edge, uint64_t generation);
     void SetEdgeContent(bool isHeader, const RefPtr<UINode>& content);
+    RefPtr<UINode> GetEdgeSlotContent(bool isHeader) const;
     bool HasStickyHeader() const override;
     void UpdateEdgePositions() override;
+    bool IsStickyPinBottom() const override;
+    void SetStickyPinBottom(bool pinBottom)
+    {
+        edgeState_.stickyPinBottom = pinBottom;
+    }
     void OnDetachFromFrameNode(FrameNode* frameNode) override;
     WaterFlowChildIndexMap GetEdgeIndexMap() const;
     int32_t GetDataCount() const;

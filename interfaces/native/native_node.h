@@ -9589,7 +9589,61 @@ typedef enum {
  	 * @since 26.0.0
  	 */
  	NODE_WATER_FLOW_SUPPORT_EMPTY_BRANCH_IN_LAZY_LOADING = 1010014,
- 	
+
+    /**
+     * @brief Sets the header of the <b>WaterFlow</b> component.
+     * The header is displayed at the start of the main axis and participates in the total size and scrollable range.
+     * When the header size changes, the total size and scrollable range are updated. This attribute can be set, reset,
+     * and obtained as required through APIs.
+     *
+     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
+     * .object: header of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}.
+     * The default value is <b>nullptr</b>. \n
+     * \n
+     * Format of the return value {@link ArkUI_AttributeItem}:\n
+     * .object: header of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}. \n
+     *
+     * @since 26.1.0
+     */
+    NODE_WATER_FLOW_SET_HEADER = 1010015,
+
+    /**
+     * @brief Sets the footer of the <b>WaterFlow</b> component.
+     * The footer is displayed at the end of the main axis and participates in the total size and scrollable range.
+     * When the footer size changes, the total size and scrollable range are updated. This attribute can be set, reset,
+     * and obtained as required through APIs.
+     *
+     * This attribute has a higher priority than {@link NODE_WATER_FLOW_FOOTER}. When both are set, the footer set
+     * through this attribute takes effect, and {@link NODE_WATER_FLOW_FOOTER} does not take effect.
+     *
+     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
+     * .object: footer of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}.
+     * The default value is <b>nullptr</b>. \n
+     * \n
+     * Format of the return value {@link ArkUI_AttributeItem}:\n
+     * .object: footer of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}. \n
+     *
+     * @since 26.1.0
+     */
+    NODE_WATER_FLOW_SET_FOOTER = 1010016,
+
+    /**
+     * @brief Sets whether the header set via {@link NODE_WATER_FLOW_SET_HEADER} is pinned to the viewport start,
+     * and the footer set via {@link NODE_WATER_FLOW_SET_FOOTER} is pinned to the viewport end.
+     * This attribute takes effect only when the header or footer is set. This attribute can be set, reset, and
+     * obtained as required through APIs.
+     *
+     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
+     * .value[0].i32: sticky style of the header and footer. The parameter type is {@link ArkUI_StickyStyle}.
+     * The default value is <b>ARKUI_STICKY_STYLE_NONE</b>. \n
+     * \n
+     * Format of the return value {@link ArkUI_AttributeItem}:\n
+     * .value[0].i32: sticky style of the header and footer. The parameter type is {@link ArkUI_StickyStyle}. \n
+     *
+     * @since 26.1.0
+     */
+    NODE_WATER_FLOW_STICKY = 1010017,
+
     /**
      * @brief Sets the number of columns in the water flow layout. If this parameter is not set, one column is used by
      * default. This attribute can be set, reset, and obtained as required through APIs.

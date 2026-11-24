@@ -532,7 +532,8 @@ void WaterFlowPattern::UpdateSnapItemGeometryCache()
     const float leadingPadding = axis == Axis::VERTICAL ? padding.top.value_or(0.0f) : padding.left.value_or(0.0f);
     const auto totalOffset = static_cast<float>(GetTotalOffset());
     const int32_t cacheCount = std::max(0, property->GetCachedCountValue(layoutInfo_->defCachedCount_));
-    const int32_t itemCount = host->GetTotalChildCount() - layoutInfo_->footerIndex_ - 1;
+    // ItemCnt keeps the legacy "subtract the leading footer" formula when edge slots are off.
+    const int32_t itemCount = layoutInfo_->ItemCnt(host->GetTotalChildCount());
     const int32_t start = std::max(0, layoutInfo_->startIndex_ - cacheCount);
     const int32_t end = std::min(itemCount - 1, layoutInfo_->endIndex_ + cacheCount);
     for (int32_t index = start; index <= end; ++index) {
@@ -832,6 +833,13 @@ bool WaterFlowPattern::IsVerticalReverse() const
     CHECK_NULL_RETURN(layoutProperty, false);
     return layoutProperty->IsVerticalReverse();
 }
+
+bool WaterFlowPattern::IsStickyPinBottom() const
+{
+    // Direction is already stored when MeasureForward skips a cached sibling, so handoff must not
+    // wait for MeasureEdges to refresh stickyPinBottom.
+    return edgeState_.enabled && IsVerticalReverse();
+}
 OverScrollOffset WaterFlowPattern::GetOverScrollOffset(double delta) const
 {
     return layoutInfo_->GetOverScrolledDelta(static_cast<float>(delta));
@@ -891,7 +899,8 @@ RefPtr<LayoutAlgorithm> WaterFlowPattern::CreateLayoutAlgorithm()
 {
     if (targetIndex_) {
         const auto footer = footer_.Upgrade();
-        const int32_t count = GetChildrenCount() - (footer ? footer->FrameCount() : 0);
+        const int32_t count = edgeState_.enabled ? GetDataCount()
+            : (footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount());
         const int32_t index = *targetIndex_;
         // Reloads can remove a destination without passing NotifyDataChange.
         // Do not keep scheduling a request that can no longer be measured.
@@ -1255,10 +1264,17 @@ bool WaterFlowPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dir
 bool WaterFlowPattern::ScrollToTargetIndex(int32_t index)
 {
     if (index == LAST_ITEM) {
-        auto host = GetHost();
-        CHECK_NULL_RETURN(host, false);
-        auto totalItemCount = host->TotalChildCount();
-        index = totalItemCount - 1;
+        if (edgeState_.enabled) {
+            const int32_t dataCount = GetDataCount();
+            if (dataCount <= 0) {
+                return false;
+            }
+            index = dataCount - 1;
+        } else {
+            auto host = GetHost();
+            CHECK_NULL_RETURN(host, false);
+            index = host->TotalChildCount() - 1;
+        }
     }
     auto crossIndex = layoutInfo_->GetCrossIndex(index);
     if (crossIndex == -1) {
@@ -1490,11 +1506,14 @@ void WaterFlowPattern::ScrollToIndex(int32_t index, bool smooth, ScrollAlign ali
     auto footer = footer_.Upgrade();
     const int32_t itemCnt = edgeState_.enabled ? GetDataCount()
         : (footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount());
-    if (index > WaterFlowLayoutInfoBase::EMPTY_JUMP_INDEX && index < itemCnt) {
+    // Smooth edge scrolling stores the last data index. Non-smooth LAST_ITEM stays a sentinel so the
+    // jump can include the edge footer; legacy resolution is unchanged.
+    const int32_t resolvedIndex = (edgeState_.enabled && smooth && index == LAST_ITEM) ? itemCnt - 1 : index;
+    if (resolvedIndex > WaterFlowLayoutInfoBase::EMPTY_JUMP_INDEX && resolvedIndex < itemCnt) {
         if (smooth) {
             SetExtraOffset(extraOffset);
-            if (!ScrollToTargetIndex(index)) {
-                targetIndex_ = index;
+            if (!ScrollToTargetIndex(resolvedIndex)) {
+                targetIndex_ = resolvedIndex;
                 layoutInfo_->duringPositionCalc_ = true;
                 auto host = GetHost();
                 CHECK_NULL_VOID(host);
@@ -1520,7 +1539,8 @@ void WaterFlowPattern::ScrollToIndexFastScroll(int32_t index, bool smooth, Scrol
         return;
     }
     const auto footer = footer_.Upgrade();
-    const int32_t count = GetChildrenCount() - (footer ? footer->FrameCount() : 0);
+    const int32_t count = edgeState_.enabled ? GetDataCount()
+        : (footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount());
     if (index == LAST_ITEM) {
         index = count - 1;
     }
@@ -1802,6 +1822,15 @@ int32_t WaterFlowPattern::GetDataCount() const
     return edgeState_.enabled ? GetEdgeIndexMap().DataCount(GetChildrenCount()) : GetChildrenCount();
 }
 
+RefPtr<UINode> WaterFlowPattern::GetEdgeSlotContent(bool isHeader) const
+{
+    if (!isHeader && !edgeState_.footerControlled) {
+        return nullptr;
+    }
+    auto slot = isHeader ? edgeState_.header.Upgrade() : GetStickyFooter();
+    return slot ? slot->GetFirstChild() : nullptr;
+}
+
 void WaterFlowPattern::SetEdgeContent(bool isHeader, const RefPtr<UINode>& content)
 {
     CHECK_NULL_VOID(content);
@@ -1907,8 +1936,7 @@ bool WaterFlowPattern::HasStickyHeader() const
 {
     auto props = GetLayoutProperty<WaterFlowLayoutProperty>();
     return edgeState_.enabled && edgeState_.header.Upgrade() &&
-        HeaderFooterUtils::IsHeaderSticky(edgeState_.sticky) && props &&
-        props->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN;
+        HeaderFooterUtils::IsHeaderSticky(edgeState_.sticky) && props && props->GetAxis() == Axis::VERTICAL;
 }
 
 void WaterFlowPattern::OnDetachFromFrameNode(FrameNode* frameNode)
@@ -1921,10 +1949,13 @@ void WaterFlowPattern::UpdateEdgePositions()
 {
     auto props = GetLayoutProperty<WaterFlowLayoutProperty>();
     CHECK_NULL_VOID(props);
-    if (props->GetWaterflowDirectionValue(FlexDirection::COLUMN) != FlexDirection::COLUMN) {
+    if (props->GetAxis() != Axis::VERTICAL) {
         return;
     }
-    UpdateStickyEdgePositions(layoutInfo_->headerHeight_, layoutInfo_->edgeFooterHeight_);
+    const bool verticalReverse = props->IsVerticalReverse();
+    SetStickyPinBottom(verticalReverse);
+    UpdateStickyEdgePositions(layoutInfo_->headerHeight_, layoutInfo_->edgeFooterHeight_, verticalReverse,
+        layoutInfo_->lastMainSize_, edgeState_.scroll);
 }
 
 void WaterFlowPattern::AddFooter(const RefPtr<NG::UINode>& footer)
@@ -2064,8 +2095,11 @@ WeakPtr<FocusHub> WaterFlowPattern::GetNextFocusNode(FocusStep step, const WeakP
             return currentFocusNode;
     }
     int32_t idx = curIdx + diff;
-    int32_t footerOffset = layoutInfo_->NodeIdx(0); // 1 if footer present, 0 if not
-    while (idx - footerOffset >= 0 && idx < GetChildrenCount()) {
+    // Leading offset: legacy footer at raw 0, or the edge header. The tail footer is not a data item.
+    int32_t footerOffset = layoutInfo_->NodeIdx(0);
+    const int32_t childLimit = layoutInfo_->edgeSlots_ ? footerOffset + layoutInfo_->ItemCnt(GetChildrenCount())
+                                                       : GetChildrenCount();
+    while (idx - footerOffset >= 0 && idx < childLimit) {
         int32_t itemIdx = idx - footerOffset;
         ScrollToFocusItem(itemIdx);
         auto next = host->GetChildByIndex(idx);

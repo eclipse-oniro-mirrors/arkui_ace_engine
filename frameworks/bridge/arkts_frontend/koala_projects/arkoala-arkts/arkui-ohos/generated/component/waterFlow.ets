@@ -29,7 +29,7 @@ import { ArkUIGeneratedNativeModule } from '#components'
 import { ArkScrollableCommonMethodPeer, ScrollableCommonMethod, OnWillScrollCallback, OnScrollCallback, CommonMethod, ArkScrollableCommonMethodComponent, ArkCommonMethodComponent, UIScrollableCommonEvent, UIScrollableCommonEventInternal } from './common'
 import { Resource as global_resource_Resource } from 'global.resource'
 import { FlexDirection, ScrollSource } from './enums'
-import { ScrollSnapAlign, ScrollState } from './list'
+import { ScrollSnapAlign, ScrollState, StickyStyle } from './list'
 import { OnScrollFrameBeginCallback, Scroller, Scroller_serializer } from './scroll'
 import { PlaceholderProvider } from '@ohos.arkui.placeholderRegister'
 import { CustomBuilder } from './builder'
@@ -308,6 +308,58 @@ export class ArkWaterFlowPeer extends ArkScrollableCommonMethodPeer {
         ArkUIGeneratedNativeModule._WaterFlowAttribute_setCachedCount1(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setHeaderAttribute(value: CustomBuilder | ComponentContentBase | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            if (valueTmpValue instanceof ((__memo_context: Any, __memo_id: Any) => never)) {
+                thisSerializer.writeInt8((0).toByte())
+                const valueTmpValueForIdx0 = valueTmpValue as CustomBuilder
+                thisSerializer.holdAndWriteCallback(CallbackTransformer.transformFromCustomBuilder(valueTmpValueForIdx0))
+            } else if (valueTmpValue instanceof ComponentContentBase) {
+                thisSerializer.writeInt8((1).toByte())
+                const valueTmpValueForIdx1 = valueTmpValue as ComponentContentBase
+                ComponentContentBase_serializer.write(thisSerializer, valueTmpValueForIdx1)
+            }
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._WaterFlowAttribute_setHeader(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setFooterAttribute(value: CustomBuilder | ComponentContentBase | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            if (valueTmpValue instanceof ((__memo_context: Any, __memo_id: Any) => never)) {
+                thisSerializer.writeInt8((0).toByte())
+                const valueTmpValueForIdx0 = valueTmpValue as CustomBuilder
+                thisSerializer.holdAndWriteCallback(CallbackTransformer.transformFromCustomBuilder(valueTmpValueForIdx0))
+            } else if (valueTmpValue instanceof ComponentContentBase) {
+                thisSerializer.writeInt8((1).toByte())
+                const valueTmpValueForIdx1 = valueTmpValue as ComponentContentBase
+                ComponentContentBase_serializer.write(thisSerializer, valueTmpValueForIdx1)
+            }
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._WaterFlowAttribute_setFooter(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setStickyAttribute(value: StickyStyle | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = (value as StickyStyle)
+            thisSerializer.writeInt32(valueTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._WaterFlowAttribute_setSticky(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
 }
 export type GetItemMainSizeByIndex = (index: int32) => double;
 export class SectionOptions {
@@ -381,6 +433,15 @@ export interface WaterFlowAttribute extends ScrollableCommonMethod {
     }
     cachedCount(count: int32 | undefined, show: boolean | undefined): this {
         throw new Error('Unimplemented method cachedCount')
+    }
+    header(value: CustomBuilder | ComponentContentBase | undefined): this {
+        throw new Error('Unimplemented method header')
+    }
+    footer(value: CustomBuilder | ComponentContentBase | undefined): this {
+        throw new Error('Unimplemented method footer')
+    }
+    sticky(value: StickyStyle | undefined): this {
+        throw new Error('Unimplemented method sticky')
     }
     attributeModifier(value: AttributeModifier<WaterFlowAttribute> | AttributeModifier<ScrollableCommonMethod> | AttributeModifier<CommonMethod> | undefined): this {
         throw new Error('Unimplemented method attributeModifier')
@@ -474,6 +535,21 @@ export class ArkWaterFlowComponent extends ArkScrollableCommonMethodComponent im
         const count_casted = count as (int32 | undefined)
         const show_casted = show as (boolean | undefined)
         this.getPeer()?.setCachedCount1Attribute(count_casted, show_casted)
+        return this
+    }
+    public header(value: CustomBuilder | ComponentContentBase | undefined): this {
+        const value_casted = value as (CustomBuilder | ComponentContentBase | undefined)
+        this.getPeer()?.setHeaderAttribute(value_casted)
+        return this
+    }
+    public footer(value: CustomBuilder | ComponentContentBase | undefined): this {
+        const value_casted = value as (CustomBuilder | ComponentContentBase | undefined)
+        this.getPeer()?.setFooterAttribute(value_casted)
+        return this
+    }
+    public sticky(value: StickyStyle | undefined): this {
+        const value_casted = value as (StickyStyle | undefined)
+        this.getPeer()?.setStickyAttribute(value_casted)
         return this
     }
     public attributeModifier(value: AttributeModifier<WaterFlowAttribute> | AttributeModifier<ScrollableCommonMethod> | AttributeModifier<CommonMethod> | undefined): this {

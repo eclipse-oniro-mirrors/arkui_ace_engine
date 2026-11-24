@@ -725,7 +725,9 @@ bool WaterFlowSegmentedLayout::PreloadItem(LayoutWrapper* host, int32_t itemIdx,
 {
     InitEnv(host);
     if (itemIdx < static_cast<int32_t>(info_->itemInfos_.size())) {
-        return WaterFlowLayoutUtils::GetWaterFlowItem(host, itemIdx, false, true);
+        // Same raw-index contract as MeasureItem. Legacy segmented footer stays at the tail.
+        const int32_t childIdx = info_->edgeSlots_ ? info_->NodeIdx(itemIdx) : itemIdx;
+        return WaterFlowLayoutUtils::GetWaterFlowItem(host, childIdx, false, true);
     }
     MeasureToTarget(itemIdx, deadline, true);
     return true;
@@ -748,8 +750,9 @@ void WaterFlowSegmentedLayout::SyncLayoutCacheItems(int32_t cachedCount)
         return;
     }
     // The footer shares the FlowItem numbering as the last segment's tail; the cache range
-    // covers regular FlowItems only.
-    const int32_t itemCnt = info_->GetChildrenCount() - (info_->footerIndex_ >= 0 ? 1 : 0);
+    // covers regular FlowItems only. Edge slots also drop the header from that count.
+    const int32_t itemCnt = info_->edgeSlots_ ? info_->ItemCnt(info_->GetChildrenCount())
+                                              : info_->GetChildrenCount() - (info_->footerIndex_ >= 0 ? 1 : 0);
     // Tail: MeasureToTarget starts from the first unrecorded item on its own (records grow
     // contiguously from index 0) and never re-measures recorded items, so unlike TOP_DOWN no
     // anchor re-activation is needed here. With a non-expiring deadline it builds each new
@@ -774,7 +777,8 @@ void WaterFlowSegmentedLayout::SyncLayoutCacheItems(int32_t cachedCount)
         if (idx >= static_cast<int32_t>(info_->itemInfos_.size())) {
             continue;
         }
-        const auto& existing = wrapper_->GetChildByIndex(idx, true);
+        const auto& existing =
+            wrapper_->GetChildByIndex(info_->edgeSlots_ ? info_->NodeIdx(idx) : idx, true);
         if (existing) {
             existing->Layout();
             existing->SetActive(false);
@@ -800,7 +804,8 @@ void WaterFlowSegmentedLayout::SyncLayoutCacheItems(int32_t cachedCount)
         if (idx >= static_cast<int32_t>(info_->itemInfos_.size())) {
             continue;
         }
-        const auto& existing = wrapper_->GetChildByIndex(idx, true);
+        const auto& existing =
+            wrapper_->GetChildByIndex(info_->edgeSlots_ ? info_->NodeIdx(idx) : idx, true);
         if (existing) {
             existing->Layout();
             existing->SetActive(false);
