@@ -15,6 +15,7 @@
 
 #include "bridge/declarative_frontend/jsview/js_persistent.h"
 
+#include "base/log/log_wrapper.h"
 #include "base/memory/referenced.h"
 #include "core/common/ace_engine.h"
 #include "core/common/container.h"
@@ -74,7 +75,7 @@ void JSPersistent::Set(const JSCallbackInfo& args)
     }
     std::string value = serializedValue->ToString(args.GetVm())->ToString(args.GetVm());
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        LOGW("no storage available");
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
         return;
     }
     StorageProxy::GetInstance()->GetStorage(areaMode)->SetString(key, value);
@@ -96,7 +97,7 @@ void JSPersistent::Get(const JSCallbackInfo& args)
     }
     auto storage = StorageProxy::GetInstance()->GetStorage(areaMode);
     if (!storage) {
-        LOGW("no storage available");
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
         return;
     }
     std::string key = args[0]->ToString();
@@ -127,7 +128,7 @@ void JSPersistent::Has(const JSCallbackInfo& args)
     }
     std::string key = args[0]->ToString();
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        LOGW("no storage available");
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
         return;
     }
     std::string value = StorageProxy::GetInstance()->GetStorage(areaMode)->GetString(key);
@@ -151,7 +152,7 @@ void JSPersistent::Delete(const JSCallbackInfo& args)
     }
 
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        LOGW("no storage available");
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
         return;
     }
     StorageProxy::GetInstance()->GetStorage(areaMode)->Delete(key);
@@ -165,7 +166,7 @@ void JSPersistent::Clear(const JSCallbackInfo& args)
     return;
 #endif
     if (!StorageProxy::GetInstance()->GetStorage()) {
-        LOGW("no storage available");
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
         return;
     }
     StorageProxy::GetInstance()->GetStorage()->Clear();
