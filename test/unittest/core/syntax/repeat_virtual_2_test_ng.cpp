@@ -1827,6 +1827,79 @@ HWTEST_F(RepeatVirtual2TestNg, RepeatVirtualScroll2NodeRemovingExpiringItem002, 
 }
 
 /**
+ * @tc.name: RepeatVirtualScroll2NodeRemovingExpiringItem003
+ * @tc.desc: RemovingExpiringItem tolerates a cache item holding an expired (null) node
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, RepeatVirtualScroll2NodeRemovingExpiringItem003, TestSize.Level1)
+{
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    ASSERT_NE(repeatNode, nullptr);
+
+    /**
+     * @tc.steps: step1. Pending rid maps to a cache item with a null node
+     * @tc.expected: The rid is consumed without dereferencing the null node
+     */
+    RefPtr<UINode> nullNode;
+    CacheItem cacheItem = RepeatVirtualScroll2CacheItem::MakeCacheItem(nullNode, true);
+    repeatNode->caches_.cacheItem4Rid_[1] = cacheItem;
+    repeatNode->pendingRemoveRids_ = { 1 };
+
+    repeatNode->RemovingExpiringItem(GetSysTimestamp() + 1000000000);
+    EXPECT_TRUE(repeatNode->pendingRemoveRids_.empty());
+    EXPECT_FALSE(repeatNode->caches_.GetCacheItem4RID(1).has_value());
+}
+
+/**
+ * @tc.name: RepeatVirtualScroll2NodeRemovingExpiringItemTrace001
+ * @tc.desc: RemovingExpiringItem prints the debug trace for a valid cache node
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, RepeatVirtualScroll2NodeRemovingExpiringItemTrace001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Syntax trace on, pending rid maps to a cache item with a valid node
+     * @tc.expected: The trace branch prints tag and id, the rid is consumed
+     */
+    SystemProperties::syntaxTraceEnable_ = true;
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    ASSERT_NE(repeatNode, nullptr);
+    RefPtr<UINode> uiNode = AceType::MakeRefPtr<FrameNode>("node", 9140, AceType::MakeRefPtr<Pattern>());
+    CacheItem cacheItem = RepeatVirtualScroll2CacheItem::MakeCacheItem(uiNode, true);
+    repeatNode->caches_.cacheItem4Rid_[1] = cacheItem;
+    repeatNode->pendingRemoveRids_ = { 1 };
+
+    repeatNode->RemovingExpiringItem(GetSysTimestamp() + 1000000000);
+    EXPECT_TRUE(repeatNode->pendingRemoveRids_.empty());
+    SystemProperties::syntaxTraceEnable_ = false;
+}
+
+/**
+ * @tc.name: RepeatVirtualScroll2NodeRemovingExpiringItemTrace002
+ * @tc.desc: RemovingExpiringItem skips the trace log body for a null cache node with trace on
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, RepeatVirtualScroll2NodeRemovingExpiringItemTrace002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Syntax trace on, pending rid maps to a cache item with a null node
+     * @tc.expected: The trace flag does not dereference the null node, the rid is consumed
+     */
+    SystemProperties::syntaxTraceEnable_ = true;
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    ASSERT_NE(repeatNode, nullptr);
+    RefPtr<UINode> nullNode;
+    CacheItem cacheItem = RepeatVirtualScroll2CacheItem::MakeCacheItem(nullNode, true);
+    repeatNode->caches_.cacheItem4Rid_[1] = cacheItem;
+    repeatNode->pendingRemoveRids_ = { 1 };
+
+    repeatNode->RemovingExpiringItem(GetSysTimestamp() + 1000000000);
+    EXPECT_TRUE(repeatNode->pendingRemoveRids_.empty());
+    EXPECT_FALSE(repeatNode->caches_.GetCacheItem4RID(1).has_value());
+    SystemProperties::syntaxTraceEnable_ = false;
+}
+
+/**
 * @tc.name: SetEnableSyncLoadTest001
 * @tc.desc: Test RepeatVirtualScroll2Caches::SetEnableSyncLoad
 * @tc.type: FUNC
@@ -1899,6 +1972,95 @@ HWTEST_F(RepeatVirtual2TestNg, ProcessSyncLoadTempChildrenTest001, TestSize.Leve
     repeatNode->caches_.syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
     repeatNode->caches_.ProcessSyncLoadTempChildren(children, 0, 5);
     EXPECT_FALSE(children.empty());
+}
+
+/**
+ * @tc.name: ProcessSyncLoadTempChildrenTest002
+ * @tc.desc: Test RepeatVirtualScroll2Caches::ProcessSyncLoadTempChildren skips duplicated sync load child
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, ProcessSyncLoadTempChildrenTest002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create RepeatVirtualNode
+     * @tc.expected: RepeatVirtualNode is created successfully
+     */
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    ASSERT_NE(repeatNode, nullptr);
+    repeatNode->caches_.SetEnableSyncLoad(false);
+    repeatNode->caches_.SetIsSyncLoad(false);
+    RefPtr<UINode> node = AceType::MakeRefPtr<FrameNode>("node", 2028, AceType::MakeRefPtr<Pattern>());
+
+    /**
+     * @tc.steps: step2. Adjacent indexes in syncLoadCache_ resolve to the same node
+     * @tc.expected: The duplicated node is skipped and children size is 1
+     */
+    std::list<RefPtr<UINode>> children;
+    repeatNode->caches_.syncLoadCache_.clear();
+    repeatNode->caches_.syncLoadCache_.try_emplace(0, AceType::WeakClaim(AceType::RawPtr(node)));
+    repeatNode->caches_.syncLoadCache_.try_emplace(1, AceType::WeakClaim(AceType::RawPtr(node)));
+    repeatNode->caches_.ProcessSyncLoadTempChildren(children, 0, 5);
+    EXPECT_EQ(children.size(), 1);
+
+    /**
+     * @tc.steps: step3. Existing children already hold the node resolved by syncLoadCache_
+     * @tc.expected: Stop appending and children size stays unchanged
+     */
+    std::list<RefPtr<UINode>> preloadedChildren;
+    preloadedChildren.push_back(node);
+    repeatNode->caches_.syncLoadCache_.clear();
+    repeatNode->caches_.syncLoadCache_.try_emplace(1, AceType::WeakClaim(AceType::RawPtr(node)));
+    repeatNode->caches_.ProcessSyncLoadTempChildren(preloadedChildren, 0, 5);
+    EXPECT_EQ(preloadedChildren.size(), 1);
+}
+
+/**
+ * @tc.name: ProcessSyncLoadTempChildrenNullChildTest003
+ * @tc.desc: RepeatVirtualScroll2Caches::ProcessSyncLoadTempChildren skips null existing children
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, ProcessSyncLoadTempChildrenNullChildTest003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Existing children list contains a null node
+     * @tc.expected: The null entry is skipped for deduplication without crash
+     */
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    ASSERT_NE(repeatNode, nullptr);
+    repeatNode->caches_.SetEnableSyncLoad(false);
+    repeatNode->caches_.SetIsSyncLoad(false);
+    std::list<RefPtr<UINode>> children;
+    RefPtr<UINode> nullNode;
+    children.push_back(nullNode);
+    children.push_back(AceType::MakeRefPtr<FrameNode>("node", 2029, AceType::MakeRefPtr<Pattern>()));
+    repeatNode->caches_.ProcessSyncLoadTempChildren(children, 0, 0);
+    EXPECT_EQ(children.size(), 2);
+}
+
+/**
+ * @tc.name: ProcessSyncLoadTempChildrenDebugLogTest004
+ * @tc.desc: RepeatVirtualScroll2Caches::ProcessSyncLoadTempChildren logs the skipped duplicate
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, ProcessSyncLoadTempChildrenDebugLogTest004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Debug logging on, sync load cache resolves a node held by existing children
+     * @tc.expected: Appending stops and the skip is logged without crash
+     */
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    ASSERT_NE(repeatNode, nullptr);
+    repeatNode->caches_.SetEnableSyncLoad(false);
+    repeatNode->caches_.SetIsSyncLoad(false);
+    SystemProperties::debugEnabled_ = true;
+    RefPtr<UINode> node = AceType::MakeRefPtr<FrameNode>("node", 2030, AceType::MakeRefPtr<Pattern>());
+    std::list<RefPtr<UINode>> preloadedChildren;
+    preloadedChildren.push_back(node);
+    repeatNode->caches_.syncLoadCache_.clear();
+    repeatNode->caches_.syncLoadCache_.try_emplace(1, AceType::WeakClaim(AceType::RawPtr(node)));
+    repeatNode->caches_.ProcessSyncLoadTempChildren(preloadedChildren, 0, 5);
+    EXPECT_EQ(preloadedChildren.size(), 1);
+    SystemProperties::debugEnabled_ = false;
 }
 
 /**
@@ -3234,6 +3396,96 @@ HWTEST_F(RepeatVirtual2TestNg, RepeatVirtualScroll2SyntaxSetAllowReuseInAnimatio
         ElementRegister::GetInstance()->GetSpecificItemById<RepeatVirtualScroll2Node>(INVALID_REPEAT_ELMT_ID);
     EXPECT_EQ(notFound, nullptr);
     ViewStackProcessor::GetInstance()->Pop();
+}
+
+/**
+ * @tc.name: IsChildOnMainTreeWithNullNodeTest001
+ * @tc.desc: Test node.IsChildOnMainTree with an expired (null) cache node
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, IsChildOnMainTreeWithNullNodeTest001, TestSize.Level1)
+{
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    /**
+     * @tc.steps: step1. Cache item holds a null node
+     * @tc.expected: Return false instead of dereferencing the null node
+     */
+    RefPtr<UINode> nullNode;
+    CacheItem cacheItem = RepeatVirtualScroll2CacheItem::MakeCacheItem(nullNode, true);
+    repeatNode->caches_.cacheItem4Rid_ = { { 1, cacheItem } };
+    EXPECT_EQ(repeatNode->IsChildOnMainTree(1), false);
+}
+
+/**
+ * @tc.name: IsChildInAnimationWithNullNodeTest001
+ * @tc.desc: Test node.IsChildInAnimation with an expired (null) cache node
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, IsChildInAnimationWithNullNodeTest001, TestSize.Level1)
+{
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    /**
+     * @tc.steps: step1. Cache item holds a null node
+     * @tc.expected: Return false instead of dereferencing the null node
+     */
+    RefPtr<UINode> nullNode;
+    CacheItem cacheItem = RepeatVirtualScroll2CacheItem::MakeCacheItem(nullNode, true);
+    repeatNode->caches_.cacheItem4Rid_ = { { 1, cacheItem } };
+    EXPECT_EQ(repeatNode->IsChildInAnimation(1), false);
+}
+
+/**
+ * @tc.name: RepeatVirtualScroll2NodeProcessActiveL2NodesWithNullNodeTest001
+ * @tc.desc: ProcessActiveL2Nodes skips a cache item holding an expired (null) node
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, RepeatVirtualScroll2NodeProcessActiveL2NodesWithNullNodeTest001, TestSize.Level1)
+{
+    auto repeatNode = CreateRepeatVirtualNode(10, 10);
+    repeatNode->children_.clear();
+    RefPtr<UINode> nullNode;
+    auto cacheItem = RepeatVirtualScroll2CacheItem::MakeCacheItem(nullNode, false);
+
+    /**
+     * @tc.steps: step1. Null-node item flagged active and on the render tree (would dereference
+     *            the node if the guard were missing)
+     * @tc.expected: The item is skipped before any processing, flags stay unchanged
+     */
+    cacheItem->isActive_ = true;
+    cacheItem->isOnRenderTree_ = true;
+    repeatNode->caches_.cacheItem4Rid_[102] = cacheItem;
+
+    EXPECT_FALSE(repeatNode->ProcessActiveL2Nodes());
+    EXPECT_TRUE(cacheItem->isActive_);
+    EXPECT_TRUE(cacheItem->isOnRenderTree_);
+}
+
+/**
+ * @tc.name: ForEachCacheItemTest001
+ * @tc.desc: ForEachCacheItem skips entries removed re-entrantly by the callback itself
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatVirtual2TestNg, ForEachCacheItemTest001, TestSize.Level1)
+{
+    auto caches = CreateCachesWithMockCallback();
+    RefPtr<UINode> node = FrameNode::CreateFrameNode("test", TEST_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    caches->cacheItem4Rid_[1] = RepeatVirtualScroll2CacheItem::MakeCacheItem(node, true);
+    caches->cacheItem4Rid_[2] = RepeatVirtualScroll2CacheItem::MakeCacheItem(node, true);
+    caches->cacheItem4Rid_[3] = RepeatVirtualScroll2CacheItem::MakeCacheItem(node, true);
+
+    /**
+     * @tc.steps: step1. Callback removes another pending entry mid-iteration (simulated re-entrancy)
+     * @tc.expected: The removed entry is skipped by the membership re-check, the rest are all visited
+     */
+    std::vector<RIDType> visited;
+    caches->ForEachCacheItem([&visited, &caches](RIDType rid, const RepeatVirtualScroll2Caches::CacheItem& cacheItem) {
+        visited.emplace_back(rid);
+        if (rid == 1) {
+            caches->cacheItem4Rid_.erase(2);
+        }
+    });
+    EXPECT_EQ(visited.size(), static_cast<size_t>(2));
+    EXPECT_EQ(visited[1], 3);
 }
 
 } // namespace OHOS::Ace::NG

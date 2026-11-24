@@ -358,6 +358,7 @@ bool RepeatVirtualScroll2Node::ProcessActiveL2Nodes()
 {
     bool needSync = false;
     caches_.ForEachCacheItem([&](RIDType rid, const CacheItem& cacheItem) {
+        CHECK_NULL_VOID(cacheItem->node_);
         if (caches_.GetL1Index4RID(rid) != std::nullopt) {
             // in L1
             return;
@@ -779,19 +780,23 @@ bool RepeatVirtualScroll2Node::RemovingExpiringItem(int64_t deadline)
     auto enableDebugTrace = SystemProperties::GetSyntaxTraceEnabled();
     do {
         startTimeStamp = GetSysTimestamp();
-        auto it = pendingRemoveRids_.begin();
-        RepeatVirtualScroll2Caches::OptCacheItem cacheItemOpt = caches_.GetCacheItem4RID(*it);
+        // Consume the front rid before RemoveNode: OnRecycle app callbacks fired inside RemoveNode
+        // may append to pendingRemoveRids_ (vector realloc), so no iterator may survive across it.
+        auto rid = pendingRemoveRids_.front();
+        pendingRemoveRids_.erase(pendingRemoveRids_.begin());
+        RepeatVirtualScroll2Caches::OptCacheItem cacheItemOpt = caches_.GetCacheItem4RID(rid);
         if (cacheItemOpt.has_value()) {
-            ForEachBaseNode::DisableRecycle(cacheItemOpt.value()->node_);
-            if (enableDebugTrace) {
+            // Cache item may hold an expired (null) node; copy once and null-check before use.
+            auto cacheNode = cacheItemOpt.value()->node_;
+            ForEachBaseNode::DisableRecycle(cacheNode);
+            if (enableDebugTrace && cacheNode) {
                 TAG_LOGI(AceLogTag::ACE_REPEAT, "Repeat.RemovingExpiringItem tag[%{public}s] id[%{public}d]",
-                    cacheItemOpt.value()->node_->GetTag().c_str(), cacheItemOpt.value()->node_->GetId());
+                    cacheNode->GetTag().c_str(), cacheNode->GetId());
                 ACE_SCOPED_TRACE("Repeat.RemovingExpiringItem tag[%s] id[%d]",
-                    cacheItemOpt.value()->node_->GetTag().c_str(), cacheItemOpt.value()->node_->GetId());
+                    cacheNode->GetTag().c_str(), cacheNode->GetId());
             }
         }
-        RemoveNode(*it);
-        pendingRemoveRids_.erase(it);
+        RemoveNode(rid);
         endTimeStamp = GetSysTimestamp();
         count++;
         totalTime += endTimeStamp - startTimeStamp;
@@ -1103,10 +1108,13 @@ bool RepeatVirtualScroll2Node::IsChildInAnimation(uint32_t rid)
 #ifdef ENABLE_ROSEN_BACKEND
     std::optional<RefPtr<RepeatVirtualScroll2CacheItem>> optCacheItem = caches_.GetCacheItem4RID(rid);
     CHECK_NULL_RETURN(optCacheItem.has_value(), false);
-    auto node = optCacheItem.value()->node_->GetFrameChildByIndex(0, false, true);
+    auto cacheNode = optCacheItem.value()->node_;
+    CHECK_NULL_RETURN(cacheNode, false);
+    auto node = cacheNode->GetFrameChildByIndex(0, false, true);
     CHECK_NULL_RETURN(node, false);
-    auto renderContext = AceType::DynamicCast<RosenRenderContext>(
-        AceType::DynamicCast<FrameNode>(node)->GetRenderContext());
+    auto frameNode = AceType::DynamicCast<FrameNode>(node);
+    CHECK_NULL_RETURN(frameNode, false);
+    auto renderContext = AceType::DynamicCast<RosenRenderContext>(frameNode->GetRenderContext());
     CHECK_NULL_RETURN(renderContext, false);
     auto rsNode = renderContext->GetRSNode();
     CHECK_NULL_RETURN(rsNode, false);
@@ -1130,7 +1138,11 @@ void RepeatVirtualScroll2Node::SetIsSyncLoad(bool value)
 bool RepeatVirtualScroll2Node::IsChildOnMainTree(uint32_t rid)
 {
     std::optional<RefPtr<RepeatVirtualScroll2CacheItem>> optCacheItem = caches_.GetCacheItem4RID(rid);
-    return optCacheItem.has_value() ? optCacheItem.value()->node_->IsOnMainTree() : false;
+    if (!optCacheItem.has_value()) {
+        return false;
+    }
+    auto cacheNode = optCacheItem.value()->node_;
+    return cacheNode ? cacheNode->IsOnMainTree() : false;
 }
 
 RepeatMemOptStrategy RepeatVirtualScroll2Node::GetMemOptStrategy()
@@ -1261,14 +1273,18 @@ void RepeatVirtualScroll2Node::CleanCache(bool syncClean)
     restoringCache_ = false;
     PurgeAll();
     if (syncClean) {
-        for (const auto rid : pendingRemoveRids_) {
+        // Re-entrancy: RemoveNode fires OnRecycle app callbacks that may append to pendingRemoveRids_
+        // (vector realloc invalidates any iterator), so consume the front rid BEFORE RemoveNode and
+        // keep no iterator across it; rids appended during RemoveNode are handled by later rounds.
+        while (!pendingRemoveRids_.empty()) {
+            auto rid = pendingRemoveRids_.front();
+            pendingRemoveRids_.erase(pendingRemoveRids_.begin());
             RepeatVirtualScroll2Caches::OptCacheItem cacheItemOpt = caches_.GetCacheItem4RID(rid);
             if (cacheItemOpt.has_value()) {
                 ForEachBaseNode::DisableRecycle(cacheItemOpt.value()->node_);
             }
             RemoveNode(rid);
         }
-        pendingRemoveRids_.clear();
     } else {
         PostIdleTask();
     }

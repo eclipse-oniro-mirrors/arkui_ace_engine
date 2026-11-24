@@ -18,6 +18,7 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "base/log/ace_trace.h"
 #include "base/log/log_wrapper.h"
@@ -300,7 +301,9 @@ std::optional<IndexType> RepeatVirtualScroll2Caches::GetL1Index4Node(const RefPt
         return std::nullopt;
     }
 
-    for (const auto iter : l1Rid4Index_) {
+    // Snapshot iteration: defensive against re-entrant l1Rid4Index_ mutation during lookups.
+    std::vector<std::pair<IndexType, RIDType>> l1Snapshot(l1Rid4Index_.begin(), l1Rid4Index_.end());
+    for (const auto& iter : l1Snapshot) {
         const IndexType index = iter.first;
         const RIDType rid = iter.second;
 
@@ -505,8 +508,20 @@ void RepeatVirtualScroll2Caches::ForEachL1NodeWithOnMove(const std::function<voi
 void RepeatVirtualScroll2Caches::ForEachCacheItem(
     const std::function<void(RIDType rid, const CacheItem& cacheItem)>& cbFunc)
 {
-    for (auto cacheItemIter : cacheItem4Rid_) {
-        cbFunc(cacheItemIter.first, cacheItemIter.second);
+    // Snapshot + re-check: some callbacks (OnReuse/OnRecycle, configuration / color-mode / active
+    // updates) run app code that may re-entrantly add or remove cache items; never iterate the
+    // live map across them and skip entries removed meanwhile.
+    std::vector<RIDType> rids;
+    rids.reserve(cacheItem4Rid_.size());
+    for (const auto& [rid, cacheItem] : cacheItem4Rid_) {
+        rids.emplace_back(rid);
+    }
+    for (const auto& rid : rids) {
+        auto cacheItemIter = cacheItem4Rid_.find(rid);
+        if (cacheItemIter == cacheItem4Rid_.end()) {
+            continue;
+        }
+        cbFunc(cacheItemIter->first, cacheItemIter->second);
     }
 }
 
@@ -622,11 +637,24 @@ void RepeatVirtualScroll2Caches::ProcessSyncLoadTempChildren(std::list<RefPtr<UI
     if (enableSyncLoad_ || isSyncLoad_) {
         return;
     }
+    // Deduplicate: syncLoadCache_ may resolve adjacent indexes to the same node after a
+    // data change; appending it twice would corrupt the child list, so stop instead.
+    std::unordered_set<UINode*> existingNodes;
+    for (const auto& child : children) {
+        if (child) {
+            existingNodes.emplace(AceType::RawPtr(child));
+        }
+    }
     for (auto index = start + static_cast<int32_t>(children.size()); index <= end; index++) {
         auto it = syncLoadCache_.find(index);
         if (it != syncLoadCache_.end()) {
             auto node = it->second.Upgrade();
             CHECK_NULL_VOID(node);
+            if (!existingNodes.emplace(AceType::RawPtr(node)).second) {
+                TAG_LOGD(AceLogTag::ACE_REPEAT,
+                    "Skip duplicated sync load child, index: %{public}d, id: %{public}d", index, node->GetId());
+                return;
+            }
             children.push_back(node);
         } else {
             return;

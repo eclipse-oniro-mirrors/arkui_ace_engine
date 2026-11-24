@@ -70,7 +70,9 @@ void RepeatNode::FinishRepeatRender(std::list<int32_t>& removedElmtId)
         newNodeSet(children.begin(), children.end());
 
     // remove "unused" children
-    for (const auto& oldNode: tempChildrenOfRepeat_) {
+    // Snapshot: AddChild/RemoveChild below fire detach callbacks that may mutate tempChildrenOfRepeat_.
+    std::vector<RefPtr<UINode>> oldChildrenSnapshot(tempChildrenOfRepeat_.begin(), tempChildrenOfRepeat_.end());
+    for (const auto& oldNode : oldChildrenSnapshot) {
         if (newNodeSet.find(oldNode) == newNodeSet.end()) {
             // Adding silently, so that upon removal node is a part the tree.
             AddChild(oldNode, DEFAULT_NODE_SLOT, true);
