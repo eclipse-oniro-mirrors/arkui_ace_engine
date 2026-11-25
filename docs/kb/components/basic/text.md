@@ -121,6 +121,8 @@ Text 功能域：`specs/05-ui-components/09-text-components/04-text/`
 
 ## 调试入口
 
+- ArkTS 1.1 `TextModifier` 新属性不可调用：`text_modifier.ts` 直接继承 `ArkTextComponent`。检查 `ark_component/src/ArkText.ts` 与 `ark_component/src/arkComponent.js` 是否同步；`ark_component/package.json` 的构建脚本拼接 `dist/ArkLog.js`、`dist/ArkComponent.js` 和 `src/arkComponent.js`，不会拼接 `dist/ArkText.js`。仅补 TS 和 Native Bridge 会遗漏运行时入口；修复后需重新构建并更新 `arkComponent.abc`。
+
 - 创建链路：从 Model 创建入口确认 Text 节点、Pattern 和内容属性是否建立。
 - 属性链路：从 SDK 属性名定位 Model 写入，再看 `TextLayoutProperty` 的属性分组和更新标记。
 - 测量链路：从布局算法入口确认约束、样式、段落构建和溢出结果。
