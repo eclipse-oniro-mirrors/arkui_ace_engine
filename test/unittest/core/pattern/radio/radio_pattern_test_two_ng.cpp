@@ -1056,4 +1056,29 @@ HWTEST_F(RadioPatternTwoTestNg, RadioNodeTest_OnClick_Report, TestSize.Level1)
     EXPECT_TRUE(paintProperty->GetRadioCheckValue());
 }
 
+/**
+ * @tc.name: RadioPattern_GetFocusPattern001
+ * @tc.desc: GetFocusPattern returns NODE focus type, focusable, CUSTOM_REGION style and does not
+ *           manually set a paint color regardless of API version; the focus framework resolves the
+ *           color from the token theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RadioPatternTwoTestNg, RadioPattern_GetFocusPattern001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    RadioModelNG radioModelNG;
+    radioModelNG.Create(NAME, GROUP_NAME, INDICATOR_TYPE_TICK);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<RadioPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto focusPattern = pattern->GetFocusPattern();
+    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::NODE);
+    EXPECT_TRUE(focusPattern.GetFocusable());
+    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
+    // No FocusPaintParam is constructed; the focus framework owns color resolution.
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+}
+
 } // namespace OHOS::Ace::NG
