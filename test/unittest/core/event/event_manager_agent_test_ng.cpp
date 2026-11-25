@@ -315,7 +315,7 @@ HWTEST_F(EventManagerTestNg, SafFenceTC009ChildDenyStopsParent, TestSize.Level1)
 
 /**
  * @tc.name: AgentMousePropagation001
- * @tc.desc: Mouse and derived Touch report reached DENY nodes per event; 
+ * @tc.desc: Mouse and derived Touch report reached DENY nodes per event;
              human and unprivileged input retain propagation.
  * @tc.type: FUNC
  */
