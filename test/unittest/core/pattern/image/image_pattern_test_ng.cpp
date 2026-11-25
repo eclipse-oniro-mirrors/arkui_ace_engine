@@ -5213,4 +5213,193 @@ HWTEST_F(ImagePatternTestNg, DrawableRegisterUpdateCallback003, TestSize.Level0)
     EXPECT_EQ(mockDrawable->GetRegisteredNodeId(), frameNode->GetId());
 }
 
+/**
+ * @tc.name: DoRecycleImageDataPreservesAltData001
+ * @tc.desc: Test DoRecycleImageData preserves alt related data
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, DoRecycleImageDataPreservesAltData001, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(IMAGE_SRC_URL, ALT_SRC_URL, nullptr);
+    EXPECT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    EXPECT_NE(pattern, nullptr);
+
+    pattern->altLoadingCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(ALT_SRC_URL), LoadNotifier(nullptr, nullptr, nullptr));
+    pattern->altImage_ = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->altErrorCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo("alt_error.png"), LoadNotifier(nullptr, nullptr, nullptr));
+    pattern->altErrorImage_ = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->altDstRect_ = std::make_unique<RectF>(0.0f, 0.0f, 100.0f, 100.0f);
+    pattern->altSrcRect_ = std::make_unique<RectF>(0.0f, 0.0f, 100.0f, 100.0f);
+    pattern->altErrorDstRect_ = std::make_unique<RectF>(0.0f, 0.0f, 100.0f, 100.0f);
+    pattern->altErrorSrcRect_ = std::make_unique<RectF>(0.0f, 0.0f, 100.0f, 100.0f);
+
+    pattern->DoRecycleImageData("test", "test", false);
+
+    EXPECT_NE(pattern->altLoadingCtx_, nullptr);
+    EXPECT_NE(pattern->altImage_, nullptr);
+    EXPECT_NE(pattern->altErrorCtx_, nullptr);
+    EXPECT_NE(pattern->altErrorImage_, nullptr);
+    EXPECT_NE(pattern->altDstRect_, nullptr);
+    EXPECT_NE(pattern->altSrcRect_, nullptr);
+    EXPECT_NE(pattern->altErrorDstRect_, nullptr);
+    EXPECT_NE(pattern->altErrorSrcRect_, nullptr);
+}
+
+/**
+ * @tc.name: DoRecycleImageDataClearsMainData001
+ * @tc.desc: Test DoRecycleImageData clears main image data and saves recycledSrc
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, DoRecycleImageDataClearsMainData001, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(IMAGE_SRC_URL, ALT_SRC_URL, nullptr);
+    EXPECT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    EXPECT_NE(pattern, nullptr);
+
+    pattern->loadingCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(IMAGE_SRC_URL), LoadNotifier(nullptr, nullptr, nullptr));
+    pattern->image_ = AceType::MakeRefPtr<MockCanvasImage>();
+
+    pattern->DoRecycleImageData("test", "test", false);
+
+    EXPECT_EQ(pattern->loadingCtx_, nullptr);
+    EXPECT_EQ(pattern->image_, nullptr);
+    EXPECT_TRUE(pattern->isRecycledImage_);
+    EXPECT_TRUE(pattern->recycledSrc_.has_value());
+}
+
+/**
+ * @tc.name: OnRecycleClearsAltData001
+ * @tc.desc: Test OnRecycle clears alt related data
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, OnRecycleClearsAltData001, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(IMAGE_SRC_URL, ALT_SRC_URL, nullptr);
+    EXPECT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    EXPECT_NE(pattern, nullptr);
+
+    pattern->altImage_ = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->altLoadingCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(ALT_SRC_URL), LoadNotifier(nullptr, nullptr, nullptr));
+    pattern->altErrorImage_ = AceType::MakeRefPtr<MockCanvasImage>();
+
+    pattern->OnRecycle();
+
+    EXPECT_EQ(pattern->altImage_, nullptr);
+    EXPECT_EQ(pattern->altLoadingCtx_, nullptr);
+    EXPECT_EQ(pattern->altErrorImage_, nullptr);
+    EXPECT_FALSE(pattern->recycledSrc_.has_value());
+}
+
+/**
+ * @tc.name: LoadImageDataIfNeedRestoreRecycledSrc001
+ * @tc.desc: Test LoadImageDataIfNeed restores src from recycledSrc when layout src is UNSUPPORTED
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, LoadImageDataIfNeedRestoreRecycledSrc001, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(IMAGE_SRC_URL, ALT_SRC_URL, nullptr);
+    EXPECT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    EXPECT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
+    EXPECT_NE(layoutProperty, nullptr);
+
+    pattern->isRecycledImage_ = true;
+    pattern->recycledSrc_ = ImageSourceInfo(IMAGE_SRC_URL);
+    layoutProperty->UpdateImageSourceInfo(ImageSourceInfo(""));
+
+    pattern->LoadImageDataIfNeed();
+
+    EXPECT_TRUE(pattern->loadingCtx_ != nullptr);
+    if (pattern->loadingCtx_) {
+        EXPECT_EQ(pattern->loadingCtx_->GetSourceInfo().GetSrc(), IMAGE_SRC_URL);
+    }
+}
+
+/**
+ * @tc.name: CallbackSkipSrcMatchWhenRecycled001
+ * @tc.desc: Test callbacks accept sourceInfo matching recycledSrc_ when layout source is UNSUPPORTED
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, CallbackSkipSrcMatchWhenRecycled001, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(IMAGE_SRC_URL, ALT_SRC_URL, nullptr);
+    EXPECT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    EXPECT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
+    EXPECT_NE(layoutProperty, nullptr);
+
+    ImageSourceInfo recycledSource("original.png");
+    layoutProperty->UpdateImageSourceInfo(ImageSourceInfo(""));
+    pattern->isRecycledImage_ = true;
+    pattern->recycledSrc_ = recycledSource;
+
+    auto dataReadyCallback = pattern->CreateDataReadyCallback();
+    dataReadyCallback(recycledSource);
+    EXPECT_TRUE(pattern->isRecycledImage_);
+
+    pattern->loadingCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        recycledSource, LoadNotifier(nullptr, nullptr, nullptr));
+    auto mockImage = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->loadingCtx_->canvasImage_ = mockImage;
+    pattern->isRecycledImage_ = true;
+
+    auto loadSuccessCallback = pattern->CreateLoadSuccessCallback();
+    loadSuccessCallback(recycledSource);
+    EXPECT_FALSE(pattern->isRecycledImage_);
+
+    pattern->isRecycledImage_ = true;
+    auto loadFailCallback = pattern->CreateLoadFailCallback();
+    loadFailCallback(recycledSource, "error", ImageErrorInfo());
+    EXPECT_TRUE(pattern->isRecycledImage_);
+
+    pattern->loadingCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        recycledSource, LoadNotifier(nullptr, nullptr, nullptr));
+    auto completeCallback = pattern->CreateCompleteCallBackInDataReady();
+    completeCallback(recycledSource);
+    EXPECT_TRUE(pattern->isRecycledImage_);
+
+    pattern->isRecycledImage_ = true;
+    ImageSourceInfo unmatchedSource("unmatched.png");
+    auto rejectedCallback = pattern->CreateDataReadyCallback();
+    rejectedCallback(unmatchedSource);
+    EXPECT_TRUE(pattern->isRecycledImage_);
+}
+
+/**
+ * @tc.name: ResetImageAndAltClearsAltData001
+ * @tc.desc: Test ResetImageAndAlt clears alt data via ClearAltData
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, ResetImageAndAltClearsAltData001, TestSize.Level1)
+{
+    auto frameNode = CreateImageNode(IMAGE_SRC_URL, ALT_SRC_URL, nullptr);
+    EXPECT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    EXPECT_NE(pattern, nullptr);
+
+    pattern->altImage_ = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->altLoadingCtx_ = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(ALT_SRC_URL), LoadNotifier(nullptr, nullptr, nullptr));
+    pattern->altErrorImage_ = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->altDstRect_ = std::make_unique<RectF>(0.0f, 0.0f, 100.0f, 100.0f);
+    pattern->altSrcRect_ = std::make_unique<RectF>(0.0f, 0.0f, 100.0f, 100.0f);
+
+    pattern->ResetImageAndAlt();
+
+    EXPECT_EQ(pattern->altImage_, nullptr);
+    EXPECT_EQ(pattern->altLoadingCtx_, nullptr);
+    EXPECT_EQ(pattern->altErrorImage_, nullptr);
+    EXPECT_EQ(pattern->altDstRect_, nullptr);
+    EXPECT_EQ(pattern->altSrcRect_, nullptr);
+}
+
 } // namespace OHOS::Ace::NG
