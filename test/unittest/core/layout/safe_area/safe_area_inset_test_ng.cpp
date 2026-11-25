@@ -851,7 +851,7 @@ HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentFromColumn001, TestSize.Le
         business->MountToParent(host);
         SafeAreaInsetContentArray contents;
         contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::START)] = row;
-        SafeAreaInsetView::SetSafeAreaInset(host,
+        SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host),
             MakeOptions(SafeAreaInsetEdge::START, SafeAreaInsetAlignment::START, spacing), contents);
         host->MarkModifyDone();
         host->MountToParent(outer);
@@ -910,7 +910,7 @@ HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentMixedAxes001, TestSize.Lev
     contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::BOTTOM)] = other;
     auto options = MakeOptions(SafeAreaInsetEdge::TOP);
     options.GetEdge(SafeAreaInsetEdge::BOTTOM) = MakeEdgeOptions();
-    SafeAreaInsetView::SetSafeAreaInset(host, options, contents);
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), options, contents);
     host->MarkModifyDone();
     host->SetActive();
 
@@ -961,7 +961,7 @@ HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentReferenceChanges001, TestS
     matching->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
     SafeAreaInsetContentArray contents;
     contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::END)] = matching;
-    SafeAreaInsetView::SetSafeAreaInset(host, MakeOptions(SafeAreaInsetEdge::END), contents);
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), MakeOptions(SafeAreaInsetEdge::END), contents);
     host->MarkModifyDone();
     host->SetActive();
     LayoutConstraintF input;
@@ -1014,7 +1014,7 @@ HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentConstraintSize001, TestSiz
     matching->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
     SafeAreaInsetContentArray contents;
     contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::TOP)] = matching;
-    SafeAreaInsetView::SetSafeAreaInset(host, MakeOptions(SafeAreaInsetEdge::TOP), contents);
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), MakeOptions(SafeAreaInsetEdge::TOP), contents);
     host->MarkModifyDone();
     host->SetActive();
 
@@ -1067,7 +1067,7 @@ HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentLayoutAnchors001, TestSize
     contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::START)] = start;
     auto options = MakeOptions(SafeAreaInsetEdge::BOTTOM);
     options.GetEdge(SafeAreaInsetEdge::START) = MakeEdgeOptions();
-    SafeAreaInsetView::SetSafeAreaInset(host, options, contents);
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), options, contents);
     host->MarkModifyDone();
     host->SetActive();
 
