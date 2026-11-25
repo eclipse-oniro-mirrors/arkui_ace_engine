@@ -604,6 +604,13 @@ void TabsPattern::OnModifyDone()
     // titles. Done in OnModifyDone so the customization is already applied
     // (appliedTabViewCustomization_ is synced) and all tab content nodes exist.
     RegisterCustomizationSectionResObj();
+    auto sideBarNode = GetSideBarNode();
+    if (sideBarNode) {
+        auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+        if (sideBarPattern) {
+            sideBarPattern->ApplySidebarSystemMaterial();
+        }
+    }
     if (onChangeEvent_) {
         return;
     }
@@ -718,6 +725,18 @@ void TabsPattern::SetCurrentBarDisplayMode(TabBarDisplayMode mode)
         auto pattern = weakThis.Upgrade();
         CHECK_NULL_VOID(pattern);
         pattern->UpdateCollapseButtonForDisplayMode(mode);
+    });
+    // SIDEBAR_ADAPTABLE switches the display mode during layout; sync the
+    // sidebar immersive material after layout so the TabBar material follows
+    // the resolved mode (apply on entering SIDEBAR, reset on leaving it).
+    context->AddAfterLayoutTask([weakThis]() {
+        auto pattern = weakThis.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        auto sideBarNode = pattern->GetSideBarNode();
+        CHECK_NULL_VOID(sideBarNode);
+        auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
+        CHECK_NULL_VOID(sideBarPattern);
+        sideBarPattern->ApplySidebarSystemMaterial();
     });
 }
 
@@ -2159,7 +2178,6 @@ void TabsPattern::ResetSystemMaterial()
     ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), nullptr);
     UnregisterColorPicker();
 }
-
 
 void TabsPattern::SetFloatingScaleEnabled(bool isFloatingScaleEnabled)
 {

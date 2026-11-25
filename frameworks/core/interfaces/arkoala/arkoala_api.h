@@ -5791,6 +5791,7 @@ struct ArkUITabsModifier {
     void (*setBarBackgroundBlurStyleWithStyleOption)(ArkUINodeHandle node, void* styleOption);
     void (*setBarOverlap)(ArkUINodeHandle node, ArkUI_Bool overlap);
     void (*setBarOverlapMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*setEnableSidebarImmersiveMaterial)(ArkUINodeHandle node, ArkUI_Bool enable);
     void (*setIsVertical)(ArkUINodeHandle node, ArkUI_Bool isVertical);
     void (*setTabBarPosition)(ArkUINodeHandle node, ArkUI_Int32 barVal);
     void (*setTabsOptionsIndex)(ArkUINodeHandle node, ArkUI_Int32 indexVal);
@@ -5814,6 +5815,7 @@ struct ArkUITabsModifier {
     void (*resetBarBackgroundBlurStyle)(ArkUINodeHandle node);
     void (*resetBarOverlap)(ArkUINodeHandle node);
     void (*resetBarOverlapMode)(ArkUINodeHandle node);
+    void (*resetEnableSidebarImmersiveMaterial)(ArkUINodeHandle node);
     void (*resetIsVertical)(ArkUINodeHandle node);
     void (*resetTabBarPosition)(ArkUINodeHandle node);
     void (*resetTabsOptionsIndex)(ArkUINodeHandle node);

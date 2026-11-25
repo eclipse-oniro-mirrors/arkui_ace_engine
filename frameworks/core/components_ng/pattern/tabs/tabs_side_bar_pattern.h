@@ -189,6 +189,8 @@ public:
 
     bool ShouldAlignWithControlButtons() const;
 
+    void ApplySidebarSystemMaterial();
+
 private:
     void OnModifyDone() override;
     void CreateTabListIfNeeded(const RefPtr<FrameNode>& tabsNode);
@@ -213,6 +215,7 @@ private:
     void ExpandSideBarContent();
     void CreateBottomBarMaskNodeIfNeeded();
     void OnTabListScroll(float totalOffset, float scrollableDistance);
+    void ResetSidebarSystemMaterial();
 
     // Gradual blur effect
     void InitHeaderContainerScrollEffect(bool isScrollEffectEnabled);
@@ -263,6 +266,10 @@ private:
     bool isCollapsed_ = false;
     bool isCollapseAnimating_ = false;
     bool showControlButton_ = false;
+
+    // Tracks whether the sidebar immersive material is currently applied on the
+    // TabBar node, so reset only touches material applied by the sidebar path.
+    bool isSidebarSystemMaterialApplied_ = false;
 
     // BottomBar gradual blur effect nodes & state
     RefPtr<FrameNode> bottomBarMaskBlurNode_ = nullptr;

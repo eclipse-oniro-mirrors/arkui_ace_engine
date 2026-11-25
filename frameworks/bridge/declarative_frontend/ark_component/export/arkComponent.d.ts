@@ -2042,6 +2042,7 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     fadingEdge(value: boolean): TabsAttribute;
     divider(value: DividerStyle | null): TabsAttribute;
     barOverlap(value: BarOverlapMode | boolean): TabsAttribute;
+    enableSidebarImmersiveMaterial(value: boolean): TabsAttribute;
     barBackgroundColor(value: ResourceColor): TabsAttribute;
     sidebarSelectedIconColor(value: ResourceColor): TabsAttribute;
     sidebarSelectedTextColor(value: ResourceColor): TabsAttribute;

@@ -52,6 +52,7 @@ public:
         value->propIndexSetByUser_ = CloneIndexSetByUser();
         value->propBarOverlap_ = CloneBarOverlap();
         value->propBarOverlapMode_ = CloneBarOverlapMode();
+        value->propEnableSidebarImmersiveMaterial_ = CloneEnableSidebarImmersiveMaterial();
         value->propWidthAuto_ = CloneWidthAuto();
         value->propHeightAuto_ = CloneHeightAuto();
         value->propCachedMaxCount_ = CloneCachedMaxCount();
@@ -98,6 +99,7 @@ public:
         ResetIndexSetByUser();
         ResetBarOverlap();
         ResetBarOverlapMode();
+        ResetEnableSidebarImmersiveMaterial();
         ResetCachedMaxCount();
         ResetCacheMode();
         ResetSidebarDisplayStyle();
@@ -172,6 +174,8 @@ public:
             modeStr = "BarOverlapMode.SAFE_AREA_PADDING";
         }
         json->PutExtAttr("barOverlapMode", modeStr.c_str(), filter);
+        json->PutExtAttr("enableSidebarImmersiveMaterial",
+            propEnableSidebarImmersiveMaterial_.value_or(false) ? "true" : "false", filter);
         json->PutExtAttr("keepTabBarInSideBar", propKeepTabBarInSideBar_.value_or(false) ? "true" : "false", filter);
         if (propCachedMaxCount_.has_value()) {
             auto cacheInfo = JsonUtil::Create(true);
@@ -299,6 +303,7 @@ public:
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(IndexSetByUser, int32_t, PROPERTY_UPDATE_MEASURE_SELF_AND_PARENT);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(BarOverlap, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(BarOverlapMode, BarOverlapMode, PROPERTY_UPDATE_MEASURE);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(EnableSidebarImmersiveMaterial, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(WidthAuto, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(HeightAuto, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(CachedMaxCount, int32_t, PROPERTY_UPDATE_MEASURE_SELF);

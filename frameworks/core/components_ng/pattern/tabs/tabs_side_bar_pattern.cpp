@@ -24,11 +24,14 @@
 #include "base/geometry/dimension.h"
 #include "base/log/ace_checker.h"
 #include "base/log/log_wrapper.h"
+#include "base/utils/system_properties.h"
 #include "base/utils/utf_helper.h"
 #include "base/utils/utils.h"
 #include "core/components/common/layout/constants.h"
+#include "core/components/common/properties/ui_material.h"
 #include "core/components/tab_bar/tabs_event.h"
 #include "core/components_ng/base/observer_handler.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_stack_model.h"
 #include "core/components_ng/event/pan_event.h"
 #include "core/components_ng/pattern/divider/divider_layout_property.h"
@@ -274,6 +277,59 @@ void TabsSideBarPattern::CreateChildNodeIfNeeded(const RefPtr<FrameNode>& tabsNo
     CreateTabListIfNeeded(tabsNode);
     CreateBottomBarContainerIfNeeded();
     CreateBottomBarMaskNodeIfNeeded();
+}
+
+void TabsSideBarPattern::ApplySidebarSystemMaterial()
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    CHECK_NULL_VOID(tabsNode);
+    auto property = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    CHECK_NULL_VOID(property);
+    bool enableSidebarMaterial = property->GetEnableSidebarImmersiveMaterialValue(false);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    bool isSidebar = tabsPattern->GetActiveBarDisplayMode() == TabBarDisplayMode::SIDEBAR;
+    // Floating TabBar material (THIN) and sidebar material (ULTRA_THICK) must not
+    // interfere with each other: when a floating style is active, the sidebar
+    // material stays reset and the floating path owns the TabBar material.
+    if (!enableSidebarMaterial || !isSidebar || tabsPattern->IsFloatingBar() || tabsPattern->IsFloatingTopBar()) {
+        ResetSidebarSystemMaterial();
+        return;
+    }
+    bool isMaterialDisable =
+        MaterialUtils::IsMaterialDisabled() || (MaterialUtils::GetConfiguredMaterialState() == MaterialState::DEFAULT &&
+                                                    !SystemProperties::IsDeviceSystemMaterialSupported());
+    if (isMaterialDisable) {
+        return;
+    }
+    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    CHECK_NULL_VOID(tabBar);
+    auto renderContext = tabBar->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    auto uiMaterial = AceType::MakeRefPtr<UiMaterial>();
+    uiMaterial->SetType(static_cast<int32_t>(MaterialType::IMMERSIVE));
+    ImmersiveOptions options;
+    options.style = UiMaterialStyle::ULTRA_THICK;
+    options.colorInvert = true;
+    options.interactive = true;
+    uiMaterial->SetImmersiveOptions(options);
+    isSidebarSystemMaterialApplied_ = true;
+    renderContext->UpdateBackgroundColor(Color::TRANSPARENT);
+    renderContext->UpdateBackBlurStyle(std::nullopt);
+    ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), uiMaterial.GetRawPtr());
+}
+
+void TabsSideBarPattern::ResetSidebarSystemMaterial()
+{
+    if (!isSidebarSystemMaterialApplied_) {
+        return;
+    }
+    isSidebarSystemMaterialApplied_ = false;
+    auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    CHECK_NULL_VOID(tabBar);
+    ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), nullptr);
 }
 
 void TabsSideBarPattern::CreateTabListIfNeeded(const RefPtr<FrameNode>& tabsNode)

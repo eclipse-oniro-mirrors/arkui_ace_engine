@@ -448,6 +448,55 @@ HWTEST_F(TabsAttrTestNg, TabsModelSetBarOverlap001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: TabsModelSetEnableSidebarImmersiveMaterial001
+ * @tc.desc: test SetEnableSidebarImmersiveMaterial
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsAttrTestNg, TabsModelSetEnableSidebarImmersiveMaterial001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: steps1. SetEnableSidebarImmersiveMaterial true
+     * @tc.expected: steps1. Check the EnableSidebarImmersiveMaterial property value is true
+     */
+    TabsModelNG model = CreateTabs();
+    model.SetEnableSidebarImmersiveMaterial(true);
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    EXPECT_TRUE(layoutProperty_->GetEnableSidebarImmersiveMaterial().value());
+
+    /**
+     * @tc.steps: steps2. SetEnableSidebarImmersiveMaterial false
+     * @tc.expected: steps2. Check the EnableSidebarImmersiveMaterial property value is false
+     */
+    model = CreateTabs();
+    model.SetEnableSidebarImmersiveMaterial(false);
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    EXPECT_FALSE(layoutProperty_->GetEnableSidebarImmersiveMaterial().value());
+
+    /**
+     * @tc.steps: steps3. SetEnableSidebarImmersiveMaterial by frameNode
+     * @tc.expected: steps3. Check the EnableSidebarImmersiveMaterial property value
+     */
+    model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(AceType::RawPtr(frameNode_), true);
+    EXPECT_TRUE(layoutProperty_->GetEnableSidebarImmersiveMaterial().value());
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(AceType::RawPtr(frameNode_), false);
+    EXPECT_FALSE(layoutProperty_->GetEnableSidebarImmersiveMaterial().value());
+
+    /**
+     * @tc.steps: steps4. Do not set the property
+     * @tc.expected: steps4. The property has no value
+     */
+    model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    EXPECT_FALSE(layoutProperty_->GetEnableSidebarImmersiveMaterial().has_value());
+}
+
+/**
  * @tc.name: TabsModelSetBarBackgroundColor001
  * @tc.desc: test SetBarBackgroundColor
  * @tc.type: FUNC

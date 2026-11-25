@@ -295,6 +295,14 @@ void SetBarOverlapModeImpl(ArkUINodeHandle node, ArkUI_Int32 barOverlapMode)
     tabsModelImpl->SetBarOverlapMode(static_cast<BarOverlapMode>(barOverlapMode));
 }
 
+void SetEnableSidebarImmersiveMaterialImpl(ArkUINodeHandle node, ArkUI_Bool enable)
+{
+    (void)node;
+    auto tabsModelImpl = GetTabsModelImpl();
+    CHECK_NULL_VOID(tabsModelImpl);
+    tabsModelImpl->SetEnableSidebarImmersiveMaterial(enable);
+}
+
 void SetIsVerticalImpl(ArkUINodeHandle node, ArkUI_Bool isVertical)
 {
     (void)node;
@@ -493,6 +501,11 @@ void ResetBarOverlapImpl(ArkUINodeHandle node)
 void ResetBarOverlapModeImpl(ArkUINodeHandle node)
 {
     SetBarOverlapModeImpl(node, static_cast<ArkUI_Int32>(BarOverlapMode::STANDARD));
+}
+
+void ResetEnableSidebarImmersiveMaterialImpl(ArkUINodeHandle node)
+{
+    SetEnableSidebarImmersiveMaterialImpl(node, false);
 }
 
 void ResetIsVerticalImpl(ArkUINodeHandle node)
@@ -1386,6 +1399,12 @@ void SetBarOverlapMode(ArkUINodeHandle node, ArkUI_Int32 barOverlapMode)
     auto mode = static_cast<BarOverlapMode>(barOverlapMode);
     TabsModelNG::SetBarOverlapMode(frameNode, mode);
 }
+void SetEnableSidebarImmersiveMaterial(ArkUINodeHandle node, ArkUI_Bool enable)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, enable);
+}
 void SetIsVertical(ArkUINodeHandle node, ArkUI_Bool isVertical)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -1599,6 +1618,12 @@ void ResetBarOverlapMode(ArkUINodeHandle node)
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
     TabsModelNG::ResetBarOverlapMode(frameNode);
+}
+void ResetEnableSidebarImmersiveMaterial(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, false);
 }
 void ResetIsVertical(ArkUINodeHandle node)
 {
@@ -2612,6 +2637,7 @@ const ArkUITabsModifier* GetTabsModifier()
             .setBarBackgroundBlurStyleWithStyleOption = SetBarBackgroundBlurStyleWithStyleOption,
             .setBarOverlap = SetBarOverlap,
             .setBarOverlapMode = SetBarOverlapMode,
+            .setEnableSidebarImmersiveMaterial = SetEnableSidebarImmersiveMaterial,
             .setIsVertical = SetIsVertical,
             .setTabBarPosition = SetTabBarPosition,
             .setTabsOptionsIndex = SetTabsOptionsIndex,
@@ -2635,6 +2661,7 @@ const ArkUITabsModifier* GetTabsModifier()
             .resetBarBackgroundBlurStyle = ResetBarBackgroundBlurStyle,
             .resetBarOverlap = ResetBarOverlap,
             .resetBarOverlapMode = ResetBarOverlapMode,
+            .resetEnableSidebarImmersiveMaterial = ResetEnableSidebarImmersiveMaterial,
             .resetIsVertical = ResetIsVertical,
             .resetTabBarPosition = ResetTabBarPosition,
             .resetTabsOptionsIndex = ResetTabsOptionsIndex,
@@ -2773,6 +2800,7 @@ const ArkUITabsModifier* GetTabsModifier()
         .setBarBackgroundBlurStyleWithStyleOption = SetBarBackgroundBlurStyleWithStyleOptionImpl,
         .setBarOverlap = SetBarOverlapImpl,
         .setBarOverlapMode = SetBarOverlapModeImpl,
+        .setEnableSidebarImmersiveMaterial = SetEnableSidebarImmersiveMaterialImpl,
         .setIsVertical = SetIsVerticalImpl,
         .setTabBarPosition = SetTabBarPositionImpl,
         .setTabsOptionsIndex = SetTabsOptionsIndexImpl,
@@ -2796,6 +2824,7 @@ const ArkUITabsModifier* GetTabsModifier()
         .resetBarBackgroundBlurStyle = ResetBarBackgroundBlurStyleImpl,
         .resetBarOverlap = ResetBarOverlapImpl,
         .resetBarOverlapMode = ResetBarOverlapModeImpl,
+        .resetEnableSidebarImmersiveMaterial = ResetEnableSidebarImmersiveMaterialImpl,
         .resetIsVertical = ResetIsVerticalImpl,
         .resetTabBarPosition = ResetTabBarPositionImpl,
         .resetTabsOptionsIndex = ResetTabsOptionsIndexImpl,

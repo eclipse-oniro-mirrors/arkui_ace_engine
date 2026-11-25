@@ -240,6 +240,7 @@ public:
     virtual void SetFadingEdge(bool fadingEdge) = 0;
     virtual void SetBarOverlap(bool barOverlap) = 0;
     virtual void SetBarOverlapMode(BarOverlapMode barOverlapMode) {}
+    virtual void SetEnableSidebarImmersiveMaterial(bool enable) {}
     virtual void SetOnChangeEvent(std::function<void(const BaseEventInfo*)>&& onChangeEvent) = 0;
     virtual void SetBarBackgroundColor(const Color& backgroundColor) = 0;
     virtual void SetBarBackgroundColorByUser(bool isByUser) = 0;
