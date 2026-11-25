@@ -974,6 +974,44 @@ HWTEST_F(DatePickerTestThree, DatePickerFireChangeEventTest001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: DatePickerModelSameInstanceTest001
+ * @tc.desc: Verify DatePickerModelNG::GetInstance() equals DatePickerModel::GetInstance() (same singleton).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestThree, DatePickerModelSameInstanceTest001, TestSize.Level1)
+{
+    auto* base = DatePickerModel::GetInstance();
+    auto* ng = DatePickerModelNG::GetInstance();
+    ASSERT_NE(base, nullptr);
+    ASSERT_NE(ng, nullptr);
+    EXPECT_EQ(base, ng);
+}
+
+/**
+ * @tc.name: DatePickerChangeEventNgModelTest001
+ * @tc.desc: Verify SetChangeEvent via DatePickerModelNG::GetInstance() registers callback correctly.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerTestThree, DatePickerChangeEventNgModelTest001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    DatePickerModelNG::GetInstance()->CreateDatePicker(theme);
+
+    bool callbackCalled = false;
+    auto changeEvent = [&callbackCalled](const BaseEventInfo* info) {
+        callbackCalled = true;
+        EXPECT_EQ(info->GetType(), "DatePickerChangeEvent");
+    };
+    DatePickerModelNG::GetInstance()->SetChangeEvent(std::move(changeEvent));
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto datePickerPattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(datePickerPattern, nullptr);
+    datePickerPattern->FireChangeEvent(true);
+    EXPECT_TRUE(callbackCalled);
+}
+
+/**
  * @tc.name: DatePickerColumnPatternTest001
  * @tc.desc: test DatePickerColumnPattern OnDirtyLayoutWrapperSwap
  * @tc.type: FUNC

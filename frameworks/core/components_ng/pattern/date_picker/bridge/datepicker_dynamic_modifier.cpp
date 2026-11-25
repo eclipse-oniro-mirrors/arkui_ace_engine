@@ -25,6 +25,13 @@
 #include "core/common/dynamic_module_helper.h"
 #include "core/common/resource/resource_parse_utils.h"
 
+#define INVOKE_DATE_PICKER_MODEL_NG(method, ...) \
+    do { \
+        auto* model = DatePickerModelNG::GetInstance(); \
+        CHECK_NULL_VOID(model); \
+        model->method(__VA_ARGS__); \
+    } while (0)
+
 namespace OHOS::Ace {
 #ifndef CROSS_PLATFORM
 DatePickerModel* GetDatePickerModelImpl()
@@ -710,73 +717,75 @@ ArkUINodeHandle CreateFrameNode(ArkUI_Int32 nodeId)
 void CreateTimePicker(void* theme)
 {
     CHECK_NULL_VOID(theme);
-    DatePickerModelNG::GetInstance()->CreateTimePicker(
+    INVOKE_DATE_PICKER_MODEL_NG(CreateTimePicker,
         AceType::Claim(reinterpret_cast<PickerTheme*>(theme)));
 }
 
 void CreateDatePicker(void* theme)
 {
     CHECK_NULL_VOID(theme);
-    DatePickerModelNG::GetInstance()->CreateDatePicker(
+    INVOKE_DATE_PICKER_MODEL_NG(CreateDatePicker,
         AceType::Claim(reinterpret_cast<PickerTheme*>(theme)));
 }
 
 void SetJSSelectedTime(void* value)
 {
     CHECK_NULL_VOID(value);
-    DatePickerModelNG::GetInstance()->SetSelectedTime((*reinterpret_cast<PickerTime*>(value)));
+    INVOKE_DATE_PICKER_MODEL_NG(SetSelectedTime, (*reinterpret_cast<PickerTime*>(value)));
 }
 
 void SetJSStartDate(void* value)
 {
     CHECK_NULL_VOID(value);
-    DatePickerModelNG::GetInstance()->SetStartDate(
+    INVOKE_DATE_PICKER_MODEL_NG(SetStartDate,
         *reinterpret_cast<PickerDate*>(value));
 }
 
 void SetJSEndDate(void* value)
 {
     CHECK_NULL_VOID(value);
-    DatePickerModelNG::GetInstance()->SetEndDate(
+    INVOKE_DATE_PICKER_MODEL_NG(SetEndDate,
         *reinterpret_cast<PickerDate*>(value));
 }
 
 void SetJSSelectedDate(void* value)
 {
     CHECK_NULL_VOID(value);
-    DatePickerModelNG::GetInstance()->SetSelectedDate(
+    INVOKE_DATE_PICKER_MODEL_NG(SetSelectedDate,
         *reinterpret_cast<PickerDate*>(value));
 }
 
 void SetJSDatePickerMode(ArkUI_Int32 value)
 {
-    DatePickerModelNG::GetInstance()->SetMode(static_cast<DatePickerMode>(value));
+    INVOKE_DATE_PICKER_MODEL_NG(SetMode, static_cast<DatePickerMode>(value));
 }
 
 void SetJSChangeEvent(void* value)
 {
     CHECK_NULL_VOID(value);
-    DatePickerModel::GetInstance()->SetChangeEvent(std::move((*reinterpret_cast<DateChangeEvent*>(value))));
+    INVOKE_DATE_PICKER_MODEL_NG(SetChangeEvent, std::move((*reinterpret_cast<DateChangeEvent*>(value))));
 }
 
 void SetJSSelectedTextStyle(void* theme, void* textStyle)
 {
     CHECK_NULL_VOID(theme);
     CHECK_NULL_VOID(textStyle);
-    DatePickerModelNG::GetInstance()->SetSelectedTextStyle(AceType::Claim((reinterpret_cast<Ace::PickerTheme*>(theme))),
+    INVOKE_DATE_PICKER_MODEL_NG(SetSelectedTextStyle,
+        AceType::Claim((reinterpret_cast<Ace::PickerTheme*>(theme))),
         (*reinterpret_cast<NG::PickerTextStyle*>(textStyle)));
 }
 
 void UpdateUserSetSelectColor()
 {
-    DatePickerModelNG::GetInstance()->UpdateUserSetSelectColor();
+    INVOKE_DATE_PICKER_MODEL_NG(UpdateUserSetSelectColor);
 }
 
 void SetJSTextStyle(void* theme, void* textStyle)
 {
     CHECK_NULL_VOID(theme);
     CHECK_NULL_VOID(textStyle);
-    DatePickerModelNG::GetInstance()->SetNormalTextStyle(AceType::Claim((reinterpret_cast<Ace::PickerTheme*>(theme))),
+    INVOKE_DATE_PICKER_MODEL_NG(SetNormalTextStyle,
+        AceType::Claim((reinterpret_cast<Ace::PickerTheme*>(theme))),
         (*reinterpret_cast<NG::PickerTextStyle*>(textStyle)));
 }
 
@@ -784,26 +793,24 @@ void SetJSDisappearTextStyle(void* theme, void* textStyle)
 {
     CHECK_NULL_VOID(theme);
     CHECK_NULL_VOID(textStyle);
-    auto* model = DatePickerModelNG::GetInstance();
-    CHECK_NULL_VOID(model);
-    model->SetDisappearTextStyle(
+    INVOKE_DATE_PICKER_MODEL_NG(SetDisappearTextStyle,
         AceType::Claim((reinterpret_cast<Ace::PickerTheme*>(theme))),
         (*reinterpret_cast<NG::PickerTextStyle*>(textStyle)));
 }
 
 void HasUserDefinedDisappearFontFamily(ArkUI_Bool isHas)
 {
-    DatePickerModel::GetInstance()->HasUserDefinedDisappearFontFamily(isHas);
+    INVOKE_DATE_PICKER_MODEL_NG(HasUserDefinedDisappearFontFamily, isHas);
 }
 
 void HasUserDefinedNormalFontFamily(ArkUI_Bool isHas)
 {
-    DatePickerModel::GetInstance()->HasUserDefinedNormalFontFamily(isHas);
+    INVOKE_DATE_PICKER_MODEL_NG(HasUserDefinedNormalFontFamily, isHas);
 }
 
 void HasUserDefinedSelectedFontFamily(ArkUI_Bool isHas)
 {
-    DatePickerModel::GetInstance()->HasUserDefinedSelectedFontFamily(isHas);
+    INVOKE_DATE_PICKER_MODEL_NG(HasUserDefinedSelectedFontFamily, isHas);
 }
 
 void SetBackgroundColorWithResourceObj(ArkUI_Uint32 color, void* ojb)
@@ -814,18 +821,27 @@ void SetBackgroundColorWithResourceObj(ArkUI_Uint32 color, void* ojb)
 
 void HasUserDefinedOpacity()
 {
-    DatePickerModel::GetInstance()->HasUserDefinedOpacity();
+    INVOKE_DATE_PICKER_MODEL_NG(HasUserDefinedOpacity);
 }
 
 void SetUseMilitaryTime(int isUseMilitaryTime)
 {
-    DatePickerModel::GetInstance()->SetHour24(isUseMilitaryTime);
+    INVOKE_DATE_PICKER_MODEL_NG(SetHour24, isUseMilitaryTime);
 }
 
 void Show(void* pickerDialog, void* settingData, void* cancelEvent, void* acceptEvent, void* changeEvent,
     void* dateAcceptEvent, void* dateChangeEvent, ArkUI_Int32 pickerType, void* pickerDialogEvent, void* buttonInfos)
 {
-    DatePickerDialogModel::GetInstance()->SetDatePickerDialogShow(*reinterpret_cast<PickerDialogInfo*>(pickerDialog),
+    auto* dialogModel = DatePickerDialogModel::GetInstance();
+    CHECK_NULL_VOID(dialogModel);
+    void* params[] = {
+        pickerDialog, settingData, cancelEvent, acceptEvent, changeEvent,
+        dateAcceptEvent, dateChangeEvent, pickerDialogEvent, buttonInfos
+    };
+    for (auto p : params) {
+        CHECK_NULL_VOID(p);
+    }
+    dialogModel->SetDatePickerDialogShow(*reinterpret_cast<PickerDialogInfo*>(pickerDialog),
         *reinterpret_cast<NG::DatePickerSettingData*>(settingData),
         std::move(*reinterpret_cast<std::function<void()>*>(cancelEvent)),
         std::move(*reinterpret_cast<std::function<void(const std::string&)>*>(acceptEvent)),
