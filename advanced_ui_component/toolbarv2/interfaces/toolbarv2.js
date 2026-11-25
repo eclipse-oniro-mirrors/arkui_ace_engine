@@ -124,6 +124,7 @@ const GROUP_RESIZE_HANDLE_SIZE = 24;
 const DISPLAY_PRIORITY_DEFAULT = 1;
 const ADV_FIT_EPSILON = 0.5;
 const OVERFLOW_MENU_ITEM_HEIGHT = 48;
+const OVERFLOW_MENU_PADDING_HORIZONTAL = 4;
 const OVERFLOW_MENU_PADDING_VERTICAL = 4;
 const DEFAULT_OVERFLOW_MENU_RADIUS = 16;
 const DEFAULT_BUOY_SIZE = 48;
@@ -2391,8 +2392,8 @@ export class ToolBarV2 extends ViewV2 {
             Menu.fontColor(this.getOverflowMenuFontColor());
             Menu.radius(this.getOverflowMenuRadius());
             Menu.padding({
-                start: LengthMetrics.vp(0),
-                end: LengthMetrics.vp(0),
+                start: LengthMetrics.vp(OVERFLOW_MENU_PADDING_HORIZONTAL),
+                end: LengthMetrics.vp(OVERFLOW_MENU_PADDING_HORIZONTAL),
                 top: LengthMetrics.vp(OVERFLOW_MENU_PADDING_VERTICAL),
                 bottom: LengthMetrics.vp(OVERFLOW_MENU_PADDING_VERTICAL),
             });
@@ -3922,18 +3923,19 @@ export class ToolBarV2 extends ViewV2 {
         if (this.getEffectiveItemState(item) === ToolBarV2ItemState.DISABLE) {
             return Color.Transparent;
         }
-        if (!this.getEffectiveStyleStateEffect()) {
+        let stateEffect;
+        if (inGroup) {
+            const groupEffect = this.getGroupStateEffectByItem(item);
+            stateEffect = groupEffect ?? this.getEffectiveStyleStateEffect();
+        } else {
+            stateEffect = this.getEffectiveStyleStateEffect();
+        }
+        if (!stateEffect) {
             return Color.Transparent;
         }
         if (this.getEffectiveSystemBackgroundMaterial() &&
             uiMaterial.getGlobalMaterialLevel() !== uiMaterial.MaterialLevel.SMOOTH) {
             return Color.Transparent;
-        }
-        if (inGroup) {
-            const groupEffect = this.getGroupStateEffectByItem(item);
-            if (groupEffect === false) {
-                return Color.Transparent;
-            }
         }
         return {
             'id': 125829165,
@@ -5874,7 +5876,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5120, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5123, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
@@ -6284,7 +6286,7 @@ export default {
     ToolBarV2TitleStyle,
     ToolBarV2TitleConfigs,
     ToolBarV2StyleConfigs,
-    ToolBarResizeConfigs,
+    ToolBarV2ResizeConfigs,
     AdvancedToolBarV2Modifier,
     ToolBarV2Modifier
 };

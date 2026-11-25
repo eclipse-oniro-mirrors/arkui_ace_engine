@@ -119,6 +119,7 @@ const GROUP_RESIZE_HANDLE_SIZE: number = 24;
 const DISPLAY_PRIORITY_DEFAULT: number = 1;
 const ADV_FIT_EPSILON: number = 0.5;
 const OVERFLOW_MENU_ITEM_HEIGHT: number = 48;
+const OVERFLOW_MENU_PADDING_HORIZONTAL: number = 4;
 const OVERFLOW_MENU_PADDING_VERTICAL: number = 4;
 const DEFAULT_OVERFLOW_MENU_RADIUS: number = 16;
 const DEFAULT_BUOY_SIZE: number = 48;
@@ -1827,8 +1828,8 @@ export struct ToolBarV2 {
     .fontColor(this.getOverflowMenuFontColor())
     .radius(this.getOverflowMenuRadius())
     .padding({
-      start: LengthMetrics.vp(0),
-      end: LengthMetrics.vp(0),
+      start: LengthMetrics.vp(OVERFLOW_MENU_PADDING_HORIZONTAL),
+      end: LengthMetrics.vp(OVERFLOW_MENU_PADDING_HORIZONTAL),
       top: LengthMetrics.vp(OVERFLOW_MENU_PADDING_VERTICAL),
       bottom: LengthMetrics.vp(OVERFLOW_MENU_PADDING_VERTICAL),
     })
@@ -3222,18 +3223,19 @@ export struct ToolBarV2 {
     if (this.getEffectiveItemState(item) === ToolBarV2ItemState.DISABLE) {
       return Color.Transparent;
     }
-    if (!this.getEffectiveStyleStateEffect()) {
+    let stateEffect: boolean;
+    if (inGroup) {
+      const groupEffect = this.getGroupStateEffectByItem(item);
+      stateEffect = groupEffect ?? this.getEffectiveStyleStateEffect();
+    } else {
+      stateEffect = this.getEffectiveStyleStateEffect();
+    }
+    if (!stateEffect) {
       return Color.Transparent;
     }
     if (this.getEffectiveSystemBackgroundMaterial() &&
       uiMaterial.getGlobalMaterialLevel() !== uiMaterial.MaterialLevel.SMOOTH) {
       return Color.Transparent;
-    }
-    if (inGroup) {
-      const groupEffect = this.getGroupStateEffectByItem(item);
-      if (groupEffect === false) {
-        return Color.Transparent;
-      }
     }
     return $r('sys.color.ohos_id_color_click_effect');
   }
