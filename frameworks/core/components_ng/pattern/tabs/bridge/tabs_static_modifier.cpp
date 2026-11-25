@@ -469,7 +469,7 @@ void SetBarHeight0Impl(Ark_NativePointer node, const Opt_Length* value)
             adaptiveHeight = (valueString == "auto");
         }
     }
-    auto valueOpt = Converter::OptConvert<Dimension>(*value);
+    auto valueOpt = Converter::OptConvertPtr<Dimension>(value);
     Validator::ValidateNonNegative(valueOpt);
     TabsModelStatic::SetBarAdaptiveHeight(frameNode, adaptiveHeight);
     TabsModelStatic::SetTabBarHeight(frameNode, valueOpt);

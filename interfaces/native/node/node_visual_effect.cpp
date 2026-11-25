@@ -616,14 +616,14 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_LinearGradientBlurOptions_SetFractionStops
         SET_ERROR_MESSAGE(ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "stopsLength is less than 4");
         return ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID;
     }
-    for (uint32_t i = 0; i < stopsLength; i++) {
+    for (int32_t i = 0; i < stopsLength; i++) {
         if (std::isnan(fractionStops[i]) || fractionStops[i] < 0.0f || fractionStops[i] > 1.0f) {
             SET_ERROR_MESSAGE(ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__,
                 "fractionStops element is NaN or outside the range [0.0, 1.0]");
             return ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID;
         }
     }
-    for (uint32_t i = NUM_2 + 1; i < stopsLength; i += NUM_2) {
+    for (int32_t i = NUM_2 + 1; i < stopsLength; i += NUM_2) {
         if (fractionStops[i] <= fractionStops[i - NUM_2]) {
             SET_ERROR_MESSAGE(
                 ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "positions are not strictly monotonically increasing");
