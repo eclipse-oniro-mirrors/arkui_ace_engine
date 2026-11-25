@@ -663,29 +663,29 @@ export interface ToolBarV2StyleOptions {
   stateEffect?: boolean;
 }
 
-export enum ToolBarResizeMode {
+export enum ToolBarV2ResizeMode {
   NONE = 0,
   ENABLED = 1,
   START_PREFERRED = 2,
   END_PREFERRED = 3
 }
 
-export interface ToolBarResizeConfigsOptions {
-  leading?: ToolBarResizeMode;
-  main?: ToolBarResizeMode;
-  trailing?: ToolBarResizeMode;
+export interface ToolBarV2ResizeConfigsOptions {
+  leading?: ToolBarV2ResizeMode;
+  main?: ToolBarV2ResizeMode;
+  trailing?: ToolBarV2ResizeMode;
 }
 
 @ObservedV2
-export class ToolBarResizeConfigs {
+export class ToolBarV2ResizeConfigs {
   @Trace
-  public leading?: ToolBarResizeMode;
+  public leading?: ToolBarV2ResizeMode;
   @Trace
-  public main?: ToolBarResizeMode;
+  public main?: ToolBarV2ResizeMode;
   @Trace
-  public trailing?: ToolBarResizeMode;
+  public trailing?: ToolBarV2ResizeMode;
 
-  constructor(init?: ToolBarResizeConfigsOptions) {
+  constructor(init?: ToolBarV2ResizeConfigsOptions) {
     this.leading = init?.leading;
     this.main = init?.main;
     this.trailing = init?.trailing;
@@ -705,7 +705,7 @@ export class AdvancedToolBarV2Modifier {
   @Trace
   public overflowMenuStyleValue?: ToolBarV2OverflowMenuStyle;
   @Trace
-  public resizeConfigsValue?: ToolBarResizeConfigs;
+  public resizeConfigsValue?: ToolBarV2ResizeConfigs;
 
   mainAxisLength(value: LengthMetrics): AdvancedToolBarV2Modifier {
     this.mainAxisLengthValue = value;
@@ -732,7 +732,7 @@ export class AdvancedToolBarV2Modifier {
     return this;
   }
 
-  resizeConfigs(configs: ToolBarResizeConfigs): AdvancedToolBarV2Modifier {
+  resizeConfigs(configs: ToolBarV2ResizeConfigs): AdvancedToolBarV2Modifier {
     this.resizeConfigsValue = configs;
     return this;
   }
@@ -972,6 +972,17 @@ export struct ToolBarV2 {
   // 标题可见性过渡只在“可见值真的变化”时播放
   private advTitleVisibleApplied: boolean = false;
   private advTitleVisibleValue: boolean = true;
+
+  @Computed
+  get advTitleVisible(): boolean {
+    return this.advTitleConfigs?.visible ?? true;
+  }
+
+  @Monitor('advTitleVisible')
+  onAdvTitleVisibleComputedChange(): void {
+    this.onAdvTitleVisibleChange();
+  }
+
   private advBuoyGroup: ToolBarV2ItemGroup | undefined = undefined;
   private advBuoyItem: AdvancedToolBarV2Item | undefined = undefined;
   @Local advGroupFadeProgress: number = 1;
@@ -1056,19 +1067,19 @@ export struct ToolBarV2 {
   }
 
   @Computed
-  get leadingResizeMode(): ToolBarResizeMode {
+  get leadingResizeMode(): ToolBarV2ResizeMode {
     return this.normalizeAdvAreaResizeMode(
       this.advancedToolBarModifier?.resizeConfigsValue?.leading);
   }
 
   @Computed
-  get mainResizeMode(): ToolBarResizeMode {
+  get mainResizeMode(): ToolBarV2ResizeMode {
     return this.normalizeAdvAreaResizeMode(
       this.advancedToolBarModifier?.resizeConfigsValue?.main);
   }
 
   @Computed
-  get trailingResizeMode(): ToolBarResizeMode {
+  get trailingResizeMode(): ToolBarV2ResizeMode {
     return this.normalizeAdvAreaResizeMode(
       this.advancedToolBarModifier?.resizeConfigsValue?.trailing);
   }
@@ -1076,19 +1087,19 @@ export struct ToolBarV2 {
   @Monitor('leadingResizeMode')
   onLeadingResizeModeChange(monitor: IMonitor): void {
     this.onAdvAreaResizeModeChange(ToolBarV2ItemPlacement.LEADING,
-      monitor.value<ToolBarResizeMode>()?.now ?? ToolBarResizeMode.NONE);
+      monitor.value<ToolBarV2ResizeMode>()?.now ?? ToolBarV2ResizeMode.NONE);
   }
 
   @Monitor('mainResizeMode')
   onMainResizeModeChange(monitor: IMonitor): void {
     this.onAdvAreaResizeModeChange(ToolBarV2ItemPlacement.MAIN,
-      monitor.value<ToolBarResizeMode>()?.now ?? ToolBarResizeMode.NONE);
+      monitor.value<ToolBarV2ResizeMode>()?.now ?? ToolBarV2ResizeMode.NONE);
   }
 
   @Monitor('trailingResizeMode')
   onTrailingResizeModeChange(monitor: IMonitor): void {
     this.onAdvAreaResizeModeChange(ToolBarV2ItemPlacement.TRAILING,
-      monitor.value<ToolBarResizeMode>()?.now ?? ToolBarResizeMode.NONE);
+      monitor.value<ToolBarV2ResizeMode>()?.now ?? ToolBarV2ResizeMode.NONE);
   }
 
   aboutToAppear(): void {
@@ -2876,7 +2887,6 @@ export struct ToolBarV2 {
   }
 
   private rebuildAdvState(): void {
-    this.advTitleConfigs = undefined;
     this.advTitleDeclItem = undefined;
     this.advTitleDeclIndex = -1;
     this.advTitleRenderWidth = 0;
@@ -2887,6 +2897,9 @@ export struct ToolBarV2 {
     // 但列表重建会换新实例，旧的引用失效，必须按 key 迁移到新实例后再重算。
     const previousHiddenItems = this.advHiddenItems;
     this.buildAdvEntries();
+    if (this.advTitleDeclItem === undefined) {
+      this.advTitleConfigs = undefined;
+    }
     if (previousHiddenItems.length > 0) {
       this.advHiddenItems = this.remapAdvHiddenItems(previousHiddenItems);
     }
@@ -2896,8 +2909,6 @@ export struct ToolBarV2 {
       this.advTitleNaturalWidth = 0;
     }
     this.computeAdvVisibility();
-    // advTitleConfigs 是普通类，@Monitor 监听不到它的内部属性；
-    // 这里在每次重建后显式比较可见值，等价于原来的 @Monitor('advTitleConfigs.visible')
     this.onAdvTitleVisibleChange();
   }
 
@@ -4142,10 +4153,10 @@ export struct ToolBarV2 {
     return bounds[1] - bounds[0] > ADV_FIT_EPSILON;
   }
 
-  private getAdvAreaResizeMode(placement: ToolBarV2ItemPlacement): ToolBarResizeMode {
+  private getAdvAreaResizeMode(placement: ToolBarV2ItemPlacement): ToolBarV2ResizeMode {
     const configs = this.advancedToolBarModifier?.resizeConfigsValue;
     if (configs === undefined) {
-      return ToolBarResizeMode.NONE;
+      return ToolBarV2ResizeMode.NONE;
     }
     if (placement === ToolBarV2ItemPlacement.LEADING) {
       return this.normalizeAdvAreaResizeMode(configs.leading);
@@ -4156,17 +4167,17 @@ export struct ToolBarV2 {
     return this.normalizeAdvAreaResizeMode(configs.main);
   }
 
-  private normalizeAdvAreaResizeMode(mode?: ToolBarResizeMode): ToolBarResizeMode {
-    if (mode === ToolBarResizeMode.ENABLED ||
-      mode === ToolBarResizeMode.START_PREFERRED ||
-      mode === ToolBarResizeMode.END_PREFERRED) {
+  private normalizeAdvAreaResizeMode(mode?: ToolBarV2ResizeMode): ToolBarV2ResizeMode {
+    if (mode === ToolBarV2ResizeMode.ENABLED ||
+      mode === ToolBarV2ResizeMode.START_PREFERRED ||
+      mode === ToolBarV2ResizeMode.END_PREFERRED) {
       return mode;
     }
-    return ToolBarResizeMode.NONE;
+    return ToolBarV2ResizeMode.NONE;
   }
 
-  private onAdvAreaResizeModeChange(placement: ToolBarV2ItemPlacement, mode: ToolBarResizeMode): void {
-    if (mode === ToolBarResizeMode.NONE) {
+  private onAdvAreaResizeModeChange(placement: ToolBarV2ItemPlacement, mode: ToolBarV2ResizeMode): void {
+    if (mode === ToolBarV2ResizeMode.NONE) {
       this.clearAdvAreaManualSize(placement);
     }
     this.advBudgetSeeded = false;
@@ -4193,7 +4204,7 @@ export struct ToolBarV2 {
 
   private shouldRenderAdvAreaResizeHandle(placement: ToolBarV2ItemPlacement, isStart: boolean): boolean {
     const mode = this.getAdvAreaResizeMode(placement);
-    if (mode === ToolBarResizeMode.NONE) {
+    if (mode === ToolBarV2ResizeMode.NONE) {
       return false;
     }
     if (!this.isAdvAreaResizable(placement)) {
@@ -4206,10 +4217,10 @@ export struct ToolBarV2 {
       return isStart;
     }
     if (placement === ToolBarV2ItemPlacement.MAIN) {
-      if (mode === ToolBarResizeMode.START_PREFERRED) {
+      if (mode === ToolBarV2ResizeMode.START_PREFERRED) {
         return isStart;
       }
-      if (mode === ToolBarResizeMode.END_PREFERRED) {
+      if (mode === ToolBarV2ResizeMode.END_PREFERRED) {
         return !isStart;
       }
       return true;

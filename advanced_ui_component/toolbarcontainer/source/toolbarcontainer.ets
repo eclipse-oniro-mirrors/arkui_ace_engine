@@ -31,7 +31,7 @@ import { curves } from '@kit.ArkUI'
 //尺寸类常量
 const DEFAULT_DOCK_OFFSET: number = 16;
 const DEFAULT_GUTTER: number = 8;
-const DEFAULT_BUOY_SIZE: number = 48;
+const DEFAULT_BUOY_SIZE: number = 48; //??
 const DEFAULT_BUOY_ICON_SIZE: number = 24;
 const RESOURCE_TYPE_SYMBOL: number = 40000;
 
@@ -313,6 +313,73 @@ export class ToolBarScrollController extends ToolBarHideController {
   public hideMode: ToolBarHideMode = ToolBarHideMode.DEFAULT;
   public scroller?: Scroller = undefined;
   public hideOffsetThreshold: LengthMetrics = LengthMetrics.vp(DEFAULT_HIDE_OFFSET_THRESHOLD_VP);
+  public readonly onWillScroll: OnWillScrollCallback =
+    (scrollOffset: number, scrollState: ScrollState, scrollSource: ScrollSource): void => {
+      if (this.getEffectiveHideMode() === ToolBarHideMode.DEFAULT) {
+        return;
+      }
+      if (!this.isScrollSupported()) {
+        return;
+      }
+      if (this.scroller !== undefined) {
+        const currentY = this.scroller.currentOffset().yOffset;
+        if (currentY < 0 || this.scroller.isAtEnd()) {
+          this.showScroll(false);
+          return;
+        }
+      }
+      const threshold = this.getHideOffsetThresholdVp();
+      this.offset += scrollOffset;
+      if (scrollSource === ScrollSource.EDGE_EFFECT) {
+        this.showScroll(true);
+        return;
+      }
+      if (this.isScrollUpMode()) {
+        if (this.offset > threshold) {
+          this.offset = threshold;
+          this.hideByScrollInternal();
+        } else if (this.offset < 0) {
+          this.offset = 0;
+          this.showScroll(false);
+        }
+      } else {
+        if (this.offset > threshold) {
+          this.offset = threshold;
+          this.showScroll(false);
+        } else if (this.offset < 0) {
+          this.offset = 0;
+          this.hideByScrollInternal();
+        }
+      }
+    };
+  public readonly onScrollStop: VoidCallback = (): void => {
+    if (this.getEffectiveHideMode() === ToolBarHideMode.DEFAULT) {
+      return;
+    }
+    if (!this.isScrollSupported()) {
+      return;
+    }
+    const threshold = this.getHideOffsetThresholdVp();
+    if (this.offset > 0 && this.offset < threshold) {
+      const visible = this.getVisibility() === Visibility.Visible;
+      if (this.isScrollUpMode()) {
+        this.offset = visible ? 0 : threshold;
+      } else {
+        this.offset = visible ? threshold : 0;
+      }
+    }
+  };
+  public readonly onScrollEdge: OnScrollEdgeCallback = (side: Edge): void => {
+    if (this.getEffectiveHideMode() === ToolBarHideMode.DEFAULT) {
+      return;
+    }
+    if (!this.isScrollSupported()) {
+      return;
+    }
+    if (side === Edge.Top || side === Edge.Bottom) {
+      this.showScroll(true);
+    }
+  };
   private offset: number = 0;
 
   constructor(hideMode?: ToolBarHideMode, scroller?: Scroller, hideOffsetThreshold?: LengthMetrics) {
@@ -344,6 +411,10 @@ export class ToolBarScrollController extends ToolBarHideController {
   override show(): void {
     this.offset = this.getInitialOffset();
     super.show();
+  }
+
+  private hideByScrollInternal(): void {
+    super.hideByScroll();
   }
 
   private showScroll(resetOffset: boolean): void {
@@ -389,75 +460,6 @@ export class ToolBarScrollController extends ToolBarHideController {
 
   private getInitialOffset(): number {
     return this.isScrollDownMode() ? this.getHideOffsetThresholdVp() : 0;
-  }
-
-  notifyWillScroll(xOffset: number, yOffset: number, scrollState: ScrollState, scrollSource: ScrollSource): void {
-    if (this.getEffectiveHideMode() === ToolBarHideMode.DEFAULT) {
-      return;
-    }
-    if (!this.isScrollSupported()) {
-      return;
-    }
-    if (this.scroller !== undefined) {
-      const currentY = this.scroller.currentOffset().yOffset;
-      if (currentY < 0 || this.scroller.isAtEnd()) {
-        this.showScroll(false);
-        return;
-      }
-    }
-    const threshold = this.getHideOffsetThresholdVp();
-    this.offset += yOffset;
-    if (scrollSource === ScrollSource.EDGE_EFFECT) {
-      this.showScroll(true);
-      return;
-    }
-    if (this.isScrollUpMode()) {
-      if (this.offset > threshold) {
-        this.offset = threshold;
-        super.hideByScroll();
-      } else if (this.offset < 0) {
-        this.offset = 0;
-        this.showScroll(false);
-      }
-    } else {
-      if (this.offset > threshold) {
-        this.offset = threshold;
-        this.showScroll(false);
-      } else if (this.offset < 0) {
-        this.offset = 0;
-        super.hideByScroll();
-      }
-    }
-  }
-
-  notifyScrollStop(): void {
-    if (this.getEffectiveHideMode() === ToolBarHideMode.DEFAULT) {
-      return;
-    }
-    if (!this.isScrollSupported()) {
-      return;
-    }
-    const threshold = this.getHideOffsetThresholdVp();
-    if (this.offset > 0 && this.offset < threshold) {
-      const visible = this.getVisibility() === Visibility.Visible;
-      if (this.isScrollUpMode()) {
-        this.offset = visible ? 0 : threshold;
-      } else {
-        this.offset = visible ? threshold : 0;
-      }
-    }
-  }
-
-  notifyScrollEdge(edge: Edge): void {
-    if (this.getEffectiveHideMode() === ToolBarHideMode.DEFAULT) {
-      return;
-    }
-    if (!this.isScrollSupported()) {
-      return;
-    }
-    if (edge === Edge.Top || edge === Edge.Bottom) {
-      this.showScroll(true);
-    }
   }
 }
 
@@ -1560,9 +1562,11 @@ export struct ToolBarContainer {
   private initRuntimeState(index: number): void {
     const config = this.toolbars[index];
     const rs = this.runtimeStates[index];
-    rs.dockArea = config.initialParams.dockArea;
+    const dockArea = config.initialParams.dockArea;
+    rs.dockArea = DockAreaUtils.ALL_DOCKAREAS.includes(dockArea) ? dockArea : DockArea.BOTTOM;
     rs.state = config.initialParams.state ?? ToolBarState.FLOATING;
-    rs.direction = config.initialParams.direction ?? Axis.Horizontal;
+    const direction = config.initialParams.direction;
+    rs.direction = direction === Axis.Horizontal || direction === Axis.Vertical ? direction : Axis.Horizontal;
   }
 
   private attachBridgeReady(index: number): void {
@@ -2439,7 +2443,8 @@ export struct ToolBarContainer {
     const ch = this.containerHeight;
     const buoySize = this.getBuoyIconSize(index)
     if (this.isMinimized(index)) {
-      return ToolBarPositionUtils.getToolBarRectForDockMinimized(cw, ch, buoySize, rs.dockArea);
+      return ToolBarPositionUtils.getToolBarRectForDockMinimized(cw, ch, buoySize, rs.dockArea,
+        this.containerConfigs?.dockOffset);
     } else {
       const dir = this.getEffectiveDirection(index);
       const main = dir === Axis.Horizontal ? rs.width : rs.height;
@@ -2472,6 +2477,12 @@ export struct ToolBarContainer {
   }
 
   private doSetDock(index: number, area: DockArea, direction?: Axis): void {
+    if (!DockAreaUtils.ALL_DOCKAREAS.includes(area)) {
+      return;
+    }
+    if (direction !== undefined && direction !== Axis.Horizontal && direction !== Axis.Vertical) {
+      return;
+    }
     const rs = this.runtimeStates[index];
     const dir = DockAreaUtils.isCorner(area) ? direction ?? rs.direction : DockAreaUtils.getDirectionFromDockArea(area);
     if (rs.dockArea === area && this.getEffectiveDirection(index) === dir) {
@@ -2524,7 +2535,7 @@ export struct ToolBarContainer {
 
     if (backToPrevious === true && DockAreaUtils.isCorner(rs.dockArea)) {
       if (this.getToolBarCount() > getMaxDraggableToolBars()) {
-        return;
+        return; //??
       }
 
       const dir = this.getEffectiveDirection(index);
@@ -2900,7 +2911,7 @@ export struct ToolBarContainer {
       return true;
     }
     if (DockAreaUtils.isCorner(area)) {
-      return this.getEffectiveDirection(index) == Axis.Horizontal;
+      return this.getEffectiveDirection(index) === Axis.Horizontal;
     }
     return false;
   }
@@ -2986,16 +2997,16 @@ export struct ToolBarContainer {
     pad.bottom = 0;
     pad.left = 0;
     pad.right = 0;
-    if (this.getEdgeSafeAreaMode('top') == mode && fullRec.top) {
+    if (this.getEdgeSafeAreaMode('top') === mode && fullRec.top) {
       pad.top = fullRec.top;
     }
-    if (this.getEdgeSafeAreaMode('bottom') == mode && fullRec.bottom) {
+    if (this.getEdgeSafeAreaMode('bottom') === mode && fullRec.bottom) {
       pad.bottom = fullRec.bottom;
     }
-    if (this.getEdgeSafeAreaMode('left') == mode && fullRec.left) {
+    if (this.getEdgeSafeAreaMode('left') === mode && fullRec.left) {
       pad.left = fullRec.left;
     }
-    if (this.getEdgeSafeAreaMode('right') == mode && fullRec.right) {
+    if (this.getEdgeSafeAreaMode('right') === mode && fullRec.right) {
       pad.right = fullRec.right;
     }
     return pad as Padding;
