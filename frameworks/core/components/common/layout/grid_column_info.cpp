@@ -15,8 +15,6 @@
 
 #include "core/components/common/layout/grid_column_info.h"
 
-#include "core/components/common/layout/grid_system_manager.h"
-
 namespace OHOS::Ace {
 
 /* set offset by grid column number */
@@ -46,10 +44,9 @@ double GridColumnInfo::GetWidth(uint32_t columns) const
         LOGE("no parent info");
         return 0.0;
     }
-    double dipScale = GridSystemManager::GetInstance().GetDipScale();
     return columns == 0 ? 0.0
                         : (columns * parent_->GetColumnWidth()) +
-                              ((columns - 1) * parent_->GetGutterWidth().ConvertToPx(dipScale));
+                              ((columns - 1) * parent_->GetGutterWidth().ConvertToPx());
 }
 
 double GridColumnInfo::GetMaxWidth() const
@@ -96,8 +93,7 @@ Dimension GridColumnInfo::GetOffset() const
     if (offset == INVALID_OFFSET) {
         return UNDEFINED_DIMENSION;
     }
-    double dipScale = GridSystemManager::GetInstance().GetDipScale();
-    double offsetVp = offset * (parent_->GetColumnWidth() + parent_->GetGutterWidth().ConvertToPx(dipScale));
+    double offsetVp = offset * (parent_->GetColumnWidth() + parent_->GetGutterWidth().ConvertToPx());
     return Dimension(offsetVp, DimensionUnit::PX);
 }
 
