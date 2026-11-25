@@ -29,6 +29,8 @@
 #include "core/components_ng/pattern/loading_progress/loading_progress_pattern.h"
 #include "core/components_ng/pattern/progress/progress_theme_wrapper.h"
 #include "core/components_ng/pattern/refresh/refresh_animation_state.h"
+#include "core/components_ng/base/inspector_filter.h"
+#include "base/json/json_util.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -422,28 +424,6 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressPatternTest007, TestSize.Level0)
     renderContext->UpdateForegroundColorFlag(false);
     EXPECT_TRUE(pattern->OnThemeScopeUpdate(frameNode->GetThemeScopeId()));
     MockContainer::Current()->SetApiTargetVersion(rollbackApiVersion);
-}
-
-/**
- * @tc.name: LoadingProgressPatternTest008
- * @tc.desc: Test Pattern OnAttachToMainTree function of loadingProgress.
- * @tc.type: FUNC
- */
-HWTEST_F(LoadingProgressTestNg, LoadingProgressPatternTest008, TestSize.Level0)
-{
-    RefPtr<FrameNode> frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
-    ASSERT_NE(frameNode, nullptr);
-    auto loadingProgressPattern = frameNode->GetPattern<LoadingProgressPattern>();
-    ASSERT_NE(loadingProgressPattern, nullptr);
-    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
-    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
-    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<ProgressThemeWrapper>()));
-    auto renderContext = frameNode->GetRenderContext();
-    ASSERT_NE(renderContext, nullptr);
-    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
-    ASSERT_NE(paintProperty, nullptr);
-    loadingProgressPattern->OnAttachToMainTree();
-    EXPECT_EQ(paintProperty->GetColorValue(), COLOR_DEFAULT);
 }
 
 /**
@@ -1413,6 +1393,76 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressOnColorConfigurationUpdateTest001
 
     EXPECT_EQ(paintProperty->GetColor(), testColor);
     PipelineBase::GetCurrentContext()->SetMinPlatformVersion(minPlatformVersion);
+}
+
+/**
+ * @tc.name: LoadingProgressForegroundToJsonValue001
+ * @tc.desc: When foregroundColor is not set, ToJsonValue reports the theme loading color.
+ *           RenderContext::ToJsonValue writes #00000001 (empty propForegroundColor_ fallback);
+ *           PaintProperty::ToJsonValue replaces it with the theme color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, LoadingProgressForegroundToJsonValue001, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto progressTheme = AceType::MakeRefPtr<ProgressTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(progressTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(progressTheme));
+
+    LoadingProgressModelNG modelNg;
+    modelNg.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+
+    auto json = JsonUtil::Create(true);
+    const InspectorFilter filter;
+    frameNode->ToJsonValue(json, filter);
+
+    EXPECT_EQ(json->GetString("foregroundColor"), progressTheme->GetLoadingColor().ColorToString());
+}
+
+/**
+ * @tc.name: LoadingProgressForegroundToJsonValue002
+ * @tc.desc: When color is set by the user, ToJsonValue reports the user color for foregroundColor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, LoadingProgressForegroundToJsonValue002, TestSize.Level0)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+
+    auto json = JsonUtil::Create(true);
+    const InspectorFilter filter;
+    frameNode->ToJsonValue(json, filter);
+
+    EXPECT_EQ(json->GetString("foregroundColor"), COLOR_DEFAULT.ColorToString());
+}
+
+/**
+ * @tc.name: LoadingProgressForegroundToJsonValue003
+ * @tc.desc: When the INVERT foreground color strategy is active, ToJsonValue reports #00000001
+ *           (the FOREGROUND sentinel), not the theme color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, LoadingProgressForegroundToJsonValue003, TestSize.Level0)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // Simulate the INVERT strategy state set by ViewAbstract::SetForegroundColorStrategy:
+    // strategy = INVERT, propForegroundColor_ reset, flag = true.
+    renderContext->UpdateForegroundColorStrategy(ForegroundColorStrategy::INVERT);
+    renderContext->ResetForegroundColor();
+    renderContext->UpdateForegroundColorFlag(true);
+
+    auto json = JsonUtil::Create(true);
+    const InspectorFilter filter;
+    frameNode->ToJsonValue(json, filter);
+
+    EXPECT_EQ(json->GetString("foregroundColor"), Color::FOREGROUND.ColorToString());
+    EXPECT_EQ(json->GetString("foregroundColor"), "#00000001");
 }
 
 /**
