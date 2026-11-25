@@ -1040,13 +1040,12 @@ HWTEST_F(SymbolGlyphModifierTest, setEnableDeviceFontWeightCategoryTestReset, Te
 }
 
 /**
- * @tc.name: setVibrancyModeTest
- * @tc.desc: Verify SymbolGlyph vibrancyMode stores all supported modes in the render context.
+ * @tc.name: SetVibrancyModeModel_001
+ * @tc.desc: Verify SymbolGlyph NG model vibrancyMode stores all supported modes in the render context.
  * @tc.type: FUNC
  */
-HWTEST_F(SymbolGlyphModifierTest, setVibrancyModeTest, TestSize.Level1)
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyModeModel_001, TestSize.Level1)
 {
-    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(node_);
     ASSERT_NE(frameNode, nullptr);
     auto renderContext = frameNode->GetRenderContext();
@@ -1056,7 +1055,7 @@ HWTEST_F(SymbolGlyphModifierTest, setVibrancyModeTest, TestSize.Level1)
     for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
         g_uiMaterialLevel = level;
         for (const auto mode : { VibrancyMode::AUTO, VibrancyMode::BRIGHTEN, VibrancyMode::DARKEN }) {
-            modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(mode));
+            SymbolModelNG::SetVibrancyMode(frameNode, mode);
             EXPECT_TRUE(renderContext->HasVibrancyMode());
             EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), mode);
         }
@@ -1065,14 +1064,12 @@ HWTEST_F(SymbolGlyphModifierTest, setVibrancyModeTest, TestSize.Level1)
 }
 
 /**
- * @tc.name: resetVibrancyModeTest
- * @tc.desc: Verify resetting SymbolGlyph vibrancyMode disables the effect.
+ * @tc.name: SetVibrancyModeModel_002
+ * @tc.desc: Verify disabling SymbolGlyph NG model vibrancyMode clears the effect.
  * @tc.type: FUNC
  */
-HWTEST_F(SymbolGlyphModifierTest, resetVibrancyModeTest, TestSize.Level1)
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyModeModel_002, TestSize.Level1)
 {
-    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
-    ASSERT_NE(modifier_->resetVibrancyMode, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(node_);
     ASSERT_NE(frameNode, nullptr);
     auto renderContext = frameNode->GetRenderContext();
@@ -1080,8 +1077,8 @@ HWTEST_F(SymbolGlyphModifierTest, resetVibrancyModeTest, TestSize.Level1)
 
     auto backupLevel = g_uiMaterialLevel;
     g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
-    modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(VibrancyMode::BRIGHTEN));
-    modifier_->resetVibrancyMode(node_);
+    SymbolModelNG::SetVibrancyMode(frameNode, VibrancyMode::BRIGHTEN);
+    SymbolModelNG::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
     EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
     g_uiMaterialLevel = backupLevel;
 }

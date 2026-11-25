@@ -23,6 +23,7 @@
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/pattern/blank/blank_model_ng.h"
 #include "core/components_ng/pattern/stage/page_event_hub.h"
+#include "core/components_ng/pattern/text_field/text_field_model_ng.h"
 #include "core/components_ng/pattern/text_field/text_field_model_static.h"
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
 #include "core/interfaces/native/implementation/paste_event_peer.h"
@@ -2139,13 +2140,12 @@ HWTEST_F(TextAreaModifierTest, setEditMenuOptionsTest, TestSize.Level1)
 #endif
 
 /**
- * @tc.name: setVibrancyModeTest
- * @tc.desc: Verify TextArea vibrancyMode stores all supported modes in the render context.
+ * @tc.name: SetVibrancyModeModel_001
+ * @tc.desc: Verify TextArea NG model vibrancyMode stores all supported modes in the render context.
  * @tc.type: FUNC
  */
-HWTEST_F(TextAreaModifierTest, setVibrancyModeTest, TestSize.Level1)
+HWTEST_F(TextAreaModifierTest, SetVibrancyModeModel_001, TestSize.Level1)
 {
-    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(node_);
     ASSERT_NE(frameNode, nullptr);
     auto renderContext = frameNode->GetRenderContext();
@@ -2155,7 +2155,7 @@ HWTEST_F(TextAreaModifierTest, setVibrancyModeTest, TestSize.Level1)
     for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
         g_uiMaterialLevel = level;
         for (const auto mode : { VibrancyMode::AUTO, VibrancyMode::BRIGHTEN, VibrancyMode::DARKEN }) {
-            modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(mode));
+            TextFieldModelNG::SetVibrancyMode(frameNode, mode);
             EXPECT_TRUE(renderContext->HasVibrancyMode());
             EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), mode);
         }
@@ -2164,14 +2164,12 @@ HWTEST_F(TextAreaModifierTest, setVibrancyModeTest, TestSize.Level1)
 }
 
 /**
- * @tc.name: resetVibrancyModeTest
- * @tc.desc: Verify resetting TextArea vibrancyMode disables the effect.
+ * @tc.name: SetVibrancyModeModel_002
+ * @tc.desc: Verify disabling TextArea NG model vibrancyMode clears the effect.
  * @tc.type: FUNC
  */
-HWTEST_F(TextAreaModifierTest, resetVibrancyModeTest, TestSize.Level1)
+HWTEST_F(TextAreaModifierTest, SetVibrancyModeModel_002, TestSize.Level1)
 {
-    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
-    ASSERT_NE(modifier_->resetVibrancyMode, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(node_);
     ASSERT_NE(frameNode, nullptr);
     auto renderContext = frameNode->GetRenderContext();
@@ -2179,8 +2177,8 @@ HWTEST_F(TextAreaModifierTest, resetVibrancyModeTest, TestSize.Level1)
 
     auto backupLevel = g_uiMaterialLevel;
     g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
-    modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(VibrancyMode::BRIGHTEN));
-    modifier_->resetVibrancyMode(node_);
+    TextFieldModelNG::SetVibrancyMode(frameNode, VibrancyMode::BRIGHTEN);
+    TextFieldModelNG::ResetVibrancyMode(frameNode);
     EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
     g_uiMaterialLevel = backupLevel;
 }

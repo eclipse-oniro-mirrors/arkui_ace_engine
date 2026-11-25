@@ -54,6 +54,7 @@
 #include "core/components/common/properties/text_style_gradient.h"
 #include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/frame_node_adopted_compensation.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/gestures/recognizers/gesture_recognizer.h"
 #include "core/components_ng/manager/select_content_overlay/selection_container.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
@@ -6962,7 +6963,7 @@ void TextPattern::UpdateVibrancyModeIfNeeded()
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
     if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
-        renderContext->UpdateVibrancyMode(VibrancyMode::AUTO);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(host), VibrancyMode::AUTO);
     }
 }
 

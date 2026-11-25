@@ -54,6 +54,7 @@
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/base/observer_handler.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/state_style_manager.h"
 #include "core/event/mouse_event.h"
@@ -10280,7 +10281,7 @@ void TextFieldPattern::UpdateVibrancyModeIfNeeded()
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
     if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
-        renderContext->UpdateVibrancyMode(VibrancyMode::AUTO);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(host), VibrancyMode::AUTO);
     }
 }
 

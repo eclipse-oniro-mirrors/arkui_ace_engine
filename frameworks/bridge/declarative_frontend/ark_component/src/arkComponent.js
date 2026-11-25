@@ -3276,6 +3276,22 @@ class TextEnableDataDetectorModifier extends ModifierWithKey {
   }
 }
 TextEnableDataDetectorModifier.identity = Symbol('textEnableDataDetector');
+class TextVibrancyModeModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().text.resetVibrancyMode(node);
+    } else {
+      getUINativeModule().text.setVibrancyMode(node, this.value);
+    }
+  }
+  checkObjectDiff() {
+    return !isBaseOrResourceEqual(this.stageValue, this.value);
+  }
+}
+TextVibrancyModeModifier.identity = Symbol('textVibrancyMode');
 class FontColorModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -4943,6 +4959,10 @@ class ArkTextComponent extends ArkComponent {
   }
   strokeJoinStyle(value) {
     modifierWithKey(this._modifiersWithKeys, TextStrokeJoinStyleModifier.identity, TextStrokeJoinStyleModifier, value);
+    return this;
+  }
+  vibrancyMode(value) {
+    modifierWithKey(this._modifiersWithKeys, TextVibrancyModeModifier.identity, TextVibrancyModeModifier, value);
     return this;
   }
 }

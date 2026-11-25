@@ -1623,13 +1623,12 @@ HWTEST_F(TextModifierTest, setStrokeJoinStyleTest, TestSize.Level1)
 }
 
 /**
- * @tc.name: setVibrancyModeTest
- * @tc.desc: Verify Text vibrancyMode stores all supported modes in the render context.
+ * @tc.name: SetVibrancyModeModel_001
+ * @tc.desc: Verify Text NG model vibrancyMode stores all supported modes in the render context.
  * @tc.type: FUNC
  */
-HWTEST_F(TextModifierTest, setVibrancyModeTest, TestSize.Level1)
+HWTEST_F(TextModifierTest, SetVibrancyModeModel_001, TestSize.Level1)
 {
-    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(node_);
     ASSERT_NE(frameNode, nullptr);
     auto renderContext = frameNode->GetRenderContext();
@@ -1639,7 +1638,7 @@ HWTEST_F(TextModifierTest, setVibrancyModeTest, TestSize.Level1)
     for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
         g_uiMaterialLevel = level;
         for (const auto mode : { VibrancyMode::AUTO, VibrancyMode::BRIGHTEN, VibrancyMode::DARKEN }) {
-            modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(mode));
+            TextModelNG::SetVibrancyMode(frameNode, mode);
             EXPECT_TRUE(renderContext->HasVibrancyMode());
             EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), mode);
         }
@@ -1648,14 +1647,12 @@ HWTEST_F(TextModifierTest, setVibrancyModeTest, TestSize.Level1)
 }
 
 /**
- * @tc.name: resetVibrancyModeTest
- * @tc.desc: Verify resetting Text vibrancyMode disables the effect.
+ * @tc.name: SetVibrancyModeModel_002
+ * @tc.desc: Verify disabling Text NG model vibrancyMode clears the effect.
  * @tc.type: FUNC
  */
-HWTEST_F(TextModifierTest, resetVibrancyModeTest, TestSize.Level1)
+HWTEST_F(TextModifierTest, SetVibrancyModeModel_002, TestSize.Level1)
 {
-    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
-    ASSERT_NE(modifier_->resetVibrancyMode, nullptr);
     auto frameNode = reinterpret_cast<FrameNode*>(node_);
     ASSERT_NE(frameNode, nullptr);
     auto renderContext = frameNode->GetRenderContext();
@@ -1663,8 +1660,8 @@ HWTEST_F(TextModifierTest, resetVibrancyModeTest, TestSize.Level1)
 
     auto backupLevel = g_uiMaterialLevel;
     g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
-    modifier_->setVibrancyMode(node_, static_cast<ArkUI_Int32>(VibrancyMode::BRIGHTEN));
-    modifier_->resetVibrancyMode(node_);
+    TextModelNG::SetVibrancyMode(frameNode, VibrancyMode::BRIGHTEN);
+    TextModelNG::ResetVibrancyMode(frameNode);
     EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
     g_uiMaterialLevel = backupLevel;
 }
