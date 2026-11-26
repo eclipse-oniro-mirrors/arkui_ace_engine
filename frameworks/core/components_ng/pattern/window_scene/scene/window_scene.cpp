@@ -483,7 +483,7 @@ void WindowScene::BufferAvailableCallback()
             AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
             // 每次启动页消失动效开始时重置上报标记，避免同一次冷启动重复上报
             self->startingWindowAnimationReported_ = false;
-            context->SetTransitionUserCallback([weakThis = WeakClaim(self.Get()), weakSession = wptr(self->session_)](bool) {
+            context->SetTransitionUserCallback([weakThis = WeakClaim(self.GetRawPtr()), weakSession = wptr(self->session_)](bool) {
                 AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
                 auto self = weakThis.Upgrade();
                 CHECK_NULL_VOID(self);
