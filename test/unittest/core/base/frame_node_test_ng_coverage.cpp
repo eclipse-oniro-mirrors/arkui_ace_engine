@@ -47,6 +47,11 @@ public:
         return MockRenderContext::GetPaintRectWithTransform();
     }
 
+    bool HasRenderNode() const override
+    {
+        return true;
+    }
+
     int32_t paintRectReadCount_ = 0;
 };
 
@@ -1857,7 +1862,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree01, TestSize.Leve
     /**
      * @tc.steps: step1. create a frameNode visible by component flags but not on render tree.
      */
-    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    auto renderContext = AceType::MakeRefPtr<VisibleAreaRenderContext>();
     renderContext->SetIsOnRenderTree(false);
     auto frameNode = CreateVisibleAreaTestNode(renderContext);
     frameNode->cachedIsFrameDisappear_ = { TIMESTAMP_1, false };
@@ -1894,7 +1899,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree02, TestSize.Leve
  */
 HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree03, TestSize.Level1)
 {
-    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    auto renderContext = AceType::MakeRefPtr<VisibleAreaRenderContext>();
     auto frameNode = CreateVisibleAreaTestNode(renderContext);
     auto parentNode = CreateVisibleAreaTestNode(AceType::MakeRefPtr<MockRenderContext>());
     frameNode->SetParent(parentNode);
