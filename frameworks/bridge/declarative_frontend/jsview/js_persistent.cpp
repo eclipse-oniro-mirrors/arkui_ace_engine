@@ -15,6 +15,8 @@
 
 #include "bridge/declarative_frontend/jsview/js_persistent.h"
 
+#include <atomic>
+
 #include "base/log/log_wrapper.h"
 #include "base/memory/referenced.h"
 #include "core/common/ace_engine.h"
@@ -25,6 +27,19 @@
 namespace OHOS::Ace::Framework {
 constexpr int32_t DATA_REQUIRED_ARGS = 2;
 constexpr int32_t ARGS_AREAMODE = 2;
+
+namespace {
+void LogStorageUnavailable(const char* operation)
+{
+    // Share one warning across operations so release builds retain a diagnostic without flooding logs.
+    static std::atomic<bool> hasLoggedWarning { false };
+    if (!hasLoggedWarning.exchange(true, std::memory_order_relaxed)) {
+        TAG_LOGW(AceLogTag::ACE_STATE_MGMT, "%{public}s: no storage available", operation);
+    } else {
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "%{public}s: no storage available", operation);
+    }
+}
+} // namespace
 
 void JSPersistent::JSBind(BindingTarget globalObj)
 {
@@ -75,7 +90,7 @@ void JSPersistent::Set(const JSCallbackInfo& args)
     }
     std::string value = serializedValue->ToString(args.GetVm())->ToString(args.GetVm());
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
+        LogStorageUnavailable("Set");
         return;
     }
     StorageProxy::GetInstance()->GetStorage(areaMode)->SetString(key, value);
@@ -97,7 +112,7 @@ void JSPersistent::Get(const JSCallbackInfo& args)
     }
     auto storage = StorageProxy::GetInstance()->GetStorage(areaMode);
     if (!storage) {
-        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
+        LogStorageUnavailable("Get");
         return;
     }
     std::string key = args[0]->ToString();
@@ -128,7 +143,7 @@ void JSPersistent::Has(const JSCallbackInfo& args)
     }
     std::string key = args[0]->ToString();
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
+        LogStorageUnavailable("Has");
         return;
     }
     std::string value = StorageProxy::GetInstance()->GetStorage(areaMode)->GetString(key);
@@ -152,7 +167,7 @@ void JSPersistent::Delete(const JSCallbackInfo& args)
     }
 
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
+        LogStorageUnavailable("Delete");
         return;
     }
     StorageProxy::GetInstance()->GetStorage(areaMode)->Delete(key);
@@ -166,7 +181,7 @@ void JSPersistent::Clear(const JSCallbackInfo& args)
     return;
 #endif
     if (!StorageProxy::GetInstance()->GetStorage()) {
-        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
+        LogStorageUnavailable("Clear");
         return;
     }
     StorageProxy::GetInstance()->GetStorage()->Clear();
