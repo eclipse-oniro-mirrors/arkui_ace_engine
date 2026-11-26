@@ -153,16 +153,16 @@ JSRef<JSObject> JsGestureJudgeFunction::CreateFingerInfo(const FingerInfo& finge
     const OHOS::Ace::Offset& globalDisplayLocation = fingerInfo.globalDisplayLocation_;
     fingerInfoObj->SetProperty<int32_t>("id", fingerInfo.fingerId_);
     fingerInfoObj->SetProperty<int32_t>("hand", fingerInfo.operatingHand_);
-    fingerInfoObj->SetProperty<double>("globalX", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX()));
-    fingerInfoObj->SetProperty<double>("globalY", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY()));
-    fingerInfoObj->SetProperty<double>("localX", PipelineBase::Px2VpWithCurrentDensity(localLocation.GetX()));
-    fingerInfoObj->SetProperty<double>("localY", PipelineBase::Px2VpWithCurrentDensity(localLocation.GetY()));
-    fingerInfoObj->SetProperty<double>("displayX", PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetX()));
-    fingerInfoObj->SetProperty<double>("displayY", PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetY()));
-    fingerInfoObj->SetProperty<double>(
-        "globalDisplayX", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX()));
-    fingerInfoObj->SetProperty<double>(
-        "globalDisplayY", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    fingerInfoObj->SetProperty<double>("globalX", globalLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("globalY", globalLocation.GetY() / density);
+    fingerInfoObj->SetProperty<double>("localX", localLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("localY", localLocation.GetY() / density);
+    fingerInfoObj->SetProperty<double>("displayX", screenLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("displayY", screenLocation.GetY() / density);
+    fingerInfoObj->SetProperty<double>("globalDisplayX", globalDisplayLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("globalDisplayY", globalDisplayLocation.GetY() / density);
     fingerInfoObj->SetPropertyObject("getCurrentLocalPosition",
         JSRef<JSFunc>::New<FunctionCallback>(JsGetCurrentLocalPositionForFinger));
     auto* fingerInfoPtr = new FingerInfo(fingerInfo);
@@ -202,16 +202,13 @@ void JsGestureJudgeFunction::ParsePanGestureEvent(JSRef<JSObject>& obj, const st
 {
     auto panGestureEvent = TypeInfoHelper::DynamicCast<PanGestureEvent>(info.get());
     if (panGestureEvent) {
-        obj->SetProperty<double>(
-            "offsetX", PipelineBase::Px2VpWithCurrentDensity(panGestureEvent->GetOffsetX()));
-        obj->SetProperty<double>(
-            "offsetY", PipelineBase::Px2VpWithCurrentDensity(panGestureEvent->GetOffsetY()));
-        obj->SetProperty<double>(
-            "velocityX", PipelineBase::Px2VpWithCurrentDensity(panGestureEvent->GetVelocity().GetVelocityX()));
-        obj->SetProperty<double>(
-            "velocityY", PipelineBase::Px2VpWithCurrentDensity(panGestureEvent->GetVelocity().GetVelocityY()));
-        obj->SetProperty<double>("velocity",
-            PipelineBase::Px2VpWithCurrentDensity(panGestureEvent->GetVelocity().GetVelocityValue()));
+        auto density = PipelineBase::GetCurrentDensity();
+        density = density != 0 ? density : 1.0;
+        obj->SetProperty<double>("offsetX", panGestureEvent->GetOffsetX() / density);
+        obj->SetProperty<double>("offsetY", panGestureEvent->GetOffsetY() / density);
+        obj->SetProperty<double>("velocityX", panGestureEvent->GetVelocity().GetVelocityX() / density);
+        obj->SetProperty<double>("velocityY", panGestureEvent->GetVelocity().GetVelocityY() / density);
+        obj->SetProperty<double>("velocity", panGestureEvent->GetVelocity().GetVelocityValue() / density);
     }
 }
 
@@ -234,10 +231,12 @@ void JsGestureJudgeFunction::SetUniqueAttributes(
             auto pinchGestureEvent = TypeInfoHelper::DynamicCast<PinchGestureEvent>(info.get());
             if (pinchGestureEvent) {
                 obj->SetProperty<double>("scale", pinchGestureEvent->GetScale());
+                auto density = PipelineBase::GetCurrentDensity();
+                density = density != 0 ? density : 1.0;
                 obj->SetProperty<double>(
-                    "pinchCenterX", PipelineBase::Px2VpWithCurrentDensity(pinchGestureEvent->GetPinchCenter().GetX()));
+                    "pinchCenterX", pinchGestureEvent->GetPinchCenter().GetX() / density);
                 obj->SetProperty<double>(
-                    "pinchCenterY", PipelineBase::Px2VpWithCurrentDensity(pinchGestureEvent->GetPinchCenter().GetY()));
+                    "pinchCenterY", pinchGestureEvent->GetPinchCenter().GetY() / density);
             }
             break;
         }
