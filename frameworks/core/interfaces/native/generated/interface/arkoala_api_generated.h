@@ -28164,6 +28164,8 @@ typedef struct GENERATED_ArkUISymbolGlyphModifier {
                            const Opt_Union_Array_Opt_ShaderStyleProxy_ShaderStyleProxy* value);
     void (*setSymbolShadow)(Ark_NativePointer node,
                             const Opt_ShadowOptions* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
     void (*setFontWeight1)(Ark_NativePointer node,
                            const Opt_Union_I32_FontWeight_ResourceStr* value,
                            const Opt_FontWeightConfigs* fontWeightConfigs);
@@ -28486,6 +28488,8 @@ typedef struct GENERATED_ArkUITextModifier {
                                        const Opt_IncrementalUpdatePolicy* value);
     void (*setPunctuationOverflow)(Ark_NativePointer node,
                                    const Opt_Boolean* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
     void (*setFont)(Ark_NativePointer node,
                     const Opt_arkui_component_units_Font* fontValue,
                     const Opt_FontSettingOptions* options);
@@ -28660,6 +28664,8 @@ typedef struct GENERATED_ArkUITextAreaModifier {
                            const Opt_ShaderStyleProxy* value);
     void (*setPunctuationOverflow)(Ark_NativePointer node,
                                    const Opt_Boolean* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
     void (*setInputFilter)(Ark_NativePointer node,
                            const Opt_ResourceStr* value,
                            const Opt_synthetic_Callback_String_Void* error);

@@ -30,7 +30,7 @@ import { int32, int64, float32, unsafeCast } from '@koalaui/common'
 import { ComponentBase } from './../ComponentBase'
 import { PeerNode } from './../PeerNode'
 import { ArkUIGeneratedNativeModule } from '#components'
-import { Color as arkui_component_enums_Color, TextAlign, FontStyle, FontWeight, TextOverflow, CopyOptions, TextContentStyle, BarState, TextHeightAdaptivePolicy, WordBreak, LineBreakStrategy, EllipsisMode } from './enums'
+import { Color as arkui_component_enums_Color, TextAlign, FontStyle, FontWeight, TextOverflow, CopyOptions, TextContentStyle, BarState, TextHeightAdaptivePolicy, WordBreak, LineBreakStrategy, EllipsisMode, VibrancyMode } from './enums'
 import { Resource as global_resource_Resource } from 'global.resource'
 import { EnterKeyType, SubmitEvent, ContentType } from './textInput'
 import { ColorMetrics as arkui_Graphics_ColorMetrics, LengthUnit } from 'arkui.Graphics'
@@ -1168,6 +1168,18 @@ export class ArkTextAreaPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._TextAreaAttribute_setPunctuationOverflow(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setVibrancyModeAttribute(value: VibrancyMode | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = (value as VibrancyMode)
+            thisSerializer.writeInt32(valueTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TextAreaAttribute_setVibrancyMode(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
     setInputFilterAttribute(value: ResourceStr | undefined, error?: ((breakpoints: string) => void)): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
@@ -1524,6 +1536,9 @@ export interface TextAreaAttribute extends CommonMethod {
     }
     punctuationOverflow(value: boolean | undefined): this {
         throw new Error('Unimplemented method punctuationOverflow')
+    }
+    vibrancyMode(value: VibrancyMode | undefined): this {
+        throw new Error('Unimplemented method vibrancyMode')
     }
     inputFilter(value: ResourceStr | undefined, error?: ((breakpoints: string) => void)): this {
         throw new Error('Unimplemented method inputFilter')
@@ -1928,6 +1943,11 @@ export class ArkTextAreaComponent extends ArkCommonMethodComponent implements Te
     public punctuationOverflow(value: boolean | undefined): this {
         const value_casted = value as (boolean | undefined)
         this.getPeer()?.setPunctuationOverflowAttribute(value_casted)
+        return this
+    }
+    public vibrancyMode(value: VibrancyMode | undefined): this {
+        const value_casted = value as (VibrancyMode | undefined)
+        this.getPeer()?.setVibrancyModeAttribute(value_casted)
         return this
     }
     public inputFilter(value: ResourceStr | undefined, error?: ((breakpoints: string) => void)): this {
