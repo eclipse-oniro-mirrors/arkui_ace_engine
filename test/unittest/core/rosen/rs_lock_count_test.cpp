@@ -324,7 +324,7 @@ HWTEST_F(RosenRenderContextTest, RsLockCountTest012, TestSize.Level1)
     ASSERT_NE(coverageModifier, nullptr);
     auto ngFilter = coverageModifier->GetCoverageNGFilter();
     ASSERT_NE(ngFilter, nullptr);
-    EXPECT_EQ(ngFilter->GetType(), Rosen::RSNGEffectType::PIXEL_STRETCH_PERCENT);
+    ASSERT_EQ(ngFilter->GetType(), Rosen::RSNGEffectType::PIXEL_STRETCH_PERCENT);
     auto stretchFilter = std::static_pointer_cast<Rosen::RSNGPixelStretchPercentFilter>(ngFilter);
     EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentLeftTag>()->Get(), 0.1f);
     EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentTopTag>()->Get(), 0.2f);
@@ -360,7 +360,7 @@ HWTEST_F(RosenRenderContextTest, RsLockCountTest013, TestSize.Level1)
     ASSERT_NE(coverageModifier, nullptr);
     auto ngFilter = coverageModifier->GetCoverageNGFilter();
     ASSERT_NE(ngFilter, nullptr);
-    EXPECT_EQ(ngFilter->GetType(), Rosen::RSNGEffectType::PIXEL_STRETCH);
+    ASSERT_EQ(ngFilter->GetType(), Rosen::RSNGEffectType::PIXEL_STRETCH);
     auto stretchFilter = std::static_pointer_cast<Rosen::RSNGPixelStretchFilter>(ngFilter);
     EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchLeftTag>()->Get(),
         static_cast<float>(option.left.ConvertToPx()));
