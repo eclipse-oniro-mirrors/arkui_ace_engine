@@ -3312,7 +3312,8 @@ void FrameNode::ThrottledVisibleTask()
     if (!renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()) {
         auto visibleResult = GetCacheVisibleRect(pipeline->GetVsyncTime());
         RectF frameRect = userCallback.measureFromViewport ? visibleResult.innerFrameRect : visibleResult.frameRect;
-        RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect : visibleResult.visibleRect;
+        RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect
+                                                             : visibleResult.visibleRect;
         ratio = IsFrameDisappear() ? VISIBLE_RATIO_MIN
                                    : std::clamp(CalculateCurrentVisibleRatio(visibleRect, frameRect),
                                          VISIBLE_RATIO_MIN, VISIBLE_RATIO_MAX);
@@ -7344,8 +7345,9 @@ RefPtr<LayoutWrapper> FrameNode::GetChildByIndex(uint32_t index, bool isCache)
 
 FrameNode* FrameNode::GetFrameNodeChildByIndex(uint32_t index, bool isCache, bool isExpand)
 {
-    auto frameNode = isExpand ? DynamicCast<FrameNode>(frameProxy_->GetFrameNodeByIndex(index, true, isCache, false, false))
-                              : DynamicCast<FrameNode>(UINode::GetFrameChildByIndexWithoutExpanded(index));
+    auto frameNode =
+        isExpand ? DynamicCast<FrameNode>(frameProxy_->GetFrameNodeByIndex(index, true, isCache, false, false))
+                 : DynamicCast<FrameNode>(UINode::GetFrameChildByIndexWithoutExpanded(index));
     return RawPtr(frameNode);
 }
 
