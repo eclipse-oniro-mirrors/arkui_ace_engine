@@ -23937,6 +23937,7 @@ typedef struct Ark_CustomDialogControllerOptions {
     Opt_EdgeLightMode edgeLightMode;
     Opt_ExtendableComponent baseComponent;
     Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_CustomDialogControllerOptions;
 typedef struct Opt_CustomDialogControllerOptions {
     Ark_Tag tag;
@@ -23987,6 +23988,7 @@ typedef struct Ark_CustomDialogControllerOptionsExtender {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_CustomDialogControllerOptionsExtender;
 typedef struct Opt_CustomDialogControllerOptionsExtender {
     Ark_Tag tag;

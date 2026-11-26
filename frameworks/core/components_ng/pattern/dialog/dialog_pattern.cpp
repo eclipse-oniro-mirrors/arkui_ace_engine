@@ -22,6 +22,7 @@
 
 #include "base/log/dump_log.h"
 #include "base/log/log.h"
+#include "base/image/image_color_filter.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
 #include "base/perfmonitor/perf_constants.h"
@@ -551,6 +552,12 @@ void DialogPattern::UpdateContentRenderContext(const RefPtr<FrameNode>& contentN
     auto contentRenderContext = contentNode->GetRenderContext();
     CHECK_NULL_VOID(contentRenderContext);
     contentRenderContext_ = contentRenderContext;
+    if (props.colorFilterEffect.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        contentRenderContext->UpdateFrontColorFilterEffect(props.colorFilterEffect);
+    } else if (contentRenderContext->HasFrontColorFilterEffect()) {
+        contentRenderContext->UpdateFrontColorFilterEffect(std::vector<float> {});
+        contentRenderContext->ResetFrontColorFilterEffect();
+    }
     auto pipeLineContext = contentNode->GetContextWithCheck();
     CHECK_NULL_VOID(pipeLineContext);
     if (SetDialogSystemMaterial(contentNode)) {

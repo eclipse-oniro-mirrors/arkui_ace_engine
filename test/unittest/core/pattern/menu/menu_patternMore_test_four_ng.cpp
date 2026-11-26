@@ -456,8 +456,9 @@ HWTEST_F(MenuLayoutTddCoverageTestNg, MenuLayoutAvoidAlgorithm_NullAndElseBranch
     // Case A: null menuProp => OffsetF(0,0).
     RefPtr<MenuLayoutProperty> nullProp;
     auto menuPattern = AceType::MakeRefPtr<MenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU);
-    EXPECT_EQ(algo->MenuLayoutAvoidAlgorithm(nullProp, menuPattern, SizeF(100, 100), false, nullptr),
-        OffsetF(0.0f, 0.0f));
+    auto nullRet = algo->MenuLayoutAvoidAlgorithm(nullProp, menuPattern, SizeF(100, 100), false, nullptr);
+    EXPECT_FLOAT_EQ(nullRet.GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(nullRet.GetY(), 0.0f);
 
     // Case B: valid menuProp + menuPattern + layoutWrapper + hostNode, but
     // DialogManager::GetMainPipelineContext(hostNode) returns null in the unit
@@ -486,7 +487,8 @@ HWTEST_F(MenuLayoutTddCoverageTestNg, MenuLayoutAvoidAlgorithm_NullAndElseBranch
     algo->position_ = OffsetF(100.0f, 100.0f);
     auto offset = algo->MenuLayoutAvoidAlgorithm(menuProp, menuPatternB, SizeF(150, 150), false, &wrapper);
     // pipelineContext null => early return OffsetF(0,0).
-    EXPECT_EQ(offset, OffsetF(0.0f, 0.0f));
+    EXPECT_FLOAT_EQ(offset.GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(offset.GetY(), 0.0f);
 }
 
 // =============================================================================
@@ -684,8 +686,8 @@ HWTEST_F(MenuPatternTddCoverageTestNg, GetPreviewPositionY_NullChain_001, TestSi
     auto orphan = AceType::MakeRefPtr<MenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU);
     ASSERT_NE(orphan, nullptr);
     auto pairA = orphan->GetPreviewPositionY();
-    EXPECT_EQ(pairA.first, 0.0f);
-    EXPECT_EQ(pairA.second, 0.0f);
+    EXPECT_FLOAT_EQ(pairA.first, 0.0f);
+    EXPECT_FLOAT_EQ(pairA.second, 0.0f);
 
     // Case B: menu mounted under a wrapper that has no child at index 1 =>
     // GetPreview() null => {0,0}.
@@ -694,8 +696,8 @@ HWTEST_F(MenuPatternTddCoverageTestNg, GetPreviewPositionY_NullChain_001, TestSi
     auto pattern = BuildMenuPattern(wrapper, param, MenuType::MENU);
     ASSERT_NE(pattern, nullptr);
     auto pairB = pattern->GetPreviewPositionY();
-    EXPECT_EQ(pairB.first, 0.0f);
-    EXPECT_EQ(pairB.second, 0.0f);
+    EXPECT_FLOAT_EQ(pairB.first, 0.0f);
+    EXPECT_FLOAT_EQ(pairB.second, 0.0f);
 
     // Case C: mount a preview FrameNode at wrapper child index 1 with a known
     // margin-frame height => second - first == previewMarginHeight regardless of
