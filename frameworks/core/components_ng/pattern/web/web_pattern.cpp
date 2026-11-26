@@ -1118,19 +1118,19 @@ void WebPattern::GetPreviewImageOffsetAndSize(bool isImage, Offset& previewOffse
     int32_t height = 0;
     contextMenuParam_->GetImageRect(x, y, width, height);
     if (isImage) {
-        previewOffset.SetX((float)x);
-        previewOffset.SetY((float)y);
-        previewSize.SetWidth((float)width);
-        previewSize.SetHeight((float)height);
+        previewOffset.SetX(static_cast<float>(x));
+        previewOffset.SetY(static_cast<float>(y));
+        previewSize.SetWidth(static_cast<float>(width));
+        previewSize.SetHeight(static_cast<float>(height));
     } else {
-        previewOffset.SetX((float)x);
-        previewOffset.SetY((float)y);
+        previewOffset.SetX(static_cast<float>(x));
+        previewOffset.SetY(static_cast<float>(y));
         if (width == 0 && height == 0) {
             previewSize.SetWidth(drawSize_.Width());
             previewSize.SetHeight(drawSize_.Height());
         } else {
-            previewSize.SetWidth((float)width);
-            previewSize.SetHeight((float)height);
+            previewSize.SetWidth(static_cast<float>(width));
+            previewSize.SetHeight(static_cast<float>(height));
         }
     }
     auto host = GetHost();
@@ -2171,8 +2171,8 @@ void WebPattern::InitPinchEvent(const RefPtr<GestureEventHub>& gestureHub)
 
 bool WebPattern::CheckZoomStatus(const double& curScale)
 {
-    int32_t curScaleNew = (int32_t)(curScale * 100);
-    int32_t preScaleNew = (int32_t)(preScale_ * 100);
+    int32_t curScaleNew = static_cast<int32_t>(curScale * 100);
+    int32_t preScaleNew = static_cast<int32_t>(preScale_ * 100);
 
     // check zoom status
     if ((zoomStatus_ == STATUS_ZOOMOUT && curScaleNew - preScaleNew < 0) && zoomErrorCount_ < ZOOM_ERROR_COUNT_MAX) {
@@ -2194,8 +2194,8 @@ bool WebPattern::CheckZoomStatus(const double& curScale)
 
 bool WebPattern::ZoomOutAndIn(const double& curScale, double& scale)
 {
-    int32_t curScaleNew = (int32_t)(curScale * 100);
-    int32_t preScaleNew = (int32_t)(preScale_ * 100);
+    int32_t curScaleNew = static_cast<int32_t>(curScale * 100);
+    int32_t preScaleNew = static_cast<int32_t>(preScale_ * 100);
 
     // zoom out
     if (GreatOrEqual(curScale, preScale_)) {
@@ -2490,7 +2490,7 @@ void WebPattern::InitMouseEvent(const RefPtr<InputEventHub>& inputHub)
 
         if (EventInfoConvertor::ConvertMouseToTouchIfNeeded(info, touchEventInfo)) {
             TAG_LOGI(AceLogTag::ACE_WEB, "Convert mouse event to touch event: button %{public}d, action %{public}d.",
-                (int)info.GetButton(), (int)info.GetAction());
+                static_cast<int>(info.GetButton()), static_cast<int>(info.GetAction()));
             touchEventInfo.SetTouchEventsEnd(true);
             pattern->HandleTouchEvent(touchEventInfo);
             return;
@@ -3516,7 +3516,7 @@ void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
     gestureHub->SetCustomDragEvent(dragEvent_, { PanDirection::ALL }, DEFAULT_PAN_FINGER, DEFAULT_PAN_DISTANCE);
     gestureHub->SetRecognizerDelayStatus(RecognizerDelayStatus::NONE);
     TAG_LOGI(AceLogTag::ACE_WEB, "DragDrop, init drag event done, isReceivedArkDrag_ is %{public}d",
-        (int)isReceivedArkDrag_);
+        static_cast<int>(isReceivedArkDrag_));
 }
 
 void WebPattern::HandleDragStart(int32_t x, int32_t y)
@@ -3527,7 +3527,7 @@ void WebPattern::HandleDragStart(int32_t x, int32_t y)
     }
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleDragStart DragDrop event actionStart, isDragStartFromWeb_:%{public}d, isMouseEvent_:%{public}d",
-        (int)isDragStartFromWeb_, (int)isMouseEvent_);
+        static_cast<int>(isDragStartFromWeb_), static_cast<int>(isMouseEvent_));
     if (!isDragStartFromWeb_ && !isMouseEvent_) {
         auto frameNode = GetHost();
         CHECK_NULL_VOID(frameNode);
@@ -3763,7 +3763,7 @@ void WebPattern::HandleOnDragLeave(int32_t x, int32_t y)
     CHECK_NULL_VOID(delegate_);
     TAG_LOGI(AceLogTag::ACE_WEB,
         "DragDrop, HandleOnDragLeave, isDragStartFromWeb_ %{public}d, isReceivedArkDrag_ %{public}d",
-        (int)isDragStartFromWeb_, (int)isReceivedArkDrag_);
+        static_cast<int>(isDragStartFromWeb_), static_cast<int>(isReceivedArkDrag_));
     isDragging_ = false;
     isW3cDragEvent_ = false;
     isReceivedArkDrag_ = isDragStartFromWeb_ ? isReceivedArkDrag_ : false;
@@ -4540,10 +4540,10 @@ void WebPattern::OnDarkModeUpdate(WebDarkMode mode)
     }
 }
 
-void WebPattern::OnOverScrollModeUpdate(int mode)
+void WebPattern::OnOverScrollModeUpdate(const int32_t value)
 {
     if (delegate_) {
-        delegate_->UpdateOverScrollMode(mode);
+        delegate_->UpdateOverScrollMode(value);
     }
 }
 
@@ -4604,17 +4604,17 @@ int32_t WebPattern::GetAdaptToHandednessMode()
     return adaptToHandedness.value_or(static_cast<int32_t>(NG::HandednessFollowMode::NONE));
 }
 
-void WebPattern::OnBlurOnKeyboardHideModeUpdate(int mode)
+void WebPattern::OnBlurOnKeyboardHideModeUpdate(const int32_t value)
 {
     if (delegate_) {
-        delegate_->UpdateBlurOnKeyboardHideMode(mode);
+        delegate_->UpdateBlurOnKeyboardHideMode(value);
     }
 }
 
-void WebPattern::OnCopyOptionModeUpdate(int32_t mode)
+void WebPattern::OnCopyOptionModeUpdate(const int32_t value)
 {
     if (delegate_) {
-        delegate_->UpdateCopyOptionMode(mode);
+        delegate_->UpdateCopyOptionMode(value);
     }
 }
 
@@ -5077,23 +5077,23 @@ void WebPattern::OnNativeVideoPlayerConfigUpdate(const std::tuple<bool, bool>& c
     }
 }
 
-void WebPattern::OnForceEnableZoomUpdate(bool isEnabled)
+void WebPattern::OnForceEnableZoomUpdate(bool value)
 {
     RETURN_IF_CALLING_FROM_M114();
     if (delegate_) {
-        TAG_LOGI(AceLogTag::ACE_WEB, "SetForceEnableZoom :%{public}d", isEnabled);
-        delegate_->SetForceEnableZoom(isEnabled);
+        TAG_LOGI(AceLogTag::ACE_WEB, "SetForceEnableZoom :%{public}d", value);
+        delegate_->SetForceEnableZoom(value);
     }
 }
 
-void WebPattern::OnFlingSpeedLimitUpdate(float speedLimit)
+void WebPattern::OnFlingSpeedLimitUpdate(float value)
 {
     // M114 engine version does not support FlingSpeedLimit; skip is expected.
     RETURN_IF_CALLING_FROM_M114();
-    TAG_LOGD(AceLogTag::ACE_WEB, "OnFlingSpeedLimitUpdate speedLimit=%{public}f", speedLimit);
+    TAG_LOGD(AceLogTag::ACE_WEB, "OnFlingSpeedLimitUpdate speedLimit=%{public}f", value);
     if (delegate_) {
-        TAG_LOGD(AceLogTag::ACE_WEB, "SetFlingSpeedLimit :%{public}f", speedLimit);
-        delegate_->SetFlingSpeedLimit(speedLimit);
+        TAG_LOGD(AceLogTag::ACE_WEB, "SetFlingSpeedLimit :%{public}f", value);
+        delegate_->SetFlingSpeedLimit(value);
     }
 }
 
@@ -5662,7 +5662,7 @@ void WebPattern::InitInOfflineMode()
     Size drawSize = Size(width, height);
     Offset offset = Offset(0, 0);
     TAG_LOGD(AceLogTag::ACE_WEB, "InitInOfflineMode displayId : %{public}u, drawsize_ : %{public}s",
-        (uint32_t)displayId, drawSize_.ToString().c_str());
+        static_cast<uint32_t>(displayId), drawSize_.ToString().c_str());
     delegate_->SetBoundsOrResize(drawSize, offset);
 
     LoadUrlInOfflineMode();
@@ -7284,13 +7284,13 @@ void WebPattern::OnTouchSelectionChanged(std::shared_ptr<OHOS::NWeb::NWebTouchHa
 }
 
 bool WebPattern::OnCursorChange(
-    const OHOS::NWeb::CursorType& cursorType, std::shared_ptr<OHOS::NWeb::NWebCursorInfo> cursorInfo,
+    const OHOS::NWeb::CursorType& type, std::shared_ptr<OHOS::NWeb::NWebCursorInfo> info,
     bool useWebWindowID)
 {
-    if (ShouldBlockCursorChangeWhenInvisible(cursorType)) {
+    if (ShouldBlockCursorChangeWhenInvisible(type)) {
         return true;
     }
-    auto [type, info] = GetAndUpdateCursorStyleInfo(cursorType, cursorInfo);
+    auto [cursorType, cursorInfo] = GetAndUpdateCursorStyleInfo(type, info);
     if (mouseEventDeviceId_ == RESERVED_DEVICEID1 || mouseEventDeviceId_ == RESERVED_DEVICEID2) {
         TAG_LOGD(AceLogTag::ACE_WEB, "OnCursorChange this device id is reserved.");
         return false;
@@ -7317,13 +7317,13 @@ bool WebPattern::OnCursorChange(
         return false;
     }
 
-    if ((type == OHOS::NWeb::CursorType::CT_CONTEXTMENU) || (type == OHOS::NWeb::CursorType::CT_ALIAS)) {
-        UpdateLocalCursorStyle(windowId, type);
-    } else if (type == OHOS::NWeb::CursorType::CT_CUSTOM) {
-        UpdateCustomCursor(windowId, info);
+    if ((cursorType == OHOS::NWeb::CursorType::CT_CONTEXTMENU) || (cursorType == OHOS::NWeb::CursorType::CT_ALIAS)) {
+        UpdateLocalCursorStyle(windowId, cursorType);
+    } else if (cursorType == OHOS::NWeb::CursorType::CT_CUSTOM) {
+        UpdateCustomCursor(windowId, cursorInfo);
     } else {
         MouseFormat pointStyle = MouseFormat::DEFAULT;
-        int64_t idx = BinarySearchFindIndex(g_cursorTypeMap, ArraySize(g_cursorTypeMap), type);
+        int64_t idx = BinarySearchFindIndex(g_cursorTypeMap, ArraySize(g_cursorTypeMap), cursorType);
         if (idx >= 0) {
             pointStyle = g_cursorTypeMap[idx].value;
         }
@@ -7335,19 +7335,19 @@ bool WebPattern::OnCursorChange(
     return true;
 }
 
-bool WebPattern::ShouldBlockCursorChangeWhenInvisible(const OHOS::NWeb::CursorType& cursorType)
+bool WebPattern::ShouldBlockCursorChangeWhenInvisible(const OHOS::NWeb::CursorType& type)
 {
-    if (isVisible_ || cursorType == OHOS::NWeb::CursorType::CT_POINTER) {
+    if (isVisible_ || type == OHOS::NWeb::CursorType::CT_POINTER) {
         return false;
     }
-    if (cursorType == OHOS::NWeb::CursorType::CT_LOCK) {
+    if (type == OHOS::NWeb::CursorType::CT_LOCK) {
         isMouseLocked_ = true;
-    } else if (cursorType == OHOS::NWeb::CursorType::CT_UNLOCK) {
+    } else if (type == OHOS::NWeb::CursorType::CT_UNLOCK) {
         isMouseLocked_ = false;
     }
     TAG_LOGI(AceLogTag::ACE_WEB,
         "Block cursor change when web invisible, webId: %{public}d, type: %{public}d, currentType: %{public}d, "
-        "isMouseLocked: %{public}d", GetWebId(), cursorType, cursorType_, isMouseLocked_);
+        "isMouseLocked: %{public}d", GetWebId(), type, cursorType_, isMouseLocked_);
 
     return true;
 }
@@ -11321,17 +11321,17 @@ bool WebPattern::ConvertScreenToWebCoordinates(double screenX, double screenY, d
     return true;
 }
 
-int WebPattern::HandleTapCommand(double screenX, double screenY, int32_t duration, int32_t tapCount)
+int WebPattern::HandleTapCommand(double x, double y, int32_t duration, int32_t tapCount)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleTapCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, duration=%{public}d, tapCount=%{public}d",
-        screenX, screenY, webX, webY, duration, tapCount);
+        x, y, webX, webY, duration, tapCount);
 
     CHECK_NULL_RETURN(delegate_, static_cast<int>(WebCommandResult::DELEGATE_NULL));
     auto commandActionManager = delegate_->GetNWebCommandActionManager();
@@ -11342,17 +11342,17 @@ int WebPattern::HandleTapCommand(double screenX, double screenY, int32_t duratio
 }
 
 int WebPattern::HandleScrollGestureCommand(
-    double screenX, double screenY, double xDistance, double yDistance, int32_t speed)
+    double x, double y, double xDistance, double yDistance, int32_t speed)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleScrollGestureCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, xDistance=%{public}f, yDistance=%{public}f, speed=%{public}d",
-        screenX, screenY, webX, webY, xDistance, yDistance, speed);
+        x, y, webX, webY, xDistance, yDistance, speed);
 
     CHECK_NULL_RETURN(delegate_, static_cast<int>(WebCommandResult::DELEGATE_NULL));
     auto commandActionManager = delegate_->GetNWebCommandActionManager();
@@ -11362,17 +11362,17 @@ int WebPattern::HandleScrollGestureCommand(
     return commandActionManager->HandleGestureCommand(action);
 }
 
-int WebPattern::HandlePinchGestureCommand(double screenX, double screenY, double scaleFactor, int32_t speed)
+int WebPattern::HandlePinchGestureCommand(double x, double y, double scaleFactor, int32_t speed)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandlePinchGestureCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, scaleFactor=%{public}f, speed=%{public}d",
-        screenX, screenY, webX, webY, scaleFactor, speed);
+        x, y, webX, webY, scaleFactor, speed);
 
     CHECK_NULL_RETURN(delegate_, static_cast<int>(WebCommandResult::DELEGATE_NULL));
     auto commandActionManager = delegate_->GetNWebCommandActionManager();
@@ -11382,17 +11382,17 @@ int WebPattern::HandlePinchGestureCommand(double screenX, double screenY, double
     return commandActionManager->HandleGestureCommand(action);
 }
 
-int WebPattern::HandleLongPressCommand(double screenX, double screenY)
+int WebPattern::HandleLongPressCommand(double x, double y)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleLongPressCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, duration=%{public}d",
-        screenX, screenY, webX, webY, LONG_PRESS_DURATION_MS);
+        x, y, webX, webY, LONG_PRESS_DURATION_MS);
 
     auto context = PipelineContext::GetCurrentContext();
     CHECK_NULL_RETURN(context, static_cast<int>(WebCommandResult::FAILED));
@@ -11406,7 +11406,7 @@ int WebPattern::HandleLongPressCommand(double screenX, double screenY)
         int32_t delayMs = step * LONG_PRESS_DURATION_STEP_UNIT;
         auto touchType = (step == 0) ? TouchType::DOWN : ((step >= totalSteps) ? TouchType::UP : TouchType::MOVE);
         taskExecutor->PostDelayedTask(
-            [weak = AceType::WeakClaim(this), webX, webY, screenX, screenY, touchType, step, totalSteps]() {
+            [weak = AceType::WeakClaim(this), webX, webY, x, y, touchType, step, totalSteps]() {
                 if (touchType == TouchType::DOWN || touchType == TouchType::UP) {
                     TAG_LOGI(AceLogTag::ACE_WEB,
                         "HandleLongPressCommand: step=%{public}d/%{public}d, touchType=%{public}d", step, totalSteps,
@@ -11417,14 +11417,14 @@ int WebPattern::HandleLongPressCommand(double screenX, double screenY)
 
                 TouchLocationInfo changedInfo(0);
                 changedInfo.SetLocalLocation(Offset(webX, webY));
-                changedInfo.SetGlobalLocation(Offset(screenX, screenY));
-                changedInfo.SetScreenLocation(Offset(screenX, screenY));
+                changedInfo.SetGlobalLocation(Offset(x, y));
+                changedInfo.SetScreenLocation(Offset(x, y));
                 changedInfo.SetTouchType(touchType);
 
                 TouchLocationInfo changedTouchInfo(0);
                 changedTouchInfo.SetLocalLocation(Offset(webX, webY));
-                changedTouchInfo.SetGlobalLocation(Offset(screenX, screenY));
-                changedTouchInfo.SetScreenLocation(Offset(screenX, screenY));
+                changedTouchInfo.SetGlobalLocation(Offset(x, y));
+                changedTouchInfo.SetScreenLocation(Offset(x, y));
                 changedTouchInfo.SetTouchType(touchType);
 
                 TouchEventInfo eventInfo("touchEvent");
@@ -11535,10 +11535,10 @@ void WebPattern::PushOverlayInfo(float x, float y, int32_t id)
     touchOverlayInfo_.push_back(touchPoint);
 }
 
-void WebPattern::UpdateImageOverlayTouchInfo(int touchPointX, int touchPointY, TouchType touchType)
+void WebPattern::UpdateImageOverlayTouchInfo(int x, int y, TouchType touchType)
 {
     if (overlayCreating_) {
-        imageAnalyzerManager_->UpdateOverlayTouchInfo(touchPointX, touchPointY, TouchType::DOWN);
+        imageAnalyzerManager_->UpdateOverlayTouchInfo(x, y, TouchType::DOWN);
     }
 }
 
@@ -11750,12 +11750,12 @@ void WebPattern::SendTranslateResult(std::vector<std::string> results, std::vect
     return;
 }
 
-void WebPattern::SendTranslateResult(std::string jscode)
+void WebPattern::SendTranslateResult(std::string results)
 {
     TAG_LOGI(AceLogTag::ACE_WEB, "SendTranslateResult WebId:%{public}d; Text.length:%{public}d",
-        GetWebId(), static_cast<int32_t>(jscode.size()));
+        GetWebId(), static_cast<int32_t>(results.size()));
     CHECK_NULL_VOID(delegate_);
-    delegate_->ExecuteTypeScript(jscode, [](std::string result) {});
+    delegate_->ExecuteTypeScript(results, [](std::string result) {});
 }
 
 void WebPattern::EndTranslate()

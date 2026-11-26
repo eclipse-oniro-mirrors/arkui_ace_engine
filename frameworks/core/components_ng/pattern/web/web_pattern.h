@@ -117,8 +117,6 @@ class TransitionalNodeInfo;
 class WebDomDocument;
 enum class AccessibilityHoverEventType;
 
-namespace {
-
 struct MouseClickInfo {
     double x = -1;
     double y = -1;
@@ -130,7 +128,6 @@ struct TouchInfo {
     double y = -1;
     int32_t id = -1;
 };
-} // namespace
 
 namespace SameLayerSurface {
 void SetSameLayerSurfaceId(const std::string& surfaceId);
@@ -1019,7 +1016,7 @@ public:
     }
     void OnAttachContext(PipelineContext *context) override;
     void OnDetachContext(PipelineContext *context) override;
-    void SetUpdateInstanceIdCallback(std::function<void(int32_t)> &&callabck);
+    void SetUpdateInstanceIdCallback(std::function<void(int32_t)> &&callback);
     Rosen::NodeId GetWebSurfaceNodeId() const
     {
         auto rosenRenderContext = AceType::DynamicCast<NG::RosenRenderContext>(renderContextForSurface_);
@@ -1120,7 +1117,7 @@ public:
     void OnWebMediaAVSessionEnabledUpdate(bool enable);
     void OnWebMediaNetworkProxyEnabledUpdate(bool enable);
 
-    void UpdateImageOverlayTouchInfo(int touchPointX, int touchPointY, TouchType touchType);
+    void UpdateImageOverlayTouchInfo(int x, int y, TouchType touchType);
     void PushOverlayInfo(float x, float y, int32_t id);
     void WebOverlayRequestFocus();
 
@@ -1707,7 +1704,7 @@ private:
     void SetActiveStatusInner(bool isActive, bool isForce = false);
     void UpdateTouchpadSlidingStatus(const GestureEvent& event);
     CursorStyleInfo GetAndUpdateCursorStyleInfo(
-        const OHOS::NWeb::CursorType& type, std::shared_ptr<OHOS::NWeb::NWebCursorInfo> info);
+        const OHOS::NWeb::CursorType& cursorType, std::shared_ptr<OHOS::NWeb::NWebCursorInfo> cursorInfo);
     bool ShouldBlockCursorChangeWhenInvisible(const OHOS::NWeb::CursorType& type);
     void ProcessCustomCursor(std::shared_ptr<OHOS::NWeb::NWebCursorInfo> info);
     bool MenuAvoidKeyboard(bool hideOrClose, double height = 0.0f);
