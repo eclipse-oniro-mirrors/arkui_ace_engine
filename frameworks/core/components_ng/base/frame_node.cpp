@@ -3063,7 +3063,7 @@ bool FrameNode::IsFrameDisappear(uint64_t timestamp, int32_t isVisibleChangeMinD
     auto isOnMainTree = AllowVisibleAreaCheck();
     auto isSelfVisible = IsVisible();
     const auto& renderContext = GetRenderContext();
-    auto isOnRenderTree = !renderContext || renderContext->IsOnRenderTree();
+    auto isOnRenderTree = !renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree();
     if (!isSelfVisible) {
         SetVisibleAreaChangeTriggerReason(VisibleAreaChangeTriggerReason::SELF_INVISIBLE);
     }
@@ -3309,7 +3309,7 @@ void FrameNode::ThrottledVisibleTask()
     CHECK_NULL_VOID(pipeline);
     double ratio = VISIBLE_RATIO_MIN;
     const auto& renderContext = GetRenderContext();
-    if (!renderContext || renderContext->IsOnRenderTree()) {
+    if (!renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()) {
         auto visibleResult = GetCacheVisibleRect(pipeline->GetVsyncTime());
         RectF frameRect = userCallback.measureFromViewport ? visibleResult.innerFrameRect : visibleResult.frameRect;
         RectF visibleRect = userCallback.measureFromViewport ? visibleResult.innerVisibleRect : visibleResult.visibleRect;
