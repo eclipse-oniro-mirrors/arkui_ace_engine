@@ -88,6 +88,23 @@ if (is_arkui_x) {
 
 component_modules_libs = []
 
+config("dtp_config") {
+  cflags = []
+  ldflags = []
+  if (ace_engine_feature_enable_pgo && ace_engine_feature_enable_dtp) {
+    cflags += [
+      "-mllvm",
+      "-enable-vtable-profile-use",
+      "-fwhole-program-vtables",
+    ]
+    ldflags += [
+      "-Wl,-mllvm,-wholeprogramdevirt-check=fallback",
+      "-Wl,-mllvm,-enable-vtable-profile-use",
+      "-fwhole-program-vtables",
+    ]
+  }
+}
+
 foreach(module, component_modules) {
   sub_name = string_replace(module, "_", "")
   module_name = "arkui_$sub_name"
@@ -96,6 +113,7 @@ foreach(module, component_modules) {
     module_path = "text/span"
   }
   ohos_shared_library(module_name) {
+    branch_protector_ret = "pac_ret"
     configs = [ "$ace_root:ace_coverage_config" ]
     deps = []
     if (is_ohos) {
@@ -128,6 +146,11 @@ foreach(module, component_modules) {
 
     part_name = ace_engine_part
     subsystem_name = ace_engine_subsystem
+
+    if (is_ohos && is_clang && (target_cpu == "arm" || target_cpu == "arm64") &&
+      enhanced_opt && enable_enhanced_opt) {
+      configs += [ ":dtp_config" ]
+    }
   }
   component_modules_libs += [ ":$module_name" ]
 }

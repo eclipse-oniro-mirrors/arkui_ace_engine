@@ -9457,6 +9457,10 @@ class ArkWebComponent extends ArkComponent {
     modifierWithKey(this._modifiersWithKeys, WebOverScrollModeModifier.identity, WebOverScrollModeModifier, mode);
     return this;
   }
+  adaptToHandedness(mode) {
+    modifierWithKey(this._modifiersWithKeys, WebAdaptToHandednessModifier.identity, WebAdaptToHandednessModifier, mode);
+    return this;
+  }
   textZoomAtio(textZoomAtio) {
     throw new Error('Method not implemented.');
   }
@@ -11127,6 +11131,21 @@ class WebOverScrollModeModifier extends ModifierWithKey {
 }
 WebOverScrollModeModifier.identity = Symbol('webOverScrollModeModifier');
 
+class WebAdaptToHandednessModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().web.resetAdaptToHandedness(node);
+    }
+    else {
+      getUINativeModule().web.setAdaptToHandedness(node, this.value);
+    }
+}
+}
+WebAdaptToHandednessModifier.identity = Symbol('webAdaptToHandednessModifier');
+
 class WebOnRenderProcessRespondingModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -12112,6 +12131,20 @@ class ListScrollSnapAlignModifier extends ModifierWithKey {
   }
 }
 ListScrollSnapAlignModifier.identity = Symbol('listScrollSnapAlign');
+class ListScrollSnapStrategyModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().list.resetScrollSnapStrategy(node);
+    }
+    else {
+      getUINativeModule().list.setScrollSnapStrategy(node, this.value);
+    }
+  }
+}
+ListScrollSnapStrategyModifier.identity = Symbol('listScrollSnapStrategy');
 class ListDividerModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -12842,6 +12875,10 @@ class ArkListComponent extends ArkScrollable {
   }
   scrollSnapAlign(value) {
     modifierWithKey(this._modifiersWithKeys, ListScrollSnapAlignModifier.identity, ListScrollSnapAlignModifier, value);
+    return this;
+  }
+  scrollSnapStrategy(value) {
+    modifierWithKey(this._modifiersWithKeys, ListScrollSnapStrategyModifier.identity, ListScrollSnapStrategyModifier, value);
     return this;
   }
   nestedScroll(value) {

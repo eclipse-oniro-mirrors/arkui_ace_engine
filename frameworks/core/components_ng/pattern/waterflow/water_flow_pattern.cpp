@@ -18,6 +18,10 @@
 #include <cmath>
 #include <set>
 
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
+#include "core/components_ng/pattern/lazy_layout/lazy_layout_utils.h"
+#include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+
 #include "base/log/dump_log.h"
 #include "base/utils/utils.h"
 #include "base/utils/system_properties.h"
@@ -52,7 +56,6 @@
 #include "core/pipeline_ng/pipeline_context.h"
 
 namespace OHOS::Ace::NG {
-
 WaterFlowPattern::~WaterFlowPattern()
 {
     ResetScrollPlaceholder();
@@ -476,7 +479,8 @@ void WaterFlowPattern::OnDetachFromMainTree()
     // Do not move animation cleanup into the potentially off-thread destructor, and leave
     // thread-safe nodes to the multi-thread detach path of the base class.
     auto host = GetHost();
-    if ((fastScrollState_ || targetIndex_ || legacyScrollTarget_) && !(host && host->IsThreadSafeNode())) {
+    DetachStickyEdges(AceType::RawPtr(host));
+    if ((fastScrollState_ || targetIndex_) && !(host && host->IsThreadSafeNode())) {
         StopAnimate();
     }
     ScrollablePattern::OnDetachFromMainTree();
@@ -753,10 +757,6 @@ bool WaterFlowPattern::UpdateCurrentOffset(float delta, int32_t source)
 {
     if ((fastScrollState_ || targetIndex_) && source != SCROLL_FROM_ANIMATION_CONTROLLER) {
         StopAnimate();
-    } else if (legacyScrollTarget_ && source != SCROLL_FROM_ANIMATION_CONTROLLER) {
-        // Stop pursuing the retained index. Keep the pre-existing direct-offset
-        // animation semantics; touch and API interruption stop it at their entry points.
-        CancelFastScroll();
     }
     const auto serial = fastScrollSerial_;
     auto host = GetHost();
@@ -871,6 +871,10 @@ void WaterFlowPattern::BeforeCreateLayoutWrapper()
         layoutInfo_->InitSegments(sections_->GetSectionInfo(), 0);
     }
     layoutInfo_->measureInNextFrame_ = false;
+    if (edgeState_.enabled) {
+        SyncEdgeSlots();
+        return;
+    }
 
     if (sections_ || SystemProperties::WaterFlowUseSegmentedLayout()) {
         return;
@@ -885,10 +889,10 @@ void WaterFlowPattern::BeforeCreateLayoutWrapper()
 
 RefPtr<LayoutAlgorithm> WaterFlowPattern::CreateLayoutAlgorithm()
 {
-    if (targetIndex_ || legacyScrollTarget_) {
+    if (targetIndex_) {
         const auto footer = footer_.Upgrade();
         const int32_t count = GetChildrenCount() - (footer ? footer->FrameCount() : 0);
-        const int32_t index = targetIndex_.value_or(legacyScrollTarget_ ? legacyScrollTarget_->index : LAST_ITEM);
+        const int32_t index = *targetIndex_;
         // Reloads can remove a destination without passing NotifyDataChange.
         // Do not keep scheduling a request that can no longer be measured.
         if (count <= 0 || (index != LAST_ITEM && (index < 0 || index >= count))) {
@@ -999,6 +1003,7 @@ void WaterFlowPattern::PostponedTaskForIgnore(LayoutSafeAreaBundleType type)
 void WaterFlowPattern::OnModifyDone()
 {
     Pattern::OnModifyDone();
+    NotifyStickyHeaderChange();
     auto layoutProperty = GetLayoutProperty<WaterFlowLayoutProperty>();
     CHECK_NULL_VOID(layoutProperty);
     const auto direction = layoutProperty->GetWaterflowDirection().value_or(FlexDirection::COLUMN);
@@ -1092,9 +1097,7 @@ void WaterFlowPattern::TriggerPostLayoutEvents()
     auto onReachEnd = eventHub->GetOnReachEnd();
     auto onJSFrameNodeReachEnd = eventHub->GetJSFrameNodeOnReachEnd();
     FireOnReachEnd(onReachEnd, onJSFrameNodeReachEnd);
-    if (!legacyScrollTarget_ || !legacyScrollFinishing_) {
-        OnScrollStop(eventHub->GetOnScrollStop(), eventHub->GetJSFrameNodeOnScrollStop());
-    }
+    OnScrollStop(eventHub->GetOnScrollStop(), eventHub->GetJSFrameNodeOnScrollStop());
 }
 
 void WaterFlowPattern::FireOnReachStart(const OnReachEvent& onReachStart, const OnReachEvent& onJSFrameNodeReachStart)
@@ -1168,9 +1171,6 @@ void WaterFlowPattern::UpdateScrollTargetsAfterLayout(const RefPtr<LayoutWrapper
     const auto serial = sw ? sw->GetFastScrollSerial() : fastScrollSerial_;
     const float calibration = layoutInfo_->CalibrateOffset();
     prevOffset_ += calibration; // public content coordinates change by -calibration
-    if (serial == fastScrollSerial_) {
-        UpdateLegacyScrollTarget(-calibration);
-    }
     if (!layoutInfo_->measureInNextFrame_) {
         TriggerPostLayoutEvents();
     }
@@ -1273,25 +1273,7 @@ bool WaterFlowPattern::ScrollToTargetIndex(int32_t index)
         targetPosition += extraOffset.value();
         ResetExtraOffset();
     }
-    const bool slidingWindow = GetLayoutMode() == LayoutMode::SLIDING_WINDOW;
-    if (slidingWindow && legacyScrollTarget_ && NearEqual(targetPosition, GetTotalOffset(), 0.1f)) {
-        // Remeasuring an intentionally offscreen target can produce the current
-        // offset. No new animation will deliver the retained request's stop.
-        FinishLegacyScroll();
-        return true;
-    }
-    if (slidingWindow && !NearEqual(targetPosition, GetTotalOffset(), 0.1f)) {
-        if (legacyScrollFinishing_) {
-            SetScrollAbort(true);
-        }
-        legacyScrollFinishing_ = false;
-        legacyScrollTarget_ = ScrollToIndexTarget { index, extraOffset.value_or(0.0f),
-            layoutInfo_->align_, targetPosition };
-        // Use the shared segment-start guard: preserve the index request during
-        // a synchronous stop, then clear the guard before user callbacks run.
-        startingFastScroll_ = true;
-    }
-    ScrollablePattern::AnimateTo(targetPosition, -1, nullptr, true, false, !slidingWindow);
+    ScrollablePattern::AnimateTo(targetPosition, -1, nullptr, true);
     return true;
 }
 
@@ -1314,14 +1296,15 @@ bool WaterFlowPattern::UpdateStartIndex(int32_t index)
     layoutInfo_->childrenCount_ = 0;
     GetRepeatCountInfo(
         host, layoutInfo_->repeatDifference_, layoutInfo_->firstRepeatCount_, layoutInfo_->childrenCount_);
-    auto childCount = layoutInfo_->GetChildrenCount();
+    auto childCount = edgeState_.enabled ? layoutInfo_->ItemCnt(layoutInfo_->GetChildrenCount())
+                                        : layoutInfo_->GetChildrenCount();
     layoutInfo_->jumpIndex_ = (index == LAST_ITEM ? childCount - 1 : index);
     // if target index is footer, fix align because it will jump after fillViewport.
-    if (layoutInfo_->footerIndex_ == 0 && layoutInfo_->jumpIndex_ == childCount - 1) {
+    if (!edgeState_.enabled && layoutInfo_->footerIndex_ == 0 && layoutInfo_->jumpIndex_ == childCount - 1) {
         SetScrollAlign(ScrollAlign::END);
     }
-    if (layoutInfo_->Mode() == LayoutMode::TOP_DOWN) {
-        // distinguish scrollToLastIndex and scrollToEdge in top-down mode.
+    if (layoutInfo_->Mode() == LayoutMode::TOP_DOWN || edgeState_.enabled) {
+        // Preserve the edge sentinel: an explicit data index must not include the footer.
         layoutInfo_->jumpIndex_ = index;
     }
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
@@ -1409,7 +1392,7 @@ Rect WaterFlowPattern::GetItemRect(int32_t index) const
     if (index < 0 || index < layoutInfo_->startIndex_ || index > layoutInfo_->endIndex_) {
         return Rect();
     }
-    index += layoutInfo_->footerIndex_ + 1;
+    index = layoutInfo_->NodeIdx(index);
     auto host = GetHost();
     CHECK_NULL_RETURN(host, Rect());
     auto item = host->GetChildByIndex(index);
@@ -1459,7 +1442,7 @@ RefPtr<WaterFlowSections> WaterFlowPattern::GetOrCreateWaterFlowSections()
 
 void WaterFlowPattern::OnSectionChanged(int32_t start)
 {
-    if (fastScrollState_ || targetIndex_ || legacyScrollTarget_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
@@ -1482,7 +1465,7 @@ int32_t WaterFlowPattern::GetFirstIndex() const
 
 void WaterFlowPattern::ResetSections()
 {
-    if (fastScrollState_ || targetIndex_ || legacyScrollTarget_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
@@ -1505,7 +1488,8 @@ void WaterFlowPattern::ScrollToIndex(int32_t index, bool smooth, ScrollAlign ali
     SetScrollAlign(align);
     StopAnimate();
     auto footer = footer_.Upgrade();
-    const int32_t itemCnt = footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount();
+    const int32_t itemCnt = edgeState_.enabled ? GetDataCount()
+        : (footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount());
     if (index > WaterFlowLayoutInfoBase::EMPTY_JUMP_INDEX && index < itemCnt) {
         if (smooth) {
             SetExtraOffset(extraOffset);
@@ -1571,12 +1555,6 @@ void WaterFlowPattern::ScrollToIndexFastScroll(int32_t index, bool smooth, Scrol
 
 void WaterFlowPattern::CancelFastScroll()
 {
-    if (legacyScrollTarget_) {
-        ++fastScrollSerial_;
-        legacyScrollTarget_.reset();
-        legacyScrollFinishing_ = false;
-        legacyScrollRetried_ = false;
-    }
     if (targetIndex_ || layoutInfo_->targetPreparation_) {
         ++fastScrollSerial_;
         targetIndex_.reset();
@@ -1659,81 +1637,9 @@ void WaterFlowPattern::UpdateFastScroll(float coordinateCorrection)
     ResumeFastScrollAnimation(position, coordinateCorrection);
 }
 
-void WaterFlowPattern::UpdateLegacyScrollTarget(float coordinateCorrection)
-{
-    if (!legacyScrollTarget_ || targetIndex_ || layoutInfo_->measureInNextFrame_) {
-        return;
-    }
-    const auto info = DynamicCast<WaterFlowLayoutInfoSW>(layoutInfo_);
-    CHECK_NULL_VOID(info);
-    auto& target = *legacyScrollTarget_;
-    target.targetOffset += coordinateCorrection;
-    if (info->jumpIndex_ != WaterFlowLayoutInfoBase::EMPTY_JUMP_INDEX) {
-        return;
-    }
-    if (!info->ItemInView(target.index)) {
-        RemeasureLegacyScrollTarget();
-        return;
-    }
-    info->align_ = target.align;
-    float position = info->CalcTargetPosition(target.index, 0) + target.extraOffset;
-    if (!std::isfinite(position) || position == LayoutInfinity<float>()) {
-        return;
-    }
-    if ((info->itemStart_ && position < GetTotalOffset()) ||
-        (info->offsetEnd_ && position > GetTotalOffset())) {
-        position = GetTotalOffset();
-    }
-    if (NearEqual(position, GetTotalOffset(), 0.1f)) {
-        FinishLegacyScroll();
-        return;
-    }
-    if (!AnimateRunning() || !NearEqual(position, target.targetOffset, 0.5f) ||
-        !NearZero(coordinateCorrection)) {
-        target.targetOffset = position;
-        // Keep this as one logical scroll even if its numeric endpoint changes.
-        if (legacyScrollFinishing_) {
-            SetScrollAbort(true);
-        }
-        legacyScrollFinishing_ = false;
-        startingFastScroll_ = true;
-        ScrollablePattern::AnimateTo(position, -1, nullptr, true, false, false);
-    }
-}
-
-void WaterFlowPattern::RemeasureLegacyScrollTarget()
-{
-    if (!legacyScrollFinishing_) {
-        return;
-    }
-    // A large extra offset can keep the requested item outside the final
-    // viewport. Allow one geometry correction, never an endless measurement loop.
-    if (legacyScrollRetried_) {
-        FinishLegacyScroll();
-        return;
-    }
-    legacyScrollRetried_ = true;
-    const auto& target = *legacyScrollTarget_;
-    targetIndex_ = target.index;
-    layoutInfo_->targetIndex_ = target.index;
-    layoutInfo_->duringPositionCalc_ = true;
-    layoutInfo_->align_ = target.align;
-    SetExtraOffset(target.extraOffset);
-    scrollStop_ = false;
-    MarkDirtyNodeSelf();
-}
-
-void WaterFlowPattern::FinishLegacyScroll()
-{
-    SetScrollAbort(false);
-    StopAnimate();
-    scrollStop_ = true;
-    MarkDirtyNodeSelf();
-}
-
 void WaterFlowPattern::OnTouchDown(const TouchEventInfo& info)
 {
-    if (fastScrollState_ || targetIndex_ || legacyScrollTarget_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     ScrollablePattern::OnTouchDown(info);
@@ -1815,9 +1721,6 @@ void WaterFlowPattern::CheckBackToTopFallback()
 
 void WaterFlowPattern::OnAnimateStop()
 {
-    if (!startingFastScroll_ && legacyScrollTarget_) {
-        legacyScrollFinishing_ = true;
-    }
     if (!startingFastScroll_ && fastScrollState_) {
         fastScrollState_->finishing = true;
     }
@@ -1864,7 +1767,7 @@ bool WaterFlowPattern::NeedRender()
 
 void WaterFlowPattern::ResetLayoutInfo()
 {
-    if (fastScrollState_ || targetIndex_ || legacyScrollTarget_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
@@ -1875,8 +1778,182 @@ void WaterFlowPattern::ResetLayoutInfo()
     }
 }
 
+namespace {
+RefPtr<FrameNode> CreateWaterFlowEdge(const RefPtr<UINode>& content)
+{
+    CHECK_NULL_RETURN(content, nullptr);
+    // A wrapper preserves multi-root builders and gives framework sticky geometry its own owner.
+    auto edge = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    edge->AddChild(content);
+    HeaderFooterUtils::UpdateEdgeAccessibility(edge);
+    return edge;
+}
+
+} // namespace
+
+WaterFlowChildIndexMap WaterFlowPattern::GetEdgeIndexMap() const
+{
+    return { edgeState_.header.Upgrade() != nullptr, footer_.Upgrade() != nullptr, GetChildrenCount() };
+}
+
+int32_t WaterFlowPattern::GetDataCount() const
+{
+    return edgeState_.enabled ? GetEdgeIndexMap().DataCount(GetChildrenCount()) : GetChildrenCount();
+}
+
+void WaterFlowPattern::SetEdgeContent(bool isHeader, const RefPtr<UINode>& content)
+{
+    CHECK_NULL_VOID(content);
+    if (!IsValidEdgeContent(isHeader, content)) {
+        return;
+    }
+    auto& lastContent = isHeader ? edgeState_.headerContent : edgeState_.footerContent;
+    if (lastContent.Upgrade() == content) {
+        return;
+    }
+    const auto generation = BeginEdgeUpdate(isHeader);
+    lastContent = content;
+    SetEdge(isHeader, content, generation);
+}
+
+void WaterFlowPattern::EnableEdgeSlots()
+{
+    if (edgeState_.enabled) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    // Adopt the legacy footer only when the new edge update is ready to commit.
+    auto footer = footer_.Upgrade();
+    if (footer) {
+        host->RemoveChild(footer);
+        auto wrapper = CreateWaterFlowEdge(footer);
+        host->AddChild(wrapper);
+        footer_ = wrapper;
+    }
+    edgeState_.enabled = true;
+}
+
+void WaterFlowPattern::SetEdge(bool isHeader, const RefPtr<UINode>& content, uint64_t generation)
+{
+    if (!edgeState_.IsCurrent(isHeader, generation)) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (!IsValidEdgeContent(isHeader, content)) {
+        return;
+    }
+    auto current = isHeader ? edgeState_.header.Upgrade() : footer_.Upgrade();
+    if (content && current && edgeState_.enabled && current->GetFirstChild() == content) {
+        return;
+    }
+    if (!edgeState_.enabled && !content && (isHeader || !footer_.Upgrade())) {
+        return;
+    }
+    if (content) {
+        EnableEdgeSlots();
+    }
+    auto& slot = isHeader ? edgeState_.header : footer_;
+    HeaderFooterUtils::RemoveHeaderFooter(host, slot);
+    if (content) {
+        HeaderFooterUtils::ReplaceHeaderFooter(host, slot, CreateWaterFlowEdge(content), 0);
+    }
+    if (edgeState_.enabled) {
+        SyncEdgeSlots();
+    } else {
+        // An initial footer(undefined) still takes over and clears the constructor footer,
+        // without enabling edge layout or reparenting the legacy subtree first.
+        layoutInfo_->ResetFooter();
+        layoutInfo_->footerHeight_ = 0.0f;
+    }
+    if (!edgeState_.header.Upgrade() && !footer_.Upgrade()) {
+        SetEdgeGeometry(edgeState_.origin, edgeState_.totalSize, edgeState_.measuredTotalSize);
+    }
+    ResetLayoutInfo();
+    NotifyStickyHeaderChange();
+    host->ChildrenUpdatedFrom(0);
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void WaterFlowPattern::SyncEdgeSlots()
+{
+    if (!edgeState_.enabled) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    // Reinsert only when necessary. Header/footer are excluded from Sections and FlowItem indices.
+    auto footer = footer_.Upgrade();
+    auto header = edgeState_.header.Upgrade();
+    if (header && host->GetChildIndex(header) != 0) {
+        header->MovePosition(0);
+    }
+    const auto lastIndex = static_cast<int32_t>(host->GetChildren().size()) - 1;
+    if (footer && host->GetChildIndex(footer) != lastIndex) {
+        footer->MovePosition(lastIndex);
+    }
+    layoutInfo_->edgeSlots_ = true;
+    layoutInfo_->edgeIndexMap_ = GetEdgeIndexMap();
+    layoutInfo_->footerIndex_ = layoutInfo_->edgeIndexMap_.FooterIndex();
+    if (!footer) {
+        layoutInfo_->footerHeight_ = 0.0f;
+        layoutInfo_->edgeFooterHeight_ = 0.0f;
+    }
+}
+
+bool WaterFlowPattern::HasStickyHeader() const
+{
+    auto props = GetLayoutProperty<WaterFlowLayoutProperty>();
+    return edgeState_.enabled && edgeState_.header.Upgrade() &&
+        HeaderFooterUtils::IsHeaderSticky(edgeState_.sticky) && props &&
+        props->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN;
+}
+
+void WaterFlowPattern::OnDetachFromFrameNode(FrameNode* frameNode)
+{
+    DetachStickyEdges(frameNode);
+    ScrollablePattern::OnDetachFromFrameNode(frameNode);
+}
+
+void WaterFlowPattern::UpdateEdgePositions()
+{
+    auto props = GetLayoutProperty<WaterFlowLayoutProperty>();
+    CHECK_NULL_VOID(props);
+    if (props->GetWaterflowDirectionValue(FlexDirection::COLUMN) != FlexDirection::COLUMN) {
+        return;
+    }
+    UpdateStickyEdgePositions(layoutInfo_->headerHeight_, layoutInfo_->edgeFooterHeight_);
+}
+
 void WaterFlowPattern::AddFooter(const RefPtr<NG::UINode>& footer)
 {
+    if (edgeState_.footerControlled) {
+        return;
+    }
+    if (edgeState_.enabled) {
+        if (!IsValidEdgeContent(false, footer)) {
+            return;
+        }
+        auto current = footer_.Upgrade();
+        if (footer && current && current->GetFirstChild() == footer) {
+            return;
+        }
+        auto host = GetHost();
+        CHECK_NULL_VOID(host);
+        HeaderFooterUtils::RemoveHeaderFooter(host, footer_);
+        if (footer) {
+            HeaderFooterUtils::ReplaceHeaderFooter(host, footer_, CreateWaterFlowEdge(footer), 0);
+        }
+        SyncEdgeSlots();
+        if (!edgeState_.header.Upgrade() && !footer_.Upgrade()) {
+            SetEdgeGeometry(edgeState_.origin, edgeState_.totalSize, edgeState_.measuredTotalSize);
+        }
+        ResetLayoutInfo();
+        host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        return;
+    }
     // assume this is always before other children are modified, because it's called during State update.
     auto host = GetHost();
     CHECK_NULL_VOID(host);
@@ -1903,7 +1980,7 @@ void WaterFlowPattern::SetLayoutMode(LayoutMode mode)
     // Same-mode property replay must keep sampled snap geometry. Data, section and layout resets,
     // as well as actual mode switches, remain responsible for invalidation.
     if (!layoutInfo_ || mode != layoutInfo_->Mode()) {
-        if (fastScrollState_ || targetIndex_ || legacyScrollTarget_) {
+        if (fastScrollState_ || targetIndex_) {
             StopAnimate();
         }
         snapItemGeometryCache_.clear();
@@ -1925,12 +2002,19 @@ int32_t WaterFlowPattern::GetChildrenCount() const
 
 void WaterFlowPattern::NotifyDataChange(int32_t index, int32_t count)
 {
-    if (fastScrollState_ || targetIndex_ || legacyScrollTarget_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
     snapTotalHeight_.reset();
     if (layoutInfo_->Mode() == LayoutMode::SLIDING_WINDOW && keepContentPosition_) {
+        if (edgeState_.enabled) {
+            auto dataIndex = GetEdgeIndexMap().NodeToData(index);
+            if (dataIndex >= 0) {
+                layoutInfo_->NotifyDataChange(dataIndex, count);
+            }
+            return;
+        }
         auto footer = footer_.Upgrade();
         if (footer && footer->FrameCount() > 0) {
             layoutInfo_->NotifyDataChange(index - 1, count);
@@ -1980,7 +2064,7 @@ WeakPtr<FocusHub> WaterFlowPattern::GetNextFocusNode(FocusStep step, const WeakP
             return currentFocusNode;
     }
     int32_t idx = curIdx + diff;
-    int32_t footerOffset = layoutInfo_->footerIndex_ + 1; // 1 if footer present, 0 if not
+    int32_t footerOffset = layoutInfo_->NodeIdx(0); // 1 if footer present, 0 if not
     while (idx - footerOffset >= 0 && idx < GetChildrenCount()) {
         int32_t itemIdx = idx - footerOffset;
         ScrollToFocusItem(itemIdx);

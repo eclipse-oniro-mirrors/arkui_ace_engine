@@ -4495,6 +4495,26 @@ void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_Br
 }
 
 template<>
+void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_HdrBrightnessBlender& src)
+{
+    if (!src) {
+        dst = std::nullopt;
+        return;
+    }
+    dst = reinterpret_cast<OHOS::Rosen::Blender*>(src);
+}
+
+template<>
+void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_BlenderBase& src)
+{
+    if (!src) {
+        dst = std::nullopt;
+        return;
+    }
+    dst = reinterpret_cast<OHOS::Rosen::Blender*>(src);
+}
+
+template<>
 ACE_FORCE_EXPORT void AssignCast(std::optional<UiMaterial*>& dst, uiMaterial_MaterialPeer* const& src)
 {
     if (!src) {
@@ -4725,6 +4745,18 @@ void AssignCast(std::optional<ShadowClipMode>& dst, const Ark_ShadowClipMode& sr
         case ARK_SHADOW_CLIP_MODE_DEFAULT_SHAPE: dst = ShadowClipMode::DEFAULT_SHAPE; break;
         case ARK_SHADOW_CLIP_MODE_BOUNDS_SHAPE: dst = ShadowClipMode::BOUNDS_SHAPE; break;
         default: LOGE("Unexpected enum value in Ark_ShadowClipMode: %{public}d", src);
+    }
+}
+
+template<>
+void AssignCast(std::optional<VibrancyMode>& dst, const Ark_VibrancyMode& src)
+{
+    switch (src) {
+        case ARK_VIBRANCY_MODE_DISABLED: dst = VibrancyMode::DISABLED; break;
+        case ARK_VIBRANCY_MODE_AUTO: dst = VibrancyMode::AUTO; break;
+        case ARK_VIBRANCY_MODE_BRIGHTEN: dst = VibrancyMode::BRIGHTEN; break;
+        case ARK_VIBRANCY_MODE_DARKEN: dst = VibrancyMode::DARKEN; break;
+        default: LOGE("Unexpected enum value in Ark_VibrancyMode: %{public}d", src);
     }
 }
 } // namespace OHOS::Ace::NG::Converter

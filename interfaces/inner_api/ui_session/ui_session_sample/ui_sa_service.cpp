@@ -68,6 +68,7 @@ constexpr size_t GET_VISIBLE_WITH_WEB_INDEX = 4;
 constexpr size_t GET_VISIBLE_WITH_UI_EXTENSION_INDEX = 5;
 constexpr size_t GET_VISIBLE_RECT_CULLING_INDEX = 6;
 constexpr size_t GET_VISIBLE_MIN_OPACITY_INDEX = 7;
+constexpr size_t GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX = 8;
 constexpr size_t SIMPLIFYTREE_WITH_PARAMCONFIG = GET_VISIBLE_WITH_UI_EXTENSION_INDEX + 1;
 constexpr size_t SIMPLIFYTREE_WITH_EXTENDED_PARAMCONFIG = GET_VISIBLE_MIN_OPACITY_INDEX + 1;
 constexpr int32_t SEND_COMMAND_WITH_NODEID = 3;
@@ -782,6 +783,18 @@ void UiSaService::HandleInspectorTree(
             config.rectCulling = params[GET_VISIBLE_RECT_CULLING_INDEX] == "true";
             config.minOpacity = ParseMinOpacityParam(params[GET_VISIBLE_MIN_OPACITY_INDEX]);
         }
+        if (params.size() > GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX &&
+            params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].rfind("--", 0) != 0) {
+            char* end = nullptr;
+            errno = 0;
+            const auto parsed = std::strtol(params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str(), &end, 10);
+            if (errno || end == params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str() || *end || parsed <= 0 ||
+                parsed > static_cast<long>(UINT32_MAX)) {
+                LOGW("[InspectorTree] invalid input check interval");
+                return;
+            }
+            config.inputCheckInterval = static_cast<uint32_t>(parsed);
+        }
     }
     const std::map<std::string, bool*> flags {
         { "--interactionInfo", &config.interactionInfo }, { "--accessibilityInfo", &config.accessibilityInfo },
@@ -817,6 +830,15 @@ void UiSaService::HandleInspectorTree(
             *flag->second = value == "true" || value == "1";
         } else if (key == "--minOpacity") {
             config.minOpacity = ParseMinOpacityParam(value);
+        } else if (key == "--inputCheckInterval") {
+            char* end = nullptr;
+            errno = 0;
+            const auto parsed = std::strtol(value.c_str(), &end, 10);
+            if (errno || end == value.c_str() || *end || parsed <= 0 || parsed > static_cast<long>(UINT32_MAX)) {
+                LOGW("[InspectorTree] invalid input check interval");
+                return;
+            }
+            config.inputCheckInterval = static_cast<uint32_t>(parsed);
         } else if (key == "--timeout") {
             char* end = nullptr;
             errno = 0;
@@ -861,10 +883,10 @@ void UiSaService::HandleInspectorTree(
         }
     };
     LOGI("[InspectorTree] caseId=%{public}s api=%{public}s config=%{public}d,%{public}d,%{public}d,"
-        "%{public}d,%{public}d,%{public}d,%{public}f,%{public}d,%{public}d timeout=%{public}d",
+        "%{public}d,%{public}d,%{public}d,%{public}f,%{public}d,%{public}d,%{public}d timeout=%{public}d",
         caseId.c_str(), api.c_str(), config.interactionInfo, config.accessibilityInfo, config.cacheNodes,
         config.withWeb, config.withUIExtension, config.rectCulling, config.minOpacity,
-        config.withResponseRegion, config.withCustomContent, timeout);
+        config.withResponseRegion, config.withCustomContent, config.inputCheckInterval, timeout);
     const auto result = visible ? service->GetVisibleInspectorTree(callback, config, timeout) :
         service->GetInspectorTree(callback, config, timeout);
     LOGI("[InspectorTree] caseId=%{public}s api=%{public}s returnCode=%{public}d startMs=%{public}" PRId64,
@@ -880,13 +902,13 @@ void UiSaService::HandleGetCurrentPageName(sptr<IUiContentService> service, std:
 }
 
 namespace {
-// Optional trailing struct-form argument: "{needSecurityAuth,tokenId}", e.g. "{true,234}".
-// Fields may be omitted: "{true}" keeps the default tokenId, "{}" keeps both defaults.
+// Optional trailing struct-form argument: "{needSecurityAuth,agentTokenId}", e.g. "{true,234}".
+// Fields may be omitted: "{true}" keeps the default agentTokenId, "{}" keeps both defaults.
 // The token is consumed only when fully valid, so JSON command payloads such as
 // "{"cmd":"click"}" are never mistaken for a security auth struct.
 constexpr size_t AUTH_ARG_MIN_LENGTH = 2;   // shortest struct token: "{}"
-constexpr size_t AUTH_ARG_MAX_FIELDS = 2;   // {needSecurityAuth, tokenId}
-constexpr int AUTH_ARG_TOKEN_ID_BASE = 10;  // tokenId is parsed as decimal digits
+constexpr size_t AUTH_ARG_MAX_FIELDS = 2;   // {needSecurityAuth, agentTokenId}
+constexpr int AUTH_ARG_AGENT_TOKEN_ID_BASE = 10;  // agentTokenId is parsed as decimal digits
 SecurityAuthInfo ParseTrailingSecurityAuth(std::vector<std::string>& params)
 {
     SecurityAuthInfo securityAuth;
@@ -923,15 +945,15 @@ SecurityAuthInfo ParseTrailingSecurityAuth(std::vector<std::string>& params)
             return securityAuth;
         }
     }
-    uint64_t tokenId = UINT64_MAX;
+    uint64_t agentTokenId = UINT64_MAX;
     if (fields.size() == AUTH_ARG_MAX_FIELDS && !fields[1].empty()) {
         if (fields[1].find_first_not_of("0123456789") != std::string::npos) {
             return securityAuth;
         }
-        tokenId = std::strtoull(fields[1].c_str(), nullptr, AUTH_ARG_TOKEN_ID_BASE);
+        agentTokenId = std::strtoull(fields[1].c_str(), nullptr, AUTH_ARG_AGENT_TOKEN_ID_BASE);
     }
     securityAuth.needSecurityAuth = needSecurityAuth;
-    securityAuth.tokenId = tokenId;
+    securityAuth.agentTokenId = agentTokenId;
     params.pop_back();
     return securityAuth;
 }
@@ -1002,8 +1024,9 @@ void UiSaService::HandleSendCommandWithFinishCallback(
     int32_t result = params.size() == SEND_COMMAND_WITH_NODEID
         ? service->SendCommand(std::atoi(params[1].c_str()), command, finishCallback, securityAuth)
         : service->SendCommand(command, finishCallback, securityAuth);
-    LOGI("[SendCommandWithFinishCallback] request result=%{public}d, needSecurityAuth=%{public}d, tokenId=%{public}llu",
-        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.tokenId));
+    LOGI("[SendCommandWithFinishCallback] request result=%{public}d, needSecurityAuth=%{public}d, "
+         "agentTokenId=%{public}llu",
+        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.agentTokenId));
 }
 
 void UiSaService::HandleSendBatchSetTextWithFinishCallback(
@@ -1025,8 +1048,8 @@ void UiSaService::HandleSendCommandSync(sptr<IUiContentService> service, std::ve
     int32_t id = std::atoi(params[1].c_str());
     std::string command = params[2];
     int32_t result = service->SendCommandSync(id, command, securityAuth);
-    LOGI("[SendCommandSync] result = %{public}d, needSecurityAuth=%{public}d, tokenId=%{public}llu",
-        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.tokenId));
+    LOGI("[SendCommandSync] result = %{public}d, needSecurityAuth=%{public}d, agentTokenId=%{public}llu",
+        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.agentTokenId));
 }
 
 void UiSaService::HandleRegisterContentChangeCallback(sptr<IUiContentService> service, std::vector<std::string> params)

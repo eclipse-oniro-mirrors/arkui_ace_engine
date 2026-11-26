@@ -63,6 +63,8 @@
 #include "core/interfaces/native/utility/ace_engine_types.h"
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
+#include "core/interfaces/native/implementation/color_filter_peer.h"
+#include "base/image/image_color_filter.h"
 #include "core/interfaces/native/utility/validators.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "core/interfaces/native/implementation/accessiblt_hover_event_peer.h"
@@ -111,6 +113,8 @@
 #include "core/components/common/properties/placement.h"
 #include "core/components_ng/animation/geometry_transition.h"
 #include "core/interfaces/native/node/select_modifier.h"
+#include "core/event/function_key_name.h"
+#include "core/event/key_event.h"
 
 using namespace OHOS::Ace::NG::Converter;
 
@@ -937,6 +941,13 @@ auto g_bindMenuOptionsParam = [](
     menuParam.minKeyboardAvoidDistance = convValue;
     auto material = OptConvert<UiMaterial*>(menuOptions.systemMaterial).value_or(nullptr);
     menuParam.systemMaterial = material ? material->Copy() : nullptr;
+    auto colorFilter = OptConvert<Ark_ColorFilter>(menuOptions.colorFilterEffect).value_or(nullptr);
+    if (colorFilter) {
+        const auto& matrix = colorFilter->GetColorFilterMatrix();
+        if (matrix.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+            menuParam.colorFilterEffect = matrix;
+        }
+    }
     auto scrollBarOpt = OptConvert<DisplayMode>(menuOptions.scrollBar);
     if (scrollBarOpt.has_value()) {
         menuParam.scrollBar = scrollBarOpt.value();
@@ -6399,9 +6410,9 @@ void SetBlendModeImpl(Ark_NativePointer node,
     ViewAbstractModelStatic::SetBlendMode(frameNode, blendMode);
     ViewAbstractModelStatic::SetBlendApplyType(frameNode, blendApplyType);
 }
-void SetAdvancedBlendModeImpl(Ark_NativePointer node,
-                              const Opt_Union_BlendMode_Blender* effect,
-                              const Opt_BlendApplyType* type)
+void SetAdvancedBlendMode0Impl(Ark_NativePointer node,
+    const Opt_Union_BlendMode_Blender* effect,
+    const Opt_BlendApplyType* type)
 {
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
@@ -6424,7 +6435,12 @@ void SetAdvancedBlendModeImpl(Ark_NativePointer node,
                     ViewAbstractModelStatic::SetBlender(frameNode, ptrOpt.value());
                 },
                 [frameNode](const Ark_uiEffect_HdrBrightnessBlender& blender) {
-                    LOGE("SetAdvancedBlendModeImpl is not implemented for Ark_uiEffect_HdrBrightnessBlender");
+                    auto ptrOpt = Converter::OptConvert<OHOS::Rosen::Blender*>(blender);
+                    if (!ptrOpt || !(ptrOpt.value())) {
+                        ViewAbstractModelStatic::SetBlender(frameNode, nullptr);
+                        return;
+                    }
+                    ViewAbstractModelStatic::SetBlender(frameNode, ptrOpt.value());
                 },
                 [frameNode]() {
                     ViewAbstractModelStatic::SetBlendMode(frameNode, BlendMode::NONE);
@@ -6435,6 +6451,23 @@ void SetAdvancedBlendModeImpl(Ark_NativePointer node,
             ViewAbstractModelStatic::SetBlendMode(frameNode, blendMode);
             ViewAbstractModelStatic::SetBlender(frameNode, nullptr);
         });
+    std::optional<BlendApplyType> blendApplyTypeOpt = Converter::OptConvertPtr<BlendApplyType>(type);
+    blendApplyType = blendApplyTypeOpt.value_or(blendApplyType);
+    ViewAbstractModelStatic::SetBlendApplyType(frameNode, blendApplyType);
+}
+void SetAdvancedBlendMode1Impl(Ark_NativePointer node,
+    const Opt_uiEffect_BlenderBase* effect,
+    const Opt_BlendApplyType* type)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto ptrOpt = Converter::OptConvertPtr<OHOS::Rosen::Blender*>(effect);
+    if (!ptrOpt || !(ptrOpt.value())) {
+        ViewAbstractModelStatic::SetBlender(frameNode, nullptr);
+    } else {
+        ViewAbstractModelStatic::SetBlender(frameNode, ptrOpt.value());
+    }
+    BlendApplyType blendApplyType = BlendApplyType::FAST;
     std::optional<BlendApplyType> blendApplyTypeOpt = Converter::OptConvertPtr<BlendApplyType>(type);
     blendApplyType = blendApplyTypeOpt.value_or(blendApplyType);
     ViewAbstractModelStatic::SetBlendApplyType(frameNode, blendApplyType);
@@ -7342,10 +7375,17 @@ void SetKeyboardShortcutImpl(Ark_NativePointer node,
         ViewAbstractModelStatic::SetKeyboardShortcut(frameNode, {}, {}, nullptr);
         return;
     }
-    auto strValue = Converter::OptConvertPtr<std::string>(value);
-    if (value->value.selector == 0 && (!strValue.has_value() || strValue.value().size() != 1)) {
-        ViewAbstractModelStatic::SetKeyboardShortcut(frameNode, {}, {}, nullptr);
-        return;
+    std::optional<std::string> strValue;
+    if (value->value.selector == 1) {
+        // FunctionKey: convert the enum value to its canonical name string via the
+        // core mapping (KeyEvent::GetFunctionKeyName), shared with the dynamic frontend.
+        strValue = GetFunctionKeyName(static_cast<FunctionKey>(value->value.value1));
+    } else {
+        strValue = Converter::OptConvertPtr<std::string>(value);
+        if (!strValue.has_value() || strValue.value().size() != 1) {
+            ViewAbstractModelStatic::SetKeyboardShortcut(frameNode, {}, {}, nullptr);
+            return;
+        }
     }
     auto keysOptVect = Converter::OptConvertPtr<std::vector<std::optional<ModifierKey>>>(keys);
     if (!keysOptVect) {
@@ -7689,7 +7729,8 @@ const GENERATED_ArkUICommonMethodModifier* GetCommonMethodModifier()
         CommonMethodModifier::SetDragPreviewImpl,
         CommonMethodModifier::SetOverlayImpl,
         CommonMethodModifier::SetBlendModeImpl,
-        CommonMethodModifier::SetAdvancedBlendModeImpl,
+        CommonMethodModifier::SetAdvancedBlendMode0Impl,
+        CommonMethodModifier::SetAdvancedBlendMode1Impl,
         CommonMethodModifier::SetGeometryTransitionImpl,
         CommonMethodModifier::SetBindTipsImpl,
         CommonMethodModifier::SetBindPopupImpl,

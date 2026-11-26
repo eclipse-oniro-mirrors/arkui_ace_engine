@@ -607,7 +607,9 @@ export class ArkUIGeneratedNativeModule {
     @ani.unsafe.Direct
     native static _CommonMethod_setBlendMode(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
-    native static _CommonMethod_setAdvancedBlendMode(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    native static _CommonMethod_setAdvancedBlendMode0(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _CommonMethod_setAdvancedBlendMode1(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _CommonMethod_setGeometryTransition(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
@@ -1245,6 +1247,8 @@ export class ArkUIGeneratedNativeModule {
     native static _ListAttribute_setSticky(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _ListAttribute_setScrollSnapAlign(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _ListAttribute_setScrollSnapStrategy(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _ListAttribute_setMaintainVisibleContentPosition(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
@@ -2480,6 +2484,8 @@ export class ArkUIGeneratedNativeModule {
     @ani.unsafe.Direct
     native static _TabContentAttribute_setSidebarSection(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
+    native static _TabContentAttribute_setKeepAlive(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
     native static _TabContentAttribute_setTabBarVisibility(ptr: KPointer, visibility: KInt, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _Tabs_construct(id: KInt, flags: KInt): KPointer
@@ -2593,6 +2599,10 @@ export class ArkUIGeneratedNativeModule {
     native static _TabsAttribute_setShowSidebarControlButton(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _TabsAttribute_setTabViewCustomization(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _TabsAttribute_setShowBottomBarOnSidebarCollapse(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _TabsAttribute_setSidebarTitleBar(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _TabsAttribute_setBarMode(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
@@ -3645,6 +3655,8 @@ export class ArkUIGeneratedNativeModule {
     native static _WebAttribute_setFlingSpeedLimit(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _WebAttribute_setVisitedLinkPersistEnabled(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
+    @ani.unsafe.Direct
+    native static _WebAttribute_setAdaptToHandedness(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
     native static _WebAttribute_setRegisterNativeEmbedRule(ptr: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): void
     @ani.unsafe.Direct
@@ -4742,6 +4754,8 @@ export class ArkUIGeneratedNativeModule {
     native static _DragEvent_getGlobalDisplayX(ptr: KPointer): KDouble
     @ani.unsafe.Direct
     native static _DragEvent_getGlobalDisplayY(ptr: KPointer): KDouble
+    @ani.unsafe.Quick
+    native static _DragEvent_setDragWindowVisible(ptr: KPointer, visible: boolean): void
     @ani.unsafe.Direct
     native static _DragEvent_getDragBehavior(ptr: KPointer): KInt
     @ani.unsafe.Direct
@@ -4942,7 +4956,6 @@ export class ArkUIGeneratedNativeModule {
     native static _FrameNodeExtender_destroyPeer(peer: KPointer): void
     @ani.unsafe.Direct
     native static _FrameNodeExtender_isModifiable(peer: KPointer): boolean
-    @ani.unsafe.Direct
     native static _FrameNodeExtender_dispatchInputEvent(peer: KPointer, thisArray: KSerializerBuffer, thisLength: KInt): boolean
     @ani.unsafe.Direct
     native static _FrameNodeExtender_dispatchKeyEvent(peer: KPointer, event: KPointer): boolean

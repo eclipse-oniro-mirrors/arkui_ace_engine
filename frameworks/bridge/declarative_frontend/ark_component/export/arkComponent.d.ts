@@ -1487,6 +1487,7 @@ declare class ArkWebComponent extends ArkComponent implements WebAttribute {
     wideViewModeAccess(wideViewModeAccess: boolean): this;
     overviewModeAccess(overviewModeAccess: boolean): this;
     overScrollMode(mode: OverScrollMode): this;
+    adaptToHandedness(mode: WebHandednessFollowMode): this;
     textZoomAtio(textZoomAtio: number): this;
     textZoomRatio(textZoomRatio: number): this;
     databaseAccess(databaseAccess: boolean): this;
@@ -2064,6 +2065,8 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     sidebarFooter(value: ComponentContent): TabsAttribute;
     sidebarBottomBar(value: ComponentContent): TabsAttribute;
     sidebarSearchable(value?: TabsSidebarSearchableOptions): TabsAttribute;
+    showSidebarControlButton(value: boolean): TabsAttribute;
+    sidebarTitleBar(value: Optional<TabsSidebarTitleBarOptions>): TabsAttribute;
     barDisplayModeBreakpoint(value: TabsBreakpointType<TabBarDisplayMode>): TabsAttribute;
     onBarDisplayModeChange(event: (mode: TabBarDisplayMode) => void): TabsAttribute;
     sidebarWidth(value: Optional<Length>): TabsAttribute;
@@ -2074,6 +2077,7 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     sidebarBackgroundBlurStyle(value: Optional<BlurStyle>): TabsAttribute;
     sidebarDivider(value: Optional<DividerStyle>): TabsAttribute;
     tabViewCustomization(value: Optional<TabViewCustomization>): TabsAttribute;
+    showBottomBarOnSidebarCollapse(value: Optional<boolean>): TabsAttribute;
 }
 declare class ArkTabContentComponent extends ArkComponent implements TabContentAttribute {
     constructor(nativePtr: KNode, classType?: ModifierType);

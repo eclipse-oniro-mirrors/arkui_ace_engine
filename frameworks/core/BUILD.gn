@@ -29,6 +29,7 @@ config("container_scope_config") {
 }
 
 ohos_shared_library("ace_container_scope") {
+  branch_protector_ret = "pac_ret"
   public_configs = [ ":container_scope_config" ]
 
   configs = [ "$ace_root:ace_config" ]
@@ -58,6 +59,7 @@ ohos_shared_library("ace_container_scope") {
 }
 
 ohos_static_library("ace_container_scope_static") {
+  branch_protector_ret = "pac_ret"
   public_configs = [ ":container_scope_config" ]
 
   configs = [ "$ace_root:ace_config" ]
@@ -74,6 +76,7 @@ template("ace_core_source_set") {
   forward_variables_from(invoker, "*")
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     if (current_os == "ohos") {
       sanitize = {
         integer_overflow = true
@@ -332,6 +335,10 @@ template("ace_core_source_set") {
         "components_ng/relaxed_interaction/executors/backpress_executor.cpp",
         "components_ng/relaxed_interaction/executors/fallback_executor.cpp",
         "components_ng/relaxed_interaction/executors/key_executor.cpp",
+        "components_ng/relaxed_interaction/executors/mouse_click_executor.cpp",
+        "components_ng/relaxed_interaction/executors/press_and_move_executor.cpp",
+        "components_ng/relaxed_interaction/executors/press_key_executor.cpp",
+        "components_ng/relaxed_interaction/executors/wheel_scroll_executor.cpp",
         "components_ng/relaxed_interaction/executors/scroll_simulating_executor.cpp",
         "components_ng/relaxed_interaction/executors/scroll_touch_executor.cpp",
         "components_ng/relaxed_interaction/executors/simulate_touch_executor.cpp",
@@ -344,6 +351,9 @@ template("ace_core_source_set") {
         "components_ng/relaxed_interaction/parsers/content_switch_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/fallback_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/key_command_parser.cpp",
+        "components_ng/relaxed_interaction/parsers/press_and_move_command_parser.cpp",
+        "components_ng/relaxed_interaction/parsers/press_key_command_parser.cpp",
+        "components_ng/relaxed_interaction/parsers/wheel_scroll_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/scroll_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/slide_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/tap_command_parser.cpp",
@@ -743,6 +753,7 @@ template("ace_core_ng_source_set") {
   forward_variables_from(invoker, "*")
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     if (current_os == "ohos") {
       sanitize = {
         integer_overflow = true
@@ -1032,6 +1043,10 @@ template("ace_core_ng_source_set") {
         "components_ng/relaxed_interaction/executors/backpress_executor.cpp",
         "components_ng/relaxed_interaction/executors/fallback_executor.cpp",
         "components_ng/relaxed_interaction/executors/key_executor.cpp",
+        "components_ng/relaxed_interaction/executors/mouse_click_executor.cpp",
+        "components_ng/relaxed_interaction/executors/press_and_move_executor.cpp",
+        "components_ng/relaxed_interaction/executors/press_key_executor.cpp",
+        "components_ng/relaxed_interaction/executors/wheel_scroll_executor.cpp",
         "components_ng/relaxed_interaction/executors/scroll_simulating_executor.cpp",
         "components_ng/relaxed_interaction/executors/scroll_touch_executor.cpp",
         "components_ng/relaxed_interaction/executors/simulate_touch_executor.cpp",
@@ -1044,6 +1059,9 @@ template("ace_core_ng_source_set") {
         "components_ng/relaxed_interaction/parsers/content_switch_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/fallback_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/key_command_parser.cpp",
+        "components_ng/relaxed_interaction/parsers/press_and_move_command_parser.cpp",
+        "components_ng/relaxed_interaction/parsers/press_key_command_parser.cpp",
+        "components_ng/relaxed_interaction/parsers/wheel_scroll_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/scroll_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/slide_command_parser.cpp",
         "components_ng/relaxed_interaction/parsers/tap_command_parser.cpp",

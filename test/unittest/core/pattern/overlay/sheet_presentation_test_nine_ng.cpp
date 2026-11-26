@@ -32,8 +32,12 @@
 #include "core/components_ng/pattern/scrollable/scrollable_paint_property.h"
 #include "core/components_ng/pattern/sheet/sheet_presentation_pattern.h"
 #include "core/components_ng/pattern/sheet/sheet_style.h"
+#include "core/components_ng/pattern/sheet/sheet_theme.h"
+#include "core/components_ng/pattern/sheet/bridge/sheet_pattern_inner_modifier.h"
+#include "core/components/common/properties/ui_material.h"
 #include "core/components_ng/pattern/sheet/sheet_view.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+#include "base/image/image_color_filter.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -209,6 +213,138 @@ HWTEST_F(SheetPresentationTestNineNg, ApplySheetImmersiveStrategyDefaults003, Te
     EXPECT_EQ(sheetStyle.titleBarHoverMode.value(), SheetTitleBarHoverMode::STACK);
     EXPECT_FALSE(sheetStyle.titleBarBackgroundBlur.has_value());
     pipeline->ApplyDefaultImmersiveStrategy({});
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SheetUpdateBackgroundColorIfNoMaterialColor001
+ * @tc.desc: Verify SheetUpdateBackgroundColorIfNoMaterialColor updates the sheet background color with the theme
+ *           color when no material color is configured, and keeps the existing color when a material color is set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, SheetUpdateBackgroundColorIfNoMaterialColor001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode("Sheet", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+    ASSERT_NE(sheetPatternModifier, nullptr);
+    auto renderContext = sheetNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto sheetTheme = AceType::MakeRefPtr<SheetTheme>();
+    const Color themeColor(0xff123456);
+    sheetTheme->sheetBackgoundColor_ = themeColor;
+    SheetStyle sheetStyle;
+
+    /**
+     * @tc.steps: step1. systemMaterial is null -> background color is updated to the theme color.
+     * @tc.expected: background color equals sheetTheme->GetSheetBackgoundColor().
+     */
+    renderContext->UpdateBackgroundColor(Color::RED);
+    sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(sheetNode, sheetStyle, sheetTheme);
+    auto backgroundColor = renderContext->GetBackgroundColor();
+    ASSERT_TRUE(backgroundColor.has_value());
+    EXPECT_EQ(backgroundColor.value(), themeColor);
+
+    /**
+     * @tc.steps: step2. immersiveOptions exists but materialColor has no value -> updated to the theme color.
+     * @tc.expected: background color eauals sheetTheme->GetSheetBackgoundColor().
+     */
+    auto material = AceType::MakeRefPtr<UiMaterial>();
+    sheetStyle.systemMaterial = material;
+    ImmersiveOptions options;
+    material->SetImmersiveOptions(options);
+    renderContext->UpdateBackgroundColor(Color::RED);
+    sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(sheetNode, sheetStyle, sheetTheme);
+    backgroundColor = renderContext->GetBackgroundColor();
+    ASSERT_TRUE(backgroundColor.has_value());
+    EXPECT_EQ(backgroundColor.value(), themeColor);
+
+    /**
+     * @tc.steps: step3. materialColor has a value -> background color is not overwritten.
+     * @tc.expected: background color keeps the previous value.
+     */
+    options.materialColor = Color::BLUE;
+    material->SetImmersiveOptions(options);
+    renderContext->UpdateBackgroundColor(Color::RED);
+    sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(sheetNode, sheetStyle, sheetTheme);
+    backgroundColor = renderContext->GetBackgroundColor();
+    ASSERT_TRUE(backgroundColor.has_value());
+    EXPECT_EQ(backgroundColor.value(), Color::RED);
+
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateColorFilterEffect001
+ * @tc.desc: UpdateColorFilterEffect with a valid 20-element matrix sets FrontColorFilterEffect on the host node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateColorFilterEffect001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode("Sheet", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto sheetPattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(sheetPattern, nullptr);
+    auto renderContext = sheetNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    std::vector<float> matrix(ImageColorFilter::COLOR_FILTER_MATRIX_SIZE, 0.5f);
+    matrix[0] = 1.0f;
+    matrix[6] = 1.0f;
+    matrix[12] = 1.0f;
+    matrix[18] = 0.25f;
+    SheetStyle sheetStyle;
+    sheetStyle.colorFilterEffect = matrix;
+
+    sheetPattern->UpdateColorFilterEffect(sheetStyle);
+
+    EXPECT_TRUE(renderContext->HasFrontColorFilterEffect());
+    auto value = renderContext->GetFrontColorFilterEffect();
+    ASSERT_TRUE(value.has_value());
+    EXPECT_EQ(value.value().size(), ImageColorFilter::COLOR_FILTER_MATRIX_SIZE);
+    EXPECT_EQ(value.value()[0], 1.0f);
+    EXPECT_EQ(value.value()[18], 0.25f);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateColorFilterEffect002
+ * @tc.desc: UpdateColorFilterEffect with nullopt resets FrontColorFilterEffect on the host node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateColorFilterEffect002, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode("Sheet", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto sheetPattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(sheetPattern, nullptr);
+    auto renderContext = sheetNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    // step1: set a valid matrix first to ensure the property is present.
+    std::vector<float> matrix(ImageColorFilter::COLOR_FILTER_MATRIX_SIZE, 0.5f);
+    SheetStyle setStyle;
+    setStyle.colorFilterEffect = matrix;
+    sheetPattern->UpdateColorFilterEffect(setStyle);
+    ASSERT_TRUE(renderContext->HasFrontColorFilterEffect());
+
+    // step2: sheetStyle without colorFilterEffect triggers reset.
+    SheetStyle resetStyle;
+    sheetPattern->UpdateColorFilterEffect(resetStyle);
+
+    EXPECT_FALSE(renderContext->HasFrontColorFilterEffect());
+    auto value = renderContext->GetFrontColorFilterEffect();
+    EXPECT_FALSE(value.has_value());
     SheetPresentationTestNineNg::TearDownTestCase();
 }
 } // namespace OHOS::Ace::NG

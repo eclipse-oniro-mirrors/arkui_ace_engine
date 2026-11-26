@@ -756,6 +756,7 @@ void ButtonPattern::OnModifyDone()
     HandleBorderAndShadow();
     HandleFocusStatusStyle();
     HandleFocusActiveStyle();
+    UpdateTextVibrancy();
 }
 
 void ButtonPattern::ReapplyImmersiveMaterial()
@@ -819,7 +820,7 @@ void ButtonPattern::OnMaterialDisable()
     CHECK_NULL_VOID(renderContext);
     auto layoutProperty = GetLayoutProperty<ButtonLayoutProperty>();
     CHECK_NULL_VOID(layoutProperty);
-    auto buttonTheme = host->GetTheme<ButtonTheme>(true);
+    auto buttonTheme = host->GetTheme<ButtonTheme>(false);
     CHECK_NULL_VOID(buttonTheme);
     ButtonStyleMode buttonStyle = layoutProperty->GetButtonStyle().value_or(ButtonStyleMode::EMPHASIZE);
     ButtonRole buttonRole = layoutProperty->GetButtonRole().value_or(ButtonRole::NORMAL);
@@ -828,7 +829,7 @@ void ButtonPattern::OnMaterialDisable()
         renderContext->ResetBackgroundColor();
         return;
     }
-    if (!renderContext->HasBackgroundColor()) {
+    if (!renderContext->HasBackgroundColor() || !layoutProperty->GetIsUserSetBackgroundColor()) {
         renderContext->UpdateBackgroundColor(buttonTheme->GetBgColor(buttonStyle, buttonRole));
     }
     themeBgColor_ = buttonTheme->GetBgColor(buttonStyle, buttonRole);
@@ -1159,7 +1160,7 @@ void ButtonPattern::HandleBackgroundColor()
     CHECK_NULL_VOID(renderContext);
     auto layoutProperty = GetLayoutProperty<ButtonLayoutProperty>();
     CHECK_NULL_VOID(layoutProperty);
-    auto buttonTheme = host->GetTheme<ButtonTheme>(true);
+    auto buttonTheme = host->GetTheme<ButtonTheme>(false);
     CHECK_NULL_VOID(buttonTheme);
     ButtonStyleMode buttonStyle = layoutProperty->GetButtonStyle().value_or(ButtonStyleMode::EMPHASIZE);
     ButtonRole buttonRole = layoutProperty->GetButtonRole().value_or(ButtonRole::NORMAL);
@@ -1169,7 +1170,7 @@ void ButtonPattern::HandleBackgroundColor()
         return;
     }
 
-    if (!renderContext->HasBackgroundColor()) {
+    if (!renderContext->HasBackgroundColor() || !layoutProperty->GetIsUserSetBackgroundColor()) {
         renderContext->UpdateBackgroundColor(buttonTheme->GetBgColor(buttonStyle, buttonRole));
     }
     if (renderContext->GetSystemMaterial() && !layoutProperty->GetIsUserSetBackgroundColor()) {
@@ -1660,6 +1661,22 @@ void ButtonPattern::OnColorConfigurationUpdate()
         themeBgColor_ = backgroundColor;
         themeTextColor_ = textColor;
     }
+    UpdateTextVibrancy();
+}
+
+void ButtonPattern::UpdateTextVibrancy()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto layoutProperty = GetLayoutProperty<ButtonLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    if (!layoutProperty->GetCreateWithLabelValue(true)) {
+        return;
+    }
+    auto textNode = DynamicCast<FrameNode>(host->GetFirstChild());
+    CHECK_NULL_VOID(textNode);
+    VibrancyMode mode = layoutProperty->GetVibrancyModeValue(VibrancyMode::DISABLED);
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(textNode), mode);
 }
 
 bool ButtonPattern::OnThemeScopeUpdate(int32_t themeScopeId)

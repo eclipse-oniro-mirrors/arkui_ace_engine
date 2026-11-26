@@ -67,6 +67,24 @@ public:
         safeAreaPad_ = safeAreaPad;
     }
 
+    /**
+     * @brief Whether this Grid instance runs the sync-cache-in-layout strategy
+     * (List-style cache layout).
+     *
+     * Per-instance switch: enabled while the host GridPattern holds at least one
+     * reference from an attached Repeat-family node (RepeatNode /
+     * RepeatVirtualScroll2Node / ArkoalaLazyNode in Repeat mode) whose
+     * isAllowReuseInAnimation_ is explicitly false — see
+     * GridPattern::AddSyncCacheLayoutChild /
+     * LazyForEachUtils::ToggleParentSyncCacheLayout. When enabled, cache-range items
+     * of scrollable Grids are built, measured, positioned and deactivated
+     * synchronously inside the current-frame Layout task when showCache is false,
+     * instead of being preloaded asynchronously in the predict phase.
+     *
+     * @param layoutWrapper layout wrapper of the Grid being laid out.
+     */
+    bool IsSyncCacheLayoutEnabled(LayoutWrapper* layoutWrapper) const;
+
     bool IsContentClipSafeArea() const
     {
         return contentClipMode_ == ContentClipMode::SAFE_AREA;
@@ -103,8 +121,8 @@ protected:
     // rect and derives startFixOffset_/endFixOffset_.
     void CalculateContentClipFixOffset(LayoutWrapper* layoutWrapper, float mainSize);
 
-    void UpdateGridDecodeCacheWindow(
-        LayoutWrapper* layoutWrapper, int32_t cacheCount, bool expandToFullMatrix = false);
+    void UpdateGridDecodeCacheWindow(LayoutWrapper* layoutWrapper, int32_t cacheCount);
+    void UpdateGridDecodeCacheWindowInternal(LayoutWrapper* layoutWrapper, int32_t cacheCount);
 
     GridLayoutInfo info_;
     bool measureInNextFrame_ = false;
@@ -117,8 +135,7 @@ private:
     void PostClipContentSafeAreaBundle(LayoutWrapper* layoutWrapper) const;
     std::set<int32_t> CollectDecodeItems(int32_t decodeStartLine, int32_t decodeEndLine) const;
     void ApplyItemDecodeState(
-        const RefPtr<FrameNode>& host, int32_t cacheStartLine, int32_t cacheEndLine,
-        const std::set<int32_t>& decodeItems);
+        const RefPtr<FrameNode>& host, const std::set<int32_t>& decodeItems);
 
     ACE_DISALLOW_COPY_AND_MOVE(GridLayoutBaseAlgorithm);
 };

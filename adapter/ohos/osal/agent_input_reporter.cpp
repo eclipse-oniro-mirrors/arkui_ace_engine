@@ -35,6 +35,7 @@ void InputManager::ReportAgentInputDecision(const NG::AgentInputResult& decision
     const int32_t appCloneIndex = context ? context->GetCurrentAppCloneIndex() : 0;
     // SAF forwards reason unchanged; carry the component metadata as JSON.
     auto metadata = JsonUtil::Create(true);
+    metadata->Put("sessionId", std::to_string(decision.sessionId).c_str());
     metadata->Put("nodeId", std::to_string(decision.nodeId).c_str());
     metadata->Put("tag", decision.tag.c_str());
     metadata->Put("bundleName", decision.bundleName.c_str());
@@ -52,7 +53,7 @@ void InputManager::ReportAgentInputDecision(const NG::AgentInputResult& decision
     const auto sessionId = decision.sessionId;
     const bool posted = executor->PostTask(
         [sessionId, result]() {
-            // SAF routes the fence notification by the caller-relayed sessionId (tokenId).
+            // SAF routes the fence notification by the caller-relayed sessionId (agentTokenId).
             TAG_LOGI(AceLogTag::ACE_INPUTTRACKING, "SendCommand notify security fence.");
             auto ret = OHOS::Security::SAF::SafGuiFence::ReportComponentClickDecision(sessionId, result);
             if (ret != 0) {
