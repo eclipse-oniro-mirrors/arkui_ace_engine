@@ -3620,6 +3620,7 @@ test/mock/frameworks/core/components_ng/base/ @arkui_framework_xnode
 test/mock/frameworks/core/components_ng/render/adapter/mock_ui_material_filter_creator.cpp @arkui_navigation
 test/mock/frameworks/core/components_v2/inspector/mock_inspector_constants.cpp @arkui_framework_xnode
 test/mock/frameworks/core/interfaces/native/node/mock_dialog_modifier.cpp @arkuipopupwindow_all
+test/mock/frameworks/core/interfaces/native/node/mock_grid_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/utility/mock_error_message_manager.cpp @arkui_framework_xnode
 test/mock/interfaces/ @arkui_architecture
 test/mock/interfaces/native/mock_native_error_message_wrapper.cpp @arkui_framework_xnode
