@@ -134,6 +134,90 @@ RefPtr<WindowScene> WindowSceneTest::CreateWindowSceneForStartingWindowTest(Rose
 }
 
 /**
+ * @tc.name: ReportStartingWindowAnimationEnd_FirstCallReports
+ * @tc.desc: First call to ReportStartingWindowAnimationEnd flips the reported flag
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_FirstCallReports, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create windowScene.
+     */
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+
+    /**
+     * @tc.steps: step2. The report flag starts as false, first report turns it true.
+     * @tc.expected: startingWindowAnimationReported_ flips from false to true.
+     */
+    EXPECT_FALSE(windowScene->startingWindowAnimationReported_);
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_ReportOnlyOnce
+ * @tc.desc: Repeating ReportStartingWindowAnimationEnd is deduplicated by the reported flag
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ReportOnlyOnce, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create windowScene and report for the first time.
+     */
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+
+    /**
+     * @tc.steps: step2. A repeated report is skipped by the guard.
+     * @tc.expected: startingWindowAnimationReported_ keeps true.
+     */
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_ResetAndReportAgain
+ * @tc.desc: Resetting the reported flag enables a subsequent report (new animation cycle)
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetAndReportAgain, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create windowScene and report for the first time.
+     */
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+
+    /**
+     * @tc.steps: step2. Reset the flag (simulate the animation start) and report again.
+     * @tc.expected: startingWindowAnimationReported_ turns true again.
+     */
+    windowScene->startingWindowAnimationReported_ = false;
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+}
+
+/**
  * @tc.name: WindowSceneTest01
  * @tc.desc: Create WindowNode with invalid persistentId
  * @tc.type: FUNC

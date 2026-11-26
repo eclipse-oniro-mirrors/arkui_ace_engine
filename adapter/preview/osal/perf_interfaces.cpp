@@ -43,6 +43,10 @@ void PerfInterfaces::NotifyAppJankStatsEnd()
 {
 }
 
+void PerfInterfaces::NotifySplashExitTime(int64_t splashExitTime)
+{
+}
+
 void PerfInterfaces::SetPageUrl(const std::string& pageUrl)
 {
 }

@@ -84,8 +84,10 @@ private:
     void ClearSurfaceNodeId(uint64_t nodeId);
     bool CheckPrelaunchForBufferAvailableCallback(CancelableCallback<void()>& task,
         const std::function<void()>& uiTask);
+    void ReportStartingWindowAnimationEnd();
 
     bool destroyed_ = false;
+    bool startingWindowAnimationReported_ = false;
     OHOS::Rosen::WindowMode initWindowMode_ = OHOS::Rosen::WindowMode::WINDOW_MODE_UNDEFINED;
     CancelableCallback<void()> deleteWindowTask_;
     CancelableCallback<void()> removeStartingWindowTask_;

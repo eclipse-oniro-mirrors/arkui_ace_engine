@@ -13,9 +13,11 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <unordered_map>
 #include "core/components_ng/pattern/window_scene/scene/window_scene.h"
 
+#include "base/perfmonitor/perf_interfaces.h"
 #include "session_manager/include/scene_session_manager.h"
 
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -408,6 +410,20 @@ void WindowScene::OnBoundsChanged(const Rosen::Vector4f& bounds)
     }
 }
 
+void WindowScene::ReportStartingWindowAnimationEnd()
+{
+    if (startingWindowAnimationReported_) {
+        return;
+    }
+    // 启动页消失动效仅在冷启动场景下执行，此处即为冷启动上报入口
+    startingWindowAnimationReported_ = true;
+
+    // 使用system_clock(CLOCK_REALTIME) 毫秒时间戳，类型为int64_t
+    int64_t splashExitTime = std::chrono::duration_cast<
+        std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    PerfInterfaces::NotifySplashExitTime(splashExitTime);
+}
+
 void WindowScene::BufferAvailableCallback()
 {
     bool isAbilityHook = session_->GetSessionInfo().reuseDelegatorWindow;
@@ -465,10 +481,16 @@ void WindowScene::BufferAvailableCallback()
             effect->SetAnimationOption(std::make_shared<AnimationOption>(curve, config.duration_));
             context->UpdateChainedTransition(effect);
             AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
-            context->SetTransitionUserCallback([weakSession = wptr(self->session_)](bool) {
+            // 每次启动页消失动效开始时重置上报标记，避免同一次冷启动重复上报
+            self->startingWindowAnimationReported_ = false;
+            context->SetTransitionUserCallback([weakThis = WeakClaim(self.Get()), weakSession = wptr(self->session_)](bool) {
                 AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
+                auto self = weakThis.Upgrade();
+                CHECK_NULL_VOID(self);
                 auto session = weakSession.promote();
                 CHECK_NULL_VOID(session);
+                // 启动页动效消失结束，上报动效完成时间，必须放在IsPcWindow提前return之前，否则手机等非PC窗口不会上报
+                self->ReportStartingWindowAnimationEnd();
                 CHECK_EQUAL_VOID(session->GetSystemConfig().IsPcWindow(), false);
                 auto leashSurfaceNode = session->GetLeashWinSurfaceNode();
                 CHECK_NULL_VOID(leashSurfaceNode);

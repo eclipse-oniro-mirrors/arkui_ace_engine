@@ -72,6 +72,11 @@ void PerfInterfaces::NotifyAppJankStatsEnd()
     PerfMonitorAdapter::GetInstance().NotifyAppJankStatsEnd();
 }
 
+void PerfInterfaces::NotifySplashExitTime(int64_t splashExitTime)
+{
+    PerfMonitorAdapter::GetInstance().NotifySplashExitTime(splashExitTime);
+}
+
 void PerfInterfaces::SetPageUrl(const std::string& pageUrl)
 {
     PerfMonitorAdapter::GetInstance().SetPageUrl(pageUrl);
