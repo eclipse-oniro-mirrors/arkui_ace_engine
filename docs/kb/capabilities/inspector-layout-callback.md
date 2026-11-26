@@ -33,7 +33,7 @@ Inspector 布局回调是 ArkUI 通过 `@ohos.arkui.inspector` 模块的 `create
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic SDK d.ts | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.inspector.d.ts` | `createComponentObserver`、`ComponentObserver.on("layout"\|...)` 声明（路径以 SDK 仓实际为准） |
-| Static SDK d.ets | `<OH_ROOT>/interface/sdk-js/api/arkui/inspector.static.d.ets` | 静态 ArkTS `ComponentObserver` 声明（路径以 SDK 仓实际为准） |
+| Static SDK d.ets | `<OH_ROOT>/interface/sdk-js/api/arkui/component/inspector.static.d.ets` | 静态 ArkTS `ComponentObserver` 声明（路径以 SDK 仓实际为准） |
 | NAPI 模块 | `interfaces/napi/kits/inspector/js_inspector.cpp` | 模块名 `arkui.inspector`，`createComponentObserver` 为唯一导出 |
 | ANI 模块 | `interfaces/ets/ani/inspector/src/inspector.cpp` | 静态 `ComponentObserver` 原生绑定 |
 | C API / NDK | 无 | 无独立 C-API；NDK 节点布局回调是另一套（`OH_ArkUI_RegisterLayoutCallbackOnNodeHandle`，见下） |

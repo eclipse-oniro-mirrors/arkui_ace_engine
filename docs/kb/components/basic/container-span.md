@@ -19,7 +19,7 @@ ContainerSpan 属于 Span 类（FuncID 05-09-06）。行为事实以 SDK 声明�
 | ContainerSpanNode（UINode+BaseSpan） | `frameworks/core/components_ng/pattern/text/span_node.h` | `ContainerSpanNode`（tag `V2::CONTAINER_SPAN_ETS_TAG`，非原子） |
 | BaseSpan 基类 | `frameworks/core/components_ng/pattern/text/span_node.h` | `BaseSpan` 持有 `TextBackgroundStyle`、`MarkTextDirty` 委托 |
 | Model façade | `frameworks/core/components_ng/pattern/text/span_model.h`、`span_model_ng.h`、`span_model_static.h` | `SpanModel::CreateContainSpan`/`SpanModelNG::CreateContainSpan`/`SetTextBackgroundStyle`/`SetTextBackgroundStyleByBaseSpan` |
-| TextBackgroundStyle 定义 | `interface/sdk-js/api/@internal/component/ets/span.d.ts`、`interface/sdk-js/api/arkui/component/span.static.d.ets` | `color` + `radius` 共享接口 |
+| TextBackgroundStyle 定义 | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/span.d.ts`、`<OH_ROOT>/interface/sdk-js/api/arkui/component/span.static.d.ets` | `color` + `radius` 共享接口 |
 | C API 生成实现 | `frameworks/core/interfaces/native/implementation/container_span_modifier.cpp` | `ContainerSpanModifier::ConstructImpl` → `SpanModelStatic::CreateContainerSpanNode` |
 | C API node 层 | `frameworks/core/interfaces/native/node/node_container_span_modifier.h`、`node_container_span_modifier.cpp` | `NodeModifier::GetContainerSpanModifier()` |
 | C API 枚举 | `interfaces/native/native_node.h` | 无 `ARKUI_NODE_CONTAINER_SPAN`（ContainerSpan 无独立 NDK 节点类型） |

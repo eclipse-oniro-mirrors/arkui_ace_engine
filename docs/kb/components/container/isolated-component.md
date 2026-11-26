@@ -31,9 +31,6 @@ IsolatedComponent 是 ArkUI 的隔离式 UIExtension 容器，将外部 Ability 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/isolated_component.d.ts` | `IsolatedComponentInterface`、`IsolatedComponentAttribute` |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/isolated_component.static.d.ets` | Static IsolatedComponent 声明（若已发布） |
-| Modifier API（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/arkui/IsolatedComponentModifier.d.ts` | Dynamic `IsolatedComponentModifier` 声明 |
-| Modifier API（Static） | `<OH_ROOT>/interface/sdk-js/api/arkui/IsolatedComponentModifier.static.d.ets` | Static `IsolatedComponentModifier` 声明 |
 | Native Node C API | `interfaces/native/native_node.h` | 当前 IsolatedComponent 无专属 ARKUI_NODE 枚举 |
 
 ### API 解析实现路径

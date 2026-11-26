@@ -35,7 +35,7 @@ Inspector 是 ArkUI 引擎的组件树序列化与诊断能力，把运行时 `F
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic SDK d.ts | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.inspector.d.ts` | `@ohos.arkui.inspector` 公共声明（路径以 SDK 仓实际为准） |
-| Static SDK d.ets | `<OH_ROOT>/interface/sdk-js/api/arkui/inspector.static.d.ets` | 静态 ArkTS 声明（路径以 SDK 仓实际为准） |
+| Static SDK d.ets | `<OH_ROOT>/interface/sdk-js/api/arkui/component/inspector.static.d.ets` | 静态 ArkTS 声明（路径以 SDK 仓实际为准） |
 | NAPI 模块（动态） | `interfaces/napi/kits/inspector/js_inspector.cpp` | 模块名 `arkui.inspector`；仅导出 `createComponentObserver`（组件观察者/布局回调入口） |
 | ANI 模块（静态） | `interfaces/ets/ani/inspector/src/inspector.cpp` | 富 API：`getInspectorTree`/`getInspectorByKey`/`sendEventByKey`/`getFilteredInspectorTree*` 原生绑定 |
 | ANI ArkTS 定义 | `interfaces/ets/ani/inspector/ets/@ohos.arkui.inspector.ets` | `getInspectorTree`、`createComponentObserver`、`InspectorTreeSerializeTool` 等 ArkTS 定义 |

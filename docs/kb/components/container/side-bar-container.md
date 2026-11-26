@@ -31,8 +31,8 @@ SideBarContainer 是 ArkUI 的侧边栏容器组件，面向应用侧提供侧�
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/side_bar_container.d.ts` | 动态 ArkTS SideBarContainer 接口声明 |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/side_bar_container.static.d.ets` | 静态 ArkTS SideBarContainer 声明 |
+| Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/sidebar.d.ts` | 动态 ArkTS SideBarContainer 声明 |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/sidebar.static.d.ets` | 静态 ArkTS SideBarContainer 声明 |
 | Modifier API (Dynamic) | `<OH_ROOT>/interface/sdk-js/api/arkui/SideBarContainerModifier.d.ts` | 动态 Modifier 声明 |
 | Modifier API (Static) | `<OH_ROOT>/interface/sdk-js/api/arkui/SideBarContainerModifier.static.d.ets` | 静态 Modifier 声明 |
 | CAPI / NDK | 无 | SideBarContainer 当前无独立 C API 节点类型 |
