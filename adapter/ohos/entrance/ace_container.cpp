@@ -47,6 +47,7 @@
 #include "adapter/ohos/entrance/file_asset_provider_impl.h"
 #include "adapter/ohos/entrance/hap_asset_provider_impl.h"
 #include "adapter/ohos/entrance/mmi_event_convertor.h"
+#include "core/event/touch_pad_event.h"
 #include "adapter/ohos/entrance/ui_content_impl.h"
 #include "adapter/ohos/entrance/ui_event_tracker.h"
 #include "adapter/ohos/entrance/utils.h"
@@ -1426,6 +1427,28 @@ void AceContainer::InitializeCallback()
             touchTask, TaskExecutor::TaskType::UI, "ArkUIAceContainerTouchEvent", PriorityType::VIP);
     };
     aceView_->RegisterTouchEventCallback(touchEventCallback);
+
+    auto&& touchPadEventCallback = [context = pipelineContext_, id = instanceId_](
+        const TouchPadEvent& event, const RefPtr<OHOS::Ace::NG::FrameNode>& node) {
+        ContainerScope scope(id);
+        auto touchPadTask = [context, event, node]() {
+            auto pipelineContext = AceType::DynamicCast<NG::PipelineContext>(context);
+            CHECK_NULL_VOID(pipelineContext);
+            if (node) {
+                pipelineContext->OnTouchPadEvent(event, node);
+            } else {
+                pipelineContext->OnTouchPadEvent(event);
+            }
+        };
+        auto uiTaskRunner = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::UI);
+        if (uiTaskRunner.IsRunOnCurrentThread()) {
+            touchPadTask();
+            return;
+        }
+        context->GetTaskExecutor()->PostTask(
+            touchPadTask, TaskExecutor::TaskType::UI, "ArkUIAceContainerTouchPadEvent", PriorityType::VIP);
+    };
+    aceView_->RegisterTouchPadEventCallback(std::move(touchPadEventCallback));
 
     pipelineContext_->SetTouchPadRawEventEnableCallback(
         [weakView = WeakPtr<AceView>(aceView_)](bool enabled) {

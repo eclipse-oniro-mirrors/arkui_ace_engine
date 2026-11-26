@@ -73,6 +73,7 @@ public:
     static uint32_t GetBackgroundColor();
 
     void RegisterTouchEventCallback(TouchEventCallback&& callback) override;
+    void RegisterTouchPadEventCallback(TouchPadEventCallback&& callback) override;
     void EnableTouchpadRawEvent(bool enabled) override;
     void RegisterDragEventCallback(DragEventCallBack&& callback) override;
     void RegisterKeyEventCallback(KeyEventCallback&& callback) override;
@@ -116,6 +117,9 @@ public:
         const RefPtr<OHOS::Ace::NG::FrameNode>& node = nullptr);
 
     void ProcessTouchpadInteractionBegin(const std::shared_ptr<MMI::PointerEvent>& pointerEvent);
+
+    void ProcessTouchPadEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent,
+        const RefPtr<OHOS::Ace::NG::FrameNode>& node = nullptr);
 
     int32_t GetInstanceId() const override
     {
@@ -269,6 +273,7 @@ private:
         const std::function<void()>& markProcess, int32_t delayMs);
 
     TouchEventCallback touchEventCallback_;
+    TouchPadEventCallback touchPadEventCallback_;
     MouseEventCallback mouseEventCallback_;
     AxisEventCallback axisEventCallback_;
     RotationEventCallBack rotationEventCallBack_;

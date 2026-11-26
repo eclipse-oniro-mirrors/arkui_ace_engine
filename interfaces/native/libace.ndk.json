@@ -7779,5 +7779,29 @@
     {
         "first_introduced": "26.1.0",
         "name": "OH_ArkUI_NodeKeyboardShortcut_Unregister"
+    },
+    {
+        "first_introduced": "26.2.0",
+        "name": "OH_ArkUI_TouchPadEvent_GetIdByIndex"
+    },
+    {
+        "first_introduced": "26.2.0",
+        "name": "OH_ArkUI_TouchPadEvent_GetPhaseByIndex"
+    },
+    {
+        "first_introduced": "26.2.0",
+        "name": "OH_ArkUI_TouchPadEvent_GetNormalizedPositionXByIndex"
+    },
+    {
+        "first_introduced": "26.2.0",
+        "name": "OH_ArkUI_TouchPadEvent_GetNormalizedPositionYByIndex"
+    },
+    {
+        "first_introduced": "26.1.0",
+        "name": "OH_ArkUI_TouchPadEvent_GetDeviceWidth"
+    },
+    {
+        "first_introduced": "26.1.0",
+        "name": "OH_ArkUI_TouchPadEvent_GetDeviceHeight"
     }
 ]

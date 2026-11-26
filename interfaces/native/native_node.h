@@ -11252,6 +11252,29 @@ typedef enum {
     NODE_ON_GESTURE_COLLECT_INTERCEPT = 37,
 
     /**
+     * @brief Defines the touch pad raw event.
+     *
+     * This event is triggered when a physical touch pad produces raw input. \n
+     * Before registering this event, the application must call <b>OH_ArkUI_EnableTouchPadEvent(true)</b> to enable
+     * touch pad raw event reporting. \n
+     * When the event callback occurs, the union type in the {@link ArkUI_NodeEvent} object is
+     * {@link ArkUI_UIInputEvent}. \n
+     * @since 26.2.0
+     */
+    NODE_ON_TOUCH_PAD_EVENT = 38,
+
+    /**
+     * @brief Defines the touch pad raw event interception.
+     *
+     * This event is triggered when the hit test traverses to this node during touch pad raw event dispatching. \n
+     * The callback returns a {@link HitTestMode} value to control the hit test behavior of the node's subtree. \n
+     * When the event callback occurs, the union type in the {@link ArkUI_NodeEvent} object is
+     * {@link ArkUI_UIInputEvent}. \n
+     * @since 26.2.0
+     */
+    NODE_ON_TOUCH_PAD_EVENT_INTERCEPT = 39,
+
+    /**
      * @brief Triggers onDetectResultUpdate callback
      * when the text is set to TextDataDetectorConfig and recognized successfully.
      *

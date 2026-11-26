@@ -361,6 +361,8 @@ public:
     static void JsOnAxisEvent(const JSCallbackInfo& info);
     static void JsOnAccessibilityHover(const JSCallbackInfo& info);
     static void JsOnGestureJudgeBegin(const JSCallbackInfo& args);
+    static void JsOnTouchPadEvent(const JSCallbackInfo& info);
+    static void JsOnTouchPadEventIntercept(const JSCallbackInfo& info);
     static void JsOnTouchIntercept(const JSCallbackInfo& info);
     static void JsOnGestureCollectIntercept(const JSCallbackInfo& info);
     static void JsShouldBuiltInRecognizerParallelWith(const JSCallbackInfo& info);

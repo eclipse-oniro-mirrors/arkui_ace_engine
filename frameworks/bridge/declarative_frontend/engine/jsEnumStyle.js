@@ -1481,6 +1481,7 @@ let SourceType;
   SourceType[SourceType.TouchScreen = 2] = 'TouchScreen';
   SourceType[SourceType.KEY = 4] = 'KEY';
   SourceType[SourceType.JOYSTICK = 5] = 'JOYSTICK';
+  SourceType[SourceType.TOUCHPAD_TOUCH = 6] = 'TOUCHPAD_TOUCH';
 })(SourceType || (SourceType = {}));
 
 let SourceTool;
@@ -5667,3 +5668,11 @@ let EdgeLightPosition;
   EdgeLightPosition[EdgeLightPosition.LEFT = 6] = 'LEFT';
   EdgeLightPosition[EdgeLightPosition.RIGHT = 7] = 'RIGHT';
 })(EdgeLightPosition || (EdgeLightPosition = {}));
+
+let TouchPadEventPhase;
+(function (TouchPadEventPhase) {
+  TouchPadEventPhase[TouchPadEventPhase.BEGIN = 0] = 'BEGIN';
+  TouchPadEventPhase[TouchPadEventPhase.MOVE = 1] = 'MOVE';
+  TouchPadEventPhase[TouchPadEventPhase.END = 2] = 'END';
+  TouchPadEventPhase[TouchPadEventPhase.CANCEL = 3] = 'CANCEL';
+})(TouchPadEventPhase || (TouchPadEventPhase = {}));

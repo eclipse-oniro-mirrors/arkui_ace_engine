@@ -28,6 +28,7 @@ enum class SourceType : int32_t {
     KEYBOARD = 4,
     JOYSTICK = 5,
     CROWN = 6,
+    TOUCHPAD_TOUCH = 7,
 };
 
 enum class SourceTool : int32_t {
