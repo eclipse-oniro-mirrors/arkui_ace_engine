@@ -156,6 +156,14 @@ void NativeNavigationUtils::ParseTitleOptions(const EcmaVM* vm, const Local<JSVa
     if (materialProperty->IsObject(vm)) {
         options.material = ArkTSUtils::UnwrapNapiValue(vm, materialProperty);
     }
+    auto vibrancyModeProperty = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "vibrancyMode"));
+    if (vibrancyModeProperty->IsNumber()) {
+        auto mode = vibrancyModeProperty->Int32Value(vm);
+        if (mode >= static_cast<int>(VibrancyMode::DISABLED) &&
+            mode <= static_cast<int>(VibrancyMode::DARKEN)) {
+            options.vibrancyMode = ArkUIOptionalInt { 1, mode };
+        }
+    }
     auto scrollEffectOptionsProperty = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "scrollEffectOptions"));
     if (scrollEffectOptionsProperty->IsObject(vm)) {
         auto scrollEffectOptionsObj = scrollEffectOptionsProperty->ToObject(vm);

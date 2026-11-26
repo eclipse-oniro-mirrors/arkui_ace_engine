@@ -372,6 +372,14 @@ void JSNavigationUtils::ParseTitleBarOptions(
         JSRef<JSObject> jsObjOption = JSRef<JSObject>::Cast(info[1]);
         ParseTitleBarScrollEffectOptions(jsObjOption, options.bgOptions);
         options.material = ParseSystemMaterial(info, info[1]);
+        auto vibrancyModeProperty = jsObjOption->GetProperty("vibrancyMode");
+        if (vibrancyModeProperty->IsNumber()) {
+            int mode = vibrancyModeProperty->ToNumber<int32_t>();
+            if (mode >= static_cast<int>(VibrancyMode::DISABLED) &&
+                mode <= static_cast<int>(VibrancyMode::DARKEN)) {
+                options.vibrancyMode = static_cast<VibrancyMode>(mode);
+            }
+        }
         auto enableHoverModeProperty = jsObjOption->GetProperty("enableHoverMode");
         if (enableHoverModeProperty->IsBoolean()) {
             options.enableHoverMode = enableHoverModeProperty->ToBoolean();

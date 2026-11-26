@@ -319,6 +319,7 @@ BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
     dst.maskHeight = Converter::OptConvert<Dimension>(src.maskHeight);
     dst.adaptToHandedness = Converter::OptConvert<bool>(src.adaptToHandedness);
     dst.systemMaterial = Converter::OptConvert<UiMaterial*>(src.systemMaterial).value_or(nullptr);
+    dst.vibrancyMode = Converter::OptConvert<VibrancyMode>(src.vibrancyMode);
     dst.barSideMarginObject = GetResourceObjectFromOptLength(src.barSideMargin);
     dst.barBottomMarginObject = GetResourceObjectFromOptLength(src.barBottomMargin);
     dst.maskColorObject = GetResourceObjectFromOptResourceColor(src.maskColor);

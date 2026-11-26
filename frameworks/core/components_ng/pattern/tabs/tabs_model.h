@@ -160,6 +160,7 @@ struct BarFloatingStyleParameters {
     RefPtr<ResourceObject> offsetXObject;
     RefPtr<ResourceObject> offsetYObject;
     RefPtr<ResourceObject> maxWidthObject;
+    std::optional<VibrancyMode> vibrancyMode;
 
     bool operator==(const BarFloatingStyleParameters& parameters) const
     {
@@ -169,7 +170,8 @@ struct BarFloatingStyleParameters {
                (maskHeight == parameters.maskHeight) && (adaptToHandedness == parameters.adaptToHandedness) &&
                (systemMaterial == parameters.systemMaterial) && (offsetX == parameters.offsetX) &&
                (offsetY == parameters.offsetY) && (maxWidth == parameters.maxWidth) &&
-               (isLocalizedOffsetX == parameters.isLocalizedOffsetX);
+                (isLocalizedOffsetX == parameters.isLocalizedOffsetX) &&
+                (vibrancyMode == parameters.vibrancyMode);
     }
 };
 

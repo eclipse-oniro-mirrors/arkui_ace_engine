@@ -3187,6 +3187,15 @@ ArkUINativeModuleValue TabsBridge::SetTabsBarFloatingStyle(ArkUIRuntimeCallInfo*
     parameters.maxWidth =
         ParseBarFloatingDimension(vm, ArkTSUtils::GetProperty(vm, paramObject, "maxWidth"), maxWidthObj);
 
+    auto vibrancyModeVal = ArkTSUtils::GetProperty(vm, paramObject, "vibrancyMode");
+    if (vibrancyModeVal->IsNumber()) {
+        int mode = vibrancyModeVal->Int32Value(vm);
+        if (mode >= static_cast<int>(VibrancyMode::DISABLED) &&
+            mode <= static_cast<int>(VibrancyMode::DARKEN)) {
+            parameters.vibrancyMode = static_cast<VibrancyMode>(mode);
+        }
+    }
+
     if (SystemProperties::ConfigChangePerform()) {
         parameters.smallBarWidthObject = smallBarWidthObj;
         parameters.mediumBarWidthObject = mediumBarWidthObj;

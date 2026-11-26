@@ -22569,6 +22569,7 @@ typedef struct Ark_NavigationTitleOptions {
     Opt_Boolean enableHoverMode;
     Opt_ScrollEffectOptions scrollEffectOptions;
     Opt_uiMaterial_Material systemMaterial;
+    Opt_VibrancyMode vibrancyMode;
 } Ark_NavigationTitleOptions;
 typedef struct Opt_NavigationTitleOptions {
     Ark_Tag tag;
@@ -24095,6 +24096,7 @@ typedef struct Ark_FloatingTabBarStyle {
     Opt_uiMaterial_ImmersiveMaterial systemMaterial;
     Opt_Length maxWidth;
     Opt_Union_Position_Edges_LocalizedEdges offset;
+    Opt_VibrancyMode vibrancyMode;
 } Ark_FloatingTabBarStyle;
 typedef struct Opt_FloatingTabBarStyle {
     Ark_Tag tag;

@@ -4078,6 +4078,7 @@ void AssignCast(std::optional<NavigationTitlebarOptions>& dst, const Ark_Navigat
     dst->textOptions = Converter::Convert<NavigationTextOptions>(value);
     dst->enableHoverMode = Converter::OptConvert<bool>(value.enableHoverMode).value_or(false);
     dst->material = Converter::OptConvert<UiMaterial*>(value.systemMaterial).value_or(nullptr);
+    dst->vibrancyMode = Converter::OptConvert<VibrancyMode>(value.vibrancyMode);
 }
 
 template<>
@@ -4749,7 +4750,7 @@ void AssignCast(std::optional<ShadowClipMode>& dst, const Ark_ShadowClipMode& sr
 }
 
 template<>
-void AssignCast(std::optional<VibrancyMode>& dst, const Ark_VibrancyMode& src)
+ACE_FORCE_EXPORT void AssignCast(std::optional<VibrancyMode>& dst, const Ark_VibrancyMode& src)
 {
     switch (src) {
         case ARK_VIBRANCY_MODE_DISABLED: dst = VibrancyMode::DISABLED; break;

@@ -233,6 +233,10 @@ public:
 
     void UpdateImageColor(int32_t indicator);
 
+    void UpdateVibrancyModeForIndex(int32_t index);
+
+    void ClearVibrancyMode();
+
     void UpdateSymbolStats(int32_t index, int32_t preIndex);
     void AdjustSymbolStats(int32_t index);
 

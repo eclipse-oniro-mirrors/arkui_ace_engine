@@ -1303,6 +1303,7 @@ void TabsPattern::UpdateSelectedState(const RefPtr<FrameNode>& swiperNode, const
     tabBarPattern->UpdateTextColorAndFontWeight(index);
     tabBarPattern->AdjustSymbolStats(index);
     tabBarPattern->UpdateImageColor(index);
+    tabBarPattern->UpdateVibrancyModeForIndex(index);
     CHECK_NULL_VOID(swiperNode);
     auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
     CHECK_NULL_VOID(swiperPattern);
@@ -2144,7 +2145,6 @@ void TabsPattern::ApplySystemMaterial()
         renderContext->UpdateBackgroundColor(Color::TRANSPARENT);
         renderContext->UpdateBackBlurStyle(std::nullopt);
         ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), uiMaterial.GetRawPtr());
-        // Initialize color picker for auto-inversion when colorInvert is enabled
         InitColorPickerIfNeeded();
     } else {
         tabBarPattern->SetUseNewMaterial(false);
@@ -2152,6 +2152,7 @@ void TabsPattern::ApplySystemMaterial()
         ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), nullptr);
         UnregisterColorPicker();
     }
+    tabBarPattern->UpdateVibrancyModeForIndex(property->GetIndex().value_or(0));
 }
 
 void TabsPattern::ResetSystemMaterial()
@@ -2164,6 +2165,7 @@ void TabsPattern::ResetSystemMaterial()
     CHECK_NULL_VOID(tabBarPattern);
     tabBarPattern->SetUseNewMaterial(false);
     ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), nullptr);
+    tabBarPattern->ClearVibrancyMode();
     UnregisterColorPicker();
 }
 

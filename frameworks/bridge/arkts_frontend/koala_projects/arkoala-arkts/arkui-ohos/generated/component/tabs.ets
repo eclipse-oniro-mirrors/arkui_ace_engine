@@ -29,7 +29,7 @@ import { ComponentBase } from './../ComponentBase'
 import { PeerNode } from './../PeerNode'
 import { Length, Resource as arkui_component_units_Resource, ResourceColor, Dimension, Position, Edges, LocalizedEdges, ResourceStr, Position_serializer, Edges_serializer, LocalizedEdges_serializer } from './units'
 import { Resource as global_resource_Resource } from 'global.resource'
-import { Curve, EdgeEffect, Color as arkui_component_enums_Color, PageFlipMode } from './enums'
+import { Curve, EdgeEffect, Color as arkui_component_enums_Color, PageFlipMode, VibrancyMode } from './enums'
 import { default as curves } from '@ohos.curves'
 // instructive change start
 import { extractors, AttributeModifier, hookTabsAttributeModifier, AttributeUpdater, hookTabsApplyAttributesFinish } from '#handwritten'
@@ -1251,6 +1251,7 @@ export interface FloatingTabBarStyle {
     systemMaterial?: uiMaterial.ImmersiveMaterial;
     maxWidth?: Length;
     offset?: Position | Edges | LocalizedEdges;
+    vibrancyMode?: VibrancyMode;
 }
 export interface TopFloatingTabBarStyle {
     barWidth?: Length;
@@ -2835,6 +2836,14 @@ export class FloatingTabBarStyle_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForVibrancyMode = value.vibrancyMode
+        if (valueHolderForVibrancyMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForVibrancyModeTmpValue = (valueHolderForVibrancyMode as VibrancyMode)
+            valueSerializer.writeInt32(valueHolderForVibrancyModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): FloatingTabBarStyle {
         let valueDeserializer: DeserializerBase = buffer
@@ -2960,7 +2969,13 @@ export class FloatingTabBarStyle_serializer {
             offsetTmpBuf = (offsetTmpBufOpt as Position | Edges | LocalizedEdges)
         }
         const offsetTmpResult: Position | Edges | LocalizedEdges | undefined = offsetTmpBuf
-        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult} as FloatingTabBarStyle)
+        const vibrancyModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let vibrancyModeTmpBuf: VibrancyMode | undefined = undefined
+        if ((vibrancyModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
+        }
+        const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
+        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult, vibrancyMode: vibrancyModeTmpResult} as FloatingTabBarStyle)
         return value
     }
 }

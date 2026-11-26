@@ -1165,6 +1165,7 @@ void TitleBarPattern::UpdateMenuUIEffect(const RefPtr<UINode>& menuNode, bool fo
     UpdateMenuMaterial(menuNode, forceUpdate);
     UpdateMenuIconEffect(menuNode, forceUpdate);
     UpdateMenuBrightnessEffect(menuNode, forceUpdate);
+    UpdateMenuVibrancyMode(menuNode);
 }
 
 void TitleBarPattern::UpdateMenuIconEffect(const RefPtr<UINode>& menuNode, bool forceUpdate)
@@ -1371,6 +1372,7 @@ void TitleBarPattern::OnModifyDone()
     }
     UpdateBackButtonUIEffect();
     UpdateTitleTextUIEffect();
+    UpdateVibrancyMode();
     auto titleBarLayoutProperty = hostNode->GetLayoutProperty<TitleBarLayoutProperty>();
     CHECK_NULL_VOID(titleBarLayoutProperty);
     if (titleBarLayoutProperty->GetTitleModeValue(NavigationTitleMode::FREE) != NavigationTitleMode::FREE ||
@@ -1382,6 +1384,40 @@ void TitleBarPattern::OnModifyDone()
         NearEqual(GetTempTitleBarHeight(), static_cast<float>(FULL_SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()))) {
         tempTitleBarHeight_.SetValue(hostNode->GetSubtitle() ? FULL_DOUBLE_LINE_TITLEBAR_HEIGHT.Value()
                                                              : FULL_SINGLE_LINE_TITLEBAR_HEIGHT.Value());
+    }
+}
+
+void TitleBarPattern::UpdateVibrancyMode()
+{
+    auto host = AceType::DynamicCast<TitleBarNode>(GetHost());
+    CHECK_NULL_VOID(host);
+    auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
+    auto titleNode = AceType::DynamicCast<FrameNode>(host->GetTitle());
+    if (titleNode) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(titleNode), mode);
+    }
+    auto subTitleNode = AceType::DynamicCast<FrameNode>(host->GetSubtitle());
+    if (subTitleNode) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(subTitleNode), mode);
+    }
+    auto backButtonNode = AceType::DynamicCast<FrameNode>(host->GetBackButton());
+    if (backButtonNode) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(backButtonNode), mode);
+    }
+    auto menuNode = host->GetMenu();
+    if (menuNode) {
+        UpdateMenuVibrancyMode(menuNode);
+    }
+}
+
+void TitleBarPattern::UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode)
+{
+    CHECK_NULL_VOID(menuNode);
+    auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
+    for (const auto& child : menuNode->GetChildren()) {
+        auto menuItemNode = AceType::DynamicCast<FrameNode>(child);
+        CHECK_NULL_CONTINUE(menuItemNode);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(menuItemNode), mode);
     }
 }
 
@@ -3246,6 +3282,10 @@ void TitleBarPattern::SetTitlebarOptions(NavigationTitlebarOptions& opt)
             needUpdateMenuMaterial_ = true;
             needUpdateMenuBrightness_ = true;
         }
+    }
+    if (options_.vibrancyMode != opt.vibrancyMode) {
+        needUpdateBackButtonMaterial_ = true;
+        needUpdateMenuMaterial_ = true;
     }
     options_ = opt;
     // Material state may have changed (options_.material / scrollEffectOptions); reconcile
