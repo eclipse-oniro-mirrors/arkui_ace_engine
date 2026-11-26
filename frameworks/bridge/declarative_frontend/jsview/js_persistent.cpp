@@ -15,12 +15,10 @@
 
 #include "bridge/declarative_frontend/jsview/js_persistent.h"
 
-#include <cstdint>
-#include <mutex>
+#include <atomic>
 
 #include "base/log/log_wrapper.h"
 #include "base/memory/referenced.h"
-#include "base/utils/time_util.h"
 #include "core/common/ace_engine.h"
 #include "core/common/container.h"
 #include "core/common/storage/storage_proxy.h"
@@ -31,36 +29,12 @@ constexpr int32_t DATA_REQUIRED_ARGS = 2;
 constexpr int32_t ARGS_AREAMODE = 2;
 
 namespace {
-constexpr int64_t STORAGE_WARNING_INTERVAL_NS = 20LL * 1000 * 1000 * 1000;
-
 void LogStorageUnavailable(const char* operation)
 {
-    static std::mutex logMutex;
-    static int64_t lastWarningTime = 0;
-    static uint64_t totalFailures = 0;
-    static uint64_t debugCountSinceLastWarn = 0;
-    bool shouldWarn = false;
-    uint64_t total = 0;
-    uint64_t debugCount = 0;
-    {
-        std::lock_guard<std::mutex> lock(logMutex);
-        const auto now = GetSysTimestamp();
-        total = ++totalFailures;
-        shouldWarn = total == 1 || now - lastWarningTime >= STORAGE_WARNING_INTERVAL_NS;
-        if (shouldWarn) {
-            lastWarningTime = now;
-            debugCount = debugCountSinceLastWarn;
-            debugCountSinceLastWarn = 0;
-        } else {
-            // Count failures even when DEBUG output is filtered or stripped.
-            ++debugCountSinceLastWarn;
-        }
-    }
-    if (shouldWarn) {
-        TAG_LOGW(AceLogTag::ACE_STATE_MGMT,
-            "PersistentStorage %{public}s: no storage available, "
-            "totalFailures=%{public}llu, debugSinceLastWarn=%{public}llu",
-            operation, static_cast<unsigned long long>(total), static_cast<unsigned long long>(debugCount));
+    // Share one warning across operations so release builds retain a diagnostic without flooding logs.
+    static std::atomic<bool> hasLoggedWarning { false };
+    if (!hasLoggedWarning.exchange(true, std::memory_order_relaxed)) {
+        TAG_LOGW(AceLogTag::ACE_STATE_MGMT, "PersistentStorage %{public}s: no storage available", operation);
     } else {
         TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "PersistentStorage %{public}s: no storage available", operation);
     }
