@@ -16,7 +16,6 @@
 #include <memory>
 
 #include "gtest/gtest.h"
-#include "render_service_client/core/ui_effect/property/include/rs_ui_filter_base.h"
 
 #define private public
 #define protected public
@@ -25,6 +24,8 @@
 #include "test/unittest/core/rosen/rosen_render_context_test.h"
 #undef private
 #undef protected
+
+#include "render_service_client/core/ui_effect/property/include/rs_ui_filter_base.h"
 
 using namespace testing;
 using namespace testing::ext;
