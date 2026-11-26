@@ -21,10 +21,12 @@ import {
 } from '../decorator';
 import { FactoryInternal } from '../base/iFactoryInternal';
 import { ElementInfo } from '../utils';
+import { AtomicInt } from 'std/concurrency';
 
 export class ComputedDecoratedVariable<T> implements IComputedDecoratedVariable<T>, IDecoratorBaseRegistry {
     public static readonly MIN_COMPUTED_ID: RenderIdType = 0x10000000;
-    public static nextComputedId_: RenderIdType = ComputedDecoratedVariable.MIN_COMPUTED_ID;
+    // Atomic — fetchAdd(1) for race-free concurrent id allocation.
+    public static nextComputedId_ = new AtomicInt(ComputedDecoratedVariable.MIN_COMPUTED_ID);
     public readonly decorator: string;
     public id: RenderIdType;
     public varName: string;
@@ -36,7 +38,7 @@ export class ComputedDecoratedVariable<T> implements IComputedDecoratedVariable<
     private initialized: boolean = false;
     private owningComponent_?: IVariableOwner;
     constructor(computedLambda: () => T, varName: string) {
-        this.id = ++ComputedDecoratedVariable.nextComputedId_;
+        this.id = (ComputedDecoratedVariable.nextComputedId_.fetchAdd(1) + 1) as RenderIdType;
         this.weakThis = new WeakRef<ITrackedDecoratorRef>(this);
         this.computedLambda_ = computedLambda;
         this.varName = varName;
