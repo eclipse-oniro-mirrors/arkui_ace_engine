@@ -101,6 +101,7 @@ struct ParsedConfig {
     // One-shot policy for this configuration update only; not part of IsValid so it never
     // triggers an otherwise-empty configuration update.
     bool fontAnimationEnabled = true;
+    bool hasBrandColorChanged = false;
     bool IsValid() const
     {
         return !(colorMode.empty() && deviceAccess.empty() && languageTag.empty() && direction.empty() &&
@@ -886,6 +887,7 @@ public:
     void UpdateColorMode(uint32_t colorMode,
         const ParsedConfig& parsedConfig, const std::string& configuration);
     void ReloadThemeCache();
+    void ReloadThemeCacheForSkin();
     void FireUIExtensionEventCallback(uint32_t eventId);
     void FireAccessibilityEventCallback(uint32_t eventId, int64_t parameter);
 

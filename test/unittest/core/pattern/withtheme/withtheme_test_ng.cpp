@@ -989,6 +989,26 @@ HWTEST_F(WithThemeTestNg, CreateSystemTokenThemeWithSpecifiedId001, TestSize.Lev
 }
 
 /**
+ * @tc.name: CacheResetColorForSkin001
+ * @tc.desc: CacheResetColorForSkin with empty cache does not crash and keeps the cache empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WithThemeTestNg, CacheResetColorForSkin003, TestSize.Level0)
+{
+    auto* storage = TokenThemeStorage::GetInstance();
+    storage->CacheClear();
+    storage->defaultDarkTheme_ = nullptr;
+    storage->defaultLightTheme_ = nullptr;
+    storage->systemTokenThemeCreated_[static_cast<uint32_t>(ColorMode::DARK)] = false;
+    storage->systemTokenThemeCreated_[static_cast<uint32_t>(ColorMode::LIGHT)] = false;
+
+    // container is not inited, system theme cannot be created
+    storage->CacheResetColorForSkin();
+
+    EXPECT_EQ(storage->themeCache_.size(), 0);
+}
+
+/**
  * @tc.name: UpdateInstanceDefaultThemeSkipWhenNoInstanceTheme001
  * @tc.desc: When no instance theme is cached for the instanceId, UpdateInstanceDefaultTheme
  *           should skip rebuilding and must NOT create a new entry in instanceDefaultThemerMap_,
