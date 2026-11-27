@@ -3246,6 +3246,7 @@ interfaces/napi/kits/componentutils/ @ArkUI_Event
 interfaces/napi/kits/configuration/ @arkui_framework_resource
 interfaces/napi/kits/container_utils/ @arkui_framework_xnode
 interfaces/napi/kits/device/ @arkui_framework_xnode
+interfaces/napi/kits/dialog/ @arkuipopupwindow_all
 interfaces/napi/kits/display_sync/ @arkui_framework_xnode
 interfaces/napi/kits/drag_controller/ @ArkUI_Event
 interfaces/napi/kits/drawabledescriptor/ @arkui001
@@ -3280,6 +3281,7 @@ frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.a
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.components.ArkLazyColumnLayout.ets @arkuiscroll
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.dragController.ts @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.placeholderRegister.ts @arkuiscroll
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.promptAction.ts @arkuipopupwindow_all
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.UIContext.ts @arkui_framework_xnode
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.uiMaterial @arkuicodepulse
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/arkts/ArkUIAniCustomNodeModule.ts @arkuilayout1
