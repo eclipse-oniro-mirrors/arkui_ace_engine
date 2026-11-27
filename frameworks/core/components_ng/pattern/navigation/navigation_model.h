@@ -18,6 +18,7 @@
 
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 
 #include "base/geometry/dimension.h"
@@ -128,7 +129,8 @@ public:
     virtual void SetIsCustomAnimation(bool isCustom);
     virtual void SetIgnoreLayoutSafeArea(const NG::IgnoreLayoutSafeAreaOpts& opts) {};
     virtual void SetSystemBarStyle(const RefPtr<SystemBarStyle>& style) {};
-    virtual void SetRecoverable(bool recoverable) {}
+    virtual void SetRecoverable(bool recoverable,
+        const std::optional<bool>& navDestinationRecoverable = std::nullopt) {}
     virtual void SetEnableDragBar(bool recoverable) {}
     virtual void ResetResObj(NavigationPatternType type, const std::string& key) {}
     virtual bool ParseCommonTitle(bool hasSubTitle, bool hasMainTitle, const RefPtr<ResourceObject>& subResObj,

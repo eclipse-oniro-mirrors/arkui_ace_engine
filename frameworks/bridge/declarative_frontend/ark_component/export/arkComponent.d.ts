@@ -1166,7 +1166,7 @@ declare class ArkNavDestinationComponent extends ArkComponent implements NavDest
     onRestoreState(callback: (state: any) => void): this;
     onBackPressed(callback: () => boolean): this;
     ignoreLayoutSafeArea(types?: SafeAreaType[], edges?: SafeAreaEdge[]): this;
-    recoverable(value: boolean | undefined): this;
+    recoverable(value: boolean | undefined, navDestinationRecoverable?: boolean): this;
     fullScreenOverlay(value: boolean | undefined): this;
     bindToScrollable(scrollers: Array<Scroller>): this;
     bindToNestedScrollable(scrollInfos: Array<NestedScrollInfo>): this;
@@ -1242,7 +1242,7 @@ declare class ArkNavigationComponent extends ArkComponent implements NavigationA
     onNavigationModeChange(callback: (mode: NavigationMode) => void): NavigationAttribute;
     navDestination(builder: (name: string, param: unknown) => void): NavigationAttribute;
     ignoreLayoutSafeArea(types?: SafeAreaType[], edges?: SafeAreaEdge[]): NavigationAttribute;
-    recoverable(value: boolean | undefined): NavigationAttribute;
+    recoverable(value: boolean | undefined, navDestinationRecoverable?: boolean): NavigationAttribute;
     enableDragBar(value: boolean | undefined): NavigationAttribute;
     splitPlaceholder(placeholder: ComponentContent): NavigationAttribute;
     configuration(config: NavigationConfiguration | undefined): NavigationAttribute;

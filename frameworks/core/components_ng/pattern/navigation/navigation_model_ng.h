@@ -107,7 +107,7 @@ public:
     void SetOnNavBarWidthChangeEvent(OnNavBarWidthChangeEvent event) override;
     void SetCustomTransition(NavigationTransitionEvent&& animationTransition) override;
     void SetIsCustomAnimation(bool isCustom) override;
-    void SetRecoverable(bool recoverable) override;
+    void SetRecoverable(bool recoverable, const std::optional<bool>& navDestinationRecoverable) override;
     void SetEnableDragBar(bool enableDragBar) override;
     void ResetResObj(NavigationPatternType type, const std::string& key) override;
     void ResetSplitPlaceholder() override;
@@ -137,7 +137,8 @@ public:
     static void SetSubtitle(FrameNode* frameNode, const std::string& subtitle);
     static void SetHideBackButton(FrameNode* frameNode, bool hideBackButton);
     static void SetTitleMode(FrameNode* frameNode, NG::NavigationTitleMode mode);
-    static void SetRecoverable(FrameNode* frameNode, bool recoverable);
+    static void SetRecoverable(FrameNode* frameNode, bool recoverable,
+        const std::optional<bool>& navDestinationRecoverable = std::nullopt);
     static void SetEnableDragBar(FrameNode* frameNode, bool enableDragBar);
     static void SetEnableToolBarAdaptation(FrameNode* frameNode, bool enable);
 

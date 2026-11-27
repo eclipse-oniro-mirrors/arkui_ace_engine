@@ -936,6 +936,15 @@ class ArkEnableStatusBar {
   }
 }
 
+class ArkNavigationRecoverable {
+  recoverable: boolean | undefined = undefined;
+  navDestinationRecoverable?: boolean | undefined = undefined;
+  isEqual(another: ArkNavigationRecoverable): boolean {
+    return (this.recoverable === another.recoverable) &&
+      (this.navDestinationRecoverable === another.navDestinationRecoverable);
+  }
+}
+
 class ArkButtonStyle {
   left?: number;
   top?: number;
