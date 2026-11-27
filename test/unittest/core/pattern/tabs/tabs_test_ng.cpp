@@ -73,6 +73,12 @@ RefPtr<Theme> GetTheme(ThemeType type)
 }
 } // namespace
 
+// SetUpTestSuite: performs global environment setup before all test cases run.
+// 1. Calls the base class SetUpTestSuite to build the base test context.
+// 2. Enables FlushUITasks so layout/paint tasks can be triggered synchronously.
+// 3. Injects MockThemeManager so GetTheme uniformly returns test themes.
+// 4. The mock covers both single-arg and two-arg overloads of GetTheme.
+// 5. All expectations use WillRepeatedly so they hold for every test case.
 void TabsTestNg::SetUpTestSuite()
 {
     TestNG::SetUpTestSuite();
