@@ -73,7 +73,10 @@ public:
     RefPtr<TabsSideBarPattern> CreateSideBarPattern()
     {
         auto sideBarPattern = AceType::MakeRefPtr<TabsSideBarPattern>();
+        auto sideBarNode = FrameNode::CreateFrameNode(
+            "SideBar", ElementRegister::GetInstance()->MakeUniqueId(), sideBarPattern);
         sideBarPattern->tabsNode_ = AceType::DynamicCast<FrameNode>(frameNode_);
+        pattern_->sideBarNode_ = sideBarNode;
         return sideBarPattern;
     }
 };
@@ -1264,7 +1267,7 @@ HWTEST_F(TabsPatternSidebarTddTestNg, SetInterceptStatusToggle001, TestSize.Leve
 }
 
 // ===================== EnableSidebarImmersiveMaterial / ApplySidebarSystemMaterial =====================
- 
+
 /**
  * @tc.name: ApplySidebarSystemMaterial001
  * @tc.desc: AC-1.1: SIDEBAR mode + enableSidebarImmersiveMaterial(true) applies ULTRA_THICK immersive material
@@ -1274,7 +1277,7 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial001, TestSize.Le
 {
     /**
      * @tc.steps: steps1. Create tabs with enableSidebarImmersiveMaterial(true) and SIDEBAR barLayoutStyle
-     * @tc.expected: steps1. TabBar node applies IMMERSIVE ULTRA_THICK system material
+     * @tc.expected: steps1. TabsSideBar node applies IMMERSIVE ULTRA_THICK system material
      */
     TabsModelNG model = CreateTabs();
     model.SetEnableSidebarImmersiveMaterial(true);
@@ -1282,14 +1285,16 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial001, TestSize.Le
     CreateTabsDone(model);
     ASSERT_NE(pattern_, nullptr);
     ASSERT_NE(layoutProperty_, nullptr);
-    ASSERT_NE(tabBarNode_, nullptr);
     ASSERT_NE(tabBarPattern_, nullptr);
     auto sideBarPattern = CreateSideBarPattern();
- 
+    auto sideBarNode = sideBarPattern->GetHost();
+    ASSERT_NE(sideBarNode, nullptr);
+
     layoutProperty_->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+    FlushUITasks();
     sideBarPattern->ApplySidebarSystemMaterial();
- 
-    auto renderContext = tabBarNode_->GetRenderContext();
+
+    auto renderContext = sideBarNode->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
     auto material = renderContext->GetSystemMaterial();
     ASSERT_NE(material, nullptr);
@@ -1299,8 +1304,12 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial001, TestSize.Le
     EXPECT_EQ(options->style, UiMaterialStyle::ULTRA_THICK);
     EXPECT_TRUE(options->colorInvert);
     EXPECT_TRUE(options->interactive);
+    // The window effect path is enabled together with the immersive material.
+    EXPECT_TRUE(renderContext->GetUseEffect().value_or(false));
+    EXPECT_EQ(renderContext->GetUseEffectType().value_or(EffectType::DEFAULT), EffectType::WINDOW_EFFECT);
+    // Material lives on the TabsSideBar node; the TabBar stays untouched.
     EXPECT_FALSE(tabBarPattern_->IsNewMaterial());
- 
+
     /**
      * @tc.steps: steps2. Re-apply is idempotent, material stays applied
      * @tc.expected: steps2. Material remains non-null
@@ -1308,7 +1317,7 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial001, TestSize.Le
     sideBarPattern->ApplySidebarSystemMaterial();
     EXPECT_NE(renderContext->GetSystemMaterial(), nullptr);
 }
- 
+
 /**
  * @tc.name: ApplySidebarSystemMaterial002
  * @tc.desc: AC-2.1/AC-2.2: enable false or unset in SIDEBAR mode, no material applied
@@ -1318,25 +1327,25 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial002, TestSize.Le
 {
     /**
      * @tc.steps: steps1. Create tabs without enableSidebarImmersiveMaterial, SIDEBAR barLayoutStyle
-     * @tc.expected: steps1. No system material on TabBar (AC-2.2 default behavior)
+     * @tc.expected: steps1. No system material on TabsSideBar (AC-2.2 default behavior)
      */
     TabsModelNG model = CreateTabs();
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
     ASSERT_NE(pattern_, nullptr);
     ASSERT_NE(layoutProperty_, nullptr);
-    ASSERT_NE(tabBarNode_, nullptr);
-    ASSERT_NE(tabBarPattern_, nullptr);
     auto sideBarPattern = CreateSideBarPattern();
- 
+    auto sideBarNode = sideBarPattern->GetHost();
+    ASSERT_NE(sideBarNode, nullptr);
+
     layoutProperty_->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
     sideBarPattern->ApplySidebarSystemMaterial();
- 
-    auto renderContext = tabBarNode_->GetRenderContext();
+
+    auto renderContext = sideBarNode->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
     EXPECT_EQ(renderContext->GetSystemMaterial(), nullptr);
     EXPECT_FALSE(tabBarPattern_->IsNewMaterial());
- 
+
     /**
      * @tc.steps: steps2. Explicitly set enableSidebarImmersiveMaterial(false)
      * @tc.expected: steps2. Still no material (AC-2.1)
@@ -1345,7 +1354,7 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial002, TestSize.Le
     sideBarPattern->ApplySidebarSystemMaterial();
     EXPECT_EQ(renderContext->GetSystemMaterial(), nullptr);
 }
- 
+
 /**
  * @tc.name: ApplySidebarSystemMaterial003
  * @tc.desc: AC-3.1/AC-3.2: BOTTOM/TOP mode with enable true, no sidebar material applied
@@ -1363,21 +1372,22 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial003, TestSize.Le
     CreateTabsDone(model);
     ASSERT_NE(pattern_, nullptr);
     ASSERT_NE(layoutProperty_, nullptr);
-    ASSERT_NE(tabBarNode_, nullptr);
     auto sideBarPattern = CreateSideBarPattern();
- 
+    auto sideBarNode = sideBarPattern->GetHost();
+    ASSERT_NE(sideBarNode, nullptr);
+
     sideBarPattern->ApplySidebarSystemMaterial();
-    EXPECT_EQ(tabBarNode_->GetRenderContext()->GetSystemMaterial(), nullptr);
- 
+    EXPECT_EQ(sideBarNode->GetRenderContext()->GetSystemMaterial(), nullptr);
+
     /**
      * @tc.steps: steps2. Switch barLayoutStyle to TOP
      * @tc.expected: steps2. No material in TOP mode (AC-3.2)
      */
     layoutProperty_->UpdateBarLayoutStyle(TabBarLayoutStyle::TOP);
     sideBarPattern->ApplySidebarSystemMaterial();
-    EXPECT_EQ(tabBarNode_->GetRenderContext()->GetSystemMaterial(), nullptr);
+    EXPECT_EQ(sideBarNode->GetRenderContext()->GetSystemMaterial(), nullptr);
 }
- 
+
 /**
  * @tc.name: ApplySidebarSystemMaterial004
  * @tc.desc: AC-4.1/AC-4.2: display mode switch re-applies and resets sidebar material
@@ -1395,8 +1405,9 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial004, TestSize.Le
     CreateTabsDone(model);
     ASSERT_NE(pattern_, nullptr);
     ASSERT_NE(layoutProperty_, nullptr);
-    ASSERT_NE(tabBarNode_, nullptr);
-    ASSERT_NE(tabBarPattern_, nullptr);
+    auto sideBarPattern = CreateSideBarPattern();
+    auto sideBarNode = sideBarPattern->GetHost();
+    ASSERT_NE(sideBarNode, nullptr);
     layoutProperty_->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR_ADAPTABLE);
     TabBarDisplayModeBreakpoint breakpoint;
     breakpoint.sm = TabBarDisplayMode::SIDEBAR;
@@ -1404,14 +1415,13 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial004, TestSize.Le
     breakpoint.lg = TabBarDisplayMode::SIDEBAR;
     breakpoint.isNull = false;
     layoutProperty_->UpdateBarDisplayModeBreakpoint(breakpoint);
- 
+
     /**
      * @tc.steps: steps2. First layout resolves SIDEBAR (AC-4.2 entry)
-     * @tc.expected: steps2. Material is applied after layout tasks flushed
+     * @tc.expected: steps2. Material is applied on TabsSideBar after layout tasks flushed
      */
     FlushUITasks();
-    EXPECT_NE(tabBarNode_->GetRenderContext()->GetSystemMaterial(), nullptr);
-    EXPECT_FALSE(tabBarPattern_->IsNewMaterial());
+    EXPECT_NE(sideBarNode->GetRenderContext()->GetSystemMaterial(), nullptr);
 
     /**
      * @tc.steps: steps3. Breakpoint change flips the resolved mode to BOTTOMTABBAR (AC-4.1)
@@ -1422,9 +1432,9 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial004, TestSize.Le
     breakpoint.lg = TabBarDisplayMode::BOTTOMTABBAR;
     layoutProperty_->UpdateBarDisplayModeBreakpoint(breakpoint);
     FlushUITasks();
-    EXPECT_EQ(tabBarNode_->GetRenderContext()->GetSystemMaterial(), nullptr);
-    EXPECT_FALSE(tabBarPattern_->IsNewMaterial());
- 
+    EXPECT_EQ(sideBarNode->GetRenderContext()->GetSystemMaterial(), nullptr);
+    EXPECT_FALSE(sideBarNode->GetRenderContext()->GetUseEffect().value_or(false));
+
     /**
      * @tc.steps: steps4. Breakpoint change flips the resolved mode back to SIDEBAR (AC-4.2)
      * @tc.expected: steps4. Material is re-applied
@@ -1434,6 +1444,6 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial004, TestSize.Le
     breakpoint.lg = TabBarDisplayMode::SIDEBAR;
     layoutProperty_->UpdateBarDisplayModeBreakpoint(breakpoint);
     FlushUITasks();
-    EXPECT_NE(tabBarNode_->GetRenderContext()->GetSystemMaterial(), nullptr);
+    EXPECT_NE(sideBarNode->GetRenderContext()->GetSystemMaterial(), nullptr);
 }
 } // namespace OHOS::Ace::NG

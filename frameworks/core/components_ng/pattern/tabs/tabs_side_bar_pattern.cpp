@@ -300,11 +300,12 @@ void TabsSideBarPattern::ApplySidebarSystemMaterial()
         MaterialUtils::IsMaterialDisabled() || (MaterialUtils::GetConfiguredMaterialState() == MaterialState::DEFAULT &&
                                                     !SystemProperties::IsDeviceSystemMaterialSupported());
     if (isMaterialDisable) {
+        ResetSidebarSystemMaterial();
         return;
     }
-    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
-    CHECK_NULL_VOID(tabBar);
-    auto renderContext = tabBar->GetRenderContext();
+    auto sideBar = GetHost();
+    CHECK_NULL_VOID(sideBar);
+    auto renderContext = sideBar->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
     auto uiMaterial = AceType::MakeRefPtr<UiMaterial>();
     uiMaterial->SetType(static_cast<int32_t>(MaterialType::IMMERSIVE));
@@ -314,9 +315,10 @@ void TabsSideBarPattern::ApplySidebarSystemMaterial()
     options.interactive = true;
     uiMaterial->SetImmersiveOptions(options);
     isSidebarSystemMaterialApplied_ = true;
+    ViewAbstract::SetUseEffect(AceType::RawPtr(sideBar), true, EffectType::WINDOW_EFFECT);
     renderContext->UpdateBackgroundColor(Color::TRANSPARENT);
     renderContext->UpdateBackBlurStyle(std::nullopt);
-    ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), uiMaterial.GetRawPtr());
+    ViewAbstract::SetSystemMaterial(AceType::RawPtr(sideBar), uiMaterial.GetRawPtr());
 }
 
 void TabsSideBarPattern::ResetSidebarSystemMaterial()
@@ -325,11 +327,18 @@ void TabsSideBarPattern::ResetSidebarSystemMaterial()
         return;
     }
     isSidebarSystemMaterialApplied_ = false;
+    auto sideBar = GetHost();
+    CHECK_NULL_VOID(sideBar);
+    ViewAbstract::SetUseEffect(AceType::RawPtr(sideBar), false, EffectType::DEFAULT);
+    ViewAbstract::SetSystemMaterial(AceType::RawPtr(sideBar), nullptr);
+    // The sidebar immersive material takes over the sidebar background and blur
+    // while active; restore the effective sidebar appearance once it is reset.
     auto tabsNode = AceType::DynamicCast<TabsNode>(tabsNode_.Upgrade());
     CHECK_NULL_VOID(tabsNode);
-    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
-    CHECK_NULL_VOID(tabBar);
-    ViewAbstract::SetSystemMaterial(AceType::RawPtr(tabBar), nullptr);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->UpdateSideBarBackgroundColor();
+    tabsPattern->UpdateSideBarBackgroundBlurStyle();
 }
 
 void TabsSideBarPattern::CreateTabListIfNeeded(const RefPtr<FrameNode>& tabsNode)
@@ -661,6 +670,12 @@ void TabsSideBarPattern::OnModifyDone()
 
     // Update title bar content (icon + text) based on latest sidebarTitleBar options.
     UpdateTitleBarContent();
+
+    // TabsPattern::OnModifyDone syncs tabs attributes to the sidebar via
+    // SyncPropertiesToSideBar() and then calls sideBarNode_->MarkModifyDone(),
+    // so the immersive material state is re-evaluated here after every relevant
+    // tabs attribute / barStyle change.
+    ApplySidebarSystemMaterial();
 }
 
 RefPtr<FrameNode> TabsSideBarPattern::CreateEffectNode(const std::string& tag)

@@ -604,13 +604,6 @@ void TabsPattern::OnModifyDone()
     // titles. Done in OnModifyDone so the customization is already applied
     // (appliedTabViewCustomization_ is synced) and all tab content nodes exist.
     RegisterCustomizationSectionResObj();
-    auto sideBarNode = GetSideBarNode();
-    if (sideBarNode) {
-        auto sideBarPattern = sideBarNode->GetPattern<TabsSideBarPattern>();
-        if (sideBarPattern) {
-            sideBarPattern->ApplySidebarSystemMaterial();
-        }
-    }
     if (onChangeEvent_) {
         return;
     }
