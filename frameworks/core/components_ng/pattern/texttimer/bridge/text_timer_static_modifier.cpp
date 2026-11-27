@@ -28,7 +28,6 @@
 #include "arkoala_api_generated.h"
 
 namespace OHOS::Ace::NG {
-constexpr Ace::FontWeight DEFAULT_FONT_WEIGHT = Ace::FontWeight::NORMAL;
 const std::vector<std::string> DEFAULT_FONT_FAMILY = { "HarmonyOS Sans" };
 constexpr Ace::FontStyle DEFAULT_FONT_STYLE = Ace::FontStyle::NORMAL;
 constexpr Dimension DEFAULT_FONT_SIZE = Dimension(16.0, DimensionUnit::FP);
@@ -172,11 +171,15 @@ void SetFontWeightImpl(Ark_NativePointer node,
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
     auto weight = Converter::OptConvertPtr<Ace::FontWeight>(value);
+    auto context = frameNode->GetContext();
+    CHECK_NULL_VOID(context);
+    auto theme = context->GetTheme<TextTheme>();
+    CHECK_NULL_VOID(theme);
     if (weight.has_value()) {
         TextTimerModelStatic::SetFontWeight(frameNode, weight.value());
         TextTimerModelStatic::SetFontWeightByUser(frameNode, true);
     } else {
-        TextTimerModelStatic::SetFontWeight(frameNode, DEFAULT_FONT_WEIGHT);
+        TextTimerModelStatic::SetFontWeight(frameNode, theme->GetTextStyle().GetFontWeight());
         TextTimerModelStatic::SetFontWeightByUser(frameNode, false);
     }
 }
