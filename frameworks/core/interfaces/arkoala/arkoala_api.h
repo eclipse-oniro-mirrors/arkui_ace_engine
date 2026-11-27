@@ -5859,6 +5859,8 @@ struct ArkUITabsModifier {
     void (*resetTabsOnAnimationEnd)(ArkUINodeHandle node);
     void (*setTabsOnGestureSwipe)(ArkUINodeHandle node, void* callback);
     void (*resetTabsOnGestureSwipe)(ArkUINodeHandle node);
+    void (*setTabsOnShouldBuiltInRecognizerParallelWith)(ArkUINodeHandle node, void* callback);
+    void (*resetTabsOnShouldBuiltInRecognizerParallelWith)(ArkUINodeHandle node);
     void (*setTabsOnContentWillChange)(ArkUINodeHandle node, void* callback);
     void (*resetTabsOnContentWillChange)(ArkUINodeHandle node);
     void (*setTabsIsCustomAnimation)(ArkUINodeHandle node, ArkUI_Bool isCustom);

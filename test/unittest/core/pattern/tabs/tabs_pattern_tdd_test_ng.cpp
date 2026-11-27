@@ -1469,4 +1469,71 @@ HWTEST_F(TabsPatternTddTestNg, FireBarDisplayModeChangeEventWithCallback001, Tes
     pattern_->FireBarDisplayModeChangeEvent(TabBarDisplayMode::SIDEBAR);
     EXPECT_EQ(receivedMode, TabBarDisplayMode::SIDEBAR);
 }
+
+// ===================== AddInnerShouldBuiltInRecognizerParallelWith =====================
+
+/**
+ * @tc.name: AddInnerShouldBuiltInRecognizerParallelWith_Valid001
+ * @tc.desc: AddInnerShouldBuiltInRecognizerParallelWith sets callback on swiper gesture hub
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternTddTestNg, AddInnerShouldBuiltInRecognizerParallelWith_Valid001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+
+    bool callbackInvoked = false;
+    ShouldBuiltInRecognizerParallelWithFunc callback =
+        [&callbackInvoked](const RefPtr<NGGestureRecognizer>& current,
+            const std::vector<RefPtr<NGGestureRecognizer>>& others) -> RefPtr<NGGestureRecognizer> {
+        callbackInvoked = true;
+        return current;
+    };
+    pattern_->AddInnerShouldBuiltInRecognizerParallelWith(std::move(callback));
+
+    auto swiperNode = AceType::DynamicCast<FrameNode>(frameNode_->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto gestureHub = swiperNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    auto func = gestureHub->GetParallelInnerGestureToFunc();
+    EXPECT_TRUE(func != nullptr);
+
+    RefPtr<NGGestureRecognizer> currentRecognizer;
+    std::vector<RefPtr<NGGestureRecognizer>> others;
+    auto result = func(currentRecognizer, others);
+    EXPECT_TRUE(callbackInvoked);
+    EXPECT_EQ(result, currentRecognizer);
+}
+
+/**
+ * @tc.name: AddInnerShouldBuiltInRecognizerParallelWith_NullCallback001
+ * @tc.desc: AddInnerShouldBuiltInRecognizerParallelWith with nullptr resets callback on swiper gesture hub
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternTddTestNg, AddInnerShouldBuiltInRecognizerParallelWith_NullCallback001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+
+    ShouldBuiltInRecognizerParallelWithFunc validCallback =
+        [](const RefPtr<NGGestureRecognizer>&, const std::vector<RefPtr<NGGestureRecognizer>>&)
+        -> RefPtr<NGGestureRecognizer> { return nullptr; };
+    pattern_->AddInnerShouldBuiltInRecognizerParallelWith(std::move(validCallback));
+
+    auto swiperNode = AceType::DynamicCast<FrameNode>(frameNode_->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto gestureHub = swiperNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    EXPECT_TRUE(gestureHub->GetParallelInnerGestureToFunc() != nullptr);
+
+    pattern_->AddInnerShouldBuiltInRecognizerParallelWith(nullptr);
+    auto funcAfterReset = gestureHub->GetParallelInnerGestureToFunc();
+    EXPECT_TRUE(funcAfterReset == nullptr);
+}
 } // namespace OHOS::Ace::NG

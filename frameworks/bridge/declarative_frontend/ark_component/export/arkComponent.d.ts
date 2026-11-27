@@ -2027,6 +2027,7 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     onAnimationStart(handler: (index: number, targetIndex: number, event: TabsAnimationEvent) => void): TabsAttribute;
     onAnimationEnd(handler: (index: number, event: TabsAnimationEvent) => void): TabsAttribute;
     onGestureSwipe(handler: (index: number, event: TabsAnimationEvent) => void): TabsAttribute;
+    onShouldBuiltInRecognizerParallelWith(callback: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer): TabsAttribute;
     vertical(value: boolean): TabsAttribute;
     barPosition(value: BarPosition): TabsAttribute;
     scrollable(value: boolean): TabsAttribute;

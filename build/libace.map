@@ -1235,6 +1235,7 @@
       "OHOS::Ace::NG::CheckNoChanged(unsigned int)";
       "OHOS::Ace::NG::ConstrainSize(OHOS::Ace::NG::SizeT<float> const&, OHOS::Ace::NG::SizeT<float> const&, OHOS::Ace::NG::SizeT<float> const&)";
       "OHOS::Ace::NG::ClickEventActuator::GetClickEvent()";
+      "OHOS::Ace::NG::CommonBridge::CreateRecognizerObject(panda::ecmascript::EcmaVM*, OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer> const&)";
       "OHOS::Ace::NG::CommonBridge::CreateChangeValueInfoObj(panda::ecmascript::EcmaVM*, OHOS::Ace::ChangeValueInfo const&)";
       "OHOS::Ace::NG::CommonBridge::ParseLayoutPolicy(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::CommonBridge::ReportClickEvent(OHOS::Ace::WeakPtr<OHOS::Ace::NG::FrameNode> const&, std::__h::basic_string<char16_t, std::__h::char_traits<char16_t>, std::__h::allocator<char16_t>>)";
@@ -2887,6 +2888,7 @@
       "OHOS::Ace::NG::UINode::GetFrameChildByIndexWithoutExpanded(unsigned int)";
       "OHOS::Ace::NG::UINode::GetFrameNodeIndex(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, bool)";
       "OHOS::Ace::NG::UINode::GetInspectorValue()";
+      "OHOS::Ace::NG::UINode::GetIsRootBuilderNode() const";
       "OHOS::Ace::NG::UINode::GetLocalColorMode() const";
       "OHOS::Ace::NG::UINode::GetParentFrameNode() const";
       "OHOS::Ace::NG::UINode::GetThemeScopeId() const";
@@ -4658,6 +4660,7 @@
       "OHOS::Ace::NG::GestureEventHub::SetOnTouchIntercept(std::__h::function<OHOS::Ace::NG::HitTestMode (OHOS::Ace::TouchEventInfo&)>&&)";
       "OHOS::Ace::NG::GestureEventHub::SetPixelMap(OHOS::Ace::RefPtr<OHOS::Ace::PixelMap>)";
       "OHOS::Ace::NG::GestureEventHub::SetRedirectClick(bool)";
+      "OHOS::Ace::NG::GestureEventHub::SetShouldBuildinRecognizerParallelWithFunc(std::__h::function<OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer> (OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer> const&, std::__h::vector<OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer>, std::__h::allocator<OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer>>> const&)>&&)";
       "OHOS::Ace::NG::GestureEventHub::SetTouchEvent(std::__h::function<void (OHOS::Ace::TouchEventInfo&)>&&)";
       "OHOS::Ace::NG::GetCalcHeightBreakpoint(std::__h::vector<double, std::__h::allocator<double>> const&, double)";
       "OHOS::Ace::NG::GetCalcWidthBreakpoint(std::__h::vector<double, std::__h::allocator<double>> const&, double, double)";

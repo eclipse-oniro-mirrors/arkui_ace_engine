@@ -858,6 +858,24 @@ void ResetTabsOnGestureSwipeImpl(ArkUINodeHandle node)
     SetTabsOnGestureSwipeImpl(node, nullptr);
 }
 
+void SetTabsOnShouldBuiltInRecognizerParallelWithImpl(ArkUINodeHandle node, void* callback)
+{
+    (void)node;
+    auto tabsModelImpl = GetTabsModelImpl();
+    CHECK_NULL_VOID(tabsModelImpl);
+    if (callback) {
+        auto parallelFunc = reinterpret_cast<NG::ShouldBuiltInRecognizerParallelWithFunc*>(callback);
+        tabsModelImpl->SetOnShouldBuiltInRecognizerParallelWith(std::move(*parallelFunc));
+    } else {
+        tabsModelImpl->SetOnShouldBuiltInRecognizerParallelWith(nullptr);
+    }
+}
+
+void ResetTabsOnShouldBuiltInRecognizerParallelWithImpl(ArkUINodeHandle node)
+{
+    SetTabsOnShouldBuiltInRecognizerParallelWithImpl(node, nullptr);
+}
+
 void SetTabsOnContentWillChangeImpl(ArkUINodeHandle node, void* callback)
 {
     (void)node;
@@ -2012,6 +2030,25 @@ void ResetTabsOnGestureSwipe(ArkUINodeHandle node)
     TabsModelNG::SetOnGestureSwipe(frameNode, nullptr);
 }
 
+void SetTabsOnShouldBuiltInRecognizerParallelWith(ArkUINodeHandle node, void* callback)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (callback) {
+        auto parallelFunc = reinterpret_cast<NG::ShouldBuiltInRecognizerParallelWithFunc*>(callback);
+        TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(frameNode, std::move(*parallelFunc));
+    } else {
+        TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(frameNode);
+    }
+}
+
+void ResetTabsOnShouldBuiltInRecognizerParallelWith(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(frameNode);
+}
+
 void SetTabsOnContentWillChange(ArkUINodeHandle node, void* callback)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -2696,6 +2733,8 @@ const ArkUITabsModifier* GetTabsModifier()
             .resetTabsOnAnimationEnd = ResetTabsOnAnimationEnd,
             .setTabsOnGestureSwipe = SetTabsOnGestureSwipe,
             .resetTabsOnGestureSwipe = ResetTabsOnGestureSwipe,
+            .setTabsOnShouldBuiltInRecognizerParallelWith = SetTabsOnShouldBuiltInRecognizerParallelWith,
+            .resetTabsOnShouldBuiltInRecognizerParallelWith = ResetTabsOnShouldBuiltInRecognizerParallelWith,
             .setTabsOnContentWillChange = SetTabsOnContentWillChange,
             .resetTabsOnContentWillChange = ResetTabsOnContentWillChange,
             .setTabsIsCustomAnimation = SetTabsIsCustomAnimation,
@@ -2859,6 +2898,8 @@ const ArkUITabsModifier* GetTabsModifier()
         .resetTabsOnAnimationEnd = ResetTabsOnAnimationEndImpl,
         .setTabsOnGestureSwipe = SetTabsOnGestureSwipeImpl,
         .resetTabsOnGestureSwipe = ResetTabsOnGestureSwipeImpl,
+        .setTabsOnShouldBuiltInRecognizerParallelWith = SetTabsOnShouldBuiltInRecognizerParallelWithImpl,
+        .resetTabsOnShouldBuiltInRecognizerParallelWith = ResetTabsOnShouldBuiltInRecognizerParallelWithImpl,
         .setTabsOnContentWillChange = SetTabsOnContentWillChangeImpl,
         .resetTabsOnContentWillChange = ResetTabsOnContentWillChangeImpl,
         .setTabsIsCustomAnimation = SetTabsIsCustomAnimationImpl,

@@ -119,6 +119,8 @@ public:
 
     void RecoverInnerOnGestureRecognizerJudgeBegin() override;
 
+    void AddInnerShouldBuiltInRecognizerParallelWith(ShouldBuiltInRecognizerParallelWithFunc&& parallelFunc);
+
     void SetOnIndexChangeEvent(std::function<void(const BaseEventInfo*)>&& event);
 
     ChangeEventPtr GetIndexChangeEvent()

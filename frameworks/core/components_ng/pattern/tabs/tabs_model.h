@@ -27,6 +27,7 @@
 #include "core/components/tab_bar/tab_theme.h"
 #include "core/components/tab_bar/tabs_event.h"
 #include "core/components_ng/pattern/swiper/swiper_model.h"
+#include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/pattern/tabs/tab_content_transition_proxy.h"
 #include "core/components_ng/pattern/tabs/tabs_declaration.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
@@ -234,6 +235,7 @@ public:
     virtual void SetOnAnimationStart(AnimationStartEvent&& onAnimationStart) {}
     virtual void SetOnAnimationEnd(AnimationEndEvent&& onAnimationEnd) {}
     virtual void SetOnGestureSwipe(GestureSwipeEvent&& gestureSwipe) {}
+    virtual void SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func) {}
     virtual void SetOnSelected(std::function<void(const BaseEventInfo*)>&& onSelected) {}
     virtual void SetDivider(const TabsItemDivider& divider) = 0;
     virtual void SetDividerColorByUser(bool isByUser) = 0;
