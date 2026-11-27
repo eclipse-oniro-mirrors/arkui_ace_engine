@@ -211,6 +211,10 @@ void CJNavigationStack::SetDestinationIdToJsStack(int32_t index, const std::stri
 bool CJNavigationStack::CreateNodeByIndex(
     int32_t index, const WeakPtr<NG::UINode>& customNode, RefPtr<NG::UINode>& node)
 {
+    if (dataSourceObj_ == nullptr) {
+        TAG_LOGE(AceLogTag::ACE_NAVIGATION, "create node failed, CJNavPathStack is not bound");
+        return false;
+    }
     std::string name;
     std::string param;
     auto pathInfo = dataSourceObj_->GetPathInfo(index);
@@ -224,10 +228,12 @@ bool CJNavigationStack::CreateNodeByIndex(
     RefPtr<NG::NavDestinationGroupNode> desNode;
     NG::ScopedViewStackProcessor scopedViewStackProcessor;
     int32_t errorCode = LoadDestination(name, param, customNode, targetNode, desNode);
-    if (errorCode != ERROR_CODE_NO_ERROR) {
+    if (errorCode != ERROR_CODE_NO_ERROR || !desNode) {
         TAG_LOGE(AceLogTag::ACE_NAVIGATION, "can't find target destination by index, create empty node");
-        node = AceType::DynamicCast<NG::UINode>(NavDestinationModel::GetInstance()->CreateEmpty());
-        return true;
+        targetNode = AceType::DynamicCast<NG::UINode>(NavDestinationModel::GetInstance()->CreateEmpty());
+        if (!GetNavDestinationNodeInUINode(targetNode, desNode) || !desNode) {
+            return false;
+        }
     }
     node = targetNode;
     auto pattern = AceType::DynamicCast<NG::NavDestinationPattern>(desNode->GetPattern());
@@ -247,9 +253,16 @@ int32_t CJNavigationStack::LoadDestination(const std::string& name, const std::s
 {
     NG::ScopedViewStackProcessor scopedViewStackProcessor;
 
+    if (!navDestBuilderFunc_) {
+        TAG_LOGE(AceLogTag::ACE_NAVIGATION, "navDestination builder is not registered");
+        return ERROR_CODE_BUILDER_FUNCTION_NOT_REGISTERED;
+    }
     navDestBuilderFunc_(name, param);
     node = NG::ViewStackProcessor::GetInstance()->Finish();
-    (void)GetNavDestinationNodeInUINode(node, desNode);
+    if (!GetNavDestinationNodeInUINode(node, desNode) || !desNode) {
+        TAG_LOGE(AceLogTag::ACE_NAVIGATION, "navDestination builder produced no NavDestination");
+        return ERROR_CODE_DESTINATION_NOT_FOUND;
+    }
     return ERROR_CODE_NO_ERROR;
 }
 
@@ -275,6 +288,11 @@ bool CJNavigationStack::GetNavDestinationNodeInUINode(
             return true;
         }
         auto children = node->GetChildren();
+        if (children.empty()) {
+            TAG_LOGW(AceLogTag::ACE_NAVIGATION, "router map is invalid, node %{public}s has no child",
+                node->GetTag().c_str());
+            return false;
+        }
         if (children.size() != 1) {
             TAG_LOGI(AceLogTag::ACE_NAVIGATION, "router map is invalid, child size is not one: %{public}zu",
                 children.size());
@@ -296,7 +314,7 @@ RefPtr<NG::UINode> CJNavigationStack::CreateNodeByRouteInfo(
     RefPtr<NG::UINode> node;
     RefPtr<NG::NavDestinationGroupNode> desNode;
     int32_t errorCode = LoadDestination(name, param, customNode, node, desNode);
-    if (errorCode == ERROR_CODE_NO_ERROR) {
+    if (errorCode == ERROR_CODE_NO_ERROR && desNode) {
         auto pattern = AceType::DynamicCast<NG::NavDestinationPattern>(desNode->GetPattern());
         if (pattern) {
             auto pathInfo = AceType::MakeRefPtr<CJNavPathInfoNG>(name, param);
@@ -419,11 +437,14 @@ void CJNavigationStack::RecoveryNavigationStack()
 CJNavPathInfo CJNavigationStack::CreatePathInfoWithNecessaryProperty(const RefPtr<NG::NavDestinationContext>& context)
 {
     auto pathInfo = CJNavPathInfo();
-    auto cjPathInfo = AceType::DynamicCast<CJNavPathInfoNG>(context->GetNavPathInfo());
-
-    pathInfo.name = cjPathInfo->GetName();
     pathInfo.index = context->GetIndex();
     pathInfo.navDestinationId = std::to_string(context->GetNavDestinationId());
+    auto cjPathInfo = AceType::DynamicCast<CJNavPathInfoNG>(context->GetNavPathInfo());
+    if (!cjPathInfo) {
+        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "path info is invalid, keep index and navDestinationId only");
+        return pathInfo;
+    }
+    pathInfo.name = cjPathInfo->GetName();
     pathInfo.isEntry = cjPathInfo->GetIsEntry();
     pathInfo.param = cjPathInfo->GetParam();
     pathInfo.onPop = cjPathInfo->GetOnPop();
