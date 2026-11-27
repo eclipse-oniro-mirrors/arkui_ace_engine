@@ -23,6 +23,8 @@
       OHOS::Ace::UIServiceNewStub::*;
       OHOS::Ace::IUIServiceMgrNew::*;
       OHOS::Ace::IUIServiceNew::*;
+      OHOS::Ace::ColorPickerCallbackProxy::*;
+      OHOS::Ace::IColorPickerCallback::*;
       OHOS::Ace::AppInfoParcel::*;
       OHOS::Ace::StatisticEventInfoParcel::*;
       OHOS::Ace::MaterialStatisticEventInfoParcel::*;
@@ -42,6 +44,10 @@
       "typeinfo for OHOS::Ace::UIServiceNewStub";
       "typeinfo name for OHOS::Ace::UIServiceNewStub";
       "VTT for OHOS::Ace::UIServiceNewStub";
+      "vtable for OHOS::Ace::ColorPickerCallbackProxy";
+      "typeinfo for OHOS::Ace::ColorPickerCallbackProxy";
+      "typeinfo name for OHOS::Ace::ColorPickerCallbackProxy";
+      "VTT for OHOS::Ace::ColorPickerCallbackProxy";
       "vtable for OHOS::Ace::AppInfoParcel";
       "typeinfo for OHOS::Ace::AppInfoParcel";
       "typeinfo name for OHOS::Ace::AppInfoParcel";

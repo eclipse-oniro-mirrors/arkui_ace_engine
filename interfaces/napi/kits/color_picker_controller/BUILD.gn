@@ -1,0 +1,84 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//foundation/arkui/ace_engine/ace_config.gni")
+
+template("napi_colorpickercontroller_static") {
+  forward_variables_from(invoker, "*")
+
+  ohos_source_set(target_name) {
+    defines += invoker.defines
+    cflags_cc += invoker.cflags_cc
+    configs = [ "$ace_root/interfaces/napi/kits:ace_napi_config" ]
+
+    sources = [ "js_color_picker_controller.cpp" ]
+    deps = [ "../utils:napi_utils_static_${platform}" ]
+    external_deps = []
+
+    deps += [ "$ace_root/frameworks/core:ace_container_scope" ]
+
+    if (defined(config.libace_target)) {
+      deps += [ config.libace_target ]
+    }
+
+    # ui service client is only available on the standard ohos platform.
+    if (platform == "ohos" || platform == "ohos_ng") {
+      public_deps = [ "$ace_root/interfaces/inner_api/ui_service_manager:ui_service_mgr" ]
+      # header dependencies of ui_service_mgr client and the generated idl interfaces.
+      external_deps += [
+        "ability_base:want",
+        "c_utils:utils",
+        "hilog:libhilog",
+        "image_framework:image_native",
+        "ipc:ipc_core",
+        "libuv:uv",
+        "window_manager:libdm",
+        "window_manager:libwm",
+      ]
+    }
+
+    external_deps += [
+      "napi:ace_napi",
+      "node:node_header_notice",
+    ]
+    if (use_hilog) {
+      external_deps += [ "hilog:libhilog" ]
+    }
+
+    subsystem_name = ace_engine_subsystem
+    part_name = ace_engine_part
+  }
+}
+
+foreach(item, ace_platforms) {
+  napi_colorpickercontroller_static("colorpickercontroller_static_" + item.name) {
+    defines = []
+    cflags_cc = []
+    config = {
+    }
+    platform = item.name
+
+    if (defined(item.config)) {
+      config = item.config
+    }
+
+    if (defined(config.defines)) {
+      defines = config.defines
+    }
+
+    if (defined(config.cflags_cc)) {
+      cflags_cc = config.cflags_cc
+    }
+  }
+}

@@ -19,6 +19,7 @@ import(
 
 idl_gen_interface("uiservice_manager_interface") {
   sources = [
+    "IColorPickerCallback.idl",
     "IUIServiceMgrNew.idl",
     "IUIServiceNew.idl",
   ]
@@ -42,6 +43,16 @@ config("uiservice_manager_public_config") {
   if (ace_engine_enable_uiservice_idl) {
     defines = [ "UI_SERVICE_WITH_IDL" ]
   }
+}
+
+# The idl tool emits interface classes without visibility attributes. The cfi
+# config would inject -fvisibility=default, but builds with use_cfi=false
+# (dayu200_tdd) lose it and the generated symbols compile into hidden symbols
+# the version script cannot promote to global, breaking the --no-undefined
+# link of the consumers inheriting the generated stubs. Compile the target with
+# default visibility: the version script restricts the final export surface.
+config("uiservice_manager_symbol_visibility_config") {
+  cflags = [ "-fvisibility=default" ]
 }
 
 ohos_shared_library("ui_service_mgr") {
@@ -79,6 +90,9 @@ ohos_shared_library("ui_service_mgr") {
     "$ace_root:ace_config",
     "$ace_root:ace_coverage_config",
   ]
+  if (is_ohos) {
+    configs += [ ":uiservice_manager_symbol_visibility_config" ]
+  }
 
   public_configs = [
     ":uiservice_manager_public_config",
