@@ -89,8 +89,8 @@ Window Mechanism 是 ArkUI 引擎与 OHOS 窗口系统（Rosen WindowManager）�
 | WindowManager (Rosen) | `adapter/ohos/entrance/window/drag_window_ohos.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/wm/window.h` | 拖拽浮窗创建 |
 | RenderService (Rosen) | `adapter/ohos/entrance/ace_container.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/` | AceView → RSRootNode、vsync |
 | RenderService (Rosen) | `adapter/ohos/entrance/window/drag_window_ohos.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/` | DragWindow RSUIDirector |
-| DisplayManager (Rosen) | `adapter/ohos/osal/display_info_utils.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/display_manager/` | 默认 display 查询、fold status |
-| DisplayManager (Rosen) | `adapter/ohos/entrance/window/foldable_window_ohos.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/display_manager/` | Fold expand 查询 |
+| DisplayManager (Rosen) | `adapter/ohos/osal/display_info_utils.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/dm/display_manager.h` | 默认 display 查询、fold status |
+| DisplayManager (Rosen) | `adapter/ohos/entrance/window/foldable_window_ohos.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/dm/display_manager.h` | Fold expand 查询 |
 
 ### API 入口
 
