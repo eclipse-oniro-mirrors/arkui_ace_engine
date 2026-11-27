@@ -6975,6 +6975,43 @@ void PostGlobalCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor,
         finishCallback(GlobalCommandContextError(command));
     }
 }
+
+void ResolveUIExtensionPersistentIdOnUI(const WeakPtr<NG::PipelineContext>& weakPipeline, int32_t componentNodeId,
+    const std::shared_ptr<std::pair<int32_t, int32_t>>& result)
+{
+    auto pipeline = weakPipeline.Upgrade();
+    CHECK_NULL_VOID(pipeline);
+    if (pipeline->IsDestroyed()) {
+        return;
+    }
+    ContainerScope scope(pipeline->GetInstanceId());
+    auto node = AceType::DynamicCast<NG::FrameNode>(ElementRegister::GetInstance()->GetUINodeById(componentNodeId));
+    if (!node || node->GetTag() != V2::UI_EXTENSION_COMPONENT_ETS_TAG) {
+        result->first = PARAM_INVALID;
+        return;
+    }
+    if (!node->IsOnMainTree()) {
+        LOGW("GetUIExtensionPersistentId: node is detached, instanceId=%{public}d, nodeId=%{public}d",
+            pipeline->GetInstanceId(), componentNodeId);
+        result->first = PARAM_INVALID;
+        return;
+    }
+    if (node->GetContext() != AceType::RawPtr(pipeline)) {
+        result->first = PARAM_INVALID;
+        return;
+    }
+    auto pattern = node->GetPattern<NG::UIExtensionPattern>();
+    if (!pattern) {
+        result->first = PARAM_INVALID;
+        return;
+    }
+    auto session = pattern->GetSessionWrapper();
+    CHECK_NULL_VOID(session);
+    const int32_t sessionId = session->GetSessionId();
+    if (session->IsSessionValid() && sessionId > 0) {
+        *result = { NO_ERROR, sessionId };
+    }
+}
 } // namespace
 
 BatchDispatchCallbacks CreateBatchDispatchCallbacks(
@@ -7087,39 +7124,7 @@ void UIContentImpl::InitUIExtensionPersistentIdQuery(const WeakPtr<TaskExecutor>
             auto result = std::make_shared<std::pair<int32_t, int32_t>>(FAILED, -1);
             bool executed = executor->PostSyncTaskTimeout(
                 [weakPipeline, componentNodeId, result]() {
-                    auto pipeline = weakPipeline.Upgrade();
-                    CHECK_NULL_VOID(pipeline);
-                    if (pipeline->IsDestroyed()) {
-                        return;
-                    }
-                    ContainerScope scope(pipeline->GetInstanceId());
-                    auto node = AceType::DynamicCast<NG::FrameNode>(
-                        ElementRegister::GetInstance()->GetUINodeById(componentNodeId));
-                    if (!node || node->GetTag() != V2::UI_EXTENSION_COMPONENT_ETS_TAG) {
-                        result->first = PARAM_INVALID;
-                        return;
-                    }
-                    if (!node->IsOnMainTree()) {
-                        LOGW("GetUIExtensionPersistentId: node is detached, instanceId=%{public}d, nodeId=%{public}d",
-                            pipeline->GetInstanceId(), componentNodeId);
-                        result->first = PARAM_INVALID;
-                        return;
-                    }
-                    if (node->GetContext() != AceType::RawPtr(pipeline)) {
-                        result->first = PARAM_INVALID;
-                        return;
-                    }
-                    auto pattern = node->GetPattern<NG::UIExtensionPattern>();
-                    if (!pattern) {
-                        result->first = PARAM_INVALID;
-                        return;
-                    }
-                    auto session = pattern->GetSessionWrapper();
-                    CHECK_NULL_VOID(session);
-                    const int32_t sessionId = session->GetSessionId();
-                    if (session->IsSessionValid() && sessionId > 0) {
-                        *result = { NO_ERROR, sessionId };
-                    }
+                    ResolveUIExtensionPersistentIdOnUI(weakPipeline, componentNodeId, result);
                 },
                 TaskExecutor::TaskType::UI, DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
                 "UiSessionGetUIExtensionPersistentId");

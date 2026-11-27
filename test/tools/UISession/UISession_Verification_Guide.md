@@ -409,12 +409,12 @@ hilog | grep GetUIExtensionPersistentId
 | 场景 | 预期 |
 |---|---|
 | 当前 UIContent 中会话有效的 UIExtension 节点 | `result=0`，`persistentId>0`，与 UIExtension 会话 ID 一致 |
-| `-1`、不存在的节点、普通组件、其他 UIContent 的节点 | `result=4`（`PARAM_INVALID`），`persistentId=-1` |
+| `-1`、不存在的节点、普通组件、非本 UIContent 的节点 | `result=4`（`PARAM_INVALID`），`persistentId=-1` |
 | 会话未就绪或已失效、查询执行失败 | 返回非零错误码，`persistentId=-1` |
 | 缺参数、多参数、`abc`、`2147483648` | sample 打印用法或 int32 参数错误，不发起查询 |
 | 销毁并重建 UIExtension 后重新采集节点 ID 再查询 | 旧节点不得返回有效会话，新节点查询成功 |
 
 同步查询使用所选 UIContent 自身的服务对象，由 UiSessionManager 按 instanceId 路由查询回调；
-实例销毁时移除对应回调，不影响其他 UIContent。已下树但仍留在注册表中的节点返回
+实例销毁时移除对应回调，各 UIContent 实例互不影响。已下树但仍留在注册表中的节点返回
 `PARAM_INVALID`、`persistentId=-1`，并输出包含 instanceId 和 nodeId 的 `node is detached` 日志。
 本命令只验证 componentNodeId 到 persistentId 的查询，不执行 WMS 目标查找或命令注入。

@@ -77,6 +77,7 @@ constexpr size_t SEND_COMMAND_LOG_PREVIEW_LENGTH = 200;
 constexpr size_t MAX_BATCH_SET_TEXT_COUNT = 50;
 constexpr size_t BATCH_ARGUMENT_PAIR_SIZE = 2;
 constexpr size_t MIN_BATCH_SET_TEXT_PARAM_COUNT = 3;
+constexpr size_t GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT = 2;
 constexpr uint8_t NIBBLE_BITS = 4;
 constexpr uint8_t LOW_NIBBLE_MASK = 0x0F;
 constexpr int32_t START_WEB_VIEW_TRANSLATE = 2;
@@ -1045,7 +1046,7 @@ void UiSaService::HandleSendBatchSetTextWithFinishCallback(
 void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> service, std::vector<std::string> params)
 {
     CHECK_NULL_VOID(service);
-    if (params.size() != 2) {
+    if (params.size() != GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT) {
         LOGW("[GetUIExtensionPersistentId] usage: GetUIExtensionPersistentId <componentNodeId>");
         return;
     }
