@@ -16,15 +16,15 @@
 var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
     var c = arguments.length,
         r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
-    if (typeof Reflect === "object" && typeof Reflect.decorate === "function")
+    if (typeof Reflect === 'object' && typeof Reflect.decorate === 'function')
         r = Reflect.decorate(decorators, target, key, desc); else
         for (var i = decorators.length - 1; i >= 0; i--)
             if (d = decorators[i])
                 r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
-if (!("finalizeConstruction" in ViewPU.prototype)) {
-    Reflect.set(ViewPU.prototype, "finalizeConstruction", () => {
+if (!('finalizeConstruction' in ViewPU.prototype)) {
+    Reflect.set(ViewPU.prototype, 'finalizeConstruction', () => {
     });
 }
 const LengthMetrics = requireNapi('arkui.node').LengthMetrics;
@@ -64,60 +64,60 @@ const BUOY_ANIM_SPRING_DAMPING = 18;
 
 export var ToolBarState;
 (function (ToolBarState) {
-    ToolBarState[ToolBarState["FIXED"] = 0] = "FIXED";
-    ToolBarState[ToolBarState["FLOATING"] = 1] = "FLOATING";
-    ToolBarState[ToolBarState["MINIMIZED"] = 2] = "MINIMIZED";
+    ToolBarState[ToolBarState['FIXED'] = 0] = 'FIXED';
+    ToolBarState[ToolBarState['FLOATING'] = 1] = 'FLOATING';
+    ToolBarState[ToolBarState['MINIMIZED'] = 2] = 'MINIMIZED';
 })(ToolBarState || (ToolBarState = {}));
 
 export var DockArea;
 (function (DockArea) {
-    DockArea[DockArea["TOP"] = 0] = "TOP";
-    DockArea[DockArea["BOTTOM"] = 1] = "BOTTOM";
-    DockArea[DockArea["LEFT"] = 2] = "LEFT";
-    DockArea[DockArea["RIGHT"] = 3] = "RIGHT";
-    DockArea[DockArea["TOP_LEFT"] = 4] = "TOP_LEFT";
-    DockArea[DockArea["TOP_RIGHT"] = 5] = "TOP_RIGHT";
-    DockArea[DockArea["BOTTOM_LEFT"] = 6] = "BOTTOM_LEFT";
-    DockArea[DockArea["BOTTOM_RIGHT"] = 7] = "BOTTOM_RIGHT";
+    DockArea[DockArea['TOP'] = 0] = 'TOP';
+    DockArea[DockArea['BOTTOM'] = 1] = 'BOTTOM';
+    DockArea[DockArea['LEFT'] = 2] = 'LEFT';
+    DockArea[DockArea['RIGHT'] = 3] = 'RIGHT';
+    DockArea[DockArea['TOP_LEFT'] = 4] = 'TOP_LEFT';
+    DockArea[DockArea['TOP_RIGHT'] = 5] = 'TOP_RIGHT';
+    DockArea[DockArea['BOTTOM_LEFT'] = 6] = 'BOTTOM_LEFT';
+    DockArea[DockArea['BOTTOM_RIGHT'] = 7] = 'BOTTOM_RIGHT';
 })(DockArea || (DockArea = {}));
 
 export var DockCornerMode;
 (function (DockCornerMode) {
-    DockCornerMode[DockCornerMode["MINIMIZE"] = 0] = "MINIMIZE";
-    DockCornerMode[DockCornerMode["EXPAND"] = 1] = "EXPAND";
+    DockCornerMode[DockCornerMode['MINIMIZE'] = 0] = 'MINIMIZE';
+    DockCornerMode[DockCornerMode['EXPAND'] = 1] = 'EXPAND';
 })(DockCornerMode || (DockCornerMode = {}));
 
 export var ToolBarHideMode;
 (function (ToolBarHideMode) {
-    ToolBarHideMode[ToolBarHideMode["DEFAULT"] = 0] = "DEFAULT";
-    ToolBarHideMode[ToolBarHideMode["SCROLL_UP"] = 1] = "SCROLL_UP";
-    ToolBarHideMode[ToolBarHideMode["SCROLL_DOWN"] = 2] = "SCROLL_DOWN";
-    ToolBarHideMode[ToolBarHideMode["SCROLL_UP_WITHMINI"] = 3] = "SCROLL_UP_WITHMINI";
-    ToolBarHideMode[ToolBarHideMode["SCROLL_DOWN_WITHMINI"] = 4] = "SCROLL_DOWN_WITHMINI";
+    ToolBarHideMode[ToolBarHideMode['DEFAULT'] = 0] = 'DEFAULT';
+    ToolBarHideMode[ToolBarHideMode['SCROLL_UP'] = 1] = 'SCROLL_UP';
+    ToolBarHideMode[ToolBarHideMode['SCROLL_DOWN'] = 2] = 'SCROLL_DOWN';
+    ToolBarHideMode[ToolBarHideMode['SCROLL_UP_WITHMINI'] = 3] = 'SCROLL_UP_WITHMINI';
+    ToolBarHideMode[ToolBarHideMode['SCROLL_DOWN_WITHMINI'] = 4] = 'SCROLL_DOWN_WITHMINI';
 })(ToolBarHideMode || (ToolBarHideMode = {}));
 
 export var HandednessAdaptationMode;
 (function (HandednessAdaptationMode) {
-    HandednessAdaptationMode[HandednessAdaptationMode["NONE"] = 0] = "NONE";
-    HandednessAdaptationMode[HandednessAdaptationMode["DEFAULT"] = 1] = "DEFAULT";
+    HandednessAdaptationMode[HandednessAdaptationMode['NONE'] = 0] = 'NONE';
+    HandednessAdaptationMode[HandednessAdaptationMode['DEFAULT'] = 1] = 'DEFAULT';
 })(HandednessAdaptationMode || (HandednessAdaptationMode = {}));
 var DockAreaType;
 (function (DockAreaType) {
-    DockAreaType[DockAreaType["CORNER"] = 0] = "CORNER";
-    DockAreaType[DockAreaType["SIDE"] = 1] = "SIDE";
-    DockAreaType[DockAreaType["EDGE"] = 2] = "EDGE";
+    DockAreaType[DockAreaType['CORNER'] = 0] = 'CORNER';
+    DockAreaType[DockAreaType['SIDE'] = 1] = 'SIDE';
+    DockAreaType[DockAreaType['EDGE'] = 2] = 'EDGE';
 })(DockAreaType || (DockAreaType = {}));
 var ToolBarLayoutChangeReason;
 (function (ToolBarLayoutChangeReason) {
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["INIT"] = 0] = "INIT";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["COMMAD"] = 1] = "COMMAD";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["DRAG_START"] = 2] = "DRAG_START";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["DRAG_END"] = 3] = "DRAG_END";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["DRAG_CANCEL"] = 4] = "DRAG_CANCEL";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["CONTAINER_AREA_CHANGE"] = 5] = "CONTAINER_AREA_CHANGE";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["ADV_AREA_CHANGE"] = 6] = "ADV_AREA_CHANGE";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["DOCKOFFSET_CHANGE"] = 7] = "DOCKOFFSET_CHANGE";
-    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason["GUTTER_CHANGE"] = 8] = "GUTTER_CHANGE";
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['INIT'] = 0] = 'INIT';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['COMMAD'] = 1] = 'COMMAD';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['DRAG_START'] = 2] = 'DRAG_START';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['DRAG_END'] = 3] = 'DRAG_END';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['DRAG_CANCEL'] = 4] = 'DRAG_CANCEL';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['CONTAINER_AREA_CHANGE'] = 5] = 'CONTAINER_AREA_CHANGE';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['ADV_AREA_CHANGE'] = 6] = 'ADV_AREA_CHANGE';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['DOCKOFFSET_CHANGE'] = 7] = 'DOCKOFFSET_CHANGE';
+    ToolBarLayoutChangeReason[ToolBarLayoutChangeReason['GUTTER_CHANGE'] = 8] = 'GUTTER_CHANGE';
 })(ToolBarLayoutChangeReason || (ToolBarLayoutChangeReason = {}));
 
 export class ToolBarCallbacks {
@@ -132,16 +132,16 @@ let ToolBarFloatingConfigs = class ToolBarFloatingConfigs {
 };
 __decorate([
     Trace
-], ToolBarFloatingConfigs.prototype, "draggable", void 0);
+], ToolBarFloatingConfigs.prototype, 'draggable', void 0);
 __decorate([
     Trace
-], ToolBarFloatingConfigs.prototype, "dockAreas", void 0);
+], ToolBarFloatingConfigs.prototype, 'dockAreas', void 0);
 __decorate([
     Trace
-], ToolBarFloatingConfigs.prototype, "minimizeConfigs", void 0);
+], ToolBarFloatingConfigs.prototype, 'minimizeConfigs', void 0);
 __decorate([
     Trace
-], ToolBarFloatingConfigs.prototype, "cornerMode", void 0);
+], ToolBarFloatingConfigs.prototype, 'cornerMode', void 0);
 ToolBarFloatingConfigs = __decorate([
     ObservedV2
 ], ToolBarFloatingConfigs);
@@ -160,25 +160,25 @@ let ToolBarMinimizeConfigs = class ToolBarMinimizeConfigs {
 };
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "text", void 0);
+], ToolBarMinimizeConfigs.prototype, 'text', void 0);
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "icon", void 0);
+], ToolBarMinimizeConfigs.prototype, 'icon', void 0);
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "textColor", void 0);
+], ToolBarMinimizeConfigs.prototype, 'textColor', void 0);
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "iconColor", void 0);
+], ToolBarMinimizeConfigs.prototype, 'iconColor', void 0);
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "builder", void 0);
+], ToolBarMinimizeConfigs.prototype, 'builder', void 0);
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "iconSize", void 0);
+], ToolBarMinimizeConfigs.prototype, 'iconSize', void 0);
 __decorate([
     Trace
-], ToolBarMinimizeConfigs.prototype, "buoySize", void 0);
+], ToolBarMinimizeConfigs.prototype, 'buoySize', void 0);
 ToolBarMinimizeConfigs = __decorate([
     ObservedV2
 ], ToolBarMinimizeConfigs);
@@ -418,10 +418,10 @@ let ToolBarScrollController = class ToolBarScrollController extends ToolBarHideC
 };
 __decorate([
     Trace
-], ToolBarScrollController.prototype, "hideMode", void 0);
+], ToolBarScrollController.prototype, 'hideMode', void 0);
 __decorate([
     Monitor('hideMode')
-], ToolBarScrollController.prototype, "onHideModeChange", null);
+], ToolBarScrollController.prototype, 'onHideModeChange', null);
 ToolBarScrollController = __decorate([
     ObservedV2
 ], ToolBarScrollController);
@@ -440,16 +440,16 @@ let ToolBarConfigs = class ToolBarConfigs {
 };
 __decorate([
     Trace
-], ToolBarConfigs.prototype, "toolBarList", void 0);
+], ToolBarConfigs.prototype, 'toolBarList', void 0);
 __decorate([
     Trace
-], ToolBarConfigs.prototype, "advancedToolBarModifier", void 0);
+], ToolBarConfigs.prototype, 'advancedToolBarModifier', void 0);
 __decorate([
     Trace
-], ToolBarConfigs.prototype, "floatingConfigs", void 0);
+], ToolBarConfigs.prototype, 'floatingConfigs', void 0);
 __decorate([
     Trace
-], ToolBarConfigs.prototype, "callbacks", void 0);
+], ToolBarConfigs.prototype, 'callbacks', void 0);
 ToolBarConfigs = __decorate([
     ObservedV2
 ], ToolBarConfigs);
@@ -458,9 +458,9 @@ export { ToolBarConfigs };
 
 export var ToolBarSafeAreaMode;
 (function (ToolBarSafeAreaMode) {
-    ToolBarSafeAreaMode[ToolBarSafeAreaMode["NONE"] = 0] = "NONE";
-    ToolBarSafeAreaMode[ToolBarSafeAreaMode["PADDING"] = 1] = "PADDING";
-    ToolBarSafeAreaMode[ToolBarSafeAreaMode["SAFEAREA_PADDING"] = 2] = "SAFEAREA_PADDING";
+    ToolBarSafeAreaMode[ToolBarSafeAreaMode['NONE'] = 0] = 'NONE';
+    ToolBarSafeAreaMode[ToolBarSafeAreaMode['PADDING'] = 1] = 'PADDING';
+    ToolBarSafeAreaMode[ToolBarSafeAreaMode['SAFEAREA_PADDING'] = 2] = 'SAFEAREA_PADDING';
 })(ToolBarSafeAreaMode || (ToolBarSafeAreaMode = {}));
 let ToolBarContainerConfigs = class ToolBarContainerConfigs {
     constructor(options) {
@@ -472,22 +472,22 @@ let ToolBarContainerConfigs = class ToolBarContainerConfigs {
 };
 __decorate([
     Trace
-], ToolBarContainerConfigs.prototype, "dockOffset", void 0);
+], ToolBarContainerConfigs.prototype, 'dockOffset', void 0);
 __decorate([
     Trace
-], ToolBarContainerConfigs.prototype, "gutter", void 0);
+], ToolBarContainerConfigs.prototype, 'gutter', void 0);
 __decorate([
     Trace
-], ToolBarContainerConfigs.prototype, "safeArea", void 0);
+], ToolBarContainerConfigs.prototype, 'safeArea', void 0);
 __decorate([
     Trace
-], ToolBarContainerConfigs.prototype, "adaptToHandedness", void 0);
+], ToolBarContainerConfigs.prototype, 'adaptToHandedness', void 0);
 __decorate([
     Trace
-], ToolBarContainerConfigs.prototype, "debugMode", void 0);
+], ToolBarContainerConfigs.prototype, 'debugMode', void 0);
 __decorate([
     Trace
-], ToolBarContainerConfigs.prototype, "debugAnimationMode", void 0);
+], ToolBarContainerConfigs.prototype, 'debugAnimationMode', void 0);
 ToolBarContainerConfigs = __decorate([
     ObservedV2
 ], ToolBarContainerConfigs);
@@ -604,6 +604,7 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.buoyTextColor = undefined;
         this.buoyBuilder = undefined;
         this.buoyHasBuilder = false;
+        this.isFixedState = false;
     }
 
     _setAreaRect(placement, x, y, w, h) {
@@ -658,58 +659,61 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
 };
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "leadingRect", void 0);
+], ToolBarContainerBridge.prototype, 'leadingRect', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "mainRect", void 0);
+], ToolBarContainerBridge.prototype, 'mainRect', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "trailingRect", void 0);
+], ToolBarContainerBridge.prototype, 'trailingRect', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "animScaleX", void 0);
+], ToolBarContainerBridge.prototype, 'animScaleX', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "animScaleY", void 0);
+], ToolBarContainerBridge.prototype, 'animScaleY', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "directionValue", void 0);
+], ToolBarContainerBridge.prototype, 'directionValue', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyMinimized", void 0);
+], ToolBarContainerBridge.prototype, 'buoyMinimized', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyDragging", void 0);
+], ToolBarContainerBridge.prototype, 'buoyDragging', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyVisible", void 0);
+], ToolBarContainerBridge.prototype, 'buoyVisible', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyDraggable", void 0);
+], ToolBarContainerBridge.prototype, 'buoyDraggable', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoySizeVp", void 0);
+], ToolBarContainerBridge.prototype, 'buoySizeVp', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyIconSizeVp", void 0);
+], ToolBarContainerBridge.prototype, 'buoyIconSizeVp', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyIcon", void 0);
+], ToolBarContainerBridge.prototype, 'buoyIcon', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoySymbolModifier", void 0);
+], ToolBarContainerBridge.prototype, 'buoySymbolModifier', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyIconColor", void 0);
+], ToolBarContainerBridge.prototype, 'buoyIconColor', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyText", void 0);
+], ToolBarContainerBridge.prototype, 'buoyText', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyTextColor", void 0);
+], ToolBarContainerBridge.prototype, 'buoyTextColor', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, "buoyHasBuilder", void 0);
+], ToolBarContainerBridge.prototype, 'buoyHasBuilder', void 0);
+__decorate([
+    Trace
+], ToolBarContainerBridge.prototype, 'isFixedState', void 0);
 ToolBarContainerBridge = __decorate([
     ObservedV2
 ], ToolBarContainerBridge);
@@ -717,19 +721,19 @@ ToolBarContainerBridge = __decorate([
 class ToolBarBridgeProvider extends ViewV2 {
     constructor(parent, params, __localStorage, elmtId = -1, paramsLambda, extraInfo) {
         super(parent, elmtId, extraInfo);
-        this.initParam("toolBarList", (params && "toolBarList" in params) ? params.toolBarList : undefined);
-        this.initParam("advancedToolBarModifier",
-            (params && "advancedToolBarModifier" in params) ? params.advancedToolBarModifier : undefined);
-        this.initParam("bridge", (params && "bridge" in params) ? params.bridge : undefined);
+        this.initParam('toolBarList', (params && 'toolBarList' in params) ? params.toolBarList : undefined);
+        this.initParam('advancedToolBarModifier',
+            (params && 'advancedToolBarModifier' in params) ? params.advancedToolBarModifier : undefined);
+        this.initParam('bridge', (params && 'bridge' in params) ? params.bridge : undefined);
         this.provideBridge = this.bridge;
         this.finalizeConstruction();
     }
 
     resetStateVarsOnReuse(params) {
-        this.resetParam("toolBarList", (params && "toolBarList" in params) ? params.toolBarList : undefined);
-        this.resetParam("advancedToolBarModifier",
-            (params && "advancedToolBarModifier" in params) ? params.advancedToolBarModifier : undefined);
-        this.resetParam("bridge", (params && "bridge" in params) ? params.bridge : undefined);
+        this.resetParam('toolBarList', (params && 'toolBarList' in params) ? params.toolBarList : undefined);
+        this.resetParam('advancedToolBarModifier',
+            (params && 'advancedToolBarModifier' in params) ? params.advancedToolBarModifier : undefined);
+        this.resetParam('bridge', (params && 'bridge' in params) ? params.bridge : undefined);
         this.provideBridge = this.bridge;
     }
 
@@ -741,7 +745,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: "library/src/main/ets/components/ToolBarContainer.ets", line: 775, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 776, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -756,7 +760,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         advancedToolBarModifier: this.advancedToolBarModifier
                     });
                 }
-            }, { name: "ToolBarV2" });
+            }, { name: 'ToolBarV2' });
         }
     }
 
@@ -764,14 +768,14 @@ class ToolBarBridgeProvider extends ViewV2 {
         if (params === undefined) {
             return;
         }
-        if ("toolBarList" in params) {
-            this.updateParam("toolBarList", params.toolBarList);
+        if ('toolBarList' in params) {
+            this.updateParam('toolBarList', params.toolBarList);
         }
-        if ("advancedToolBarModifier" in params) {
-            this.updateParam("advancedToolBarModifier", params.advancedToolBarModifier);
+        if ('advancedToolBarModifier' in params) {
+            this.updateParam('advancedToolBarModifier', params.advancedToolBarModifier);
         }
-        if ("bridge" in params) {
-            this.updateParam("bridge", params.bridge);
+        if ('bridge' in params) {
+            this.updateParam('bridge', params.bridge);
         }
     }
 
@@ -782,16 +786,16 @@ class ToolBarBridgeProvider extends ViewV2 {
 
 __decorate([
     Param
-], ToolBarBridgeProvider.prototype, "toolBarList", void 0);
+], ToolBarBridgeProvider.prototype, 'toolBarList', void 0);
 __decorate([
     Param
-], ToolBarBridgeProvider.prototype, "advancedToolBarModifier", void 0);
+], ToolBarBridgeProvider.prototype, 'advancedToolBarModifier', void 0);
 __decorate([
     Param
-], ToolBarBridgeProvider.prototype, "bridge", void 0);
+], ToolBarBridgeProvider.prototype, 'bridge', void 0);
 __decorate([
     Provider('__ToolBarContainerBridge')
-], ToolBarBridgeProvider.prototype, "provideBridge", void 0);
+], ToolBarBridgeProvider.prototype, 'provideBridge', void 0);
 
 class DockAreaUtils {
     static getDockAreaType(area) {
@@ -1131,25 +1135,25 @@ AnimateUtils.MOVE_SPRING_DURATION = 300;
 class ToolBarContainerDebugOverlay extends ViewV2 {
     constructor(parent, params, __localStorage, elmtId = -1, paramsLambda, extraInfo) {
         super(parent, elmtId, extraInfo);
-        this.initParam("containerWidth", (params && "containerWidth" in params) ? params.containerWidth : undefined);
-        this.initParam("containerHeight", (params && "containerHeight" in params) ? params.containerHeight : undefined);
-        this.initParam("containerConfigs",
-            (params && "containerConfigs" in params) ? params.containerConfigs : undefined);
-        this.initParam("toolbars", (params && "toolbars" in params) ? params.toolbars : undefined);
-        this.initParam("runtimeStates", (params && "runtimeStates" in params) ? params.runtimeStates : undefined);
-        this.initParam("bridges", (params && "bridges" in params) ? params.bridges : undefined);
+        this.initParam('containerWidth', (params && 'containerWidth' in params) ? params.containerWidth : undefined);
+        this.initParam('containerHeight', (params && 'containerHeight' in params) ? params.containerHeight : undefined);
+        this.initParam('containerConfigs',
+            (params && 'containerConfigs' in params) ? params.containerConfigs : undefined);
+        this.initParam('toolbars', (params && 'toolbars' in params) ? params.toolbars : undefined);
+        this.initParam('runtimeStates', (params && 'runtimeStates' in params) ? params.runtimeStates : undefined);
+        this.initParam('bridges', (params && 'bridges' in params) ? params.bridges : undefined);
         this.finalizeConstruction();
     }
 
     resetStateVarsOnReuse(params) {
-        this.resetParam("containerWidth", (params && "containerWidth" in params) ? params.containerWidth : undefined);
-        this.resetParam("containerHeight",
-            (params && "containerHeight" in params) ? params.containerHeight : undefined);
-        this.resetParam("containerConfigs",
-            (params && "containerConfigs" in params) ? params.containerConfigs : undefined);
-        this.resetParam("toolbars", (params && "toolbars" in params) ? params.toolbars : undefined);
-        this.resetParam("runtimeStates", (params && "runtimeStates" in params) ? params.runtimeStates : undefined);
-        this.resetParam("bridges", (params && "bridges" in params) ? params.bridges : undefined);
+        this.resetParam('containerWidth', (params && 'containerWidth' in params) ? params.containerWidth : undefined);
+        this.resetParam('containerHeight',
+            (params && 'containerHeight' in params) ? params.containerHeight : undefined);
+        this.resetParam('containerConfigs',
+            (params && 'containerConfigs' in params) ? params.containerConfigs : undefined);
+        this.resetParam('toolbars', (params && 'toolbars' in params) ? params.toolbars : undefined);
+        this.resetParam('runtimeStates', (params && 'runtimeStates' in params) ? params.runtimeStates : undefined);
+        this.resetParam('bridges', (params && 'bridges' in params) ? params.bridges : undefined);
     }
 
     getDockAreaDebugZoneColor(area) {
@@ -1182,10 +1186,11 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
 
     getBuoyIconSize(index) {
         const size = this.toolbars[index]?.floatingConfigs?.minimizeConfigs?.buoySize;
-        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : DEFAULT_BUOY_SIZE;
         const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
+        const fallback = crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE;
         const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
-        const value = Number.isFinite(requested) ? requested : DEFAULT_BUOY_SIZE;
+        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : fallback;
+        const value = Number.isFinite(requested) ? requested : fallback;
         return Math.max(36, Math.min(maxSize, value));
     }
 
@@ -1436,23 +1441,23 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
         if (params === undefined) {
             return;
         }
-        if ("containerWidth" in params) {
-            this.updateParam("containerWidth", params.containerWidth);
+        if ('containerWidth' in params) {
+            this.updateParam('containerWidth', params.containerWidth);
         }
-        if ("containerHeight" in params) {
-            this.updateParam("containerHeight", params.containerHeight);
+        if ('containerHeight' in params) {
+            this.updateParam('containerHeight', params.containerHeight);
         }
-        if ("containerConfigs" in params) {
-            this.updateParam("containerConfigs", params.containerConfigs);
+        if ('containerConfigs' in params) {
+            this.updateParam('containerConfigs', params.containerConfigs);
         }
-        if ("toolbars" in params) {
-            this.updateParam("toolbars", params.toolbars);
+        if ('toolbars' in params) {
+            this.updateParam('toolbars', params.toolbars);
         }
-        if ("runtimeStates" in params) {
-            this.updateParam("runtimeStates", params.runtimeStates);
+        if ('runtimeStates' in params) {
+            this.updateParam('runtimeStates', params.runtimeStates);
         }
-        if ("bridges" in params) {
-            this.updateParam("bridges", params.bridges);
+        if ('bridges' in params) {
+            this.updateParam('bridges', params.bridges);
         }
     }
 
@@ -1463,22 +1468,22 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
 
 __decorate([
     Param
-], ToolBarContainerDebugOverlay.prototype, "containerWidth", void 0);
+], ToolBarContainerDebugOverlay.prototype, 'containerWidth', void 0);
 __decorate([
     Param
-], ToolBarContainerDebugOverlay.prototype, "containerHeight", void 0);
+], ToolBarContainerDebugOverlay.prototype, 'containerHeight', void 0);
 __decorate([
     Param
-], ToolBarContainerDebugOverlay.prototype, "containerConfigs", void 0);
+], ToolBarContainerDebugOverlay.prototype, 'containerConfigs', void 0);
 __decorate([
     Param
-], ToolBarContainerDebugOverlay.prototype, "toolbars", void 0);
+], ToolBarContainerDebugOverlay.prototype, 'toolbars', void 0);
 __decorate([
     Param
-], ToolBarContainerDebugOverlay.prototype, "runtimeStates", void 0);
+], ToolBarContainerDebugOverlay.prototype, 'runtimeStates', void 0);
 __decorate([
     Param
-], ToolBarContainerDebugOverlay.prototype, "bridges", void 0);
+], ToolBarContainerDebugOverlay.prototype, 'bridges', void 0);
 
 class HandednessAdaptationRecognizer {
     constructor(callbacks) {
@@ -1544,16 +1549,16 @@ let MirrorSafeAreaState = class MirrorSafeAreaState {
 };
 __decorate([
     Trace
-], MirrorSafeAreaState.prototype, "top", void 0);
+], MirrorSafeAreaState.prototype, 'top', void 0);
 __decorate([
     Trace
-], MirrorSafeAreaState.prototype, "right", void 0);
+], MirrorSafeAreaState.prototype, 'right', void 0);
 __decorate([
     Trace
-], MirrorSafeAreaState.prototype, "bottom", void 0);
+], MirrorSafeAreaState.prototype, 'bottom', void 0);
 __decorate([
     Trace
-], MirrorSafeAreaState.prototype, "left", void 0);
+], MirrorSafeAreaState.prototype, 'left', void 0);
 MirrorSafeAreaState = __decorate([
     ObservedV2
 ], MirrorSafeAreaState);
@@ -1599,76 +1604,76 @@ let ToolBarRuntimeState = class ToolBarRuntimeState {
 };
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "state", void 0);
+], ToolBarRuntimeState.prototype, 'state', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "dockArea", void 0);
+], ToolBarRuntimeState.prototype, 'dockArea', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "direction", void 0);
+], ToolBarRuntimeState.prototype, 'direction', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "width", void 0);
+], ToolBarRuntimeState.prototype, 'width', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "height", void 0);
+], ToolBarRuntimeState.prototype, 'height', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "offsetX", void 0);
+], ToolBarRuntimeState.prototype, 'offsetX', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "offsetY", void 0);
+], ToolBarRuntimeState.prototype, 'offsetY', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "expectedMain", void 0);
+], ToolBarRuntimeState.prototype, 'expectedMain', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "expectedCross", void 0);
+], ToolBarRuntimeState.prototype, 'expectedCross', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "isDragging", void 0);
+], ToolBarRuntimeState.prototype, 'isDragging', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "dragStartPosX", void 0);
+], ToolBarRuntimeState.prototype, 'dragStartPosX', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "dragStartPosY", void 0);
+], ToolBarRuntimeState.prototype, 'dragStartPosY', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "dragOffsetX", void 0);
+], ToolBarRuntimeState.prototype, 'dragOffsetX', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "dragOffsetY", void 0);
+], ToolBarRuntimeState.prototype, 'dragOffsetY', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "lastFingerLocalX", void 0);
+], ToolBarRuntimeState.prototype, 'lastFingerLocalX', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "lastFingerLocalY", void 0);
+], ToolBarRuntimeState.prototype, 'lastFingerLocalY', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "dragVisualMinimized", void 0);
+], ToolBarRuntimeState.prototype, 'dragVisualMinimized', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "handXScale", void 0);
+], ToolBarRuntimeState.prototype, 'handXScale', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "handYScale", void 0);
+], ToolBarRuntimeState.prototype, 'handYScale', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "hiddenVisibility", void 0);
+], ToolBarRuntimeState.prototype, 'hiddenVisibility', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "displayVisibility", void 0);
+], ToolBarRuntimeState.prototype, 'displayVisibility', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "hiddenOpacity", void 0);
+], ToolBarRuntimeState.prototype, 'hiddenOpacity', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "hiddenOffsetX", void 0);
+], ToolBarRuntimeState.prototype, 'hiddenOffsetX', void 0);
 __decorate([
     Trace
-], ToolBarRuntimeState.prototype, "hiddenOffsetY", void 0);
+], ToolBarRuntimeState.prototype, 'hiddenOffsetY', void 0);
 ToolBarRuntimeState = __decorate([
     ObservedV2
 ], ToolBarRuntimeState);
@@ -1676,10 +1681,10 @@ ToolBarRuntimeState = __decorate([
 export class ToolBarContainer extends ViewV2 {
     constructor(parent, params, __localStorage, elmtId = -1, paramsLambda, extraInfo) {
         super(parent, elmtId, extraInfo);
-        this.content = "content" in params ? params.content : undefined;
-        this.initParam("toolbars", (params && "toolbars" in params) ? params.toolbars : undefined);
-        this.initParam("containerConfigs",
-            (params && "containerConfigs" in params) ? params.containerConfigs : undefined);
+        this.content = 'content' in params ? params.content : undefined;
+        this.initParam('toolbars', (params && 'toolbars' in params) ? params.toolbars : undefined);
+        this.initParam('containerConfigs',
+            (params && 'containerConfigs' in params) ? params.containerConfigs : undefined);
         this.containerWidth = 0;
         this.containerHeight = 0;
         this.runtimeStates = [];
@@ -1704,18 +1709,18 @@ export class ToolBarContainer extends ViewV2 {
     }
 
     resetStateVarsOnReuse(params) {
-        this.content = "content" in params ? params.content : undefined;
-        this.resetParam("toolbars", (params && "toolbars" in params) ? params.toolbars : undefined);
-        this.resetParam("containerConfigs",
-            (params && "containerConfigs" in params) ? params.containerConfigs : undefined);
+        this.content = 'content' in params ? params.content : undefined;
+        this.resetParam('toolbars', (params && 'toolbars' in params) ? params.toolbars : undefined);
+        this.resetParam('containerConfigs',
+            (params && 'containerConfigs' in params) ? params.containerConfigs : undefined);
         this.containerWidth = 0;
         this.containerHeight = 0;
         this.runtimeStates = [];
         this.activeToolBarIndex = undefined;
         this.mirrorSafeArea = new MirrorSafeAreaState();
-        this.resetComputed("toolBarConfigFingerprint");
-        this.resetComputed("draggableConfigFingerprint");
-        this.resetComputed("minimizeConfigFingerprint");
+        this.resetComputed('toolBarConfigFingerprint');
+        this.resetComputed('draggableConfigFingerprint');
+        this.resetComputed('minimizeConfigFingerprint');
         this.resetMonitorsOnReuse();
     }
 
@@ -1779,8 +1784,8 @@ export class ToolBarContainer extends ViewV2 {
         const rs = this.runtimeStates[index];
         const dockArea = config.initialParams.dockArea;
         rs.dockArea = DockAreaUtils.ALL_DOCKAREAS.includes(dockArea) ? dockArea : DockArea.BOTTOM;
-        rs.state = config.initialParams.state ?? ToolBarState.FLOATING;
-        const direction = config.initialParams.direction;
+        rs.state = config.initialParams.state ? config.initialParams.state : ToolBarState.FLOATING;
+        const direction = DockAreaUtils.getDirectionFromDockArea(dockArea, config.initialParams.direction);
         rs.direction = direction === Axis.Horizontal || direction === Axis.Vertical ? direction : Axis.Horizontal;
     }
 
@@ -2583,6 +2588,7 @@ export class ToolBarContainer extends ViewV2 {
         rs.state = state ?? rs.state;
         rs.dockArea = area ?? rs.dockArea;
         rs.direction = direction ?? rs.direction;
+        this.bridges[index].isFixedState = rs.state === ToolBarState.FIXED;
         if (dockUpdated || (stateUpdated && (wasMinimized || rs.state === ToolBarState.MINIMIZED))) {
             this.moveLayoutOrderByState(index);
         }
@@ -2797,7 +2803,6 @@ export class ToolBarContainer extends ViewV2 {
         if (fromBuoy && direction !== undefined) {
             rs.direction = direction;
             this.bridges[index]?.setDirection?.(direction);
-            this.syncToolBarSizeForDirection(index, direction);
         }
         setTimeout(() => {
             Context.animateTo({
@@ -2813,10 +2818,11 @@ export class ToolBarContainer extends ViewV2 {
 
     getBuoyIconSize(index) {
         const size = this.toolbars[index].floatingConfigs?.minimizeConfigs?.buoySize;
-        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : DEFAULT_BUOY_SIZE;
         const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
+        const fallback = crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE;
         const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
-        const value = Number.isFinite(requested) ? requested : DEFAULT_BUOY_SIZE;
+        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : fallback;
+        const value = Number.isFinite(requested) ? requested : fallback;
         return Math.max(36, Math.min(maxSize, value));
     }
 
@@ -2908,11 +2914,11 @@ export class ToolBarContainer extends ViewV2 {
         const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
         if (customIcon !== undefined) {
             return {
-                "id": 125830991,
-                "type": 10001,
+                'id': 125830991,
+                'type': 10001,
                 params: ['sys.color.icon_primary'],
-                "bundleName": "__harDefaultBundleName__",
-                "moduleName": "__harDefaultModuleName__"
+                'bundleName': '__harDefaultBundleName__',
+                'moduleName': '__harDefaultModuleName__'
             };
         }
         const items = this.toolbars[index].toolBarList;
@@ -2929,11 +2935,11 @@ export class ToolBarContainer extends ViewV2 {
             }
         }
         return {
-            "id": 125830991,
-            "type": 10001,
+            'id': 125830991,
+            'type': 10001,
             params: ['sys.color.icon_primary'],
-            "bundleName": "__harDefaultBundleName__",
-            "moduleName": "__harDefaultModuleName__"
+            'bundleName': '__harDefaultBundleName__',
+            'moduleName': '__harDefaultModuleName__'
         };
     }
 
@@ -2941,35 +2947,35 @@ export class ToolBarContainer extends ViewV2 {
         const icon = item.icon;
         if (icon instanceof ToolBarV2SymbolGlyph) {
             return activated ? {
-                "id": 125830995,
-                "type": 10001,
+                'id': 125830995,
+                'type': 10001,
                 params: ['sys.color.icon_emphasize'],
-                "bundleName": "__harDefaultBundleName__",
-                "moduleName": "__harDefaultModuleName__"
+                'bundleName': '__harDefaultBundleName__',
+                'moduleName': '__harDefaultModuleName__'
             } : {
-                "id": 125830991,
-                "type": 10001,
+                'id': 125830991,
+                'type': 10001,
                 params: ['sys.color.icon_primary'],
-                "bundleName": "__harDefaultBundleName__",
-                "moduleName": "__harDefaultModuleName__"
+                'bundleName': '__harDefaultBundleName__',
+                'moduleName': '__harDefaultModuleName__'
             };
         }
         const img = icon;
         if (activated) {
             return img.activatedColor?.color ?? img.color?.color ?? {
-                "id": 125830995,
-                "type": 10001,
+                'id': 125830995,
+                'type': 10001,
                 params: ['sys.color.icon_emphasize'],
-                "bundleName": "__harDefaultBundleName__",
-                "moduleName": "__harDefaultModuleName__"
+                'bundleName': '__harDefaultBundleName__',
+                'moduleName': '__harDefaultModuleName__'
             };
         }
         return img.color?.color ?? {
-            "id": 125830991,
-            "type": 10001,
+            'id': 125830991,
+            'type': 10001,
             params: ['sys.color.icon_primary'],
-            "bundleName": "__harDefaultBundleName__",
-            "moduleName": "__harDefaultModuleName__"
+            'bundleName': '__harDefaultBundleName__',
+            'moduleName': '__harDefaultModuleName__'
         };
     }
 
@@ -3258,7 +3264,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: "library/src/main/ets/components/ToolBarContainer.ets", line: 3042, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 3045, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3275,7 +3281,7 @@ export class ToolBarContainer extends ViewV2 {
                         bridge: this.bridges[index]
                     });
                 }
-            }, { name: "ToolBarBridgeProvider" });
+            }, { name: 'ToolBarBridgeProvider' });
         }
         Stack.pop();
     }
@@ -3350,8 +3356,8 @@ export class ToolBarContainer extends ViewV2 {
                                     bridges: this.bridges.slice(0, this.getToolBarCount())
                                 }, undefined, elmtId, () => {
                                 }, {
-                                    page: "library/src/main/ets/components/ToolBarContainer.ets",
-                                    line: 3094,
+                                    page: 'library/src/main/ets/components/ToolBarContainer.ets',
+                                    line: 3097,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);
@@ -3376,7 +3382,7 @@ export class ToolBarContainer extends ViewV2 {
                                     bridges: this.bridges.slice(0, this.getToolBarCount())
                                 });
                             }
-                        }, { name: "ToolBarContainerDebugOverlay" });
+                        }, { name: 'ToolBarContainerDebugOverlay' });
                     }
                     __Common__.pop();
                 });
@@ -3393,11 +3399,11 @@ export class ToolBarContainer extends ViewV2 {
         if (params === undefined) {
             return;
         }
-        if ("toolbars" in params) {
-            this.updateParam("toolbars", params.toolbars);
+        if ('toolbars' in params) {
+            this.updateParam('toolbars', params.toolbars);
         }
-        if ("containerConfigs" in params) {
-            this.updateParam("containerConfigs", params.containerConfigs);
+        if ('containerConfigs' in params) {
+            this.updateParam('containerConfigs', params.containerConfigs);
         }
     }
 
@@ -3407,61 +3413,61 @@ export class ToolBarContainer extends ViewV2 {
 }
 __decorate([
     Param
-], ToolBarContainer.prototype, "toolbars", void 0);
+], ToolBarContainer.prototype, 'toolbars', void 0);
 __decorate([
     Param
-], ToolBarContainer.prototype, "containerConfigs", void 0);
+], ToolBarContainer.prototype, 'containerConfigs', void 0);
 __decorate([
     Local
-], ToolBarContainer.prototype, "containerWidth", void 0);
+], ToolBarContainer.prototype, 'containerWidth', void 0);
 __decorate([
     Local
-], ToolBarContainer.prototype, "containerHeight", void 0);
+], ToolBarContainer.prototype, 'containerHeight', void 0);
 __decorate([
     Local
-], ToolBarContainer.prototype, "runtimeStates", void 0);
+], ToolBarContainer.prototype, 'runtimeStates', void 0);
 __decorate([
     Local
-], ToolBarContainer.prototype, "activeToolBarIndex", void 0);
+], ToolBarContainer.prototype, 'activeToolBarIndex', void 0);
 __decorate([
     Local
-], ToolBarContainer.prototype, "mirrorSafeArea", void 0);
+], ToolBarContainer.prototype, 'mirrorSafeArea', void 0);
 __decorate([
     Monitor('containerConfigs.adaptToHandedness')
-], ToolBarContainer.prototype, "onAdaptToHandednessChange", null);
+], ToolBarContainer.prototype, 'onAdaptToHandednessChange', null);
 __decorate([
     Computed
-], ToolBarContainer.prototype, "toolBarConfigFingerprint", null);
+], ToolBarContainer.prototype, 'toolBarConfigFingerprint', null);
 __decorate([
     Monitor('toolBarConfigFingerprint')
-], ToolBarContainer.prototype, "onToolBarConfigFingerprintChange", null);
+], ToolBarContainer.prototype, 'onToolBarConfigFingerprintChange', null);
 __decorate([
     Monitor('toolbars')
-], ToolBarContainer.prototype, "onToolbarsChange", null);
+], ToolBarContainer.prototype, 'onToolbarsChange', null);
 __decorate([
     Monitor('toolbars.length')
-], ToolBarContainer.prototype, "onToolbarsLengthChange", null);
+], ToolBarContainer.prototype, 'onToolbarsLengthChange', null);
 __decorate([
     Computed
-], ToolBarContainer.prototype, "draggableConfigFingerprint", null);
+], ToolBarContainer.prototype, 'draggableConfigFingerprint', null);
 __decorate([
     Monitor('draggableConfigFingerprint')
-], ToolBarContainer.prototype, "onDraggableConfigChange", null);
+], ToolBarContainer.prototype, 'onDraggableConfigChange', null);
 __decorate([
     Computed
-], ToolBarContainer.prototype, "minimizeConfigFingerprint", null);
+], ToolBarContainer.prototype, 'minimizeConfigFingerprint', null);
 __decorate([
     Monitor('minimizeConfigFingerprint')
-], ToolBarContainer.prototype, "onMinimizeConfigChange", null);
+], ToolBarContainer.prototype, 'onMinimizeConfigChange', null);
 __decorate([
     Monitor('containerConfigs.dockOffset')
-], ToolBarContainer.prototype, "onDockOffsetChange", null);
+], ToolBarContainer.prototype, 'onDockOffsetChange', null);
 __decorate([
     Monitor('containerConfigs.gutter')
-], ToolBarContainer.prototype, "onGutterChange", null);
+], ToolBarContainer.prototype, 'onGutterChange', null);
 __decorate([
     Monitor('containerConfigs.safeArea')
-], ToolBarContainer.prototype, "onSafeAreaChange", null);
+], ToolBarContainer.prototype, 'onSafeAreaChange', null);
 
 export default {
     ToolBarState,

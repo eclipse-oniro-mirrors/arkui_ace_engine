@@ -586,6 +586,13 @@ export class ToolBarV2TitleConfigs {
   public style?: ToolBarV2TitleStyle;
   @Trace
   public subTitleStyle?: ToolBarV2TitleStyle;
+  // 内部通知：titleConfigs 的字段被就地修改时，让 ToolBarV2 重新测量标题宽度/重新布局
+  onChange?: () => void;
+
+  @Monitor('content', 'subTitleContent', 'style', 'placement', 'visible', 'subTitleStyle')
+  onTitleConfigFieldChange(monitor: IMonitor): void {
+    this.onChange?.();
+  }
 
   constructor(init?: ToolBarV2TitleOptions) {
     this.content = init?.content ?? '';
@@ -863,6 +870,7 @@ interface IToolBarBridge {
   buoyTextColor?: ColorMetrics;
   buoyBuilder?: () => void;
   buoyHasBuilder?: boolean;
+  isFixedState?: boolean;
   setGroupFade?: (active: boolean) => void;
   updateAxisConfigChange?: () => void;
 
@@ -1619,7 +1627,7 @@ export struct ToolBarV2 {
             } else {
               this.renderAdvItem(item, true);
             }
-            if (item.isShowSeparator === true) {
+            if (this.shouldRenderAdvSeparator(group, index)) {
               Divider()
                 .width(this.isVertical() ? GROUP_DIVIDER_LENGTH : undefined)
                 .height(this.isVertical() ? undefined : GROUP_DIVIDER_LENGTH)
@@ -2047,7 +2055,7 @@ export struct ToolBarV2 {
         .height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : this.getAdvAreaResizeHandleLength())
         .commands(this.getAdvAreaResizeHandleArcCommands(placement, isStart))
         .stroke('#66000000')
-        .strokeWidth(3)
+        .strokeWidth(2)
         .strokeLineCap(LineCapStyle.Round)
         .fill(Color.Transparent)
         .hitTestBehavior(HitTestMode.None)
@@ -2218,7 +2226,7 @@ export struct ToolBarV2 {
   }
 
   private getAdvAreaResizeHandleLength(): number {
-    return this.getEffectiveToolBarCross() * 0.4;
+    return this.getEffectiveToolBarCross() * 0.33;
   }
 
   private getAdvAreaResizeHandleArcCommands(placement: ToolBarV2ItemPlacement, isStart: boolean): string {
@@ -2526,6 +2534,9 @@ export struct ToolBarV2 {
         this.advTitleConfigs = item.titleConfigs;
         this.advTitleDeclItem = item;
         this.advTitleDeclIndex = i;
+        item.titleConfigs.onChange = () => {
+          this.rebuildAdvState();
+        };
         continue;
       }
 
@@ -2888,9 +2899,16 @@ export struct ToolBarV2 {
   }
 
   private rebuildAdvState(): void {
+    if (this.advTitleConfigs !== undefined) {
+      this.advTitleConfigs.onChange = undefined;
+    }
     this.advTitleDeclItem = undefined;
     this.advTitleDeclIndex = -1;
     this.advTitleRenderWidth = 0;
+    // 标题 placement/内容/样式变化后，区域组成会变，渲染用的区域宽度缓存必须失效，
+    // 否则会拿旧 placement 的 leading/trailing 宽度定位 MAIN，出现 MAIN 与标题重叠。
+    this.advRenderMetricsCache = undefined;
+    this.advRenderMetricsKey = '';
     this.advMainFlowOffset = 0;
     this.advMainClamped = false;
     // 这里不直接清空 advHiddenItems：宽度骤变时重建可能先于测量完成发生，
@@ -2938,8 +2956,10 @@ export struct ToolBarV2 {
     const fontSize = style?.fontSize;
     const subtitleStyle = configs.subTitleStyle;
     const subtitleFontSize = subtitleStyle?.fontSize;
+    // minLength 只是标题区域的最小宽度，不影响文本自然宽度；不能进签名，
+    // 否则切 minLength 会清零自然宽度、退回 budget*0.5 的兜底宽度，标题区域突变。
     return `${contentKey}|${fontSize?.value ?? ''}_${fontSize?.unit ?? ''}|` +
-      `${style?.fontWeight ?? ''}|${style?.minLength?.value ?? ''}|${subtitleKey}|` +
+      `${style?.fontWeight ?? ''}|${subtitleKey}|` +
       `${subtitleFontSize?.value ?? ''}_${subtitleFontSize?.unit ?? ''}|${subtitleStyle?.fontWeight ?? ''}`;
   }
 
@@ -3599,6 +3619,23 @@ export struct ToolBarV2 {
     return false;
   }
 
+  private shouldRenderAdvSeparator(group: ToolBarV2ItemGroup, index: number): boolean {
+    const items = group.items;
+    if (index < 0 || index >= items.length) {
+      return false;
+    }
+    if (items[index].isShowSeparator !== true) {
+      return false;
+    }
+    return true;
+    // for (let i = index + 1; i < items.length; i++) {
+    //   if (this.shouldRenderAdvItem(items[i])) {
+    //     return true;
+    //   }
+    // }
+    // return false;
+  }
+
   private hasVisibleGroupChild(group: ToolBarV2ItemGroup): boolean {
     for (let i = 0; i < group.items.length; i++) {
       const item = group.items[i];
@@ -3660,6 +3697,15 @@ export struct ToolBarV2 {
     if (width <= 0) {
       return;
     }
+    // 标题被可用宽度截断时，Text 上报的是 render 宽度；只有明显小于 render 宽度，
+    // 才说明文本没撑满，可以安全地把自然宽度改小。
+    if (width < this.advTitleRenderWidth - ADV_FIT_EPSILON) {
+      if (Math.abs(width - this.advTitleNaturalWidth) > ADV_FIT_EPSILON) {
+        this.advTitleNaturalWidth = width;
+        this.computeAdvVisibility();
+      }
+      return;
+    }
     if (width <= this.advTitleNaturalWidth + ADV_FIT_EPSILON) {
       return;
     }
@@ -3711,7 +3757,7 @@ export struct ToolBarV2 {
       width += this.getAdvItemMainSize(child);
       childCount++;
       // 渲染时带 isShowSeparator 的 item 后面会多一个 Divider 子节点
-      if (child.isShowSeparator === true) {
+      if (this.shouldRenderAdvSeparator(group, i)) {
         separatorCount++;
       }
     }
@@ -4212,6 +4258,9 @@ export struct ToolBarV2 {
     if (!this.isAdvAreaResizable(placement)) {
       return false;
     }
+    if (this.bridge?.isFixedState) {
+      return false;
+    }
     if (this.advAreaOverallAlign === ToolBarV2ItemPlacement.LEADING) {
       return !isStart;
     }
@@ -4599,7 +4648,8 @@ export struct ToolBarV2 {
 
   private getRenderMetrics(): AdvZoneMetrics {
     const key = `${this.advVisibilityRevision}_${this.advHiddenItems.length}_` +
-      `${Math.round(this.advTitleRenderWidth)}_${this.advTitleGone ? 1 : 0}`;
+      `${Math.round(this.advTitleRenderWidth)}_${this.advTitleGone ? 1 : 0}_` +
+      `${this.getEffectiveTitlePlacement()}`;
     if (this.advRenderMetricsCache !== undefined && this.advRenderMetricsKey === key) {
       return this.advRenderMetricsCache;
     }
@@ -5087,8 +5137,27 @@ export struct ToolBarV2 {
     return this.getBuoyIconInfo()?.color ?? $r('sys.color.icon_primary');
   }
 
-  private getBuoyText(): ResourceStr | undefined {
-    const text = this.bridge?.buoyText;
+  private getBuoySourceItem(): ToolBarV2Item | undefined {
+    if (this.bridge?.buoySymbolModifier !== undefined || this.bridge?.buoyIcon !== undefined) {
+      return undefined;
+    }
+    for (let i = 0; i < this.toolBarList.length; i++) {
+      const item = this.toolBarList[i];
+      if (item.state === ToolBarV2ItemState.ACTIVATE && item.icon !== undefined) {
+        return item;
+      }
+    }
+    for (let i = 0; i < this.toolBarList.length; i++) {
+      const item = this.toolBarList[i];
+      if (item.icon !== undefined && item.state !== ToolBarV2ItemState.ACTIVATE) {
+        return item;
+      }
+    }
+    return undefined;
+  }
+
+  private getBuoyItemText(): ResourceStr | undefined {
+    const text = this.getBuoySourceItem()?.content?.text;
     if (text === undefined) {
       return undefined;
     }
@@ -5096,6 +5165,17 @@ export struct ToolBarV2 {
       return undefined;
     }
     return text;
+  }
+
+  private getBuoyText(): ResourceStr | undefined {
+    const text = this.bridge?.buoyText;
+    if (text !== undefined) {
+      if (typeof text === 'string' && text.length === 0) {
+        return undefined;
+      }
+      return text;
+    }
+    return this.getBuoyItemText();
   }
 
   private getBuoyTextColor(): ResourceColor {

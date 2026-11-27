@@ -578,6 +578,10 @@ ToolBarV2TitleStyle = __decorate([
 
 export { ToolBarV2TitleStyle };
 let ToolBarV2TitleConfigs = class ToolBarV2TitleConfigs {
+    onTitleConfigFieldChange(monitor) {
+        this.onChange?.();
+    }
+
     constructor(init) {
         this.content = init?.content ?? '';
         this.subTitleContent = init?.subTitleContent;
@@ -605,6 +609,9 @@ __decorate([
 __decorate([
     Trace
 ], ToolBarV2TitleConfigs.prototype, 'subTitleStyle', void 0);
+__decorate([
+    Monitor('content', 'subTitleContent', 'style', 'placement', 'visible', 'subTitleStyle')
+], ToolBarV2TitleConfigs.prototype, 'onTitleConfigFieldChange', null);
 ToolBarV2TitleConfigs = __decorate([
     ObservedV2
 ], ToolBarV2TitleConfigs);
@@ -2116,7 +2123,7 @@ export class ToolBarV2 extends ViewV2 {
                                         If.pop();
                                         this.observeComponentCreation2((elmtId, isInitialRender) => {
                                             If.create();
-                                            if (item.isShowSeparator === true) {
+                                            if (this.shouldRenderAdvSeparator(group, index)) {
                                                 this.ifElseBranchUpdateFunction(0, () => {
                                                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                                                         Divider.create();
@@ -2765,7 +2772,7 @@ export class ToolBarV2 extends ViewV2 {
             Path.height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : this.getAdvAreaResizeHandleLength());
             Path.commands(this.getAdvAreaResizeHandleArcCommands(placement, isStart));
             Path.stroke('#66000000');
-            Path.strokeWidth(3);
+            Path.strokeWidth(2);
             Path.strokeLineCap(LineCapStyle.Round);
             Path.fill(Color.Transparent);
             Path.hitTestBehavior(HitTestMode.None);
@@ -2909,7 +2916,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     getAdvAreaResizeHandleLength() {
-        return this.getEffectiveToolBarCross() * 0.4;
+        return this.getEffectiveToolBarCross() * 0.33;
     }
 
     getAdvAreaResizeHandleArcCommands(placement, isStart) {
@@ -3215,6 +3222,9 @@ export class ToolBarV2 extends ViewV2 {
                 this.advTitleConfigs = item.titleConfigs;
                 this.advTitleDeclItem = item;
                 this.advTitleDeclIndex = i;
+                item.titleConfigs.onChange = () => {
+                    this.rebuildAdvState();
+                };
                 continue;
             }
             if (item.groupID) {
@@ -3574,9 +3584,14 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     rebuildAdvState() {
+        if (this.advTitleConfigs !== undefined) {
+            this.advTitleConfigs.onChange = undefined;
+        }
         this.advTitleDeclItem = undefined;
         this.advTitleDeclIndex = -1;
         this.advTitleRenderWidth = 0;
+        this.advRenderMetricsCache = undefined;
+        this.advRenderMetricsKey = '';
         this.advMainFlowOffset = 0;
         this.advMainClamped = false;
         const previousHiddenItems = this.advHiddenItems;
@@ -3622,7 +3637,7 @@ export class ToolBarV2 extends ViewV2 {
         const subtitleStyle = configs.subTitleStyle;
         const subtitleFontSize = subtitleStyle?.fontSize;
         return `${contentKey}|${fontSize?.value ?? ''}_${fontSize?.unit ?? ''}|` +
-            `${style?.fontWeight ?? ''}|${style?.minLength?.value ?? ''}|${subtitleKey}|` +
+            `${style?.fontWeight ?? ''}|${subtitleKey}|` +
             `${subtitleFontSize?.value ?? ''}_${subtitleFontSize?.unit ?? ''}|${subtitleStyle?.fontWeight ?? ''}`;
     }
 
@@ -4297,6 +4312,17 @@ export class ToolBarV2 extends ViewV2 {
         return false;
     }
 
+    shouldRenderAdvSeparator(group, index) {
+        const items = group.items;
+        if (index < 0 || index >= items.length) {
+            return false;
+        }
+        if (items[index].isShowSeparator !== true) {
+            return false;
+        }
+        return true;
+    }
+
     hasVisibleGroupChild(group) {
         for (let i = 0; i < group.items.length; i++) {
             const item = group.items[i];
@@ -4357,6 +4383,13 @@ export class ToolBarV2 extends ViewV2 {
         if (width <= 0) {
             return;
         }
+        if (width < this.advTitleRenderWidth - ADV_FIT_EPSILON) {
+            if (Math.abs(width - this.advTitleNaturalWidth) > ADV_FIT_EPSILON) {
+                this.advTitleNaturalWidth = width;
+                this.computeAdvVisibility();
+            }
+            return;
+        }
         if (width <= this.advTitleNaturalWidth + ADV_FIT_EPSILON) {
             return;
         }
@@ -4407,7 +4440,7 @@ export class ToolBarV2 extends ViewV2 {
             }
             width += this.getAdvItemMainSize(child);
             childCount++;
-            if (child.isShowSeparator === true) {
+            if (this.shouldRenderAdvSeparator(group, i)) {
                 separatorCount++;
             }
         }
@@ -4868,6 +4901,9 @@ export class ToolBarV2 extends ViewV2 {
         if (!this.isAdvAreaResizable(placement)) {
             return false;
         }
+        if (this.bridge?.isFixedState) {
+            return false;
+        }
         if (this.advAreaOverallAlign === ToolBarV2ItemPlacement.LEADING) {
             return !isStart;
         }
@@ -5246,7 +5282,8 @@ export class ToolBarV2 extends ViewV2 {
 
     getRenderMetrics() {
         const key = `${this.advVisibilityRevision}_${this.advHiddenItems.length}_` +
-            `${Math.round(this.advTitleRenderWidth)}_${this.advTitleGone ? 1 : 0}`;
+            `${Math.round(this.advTitleRenderWidth)}_${this.advTitleGone ? 1 : 0}_` +
+            `${this.getEffectiveTitlePlacement()}`;
         if (this.advRenderMetricsCache !== undefined && this.advRenderMetricsKey === key) {
             return this.advRenderMetricsCache;
         }
@@ -5786,8 +5823,27 @@ export class ToolBarV2 extends ViewV2 {
         };
     }
 
-    getBuoyText() {
-        const text = this.bridge?.buoyText;
+    getBuoySourceItem() {
+        if (this.bridge?.buoySymbolModifier !== undefined || this.bridge?.buoyIcon !== undefined) {
+            return undefined;
+        }
+        for (let i = 0; i < this.toolBarList.length; i++) {
+            const item = this.toolBarList[i];
+            if (item.state === ToolBarV2ItemState.ACTIVATE && item.icon !== undefined) {
+                return item;
+            }
+        }
+        for (let i = 0; i < this.toolBarList.length; i++) {
+            const item = this.toolBarList[i];
+            if (item.icon !== undefined && item.state !== ToolBarV2ItemState.ACTIVATE) {
+                return item;
+            }
+        }
+        return undefined;
+    }
+
+    getBuoyItemText() {
+        const text = this.getBuoySourceItem()?.content?.text;
         if (text === undefined) {
             return undefined;
         }
@@ -5795,6 +5851,17 @@ export class ToolBarV2 extends ViewV2 {
             return undefined;
         }
         return text;
+    }
+
+    getBuoyText() {
+        const text = this.bridge?.buoyText;
+        if (text !== undefined) {
+            if (typeof text === 'string' && text.length === 0) {
+                return undefined;
+            }
+            return text;
+        }
+        return this.getBuoyItemText();
     }
 
     getBuoyTextColor() {
@@ -5876,7 +5943,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5123, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5203, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {

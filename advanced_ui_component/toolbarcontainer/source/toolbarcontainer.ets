@@ -31,7 +31,7 @@ import { curves } from '@kit.ArkUI'
 //尺寸类常量
 const DEFAULT_DOCK_OFFSET: number = 16;
 const DEFAULT_GUTTER: number = 8;
-const DEFAULT_BUOY_SIZE: number = 48; //??
+const DEFAULT_BUOY_SIZE: number = 48;
 const DEFAULT_BUOY_ICON_SIZE: number = 24;
 const RESOURCE_TYPE_SYMBOL: number = 40000;
 
@@ -692,6 +692,7 @@ class ToolBarContainerBridge {
   @Trace public buoyTextColor: ColorMetrics | undefined = undefined;
   public buoyBuilder: (() => void) | undefined = undefined;
   @Trace public buoyHasBuilder: boolean = false;
+  @Trace public isFixedState: boolean = false;
 
   _setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
     const rect = new AdvAreaRect(placement, x, y, w, h);
@@ -1162,10 +1163,11 @@ struct ToolBarContainerDebugOverlay {
 
   private getBuoyIconSize(index: number): number {
     const size = this.toolbars[index]?.floatingConfigs?.minimizeConfigs?.buoySize;
-    const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : DEFAULT_BUOY_SIZE;
     const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
+    const fallback = crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE;
     const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
-    const value = Number.isFinite(requested) ? requested : DEFAULT_BUOY_SIZE;
+    const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : fallback;
+    const value = Number.isFinite(requested) ? requested : fallback;
     return Math.max(36, Math.min(maxSize, value));
   }
 
@@ -1564,8 +1566,8 @@ export struct ToolBarContainer {
     const rs = this.runtimeStates[index];
     const dockArea = config.initialParams.dockArea;
     rs.dockArea = DockAreaUtils.ALL_DOCKAREAS.includes(dockArea) ? dockArea : DockArea.BOTTOM;
-    rs.state = config.initialParams.state ?? ToolBarState.FLOATING;
-    const direction = config.initialParams.direction;
+    rs.state = config.initialParams.state ? config.initialParams.state : ToolBarState.FLOATING;
+    const direction = DockAreaUtils.getDirectionFromDockArea(dockArea, config.initialParams.direction);
     rs.direction = direction === Axis.Horizontal || direction === Axis.Vertical ? direction : Axis.Horizontal;
   }
 
@@ -2394,6 +2396,8 @@ export struct ToolBarContainer {
     rs.dockArea = area ?? rs.dockArea;
     rs.direction = direction ?? rs.direction;
 
+    this.bridges[index].isFixedState = rs.state === ToolBarState.FIXED;
+
     if (dockUpdated || (stateUpdated && (wasMinimized || rs.state === ToolBarState.MINIMIZED))) {
       this.moveLayoutOrderByState(index);
     }
@@ -2614,7 +2618,7 @@ export struct ToolBarContainer {
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
-      this.syncToolBarSizeForDirection(index, direction);
+      // this.syncToolBarSizeForDirection(index, direction);
     }
 
     setTimeout(() => {
@@ -2636,10 +2640,11 @@ export struct ToolBarContainer {
   //
   private getBuoyIconSize(index: number): number {
     const size = this.toolbars[index].floatingConfigs?.minimizeConfigs?.buoySize;
-    const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : DEFAULT_BUOY_SIZE;
     const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
+    const fallback = crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE;
     const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
-    const value = Number.isFinite(requested) ? requested : DEFAULT_BUOY_SIZE;
+    const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : fallback;
+    const value = Number.isFinite(requested) ? requested : fallback;
     return Math.max(36, Math.min(maxSize, value));
   }
 
