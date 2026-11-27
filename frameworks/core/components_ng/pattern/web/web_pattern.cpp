@@ -59,7 +59,6 @@
 #include "base/log/dump_log.h"
 #include "base/log/event_report.h"
 #include "base/mousestyle/mouse_style.h"
-#include "base/ressched/ressched_click_optimizer.h"
 #include "base/utils/date_util.h"
 #include "base/utils/linear_map.h"
 #include "base/utils/time_util.h"
@@ -276,8 +275,6 @@ constexpr int32_t RESERVED_DEVICEID1 = 0xAAAAAAFF;
 constexpr int32_t RESERVED_DEVICEID2 = 0xAAAAAAFE;
 constexpr int32_t LONG_PRESS_DURATION_MS = 650;
 constexpr int32_t LONG_PRESS_DURATION_STEP_UNIT = 8;
-constexpr int32_t MIN_REPORT_TIME = 100;
-constexpr float TEXT_CONTENT_RATIO = 0.15f;
 const LinearEnumMapNode<OHOS::NWeb::CursorType, MouseFormat> g_cursorTypeMap[] = {
     { OHOS::NWeb::CursorType::CT_CROSS, MouseFormat::CROSS },
     { OHOS::NWeb::CursorType::CT_HAND, MouseFormat::HAND_POINTING },
@@ -9589,6 +9586,13 @@ void WebPattern::MergeAndInjectJavaScriptOnDocumentStart(bool forceInject)
 void WebPattern::MergeByOrderPath(ScriptItems& mergedItems, ScriptRegexItems& mergedRegexItems,
     ScriptItemsByOrder& mergedByOrder)
 {
+    // Append each script at most once: NWeb derives the batch's final flag from
+    // count == scriptItems.size(), so duplicate entries would break it.
+    auto appendByOrder = [&mergedByOrder](const std::string& script) {
+        if (std::find(mergedByOrder.begin(), mergedByOrder.end(), script) == mergedByOrder.end()) {
+            mergedByOrder.emplace_back(script);
+        }
+    };
     // App JS inserted at the front, preserving original order. Insert-or-append
     // to avoid overwriting when script keys collide.
     for (const auto& [script, urlRules] : publicOnDocumentStartScriptItems_) {
@@ -9608,7 +9612,7 @@ void WebPattern::MergeByOrderPath(ScriptItems& mergedItems, ScriptRegexItems& me
         }
     }
     for (const auto& script : publicOnDocumentStartScriptItemsByOrder_) {
-        mergedByOrder.emplace_back(script);
+        appendByOrder(script);
     }
     // System JS appended after app JS.
     for (const auto& [script, urlRules] : systemDocumentStartScripts_) {
@@ -9628,7 +9632,7 @@ void WebPattern::MergeByOrderPath(ScriptItems& mergedItems, ScriptRegexItems& me
         }
     }
     for (const auto& script : systemDocumentStartScriptItemsByOrder_) {
-        mergedByOrder.emplace_back(script);
+        appendByOrder(script);
     }
 }
 
@@ -11610,23 +11614,34 @@ void WebPattern::RunJsInit()
         return;
     }
     if (!isRegisterJsObject_) {
-         isRegisterJsObject_ = true;
-         TAG_LOGI(AceLogTag::ACE_WEB, "run java TranslateScript and InitScript. WebId: %{public}d", GetWebId());
-         // Register translate script as system DocumentStart JS so it executes
-         // at DocumentStart stage (before page load). The rule "*" matches all pages.
-         // ScriptItems: key = script content, value = URL match rules.
-         // ScriptItemsByOrder: script contents in execution order.
-         ScriptItems sysScriptItems;
-         sysScriptItems.insert(std::make_pair(g_translateTextData.translateScript, std::vector<std::string>{ "*" }));
-         sysScriptItems.insert(std::make_pair(g_translateTextData.initScript, std::vector<std::string>{ "*" }));
-         ScriptRegexItems sysRegexItems;
-         ScriptItemsByOrder sysByOrder;
-         sysByOrder.emplace_back(g_translateTextData.translateScript);
-         sysByOrder.emplace_back(g_translateTextData.initScript);
-         RegisterSystemDocumentStartJS(sysScriptItems, sysRegexItems, sysByOrder);
-         // Registers the JS Bridge with isNeedRefresh=true, which internally calls
-         // nweb->Reload() so the reloaded page picks up the system DocumentStart JS.
-         RegisterTranslateTextJavaScript();
+        // The delegate is required to submit system scripts and register the JS
+        // bridge. If it is not ready yet, leave the flag unset so a later
+        // RunJsInit (e.g. from OnPageStarted) retries instead of silently skipping.
+        CHECK_NULL_VOID(delegate_);
+        isRegisterJsObject_ = true;
+        TAG_LOGI(AceLogTag::ACE_WEB, "run java TranslateScript and InitScript. WebId: %{public}d", GetWebId());
+        // Register translate script as system DocumentStart JS so it executes
+        // at DocumentStart stage (before page load). The rule "*" matches all pages.
+        // ScriptItems: key = script content, value = URL match rules.
+        // ScriptItemsByOrder: script contents in execution order.
+        // Empty scripts are skipped so they cannot bypass the EX-3 empty check.
+        ScriptItems sysScriptItems;
+        ScriptRegexItems sysRegexItems;
+        ScriptItemsByOrder sysByOrder;
+        if (!g_translateTextData.translateScript.empty()) {
+            sysScriptItems.insert(
+                std::make_pair(g_translateTextData.translateScript, std::vector<std::string>{ "*" }));
+            sysByOrder.emplace_back(g_translateTextData.translateScript);
+        }
+        if (!g_translateTextData.initScript.empty()) {
+            sysScriptItems.insert(
+                std::make_pair(g_translateTextData.initScript, std::vector<std::string>{ "*" }));
+            sysByOrder.emplace_back(g_translateTextData.initScript);
+        }
+        RegisterSystemDocumentStartJS(sysScriptItems, sysRegexItems, sysByOrder);
+        // Registers the JS Bridge with isNeedRefresh=true, which internally calls
+        // nweb->Reload() so the reloaded page picks up the system DocumentStart JS.
+        RegisterTranslateTextJavaScript();
     }
 }
 
@@ -12627,32 +12642,6 @@ void SnapshotTouchReporter::OnPan()
     item->Put("time", static_cast<int64_t>(GetMilliseconds()));
     item->Put("type", static_cast<uint8_t>(GestureType::PAN));
     infos_->Put(item);
-}
-
-void WebPattern::EnableAgentManager()
-{
-    CHECK_NULL_VOID(delegate_);
-    auto agentManager = delegate_->GetNWebAgentManager();
-    if (!agentManager) {
-        TAG_LOGE(AceLogTag::ACE_WEB, "EnableAgentManager GetNWebAgentManager failed, WebId: %{public}d", GetWebId());
-        return;
-    }
-    agentManager->SetContentChangeDetectionConfig(MIN_REPORT_TIME, TEXT_CONTENT_RATIO);
-    agentManager->SetDomExtractionConfig(true);
-    agentManager->SetAgentEnabled(true);
-}
-
-bool WebPattern::ShouldEnableAgentManager()
-{
-    auto host = GetHost();
-    CHECK_NULL_RETURN(host, false);
-    auto pipelineContext = host->GetContext();
-    CHECK_NULL_RETURN(pipelineContext, false);
-    auto clickOptimizer = pipelineContext->GetClickOptimizer();
-    if (clickOptimizer && clickOptimizer->GetClickExtEnabled()) {
-        return true;
-    }
-    return false;
 }
 
 namespace {

@@ -252,7 +252,7 @@ advanced_ui_component/foldsplitcontainer/ @arkuilayout1
 advanced_ui_component/formmenu/ @form_framework
 advanced_ui_component/fullscreenlaunchcomponent/ @ArkUI_ability_group
 advanced_ui_component/gridobjectsortcomponent/ @arkuiadvancedcomponent
-advanced_ui_component/imageGeneratorDialog/source/image_generator_dialog_project/image_generator_dialog/src/main/ets/common/utils/ @ArkUI_ability_group
+advanced_ui_component/imageGeneratorDialog/ @arkui001
 advanced_ui_component/interstitialdialogaction/ @giteewzp
 advanced_ui_component/popup/ @arkuipopupwindow_all
 advanced_ui_component/progressbutton/ @arkuiadvancedcomponent
@@ -617,6 +617,7 @@ frameworks/bridge/declarative_frontend/ark_component/src/ArkColumnSplit.ts @arku
 frameworks/bridge/declarative_frontend/ark_component/src/ArkCommonShape.ts @arkuilayout1
 frameworks/bridge/declarative_frontend/ark_component/src/ArkComponent.ts @arkui_architecture
 frameworks/bridge/declarative_frontend/ark_component/src/ArkComponent3D.ts @arkui_component3d
+frameworks/bridge/declarative_frontend/ark_component/src/ArkContainerPicker.ts @arkui001
 frameworks/bridge/declarative_frontend/ark_component/src/ArkContainerSpan.ts @huawei_g_five
 frameworks/bridge/declarative_frontend/ark_component/src/ArkDatePicker.ts @arkui001
 frameworks/bridge/declarative_frontend/ark_component/src/ArkDivider.ts @arkuilayout1
@@ -705,7 +706,7 @@ frameworks/bridge/declarative_frontend/ark_direct_component/src/arkrefresh.ts @a
 frameworks/bridge/declarative_frontend/ark_direct_component/src/arkselect.ts @arkuipopupwindow_all
 frameworks/bridge/declarative_frontend/ark_direct_component/src/arksymbolspan.ts @huawei_g_five
 frameworks/bridge/declarative_frontend/ark_direct_component/src/arktextclock.ts @huawei_g_five
-frameworks/bridge/declarative_frontend/ark_direct_component/src/arktextpicker.ts @huawei_g_five
+frameworks/bridge/declarative_frontend/ark_direct_component/src/arktextpicker.ts @arkui001
 frameworks/bridge/declarative_frontend/ark_direct_component/src/arktoggle.ts @arkuipopupwindow_all
 frameworks/bridge/declarative_frontend/ark_direct_component/src/arktoolbaritem.ts @ArkUI_ability_group
 frameworks/bridge/declarative_frontend/ark_direct_component/src/arktabs.ts @arkui_navigation
@@ -1655,8 +1656,8 @@ frameworks/bridge/js_frontend/engine/jsi/jsi_engine_loader.cpp @arkui_framework_
 frameworks/bridge/js_frontend/engine/jsi/jsi_engine_loader.h @arkui_framework_xnode
 frameworks/bridge/js_frontend/engine/jsi/jsi_group_js_bridge.cpp @arkui_framework_xnode
 frameworks/bridge/js_frontend/engine/jsi/jsi_group_js_bridge.h @arkui_framework_xnode
-frameworks/bridge/js_frontend/engine/jsi/jsi_image_animator_bridge.cpp @arkui_navigation
-frameworks/bridge/js_frontend/engine/jsi/jsi_image_animator_bridge.h @arkui_navigation
+frameworks/bridge/js_frontend/engine/jsi/jsi_image_animator_bridge.cpp @arkui001
+frameworks/bridge/js_frontend/engine/jsi/jsi_image_animator_bridge.h @arkui001
 frameworks/bridge/js_frontend/engine/jsi/jsi_input_bridge.cpp @huawei_g_five
 frameworks/bridge/js_frontend/engine/jsi/jsi_input_bridge.h @huawei_g_five
 frameworks/bridge/js_frontend/engine/jsi/jsi_list_bridge.cpp @arkuiscroll
@@ -2338,6 +2339,9 @@ frameworks/core/components_v2/pattern_lock/ @huawei_g_five
 frameworks/core/components_v2/swiper/ @arkui_navigation
 frameworks/core/components_v2/water_flow/ @arkuiscroll
 frameworks/core/event/ @ArkUI_Event
+frameworks/core/common/application_shortcut.cpp @ArkUI_Event
+frameworks/core/common/application_shortcut.h @ArkUI_Event
+frameworks/core/event/function_key_name.h @ArkUI_Event
 frameworks/core/focus/ @ArkUI_Event
 frameworks/core/gestures/ @ArkUI_Event
 frameworks/core/image/ @arkui001
@@ -2605,6 +2609,7 @@ frameworks/core/components_ng/pattern/sheet/sheet_wrapper_layout_algorithm.h @ar
 frameworks/core/components_ng/pattern/sheet/sheet_wrapper_paint_method.cpp @arkuipopupwindow_all
 frameworks/core/components_ng/pattern/sheet/sheet_wrapper_paint_method.h @arkuipopupwindow_all
 frameworks/core/components_ng/pattern/sheet/sheet_wrapper_pattern.h @arkuipopupwindow_all
+frameworks/core/components_ng/pattern/sheet/image_generator_style.h @arkui001
 frameworks/core/components_ng/pattern/side_bar/ @arkui_navigation
 frameworks/core/components_ng/pattern/slider/ @arkuipopupwindow_all
 frameworks/core/components_ng/pattern/smart_layout/ @arkuilayout1
@@ -3184,6 +3189,8 @@ interfaces/native/node/waterflow_section_option.cpp @arkuiscroll
 interfaces/native/node/waterflow_section_option.h @arkuiscroll
 interfaces/native/node_attributes/embedded_component.h @ArkUI_ability_group
 interfaces/native/node_attributes/xcomponent.h @ArkUI_ability_group
+interfaces/native/node_attributes/image.h @arkui001
+interfaces/native/node_attributes/picker.h @arkui001
 interfaces/native/ui_input_event.h @ArkUI_Event
 
 [ANI Interfaces]
@@ -3274,6 +3281,7 @@ interfaces/napi/kits/router/ @arkui_navigation
 interfaces/napi/kits/text_menu_controller/ @huawei_g_five
 interfaces/napi/kits/ui_material/ @arkui_navigation
 interfaces/napi/kits/utils/ @arkui_framework_xnode
+interfaces/napi/kits/application_shortcut/ @ArkUI_Event
 
 [Arkoala]
 
@@ -3591,37 +3599,38 @@ interfaces/ets/ani/observer/ @arkui_framework_xnode
 [Test source]
 
 test/mock/adapter @arkui_framework_xnode
-test/mock/base @arkui_framework_xnode
-test/mock/core/accessibility/ @ArkUI_ability_group
-test/mock/core/animation/ @arkui_navigation
-test/mock/core/animation/mock_animation_manager.cpp @arkuiscroll
-test/mock/core/animation/mock_animation_manager.h @arkuiscroll
-test/mock/core/animation/mock_animation_proxy.h @arkuiscroll
-test/mock/core/animation/mock_implicit_animation.cpp @arkuiscroll
-test/mock/core/animation/mock_implicit_animation.h @arkuiscroll
-test/mock/core/common/mock_container.h @arkui_framework_xnode
-test/mock/core/common/mock_data_detector_adapter.cpp @huawei_g_five
-test/mock/core/common/mock_data_detector_mgr.cpp @huawei_g_five
-test/mock/core/common/mock_interaction_interface.h @ArkUI_Event
-test/mock/core/common/mock_scrollable.cpp @arkuiscroll
-test/mock/core/common/mock_scrollable_ng.cpp @arkuiscroll
-test/mock/core/event/ @ArkUI_Event
-test/mock/core/image_provider/ @arkui001
-test/mock/core/manager/mock_display_manager.cpp @arkuilayout1
-test/mock/core/manager/mock_display_manager.h @arkuilayout1
-test/mock/core/modifier/mock_flow_item_modifier.cpp @arkuiscroll
-test/mock/core/modifier/mock_water_flow_modifier.cpp @arkuiscroll
-test/mock/core/pattern/mock_nestable_scroll_container.h @arkuiscroll
-test/mock/core/pipeline/ @arkui_framework_xnode
-test/mock/core/render/mock_font_collection.cpp @huawei_g_five
-test/mock/core/svg/ @arkui001
+test/mock/frameworks/base/ @arkui_framework_xnode
+test/mock/frameworks/base/display_manager/mock_display_manager.cpp @arkuilayout1
+test/mock/frameworks/base/display_manager/mock_display_manager.h @arkuilayout1
+test/mock/frameworks/core/accessibility/ @ArkUI_ability_group
+test/mock/frameworks/core/animation/ @arkui_navigation
+test/mock/frameworks/core/animation/mock_animation_manager.cpp @arkuiscroll
+test/mock/frameworks/core/animation/mock_animation_manager.h @arkuiscroll
+test/mock/frameworks/core/animation/mock_animation_proxy.h @arkuiscroll
+test/mock/frameworks/core/animation/mock_implicit_animation.cpp @arkuiscroll
+test/mock/frameworks/core/animation/mock_implicit_animation.h @arkuiscroll
+test/mock/frameworks/core/common/mock_container.h @arkui_framework_xnode
 test/mock/frameworks/core/common/mock_container_scope.cpp @arkui_framework_xnode
+test/mock/frameworks/core/common/mock_data_detector_adapter.cpp @huawei_g_five
+test/mock/frameworks/core/common/mock_data_detector_mgr.cpp @huawei_g_five
+test/mock/frameworks/core/common/mock_interaction_interface.h @ArkUI_Event
+test/mock/frameworks/core/common/mock_scrollable.cpp @arkuiscroll
+test/mock/frameworks/core/common/mock_scrollable_ng.cpp @arkuiscroll
 test/mock/frameworks/core/components_ng/base/ @arkui_framework_xnode
+test/mock/frameworks/core/components_ng/image_provider/ @arkui001
+test/mock/frameworks/core/components_ng/pattern/mock_nestable_scroll_container.h @arkuiscroll
 test/mock/frameworks/core/components_ng/render/adapter/mock_ui_material_filter_creator.cpp @arkui_navigation
+test/mock/frameworks/core/components_ng/render/mock_font_collection.cpp @huawei_g_five
+test/mock/frameworks/core/components_ng/render/mock_modifier_adapter.cpp @arkui_framework_xnode
+test/mock/frameworks/core/components_ng/svg/ @arkui001
 test/mock/frameworks/core/components_v2/inspector/mock_inspector_constants.cpp @arkui_framework_xnode
+test/mock/frameworks/core/event/ @ArkUI_Event
 test/mock/frameworks/core/interfaces/native/node/mock_dialog_modifier.cpp @arkuipopupwindow_all
+test/mock/frameworks/core/interfaces/native/node/mock_flow_item_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/node/mock_grid_modifier.cpp @arkuiscroll
+test/mock/frameworks/core/interfaces/native/node/mock_water_flow_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/utility/mock_error_message_manager.cpp @arkui_framework_xnode
+test/mock/frameworks/core/pipeline/ @arkui_framework_xnode
 test/mock/interfaces/ @arkui_architecture
 test/mock/interfaces/native/mock_native_error_message_wrapper.cpp @arkui_framework_xnode
 test/mock/ohos_mock/ @arkui_framework_xnode

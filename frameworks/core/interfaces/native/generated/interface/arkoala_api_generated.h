@@ -8131,6 +8131,16 @@ typedef struct Opt_VerticalAlign {
     Ark_Tag tag;
     Ark_VerticalAlign value;
 } Opt_VerticalAlign;
+typedef enum Ark_VibrancyMode {
+    ARK_VIBRANCY_MODE_DISABLED = 0,
+    ARK_VIBRANCY_MODE_AUTO = 1,
+    ARK_VIBRANCY_MODE_BRIGHTEN = 2,
+    ARK_VIBRANCY_MODE_DARKEN = 3,
+} Ark_VibrancyMode;
+typedef struct Opt_VibrancyMode {
+    Ark_Tag tag;
+    Ark_VibrancyMode value;
+} Opt_VibrancyMode;
 typedef enum Ark_ViewportFit {
     ARK_VIEWPORT_FIT_AUTO = 0,
     ARK_VIEWPORT_FIT_CONTAINS = 1,
@@ -23901,6 +23911,7 @@ typedef struct Ark_ContextMenuOptions {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_MenuGridStyleOptions gridStyle;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_ContextMenuOptions;
 typedef struct Opt_ContextMenuOptions {
     Ark_Tag tag;
@@ -24163,6 +24174,7 @@ typedef struct Ark_MenuOptions {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_MenuGridStyleOptions gridStyle;
+    Opt_ColorFilter colorFilterEffect;
     Opt_ResourceStr title;
     Opt_Boolean showInSubWindow;
 } Ark_MenuOptions;
@@ -24437,6 +24449,8 @@ typedef struct Ark_SheetOptions {
     Opt_BlurSnapshotOptions blurSnapshot;
     Opt_SheetTitleBarHoverMode titleBarHoverMode;
     Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
+    Opt_VibrancyMode titleBarVibrancyMode;
 } Ark_SheetOptions;
 typedef struct Opt_SheetOptions {
     Ark_Tag tag;
@@ -25381,6 +25395,8 @@ typedef struct GENERATED_ArkUIButtonModifier {
                             const Opt_Union_F64_Resource* value);
     void (*setMaxFontScale)(Ark_NativePointer node,
                             const Opt_Union_F64_Resource* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
 } GENERATED_ArkUIButtonModifier;
 
 typedef struct GENERATED_ArkUICalendarPickerModifier {

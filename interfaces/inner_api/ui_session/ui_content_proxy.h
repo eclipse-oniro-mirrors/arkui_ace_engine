@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_INTERFACE_UI_CONTENT_PROXY_H
 
 #include <atomic>
+#include <mutex>
 
 #include "iremote_proxy.h"
 #include "ui_content_errors.h"
@@ -134,6 +135,10 @@ public:
         const std::string command, const SendCommandFinishCallback& finishCallback,
         SecurityAuthInfo securityAuth = {}) override;
 
+    // Effective callback-removal window for one PC command: the default window extended by a
+    // declared press_key hold_ms (invalid or missing input keeps the default). Exposed for tests.
+    static int32_t SendCommandCallbackTimeout(const std::string& command);
+
 private:
     int32_t SendCommandWithFinishCallback(uint32_t code, const int32_t* id, const std::string& command,
         const SendCommandFinishCallback& finishCallback, const SecurityAuthInfo& securityAuth);
@@ -148,8 +153,9 @@ private:
     void UnregisterQueryCallback(uint32_t code);
     bool PostQueryTimeoutTask(uint32_t code, int32_t timeout);
     static inline BrokerDelegator<UIContentServiceProxy> delegator_;
+    std::mutex connectMutex_;
+    // Callers synchronize successful Connect completion before other APIs access report_.
     sptr<UiReportStub> report_ = nullptr;
-    bool isConnected_ = false;
     std::atomic_bool currentAbilityLanguageInfoPending_ = false;
 };
 

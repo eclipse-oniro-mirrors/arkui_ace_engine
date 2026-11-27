@@ -2198,6 +2198,8 @@
       "OHOS::Ace::NG::ScopedViewStackProcessor::ScopedViewStackProcessor(int)";
       "OHOS::Ace::NG::Scrollable::Initialize(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&)";
       "OHOS::Ace::NG::Scrollable::IsItemSnapTracking() const";
+      "OHOS::Ace::NG::Scrollable::IsStopped() const";
+      "OHOS::Ace::NG::Scrollable::RetargetItemSnapContent(float)";
       "OHOS::Ace::NG::Scrollable::Scrollable(std::__h::function<bool (double, int)>&&, OHOS::Ace::Axis)";
       "OHOS::Ace::NG::Scrollable::SetMaxFlingVelocity(double)";
       "OHOS::Ace::NG::Scrollable::StopScrollable()";
@@ -2984,6 +2986,8 @@
       "OHOS::Ace::NG::ViewAbstract::SetClipEdge(bool)";
       "OHOS::Ace::NG::ViewAbstract::SetClipEdge(OHOS::Ace::NG::FrameNode*, bool)";
       "OHOS::Ace::NG::ViewAbstract::SetClipShape(OHOS::Ace::NG::FrameNode*, OHOS::Ace::RefPtr<OHOS::Ace::BasicShape> const&)";
+      "OHOS::Ace::NG::ViewAbstract::SetColorFilterEffect(OHOS::Ace::NG::FrameNode*, std::__h::vector<float, std::__h::allocator<float>> const&)";
+      "OHOS::Ace::NG::ViewAbstract::ResetColorFilterEffect(OHOS::Ace::NG::FrameNode*)";
       "OHOS::Ace::NG::ViewAbstract::SetFocusable(OHOS::Ace::NG::FrameNode*, bool)";
       "OHOS::Ace::NG::ViewAbstract::SetHeight(OHOS::Ace::NG::CalcLength const&)";
       "OHOS::Ace::NG::ViewAbstract::SetHeight(OHOS::Ace::NG::FrameNode*, OHOS::Ace::NG::CalcLength const&)";

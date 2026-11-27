@@ -1093,6 +1093,7 @@ private:
     std::vector<std::shared_ptr<Rosen::RSNode>> BuildMixedTargetRSNodes(FrameNode* frameNode);
     void ReCreateRsNodeTreeByTargetList(const std::vector<std::shared_ptr<Rosen::RSNode>>& targetRSNodes,
         std::unordered_map<Rosen::RSNode::SharedPtr, bool>& childNodeMap);
+    void ClearVibrancyState();
 
     uint32_t backgroundTaskId_ = 0;
     std::unique_ptr<RosenMixedRenderChildList> mixedRenderChildList_;
@@ -1101,6 +1102,9 @@ private:
     CancelableCallback<void()> pendingUITask_;
     std::shared_ptr<OHOS::Rosen::RSNGShapeBase> sdfShape_;
     std::shared_ptr<Rosen::RSNGShaderBase> appendOverlayShader_[APPEND_OVERLAY_SHADER_COUNT] = { nullptr };
+
+    struct VibrancyBlenderCache;
+    std::shared_ptr<VibrancyBlenderCache> vibrancyBlenderCache_;
 };
 } // namespace OHOS::Ace::NG
 

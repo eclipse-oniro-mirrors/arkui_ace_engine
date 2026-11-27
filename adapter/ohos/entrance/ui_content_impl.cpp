@@ -965,7 +965,8 @@ public:
         auto floatNavArea = floatNavSafeArea_;
         ContainerScope scope(instanceId_);
         taskExecutor->PostTask(
-            [pipeline, safeArea, navSafeArea, cutoutSafeArea, floatNavArea, type, avoidArea] {
+            [pipeline, safeArea, navSafeArea, cutoutSafeArea, floatNavArea, type, avoidArea, instanceId = instanceId_] {
+                ContainerScope scope(instanceId);
                 if (type == Rosen::AvoidAreaType::TYPE_SYSTEM) {
                     pipeline->UpdateSystemSafeArea(safeArea, true);
                 } else if (type == Rosen::AvoidAreaType::TYPE_NAVIGATION_INDICATOR) {
@@ -3066,6 +3067,16 @@ UIContentErrorCode UIContentImpl::CommonInitialize(
     });
     LOGI("ArkUIInvisibleFreeze: %{public}d", isOpenInvisibleFreeze);
     pipeline->SetOpenInvisibleFreeze(isOpenInvisibleFreeze);
+    // Use metadata to control the default recoverable value of NavDestination when Navigation is recoverable.
+    // Default is true; only "false" explicitly disables it.
+    bool navDestinationRecoverableDefault = !std::any_of(metaData.begin(), metaData.end(),
+        [](const auto& metaDataItem) {
+            return metaDataItem.name == "navDestinationRecoverableDefault" && metaDataItem.value == "false";
+        });
+    LOGD("navDestinationRecoverableDefault: %{public}d", navDestinationRecoverableDefault);
+    if (pipelineContext) {
+        pipelineContext->SetNavDestinationRecoverableDefault(navDestinationRecoverableDefault);
+    }
     // Set sdk version in module json mode
     if (isModelJson) {
         if (pipeline && appInfo) {
@@ -4816,6 +4827,32 @@ void UIContentImpl::SetHostParams(const OHOS::AAFwk::WantParams& params)
         AceType::DynamicCast<NG::UIExtensionContainerHandler>(containerHandler);
     CHECK_NULL_VOID(uIExtensionContainerHandler);
     uIExtensionContainerHandler->SetHostParams(hostWindowInfo_.hostWantParams);
+}
+
+void UIContentImpl::UpdateHostWindowInfo(uint32_t hostWindowId)
+{
+    TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT,
+        "[%{public}s][%{public}s][%{public}d]: UpdateHostWindowInfo, hostWindowId=%{public}u",
+        bundleName_.c_str(), moduleName_.c_str(), instanceId_, hostWindowId);
+    auto container = Platform::AceContainer::GetContainer(instanceId_);
+    CHECK_NULL_VOID(container);
+    auto taskExecutor = container->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+    taskExecutor->PostTask(
+        [this, hostWindowId]() {
+            hostWindowInfo_.focusWindowId = hostWindowId;
+            auto realHostWindowId = window_->GetRealParentId();
+            hostWindowInfo_.realHostWindowId = realHostWindowId != 0 ?
+                realHostWindowId : hostWindowInfo_.realHostWindowId;
+            auto container = Platform::AceContainer::GetContainer(instanceId_);
+            CHECK_NULL_VOID(container);
+            container->SetFocusWindowId(hostWindowId);
+            container->SetRealHostWindowId(hostWindowInfo_.realHostWindowId);
+            auto pipeline = container->GetPipelineContext();
+            CHECK_NULL_VOID(pipeline);
+            pipeline->FlushHostWindowInfoChangedCallback(
+                hostWindowInfo_.realHostWindowId, hostWindowInfo_.focusWindowId);
+        }, TaskExecutor::TaskType::UI, "ArkUIUpdateHostWindowInfo");
 }
 
 void UIContentImpl::SetUIExtensionDensityFollowHost(OHOS::Rosen::DpiFollowStrategy dpiFollowStrategy)
