@@ -324,6 +324,61 @@ HWTEST_F(RichEditorKeyboardTestNg, RequestCustomKeyboardBuilder, TestSize.Level0
 }
 
 /**
+ * @tc.name: ResetCustomKeyboardAfterBuildFailure001
+ * @tc.desc: Clearing a custom keyboard that failed to build requests the system keyboard.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RichEditorKeyboardTestNg, ResetCustomKeyboardAfterBuildFailure001, TestSize.Level0)
+{
+    ASSERT_NE(richEditorNode_, nullptr);
+    auto richEditorPattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(richEditorPattern, nullptr);
+    MockPipelineContext::GetCurrent()->SetTextFieldManager(AceType::MakeRefPtr<TextFieldManagerNG>());
+
+    bool builderCalled = false;
+    richEditorPattern->SetCustomKeyboard([&builderCalled]() { builderCalled = true; });
+    EXPECT_FALSE(richEditorPattern->RequestKeyboard(false, true, true));
+    EXPECT_TRUE(builderCalled);
+    EXPECT_FALSE(richEditorPattern->IsCustomKeyboardAttached());
+
+    int32_t requestCount = 0;
+    richEditorPattern->SetOnNeedSoftKeyboard([&]() {
+        EXPECT_FALSE(richEditorPattern->customKeyboardBuilder_);
+        ++requestCount;
+        return false; // Stop before calling the system IME.
+    });
+    richEditorPattern->SetCustomKeyboard(nullptr);
+    richEditorPattern->ResetOnNeedSoftKeyboard();
+    EXPECT_EQ(requestCount, 1);
+}
+
+/**
+ * @tc.name: ResetCustomKeyboardAfterBlur001
+ * @tc.desc: Clearing a custom keyboard after blur does not request the system keyboard.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RichEditorKeyboardTestNg, ResetCustomKeyboardAfterBlur001, TestSize.Level0)
+{
+    ASSERT_NE(richEditorNode_, nullptr);
+    auto richEditorPattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(richEditorPattern, nullptr);
+    MockPipelineContext::GetCurrent()->SetTextFieldManager(AceType::MakeRefPtr<TextFieldManagerNG>());
+
+    richEditorPattern->SetCustomKeyboard([]() {});
+    EXPECT_FALSE(richEditorPattern->RequestKeyboard(false, true, true));
+    richEditorPattern->HandleBlurEvent();
+
+    int32_t requestCount = 0;
+    richEditorPattern->SetOnNeedSoftKeyboard([&]() {
+        ++requestCount;
+        return false;
+    });
+    richEditorPattern->SetCustomKeyboard(nullptr);
+    richEditorPattern->ResetOnNeedSoftKeyboard();
+    EXPECT_EQ(requestCount, 0);
+}
+
+/**
  * @tc.name: RequestKeyboard001
  * @tc.desc: test RequestKeyboard
  * @tc.type: FUNC

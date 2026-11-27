@@ -5083,6 +5083,7 @@ bool RichEditorPattern::IsCloseKeyboard()
 
 void RichEditorPattern::HandleBlurEvent()
 {
+    hasRequestedCustomKeyboard_ = false;
     auto reason = GetBlurReason();
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleBlurEvent/%{public}d, blur reason=%{public}d", frameId_, reason);
     auto host = GetHost();
@@ -7432,6 +7433,7 @@ bool RichEditorPattern::RequestCustomKeyboard()
     if (AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_FOURTEEN)) {
         textFieldManager->SetUsingCustomKeyboardAvoid(keyboardAvoidance_);
     }
+    hasRequestedCustomKeyboard_ = true;
     if (!RequestCustomKeyboardBuilder()) {
         return false;
     }
@@ -7466,6 +7468,7 @@ bool RichEditorPattern::CloseCustomKeyboard()
     CHECK_NULL_RETURN(keyboardOverlay_, false);
     keyboardOverlay_->CloseKeyboard(frameNode->GetId());
     isCustomKeyboardAttached_ = false;
+    hasRequestedCustomKeyboard_ = false;
     contentChange_ = false;
     auto pipeline = frameNode->GetContext();
     CHECK_NULL_RETURN(pipeline, false);
@@ -14066,6 +14069,7 @@ void RichEditorPattern::ProcessCustomKeyboard(bool matched, int32_t nodeId)
             preNode->GetId());
     } else if (nodeId != preNode->GetId()) {
         isCustomKeyboardAttached_ = false;
+        hasRequestedCustomKeyboard_ = false;
     }
 }
 
@@ -16911,7 +16915,7 @@ void RichEditorPattern::ClearPasteStr()
 
 void RichEditorPattern::SetCustomKeyboard(const std::function<void()>&& keyboardBuilder)
 {
-    if (customKeyboardBuilder_ && isCustomKeyboardAttached_ && !keyboardBuilder) {
+    if (customKeyboardBuilder_ && hasRequestedCustomKeyboard_ && !keyboardBuilder) {
         // close customKeyboard and request system keyboard
         CloseCustomKeyboard();
         customKeyboardBuilder_ = keyboardBuilder; // refresh current keyboard
