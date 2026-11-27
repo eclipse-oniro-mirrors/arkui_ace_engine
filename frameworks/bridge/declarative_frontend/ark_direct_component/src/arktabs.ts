@@ -154,6 +154,11 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, BarOverlapModifier.identity, BarOverlapModifier, value);
         return this;
       }
+      enableSidebarImmersiveMaterial(value: boolean): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, EnableSidebarImmersiveMaterialModifier.identity,
+          EnableSidebarImmersiveMaterialModifier, value);
+        return this;
+      }
       barBackgroundColor(value: ResourceColor): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, BarBackgroundColorModifier.identity, BarBackgroundColorModifier, value);
         return this;
@@ -504,6 +509,21 @@ function loadComponent(): ComponentObj | undefined {
           getUINativeModule().tabs.resetBarOverlap(node);
         } else {
           getUINativeModule().tabs.setBarOverlap(node, this.value);
+        }
+      }
+    }
+    
+    class EnableSidebarImmersiveMaterialModifier extends ModifierWithKey<boolean> {
+      constructor(value: boolean) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('enableSidebarImmersiveMaterial');
+    
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetEnableSidebarImmersiveMaterial(node);
+        } else {
+          getUINativeModule().tabs.setEnableSidebarImmersiveMaterial(node, this.value);
         }
       }
     }
@@ -1628,6 +1648,10 @@ class JSTabs extends JSContainerBase {
 
   static barOverlap(value: any): void {
     getUINativeModule().tabs.setBarOverlap(true, value);
+  }
+
+  static enableSidebarImmersiveMaterial(value: any): void {
+    getUINativeModule().tabs.setEnableSidebarImmersiveMaterial(true, value);
   }
 
   static barBackgroundColor(value: any): void {

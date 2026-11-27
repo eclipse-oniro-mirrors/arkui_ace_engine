@@ -28290,6 +28290,8 @@ typedef struct GENERATED_ArkUITabsModifier {
                                       const Opt_ResourceColor* value);
     void (*setSidebarBackgroundBlurStyle)(Ark_NativePointer node,
                                           const Opt_BlurStyle* value);
+    void (*setEnableSidebarImmersiveMaterial)(Ark_NativePointer node,
+                                              const Opt_Boolean* value);
     void (*setSidebarDivider)(Ark_NativePointer node,
                               const Opt_DividerStyle* value);
     void (*setSidebarDisplayStyle)(Ark_NativePointer node,

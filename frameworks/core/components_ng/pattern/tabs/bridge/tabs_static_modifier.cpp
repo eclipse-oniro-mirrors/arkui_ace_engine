@@ -1254,6 +1254,18 @@ void SetSidebarBackgroundBlurStyleImpl(Ark_NativePointer node,
     }
     TabsModelNG::SetSidebarBackgroundBlurStyle(frameNode, blurStyleValue);
 }
+void SetEnableSidebarImmersiveMaterialImpl(Ark_NativePointer node,
+                                           const Opt_Boolean* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<bool>(value);
+    if (!convValue) {
+        TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, false);
+        return;
+    }
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, *convValue);
+}
 void SetSidebarDividerImpl(Ark_NativePointer node,
                            const Opt_DividerStyle* value)
 {
@@ -1464,6 +1476,7 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetMinContentWidthImpl,
         TabsAttributeModifier::SetSidebarBackgroundColorImpl,
         TabsAttributeModifier::SetSidebarBackgroundBlurStyleImpl,
+        TabsAttributeModifier::SetEnableSidebarImmersiveMaterialImpl,
         TabsAttributeModifier::SetSidebarDividerImpl,
         TabsAttributeModifier::SetSidebarDisplayStyleImpl,
         TabsAttributeModifier::SetSidebarFooterImpl,
