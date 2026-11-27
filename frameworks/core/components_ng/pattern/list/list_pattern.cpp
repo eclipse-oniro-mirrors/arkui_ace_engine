@@ -77,6 +77,14 @@
 
 namespace OHOS::Ace::NG {
 namespace {
+#define SCROLLABLE_LIST "Scrollable.List."
+
+enum class ListScrollToOutOfRangeType {
+    NORMAL = 0,
+    OVER_START = 1,
+    OVER_END = 2,
+};
+
 constexpr Dimension CHAIN_INTERVAL_DEFAULT = 20.0_vp;
 constexpr double CHAIN_SPRING_MASS = 1.0;
 constexpr double CHAIN_SPRING_DAMPING = 30.0;
@@ -3110,6 +3118,26 @@ void ListPattern::ScrollTo(float position)
     targetIndex_.reset();
     currentDelta_ = 0.0f;
     SetAnimateCanOverScroll(GetCanStayOverScroll());
+    auto totalHeight = GetTotalHeight();
+    if (Positive(totalHeight) && Positive(contentMainSize_)) {
+        bool overStart = false;
+        bool overEnd = false;
+        if (GetCanStayOverScroll()) {
+            auto maxOffset = totalHeight - contentMainSize_;
+            overStart = LessNotEqual(position, -contentStartOffset_);
+            overEnd = GreatNotEqual(position, maxOffset);
+        }
+        if (overStart || overEnd) {
+            ACE_ENGINE_HISTOGRAM_ENUMERATION(SCROLLABLE_LIST "ScrollToCanOverOutOfRange",
+                static_cast<int32_t>(overStart ? ListScrollToOutOfRangeType::OVER_START
+                                               : ListScrollToOutOfRangeType::OVER_END),
+                static_cast<int32_t>(ListScrollToOutOfRangeType::OVER_END));
+        } else {
+            ACE_ENGINE_HISTOGRAM_ENUMERATION(SCROLLABLE_LIST "ScrollToCanOverOutOfRange",
+                static_cast<int32_t>(ListScrollToOutOfRangeType::NORMAL),
+                static_cast<int32_t>(ListScrollToOutOfRangeType::OVER_END));
+        }
+    }
     UpdateCurrentOffset(GetTotalOffset() - position, SCROLL_FROM_JUMP);
     SetIsOverScroll(GetCanStayOverScroll());
     MarkDirtyNodeSelf();

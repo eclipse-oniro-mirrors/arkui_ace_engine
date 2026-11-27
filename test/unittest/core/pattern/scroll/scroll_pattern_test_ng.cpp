@@ -16,6 +16,21 @@
 
 namespace OHOS::Ace::NG {
 
+namespace {
+class ScrollToPatternProbe : public ScrollPattern {
+public:
+    bool UpdateCurrentOffset(float offset, int32_t source) override
+    {
+        updateOffset_ = offset;
+        updateSource_ = source;
+        return true;
+    }
+
+    float updateOffset_ = 0.0f;
+    int32_t updateSource_ = -1;
+};
+} // namespace
+
 void ScrollPatternTestNg::SetUp() {}
 
 void ScrollPatternTestNg::TearDown() {}
@@ -1560,6 +1575,205 @@ HWTEST_F(ScrollPatternTestNg, ValidateOffset10, TestSize.Level1)
     scrollPattern->currentOffset_ = 1.0f;
     scrollPattern->ValidateOffset(4.0, 2.0f);
     EXPECT_EQ(scrollPattern->currentOffset_, 1.0f);
+}
+
+/**
+ * @tc.name: ScrollTo_001
+ * @tc.desc: ScrollTo reports a residual over-scroll at the start boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_001, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 100.0;
+    scrollPattern->canStayOverScroll_ = false;
+    scrollPattern->animateOverScrollStart_ = true;
+
+    scrollPattern->ScrollTo(-10.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, 10.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_002
+ * @tc.desc: ScrollTo reports a residual over-scroll at the end boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_002, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 100.0;
+    scrollPattern->canStayOverScroll_ = false;
+    scrollPattern->animateOverScrollEnd_ = true;
+
+    scrollPattern->ScrollTo(110.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, -110.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_003
+ * @tc.desc: ScrollTo reports the normal path when no residual over-scroll exists.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_003, TestSize.Level1)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 100.0;
+    scrollPattern->canStayOverScroll_ = false;
+
+    scrollPattern->ScrollTo(50.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, -50.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_004
+ * @tc.desc: ScrollTo reports the normal path when canStayOverScroll is enabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_004, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 100.0;
+    scrollPattern->canStayOverScroll_ = true;
+    scrollPattern->animateOverScrollStart_ = true;
+
+    scrollPattern->ScrollTo(-10.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, 10.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_005
+ * @tc.desc: ScrollTo detects residual end over-scroll when the scrollable distance is not positive.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_005, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 0.0;
+    scrollPattern->canStayOverScroll_ = false;
+    scrollPattern->animateOverScrollEnd_ = true;
+
+    scrollPattern->ScrollTo(10.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, -10.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_006
+ * @tc.desc: ScrollTo does not report residual end over-scroll at an exact zero target offset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_006, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 0.0;
+    scrollPattern->currentOffset_ = 1.0;
+    scrollPattern->canStayOverScroll_ = false;
+    scrollPattern->animateOverScrollEnd_ = true;
+
+    scrollPattern->ScrollTo(0.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, -1.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_007
+ * @tc.desc: ScrollTo detects residual end over-scroll when the scrollable distance is negative.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_007, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = -1.0;
+    scrollPattern->canStayOverScroll_ = false;
+    scrollPattern->animateOverScrollEnd_ = true;
+
+    scrollPattern->ScrollTo(10.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, 0.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, -1);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_008
+ * @tc.desc: ScrollTo evaluates a positive target without a residual start over-scroll flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_008, TestSize.Level1)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 100.0;
+    scrollPattern->canStayOverScroll_ = false;
+
+    scrollPattern->ScrollTo(-10.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, 10.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_009
+ * @tc.desc: ScrollTo evaluates a target beyond the end without a residual end over-scroll flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_009, TestSize.Level1)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = 100.0;
+    scrollPattern->canStayOverScroll_ = false;
+
+    scrollPattern->ScrollTo(110.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, -110.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_010
+ * @tc.desc: ScrollTo does not detect over-scroll for a zero target with negative scrollable distance.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollPatternTestNg, ScrollTo_010, TestSize.Level2)
+{
+    auto scrollPattern = AceType::MakeRefPtr<ScrollToPatternProbe>();
+    ASSERT_NE(scrollPattern, nullptr);
+    scrollPattern->scrollableDistance_ = -1.0;
+    scrollPattern->currentOffset_ = 1.0;
+    scrollPattern->canStayOverScroll_ = false;
+    scrollPattern->animateOverScrollEnd_ = true;
+
+    scrollPattern->ScrollTo(0.0f);
+
+    EXPECT_NEAR(scrollPattern->updateOffset_, 0.0f, 0.001f);
+    EXPECT_EQ(scrollPattern->updateSource_, -1);
+    EXPECT_FALSE(scrollPattern->GetCanStayOverScroll());
 }
 
 } // namespace OHOS::Ace::NG
