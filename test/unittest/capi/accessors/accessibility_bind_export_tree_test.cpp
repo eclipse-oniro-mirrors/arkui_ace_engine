@@ -103,7 +103,7 @@ HWTEST_F(NativeAccessibilityBindExportTreeTest, UnbindExportTreeNullOwner004, Te
  */
 HWTEST_F(NativeAccessibilityBindExportTreeTest, UnbindExportTreeInvalidOwner005, TestSize.Level1)
 {
-    ArkUI_Node ownerNode = {};
+    ArkUI_Node ownerNode;
     int64_t unknownBindId = 99999;
     int32_t result = OH_ArkUI_Accessibility_UnbindExportTree(&ownerNode, unknownBindId);
     EXPECT_EQ(result, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -117,9 +117,9 @@ HWTEST_F(NativeAccessibilityBindExportTreeTest, UnbindExportTreeInvalidOwner005,
  */
 HWTEST_F(NativeAccessibilityBindExportTreeTest, MultiBindIsolation006, TestSize.Level1)
 {
-    ArkUI_Node ownerNode = {};
-    ArkUI_Node rootNode1 = {};
-    ArkUI_Node rootNode2 = {};
+    ArkUI_Node ownerNode;
+    ArkUI_Node rootNode1;
+    ArkUI_Node rootNode2;
     ArkUI_NodeHandle owner = &ownerNode;
     ArkUI_NodeHandle exportedRoot1 = &rootNode1;
     ArkUI_NodeHandle exportedRoot2 = &rootNode2;

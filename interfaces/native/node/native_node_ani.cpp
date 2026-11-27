@@ -90,11 +90,11 @@ int32_t GetNodeHandleFromFrameNode(
     // check whether it is bind to native XComponent.
     bool isBindNativeXComponent = impl && impl->getNodeModifiers()->getXComponentModifier()
         ->getXComponentIsBindNative(reinterpret_cast<ArkUINodeHandle>(frameNode));
-    *handle = new ArkUI_Node({ .type = -1,
-        .uiNodeHandle = reinterpret_cast<ArkUINodeHandle>(frameNode),
-        .cNode = false,
-        .buildNode = true,
-        .magic = ARKUI_NODE_MAGIC_VALID });
+    *handle = new ArkUI_Node();
+    (*handle)->type = -1;
+    (*handle)->uiNodeHandle = reinterpret_cast<ArkUINodeHandle>(frameNode);
+    (*handle)->buildNode = true;
+    (*handle)->magic = ARKUI_NODE_MAGIC_VALID;
     OHOS::Ace::NodeModel::RegisterAllArkUINode(*handle);
     if (isBindNativeXComponent) {
         OHOS::Ace::NodeModel::RegisterBindNativeNode(*handle);
@@ -146,11 +146,11 @@ int32_t GetNodeHandleFromBuilderNode(
         frameNode = reinterpret_cast<OHOS::Ace::NG::FrameNode*>(child);
     }
     frameNode->IncRefCount();
-    *handle = new ArkUI_Node({ .type = -1,
-        .uiNodeHandle = reinterpret_cast<ArkUINodeHandle>(frameNode),
-        .cNode = false,
-        .buildNode = true,
-        .magic = ARKUI_NODE_MAGIC_VALID });
+    *handle = new ArkUI_Node();
+    (*handle)->type = -1;
+    (*handle)->uiNodeHandle = reinterpret_cast<ArkUINodeHandle>(frameNode);
+    (*handle)->buildNode = true;
+    (*handle)->magic = ARKUI_NODE_MAGIC_VALID;
     OHOS::Ace::NodeModel::RegisterAllArkUINode(*handle);
     if (impl) {
         impl->getExtendedAPI()->setAttachNodePtr((*handle)->uiNodeHandle, reinterpret_cast<void*>(*handle));

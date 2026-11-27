@@ -361,8 +361,11 @@ ArkUI_NodeHandle CreateNode(ArkUI_NodeType type)
         return nullptr;
     }
     impl->getBasicAPI()->markDirty(uiNode, ARKUI_DIRTY_FLAG_ATTRIBUTE_DIFF);
-    ArkUI_Node* arkUINode = new ArkUI_Node({
-        .type = type, .uiNodeHandle = uiNode, .cNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
+    ArkUI_Node* arkUINode = new ArkUI_Node();
+    arkUINode->type = type;
+    arkUINode->uiNodeHandle = uiNode;
+    arkUINode->cNode = true;
+    arkUINode->magic = ARKUI_NODE_MAGIC_VALID;
     impl->getExtendedAPI()->setAttachNodePtr(uiNode, reinterpret_cast<void*>(arkUINode));
     g_nodeSet.emplace(arkUINode);
     RegisterAllArkUINode(arkUINode);
@@ -1825,8 +1828,10 @@ ArkUI_NodeHandle GetArkUINode(ArkUINodeHandle node)
     if (attachNode) {
         return reinterpret_cast<ArkUI_NodeHandle>(attachNode);
     }
-    ArkUI_Node* arkUINode = new ArkUI_Node({
-        .type = -1, .uiNodeHandle = node, .cNode = false, .magic = ARKUI_NODE_MAGIC_VALID });
+    ArkUI_Node* arkUINode = new ArkUI_Node();
+    arkUINode->type = -1;
+    arkUINode->uiNodeHandle = node;
+    arkUINode->magic = ARKUI_NODE_MAGIC_VALID;
     arkUINode->type = GetNodeTypeByTag(arkUINode);
     impl->getExtendedAPI()->setAttachNodePtr((arkUINode)->uiNodeHandle, reinterpret_cast<void*>(arkUINode));
     RegisterAllArkUINode(arkUINode);
