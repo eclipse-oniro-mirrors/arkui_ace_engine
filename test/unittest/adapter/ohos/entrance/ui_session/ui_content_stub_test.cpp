@@ -120,8 +120,247 @@ public:
     void TearDown() override
     {
         IPCSkeleton::mockCallingUid_ = 0;
+        for (int32_t instanceId : { 100, 200 }) {
+            UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId, nullptr);
+        }
     }
 };
+
+namespace {
+class UIExtensionQueryRemote : public IRemoteObject {
+public:
+    std::function<int32_t(uint32_t, MessageParcel&, MessageParcel&, MessageOption&)> send;
+    int32_t SendRequest(uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) override
+    {
+        return send ? send(code, data, reply, option) : -1;
+    }
+};
+} // namespace
+
+/**
+ * @tc.name: UIExtensionPersistentIdProxyRoundTrip
+ * @tc.desc: Query works synchronously without Connect and returns the selected stub's session.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyRoundTrip, TestSize.Level1)
+{
+    auto stub = std::make_shared<UIContentServiceStubImpl>();
+    stub->SetInstanceId(100);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [](int32_t nodeId, int32_t& id) {
+        id = 321;
+        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+    });
+    auto remote = std::make_shared<UIExtensionQueryRemote>();
+    remote->send = [stub](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
+        EXPECT_EQ(code, IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID);
+        EXPECT_EQ(option.GetFlags(), MessageOption::TF_SYNC);
+        return stub->OnRemoteRequest(code, data, reply, option);
+    };
+    MessageParcel::SetDefaultPayloadStorage(true);
+    Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+        Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+    UIContentServiceProxy proxy { sptr<IRemoteObject>(remote) };
+    int32_t id = 99;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(20, id), PARAM_INVALID);
+    EXPECT_EQ(id, -1);
+    MessageParcel::SetDefaultPayloadStorage(false);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdProxyFailures
+ * @tc.desc: Invalid input, transport failures and malformed replies cannot leak stale IDs.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyFailures, TestSize.Level1)
+{
+    auto remote = std::make_shared<UIExtensionQueryRemote>();
+    UIContentServiceProxy proxy { sptr<IRemoteObject>(remote) };
+    int32_t id = 99;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(-1, id), PARAM_INVALID);
+    EXPECT_EQ(id, -1);
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), REPLY_ERROR);
+    EXPECT_EQ(id, -1);
+    MessageParcel::SetDefaultPayloadStorage(true);
+    for (int32_t invalidId : { -1, 0 }) {
+        remote->send = [invalidId](uint32_t code, MessageParcel& data,
+                           MessageParcel& reply, MessageOption& option) {
+            reply.WriteInt32(NO_ERROR);
+            reply.WriteInt32(invalidId);
+            return 0;
+        };
+        EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), REPLY_ERROR);
+        EXPECT_EQ(id, -1);
+    }
+    remote->send = [](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
+        reply.WriteInt32(NO_ERROR);
+        return 0;
+    };
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), REPLY_ERROR);
+    EXPECT_EQ(id, -1);
+    remote->send = [](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
+        reply.WriteInt32(FAILED);
+        reply.WriteInt32(321);
+        return 0;
+    };
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), FAILED);
+    EXPECT_EQ(id, -1);
+    MessageParcel::SetDefaultPayloadStorage(false);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdQueryIsolation
+ * @tc.desc: Manager routes each UIContent instance to its own resolver.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryIsolation, TestSize.Level1)
+{
+    UIContentServiceStubImpl first;
+    UIContentServiceStubImpl second;
+    first.SetInstanceId(100);
+    second.SetInstanceId(200);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [](int32_t nodeId, int32_t& sessionId) {
+        sessionId = 101;
+        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+    });
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(200, [](int32_t nodeId, int32_t& sessionId) {
+        sessionId = 202;
+        return nodeId == 20 ? NO_ERROR : PARAM_INVALID;
+    });
+    int32_t sessionId = 99;
+    EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 101);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 202);
+    EXPECT_EQ(first.GetUIExtensionPersistentId(20, sessionId), PARAM_INVALID);
+    EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(10, sessionId), PARAM_INVALID);
+    EXPECT_EQ(sessionId, -1);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, nullptr);
+    EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 202);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdQueryReplacement
+ * @tc.desc: A query may unregister itself without holding the manager lock; re-registration replaces it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Level1)
+{
+    auto manager = UiSessionManager::GetInstance();
+    UIContentServiceStubImpl stub;
+    stub.SetInstanceId(100);
+    manager->SaveUIExtensionPersistentIdQuery(100, [manager](int32_t nodeId, int32_t& id) {
+        manager->SaveUIExtensionPersistentIdQuery(100, nullptr);
+        id = 101;
+        return NO_ERROR;
+    });
+    int32_t id = -1;
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), NO_ERROR);
+    EXPECT_EQ(id, 101);
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), FAILED);
+    EXPECT_EQ(id, -1);
+    for (int32_t expected : { 202, 303 }) {
+        manager->SaveUIExtensionPersistentIdQuery(100, [expected](int32_t nodeId, int32_t& id) {
+            id = expected;
+            return NO_ERROR;
+        });
+        EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), NO_ERROR);
+        EXPECT_EQ(id, expected);
+    }
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdUnavailable
+ * @tc.desc: Invalid input, unavailable sessions and failed resolvers never publish an ID.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
+{
+    UIContentServiceStubImpl stub;
+    stub.SetInstanceId(100);
+    int32_t sessionId = 99;
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+    auto called = std::make_shared<bool>(false);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [called](int32_t nodeId, int32_t& id) {
+        *called = true;
+        id = 101;
+        return FAILED;
+    });
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(-1, sessionId), PARAM_INVALID);
+    EXPECT_FALSE(*called);
+    EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_TRUE(*called);
+    EXPECT_EQ(sessionId, -1);
+    for (int32_t invalidId : { -1, 0 }) {
+        UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100,
+            [invalidId](int32_t nodeId, int32_t& id) {
+                id = invalidId;
+                return NO_ERROR;
+            });
+        EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+        EXPECT_EQ(sessionId, -1);
+    }
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, {});
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdTransaction
+ * @tc.desc: Synchronous IPC returns status and persistentId, with permission and parcel checks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdTransaction, TestSize.Level1)
+{
+    UIContentServiceStubImpl stub;
+    stub.SetInstanceId(100);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [](int32_t nodeId, int32_t& id) {
+        id = 101;
+        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+    });
+    MessageOption option;
+    for (int32_t nodeId : { 10, 20, -1 }) {
+        MessageParcel data;
+        MessageParcel reply;
+        data.EnablePayloadStorage();
+        reply.EnablePayloadStorage();
+        Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+            Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+        data.WriteInterfaceToken(u"ohos.ace.UIContentService");
+        data.WriteInt32(nodeId);
+        EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+            data, reply, option), NO_ERROR);
+        int32_t status = FAILED;
+        int32_t id = 0;
+        ASSERT_TRUE(reply.ReadInt32(status));
+        ASSERT_TRUE(reply.ReadInt32(id));
+        EXPECT_EQ(status, nodeId == 10 ? NO_ERROR : PARAM_INVALID);
+        EXPECT_EQ(id, nodeId == 10 ? 101 : -1);
+    }
+    MessageParcel missingNode;
+    MessageParcel reply;
+    missingNode.EnablePayloadStorage();
+    reply.EnablePayloadStorage();
+    missingNode.WriteInterfaceToken(u"ohos.ace.UIContentService");
+    EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+        missingNode, reply, option), PARAM_INVALID);
+    MessageParcel invalidToken;
+    EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+        invalidToken, reply, option), -1);
+    Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+        Security::AccessToken::ATokenTypeEnum::TOKEN_HAP;
+    EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+        missingNode, reply, option), -1);
+    Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+        Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+}
 
 /**
  * @tc.name: UIContentStubTest001

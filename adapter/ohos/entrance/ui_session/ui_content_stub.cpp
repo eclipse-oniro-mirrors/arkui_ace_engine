@@ -73,6 +73,8 @@ int32_t UiContentStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messa
         return -1;
     }
     switch (code) {
+        case GET_UI_EXTENSION_PERSISTENT_ID:
+            return GetUIExtensionPersistentIdInner(data, reply);
         case UI_CONTENT_SERVICE_GET_TREE: {
             GetInspectorTreeInner(data, reply, option);
             break;
@@ -301,6 +303,23 @@ int32_t UiContentStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messa
         }
     }
     return 0;
+}
+
+int32_t UiContentStub::GetUIExtensionPersistentIdInner(MessageParcel& data, MessageParcel& reply)
+{
+    int32_t componentNodeId = -1;
+    if (!data.ReadInt32(componentNodeId)) {
+        return PARAM_INVALID;
+    }
+    int32_t persistentId = -1;
+    int32_t result = GetUIExtensionPersistentId(componentNodeId, persistentId);
+    if (result != NO_ERROR) {
+        persistentId = -1;
+    }
+    if (!reply.WriteInt32(result) || !reply.WriteInt32(persistentId)) {
+        return REPLY_ERROR;
+    }
+    return NO_ERROR;
 }
 
 int32_t UiContentStub::GetInspectorTreeInner(MessageParcel& data, MessageParcel& reply, MessageOption& option)

@@ -56,6 +56,36 @@ std::string ExtractPageSceneRuleSetId(const std::string& ruleJson)
     return root->GetString("ruleSetId", "");
 }
 } // namespace
+int32_t UIContentServiceProxy::GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+{
+    persistentId = -1;
+    if (componentNodeId < 0) {
+        return PARAM_INVALID;
+    }
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option(MessageOption::TF_SYNC);
+    if (!data.WriteInterfaceToken(GetDescriptor()) || !data.WriteInt32(componentNodeId)) {
+        return FAILED;
+    }
+    if (Remote()->SendRequest(GET_UI_EXTENSION_PERSISTENT_ID, data, reply, option) != ERR_NONE) {
+        return REPLY_ERROR;
+    }
+    int32_t result = FAILED;
+    int32_t sessionId = -1;
+    if (!reply.ReadInt32(result) || !reply.ReadInt32(sessionId)) {
+        return REPLY_ERROR;
+    }
+    if (result != NO_ERROR) {
+        return result;
+    }
+    if (sessionId <= 0) {
+        return REPLY_ERROR;
+    }
+    persistentId = sessionId;
+    return NO_ERROR;
+}
+
 int32_t UIContentServiceProxy::GetInspectorTree(
     const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config, int32_t timeout)
 {

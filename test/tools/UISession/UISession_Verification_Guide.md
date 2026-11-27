@@ -383,3 +383,38 @@ python3 test/tools/UISession/verify_inspector_tree.py callback.json --case nativ
 成功空列表返回 `[]`，未注册 Provider 省略该字段。依赖导出器负责结构校验及跨宿主累计 10000 节点、最终 UTF-8 JSON 10 MiB 上限；非超时采集失败清空整次树数据。任一新增开关开启时，解码树根输出 `errorMessage`，成功为 `no error`，失败为首个固定错误原因；两个开关都关闭时失败结果为 `{}`。宿主不输出 `accessibilityTreeComplete` 或 `errorMessage`。原生 `accessibilityId` 的十进制字符串协议保持。
 
 两种开关均通过 Parcel、UIExtension/Dump 参数通路传递，原生无障碍字段仍独立受 `accessibilityInfo` 控制。保留既有 IPC 封装和回调等待机制，不增加独立采集时间预算或超时结果回调。原生采集依赖 #90161、#90172，三方导出依赖 #90199 及其规格适配修复；编译验证时使用匹配版本，已合入当前分支的依赖不重复应用，未合入的补丁仅临时叠加并在验证后撤回，依赖 PR 原始内容不进入本功能提交。
+
+
+## GetUIExtensionPersistentId 同步查询验证
+
+部署包含该 innerAPI 的 ArkUI 库与 sample `libui_sa.z.so`，沿用本文的 SA 16666 部署及启动步骤。
+将包含 UIExtension 的宿主应用切到前台，从该宿主的 InspectorTree 中获取 UIExtension 的
+`componentNodeId`（组件节点 ID，不是窗口 ID、Navigation ID 或 persistentId）。
+
+```bash
+hidumper -s 16666 -a "Connect"
+hidumper -s 16666 -a "GetInspectorTree -tofile"
+hidumper -s 16666 -a "GetUIExtensionPersistentId 123"
+# 显式选择宿主窗口：用实际 windowId 替换 100，用实际 componentNodeId 替换 123。
+hidumper -s 16666 -a "100 GetUIExtensionPersistentId 123"
+hilog | grep GetUIExtensionPersistentId
+```
+
+命令复用现有窗口选择逻辑；默认选择焦点窗口，远程对象获取失败时沿用现有 root UIContent 回退。
+日志格式为 `[GetUIExtensionPersistentId] componentNodeId=123 result=0 persistentId=456`。
+查询为同步返回，无独立异步回调；结果从 hilog 查看，hidumper 退出成功不代表查询成功。
+
+验证以下场景：
+
+| 场景 | 预期 |
+|---|---|
+| 当前 UIContent 中会话有效的 UIExtension 节点 | `result=0`，`persistentId>0`，与 UIExtension 会话 ID 一致 |
+| `-1`、不存在的节点、普通组件、其他 UIContent 的节点 | `result=4`（`PARAM_INVALID`），`persistentId=-1` |
+| 会话未就绪或已失效、查询执行失败 | 返回非零错误码，`persistentId=-1` |
+| 缺参数、多参数、`abc`、`2147483648` | sample 打印用法或 int32 参数错误，不发起查询 |
+| 销毁并重建 UIExtension 后重新采集节点 ID 再查询 | 旧节点不得返回有效会话，新节点查询成功 |
+
+同步查询使用所选 UIContent 自身的服务对象，由 UiSessionManager 按 instanceId 路由查询回调；
+实例销毁时移除对应回调，不影响其他 UIContent。已下树但仍留在注册表中的节点返回
+`PARAM_INVALID`、`persistentId=-1`，并输出包含 instanceId 和 nodeId 的 `node is detached` 日志。
+本命令只验证 componentNodeId 到 persistentId 的查询，不执行 WMS 目标查找或命令注入。

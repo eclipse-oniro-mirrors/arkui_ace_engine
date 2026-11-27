@@ -112,6 +112,44 @@ public:
      * @return The return value is ui_manager singleton
      */
     static UiSessionManager* GetInstance();
+    using UIExtensionPersistentIdQuery = std::function<int32_t(int32_t, int32_t&)>;
+
+    void SaveUIExtensionPersistentIdQuery(int32_t instanceId, UIExtensionPersistentIdQuery query)
+    {
+        std::lock_guard<std::mutex> lock(uiExtensionQueryMutex_);
+        if (query) {
+            uiExtensionQueries_[instanceId] = std::move(query);
+        } else {
+            uiExtensionQueries_.erase(instanceId);
+        }
+    }
+
+    int32_t GetUIExtensionPersistentId(int32_t instanceId, int32_t componentNodeId, int32_t& persistentId)
+    {
+        persistentId = -1;
+        if (componentNodeId < 0) {
+            return PARAM_INVALID;
+        }
+        UIExtensionPersistentIdQuery query;
+        {
+            std::lock_guard<std::mutex> lock(uiExtensionQueryMutex_);
+            auto iter = uiExtensionQueries_.find(instanceId);
+            if (iter == uiExtensionQueries_.end()) {
+                return FAILED;
+            }
+            query = iter->second;
+        }
+        int32_t sessionId = -1;
+        int32_t result = query(componentNodeId, sessionId);
+        if (result != NO_ERROR) {
+            return result;
+        }
+        if (sessionId <= 0) {
+            return FAILED;
+        }
+        persistentId = sessionId;
+        return NO_ERROR;
+    }
 
     /**
      * @description: execute click callback when component click event occurs
@@ -459,6 +497,8 @@ protected:
     PageTranslateResetFunction resetArkUIPageTranslateFunction_;
     PageTranslateResultFunction sendArkUIPageTranslateResultFunction_;
     std::mutex arkUIPageTranslateFunctionMutex_;
+    std::mutex uiExtensionQueryMutex_;
+    std::map<int32_t, UIExtensionPersistentIdQuery> uiExtensionQueries_;
     RelaxedCommandFunction relaxedCommandFunction_ = nullptr;
     std::mutex relaxedCommandFunctionMutex_;
     PageSceneDetectFunction pageSceneDetectFunction_;

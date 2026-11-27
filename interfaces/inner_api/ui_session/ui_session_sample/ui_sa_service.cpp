@@ -589,6 +589,7 @@ const std::map<std::string, UiSaService::DumpHandler> UiSaService::DUMP_MAP = {
     { "SendBatchSetText", &UiSaService::HandleSendBatchSetText },
     { "SendCommandWithFinishCallback", &UiSaService::HandleSendCommandWithFinishCallback },
     { "SendBatchSetTextWithFinishCallback", &UiSaService::HandleSendBatchSetTextWithFinishCallback },
+    { "GetUIExtensionPersistentId", &UiSaService::HandleGetUIExtensionPersistentId },
     { "SendCommandSync", &UiSaService::HandleSendCommandSync },
     { "RegisterContentChangeCallback", &UiSaService::HandleRegisterContentChangeCallback },
     { "UnregisterContentChangeCallback", &UiSaService::HandleUnregisterContentChangeCallback },
@@ -1039,6 +1040,29 @@ void UiSaService::HandleSendBatchSetTextWithFinishCallback(
         return;
     }
     HandleSendCommandWithFinishCallback(service, { "SendCommandWithFinishCallback", BuildBatchSetTextCommand(params) });
+}
+
+void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> service, std::vector<std::string> params)
+{
+    CHECK_NULL_VOID(service);
+    if (params.size() != 2) {
+        LOGW("[GetUIExtensionPersistentId] usage: GetUIExtensionPersistentId <componentNodeId>");
+        return;
+    }
+    const auto& value = params[1];
+    char* end = nullptr;
+    errno = 0;
+    long parsed = std::strtol(value.c_str(), &end, 10);
+    if (value.empty() || end == value.c_str() || *end != '\0' || errno == ERANGE ||
+        parsed < std::numeric_limits<int32_t>::min() || parsed > std::numeric_limits<int32_t>::max()) {
+        LOGW("[GetUIExtensionPersistentId] componentNodeId must be an int32");
+        return;
+    }
+    int32_t componentNodeId = static_cast<int32_t>(parsed);
+    int32_t persistentId = -1;
+    int32_t result = service->GetUIExtensionPersistentId(componentNodeId, persistentId);
+    LOGI("[GetUIExtensionPersistentId] componentNodeId=%{public}d result=%{public}d persistentId=%{public}d",
+        componentNodeId, result, persistentId);
 }
 
 void UiSaService::HandleSendCommandSync(sptr<IUiContentService> service, std::vector<std::string> params)
