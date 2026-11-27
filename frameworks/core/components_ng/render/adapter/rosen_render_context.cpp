@@ -37,8 +37,8 @@
 #include "render_service_client/core/ui_effect/effect/include/brightness_blender.h"
 #include "render_service_client/core/ui_effect/effect/include/colorful_brightness_blender.h"
 #include "render_service_client/core/ui_effect/filter/include/filter_radius_gradient_blur_para.h"
-#include "render_service_client/core/ui_effect/property/include/rs_ui_shape_base.h"
 #include "render_service_client/core/ui_effect/property/include/rs_ui_blender_base.h"
+#include "render_service_client/core/ui_effect/property/include/rs_ui_shape_base.h"
 #include "render_service_client/core/ui/rs_node.h"
 #include "render_service_base/include/common/rs_color.h"
 #include "render_service_client/core/ui/rs_depth_node.h"
@@ -118,9 +118,6 @@
 
 namespace OHOS::Ace::NG {
 struct RosenRenderContext::VibrancyBlenderCache {
-    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> darkenBlender;
-    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> brightenBlender;
-    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> currentBlender;
     std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> adaptiveDarkenBlender;
     std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> adaptiveBrightenBlender;
 };
@@ -5996,6 +5993,7 @@ void RosenRenderContext::OnBackBlendModeUpdate(BlendMode blendMode)
         auto rsBlendMode = static_cast<Rosen::RSColorBlendMode>(blendMode);
         rsNode_->SetColorBlendMode(rsBlendMode);
     }
+    ClearVibrancyState();
     RequestNextFrame();
 }
 
@@ -6050,8 +6048,6 @@ void RosenRenderContext::ClearVibrancyState()
         vibrancyBlenderCache_->adaptiveBrightenBlender = nullptr;
         vibrancyBlenderCache_->adaptiveDarkenBlender = nullptr;
     }
-    // keep cached blenders for reuse
-    vibrancyBlenderCache_->currentBlender = nullptr;
 }
 
 void RosenRenderContext::OnVibrancyModeUpdate(const VibrancyMode& mode)
@@ -6085,20 +6081,19 @@ void RosenRenderContext::OnVibrancyModeUpdate(const VibrancyMode& mode)
     } else {
         rsNode_->SetAdaptiveBlender(nullptr, nullptr);
     }
+    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> blender;
+    // Always create a fresh blender instead of caching two blenders. otherwise A->B->A has problem.
     if (effectiveMode == VibrancyMode::BRIGHTEN) {
-        if (!cache.brightenBlender) {
-            cache.brightenBlender = MakeVibrancyBlender(false);
-        }
-        cache.currentBlender = cache.brightenBlender;
+        blender = MakeVibrancyBlender(false);
     } else if (effectiveMode == VibrancyMode::DARKEN) {
-        if (!cache.darkenBlender) {
-            cache.darkenBlender = MakeVibrancyBlender(true);
-        }
-        cache.currentBlender = cache.darkenBlender;
+        blender = MakeVibrancyBlender(true);
     } else {
-        cache.currentBlender = nullptr;
+        blender = nullptr;
     }
-    rsNode_->SetNGBlender(cache.currentBlender);
+    rsNode_->SetNGBlender(blender);
+    if (HasBackBlendMode()) {
+        ResetBackBlendMode();
+    }
     RequestNextFrame();
 }
 
