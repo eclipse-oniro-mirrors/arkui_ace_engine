@@ -125,6 +125,16 @@ ani_object ExtractorsFromRectShapePtr(ani_env* env, [[maybe_unused]] ani_object 
     return CallFromPtrMethod(env, "RectFromPtr", ptr);
 }
 
+ani_long ExtractorsToAnimatableRectShapePtr(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_object obj)
+{
+    return GetPropertyName(env, obj, "basicShapeResult");
+}
+
+ani_object ExtractorsFromAnimatableRectShapePtr(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_long ptr)
+{
+    return CallFromPtrMethod(env, "AnimatableRectFromPtr", ptr);
+}
+
 ani_long ExtractorsToCircleShapePtr(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_object obj)
 {
     return GetPropertyName(env, obj, "basicShapeResult");

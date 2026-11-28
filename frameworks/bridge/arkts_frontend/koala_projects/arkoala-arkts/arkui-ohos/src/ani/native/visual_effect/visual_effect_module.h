@@ -21,6 +21,8 @@
 namespace OHOS::Ace::Ani {
 ani_long ExtractorsToRectShapePtr(ani_env* env, ani_object aniClass, ani_object obj);
 ani_object ExtractorsFromRectShapePtr(ani_env* env, ani_object aniClass, ani_long ptr);
+ani_long ExtractorsToAnimatableRectShapePtr(ani_env* env, ani_object aniClass, ani_object obj);
+ani_object ExtractorsFromAnimatableRectShapePtr(ani_env* env, ani_object aniClass, ani_long ptr);
 ani_long ExtractorsToCircleShapePtr(ani_env* env, ani_object aniClass, ani_object obj);
 ani_object ExtractorsFromCircleShapePtr(ani_env* env, ani_object aniClass, ani_long ptr);
 ani_long ExtractorsToEllipseShapePtr(ani_env* env, ani_object aniClass, ani_object obj);

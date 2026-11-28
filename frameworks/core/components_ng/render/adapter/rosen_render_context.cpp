@@ -100,6 +100,8 @@
 #include "render_service_client/core/ui_effect/property/include/rs_ui_shader_base.h"
 #include "render_service_client/core/ui_effect/property/include/rs_ui_mask_base.h"
 #include "core/components_ng/render/adapter/drawing_decoration_painter.h"
+#include "base/geometry/shape.h"
+#include "base/geometry/animatable_shape_rect.h"
 #include "core/components_ng/render/adapter/drawing_image.h"
 #include "core/components_ng/render/adapter/rosen_effect_converter.h"
 #include "core/components_ng/pattern/checkbox/checkbox_paint_property.h"
@@ -2339,9 +2341,14 @@ void RosenRenderContext::ClearClipBounds()
     FREE_RS_CONTEXT_CHECK(ClearClipBounds);
     CHECK_NULL_VOID(rsNode_);
     ResetClipShape();
-    AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
-        &Rosen::ModifierNG::RSBoundsClipModifier::SetClipBounds, std::shared_ptr<Rosen::RSPath>>(
-        clipBoundModifier_, nullptr);
+    if (clipBoundModifier_) {
+        RemoveModifier(clipBoundModifier_);
+        clipBoundModifier_.reset();
+    }
+    if (clipShapeModifier_) {
+        RemoveModifier(clipShapeModifier_);
+        clipShapeModifier_.reset();
+    }
     RequestNextFrame();
 }
 
@@ -6555,8 +6562,24 @@ void RosenRenderContext::PaintClipShape(const std::unique_ptr<ClipProperty>& cli
 {
     CHECK_NULL_VOID(rsNode_);
     auto basicShape = clip->GetClipShapeValue();
+    auto animatableRect = AceType::DynamicCast<AnimatableShapeRect>(basicShape);
+    if (animatableRect) {
+        auto rrect = DrawingDecorationPainter::DrawingCreateRRect(animatableRect, frameSize);
+        if (clipBoundModifier_) {
+            RemoveModifier(clipBoundModifier_);
+            clipBoundModifier_.reset();
+        }
+        AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
+            &Rosen::ModifierNG::RSBoundsClipModifier::SetClipShape, Rosen::RRect>(
+            clipShapeModifier_, rrect);
+        return;
+    }
     auto rsPath = DrawingDecorationPainter::DrawingCreatePath(basicShape, frameSize);
     auto shapePath = Rosen::RSPath::CreateRSPath(rsPath);
+    if (clipShapeModifier_) {
+        RemoveModifier(clipShapeModifier_);
+        clipShapeModifier_.reset();
+    }
     AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
         &Rosen::ModifierNG::RSBoundsClipModifier::SetClipBounds, std::shared_ptr<Rosen::RSPath>>(
         clipBoundModifier_, shapePath);
@@ -6788,9 +6811,15 @@ void RosenRenderContext::OnClipShapeUpdate(const RefPtr<BasicShape>& basicShape)
             RectF rect = GetPaintRectWithoutTransform();
             PaintClipShape(GetOrCreateClip(), rect.GetSize());
         }
-    } else if (clipBoundModifier_) {
-        rsNode_->RemoveModifier(clipBoundModifier_);
-        clipBoundModifier_ = nullptr;
+    } else {
+        if (clipBoundModifier_) {
+            rsNode_->RemoveModifier(clipBoundModifier_);
+            clipBoundModifier_ = nullptr;
+        }
+        if (clipShapeModifier_) {
+            rsNode_->RemoveModifier(clipShapeModifier_);
+            clipShapeModifier_ = nullptr;
+        }
     }
     RequestNextFrame();
 }

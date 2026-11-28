@@ -289,6 +289,9 @@ typedef struct Opt_AreaChangeCallback Opt_AreaChangeCallback;
 typedef struct AccessibilityHoverEventPeer AccessibilityHoverEventPeer;
 typedef struct AccessibilityHoverEventPeer* Ark_AccessibilityHoverEvent;
 typedef struct Opt_AccessibilityHoverEvent Opt_AccessibilityHoverEvent;
+typedef struct AnimatableRectShapePeer AnimatableRectShapePeer;
+typedef struct AnimatableRectShapePeer* Ark_AnimatableRectShape;
+typedef struct Opt_AnimatableRectShape Opt_AnimatableRectShape;
 typedef struct AppearSymbolEffectPeer AppearSymbolEffectPeer;
 typedef struct AppearSymbolEffectPeer* Ark_AppearSymbolEffect;
 typedef struct Opt_AppearSymbolEffect Opt_AppearSymbolEffect;
@@ -8445,6 +8448,10 @@ typedef struct Opt_AccessibilityHoverEvent {
     Ark_Tag tag;
     Ark_AccessibilityHoverEvent value;
 } Opt_AccessibilityHoverEvent;
+typedef struct Opt_AnimatableRectShape {
+    Ark_Tag tag;
+    Ark_AnimatableRectShape value;
+} Opt_AnimatableRectShape;
 typedef struct Opt_AppearSymbolEffect {
     Ark_Tag tag;
     Ark_AppearSymbolEffect value;
@@ -25760,8 +25767,10 @@ typedef struct GENERATED_ArkUICommonMethodModifier {
                          const Opt_EdgeLightParams* value);
     void (*setClip)(Ark_NativePointer node,
                     const Opt_Boolean* value);
-    void (*setClipShape)(Ark_NativePointer node,
-                         const Opt_Union_CircleShape_EllipseShape_PathShape_RectShape* value);
+    void (*setClipShape0)(Ark_NativePointer node,
+                          const Opt_Union_CircleShape_EllipseShape_PathShape_RectShape* value);
+    void (*setClipShape1)(Ark_NativePointer node,
+                          const Opt_AnimatableRectShape* value);
     void (*setMask)(Ark_NativePointer node,
                     const Opt_ProgressMask* value);
     void (*setMaskShape)(Ark_NativePointer node,

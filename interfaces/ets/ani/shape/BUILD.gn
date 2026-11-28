@@ -29,6 +29,7 @@ ohos_shared_library("shape_ani") {
   deps = [ "$ace_root/build:libace_compatible" ]
   public_configs = [ ":ani_config" ]
   sources = [
+    "./src/animatableRectShape.cpp",
     "./src/circleShape.cpp",
     "./src/ellipseShape.cpp",
     "./src/pathShape.cpp",

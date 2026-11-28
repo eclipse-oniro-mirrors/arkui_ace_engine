@@ -787,6 +787,7 @@ HWTEST_F(NativeNodeNapiTest, WhiteListInCustomEnvTest001, TestSize.Level1)
         "__CircleShape__",
         "__EllipseShape__",
         "__PathShape__",
+        "__AnimatableRectShape__",
         "ContentSlot",
         "ArkUINativeNodeContent",
         "GestureRecognizer",
