@@ -792,12 +792,15 @@ void SwiperPattern::BeforeCreateLayoutWrapper()
 
     // When contentMainSize_ is zero (e.g. Tabs sidebar occupies the full main axis),
     // itemPosition_ will be empty because no items can be laid out. In this case, if a
-    // SwipeTo has set targetIndex_, we must NOT reset it via jumpIndex_ — otherwise the
-    // pending tab switch is lost. The isTabsSidebarDisplayMode_ flag is set by Tabs
-    // when operating in sidebar display mode (TabBarDisplayMode::SIDEBAR), so this guard
-    // only affects that mode and leaves all other swiper scenarios unchanged.
+    // SwipeTo has set targetIndex_ (animated path) OR SwipeToWithoutAnimation has set
+    // jumpIndex_ (no-animation path, the Tabs sidebar default), we must NOT reset
+    // jumpIndex_ to currentIndex_ — otherwise the pending tab switch is lost.
+    // The isTabsSidebarDisplayMode_ flag is set by Tabs when operating in sidebar
+    // display mode (TabBarDisplayMode::SIDEBAR), so this guard only affects that mode
+    // and leaves all other swiper scenarios unchanged.
     bool isSidebarContentEmptyWithPendingTarget =
-        isTabsSidebarDisplayMode_ && NearZero(contentMainSize_) && targetIndex_.has_value();
+        isTabsSidebarDisplayMode_ && NearZero(contentMainSize_) &&
+        (targetIndex_.has_value() || jumpIndex_.has_value());
     if (lastCurrentIndex != currentIndex_ ||
         (itemPosition_.empty() && !isVoluntarilyClear_ && !isSidebarContentEmptyWithPendingTarget)
         || hadCachedCapture != hasCachedCapture_) {
