@@ -1609,7 +1609,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear03, TestSize.Level1)
      */
     parentNode->SetLayoutProperty(parentLayoutProperty);
     frameNode->SetLayoutProperty(layoutProperty);
-    frameNode->IsFrameDisappear(TIMESTAMP_1);
+    frameNode->IsFrameDisappear({ TIMESTAMP_1, 0 });
     EXPECT_TRUE(parentNode->isActive_);
     EXPECT_TRUE(frameNode->onMainTree_);
     EXPECT_NE(frameNode->pattern_, nullptr);
@@ -1658,20 +1658,20 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear04, TestSize.Level1)
     parentNode->SetLayoutProperty(parentLayoutProperty);
     frameNode->SetLayoutProperty(layoutProperty);
     frameNode2->SetLayoutProperty(layoutProperty2);
-    EXPECT_FALSE(frameNode2->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_FALSE(frameNode2->IsFrameDisappear({ TIMESTAMP_1, 0 }));
 
     /**
      * @tc.steps: step4. call the function IsFrameDisappear and use TIMESTAMP_1 cache.
      * @tc.expected: expect res is false
      */
     parentLayoutProperty->propVisibility_ = VisibleType::INVISIBLE;
-    EXPECT_FALSE(frameNode2->IsFrameDisappear(TIMESTAMP_2, 0));
+    EXPECT_FALSE(frameNode2->IsFrameDisappear({ TIMESTAMP_2, 0 }, 0));
 
     /**
      * @tc.steps: step5. call the function IsFrameDisappear and no use TIMESTAMP_1 cache.
      * @tc.expected: expect res is true
      */
-    EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_3));
+    EXPECT_TRUE(frameNode2->IsFrameDisappear({ TIMESTAMP_3, 0 }));
 }
 
 /**
@@ -1716,20 +1716,20 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear05, TestSize.Level1)
     parentNode->SetLayoutProperty(parentLayoutProperty);
     frameNode->SetLayoutProperty(layoutProperty);
     frameNode2->SetLayoutProperty(layoutProperty2);
-    EXPECT_FALSE(frameNode2->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_FALSE(frameNode2->IsFrameDisappear({ TIMESTAMP_1, 0 }));
 
     /**
      * @tc.steps: step4. call the function IsFrameDisappear and use TIMESTAMP_1 cache.
      * @tc.expected: expect res is false
      */
     parentLayoutProperty->propVisibility_ = VisibleType::INVISIBLE;
-    EXPECT_FALSE(frameNode2->IsFrameDisappear(TIMESTAMP_2, 3));
+    EXPECT_FALSE(frameNode2->IsFrameDisappear({ TIMESTAMP_2, 0 }, 3));
 
     /**
      * @tc.steps: step5. call the function IsFrameDisappear and no use TIMESTAMP_1 cache.
      * @tc.expected: expect res is true
      */
-    EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_3, 1));
+    EXPECT_TRUE(frameNode2->IsFrameDisappear({ TIMESTAMP_3, 0 }, 1));
 }
 
 /**
@@ -1774,7 +1774,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear06, TestSize.Level1)
     parentNode->SetLayoutProperty(parentLayoutProperty);
     frameNode->SetLayoutProperty(layoutProperty);
     frameNode2->SetLayoutProperty(layoutProperty2);
-    EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_TRUE(frameNode2->IsFrameDisappear({ TIMESTAMP_1, 0 }));
 
     /**
      * @tc.steps: step4. set onshow false and call the function IsFrameDisappear.
@@ -1782,14 +1782,14 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear06, TestSize.Level1)
      */
     parentLayoutProperty->propVisibility_ = VisibleType::VISIBLE;
     context->onShow_ = false;
-    EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_2, 1));
+    EXPECT_TRUE(frameNode2->IsFrameDisappear({ TIMESTAMP_2, 0 }, 1));
 
     /**
      * @tc.steps: step5. call the function IsFrameDisappear and no use TIMESTAMP_1 cache.
      * @tc.expected: expect res is true
      */
     context->onShow_ = true;
-    EXPECT_FALSE(frameNode2->IsFrameDisappear(TIMESTAMP_3, 0));
+    EXPECT_FALSE(frameNode2->IsFrameDisappear({ TIMESTAMP_3, 0 }, 0));
 }
 
 /**
@@ -1834,7 +1834,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear07, TestSize.Level1)
     parentNode->SetLayoutProperty(parentLayoutProperty);
     frameNode->SetLayoutProperty(layoutProperty);
     frameNode2->SetLayoutProperty(layoutProperty2);
-    EXPECT_FALSE(frameNode2->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_FALSE(frameNode2->IsFrameDisappear({ TIMESTAMP_1, 0 }));
 
     /**
      * @tc.steps: step4. set frameNode2 INVISIBLE and call the function IsFrameDisappear.
@@ -1842,14 +1842,14 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappear07, TestSize.Level1)
      */
     parentLayoutProperty->propVisibility_ = VisibleType::INVISIBLE;
     layoutProperty2->propVisibility_ = VisibleType::INVISIBLE;
-    EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_2, 1));
+    EXPECT_TRUE(frameNode2->IsFrameDisappear({ TIMESTAMP_2, 0 }, 1));
 
     /**
      * @tc.steps: step5. call the function IsFrameDisappear and no use TIMESTAMP_1 cache.
      * @tc.expected: expect res is true
      */
     layoutProperty2->propVisibility_ = VisibleType::VISIBLE;
-    EXPECT_TRUE(frameNode2->IsFrameDisappear(TIMESTAMP_3, 3));
+    EXPECT_TRUE(frameNode2->IsFrameDisappear({ TIMESTAMP_3, 0 }, 3));
 }
 
 /**
@@ -1865,15 +1865,15 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree01, TestSize.Leve
     auto renderContext = AceType::MakeRefPtr<VisibleAreaRenderContext>();
     renderContext->SetIsOnRenderTree(false);
     auto frameNode = CreateVisibleAreaTestNode(renderContext);
-    frameNode->cachedIsFrameDisappear_ = { TIMESTAMP_1, false };
+    frameNode->cachedIsFrameDisappear_ = { { TIMESTAMP_1, 0 }, false };
 
     /**
      * @tc.steps: step2. attach a render context that is not on the render tree.
      * @tc.expected: IsFrameDisappear returns true with NOT_ON_RENDER_TREE reason.
      */
-    EXPECT_TRUE(frameNode->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_TRUE(frameNode->IsFrameDisappear({ TIMESTAMP_1, 0 }));
     EXPECT_EQ(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
-    EXPECT_EQ(frameNode->cachedIsFrameDisappear_.first, 0);
+    EXPECT_EQ(frameNode->cachedIsFrameDisappear_.first.first, 0);
 }
 
 /**
@@ -1888,7 +1888,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree02, TestSize.Leve
      * @tc.expected: null render context does not trigger pruning.
      */
     auto frameNode = CreateVisibleAreaTestNode(nullptr);
-    EXPECT_FALSE(frameNode->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_FALSE(frameNode->IsFrameDisappear({ TIMESTAMP_1, 0 }));
     EXPECT_NE(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::NOT_ON_RENDER_TREE);
 }
 
@@ -1903,16 +1903,16 @@ HWTEST_F(FrameNodeTestNg, FrameNodeIsFrameDisappearByRenderTree03, TestSize.Leve
     auto frameNode = CreateVisibleAreaTestNode(renderContext);
     auto parentNode = CreateVisibleAreaTestNode(AceType::MakeRefPtr<MockRenderContext>());
     frameNode->SetParent(parentNode);
-    EXPECT_FALSE(frameNode->IsFrameDisappear(TIMESTAMP_1));
+    EXPECT_FALSE(frameNode->IsFrameDisappear({ TIMESTAMP_1, 0 }));
 
     renderContext->SetIsOnRenderTree(false);
-    EXPECT_TRUE(frameNode->IsFrameDisappear(TIMESTAMP_2));
-    EXPECT_EQ(frameNode->cachedIsFrameDisappear_.first, 0);
+    EXPECT_TRUE(frameNode->IsFrameDisappear({ TIMESTAMP_2, 0 }));
+    EXPECT_EQ(frameNode->cachedIsFrameDisappear_.first.first, 0);
 
     renderContext->SetIsOnRenderTree(true);
-    EXPECT_FALSE(frameNode->IsFrameDisappear(TIMESTAMP_2));
+    EXPECT_FALSE(frameNode->IsFrameDisappear({ TIMESTAMP_2, 0 }));
     parentNode->GetLayoutProperty()->UpdateVisibility(VisibleType::INVISIBLE);
-    EXPECT_TRUE(frameNode->IsFrameDisappear(TIMESTAMP_3));
+    EXPECT_TRUE(frameNode->IsFrameDisappear({ TIMESTAMP_3, 0 }));
     EXPECT_EQ(frameNode->visibleAreaChangeTriggerReason_, VisibleAreaChangeTriggerReason::ANCESTOR_INVISIBLE);
 }
 
@@ -1930,24 +1930,24 @@ HWTEST_F(FrameNodeTestNg, FrameNodeVisibleAreaByRenderTree01, TestSize.Level1)
     frameNode->eventHub_->GetVisibleAreaCallback(true).callback = [&events](bool visible, double ratio) {
         events.emplace_back(visible, ratio);
     };
-    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_1);
+    frameNode->TriggerVisibleAreaChangeCallback({ TIMESTAMP_1, 0 });
     ASSERT_EQ(events.size(), 1);
     EXPECT_TRUE(events.back().first);
     EXPECT_DOUBLE_EQ(events.back().second, 1.0);
 
     renderContext->SetIsOnRenderTree(false);
     renderContext->paintRectReadCount_ = 0;
-    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_2);
+    frameNode->TriggerVisibleAreaChangeCallback({ TIMESTAMP_2, 0 });
     ASSERT_EQ(events.size(), 2);
     EXPECT_FALSE(events.back().first);
     EXPECT_DOUBLE_EQ(events.back().second, 0.0);
     EXPECT_EQ(renderContext->paintRectReadCount_, 0);
-    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_3);
+    frameNode->TriggerVisibleAreaChangeCallback({ TIMESTAMP_3, 0 });
     EXPECT_EQ(events.size(), 2);
     EXPECT_EQ(renderContext->paintRectReadCount_, 0);
 
     renderContext->SetIsOnRenderTree(true);
-    frameNode->TriggerVisibleAreaChangeCallback(TIMESTAMP_4);
+    frameNode->TriggerVisibleAreaChangeCallback({ TIMESTAMP_4, 0 });
     ASSERT_EQ(events.size(), 3);
     EXPECT_TRUE(events.back().first);
     EXPECT_DOUBLE_EQ(events.back().second, 1.0);
@@ -2200,15 +2200,15 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTriggerVisibleAreaChangeCallback01, TestSize.
     callbackInfo.callback = jsCallback;
     callbackInfo.period = 1;
     frameNode->GetEventHub<EventHub>()->GetVisibleAreaCallback(true) = callbackInfo;
-    frameNode->TriggerVisibleAreaChangeCallback(0, false);
+    frameNode->TriggerVisibleAreaChangeCallback({ 0, 0 }, false);
     frameNode->GetEventHub<EventHub>()->GetVisibleAreaCallback(true).callback = nullptr;
     frameNode->GetEventHub<EventHub>()->GetVisibleAreaCallback(false) = callbackInfo;
-    frameNode->TriggerVisibleAreaChangeCallback(0, false);
+    frameNode->TriggerVisibleAreaChangeCallback({ 0, 0 }, false);
     EXPECT_NE(frameNode->GetEventHub<EventHub>(), nullptr);
     frameNode->isCalculateInnerVisibleRectClip_ = true;
     frameNode->lastInnerVisibleRatio_ = 10.0;
     frameNode->lastVisibleRatio_ = 10.0;
-    frameNode->TriggerVisibleAreaChangeCallback(0, true);
+    frameNode->TriggerVisibleAreaChangeCallback({ 0, 0 }, true);
     frameNode->GetEventHub<EventHub>()->GetVisibleAreaCallback(true) = callbackInfo;
     /**
      * @tc.steps: step2. create layoutProperty.
@@ -2221,7 +2221,7 @@ HWTEST_F(FrameNodeTestNg, FrameNodeTriggerVisibleAreaChangeCallback01, TestSize.
      */
     std::vector<double> ratios = { 0, 1.0 };
     frameNode->SetLayoutProperty(layoutProperty);
-    frameNode->TriggerVisibleAreaChangeCallback(false);
+    frameNode->TriggerVisibleAreaChangeCallback({ 0, 0 }, false);
     frameNode->ProcessAllVisibleCallback(ratios, callbackInfo, 1.0, 0.0, true);
     EXPECT_NE(frameNode->GetEventHub<EventHub>(), nullptr);
 }
