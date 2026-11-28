@@ -520,6 +520,11 @@ void TabsModelNG::SetBarOverlapMode(BarOverlapMode barOverlapMode)
     SetBarBackgroundBlurStyle(option);
 }
 
+void TabsModelNG::SetEnableSidebarImmersiveMaterial(bool enable)
+{
+    ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, EnableSidebarImmersiveMaterial, enable);
+}
+
 void TabsModelNG::SetOnChange(std::function<void(const BaseEventInfo*)>&& onChange)
 {
     auto tabsNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
@@ -1131,6 +1136,12 @@ void TabsModelNG::SetBarOverlapMode(FrameNode* frameNode, BarOverlapMode barOver
         option.blurStyle = BlurStyle::COMPONENT_THICK;
     }
     SetBarBackgroundBlurStyle(frameNode, option);
+}
+
+void TabsModelNG::SetEnableSidebarImmersiveMaterial(FrameNode* frameNode, bool enable)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, EnableSidebarImmersiveMaterial, enable, frameNode);
 }
 
 void TabsModelNG::ResetBarOverlapMode(FrameNode* frameNode)

@@ -1008,6 +1008,18 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._TabsAttribute_setSidebarBackgroundBlurStyle(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setEnableSidebarImmersiveMaterialAttribute(value: boolean | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.writeBoolean(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setEnableSidebarImmersiveMaterial(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
     setSidebarDividerAttribute(value: DividerStyle | undefined): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
@@ -1454,6 +1466,9 @@ export interface TabsAttribute extends CommonMethod {
     sidebarBackgroundBlurStyle(value: BlurStyle | undefined): this {
         throw new Error('Unimplemented method sidebarBackgroundBlurStyle')
     }
+    enableSidebarImmersiveMaterial(value: boolean | undefined): this {
+        throw new Error('Unimplemented method enableSidebarImmersiveMaterial')
+    }
     sidebarDivider(value: DividerStyle | undefined): this {
         throw new Error('Unimplemented method sidebarDivider')
     }
@@ -1749,6 +1764,11 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
     public sidebarBackgroundBlurStyle(value: BlurStyle | undefined): this {
         const value_casted = value as (BlurStyle | undefined)
         this.getPeer()?.setSidebarBackgroundBlurStyleAttribute(value_casted)
+        return this
+    }
+    public enableSidebarImmersiveMaterial(value: boolean | undefined): this {
+        const value_casted = value as (boolean | undefined)
+        this.getPeer()?.setEnableSidebarImmersiveMaterialAttribute(value_casted)
         return this
     }
     public sidebarDivider(value: DividerStyle | undefined): this {

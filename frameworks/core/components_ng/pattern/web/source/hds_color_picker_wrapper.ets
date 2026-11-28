@@ -17,15 +17,10 @@
  * TS wrapper that pulls up the HDS color picker for <input type="color"> in Web.
  * The wrapper owns the ColorPickerController; the C++ side (WebPattern) only
  * sees the two globals registered at the bottom of this file.
- *
- * NOTE: compiled by bare es2abc which accepts plain-JS syntax only (same as
- * in-tree wrappers like jsImageGeneration.js / customtitle.js) — no type
- * annotations, no kit imports. The controller class is resolved at runtime
- * through the platform's HSP require global.
  */
 class HdsColorPickerWrapper {
   // HDS color picker holder — class-private, never exposed to C++.
-  static colorPickerController = undefined;
+  private static colorPickerController = undefined;
 
   /**
    * Pull up the HDS color picker.
@@ -40,14 +35,14 @@ class HdsColorPickerWrapper {
     HdsColorPickerWrapper.close();
     try {
       // Resolve the HDS controller class from the HSP at runtime.
-      const ColorPickerController = globalThis.__requireHspModuleForAdvancedUIComponent__(
+      const controllerClass = globalThis.__requireHspModuleForAdvancedUIComponent__(
         '@bundle:com.huawei.hmos.hdscomponent/HdsComponent/ets/pages/HdsColorPicker',
         'ColorPickerController');
-      if (!ColorPickerController) {
+      if (!controllerClass) {
         onClose();
         return;
       }
-      const controller = new ColorPickerController();
+      const controller = new controllerClass();
       controller.openColorPicker(uiContext, {
         options: { useOpacityArea:false },
         initialColor:initialColor,

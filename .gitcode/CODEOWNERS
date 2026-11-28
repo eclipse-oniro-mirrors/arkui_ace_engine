@@ -2864,8 +2864,8 @@ frameworks/core/interfaces/native/implementation/screen_modifier.cpp @window_sce
 frameworks/core/interfaces/native/implementation/window_scene_modifier.cpp @window_scene
 frameworks/core/interfaces/native/node/alphabet_indexer_modifier.cpp @arkui_navigation
 frameworks/core/interfaces/native/node/alphabet_indexer_modifier.h @arkui_navigation
-frameworks/core/interfaces/native/node/atomic_service_modifier.cpp @ArkUI_Event
-frameworks/core/interfaces/native/node/atomic_service_modifier.h @ArkUI_Event
+frameworks/core/interfaces/native/node/atomic_service_modifier.cpp @arkui_framework_xnode
+frameworks/core/interfaces/native/node/atomic_service_modifier.h @arkui_framework_xnode
 frameworks/core/interfaces/native/node/blank_modifier.cpp @arkuilayout1
 frameworks/core/interfaces/native/node/blank_modifier.h @arkuilayout1
 frameworks/core/interfaces/native/node/calendar_picker_modifier.cpp @arkui001

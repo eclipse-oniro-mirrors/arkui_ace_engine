@@ -61,6 +61,7 @@
 #include "core/interfaces/native/implementation/path_shape_peer.h"
 #include "core/interfaces/native/implementation/pixel_map_peer.h"
 #include "core/interfaces/native/implementation/rect_shape_peer.h"
+#include "core/interfaces/native/implementation/animatable_rect_shape_peer.h"
 #include "core/interfaces/native/implementation/symbol_glyph_modifier_peer.h"
 #include "core/interfaces/native/implementation/text_menu_item_id_peer.h"
 #include "core/interfaces/native/implementation/text_modifier_peer.h"
@@ -2154,6 +2155,13 @@ RefPtr<BasicShape> Convert(const Ark_RectShape& src)
 {
     CHECK_NULL_RETURN(src, nullptr);
     return src->rectShape;
+}
+
+template<>
+RefPtr<BasicShape> Convert(const Ark_AnimatableRectShape& src)
+{
+    CHECK_NULL_RETURN(src, nullptr);
+    return src->basicShape;
 }
 
 template<>

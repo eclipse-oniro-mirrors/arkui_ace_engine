@@ -1990,6 +1990,7 @@ void ImagePattern::OnAttachToMainTree()
     CHECK_NULL_VOID(host);
     THREAD_SAFE_NODE_CHECK(host, OnAttachToMainTree);
     RegisterNavDestinationHiddenChange();
+    RegisterTabContentHiddenChange();
 }
 
 void ImagePattern::OnDetachFromMainTree()
@@ -2002,6 +2003,7 @@ void ImagePattern::OnDetachFromMainTree()
     }
     CancelNavDestRecycleTask();
     UnregisterNavDestinationHiddenChange();
+    UnregisterTabContentHiddenChange();
     THREAD_SAFE_NODE_CHECK(host, OnDetachFromMainTree);
     if (isNeedReset_) {
         ResetImageAndAlt();
@@ -2110,6 +2112,62 @@ void ImagePattern::ExecuteNavDestRecycle()
         return;
     }
     DoRecycleImageData("recycleImageData for Nav", "OnRecycleImageDataForNav");
+}
+
+void ImagePattern::RegisterTabContentHiddenChange()
+{
+    if (!SystemProperties::GetTabsImageRecycleEnabled()) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto memoryManager = pipeline->GetMemoryManager();
+    CHECK_NULL_VOID(memoryManager);
+    auto weakPattern = WeakPtr<ImagePattern>(Claim(this));
+    auto callback = [weakPattern](bool isShown) {
+        auto pattern = weakPattern.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        pattern->OnTabContentHiddenChange(isShown);
+    };
+    memoryManager->RegisterTabContentHiddenChange(host, std::move(callback));
+}
+
+void ImagePattern::UnregisterTabContentHiddenChange()
+{
+    if (!SystemProperties::GetTabsImageRecycleEnabled()) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto memoryManager = pipeline->GetMemoryManager();
+    CHECK_NULL_VOID(memoryManager);
+    memoryManager->UnregisterTabContentHiddenChange(host->GetId());
+}
+
+void ImagePattern::OnTabContentHiddenChange(bool isShown)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto nodeId = host->GetId();
+    if (isShown) {
+        if (isRecycledImage_) {
+            TAG_LOGD(AceLogTag::ACE_IMAGE,
+                "OnTabContentHiddenChange shown, reload ImageData. imageNodeId:%{public}d %{public}s", nodeId,
+                imageDfxConfig_.ToStringWithoutSrc().c_str());
+            LoadImageDataIfNeed();
+        }
+    } else {
+        if (isRecycledImage_) {
+            TAG_LOGD(AceLogTag::ACE_IMAGE,
+                "OnTabContentHiddenChange hidden, already recycled, skip. imageNodeId:%{public}d", nodeId);
+            return;
+        }
+        DoRecycleImageData("recycleImageData for Tab", "OnRecycleImageDataForTab");
+    }
 }
 
 void ImagePattern::EnableDrag()

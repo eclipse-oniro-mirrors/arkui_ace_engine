@@ -33,6 +33,8 @@ ani_status BindShapeInnerMethods(ani_env* env)
     std::array methods = {
         ani_native_function { "CircleFromPtr", nullptr, reinterpret_cast<void*>(CircleShape::ANICircleShapeFromPtr) },
         ani_native_function { "RectFromPtr", nullptr, reinterpret_cast<void*>(RectShape::ANIRectShapeFromPtr) },
+        ani_native_function { "AnimatableRectFromPtr", nullptr,
+            reinterpret_cast<void*>(AnimatableRectShape::ANIAnimatableRectShapeFromPtr) },
         ani_native_function {
             "EllipseFromPtr", nullptr, reinterpret_cast<void*>(EllipseShape::ANIEllipseShapeFromPtr) },
         ani_native_function { "PathFromPtr", nullptr, reinterpret_cast<void*>(PathShape::ANIPathShapeFromPtr) },
@@ -255,6 +257,11 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
 
     ani_status retRectBind = OHOS::Ace::RectShape::BindRectShape(env);
     if (retRectBind == ANI_OK) {
+        *result = ANI_VERSION_1;
+    }
+
+    ani_status retAnimatableRectBind = OHOS::Ace::AnimatableRectShape::BindAnimatableRectShape(env);
+    if (retAnimatableRectBind == ANI_OK) {
         *result = ANI_VERSION_1;
     }
 

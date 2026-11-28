@@ -673,6 +673,7 @@ public:
     void FireSelectedEvent(int32_t currentIndex, int32_t targetIndex);
     void FireWillHideEvent(int32_t willHideIndex) const;
     void FireWillShowEvent(int32_t willShowIndex) const;
+    void FireTabContentOnHiddenChange(int32_t index, bool flag) const;
     void SetOnHiddenChangeForParent();
     void RemoveOnHiddenChange();
 

@@ -142,6 +142,11 @@ class LazyArkTabsComponent extends ArkComponent {
     return this;
   }
 
+  enableSidebarImmersiveMaterial(value: boolean): this {
+    this.lazyComponent.enableSidebarImmersiveMaterial(value);
+    return this;
+  }
+
   barBackgroundColor(value: ResourceColor): this {
     this.lazyComponent.barBackgroundColor(value);
     return this;

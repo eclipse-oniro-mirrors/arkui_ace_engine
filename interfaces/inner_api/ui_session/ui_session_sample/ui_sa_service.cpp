@@ -80,6 +80,7 @@ constexpr size_t SEND_COMMAND_LOG_PREVIEW_LENGTH = 200;
 constexpr size_t MAX_BATCH_SET_TEXT_COUNT = 50;
 constexpr size_t BATCH_ARGUMENT_PAIR_SIZE = 2;
 constexpr size_t MIN_BATCH_SET_TEXT_PARAM_COUNT = 3;
+constexpr size_t GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT = 2;
 constexpr uint8_t NIBBLE_BITS = 4;
 constexpr uint8_t LOW_NIBBLE_MASK = 0x0F;
 constexpr int32_t START_WEB_VIEW_TRANSLATE = 2;
@@ -659,6 +660,7 @@ const std::map<std::string, UiSaService::DumpHandler> UiSaService::DUMP_MAP = {
     { "SendBatchSetText", &UiSaService::HandleSendBatchSetText },
     { "SendCommandWithFinishCallback", &UiSaService::HandleSendCommandWithFinishCallback },
     { "SendBatchSetTextWithFinishCallback", &UiSaService::HandleSendBatchSetTextWithFinishCallback },
+    { "GetUIExtensionPersistentId", &UiSaService::HandleGetUIExtensionPersistentId },
     { "SendCommandSync", &UiSaService::HandleSendCommandSync },
     { "RegisterContentChangeCallback", &UiSaService::HandleRegisterContentChangeCallback },
     { "UnregisterContentChangeCallback", &UiSaService::HandleUnregisterContentChangeCallback },
@@ -1156,6 +1158,29 @@ void UiSaService::HandleSendBatchSetTextWithFinishCallback(
         return;
     }
     HandleSendCommandWithFinishCallback(service, { "SendCommandWithFinishCallback", BuildBatchSetTextCommand(params) });
+}
+
+void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> service, std::vector<std::string> params)
+{
+    CHECK_NULL_VOID(service);
+    if (params.size() != GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT) {
+        LOGW("[GetUIExtensionPersistentId] usage: GetUIExtensionPersistentId <componentNodeId>");
+        return;
+    }
+    const auto& value = params[1];
+    char* end = nullptr;
+    errno = 0;
+    long parsed = std::strtol(value.c_str(), &end, 10);
+    if (value.empty() || end == value.c_str() || *end != '\0' || errno == ERANGE ||
+        parsed < std::numeric_limits<int32_t>::min() || parsed > std::numeric_limits<int32_t>::max()) {
+        LOGW("[GetUIExtensionPersistentId] componentNodeId must be an int32");
+        return;
+    }
+    int32_t componentNodeId = static_cast<int32_t>(parsed);
+    int32_t persistentId = -1;
+    int32_t result = service->GetUIExtensionPersistentId(componentNodeId, persistentId);
+    LOGI("[GetUIExtensionPersistentId] componentNodeId=%{public}d result=%{public}d persistentId=%{public}d",
+        componentNodeId, result, persistentId);
 }
 
 void UiSaService::HandleSendCommandSync(sptr<IUiContentService> service, std::vector<std::string> params)

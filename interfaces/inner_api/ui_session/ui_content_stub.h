@@ -28,6 +28,7 @@ public:
         uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) override;
 
 private:
+    int32_t GetUIExtensionPersistentIdInner(MessageParcel& data, MessageParcel& reply);
     int32_t GetInspectorTreeInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
     int32_t ConnectInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
     int32_t RegisterClickEventCallbackInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);

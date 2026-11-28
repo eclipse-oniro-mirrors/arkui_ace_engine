@@ -21,6 +21,12 @@
 
 namespace OHOS::Ace {
 
+int32_t UIContentServiceStubImpl::GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+{
+    return UiSessionManager::GetInstance()->GetUIExtensionPersistentId(
+        instanceId_.load(), componentNodeId, persistentId);
+}
+
 int32_t UIContentServiceStubImpl::GetInspectorTree(
     const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config,
     [[maybe_unused]] int32_t timeout)

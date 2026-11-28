@@ -5101,6 +5101,18 @@ void SetClipShapeImpl(Ark_NativePointer node,
     }
     ViewAbstract::SetClipShape(frameNode, convValue.value());
 }
+void SetClipAnimatableShapeImpl(Ark_NativePointer node,
+                          const Opt_AnimatableRectShape* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<RefPtr<BasicShape>>(value);
+    if (!convValue) {
+        ViewAbstract::SetClipShape(frameNode, nullptr);
+        return;
+    }
+    ViewAbstract::SetClipShape(frameNode, convValue.value());
+}
 void SetMaskImpl(Ark_NativePointer node,
                  const Opt_ProgressMask* value)
 {
@@ -7656,6 +7668,7 @@ const GENERATED_ArkUICommonMethodModifier* GetCommonMethodModifier()
         CommonMethodModifier::SetEdgeLightImpl,
         CommonMethodModifier::SetClipImpl,
         CommonMethodModifier::SetClipShapeImpl,
+        CommonMethodModifier::SetClipAnimatableShapeImpl,
         CommonMethodModifier::SetMaskImpl,
         CommonMethodModifier::SetMaskShapeImpl,
         CommonMethodModifier::SetKeyImpl,

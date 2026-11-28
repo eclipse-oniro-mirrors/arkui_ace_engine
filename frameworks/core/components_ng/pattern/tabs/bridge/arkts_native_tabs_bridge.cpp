@@ -271,7 +271,8 @@ void TabsBridge::RegisterTabsAttributes(panda::Local<panda::ObjectRef> object, p
         "setTabsSidebarUnselectedTextColor", "resetTabsSidebarUnselectedTextColor",
         "setTabsSidebarSelectedBoardColor", "resetTabsSidebarSelectedBoardColor",
         "setBarBackgroundBlurStyle", "resetBarBackgroundBlurStyle", "setBarBackgroundEffect",
-        "resetBarBackgroundEffect", "setBarOverlap", "resetBarOverlap", "setIsVertical", "resetIsVertical",
+        "resetBarBackgroundEffect", "setBarOverlap", "resetBarOverlap", "setEnableSidebarImmersiveMaterial",
+        "resetEnableSidebarImmersiveMaterial", "setIsVertical", "resetIsVertical",
         "setTabBarPosition", "resetTabBarPosition", "setTabsOptionsIndex", "resetTabsOptionsIndex",
         "setTabsOptionsController", "resetTabsOptionsController", "setTabsOptionsBarModifier",
         "resetTabsOptionsBarModifier", "setScrollable", "resetScrollable", "setTabBarWidth", "resetTabBarWidth",
@@ -337,6 +338,8 @@ void TabsBridge::RegisterTabsAttributes(panda::Local<panda::ObjectRef> object, p
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetBarBackgroundEffect),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetBarOverlap),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetBarOverlap),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetEnableSidebarImmersiveMaterial),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetEnableSidebarImmersiveMaterial),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetIsVertical),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetIsVertical),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabBarPosition),
@@ -1860,6 +1863,30 @@ ArkUINativeModuleValue TabsBridge::ResetTabsOptionsBarModifier(ArkUIRuntimeCallI
     CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getTabsModifier()->resetTabsOptionsBarModifier(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::SetEnableSidebarImmersiveMaterial(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    Local<JSValueRef> enableArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    bool enable = enableArg->IsBoolean() && enableArg->ToBoolean(vm)->Value();
+    GetArkUINodeModifiers()->getTabsModifier()->setEnableSidebarImmersiveMaterial(nativeNode, enable);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::ResetEnableSidebarImmersiveMaterial(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    GetArkUINodeModifiers()->getTabsModifier()->resetEnableSidebarImmersiveMaterial(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 

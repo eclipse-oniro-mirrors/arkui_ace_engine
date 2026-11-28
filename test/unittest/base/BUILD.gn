@@ -16,6 +16,7 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 test_sources = [
   "animatable_dimension_test.cpp",
   "animatable_matrix4_test.cpp",
+  "animatable_shape_rect_test.cpp",
   "container_test.cpp",
   "dimension_test.cpp",
   "least_square_impl_test.cpp",
@@ -103,8 +104,8 @@ ace_unittest("shared_image_manager_test") {
   module_name = "Resource"
   type = "new"
   sources = [
-    "shared_image_manager_test.cpp",
     "$ace_root/frameworks/base/resource/shared_image_manager.cpp",
+    "shared_image_manager_test.cpp",
   ]
 }
 

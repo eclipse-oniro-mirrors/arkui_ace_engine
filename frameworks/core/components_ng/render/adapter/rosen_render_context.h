@@ -1008,6 +1008,7 @@ protected:
     std::shared_ptr<Rosen::ModifierNG::RSTransformModifier> materialInteractionEffectModifier_;
 
     std::shared_ptr<Rosen::ModifierNG::RSBoundsClipModifier> clipBoundModifier_;
+    std::shared_ptr<Rosen::ModifierNG::RSBoundsClipModifier> clipShapeModifier_;
     std::shared_ptr<Rosen::ModifierNG::RSFrameClipModifier> customClipToFrameModifier_;
     std::shared_ptr<Rosen::ModifierNG::RSMaskModifier> clipMaskModifier_;
     std::shared_ptr<Rosen::ModifierNG::RSTransformModifier> transformModifier_;

@@ -36,7 +36,7 @@ import { ResizableOptions_serializer, ResizableOptions } from './image'
 import { uiEffect_VisualEffect_serializer, uiEffect_Filter_serializer, uiEffect_HdrBrightnessBlender_serializer, uiEffect_BrightnessBlender_serializer, uiEffect_BlenderBase_serializer } from './../framework/ohos.graphics.uiEffect'
 import { FocusBoxStyle_serializer, FocusBoxStyle, FocusPriority } from './focus'
 import { matrix4_Matrix4Transit_serializer } from './../framework/ohos.matrix4'
-import { CircleShape_serializer, EllipseShape_serializer, PathShape_serializer, RectShape_serializer } from './../framework/ohos.arkui.shape'
+import { CircleShape_serializer, EllipseShape_serializer, PathShape_serializer, RectShape_serializer, AnimatableRectShape_serializer } from './../framework/ohos.arkui.shape'
 import { uiMaterial_Material_serializer } from './../framework/ohos.arkui.uiMaterial'
 import { dragController_DragSpringLoadingConfiguration_serializer } from './../framework/ohos.arkui.dragController'
 import { ComponentContent_serializer } from './../framework/ComponentContent'
@@ -48,7 +48,7 @@ import { default as uiEffect } from '@ohos.graphics.uiEffect'
 import { default as matrix4 } from '@ohos.matrix4'
 import { CustomBuilder, CustomBuilderT } from './builder'
 import { default as uniformTypeDescriptor } from '@ohos.data.uniformTypeDescriptor'
-import { CircleShape, EllipseShape, PathShape, RectShape } from '@ohos.arkui.shape'
+import { CircleShape, EllipseShape, PathShape, RectShape, AnimatableRectShape } from '@ohos.arkui.shape'
 import { GestureInfo, BaseGestureEvent, GestureJudgeResult, GestureRecognizer, TouchRecognizer, GestureMask, FingerInfo, GestureRecognizerState, EventTargetInfo } from './gesture'
 import { default as uiMaterial } from '@ohos.arkui.uiMaterial'
 import { default as dragController } from '@ohos.arkui.dragController'
@@ -5367,7 +5367,7 @@ export class ArkCommonMethodPeer extends PeerNode {
         ArkUIGeneratedNativeModule._CommonMethod_setClip(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
-    setClipShapeAttribute(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): void {
+    setClipShape0Attribute(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
             thisSerializer.writeInt8(RuntimeType.OBJECT)
@@ -5392,7 +5392,19 @@ export class ArkCommonMethodPeer extends PeerNode {
         } else {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        ArkUIGeneratedNativeModule._CommonMethod_setClipShape(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        ArkUIGeneratedNativeModule._CommonMethod_setClipShape0(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setClipShape1Attribute(value: AnimatableRectShape | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            AnimatableRectShape_serializer.write(thisSerializer, valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._CommonMethod_setClipShape1(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setMaskAttribute(value: ProgressMask | undefined): void {
@@ -10795,6 +10807,18 @@ export interface CommonMethod {
         }
         throw new Error('Unimplemented method clipShape')
     }
+    clipShape(value: AnimatableRectShape | undefined): this {
+        const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
+        if (commonStyle) {
+            (commonStyle as Array<(instance: CommonMethod) => void>).push((instance: CommonMethod): void => instance.clipShape(value));
+            return this;
+        } else {
+            if (this.__is_CustomComponent__Internal()) {
+                throw new Error('Common method clipShape can only be set when creating a custom component.')
+            }
+        }
+        throw new Error('Unimplemented method clipShape')
+    }
     mask(value: ProgressMask | undefined): this {
         const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
         if (commonStyle) {
@@ -13359,7 +13383,12 @@ export class ArkCommonMethodComponent extends ComponentBase implements CommonMet
     }
     public clipShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this {
         const value_casted = value as (CircleShape | EllipseShape | PathShape | RectShape | undefined)
-        this.getPeer()?.setClipShapeAttribute(value_casted)
+        this.getPeer()?.setClipShape0Attribute(value_casted)
+        return this
+    }
+    public clipShape(value: AnimatableRectShape | undefined): this {
+        const value_casted = value as (AnimatableRectShape | undefined)
+        this.getPeer()?.setClipShape1Attribute(value_casted)
         return this
     }
     public mask(value: ProgressMask | undefined): this {

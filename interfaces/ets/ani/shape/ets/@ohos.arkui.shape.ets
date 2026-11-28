@@ -155,6 +155,70 @@ export class RectShape extends BaseShape {
     public native position(position: Position): this;
 }
 
+export class AnimatableRectShapeCleaner {
+    private ptr: long = 0;
+    constructor(ptr: long) { this.ptr = ptr; }
+    clean(): void {
+        if (this.ptr != 0) {
+            AnimatableRectShape.nativeDestroy(this.ptr);
+            this.ptr = 0;
+        }
+    }
+}
+
+export class AnimatableRectShape extends BaseShape {
+    basicShapeResult: long = 0;
+    protected cleaner_: AnimatableRectShapeCleaner | undefined = undefined;
+    private static destroyRegister: FinalizationRegistry<AnimatableRectShapeCleaner> =
+        new FinalizationRegistry<AnimatableRectShapeCleaner>(AnimatableRectShape.cleanCallback);
+    private static unregisterToken: object = new object();
+
+    static native create(options?: RectShapeOptions | RoundRectShapeOptions): long;
+    static native nativeDestroy(ptr: long): void;
+
+    static cleanCallback(cleaner: AnimatableRectShapeCleaner): void {
+        cleaner.clean();
+    }
+
+    constructor(options?: RectShapeOptions | RoundRectShapeOptions) {
+        super();
+        if (this.basicShapeResult == 0) {
+            let ptr = AnimatableRectShape.create(options);
+            this.basicShapeResult = ptr;
+            this.registerCleaner(ptr);
+        }
+    }
+
+    registerCleaner(ptr: long): void {
+        if (this.cleaner_ !== undefined) {
+            this.cleaner_!.clean();
+        }
+        this.cleaner_ = new AnimatableRectShapeCleaner(ptr);
+        AnimatableRectShape.destroyRegister.register(this, this.cleaner_!, AnimatableRectShape.unregisterToken);
+    }
+    unregisterCleaner(): void {
+        AnimatableRectShape.destroyRegister.unregister(AnimatableRectShape.unregisterToken);
+    }
+
+    public native radiusWidth(rWidth: double | string): this;
+
+    public native radiusHeight(rHeight: double | string): this;
+
+    public native radius(radius: double | string | Array<double | string>): this;
+
+    public native width(width: Length): this;
+
+    public native height(height: Length): this;
+
+    public native size(size: SizeOptions): this;
+
+    public native offset(offset: Position): this;
+
+    public native fill(color: ResourceColor): this;
+
+    public native position(position: Position): this;
+}
+
 export class EllipseShape  extends BaseShape {
     basicShapeResult: long = 0;
     protected cleaner_: EllipseShapeCleaner | undefined = undefined;
@@ -296,6 +360,7 @@ export class __ShapeInnerMethods__ {
     static { loadLibrary("shape_ani") }
     public static native CircleFromPtr(ptr: long): CircleShape;
     public static native RectFromPtr(ptr: long): RectShape;
+    public static native AnimatableRectFromPtr(ptr: long): AnimatableRectShape;
     public static native EllipseFromPtr(ptr: long): EllipseShape;
     public static native PathFromPtr(ptr: long): PathShape;
 }

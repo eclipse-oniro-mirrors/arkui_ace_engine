@@ -1851,6 +1851,20 @@ void SwiperPattern::FireChangeEvent(int32_t preIndex, int32_t currentIndex, bool
     auto swiperEventHub = GetEventHub<SwiperEventHub>();
     CHECK_NULL_VOID(swiperEventHub);
     swiperEventHub->FireChangeEvent(preIndex, currentIndex, isInLayout);
+    // Tabs image recycle: fire TabContent onHiddenChange together with the onChange event so that
+    // hidden/shown notifications always align with the report of a completed index switch.
+    // Tabs has no loop mode, so plain index comparison is enough here.
+    if (hasTabsAncestor_ && preIndex != currentIndex) {
+        FireTabContentOnHiddenChange(preIndex, false);
+        // Multi-page animated jump sweeps through intermediate pages; Tabs keeps all children
+        // alive (no lazy container), so recycle the whole swept span to reclaim memory.
+        int32_t lo = std::min(preIndex, currentIndex);
+        int32_t hi = std::max(preIndex, currentIndex);
+        for (int32_t i = std::max(lo + 1, 0); i < hi; ++i) {
+            FireTabContentOnHiddenChange(i, false);
+        }
+        FireTabContentOnHiddenChange(currentIndex, true);
+    }
     swiperEventHub->FireIndicatorChangeEvent(currentIndex);
     swiperEventHub->FireIndicatorIndexChangeEvent(currentIndex);
     FireIndicatorChangeAccessibilityEvent();
@@ -7825,6 +7839,23 @@ void SwiperPattern::FireWillShowEvent(int32_t willShowIndex) const
     auto tabContentEventHub = tabContentNode->GetEventHub<TabContentEventHub>();
     CHECK_NULL_VOID(tabContentEventHub);
     tabContentEventHub->FireWillShowEvent();
+    FireTabContentOnHiddenChange(willShowIndex, true);
+}
+
+void SwiperPattern::FireTabContentOnHiddenChange(int32_t index, bool flag) const
+{
+    if (!hasTabsAncestor_) {
+        return;
+    }
+    // Tabs has no loop mode: callers always pass plain child indices; out-of-range indices are
+    // rejected by the null checks below.
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(host->GetChildByIndex(index));
+    CHECK_NULL_VOID(tabContentNode);
+    auto tabContentEventHub = tabContentNode->GetEventHub<TabContentEventHub>();
+    CHECK_NULL_VOID(tabContentEventHub);
+    tabContentEventHub->FireOnHiddenChange(flag);
 }
 
 void SwiperPattern::SetOnHiddenChangeForParent()
