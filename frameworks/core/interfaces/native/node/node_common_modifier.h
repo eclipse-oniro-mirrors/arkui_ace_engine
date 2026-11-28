@@ -18,6 +18,10 @@
 
 #include "core/interfaces/native/node/node_api.h"
 
+namespace OHOS::Ace {
+class GestureEvent;
+}
+
 namespace OHOS::Ace::NG::NodeModifier {
 const ArkUICommonModifier* GetCommonModifier();
 const CJUICommonModifier* GetCJUICommonModifier();
@@ -52,6 +56,8 @@ void SetOnDigitalCrownEvent(ArkUINodeHandle node, void* extraParam);
 void SetOnCustomOverflowScroll(ArkUINodeHandle node, void* extraParam);
 void SetOnStackOverflowScroll(ArkUINodeHandle node, void* extraParam);
 void SetOnNeedSoftkeyboard(ArkUINodeHandle node, void* extraParam);
+
+ArkUINodeEvent CreateNodeEventOnClick(void* extraParam, int32_t nodeId, bool usePx, GestureEvent& info);
 
 void ResetOnAppear(ArkUINodeHandle node);
 void ResetOnDisappear(ArkUINodeHandle node);
