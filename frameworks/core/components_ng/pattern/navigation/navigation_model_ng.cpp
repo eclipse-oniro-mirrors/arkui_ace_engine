@@ -2514,19 +2514,22 @@ void NavigationModelNG::SetTitleMode(FrameNode* frameNode, NG::NavigationTitleMo
     titleBarNode->AddChild(backButtonNode, 0);
 }
 
-void NavigationModelNG::SetRecoverable(FrameNode* frameNode, bool recoverable)
+void NavigationModelNG::SetRecoverable(
+    FrameNode* frameNode, bool recoverable, const std::optional<bool>& navDestinationRecoverable)
 {
     auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
     CHECK_NULL_VOID(navigationGroupNode);
     navigationGroupNode->SetRecoverable(recoverable);
+    navigationGroupNode->SetNavDestinationRecoverable(navDestinationRecoverable);
 }
 
-void NavigationModelNG::SetRecoverable(bool recoverable)
+void NavigationModelNG::SetRecoverable(bool recoverable, const std::optional<bool>& navDestinationRecoverable)
 {
     auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(
         ViewStackProcessor::GetInstance()->GetMainFrameNode());
     CHECK_NULL_VOID(navigationGroupNode);
     navigationGroupNode->SetRecoverable(recoverable);
+    navigationGroupNode->SetNavDestinationRecoverable(navDestinationRecoverable);
 }
 
 void NavigationModelNG::SetEnableDragBar(FrameNode* frameNode, bool enableDragBar)

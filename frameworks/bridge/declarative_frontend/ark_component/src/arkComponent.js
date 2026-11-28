@@ -5595,6 +5595,16 @@ class ArkEnableStatusBar {
     return (this.enable === another.enable) && (this.animated === another.animated);
   }
 }
+class ArkNavigationRecoverable {
+  constructor() {
+    this.recoverable = undefined;
+    this.navDestinationRecoverable = undefined;
+  }
+  isEqual(another) {
+    return (this.recoverable === another.recoverable) &&
+      (this.navDestinationRecoverable === another.navDestinationRecoverable);
+  }
+}
 class ArkButtonStyle {
   constructor() {
     this.left = 16;
@@ -8328,8 +8338,12 @@ class ArkNavigationComponent extends ArkComponent {
     }
     return this;
   }
-  recoverable(value) {
-    modifierWithKey(this._modifiersWithKeys, NavigationRecoverableModifier.identity, NavigationRecoverableModifier, value);
+  recoverable(value, navDestinationRecoverable) {
+    let recoverable = new ArkNavigationRecoverable();
+    recoverable.recoverable = value;
+    recoverable.navDestinationRecoverable = navDestinationRecoverable;
+    modifierWithKey(this._modifiersWithKeys, NavigationRecoverableModifier.identity, NavigationRecoverableModifier,
+      value === undefined && navDestinationRecoverable === undefined ? undefined : recoverable);
     return this;
   }
 
@@ -8755,8 +8769,14 @@ class NavigationRecoverableModifier extends ModifierWithKey {
     if (reset) {
       getUINativeModule().navigation.resetRecoverable(node);
     } else {
-      getUINativeModule().navigation.setRecoverable(node, this.value);
+      getUINativeModule().navigation.setRecoverable(
+        node, this.value?.recoverable, this.value?.navDestinationRecoverable);
     }
+  }
+
+  checkObjectDiff() {
+    return !isBaseOrResourceEqual(this.stageValue?.recoverable, this.value?.recoverable) ||
+      !isBaseOrResourceEqual(this.stageValue?.navDestinationRecoverable, this.value?.navDestinationRecoverable);
   }
 }
 NavigationRecoverableModifier.identity = Symbol('recoverable');

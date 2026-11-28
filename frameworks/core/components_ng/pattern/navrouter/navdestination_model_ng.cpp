@@ -1133,6 +1133,7 @@ void NavDestinationModelNG::SetRecoverable(FrameNode* frameNode, bool recoverabl
     auto navDestination = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
     CHECK_NULL_VOID(navDestination);
     navDestination->SetRecoverable(recoverable);
+    navDestination->SetHasExplicitRecoverable(true);
 }
 
 void NavDestinationModelNG::SetRecoverable(bool recoverable)
@@ -1141,6 +1142,7 @@ void NavDestinationModelNG::SetRecoverable(bool recoverable)
     auto navDestination = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
     CHECK_NULL_VOID(navDestination);
     navDestination->SetRecoverable(recoverable);
+    navDestination->SetHasExplicitRecoverable(true);
 }
 
 void NavDestinationModelNG::SetMenuItems(std::vector<NG::BarItem>&& menuItems)

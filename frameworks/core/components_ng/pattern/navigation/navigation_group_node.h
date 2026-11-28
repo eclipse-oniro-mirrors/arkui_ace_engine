@@ -19,6 +19,7 @@
 #include <atomic>
 #include <cstdint>
 #include <list>
+#include <optional>
 
 #include "base/memory/referenced.h"
 #include "core/animation/page_transition_common.h"
@@ -383,6 +384,16 @@ public:
         recoverable_ = recoverable;
     }
 
+    void SetNavDestinationRecoverable(const std::optional<bool>& navDestinationRecoverable)
+    {
+        navDestinationRecoverable_ = navDestinationRecoverable;
+    }
+
+    std::optional<bool> GetNavDestinationRecoverable() const
+    {
+        return navDestinationRecoverable_;
+    }
+
     bool CanRecovery() const
     {
         return recoverable_ && !curId_.empty();
@@ -538,6 +549,7 @@ private:
     bool needSetInvisible_ { false };
     bool isOnModeSwitchAnimation_ { false };
     bool recoverable_ { false };
+    std::optional<bool> navDestinationRecoverable_;
     std::string curId_;
     std::string navigationPathInfo_;
     std::string navigationModuleName_;

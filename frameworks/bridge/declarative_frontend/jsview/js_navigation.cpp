@@ -1230,11 +1230,15 @@ void JSNavigation::SetRecoverable(const JSCallbackInfo& info)
 {
     if (!info[0]->IsBoolean()) {
         // the default value of navigation's recoverable is false
-        NavigationModel::GetInstance()->SetRecoverable(false);
+        NavigationModel::GetInstance()->SetRecoverable(false, std::nullopt);
         return;
     }
     auto recoverable = info[0]->ToBoolean();
-    NavigationModel::GetInstance()->SetRecoverable(recoverable);
+    std::optional<bool> navDestinationRecoverable;
+    if (info[1]->IsBoolean()) {
+        navDestinationRecoverable = info[1]->ToBoolean();
+    }
+    NavigationModel::GetInstance()->SetRecoverable(recoverable, navDestinationRecoverable);
 }
 
 void JSNavigation::SetEnableDragBar(const JSCallbackInfo& info)

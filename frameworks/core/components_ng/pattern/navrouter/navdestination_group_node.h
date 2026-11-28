@@ -199,6 +199,16 @@ public:
         recoverable_ = recoverable;
     }
 
+    void SetHasExplicitRecoverable(bool hasExplicitRecoverable)
+    {
+        hasExplicitRecoverable_ = hasExplicitRecoverable;
+    }
+
+    bool HasExplicitRecoverable() const
+    {
+        return hasExplicitRecoverable_;
+    }
+
     void SetFromNavrouterAndNoRouteInfo(bool fromNavrouterAndNoRouteInfo)
     {
         fromNavrouterAndNoRouteInfo_ = fromNavrouterAndNoRouteInfo;
@@ -341,6 +351,7 @@ private:
     bool canReused_ = true;
     bool inCurrentStack_ = true;
     bool recoverable_ = true;
+    bool hasExplicitRecoverable_ = false;
     bool fromNavrouterAndNoRouteInfo_ = false;
     bool needAppearFromRecovery_ = false;
     std::string navDestinationPathInfo_;
