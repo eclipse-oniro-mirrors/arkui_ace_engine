@@ -14,6 +14,7 @@
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
+  "$ace_root/frameworks/core/components/progress/progress_theme.cpp",
   "progress_builder_test_ng.cpp",
   "progress_content_modifier_test_ng.cpp",
   "progress_modifier_plug_test_ng.cpp",
