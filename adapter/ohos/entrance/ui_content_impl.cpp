@@ -1260,6 +1260,18 @@ public:
                 CHECK_EQUAL_VOID(isWindowSizeChanged, false);
                 ContainerScope scope(instanceId);
                 ClearAllMenuPopup(instanceId, WindowChangeType::RECT_CHANGE);
+                // Subwindow dialogs of a UIExtension window are positioned by the host window rect cached
+                // at open time (DialogPattern::hostWindowRect_). The host window rect changes when the
+                // extension window migrates or when the host window moves (drag); re-init the cached rect
+                // and re-layout so the dialog content keeps following the host window.
+                auto container = Platform::AceContainer::GetContainer(instanceId);
+                if (container && container->IsUIExtensionWindow()) {
+                    auto subwindow = SubwindowManager::GetInstance()->GetSubwindowByType(
+                        instanceId, SubwindowType::TYPE_DIALOG);
+                    if (subwindow) {
+                        subwindow->RefreshDialogHostWindowRect();
+                    }
+                }
             },
             TaskExecutor::TaskType::UI, "ArkUIWindowRectChange");
     }
