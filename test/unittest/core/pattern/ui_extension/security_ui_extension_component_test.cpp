@@ -1241,6 +1241,151 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionChildTreeTest, T
 }
 
 /**
+ * @tc.name: SecurityOnAttachContext001
+ * @tc.desc: Test OnAttachContext releases the accessibility child tree callback bound to the
+ *           old instance and re-initializes it when the component migrates to a new instance
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityOnAttachContext001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node holding an accessibility
+     *           child tree callback, simulating the registered state on the old window
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId,
+        []() { return AceType::MakeRefPtr<SecurityUIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<SecurityUIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->instanceId_ = 999; // instance id of the old window
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* oldCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step2. attach to a new pipeline context, simulating cross-instance migration
+     */
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto newInstanceId = pipelineContext->GetInstanceId();
+    ASSERT_NE(newInstanceId, pattern->instanceId_);
+    pattern->OnAttachContext(AceType::RawPtr(pipelineContext));
+
+    /**
+     * @tc.expected: instanceId is updated to the new instance, and the stale callback bound to
+     * the old instance is released during migration re-initialization
+     */
+    EXPECT_EQ(pattern->instanceId_, newInstanceId);
+    EXPECT_NE(pattern->accessibilityChildTreeCallback_.get(), oldCallback);
+#endif
+}
+
+/**
+ * @tc.name: SecurityOnAttachContext002
+ * @tc.desc: Test OnAttachContext keeps the accessibility child tree callback unchanged when
+ *           the instance id is not changed (no window migration)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityOnAttachContext002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node holding an accessibility
+     *           child tree callback, and align the pattern instance id with the pipeline context
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId,
+        []() { return AceType::MakeRefPtr<SecurityUIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<SecurityUIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    pattern->instanceId_ = pipelineContext->GetInstanceId();
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* oldCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step2. attach to the same pipeline context (no window migration)
+     */
+    pattern->OnAttachContext(AceType::RawPtr(pipelineContext));
+
+    /**
+     * @tc.expected: the accessibility child tree callback is kept unchanged
+     */
+    EXPECT_EQ(pattern->accessibilityChildTreeCallback_.get(), oldCallback);
+#endif
+}
+
+/**
+ * @tc.name: SecurityOnConnectAccessibilityRebuildTest
+ * @tc.desc: Test the accessibility child tree callback left by a previous session or
+ *           cross-instance migration is always released for rebuild and not re-created while
+ *           the manager is unresolvable: the rebuild sequence OnConnect performs on a stale
+ *           callback. OnConnect itself cannot be driven end-to-end in host UT because its
+ *           RosenRenderContext gate exits early (RenderContext::Create returns nullptr
+ *           without ENABLE_ROSEN_BACKEND), so the sequence is invoked directly here
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityOnConnectAccessibilityRebuildTest, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node with a valid session
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId,
+        []() { return AceType::MakeRefPtr<SecurityUIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<SecurityUIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->AttachToFrameNode(uiExtensionNode);
+    ContainerScope scope(pattern->instanceId_);
+    NG::UIExtensionConfig config;
+    config.sessionType = SessionType::SECURITY_UI_EXTENSION_ABILITY;
+    pattern->Initialize(config);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+
+    /**
+     * @tc.steps: step2. inject a callback left by a previous session/migration
+     */
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* staleCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step3. run the rebuild sequence OnConnect performs on a stale callback
+     *           (reset releases unconditionally, then InitializeAccessibility re-creates it
+     *           when the manager is resolvable); the full OnConnect entry is gated by the
+     *           render context in host UT and returns before this sequence
+     */
+    pattern->ResetAccessibilityChildTreeCallback();
+    pattern->InitializeAccessibility();
+
+    /**
+     * @tc.expected: the stale callback is always released for rebuild even when the accessibility
+     * manager is unresolvable in the mock environment (reset releases first, deregisters
+     * best-effort); the callback is re-created when the manager is resolvable, otherwise it
+     * stays released until the next initialization
+     */
+    EXPECT_NE(pattern->accessibilityChildTreeCallback_.get(), staleCallback);
+    EXPECT_EQ(pattern->accessibilityChildTreeCallback_, nullptr);
+#endif
+}
+
+/**
  * @tc.name: SecurityUIExtensionChildTreeCallbackTest
  * @tc.desc: Test OnRegister, OnDeregister, OnSetChildTree, OnDumpChildInfo, OnClearRegisterFlag
  * @tc.type: FUNC
