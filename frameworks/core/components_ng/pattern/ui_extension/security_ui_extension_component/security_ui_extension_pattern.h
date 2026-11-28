@@ -202,6 +202,7 @@ protected:
     void HandleTouchEvent(const TouchEventInfo& info) override;
     void DispatchFocusState(bool focusState);
     void ResetAccessibilityChildTreeCallback();
+    void ResetAccessibilityChildTreeCallback(int32_t instanceId);
     void InitBusinessDataHandleCallback();
     void RegisterEventProxyFlagCallback();
     bool IsAncestorNodeGeometryChange(FrameNodeChangeInfoFlag flag);
