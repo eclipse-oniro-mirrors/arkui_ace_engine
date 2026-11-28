@@ -164,7 +164,9 @@ void ListItemPattern::ApplyListItemDefaultAttributes(const RefPtr<FrameNode>& li
     auto focusHub = listItemNode->GetFocusHub();
     CHECK_NULL_VOID(focusHub);
     std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-    paintParams->SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+    if (!listItemNode->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
+        paintParams->SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+    }
     paintParams->SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
     focusHub->SetFocusPaintParamsPtr(paintParams);
 }
@@ -185,9 +187,13 @@ bool ListItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     auto focusHub = host->GetFocusHub();
     if (focusHub) {
         std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-        paintParams->SetPaintColor(listItemTheme->GetItemFocusBorderColor());
         paintParams->SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
         focusHub->SetFocusPaintParamsPtr(paintParams);
+        // The focus color is resolved dynamically from the token theme, so repaint the focus frame
+        // directly to reflect the new theme scope / system highlight color.
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState(false);
+        }
     }
 
     auto renderContext = host->GetRenderContext();
@@ -1831,7 +1837,12 @@ FocusPattern ListItemPattern::GetFocusPattern() const
         auto listItemTheme = host->GetTheme<ListItemTheme>(true);
         CHECK_NULL_RETURN(listItemTheme, FocusPattern());
         FocusPaintParam paintParam;
-        paintParam.SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+        // Do not cache the focus color for API >= 26. FocusHub::GetPaintColorFromBox will read the
+        // token theme's InteractiveFocus() at paint time, so the focus frame follows system highlight
+        // color changes immediately (same as Button).
+        if (!host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
+            paintParam.SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+        }
         paintParam.SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
         return { FocusType::SCOPE, true, FocusStyleType::INNER_BORDER, paintParam };
     }

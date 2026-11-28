@@ -1066,56 +1066,154 @@ HWTEST_F(ListItemPatternTestNg, CollapseSwipeAction001, TestSize.Level1)
 
 /**
  * @tc.name: OnThemeScopeUpdate009
- * @tc.desc: Test ListItemPattern OnThemeScopeUpdate: Verify FocusPaintParams is set
+ * @tc.desc: Test ListItemPattern OnThemeScopeUpdate: API 26 keeps dynamic color and updates paint width
  * @tc.type: FUNC
  */
 HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate009, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Create List with CARD style ListItem
-     */
-    CreateList();
-    CreateListItems(1, V2::ListItemStyle::CARD);
-    CreateDone();
-
-    /**
-     * @tc.steps: step2. Get ListItem node and components
-     */
-    auto listItem = GetChildFrameNode(frameNode_, 0);
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
     ASSERT_NE(listItem, nullptr);
-
-    auto pattern = listItem->GetPattern<ListItemPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto focusHub = listItem->GetFocusHub();
+    pattern->frameNode_ = listItem;
+    WeakPtr<FrameNode> node = listItem;
+    auto focusHub = AceType::MakeRefPtr<FocusHub>(node);
     ASSERT_NE(focusHub, nullptr);
+    listItem->focusHub_ = focusHub;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
 
-    /**
-     * @tc.steps: step3. Set theme focus colors
-     */
     auto listItemTheme = MockPipelineContext::pipeline_->GetTheme<ListItemTheme>();
     auto originalBorderColor = listItemTheme->focusBorderColor_;
     auto originalBorderWidth = listItemTheme->focusBorderWidth_;
     listItemTheme->focusBorderColor_ = Color::RED;
     listItemTheme->focusBorderWidth_ = Dimension(5.0, DimensionUnit::VP);
 
-    /**
-     * @tc.steps: step4. Set API version to VERSION_TWENTY_SIX and call OnThemeScopeUpdate
-     * @tc.expected: FocusPaintParams is set with theme colors
-     */
-    auto oriApiVersion = listItem->apiVersion_;
-    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
-    pattern->OnThemeScopeUpdate(0);
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
 
-    EXPECT_TRUE(focusHub->HasPaintColor());
-    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+    EXPECT_FALSE(focusHub->HasPaintColor());
     EXPECT_TRUE(focusHub->HasPaintWidth());
     EXPECT_EQ(focusHub->GetPaintWidth(), Dimension(5.0, DimensionUnit::VP));
 
-    // Restore
-    listItem->apiVersion_ = oriApiVersion;
     listItemTheme->focusBorderColor_ = originalBorderColor;
     listItemTheme->focusBorderWidth_ = originalBorderWidth;
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate014
+ * @tc.desc: Test ListItemPattern OnThemeScopeUpdate repaints the focus frame when focus is current.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate014, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    WeakPtr<FrameNode> node = listItem;
+    auto focusHub = AceType::MakeRefPtr<FocusHub>(node);
+    ASSERT_NE(focusHub, nullptr);
+    listItem->focusHub_ = focusHub;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    focusHub->currentFocus_ = true;
+
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
+    EXPECT_FALSE(focusHub->HasPaintColor());
+    EXPECT_TRUE(focusHub->HasPaintWidth());
+}
+
+/**
+ * @tc.name: ApplyListItemDefaultAttributes001
+ * @tc.desc: ListItem before API 26 keeps the theme focus color in default attributes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, ApplyListItemDefaultAttributes001, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    WeakPtr<FrameNode> node = listItem;
+    auto focusHub = AceType::MakeRefPtr<FocusHub>(node);
+    ASSERT_NE(focusHub, nullptr);
+    listItem->focusHub_ = focusHub;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_FIVE);
+    pattern->ApplyListItemDefaultAttributes(listItem);
+
+    EXPECT_TRUE(focusHub->HasPaintColor());
+    EXPECT_TRUE(focusHub->HasPaintWidth());
+}
+
+/**
+ * @tc.name: ApplyListItemDefaultAttributes002
+ * @tc.desc: ListItem from API 26 does not cache the theme focus color in default attributes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, ApplyListItemDefaultAttributes002, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    WeakPtr<FrameNode> node = listItem;
+    auto focusHub = AceType::MakeRefPtr<FocusHub>(node);
+    ASSERT_NE(focusHub, nullptr);
+    listItem->focusHub_ = focusHub;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    pattern->ApplyListItemDefaultAttributes(listItem);
+
+    EXPECT_FALSE(focusHub->HasPaintColor());
+    EXPECT_TRUE(focusHub->HasPaintWidth());
+}
+
+/**
+ * @tc.name: GetFocusPattern001
+ * @tc.desc: ListItem before API 26 keeps the theme focus color in the focus pattern.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, GetFocusPattern001, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_FIVE);
+
+    auto focusPattern = pattern->GetFocusPattern();
+
+    ASSERT_NE(focusPattern.GetFocusPaintParams(), nullptr);
+    EXPECT_TRUE(focusPattern.GetFocusPaintParams()->HasPaintColor());
+    EXPECT_TRUE(focusPattern.GetFocusPaintParams()->HasPaintWidth());
+}
+
+/**
+ * @tc.name: GetFocusPattern002
+ * @tc.desc: ListItem from API 26 resolves the focus color dynamically and caches only paint width.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, GetFocusPattern002, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+
+    auto focusPattern = pattern->GetFocusPattern();
+
+    ASSERT_NE(focusPattern.GetFocusPaintParams(), nullptr);
+    EXPECT_FALSE(focusPattern.GetFocusPaintParams()->HasPaintColor());
+    EXPECT_TRUE(focusPattern.GetFocusPaintParams()->HasPaintWidth());
 }
 
 /**

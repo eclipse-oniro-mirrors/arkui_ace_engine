@@ -23,6 +23,7 @@
 #include "core/components_ng/pattern/grid/grid_focus.h"
 #include "core/components_ng/pattern/grid/grid_item_layout_property.h"
 #include "core/components_ng/pattern/grid/grid_item_pattern.h"
+#include "core/components_ng/pattern/grid/grid_item_theme.h"
 #include "core/components_ng/syntax/shallow_builder.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/pipeline_ng/pipeline_context.h"
@@ -49,6 +50,88 @@ public:
 class GridFocusTestNg : public GridTestNg {
 public:
 };
+
+/**
+ * @tc.name: GetFocusPattern001
+ * @tc.desc: GridItem before API 26 keeps the theme focus color in the focus pattern.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, GetFocusPattern001, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    auto gridItemTheme = MockPipelineContext::pipeline_->GetTheme<GridItemTheme>();
+    ASSERT_NE(gridItemTheme, nullptr);
+    auto originalColor = gridItemTheme->focusColor_;
+    auto originalApiVersion = gridItem->apiVersion_;
+    gridItemTheme->focusColor_ = Color::RED;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_FIVE);
+
+    auto focusPattern = gridItemPattern->GetFocusPattern();
+
+    ASSERT_NE(focusPattern.GetFocusPaintParams(), nullptr);
+    EXPECT_TRUE(focusPattern.GetFocusPaintParams()->HasPaintColor());
+    EXPECT_EQ(focusPattern.GetFocusPaintParams()->GetPaintColor(), Color::RED);
+    gridItemTheme->focusColor_ = originalColor;
+    gridItem->apiVersion_ = originalApiVersion;
+}
+
+/**
+ * @tc.name: GetFocusPattern002
+ * @tc.desc: GridItem from API 26 resolves the focus color dynamically and does not cache it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, GetFocusPattern002, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    auto originalApiVersion = gridItem->apiVersion_;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+
+    auto focusPattern = gridItemPattern->GetFocusPattern();
+
+    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+    gridItem->apiVersion_ = originalApiVersion;
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate001
+ * @tc.desc: GridItem theme updates repaint only when focus is current and otherwise mark render dirty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, OnThemeScopeUpdate001, TestSize.Level1)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    WeakPtr<FrameNode> node = gridItem;
+    auto focusHub = AceType::MakeRefPtr<FocusHub>(node);
+    ASSERT_NE(focusHub, nullptr);
+    gridItem->focusHub_ = focusHub;
+    auto originalApiVersion = gridItem->apiVersion_;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_FIVE);
+    focusHub->currentFocus_ = false;
+
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+    focusHub->currentFocus_ = true;
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+    gridItem->apiVersion_ = originalApiVersion;
+}
 
 /**
  * @tc.name: GetFocusNodeIndex001

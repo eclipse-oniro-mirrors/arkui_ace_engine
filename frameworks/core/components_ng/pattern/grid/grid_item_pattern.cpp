@@ -69,6 +69,12 @@ FocusPattern GridItemPattern::GetFocusPattern() const
 {
     auto host = GetHost();
     CHECK_NULL_RETURN(host, FocusPattern());
+    if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
+        // Do not cache the focus color. FocusHub::GetPaintColorFromBox will read the token theme's
+        // InteractiveFocus() at paint time, so the focus frame follows system highlight color changes
+        // immediately (same as Button).
+        return { FocusType::SCOPE, true, FocusStyleType::CUSTOM_REGION };
+    }
     auto theme = host->GetTheme<GridItemTheme>(true);
     CHECK_NULL_RETURN(theme, FocusPattern());
     auto focusColor = theme->GetGridItemFocusColor();
@@ -128,14 +134,6 @@ void GridItemPattern::OnModifyDone()
         InitHoverEvent();
         InitPressEvent();
     }
-    if (!isFocusBorderColorInitialized_) {
-        auto gridItemTheme = host->GetTheme<GridItemTheme>(true);
-        CHECK_NULL_VOID(gridItemTheme);
-        std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-        paintParams->SetPaintColor(gridItemTheme->GetGridItemFocusColor());
-        focusHub->SetFocusPaintParamsPtr(paintParams);
-        isFocusBorderColorInitialized_ = true;
-    }
 }
 
 bool GridItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
@@ -145,14 +143,13 @@ bool GridItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     if (!host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
         return false;
     }
-    auto gridItemTheme = host->GetTheme<GridItemTheme>(true);
-    CHECK_NULL_RETURN(gridItemTheme, false);
-
     auto focusHub = host->GetFocusHub();
     CHECK_NULL_RETURN(focusHub, false);
-    std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-    paintParams->SetPaintColor(gridItemTheme->GetGridItemFocusColor());
-    focusHub->SetFocusPaintParamsPtr(paintParams);
+    // The focus color is resolved dynamically from the token theme, so repaint the focus frame
+    // directly to reflect the new theme scope / system highlight color.
+    if (focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState(false);
+    }
 
     host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
     return false;

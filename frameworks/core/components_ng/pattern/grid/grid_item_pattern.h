@@ -172,7 +172,6 @@ private:
     RefPtr<ShallowBuilder> shallowBuilder_;
     bool forceRebuild_ = false;
 
-    bool isFocusBorderColorInitialized_ = false;
     GridItemStyle gridItemStyle_ = GridItemStyle::NONE;
     std::optional<GridItemIndexInfo> irregularItemInfo_;
     RefPtr<GridItemDragManager> dragManager_;
