@@ -263,6 +263,10 @@ class LazyArkTabsComponent extends ArkComponent {
     this.lazyComponent.showSidebarControlButton(value);
     return this;
   }
+  sidebarTitleBar(value: TabsSidebarTitleBarOptions): this {
+    this.lazyComponent.sidebarTitleBar(value);
+    return this;
+  }
 
   barDisplayModeBreakpoint(value: TabsBreakpointType<TabBarDisplayMode>): this {
     this.lazyComponent.barDisplayModeBreakpoint(value);
@@ -296,6 +300,11 @@ class LazyArkTabsComponent extends ArkComponent {
 
   tabViewCustomization(value: Optional<TabViewCustomization>): this {
     this.lazyComponent.tabViewCustomization(value);
+    return this;
+  }
+
+  showBottomBarOnSidebarCollapse(value: Optional<boolean>): this {
+    this.lazyComponent.showBottomBarOnSidebarCollapse(value);
     return this;
   }
 

@@ -20,6 +20,7 @@
 #include "base/display_manager/display_manager.h"
 #include "base/geometry/dimension.h"
 #include "base/hiviewdfx/histogram_wrapper.h"
+#include "base/image/image_color_filter.h"
 #include "base/json/json_util.h"
 #include "base/log/dump_log.h"
 #include "base/memory/referenced.h"
@@ -43,6 +44,7 @@
 #include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "base/subwindow/subwindow_manager.h"
+#include "core/components_ng/pattern/sheet/bridge/sheet_pattern_inner_modifier.h"
 #include "core/components_ng/pattern/sheet/sheet_manager.h"
 #include "core/components_ng/pattern/sheet/sheet_style.h"
 #include "core/components_ng/pattern/sheet/sheet_view.h"
@@ -158,7 +160,9 @@ void SheetPresentationPattern::OnModifyDone()
                 sheetStyle.backgroundColor.value_or(sheetTheme->GetSheetBackgoundColor()));
         } else if (MaterialUtils::IsEnableMaterialParam(sheetStyle.systemMaterial) &&
                    SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
-            renderContext->UpdateBackgroundColor(sheetTheme->GetSheetBackgoundColor());
+            auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+            CHECK_NULL_VOID(sheetPatternModifier);
+            sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(host, sheetStyle, sheetTheme);
         }
     }
     InitPanEvent();
@@ -752,6 +756,13 @@ void SheetPresentationPattern::SetSheetRenderMaterial()
     }
     if (sheetStyle.systemMaterial || sheetStyle.closeButtonMaterial) {
         SetSheetCloseIconMaterial(sheetStyle.closeButtonMaterial);
+    }
+    auto sheetTheme = host->GetTheme<SheetTheme>(true);
+    CHECK_NULL_VOID(sheetTheme);
+    if (sheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
+        auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+        CHECK_NULL_VOID(sheetPatternModifier);
+        sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(host, sheetStyle, sheetTheme);
     }
 }
 
@@ -2040,6 +2051,18 @@ void SheetPresentationPattern::UpdateTitleBarVibrancy(const SheetStyle& sheetSty
         if (iconSymbol) {
             ViewAbstract::SetVibrancyMode(AceType::RawPtr(iconSymbol), mode);
         }
+    }
+}
+
+void SheetPresentationPattern::UpdateColorFilterEffect(const SheetStyle& sheetStyle)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (sheetStyle.colorFilterEffect.has_value() &&
+        sheetStyle.colorFilterEffect.value().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        ViewAbstract::SetColorFilterEffect(AceType::RawPtr(host), sheetStyle.colorFilterEffect.value());
+    } else {
+        ViewAbstract::ResetColorFilterEffect(AceType::RawPtr(host));
     }
 }
 
@@ -4778,7 +4801,9 @@ void SheetPresentationPattern::UpdateBgColor(const RefPtr<ResourceObject>& resOb
         renderContext->UpdateBackgroundColor(backgroundColor);
     } else if (currSheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE &&
                sheetTheme) {
-        renderContext->UpdateBackgroundColor(sheetTheme->GetSheetBackgoundColor());
+        auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+        CHECK_NULL_VOID(sheetPatternModifier);
+        sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(sheetNode, currSheetStyle, sheetTheme);
     }
     sheetNode->MarkModifyDone();
 }

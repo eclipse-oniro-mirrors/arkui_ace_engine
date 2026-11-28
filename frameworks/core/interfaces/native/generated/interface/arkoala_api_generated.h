@@ -3302,6 +3302,8 @@ typedef struct Ark_TabsOptions Ark_TabsOptions;
 typedef struct Opt_TabsOptions Opt_TabsOptions;
 typedef struct Ark_TabsSidebarSearchableOptions Ark_TabsSidebarSearchableOptions;
 typedef struct Opt_TabsSidebarSearchableOptions Opt_TabsSidebarSearchableOptions;
+typedef struct Ark_TabsSidebarTitleBarOptions Ark_TabsSidebarTitleBarOptions;
+typedef struct Opt_TabsSidebarTitleBarOptions Opt_TabsSidebarTitleBarOptions;
 typedef struct Ark_text_Decoration Ark_text_Decoration;
 typedef struct Opt_text_Decoration Opt_text_Decoration;
 typedef struct Ark_text_TextShadow Ark_text_TextShadow;
@@ -5402,17 +5404,17 @@ typedef enum Ark_FunctionKey {
     ARK_FUNCTION_KEY_DPAD_LEFT = 16,
     ARK_FUNCTION_KEY_DPAD_RIGHT = 17,
     ARK_FUNCTION_KEY_CAPS_LOCK = 18,
-    ARK_FUNCTION_KEY_SCROLL_LOCK = 20,
-    ARK_FUNCTION_KEY_PAUSE_BREAK = 21,
-    ARK_FUNCTION_KEY_NUM_LOCK = 22,
-    ARK_FUNCTION_KEY_INSERT = 23,
-    ARK_FUNCTION_KEY_DELETE = 24,
-    ARK_FUNCTION_KEY_HOME = 25,
-    ARK_FUNCTION_KEY_END = 26,
-    ARK_FUNCTION_KEY_PAGE_UP = 27,
-    ARK_FUNCTION_KEY_PAGE_DOWN = 28,
-    ARK_FUNCTION_KEY_ENTER = 29,
-    ARK_FUNCTION_KEY_BACKSPACE = 30,
+    ARK_FUNCTION_KEY_SCROLL_LOCK = 19,
+    ARK_FUNCTION_KEY_PAUSE_BREAK = 20,
+    ARK_FUNCTION_KEY_NUM_LOCK = 21,
+    ARK_FUNCTION_KEY_INSERT = 22,
+    ARK_FUNCTION_KEY_DELETE = 23,
+    ARK_FUNCTION_KEY_HOME = 24,
+    ARK_FUNCTION_KEY_END = 25,
+    ARK_FUNCTION_KEY_PAGE_UP = 26,
+    ARK_FUNCTION_KEY_PAGE_DOWN = 27,
+    ARK_FUNCTION_KEY_ENTER = 28,
+    ARK_FUNCTION_KEY_BACKSPACE = 29,
 } Ark_FunctionKey;
 typedef struct Opt_FunctionKey {
     Ark_Tag tag;
@@ -8129,6 +8131,16 @@ typedef struct Opt_VerticalAlign {
     Ark_Tag tag;
     Ark_VerticalAlign value;
 } Opt_VerticalAlign;
+typedef enum Ark_VibrancyMode {
+    ARK_VIBRANCY_MODE_DISABLED = 0,
+    ARK_VIBRANCY_MODE_AUTO = 1,
+    ARK_VIBRANCY_MODE_BRIGHTEN = 2,
+    ARK_VIBRANCY_MODE_DARKEN = 3,
+} Ark_VibrancyMode;
+typedef struct Opt_VibrancyMode {
+    Ark_Tag tag;
+    Ark_VibrancyMode value;
+} Opt_VibrancyMode;
 typedef enum Ark_ViewportFit {
     ARK_VIEWPORT_FIT_AUTO = 0,
     ARK_VIEWPORT_FIT_CONTAINS = 1,
@@ -8200,6 +8212,10 @@ typedef struct Opt_WebElementType {
     Ark_Tag tag;
     Ark_WebElementType value;
 } Opt_WebElementType;
+typedef enum Ark_WebHandednessFollowMode {
+    ARK_WEB_HANDEDNESS_FOLLOW_MODE_NONE = 0,
+    ARK_WEB_HANDEDNESS_FOLLOW_MODE_FOLLOW_ANCHOR = 1,
+} Ark_WebHandednessFollowMode;
 typedef enum Ark_WebKeyboardAppearanceMode {
     ARK_WEB_KEYBOARD_APPEARANCE_MODE_NONE_IMMERSIVE = 0,
     ARK_WEB_KEYBOARD_APPEARANCE_MODE_IMMERSIVE = 1,
@@ -21411,6 +21427,15 @@ typedef struct Opt_TabsSidebarSearchableOptions {
     Ark_Tag tag;
     Ark_TabsSidebarSearchableOptions value;
 } Opt_TabsSidebarSearchableOptions;
+typedef struct Ark_TabsSidebarTitleBarOptions {
+    /* kind: Interface */
+    Opt_ResourceStr icon;
+    Opt_ResourceStr text;
+} Ark_TabsSidebarTitleBarOptions;
+typedef struct Opt_TabsSidebarTitleBarOptions {
+    Ark_Tag tag;
+    Ark_TabsSidebarTitleBarOptions value;
+} Opt_TabsSidebarTitleBarOptions;
 typedef struct Ark_text_Decoration {
     /* kind: Interface */
     Opt_text_TextDecorationType textDecoration;
@@ -23886,6 +23911,7 @@ typedef struct Ark_ContextMenuOptions {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_MenuGridStyleOptions gridStyle;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_ContextMenuOptions;
 typedef struct Opt_ContextMenuOptions {
     Ark_Tag tag;
@@ -24148,6 +24174,7 @@ typedef struct Ark_MenuOptions {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_MenuGridStyleOptions gridStyle;
+    Opt_ColorFilter colorFilterEffect;
     Opt_ResourceStr title;
     Opt_Boolean showInSubWindow;
 } Ark_MenuOptions;
@@ -24422,6 +24449,8 @@ typedef struct Ark_SheetOptions {
     Opt_BlurSnapshotOptions blurSnapshot;
     Opt_SheetTitleBarHoverMode titleBarHoverMode;
     Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
+    Opt_VibrancyMode titleBarVibrancyMode;
 } Ark_SheetOptions;
 typedef struct Opt_SheetOptions {
     Ark_Tag tag;
@@ -26647,6 +26676,8 @@ typedef struct GENERATED_ArkUIListModifier {
                       const Opt_StickyStyle* value);
     void (*setScrollSnapAlign)(Ark_NativePointer node,
                                const Opt_ScrollSnapAlign* value);
+    void (*setScrollSnapStrategy)(Ark_NativePointer node,
+                                  const Opt_Union_ScrollSnapAlign_ScrollSnapOffsetProviderProxy* value);
     void (*setMaintainVisibleContentPosition)(Ark_NativePointer node,
                                               const Opt_Boolean* value);
     void (*setSupportEmptyBranchInLazyLoading)(Ark_NativePointer node,
@@ -28149,6 +28180,8 @@ typedef struct GENERATED_ArkUITabContentModifier {
                           const Opt_VoidCallback* value);
     void (*setSidebarSection)(Ark_NativePointer node,
                               const Opt_SidebarSection* value);
+    void (*setKeepAlive)(Ark_NativePointer node,
+                         const Opt_Boolean* value);
     void (*setTabBarVisibility)(Ark_NativePointer node,
                                 Ark_TabVisibility visibility,
                                 const Opt_TabBarDisplayMode* displayMode);
@@ -28267,6 +28300,10 @@ typedef struct GENERATED_ArkUITabsModifier {
                                         const Opt_Boolean* value);
     void (*setTabViewCustomization)(Ark_NativePointer node,
                                     const Opt_TabViewCustomization* value);
+    void (*setShowBottomBarOnSidebarCollapse)(Ark_NativePointer node,
+                                              const Opt_Boolean* value);
+    void (*setSidebarTitleBar)(Ark_NativePointer node,
+                               const Opt_TabsSidebarTitleBarOptions* value);
     void (*setBarMode)(Ark_NativePointer node,
                        const Opt_BarMode* value,
                        const Opt_ScrollableBarModeOptions* options);
@@ -29395,6 +29432,8 @@ typedef struct GENERATED_ArkUIWebModifier {
                                const Opt_Float64* value);
     void (*setVisitedLinkPersistEnabled)(Ark_NativePointer node,
                                          const Opt_Boolean* value);
+    void (*setAdaptToHandedness)(Ark_NativePointer node,
+                                 Ark_WebHandednessFollowMode value);
     void (*setRegisterNativeEmbedRule)(Ark_NativePointer node,
                                        const Opt_String* tag,
                                        const Opt_String* type);
@@ -30589,6 +30628,8 @@ typedef struct GENERATED_ArkUIDragEventAccessor {
     Ark_Boolean (*isRemote)(Ark_DragEvent peer);
     Ark_Float64 (*getGlobalDisplayX)(Ark_DragEvent peer);
     Ark_Float64 (*getGlobalDisplayY)(Ark_DragEvent peer);
+    void (*setDragWindowVisible)(Ark_DragEvent peer,
+                                 Ark_Boolean visible);
     Ark_DragBehavior (*getDragBehavior)(Ark_DragEvent peer);
     void (*setDragBehavior)(Ark_DragEvent peer,
                             Ark_DragBehavior dragBehavior);
@@ -30776,7 +30817,8 @@ typedef struct GENERATED_ArkUIFrameNodeExtenderAccessor {
     Ark_NativePointer (*getDestroy)();
     void (*destroyPeer)(Ark_FrameNode peer);
     Ark_Boolean (*isModifiable)(Ark_NativePointer peer);
-    Ark_Boolean (*dispatchInputEvent)(Ark_FrameNode peer,
+    Ark_Boolean (*dispatchInputEvent)(Ark_VMContext vmContext,
+                                      Ark_FrameNode peer,
                                       const Ark_InputEventType* event,
                                       const Opt_CompetitionStrategy* competitionStrategy);
     Ark_Boolean (*dispatchKeyEvent)(Ark_FrameNode peer,

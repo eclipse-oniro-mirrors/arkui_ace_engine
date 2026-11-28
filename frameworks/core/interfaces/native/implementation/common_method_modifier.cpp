@@ -63,6 +63,8 @@
 #include "core/interfaces/native/utility/ace_engine_types.h"
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
+#include "core/interfaces/native/implementation/color_filter_peer.h"
+#include "base/image/image_color_filter.h"
 #include "core/interfaces/native/utility/validators.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "core/interfaces/native/implementation/accessiblt_hover_event_peer.h"
@@ -111,6 +113,8 @@
 #include "core/components/common/properties/placement.h"
 #include "core/components_ng/animation/geometry_transition.h"
 #include "core/interfaces/native/node/select_modifier.h"
+#include "core/event/function_key_name.h"
+#include "core/event/key_event.h"
 
 using namespace OHOS::Ace::NG::Converter;
 
@@ -937,6 +941,13 @@ auto g_bindMenuOptionsParam = [](
     menuParam.minKeyboardAvoidDistance = convValue;
     auto material = OptConvert<UiMaterial*>(menuOptions.systemMaterial).value_or(nullptr);
     menuParam.systemMaterial = material ? material->Copy() : nullptr;
+    auto colorFilter = OptConvert<Ark_ColorFilter>(menuOptions.colorFilterEffect).value_or(nullptr);
+    if (colorFilter) {
+        const auto& matrix = colorFilter->GetColorFilterMatrix();
+        if (matrix.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+            menuParam.colorFilterEffect = matrix;
+        }
+    }
     auto scrollBarOpt = OptConvert<DisplayMode>(menuOptions.scrollBar);
     if (scrollBarOpt.has_value()) {
         menuParam.scrollBar = scrollBarOpt.value();
@@ -7364,10 +7375,17 @@ void SetKeyboardShortcutImpl(Ark_NativePointer node,
         ViewAbstractModelStatic::SetKeyboardShortcut(frameNode, {}, {}, nullptr);
         return;
     }
-    auto strValue = Converter::OptConvertPtr<std::string>(value);
-    if (value->value.selector == 0 && (!strValue.has_value() || strValue.value().size() != 1)) {
-        ViewAbstractModelStatic::SetKeyboardShortcut(frameNode, {}, {}, nullptr);
-        return;
+    std::optional<std::string> strValue;
+    if (value->value.selector == 1) {
+        // FunctionKey: convert the enum value to its canonical name string via the
+        // core mapping (KeyEvent::GetFunctionKeyName), shared with the dynamic frontend.
+        strValue = GetFunctionKeyName(static_cast<FunctionKey>(value->value.value1));
+    } else {
+        strValue = Converter::OptConvertPtr<std::string>(value);
+        if (!strValue.has_value() || strValue.value().size() != 1) {
+            ViewAbstractModelStatic::SetKeyboardShortcut(frameNode, {}, {}, nullptr);
+            return;
+        }
     }
     auto keysOptVect = Converter::OptConvertPtr<std::vector<std::optional<ModifierKey>>>(keys);
     if (!keysOptVect) {

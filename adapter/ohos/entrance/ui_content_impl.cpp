@@ -70,6 +70,7 @@
 #include "bridge/common/utils/module_buffer_reader.h"
 #include "core/common/statistic_event_reporter.h"
 #include "core/common/force_split/force_split_utils.h"
+#include "core/common/inspector_tree_ui_state.h"
 #include "core/common/multi_thread_build_manager.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
@@ -179,6 +180,7 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_pattern.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_container_handler.h"
+#include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 #include "core/components_ng/token_theme/brand_color_info.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/components_ng/render/adapter/rosen_render_context.h"
@@ -3259,8 +3261,7 @@ void UIContentImpl::InitializeDisplayAvailableRect(const RefPtr<Platform::AceCon
 
 void UIContentImpl::Foreground()
 {
-    LOGI("[%{public}s][%{public}s][%{public}d]: window foreground", bundleName_.c_str(), moduleName_.c_str(),
-        instanceId_);
+    LOGI("[%{public}d]: window foreground", instanceId_);
     if (window_ != nullptr && window_->GetType() == Rosen::WindowType::WINDOW_TYPE_APP_MAIN_WINDOW) {
         PerfMonitor::GetPerfMonitor()->SetAppStartStatus();
         PerfMonitor::GetPerfMonitor()->NotifyAppJankStatsBegin();
@@ -3287,8 +3288,7 @@ void UIContentImpl::Foreground()
 
 void UIContentImpl::Background()
 {
-    LOGI("[%{public}s][%{public}s][%{public}d]: window background", bundleName_.c_str(), moduleName_.c_str(),
-        instanceId_);
+    LOGI("[%{public}d]: window background", instanceId_);
     PerfMonitor::GetPerfMonitor()->NotifyAppJankStatsEnd();
     if (!isFormRender_ && !isDynamicRender_) {
         // Register instanceId from pre-freeze flush when app goes to background.
@@ -3572,8 +3572,7 @@ uint32_t UIContentImpl::GetBackgroundColor()
 
 void UIContentImpl::SetBackgroundColor(uint32_t color)
 {
-    LOGI("[%{public}s][%{public}s][%{public}d]: SetBackgroundColor:%{public}u",
-        bundleName_.c_str(), moduleName_.c_str(), instanceId_, color);
+    LOGI("[%{public}d]: SetBackgroundColor:%{public}u", instanceId_, color);
     auto container = AceEngine::Get().GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
     auto aceContainer = AceType::DynamicCast<Platform::AceContainer>(container);
@@ -3595,10 +3594,8 @@ void UIContentImpl::SetBackgroundColor(uint32_t color)
 
 void UIContentImpl::SetWindowContainerColor(uint32_t activeColor, uint32_t inactiveColor)
 {
-    TAG_LOGI(AceLogTag::ACE_APPBAR,
-        "[%{public}s][%{public}s][%{public}d]: SetWindowContainerColor:"
-        "active color %{public}u, inactive color %{public}u",
-        bundleName_.c_str(), moduleName_.c_str(), instanceId_, activeColor, inactiveColor);
+    TAG_LOGI(AceLogTag::ACE_APPBAR, "[%{public}d]: SetWindowContainerColor:"
+        "active color %{public}u, inactive color %{public}u", instanceId_, activeColor, inactiveColor);
     auto container = AceEngine::Get().GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
     ContainerScope scope(instanceId_);
@@ -4733,8 +4730,7 @@ void UIContentImpl::UpdateWindowMode(OHOS::Rosen::WindowMode mode, bool hasDecor
 
 void UIContentImpl::NotifyWindowMode(OHOS::Rosen::WindowMode mode)
 {
-    LOGI("[%{public}s][%{public}s][%{public}d]: NotifyWindowMode mode = %{public}d",
-        bundleName_.c_str(), moduleName_.c_str(), instanceId_, mode);
+    LOGI("[%{public}d]: NotifyWindowMode mode = %{public}d", instanceId_, mode);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
     auto taskExecutor = container->GetTaskExecutor();
@@ -5738,7 +5734,7 @@ bool UIContentImpl::DumpViewData(const RefPtr<NG::FrameNode>& node, RefPtr<ViewD
     viewDataWrap->SetAbilityName(info->name);
     viewDataWrap->SetModuleName(info->moduleName);
     viewDataWrap->SetBundleName(info->bundleName);
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "bundleName=[%{private}s], moduleName=[%{private}s], abilityName=[%{private}s]",
+    TAG_LOGD(AceLogTag::ACE_AUTO_FILL, "bundleName=[%{private}s], moduleName=[%{private}s], abilityName=[%{private}s]",
         info->bundleName.c_str(), info->moduleName.c_str(), info->name.c_str());
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_RETURN(container, false);
@@ -6726,6 +6722,28 @@ bool IsKeyCodeNumber(const std::unique_ptr<JsonValue>& json)
         number <= std::numeric_limits<int32_t>::max();
 }
 
+bool IsPcGlobalCommand(const std::unique_ptr<JsonValue>& json)
+{
+    if (!json || !json->IsObject() || json->Contains("fallback_cmd")) {
+        return false;
+    }
+    auto cmd = json->GetValue("cmd");
+    if (!cmd || !cmd->IsObject()) {
+        return false;
+    }
+    auto type = cmd->GetString("type");
+    return type == "click" || type == "press_key" || type == "wheel_scroll" || type == "press_and_move";
+}
+
+std::string GlobalCommandContextError(const std::string& command)
+{
+    auto pcCommand = IsPcGlobalCommand(JsonUtil::ParseJsonString(command));
+    return SerializeCommandResult(pcCommand
+        ? NG::RelaxedCommandResult::Error(
+            NG::RelaxedCommandErrorType::CONTEXT_UNAVAILABLE, "UI context is unavailable")
+        : NG::RelaxedCommandResult::Error(NG::RelaxedCommandErrorType::EXECUTE_FAIL));
+}
+
 NG::CommandResult ExecuteKeyCodeWithResult(
     const std::unique_ptr<JsonValue>& json, const RefPtr<NG::PipelineContext>& pipeline)
 {
@@ -6819,6 +6837,11 @@ void ExecuteRelaxedCommandWithResult(const std::string& command,
         finishCallback(SerializeCommandResult(accessibilityResult));
         return;
     }
+    auto json = JsonUtil::ParseJsonString(command);
+    if (!json || !json->IsValid() || !json->IsObject()) {
+        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::INVALID_PARAM)));
+        return;
+    }
     auto batch = UiSessionBatchCommand::Parse(command);
     if (batch.status != BatchParseStatus::NOT_BATCH) {
         AceAsyncTraceEnd(0, "SendCommand.Request.Callback.Global");
@@ -6829,9 +6852,9 @@ void ExecuteRelaxedCommandWithResult(const std::string& command,
         return;
     }
     auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
-    if (!pipeline) {
+    if (!pipeline || (IsPcGlobalCommand(json) && pipeline->IsDestroyed())) {
         AceAsyncTraceEnd(0, "SendCommand.Request.Callback.Global");
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL)));
+        finishCallback(GlobalCommandContextError(command));
         return;
     }
     AceAsyncTraceEnd(0, "SendCommand.Request.Callback.Global");
@@ -6839,7 +6862,7 @@ void ExecuteRelaxedCommandWithResult(const std::string& command,
     // workflow and restores it before each execution step, so queued commands cannot
     // inherit the context of a later SendCommand.
     NG::UiCommandSecurityGate::SetContext(MakeSecurityContext(securityAuth));
-    pipeline->ProcessCommandWithResult(command, [finishCallback](const NG::CommandResult& result) {
+    pipeline->ProcessCommandWithResult(command, [finishCallback](const NG::RelaxedCommandResult& result) {
         finishCallback(SerializeCommandResult(result));
     });
 }
@@ -6933,7 +6956,7 @@ void PostGlobalCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor,
 {
     auto taskExecutor = weakTaskExecutor.Upgrade();
     if (!taskExecutor) {
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL)));
+        finishCallback(GlobalCommandContextError(command));
         return;
     }
     bool posted = taskExecutor->PostTask(
@@ -6946,7 +6969,7 @@ void PostGlobalCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor,
         },
         TaskExecutor::TaskType::UI, "UiSessionSendCommandWithResult");
     if (!posted) {
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL)));
+        finishCallback(GlobalCommandContextError(command));
     }
 }
 } // namespace
@@ -7047,21 +7070,57 @@ void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& t
 {
     InitInspectorWindowSnapshotCallback();
     const int32_t GET_INSPECTOR_TREE_TIMEOUT_TIME = 1500;
+    auto reportCollectionError = [](const char* reason, const char* phase) {
+        std::string result = R"({"result":1,"error":"COLLECTION_FAILED","reason":")";
+        result += reason;
+        result += ',';
+        result += R"("phase":")";
+        result += phase;
+        result += R"(","visitedNodes":0})";
+        UiSessionManager::GetInstance()->ReportInspectorTreeValue(result);
+    };
     // set get inspector tree function for ui session manager
-    auto callback = [weakTaskExecutor = taskExecutor](bool onlyNeedVisible, ParamConfig config) {
-        auto taskExecutor = weakTaskExecutor.Upgrade();
-        CHECK_NULL_VOID(taskExecutor);
-        taskExecutor->PostSyncTaskTimeout(
-            [onlyNeedVisible, config]() {
-                auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
-                CHECK_NULL_VOID(pipeline);
-                if (onlyNeedVisible) {
-                    pipeline->GetInspectorTree(true, config);
-                } else {
-                    pipeline->GetInspectorTree(false, config);
+    auto callback = [weakTaskExecutor = taskExecutor, reportCollectionError](
+                         bool onlyNeedVisible, ParamConfig config) {
+        InspectorTreeUiState::DispatchCollection(
+            [&]() {
+                auto taskExecutor = weakTaskExecutor.Upgrade();
+                if (!taskExecutor) {
+                    reportCollectionError("TASK_EXECUTOR_UNAVAILABLE", "BEFORE_UI_POST");
+                    return;
+                }
+                auto collectTask = [onlyNeedVisible, config, reportCollectionError]() {
+                    auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
+                    if (!pipeline) {
+                        reportCollectionError("PIPELINE_UNAVAILABLE", "BEFORE_UI_COLLECTION");
+                        return;
+                    }
+                    if (!pipeline->GetTaskExecutor()) {
+                        reportCollectionError("PIPELINE_TASK_EXECUTOR_UNAVAILABLE", "BEFORE_UI_COLLECTION");
+                        return;
+                    }
+                    const char* activityError = InspectorTreeUiState::GetActiveError();
+                    if (activityError != nullptr) {
+                        reportCollectionError(activityError, "BEFORE_UI_COLLECTION");
+                        return;
+                    }
+                    if (onlyNeedVisible) {
+                        pipeline->GetInspectorTree(true, config);
+                    } else {
+                        pipeline->GetInspectorTree(false, config);
+                    }
+                };
+                if (!taskExecutor->PostSyncTaskTimeout(
+                    collectTask, TaskExecutor::TaskType::UI, GET_INSPECTOR_TREE_TIMEOUT_TIME,
+                    "UiSessionGetInspectorTree")) {
+                    reportCollectionError("POST_UI_TASK_FAILED", "BEFORE_UI_POST");
                 }
             },
-            TaskExecutor::TaskType::UI, GET_INSPECTOR_TREE_TIMEOUT_TIME, "UiSessionGetInspectorTree");
+            [reportCollectionError](const char* activityError) {
+                TAG_LOGI(AceLogTag::ACE_UIEVENT,
+                    "UISessionCollectTree rejected BEFORE_UI_POST reason=%{public}s", activityError);
+                reportCollectionError(activityError, "BEFORE_UI_POST");
+            });
     };
     UiSessionManager::GetInstance()->SaveInspectorTreeFunction(callback);
     auto webCallback = [weakTaskExecutor = taskExecutor](bool isRegister) {

@@ -22,6 +22,7 @@
 
 #include "ui/focus/focus_constants.h"
 
+#include "base/image/image_color_filter.h"
 #include "base/json/json_util.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
@@ -34,6 +35,7 @@
 #include "bridge/declarative_frontend/engine/functions/js_should_built_in_recognizer_parallel_with_function.h"
 #include "bridge/declarative_frontend/engine/js_ref_ptr.h"
 #include "bridge/declarative_frontend/engine/jsi/js_ui_index.h"
+#include "bridge/declarative_frontend/engine/jsi/jsi_native_event.h"
 #include "bridge/declarative_frontend/engine/jsi/jsi_types.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_frame_node_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_raw_input_event_wrapper.h"
@@ -3110,6 +3112,38 @@ ArkUINativeModuleValue CommonBridge::ResetGrayscale(ArkUIRuntimeCallInfo *runtim
     Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(0);
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getCommonModifier()->resetGrayscale(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::SetColorFilterEffect(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    Local<JSValueRef> secondArg = runtimeCallInfo->GetCallArgRef(NUM_1);
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    if (!secondArg->IsObject(vm)) {
+        GetArkUINodeModifiers()->getCommonModifier()->resetColorFilterEffect(nativeNode);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    auto* colorFilter = static_cast<Ace::ImageColorFilter*>(secondArg->ToObject(vm)->GetNativePointerField(vm, 0));
+    if (colorFilter && colorFilter->GetColorFilterMatrix().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        auto matrix = colorFilter->GetColorFilterMatrix();
+        GetArkUINodeModifiers()->getCommonModifier()->setColorFilterEffect(
+            nativeNode, matrix.data(), static_cast<ArkUI_Int32>(matrix.size()));
+    } else {
+        GetArkUINodeModifiers()->getCommonModifier()->resetColorFilterEffect(nativeNode);
+    }
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetColorFilterEffect(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(0);
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    GetArkUINodeModifiers()->getCommonModifier()->resetColorFilterEffect(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 
@@ -8236,8 +8270,7 @@ Local<panda::ObjectRef> CommonBridge::CreateGestureEventInfo(
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "fingerList"), fingerArr);
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "target"), CreateEventTargetObject(vm, info));
     CreateFingerInfosInfo(vm, info, obj);
-    obj->SetNativePointerFieldCount(vm, 1);
-    obj->SetNativePointerField(vm, 0, static_cast<void*>(info.get()));
+    JsiNativeEvent::Bind(vm, obj, info);
     return obj;
 }
 
@@ -8328,8 +8361,7 @@ Local<panda::ObjectRef> CommonBridge::CreateGestureEventInfo(EcmaVM* vm, const s
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "fingerList"), fingerArr);
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "target"), CreateEventTargetObject(vm, info));
     CreateFingerInfosInfo(vm, info, obj);
-    obj->SetNativePointerFieldCount(vm, 1);
-    obj->SetNativePointerField(vm, 0, static_cast<void*>(info.get()));
+    JsiNativeEvent::Bind(vm, obj, info);
     return obj;
 }
 
@@ -10267,8 +10299,7 @@ Local<panda::ObjectRef> CommonBridge::CreateTapGestureLocationInfo(
         panda::FunctionRef::New(vm, Framework::JsGetCurrentLocalPosition),
     };
     auto tapLocationObj = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(keys), keys, values);
-    tapLocationObj->SetNativePointerFieldCount(vm, 1);
-    tapLocationObj->SetNativePointerField(vm, 0, static_cast<void*>(info.get()));
+    JsiNativeEvent::Bind(vm, tapLocationObj, info);
     return tapLocationObj;
 }
 

@@ -61,6 +61,7 @@ import { ColumnLayoutAlgorithm } from "arkui/LayoutAlgorithm"
 import { CustomLayoutAlgorithm } from "arkui/LayoutAlgorithm"
 import { GridLayoutAlgorithm } from "arkui/LayoutAlgorithm"
 import { LazyLayoutAlgorithm } from "arkui/LazyLayoutAlgorithm"
+import { FunctionKey } from 'arkui/component/enums'
 
 export class ArkUIAniModule {
     static {
@@ -187,6 +188,8 @@ export class ArkUIAniModule {
     native static _Repeat_IsChildOnMainTree(lazyNodePtr: KPointer, rid: KInt): KBoolean
     native static _Repeat_IsAllowAnimation(lazyNodePtr: KPointer): KBoolean
     native static _Repeat_IsImplicitAnimationOpen(lazyNodePtr: KPointer): KBoolean
+    native static _Repeat_SetAllowReuseInAnimation(lazyNodePtr: KPointer, allow: KBoolean): void
+    native static _Repeat_HasCustomComponent(lazyNodePtr: KPointer): KBoolean
     native static _SetOverlay_ComponentContent(node: KPointer, buildNodePtr: KPointer, options?: OverlayOptions): void
 
     native static _TransferKeyEventPointer(input: KPointer): KPointer
@@ -428,7 +431,7 @@ export class ArkUIAniModule {
     native static _DestroyWindowFreeContainer(instanceId: KInt): void
 
     // for UIContext
-    native static _RegisterApplicationShortcut(value: string, modifiers: KInt,
+    native static _RegisterApplicationShortcut(value: string, functionKey: KInt, modifiers: KInt,
         callback: (instanceId: KInt) => void): KInt
     native static _UnregisterApplicationShortcut(registrationId: KInt): void
     native static _GetCallingScopeUIContext(): KInt
@@ -468,6 +471,7 @@ export class ArkUIAniModule {
 
     native static _Common_IsEasySplit(instanceId: KInt): boolean
     native static _Common_IsTransPageEnabled(instanceId: KInt): boolean
+    native static _Common_SetDynamicDimming(id: string, value: double, instanceId: KInt): void
 
     // for transfer
     native static _createTouchEventAccessorWithPointer(input: KPointer): KPointer

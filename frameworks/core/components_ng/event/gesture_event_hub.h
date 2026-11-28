@@ -167,6 +167,7 @@ class EventHub;
 class OverlayManager;
 class PipelineContext;
 class DragDropManager;
+class DragSnapshotRequest;
 struct DragStartContext;
 
 // The gesture event hub is mainly used to handle common gesture events.
@@ -396,6 +397,9 @@ public:
     int32_t RegisterCoordinationListener(const RefPtr<PipelineBase>& context);
     DragDropInfo GetDragDropInfo(const GestureEvent& info, const RefPtr<FrameNode> frameNode,
         DragDropInfo& dragPreviewInfo, const RefPtr<OHOS::Ace::DragEvent>& dragEvent);
+    void ResetStaleDragWindowHideState(const RefPtr<FrameNode>& frameNode);
+    void RecordDragWindowHideOnDragStart(
+        const RefPtr<OHOS::Ace::DragEvent>& dragEvent, const RefPtr<FrameNode>& frameNode);
     RefPtr<UnifiedData> GetUnifiedData(const std::string& frameTag, DragDropInfo& dragDropInfo,
         const RefPtr<OHOS::Ace::DragEvent>& dragEvent);
     std::vector<RefPtr<FrameNode>> ResolveAutoHideTargetsByUniqueId(
@@ -452,7 +456,11 @@ public:
     bool TriggerTouchEvent(const TouchEvent& point);
     void SetRecognizerDelayStatus(const RecognizerDelayStatus& recognizerDelayStatus = RecognizerDelayStatus::NONE);
     void DragNodeDetachFromParent();
+    void CancelDragSnapshot();
 private:
+    std::weak_ptr<DragSnapshotRequest> pendingDragSnapshot_;
+    WeakPtr<DragDropManager> pendingDragSnapshotManager_;
+
     void RegisterBasicRecognizers(
         const std::list<RefPtr<NGGestureRecognizer>>& recognizers,
         int32_t touchId);
