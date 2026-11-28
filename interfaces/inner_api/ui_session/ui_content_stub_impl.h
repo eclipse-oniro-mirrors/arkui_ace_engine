@@ -16,6 +16,8 @@
 #ifndef FOUNDATION_ACE_INTERFACE_UI_CONTENT_STUB_IMPL_H
 #define FOUNDATION_ACE_INTERFACE_UI_CONTENT_STUB_IMPL_H
 
+#include <atomic>
+
 #include "iremote_object.h"
 #include "ui_content_errors.h"
 #include "ui_content_stub.h"
@@ -25,6 +27,11 @@
 namespace OHOS::Ace {
 class ACE_FORCE_EXPORT UIContentServiceStubImpl : public UiContentStub {
 public:
+    void SetInstanceId(int32_t instanceId)
+    {
+        instanceId_.store(instanceId);
+    }
+    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId) override;
     using IUiContentService::ExeAppAIFunction;
 
     int32_t Connect(const EventCallback& eventCallback,
@@ -130,6 +137,8 @@ public:
     int32_t SendCommand(
         const std::string command, const SendCommandFinishCallback& finishCallback,
         SecurityAuthInfo securityAuth = {}) override;
+private:
+    std::atomic<int32_t> instanceId_ { -1 };
 };
 } // namespace OHOS::Ace
 #endif // FOUNDATION_ACE_INTERFACE_UI_CONTENT_STUB_IMPL_H

@@ -112,6 +112,7 @@ public:
         GET_NODES_IN_RECT,
         SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK,
         SEND_COMMAND_WITH_FINISH_CALLBACK,
+        GET_UI_EXTENSION_PERSISTENT_ID,
     };
 
     /**
@@ -517,6 +518,20 @@ public:
     {
         // See the note on the node-id callback overload above before passing a braced {}
         // or a bare captureless lambda as the callback.
+        return FAILED;
+    }
+
+    /**
+     * Query the live UIExtension session belonging to this UIContent.
+     * @param componentNodeId UIExtensionComponent node ID from the host inspector tree.
+     * @param persistentId Session persistent ID on success; -1 on failure.
+     * @return NO_ERROR on success, PARAM_INVALID for an invalid/foreign component,
+     *         FAILED if the session or UIContent is unavailable, or REPLY_ERROR for IPC failure.
+     * This synchronous SA-only query does not require Connect and never forwards commands.
+     */
+    virtual int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+    {
+        persistentId = -1;
         return FAILED;
     }
 };

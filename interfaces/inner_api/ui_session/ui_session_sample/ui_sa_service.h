@@ -48,6 +48,7 @@ public:
     void HandleSendBatchSetText(sptr<IUiContentService> service, std::vector<std::string> params);
     void HandleSendBatchSetTextWithFinishCallback(sptr<IUiContentService> service, std::vector<std::string> params);
     void HandleSendCommandWithFinishCallback(sptr<IUiContentService> service, std::vector<std::string> params);
+    void HandleGetUIExtensionPersistentId(sptr<IUiContentService> service, std::vector<std::string> params);
     void HandleSendCommandSync(sptr<IUiContentService> service, std::vector<std::string> params);
     void HandleRegisterContentChangeCallback(sptr<IUiContentService> service, std::vector<std::string> params);
     void HandleUnregisterContentChangeCallback(sptr<IUiContentService> service, std::vector<std::string> params);
