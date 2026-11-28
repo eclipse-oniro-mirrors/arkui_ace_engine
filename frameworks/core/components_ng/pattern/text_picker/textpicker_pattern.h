@@ -359,6 +359,8 @@ public:
 
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
 
+    void OnSkinConfigurationUpdate() override;
+
     void OnDirectionConfigurationUpdate() override;
 
     void SetContentRowNode(RefPtr<FrameNode>& contentRowNode)

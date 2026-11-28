@@ -25,11 +25,13 @@
 #include "base/utils/utils.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components/dialog/dialog_theme.h"
+#include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/button/button_layout_property.h"
 #include "core/components_ng/pattern/date_picker/picker_change_event.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/components_ng/pattern/picker_utils/toss_animation_controller.h"
 #include "core/components_ng/pattern/stack/stack_pattern.h"
+#include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/time_picker/bridge/timepicker_util.h"
 #include "core/components_ng/pattern/time_picker/timepicker_column_pattern.h"
@@ -2405,6 +2407,18 @@ bool TimePickerRowPattern::OnThemeScopeUpdate(int32_t themeScopeId)
         return result;
     }
     host->SetNeedCallChildrenUpdate(false);
+    auto context = host->GetContext();
+    CHECK_NULL_RETURN(context, result);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, themeScopeId);
+    auto focusHub = host->GetFocusHub();
+    if (focusColor != Color() && focusHub && focusHub->GetPaintColor() != focusColor) {
+        focusHub->SetPaintColor(focusColor);
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState();
+        }
+        result = true;
+    }
+
     auto pickerProperty = host->GetLayoutProperty<TimePickerLayoutProperty>();
     CHECK_NULL_RETURN(pickerProperty, result);
     // The following three attributes will be affected by withTheme.
@@ -2417,6 +2431,28 @@ bool TimePickerRowPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     FREE_NODE_CHECK(host, OnThemeScopeUpdate);
     OnModifyDone();
     return result;
+}
+
+void TimePickerRowPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
+    if (focusColor == Color()) {
+        return;
+    }
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_VOID(focusHub);
+    if (focusHub->GetPaintColor() == focusColor) {
+        return;
+    }
+    focusHub->SetPaintColor(focusColor);
+    if (focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState();
+    }
 }
 
 void TimePickerRowPattern::OnWindowSizeChanged(int32_t width, int32_t height, WindowSizeChangeReason type)

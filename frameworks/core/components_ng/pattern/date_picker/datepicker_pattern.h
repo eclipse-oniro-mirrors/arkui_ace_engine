@@ -139,6 +139,8 @@ public:
 
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
 
+    void OnSkinConfigurationUpdate() override;
+
     void OnWindowSizeChanged(int32_t width, int32_t height, WindowSizeChangeReason type) override;
 
     void SetChangeCallback(ColumnChangeCallback&& value);
