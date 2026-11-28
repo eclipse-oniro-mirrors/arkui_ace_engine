@@ -23,7 +23,6 @@
 #include "core/components_ng/pattern/menu/menu_tag_constants.h"
 namespace OHOS::Ace::NG {
 constexpr double MOUNT_MENU_FINAL_SCALE = 0.95f;
-
 void SubMenuLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
 {
     CHECK_NULL_VOID(layoutWrapper);
@@ -37,9 +36,6 @@ void SubMenuLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     CHECK_NULL_VOID(props);
     auto parentMenuItem = menuPattern->GetParentMenuItem();
     CHECK_NULL_VOID(parentMenuItem);
-    if (Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_ELEVEN)) {
-        ModifySubMenuWrapper(layoutWrapper);
-    }
     CheckMenuPadding(layoutWrapper);
     const auto& geometryNode = layoutWrapper->GetGeometryNode();
     CHECK_NULL_VOID(geometryNode);

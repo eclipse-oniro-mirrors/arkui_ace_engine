@@ -55,6 +55,7 @@ constexpr char ENABLE_GESTURE_DEBUG_BOUNDARY_KEY[] = "persist.ace.debug.gesture.
 constexpr char ENABLE_DOWNLOAD_BY_NETSTACK_KEY[] = "persist.ace.download.netstack.enabled";
 constexpr char ENABLE_RECYCLE_IMAGE_KEY[] = "persist.ace.recycle.image.enabled";
 constexpr char ENABLE_NAVIGATION_IMAGE_KEY[] = "const.arkui.recycle.navigation.image.enable";
+constexpr char ENABLE_TABS_IMAGE_KEY[] = "const.arkui.recycle.tabs.image.enable";
 constexpr char ENABLE_IMAGE_RELEASE_MANAGE_OBJECT_KEY[] = "persist.ace.image.releasemanageobject.enabled";
 constexpr char ENABLE_SVG_CACHE_SKIP_KEY[] = "const.ace.image.svgcacheskip.enabled";
 constexpr char ENABLE_IMAGE_AUTO_RESIZE_KEY[] = "persist.ace.image.autoresize.enabled";
@@ -139,6 +140,11 @@ bool IsRecycleImageEnabled()
 bool IsNavigationImageRecycleEnabled()
 {
     return system::GetBoolParameter(ENABLE_NAVIGATION_IMAGE_KEY, false);
+}
+
+bool IsTabsImageRecycleEnabled()
+{
+    return system::GetBoolParameter(ENABLE_TABS_IMAGE_KEY, false);
 }
 
 bool IsImageReleaseManageObjectEnabled()
@@ -805,6 +811,7 @@ bool SystemProperties::debugAutoUIEnabled_ = IsDebugAutoUIEnabled();
 bool SystemProperties::downloadByNetworkEnabled_ = IsDownloadByNetworkDisabled();
 bool SystemProperties::recycleImageEnabled_ = IsRecycleImageEnabled();
 bool SystemProperties::navigationImageRecycleEnabled_ = IsNavigationImageRecycleEnabled();
+bool SystemProperties::tabsImageRecycleEnabled_ = IsTabsImageRecycleEnabled();
 bool SystemProperties::imageReleaseManageObjectEnabled_ = IsImageReleaseManageObjectEnabled();
 bool SystemProperties::svgCacheSkipEnabled_ = IsSvgCacheSkipEnabled();
 bool SystemProperties::debugOffsetLogEnabled_ = IsDebugOffsetLogEnabled();
@@ -1035,6 +1042,7 @@ void SystemProperties::ReadSystemParametersCallOnce()
         downloadByNetworkEnabled_ = IsDownloadByNetworkDisabled();
         recycleImageEnabled_ = IsRecycleImageEnabled();
         navigationImageRecycleEnabled_ = IsNavigationImageRecycleEnabled();
+        tabsImageRecycleEnabled_ = IsTabsImageRecycleEnabled();
         imageReleaseManageObjectEnabled_ = IsImageReleaseManageObjectEnabled();
         svgCacheSkipEnabled_ = IsSvgCacheSkipEnabled();
         pageTransitionFrzEnabled_ = system::GetBoolParameter("const.arkui.pagetransitionfreeze", false);

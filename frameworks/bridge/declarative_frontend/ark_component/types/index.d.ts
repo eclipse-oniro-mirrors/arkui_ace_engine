@@ -363,8 +363,25 @@ declare interface DragEvent {
   getDataLoadParams(): unifiedData.DataLoadParams | undefined;
   setDataLoadParams(params: unifiedData.DataLoadParams): void;
   enableInternalDropAnimation(configuration: string): void;
+  setDragWindowVisible(visible: boolean): void;
 }
 type CustomBuilder = () => void;
+declare enum SafeAreaInsetAlignment {
+  START = 0,
+  CENTER = 1,
+  END = 2
+}
+declare interface SafeAreaInsetEdgeConfig {
+  content: CustomBuilder;
+  spacing?: LengthMetrics;
+  alignment?: SafeAreaInsetAlignment;
+}
+declare interface SafeAreaInsetOptions {
+  top?: SafeAreaInsetEdgeConfig;
+  end?: SafeAreaInsetEdgeConfig;
+  bottom?: SafeAreaInsetEdgeConfig;
+  start?: SafeAreaInsetEdgeConfig;
+}
 declare interface DragItemInfo {
   pixelMap?: PixelMap;
   builder?: CustomBuilder;
@@ -520,7 +537,9 @@ declare enum ObscuredReasons {
 }
 declare enum FunctionKey {
   ESC, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, TAB,
-  DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT
+  DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT,
+  CAPS_LOCK = 18, SCROLL_LOCK = 19, PAUSE_BREAK = 20, NUM_LOCK = 21, INSERT = 22, DELETE = 23,
+  HOME = 24, END = 25, PAGE_UP = 26, PAGE_DOWN = 27, ENTER = 28, BACKSPACE = 29
 }
 declare enum ModifierKey {
   CTRL,
@@ -1456,6 +1475,8 @@ declare enum ImageContent {
 declare interface TextBackgroundStyle {
   color?: ResourceColor;
   radius?: BorderRadiuses;
+  borderColor?: ResourceColor;
+  borderWidth?: Dimension;
 }
 declare type LinearIndicatorStyle = any;
 declare type OnLinearIndicatorChangeCallback = any;
@@ -1620,6 +1641,20 @@ declare interface TabsBreakpointType<T> {
   sm?: T;
   md?: T;
   lg?: T;
+}
+declare enum SidebarSectionTitleStyle {
+  STANDARD = 0,
+  EMPHASIZED = 1,
+}
+declare interface SidebarSection {
+  title: ResourceStr;
+  order?: number;
+  titleStyle?: SidebarSectionTitleStyle;
+}
+declare interface TabViewCustomization {
+  visibilityMap?: Map<number, TabVisibility>;
+  sectionMap?: Map<number, SidebarSection>;
+  orderMap?: Map<number, number>;
 }
 declare enum NestedScrollMode {
   SELF_ONLY,
@@ -2084,6 +2119,13 @@ declare type PickerIndicatorStyle = any;
 declare interface PickerTextStyle {
   color?: ResourceColor;
   font?: Font;
+}
+declare interface PickerComponentTextStyle {
+  color?: ResourceColor;
+  font?: Font;
+  minFontSize?: number | ResourceStr;
+  maxFontSize?: number | ResourceStr;
+  overflow?: TextOverflow;
 }
 declare type PluginComponentAttribute = any;
 declare type RemoteWindowAttribute = any;

@@ -33,6 +33,7 @@ class MemoryManager : public AceType {
 public:
     using RecycleImageByPageCallback = std::function<RefPtr<FrameNode>()>;
     using OnNavDestinationHiddenChangeCallback = std::function<void(bool)>;
+    using OnTabContentHiddenChangeCallback = std::function<void(bool)>;
     MemoryManager();
     ~MemoryManager() = default;
 
@@ -48,6 +49,10 @@ public:
     void UnregisterNavDestinationHiddenChange(int32_t imageNodeId);
     bool CheckNeedSkipRecycle(int32_t imageNodeId);
 
+    bool RegisterTabContentHiddenChange(const RefPtr<FrameNode>& imageNode,
+        OnTabContentHiddenChangeCallback&& callback);
+    void UnregisterTabContentHiddenChange(int32_t imageNodeId);
+
 private:
     void RebuildImage(const RefPtr<UINode>& node);
     void RecycleImage(const RefPtr<UINode>& node, int& recycleNum);
@@ -60,6 +65,8 @@ private:
 
     // imageNodeId -> NavDestination WeakPtr, for O(1) unregister without traversal
     std::unordered_map<int32_t, WeakPtr<FrameNode>> imageNavDestMap_;
+    // imageNodeId -> TabContent WeakPtr, for O(1) unregister without traversal
+    std::unordered_map<int32_t, WeakPtr<FrameNode>> imageTabContentMap_;
 };
 } // namespace OHOS::Ace::NG
 

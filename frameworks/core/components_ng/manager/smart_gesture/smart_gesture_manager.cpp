@@ -230,7 +230,7 @@ void CollectPanGestureNodes(std::vector<RefPtr<FrameNode>>& centerHitPath, std::
     }
 
     for (const auto& childRecognizer : recognizerGroup->GetGroupRecognizer()) {
-        auto childGestureRecognizer = AceType::DynamicCast<NGGestureRecognizer>(childRecognizer);
+        auto childGestureRecognizer = childRecognizer;
         CollectPanGestureNodes(centerHitPath, visitedNodeIds, childGestureRecognizer);
     }
 }
@@ -384,6 +384,7 @@ void SmartGestureManager::RefreshProductGestureEnabled()
 
 void SmartGestureManager::SetMonitor(SmartGestureMonitor&& callback)
 {
+    std::lock_guard<std::mutex> lock(monitorMutex_);
     monitorCallback_ = std::move(callback);
 }
 
@@ -573,6 +574,7 @@ RefPtr<PipelineContext> SmartGestureManager::GetPipelineContext() const
 
 SmartGestureManager::SmartGestureMonitor SmartGestureManager::GetMonitorHandle() const
 {
+    std::lock_guard<std::mutex> lock(monitorMutex_);
     return monitorCallback_;
 }
 

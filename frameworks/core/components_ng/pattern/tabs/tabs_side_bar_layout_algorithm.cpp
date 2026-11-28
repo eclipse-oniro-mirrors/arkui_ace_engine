@@ -17,6 +17,7 @@
 
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/pattern/linear_layout/linear_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 
@@ -62,7 +63,7 @@ void TabsSideBarLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
 float TabsSideBarLayoutAlgorithm::MeasureHeaderContainer(LayoutWrapper* layoutWrapper, const SizeF& size)
 {
     CHECK_NULL_RETURN(layoutWrapper, 0.0f);
-    auto hostNode = AceType::DynamicCast<FrameNode>(layoutWrapper->GetHostNode());
+    auto hostNode = layoutWrapper->GetHostNode();
     CHECK_NULL_RETURN(hostNode, 0.0f);
     auto sideBarPattern = hostNode->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_RETURN(sideBarPattern, 0.0f);
@@ -73,16 +74,25 @@ float TabsSideBarLayoutAlgorithm::MeasureHeaderContainer(LayoutWrapper* layoutWr
     if (property->GetVisibilityValue(VisibleType::GONE) != VisibleType::VISIBLE) {
         return 0.0f;
     }
+    float padding = SIDEBAR_PADDING.ConvertToPx();
+    float contentWidth = std::max(0.0f, size.Width() - padding - padding);
+    float contentHeight = size.Height();
+
     auto index = hostNode->GetChildIndexById(headerContainerNode->GetId());
     if (index < 0) {
         return 0.0f;
     }
     auto headerContainerWrapper = layoutWrapper->GetOrCreateChildByIndex(index);
     CHECK_NULL_RETURN(headerContainerWrapper, 0.0f);
-
-    float padding = SIDEBAR_PADDING.ConvertToPx();
-    float contentWidth = std::max(0.0f, size.Width() - padding - padding);
-    float contentHeight = size.Height();
+    auto titleBarRowNode = sideBarPattern->GetTitleBarRowNode();
+    if (titleBarRowNode) {
+        auto rowProp = titleBarRowNode->GetLayoutProperty<LinearLayoutProperty>();
+        if (rowProp) {
+            Dimension rowHeight = sideBarPattern->ComputeTitleBarRowHeight();
+            rowProp->UpdateUserDefinedIdealSize(
+                CalcSize(CalcLength(contentWidth), CalcLength(rowHeight)));
+        }
+    }
     LayoutConstraintF childConstraint;
     childConstraint.maxSize.SetWidth(contentWidth);
     childConstraint.maxSize.SetHeight(contentHeight);
@@ -98,7 +108,7 @@ void TabsSideBarLayoutAlgorithm::MeasureHeaderContainerMaskNode(
     LayoutWrapper* layoutWrapper, const SizeF& size, float headerContainerHeight)
 {
     CHECK_NULL_VOID(layoutWrapper);
-    auto hostNode = AceType::DynamicCast<FrameNode>(layoutWrapper->GetHostNode());
+    auto hostNode = layoutWrapper->GetHostNode();
     CHECK_NULL_VOID(hostNode);
     auto sideBarPattern = hostNode->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_VOID(sideBarPattern);
@@ -141,7 +151,7 @@ void TabsSideBarLayoutAlgorithm::MeasureHeaderContainerMaskNode(
 float TabsSideBarLayoutAlgorithm::MeasureBottomBarContainer(LayoutWrapper* layoutWrapper, const SizeF& size)
 {
     CHECK_NULL_RETURN(layoutWrapper, 0.0f);
-    auto hostNode = AceType::DynamicCast<FrameNode>(layoutWrapper->GetHostNode());
+    auto hostNode = layoutWrapper->GetHostNode();
     CHECK_NULL_RETURN(hostNode, 0.0f);
     auto sideBarPattern = hostNode->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_RETURN(sideBarPattern, 0.0f);
@@ -177,7 +187,7 @@ void TabsSideBarLayoutAlgorithm::MeasureBottomBarMaskNode(
     LayoutWrapper* layoutWrapper, const SizeF& size, float bottomBarHeight)
 {
     CHECK_NULL_VOID(layoutWrapper);
-    auto hostNode = AceType::DynamicCast<FrameNode>(layoutWrapper->GetHostNode());
+    auto hostNode = layoutWrapper->GetHostNode();
     CHECK_NULL_VOID(hostNode);
     auto sideBarPattern = hostNode->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_VOID(sideBarPattern);
@@ -220,7 +230,7 @@ void TabsSideBarLayoutAlgorithm::MeasureTabList(
     LayoutWrapper* layoutWrapper, const SizeF& size, float totalFixedHeight, float bottomFixedHeight)
 {
     CHECK_NULL_VOID(layoutWrapper);
-    auto hostNode = AceType::DynamicCast<FrameNode>(layoutWrapper->GetHostNode());
+    auto hostNode = layoutWrapper->GetHostNode();
     CHECK_NULL_VOID(hostNode);
     auto sideBarPattern = hostNode->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_VOID(sideBarPattern);
@@ -263,7 +273,7 @@ void TabsSideBarLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     auto geometryNode = layoutWrapper->GetGeometryNode();
     CHECK_NULL_VOID(geometryNode);
 
-    auto hostNode = AceType::DynamicCast<FrameNode>(layoutWrapper->GetHostNode());
+    auto hostNode = layoutWrapper->GetHostNode();
     CHECK_NULL_VOID(hostNode);
     auto sideBarPattern = hostNode->GetPattern<TabsSideBarPattern>();
     CHECK_NULL_VOID(sideBarPattern);

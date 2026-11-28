@@ -36,7 +36,9 @@
 #include "syntax/for_each_module.h"
 #include "syntax/parallelize_ui_module.h"
 #include "drag_and_drop/native_drag_drop_global.h"
+#if defined(ENABLE_DRAG_FRAMEWORK)
 #include "dragController/drag_controller_module.h"
+#endif
 #include "styled_string/styled_string_module.h"
 #include "image_span/image_span_module.h"
 #include "image/image_module.h"
@@ -513,6 +515,11 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             reinterpret_cast<void*>(OHOS::Ace::Ani::IsTransPageEnabled)
         },
         ani_native_function {
+            "_Common_SetDynamicDimming",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::SetDynamicDimming)
+        },
+        ani_native_function {
             "_Common_SetFrameRateRange",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::SetFrameRateRange)
@@ -611,6 +618,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             "_Repeat_IsImplicitAnimationOpen",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::RepeatIsImplicitAnimationOpen)
+        },
+        ani_native_function {
+            "_Repeat_SetAllowReuseInAnimation",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::RepeatSetAllowReuseInAnimation)
+        },
+        ani_native_function {
+            "_Repeat_HasCustomComponent",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::RepeatHasCustomComponent)
         },
         ani_native_function {
             "_BuilderProxyNode_Construct",
@@ -1038,6 +1055,7 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::SetBackgroundImagePixelMap)
         },
+#if defined(ENABLE_DRAG_FRAMEWORK)
         ani_native_function {
             "_DragController_executeDragWithCallback",
             nullptr,
@@ -1153,6 +1171,7 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::SpringLoadingContextUpdateConfiguration)
         },
+#endif
         ani_native_function {
             "_StyledString_SetPixelMap",
             "lC{@ohos.multimedia.image.image.PixelMap}:",
@@ -1481,11 +1500,13 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorFromPtrToDataLoadParams)
         },
+#if defined(ENABLE_DRAG_FRAMEWORK)
         ani_native_function {
             "_Extractors_fromPtrToDragSpringLoadingContext",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorFromPtrToDragSpringLoadingContext)
         },
+#endif
         ani_native_function {
             "_createDragEventAccessorWithPointer",
             nullptr,
@@ -1590,6 +1611,11 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             "_CanvasRenderer_GetImageData",
             "ldddd:C{escompat.Uint8ClampedArray}",
             reinterpret_cast<void*>(OHOS::Ace::Ani::CanvasModule::GetImageData)
+        },
+        ani_native_function {
+            "_CanvasRenderer_GetPixelMap",
+            "ldddd:C{@ohos.multimedia.image.image.PixelMap}",
+            reinterpret_cast<void*>(OHOS::Ace::Ani::CanvasModule::GetPixelMap)
         },
         ani_native_function {
             "_CanvasRenderer_PutImageData0",
@@ -1836,6 +1862,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsFromRectShapePtr)
         },
         ani_native_function {
+            "_Extractors_ToAnimatableRectShapePtr",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToAnimatableRectShapePtr)
+        },
+        ani_native_function {
+            "_Extractors_FromAnimatableRectShapePtr",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsFromAnimatableRectShapePtr)
+        },
+        ani_native_function {
             "_Extractors_ToCircleShapePtr",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToCircleShapePtr)
@@ -1884,6 +1920,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             "_Extractors_ToUiEffectBrightnessBlenderPtr",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToUiEffectBrightnessBlenderPtr)
+        },
+        ani_native_function {
+            "_Extractors_ToUiEffectHdrBrightnessBlenderPtr",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToUiEffectHdrBrightnessBlenderPtr)
+        },
+        ani_native_function {
+            "_Extractors_ToUiEffectBlenderBasePtr",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::ExtractorsToUiEffectBlenderBasePtr)
         },
         ani_native_function {
             "_Extractors_ToUiEffectVisualEffectPtr",
@@ -2044,6 +2090,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             "_SetCustomCallbackWithCheckForFrameNodes",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::SetCustomCallbackWithCheckForFrameNodes)
+        },
+        ani_native_function {
+            "_RegisterApplicationShortcut",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::RegisterApplicationShortcut)
+        },
+        ani_native_function {
+            "_UnregisterApplicationShortcut",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::UnregisterApplicationShortcut)
         },
         ani_native_function {
             "_GetCallingScopeUIContext",

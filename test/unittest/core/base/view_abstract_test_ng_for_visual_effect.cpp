@@ -19,12 +19,28 @@
 #define protected public
 
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "base/image/image_color_filter.h"
 #include "core/components/common/properties/ui_material.h"
 
 using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
+namespace {
+bool IsVectorNearEqual(const std::vector<float>& left, const std::vector<float>& right)
+{
+    if (left.size() != right.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < left.size(); ++i) {
+        if (!NearEqual(left[i], right[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
 /**
  * @tc.name: SetTranslateTest001
  * @tc.desc: Test the SetTranslate function of View_Abstract
@@ -1325,6 +1341,208 @@ HWTEST_F(ViewAbstractTestNg, ResetShadowClipModeForVisualEffect002, TestSize.Lev
     ViewAbstract::ResetShadowClipMode();
     stack->Finish();
     EXPECT_TRUE(rc->HasShadowClipMode());
+}
+
+/**
+ * @tc.name: SetVibrancyMode001
+ * @tc.desc: Test SetVibrancyMode skips on non-EXQUISITE devices (AC-8)
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetVibrancyMode001, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::SMOOTH;
+
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(node), VibrancyMode::BRIGHTEN);
+    EXPECT_FALSE(rc->HasVibrancyMode());
+
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode002
+ * @tc.desc: Test SetVibrancyMode applies on EXQUISITE device and stores mode in RenderContext
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetVibrancyMode002, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(node), VibrancyMode::BRIGHTEN);
+    EXPECT_TRUE(rc->HasVibrancyMode());
+    EXPECT_EQ(rc->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(node), VibrancyMode::DARKEN);
+    EXPECT_EQ(rc->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::DARKEN);
+
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode003
+ * @tc.desc: Test SetVibrancyMode without FrameNode overload (via ViewStackProcessor)
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetVibrancyMode003, TestSize.Level1)
+{
+    auto stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    stack->ClearVisualState();
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    stack->Push(node);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    ViewAbstract::SetVibrancyMode(VibrancyMode::BRIGHTEN);
+    g_uiMaterialLevel = backupLevel;
+
+    auto& rc = node->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+    EXPECT_TRUE(rc->HasVibrancyMode());
+    EXPECT_EQ(rc->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+
+    stack->Finish();
+}
+
+/**
+ * @tc.name: SetVibrancyMode004
+ * @tc.desc: Test SetVibrancyMode without FrameNode overload returns early when IsCurrentVisualStateProcess is false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetVibrancyMode004, TestSize.Level1)
+{
+    auto stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    stack->Push(node);
+    stack->SetVisualState(VisualState::DISABLED);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    ViewAbstract::SetVibrancyMode(VibrancyMode::BRIGHTEN);
+    g_uiMaterialLevel = backupLevel;
+
+    auto& rc = node->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+    EXPECT_FALSE(rc->HasVibrancyMode());
+
+    stack->ClearVisualState();
+    stack->Finish();
+}
+
+/**
+ * @tc.name: SetVibrancyMode005
+ * @tc.desc: Test SetVibrancyMode stores DISABLED and AUTO modes on EXQUISITE device
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetVibrancyMode005, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(node), VibrancyMode::DISABLED);
+    EXPECT_TRUE(rc->HasVibrancyMode());
+    EXPECT_EQ(rc->GetVibrancyModeValue(VibrancyMode::BRIGHTEN), VibrancyMode::DISABLED);
+
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(node), VibrancyMode::AUTO);
+    EXPECT_EQ(rc->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::AUTO);
+
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetColorFilterEffect001
+ * @tc.desc: Test SetColorFilterEffect with valid 20-element matrix
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetColorFilterEffect001, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    std::vector<float> matrix(Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE, 0.5f);
+    matrix[0] = 1.0f;
+    matrix[18] = 0.125f;
+    ViewAbstract::SetColorFilterEffect(AceType::RawPtr(node), matrix);
+    EXPECT_TRUE(rc->HasFrontColorFilterEffect());
+    auto value = rc->GetFrontColorFilterEffect();
+    ASSERT_TRUE(value.has_value());
+    EXPECT_TRUE(IsVectorNearEqual(matrix, value.value()));
+}
+
+/**
+ * @tc.name: SetColorFilterEffect002
+ * @tc.desc: Test SetColorFilterEffect with invalid matrix size triggers reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, SetColorFilterEffect002, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    std::vector<float> shortMatrix = { 1.0f, 2.0f, 3.0f };
+    ViewAbstract::SetColorFilterEffect(AceType::RawPtr(node), shortMatrix);
+    EXPECT_FALSE(rc->HasFrontColorFilterEffect());
+    std::vector<float> longMatrix(Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE + 5, 1.0f);
+    ViewAbstract::SetColorFilterEffect(AceType::RawPtr(node), longMatrix);
+    EXPECT_FALSE(rc->HasFrontColorFilterEffect());
+    std::vector<float> emptyMatrix;
+    ViewAbstract::SetColorFilterEffect(AceType::RawPtr(node), emptyMatrix);
+    EXPECT_FALSE(rc->HasFrontColorFilterEffect());
+}
+
+/**
+ * @tc.name: ResetColorFilterEffect001
+ * @tc.desc: Test ResetColorFilterEffect clears property after set
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, ResetColorFilterEffect001, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    std::vector<float> matrix(Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE, 0.5f);
+    ViewAbstract::SetColorFilterEffect(AceType::RawPtr(node), matrix);
+    ASSERT_TRUE(rc->HasFrontColorFilterEffect());
+    ViewAbstract::ResetColorFilterEffect(AceType::RawPtr(node));
+    EXPECT_FALSE(rc->HasFrontColorFilterEffect());
+    auto value = rc->GetFrontColorFilterEffect();
+    EXPECT_FALSE(value.has_value());
+}
+
+/**
+ * @tc.name: ResetColorFilterEffect002
+ * @tc.desc: Test ResetColorFilterEffect on never-set node and nullptr does not crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, ResetColorFilterEffect002, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    EXPECT_FALSE(rc->HasFrontColorFilterEffect());
+    ViewAbstract::ResetColorFilterEffect(AceType::RawPtr(node));
+    EXPECT_FALSE(rc->HasFrontColorFilterEffect());
+    ViewAbstract::ResetColorFilterEffect(nullptr);
+    SUCCEED();
 }
 
 } // namespace OHOS::Ace::NG

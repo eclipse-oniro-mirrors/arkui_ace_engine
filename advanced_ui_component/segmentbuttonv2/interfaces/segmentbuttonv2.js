@@ -3388,10 +3388,10 @@ class SegmentButtonV2ItemContent extends ViewV2 {
     }
   }
   aboutToDisappear() {
-    if (deviceInfo.sdkApiVersion >= 26 && this.environmentCallbackID) {
-      let abilityContext = this.getUIContext().getHostContext();
+    if (deviceInfo.sdkApiVersion >= 26 && this.environmentCallbackID !== undefined) {
+      let abilityContext = this.getUIContext()?.getHostContext();
       if (abilityContext) {
-        abilityContext.getApplicationContext().off('environment', this.environmentCallbackID);
+        abilityContext.getApplicationContext()?.off('environment', this.environmentCallbackID);
       }
       this.environmentCallbackID = void 0;
     }

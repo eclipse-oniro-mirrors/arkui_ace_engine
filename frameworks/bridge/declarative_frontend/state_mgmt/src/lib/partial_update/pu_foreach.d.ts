@@ -47,6 +47,12 @@ declare class RepeatNative {
   static isImplicitAnimationOpen(): boolean;
   static isChildInAnimation(fromIndex: number): boolean;
   static getActiveRange(): ActiveRangeInfo;
+  // RepeatOptions.allowReuseInAnimation (creation-time option), forwarded once at
+  // initial render only when explicitly set: whether node reuse is allowed while an
+  // implicit animation is running; false switches a direct Grid / WaterFlow parent to
+  // the sync-cache-in-layout strategy. Not called for an unset option - the C++ side
+  // keeps its tri-state unset (defaults: false for a List parent, true otherwise).
+  static setAllowReuseInAnimation(value: boolean): void;
 }
 
 // Repeat.virtualScroll maps to C++ RepeatVirtualScrollNode 
@@ -110,9 +116,25 @@ declare class RepeatVirtualScroll2Native {
 
   // drag and drop
   static onMove(repeatElmtId: number, handler: (from: number, to: number) => void, eventHandler?: ItemDragEventHandler);
+  // controller binding (RepeatOptions.controller API): binds the controller
+  // to the Repeat node with given elmtId, at Repeat creation time (immutable afterwards
+  // on the node side; one-to-one, last-bind-wins on the controller side)
+  static controller(repeatElmtId: number, controller: RepeatController): void;
   static setCreateByTemplate(isCreatedByTemplate: boolean): void;
   static isAllowAnimation(repeatElmtId: number): boolean;
   static isImplicitAnimationOpen(): boolean;
   static isChildInAnimation(repeatElmtId: number, rid: number): boolean;
   static isChildOnMainTree(repeatElmtId: number, rid: number): boolean;
+  // RepeatOptions.allowReuseInAnimation (creation-time option), forwarded once at
+  // initial render only when explicitly set: whether node reuse is allowed while an
+  // implicit animation is running; false switches a direct Grid / WaterFlow parent to
+  // the sync-cache-in-layout strategy. Not called for an unset option - the C++ side
+  // keeps its tri-state unset (defaults: false for a List parent, true otherwise).
+  static setAllowReuseInAnimation(repeatElmtId: number, value: boolean): void;
+}
+
+// framework internal typing of the native "RepeatController" global class instance
+// (registered from C++ side); only used to pass the handle through to native code
+declare class RepeatController {
+  clearCache(): void;
 }

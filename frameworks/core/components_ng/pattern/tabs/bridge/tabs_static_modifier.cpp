@@ -80,6 +80,24 @@ RefPtr<ResourceObject> GetResourceObjectFromOptResourceColor(const Opt_ResourceC
     return GetResourceObject(opt.value.value3);
 }
 
+// Extract ResourceObject from Ark_ResourceStr (union of String + Resource).
+// selector 0 = string literal, selector 1 = Ark_Resource.
+RefPtr<ResourceObject> GetResourceObjectFromResourceStr(const Ark_ResourceStr& resStr)
+{
+    if (resStr.selector != SELECTOR_ID_1) {
+        return nullptr;
+    }
+    return GetResourceObject(resStr.value1);
+}
+
+RefPtr<ResourceObject> GetResourceObjectFromOptResourceStr(const Opt_ResourceStr& opt)
+{
+    if (opt.tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        return nullptr;
+    }
+    return GetResourceObjectFromResourceStr(opt.value);
+}
+
 std::optional<int32_t> ProcessBindableIndex(FrameNode* frameNode, const Opt_Union_I32_Bindable_I32& value)
 {
     std::optional<int32_t> result;
@@ -100,6 +118,67 @@ std::optional<int32_t> ProcessBindableIndex(FrameNode* frameNode, const Opt_Unio
         },
         [] {});
     return result;
+}
+
+void ParseVisibilityMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization& customization)
+{
+    auto visMapOpt = Converter::GetOptPtr(&arkCust.visibilityMap);
+    if (!visMapOpt) {
+        return;
+    }
+    for (Ark_Int32 i = 0; i < visMapOpt->size; ++i) {
+        if (visMapOpt->keys[i] < 0) {
+            continue;
+        }
+        auto vis = visMapOpt->values[i];
+        if (vis >= ARK_TAB_VISIBILITY_VISIBLE && vis <= ARK_TAB_VISIBILITY_HIDDEN) {
+            customization.visibilityMap[visMapOpt->keys[i]] = static_cast<TabVisibility>(vis);
+        }
+    }
+}
+
+void ParseSectionMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization& customization)
+{
+    auto secMapOpt = Converter::GetOptPtr(&arkCust.sectionMap);
+    if (!secMapOpt) {
+        return;
+    }
+    for (Ark_Int32 i = 0; i < secMapOpt->size; ++i) {
+        if (secMapOpt->keys[i] < 0) {
+            continue;
+        }
+        const auto& arkSec = secMapOpt->values[i];
+        SidebarSection section;
+        section.title = Converter::OptConvert<std::string>(arkSec.title).value_or("");
+        section.resourceTitleObject = GetResourceObjectFromResourceStr(arkSec.title);
+        auto orderOpt = Converter::GetOptPtr(&arkSec.order);
+        if (orderOpt && orderOpt.value() >= 0) {
+            section.order = orderOpt.value();
+        }
+        auto titleStyleOpt = Converter::GetOptPtr(&arkSec.titleStyle);
+        if (titleStyleOpt) {
+            auto styleVal = static_cast<Ark_SidebarSectionTitleStyle>(titleStyleOpt.value());
+            if (styleVal >= ARK_SIDEBAR_SECTION_TITLE_STYLE_STANDARD &&
+                styleVal <= ARK_SIDEBAR_SECTION_TITLE_STYLE_EMPHASIZED) {
+                section.titleStyle = static_cast<SidebarSectionTitleStyle>(styleVal);
+            }
+        }
+        customization.sectionMap[secMapOpt->keys[i]] = std::move(section);
+    }
+}
+
+void ParseOrderMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization& customization)
+{
+    auto orderMapOpt = Converter::GetOptPtr(&arkCust.orderMap);
+    if (!orderMapOpt) {
+        return;
+    }
+    for (Ark_Int32 i = 0; i < orderMapOpt->size; ++i) {
+        if (orderMapOpt->keys[i] < 0 || orderMapOpt->values[i] < 0) {
+            continue;
+        }
+        customization.orderMap[orderMapOpt->keys[i]] = orderMapOpt->values[i];
+    }
 }
 } // namespace
 }
@@ -640,6 +719,17 @@ void SetBarOverlapImpl(Ark_NativePointer node,
     }
     TabsModelStatic::SetBarOverlap(frameNode, *convValue);
 }
+void SetBarOverlap1Impl(Ark_NativePointer node,
+                        const Opt_BarOverlapMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (!value || value->tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        TabsModelStatic::SetBarOverlapMode(frameNode, BarOverlapMode::STANDARD);
+        return;
+    }
+    TabsModelStatic::SetBarOverlapMode(frameNode, static_cast<BarOverlapMode>(value->value));
+}
 void SetBarBackgroundColorImpl(Ark_NativePointer node,
                                const Opt_ResourceColor* value)
 {
@@ -1164,6 +1254,18 @@ void SetSidebarBackgroundBlurStyleImpl(Ark_NativePointer node,
     }
     TabsModelNG::SetSidebarBackgroundBlurStyle(frameNode, blurStyleValue);
 }
+void SetEnableSidebarImmersiveMaterialImpl(Ark_NativePointer node,
+                                           const Opt_Boolean* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<bool>(value);
+    if (!convValue) {
+        TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, false);
+        return;
+    }
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, *convValue);
+}
 void SetSidebarDividerImpl(Ark_NativePointer node,
                            const Opt_DividerStyle* value)
 {
@@ -1266,6 +1368,60 @@ void SetShowSideBarControlButtonImpl(Ark_NativePointer node,
     }
     TabsModelNG::SetShowSidebarControlButton(frameNode, *convValue);
 }
+
+void SetTabViewCustomizationImpl(Ark_NativePointer node,
+                                 const Opt_TabViewCustomization* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        TabsModelNG::ResetTabViewCustomization(frameNode);
+        return;
+    }
+    const auto& arkCust = optValue.value();
+    TabViewCustomization customization;
+    ParseVisibilityMap(arkCust, customization);
+    ParseSectionMap(arkCust, customization);
+    ParseOrderMap(arkCust, customization);
+    TabsModelNG::SetTabViewCustomization(frameNode, customization);
+}
+void SetShowBottomBarOnSidebarCollapseImpl(Ark_NativePointer node,
+                                           const Opt_Boolean* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    // Undefined falls back to false, matching the dynamic-paradigm modifier
+    // where ResetShowBottomBarOnSidebarCollapse passes false.
+    auto convValue = Converter::OptConvertPtr<bool>(value);
+    if (!convValue) {
+        TabsModelNG::SetShowBottomBarOnSidebarCollapse(frameNode, false);
+        return;
+    }
+    TabsModelNG::SetShowBottomBarOnSidebarCollapse(frameNode, *convValue);
+}
+
+void SetSidebarTitleBarImpl(Ark_NativePointer node,
+                            const Opt_TabsSidebarTitleBarOptions* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsSidebarTitleBarOptions options;
+    if (!value || value->tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        TabsModelNG::SetSidebarTitleBar(frameNode, options);
+        TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_ICON, nullptr);
+        TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, nullptr);
+        return;
+    }
+    options.isNull = false;
+    options.text = Converter::OptConvertPtr<std::string>(&value->value.text);
+    options.icon = Converter::OptConvertPtr<std::string>(&value->value.icon);
+    TabsModelNG::SetSidebarTitleBar(frameNode, options);
+    auto iconResObj = GetResourceObjectFromOptResourceStr(value->value.icon);
+    TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_ICON, iconResObj);
+    auto textResObj = GetResourceObjectFromOptResourceStr(value->value.text);
+    TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, textResObj);
+}
 } // TabsAttributeModifier
 const GENERATED_ArkUITabsModifier* GetTabsModifier()
 {
@@ -1292,6 +1448,7 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetDividerImpl,
         TabsAttributeModifier::SetNestedScrollImpl,
         TabsAttributeModifier::SetBarOverlapImpl,
+        TabsAttributeModifier::SetBarOverlap1Impl,
         TabsAttributeModifier::SetBarBackgroundColorImpl,
         TabsAttributeModifier::SetBarGridAlignImpl,
         TabsAttributeModifier::SetCustomContentTransitionImpl,
@@ -1319,11 +1476,15 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetMinContentWidthImpl,
         TabsAttributeModifier::SetSidebarBackgroundColorImpl,
         TabsAttributeModifier::SetSidebarBackgroundBlurStyleImpl,
+        TabsAttributeModifier::SetEnableSidebarImmersiveMaterialImpl,
         TabsAttributeModifier::SetSidebarDividerImpl,
         TabsAttributeModifier::SetSidebarDisplayStyleImpl,
         TabsAttributeModifier::SetSidebarFooterImpl,
         TabsAttributeModifier::SetSidebarBottomBarImpl,
         TabsAttributeModifier::SetShowSideBarControlButtonImpl,
+        TabsAttributeModifier::SetTabViewCustomizationImpl,
+        TabsAttributeModifier::SetShowBottomBarOnSidebarCollapseImpl,
+        TabsAttributeModifier::SetSidebarTitleBarImpl,
         TabsAttributeModifier::SetBarModeImpl,
         TabsAttributeModifier::SetBarHeight1Impl,
         TabsAttributeModifier::SetBarBackgroundBlurStyle1Impl,

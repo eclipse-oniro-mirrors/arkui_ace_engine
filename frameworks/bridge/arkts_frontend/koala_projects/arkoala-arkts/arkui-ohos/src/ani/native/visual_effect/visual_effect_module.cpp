@@ -125,6 +125,16 @@ ani_object ExtractorsFromRectShapePtr(ani_env* env, [[maybe_unused]] ani_object 
     return CallFromPtrMethod(env, "RectFromPtr", ptr);
 }
 
+ani_long ExtractorsToAnimatableRectShapePtr(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_object obj)
+{
+    return GetPropertyName(env, obj, "basicShapeResult");
+}
+
+ani_object ExtractorsFromAnimatableRectShapePtr(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_long ptr)
+{
+    return CallFromPtrMethod(env, "AnimatableRectFromPtr", ptr);
+}
+
 ani_long ExtractorsToCircleShapePtr(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_object obj)
 {
     return GetPropertyName(env, obj, "basicShapeResult");
@@ -171,6 +181,24 @@ ani_long ExtractorsToUiEffectFilterPtr(ani_env* env, ani_object aniClass, ani_ob
 ani_long ExtractorsToUiEffectBrightnessBlenderPtr(ani_env* env, ani_object aniClass, ani_object obj)
 {
     ani_long result = GetPropertyName(env, obj, "brightnessBlenderNativeObj");
+    if (result != 0L) {
+        return result;
+    }
+
+    return GetNativePtrFromMethod(env, obj, "getNativePtr");
+}
+ani_long ExtractorsToUiEffectHdrBrightnessBlenderPtr(ani_env* env, ani_object aniClass, ani_object obj)
+{
+    ani_long result = GetPropertyName(env, obj, "brightnessBlenderNativeObj");
+    if (result != 0L) {
+        return result;
+    }
+
+    return GetNativePtrFromMethod(env, obj, "getNativePtr");
+}
+ani_long ExtractorsToUiEffectBlenderBasePtr(ani_env* env, ani_object aniClass, ani_object obj)
+{
+    ani_long result = GetPropertyName(env, obj, "blenderBaseNativeObj");
     if (result != 0L) {
         return result;
     }

@@ -215,6 +215,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             reinterpret_cast<void*>(OHOS::Ace::Ani::RepeatIsImplicitAnimationOpen)
         },
         ani_native_function {
+            "_Repeat_SetAllowReuseInAnimation",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::RepeatSetAllowReuseInAnimation)
+        },
+        ani_native_function {
+            "_Repeat_HasCustomComponent",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::RepeatHasCustomComponent)
+        },
+        ani_native_function {
             "_BuilderProxyNode_Construct",
             "i:l",
             reinterpret_cast<void*>(OHOS::Ace::Ani::BuilderProxyNodeConstruct)
@@ -528,6 +538,16 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
             "_SetCustomCallbackWithCheckForFrameNodes",
             nullptr,
             reinterpret_cast<void*>(OHOS::Ace::Ani::SetCustomCallbackWithCheckForFrameNodes)
+        },
+        ani_native_function {
+            "_RegisterApplicationShortcut",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::RegisterApplicationShortcut)
+        },
+        ani_native_function {
+            "_UnregisterApplicationShortcut",
+            nullptr,
+            reinterpret_cast<void*>(OHOS::Ace::Ani::UnregisterApplicationShortcut)
         },
         ani_native_function {
             "_GetCallingScopeUIContext",

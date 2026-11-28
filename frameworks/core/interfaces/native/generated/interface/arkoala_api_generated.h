@@ -289,6 +289,9 @@ typedef struct Opt_AreaChangeCallback Opt_AreaChangeCallback;
 typedef struct AccessibilityHoverEventPeer AccessibilityHoverEventPeer;
 typedef struct AccessibilityHoverEventPeer* Ark_AccessibilityHoverEvent;
 typedef struct Opt_AccessibilityHoverEvent Opt_AccessibilityHoverEvent;
+typedef struct AnimatableRectShapePeer AnimatableRectShapePeer;
+typedef struct AnimatableRectShapePeer* Ark_AnimatableRectShape;
+typedef struct Opt_AnimatableRectShape Opt_AnimatableRectShape;
 typedef struct AppearSymbolEffectPeer AppearSymbolEffectPeer;
 typedef struct AppearSymbolEffectPeer* Ark_AppearSymbolEffect;
 typedef struct Opt_AppearSymbolEffect Opt_AppearSymbolEffect;
@@ -1000,6 +1003,9 @@ typedef struct Opt_UICommonEvent Opt_UICommonEvent;
 typedef struct UIContextPeer UIContextPeer;
 typedef struct UIContextPeer* Ark_UIContext;
 typedef struct Opt_UIContext Opt_UIContext;
+typedef struct uiEffect_BlenderBasePeer uiEffect_BlenderBasePeer;
+typedef struct uiEffect_BlenderBasePeer* Ark_uiEffect_BlenderBase;
+typedef struct Opt_uiEffect_BlenderBase Opt_uiEffect_BlenderBase;
 typedef struct uiEffect_BrightnessBlenderPeer uiEffect_BrightnessBlenderPeer;
 typedef struct uiEffect_BrightnessBlenderPeer* Ark_uiEffect_BrightnessBlender;
 typedef struct Opt_uiEffect_BrightnessBlender Opt_uiEffect_BrightnessBlender;
@@ -1863,6 +1869,12 @@ typedef struct Map_AxisModel_F64 Map_AxisModel_F64;
 typedef struct Opt_Map_AxisModel_F64 Opt_Map_AxisModel_F64;
 typedef struct Map_F64_SliderStepItemAccessibility Map_F64_SliderStepItemAccessibility;
 typedef struct Opt_Map_F64_SliderStepItemAccessibility Opt_Map_F64_SliderStepItemAccessibility;
+typedef struct Map_I32_I32 Map_I32_I32;
+typedef struct Opt_Map_I32_I32 Opt_Map_I32_I32;
+typedef struct Map_I32_SidebarSection Map_I32_SidebarSection;
+typedef struct Opt_Map_I32_SidebarSection Opt_Map_I32_SidebarSection;
+typedef struct Map_I32_TabVisibility Map_I32_TabVisibility;
+typedef struct Opt_Map_I32_TabVisibility Opt_Map_I32_TabVisibility;
 typedef struct Map_I32_text_RunMetrics Map_I32_text_RunMetrics;
 typedef struct Opt_Map_I32_text_RunMetrics Opt_Map_I32_text_RunMetrics;
 typedef struct Map_SourceTool_F64 Map_SourceTool_F64;
@@ -2737,6 +2749,8 @@ typedef struct Ark_SelectionContainerMenuOptions Ark_SelectionContainerMenuOptio
 typedef struct Opt_SelectionContainerMenuOptions Opt_SelectionContainerMenuOptions;
 typedef struct Ark_SelectionOptions Ark_SelectionOptions;
 typedef struct Opt_SelectionOptions Opt_SelectionOptions;
+typedef struct Ark_SidebarSection Ark_SidebarSection;
+typedef struct Opt_SidebarSection Opt_SidebarSection;
 typedef struct Ark_SizeTLengthMetrics Ark_SizeTLengthMetrics;
 typedef struct Opt_SizeTLengthMetrics Opt_SizeTLengthMetrics;
 typedef struct Ark_SlideRange Ark_SlideRange;
@@ -2781,6 +2795,8 @@ typedef struct Ark_TabContentAnimatedTransition Ark_TabContentAnimatedTransition
 typedef struct Opt_TabContentAnimatedTransition Opt_TabContentAnimatedTransition;
 typedef struct Ark_TabsBreakpointType_TabBarDisplayMode Ark_TabsBreakpointType_TabBarDisplayMode;
 typedef struct Opt_TabsBreakpointType_TabBarDisplayMode Opt_TabsBreakpointType_TabBarDisplayMode;
+typedef struct Ark_TabViewCustomization Ark_TabViewCustomization;
+typedef struct Opt_TabViewCustomization Opt_TabViewCustomization;
 typedef struct Ark_TargetInfo Ark_TargetInfo;
 typedef struct Opt_TargetInfo Opt_TargetInfo;
 typedef struct Ark_TerminationInfo Ark_TerminationInfo;
@@ -3289,6 +3305,8 @@ typedef struct Ark_TabsOptions Ark_TabsOptions;
 typedef struct Opt_TabsOptions Opt_TabsOptions;
 typedef struct Ark_TabsSidebarSearchableOptions Ark_TabsSidebarSearchableOptions;
 typedef struct Opt_TabsSidebarSearchableOptions Opt_TabsSidebarSearchableOptions;
+typedef struct Ark_TabsSidebarTitleBarOptions Ark_TabsSidebarTitleBarOptions;
+typedef struct Opt_TabsSidebarTitleBarOptions Opt_TabsSidebarTitleBarOptions;
 typedef struct Ark_text_Decoration Ark_text_Decoration;
 typedef struct Opt_text_Decoration Opt_text_Decoration;
 typedef struct Ark_text_TextShadow Ark_text_TextShadow;
@@ -3717,6 +3735,8 @@ typedef struct Ark_OutlineOptions Ark_OutlineOptions;
 typedef struct Opt_OutlineOptions Opt_OutlineOptions;
 typedef struct Ark_PickerBackgroundStyle Ark_PickerBackgroundStyle;
 typedef struct Opt_PickerBackgroundStyle Opt_PickerBackgroundStyle;
+typedef struct Ark_PickerComponentTextStyle Ark_PickerComponentTextStyle;
+typedef struct Opt_PickerComponentTextStyle Opt_PickerComponentTextStyle;
 typedef struct Ark_PickerDialogButtonStyle Ark_PickerDialogButtonStyle;
 typedef struct Opt_PickerDialogButtonStyle Opt_PickerDialogButtonStyle;
 typedef struct Ark_PickerIndicatorStyle Ark_PickerIndicatorStyle;
@@ -4017,6 +4037,14 @@ typedef struct Opt_AdaptiveColor {
     Ark_Tag tag;
     Ark_AdaptiveColor value;
 } Opt_AdaptiveColor;
+typedef enum Ark_AgentControlMode {
+    ARK_AGENT_CONTROL_MODE_ALLOW = 0,
+    ARK_AGENT_CONTROL_MODE_DENY = 1,
+} Ark_AgentControlMode;
+typedef struct Opt_AgentControlMode {
+    Ark_Tag tag;
+    Ark_AgentControlMode value;
+} Opt_AgentControlMode;
 typedef enum Ark_AISessionResultType {
     ARK_AISESSION_RESULT_TYPE_SUCCESS = 0,
     ARK_AISESSION_RESULT_TYPE_FAILURE = 1,
@@ -4279,6 +4307,15 @@ typedef struct Opt_BarMode {
     Ark_Tag tag;
     Ark_BarMode value;
 } Opt_BarMode;
+typedef enum Ark_BarOverlapMode {
+    ARK_BAR_OVERLAP_MODE_STANDARD = 0,
+    ARK_BAR_OVERLAP_MODE_STACK = 1,
+    ARK_BAR_OVERLAP_MODE_SAFE_AREA_PADDING = 2,
+} Ark_BarOverlapMode;
+typedef struct Opt_BarOverlapMode {
+    Ark_Tag tag;
+    Ark_BarOverlapMode value;
+} Opt_BarOverlapMode;
 typedef enum Ark_BarPosition {
     ARK_BAR_POSITION_START = 0,
     ARK_BAR_POSITION_END = 1,
@@ -4960,6 +4997,7 @@ typedef struct Opt_DividerMode {
 typedef enum Ark_DpiFollowStrategy {
     ARK_DPI_FOLLOW_STRATEGY_FOLLOW_HOST_DPI = 0,
     ARK_DPI_FOLLOW_STRATEGY_FOLLOW_UI_EXTENSION_ABILITY_DPI = 1,
+    ARK_DPI_FOLLOW_STRATEGY_FOLLOW_HOST_DPI_ALL = 2,
 } Ark_DpiFollowStrategy;
 typedef struct Opt_DpiFollowStrategy {
     Ark_Tag tag;
@@ -5138,6 +5176,7 @@ typedef struct Opt_EllipsisMode {
 typedef enum Ark_EmbeddedDpiFollowStrategy {
     ARK_EMBEDDED_DPI_FOLLOW_STRATEGY_FOLLOW_HOST_DPI = 0,
     ARK_EMBEDDED_DPI_FOLLOW_STRATEGY_FOLLOW_UI_EXTENSION_ABILITY_DPI = 1,
+    ARK_EMBEDDED_DPI_FOLLOW_STRATEGY_FOLLOW_HOST_DPI_ALL = 2,
 } Ark_EmbeddedDpiFollowStrategy;
 typedef struct Opt_EmbeddedDpiFollowStrategy {
     Ark_Tag tag;
@@ -5367,6 +5406,18 @@ typedef enum Ark_FunctionKey {
     ARK_FUNCTION_KEY_DPAD_DOWN = 15,
     ARK_FUNCTION_KEY_DPAD_LEFT = 16,
     ARK_FUNCTION_KEY_DPAD_RIGHT = 17,
+    ARK_FUNCTION_KEY_CAPS_LOCK = 18,
+    ARK_FUNCTION_KEY_SCROLL_LOCK = 19,
+    ARK_FUNCTION_KEY_PAUSE_BREAK = 20,
+    ARK_FUNCTION_KEY_NUM_LOCK = 21,
+    ARK_FUNCTION_KEY_INSERT = 22,
+    ARK_FUNCTION_KEY_DELETE = 23,
+    ARK_FUNCTION_KEY_HOME = 24,
+    ARK_FUNCTION_KEY_END = 25,
+    ARK_FUNCTION_KEY_PAGE_UP = 26,
+    ARK_FUNCTION_KEY_PAGE_DOWN = 27,
+    ARK_FUNCTION_KEY_ENTER = 28,
+    ARK_FUNCTION_KEY_BACKSPACE = 29,
 } Ark_FunctionKey;
 typedef struct Opt_FunctionKey {
     Ark_Tag tag;
@@ -5739,6 +5790,7 @@ typedef enum Ark_ImmersiveStrategy {
     ARK_IMMERSIVE_STRATEGY_AVOID_CUTOUT = 0,
     ARK_IMMERSIVE_STRATEGY_AVOID_FLOAT_NAV = 1,
     ARK_IMMERSIVE_STRATEGY_BIND_SHEET_EXPAND_SAFE_AREA = 7,
+    ARK_IMMERSIVE_STRATEGY_TABS_EXPAND_SAFE_AREA = 9,
 } Ark_ImmersiveStrategy;
 typedef struct Opt_ImmersiveStrategy {
     Ark_Tag tag;
@@ -7288,6 +7340,14 @@ typedef struct Opt_SideBarPosition {
     Ark_Tag tag;
     Ark_SideBarPosition value;
 } Opt_SideBarPosition;
+typedef enum Ark_SidebarSectionTitleStyle {
+    ARK_SIDEBAR_SECTION_TITLE_STYLE_STANDARD = 0,
+    ARK_SIDEBAR_SECTION_TITLE_STYLE_EMPHASIZED = 1,
+} Ark_SidebarSectionTitleStyle;
+typedef struct Opt_SidebarSectionTitleStyle {
+    Ark_Tag tag;
+    Ark_SidebarSectionTitleStyle value;
+} Opt_SidebarSectionTitleStyle;
 typedef enum Ark_SlideEffect {
     ARK_SLIDE_EFFECT_LEFT = 0,
     ARK_SLIDE_EFFECT_RIGHT = 1,
@@ -8074,6 +8134,16 @@ typedef struct Opt_VerticalAlign {
     Ark_Tag tag;
     Ark_VerticalAlign value;
 } Opt_VerticalAlign;
+typedef enum Ark_VibrancyMode {
+    ARK_VIBRANCY_MODE_DISABLED = 0,
+    ARK_VIBRANCY_MODE_AUTO = 1,
+    ARK_VIBRANCY_MODE_BRIGHTEN = 2,
+    ARK_VIBRANCY_MODE_DARKEN = 3,
+} Ark_VibrancyMode;
+typedef struct Opt_VibrancyMode {
+    Ark_Tag tag;
+    Ark_VibrancyMode value;
+} Opt_VibrancyMode;
 typedef enum Ark_ViewportFit {
     ARK_VIEWPORT_FIT_AUTO = 0,
     ARK_VIEWPORT_FIT_CONTAINS = 1,
@@ -8124,6 +8194,9 @@ typedef struct Opt_WebCaptureMode {
     Ark_Tag tag;
     Ark_WebCaptureMode value;
 } Opt_WebCaptureMode;
+typedef enum Ark_WebContextMenuItemId {
+    ARK_WEB_CONTEXT_MENU_ITEM_ID_MENU_COPY_LINK = 11,
+} Ark_WebContextMenuItemId;
 typedef enum Ark_WebDarkMode {
     ARK_WEB_DARK_MODE_OFF = 0,
     ARK_WEB_DARK_MODE_ON = 1,
@@ -8142,6 +8215,10 @@ typedef struct Opt_WebElementType {
     Ark_Tag tag;
     Ark_WebElementType value;
 } Opt_WebElementType;
+typedef enum Ark_WebHandednessFollowMode {
+    ARK_WEB_HANDEDNESS_FOLLOW_MODE_NONE = 0,
+    ARK_WEB_HANDEDNESS_FOLLOW_MODE_FOLLOW_ANCHOR = 1,
+} Ark_WebHandednessFollowMode;
 typedef enum Ark_WebKeyboardAppearanceMode {
     ARK_WEB_KEYBOARD_APPEARANCE_MODE_NONE_IMMERSIVE = 0,
     ARK_WEB_KEYBOARD_APPEARANCE_MODE_IMMERSIVE = 1,
@@ -8371,6 +8448,10 @@ typedef struct Opt_AccessibilityHoverEvent {
     Ark_Tag tag;
     Ark_AccessibilityHoverEvent value;
 } Opt_AccessibilityHoverEvent;
+typedef struct Opt_AnimatableRectShape {
+    Ark_Tag tag;
+    Ark_AnimatableRectShape value;
+} Opt_AnimatableRectShape;
 typedef struct Opt_AppearSymbolEffect {
     Ark_Tag tag;
     Ark_AppearSymbolEffect value;
@@ -9839,6 +9920,10 @@ typedef struct Opt_UIContext {
     Ark_Tag tag;
     Ark_UIContext value;
 } Opt_UIContext;
+typedef struct Opt_uiEffect_BlenderBase {
+    Ark_Tag tag;
+    Ark_uiEffect_BlenderBase value;
+} Opt_uiEffect_BlenderBase;
 typedef struct Opt_uiEffect_BrightnessBlender {
     Ark_Tag tag;
     Ark_uiEffect_BrightnessBlender value;
@@ -13824,6 +13909,36 @@ typedef struct Opt_Map_F64_SliderStepItemAccessibility {
     Ark_Tag tag;
     Map_F64_SliderStepItemAccessibility value;
 } Opt_Map_F64_SliderStepItemAccessibility;
+typedef struct Map_I32_I32 {
+    /* kind: ContainerType */
+    Ark_Int32 size;
+    Ark_Int32* keys;
+    Ark_Int32* values;
+} Map_I32_I32;
+typedef struct Opt_Map_I32_I32 {
+    Ark_Tag tag;
+    Map_I32_I32 value;
+} Opt_Map_I32_I32;
+typedef struct Map_I32_SidebarSection {
+    /* kind: ContainerType */
+    Ark_Int32 size;
+    Ark_Int32* keys;
+    Ark_SidebarSection* values;
+} Map_I32_SidebarSection;
+typedef struct Opt_Map_I32_SidebarSection {
+    Ark_Tag tag;
+    Map_I32_SidebarSection value;
+} Opt_Map_I32_SidebarSection;
+typedef struct Map_I32_TabVisibility {
+    /* kind: ContainerType */
+    Ark_Int32 size;
+    Ark_Int32* keys;
+    Ark_TabVisibility* values;
+} Map_I32_TabVisibility;
+typedef struct Opt_Map_I32_TabVisibility {
+    Ark_Tag tag;
+    Map_I32_TabVisibility value;
+} Opt_Map_I32_TabVisibility;
 typedef struct Map_I32_text_RunMetrics {
     /* kind: ContainerType */
     Ark_Int32 size;
@@ -17069,6 +17184,7 @@ typedef struct Ark_LazyForEachOptions {
     Opt_LazyForEachCustomComponentFreezeMode customComponentFreezeMode;
     Opt_LazyForEachReleaseStrategy releaseStrategy;
     Opt_LazyForEachMemOptStrategy memoryOptimizationStrategy;
+    Opt_CustomObject controller;
 } Ark_LazyForEachOptions;
 typedef struct Opt_LazyForEachOptions {
     Ark_Tag tag;
@@ -18214,6 +18330,16 @@ typedef struct Opt_SelectionOptions {
     Ark_Tag tag;
     Ark_SelectionOptions value;
 } Opt_SelectionOptions;
+typedef struct Ark_SidebarSection {
+    /* kind: Interface */
+    Ark_ResourceStr title;
+    Opt_Int32 order;
+    Opt_SidebarSectionTitleStyle titleStyle;
+} Ark_SidebarSection;
+typedef struct Opt_SidebarSection {
+    Ark_Tag tag;
+    Ark_SidebarSection value;
+} Opt_SidebarSection;
 typedef struct Ark_SizeTLengthMetrics {
     /* kind: Interface */
     Ark_LengthMetricsProxy width;
@@ -18448,6 +18574,16 @@ typedef struct Opt_TabsBreakpointType_TabBarDisplayMode {
     Ark_Tag tag;
     Ark_TabsBreakpointType_TabBarDisplayMode value;
 } Opt_TabsBreakpointType_TabBarDisplayMode;
+typedef struct Ark_TabViewCustomization {
+    /* kind: Interface */
+    Opt_Map_I32_TabVisibility visibilityMap;
+    Opt_Map_I32_SidebarSection sectionMap;
+    Opt_Map_I32_I32 orderMap;
+} Ark_TabViewCustomization;
+typedef struct Opt_TabViewCustomization {
+    Ark_Tag tag;
+    Ark_TabViewCustomization value;
+} Opt_TabViewCustomization;
 typedef struct Ark_TargetInfo {
     /* kind: Interface */
     Ark_Union_String_I32 id;
@@ -21298,6 +21434,15 @@ typedef struct Opt_TabsSidebarSearchableOptions {
     Ark_Tag tag;
     Ark_TabsSidebarSearchableOptions value;
 } Opt_TabsSidebarSearchableOptions;
+typedef struct Ark_TabsSidebarTitleBarOptions {
+    /* kind: Interface */
+    Opt_ResourceStr icon;
+    Opt_ResourceStr text;
+} Ark_TabsSidebarTitleBarOptions;
+typedef struct Opt_TabsSidebarTitleBarOptions {
+    Ark_Tag tag;
+    Ark_TabsSidebarTitleBarOptions value;
+} Opt_TabsSidebarTitleBarOptions;
 typedef struct Ark_text_Decoration {
     /* kind: Interface */
     Opt_text_TextDecorationType textDecoration;
@@ -22296,6 +22441,7 @@ typedef struct Ark_ImmersiveOptionsInner {
     Opt_Boolean applyShadow;
     Opt_Boolean interactive;
     Opt_LightEffectOptionsInner lightEffect;
+    Opt_Int32 colorBlendMode;
 } Ark_ImmersiveOptionsInner;
 typedef struct Opt_ImmersiveOptionsInner {
     Ark_Tag tag;
@@ -23772,6 +23918,7 @@ typedef struct Ark_ContextMenuOptions {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_MenuGridStyleOptions gridStyle;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_ContextMenuOptions;
 typedef struct Opt_ContextMenuOptions {
     Ark_Tag tag;
@@ -24034,6 +24181,7 @@ typedef struct Ark_MenuOptions {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_MenuGridStyleOptions gridStyle;
+    Opt_ColorFilter colorFilterEffect;
     Opt_ResourceStr title;
     Opt_Boolean showInSubWindow;
 } Ark_MenuOptions;
@@ -24108,6 +24256,18 @@ typedef struct Opt_PickerBackgroundStyle {
     Ark_Tag tag;
     Ark_PickerBackgroundStyle value;
 } Opt_PickerBackgroundStyle;
+typedef struct Ark_PickerComponentTextStyle {
+    /* kind: Interface */
+    Opt_ResourceColor color;
+    Opt_arkui_component_units_Font font;
+    Opt_Union_F64_ResourceStr minFontSize;
+    Opt_Union_F64_ResourceStr maxFontSize;
+    Opt_TextOverflow overflow;
+} Ark_PickerComponentTextStyle;
+typedef struct Opt_PickerComponentTextStyle {
+    Ark_Tag tag;
+    Ark_PickerComponentTextStyle value;
+} Opt_PickerComponentTextStyle;
 typedef struct Ark_PickerDialogButtonStyle {
     /* kind: Interface */
     Opt_ButtonType type;
@@ -24295,6 +24455,9 @@ typedef struct Ark_SheetOptions {
     Opt_EdgeLightMode edgeLightMode;
     Opt_BlurSnapshotOptions blurSnapshot;
     Opt_SheetTitleBarHoverMode titleBarHoverMode;
+    Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
+    Opt_VibrancyMode titleBarVibrancyMode;
 } Ark_SheetOptions;
 typedef struct Opt_SheetOptions {
     Ark_Tag tag;
@@ -24339,6 +24502,8 @@ typedef struct Ark_TextBackgroundStyle {
     /* kind: Interface */
     Opt_ResourceColor color;
     Opt_Union_Dimension_BorderRadiuses radius;
+    Opt_Dimension borderWidth;
+    Opt_ResourceColor borderColor;
 } Ark_TextBackgroundStyle;
 typedef struct Opt_TextBackgroundStyle {
     Ark_Tag tag;
@@ -25237,6 +25402,8 @@ typedef struct GENERATED_ArkUIButtonModifier {
                             const Opt_Union_F64_Resource* value);
     void (*setMaxFontScale)(Ark_NativePointer node,
                             const Opt_Union_F64_Resource* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
 } GENERATED_ArkUIButtonModifier;
 
 typedef struct GENERATED_ArkUICalendarPickerModifier {
@@ -25364,6 +25531,8 @@ typedef struct GENERATED_ArkUICommonMethodModifier {
                               const Opt_ConstraintSizeOptions* value);
     void (*setHitTestBehavior)(Ark_NativePointer node,
                                const Opt_HitTestMode* value);
+    void (*setAgentControlMode)(Ark_NativePointer node,
+                                const Opt_AgentControlMode* value);
     void (*setOnChildTouchTest)(Ark_NativePointer node,
                                 const Opt_Callback_Array_TouchTestInfo_TouchResult* value);
     void (*setLayoutWeight)(Ark_NativePointer node,
@@ -25598,8 +25767,10 @@ typedef struct GENERATED_ArkUICommonMethodModifier {
                          const Opt_EdgeLightParams* value);
     void (*setClip)(Ark_NativePointer node,
                     const Opt_Boolean* value);
-    void (*setClipShape)(Ark_NativePointer node,
-                         const Opt_Union_CircleShape_EllipseShape_PathShape_RectShape* value);
+    void (*setClipShape0)(Ark_NativePointer node,
+                          const Opt_Union_CircleShape_EllipseShape_PathShape_RectShape* value);
+    void (*setClipShape1)(Ark_NativePointer node,
+                          const Opt_AnimatableRectShape* value);
     void (*setMask)(Ark_NativePointer node,
                     const Opt_ProgressMask* value);
     void (*setMaskShape)(Ark_NativePointer node,
@@ -25776,9 +25947,12 @@ typedef struct GENERATED_ArkUICommonMethodModifier {
     void (*setBlendMode)(Ark_NativePointer node,
                          const Opt_BlendMode* value,
                          const Opt_BlendApplyType* type);
-    void (*setAdvancedBlendMode)(Ark_NativePointer node,
-                                 const Opt_Union_BlendMode_Blender* effect,
-                                 const Opt_BlendApplyType* type);
+    void (*setAdvancedBlendMode0)(Ark_NativePointer node,
+                                  const Opt_Union_BlendMode_Blender* effect,
+                                  const Opt_BlendApplyType* type);
+    void (*setAdvancedBlendMode1)(Ark_NativePointer node,
+                                  const Opt_uiEffect_BlenderBase* effect,
+                                  const Opt_BlendApplyType* type);
     void (*setGeometryTransition)(Ark_NativePointer node,
                                   const Opt_String* id,
                                   const Opt_GeometryTransitionOptions* options);
@@ -26513,6 +26687,8 @@ typedef struct GENERATED_ArkUIListModifier {
                       const Opt_StickyStyle* value);
     void (*setScrollSnapAlign)(Ark_NativePointer node,
                                const Opt_ScrollSnapAlign* value);
+    void (*setScrollSnapStrategy)(Ark_NativePointer node,
+                                  const Opt_Union_ScrollSnapAlign_ScrollSnapOffsetProviderProxy* value);
     void (*setMaintainVisibleContentPosition)(Ark_NativePointer node,
                                               const Opt_Boolean* value);
     void (*setSupportEmptyBranchInLazyLoading)(Ark_NativePointer node,
@@ -28013,6 +28189,10 @@ typedef struct GENERATED_ArkUITabContentModifier {
                           const Opt_VoidCallback* value);
     void (*setOnWillHide)(Ark_NativePointer node,
                           const Opt_VoidCallback* value);
+    void (*setSidebarSection)(Ark_NativePointer node,
+                              const Opt_SidebarSection* value);
+    void (*setKeepAlive)(Ark_NativePointer node,
+                         const Opt_Boolean* value);
     void (*setTabBarVisibility)(Ark_NativePointer node,
                                 Ark_TabVisibility visibility,
                                 const Opt_TabBarDisplayMode* displayMode);
@@ -28061,8 +28241,10 @@ typedef struct GENERATED_ArkUITabsModifier {
                        const Opt_DividerStyle* value);
     void (*setNestedScroll)(Ark_NativePointer node,
                             const Opt_TabsNestedScrollMode* value);
-    void (*setBarOverlap)(Ark_NativePointer node,
-                          const Opt_Boolean* value);
+    void (*setBarOverlap0)(Ark_NativePointer node,
+                           const Opt_Boolean* value);
+    void (*setBarOverlap1)(Ark_NativePointer node,
+                           const Opt_BarOverlapMode* value);
     void (*setBarBackgroundColor)(Ark_NativePointer node,
                                   const Opt_ResourceColor* value);
     void (*setBarGridAlign)(Ark_NativePointer node,
@@ -28117,6 +28299,8 @@ typedef struct GENERATED_ArkUITabsModifier {
                                       const Opt_ResourceColor* value);
     void (*setSidebarBackgroundBlurStyle)(Ark_NativePointer node,
                                           const Opt_BlurStyle* value);
+    void (*setEnableSidebarImmersiveMaterial)(Ark_NativePointer node,
+                                              const Opt_Boolean* value);
     void (*setSidebarDivider)(Ark_NativePointer node,
                               const Opt_DividerStyle* value);
     void (*setSidebarDisplayStyle)(Ark_NativePointer node,
@@ -28127,6 +28311,12 @@ typedef struct GENERATED_ArkUITabsModifier {
                                 const Opt_ComponentContentBase* value);
     void (*setShowSidebarControlButton)(Ark_NativePointer node,
                                         const Opt_Boolean* value);
+    void (*setTabViewCustomization)(Ark_NativePointer node,
+                                    const Opt_TabViewCustomization* value);
+    void (*setShowBottomBarOnSidebarCollapse)(Ark_NativePointer node,
+                                              const Opt_Boolean* value);
+    void (*setSidebarTitleBar)(Ark_NativePointer node,
+                               const Opt_TabsSidebarTitleBarOptions* value);
     void (*setBarMode)(Ark_NativePointer node,
                        const Opt_BarMode* value,
                        const Opt_ScrollableBarModeOptions* options);
@@ -28834,6 +29024,8 @@ typedef struct GENERATED_ArkUIUIPickerComponentModifier {
                           const Opt_LengthMetricsProxy* value);
     void (*setDisplayedItemCount)(Ark_NativePointer node,
                                   const Opt_Int32* value);
+    void (*setSelectedTextStyle)(Ark_NativePointer node,
+                                 const Opt_PickerComponentTextStyle* value);
 } GENERATED_ArkUIUIPickerComponentModifier;
 
 typedef struct GENERATED_ArkUIUnionEffectContainerModifier {
@@ -29251,6 +29443,10 @@ typedef struct GENERATED_ArkUIWebModifier {
                             const Opt_OnZoomChangeCallback* value);
     void (*setFlingSpeedLimit)(Ark_NativePointer node,
                                const Opt_Float64* value);
+    void (*setVisitedLinkPersistEnabled)(Ark_NativePointer node,
+                                         const Opt_Boolean* value);
+    void (*setAdaptToHandedness)(Ark_NativePointer node,
+                                 Ark_WebHandednessFollowMode value);
     void (*setRegisterNativeEmbedRule)(Ark_NativePointer node,
                                        const Opt_String* tag,
                                        const Opt_String* type);
@@ -29305,6 +29501,8 @@ typedef struct GENERATED_ArkUIXComponentModifier {
                             Ark_Int32 value);
     void (*setBufferQueueCount)(Ark_NativePointer node,
                                 Ark_Int32 value);
+    void (*setEnableSurfaceVisibilityLifecycle)(Ark_NativePointer node,
+                                                const Opt_Boolean* value);
     void (*setHdrBrightness1)(Ark_NativePointer node,
                               const Opt_Float64* brightness,
                               const Opt_HdrType* type);
@@ -29872,11 +30070,6 @@ typedef struct GENERATED_ArkUICanvasRendererAccessor {
                                               Ark_Float64 startAngle,
                                               Ark_Float64 x,
                                               Ark_Float64 y);
-    Opt_image_PixelMap (*getPixelMap)(Ark_CanvasRenderer peer,
-                                      Ark_Float64 sx,
-                                      Ark_Float64 sy,
-                                      Ark_Float64 sw,
-                                      Ark_Float64 sh);
     Array_F64 (*getLineDash)(Ark_CanvasRenderer peer);
     void (*setLineDash)(Ark_CanvasRenderer peer,
                         const Array_F64* segments);
@@ -30448,6 +30641,8 @@ typedef struct GENERATED_ArkUIDragEventAccessor {
     Ark_Boolean (*isRemote)(Ark_DragEvent peer);
     Ark_Float64 (*getGlobalDisplayX)(Ark_DragEvent peer);
     Ark_Float64 (*getGlobalDisplayY)(Ark_DragEvent peer);
+    void (*setDragWindowVisible)(Ark_DragEvent peer,
+                                 Ark_Boolean visible);
     Ark_DragBehavior (*getDragBehavior)(Ark_DragEvent peer);
     void (*setDragBehavior)(Ark_DragEvent peer,
                             Ark_DragBehavior dragBehavior);
@@ -30635,7 +30830,8 @@ typedef struct GENERATED_ArkUIFrameNodeExtenderAccessor {
     Ark_NativePointer (*getDestroy)();
     void (*destroyPeer)(Ark_FrameNode peer);
     Ark_Boolean (*isModifiable)(Ark_NativePointer peer);
-    Ark_Boolean (*dispatchInputEvent)(Ark_FrameNode peer,
+    Ark_Boolean (*dispatchInputEvent)(Ark_VMContext vmContext,
+                                      Ark_FrameNode peer,
                                       const Ark_InputEventType* event,
                                       const Opt_CompetitionStrategy* competitionStrategy);
     Ark_Boolean (*dispatchKeyEvent)(Ark_FrameNode peer,
@@ -31291,6 +31487,7 @@ typedef struct GENERATED_ArkUILazyForEachOpsAccessor {
                           const Opt_ItemDragEventHandler* onMoveDragEventOps);
     void (*SetOptions)(Ark_NativePointer node,
                        const Ark_LazyForEachOptions* options);
+    void (*ClearCache)(Ark_NativePointer node);
 } GENERATED_ArkUILazyForEachOpsAccessor;
 
 typedef struct GENERATED_ArkUILazyWaterFlowLayoutExtenderAccessor {
@@ -33070,6 +33267,7 @@ typedef struct GENERATED_ArkUITextMenuItemIdAccessor {
     Ark_TextMenuItemId (*getAskAI)();
     Ark_TextMenuItemId (*getAutoFill)();
     Ark_TextMenuItemId (*getPasswordVault)();
+    Ark_TextMenuItemId (*getTRANSLATE_INPUT)();
 } GENERATED_ArkUITextMenuItemIdAccessor;
 
 typedef struct GENERATED_ArkUITextShadowStyleAccessor {

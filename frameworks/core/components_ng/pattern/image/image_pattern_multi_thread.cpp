@@ -40,6 +40,7 @@ void ImagePattern::OnAttachToMainTreeMultiThread()
     CHECK_NULL_VOID(imageTheme);
     smoothEdge_ = imageTheme->GetMinEdgeAntialiasing();
     RegisterNavDestinationHiddenChange();
+    RegisterTabContentHiddenChange();
 }
 
 void ImagePattern::OnDetachFromMainTreeMultiThread()
@@ -55,6 +56,7 @@ void ImagePattern::OnDetachFromMainTreeMultiThread()
 
     CancelNavDestRecycleTask();
     UnregisterNavDestinationHiddenChange();
+    UnregisterTabContentHiddenChange();
 
     auto id = host->GetId();
     auto pipeline = AceType::DynamicCast<PipelineContext>(PipelineBase::GetCurrentContextSafelyWithCheck());

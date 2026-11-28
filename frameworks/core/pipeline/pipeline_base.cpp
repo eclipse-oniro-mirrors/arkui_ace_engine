@@ -1156,7 +1156,7 @@ bool PipelineBase::MaybeRelease()
 {
     CHECK_NULL_RETURN(taskExecutor_, true);
     if (taskExecutor_->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
-        LOGI("Destroy Pipeline on UI thread.");
+        LOGD("Destroy Pipeline on UI thread.");
         return true;
     } else {
         std::lock_guard lock(destructMutex_);
@@ -1190,7 +1190,7 @@ void PipelineBase::Destroy()
     touchPluginPipelineContext_.clear();
     virtualKeyBoardCallback_.clear();
     formLinkInfoMap_.clear();
-    TAG_LOGI(AceLogTag::ACE_ANIMATION, "Pipeline destroyed, %{public}zu finish callbacks unexecuted, count: %{public}s",
+    TAG_LOGI(AceLogTag::ACE_ANIMATION, "pipeline destroyed, unexecuted:%{public}zu, %{public}s",
         finishFunctions_.size(), GetUnexecutedFinishCount().c_str());
     finishFunctions_.clear();
     finishCount_.clear();

@@ -28,6 +28,7 @@ public:
         uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) override;
 
 private:
+    int32_t GetUIExtensionPersistentIdInner(MessageParcel& data, MessageParcel& reply);
     int32_t GetInspectorTreeInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
     int32_t ConnectInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
     int32_t RegisterClickEventCallbackInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
@@ -88,7 +89,8 @@ private:
     int32_t GetLazyForEachDataByPointInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
     int32_t GetNodesInRectInner(MessageParcel& data, MessageParcel& reply, MessageOption& option);
 
-    bool IsSACalling() const;
+    bool IsTrustedCaller() const;
+    static bool IsTrustedCallerUid(uint32_t uid);
 };
 } // namespace OHOS::Ace
 #endif // FOUNDATION_ACE_INTERFACE_UI_CONTENT_STUB_H

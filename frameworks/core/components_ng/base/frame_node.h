@@ -21,6 +21,7 @@
 #include <list>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -353,6 +354,12 @@ private:
     }
 
 public:
+    struct AdoptedCompensationInfo {
+        bool useAdoptedCompensation = false;
+        OffsetF offset;
+        Matrix4 transform;
+    };
+
     // create a new child element with new element tree.
     static RefPtr<FrameNode> CreateFrameNodeWithTree(
         std::string_view tag, int32_t nodeId, const RefPtr<Pattern>& pattern);
@@ -548,22 +555,35 @@ public:
     template<typename T>
     T* GetPatternPtr() const
     {
-        if (ACE_UNLIKELY(pattern_ && ShouldDetectAceObjTypeConvertion() && !DynamicCast<T>(pattern_))) {
-            LOGF_ABORT("bad type conversion: from [%{public}s] to [%{public}s]", GetPatternTypeName(), T::TypeName());
+        if constexpr (std::is_same_v<Pattern*, T*>) {
+            return static_cast<T*>(RawPtr(pattern_));
+        } else {
+            if (ACE_UNLIKELY(pattern_ && ShouldDetectAceObjTypeConvertion() && !DynamicCast<T>(pattern_))) {
+                LOGF_ABORT(
+                    "bad type conversion: from [%{public}s] to [%{public}s]", GetPatternTypeName(), T::TypeName());
+            }
+            return CastComponentPtr<T>(RawPtr(pattern_), 0);
         }
-        return CastComponentPtr<T>(RawPtr(pattern_), 0);
     }
 
     template<typename T>
     T* GetRawPattern() const
     {
-        return DynamicCast<T>(pattern_.GetRawPtr());
+        if constexpr (std::is_same_v<Pattern*, T*>) {
+            return static_cast<T*>(RawPtr(pattern_));
+        } else {
+            return DynamicCast<T>(pattern_.GetRawPtr());
+        }
     }
 
     template<typename T>
     RefPtr<T> GetPattern() const
     {
-        return DynamicCast<T>(pattern_);
+        if constexpr (std::is_same_v<Pattern*, T*>) {
+            return pattern_;
+        } else {
+            return DynamicCast<T>(pattern_);
+        }
     }
 
     template<typename T>
@@ -577,35 +597,50 @@ public:
     template<typename T>
     T* GetLayoutPropertyPtr() const
     {
-        if (ACE_UNLIKELY(layoutProperty_ && ShouldDetectAceObjTypeConvertion() &&
-                         !DynamicCast<T>(layoutProperty_))) {
-            LOGF_ABORT(
-                "bad type conversion: from [%{public}s] to [%{public}s]", GetLayoutPropertyTypeName(), T::TypeName());
+        if constexpr (std::is_same_v<LayoutProperty*, T*>) {
+            return static_cast<T*>(RawPtr(layoutProperty_));
+        } else {
+            if (ACE_UNLIKELY(layoutProperty_ && ShouldDetectAceObjTypeConvertion() &&
+                             !DynamicCast<T>(layoutProperty_))) {
+                LOGF_ABORT("bad type conversion: from [%{public}s] to [%{public}s]",
+                    GetLayoutPropertyTypeName(), T::TypeName());
+            }
+            return CastComponentPtr<T>(RawPtr(layoutProperty_), 0);
         }
-        return CastComponentPtr<T>(RawPtr(layoutProperty_), 0);
     }
 
     template<typename T>
     RefPtr<T> GetLayoutProperty() const
     {
-        return DynamicCast<T>(layoutProperty_);
+        if constexpr (std::is_same_v<LayoutProperty*, T*>) {
+            return layoutProperty_;
+        } else {
+            return DynamicCast<T>(layoutProperty_);
+        }
     }
 
     template<typename T>
     T* GetPaintPropertyPtr() const
     {
-        if (ACE_UNLIKELY(
-                paintProperty_ && ShouldDetectAceObjTypeConvertion() && !DynamicCast<T>(paintProperty_))) {
-            LOGF_ABORT(
-                "bad type conversion: from [%{public}s] to [%{public}s]", GetPaintPropertyTypeName(), T::TypeName());
+        if constexpr (std::is_same_v<PaintProperty*, T*>) {
+            return static_cast<T*>(RawPtr(paintProperty_));
+        } else {
+            if (ACE_UNLIKELY(paintProperty_ && ShouldDetectAceObjTypeConvertion() && !DynamicCast<T>(paintProperty_))) {
+                LOGF_ABORT("bad type conversion: from [%{public}s] to [%{public}s]", GetPaintPropertyTypeName(),
+                    T::TypeName());
+            }
+            return CastComponentPtr<T>(RawPtr(paintProperty_), 0);
         }
-        return CastComponentPtr<T>(RawPtr(paintProperty_), 0);
     }
 
     template<typename T>
     RefPtr<T> GetPaintProperty() const
     {
-        return DynamicCast<T>(paintProperty_);
+        if constexpr (std::is_same_v<PaintProperty*, T*>) {
+            return paintProperty_;
+        } else {
+            return DynamicCast<T>(paintProperty_);
+        }
     }
 
     template<typename T>
@@ -613,40 +648,30 @@ public:
     {
         CreateEventHubInner();
         CHECK_NULL_RETURN(eventHub_, nullptr);
-        return DynamicCast<T>(eventHub_);
+        if constexpr (std::is_same_v<EventHub*, T*>) {
+            return eventHub_;
+        } else {
+            return DynamicCast<T>(eventHub_);
+        }
     }
 
     template<typename T>
     RefPtr<T> GetEventHubOnly()
     {
-        return DynamicCast<T>(eventHub_);
+        if constexpr (std::is_same_v<EventHub*, T*>) {
+            return eventHub_;
+        } else {
+            return DynamicCast<T>(eventHub_);
+        }
     }
 
     MountPolicy GetMountPolicy();
 
     void SetMountPolicy(MountPolicy mountPolicy);
 
-    bool UseAdoptedCompensation() const
-    {
-        return adoptedCompensationInfo_ && adoptedCompensationInfo_->useAdoptedCompensation;
-    }
-
-    void SetUseAdoptedCompensation(bool useAdoptedCompensation);
-    void SetAdoptedCompensation(const OffsetF& offset, const Matrix4& transform);
-    bool HasAdoptedCompensation() const;
-
-    OffsetF GetAdoptedCompensationOffset() const;
-    Matrix4 GetAdoptedCompensationTransform() const;
-    OffsetF GetTransformedAdoptedCompensationOffset() const;
-    VectorF GetAdoptedCompensationScale() const;
-
-    void ApplyAdoptedCompensationToPoints(std::vector<Point>& points) const;
-    void ApplyAdoptedCompensationToPoints(std::vector<PointF>& points) const;
-    void ApplyAdoptedCompensationToRect(RectF& rect) const;
-    void ApplyAdoptedCompensationToPoint(Point& point) const;
-    void ApplyAdoptedCompensationToPoint(PointF& point) const;
-    void RevertAdoptedCompensationFromPoint(PointF& point) const;
-    void ApplyAdoptedCompensationToCenterAndSize(PointF& center, float& width, float& height) const;
+    // Exposes the FrameNode-owned compensation state to the dedicated helper without transferring ownership.
+    std::unique_ptr<AdoptedCompensationInfo>& GetAdoptedCompensationInfo();
+    const std::unique_ptr<AdoptedCompensationInfo>& GetAdoptedCompensationInfo() const;
 
     RefPtr<FrameNode> GetCoordinateAncestorNodeOfFrame(bool checkBoundary = false) const;
 
@@ -663,6 +688,8 @@ public:
     const RefPtr<FocusHub>& GetOrCreateFocusHub(const FocusPattern& focusPattern);
 
     const RefPtr<DragDropRelatedConfigurations>& GetOrCreateDragDropRelatedConfigurations();
+
+    const DragPreviewOption* GetDragPreviewOptionIfExist() const;
 
     void CreateEventHubInner();
 
@@ -1045,10 +1072,7 @@ public:
 
     void SetSafeAreaInsetNode(const RefPtr<FrameNode>& safeAreaInsetNode);
 
-    RefPtr<FrameNode> GetSafeAreaInsetNode() const
-    {
-        return safeAreaInsetNode_;
-    }
+    RefPtr<FrameNode> GetSafeAreaInsetNode() const;
 
     RefPtr<FrameNode> FindChildByPosition(float x, float y);
     // some developer use translate to make Grid drag animation, using old function can't find accurate child.
@@ -1073,6 +1097,10 @@ public:
 
     void SetHitTestMode(HitTestMode mode);
     HitTestMode GetHitTestMode() const override;
+
+    void SetAgentControlMode(const std::optional<AgentControlMode>& mode);
+    bool HasAgentControlMode() const;
+    AgentControlMode GetAgentControlMode() const;
 
     TouchResult GetOnChildTouchTestRet(const std::vector<TouchTestInfo>& touchInfo);
     OnChildTouchTestFunc GetOnTouchTestFunc();
@@ -1747,6 +1775,10 @@ protected:
 private:
     void NotifyVisibleChange(VisibleType preVisibility, VisibleType currentVisibility, bool notifyPageScene);
 
+    // Forwards node-side split changes to the ContentChangeManager bound to this
+    // node's context; no-op unless split tracking is installed. Logic lives in the manager.
+    void NotifyPageSceneSplitChanged(bool attached = false);
+
     // Preserve the static fast path; virtual-base downcasts require type information.
     template<typename T, typename O>
     static auto CastComponentPtr(O* ptr, int) -> decltype(static_cast<T*>(ptr))
@@ -1952,12 +1984,6 @@ private:
     RefPtr<AccessibilityProperty>& GetOrCreateAccessibilityProperty();
     void OnHoverWithHightLight(bool isHover) const;
     bool IsPreMakeAndScroll();
-    struct AdoptedCompensationInfo {
-        bool useAdoptedCompensation = false;
-        OffsetF offset;
-        Matrix4 transform;
-    };
-
     bool isAccessibilityPropertyInitialized_ = false;
     bool isTrimMemRecycle_ = false;
     // sort in ZIndex.
@@ -2007,6 +2033,7 @@ private:
     bool isPrivacySensitive_ = false;
     // Only ordinary bindMenu sets this preference; no value means no ordinary menu binding.
     std::optional<bool> inspectorMenuShowInSubWindow_;
+    std::optional<AgentControlMode> agentControlMode_;
 
     // for container, this flag controls only the last child in touch area is consuming event.
     bool exclusiveEventForChild_ = false;

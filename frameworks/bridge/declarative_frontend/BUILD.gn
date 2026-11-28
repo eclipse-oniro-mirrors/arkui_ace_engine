@@ -27,6 +27,7 @@ template("declarative_frontend") {
   platform = invoker.platform
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     subsystem_name = ace_engine_subsystem
     part_name = ace_engine_part
     defines += invoker.defines
@@ -229,6 +230,7 @@ template("declarative_js_engine") {
   forward_variables_from(invoker, "*")
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     subsystem_name = ace_engine_subsystem
     part_name = ace_engine_part
     defines += invoker.defines
@@ -323,6 +325,7 @@ template("declarative_js_engine") {
       "jsview/dialog/js_alert_dialog.cpp",
       "jsview/dialog/js_custom_dialog_controller.cpp",
       "jsview/js_accessibility.cpp",
+      "jsview/js_animatable_rect_shape.cpp",
       "jsview/js_animator.cpp",
       "jsview/js_app_bar_view.cpp",
       "jsview/js_base_node.cpp",
@@ -361,6 +364,7 @@ template("declarative_js_engine") {
       "jsview/js_layout_manager.cpp",
       "jsview/js_layoutable_view.cpp",
       "jsview/js_lazy_foreach.cpp",
+      "jsview/js_lazy_foreach_controller.cpp",
       "jsview/js_linear_gradient.cpp",
       "jsview/js_linear_indicator.cpp",
       "jsview/js_linear_indicator_controller.cpp",
@@ -395,6 +399,7 @@ template("declarative_js_engine") {
       "jsview/js_rect_shape.cpp",
       "jsview/js_recycle_view.cpp",
       "jsview/js_repeat.cpp",
+      "jsview/js_repeat_controller.cpp",
       "jsview/js_repeat_virtual_scroll.cpp",
       "jsview/js_repeat_virtual_scroll_2.cpp",
       "jsview/js_richeditor.cpp",
@@ -727,6 +732,7 @@ template("declarative_js_engine_ng") {
   forward_variables_from(invoker, "*")
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     subsystem_name = ace_engine_subsystem
     part_name = ace_engine_part
     defines += invoker.defines
@@ -829,6 +835,7 @@ template("declarative_js_engine_ng") {
       "jsview/dialog/js_alert_dialog.cpp",
       "jsview/dialog/js_custom_dialog_controller.cpp",
       "jsview/js_accessibility.cpp",
+      "jsview/js_animatable_rect_shape.cpp",
       "jsview/js_animator.cpp",
       "jsview/js_app_bar_view.cpp",
       "jsview/js_base_node.cpp",
@@ -864,6 +871,7 @@ template("declarative_js_engine_ng") {
       "jsview/js_layout_manager.cpp",
       "jsview/js_layoutable_view.cpp",
       "jsview/js_lazy_foreach.cpp",
+      "jsview/js_lazy_foreach_controller.cpp",
       "jsview/js_linear_gradient.cpp",
       "jsview/js_linear_indicator.cpp",
       "jsview/js_linear_indicator_controller.cpp",
@@ -894,6 +902,7 @@ template("declarative_js_engine_ng") {
       "jsview/js_rect_shape.cpp",
       "jsview/js_recycle_view.cpp",
       "jsview/js_repeat.cpp",
+      "jsview/js_repeat_controller.cpp",
       "jsview/js_repeat_virtual_scroll.cpp",
       "jsview/js_repeat_virtual_scroll_2.cpp",
       "jsview/js_richeditor.cpp",

@@ -38,9 +38,11 @@ import { ArkThemeScopeManager } from '../theme/ArkThemeScopeManager';
 import { transferTypeName } from '../stateManagement/storage/persistenceV2';
 import { ArkCustomComponentRootPeer } from './staticComponents';
 import { ArkUIObjectFinalizationRegisterProxy } from '../base/ArkUIObjectFinalizationRegisterProxy';
-import { ActiveAndInactiveCallbackType, CustomComponentContext, IReusePool } from '../stateManagement/utils';
+import { ActiveAndInactiveCallbackType, CustomComponentAsyncLoadOptions, CustomComponentContext,
+    IDefaultReusePool, IReusePool } from '../stateManagement/utils';
 import { IVariableOwner } from '../stateManagement/decorator';
 import { GlobalReusePool } from '../stateManagement/tools/globalReusePool';
+import { ReusablePool } from '../ReusablePool';
 import { UIContextUtil } from '../base/UIContextUtil';
 
 // GlobalReuse pool ownership type
@@ -644,6 +646,11 @@ export class CustomDelegate<T extends ExtendableComponent, T_Options> extends
         if (this.instance instanceof OptionsCallback) {
             const optionsCallback = this.instance as OptionsCallback<T_Options>;
             optionsCallback.__initializeStruct(initializers, content);
+            // The component's first structural initialization (which carries the
+            // @ComponentInit method) is done: the enableAsyncLoad construction
+            // window closes here. Runs once per instance creation — reuse takes
+            // instances from the pool without re-initializing.
+            this.instance.__closeAsyncLoadWindow__Internal();
         } else {
             throw new Error('not an options callback');
         }
@@ -1032,6 +1039,45 @@ export enum LifeCycleEvent {
     ON_DISAPPEAR = 4      // Triggered when component disappears
 }
 
+/**
+ * Handle over a component scope's default reuse pool (the PeerNode legacy
+ * buckets that receive recycled child components when no user-created
+ * GlobalReusePool accepts them). Holds a live reference to the bucket map;
+ * cleaning a bucket disposes its cached instances and drops the bucket so
+ * later recycles start from a fresh one.
+ */
+class DefaultReusePoolHandle implements IDefaultReusePool {
+    // Weakly associated with the peer-owned bucket map: if the owning peer is
+    // gone the handle no-ops instead of keeping the map alive (same weak-
+    // association semantics as the dynamic-side pool handles).
+    private readonly poolMapRef_: WeakRef<Map<string, ReusablePool>>;
+
+    constructor(poolMap: Map<string, ReusablePool>) {
+        this.poolMapRef_ = new WeakRef<Map<string, ReusablePool>>(poolMap);
+    }
+
+    clearCache(reuseId?: string): void {
+        const poolMap = this.poolMapRef_.deref();
+        if (poolMap === undefined) {
+            return;
+        }
+        const buckets = poolMap;
+        const keysToClean: Array<string> = new Array<string>();
+        buckets.forEach((pool: ReusablePool, key: string) => {
+            // undefined (or omitted) clears every bucket; an empty string or
+            // an unknown reuseId matches no bucket and returns safely.
+            if (reuseId === undefined || PeerNode.__reuseIdOfKey__Internal(key) === reuseId) {
+                keysToClean.push(key);
+            }
+        });
+        for (const key of keysToClean) {
+            const pool = buckets.get(key);
+            buckets.delete(key);
+            pool?.dispose();
+        }
+    }
+}
+
 export class CustomComponentContextImpl implements CustomComponentContext {
     @JSONStringifyIgnore private customComponent: IVariableOwner;
 
@@ -1060,8 +1106,37 @@ export class CustomComponentContextImpl implements CustomComponentContext {
         return pool as IReusePool | undefined;
     }
 
+    /**
+     * Returns the default reuse pool of this component's scope — the buckets
+     * holding this component's recycled children when no user-created
+     * GlobalReusePool accepts them. Returns undefined while nothing has been
+     * recycled into this scope yet (the pool is never created on demand).
+    */
+    getDefaultReusePool(): IDefaultReusePool | undefined {
+        const comp = this.customComponent as Object as ExtendableComponent;
+        const peer = comp.__getPeerNode__Internal();
+        if (peer === undefined) {
+            return undefined;
+        }
+        const poolMap = peer.__getDefaultReusePool__Internal();
+        if (poolMap === undefined) {
+            return undefined;
+        }
+        return new DefaultReusePoolHandle(poolMap);
+    }
+
     registerActiveAndInactiveCallback(active?: ActiveAndInactiveCallbackType, inactive?: ActiveAndInactiveCallbackType): void {
         this.customComponent.__registerActiveAndInactiveCallback__Internal(active, inactive);
+    }
+
+    /**
+     * Enables asynchronous loading of the wrapped component. Window, idempotency
+     * and option resolution rules are enforced on the component itself
+     * so the rules hold regardless of how many context objects are created for it.
+     */
+    enableAsyncLoad(options?: CustomComponentAsyncLoadOptions): void {
+        const comp = this.customComponent as Object as ExtendableComponent;
+        comp.__enableAsyncLoad__Internal(options);
     }
 
     /**

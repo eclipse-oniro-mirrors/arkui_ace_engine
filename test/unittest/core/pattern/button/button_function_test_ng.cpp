@@ -706,7 +706,7 @@ HWTEST_F(ButtonFunctionTestNg, ButtonFunctionTest007, TestSize.Level1)
         layoutWrapper->AppendChild(childWrapper);
     }
     auto childButtonLayoutProperty =
-        AccessibilityManager::DynamicCast<LayoutProperty>(childWrapper->GetLayoutProperty());
+        childWrapper->GetLayoutProperty();
     ASSERT_NE(childButtonLayoutProperty, nullptr);
     /**
      * @tc.steps: step5. create a CalcSize and update to child button layout property.
@@ -1024,7 +1024,7 @@ HWTEST_F(ButtonFunctionTestNg, ButtonFunctionTest012, TestSize.Level1)
         layoutWrapper->AppendChild(childWrapper);
     }
     auto childButtonLayoutProperty =
-        AccessibilityManager::DynamicCast<LayoutProperty>(childWrapper->GetLayoutProperty());
+        childWrapper->GetLayoutProperty();
     ASSERT_NE(childButtonLayoutProperty, nullptr);
     /**
      * @tc.steps: step4. create new calcSize and call UpdateUserDefinedIdealSize.
@@ -1564,7 +1564,6 @@ HWTEST_F(ButtonFunctionTestNg, IsDefaultResponseRegionExpandingNeeded002, TestSi
 
     auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
     ASSERT_NE(buttonPattern, nullptr);
-    AceApplicationInfo::GetInstance().apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
 
     auto layoutProperty = frameNode->GetLayoutProperty();
     ASSERT_NE(layoutProperty, nullptr);
@@ -1575,7 +1574,10 @@ HWTEST_F(ButtonFunctionTestNg, IsDefaultResponseRegionExpandingNeeded002, TestSi
     ASSERT_TRUE(calcLayoutConstraint->selfIdealSize.has_value());
     EXPECT_FALSE(calcLayoutConstraint->selfIdealSize->Height().has_value());
 
+    auto backupApiVersion = frameNode->apiVersion_;
+    frameNode->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
     EXPECT_TRUE(buttonPattern->IsDefaultResponseRegionExpandingNeeded(SourceType::TOUCH));
+    frameNode->apiVersion_ = backupApiVersion;
 }
 
 /**

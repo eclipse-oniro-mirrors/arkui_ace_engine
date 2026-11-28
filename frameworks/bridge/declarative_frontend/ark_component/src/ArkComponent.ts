@@ -649,6 +649,16 @@ class HitTestBehaviorModifier extends ModifierWithKey<number> {
   }
 }
 
+class AgentControlModeModifier extends ModifierWithKey<number> {
+  constructor(value: number) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('agentControlMode');
+  applyPeer(node: KNode, reset: boolean): void {
+    getUINativeModule().common.setAgentControlMode(node, reset ? undefined : this.value);
+  }
+}
+
 class ZIndexModifier extends ModifierWithKey<number> {
   constructor(value: number) {
     super(value);
@@ -825,6 +835,20 @@ class GrayscaleModifier extends ModifierWithKey<number> {
       getUINativeModule().common.resetGrayscale(node);
     } else {
       getUINativeModule().common.setGrayscale(node, this.value);
+    }
+  }
+}
+
+class ColorFilterEffectModifier extends ModifierWithKey<ColorFilter | undefined> {
+  constructor(value: ColorFilter | undefined) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('colorFilterEffect');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset || this.value === undefined) {
+      getUINativeModule().common.resetColorFilterEffect(node);
+    } else {
+      getUINativeModule().common.setColorFilterEffect(node, this.value);
     }
   }
 }
@@ -2716,6 +2740,43 @@ class SafeAreaPaddingModifier extends ModifierWithKey<ArkPadding> {
       !isBaseOrResourceEqual(this.stageValue.right, this.value.right) ||
       !isBaseOrResourceEqual(this.stageValue.bottom, this.value.bottom) ||
       !isBaseOrResourceEqual(this.stageValue.left, this.value.left);
+  }
+}
+
+function isSafeAreaInsetEdgeEqual(
+  stage: SafeAreaInsetEdgeConfig | undefined, value: SafeAreaInsetEdgeConfig | undefined): boolean {
+  if (stage === value) {
+    return true;
+  }
+  if (stage === undefined || value === undefined) {
+    return false;
+  }
+  return isBaseOrResourceEqual(stage.content, value.content) &&
+    isBaseOrResourceEqual(stage.spacing, value.spacing) &&
+    isBaseOrResourceEqual(stage.alignment, value.alignment);
+}
+
+class SafeAreaInsetModifier extends ModifierWithKey<SafeAreaInsetOptions | undefined> {
+  constructor(value: SafeAreaInsetOptions | undefined) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('safeAreaInset');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().common.resetSafeAreaInset(node);
+    } else {
+      getUINativeModule().common.setSafeAreaInset(node, this.value);
+    }
+  }
+
+  checkObjectDiff(): boolean {
+    if (this.stageValue === undefined || this.value === undefined) {
+      return this.stageValue !== this.value;
+    }
+    return !isSafeAreaInsetEdgeEqual(this.stageValue.top, this.value.top) ||
+      !isSafeAreaInsetEdgeEqual(this.stageValue.end, this.value.end) ||
+      !isSafeAreaInsetEdgeEqual(this.stageValue.bottom, this.value.bottom) ||
+      !isSafeAreaInsetEdgeEqual(this.stageValue.start, this.value.start);
   }
 }
 
@@ -4683,6 +4744,16 @@ class ArkComponent {
     return this;
   }
 
+
+  agentControlMode(value: number | undefined): this {
+    if (typeof value === 'number') {
+      modifierWithKey(this._modifiersWithKeys, AgentControlModeModifier.identity, AgentControlModeModifier, value);
+    } else {
+      modifierWithKey(this._modifiersWithKeys, AgentControlModeModifier.identity, AgentControlModeModifier, undefined);
+    }
+    return this;
+  }
+
   layoutWeight(value: number | string): this {
     if (isNumber(value)) {
       modifierWithKey(this._modifiersWithKeys, LayoutWeightModifier.identity, LayoutWeightModifier, value);
@@ -4754,6 +4825,15 @@ class ArkComponent {
       modifierWithKey(this._modifiersWithKeys, SafeAreaPaddingModifier.identity, SafeAreaPaddingModifier, arkValue);
     } else {
       modifierWithKey(this._modifiersWithKeys, SafeAreaPaddingModifier.identity, SafeAreaPaddingModifier, undefined);
+    }
+    return this;
+  }
+
+  safeAreaInset(options?: SafeAreaInsetOptions): this {
+    if (options === null || options === undefined || !isObject(options)) {
+      modifierWithKey(this._modifiersWithKeys, SafeAreaInsetModifier.identity, SafeAreaInsetModifier, undefined);
+    } else {
+      modifierWithKey(this._modifiersWithKeys, SafeAreaInsetModifier.identity, SafeAreaInsetModifier, options);
     }
     return this;
   }
@@ -5291,6 +5371,11 @@ class ArkComponent {
     } else {
       modifierWithKey(this._modifiersWithKeys, GrayscaleModifier.identity, GrayscaleModifier, value);
     }
+    return this;
+  }
+
+  colorFilterEffect(filter: ColorFilter | undefined): this {
+    modifierWithKey(this._modifiersWithKeys, ColorFilterEffectModifier.identity, ColorFilterEffectModifier, filter);
     return this;
   }
 

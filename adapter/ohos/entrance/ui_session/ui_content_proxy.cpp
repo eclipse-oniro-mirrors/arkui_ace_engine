@@ -15,6 +15,9 @@
 
 #include "interfaces/inner_api/ui_session/ui_content_proxy.h"
 
+#include <cmath>
+
+#include "cJSON.h"
 #include "ipc_skeleton.h"
 
 #include "adapter/ohos/entrance/ui_session/content_change_config_impl.h"
@@ -23,9 +26,26 @@
 #include "adapter/ohos/entrance/ui_session/include/ui_session_log.h"
 #include "adapter/ohos/entrance/ui_session/ui_translate_request_util.h"
 #include "interfaces/inner_api/ui_session/ui_session_json_util.h"
+#include "interfaces/inner_api/ui_session/ui_session_split_rule.h"
 
 namespace OHOS::Ace {
 namespace {
+constexpr size_t SPLIT_REGISTRATION_RULE_COUNT = 1;
+
+bool IsValidSplitPageSceneRequest(const std::string& request, bool isQuery = false)
+{
+    // Discover explicit SPLIT declarations without imposing new validation on legacy requests.
+    const char* parseEnd = nullptr;
+    PageSceneSplit::JsonPtr root(cJSON_ParseWithOpts(request.c_str(), &parseEnd, false), cJSON_Delete);
+    if (!PageSceneSplit::ContainsSplitRule(root.get())) {
+        return true;
+    }
+    // Reuse the tree and reject trailing data only for explicitly declared SPLIT requests.
+    const auto parsed = PageSceneSplit::ParseRuleSet(root.get(), parseEnd);
+    // Registration accepts one SPLIT rule; one-shot queries may evaluate multiple rules.
+    return parsed && (isQuery || parsed->rules.size() == SPLIT_REGISTRATION_RULE_COUNT);
+}
+
 // Extract the ruleSetId used to register and route the event callback.
 std::string ExtractPageSceneRuleSetId(const std::string& ruleJson)
 {
@@ -36,11 +56,45 @@ std::string ExtractPageSceneRuleSetId(const std::string& ruleJson)
     return root->GetString("ruleSetId", "");
 }
 } // namespace
+int32_t UIContentServiceProxy::GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+{
+    persistentId = -1;
+    if (componentNodeId < 0) {
+        return PARAM_INVALID;
+    }
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option(MessageOption::TF_SYNC);
+    if (!data.WriteInterfaceToken(GetDescriptor()) || !data.WriteInt32(componentNodeId)) {
+        return FAILED;
+    }
+    if (Remote()->SendRequest(GET_UI_EXTENSION_PERSISTENT_ID, data, reply, option) != ERR_NONE) {
+        return REPLY_ERROR;
+    }
+    int32_t result = FAILED;
+    int32_t sessionId = -1;
+    if (!reply.ReadInt32(result) || !reply.ReadInt32(sessionId)) {
+        return REPLY_ERROR;
+    }
+    if (result != NO_ERROR) {
+        return result;
+    }
+    if (sessionId <= 0) {
+        return REPLY_ERROR;
+    }
+    persistentId = sessionId;
+    return NO_ERROR;
+}
+
 int32_t UIContentServiceProxy::GetInspectorTree(
     const std::function<void(std::string, int32_t, bool)>& eventCallback, ParamConfig config, int32_t timeout)
 {
     if (eventCallback == nullptr) {
         LOGW("GetInspectorTree eventCallback is nullptr");
+        return PARAM_INVALID;
+    }
+    if (config.inputCheckInterval == 0) {
+        LOGW("GetInspectorTree inputCheckInterval is invalid");
         return PARAM_INVALID;
     }
     MessageParcel data;
@@ -83,6 +137,10 @@ int32_t UIContentServiceProxy::GetVisibleInspectorTree(
 {
     if (eventCallback == nullptr) {
         LOGW("GetVisibleInspectorTree eventCallback is nullptr");
+        return PARAM_INVALID;
+    }
+    if (config.inputCheckInterval == 0) {
+        LOGW("GetVisibleInspectorTree inputCheckInterval is invalid");
         return PARAM_INVALID;
     }
     MessageParcel data;
@@ -147,6 +205,11 @@ int32_t UIContentServiceProxy::GetLatestHitTestNodeInfosForTouch(
 int32_t UIContentServiceProxy::Connect(const EventCallback& eventCallback,
     std::shared_ptr<AppExecFwk::EventHandler> eventHandler)
 {
+    std::lock_guard<std::mutex> lock(connectMutex_);
+    if (report_ != nullptr) {
+        LOGW("connect rejected: reportStub already exists");
+        return FAILED;
+    }
     MessageParcel data;
     MessageParcel reply;
     MessageOption option;
@@ -154,23 +217,23 @@ int32_t UIContentServiceProxy::Connect(const EventCallback& eventCallback,
         LOGW("connect write interface token failed");
         return FAILED;
     }
-    report_ = new (std::nothrow) UiReportStub();
-    if (report_ == nullptr) {
+    sptr<UiReportStub> report = new (std::nothrow) UiReportStub();
+    if (report == nullptr) {
         LOGW("connect failed,create reportStub failed");
         return FAILED;
     }
-    report_->RegisterGetBaseInfoCallback(eventCallback);
-    if (!data.WriteRemoteObject(report_)) {
+    report->RegisterGetBaseInfoCallback(eventCallback);
+    if (!data.WriteRemoteObject(report)) {
         LOGW("write reportStub failed");
         return FAILED;
     }
+    report->SetEventHandler(eventHandler);
     int32_t sendRequestErrorCode = Remote()->SendRequest(UI_CONTENT_CONNECT, data, reply, option);
     if (sendRequestErrorCode != ERR_NONE) {
-        LOGW("connect send request failed, errorCode is %{public}d", sendRequestErrorCode);
+        LOGW("connect rejected or IPC failed, errorCode:%{public}d", sendRequestErrorCode);
         return REPLY_ERROR;
     }
-    isConnected_ = true;
-    report_->SetEventHandler(eventHandler);
+    report_ = report;
     return NO_ERROR;
 }
 
@@ -195,6 +258,10 @@ int32_t UIContentServiceProxy::RegisterPageSceneRules(
     auto ruleSetId = ExtractPageSceneRuleSetId(ruleJson);
     if (ruleSetId.empty()) {
         LOGW("RegisterPageSceneRules ruleSetId is empty or invalid");
+        return PARAM_INVALID;
+    }
+    if (!IsValidSplitPageSceneRequest(ruleJson)) {
+        LOGW("RegisterPageSceneRules invalid SPLIT params");
         return PARAM_INVALID;
     }
     if (!report_->TryRegisterPageSceneEventCallback(ruleSetId, eventCallback)) {
@@ -248,6 +315,10 @@ int32_t UIContentServiceProxy::GetPageScene(
     if (report_ == nullptr) {
         LOGW("GetPageScene reportStub is nullptr");
         return FAILED;
+    }
+    if (!IsValidSplitPageSceneRequest(ruleJsonOrRuleSetId, true)) {
+        LOGW("GetPageScene invalid SPLIT params");
+        return PARAM_INVALID;
     }
     MessageParcel data;
     MessageParcel reply;
@@ -645,8 +716,9 @@ int32_t UIContentServiceProxy::HighlightSpecifiedContent(int32_t id, const std::
     return NO_ERROR;
 }
 
-int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& command)
+int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& command, SecurityAuthInfo securityAuth)
 {
+    UiSessionCommandRequestTraceBegin("Legacy.Node");
     MessageParcel data;
     MessageParcel reply;
     MessageOption option;
@@ -654,7 +726,8 @@ int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& comman
         LOGW("SendCommand write interface token failed");
         return FAILED;
     }
-    if (!data.WriteInt32(id) || !data.WriteString(command)) {
+    if (!data.WriteInt32(id) || !data.WriteString(command) || !data.WriteBool(securityAuth.needSecurityAuth) ||
+        !data.WriteUint64(securityAuth.agentTokenId)) {
         LOGW("SendCommand write data failed");
         return FAILED;
     }
@@ -666,7 +739,7 @@ int32_t UIContentServiceProxy::SendCommand(int32_t id, const std::string& comman
     return NO_ERROR;
 }
 
-int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& command)
+int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& command, SecurityAuthInfo securityAuth)
 {
     MessageParcel data;
     MessageParcel reply;
@@ -675,7 +748,8 @@ int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& co
         LOGW("SendCommandSync write interface token failed");
         return FAILED;
     }
-    if (!data.WriteInt32(id) || !data.WriteString(command)) {
+    if (!data.WriteInt32(id) || !data.WriteString(command) || !data.WriteBool(securityAuth.needSecurityAuth) ||
+        !data.WriteUint64(securityAuth.agentTokenId)) {
         LOGW("SendCommandSync write data failed");
         return FAILED;
     }
@@ -692,8 +766,9 @@ int32_t UIContentServiceProxy::SendCommandSync(int32_t id, const std::string& co
     return result;
 }
 
-int32_t UIContentServiceProxy::SendCommand(const std::string command)
+int32_t UIContentServiceProxy::SendCommand(const std::string command, SecurityAuthInfo securityAuth)
 {
+    UiSessionCommandRequestTraceBegin("Legacy.Global");
     MessageParcel data;
     MessageParcel reply;
     MessageOption option(MessageOption::TF_ASYNC);
@@ -707,7 +782,8 @@ int32_t UIContentServiceProxy::SendCommand(const std::string command)
         return FAILED;
     }
 
-    if (!data.WriteString(command)) {
+    if (!data.WriteString(command) || !data.WriteBool(securityAuth.needSecurityAuth) ||
+        !data.WriteUint64(securityAuth.agentTokenId)) {
         LOGW("SendCommand WriteStringVector  failed");
         return FAILED;
     }
@@ -720,21 +796,31 @@ int32_t UIContentServiceProxy::SendCommand(const std::string command)
 }
 
 int32_t UIContentServiceProxy::SendCommand(
-    int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback)
+    int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
+    SecurityAuthInfo securityAuth)
 {
+    UiSessionCommandRequestTraceBegin("Callback.Node");
     return SendCommandWithFinishCallback(
-        SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, &id, command, finishCallback);
+        SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, &id, command, finishCallback, securityAuth);
 }
 
 int32_t UIContentServiceProxy::SendCommand(
-    const std::string command, const SendCommandFinishCallback& finishCallback)
+    const std::string command, const SendCommandFinishCallback& finishCallback, SecurityAuthInfo securityAuth)
 {
+    UiSessionCommandRequestTraceBegin("Callback.Global");
     return SendCommandWithFinishCallback(
-        SEND_COMMAND_WITH_FINISH_CALLBACK, nullptr, command, finishCallback);
+        SEND_COMMAND_WITH_FINISH_CALLBACK, nullptr, command, finishCallback, securityAuth);
 }
 
+// press_key parser bound (MAX_KEY_HOLD_DURATION_MS in relaxed_interaction): hold_ms beyond
+// this is invalid input and keeps the default window.
+constexpr int32_t MAX_PC_HOLD_MS = 5000;
+// Mirrors WORKFLOW_TIMEOUT_MARGIN_MS on the ACE side (scheduling slack past the hold).
+constexpr int32_t SEND_COMMAND_CALLBACK_MARGIN_MS = 500;
+
 int32_t UIContentServiceProxy::SendCommandWithFinishCallback(
-    uint32_t code, const int32_t* id, const std::string& command, const SendCommandFinishCallback& finishCallback)
+    uint32_t code, const int32_t* id, const std::string& command, const SendCommandFinishCallback& finishCallback,
+    const SecurityAuthInfo& securityAuth)
 {
     if (finishCallback == nullptr) {
         LOGW("SendCommandWithFinishCallback callback is nullptr");
@@ -761,13 +847,14 @@ int32_t UIContentServiceProxy::SendCommandWithFinishCallback(
     if (writeSuccess && id != nullptr) {
         writeSuccess = data.WriteInt32(*id);
     }
-    writeSuccess = writeSuccess && data.WriteString(command);
+    writeSuccess = writeSuccess && data.WriteString(command) && data.WriteBool(securityAuth.needSecurityAuth) &&
+        data.WriteUint64(securityAuth.agentTokenId);
     if (!writeSuccess) {
         LOGW("SendCommandWithFinishCallback write parcel failed");
         report_->UnregisterSendCommandFinishCallback(requestId);
         return FAILED;
     }
-    if (!report_->PostSendCommandCallbackRemoveTask(requestId)) {
+    if (!report_->PostSendCommandCallbackRemoveTask(requestId, SendCommandCallbackTimeout(command))) {
         LOGW("SendCommandWithFinishCallback post timeout task failed");
         report_->UnregisterSendCommandFinishCallback(requestId);
         return FAILED;
@@ -779,6 +866,41 @@ int32_t UIContentServiceProxy::SendCommandWithFinishCallback(
         return REPLY_ERROR;
     }
     return NO_ERROR;
+}
+
+int32_t UIContentServiceProxy::SendCommandCallbackTimeout(const std::string& command)
+{
+    int32_t callbackTimeout = DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS;
+    auto commandJson = InspectorJsonUtil::ParseJsonString(command);
+    if (!commandJson) {
+        return callbackTimeout;
+    }
+    // The declared hold lives at cmd.action_info.hold_ms and only press_key supports it.
+    auto cmd = commandJson->GetValue("cmd");
+    if (!cmd || !cmd->IsObject() || cmd->GetString("type") != "press_key") {
+        return callbackTimeout;
+    }
+    auto actionInfo = cmd->GetValue("action_info");
+    if (!actionInfo || !actionInfo->IsObject() || !actionInfo->Contains("hold_ms")) {
+        return callbackTimeout;
+    }
+    // Validate a finite integer in 0..MAX_PC_HOLD_MS BEFORE any conversion: GetInt would
+    // silently truncate fractions and overflow on huge values (the parser rejects both,
+    // so such input keeps the default window).
+    const auto* holdItem = cJSON_GetObjectItemCaseSensitive(actionInfo->GetJsonObject(), "hold_ms");
+    if (!holdItem || !cJSON_IsNumber(holdItem)) {
+        return callbackTimeout;
+    }
+    const double holdValue = holdItem->valuedouble;
+    const bool isFiniteInteger = std::isfinite(holdValue) && holdValue == std::floor(holdValue);
+    if (!isFiniteInteger || holdValue < 0.0 || holdValue > static_cast<double>(MAX_PC_HOLD_MS)) {
+        return callbackTimeout;
+    }
+    // Default window + declared hold + scheduling margin, mirroring the ACE-side effective
+    // timeout (max(default, hold + margin)) with extra slack for IPC and task dispatch.
+    const int64_t extended = static_cast<int64_t>(callbackTimeout) +
+        static_cast<int64_t>(holdValue) + SEND_COMMAND_CALLBACK_MARGIN_MS;
+    return static_cast<int32_t>(extended);
 }
 
 int32_t UIContentServiceProxy::UnregisterClickEventCallback()
@@ -983,7 +1105,8 @@ int32_t UIContentServiceProxy::UnregisterSelectTextEventCallback()
 
 bool UIContentServiceProxy::IsConnect()
 {
-    return isConnected_;
+    std::lock_guard<std::mutex> lock(connectMutex_);
+    return report_ != nullptr;
 }
 
 int32_t UIContentServiceProxy::SendPageTranslateRequest(uint32_t code, const char* caller, const std::string& request,

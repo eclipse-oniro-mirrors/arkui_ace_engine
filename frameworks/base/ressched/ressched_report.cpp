@@ -69,6 +69,7 @@ constexpr int32_t ABILITY_OR_PAGE_SWITCH_START_EVENT = 0;
 constexpr int32_t ABILITY_OR_PAGE_SWITCH_END_EVENT = 1;
 constexpr int32_t MODULE_SERIALIZER_COUNT = 3;
 constexpr int32_t RSS_VSYNC_SCENE_LIST_VAULE = 2;
+constexpr size_t MAX_PAGE_INFO_LENGTH = 512;
 #ifdef FFRT_EXISTS
 constexpr int32_t LONG_FRAME_START_EVENT = 0;
 constexpr int32_t LONG_FRAME_END_EVENT = 1;
@@ -81,6 +82,7 @@ constexpr char UID[] = "uid";
 constexpr char SCRTID[] = "scrTid";
 constexpr char BUNDLE_NAME[] = "bundleName";
 constexpr char ABILITY_NAME[] = "abilityName";
+constexpr char DISPLAY_ID[] = "displayId";
 constexpr char CLICK[] = "click";
 constexpr char RSS_KEY_EVENT[] = "key_event";
 constexpr char PUSH_PAGE[] = "push_page";
@@ -134,6 +136,31 @@ void LoadReportConfig(
     if (config.isReportTid) {
         payload[SCRTID] = std::to_string(config.tid);
     }
+}
+
+// Fill the displayId for event reporting: prefer targetDisplayId (the MMI-assigned
+// display where the touch landed); fall back to the container displayId when the
+// event display is invalid (< 0, e.g. injected events).
+void LoadEventDisplayId(std::unordered_map<std::string, std::string>& payload, int32_t targetDisplayId)
+{
+    if (targetDisplayId >= 0) {
+        payload[DISPLAY_ID] = std::to_string(targetDisplayId);
+        return;
+    }
+    auto container = Container::Current();
+    if (container) {
+        auto displayId = container->GetDisplayId();
+        payload[DISPLAY_ID] = std::to_string(displayId);
+    }
+}
+
+std::string TruncatePageInfo(const std::string& pageName)
+{
+    if (pageName.size() <= MAX_PAGE_INFO_LENGTH) {
+        return pageName;
+    }
+    LOGD("report page info oversized: %{public}u, truncated", static_cast<uint32_t>(pageName.size()));
+    return pageName.substr(0, MAX_PAGE_INFO_LENGTH);
 }
 }
 
@@ -517,6 +544,7 @@ void ResSchedReport::HandleTouchDown(const TouchEvent& touchEvent, const ReportC
     std::unordered_map<std::string, std::string> payload;
     payload[Ressched::NAME] = TOUCH;
     LoadReportConfig(config, payload);
+    LoadEventDisplayId(payload, touchEvent.targetDisplayId);
     ResSchedDataReport(RES_TYPE_CLICK_RECOGNIZE, TOUCH_DOWN_EVENT, payload);
     RecordTouchEvent(touchEvent, true);
     isInTouch_ = true;
@@ -538,6 +566,7 @@ void ResSchedReport::HandleTouchUp(const TouchEvent& touchEvent, const ReportCon
     payload[Ressched::NAME] = TOUCH;
     payload[UP_SPEED_KEY] = std::to_string(GetUpVelocity(lastTouchEvent_, curTouchEvent_));
     LoadAceApplicationContext(payload);
+    LoadEventDisplayId(payload, touchEvent.targetDisplayId);
     ResSchedDataReport(RES_TYPE_CLICK_RECOGNIZE, TOUCH_UP_EVENT, payload);
     isInSlide_ = false;
     isInTouch_ = false;
@@ -562,6 +591,7 @@ void ResSchedReport::HandleTouchMove(const TouchEvent& touchEvent, const ReportC
         std::unordered_map<std::string, std::string> payload;
         LoadReportConfig(config, payload);
         LoadAceApplicationContext(payload);
+        LoadEventDisplayId(payload, touchEvent.targetDisplayId);
         ResSchedDataReport(RES_TYPE_SLIDE, SLIDE_DETECTING, payload);
         isInSlide_ = true;
     }
@@ -594,6 +624,7 @@ void ResSchedReport::HandleTouchPullUp(const TouchEvent& touchEvent, const Repor
 {
     std::unordered_map<std::string, std::string> payload;
     LoadReportConfig(config, payload);
+    LoadEventDisplayId(payload, touchEvent.targetDisplayId);
     payload[Ressched::NAME] = TOUCH;
     ResSchedDataReport(RES_TYPE_CLICK_RECOGNIZE, TOUCH_PULL_UP_EVENT, payload);
     averageDistance_.Reset();
@@ -731,8 +762,8 @@ void ResSchedReport::HandlePageTransition(const PageTransitionInfo& pageTransiti
         return;
     }
     std::unordered_map<std::string, std::string> payload;
-    payload[FROM_PAGE_INFO] = pageTransitionInfo.fromPage;
-    payload[TO_PAGE_INFO] = pageTransitionInfo.toPage;
+    payload[FROM_PAGE_INFO] = TruncatePageInfo(pageTransitionInfo.fromPage);
+    payload[TO_PAGE_INFO] = TruncatePageInfo(pageTransitionInfo.toPage);
     payload[TRANSITION_MODE] = pageTransitionInfo.mode;
     payload[FROM_COMPONENT_NAME] = pageTransitionInfo.fromComponentName;
     payload[TO_COMPONENT_NAME] = pageTransitionInfo.toComponentName;

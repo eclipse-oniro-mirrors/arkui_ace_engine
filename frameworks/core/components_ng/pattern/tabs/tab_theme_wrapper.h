@@ -33,7 +33,7 @@ public:
         RefPtr<Theme> BuildWrapper(const RefPtr<ThemeConstants>& themeConstants) const
         {
             auto themeWrapper = AceType::MakeRefPtr<TabThemeWrapper>();
-            auto theme = AceType::DynamicCast<TabTheme>(themeWrapper);
+            RefPtr<TabTheme> theme = themeWrapper;
             if (!themeConstants) {
                 return themeWrapper;
             }
@@ -56,7 +56,10 @@ public:
             activeIndicatorColor_ = colors->CompBackgroundEmphasize();
             bottomTabIconOn_ = colors->IconEmphasize();
             bottomTabIconOff_ = colors->IconFourth();
+            bottomTabSymbolOn_ = colors->IconEmphasize();
             bottomTabSymbolOff_ = colors->IconTertiary();
+            iconEmphasize_ = colors->IconEmphasize();
+            fontEmphasize_ = colors->FontEmphasize();
             topTabBarBackgroundColor_ = colors->CompBackgroundSecondary();
         }
     }

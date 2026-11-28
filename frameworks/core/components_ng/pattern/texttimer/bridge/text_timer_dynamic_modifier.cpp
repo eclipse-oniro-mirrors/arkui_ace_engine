@@ -149,7 +149,12 @@ void SetFontWeightRes(ArkUINodeHandle node, ArkUI_CharPtr fontWeight, void* font
     auto* frameNode = GetFrameNode(node);
     CHECK_NULL_VOID(frameNode);
     std::string fontWeightStr = fontWeight;
-    TextTimerModelNG::SetFontWeight(frameNode, Framework::ConvertStrToFontWeight(fontWeightStr));
+    auto pipelineContext = PipelineBase::GetCurrentContext();
+    CHECK_NULL_VOID(pipelineContext);
+    auto theme = pipelineContext->GetTheme<TextTheme>();
+    CHECK_NULL_VOID(theme);
+    TextTimerModelNG::SetFontWeight(
+        frameNode, Framework::ConvertStrToFontWeight(fontWeightStr, theme->GetTextStyle().GetFontWeight()));
     TextTimerModelNG::SetFontWeightByUser(frameNode, true);
     if (SystemProperties::ConfigChangePerform()) {
         if (fontWeightRawPtr) {
@@ -222,14 +227,16 @@ void SetFormat(ArkUINodeHandle node, ArkUI_CharPtr format)
     std::regex pattern("(([YyMdD]+))");
     if (std::regex_search(formatStr, result, pattern)) {
         if (!result.empty()) {
-            formatStr = DEFAULT_FORMAT;
+            TextTimerModelNG::ResetFormat(frameNode);
+            return;
         }
     }
 
     std::string target = "HmsS:.";
     for (auto ch : formatStr) {
         if (target.find(ch) == std::string::npos) {
-            formatStr = DEFAULT_FORMAT;
+            TextTimerModelNG::ResetFormat(frameNode);
+            return;
         }
     }
 
@@ -244,7 +251,7 @@ void ResetFormat(ArkUINodeHandle node)
 {
     auto* frameNode = GetFrameNode(node);
     CHECK_NULL_VOID(frameNode);
-    TextTimerModelNG::SetFormat(frameNode, DEFAULT_FORMAT);
+    TextTimerModelNG::ResetFormat(frameNode);
 }
 
 void SetTextShadow(ArkUINodeHandle node, struct ArkUITextShadowStruct* shadows, ArkUI_Uint32 length)

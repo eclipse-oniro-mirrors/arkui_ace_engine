@@ -15,6 +15,10 @@
 
 #include "core/common/event_manager.h"
 
+#include <type_traits>
+#include <unordered_set>
+
+#include "base/log/log_wrapper_without_instance.h"
 #include "base/mousestyle/mouse_style.h"
 #include "base/input_manager/input_manager.h"
 #include "base/log/dump_log.h"
@@ -23,6 +27,9 @@
 #include "core/common/reporter/reporter.h"
 #include "core/common/xcollie/xcollieInterface.h"
 #include "core/components/text_overlay/text_overlay_manager.h"
+#include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/node_sensitive_input.h"
+#include "core/components_ng/event/event_constants.h"
 #include "core/components_ng/event/error_reporter/general_interaction_error_reporter.h"
 #include "core/components_ng/gestures/recognizers/gestures_extra_handler.h"
 #include "core/components_ng/gestures/recognizers/recognizer_group.h"
@@ -32,6 +39,7 @@
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
 #include "core/components_ng/manager/gesture/active_recognizer_manager.h"
 #include "core/components_ng/pattern/pattern.h"
+#include "core/components_ng/relaxed_interaction/base_executor.h"
 #include "core/components_ng/pattern/window_scene/helper/window_scene_helper.h"
 #include "core/event/focus_axis_event.h"
 #include "core/event/crown_event.h"
@@ -41,10 +49,7 @@
 #include "core/pipeline/base/render_node.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
-#ifdef RELAXED_INTERACTION_SUPPORT
-#include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_manager.h"
-#endif
 
 namespace OHOS::Ace {
 constexpr int32_t DUMP_DOUBLE_NUMBER = 2;
@@ -58,6 +63,295 @@ constexpr int32_t MIN_PARAM_SIZE = 1;
 constexpr int32_t COUNT_PARAM_SIZE = 3;
 constexpr int32_t EVENT_HANDLE = 100000;
 constexpr int32_t POST_ONCE = 1;
+
+void CollectAgentInputNodes(const RefPtr<TouchEventTarget>& target, std::vector<RefPtr<NG::FrameNode>>& nodes,
+    std::unordered_set<const TouchEventTarget*>& visited)
+{
+    CHECK_NULL_VOID(target);
+    if (!visited.emplace(AceType::RawPtr(target)).second) {
+        return;
+    }
+    auto group = AceType::DynamicCast<NG::RecognizerGroup>(target);
+    if (group) {
+        for (const auto& child : group->GetGroupRecognizer()) {
+            CollectAgentInputNodes(child, nodes, visited);
+        }
+    }
+    auto recognizer = AceType::DynamicCast<NG::NGGestureRecognizer>(target);
+    if (recognizer) {
+        for (const auto& bridge : recognizer->GetBridgeObj()) {
+            CollectAgentInputNodes(bridge.Upgrade(), nodes, visited);
+        }
+    }
+    auto node = target->GetAttachedNode().Upgrade();
+    if (node) {
+        nodes.emplace_back(node);
+    }
+}
+
+void CollectAgentInputNodes(const RefPtr<MouseEventTarget>& target, std::vector<RefPtr<NG::FrameNode>>& nodes,
+    std::unordered_set<const TouchEventTarget*>&)
+{
+    CHECK_NULL_VOID(target);
+    auto node = target->GetAttachedNode().Upgrade();
+    if (node) {
+        nodes.emplace_back(node);
+    }
+}
+
+void FreezeAgentNode(NG::AgentGestureState& state, const RefPtr<NG::FrameNode>& node)
+{
+    CHECK_NULL_VOID(node);
+    if (state.nodes.count(node->GetId())) {
+        return;
+    }
+    auto compId = node->GetInspectorId().value_or("");
+    if (compId.empty()) {
+        compId = std::to_string(node->GetId());
+    }
+    const bool hasControlMode = node->HasAgentControlMode();
+    const bool allowed = !InputManager::HasControlComponentPermission() || !hasControlMode ||
+        node->GetAgentControlMode() == NG::AgentControlMode::ALLOW;
+    state.nodes.emplace(node->GetId(), NG::NodeSnapshot {
+        std::move(compId), node->GetTag(), allowed, hasControlMode });
+}
+
+void FreezeAgentTargets(const TouchTestResult& targets, NG::AgentGestureState& state)
+{
+    std::vector<RefPtr<NG::FrameNode>> nodes;
+    std::unordered_set<const TouchEventTarget*> visited;
+    for (const auto& target : targets) {
+        CollectAgentInputNodes(target, nodes, visited);
+    }
+    for (const auto& node : nodes) {
+        FreezeAgentNode(state, node);
+    }
+}
+
+void FreezeAgentTargets(const MouseTestResult& targets, NG::AgentGestureState& state,
+    const RefPtr<NG::FrameNode>& hitNode)
+{
+    FreezeAgentNode(state, hitNode);
+    for (const auto& target : targets) {
+        auto node = target ? target->GetAttachedNode().Upgrade() : nullptr;
+        FreezeAgentNode(state, node);
+    }
+}
+
+void RecordAgentDeny(NG::AgentGestureState& state, const NG::NodeSnapshot& snapshot, int32_t nodeId)
+{
+    state.hasDeny = true;
+    state.denyNodeId = nodeId;
+    state.denyCompId = snapshot.compId;
+    state.denyTag = snapshot.tag;
+}
+
+void ReportAgentDeny(const NG::AgentGestureState& state)
+{
+    if (!state.hasSession || !state.hasDeny || state.denyNodeId == -1) {
+        return;
+    }
+    NG::AgentInputResult result;
+    result.sessionId = state.sessionId;
+    result.callingUid = state.callingUid;
+    result.instanceId = state.instanceId;
+    result.nodeId = state.denyNodeId;
+    result.compId = state.denyCompId;
+    result.tag = state.denyTag;
+    result.allowed = false;
+    InputManager::ReportAgentInputDecision(result);
+}
+
+bool TryDeliverAgentNode(NG::AgentGestureState& state, const RefPtr<NG::FrameNode>& node)
+{
+    if (state.hasDeny) {
+        return false;
+    }
+    if (!node) {
+        return true;
+    }
+    int32_t nodeId = node->GetId();
+    auto it = state.nodes.find(nodeId);
+    if (it == state.nodes.end()) {
+        FreezeAgentNode(state, node);
+        it = state.nodes.find(nodeId);
+        if (it == state.nodes.end()) {
+            return true;
+        }
+    }
+    if (!it->second.allowed && it->second.hasControlMode) {
+        RecordAgentDeny(state, it->second, nodeId);
+        ReportAgentDeny(state);
+        return false;
+    }
+    return true;
+}
+
+template<typename EventType>
+void NotifyAgentInputAttempt(const EventType& event, const RefPtr<NG::FrameNode>& node)
+{
+    CHECK_NULL_VOID(node);
+    NG::NodeSensitiveInputInfo info;
+    info.isAgent = event.isAgent;
+    if constexpr (std::is_same_v<EventType, TouchEvent>) {
+        info.type = NG::NodeSensitiveInputEventType::TOUCH;
+        info.touchEvent = &event;
+    } else {
+        info.type = NG::NodeSensitiveInputEventType::MOUSE;
+        info.mouseEvent = &event;
+    }
+    NG::NotifyNodeSensitiveInput(node, info);
+}
+
+bool IsMouseDerivedTouchEvent(const TouchEvent& event)
+{
+    return event.sourceType == SourceType::MOUSE;
+}
+
+PressMouseInfo GetMouseSourceKey(const TouchEvent& event)
+{
+    auto button = static_cast<MouseButton>(event.originalId - MOUSE_BASE_ID);
+    if (button != MouseButton::LEFT_BUTTON && button != MouseButton::RIGHT_BUTTON) {
+        button = MouseButton::LEFT_BUTTON;
+    }
+    return { event.id - event.originalId, button };
+}
+
+std::shared_ptr<NG::AgentGestureState> CreateAgentGestureState(const TouchEvent& event, int32_t instanceId)
+{
+    auto state = std::make_shared<NG::AgentGestureState>();
+    state->hasSession = event.hasSafSessionId;
+    state->sessionId = event.safSessionId;
+    state->agentWindowId = event.agentWindowId;
+    state->callingUid = event.callingUid;
+    state->instanceId = instanceId;
+    return state;
+}
+
+std::shared_ptr<NG::AgentGestureState> CreateAgentGestureState(const KeyEvent& event, int32_t instanceId)
+{
+    auto state = std::make_shared<NG::AgentGestureState>();
+    state->hasSession = event.hasSafSessionId;
+    state->sessionId = event.safSessionId;
+    state->agentWindowId = event.agentWindowId;
+    state->callingUid = event.callingUid;
+    state->instanceId = instanceId;
+    return state;
+}
+
+template<typename EventType>
+void RestoreAgentGestureIdentity(EventType& event, const NG::AgentGestureState& state)
+{
+    event.isAgent = true;
+    event.agentWindowId = state.agentWindowId;
+    event.callingUid = state.callingUid;
+    event.hasSafSessionId = state.hasSession;
+    event.safSessionId = state.sessionId;
+}
+
+template<typename EventType>
+bool MatchesAgentGestureContext(const NG::AgentGestureState& state, const EventType& event)
+{
+    if (!event.isAgent || state.agentWindowId != event.agentWindowId ||
+        state.callingUid != event.callingUid || state.hasSession != event.hasSafSessionId) {
+        return false;
+    }
+    return !state.hasSession || state.sessionId == event.safSessionId;
+}
+
+template<typename StateMap>
+void ResetAgentDenyStates(StateMap& states, const MouseEvent& event)
+{
+    for (auto& item : states) {
+        if (item.first.id == event.id) {
+            item.second->hasDeny = false;
+        }
+    }
+}
+
+bool IsAgentControlSourceTool(SourceTool tool)
+{
+    return tool == SourceTool::UNKNOWN || tool == SourceTool::FINGER || tool == SourceTool::MOUSE;
+}
+
+bool IsAgentEnterCode(const KeyEvent& event)
+{
+    return !event.isRedispatch &&
+        (event.code == KeyCode::KEY_ENTER || event.code == KeyCode::KEY_NUMPAD_ENTER);
+}
+
+bool IsAgentKeyEvent(const KeyEvent& event)
+{
+    return event.isAgent && IsAgentEnterCode(event);
+}
+
+bool EventManager::IsAgentTouchInScope(const TouchEvent& event)
+{
+    return event.isAgent && !event.isStylusMouseMode &&
+        IsAgentControlSourceTool(event.sourceTool) &&
+        IsAgentControlSourceTool(event.primitiveSourceTool);
+}
+
+namespace {
+const std::string& GetInputLogNodeTag(const std::string& tag)
+{
+    static const std::unordered_map<std::string, std::string> TAG_ABBREVIATIONS = {
+        { V2::STACK_ETS_TAG, "S" }, { V2::COLUMN_ETS_TAG, "C" }, { V2::ROW_ETS_TAG, "R" },
+        { V2::FLEX_ETS_TAG, "F" }, { V2::TEXT_ETS_TAG, "T" }, { V2::IMAGE_ETS_TAG, "I" },
+        { V2::BUTTON_ETS_TAG, "B" }, { V2::LIST_ETS_TAG, "L" }, { V2::LIST_ITEM_ETS_TAG, "LI" },
+        { V2::GRID_ETS_TAG, "G" }, { V2::GRID_ITEM_ETS_TAG, "GI" }, { V2::SCROLL_ETS_TAG, "Sc" },
+        { V2::SWIPER_ETS_TAG, "Sw" }, { V2::RELATIVE_CONTAINER_ETS_TAG, "RC" }, { V2::PAGE_ETS_TAG, "P" },
+    };
+    auto iter = TAG_ABBREVIATIONS.find(tag);
+    return iter == TAG_ABBREVIATIONS.end() ? tag : iter->second;
+}
+
+const std::string& GetInputLogRecognizerCode(const std::string& type)
+{
+    static const std::unordered_map<std::string, std::string> RECOGNIZER_CODES = {
+        { "ClickRecognizer", "1" }, { "LongPressRecognizer", "2" }, { "PanRecognizer", "3" },
+        { "PinchRecognizer", "4" }, { "RotationRecognizer", "5" }, { "SwipeRecognizer", "6" },
+    };
+    auto iter = RECOGNIZER_CODES.find(type);
+    return iter == RECOGNIZER_CODES.end() ? type : iter->second;
+}
+
+std::string BuildInputLogRecognizerInfo(
+    const std::map<std::string, std::list<NG::TouchTestResultInfo>>& hittedRecognizerInfo)
+{
+    std::string resultInfo = "TTHRTI:";
+    for (const auto& item : hittedRecognizerInfo) {
+        resultInfo.append(GetInputLogRecognizerCode(item.first)).append(":");
+        bool firstNode = true;
+        for (const auto& nodeInfo : item.second) {
+            if (!firstNode) {
+                resultInfo.append(",");
+            }
+            resultInfo.append(GetInputLogNodeTag(nodeInfo.tag));
+            firstNode = false;
+        }
+        resultInfo.append(";");
+    }
+    return resultInfo;
+}
+
+void AppendInputLogStateHistory(std::string& log, const std::list<StateRecord>& stateHistory)
+{
+    for (const auto& state : stateHistory) {
+        if (state.procedure.find("Down") != std::string::npos) {
+            log += ", prcd: D";
+        } else if (state.procedure.find("Move") != std::string::npos) {
+            log += ", prcd: M";
+        } else {
+            log += ", prcd: U";
+        }
+        log += ", state: " + state.state;
+        if (state.extraInfo != "") {
+            log += ", extraInfo: " + state.extraInfo;
+        }
+    }
+}
+} // namespace
 
 std::function<Offset()> CreateCurrentLocalLocationGetter(const Offset& globalOffset, const Offset& localOffset,
     const WeakPtr<NG::FrameNode>& weakNode, bool needPostEvent, int32_t postEventNodeId)
@@ -84,6 +378,21 @@ std::list<FingerInfo> BuildTouchFingerList(const TouchEvent& touchEvent, const W
                 Offset(point.x, point.y), localOffset, weakNode, touchEvent.passThrough, touchEvent.postEventNodeId) });
     }
     return fingerList;
+}
+
+static bool IsEscapeRecognizerInGestureTree(const RefPtr<NG::NGGestureRecognizer>& recognizer,
+    const std::set<NG::NGGestureRecognizer*>& gestureRoots)
+{
+    CHECK_NULL_RETURN(recognizer, false);
+    auto parent = recognizer->GetGestureGroup().Upgrade();
+    while (parent) {
+        auto group = AceType::DynamicCast<NG::RecognizerGroup>(parent);
+        if (group && gestureRoots.find(AceType::RawPtr(group)) != gestureRoots.end()) {
+            return true;
+        }
+        parent = parent->GetGestureGroup().Upgrade();
+    }
+    return false;
 }
 
 void EventManager::TouchTest(const TouchEvent& touchPoint, const RefPtr<RenderNode>& renderNode,
@@ -155,7 +464,9 @@ void EventManager::TouchTest(const TouchEvent& touchPoint, const RefPtr<NG::Fram
     }
 #endif
     // For root node, the parent local point is the same as global point.
+    touchRestrict.sensitiveInputHitNode.Reset();
     frameNode->TouchTest(point, point, point, touchRestrict, hitTestResult, touchPoint.id, responseLinkResult);
+    touchInputHitNodes_[touchPoint.id] = touchRestrict.sensitiveInputHitNode;
     NotifyHitTestFrameNodeListener(touchPoint);
     hitTestRecordInfo_ = std::nullopt;
     if (touchPoint.type == TouchType::DOWN && coastingAxisEventGenerator_) {
@@ -198,8 +509,9 @@ void EventManager::ProcessTouchTestWithReferee(const TouchEvent& touchPoint, con
     touchTestResults_[touchPoint.id] = std::move(hitTestResult);
 
     CheckRefereeStateAndReTouchTest(touchPoint, frameNode, touchRestrict, offset, viewScale, needAppend);
-    LogTouchTestResultInfo(touchPoint, frameNode, touchRestrict, offset, viewScale, needAppend);
-    LogTouchTestResultRecognizers(touchTestResults_[touchPoint.id], touchPoint.touchEventId);
+    auto nodeInfo = GetTouchTestResultInfo(touchPoint, frameNode);
+    auto recognizerInfo = GetTouchTestResultRecognizers(touchTestResults_[touchPoint.id]);
+    LogTouchTestResult(touchPoint.touchEventId, nodeInfo, recognizerInfo);
     if (eventHandleId / EVENT_HANDLE > 0) {
         currentReferee->UpdateGestureReferee(touchPoint.id);
     }
@@ -225,11 +537,15 @@ void EventManager::TouchTestResultsClear(int32_t eventHandleId)
 {
     if (postEventRefereeWithStrategyNG_.empty()) {
         touchTestResults_.clear();
+        agentTouchStates_.clear();
+        touchInputHitNodes_.clear();
         return;
     }
     auto referee = postEventRefereeWithStrategyNG_[eventHandleId / EVENT_HANDLE];
     for (auto it = touchTestResults_.begin(); it != touchTestResults_.end();) {
         if (postEventRefereeWithStrategyNG_[it->first / EVENT_HANDLE] == referee) {
+            agentTouchStates_.erase(it->first);
+            touchInputHitNodes_.erase(it->first);
             it = touchTestResults_.erase(it);
         } else {
             ++it;
@@ -333,18 +649,18 @@ void EventManager::CleanRefereeBeforeTouchTest(TouchEvent touchPoint, bool needA
     }
 }
 
-void EventManager::LogTouchTestResultInfo(const TouchEvent& touchPoint, const RefPtr<NG::FrameNode>& frameNode,
-    TouchRestrict& touchRestrict, const Offset& offset, float viewScale, bool needAppend)
+std::string EventManager::GetTouchTestResultInfo(
+    const TouchEvent& touchPoint, [[maybe_unused]] const RefPtr<NG::FrameNode>& frameNode)
 {
     auto container = Container::Current();
-    CHECK_NULL_VOID(container);
+    CHECK_NULL_RETURN(container, "");
     std::map<int32_t, NG::TouchTestResultInfo> touchTestResultInfo;
     for (const auto& item : touchTestResults_[touchPoint.id]) {
         auto node = item->GetAttachedNode().Upgrade();
         if (!node) {
             continue;
         }
-        auto frameNode = AceType::DynamicCast<NG::FrameNode>(node);
+        auto frameNode = node;
         if (!frameNode) {
             continue;
         }
@@ -354,7 +670,7 @@ void EventManager::LogTouchTestResultInfo(const TouchEvent& touchPoint, const Re
     }
     std::string resultInfo = std::string("fId: ").append(std::to_string(touchPoint.id));
     for (const auto& item : touchTestResultInfo) {
-        resultInfo.append("{ ").append("T: ").append(item.second.tag);
+        resultInfo.append("{ ").append("T: ").append(GetInputLogNodeTag(item.second.tag));
 #ifndef IS_RELEASE_VERSION
         resultInfo.append(", iId: ")
             .append(item.second.inspectorId)
@@ -363,10 +679,8 @@ void EventManager::LogTouchTestResultInfo(const TouchEvent& touchPoint, const Re
 #endif
         resultInfo.append(", D: ").append(std::to_string(item.second.depth)).append(" };");
     }
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW, "ITK Id:%{public}d, TTHNI:%{public}s",
-        touchPoint.touchEventId, resultInfo.c_str());
     if (touchTestResultInfo.empty()) {
-        TAG_LOGW(AceLogTag::ACE_INPUTKEYFLOW, "Touch test result is empty.");
+        TAG_LOGW_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW, "Touch test result is empty.");
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
         std::list<std::pair<int32_t, std::string>> dumpList;
         eventTree_.Dump(dumpList, 0, DUMP_START_NUMBER);
@@ -383,7 +697,9 @@ void EventManager::LogTouchTestResultInfo(const TouchEvent& touchPoint, const Re
         }
         RecordHitEmptyMessage(touchPoint, resultInfo, frameNode);
 #endif
+        return "";
     }
+    return std::string("TTHNI:").append(resultInfo);
 }
 
 void EventManager::CheckRefereeStateAndReTouchTest(const TouchEvent& touchPoint, const RefPtr<NG::FrameNode>& frameNode,
@@ -486,7 +802,7 @@ void EventManager::RecordHitEmptyMessage(
 }
 #endif
 
-void EventManager::LogTouchTestResultRecognizers(const TouchTestResult& result, int32_t touchEventId)
+std::string EventManager::GetTouchTestResultRecognizers(const TouchTestResult& result)
 {
     std::map<std::string, std::list<NG::TouchTestResultInfo>> hittedRecognizerInfo;
     for (const auto& item : result) {
@@ -496,7 +812,7 @@ void EventManager::LogTouchTestResultRecognizers(const TouchTestResult& result, 
                 hittedRecognizerInfo.emplace(AceType::TypeName(item), std::list<NG::TouchTestResultInfo>());
                 continue;
             }
-            auto frameNode = AceType::DynamicCast<NG::FrameNode>(node);
+            auto frameNode = node;
             if (!frameNode) {
                 hittedRecognizerInfo.emplace(AceType::TypeName(item), std::list<NG::TouchTestResultInfo>());
                 continue;
@@ -509,20 +825,9 @@ void EventManager::LogTouchTestResultRecognizers(const TouchTestResult& result, 
             group->AddHittedRecognizerType(hittedRecognizerInfo);
         }
     }
-    std::string hittedRecognizerTypeInfo = std::string("ITK Id:");
-    hittedRecognizerTypeInfo.append(std::to_string(touchEventId)).append(", TTHRTI: ");
-    for (const auto& item : hittedRecognizerInfo) {
-        hittedRecognizerTypeInfo.append("T ").append(item.first).append(" info:");
-        for (const auto& nodeInfo : item.second) {
-            hittedRecognizerTypeInfo.append(" { ").append("T: ").append(nodeInfo.tag);
-#ifndef IS_RELEASE_VERSION
-            hittedRecognizerTypeInfo.append(", iId: ").append(nodeInfo.inspectorId);
-#endif
-            hittedRecognizerTypeInfo.append(" };");
-        }
-    }
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW, "%{public}s", hittedRecognizerTypeInfo.c_str());
-    if (hittedRecognizerInfo.empty() && !SystemProperties::GetAceCommercialLogEnabled()) {
+    if (!hittedRecognizerInfo.empty()) {
+        return BuildInputLogRecognizerInfo(hittedRecognizerInfo);
+    } else if (!SystemProperties::GetAceCommercialLogEnabled()) {
         TAG_LOGI(AceLogTag::ACE_INPUTTRACKING, "Hitted recognizer info is empty.");
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
         std::list<std::pair<int32_t, std::string>> dumpList;
@@ -532,6 +837,24 @@ void EventManager::LogTouchTestResultRecognizers(const TouchTestResult& result, 
         }
 #endif
     }
+    return "";
+}
+
+void EventManager::LogTouchTestResult(
+    int32_t touchEventId, const std::string& nodeInfo, const std::string& recognizerInfo)
+{
+    if (nodeInfo.empty() && recognizerInfo.empty()) {
+        return;
+    }
+    std::string resultInfo = nodeInfo;
+    if (!recognizerInfo.empty()) {
+        if (!resultInfo.empty()) {
+            resultInfo.append(", ");
+        }
+        resultInfo.append(recognizerInfo);
+    }
+    TAG_LOGI_WITHOUT_INSTANCE(
+        AceLogTag::ACE_INPUTKEYFLOW, "ITK ID:%{public}d, %{public}s", touchEventId, resultInfo.c_str());
 }
 
 bool EventManager::PostEventTouchTest(
@@ -550,7 +873,7 @@ bool EventManager::PostEventTouchTest(
             postEventRefereeNG_->CleanAll();
         }
     }
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW, "ITK Post Id:%{public}d, fId:%{public}d, T:%{public}d",
+    TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW, "ITK Post Id:%{public}d, fId:%{public}d, T:%{public}d",
         touchPoint.touchEventId, touchPoint.id, (int)touchPoint.type);
     onTouchTestDoneFrameNodeList_.clear();
     ResponseLinkResult responseLinkResult;
@@ -573,7 +896,8 @@ bool EventManager::PostEventTouchTest(
     }
     ExecuteTouchTestDoneCallback(touchPoint, responseLinkResult);
     auto result = !hitTestResult.empty();
-    LogTouchTestResultRecognizers(hitTestResult, touchPoint.touchEventId);
+    auto recognizerInfo = GetTouchTestResultRecognizers(hitTestResult);
+    LogTouchTestResult(touchPoint.touchEventId, "", recognizerInfo);
     postEventTouchTestResults_[touchPoint.id] = std::move(hitTestResult);
     return result;
 }
@@ -615,7 +939,8 @@ void EventManager::TouchTest(
     SetResponseLinkRecognizers(hitTestResult, responseLinkResult, event.passThrough);
     ExecuteTouchTestDoneCallback(event, responseLinkResult);
     axisTouchTestResults_[event.id] = std::move(hitTestResult);
-    LogTouchTestResultRecognizers(axisTouchTestResults_[event.id], event.touchEventId);
+    auto recognizerInfo = GetTouchTestResultRecognizers(axisTouchTestResults_[event.id]);
+    LogTouchTestResult(event.touchEventId, "", recognizerInfo);
 }
 
 RefPtr<NG::GestureReferee> EventManager::GetCurrentReferee(bool isNewReferee, int32_t eventHandleId)
@@ -1205,7 +1530,7 @@ void EventManager::AddDumpTouchInfo(const TouchEvent& event)
     if (touchTimingCallback_ && !event.isFalsified && event.sourceTool == SourceTool::FINGER) {
         auto callback = touchTimingCallback_;
         auto time = std::chrono::high_resolution_clock::now();
-        TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGD_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "touchTimingCallback:%{public}d/%{public}d sensorTime:%{public}s receiveTime:%{public}s "
             "dispatchTime:%{public}s", static_cast<int32_t>(event.type), static_cast<int32_t>(event.history.size()),
             std::to_string(event.sensorTime.time_since_epoch().count()).c_str(),
@@ -1304,6 +1629,54 @@ void NotifyTouchToInteractionObserver(
 }
 } // namespace
 
+void EventManager::PrepareAgentMouseDerivedTouchState(const TouchEvent& point, const TouchTestResult& targets)
+{
+    const auto key = GetMouseSourceKey(point);
+    auto mouseState = agentMouseStates_.find(key);
+    const bool isCurrentState = mouseState != agentMouseStates_.end() && !mouseState->second->touchEnded;
+    if (!isCurrentState && point.type != TouchType::DOWN) {
+        return;
+    }
+    if (!isCurrentState) {
+        if (mouseState != agentMouseStates_.end()) {
+            mouseState->second->mouseEnded = true;
+            mouseState->second->touchEnded = true;
+            agentMouseStates_.erase(mouseState);
+        }
+        auto state = CreateAgentGestureState(point, instanceId_);
+        state->derivedTouchSeen = true;
+        mouseState = agentMouseStates_.emplace(key, std::move(state)).first;
+    }
+    mouseState->second->derivedTouchSeen = true;
+    mouseState->second->hasDeny = false;
+    FreezeAgentTargets(targets, *mouseState->second);
+}
+
+void EventManager::PrepareAgentTouchState(const TouchEvent& point, const TouchTestResult& targets)
+{
+    if (IsMouseDerivedTouchEvent(point)) {
+        PrepareAgentMouseDerivedTouchState(point, targets);
+        return;
+    }
+    auto existing = agentTouchStates_.find(point.id);
+    if (point.type != TouchType::DOWN) {
+        if (existing != agentTouchStates_.end()) {
+            existing->second->hasDeny = false;
+        }
+        return;
+    }
+    if (existing != agentTouchStates_.end() && MatchesAgentGestureContext(*existing->second, point)) {
+        existing->second->hasDeny = false;
+        return;
+    }
+    if (existing != agentTouchStates_.end()) {
+        agentTouchStates_.erase(existing);
+    }
+    auto state = CreateAgentGestureState(point, instanceId_);
+    auto inserted = agentTouchStates_.emplace(point.id, std::move(state));
+    FreezeAgentTargets(targets, *inserted.first->second);
+}
+
 bool EventManager::DispatchTouchEvent(const TouchEvent& event, bool sendOnTouch)
 {
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
@@ -1320,17 +1693,159 @@ bool EventManager::DispatchTouchEvent(const TouchEvent& event, bool sendOnTouch)
     ContainerScope scope(instanceId_);
     TouchEvent point = event;
     UpdateDragInfo(point);
+    if (!point.isAgent && (point.type == TouchType::UP || point.type == TouchType::CANCEL)) {
+        std::shared_ptr<NG::AgentGestureState> state;
+        if (IsMouseDerivedTouchEvent(point)) {
+            auto it = agentMouseStates_.find(GetMouseSourceKey(point));
+            if (it != agentMouseStates_.end()) {
+                state = it->second;
+            }
+        } else {
+            auto it = agentTouchStates_.find(point.id);
+            if (it != agentTouchStates_.end()) {
+                state = it->second;
+            }
+        }
+        if (state) {
+            RestoreAgentGestureIdentity(point, *state);
+        }
+    }
     const auto iter = touchTestResults_.find(point.id);
     NotifyTouchToInteractionObserver(
         instanceId_, point, iter != touchTestResults_.end() ? &iter->second : nullptr);
     if (iter == touchTestResults_.end()) {
+        EraseAgentTouchState(point);
         CheckUpEvent(event);
         lastDownFingerNumber_ = static_cast<int32_t>(downFingerIds_.size());
         return false;
     }
+    if (IsAgentTouchInScope(point)) {
+        PrepareAgentTouchState(point, iter->second);
+        if (point.type != TouchType::DOWN) {
+            const bool hasState = IsMouseDerivedTouchEvent(point)
+                ? agentMouseStates_.find(GetMouseSourceKey(point)) != agentMouseStates_.end()
+                : agentTouchStates_.find(point.id) != agentTouchStates_.end();
+            if (!hasState) {
+                EraseAgentTouchState(point);
+                return true;
+            }
+        }
+    }
+    auto hit = touchInputHitNodes_.find(point.id);
+    NotifyAgentInputAttempt(point, hit != touchInputHitNodes_.end() ? hit->second.Upgrade() : nullptr);
     ACE_SCOPED_TRACE_COMMERCIAL("DispatchTouchEvent id:%d, pointX=%f pointY=%f type=%d",
         point.id, point.x, point.y, (int)point.type);
     lastTouchEvent_ = event;
+    return DispatchPreparedTouchEvent(event, point, iter->second, sendOnTouch);
+}
+
+bool EventManager::IsAgentTouchAllowed(const TouchEvent& event, const RefPtr<NG::FrameNode>& node)
+{
+    if (!IsAgentTouchInScope(event)) {
+        return true;
+    }
+    if (IsMouseDerivedTouchEvent(event)) {
+        // Mouse-derived touches consult the owning mouse state of the press.
+        auto it = agentMouseStates_.find(GetMouseSourceKey(event));
+        if (it == agentMouseStates_.end()) {
+            return false;
+        }
+        return TryDeliverAgentNode(*it->second, node);
+    }
+    auto it = agentTouchStates_.find(event.id);
+    if (it == agentTouchStates_.end()) {
+        return false;
+    }
+    return TryDeliverAgentNode(*it->second, node);
+}
+
+EventManager::AgentKeyState* EventManager::FindAgentKeyState(const KeyEvent& event)
+{
+    for (auto& item : agentKeyStates_) {
+        if (item.agentWindowId == event.agentWindowId && item.callingUid == event.callingUid &&
+            item.sessionId == event.safSessionId && item.deviceId == event.deviceId && item.code == event.code &&
+            item.hasSession == event.hasSafSessionId) {
+            return &item;
+        }
+    }
+    return nullptr;
+}
+
+void EventManager::PrepareAgentKeyEvent(
+    const KeyEvent& event, const std::vector<RefPtr<NG::FrameNode>>& nodes)
+{
+    if (!IsAgentKeyEvent(event)) {
+        return;
+    }
+    auto state = FindAgentKeyState(event);
+    if (event.action == KeyAction::DOWN && !state) {
+        for (auto it = agentKeyStates_.begin(); it != agentKeyStates_.end();) {
+            if (it->deviceId == event.deviceId && it->code == event.code) {
+                it = agentKeyStates_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        AgentKeyState newState;
+        newState.agentWindowId = event.agentWindowId;
+        newState.callingUid = event.callingUid;
+        newState.sessionId = event.safSessionId;
+        newState.deviceId = event.deviceId;
+        newState.code = event.code;
+        newState.hasSession = event.hasSafSessionId;
+        newState.decision = CreateAgentGestureState(event, instanceId_);
+        agentKeyStates_.emplace_back(std::move(newState));
+        state = &agentKeyStates_.back();
+    }
+    if (!state || !state->decision) {
+        return;
+    }
+    state->decision->hasDeny = false;
+    for (const auto& node : nodes) {
+        FreezeAgentNode(*state->decision, node);
+    }
+}
+
+bool EventManager::IsAgentKeyAllowed(const KeyEvent& event, const RefPtr<NG::FrameNode>& node)
+{
+    if (!IsAgentKeyEvent(event)) {
+        return true;
+    }
+    auto state = FindAgentKeyState(event);
+    if (!state || !state->decision) {
+        return true;
+    }
+    return TryDeliverAgentNode(*state->decision, node);
+}
+
+void EventManager::FinishAgentKeyEvent(const KeyEvent& event)
+{
+    if (!IsAgentEnterCode(event) || (event.action != KeyAction::UP && event.action != KeyAction::CANCEL)) {
+        return;
+    }
+    if (event.isAgent) {
+        for (auto it = agentKeyStates_.begin(); it != agentKeyStates_.end(); ++it) {
+            if (it->agentWindowId == event.agentWindowId && it->callingUid == event.callingUid &&
+                it->sessionId == event.safSessionId && it->deviceId == event.deviceId && it->code == event.code &&
+                it->hasSession == event.hasSafSessionId) {
+                agentKeyStates_.erase(it);
+                return;
+            }
+        }
+        return;
+    }
+    for (auto it = agentKeyStates_.begin(); it != agentKeyStates_.end();) {
+        if (it->deviceId == event.deviceId && it->code == event.code) {
+            it = agentKeyStates_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+bool EventManager::DispatchPreparedTouchEvent(
+    const TouchEvent& event, TouchEvent& point, const TouchTestResult& targets, bool sendOnTouch)
+{
     auto currentReferee = refereeNG_;
     int32_t eventHandleId = event.eventHandleId;
     if (eventHandleId / EVENT_HANDLE > 0) {
@@ -1338,12 +1853,13 @@ bool EventManager::DispatchTouchEvent(const TouchEvent& event, bool sendOnTouch)
         CHECK_NULL_RETURN(currentReferee, false);
     }
     if (point.type == TouchType::DOWN) {
-        ProcessTouchEventDownPhase(point, iter->second, currentReferee, event.id);
+        ProcessTouchEventDownPhase(point, targets, currentReferee, event.id);
     }
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
     NG::Reporter::GetInstance().HandleInputEventInspectorReporting(point);
 #endif
     if (!DispatchTouchEventToPipelines(point, sendOnTouch)) {
+        EraseAgentTouchState(point);
         return true;
     }
     NotifyDragTouchEventListener(point);
@@ -1351,7 +1867,36 @@ bool EventManager::DispatchTouchEvent(const TouchEvent& event, bool sendOnTouch)
     auto item = touchTestResults_.find(event.id);
     passThroughResult_ = (item != touchTestResults_.end() && !item->second.empty());
     UpdateInfoWhenFinishDispatch(point, sendOnTouch);
+    EraseAgentTouchState(point);
     return true;
+}
+
+void EventManager::EraseAgentTouchState(const TouchEvent& point)
+{
+    if (point.type != TouchType::UP && point.type != TouchType::CANCEL) {
+        return;
+    }
+    if (IsMouseDerivedTouchEvent(point)) {
+        const auto key = GetMouseSourceKey(point);
+        auto it = agentMouseStates_.find(key);
+        if (it != agentMouseStates_.end()) {
+            it->second->touchEnded = true;
+            if (it->second->mouseEnded) {
+                agentMouseStates_.erase(it);
+                mouseInputHitNodes_.erase(key.id);
+            }
+        } else {
+            mouseInputHitNodes_.erase(key.id);
+        }
+        return;
+    }
+    auto it = agentTouchStates_.find(point.id);
+    if (it == agentTouchStates_.end()) {
+        touchInputHitNodes_.erase(point.id);
+        return;
+    }
+    agentTouchStates_.erase(it);
+    touchInputHitNodes_.erase(point.id);
 }
 
 void EventManager::UpdateInfoWhenFinishDispatch(const TouchEvent& point, bool sendOnTouch)
@@ -1455,24 +2000,12 @@ void EventManager::LogTouchTestRecognizerStates(int32_t touchEventId)
         }
 #endif
 
-        auto stateHistorys = gestureSnapshot->stateHistory;
-        for (auto stateHistory : stateHistorys) {
-            if (stateHistory.procedure.find("Down") != std::string::npos) {
-                gestureLog += ", prcd: D";
-            } else if (stateHistory.procedure.find("Move") != std::string::npos) {
-                gestureLog += ", prcd: M";
-            } else {
-                gestureLog += ", prcd: U";
-            }
-            gestureLog += ", state: " + stateHistory.state;
-            if (stateHistory.extraInfo != "") {
-                gestureLog += ", extraInfo: " + stateHistory.extraInfo;
-            }
-        }
+        AppendInputLogStateHistory(gestureLog, gestureSnapshot->stateHistory);
         gestureLog += "}";
         log += gestureLog;
     }
-    TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW, "id: %{public}d, log: %{public}s", touchEventId, log.c_str());
+    TAG_LOGD_WITHOUT_INSTANCE(
+        AceLogTag::ACE_INPUTKEYFLOW, "id: %{public}d, log: %{public}s", touchEventId, log.c_str());
 }
 
 void EventManager::DispatchTouchEventAndCheck(const TouchEvent& event, bool sendOnTouch)
@@ -1503,6 +2036,11 @@ void EventManager::DispatchTouchEventInOldPipeline(const TouchEvent& point, bool
     const auto iter = touchTestResults_.find(point.id);
     if (dispatchSuccess && !Container::IsCurrentUseNewPipeline()) {
         for (const auto& entry : iter->second) {
+            auto node = entry->GetAttachedNode().Upgrade();
+            if (!AceType::InstanceOf<NG::NGGestureRecognizer>(entry) && IsAgentTouchInScope(point) && node &&
+                !IsAgentTouchAllowed(point, node)) {
+                break;
+            }
             if (!entry->HandleMultiContainerEvent(point)) {
                 break;
             }
@@ -1521,6 +2059,11 @@ void EventManager::ClearTouchTestTargetForPenStylus(TouchEvent& touchEvent)
     currentReferee->CleanGestureScope(touchEvent.id);
     referee_->CleanGestureScope(touchEvent.id);
     touchTestResults_.erase(touchEvent.id);
+    auto state = agentTouchStates_.find(touchEvent.id);
+    if (state != agentTouchStates_.end()) {
+        agentTouchStates_.erase(state);
+    }
+    touchInputHitNodes_.erase(touchEvent.id);
     if (!escapeRecognizers_.empty()) {
         SweepEscapeRecognizers();
     }
@@ -1561,6 +2104,8 @@ void EventManager::CleanRecognizersForDragBegin(TouchEvent& touchEvent)
     }
     downFingerIds_.erase(touchEvent.id);
     TouchTestResultsClear(touchEvent.eventHandleId);
+    agentTouchStates_.clear();
+    touchInputHitNodes_.clear();
     currentReferee->CleanRedundanceScope();
     isDragCancelPending_ = false;
 }
@@ -1596,6 +2141,8 @@ void EventManager::CleanHoverStatusForDragBegin()
     DispatchMouseHoverAnimationNG(falsifyEvent);
     mouseTestResults_.clear();
     pressMouseTestResultsMap_[{ lastMouseEvent_.id, lastMouseEvent_.button }].clear();
+    agentMouseStates_.clear();
+    mouseInputHitNodes_.clear();
     isDragCancelPending_ = false;
 }
 
@@ -1630,37 +2177,67 @@ void EventManager::DispatchTouchEventToTouchTestResult(const TouchEvent& touchEv
 {
     bool isTriggeredInteractionEvent = false;
     bool isStopTouchEvent = false;
+    bool isStopGestureEvent = false;
+    const bool controlled = IsAgentTouchInScope(touchEvent);
     for (const auto& entry : touchTestResult) {
+        auto recognizer = AceType::DynamicCast<NG::NGGestureRecognizer>(entry);
         if (touchEvent.passThrough) {
             entry->SetIsPostEventResult(true);
         }
-        auto recognizer = AceType::DynamicCast<NG::NGGestureRecognizer>(entry);
         if (recognizer) {
-            entry->HandleMultiContainerEvent(touchEvent);
+            if (isStopGestureEvent) {
+                continue;
+            }
+            const bool propagate = entry->HandleMultiContainerEvent(touchEvent);
+            isStopGestureEvent = controlled && !propagate;
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
             eventTree_.AddGestureProcedure(reinterpret_cast<uintptr_t>(AceType::RawPtr(recognizer)), touchEvent, "",
                 NG::TransRefereeState(recognizer->GetRefereeState()),
                 NG::TransGestureDisposal(recognizer->GetGestureDisposal()));
 #endif
+            continue;
         }
-        if (!recognizer && !isStopTouchEvent && sendOnTouch) {
+        if (!sendOnTouch || (controlled && isStopTouchEvent)) {
+            continue;
+        }
+        auto node = entry->GetAttachedNode().Upgrade();
+        if (controlled && node && !IsAgentTouchAllowed(touchEvent, node)) {
+            isStopTouchEvent = true;
+            continue;
+        }
+        if (!isStopTouchEvent) {
             isStopTouchEvent = !entry->HandleMultiContainerEvent(touchEvent);
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
             eventTree_.AddGestureProcedure(reinterpret_cast<uintptr_t>(AceType::RawPtr(entry)), "",
                 std::string("Handle").append(GestureSnapshot::TransTouchType(touchEvent.type)), "", "");
 #endif
         }
-        if (!recognizer && sendOnTouch && !isTriggeredInteractionEvent) {
+        if (!isTriggeredInteractionEvent) {
             isTriggeredInteractionEvent |= entry->HandleInteractionEvent(touchEvent);
         }
     }
-    if (!escapeRecognizers_.empty()) {
-        HandleEscapeRecognizer(touchEvent);
+    if (!isStopGestureEvent && !escapeRecognizers_.empty()) {
+        HandleEscapeRecognizer(touchEvent, false);
     }
 }
 
-void EventManager::HandleEscapeRecognizer(const TouchEvent& touchEvent)
+void EventManager::HandleEscapeRecognizer(const TouchEvent& touchEvent, bool isPost)
 {
+    if (escapeRecognizers_.empty()) {
+        return;
+    }
+    const auto& resultsMap = isPost ? postEventTouchTestResults_ : touchTestResults_;
+    const auto iter = resultsMap.find(touchEvent.id);
+    if (iter == resultsMap.end()) {
+        return;
+    }
+    std::set<NG::NGGestureRecognizer*> gestureRoots;
+    for (const auto& entry : iter->second) {
+        auto recognizer = AceType::DynamicCast<NG::NGGestureRecognizer>(entry);
+        if (recognizer) {
+            gestureRoots.insert(AceType::RawPtr(recognizer));
+        }
+    }
     for (const auto& recognizer : escapeRecognizers_) {
         if (!recognizer) {
             continue;
@@ -1668,7 +2245,12 @@ void EventManager::HandleEscapeRecognizer(const TouchEvent& touchEvent)
         if (recognizer->IsFingerEscaped(touchEvent.id)) {
             continue;
         }
-        recognizer->HandleMultiContainerEvent(touchEvent);
+        if (!IsEscapeRecognizerInGestureTree(recognizer, gestureRoots)) {
+            continue;
+        }
+        if (!recognizer->HandleMultiContainerEvent(touchEvent) && IsAgentTouchInScope(touchEvent)) {
+            break;
+        }
 #ifdef ENABLE_INSPECTOR_EVENT_REPORTING
         if (touchEvent.type == TouchType::DOWN || touchEvent.type == TouchType::UP ||
             touchEvent.type == TouchType::CANCEL) {
@@ -1714,7 +2296,7 @@ void EventManager::SweepEscapeRecognizers()
 }
 
 void EventManager::DispatchTouchCancelToRecognizer(
-    TouchEventTarget* touchEventTarget, const std::vector<std::pair<int32_t, TouchTestResult::iterator>>& items)
+    TouchEventTarget* touchEventTarget, const std::vector<std::pair<int32_t, TouchTestResult::value_type>>& items)
 {
     TouchEvent touchEvent;
     for (auto& item : items) {
@@ -1733,7 +2315,7 @@ void EventManager::DispatchTouchCancelToRecognizer(
         eventTree_.AddGestureProcedure(reinterpret_cast<uintptr_t>(touchEventTarget), "",
             std::string("Handle").append(GestureSnapshot::TransTouchType(touchEvent.type)), "", "");
 #endif
-        touchTestResults_[item.first].erase(item.second);
+        touchTestResults_[item.first].remove(item.second);
         if (touchTestResults_[item.first].empty()) {
             touchTestResults_.erase(item.first);
         }
@@ -1748,6 +2330,18 @@ void EventManager::ProcessPostEventDownPhase(const TouchEvent& point, const Touc
         AddGestureSnapshot(point.id, 0, target, NG::EventTreeType::POST_EVENT);
     }
 #endif
+}
+
+void EventManager::ProcessPostEventFinishPhase(const TouchEvent& point)
+{
+    if (point.type != TouchType::UP && point.type != TouchType::CANCEL) {
+        return;
+    }
+    postEventRefereeNG_->CleanGestureScope(point.id);
+    postEventTouchTestResults_.erase(point.id);
+    if (postEventTouchTestResults_.empty()) {
+        postEventRefereeNG_->CleanRedundanceScope();
+    }
 }
 
 bool EventManager::PostEventDispatchTouchEvent(const TouchEvent& event)
@@ -1794,13 +2388,10 @@ bool EventManager::PostEventDispatchTouchEvent(const TouchEvent& event)
             }
         }
     }
-    if (point.type == TouchType::UP || point.type == TouchType::CANCEL) {
-        postEventRefereeNG_->CleanGestureScope(point.id);
-        postEventTouchTestResults_.erase(point.id);
-        if (postEventTouchTestResults_.empty()) {
-            postEventRefereeNG_->CleanRedundanceScope();
-        }
+    if (!escapeRecognizers_.empty()) {
+        HandleEscapeRecognizer(point, true);
     }
+    ProcessPostEventFinishPhase(point);
     return true;
 }
 
@@ -2099,6 +2690,7 @@ void EventManager::MouseTest(
     const NG::PointF point { event.x, event.y };
     TouchTestResult testResult;
 
+    touchRestrict.sensitiveInputHitNode.Reset();
     if (AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) {
         if (event.pullAction == MouseAction::PULL_MOVE) {
             UpdateHoverNode(event, testResult);
@@ -2130,6 +2722,12 @@ void EventManager::MouseTest(
         SetResponseLinkRecognizers(testResult, responseLinkResult, event.passThrough);
     }
     UpdateHoverNode(event, testResult);
+    if (auto hit = touchRestrict.sensitiveInputHitNode.Upgrade()) {
+        mouseInputHitNodes_[event.id] = hit;
+    } else if (event.action != MouseAction::MOVE || event.button == MouseButton::NONE_BUTTON ||
+        !AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) {
+        mouseInputHitNodes_.erase(event.id);
+    }
     LogPrintMouseTest();
 }
 
@@ -2227,11 +2825,85 @@ bool EventManager::DispatchMouseEventNG(const MouseEvent& event)
     return DispatchMouseEventInLessAPI13(event);
 }
 
-bool EventManager::DispatchMouseEventInGreatOrEqualAPI13(const MouseEvent& event)
+bool EventManager::PrepareAgentMousePressGate(const MouseEvent& event, const PressMouseInfo& key)
 {
+    auto existing = agentMouseStates_.find(key);
+    if (existing == agentMouseStates_.end() || !MatchesAgentGestureContext(*existing->second, event)) {
+        PrepareAgentMousePress(event);
+    }
+    auto stIt = agentMouseStates_.find(key);
+    if (stIt == agentMouseStates_.end() || !MatchesAgentGestureContext(*stIt->second, event)) {
+        return true;
+    }
+    auto hit = mouseInputHitNodes_.find(event.id);
+    auto node = hit != mouseInputHitNodes_.end() ? hit->second.Upgrade() : nullptr;
+    return TryDeliverAgentNode(*stIt->second, node);
+}
+
+bool EventManager::FinishAgentMouseGesture(const MouseEvent& event, const PressMouseInfo& key)
+{
+    bool hasMatchingState = false;
+    for (auto it = agentMouseStates_.begin(); it != agentMouseStates_.end();) {
+        const bool sameButton = event.button == MouseButton::NONE_BUTTON || it->first.mouseButton == event.button;
+        if (it->first.id != event.id || !sameButton) {
+            ++it;
+            continue;
+        }
+        hasMatchingState = true;
+        it->second->mouseEnded = true;
+        if (!it->second->derivedTouchSeen || it->second->touchEnded) {
+            it = agentMouseStates_.erase(it);
+        } else {
+            ++it;
+        }
+        if (event.button != MouseButton::NONE_BUTTON) {
+            break;
+        }
+    }
+    if (event.button == MouseButton::NONE_BUTTON) {
+        for (auto it = pressMouseTestResultsMap_.begin(); it != pressMouseTestResultsMap_.end();) {
+            it = it->first.id == event.id ? pressMouseTestResultsMap_.erase(it) : std::next(it);
+        }
+    } else if (hasMatchingState) {
+        pressMouseTestResultsMap_.erase(key);
+    }
+    const bool hasOtherButton = std::any_of(agentMouseStates_.begin(), agentMouseStates_.end(),
+        [&event](const auto& item) { return item.first.id == event.id; });
+    if (!hasOtherButton) {
+        mouseInputHitNodes_.erase(event.id);
+    }
+    return hasMatchingState;
+}
+
+bool EventManager::DispatchMouseEventInGreatOrEqualAPI13(const MouseEvent& sourceEvent)
+{
+    auto event = sourceEvent;
+    if (!event.isAgent && (event.action == MouseAction::RELEASE || event.action == MouseAction::CANCEL)) {
+        auto state = agentMouseStates_.find({ event.id, event.button });
+        if (state == agentMouseStates_.end() && event.button == MouseButton::NONE_BUTTON) {
+            state = std::find_if(agentMouseStates_.begin(), agentMouseStates_.end(),
+                [&event](const auto& item) { return item.first.id == event.id; });
+        }
+        if (state != agentMouseStates_.end()) {
+            RestoreAgentGestureIdentity(event, *state->second);
+        }
+    }
+    const bool agentControlled = IsAgentMouseInScope(event);
+    if (agentControlled) {
+        ResetAgentDenyStates(agentMouseStates_, event);
+    }
     MouseTestResult handledResults;
     bool isStopPropagation = false;
     PressMouseInfo key{ event.id, event.button };
+    bool deniedPress = false;
+    if (event.action == MouseAction::PRESS && agentControlled) {
+        deniedPress = !PrepareAgentMousePressGate(event, key);
+    }
+    auto hit = mouseInputHitNodes_.find(event.id);
+    NotifyAgentInputAttempt(event, hit != mouseInputHitNodes_.end() ? hit->second.Upgrade() : nullptr);
+    if (deniedPress) {
+        return true;
+    }
     if (event.button != MouseButton::NONE_BUTTON) {
         if (auto mouseTargetIter = pressMouseTestResultsMap_.find(key);
             mouseTargetIter != pressMouseTestResultsMap_.end()) {
@@ -2243,15 +2915,139 @@ bool EventManager::DispatchMouseEventInGreatOrEqualAPI13(const MouseEvent& event
     }
     auto result = DispatchMouseEventToCurResults(event, handledResults, isStopPropagation);
     if (event.action == MouseAction::RELEASE || event.action == MouseAction::CANCEL) {
+        FinishAgentMouseGesture(event, key);
         DoSingleMouseActionRelease(key);
     }
-    return result;
+    return result || (agentControlled && isStopPropagation);
 }
 
-bool EventManager::DispatchMouseEventInLessAPI13(const MouseEvent& event)
+void EventManager::PrepareAgentMousePress(const MouseEvent& event)
 {
+    if (!IsAgentMouseInScope(event) || event.action != MouseAction::PRESS) {
+        return;
+    }
+    PressMouseInfo key { event.id, event.button };
+    auto existing = agentMouseStates_.find(key);
+    if (existing != agentMouseStates_.end()) {
+        if (MatchesAgentGestureContext(*existing->second, event) && !existing->second->touchEnded) {
+            auto hit = mouseInputHitNodes_.find(event.id);
+            auto hitNode = hit != mouseInputHitNodes_.end() ? hit->second.Upgrade() : nullptr;
+            FreezeAgentTargets(currMouseTestResultsMap_[event.id], *existing->second, hitNode);
+            auto fullIt = mouseTestResults_.find(event.GetPointerId(event.id));
+            if (fullIt != mouseTestResults_.end()) {
+                FreezeAgentTargets(fullIt->second, *existing->second);
+            }
+            return;
+        }
+        existing->second->mouseEnded = true;
+        existing->second->touchEnded = true;
+        agentMouseStates_.erase(existing);
+        pressMouseTestResultsMap_.erase(key);
+    }
+    agentMouseStates_[key] = std::make_shared<NG::AgentGestureState>();
+    auto& st = *agentMouseStates_[key];
+    st.hasSession = event.hasSafSessionId;
+    st.sessionId = event.safSessionId;
+    st.agentWindowId = event.agentWindowId;
+    st.callingUid = event.callingUid;
+    st.instanceId = instanceId_;
+    auto hit = mouseInputHitNodes_.find(event.id);
+    auto hitNode = hit != mouseInputHitNodes_.end() ? hit->second.Upgrade() : nullptr;
+    FreezeAgentTargets(currMouseTestResultsMap_[event.id], st, hitNode);
+    auto fullIt = mouseTestResults_.find(event.GetPointerId(event.id));
+    if (fullIt != mouseTestResults_.end()) {
+        FreezeAgentTargets(fullIt->second, st);
+    }
+}
+
+bool EventManager::IsAgentMouseInScope(const MouseEvent& event) const
+{
+    if (!event.isAgent || event.isStylusMouseMode ||
+        !IsAgentControlSourceTool(event.sourceTool)) {
+        return false;
+    }
+    if (event.action == MouseAction::PRESS) {
+        return event.button == MouseButton::LEFT_BUTTON || event.button == MouseButton::RIGHT_BUTTON;
+    }
+    if (event.action != MouseAction::MOVE && event.action != MouseAction::RELEASE &&
+        event.action != MouseAction::CANCEL) {
+        return false;
+    }
+    return std::any_of(agentMouseStates_.begin(), agentMouseStates_.end(), [&event](const auto& item) {
+        if (item.first.id != event.id) {
+            return false;
+        }
+        if (event.action == MouseAction::RELEASE) {
+            return event.button == MouseButton::NONE_BUTTON || item.first.mouseButton == event.button;
+        }
+        return event.button == MouseButton::NONE_BUTTON || item.first.mouseButton == event.button;
+    });
+}
+
+bool EventManager::IsAgentMouseAllowed(const MouseEvent& event, const RefPtr<NG::FrameNode>& node)
+{
+    if (!event.isAgent || event.isStylusMouseMode || !IsAgentControlSourceTool(event.sourceTool)) {
+        return true;
+    }
+    const bool inScope = IsAgentMouseInScope(event);
+    if (!inScope && event.action != MouseAction::RELEASE && event.action != MouseAction::CANCEL) {
+        return true;
+    }
+    if (event.button != MouseButton::NONE_BUTTON && event.button != MouseButton::LEFT_BUTTON &&
+        event.button != MouseButton::RIGHT_BUTTON) {
+        return true;
+    }
+    CHECK_NULL_RETURN(node, true);
+    if (event.button == MouseButton::NONE_BUTTON) {
+        bool matched = false;
+        bool allowed = true;
+        for (auto& item : agentMouseStates_) {
+            if (item.first.id != event.id) {
+                continue;
+            }
+            matched = true;
+            allowed = TryDeliverAgentNode(*item.second, node) && allowed;
+        }
+        return matched ? allowed : event.action != MouseAction::RELEASE && event.action != MouseAction::CANCEL;
+    }
+    PressMouseInfo key { event.id, event.button };
+    auto stIt = agentMouseStates_.find(key);
+    if (stIt == agentMouseStates_.end()) {
+        return event.action != MouseAction::RELEASE && event.action != MouseAction::CANCEL;
+    }
+    auto& st = *stIt->second;
+    return TryDeliverAgentNode(st, node);
+}
+
+bool EventManager::DispatchMouseEventInLessAPI13(const MouseEvent& sourceEvent)
+{
+    auto event = sourceEvent;
+    if (!event.isAgent && (event.action == MouseAction::RELEASE || event.action == MouseAction::CANCEL)) {
+        auto state = agentMouseStates_.find({ event.id, event.button });
+        if (state == agentMouseStates_.end() && event.button == MouseButton::NONE_BUTTON) {
+            state = std::find_if(agentMouseStates_.begin(), agentMouseStates_.end(),
+                [&event](const auto& item) { return item.first.id == event.id; });
+        }
+        if (state != agentMouseStates_.end()) {
+            RestoreAgentGestureIdentity(event, *state->second);
+        }
+    }
+    const bool agentControlled = IsAgentMouseInScope(event);
+    if (agentControlled) {
+        ResetAgentDenyStates(agentMouseStates_, event);
+    }
     MouseTestResult handledResults;
     bool isStopPropagation = false;
+    PressMouseInfo key{ event.id, event.button };
+    bool deniedPress = false;
+    if (event.action == MouseAction::PRESS && agentControlled) {
+        deniedPress = !PrepareAgentMousePressGate(event, key);
+    }
+    auto hit = mouseInputHitNodes_.find(event.id);
+    NotifyAgentInputAttempt(event, hit != mouseInputHitNodes_.end() ? hit->second.Upgrade() : nullptr);
+    if (deniedPress) {
+        return true;
+    }
     if (event.button == MouseButton::LEFT_BUTTON) {
         DispatchMouseEventToPressResults(event, pressMouseTestResults_, handledResults, isStopPropagation);
         if (event.action == MouseAction::PRESS) {
@@ -2259,10 +3055,13 @@ bool EventManager::DispatchMouseEventInLessAPI13(const MouseEvent& event)
         }
     }
     auto result = DispatchMouseEventToCurResultsInLessAPI13(event, handledResults, isStopPropagation);
-    if (event.action == MouseAction::RELEASE) {
-        DoMouseActionRelease();
+    if (event.action == MouseAction::RELEASE || event.action == MouseAction::CANCEL) {
+        FinishAgentMouseGesture(event, key);
     }
-    return result;
+    if (event.action == MouseAction::RELEASE || (agentControlled && event.action == MouseAction::CANCEL)) {
+        pressMouseTestResults_.clear();
+    }
+    return result || (agentControlled && isStopPropagation);
 }
 
 void EventManager::DispatchMouseEventToPressResults(const MouseEvent& event, const MouseTestResult& targetResults,
@@ -2272,6 +3071,11 @@ void EventManager::DispatchMouseEventToPressResults(const MouseEvent& event, con
     for (const auto& mouseTarget : targetPressResults) {
         if (!mouseTarget) {
             continue;
+        }
+        auto node = mouseTarget->GetAttachedNode().Upgrade();
+        if (!IsAgentMouseAllowed(event, node)) {
+            isStopPropagation = true;
+            return;
         }
         handledResults.emplace_back(mouseTarget);
         if (mouseTarget->HandleMouseEvent(event)) {
@@ -2290,9 +3094,13 @@ bool EventManager::DispatchMouseEventToCurResults(
             continue;
         }
         if (!isStopPropagation) {
-            auto ret = std::find(handledResults.begin(), handledResults.end(), mouseTarget) == handledResults.end();
             // if pressMouseTestResults doesn't have any isStopPropagation, use default handledResults.
-            if (ret && mouseTarget->HandleMouseEvent(event)) {
+            if (std::find(handledResults.begin(), handledResults.end(), mouseTarget) != handledResults.end()) {
+                continue;
+            }
+            auto node = mouseTarget->GetAttachedNode().Upgrade();
+            if (!IsAgentMouseAllowed(event, node) ||
+                mouseTarget->HandleMouseEvent(event)) {
                 isStopPropagation = true;
                 return true;
             }
@@ -2304,7 +3112,9 @@ bool EventManager::DispatchMouseEventToCurResults(
             std::find(mouseTargetIter->second.begin(), mouseTargetIter->second.end(), mouseTarget) ==
             mouseTargetIter->second.end()) || mouseTargetIter == pressMouseTestResultsMap_.end()) {
             // if pressMouseTestResults has isStopPropagation, use pressMouseTestResults as handledResults.
-            if (mouseTarget->HandleMouseEvent(event)) {
+            auto node = mouseTarget->GetAttachedNode().Upgrade();
+            if (!IsAgentMouseAllowed(event, node) ||
+                mouseTarget->HandleMouseEvent(event)) {
                 isStopPropagation = true;
                 return true;
             }
@@ -2322,9 +3132,13 @@ bool EventManager::DispatchMouseEventToCurResultsInLessAPI13(
             continue;
         }
         if (!isStopPropagation) {
-            auto ret = std::find(handledResults.begin(), handledResults.end(), mouseTarget) == handledResults.end();
             // if pressMouseTestResults doesn't have any isStopPropagation, use default handledResults.
-            if (ret && mouseTarget->HandleMouseEvent(event)) {
+            if (std::find(handledResults.begin(), handledResults.end(), mouseTarget) != handledResults.end()) {
+                continue;
+            }
+            auto node = mouseTarget->GetAttachedNode().Upgrade();
+            if (!IsAgentMouseAllowed(event, node) ||
+                mouseTarget->HandleMouseEvent(event)) {
                 return true;
             }
             continue;
@@ -2332,7 +3146,9 @@ bool EventManager::DispatchMouseEventToCurResultsInLessAPI13(
         if (std::find(pressMouseTestResults_.begin(), pressMouseTestResults_.end(), mouseTarget) ==
             pressMouseTestResults_.end()) {
             // if pressMouseTestResults has isStopPropagation, use pressMouseTestResults as handledResults.
-            if (mouseTarget->HandleMouseEvent(event)) {
+            auto node = mouseTarget->GetAttachedNode().Upgrade();
+            if (!IsAgentMouseAllowed(event, node) ||
+                mouseTarget->HandleMouseEvent(event)) {
                 return true;
             }
         }
@@ -2343,11 +3159,18 @@ bool EventManager::DispatchMouseEventToCurResultsInLessAPI13(
 void EventManager::DoMouseActionRelease()
 {
     pressMouseTestResults_.clear();
+    agentMouseStates_.clear();
+    mouseInputHitNodes_.clear();
 }
 
 void EventManager::DoSingleMouseActionRelease(const PressMouseInfo& pressMouseInfo)
 {
     pressMouseTestResultsMap_.erase(pressMouseInfo);
+    const bool hasOtherButton = std::any_of(agentMouseStates_.begin(), agentMouseStates_.end(),
+        [&pressMouseInfo](const auto& item) { return item.first.id == pressMouseInfo.id; });
+    if (!hasOtherButton) {
+        mouseInputHitNodes_.erase(pressMouseInfo.id);
+    }
 }
 
 void HandleMouseHoverAnimation(const MouseAction& action,
@@ -2606,6 +3429,11 @@ void EventManager::ClearResults()
     postEventTouchTestResults_.clear();
     mouseTestResults_.clear();
     axisTouchTestResults_.clear();
+    agentTouchStates_.clear();
+    agentMouseStates_.clear();
+    agentKeyStates_.clear();
+    touchInputHitNodes_.clear();
+    mouseInputHitNodes_.clear();
 }
 
 EventManager::EventManager()
@@ -2860,7 +3688,7 @@ void EventManager::CheckAndLogLastReceivedEventInfo(int32_t eventId, bool logImm
 {
     if (logImmediately) {
         if (SystemProperties::GetDebugEnabled()) {
-            TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW,
+            TAG_LOGD_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
                 "Received new event id=%{public}d in ace_container, lastEventInfo: id:%{public}d", eventId,
                 lastReceivedEvent_.eventId);
         }
@@ -2871,7 +3699,7 @@ void EventManager::CheckAndLogLastReceivedEventInfo(int32_t eventId, bool logImm
     if (lastReceivedEvent_.lastLogTimeStamp != 0 &&
         (currentTime - lastReceivedEvent_.lastLogTimeStamp) > EVENT_CLEAR_DURATION * TRANSLATE_NS_TO_MS) {
         if (SystemProperties::GetDebugEnabled()) {
-            TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW,
+            TAG_LOGD_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
                 "Received new event id=%{public}d has been more than a second since the last one event "
                 "received "
                 "in ace_container, lastEventInfo: id:%{public}d",
@@ -3709,30 +4537,247 @@ void EventManager::ClearRelaxedInteraction(NG::ExecutionState reason)
 #endif
 }
 
-void EventManager::ProcessCommandWithResult(const std::string& command, std::function<void()> requestFrameCallback,
-    const std::function<void(const NG::CommandResult&)>& finishCallback)
-{
+namespace {
 #ifdef RELAXED_INTERACTION_SUPPORT
+bool IsPcCommand(const std::string& command)
+{
+    auto json = JsonUtil::ParseJsonString(command);
+    if (!json || !json->IsObject() || json->Contains(NG::FALLBACK_CMD_KEY)) {
+        return false;
+    }
+    auto cmd = json->GetValue(NG::CMD_KEY);
+    if (!cmd || !cmd->IsObject()) {
+        return false;
+    }
+    auto type = cmd->GetString(NG::TYPE_KEY);
+    return type == NG::CLICK || type == NG::PRESS_KEY || type == NG::WHEEL_SCROLL || type == NG::PRESS_AND_MOVE;
+}
+
+NG::RelaxedCommandResult PcCommandError(NG::RelaxedCommandErrorType type)
+{
+    const char* message = "";
+    switch (type) {
+        case NG::RelaxedCommandErrorType::INVALID_PARAM: message = "invalid command argument"; break;
+        case NG::RelaxedCommandErrorType::TIMEOUT: message = "command execution timed out"; break;
+        case NG::RelaxedCommandErrorType::TARGET_UNAVAILABLE: message = "target is unavailable"; break;
+        case NG::RelaxedCommandErrorType::CONTEXT_UNAVAILABLE: message = "UI context is unavailable"; break;
+        case NG::RelaxedCommandErrorType::CONTROL_DENIED: message = "control denied by policy"; break;
+        case NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY: message = "interrupted by user action"; break;
+        default: break;
+    }
+    return NG::RelaxedCommandResult::Error(type, message);
+}
+NG::RelaxedCommandResult CommandExecutionResult(NG::ExecutionState state, bool pcCommand)
+{
+    if (state == NG::ExecutionState::SUCCESS) {
+        return NG::RelaxedCommandResult::Success();
+    }
+    auto type = NG::RelaxedCommandErrorType::EXECUTE_FAIL;
+    switch (state) {
+        case NG::ExecutionState::TARGET_NOT_FOUND:
+            type = pcCommand ? NG::RelaxedCommandErrorType::TARGET_UNAVAILABLE
+                             : NG::RelaxedCommandErrorType::NODE_NOT_FOUND;
+            break;
+        case NG::ExecutionState::CONTEXT_UNAVAILABLE:
+            type = NG::RelaxedCommandErrorType::CONTEXT_UNAVAILABLE;
+            break;
+        case NG::ExecutionState::INTERRUPTED_BY_USER:
+            type = NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY;
+            break;
+        case NG::ExecutionState::TIMEOUT: type = NG::RelaxedCommandErrorType::TIMEOUT; break;
+        case NG::ExecutionState::CONTROL_DENIED: type = NG::RelaxedCommandErrorType::CONTROL_DENIED; break;
+        case NG::ExecutionState::SECURITY_DENIED:
+            // Upstream security gate refusal; PC commands surface it as CONTROL_DENIED.
+            type = NG::RelaxedCommandErrorType::CONTROL_DENIED;
+            break;
+        default: break;
+    }
+    auto result = pcCommand ? PcCommandError(type) : NG::RelaxedCommandResult::Error(type);
+    if (pcCommand && state == NG::ExecutionState::TARGET_NOT_FOUND) {
+        // Special-component failure contract: attach the placeholder hit payload
+        // (nodeId + component-local offset) for the SEC_UEC_FAILED result shape.
+        NG::SpecialComponentHitInfo info;
+        NG::BaseExecutor::ConsumeSpecialComponentHit(info);
+        if (info.hit) {
+            result.specialComponentFailed = true;
+            result.specialNodeId = info.nodeId;
+            result.specialOffsetX = info.offsetX;
+            result.specialOffsetY = info.offsetY;
+        }
+    }
+    return result;
+}
+
+#endif
+} // namespace
+
+void EventManager::ProcessCommandWithResult(const std::string& command, std::function<void()> requestFrameCallback,
+    const std::function<void(const NG::RelaxedCommandResult&)>& finishCallback)
+{
+    ContainerScope scope(instanceId_);
+#ifdef RELAXED_INTERACTION_SUPPORT
+    const bool pcCommand = IsPcCommand(command);
+    auto errorResult = [pcCommand](NG::RelaxedCommandErrorType type) {
+        return pcCommand ? PcCommandError(type) : NG::RelaxedCommandResult::Error(type);
+    };
+    // Record real input before callbacks can reenter this admission check.
+    if (pcCommand && (!relaxedRealTouches_.empty() || !relaxedRealKeys_.empty() ||
+        !relaxedRealAxes_.empty() || !relaxedRealMouseButtons_.empty())) {
+        finishCallback(errorResult(NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY));
+        return;
+    }
     auto relaxedInteractionManager = GetOrCreateRelaxedInteractionManager();
-    if (!relaxedInteractionManager) {
-        finishCallback(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL));
+    if (!relaxedInteractionManager || (pcCommand && !relaxedInteractionManager->IsContextAvailable())) {
+        finishCallback(errorResult(pcCommand ? NG::RelaxedCommandErrorType::CONTEXT_UNAVAILABLE
+                                            : NG::RelaxedCommandErrorType::EXECUTE_FAIL));
         return;
     }
     auto result = relaxedInteractionManager->ProcessCommand(command,
-        [finishCallback](NG::ExecutionState state) {
-            finishCallback(state == NG::ExecutionState::SUCCESS
-                ? NG::CommandResult::Success()
-                : NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL));
-        });
+        [finishCallback, pcCommand](NG::ExecutionState state) {
+            if (state == NG::ExecutionState::SECURITY_DENIED && !pcCommand) {
+                // Upstream security gate refusal stays on the legacy result shape.
+                finishCallback(NG::RelaxedCommandResult::Error(NG::RelaxedCommandErrorType::EXECUTE_FAIL));
+                return;
+            }
+            finishCallback(CommandExecutionResult(state, pcCommand));
+        }, pcCommand, pcCommand);
     if (result == NG::ProcessResult::SUCCESS) {
         requestFrameCallback();
         return;
     }
-    finishCallback(NG::CommandResult::Error(result == NG::ProcessResult::NO_VALID_CMD
-        ? NG::CommandErrorType::INVALID_COMMAND
-        : NG::CommandErrorType::INVALID_PARAM));
+    finishCallback(errorResult(result == NG::ProcessResult::NO_VALID_CMD
+        ? NG::RelaxedCommandErrorType::INVALID_COMMAND : NG::RelaxedCommandErrorType::INVALID_PARAM));
 #else
-    finishCallback(NG::CommandResult::Error(NG::CommandErrorType::INVALID_COMMAND));
+    finishCallback(NG::RelaxedCommandResult::Error(NG::RelaxedCommandErrorType::INVALID_COMMAND));
+#endif
+}
+
+void EventManager::HandleRelaxedInteractionTouch(const TouchEvent& event)
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    // Agent controller input must not claim real-user priority over PC commands.
+    if (event.isInjected || event.isGenerate || event.isFalsified || event.isAgent ||
+        event.sourceType == SourceType::MOUSE) {
+        return;
+    }
+    using UserInput = NG::RelaxedInteractionManager::UserInput;
+    auto input = UserInput::POINTER;
+    const auto pointer = std::make_pair(static_cast<int64_t>(event.deviceId), event.id);
+    switch (event.type) {
+        case TouchType::DOWN:
+        case TouchType::PULL_DOWN:
+        case TouchType::PULL_MOVE:
+        case TouchType::PULL_IN_WINDOW: relaxedRealTouches_.insert(pointer); break;
+        case TouchType::UP:
+        case TouchType::PULL_UP:
+        case TouchType::PULL_OUT_WINDOW:
+        case TouchType::CANCEL: relaxedRealTouches_.erase(pointer); break;
+        case TouchType::MOVE: break;
+        default: input = UserInput::OTHER; break;
+    }
+    auto manager = relaxedInteractionManager_;
+    if (manager) {
+        manager->InterruptForUserInput(input);
+    }
+#endif
+}
+
+void EventManager::HandleRelaxedInteractionMouse(const MouseEvent& event)
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    // Agent controller input must not claim real-user priority over PC commands.
+    if (event.isInjected || event.isFalsifyCancel || event.isAgent) {
+        return;
+    }
+    const auto button = static_cast<int32_t>(event.button);
+    switch (event.action) {
+        case MouseAction::PRESS:
+        case MouseAction::PULL_DOWN:
+            relaxedRealMouseButtons_[event.deviceId] |= button | event.pressedButtons;
+            break;
+        case MouseAction::RELEASE:
+        case MouseAction::PULL_UP: {
+            auto iter = relaxedRealMouseButtons_.find(event.deviceId);
+            if (iter != relaxedRealMouseButtons_.end()) {
+                iter->second &= ~button;
+                if (button == 0 || iter->second == 0) {
+                    relaxedRealMouseButtons_.erase(iter);
+                }
+            }
+            break;
+        }
+        case MouseAction::CANCEL: relaxedRealMouseButtons_.erase(event.deviceId); break;
+        case MouseAction::PULL_MOVE:
+            relaxedRealMouseButtons_[event.deviceId] |= event.pressedButtons;
+            break;
+        case MouseAction::MOVE:
+            if (event.pressedButtons == 0 && relaxedRealMouseButtons_.count(event.deviceId) == 0) {
+                return;
+            }
+            if (event.pressedButtons != 0) {
+                relaxedRealMouseButtons_[event.deviceId] |= event.pressedButtons;
+            }
+            break;
+        default: return;
+    }
+    auto manager = relaxedInteractionManager_;
+    if (manager) {
+        manager->InterruptForUserInput(NG::RelaxedInteractionManager::UserInput::POINTER,
+            event.action == MouseAction::PRESS || event.action == MouseAction::PULL_DOWN);
+    }
+#endif
+}
+
+void EventManager::HandleRelaxedInteractionAxis(const AxisEvent& event)
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    if (event.isInjected || event.isFalsifyCancel) {
+        return;
+    }
+    const auto pointer = std::make_pair(event.deviceId, event.id);
+    switch (event.action) {
+        case AxisAction::BEGIN:
+        case AxisAction::UPDATE: relaxedRealAxes_.insert(pointer); break;
+        case AxisAction::END:
+        case AxisAction::CANCEL: relaxedRealAxes_.erase(pointer); break;
+        default: return;
+    }
+    auto manager = relaxedInteractionManager_;
+    if (manager) {
+        manager->InterruptForUserInput(NG::RelaxedInteractionManager::UserInput::POINTER);
+    }
+#endif
+}
+
+void EventManager::HandleRelaxedInteractionKey(const NonPointerEvent& event)
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    if (event.isInjected) {
+        return;
+    }
+    if (event.eventType != UIInputEventType::KEY) {
+        if (relaxedInteractionManager_) {
+            relaxedInteractionManager_->InterruptForUserInput(NG::RelaxedInteractionManager::UserInput::OTHER);
+        }
+        return;
+    }
+    const auto& key = static_cast<const KeyEvent&>(event);
+    if (key.isFalsifyCancel) {
+        return;
+    }
+    const auto code = std::make_pair(key.deviceId, static_cast<int32_t>(key.code));
+    switch (key.action) {
+        case KeyAction::DOWN:
+        case KeyAction::LONG_PRESS: relaxedRealKeys_.insert(code); break;
+        case KeyAction::UP:
+        case KeyAction::CANCEL: relaxedRealKeys_.erase(code); break;
+        case KeyAction::CLICK: break;
+        default: return;
+    }
+    auto manager = relaxedInteractionManager_;
+    if (manager) {
+        manager->InterruptForUserInput(NG::RelaxedInteractionManager::UserInput::KEY);
+    }
 #endif
 }
 
@@ -3754,13 +4799,14 @@ RefPtr<NG::RelaxedInteractionManager> EventManager::GetOrCreateRelaxedInteractio
         return relaxedInteractionManager_;
     }
 
-    auto container = Container::Current();
+    auto container = Container::CurrentSafely();
     CHECK_NULL_RETURN(container, nullptr);
     auto pipelineContext = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
     CHECK_NULL_RETURN(pipelineContext, nullptr);
     relaxedInteractionManager_ = AceType::MakeRefPtr<NG::RelaxedInteractionManager>(pipelineContext);
     return relaxedInteractionManager_;
 }
+
 #endif
 
 void EventManager::FlushCursorStyleRequests()

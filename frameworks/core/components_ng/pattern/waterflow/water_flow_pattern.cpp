@@ -15,7 +15,13 @@
 
 #include "core/components_ng/pattern/waterflow/water_flow_pattern.h"
 
+#include <algorithm>
 #include <cmath>
+#include <set>
+
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
+#include "core/components_ng/pattern/lazy_layout/lazy_layout_utils.h"
+#include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
 
 #include "base/log/dump_log.h"
 #include "base/utils/utils.h"
@@ -23,6 +29,7 @@
 #include "core/animation/curves.h"
 #include "core/components/scroll/scroll_controller_base.h"
 #include "core/components_ng/manager/content_change_manager/content_change_manager.h"
+#include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_shell_mount.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/scroll/inner/scroll_bar.h"
 #include "core/components_ng/pattern/scroll/inner/scroll_bar_overlay_modifier.h"
@@ -50,8 +57,421 @@
 #include "core/pipeline_ng/pipeline_context.h"
 
 namespace OHOS::Ace::NG {
+WaterFlowPattern::~WaterFlowPattern()
+{
+    ResetScrollPlaceholder();
+}
 
-WaterFlowPattern::~WaterFlowPattern() = default;
+void WaterFlowPattern::SetScrollPlaceholder(ScrollPlaceholderProvider&& provider)
+{
+    // Provider replacement bumps the host fact implicitly: pending real-build tasks
+    // carry the host node id and are cancelled below, already-created real nodes
+    // stay under the normal component management, and unfilled placeholder slots
+    // rebuild through the existing path. WaterFlow prediction only ever defers
+    // builds the lazy path would have deferred as well.
+    scrollPlaceholderProvider_ = std::move(provider);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (!scrollPlaceholderProvider_) {
+        ResetScrollPlaceholder();
+        return;
+    }
+    auto* context = host->GetContext();
+    if (context) {
+        const auto& manager = context->GetOrCreateScrollPlaceholderManager();
+        if (manager) {
+            // Selector replacement invalidates in-flight placeholder work of this
+            // host; the new provider's decisions start from a clean queue.
+            manager->CancelHostRealBuilds(host->GetId(), ScrollPlaceholderCancelReason::RE_REGISTER);
+        }
+    }
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+}
+
+void WaterFlowPattern::ResetScrollPlaceholder()
+{
+    scrollPlaceholderProvider_ = nullptr;
+    // Host reset/destroy: retire every mounted placeholder shell (unmount +
+    // content back to the pool); unfilled slots rebuild through the existing path.
+    for (auto& [index, info] : scrollPlaceholderItems_) {
+        RetireScrollPlaceholderShell(info.shell, info.templateId);
+    }
+    scrollPlaceholderItems_.clear();
+    for (auto& [shell, templateId] : retiringPlaceholderShells_) {
+        // Shells of committed items awaiting the layout-round reconcile are mounted
+        // too; the reset must retire them, not just forget them.
+        RetireScrollPlaceholderShell(shell, templateId);
+    }
+    retiringPlaceholderShells_.clear();
+    SweepOrphanPlaceholderShells();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    const auto& manager = context->GetOrCreateScrollPlaceholderManager();
+    CHECK_NULL_VOID(manager);
+    // Pending placeholder real-builds of this host turn stale immediately; the
+    // manager never calls back into a detached pattern.
+    manager->CancelHostRealBuilds(host->GetId(), ScrollPlaceholderCancelReason::HOST_RESET);
+}
+
+bool WaterFlowPattern::OnScrollCallback(float offset, int32_t source)
+{
+    lastScrollCallbackNs_ = GetSysTimestamp();
+    return ScrollablePattern::OnScrollCallback(offset, source);
+}
+
+// Two-stage budget decision for one not-yet-built index: the provider callback
+// crosses into ArkTS (VM entry + object marshalling), so it must only run under
+// real budget pressure. Stage 1 predicts with the empty-templateId
+// component-aggregate estimate — no JS. Light load / no vsync anchor keeps the
+// synchronous build path without the provider ever being consulted. Stage 2,
+// under pressure only, asks the item provider (nullopt keeps the synchronous
+// path) and the template-specific estimate may flip the decision back to
+// BUILD_REAL_NOW. Returns the provider options when the index should defer.
+std::optional<ScrollPlaceholderOptions> WaterFlowPattern::PredictScrollPlaceholderDefer(
+    const RefPtr<ScrollPlaceholderManager>& manager, const RefPtr<FrameNode>& host, int32_t index)
+{
+    // Placeholder deferral is a scroll-time feature. The initial viewport (no
+    // scroll event yet) and a settled water flow must always build real items:
+    // deferring there mounts invisible shells the real-build queue can never
+    // deliver on (the startup frame is the one frame that is guaranteed to be
+    // over budget).
+    constexpr int64_t SCROLL_ACTIVE_WINDOW_NS = 200000000; // 200ms, covers fling frame gaps
+    int64_t nowNs = GetSysTimestamp();
+    if (lastScrollCallbackNs_ <= 0 || nowNs - lastScrollCallbackNs_ > SCROLL_ACTIVE_WINDOW_NS) {
+        return std::nullopt;
+    }
+    ScrollPlaceholderPredictParams params;
+    params.componentType = ScrollPlaceholderComponentType::WATER_FLOW;
+    params.hostNodeId = host->GetId();
+    params.index = index;
+    params.cacheBuild = false;
+    auto deadline = manager->GetVsyncDerivedFrameDeadlineNs();
+    if (manager->Predict(params, deadline).decision != ScrollPlaceholderDecision::USE_PLACEHOLDER) {
+        return std::nullopt;
+    }
+    auto options = scrollPlaceholderProvider_(index);
+    if (!options.has_value()) {
+        return std::nullopt;
+    }
+    params.templateId = options->id;
+    if (manager->Predict(params, deadline).decision != ScrollPlaceholderDecision::USE_PLACEHOLDER) {
+        return std::nullopt;
+    }
+    return options;
+}
+
+RefPtr<FrameNode> WaterFlowPattern::CreateScrollPlaceholderShell(int32_t index)
+{
+    // Component call-site decision: called from the WaterFlow layout child
+    // acquisition for a not-yet-built visible index. Predicts with the remaining
+    // frame budget before the real builder would run; on USE_PLACEHOLDER mounts a
+    // placeholder shell on the WaterFlow host and defers the real build into the
+    // pipeline framed queue. Returns null to keep the existing acquisition.
+    CHECK_NULL_RETURN(scrollPlaceholderProvider_, nullptr);
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, nullptr);
+    // Section/footer exclusion (interface contract): the footer children occupy
+    // the child indices [0, footerIndex_] and never enter the placeholder
+    // selection — no provider call, no shell, the existing path as-is.
+    if (layoutInfo_ && index <= layoutInfo_->footerIndex_) {
+        return nullptr;
+    }
+    if (scrollPlaceholderItems_.find(index) != scrollPlaceholderItems_.end()) {
+        // Safety: never stack a second placeholder on the same index.
+        return scrollPlaceholderItems_[index].shell;
+    }
+    if (index < 0 || index >= host->GetTotalChildCount()) {
+        return nullptr;
+    }
+    // Deferral-blind built-probe (UINode window walk, no FrameProxy): once a
+    // deferral for this index is recorded, the index acquisition itself resolves
+    // to the shell, so the plain GetChildByIndex here would mistake our own shell
+    // for a real child.
+    if (host->GetFrameNodeChildByIndexWithoutBuild(static_cast<uint32_t>(index))) {
+        // The real child at this index is already built (a committed real-build or
+        // a normal-path rebuild): never place a placeholder over it.
+        return nullptr;
+    }
+    auto* context = host->GetContext();
+    CHECK_NULL_RETURN(context, nullptr);
+    const auto& manager = context->GetOrCreateScrollPlaceholderManager();
+    CHECK_NULL_RETURN(manager, nullptr);
+    auto options = PredictScrollPlaceholderDefer(manager, host, index);
+    CHECK_NULL_RETURN(options.has_value(), nullptr);
+
+    // The shell carries a plain WaterFlowItemPattern so it measures like a real
+    // flow item of this host: the suggested size (or the content estimate)
+    // resolves against the column cross-size constraint at measure.
+    auto shell = scroll_placeholder_mount::CreatePlaceholderShellNode(
+        *options, manager, AceType::MakeRefPtr<WaterFlowItemPattern>());
+    CHECK_NULL_RETURN(shell, nullptr);
+    scroll_placeholder_mount::MountPlaceholderShellOnHost(host, shell);
+    ACE_SCOPED_TRACE("ScrollPlaceholder::Defer hostId:%d index:%d", host->GetId(), index);
+
+    ScrollPlaceholderItemInfo info;
+    info.shell = shell;
+    info.templateId = options->id;
+    if (!info.templateId.empty()) {
+        auto snapshot = manager->LookupTemplateForCreate(info.templateId);
+        info.templateGen = snapshot.has_value() ? snapshot->generation : 0;
+    }
+    scrollPlaceholderItems_[index] = info;
+    mountedPlaceholderShells_[shell] = info.templateId;
+    // Acquisition substitution table: FrameProxy::GetFrameNodeByIndex resolves
+    // this index to the shell until the real build commits and clears it.
+    manager->RecordDeferral(host->GetId(), index, shell);
+    ScrollPlaceholderPredictParams params;
+    params.componentType = ScrollPlaceholderComponentType::WATER_FLOW;
+    params.templateId = options->id;
+    params.hostNodeId = host->GetId();
+    params.index = index;
+    params.cacheBuild = false;
+    EnqueueScrollPlaceholderRealBuild(manager, params, info.templateGen);
+    return shell;
+}
+
+void WaterFlowPattern::EnqueueScrollPlaceholderRealBuild(
+    const RefPtr<ScrollPlaceholderManager>& manager,
+    const ScrollPlaceholderPredictParams& params, uint64_t templateGen)
+{
+    auto weak = WeakClaim(this);
+    manager->EnqueueRealBuild(params, templateGen,
+        [weak, index = params.index]() -> bool {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_RETURN(pattern, false);
+            return pattern->CommitScrollPlaceholderRealBuild(index);
+        },
+        ScrollPlaceholderRealBuildPriority::VISIBLE);
+}
+
+void WaterFlowPattern::PrepareScrollPlaceholderForAcquisition(int32_t index)
+{
+    // Decision-side pre-check for the FrameProxy acquisition substitution: predicts
+    // with the remaining frame budget and, on defer, mounts the shell and records
+    // the deferral. The wrapper substitution is deliberately NOT done here — the
+    // normal acquisition right after this call flows through GetOrCreateChildByIndex
+    // -> FrameProxy::GetFrameNodeByIndex, which resolves the deferral so the shell
+    // picks up the same skip-flag inheritance and activation as a real item.
+    CreateScrollPlaceholderShell(index);
+}
+
+bool WaterFlowPattern::HasScrollPlaceholderItem(int32_t index) const
+{
+    return scrollPlaceholderItems_.find(index) != scrollPlaceholderItems_.end();
+}
+
+namespace {
+// Placeholder commit/sweep visibility margin: covers typical cachedCount prefetch
+// bands without consulting each component's cached-count plumbing. A deferred build
+// whose index fell outside the window is dropped — the index falls back to the normal
+// acquisition and re-defers on demand if the user scrolls back.
+constexpr int32_t SCROLL_PH_RANGE_MARGIN = 10;
+
+bool InScrollPhVisibleRange(int32_t start, int32_t end, int32_t index)
+{
+    if (start < 0 || end < 0 || index < 0) {
+        return true; // range unknown (pre-first-layout): fail open
+    }
+    return index >= start - SCROLL_PH_RANGE_MARGIN && index <= end + SCROLL_PH_RANGE_MARGIN;
+}
+} // namespace
+
+bool WaterFlowPattern::CommitScrollPlaceholderRealBuild(int32_t index)
+{
+    // Framed real-build closure (UI thread, pipeline OnIdle flush). The real item
+    // is produced by the existing build-style acquisition — the syntax layer path
+    // is untouched — and enters the tree there; the replacement completes with
+    // the next local remeasure (WaterFlow's existing item-size anchor rules),
+    // after which the shell is retired (ReconcileScrollPlaceholderItems).
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto iter = scrollPlaceholderItems_.find(index);
+    if (iter == scrollPlaceholderItems_.end()) {
+        return false;
+    }
+    auto* context = host->GetContext();
+    const auto& manager = context ? context->GetOrCreateScrollPlaceholderManager() : nullptr;
+    // Drop the acquisition deferral FIRST: the real acquisition below must resolve
+    // through FrameProxy's normal path, not back into this shell.
+    if (manager) {
+        manager->ClearDeferral(host->GetId(), index);
+    }
+    if (index < 0 || index >= host->GetTotalChildCount()) {
+        // Data shrank below this index: drop the placeholder, never mount.
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        scrollPlaceholderItems_.erase(iter);
+        return false;
+    }
+
+    // Visibility guard: a storm can leave a task queued for an index the viewport has
+    // long left behind (the queue itself has no scroll-position cleanup). Committing
+    // it would mount a full off-screen item and force a host re-measure for content
+    // the user may never revisit; retire the shell — the index re-defers through the
+    // normal path if the user scrolls back.
+    const int32_t visStart = layoutInfo_ ? layoutInfo_->startIndex_ : -1;
+    const int32_t visEnd = layoutInfo_ ? layoutInfo_->endIndex_ : -1;
+    if (!InScrollPhVisibleRange(visStart, visEnd, index)) {
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        scrollPlaceholderItems_.erase(iter);
+        return false;
+    }
+    // A real child already present at the index (built through the normal path
+    // after a data change): keep it, retire the placeholder. Deferral-blind probe —
+    // plain GetChildByIndex would still see this index's own shell without the
+    // clear above, and any other deferred index must not resolve here either.
+    if (host->GetFrameNodeChildByIndexWithoutBuild(static_cast<uint32_t>(index))) {
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        scrollPlaceholderItems_.erase(iter);
+        return false;
+    }
+    ACE_SCOPED_TRACE("ScrollPlaceholder::BuildReal hostId:%d index:%d", host->GetId(), index);
+    // Take the entry out FIRST: the acquisition below re-enters
+    // CreateScrollPlaceholderShell, whose dedup check must not resolve to our own shell.
+    ScrollPlaceholderItemInfo info = iter->second;
+    scrollPlaceholderItems_.erase(iter);
+    auto realWrapper = host->GetOrCreateChildByIndex(static_cast<uint32_t>(index), true);
+    if (!realWrapper) {
+        // The queue task is consumed either way: retire the orphan shell so future
+        // acquisitions take the normal path instead of hitting the shell forever.
+        RetireScrollPlaceholderShell(info.shell, info.templateId);
+        return false;
+    }
+    // Transaction: the real node is in the tree; the remeasure re-lays the item
+    // range (anchors follow the existing item-size change rules). The shell stays
+    // mounted until that layout completes, then the reconcile retires it (content
+    // back to the pool, shell unmounted outside the transaction).
+    retiringPlaceholderShells_.emplace_back(info.shell, info.templateId);
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+    return true;
+}
+
+void WaterFlowPattern::RetireScrollPlaceholderShell(const RefPtr<FrameNode>& shell, const std::string& templateId)
+{
+    CHECK_NULL_VOID(shell);
+    mountedPlaceholderShells_.erase(shell);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* context = host->GetContext();
+    const auto& manager = context ? context->GetOrCreateScrollPlaceholderManager() : nullptr;
+    // Retirement funnel for every path (commit drops, reconcile drops, the retiring
+    // list and the orphan sweep): drop any deferral still pointing at this shell so
+    // the index resolves through the normal acquisition again.
+    if (manager) {
+        manager->RemoveDeferralsByShell(host->GetId(), shell);
+    }
+    // Return the template content subtree to the per-template instance pool —
+    // the expensive part (builder/clone) — and drop the cheap shell.
+    bool contentPooled = false;
+    if (!templateId.empty() && shell->GetChildren().size() == 1) {
+        if (manager) {
+            auto content = shell->GetChildren().front();
+            shell->RemoveChild(content);
+            manager->CacheTemplateInstance(templateId, content);
+            contentPooled = true;
+        }
+    }
+    if (!templateId.empty() && !contentPooled && !shell->GetChildren().empty()) {
+        // Content existed but missed the pool (unexpected child count or no manager):
+        // it degrades to the re-clone cost path; log to make pool anomalies visible.
+        TAG_LOGD(AceLogTag::ACE_SCROLL,
+            "ScrollPlaceholder content dropped without pooling: children=%{public}d, templateId=%{public}s",
+            static_cast<int32_t>(shell->GetChildren().size()), templateId.c_str());
+    }
+    host->RemoveChild(shell);
+    shell->DetachFromMainTree();
+}
+
+void WaterFlowPattern::SweepScrollPlaceholderOutOfRange(int32_t start, int32_t end)
+{
+    // Scroll-driven hygiene for the framed real-build queue: a fast fling can defer
+    // more items than the viewport will ever revisit. Queued tasks whose index left
+    // the window (plus margin) can no longer render near the user — drop the task and
+    // retire the shell so the index falls back to the normal acquisition. Without
+    // this the backlog drains for minutes, building items the user has long passed.
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* context = host->GetContext();
+    const auto& manager = context ? context->GetOrCreateScrollPlaceholderManager() : nullptr;
+    CHECK_NULL_VOID(manager);
+    manager->SetHostVisibleRange(host->GetId(), start, end);
+    for (auto iter = scrollPlaceholderItems_.begin(); iter != scrollPlaceholderItems_.end();) {
+        const int32_t index = iter->first;
+        if (InScrollPhVisibleRange(start, end, index)) {
+            ++iter;
+            continue;
+        }
+        manager->CancelRealBuildTask(host->GetId(), index, ScrollPlaceholderCancelReason::OUT_OF_RANGE);
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        iter = scrollPlaceholderItems_.erase(iter);
+    }
+}
+void WaterFlowPattern::ReconcileScrollPlaceholderItems()
+{
+    // Layout-round reconcile: placeholders whose index already holds a real
+    // child (normal-path rebuild after data change) or fell out of range are
+    // dropped; shells of committed items are retired after the replacement
+    // layout finished (removed outside the transaction, per the commit ordering).
+    // The orphan sweep at the end also runs with both tables empty: an empty
+    // table with a mounted shell is exactly the residual it exists to catch.
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    int32_t totalCount = host->GetTotalChildCount();
+    for (auto iter = scrollPlaceholderItems_.begin(); iter != scrollPlaceholderItems_.end();) {
+        if (iter->second.shell) {
+            scroll_placeholder_mount::LogScrollPlaceholderShellState(host, iter->first, iter->second.shell);
+        }
+        bool drop = iter->first >= totalCount ||
+            (host->GetFrameNodeChildByIndexWithoutBuild(static_cast<uint32_t>(iter->first)) != nullptr);
+        if (drop) {
+            RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+            iter = scrollPlaceholderItems_.erase(iter);
+        } else {
+            ++iter;
+        }
+    }
+    for (auto& [shell, templateId] : retiringPlaceholderShells_) {
+        RetireScrollPlaceholderShell(shell, templateId);
+    }
+    retiringPlaceholderShells_.clear();
+    SweepOrphanPlaceholderShells();
+}
+
+void WaterFlowPattern::SweepOrphanPlaceholderShells()
+{
+    // Shells carry a zero frame count, so index-based cleanup (data shrink child
+    // removal, syntax rebuilds) never touches them: every retirement goes through
+    // the two tables. This sweep closes the residual path — a shell still mounted
+    // on the host (per the mounted-shell registry) that neither table tracks (a
+    // missed erase/retire somewhere) is retired here, with the template id from the
+    // registry so the content still finds its way back to the instance pool.
+    if (mountedPlaceholderShells_.empty()) {
+        return;
+    }
+    std::set<const FrameNode*> tracked;
+    for (const auto& [index, info] : scrollPlaceholderItems_) {
+        if (info.shell) {
+            tracked.insert(AceType::RawPtr(info.shell));
+        }
+    }
+    for (const auto& [shell, templateId] : retiringPlaceholderShells_) {
+        if (shell) {
+            tracked.insert(AceType::RawPtr(shell));
+        }
+    }
+    std::vector<std::pair<RefPtr<FrameNode>, std::string>> orphans;
+    for (const auto& [shell, templateId] : mountedPlaceholderShells_) {
+        if (shell && tracked.find(AceType::RawPtr(shell)) == tracked.end()) {
+            orphans.emplace_back(shell, templateId);
+        }
+    }
+    for (auto& [shell, templateId] : orphans) {
+        TAG_LOGD(AceLogTag::ACE_SCROLL, "ScrollPlaceholder orphan shell swept: shellId=%{public}d",
+            shell->GetId());
+        RetireScrollPlaceholderShell(shell, templateId);
+    }
+}
 
 void WaterFlowPattern::OnDetachFromMainTree()
 {
@@ -60,7 +480,8 @@ void WaterFlowPattern::OnDetachFromMainTree()
     // Do not move animation cleanup into the potentially off-thread destructor, and leave
     // thread-safe nodes to the multi-thread detach path of the base class.
     auto host = GetHost();
-    if (fastScrollState_ && !(host && host->IsThreadSafeNode())) {
+    DetachStickyEdges(AceType::RawPtr(host));
+    if ((fastScrollState_ || targetIndex_) && !(host && host->IsThreadSafeNode())) {
         StopAnimate();
     }
     ScrollablePattern::OnDetachFromMainTree();
@@ -116,8 +537,9 @@ void WaterFlowPattern::UpdateSnapItemGeometryCache()
     const int32_t start = std::max(0, layoutInfo_->startIndex_ - cacheCount);
     const int32_t end = std::min(itemCount - 1, layoutInfo_->endIndex_ + cacheCount);
     for (int32_t index = start; index <= end; ++index) {
-        // Sliding-window prediction caches hold sizes of unlaid items; only lane members are real geometry.
-        if (layoutInfo_->Mode() == LayoutMode::SLIDING_WINDOW && layoutInfo_->GetCrossIndex(index) < 0) {
+        // Children left in the tree after a direction change still carry the previous axis rect
+        // until this layout records them. Prediction caches and unlaid cache nodes are not anchors.
+        if (layoutInfo_->GetCrossIndex(index) < 0) {
             continue;
         }
         // Cached items are read without building or adding them to the render tree.
@@ -146,13 +568,161 @@ void WaterFlowPattern::AppendSnapItemGeometry(
     snapItemGeometryCache_.push_back({ startPos + totalOffset, size, index });
 }
 
+void WaterFlowPattern::ResetSnapGeometry()
+{
+    snapItemGeometryCache_.clear();
+    snapTotalHeight_.reset();
+    ClearSnapFollow();
+    ClearPredictedItemSnapTarget();
+    const float offset = static_cast<float>(GetTotalOffset());
+    snapGeometryEstimatedOffset_ = offset;
+    snapGeometryStableOffset_ = offset;
+}
+
+void WaterFlowPattern::ClearSnapFollow()
+{
+    snapFollowIndex_.reset();
+    snapFollowAnchor_ = 0.0f;
+}
+
+float WaterFlowPattern::SnapAnchorOffset(
+    ScrollSnapAlign align, const SnapItemGeometry& geometry, float viewport) const
+{
+    float offset = geometry.contentStart;
+    if (align == ScrollSnapAlign::CENTER) {
+        offset += (geometry.mainSize - viewport) / 2.0f;
+    } else if (align == ScrollSnapAlign::END) {
+        offset += geometry.mainSize - viewport;
+    }
+    return offset;
+}
+
+std::optional<float> WaterFlowPattern::ResolveSnapAnchorOffset(
+    int32_t index, const std::vector<SnapItemGeometry>& previous) const
+{
+    const auto align = GetScrollSnapStrategy().align;
+    const float viewport = GetMainContentSize();
+    for (const auto& geometry : snapItemGeometryCache_) {
+        if (geometry.index == index) {
+            return SnapAnchorOffset(align, geometry, viewport);
+        }
+    }
+    // The target dropped out of the window after a preceding item changed height. Its content
+    // start moves by the same amount as that item's end.
+    int32_t bestIndex = -1;
+    float shift = 0.0f;
+    for (const auto& oldGeometry : previous) {
+        if (oldGeometry.index >= index || oldGeometry.index < bestIndex) {
+            continue;
+        }
+        const SnapItemGeometry* updated = nullptr;
+        for (const auto& geometry : snapItemGeometryCache_) {
+            if (geometry.index == oldGeometry.index) {
+                updated = &geometry;
+                break;
+            }
+        }
+        if (!updated) {
+            continue;
+        }
+        bestIndex = oldGeometry.index;
+        shift = (updated->contentStart + updated->mainSize) - (oldGeometry.contentStart + oldGeometry.mainSize);
+    }
+    if (bestIndex < 0 || !std::isfinite(shift)) {
+        return std::nullopt;
+    }
+    return snapFollowAnchor_ + shift;
+}
+
+void WaterFlowPattern::OnItemSnapAlignTarget(int32_t index, float /* anchorOffset */)
+{
+    if (index < 0) {
+        ClearSnapFollow();
+        return;
+    }
+    const auto anchor = ResolveSnapAnchorOffset(index, {});
+    if (!anchor || !std::isfinite(*anchor)) {
+        ClearSnapFollow();
+        return;
+    }
+    snapFollowIndex_ = index;
+    snapFollowAnchor_ = *anchor;
+}
+
+void WaterFlowPattern::FollowSnapAnchorAfterLayout(const std::vector<SnapItemGeometry>& previous)
+{
+    if (!snapFollowIndex_ || snapFollowApplying_) {
+        return;
+    }
+    auto scrollable = GetScrollable();
+    if (!scrollable) {
+        ClearSnapFollow();
+        return;
+    }
+    // Friction and takeover still rebuild the target from live geometry. Following here would
+    // drag that fling. Touch-down also drops the lock so the next gesture starts clean.
+    if (!scrollable->IsSnapAnimationRunning() && !scrollable->IsStopped()) {
+        ClearSnapFollow();
+        return;
+    }
+    const auto updated = ResolveSnapAnchorOffset(*snapFollowIndex_, previous);
+    if (!updated || !std::isfinite(*updated)) {
+        return;
+    }
+    constexpr float SNAP_ANCHOR_FOLLOW_MIN = 1.0f;
+    const float delta = *updated - snapFollowAnchor_;
+    if (std::abs(delta) < SNAP_ANCHOR_FOLLOW_MIN) {
+        // Keep the lock after the spring stops. A later layout can still follow a preceding
+        // item that grows once its height settles. Sub-pixel movement does not mark dirty.
+        return;
+    }
+    snapFollowApplying_ = true;
+    if (scrollable->IsSnapAnimationRunning()) {
+        // Move the content with the anchor in this frame and slide the spring by the applied
+        // distance. Restarting the spring here is what stalls the first frames of the fling.
+        const float before = static_cast<float>(GetItemSnapCurrentOffset());
+        if (!UpdateCurrentOffset(-delta, SCROLL_FROM_ANIMATION)) {
+            ClearSnapFollow();
+        } else {
+            const float applied = static_cast<float>(GetItemSnapCurrentOffset()) - before;
+            if (NearZero(applied)) {
+                ClearSnapFollow();
+            } else {
+                scrollable->RetargetItemSnapContent(applied);
+                snapFollowAnchor_ += applied;
+                TAG_LOGD(AceLogTag::ACE_WATERFLOW,
+                    "snap anchor %{public}d moved by %{public}f during spring", *snapFollowIndex_, applied);
+            }
+        }
+    } else {
+        const float before = static_cast<float>(GetItemSnapCurrentOffset());
+        if (!UpdateCurrentOffset(-delta, SCROLL_FROM_ANIMATION)) {
+            ClearSnapFollow();
+        } else {
+            const float applied = static_cast<float>(GetItemSnapCurrentOffset()) - before;
+            if (NearZero(applied)) {
+                // The edge effect consumed the correction. Drop the lock so layout does not retry forever.
+                ClearSnapFollow();
+            } else {
+                scrollable->SetCurrentPos(static_cast<float>(scrollable->GetCurrentPos()) - applied);
+                snapFollowAnchor_ += applied;
+                TAG_LOGD(AceLogTag::ACE_WATERFLOW,
+                    "snap anchor %{public}d moved by %{public}f after settle", *snapFollowIndex_, applied);
+            }
+        }
+    }
+    snapFollowApplying_ = false;
+}
+
 void WaterFlowPattern::UpdateSnapGeometryAfterLayout(bool isLayoutValid)
 {
+    const auto previousGeometry = snapItemGeometryCache_;
     if (!isLayoutValid) {
         snapItemGeometryCache_.clear();
         return;
     }
     UpdateSnapItemGeometryCache();
+    FollowSnapAnchorAfterLayout(previousGeometry);
     const float height = layoutInfo_->EstimateTotalHeight();
     if (layoutInfo_->Mode() == LayoutMode::SLIDING_WINDOW && std::isfinite(height)) {
         snapTotalHeight_ = height;
@@ -180,13 +750,18 @@ std::vector<SnapCandidate> WaterFlowPattern::BuildTrackedItemSnapCandidates(Scro
 
 float WaterFlowPattern::GetItemSnapCalibrationMargin() const
 {
+    const float viewport = GetMainContentSize();
+    const bool capAtViewport = std::isfinite(viewport) && GreatNotEqual(viewport, 0.0f);
     double total = 0.0;
     int32_t count = 0;
     for (const auto& geometry : snapItemGeometryCache_) {
-        if (std::isfinite(geometry.mainSize) && GreatNotEqual(geometry.mainSize, 0.0f)) {
-            total += geometry.mainSize;
-            ++count;
+        if (!std::isfinite(geometry.mainSize) || !GreatNotEqual(geometry.mainSize, 0.0f)) {
+            continue;
         }
+        // A multi-screen lazy child must not pull takeover a whole section away from a real anchor.
+        const float size = capAtViewport ? std::min(geometry.mainSize, viewport) : geometry.mainSize;
+        total += size;
+        ++count;
     }
     return count > 0 ? static_cast<float>(total / count) : 0.0f;
 }
@@ -324,7 +899,7 @@ bool WaterFlowPattern::AdjustOffsetForEdgeEffect(float& delta, int32_t source)
 
 bool WaterFlowPattern::UpdateCurrentOffset(float delta, int32_t source)
 {
-    if (fastScrollState_ && source != SCROLL_FROM_ANIMATION_CONTROLLER) {
+    if ((fastScrollState_ || targetIndex_) && source != SCROLL_FROM_ANIMATION_CONTROLLER) {
         StopAnimate();
     }
     const auto serial = fastScrollSerial_;
@@ -440,6 +1015,10 @@ void WaterFlowPattern::BeforeCreateLayoutWrapper()
         layoutInfo_->InitSegments(sections_->GetSectionInfo(), 0);
     }
     layoutInfo_->measureInNextFrame_ = false;
+    if (edgeState_.enabled) {
+        SyncEdgeSlots();
+        return;
+    }
 
     if (sections_ || SystemProperties::WaterFlowUseSegmentedLayout()) {
         return;
@@ -454,6 +1033,16 @@ void WaterFlowPattern::BeforeCreateLayoutWrapper()
 
 RefPtr<LayoutAlgorithm> WaterFlowPattern::CreateLayoutAlgorithm()
 {
+    if (targetIndex_) {
+        const auto footer = footer_.Upgrade();
+        const int32_t count = GetChildrenCount() - (footer ? footer->FrameCount() : 0);
+        const int32_t index = *targetIndex_;
+        // Reloads can remove a destination without passing NotifyDataChange.
+        // Do not keep scheduling a request that can no longer be measured.
+        if (count <= 0 || (index != LAST_ITEM && (index < 0 || index >= count))) {
+            StopAnimate();
+        }
+    }
     if (targetIndex_.has_value()) {
         layoutInfo_->targetIndex_ = targetIndex_;
     }
@@ -558,8 +1147,14 @@ void WaterFlowPattern::PostponedTaskForIgnore(LayoutSafeAreaBundleType type)
 void WaterFlowPattern::OnModifyDone()
 {
     Pattern::OnModifyDone();
+    NotifyStickyHeaderChange();
     auto layoutProperty = GetLayoutProperty<WaterFlowLayoutProperty>();
     CHECK_NULL_VOID(layoutProperty);
+    const auto direction = layoutProperty->GetWaterflowDirection().value_or(FlexDirection::COLUMN);
+    if (snapLayoutDirection_.has_value() && snapLayoutDirection_.value() != direction) {
+        ResetSnapGeometry();
+    }
+    snapLayoutDirection_ = direction;
     // SetAxis for scroll event
     SetAxis(layoutProperty->GetAxis());
     if (!GetScrollableEvent()) {
@@ -635,6 +1230,7 @@ void WaterFlowPattern::TriggerPostLayoutEvents()
     auto onJsFrameNodeScrollIndex = eventHub->GetJSFrameNodeOnWaterFlowScrollIndex();
     FireOnScrollIndex(indexChanged, onScrollIndex);
     FireOnScrollIndex(indexChanged, onJsFrameNodeScrollIndex);
+    SweepScrollPlaceholderOutOfRange(layoutInfo_->reportStartIndex_, layoutInfo_->reportEndIndex_);
     if (indexChanged) {
         host->OnAccessibilityEvent(
             AccessibilityEventType::SCROLLING_EVENT, layoutInfo_->reportStartIndex_, layoutInfo_->reportEndIndex_);
@@ -714,7 +1310,7 @@ void WaterFlowPattern::CheckSpringAfterContentShrink()
 
 void WaterFlowPattern::UpdateScrollTargetsAfterLayout(const RefPtr<LayoutWrapper>& dirty)
 {
-    auto algorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto algorithmWrapper = dirty->GetLayoutAlgorithm();
     auto sw = algorithmWrapper ? DynamicCast<WaterFlowLayoutSW>(algorithmWrapper->GetLayoutAlgorithm()) : nullptr;
     const auto serial = sw ? sw->GetFastScrollSerial() : fastScrollSerial_;
     const float calibration = layoutInfo_->CalibrateOffset();
@@ -726,18 +1322,19 @@ void WaterFlowPattern::UpdateScrollTargetsAfterLayout(const RefPtr<LayoutWrapper
     if (serial == fastScrollSerial_) {
         UpdateFastScroll(-calibration);
     }
-    if (serial == fastScrollSerial_ && targetIndex_.has_value()) {
-        ScrollToTargetIndex(targetIndex_.value());
-        if (serial == fastScrollSerial_) {
+    if (serial == fastScrollSerial_ && targetIndex_ && !layoutInfo_->measureInNextFrame_) {
+        const bool started = ScrollToTargetIndex(*targetIndex_);
+        if (started && serial == fastScrollSerial_) {
             targetIndex_.reset();
         }
     }
     layoutInfo_->UpdateStartIndex();
     prevOffset_ = layoutInfo_->Offset();
-    if (serial == fastScrollSerial_) {
+    if (serial == fastScrollSerial_ && !(targetIndex_ && layoutInfo_->measureInNextFrame_)) {
         layoutInfo_->jumpIndex_ = WaterFlowLayoutInfoBase::EMPTY_JUMP_INDEX;
         layoutInfo_->duringPositionCalc_ = false;
         layoutInfo_->targetIndex_.reset();
+        layoutInfo_->EndTargetPreparation();
         layoutInfo_->extraOffset_.reset();
     }
 }
@@ -747,6 +1344,9 @@ bool WaterFlowPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dir
     if (config.skipMeasure && config.skipLayout) {
         return false;
     }
+    // Scroll placeholder layout-round reconcile: retire shells whose replacement
+    // layout finished and drop placeholders overtaken by real children.
+    ReconcileScrollPlaceholderItems();
 
     const bool snapLayoutValid = layoutInfo_->isDataValid_ && !layoutInfo_->measureInNextFrame_;
     auto scrollable = GetScrollable();
@@ -776,9 +1376,18 @@ bool WaterFlowPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dir
 
     UpdateSnapGeometryAfterLayout(snapLayoutValid);
 
-	// Check if we need to mark node dirty when at section boundary with misalignment
-    if (IsAtSectionBoundary() && CheckMisalignment(layoutInfo_)) {
-        MarkDirtyNodeSelf();
+    // Animation stop callbacks can run synchronously while a new segment is
+    // starting. Rebuild misaligned lanes only after target bookkeeping is done,
+    // otherwise that bookkeeping discards Reset's pending jump.
+    // Prepared route geometry still includes released offscreen nodes. Defer
+    // viewport misalignment checks until the next measure trims that route;
+    // Reset here would discard its heights and rebuild it synchronously.
+    if (!layoutInfo_->measureInNextFrame_ && !layoutInfo_->targetPreparationCleanup_ &&
+        (IsAtSectionBoundary() || pendingMisalignmentCheck_)) {
+        pendingMisalignmentCheck_ = false;
+        if (CheckMisalignment(layoutInfo_)) {
+            MarkDirtyNodeSelf();
+        }
     }
 
     ChangeAnimateOverScroll();
@@ -800,6 +1409,9 @@ bool WaterFlowPattern::ScrollToTargetIndex(int32_t index)
         return false;
     }
     float targetPosition = layoutInfo_->CalcTargetPosition(index, crossIndex);
+    if (!std::isfinite(targetPosition) || targetPosition == LayoutInfinity<float>()) {
+        return false;
+    }
     auto extraOffset = GetExtraOffset();
     if (extraOffset.has_value()) {
         targetPosition += extraOffset.value();
@@ -828,14 +1440,15 @@ bool WaterFlowPattern::UpdateStartIndex(int32_t index)
     layoutInfo_->childrenCount_ = 0;
     GetRepeatCountInfo(
         host, layoutInfo_->repeatDifference_, layoutInfo_->firstRepeatCount_, layoutInfo_->childrenCount_);
-    auto childCount = layoutInfo_->GetChildrenCount();
+    auto childCount = edgeState_.enabled ? layoutInfo_->ItemCnt(layoutInfo_->GetChildrenCount())
+                                        : layoutInfo_->GetChildrenCount();
     layoutInfo_->jumpIndex_ = (index == LAST_ITEM ? childCount - 1 : index);
     // if target index is footer, fix align because it will jump after fillViewport.
-    if (layoutInfo_->footerIndex_ == 0 && layoutInfo_->jumpIndex_ == childCount - 1) {
+    if (!edgeState_.enabled && layoutInfo_->footerIndex_ == 0 && layoutInfo_->jumpIndex_ == childCount - 1) {
         SetScrollAlign(ScrollAlign::END);
     }
-    if (layoutInfo_->Mode() == LayoutMode::TOP_DOWN) {
-        // distinguish scrollToLastIndex and scrollToEdge in top-down mode.
+    if (layoutInfo_->Mode() == LayoutMode::TOP_DOWN || edgeState_.enabled) {
+        // Preserve the edge sentinel: an explicit data index must not include the footer.
         layoutInfo_->jumpIndex_ = index;
     }
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
@@ -923,7 +1536,7 @@ Rect WaterFlowPattern::GetItemRect(int32_t index) const
     if (index < 0 || index < layoutInfo_->startIndex_ || index > layoutInfo_->endIndex_) {
         return Rect();
     }
-    index += layoutInfo_->footerIndex_ + 1;
+    index = layoutInfo_->NodeIdx(index);
     auto host = GetHost();
     CHECK_NULL_RETURN(host, Rect());
     auto item = host->GetChildByIndex(index);
@@ -973,7 +1586,7 @@ RefPtr<WaterFlowSections> WaterFlowPattern::GetOrCreateWaterFlowSections()
 
 void WaterFlowPattern::OnSectionChanged(int32_t start)
 {
-    if (fastScrollState_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
@@ -996,7 +1609,7 @@ int32_t WaterFlowPattern::GetFirstIndex() const
 
 void WaterFlowPattern::ResetSections()
 {
-    if (fastScrollState_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
@@ -1019,7 +1632,8 @@ void WaterFlowPattern::ScrollToIndex(int32_t index, bool smooth, ScrollAlign ali
     SetScrollAlign(align);
     StopAnimate();
     auto footer = footer_.Upgrade();
-    const int32_t itemCnt = footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount();
+    const int32_t itemCnt = edgeState_.enabled ? GetDataCount()
+        : (footer ? GetChildrenCount() - footer->FrameCount() : GetChildrenCount());
     if (index > WaterFlowLayoutInfoBase::EMPTY_JUMP_INDEX && index < itemCnt) {
         if (smooth) {
             SetExtraOffset(extraOffset);
@@ -1085,6 +1699,15 @@ void WaterFlowPattern::ScrollToIndexFastScroll(int32_t index, bool smooth, Scrol
 
 void WaterFlowPattern::CancelFastScroll()
 {
+    if (targetIndex_ || layoutInfo_->targetPreparation_) {
+        ++fastScrollSerial_;
+        targetIndex_.reset();
+        layoutInfo_->targetIndex_.reset();
+        layoutInfo_->EndTargetPreparation();
+        layoutInfo_->duringPositionCalc_ = false;
+        layoutInfo_->measureInNextFrame_ = false;
+        ResetExtraOffset();
+    }
     if (fastScrollState_ || GetFastScrollRequest()) {
         ++fastScrollSerial_;
     }
@@ -1160,7 +1783,8 @@ void WaterFlowPattern::UpdateFastScroll(float coordinateCorrection)
 
 void WaterFlowPattern::OnTouchDown(const TouchEventInfo& info)
 {
-    if (fastScrollState_) {
+    ClearSnapFollow();
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     ScrollablePattern::OnTouchDown(info);
@@ -1223,7 +1847,7 @@ void WaterFlowPattern::OnScrollEndCallback()
     if (AnimateStoped()) {
         scrollStop_ = true;
     }
-    CheckMisalignment(layoutInfo_);
+    pendingMisalignmentCheck_ = true;
     MarkDirtyNodeSelf();
 }
 
@@ -1250,7 +1874,7 @@ void WaterFlowPattern::OnAnimateStop()
         scrollStop_ = true;
     }
     CheckBackToTopFallback();
-    CheckMisalignment(layoutInfo_);
+    pendingMisalignmentCheck_ = true;
     MarkDirtyNodeSelf();
 }
 
@@ -1288,7 +1912,7 @@ bool WaterFlowPattern::NeedRender()
 
 void WaterFlowPattern::ResetLayoutInfo()
 {
-    if (fastScrollState_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
@@ -1299,8 +1923,182 @@ void WaterFlowPattern::ResetLayoutInfo()
     }
 }
 
+namespace {
+RefPtr<FrameNode> CreateWaterFlowEdge(const RefPtr<UINode>& content)
+{
+    CHECK_NULL_RETURN(content, nullptr);
+    // A wrapper preserves multi-root builders and gives framework sticky geometry its own owner.
+    auto edge = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    edge->AddChild(content);
+    HeaderFooterUtils::UpdateEdgeAccessibility(edge);
+    return edge;
+}
+
+} // namespace
+
+WaterFlowChildIndexMap WaterFlowPattern::GetEdgeIndexMap() const
+{
+    return { edgeState_.header.Upgrade() != nullptr, footer_.Upgrade() != nullptr, GetChildrenCount() };
+}
+
+int32_t WaterFlowPattern::GetDataCount() const
+{
+    return edgeState_.enabled ? GetEdgeIndexMap().DataCount(GetChildrenCount()) : GetChildrenCount();
+}
+
+void WaterFlowPattern::SetEdgeContent(bool isHeader, const RefPtr<UINode>& content)
+{
+    CHECK_NULL_VOID(content);
+    if (!IsValidEdgeContent(isHeader, content)) {
+        return;
+    }
+    auto& lastContent = isHeader ? edgeState_.headerContent : edgeState_.footerContent;
+    if (lastContent.Upgrade() == content) {
+        return;
+    }
+    const auto generation = BeginEdgeUpdate(isHeader);
+    lastContent = content;
+    SetEdge(isHeader, content, generation);
+}
+
+void WaterFlowPattern::EnableEdgeSlots()
+{
+    if (edgeState_.enabled) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    // Adopt the legacy footer only when the new edge update is ready to commit.
+    auto footer = footer_.Upgrade();
+    if (footer) {
+        host->RemoveChild(footer);
+        auto wrapper = CreateWaterFlowEdge(footer);
+        host->AddChild(wrapper);
+        footer_ = wrapper;
+    }
+    edgeState_.enabled = true;
+}
+
+void WaterFlowPattern::SetEdge(bool isHeader, const RefPtr<UINode>& content, uint64_t generation)
+{
+    if (!edgeState_.IsCurrent(isHeader, generation)) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (!IsValidEdgeContent(isHeader, content)) {
+        return;
+    }
+    auto current = isHeader ? edgeState_.header.Upgrade() : footer_.Upgrade();
+    if (content && current && edgeState_.enabled && current->GetFirstChild() == content) {
+        return;
+    }
+    if (!edgeState_.enabled && !content && (isHeader || !footer_.Upgrade())) {
+        return;
+    }
+    if (content) {
+        EnableEdgeSlots();
+    }
+    auto& slot = isHeader ? edgeState_.header : footer_;
+    HeaderFooterUtils::RemoveHeaderFooter(host, slot);
+    if (content) {
+        HeaderFooterUtils::ReplaceHeaderFooter(host, slot, CreateWaterFlowEdge(content), 0);
+    }
+    if (edgeState_.enabled) {
+        SyncEdgeSlots();
+    } else {
+        // An initial footer(undefined) still takes over and clears the constructor footer,
+        // without enabling edge layout or reparenting the legacy subtree first.
+        layoutInfo_->ResetFooter();
+        layoutInfo_->footerHeight_ = 0.0f;
+    }
+    if (!edgeState_.header.Upgrade() && !footer_.Upgrade()) {
+        SetEdgeGeometry(edgeState_.origin, edgeState_.totalSize, edgeState_.measuredTotalSize);
+    }
+    ResetLayoutInfo();
+    NotifyStickyHeaderChange();
+    host->ChildrenUpdatedFrom(0);
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void WaterFlowPattern::SyncEdgeSlots()
+{
+    if (!edgeState_.enabled) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    // Reinsert only when necessary. Header/footer are excluded from Sections and FlowItem indices.
+    auto footer = footer_.Upgrade();
+    auto header = edgeState_.header.Upgrade();
+    if (header && host->GetChildIndex(header) != 0) {
+        header->MovePosition(0);
+    }
+    const auto lastIndex = static_cast<int32_t>(host->GetChildren().size()) - 1;
+    if (footer && host->GetChildIndex(footer) != lastIndex) {
+        footer->MovePosition(lastIndex);
+    }
+    layoutInfo_->edgeSlots_ = true;
+    layoutInfo_->edgeIndexMap_ = GetEdgeIndexMap();
+    layoutInfo_->footerIndex_ = layoutInfo_->edgeIndexMap_.FooterIndex();
+    if (!footer) {
+        layoutInfo_->footerHeight_ = 0.0f;
+        layoutInfo_->edgeFooterHeight_ = 0.0f;
+    }
+}
+
+bool WaterFlowPattern::HasStickyHeader() const
+{
+    auto props = GetLayoutProperty<WaterFlowLayoutProperty>();
+    return edgeState_.enabled && edgeState_.header.Upgrade() &&
+        HeaderFooterUtils::IsHeaderSticky(edgeState_.sticky) && props &&
+        props->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN;
+}
+
+void WaterFlowPattern::OnDetachFromFrameNode(FrameNode* frameNode)
+{
+    DetachStickyEdges(frameNode);
+    ScrollablePattern::OnDetachFromFrameNode(frameNode);
+}
+
+void WaterFlowPattern::UpdateEdgePositions()
+{
+    auto props = GetLayoutProperty<WaterFlowLayoutProperty>();
+    CHECK_NULL_VOID(props);
+    if (props->GetWaterflowDirectionValue(FlexDirection::COLUMN) != FlexDirection::COLUMN) {
+        return;
+    }
+    UpdateStickyEdgePositions(layoutInfo_->headerHeight_, layoutInfo_->edgeFooterHeight_);
+}
+
 void WaterFlowPattern::AddFooter(const RefPtr<NG::UINode>& footer)
 {
+    if (edgeState_.footerControlled) {
+        return;
+    }
+    if (edgeState_.enabled) {
+        if (!IsValidEdgeContent(false, footer)) {
+            return;
+        }
+        auto current = footer_.Upgrade();
+        if (footer && current && current->GetFirstChild() == footer) {
+            return;
+        }
+        auto host = GetHost();
+        CHECK_NULL_VOID(host);
+        HeaderFooterUtils::RemoveHeaderFooter(host, footer_);
+        if (footer) {
+            HeaderFooterUtils::ReplaceHeaderFooter(host, footer_, CreateWaterFlowEdge(footer), 0);
+        }
+        SyncEdgeSlots();
+        if (!edgeState_.header.Upgrade() && !footer_.Upgrade()) {
+            SetEdgeGeometry(edgeState_.origin, edgeState_.totalSize, edgeState_.measuredTotalSize);
+        }
+        ResetLayoutInfo();
+        host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        return;
+    }
     // assume this is always before other children are modified, because it's called during State update.
     auto host = GetHost();
     CHECK_NULL_VOID(host);
@@ -1327,7 +2125,7 @@ void WaterFlowPattern::SetLayoutMode(LayoutMode mode)
     // Same-mode property replay must keep sampled snap geometry. Data, section and layout resets,
     // as well as actual mode switches, remain responsible for invalidation.
     if (!layoutInfo_ || mode != layoutInfo_->Mode()) {
-        if (fastScrollState_) {
+        if (fastScrollState_ || targetIndex_) {
             StopAnimate();
         }
         snapItemGeometryCache_.clear();
@@ -1349,12 +2147,19 @@ int32_t WaterFlowPattern::GetChildrenCount() const
 
 void WaterFlowPattern::NotifyDataChange(int32_t index, int32_t count)
 {
-    if (fastScrollState_) {
+    if (fastScrollState_ || targetIndex_) {
         StopAnimate();
     }
     snapItemGeometryCache_.clear();
     snapTotalHeight_.reset();
     if (layoutInfo_->Mode() == LayoutMode::SLIDING_WINDOW && keepContentPosition_) {
+        if (edgeState_.enabled) {
+            auto dataIndex = GetEdgeIndexMap().NodeToData(index);
+            if (dataIndex >= 0) {
+                layoutInfo_->NotifyDataChange(dataIndex, count);
+            }
+            return;
+        }
         auto footer = footer_.Upgrade();
         if (footer && footer->FrameCount() > 0) {
             layoutInfo_->NotifyDataChange(index - 1, count);
@@ -1404,7 +2209,7 @@ WeakPtr<FocusHub> WaterFlowPattern::GetNextFocusNode(FocusStep step, const WeakP
             return currentFocusNode;
     }
     int32_t idx = curIdx + diff;
-    int32_t footerOffset = layoutInfo_->footerIndex_ + 1; // 1 if footer present, 0 if not
+    int32_t footerOffset = layoutInfo_->NodeIdx(0); // 1 if footer present, 0 if not
     while (idx - footerOffset >= 0 && idx < GetChildrenCount()) {
         int32_t itemIdx = idx - footerOffset;
         ScrollToFocusItem(itemIdx);
@@ -1596,6 +2401,9 @@ void WaterFlowPattern::DumpAdvanceFunctionalProperties(
         if (layoutInfo_) {
             json->Put("CachedCount", property->GetCachedCount().value_or(layoutInfo_->defCachedCount_));
         }
+        if (property->GetScrollSnapStrategy().has_value()) {
+            json->Put("ScrollSnapStrategy", property->GetScrollSnapStrategyString().c_str());
+        }
         // Layout is authoritative; the inherited scrollbar cache may not be synchronized yet.
         if (json->Contains("isReverse")) {
             json->Replace("isReverse", property->IsReverse());
@@ -1634,6 +2442,7 @@ void WaterFlowPattern::DumpAdvanceInfo()
     DumpLog::GetInstance().AddDesc(
         "CachedCount:" + std::to_string(property->GetCachedCount().value_or(layoutInfo_->defCachedCount_)));
     DumpLog::GetInstance().AddDesc("ScrollAlign:" + scrollAlign[static_cast<int32_t>(layoutInfo_->align_)]);
+    DumpLog::GetInstance().AddDesc("ScrollSnapStrategy:", property->GetScrollSnapStrategyString().c_str());
 
     property->IsReverse() ? DumpLog::GetInstance().AddDesc("isReverse:true")
                           : DumpLog::GetInstance().AddDesc("isReverse:false");
@@ -1851,10 +2660,16 @@ void WaterFlowPattern::PostAsyncLoadTask()
     CHECK_NULL_VOID(host);
     auto context = host->GetContext();
     CHECK_NULL_VOID(context);
-    context->AddAsyncLoadTask([weak = AceType::WeakClaim(this)]() {
+    const auto serial = fastScrollSerial_;
+    context->AddAsyncLoadTask([weak = AceType::WeakClaim(this), serial]() {
         auto pattern = weak.Upgrade();
         CHECK_NULL_VOID(pattern);
-        if (pattern->layoutInfo_->measureInNextFrame_) {
+        // Wrapper creation may clear the frame flag even when Measure is skipped.
+        const auto state = pattern->fastScrollState_;
+        const bool pendingFastScroll = pattern->fastScrollSerial_ == serial && state &&
+            !state->cancelled && !state->targetOffset;
+        const bool pendingTarget = pattern->fastScrollSerial_ == serial && pattern->targetIndex_;
+        if (pattern->layoutInfo_->measureInNextFrame_ || pendingFastScroll || pendingTarget) {
             pattern->MarkDirtyNodeSelf();
         }
     });

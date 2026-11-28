@@ -17,12 +17,16 @@
 
 #include "interfaces/inner_api/ace/utils.h"
 
+#include "base/utils/resource_configuration.h"
 #include "core/common/color_inverter.h"
+#include "core/common/container.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/common/visual_effect/transparency_utils.h"
+#include "core/components/common/properties/blur_style_option.h"
 #include "core/components/theme/resource_adapter.h"
 #include "core/components/theme/theme_constants.h"
 #include "core/components_ng/render/ui_material_filter_creator.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 #include "core/interfaces/arkoala/arkoala_api.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -102,6 +106,15 @@ ArkUIMaterialKeyParams ConvertToArkUIMaterialKeyParams(const ImmersiveMaterialCo
 bool IsTransparencyThin(UiMaterialTransparency transparency)
 {
     return transparency == UiMaterialTransparency::THIN || transparency == UiMaterialTransparency::GENTLE_THIN;
+}
+
+bool IsTintedGlassSupported(const RefPtr<NG::FrameNode>& node)
+{
+    if (!node) {
+        return false;
+    }
+    const auto& tag = node->GetTag();
+    return tag == V2::BUTTON_ETS_TAG || tag == V2::TOGGLE_ETS_TAG;
 }
 } // namespace
 
@@ -240,6 +253,10 @@ std::string UiMaterial::ToString() const
             if (immersiveOptions_->colorMode != ColorMode::COLOR_MODE_UNDEFINED) {
                 result.append(", colorMode: ").append(ColorModeToString(immersiveOptions_->colorMode));
             }
+            if (immersiveOptions_->userColorMode != ThemeColorMode::SYSTEM) {
+                result.append(", userColorMode: ")
+                    .append(immersiveOptions_->userColorMode == ThemeColorMode::DARK ? "DARK" : "LIGHT");
+            }
             AppendLightEffectInfo(result, immersiveOptions_->lightEffectOptions);
         }
     }
@@ -292,13 +309,15 @@ std::optional<ImmersiveMaterialConfig> MaterialUtils::GetImmersiveMaterialConfig
     auto materialLevel = SystemProperties::GetUiMaterialLevel();
     LowerGearLevel(materialLevel, node);
     ImmersiveMaterialConfig result {
-        .applyShadow = options->applyShadow, .dipScale = dipScale, .interactive = options->interactive.value_or(false),
-        .needSplitOverlayShader = options->needSplitOverlayShader
+        .applyShadow = options->applyShadow,
+        .interactive = options->interactive.value_or(false),
+        .needSplitOverlayShader = options->needSplitOverlayShader,
+        .dipScale = dipScale,
     };
     if (materialLevel == UiMaterialLevel::SMOOTH) {
         result.key = UiMaterialMapKey {
             .level = UiMaterialLevel::SMOOTH,
-            .colorMode = (options->colorMode == ColorMode::COLOR_MODE_UNDEFINED) ? colorMode : options->colorMode,
+            .colorMode = GetFinalColorMode(options, colorMode, false),
         };
         result.materialColor = options->materialColor;
         Color materialColor;
@@ -315,21 +334,20 @@ std::optional<ImmersiveMaterialConfig> MaterialUtils::GetImmersiveMaterialConfig
     bool finalInvertColor = ValidColorInvert(options, materialLevel, static_cast<UiMaterialTransparency>(transparency));
     result.colorInvert = finalInvertColor;
     result.materialColor = options->materialColor;
-    if (finalInvertColor) {
-        colorMode = ColorMode::LIGHT;
-    } else if (options->colorMode != ColorMode::COLOR_MODE_UNDEFINED) {
-        colorMode = options->colorMode;
-    }
     result.key = UiMaterialMapKey {
         .level = materialLevel,
         .style = options->style,
         .transparency = static_cast<UiMaterialTransparency>(transparency),
-        .colorMode = colorMode,
+        .colorMode = GetFinalColorMode(options, colorMode, finalInvertColor),
     };
     Color materialColor;
     if (ResourceParseUtilsBase::ParseResColorWithColorMode(options->colorResObj, materialColor, result.key.colorMode)) {
         result.materialColor = materialColor;
     }
+    result.colorBlendMode =
+        (options->colorBlendMode == MaterialColorBlendMode::TINTED_GLASS && IsTintedGlassSupported(node))
+            ? MaterialColorBlendMode::TINTED_GLASS
+            : MaterialColorBlendMode::LINEAR_MIX;
     return result;
 }
 
@@ -342,6 +360,25 @@ ColorMode MaterialUtils::GetNodeColorMode(const RefPtr<NG::FrameNode>& node)
         colorMode = MaterialUtils::GetResourceColorMode(pipeline);
     }
     return colorMode;
+}
+
+std::optional<Color> MaterialUtils::GetColorByMode(
+    const RefPtr<NG::FrameNode>& node, ColorMode colorMode, uint32_t resId)
+{
+    CHECK_NULL_RETURN(node, std::nullopt);
+    auto container = Container::GetContainer(node->GetInstanceId());
+    CHECK_NULL_RETURN(container, std::nullopt);
+    auto resourceObject = AceType::MakeRefPtr<ResourceObject>(
+        container->GetBundleName(), container->GetModuleName(), node->GetInstanceId());
+    auto adapterInCache = ResourceManager::GetInstance().GetOrCreateResourceAdapter(resourceObject);
+    CHECK_NULL_RETURN(adapterInCache, std::nullopt);
+    ResourceConfiguration resConfig;
+    resConfig.SetColorMode(colorMode);
+    ConfigurationChange configChange { .colorModeUpdate = true };
+    auto resourceAdapter = adapterInCache->GetOverrideResourceAdapter(resConfig, configChange);
+    CHECK_NULL_RETURN(resourceAdapter, std::nullopt);
+    auto color = resourceAdapter->GetColor(resId);
+    return color;
 }
 
 std::optional<ImmersiveMaterialConfig> MaterialUtils::GetImmersiveMaterialConfigWithScale(
@@ -366,13 +403,34 @@ std::optional<ImmersiveMaterialConfig> MaterialUtils::GetImmersiveMaterialConfig
     // Example: scale=0.5 means 2x larger dipScale to compensate for 0.5x compression.
     float adjustedDipScale = baseDipScale / componentScale;
 
-    return GetImmersiveMaterialConfig(options, adjustedDipScale, colorMode);
+    return GetImmersiveMaterialConfig(options, adjustedDipScale, colorMode, node);
+}
+
+ColorMode MaterialUtils::GetFinalColorMode(
+    const std::shared_ptr<ImmersiveOptions>& options, ColorMode nodeColorMode, bool finalInvertColor)
+{
+    if (!options) {
+        return nodeColorMode;
+    }
+    if (options->userColorMode != ThemeColorMode::SYSTEM) {
+        return options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT;
+    }
+    if (finalInvertColor) {
+        return ColorMode::LIGHT;
+    }
+    if (options->colorMode != ColorMode::COLOR_MODE_UNDEFINED) {
+        return options->colorMode;
+    }
+    return nodeColorMode;
 }
 
 bool MaterialUtils::ValidColorInvert(const std::shared_ptr<ImmersiveOptions>& options, UiMaterialLevel systemLevel,
     UiMaterialTransparency systemTransparency)
 {
     if (!options || !options->colorInvert) {
+        return false;
+    }
+    if (options->userColorMode != ThemeColorMode::SYSTEM) {
         return false;
     }
     if (systemLevel == UiMaterialLevel::SMOOTH) {
@@ -399,8 +457,8 @@ bool MaterialUtils::ValidColorInvert(const std::shared_ptr<ImmersiveOptions>& op
     return false;
 }
 
-bool MaterialUtils::GetUiMaterialFilter(
-    const ImmersiveMaterialConfig& params, std::shared_ptr<Rosen::RSNGFilterBase>& filter)
+bool MaterialUtils::GetUiMaterialFilter(const ImmersiveMaterialConfig& params,
+    std::shared_ptr<Rosen::RSNGFilterBase>& filter, const ExtraGlassParam* extraParam)
 {
 #ifndef ACE_ENGINE_IMMERSIVE_MATERIAL_CUSTOMIZED
     // do not need judge level when customized
@@ -422,7 +480,7 @@ bool MaterialUtils::GetUiMaterialFilter(
     });
     if (createFunc && releaseFunc) {
         auto arkParam = ConvertToArkUIMaterialKeyParams(params);
-        auto filterStructVoid = createFunc(&arkParam);
+        auto filterStructVoid = createFunc(&arkParam, extraParam);
         auto filterStruct = reinterpret_cast<MaterialFilterStruct*>(filterStructVoid);
         if (!filterStruct) {
             TAG_LOGW(AceLogTag::ACE_VISUAL_EFFECT, "not find param, (%{public}d, %{public}d, %{public}d)",
@@ -445,7 +503,7 @@ bool MaterialUtils::GetUiMaterialFilterEC(
         return false;
     }
 #endif
-    static ArkUICreateMaterialFilterFunc createFunc = nullptr;
+    static ArkUICreateMaterialFilterECFunc createFunc = nullptr;
     static ArkUIReleaseMaterialFilterFunc releaseFunc = nullptr;
     static std::once_flag onceFlag;
     std::call_once(onceFlag, []() {
@@ -471,8 +529,8 @@ bool MaterialUtils::GetUiMaterialFilterEC(
     return false;
 }
 
-bool MaterialUtils::GetUiMaterialShaderECSub(
-    const ImmersiveMaterialConfig& params, std::shared_ptr<Rosen::RSNGShaderBase>& shader)
+bool MaterialUtils::GetUiMaterialShaderECSub(const ImmersiveMaterialConfig& params,
+    std::shared_ptr<Rosen::RSNGShaderBase>& shader, const ExtraGlassParam* extraParam)
 {
 #ifndef ACE_ENGINE_IMMERSIVE_MATERIAL_CUSTOMIZED
     // do not need judge level when customized
@@ -492,7 +550,7 @@ bool MaterialUtils::GetUiMaterialShaderECSub(
     });
     if (createFunc && releaseFunc) {
         auto arkParam = ConvertToArkUIMaterialKeyParams(params);
-        auto shaderStructVoid = createFunc(&arkParam, params.needSplitOverlayShader);
+        auto shaderStructVoid = createFunc(&arkParam, params.needSplitOverlayShader, extraParam);
         auto shaderStruct = reinterpret_cast<MaterialShaderECSubStruct*>(shaderStructVoid);
         if (!shaderStruct) {
             TAG_LOGW(AceLogTag::ACE_VISUAL_EFFECT, "not find param, (%{public}d, %{public}d, %{public}d)",
@@ -506,8 +564,8 @@ bool MaterialUtils::GetUiMaterialShaderECSub(
     return false;
 }
 
-bool MaterialUtils::GetUiMaterialECSubShaderOverlay(
-    const ImmersiveMaterialConfig& params, std::shared_ptr<Rosen::RSNGShaderBase>& shader)
+bool MaterialUtils::GetUiMaterialECSubShaderOverlay(const ImmersiveMaterialConfig& params,
+    std::shared_ptr<Rosen::RSNGShaderBase>& shader, const ExtraGlassParam* extraParam)
 {
 #ifndef ACE_ENGINE_IMMERSIVE_MATERIAL_CUSTOMIZED
     // do not need judge level when customized
@@ -527,7 +585,7 @@ bool MaterialUtils::GetUiMaterialECSubShaderOverlay(
     });
     if (createFunc && releaseFunc) {
         auto arkParam = ConvertToArkUIMaterialKeyParams(params);
-        auto overlayShaderStructVoid = createFunc(&arkParam);
+        auto overlayShaderStructVoid = createFunc(&arkParam, extraParam);
         auto overlayShaderStruct = reinterpret_cast<MaterialShaderECSubStruct*>(overlayShaderStructVoid);
         if (!overlayShaderStruct) {
             TAG_LOGW(AceLogTag::ACE_VISUAL_EFFECT, "not find param, (%{public}d, %{public}d, %{public}d)",

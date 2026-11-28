@@ -30,6 +30,7 @@
 #include "base/memory/referenced.h"
 #include "base/log/log_wrapper.h"
 #include "base/geometry/shape.h"
+#include "base/geometry/animatable_shape_rect.h"
 #include "base/memory/ace_type.h"
 #include "base/geometry/dimension.h"
 #include "base/geometry/calc_dimension.h"
@@ -59,6 +60,12 @@ class ACE_FORCE_EXPORT RectShape final {
 public:
     static ani_status BindRectShape(ani_env *env);
     static ani_object ANIRectShapeFromPtr(ani_env* env, ani_object aniClass, ani_long ptr);
+};
+
+class ACE_FORCE_EXPORT AnimatableRectShape final {
+public:
+    static ani_status BindAnimatableRectShape(ani_env *env);
+    static ani_object ANIAnimatableRectShapeFromPtr(ani_env* env, ani_object aniClass, ani_long ptr);
 };
 
 } // namespace OHOS::Ace

@@ -150,8 +150,13 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, TabsDividerModifier.identity, TabsDividerModifier, value);
         return this;
       }
-      barOverlap(value: boolean): TabsAttribute {
+      barOverlap(value: BarOverlapMode | boolean): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, BarOverlapModifier.identity, BarOverlapModifier, value);
+        return this;
+      }
+      enableSidebarImmersiveMaterial(value: boolean): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, EnableSidebarImmersiveMaterialModifier.identity,
+          EnableSidebarImmersiveMaterialModifier, value);
         return this;
       }
       barBackgroundColor(value: ResourceColor): TabsAttribute {
@@ -294,6 +299,10 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, ShowSidebarControlButtonModifier.identity, ShowSidebarControlButtonModifier, value);
         return this;
       }
+      sidebarTitleBar(value: Optional<TabsSidebarTitleBarOptions>): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsSidebarTitleBarModifier.identity, TabsSidebarTitleBarModifier, value);
+        return this;
+      }
       barDisplayModeBreakpoint(value: TabsBreakpointType<TabBarDisplayMode>): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabsBarDisplayModeBreakpointModifier.identity, TabsBarDisplayModeBreakpointModifier, value);
         return this;
@@ -318,6 +327,10 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, TabMinContentWidthModifier.identity, TabMinContentWidthModifier, value);
         return this;
       }
+      tabViewCustomization(value: Optional<TabViewCustomization>): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsTabViewCustomizationModifier.identity, TabsTabViewCustomizationModifier, value);
+        return this;
+      }
       sidebarBackgroundColor(value: Optional<ResourceColor>): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabSidebarBackgroundColorModifier.identity, TabSidebarBackgroundColorModifier, value);
         return this;
@@ -328,6 +341,15 @@ function loadComponent(): ComponentObj | undefined {
       }
       sidebarDivider(value: Optional<DividerStyle>): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabSidebarDividerModifier.identity, TabSidebarDividerModifier, value);
+        return this;
+      }
+      expandSafeArea(types?: Array<SafeAreaType>, edges?: Array<SafeAreaEdge>): TabsAttribute {
+        super.expandSafeArea(types, edges);
+        getUINativeModule().tabs.markUserSetSafeAreaOpts(this.nativePtr);
+        return this;
+      }
+      showBottomBarOnSidebarCollapse(value: Optional<boolean>): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsShowBottomBarOnSidebarCollapseModifier.identity, TabsShowBottomBarOnSidebarCollapseModifier, value);
         return this;
       }
     }
@@ -476,8 +498,8 @@ function loadComponent(): ComponentObj | undefined {
       }
     }
     
-    class BarOverlapModifier extends ModifierWithKey<boolean> {
-      constructor(value: boolean) {
+    class BarOverlapModifier extends ModifierWithKey<BarOverlapMode | boolean> {
+      constructor(value: BarOverlapMode | boolean) {
         super(value);
       }
       static identity: Symbol = Symbol('barOverlap');
@@ -487,6 +509,21 @@ function loadComponent(): ComponentObj | undefined {
           getUINativeModule().tabs.resetBarOverlap(node);
         } else {
           getUINativeModule().tabs.setBarOverlap(node, this.value);
+        }
+      }
+    }
+    
+    class EnableSidebarImmersiveMaterialModifier extends ModifierWithKey<boolean> {
+      constructor(value: boolean) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('enableSidebarImmersiveMaterial');
+    
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetEnableSidebarImmersiveMaterial(node);
+        } else {
+          getUINativeModule().tabs.setEnableSidebarImmersiveMaterial(node, this.value);
         }
       }
     }
@@ -633,7 +670,7 @@ function loadComponent(): ComponentObj | undefined {
         }
       }
     }
-    
+
     class TabsOptionsIndexModifier extends ModifierWithKey<number> {
       constructor(value: number) {
         super(value);
@@ -1300,6 +1337,25 @@ function loadComponent(): ComponentObj | undefined {
       }
     }
 
+    class TabsSidebarTitleBarModifier extends ModifierWithKey<TabsSidebarTitleBarOptions> {
+      constructor(value: TabsSidebarTitleBarOptions) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('sidebarTitleBar');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetSidebarTitleBar(node);
+        } else {
+          getUINativeModule().tabs.setSidebarTitleBar(node, this.value);
+        }
+      }
+
+      checkObjectDiff(): boolean {
+        return !isBaseOrResourceEqual(this.stageValue, this.value);
+      }
+    }
+
     class TabsBarDisplayModeBreakpointModifier extends ModifierWithKey<TabsBreakpointType<TabBarDisplayMode>> {
       constructor(value: TabsBreakpointType<TabBarDisplayMode>) {
         super(value);
@@ -1447,6 +1503,38 @@ function loadComponent(): ComponentObj | undefined {
           this.stageValue?.endMargin === this.value?.endMargin);
       }
     }
+
+    class TabsTabViewCustomizationModifier extends ModifierWithKey<Optional<TabViewCustomization>> {
+      constructor(value: Optional<TabViewCustomization>) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('tabViewCustomization');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetTabViewCustomization(node);
+        } else {
+          getUINativeModule().tabs.setTabViewCustomization(node, this.value);
+        }
+      }
+    }
+
+    class TabsShowBottomBarOnSidebarCollapseModifier extends ModifierWithKey<Optional<boolean>> {
+      constructor(value: Optional<boolean>) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('showBottomBarOnSidebarCollapse');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetShowBottomBarOnSidebarCollapse(node);
+        }
+        else {
+          getUINativeModule().tabs.setShowBottomBarOnSidebarCollapse(node, this.value);
+        }
+      }
+    }
+
         loadComponent.componentObj = { 'component': ArkTabsComponent };
   }
   return loadComponent.componentObj;
@@ -1562,6 +1650,10 @@ class JSTabs extends JSContainerBase {
     getUINativeModule().tabs.setBarOverlap(true, value);
   }
 
+  static enableSidebarImmersiveMaterial(value: any): void {
+    getUINativeModule().tabs.setEnableSidebarImmersiveMaterial(true, value);
+  }
+
   static barBackgroundColor(value: any): void {
     getUINativeModule().tabs.setBarBackgroundColor(true, value);
   }
@@ -1670,6 +1762,9 @@ class JSTabs extends JSContainerBase {
   static sidebarSearchable(value: any): void {
     getUINativeModule().tabs.setSidebarSearchable(true, value);
   }
+  static sidebarTitleBar(value: any): void {
+    getUINativeModule().tabs.setSidebarTitleBar(true, value);
+  }
 
   static showSidebarControlButton(value: any): void {
     getUINativeModule().tabs.setShowSidebarControlButton(true, value);
@@ -1699,6 +1794,10 @@ class JSTabs extends JSContainerBase {
     getUINativeModule().tabs.setTabMinContentWidth(true, value);
   }
 
+  static tabViewCustomization(value: any): void {
+    getUINativeModule().tabs.setTabViewCustomization(true, value);
+  }
+
   static sidebarBackgroundColor(value: any): void {
     getUINativeModule().tabs.setTabSidebarBackgroundColor(true, value);
   }
@@ -1709,6 +1808,15 @@ class JSTabs extends JSContainerBase {
 
   static sidebarDivider(value: any): void {
     getUINativeModule().tabs.setTabSidebarDivider(true, value);
+  }
+
+  static expandSafeArea(types?: Array<SafeAreaType>, edges?: Array<SafeAreaEdge>): void {
+    JSViewAbstract.expandSafeArea(types, edges);
+    getUINativeModule().tabs.markUserSetSafeAreaOpts(true);
+  }
+
+  static showBottomBarOnSidebarCollapse(value: Optional<boolean>): void {
+    getUINativeModule().tabs.setShowBottomBarOnSidebarCollapse(true, value);
   }
 
   static attributeModifier(modifier: any): void {

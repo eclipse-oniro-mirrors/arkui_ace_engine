@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_ADAPTER_PREVIEW_ACE_PREVIEW_HELPER_H
 
 #include <functional>
+#include <mutex>
 #include <string>
 
 #include "base/utils/macros.h"
@@ -35,61 +36,73 @@ public:
 
     void SetCallbackFlushEmpty(const CallbackFlushEmpty&& flushEmpty)
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         flushEmpty_ =  flushEmpty;
     }
 
     CallbackFlushEmpty GetCallbackFlushEmpty()
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         return flushEmpty_;
     }
 
     void SetCallbackOfPostTask(const CallbackTypePostTask&& postTask)
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         postTask_ = postTask;
     }
 
     CallbackTypePostTask GetCallbackOfPostTask()
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         return postTask_;
     }
 
     void SetCallbackOfIsCurrentRunnerThread(const CallbackTypeIsCurrentRunnerThread&& isCurrentRunnerThread)
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         isCurrentRunnerThread_ = isCurrentRunnerThread;
     }
 
     CallbackTypeIsCurrentRunnerThread GetCallbackOfIsCurrentRunnerThread()
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         return isCurrentRunnerThread_;
     }
 
     void SetCallbackOfHspBufferTracker(const CallbackTypeHspBufferTracker&& hspBufferTracker)
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         hspBufferTracker_ = hspBufferTracker;
     }
 
     CallbackTypeHspBufferTracker GetCallbackOfHspBufferTracker()
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         return hspBufferTracker_;
     }
 
     void SetCallbackOfSetClipboardData(const CallbackTypeSetClipboardData&& setClipboardData)
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         setClipboardData_ = std::move(setClipboardData);
     }
 
     CallbackTypeSetClipboardData GetCallbackOfSetClipboardData()
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         return setClipboardData_;
     }
 
     void SetCallbackOfGetClipboardData(const CallbackTypeGetClipboardData&& getClipboardData)
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         getClipboardData_ = std::move(getClipboardData);
     }
 
     CallbackTypeGetClipboardData GetCallbackOfGetClipboardData()
     {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
         return getClipboardData_;
     }
 
@@ -98,6 +111,7 @@ private:
     AcePreviewHelper(const AcePreviewHelper&) = delete;
     AcePreviewHelper& operator=(const AcePreviewHelper&) = delete;
 
+    mutable std::mutex callbackMutex_;
     CallbackTypePostTask postTask_ = nullptr;
     CallbackTypeIsCurrentRunnerThread isCurrentRunnerThread_ = nullptr;
     CallbackTypeHspBufferTracker hspBufferTracker_ = nullptr;

@@ -20,6 +20,7 @@
 #include "base/display_manager/display_manager.h"
 #include "base/geometry/dimension.h"
 #include "base/hiviewdfx/histogram_wrapper.h"
+#include "base/image/image_color_filter.h"
 #include "base/json/json_util.h"
 #include "base/log/dump_log.h"
 #include "base/memory/referenced.h"
@@ -43,6 +44,7 @@
 #include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "base/subwindow/subwindow_manager.h"
+#include "core/components_ng/pattern/sheet/bridge/sheet_pattern_inner_modifier.h"
 #include "core/components_ng/pattern/sheet/sheet_manager.h"
 #include "core/components_ng/pattern/sheet/sheet_style.h"
 #include "core/components_ng/pattern/sheet/sheet_view.h"
@@ -50,6 +52,7 @@
 #include "core/components_ng/pattern/scroll/scroll_layout_algorithm.h"
 #include "core/components_ng/pattern/scroll/scroll_layout_property.h"
 #include "core/components_ng/pattern/scroll/scroll_pattern.h"
+#include "core/components_ng/pattern/scrollable/scrollable_paint_property.h"
 #include "core/components_ng/pattern/sheet/minimize/sheet_minimize_object.h"
 #include "core/components_ng/pattern/sheet/minimize/sheet_presentation_minimize_layout_algorithm.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
@@ -133,15 +136,15 @@ void SheetPresentationPattern::OnModifyDone()
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     ACE_UINODE_TRACE(host);
+    auto layoutProperty = GetLayoutProperty<SheetPresentationProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    auto sheetStyle = layoutProperty->GetSheetStyleValue(SheetStyle());
     auto renderContext = host->GetRenderContext();
     if (renderContext) {
         auto pipeline = host->GetContext();
         CHECK_NULL_VOID(pipeline);
         auto sheetTheme = host->GetTheme<SheetTheme>(true);
         CHECK_NULL_VOID(sheetTheme);
-        auto layoutProperty = GetLayoutProperty<SheetPresentationProperty>();
-        CHECK_NULL_VOID(layoutProperty);
-        auto sheetStyle = layoutProperty->GetSheetStyleValue();
         BlurStyle blurStyle = static_cast<BlurStyle>(sheetTheme->GetSheetBackgroundBlurStyle());
         if (Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWELVE)
             && blurStyle != BlurStyle::NO_MATERIAL) {
@@ -157,7 +160,9 @@ void SheetPresentationPattern::OnModifyDone()
                 sheetStyle.backgroundColor.value_or(sheetTheme->GetSheetBackgoundColor()));
         } else if (MaterialUtils::IsEnableMaterialParam(sheetStyle.systemMaterial) &&
                    SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
-            renderContext->UpdateBackgroundColor(sheetTheme->GetSheetBackgoundColor());
+            auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+            CHECK_NULL_VOID(sheetPatternModifier);
+            sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(host, sheetStyle, sheetTheme);
         }
     }
     InitPanEvent();
@@ -166,6 +171,7 @@ void SheetPresentationPattern::OnModifyDone()
     sheetObject_->InitScrollProps();
     InitFoldCreaseRegion();
     UpdateZIndexAndTitleEffectNode();
+    UpdateTitleBarVibrancy(sheetStyle);
 }
 
 bool SheetPresentationPattern::IsBreakpointMatch()
@@ -302,7 +308,7 @@ bool SheetPresentationPattern::OnDirtyLayoutWrapperSwap(
     if (config.skipMeasure && config.skipLayout) {
         return false;
     }
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     InitPageHeight();
     sheetObject_->DirtyLayoutProcess(layoutAlgorithmWrapper);
@@ -320,6 +326,40 @@ bool SheetPresentationPattern::OnDirtyLayoutWrapperSwap(
         MarkSheetPageNeedRender();
     }
     return true;
+}
+
+void SheetPresentationPattern::UpdateSafeAreaPaddingClip(
+    const RefPtr<ScrollablePaintProperty>& scrollPaintProps, SheetTitleBarHoverMode hoverMode, float top)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    CHECK_NULL_VOID(scrollPaintProps);
+    auto hostLayoutProperty = host->GetLayoutProperty();
+    CHECK_NULL_VOID(hostLayoutProperty);
+    if (hoverMode == SheetTitleBarHoverMode::SAFE_AREA_PADDING) {
+        const auto& existing = hostLayoutProperty->GetSafeAreaPaddingProperty();
+        bool needUpdate =
+            !existing || !existing->top.has_value() || !NearEqual(existing->top->GetDimension().Value(), top);
+        if (needUpdate) {
+            PaddingProperty safeAreaPadding;
+            safeAreaPadding.left = CalcLength(0.0);
+            safeAreaPadding.right = CalcLength(0.0);
+            safeAreaPadding.top = CalcLength(top);
+            safeAreaPadding.bottom = std::nullopt;
+            hostLayoutProperty->UpdateSafeAreaPadding(safeAreaPadding);
+            host->ResetSafeAreaPadding();
+        }
+        const auto& clip = scrollPaintProps->GetContentClip();
+        if (!clip.has_value() || clip->first != ContentClipMode::SAFE_AREA) {
+            scrollPaintProps->UpdateContentClip(ContentClip(ContentClipMode::SAFE_AREA, nullptr));
+        }
+    } else if (hostLayoutProperty->GetSafeAreaPaddingProperty()) {
+        hostLayoutProperty->ResetSafeAreaPadding();
+        host->ResetSafeAreaPadding();
+        if (scrollPaintProps->GetContentClip().has_value()) {
+            scrollPaintProps->UpdateContentClip(ContentClip(ContentClipMode::BOUNDARY, nullptr));
+        }
+    }
 }
 
 void SheetPresentationPattern::SetBottomStyleHotAreaInSubwindow()
@@ -716,6 +756,13 @@ void SheetPresentationPattern::SetSheetRenderMaterial()
     }
     if (sheetStyle.systemMaterial || sheetStyle.closeButtonMaterial) {
         SetSheetCloseIconMaterial(sheetStyle.closeButtonMaterial);
+    }
+    auto sheetTheme = host->GetTheme<SheetTheme>(true);
+    CHECK_NULL_VOID(sheetTheme);
+    if (sheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
+        auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+        CHECK_NULL_VOID(sheetPatternModifier);
+        sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(host, sheetStyle, sheetTheme);
     }
 }
 
@@ -1608,7 +1655,9 @@ void SheetPresentationPattern::UpdateDragBarStatus()
         }
     }
     int32_t zIndex = sheetStyle.enableFloatingDragBar.value_or(false) ? INT32_MAX : 0;
-    if (CheckTitleIsStackMode(sheetStyle) || CheckTitleIsHasEffectNode(sheetStyle)) {
+    bool isSafeAreaPadding = sheetStyle.titleBarHoverMode.value_or(SheetTitleBarHoverMode::STANDARD) ==
+                             SheetTitleBarHoverMode::SAFE_AREA_PADDING;
+    if (CheckTitleIsStackMode(sheetStyle) || CheckTitleIsHasEffectNode(sheetStyle) || isSafeAreaPadding) {
         zIndex = std::max(zIndex, SHEET_TITLE_STACK_Z_INDEX);
     }
     auto dragBarRenderContext = sheetDragBar->GetRenderContext();
@@ -1974,6 +2023,49 @@ void SheetPresentationPattern::OnColorConfigurationUpdate()
     UpdateSheetCloseIcon();
     UpdateSheetBackgroundColor();
     UpdateSheetBackgroundBlurStyle();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto layoutProperty = host->GetLayoutProperty<SheetPresentationProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    const auto& sheetStyle = layoutProperty->GetSheetStyleValue();
+    // only AUTO mode needs re-application on color mode change
+    if (sheetStyle.titleBarVibrancyMode.has_value() && sheetStyle.titleBarVibrancyMode.value() == VibrancyMode::AUTO) {
+        UpdateTitleBarVibrancy(sheetStyle);
+    }
+}
+
+void SheetPresentationPattern::UpdateTitleBarVibrancy(const SheetStyle& sheetStyle)
+{
+    if (!sheetStyle.titleBarVibrancyMode.has_value()) {
+        return;
+    }
+    auto mode = sheetStyle.titleBarVibrancyMode.value();
+    // skip titleBuilderNode when CustomBuilder (isTitleBuilder=true); only SheetTitleOptions gets vibrancy
+    if (!sheetStyle.isTitleBuilder.value_or(true)) {
+        auto titleBuilderNode = GetTitleBuilderNode();
+        if (titleBuilderNode) {
+            ViewAbstract::SetVibrancyMode(AceType::RawPtr(titleBuilderNode), mode);
+        }
+    }
+    auto closeIcon = GetSheetCloseIcon();
+    if (closeIcon) {
+        auto iconSymbol = DynamicCast<FrameNode>(closeIcon->GetChildAtIndex(0));
+        if (iconSymbol) {
+            ViewAbstract::SetVibrancyMode(AceType::RawPtr(iconSymbol), mode);
+        }
+    }
+}
+
+void SheetPresentationPattern::UpdateColorFilterEffect(const SheetStyle& sheetStyle)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (sheetStyle.colorFilterEffect.has_value() &&
+        sheetStyle.colorFilterEffect.value().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        ViewAbstract::SetColorFilterEffect(AceType::RawPtr(host), sheetStyle.colorFilterEffect.value());
+    } else {
+        ViewAbstract::ResetColorFilterEffect(AceType::RawPtr(host));
+    }
 }
 
 float SheetPresentationPattern::GetWrapperHeight()
@@ -1982,7 +2074,7 @@ float SheetPresentationPattern::GetWrapperHeight()
     CHECK_NULL_RETURN(host, 0.0f);
     auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
     CHECK_NULL_RETURN(sheetWrapper, 0.0f);
-    auto sheetWrapperNode = AceType::DynamicCast<FrameNode>(sheetWrapper);
+    auto sheetWrapperNode = sheetWrapper;
     CHECK_NULL_RETURN(sheetWrapperNode, 0.0f);
     auto sheetWrapperGeometryNode = sheetWrapperNode->GetGeometryNode();
     CHECK_NULL_RETURN(sheetWrapperGeometryNode, 0.0f);
@@ -1995,7 +2087,7 @@ float SheetPresentationPattern::GetWrapperWidth()
     CHECK_NULL_RETURN(host, 0.0f);
     auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
     CHECK_NULL_RETURN(sheetWrapper, 0.0f);
-    auto sheetWrapperNode = AceType::DynamicCast<FrameNode>(sheetWrapper);
+    auto sheetWrapperNode = sheetWrapper;
     CHECK_NULL_RETURN(sheetWrapperNode, 0.0f);
     auto sheetWrapperGeometryNode = sheetWrapperNode->GetGeometryNode();
     CHECK_NULL_RETURN(sheetWrapperGeometryNode, 0.0f);
@@ -2277,7 +2369,7 @@ int32_t SheetPresentationPattern::GetSubWindowId() const
     CHECK_NULL_RETURN(host, INVALID_SUBWINDOW_ID);
     auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
     CHECK_NULL_RETURN(sheetWrapper, INVALID_SUBWINDOW_ID);
-    auto wrapperNode = AceType::DynamicCast<FrameNode>(sheetWrapper);
+    auto wrapperNode = sheetWrapper;
     auto sheetWrapperPattern = wrapperNode->GetPattern<SheetWrapperPattern>();
     CHECK_NULL_RETURN(sheetWrapperPattern, INVALID_SUBWINDOW_ID);
     return sheetWrapperPattern->GetSubWindowId();
@@ -4711,7 +4803,9 @@ void SheetPresentationPattern::UpdateBgColor(const RefPtr<ResourceObject>& resOb
         renderContext->UpdateBackgroundColor(backgroundColor);
     } else if (currSheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE &&
                sheetTheme) {
-        renderContext->UpdateBackgroundColor(sheetTheme->GetSheetBackgoundColor());
+        auto* sheetPatternModifier = InnerModifier::GetSheetPatternInnerModifier();
+        CHECK_NULL_VOID(sheetPatternModifier);
+        sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(sheetNode, currSheetStyle, sheetTheme);
     }
     sheetNode->MarkModifyDone();
 }

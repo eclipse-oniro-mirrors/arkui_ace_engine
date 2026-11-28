@@ -338,7 +338,7 @@ RefPtr<FrameNode> NavDestinationModelStatic::CreateFrameNode(
     ACE_UINODE_TRACE(nodeId);
     auto deepRender = [nodeId, deepRenderFunc = std::move(deepRenderFunc)]() -> RefPtr<UINode> {
         CHECK_NULL_RETURN(deepRenderFunc, nullptr);
-        auto parent = AceType::DynamicCast<UINode>(FrameNode::GetFrameNode(V2::NAVDESTINATION_VIEW_ETS_TAG, nodeId));
+        RefPtr<UINode> parent = FrameNode::GetFrameNode(V2::NAVDESTINATION_VIEW_ETS_TAG, nodeId);
         auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(parent);
         if (navDestinationNode && navDestinationNode->GetContentNode()) {
             parent = navDestinationNode->GetContentNode();
@@ -385,6 +385,10 @@ RefPtr<FrameNode> NavDestinationModelStatic::CreateFrameNode(
         navDestinationNode->SetContentNode(contentNode);
     }
     CreateToolBarNode(navDestinationNode);
+    auto pipelineContext = PipelineContext::GetCurrentContext();
+    if (pipelineContext) {
+        navDestinationNode->SetRecoverable(pipelineContext->GetNavDestinationRecoverableDefault());
+    }
     return navDestinationNode;
 }
 

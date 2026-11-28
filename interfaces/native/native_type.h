@@ -778,6 +778,58 @@ typedef enum {
 } ArkUI_ScrollAlignment;
 
 /**
+ * @brief Enumerates per-call optimizations for animated scrolling to an item index.
+ *
+ * The mode takes effect only during animated scrolling. Omitting it uses
+ * <b>OH_ARKUI_FAST_SCROLL_MODE_NONE</b> and the component's original behavior.
+ * For <b>Grid</b>, set `.value[4].i32` of {@link NODE_GRID_SCROLL_TO_INDEX} to the required mode.
+ * Retained items include those in the viewports at the start and end of the animation,
+ * items needed to determine the target's actual layout, and spanning items that overlap the target viewport.
+ *
+ * For <b>Grid</b>, express special row or column placement through {@link ArkUI_GridLayoutOptions}.
+ * <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_CREATE_AND_MEASURE</b> does not discover explicit placement specified
+ * only when creating a cold item. This does not change <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_MEASURE</b>
+ * or <b>OH_ARKUI_FAST_SCROLL_MODE_NONE</b>.
+ *
+ * For <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_CREATE_AND_MEASURE</b>, configure complete row and column spans
+ * through {@link ArkUI_GridLayoutOptions} before requesting the scroll if any uncreated item's spans are unknown.
+ * The information must be available before the corresponding item is created.
+ * Configure irregular indexes with {@link OH_ArkUI_GridLayoutOptions_SetIrregularIndexes} and their spans with
+ * {@link OH_ArkUI_GridLayoutOptions_RegisterGetIrregularSizeByIndexCallback}, following those APIs' requirements.
+ * For custom positioning, follow the position and span requirements of
+ * {@link OH_ArkUI_GridLayoutOptions_RegisterGetRectByIndexCallback}.
+ * Apply the options through {@link NODE_GRID_LAYOUT_OPTIONS} before setting {@link NODE_GRID_SCROLL_TO_INDEX}.
+ * Include every spanning item whose row or column occupancy affects the target position, even if the item
+ * is outside the target viewport. Providing only the target's spans is insufficient. Every span must match
+ * the actual content. This requirement concerns row and column occupancy, not measured pixel sizes.
+ *
+ * This mode supports only inputs that meet this span requirement. No scrolling result is guaranteed for
+ * missing or inconsistent spans. The mode does not automatically fall back to another mode.
+ * The scroll request does not synchronously report arrival or a missing-span error.
+ * <b>OH_ARKUI_FAST_SCROLL_MODE_NONE</b> and <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_MEASURE</b> do not add this requirement.
+ *
+ * @since 26.1.0
+ */
+typedef enum {
+    /**
+     * Disables fast scroll optimization for this call and uses the component's original scrolling behavior.
+     * @since 26.1.0
+     */
+    OH_ARKUI_FAST_SCROLL_MODE_NONE = 0,
+    /**
+     * Skips measuring intermediate items that displayed content and the target's actual layout do not require.
+     * @since 26.1.0
+     */
+    OH_ARKUI_FAST_SCROLL_MODE_SKIP_MEASURE = 1,
+    /**
+     * Skips creation and measurement of intermediate items not needed for displayed content
+     * or the target's actual layout.
+     * @since 26.1.0
+     */
+    OH_ARKUI_FAST_SCROLL_MODE_SKIP_CREATE_AND_MEASURE = 2,
+} OH_ArkUI_FastScrollMode;
+
+/**
  * @brief Define the current scrolling state.
  *
  * @since 12
@@ -1832,6 +1884,83 @@ typedef enum {
      */
     ARKUI_ERROR_CODE_COLLECTION_ITEM_ALREADY_TAKEN = 106416,
 } ArkUI_ErrorCode;
+
+/**
+ * @brief Sets the font color for the text style of the picker component.
+ *
+ * @param style Pointer to the {@link ArkUI_PickerComponentTextStyle} instance.
+ * @param color Font color, in 0xARGB format. For example, <b>0xFF182431</b>.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *     Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if the **style** parameter is a null pointer.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_PickerComponentTextStyle_SetColor(
+    ArkUI_PickerComponentTextStyle* style, uint32_t color);
+
+/**
+ * @brief Sets the font size for the text style of the picker component.
+ *
+ * @param style Pointer to the {@link ArkUI_PickerComponentTextStyle} instance.
+ * @param fontSize Font size, in fp.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *     Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if the **style** parameter is a null pointer.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_PickerComponentTextStyle_SetFontSize(
+    ArkUI_PickerComponentTextStyle* style, float fontSize);
+
+/**
+ * @brief Sets the font weight for the text style of the picker component.
+ *
+ * @param style Pointer to the {@link ArkUI_PickerComponentTextStyle} instance.
+ * @param fontWeight Font weight. The value is an enumerated value of {@link ArkUI_FontWeight}.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *     Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if the **style** parameter is a null pointer.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_PickerComponentTextStyle_SetFontWeight(
+    ArkUI_PickerComponentTextStyle* style, ArkUI_FontWeight fontWeight);
+
+/**
+ * @brief Sets the minimum font size for the text style of the picker component. Used with
+ * **maxFontSize** to enable font scaling. When both **minFontSize** and **maxFontSize** are set,
+ * **fontSize** is ignored.
+ *
+ * @param style Pointer to the {@link ArkUI_PickerComponentTextStyle} instance.
+ * @param minFontSize Minimum font size, in fp.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *     Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if the **style** parameter is a null pointer.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_PickerComponentTextStyle_SetMinFontSize(
+    ArkUI_PickerComponentTextStyle* style, float minFontSize);
+
+/**
+ * @brief Sets the maximum font size for the text style of the picker component. Used with
+ * **minFontSize** to enable font scaling. When both **minFontSize** and **maxFontSize** are set,
+ * **fontSize** is ignored.
+ *
+ * @param style Pointer to the {@link ArkUI_PickerComponentTextStyle} instance.
+ * @param maxFontSize Maximum font size, in fp.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *     Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if the **style** parameter is a null pointer.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_PickerComponentTextStyle_SetMaxFontSize(
+    ArkUI_PickerComponentTextStyle* style, float maxFontSize);
+
+/**
+ * @brief Sets the text overflow behavior for the text style of the picker component. This property has no
+ * effect when set to <b>ARKUI_TEXT_OVERFLOW_MARQUEE</b>.
+ *
+ * @param style Pointer to the {@link ArkUI_PickerComponentTextStyle} instance.
+ * @param overflow Text overflow behavior. The value is an enumerated value of {@link ArkUI_TextOverflow}.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *     Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if the **style** parameter is a null pointer.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_PickerComponentTextStyle_SetOverflow(
+    ArkUI_PickerComponentTextStyle* style, ArkUI_TextOverflow overflow);
 
 /**
  * @brief defines the enumerated value of the extended security zone.
@@ -6804,6 +6933,58 @@ ArkUI_ErrorCode OH_ArkUI_TextEditorTextStyle_GetTextBackgroundRadius(OH_ArkUI_Te
     float* topLeft, float* topRight, float* bottomLeft, float* bottomRight);
 
 /**
+ * @brief Set the border width of the text background in the text style.
+ *
+ * @param style <b>TextEditor</b> text style.
+ * @param borderWidth border width of the text background, in vp.
+ * @return Returns the result code.
+ *         Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *         Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_TextEditorTextStyle_SetTextBackgroundBorderWidth(
+    OH_ArkUI_TextEditorTextStyle* style, float borderWidth);
+
+/**
+ * @brief Get the border width of the text background in the text style.
+ *
+ * @param style <b>TextEditor</b> text style.
+ * @param borderWidth border width of the text background, in vp.
+ * @return Returns the result code.
+ *         Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *         Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_TextEditorTextStyle_GetTextBackgroundBorderWidth(
+    OH_ArkUI_TextEditorTextStyle* style, float* borderWidth);
+
+/**
+ * @brief Set the border color of the text background in the text style.
+ *
+ * @param style <b>TextEditor</b> text style.
+ * @param borderColor border color of the text background, in 0xARGB format.
+ * @return Returns the result code.
+ *         Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *         Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_TextEditorTextStyle_SetTextBackgroundBorderColor(
+    OH_ArkUI_TextEditorTextStyle* style, uint32_t borderColor);
+
+/**
+ * @brief Get the border color of the text background in the text style.
+ *
+ * @param style <b>TextEditor</b> text style.
+ * @param borderColor border color of the text background, in 0xARGB format.
+ * @return Returns the result code.
+ *         Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
+ *         Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.
+ * @since 26.1.0
+ */
+ArkUI_ErrorCode OH_ArkUI_TextEditorTextStyle_GetTextBackgroundBorderColor(
+    OH_ArkUI_TextEditorTextStyle* style, uint32_t* borderColor);
+
+/**
  * @brief Set the preset typing style with styled string controller.
  *
  * @param controller <b>TextEditor</b> styled string controller.
@@ -7180,7 +7361,7 @@ typedef enum {
 /**
  * @brief Defines the line spacing options for text.
  *
- * @since 26.0.0
+ * @since 26.0.1
  */
 typedef struct OH_ArkUI_NativeModule_LineSpacingOptions OH_ArkUI_NativeModule_LineSpacingOptions;
 
@@ -7188,7 +7369,7 @@ typedef struct OH_ArkUI_NativeModule_LineSpacingOptions OH_ArkUI_NativeModule_Li
  * @brief Creates an <b>OH_ArkUI_NativeModule_LineSpacingOptions</b> object.
  *
  * @return Returns the pointer to the <b>OH_ArkUI_NativeModule_LineSpacingOptions</b> object.
- * @since 26.0.0
+ * @since 26.0.1
  */
 OH_ArkUI_NativeModule_LineSpacingOptions* OH_ArkUI_NativeModule_LineSpacingOptions_Create();
 
@@ -7196,7 +7377,7 @@ OH_ArkUI_NativeModule_LineSpacingOptions* OH_ArkUI_NativeModule_LineSpacingOptio
  * @brief Destroys an <b>OH_ArkUI_NativeModule_LineSpacingOptions</b> object.
  *
  * @param options Pointer to the <b>OH_ArkUI_NativeModule_LineSpacingOptions</b> object.
- * @since 26.0.0
+ * @since 26.0.1
  */
 void OH_ArkUI_NativeModule_LineSpacingOptions_Destroy(OH_ArkUI_NativeModule_LineSpacingOptions* options);
 
@@ -7207,7 +7388,7 @@ void OH_ArkUI_NativeModule_LineSpacingOptions_Destroy(OH_ArkUI_NativeModule_Line
  * @param onlyBetweenLines Whether line spacing only takes effect between lines.
  * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
  *         Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.
- * @since 26.0.0
+ * @since 26.0.1
  */
 ArkUI_ErrorCode OH_ArkUI_NativeModule_LineSpacingOptions_SetOnlyBetweenLines(
     OH_ArkUI_NativeModule_LineSpacingOptions* options, bool onlyBetweenLines);
@@ -7219,7 +7400,7 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_LineSpacingOptions_SetOnlyBetweenLines(
  * @param onlyBetweenLines Pointer to the boolean value to receive the flag.
  * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.
  *         Returns {@link ARKUI_ERROR_CODE_PARAM_INVALID} if a parameter exception occurs.
- * @since 26.0.0
+ * @since 26.0.1
  */
 ArkUI_ErrorCode OH_ArkUI_NativeModule_LineSpacingOptions_GetOnlyBetweenLines(
     const OH_ArkUI_NativeModule_LineSpacingOptions* options, bool* onlyBetweenLines);

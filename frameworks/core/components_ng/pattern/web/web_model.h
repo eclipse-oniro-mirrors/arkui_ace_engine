@@ -112,6 +112,7 @@ public:
     virtual void SetResourceLoadId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetScaleChangeId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetZoomChangeId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
+    virtual void SetVisitedLinkPersistEnabled(bool enabled) = 0;
     virtual void SetScrollId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetPermissionRequestEventId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetBackgroundColor(Color backgroundColor) = 0;
@@ -207,6 +208,7 @@ public:
         const ScriptRegexItems& scriptRegexItems, const ScriptItemsByOrder& scriptItemsByOrder) {};
     virtual void JavaScriptOnDocumentEnd(const ScriptItems& scriptItems) {};
     virtual void SetOverScrollMode(OverScrollMode mode) {}
+    virtual void SetAdaptToHandedness(int32_t mode) {}
     virtual void SetCopyOptionMode(CopyOptions mode) {};
 
     virtual void SetDefaultFileSelectorShow(std::function<void(const std::shared_ptr<BaseEventInfo>&)>&& jsCallback) {};

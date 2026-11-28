@@ -287,6 +287,22 @@ void SetBarOverlapImpl(ArkUINodeHandle node, ArkUI_Bool barOverlap)
     tabsModelImpl->SetBarOverlap(barOverlap);
 }
 
+void SetBarOverlapModeImpl(ArkUINodeHandle node, ArkUI_Int32 barOverlapMode)
+{
+    (void)node;
+    auto tabsModelImpl = GetTabsModelImpl();
+    CHECK_NULL_VOID(tabsModelImpl);
+    tabsModelImpl->SetBarOverlapMode(static_cast<BarOverlapMode>(barOverlapMode));
+}
+
+void SetEnableSidebarImmersiveMaterialImpl(ArkUINodeHandle node, ArkUI_Bool enable)
+{
+    (void)node;
+    auto tabsModelImpl = GetTabsModelImpl();
+    CHECK_NULL_VOID(tabsModelImpl);
+    tabsModelImpl->SetEnableSidebarImmersiveMaterial(enable);
+}
+
 void SetIsVerticalImpl(ArkUINodeHandle node, ArkUI_Bool isVertical)
 {
     (void)node;
@@ -480,6 +496,16 @@ void ResetBarBackgroundBlurStyleImpl(ArkUINodeHandle node)
 void ResetBarOverlapImpl(ArkUINodeHandle node)
 {
     SetBarOverlapImpl(node, false);
+}
+
+void ResetBarOverlapModeImpl(ArkUINodeHandle node)
+{
+    SetBarOverlapModeImpl(node, static_cast<ArkUI_Int32>(BarOverlapMode::STANDARD));
+}
+
+void ResetEnableSidebarImmersiveMaterialImpl(ArkUINodeHandle node)
+{
+    SetEnableSidebarImmersiveMaterialImpl(node, false);
 }
 
 void ResetIsVerticalImpl(ArkUINodeHandle node)
@@ -963,9 +989,17 @@ void SetSidebarSearchableImpl(ArkUINodeHandle node, struct ArkUITabsSidebarSearc
 
 void ResetSidebarSearchableImpl(ArkUINodeHandle node) {}
 
+void SetSidebarTitleBarImpl(ArkUINodeHandle node, struct ArkUITabsSidebarTitleBarOptions* options) {}
+
+void ResetSidebarTitleBarImpl(ArkUINodeHandle node) {}
+
 void SetShowSidebarControlButtonImpl(ArkUINodeHandle node, ArkUI_Bool showControlButton) {}
 
 void ResetShowSidebarControlButtonImpl(ArkUINodeHandle node) {}
+
+void SetShowBottomBarOnSidebarCollapseImpl(ArkUINodeHandle node, ArkUI_Bool show) {}
+
+void ResetShowBottomBarOnSidebarCollapseImpl(ArkUINodeHandle node) {}
 
 void SetBarDisplayModeBreakpointImpl(ArkUINodeHandle node, struct ArkUITabBarDisplayModeBreakpoint* breakpoint) {}
 
@@ -1009,6 +1043,12 @@ void SetSidebarDividerColorByUserImpl(ArkUINodeHandle node, ArkUI_Bool isByUser)
 void ResetSidebarDividerImpl(ArkUINodeHandle node) {}
 
 void CreateWithSidebarResourceObjImpl(ArkUINodeHandle node, void* paramRawPtr) {}
+
+void MarkUserSetSafeAreaOptsImpl(ArkUINodeHandle node) {}
+
+void SetTabViewCustomizationImpl(ArkUINodeHandle node, const ArkUITabViewCustomization* customization) {}
+
+void ResetTabViewCustomizationImpl(ArkUINodeHandle node) {}
 #endif
 
 void CreateWithSidebarResourceObj(ArkUINodeHandle node, void* paramRawPtr);
@@ -1356,6 +1396,19 @@ void SetBarOverlap(ArkUINodeHandle node, ArkUI_Bool barOverlap)
     CHECK_NULL_VOID(frameNode);
     TabsModelNG::SetBarOverlap(frameNode, barOverlap);
 }
+void SetBarOverlapMode(ArkUINodeHandle node, ArkUI_Int32 barOverlapMode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto mode = static_cast<BarOverlapMode>(barOverlapMode);
+    TabsModelNG::SetBarOverlapMode(frameNode, mode);
+}
+void SetEnableSidebarImmersiveMaterial(ArkUINodeHandle node, ArkUI_Bool enable)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, enable);
+}
 void SetIsVertical(ArkUINodeHandle node, ArkUI_Bool isVertical)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -1563,6 +1616,18 @@ void ResetBarOverlap(ArkUINodeHandle node)
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
     TabsModelNG::SetBarOverlap(frameNode, false);
+}
+void ResetBarOverlapMode(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::ResetBarOverlapMode(frameNode);
+}
+void ResetEnableSidebarImmersiveMaterial(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, false);
 }
 void ResetIsVertical(ArkUINodeHandle node)
 {
@@ -2208,6 +2273,47 @@ void ResetShowSidebarControlButton(ArkUINodeHandle node)
     TabsModelNG::SetShowSidebarControlButton(frameNode, false);
 }
 
+void SetShowBottomBarOnSidebarCollapse(ArkUINodeHandle node, ArkUI_Bool show)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetShowBottomBarOnSidebarCollapse(frameNode, show);
+}
+
+void ResetShowBottomBarOnSidebarCollapse(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetShowBottomBarOnSidebarCollapse(frameNode, false);
+}
+
+void SetSidebarTitleBar(ArkUINodeHandle node, struct ArkUITabsSidebarTitleBarOptions* options)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(options);
+    TabsSidebarTitleBarOptions titleBarOptions;
+    titleBarOptions.isNull = options->isNull;
+    if (!options->isNull) {
+        if (options->text) {
+            titleBarOptions.text = std::string(options->text);
+        }
+        if (options->icon) {
+            titleBarOptions.icon = std::string(options->icon);
+        }
+    }
+    TabsModelNG::SetSidebarTitleBar(frameNode, titleBarOptions);
+}
+
+void ResetSidebarTitleBar(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsSidebarTitleBarOptions options;
+    options.isNull = true;
+    TabsModelNG::SetSidebarTitleBar(frameNode, options);
+}
+
 void SetBarDisplayModeBreakpoint(ArkUINodeHandle node, struct ArkUITabBarDisplayModeBreakpoint* breakpoint)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -2435,6 +2541,87 @@ void CreateWithSidebarResourceObj(ArkUINodeHandle node, void* paramRawPtr)
     TabsModelNG::CreateWithSidebarResourceObj(frameNode, param->jsResourceType, resObj);
 }
 
+void MarkUserSetSafeAreaOpts(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::MarkUserSetSafeAreaOpts(frameNode);
+}
+
+void SetTabViewCustomization(ArkUINodeHandle node, const ArkUITabViewCustomization* customization)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(customization);
+    TabViewCustomization result;
+    for (ArkUI_Int32 i = 0; i < customization->visibilityCount; i++) {
+        int32_t key = customization->visibilityKeys[i];
+        if (key < 0) {
+            TAG_LOGW(AceLogTag::ACE_TABS,
+                "SetTabViewCustomization visibilityMap skip invalid key:%{public}d (must be >= 0)", key);
+            continue;
+        }
+        int32_t visVal = customization->visibilityValues[i];
+        if (visVal != static_cast<int32_t>(TabVisibility::VISIBLE) &&
+            visVal != static_cast<int32_t>(TabVisibility::HIDDEN)) {
+            TAG_LOGW(AceLogTag::ACE_TABS,
+                "SetTabViewCustomization visibilityMap key:%{public}d skip invalid value:%{public}d "
+                "(must be 0=VISIBLE or 1=HIDDEN)", key, visVal);
+            continue;
+        }
+        result.visibilityMap[key] = static_cast<TabVisibility>(visVal);
+    }
+    for (ArkUI_Int32 i = 0; i < customization->sectionCount; i++) {
+        int32_t key = customization->sectionKeys[i];
+        if (key < 0) {
+            TAG_LOGW(AceLogTag::ACE_TABS,
+                "SetTabViewCustomization sectionMap skip invalid key:%{public}d (must be >= 0)", key);
+            continue;
+        }
+        SidebarSection section;
+        if (customization->sectionValues[i].title != nullptr) {
+            section.title = std::string(customization->sectionValues[i].title);
+        }
+        if (customization->sectionValues[i].hasOrder) {
+            section.order = customization->sectionValues[i].order;
+        }
+        auto titleStyleVal = customization->sectionValues[i].titleStyle;
+        if (titleStyleVal == static_cast<ArkUI_Int32>(SidebarSectionTitleStyle::STANDARD) ||
+            titleStyleVal == static_cast<ArkUI_Int32>(SidebarSectionTitleStyle::EMPHASIZED)) {
+            section.titleStyle = static_cast<SidebarSectionTitleStyle>(titleStyleVal);
+        } else {
+            section.titleStyle = SidebarSectionTitleStyle::STANDARD;
+        }
+        section.resourceTitleObject =
+            AceType::Claim(static_cast<ResourceObject*>(customization->sectionValues[i].titleResourceObject));
+        result.sectionMap[key] = std::move(section);
+    }
+    for (ArkUI_Int32 i = 0; i < customization->orderCount; i++) {
+        int32_t key = customization->orderKeys[i];
+        if (key < 0) {
+            TAG_LOGW(AceLogTag::ACE_TABS,
+                "SetTabViewCustomization orderMap skip invalid key:%{public}d (must be >= 0)", key);
+            continue;
+        }
+        int32_t val = customization->orderValues[i];
+        if (val < 0) {
+            TAG_LOGW(AceLogTag::ACE_TABS,
+                "SetTabViewCustomization orderMap key:%{public}d skip invalid value:%{public}d (must be >= 0)",
+                key, val);
+            continue;
+        }
+        result.orderMap[key] = val;
+    }
+    TabsModelNG::SetTabViewCustomization(frameNode, result);
+}
+
+void ResetTabViewCustomization(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::ResetTabViewCustomization(frameNode);
+}
+
 namespace NodeModifier {
 const ArkUITabsModifier* GetTabsModifier()
 {
@@ -2467,6 +2654,8 @@ const ArkUITabsModifier* GetTabsModifier()
             .setBarBackgroundBlurStyle = SetBarBackgroundBlurStyle,
             .setBarBackgroundBlurStyleWithStyleOption = SetBarBackgroundBlurStyleWithStyleOption,
             .setBarOverlap = SetBarOverlap,
+            .setBarOverlapMode = SetBarOverlapMode,
+            .setEnableSidebarImmersiveMaterial = SetEnableSidebarImmersiveMaterial,
             .setIsVertical = SetIsVertical,
             .setTabBarPosition = SetTabBarPosition,
             .setTabsOptionsIndex = SetTabsOptionsIndex,
@@ -2489,6 +2678,8 @@ const ArkUITabsModifier* GetTabsModifier()
             .resetBarBackgroundColor = ResetBarBackgroundColor,
             .resetBarBackgroundBlurStyle = ResetBarBackgroundBlurStyle,
             .resetBarOverlap = ResetBarOverlap,
+            .resetBarOverlapMode = ResetBarOverlapMode,
+            .resetEnableSidebarImmersiveMaterial = ResetEnableSidebarImmersiveMaterial,
             .resetIsVertical = ResetIsVertical,
             .resetTabBarPosition = ResetTabBarPosition,
             .resetTabsOptionsIndex = ResetTabsOptionsIndex,
@@ -2550,8 +2741,6 @@ const ArkUITabsModifier* GetTabsModifier()
             .setTabsBarTopFloatingStyle = SetTabsBarTopFloatingStyle,
             .resetTabsBarTopFloatingStyle = ResetTabsBarTopFloatingStyle,
             .createWithResourceObj = CreateWithResourceObj,
-            .setSidebarDisplayStyle = SetSidebarDisplayStyle,
-            .resetSidebarDisplayStyle = ResetSidebarDisplayStyle,
             .setBarStyle = SetBarStyle,
             .resetBarStyle = ResetBarStyle,
             .setSidebarPosition = SetSidebarPosition,
@@ -2566,10 +2755,14 @@ const ArkUITabsModifier* GetTabsModifier()
             .resetSidebarSearchable = ResetSidebarSearchable,
             .setShowSidebarControlButton = SetShowSidebarControlButton,
             .resetShowSidebarControlButton = ResetShowSidebarControlButton,
+            .setSidebarTitleBar = SetSidebarTitleBar,
+            .resetSidebarTitleBar = ResetSidebarTitleBar,
             .setBarDisplayModeBreakpoint = SetBarDisplayModeBreakpoint,
             .resetBarDisplayModeBreakpoint = ResetBarDisplayModeBreakpoint,
             .setOnBarDisplayModeChange = SetOnBarDisplayModeChange,
             .resetOnBarDisplayModeChange = ResetOnBarDisplayModeChange,
+            .setSidebarDisplayStyle = SetSidebarDisplayStyle,
+            .resetSidebarDisplayStyle = ResetSidebarDisplayStyle,
             .setTabsIndex = SetTabsIndex,
             .setTabsOnChangeEvent = SetTabsOnChangeEvent,
             .setTabSidebarWidth = SetTabSidebarWidth,
@@ -2589,6 +2782,11 @@ const ArkUITabsModifier* GetTabsModifier()
             .setSidebarDividerColorByUser = SetSidebarDividerColorByUser,
             .resetSidebarDivider = ResetSidebarDivider,
             .createWithSidebarResourceObj = CreateWithSidebarResourceObj,
+            .markUserSetSafeAreaOpts = MarkUserSetSafeAreaOpts,
+            .setTabViewCustomization = SetTabViewCustomization,
+            .resetTabViewCustomization = ResetTabViewCustomization,
+            .setShowBottomBarOnSidebarCollapse = SetShowBottomBarOnSidebarCollapse,
+            .resetShowBottomBarOnSidebarCollapse = ResetShowBottomBarOnSidebarCollapse,
         };
         CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
         return &modifier;
@@ -2621,6 +2819,8 @@ const ArkUITabsModifier* GetTabsModifier()
         .setBarBackgroundBlurStyle = SetBarBackgroundBlurStyleImpl,
         .setBarBackgroundBlurStyleWithStyleOption = SetBarBackgroundBlurStyleWithStyleOptionImpl,
         .setBarOverlap = SetBarOverlapImpl,
+        .setBarOverlapMode = SetBarOverlapModeImpl,
+        .setEnableSidebarImmersiveMaterial = SetEnableSidebarImmersiveMaterialImpl,
         .setIsVertical = SetIsVerticalImpl,
         .setTabBarPosition = SetTabBarPositionImpl,
         .setTabsOptionsIndex = SetTabsOptionsIndexImpl,
@@ -2643,6 +2843,8 @@ const ArkUITabsModifier* GetTabsModifier()
         .resetBarBackgroundColor = ResetBarBackgroundColorImpl,
         .resetBarBackgroundBlurStyle = ResetBarBackgroundBlurStyleImpl,
         .resetBarOverlap = ResetBarOverlapImpl,
+        .resetBarOverlapMode = ResetBarOverlapModeImpl,
+        .resetEnableSidebarImmersiveMaterial = ResetEnableSidebarImmersiveMaterialImpl,
         .resetIsVertical = ResetIsVerticalImpl,
         .resetTabBarPosition = ResetTabBarPositionImpl,
         .resetTabsOptionsIndex = ResetTabsOptionsIndexImpl,
@@ -2704,8 +2906,6 @@ const ArkUITabsModifier* GetTabsModifier()
         .setTabsBarTopFloatingStyle = SetTabsBarTopFloatingStyleImpl,
         .resetTabsBarTopFloatingStyle = ResetTabsBarTopFloatingStyleImpl,
         .createWithResourceObj = CreateWithResourceObjImpl,
-        .setSidebarDisplayStyle = SetSidebarDisplayStyleImpl,
-        .resetSidebarDisplayStyle = ResetSidebarDisplayStyleImpl,
         .setBarStyle = SetBarStyleImpl,
         .resetBarStyle = ResetBarStyleImpl,
         .setSidebarPosition = SetSidebarPositionImpl,
@@ -2720,10 +2920,14 @@ const ArkUITabsModifier* GetTabsModifier()
         .resetSidebarSearchable = ResetSidebarSearchableImpl,
         .setShowSidebarControlButton = SetShowSidebarControlButtonImpl,
         .resetShowSidebarControlButton = ResetShowSidebarControlButtonImpl,
+        .setSidebarTitleBar = SetSidebarTitleBarImpl,
+        .resetSidebarTitleBar = ResetSidebarTitleBarImpl,
         .setBarDisplayModeBreakpoint = SetBarDisplayModeBreakpointImpl,
         .resetBarDisplayModeBreakpoint = ResetBarDisplayModeBreakpointImpl,
         .setOnBarDisplayModeChange = SetOnBarDisplayModeChangeImpl,
         .resetOnBarDisplayModeChange = ResetOnBarDisplayModeChangeImpl,
+        .setSidebarDisplayStyle = SetSidebarDisplayStyleImpl,
+        .resetSidebarDisplayStyle = ResetSidebarDisplayStyleImpl,
         .setTabsIndex = SetTabsIndexImpl,
         .setTabsOnChangeEvent = SetTabsOnChangeEventImpl,
         .setTabSidebarWidth = SetTabSidebarWidthImpl,
@@ -2743,6 +2947,11 @@ const ArkUITabsModifier* GetTabsModifier()
         .setSidebarDividerColorByUser = SetSidebarDividerColorByUserImpl,
         .resetSidebarDivider = ResetSidebarDividerImpl,
         .createWithSidebarResourceObj = CreateWithSidebarResourceObjImpl,
+        .markUserSetSafeAreaOpts = MarkUserSetSafeAreaOptsImpl,
+        .setTabViewCustomization = SetTabViewCustomizationImpl,
+        .resetTabViewCustomization = ResetTabViewCustomizationImpl,
+        .setShowBottomBarOnSidebarCollapse = SetShowBottomBarOnSidebarCollapseImpl,
+        .resetShowBottomBarOnSidebarCollapse = ResetShowBottomBarOnSidebarCollapseImpl,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

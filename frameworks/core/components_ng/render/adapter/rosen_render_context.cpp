@@ -35,8 +35,10 @@
 #include "render_service_client/core/ui/rs_canvas_node.h"
 #include "render_service_client/core/ui/rs_effect_node.h"
 #include "render_service_client/core/ui_effect/effect/include/brightness_blender.h"
+#include "render_service_client/core/ui_effect/effect/include/colorful_brightness_blender.h"
 #include "render_service_client/core/ui_effect/filter/include/filter_radius_gradient_blur_para.h"
 #include "render_service_client/core/ui_effect/property/include/rs_ui_shape_base.h"
+#include "render_service_client/core/ui_effect/property/include/rs_ui_blender_base.h"
 #include "render_service_client/core/ui/rs_node.h"
 #include "render_service_base/include/common/rs_color.h"
 #include "render_service_client/core/ui/rs_depth_node.h"
@@ -51,6 +53,7 @@
 #include "base/geometry/calc_dimension.h"
 #include "base/geometry/dimension.h"
 #include "base/geometry/matrix4.h"
+#include "base/image/image_color_filter.h"
 #include "base/log/dump_log.h"
 #include "base/utils/multi_thread.h"
 #include "base/utils/utils.h"
@@ -97,6 +100,8 @@
 #include "render_service_client/core/ui_effect/property/include/rs_ui_shader_base.h"
 #include "render_service_client/core/ui_effect/property/include/rs_ui_mask_base.h"
 #include "core/components_ng/render/adapter/drawing_decoration_painter.h"
+#include "base/geometry/shape.h"
+#include "base/geometry/animatable_shape_rect.h"
 #include "core/components_ng/render/adapter/drawing_image.h"
 #include "core/components_ng/render/adapter/rosen_effect_converter.h"
 #include "core/components_ng/pattern/checkbox/checkbox_paint_property.h"
@@ -114,6 +119,14 @@
 #include "ui/view/draw/modifier.h"
 
 namespace OHOS::Ace::NG {
+struct RosenRenderContext::VibrancyBlenderCache {
+    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> darkenBlender;
+    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> brightenBlender;
+    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> currentBlender;
+    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> adaptiveDarkenBlender;
+    std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> adaptiveBrightenBlender;
+};
+
 #define FREE_RS_CONTEXT_CHECK(funcName, ...)                        \
     if (this->isFree_) {                                            \
         auto host = GetHost();                                      \
@@ -432,6 +445,51 @@ OHOS::Rosen::RectF CalcMaterialSnapshotRect(
             return bound;
     }
 }
+
+std::string VibrancyModeToString(VibrancyMode mode)
+{
+    switch (mode) {
+        case VibrancyMode::DISABLED:
+            return "DISABLED";
+        case VibrancyMode::AUTO:
+            return "AUTO";
+        case VibrancyMode::BRIGHTEN:
+            return "BRIGHTEN";
+        case VibrancyMode::DARKEN:
+            return "DARKEN";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+std::string FormatColorFilterMatrix(const std::vector<float>& filter)
+{
+    std::string result = "[";
+    for (size_t i = 0; i < filter.size(); ++i) {
+        if (i > 0) {
+            result += ", ";
+        }
+        result += std::to_string(filter[i]);
+    }
+    return result + "]";
+}
+
+std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> MakeVibrancyBlender(bool isDarken)
+{
+    auto blender = std::make_shared<Rosen::RSNGColorfulBrightnessBlender>();
+    blender->Setter<ColorfulBrightnessBlenderDarkenWeightTag>(isDarken ? 1.0f : 0.0f);
+    blender->Setter<ColorfulBrightnessBlenderFractionTag>(0.0f); // fraction 0.0f
+    blender->Setter<ColorfulBrightnessBlenderCubicRateTag>(0.0f);
+    blender->Setter<ColorfulBrightnessBlenderQuadRateTag>(0.0f);
+    blender->Setter<ColorfulBrightnessBlenderLinearRateTag>(1.0f);
+    blender->Setter<ColorfulBrightnessBlenderDegreeTag>(0.0f);
+    blender->Setter<ColorfulBrightnessBlenderSaturationTag>(1.0f);
+    blender->Setter<ColorfulBrightnessBlenderVibrancyStrengthTag>(0.0f);
+    blender->Setter<ColorfulBrightnessBlenderLumaDiffTag>(0.0f);
+    blender->Setter<ColorfulBrightnessBlenderHdrEnabledTag>(false);
+    blender->Setter<ColorfulBrightnessBlenderTintedColorPercentTag>(1.0f);
+    return blender;
+}
 } // namespace
 
 std::timed_mutex RosenRenderContext::taskMtx_;
@@ -493,10 +551,15 @@ void RosenRenderContext::ClearModifiers()
     RSModifierPtr modifiers[] = { translateXYUserModifier_, translateZUserModifier_, scaleXYUserModifier_,
         rotationXUserModifier_, rotationYUserModifier_, rotationZUserModifier_, cameraDistanceUserModifier_,
         baseTranslateInXYModifier_, baseRotateInZModifier_, alphaUserModifier_ };
+    std::vector<RSModifierPtr> modifiersToRemove;
+    modifiersToRemove.reserve(sizeof(modifiers) / sizeof(modifiers[0]));
     for (auto& modifier : modifiers) {
         if (modifier) {
-            rsNode_->RemoveModifier(modifier);
+            modifiersToRemove.emplace_back(modifier);
         }
+    }
+    if (!modifiersToRemove.empty()) {
+        rsNode_->RemoveModifiers(modifiersToRemove);
     }
 }
 
@@ -1427,11 +1490,13 @@ void RosenRenderContext::PaintBackground()
         slice.top.ConvertToPxWithSize(srcSize.Height()),
         srcSize.Width() - (slice.left + slice.right).ConvertToPxWithSize(srcSize.Width()),
         srcSize.Height() - (slice.top + slice.bottom).ConvertToPxWithSize(srcSize.Height()));
-    rsNode_->SetBgImageWidth(renderSize.Width());
-    rsNode_->SetBgImageHeight(renderSize.Height());
-    rsNode_->SetBgImagePositionX(positionOffset.GetX());
-    rsNode_->SetBgImagePositionY(positionOffset.GetY());
-    rsNode_->SetBgImageInnerRect(rect);
+    Rosen::BgImageConfig config;
+    config.width = renderSize.Width();
+    config.height = renderSize.Height();
+    config.positionX = positionOffset.GetX();
+    config.positionY = positionOffset.GetY();
+    config.innerRect = rect;
+    rsNode_->SetBgImageConfig(config);
 }
 
 void RosenRenderContext::OnBackgroundImageUpdate(const ImageSourceInfo& src)
@@ -1781,14 +1846,18 @@ void RosenRenderContext::OnPixelStretchEffectUpdate(const PixStretchEffectOption
     if (option.IsPercentOption()) {
         pixStretchVector.SetValues(static_cast<float>(option.left.Value()), static_cast<float>(option.top.Value()),
             static_cast<float>(option.right.Value()), static_cast<float>(option.bottom.Value()));
-        rsNode_->SetPixelStretchPercent(pixStretchVector);
-        rsNode_->SetPixelStretch({ 0, 0, 0, 0 });
+        Rosen::PixelStretchConfig config;
+        config.vector = pixStretchVector;
+        config.usePercent = true;
+        rsNode_->SetPixelStretch(config);
     } else {
         pixStretchVector.SetValues(static_cast<float>(option.left.ConvertToPx()),
             static_cast<float>(option.top.ConvertToPx()), static_cast<float>(option.right.ConvertToPx()),
             static_cast<float>(option.bottom.ConvertToPx()));
-        rsNode_->SetPixelStretch(pixStretchVector);
-        rsNode_->SetPixelStretchPercent({ 0, 0, 0, 0 });
+        Rosen::PixelStretchConfig config;
+        config.vector = pixStretchVector;
+        config.usePercent = false;
+        rsNode_->SetPixelStretch(config);
     }
     RequestNextFrame();
 }
@@ -2272,9 +2341,14 @@ void RosenRenderContext::ClearClipBounds()
     FREE_RS_CONTEXT_CHECK(ClearClipBounds);
     CHECK_NULL_VOID(rsNode_);
     ResetClipShape();
-    AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
-        &Rosen::ModifierNG::RSBoundsClipModifier::SetClipBounds, std::shared_ptr<Rosen::RSPath>>(
-        clipBoundModifier_, nullptr);
+    if (clipBoundModifier_) {
+        RemoveModifier(clipBoundModifier_);
+        clipBoundModifier_.reset();
+    }
+    if (clipShapeModifier_) {
+        RemoveModifier(clipShapeModifier_);
+        clipShapeModifier_.reset();
+    }
     RequestNextFrame();
 }
 
@@ -3017,16 +3091,22 @@ void SkewPoint(float sx, float sy, PointF& point)
 
 RectF RosenRenderContext::GetPaintRectWithTransform()
 {
+    return GetPaintRectWithTransform(rsNode_, GetPaintRectWithoutTransform());
+}
+
+RectF RosenRenderContext::GetPaintRectWithTransform(
+    const std::shared_ptr<RSNode>& rsNode, const RectF& paintRect)
+{
     RectF rect;
 
-    CHECK_NULL_RETURN(rsNode_, rect);
-    rect = GetPaintRectWithoutTransform();
+    CHECK_NULL_RETURN(rsNode, rect);
+    rect = paintRect;
     // when the width and height of rect is -1, the func SkewRect will change to 1
-    if (ShouldSkipAffineTransformation(rsNode_) && rect.Width() != -1 && rect.Height() != -1) {
+    if (ShouldSkipAffineTransformation(rsNode) && rect.Width() != -1 && rect.Height() != -1) {
         gRect = rect;
         return rect;
     }
-    auto transform = rsNode_->GetStagingProperties().GetAllTransformPropertyValues();
+    auto transform = rsNode->GetStagingProperties().GetAllTransformPropertyValues();
     const auto& translate = transform.translate;
     const auto& skew = transform.skew;
     const auto& perspective = transform.persp;
@@ -3049,7 +3129,7 @@ RectF RosenRenderContext::GetPaintRectWithTransform()
     degree = static_cast<int32_t>(degree) % FULL_ROTATION;
     auto radian = Degree2Radian(degree);
     if (degree != 0) {
-        auto newRect = GetPaintRectWithoutTransform();
+        auto newRect = paintRect;
         double leftX = 0.0;
         double leftY = 0.0;
         degree = degree < 0 ? degree + FULL_ROTATION : degree;
@@ -3077,19 +3157,25 @@ RectF RosenRenderContext::GetPaintRectWithTransform()
     return rect;
 }
 
+bool RosenRenderContext::HasRenderNode() const
+{
+    return rsNode_ != nullptr;
+}
+
 std::pair<RectF, bool> RosenRenderContext::GetPaintRectWithTranslate()
 {
     RectF rect;
     bool error = hasScales_;
     CHECK_NULL_RETURN(rsNode_, std::make_pair(rect, error));
-    if (rsNode_->GetStagingProperties().GetRotation()) {
+    auto transform = rsNode_->GetStagingProperties().GetAllTransformPropertyValues();
+    if (transform.rotation) {
         return std::make_pair(RectF(0, 0, -1, -1), error);
     }
     rect = GetPaintRectWithoutTransform();
     if (ShouldSkipAffineTransformation(rsNode_)) {
         return std::make_pair(rect, error);
     }
-    auto translate = rsNode_->GetStagingProperties().GetTranslate();
+    const auto& translate = transform.translate;
     rect.SetOffset(rect.GetOffset() + OffsetF(translate[0], translate[1]));
     return std::make_pair(rect, error);
 }
@@ -3097,7 +3183,8 @@ std::pair<RectF, bool> RosenRenderContext::GetPaintRectWithTranslate()
 Matrix4 RosenRenderContext::GetRevertMatrix()
 {
     CHECK_NULL_RETURN(rsNode_, {});
-    auto center = rsNode_->GetStagingProperties().GetPivot();
+    auto transform = rsNode_->GetStagingProperties().GetAllTransformPropertyValues();
+    const auto& center = transform.pivot;
     Matrix4 rotateMat;
     if (transformModifier_ && !transformModifier_->GetQuaternion().IsIdentity()) {
         auto quaternionValue = transformModifier_->GetQuaternion();
@@ -3105,7 +3192,7 @@ Matrix4 RosenRenderContext::GetRevertMatrix()
         rotateMat =
             Matrix4::QuaternionToMatrix(quaternionValue[0], quaternionValue[1], quaternionValue[2], quaternionValue[3]);
     } else {
-        int32_t degree = rsNode_->GetStagingProperties().GetRotation();
+        int32_t degree = static_cast<int32_t>(transform.rotation);
         if (rsNode_->GetType() == RSUINodeType::DISPLAY_NODE && degree != 0) {
             degree = 0;
             return Matrix4();
@@ -3113,10 +3200,10 @@ Matrix4 RosenRenderContext::GetRevertMatrix()
         rotateMat = Matrix4::CreateRotate(degree, 0, 0, 1);
     }
 
-    auto translate = rsNode_->GetStagingProperties().GetTranslate();
-    auto skew = rsNode_->GetStagingProperties().GetSkew();
-    auto scale = rsNode_->GetStagingProperties().GetScale();
-    auto perspective = rsNode_->GetStagingProperties().GetPersp();
+    const auto& translate = transform.translate;
+    const auto& skew = transform.skew;
+    const auto& scale = transform.scale;
+    const auto& perspective = transform.persp;
 
     RectF rect = GetPaintRectWithoutTransform();
     auto centOffset = OffsetF(center[0] * rect.Width(), center[1] * rect.Height());
@@ -3143,16 +3230,17 @@ Matrix4 RosenRenderContext::GetMatrix()
 
 __attribute__((noinline)) Matrix4 RosenRenderContext::GetMatrixInner()
 {
-    auto center = rsNode_->GetStagingProperties().GetPivot();
-    int32_t degree = rsNode_->GetStagingProperties().GetRotation();
+    auto transform = rsNode_->GetStagingProperties().GetAllTransformPropertyValues();
+    const auto& center = transform.pivot;
+    int32_t degree = static_cast<int32_t>(transform.rotation);
     if (rsNode_->GetType() == RSUINodeType::DISPLAY_NODE && degree != 0) {
         degree = 0;
         return Matrix4();
     }
 
-    auto translate = rsNode_->GetStagingProperties().GetTranslate();
-    auto skew = rsNode_->GetStagingProperties().GetSkew();
-    auto scale = rsNode_->GetStagingProperties().GetScale();
+    const auto& translate = transform.translate;
+    const auto& skew = transform.skew;
+    const auto& scale = transform.scale;
 
     RectF rect = GetPaintRectWithoutTransform();
     auto centOffset = OffsetF(center[0] * rect.Width(), center[1] * rect.Height());
@@ -3174,34 +3262,49 @@ Matrix4 RosenRenderContext::GetMatrixWithTransformRotate()
     if (ShouldSkipAffineTransformation(rsNode_)) {
         return Matrix4();
     }
-    return GetMatrixWithTransformRotateInner();
+    return GetMatrixWithTransformRotateInner(rsNode_, GetPaintRectWithoutTransform(), transformModifier_);
 }
 
-__attribute__((noinline)) Matrix4 RosenRenderContext::GetMatrixWithTransformRotateInner()
+Matrix4 RosenRenderContext::GetMatrixWithTransformRotate(
+    const std::shared_ptr<RSNode>& rsNode, const RectF& paintRect)
 {
-    auto center = rsNode_->GetStagingProperties().GetPivot();
+    CHECK_NULL_RETURN(rsNode, Matrix4());
+    if (ShouldSkipAffineTransformation(rsNode)) {
+        return Matrix4();
+    }
+    auto modifier = rsNode->GetModifierByType(Rosen::ModifierNG::RSModifierType::TRANSFORM);
+    auto transformModifier = std::static_pointer_cast<Rosen::ModifierNG::RSTransformModifier>(modifier);
+    return GetMatrixWithTransformRotateInner(rsNode, paintRect, transformModifier);
+}
+
+__attribute__((noinline)) Matrix4 RosenRenderContext::GetMatrixWithTransformRotateInner(
+    const std::shared_ptr<RSNode>& rsNode, const RectF& paintRect,
+    const std::shared_ptr<Rosen::ModifierNG::RSTransformModifier>& transformModifier)
+{
+    auto transform = rsNode->GetStagingProperties().GetAllTransformPropertyValues();
+    const auto& center = transform.pivot;
     Matrix4 rotateMat;
 
-    if (transformModifier_ && !transformModifier_->GetQuaternion().IsIdentity()) {
-        auto quaternionValue = transformModifier_->GetQuaternion();
+    if (transformModifier && !transformModifier->GetQuaternion().IsIdentity()) {
+        auto quaternionValue = transformModifier->GetQuaternion();
         // 2: parameter index, 3: parameter index
         rotateMat =
             Matrix4::QuaternionToMatrix(quaternionValue[0], quaternionValue[1], quaternionValue[2], quaternionValue[3]);
     } else {
-        int32_t degree = rsNode_->GetStagingProperties().GetRotation();
-        if (rsNode_->GetType() == RSUINodeType::DISPLAY_NODE && degree != 0) {
+        int32_t degree = static_cast<int32_t>(transform.rotation);
+        if (rsNode->GetType() == RSUINodeType::DISPLAY_NODE && degree != 0) {
             degree = 0;
             return Matrix4();
         }
         rotateMat = Matrix4::CreateRotate(degree, 0, 0, 1);
     }
 
-    auto translate = rsNode_->GetStagingProperties().GetTranslate();
-    auto skew = rsNode_->GetStagingProperties().GetSkew();
-    auto scale = rsNode_->GetStagingProperties().GetScale();
-    auto perspective = rsNode_->GetStagingProperties().GetPersp();
+    const auto& translate = transform.translate;
+    const auto& skew = transform.skew;
+    const auto& scale = transform.scale;
+    const auto& perspective = transform.persp;
 
-    RectF rect = GetPaintRectWithoutTransform();
+    RectF rect = paintRect;
     auto centOffset = OffsetF(center[0] * rect.Width(), center[1] * rect.Height());
     auto centerPos = rect.GetOffset() + centOffset;
 
@@ -3262,20 +3365,21 @@ void RosenRenderContext::GetPointWithTransform(PointF& point)
 
 __attribute__((noinline)) void RosenRenderContext::GetPointWithTransformInner(PointF& point)
 {
-    auto skew = rsNode_->GetStagingProperties().GetSkew();
-    auto scale = rsNode_->GetStagingProperties().GetScale();
+    auto transform = rsNode_->GetStagingProperties().GetAllTransformPropertyValues();
+    const auto& skew = transform.skew;
+    const auto& scale = transform.scale;
     point = PointF(point.GetX() / scale[0], point.GetY() / scale[1]);
     SkewPoint(skew[0], skew[1], point);
-    int32_t degree = rsNode_->GetStagingProperties().GetRotation();
+    int32_t degree = static_cast<int32_t>(transform.rotation);
     if (degree != 0 && rsNode_->GetType() == RSUINodeType::DISPLAY_NODE) {
         degree = 0;
     }
     degree = degree % FULL_ROTATION;
     if (degree != 0) {
-        auto translate = rsNode_->GetStagingProperties().GetTranslate();
-        auto perspective = rsNode_->GetStagingProperties().GetPersp();
+        const auto& translate = transform.translate;
+        const auto& perspective = transform.persp;
         RectF rect = GetPaintRectWithoutTransform();
-        auto center = rsNode_->GetStagingProperties().GetPivot();
+        const auto& center = transform.pivot;
         auto radian = Degree2Radian(degree);
         point = point + gRect.GetOffset();
         point = point - OffsetF(translate[0], translate[1]);
@@ -5923,6 +6027,7 @@ void RosenRenderContext::UpdateBlender(const OHOS::Rosen::Blender* blender)
     FREE_RS_CONTEXT_CHECK(UpdateBlender, blender);
     CHECK_NULL_VOID(rsNode_);
     CHECK_NULL_VOID(blender);
+    ClearVibrancyState();
     rsNode_->SetBlender(blender);
     RequestNextFrame();
 }
@@ -5931,8 +6036,76 @@ void RosenRenderContext::ResetBlender()
 {
     FREE_RS_CONTEXT_CHECK(ResetBlender);
     CHECK_NULL_VOID(rsNode_);
+    ClearVibrancyState();
     auto blender = OHOS::Rosen::BrightnessBlender();
     rsNode_->SetBlender(&blender);
+    RequestNextFrame();
+}
+
+void RosenRenderContext::ClearVibrancyState()
+{
+    if (!propVibrancyMode_) {
+        return;
+    }
+    propVibrancyMode_.reset();
+    if (!vibrancyBlenderCache_) {
+        return;
+    }
+    CHECK_NULL_VOID(rsNode_);
+    if (vibrancyBlenderCache_->adaptiveBrightenBlender && vibrancyBlenderCache_->adaptiveDarkenBlender) {
+        rsNode_->SetAdaptiveBlender(nullptr, nullptr);
+        vibrancyBlenderCache_->adaptiveBrightenBlender = nullptr;
+        vibrancyBlenderCache_->adaptiveDarkenBlender = nullptr;
+    }
+    // keep cached blenders for reuse
+    vibrancyBlenderCache_->currentBlender = nullptr;
+}
+
+void RosenRenderContext::OnVibrancyModeUpdate(const VibrancyMode& mode)
+{
+    FREE_RS_CONTEXT_CHECK(OnVibrancyModeUpdate, mode);
+    CHECK_NULL_VOID(rsNode_);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (!vibrancyBlenderCache_) {
+        vibrancyBlenderCache_ = std::make_shared<VibrancyBlenderCache>();
+    }
+    auto& cache = *vibrancyBlenderCache_;
+    VibrancyMode effectiveMode = mode;
+    if (mode == VibrancyMode::AUTO) {
+        // resolve AUTO based on effective color mode (WithTheme-aware)
+        auto localColorMode = host->GetLocalColorMode();
+        ColorMode effectiveColorMode = localColorMode;
+        if (effectiveColorMode == ColorMode::COLOR_MODE_UNDEFINED) {
+            auto pipeline = host->GetContext();
+            CHECK_NULL_VOID(pipeline);
+            effectiveColorMode = pipeline->GetColorMode();
+        }
+        effectiveMode = (effectiveColorMode == ColorMode::DARK) ? VibrancyMode::BRIGHTEN : VibrancyMode::DARKEN;
+        if (!cache.adaptiveDarkenBlender) {
+            cache.adaptiveDarkenBlender = MakeVibrancyBlender(true);
+        }
+        if (!cache.adaptiveBrightenBlender) {
+            cache.adaptiveBrightenBlender = MakeVibrancyBlender(false);
+        }
+        rsNode_->SetAdaptiveBlender(cache.adaptiveDarkenBlender, cache.adaptiveBrightenBlender);
+    } else {
+        rsNode_->SetAdaptiveBlender(nullptr, nullptr);
+    }
+    if (effectiveMode == VibrancyMode::BRIGHTEN) {
+        if (!cache.brightenBlender) {
+            cache.brightenBlender = MakeVibrancyBlender(false);
+        }
+        cache.currentBlender = cache.brightenBlender;
+    } else if (effectiveMode == VibrancyMode::DARKEN) {
+        if (!cache.darkenBlender) {
+            cache.darkenBlender = MakeVibrancyBlender(true);
+        }
+        cache.currentBlender = cache.darkenBlender;
+    } else {
+        cache.currentBlender = nullptr;
+    }
+    rsNode_->SetNGBlender(cache.currentBlender);
     RequestNextFrame();
 }
 
@@ -6116,6 +6289,20 @@ void RosenRenderContext::OnFrontColorBlendUpdate(const Color& colorBlend)
     RequestNextFrame();
 }
 
+void RosenRenderContext::OnFrontColorFilterEffectUpdate(const std::vector<float>& matrix)
+{
+    FREE_RS_CONTEXT_CHECK(OnFrontColorFilterEffectUpdate, matrix);
+    CHECK_NULL_VOID(rsNode_);
+    if (matrix.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        Rosen::Drawing::ColorMatrix colorMatrix;
+        colorMatrix.SetArray(matrix.data());
+        rsNode_->SetColorMatrix(std::optional<Rosen::Drawing::ColorMatrix>(colorMatrix));
+    } else {
+        rsNode_->SetColorMatrix(std::nullopt);
+    }
+    RequestNextFrame();
+}
+
 void RosenRenderContext::OnLinearGradientBlurUpdate(const NG::LinearGradientBlurPara& blurPara)
 {
     FREE_RS_CONTEXT_CHECK(OnLinearGradientBlurUpdate, blurPara);
@@ -6204,16 +6391,25 @@ void RosenRenderContext::OnBgDynamicBrightnessOptionUpdate(const std::optional<B
 
 void RosenRenderContext::OnFgDynamicBrightnessOptionUpdate(const std::optional<BrightnessOption>& brightnessOption)
 {
+    // no api till now
     FREE_RS_CONTEXT_CHECK(OnFgDynamicBrightnessOptionUpdate, brightnessOption);
     if (!brightnessOption.has_value()) {
         return;
     }
     CHECK_NULL_VOID(rsNode_);
-    rsNode_->SetFgBrightnessParams({ brightnessOption->rate, brightnessOption->lightUpDegree,
-        brightnessOption->cubicCoeff, brightnessOption->quadCoeff, brightnessOption->saturation,
-        { brightnessOption->posRGB[0], brightnessOption->posRGB[1], brightnessOption->posRGB[2] },
-        { brightnessOption->negRGB[0], brightnessOption->negRGB[1], brightnessOption->negRGB[2] } });
-    rsNode_->SetFgBrightnessFract(brightnessOption->fraction);
+    auto brightnessBlender = std::make_shared<Rosen::BrightnessBlender>();
+    brightnessBlender->SetLinearRate(static_cast<float>(brightnessOption->rate));
+    brightnessBlender->SetDegree(static_cast<float>(brightnessOption->lightUpDegree));
+    brightnessBlender->SetCubicRate(static_cast<float>(brightnessOption->cubicCoeff));
+    brightnessBlender->SetQuadRate(static_cast<float>(brightnessOption->quadCoeff));
+    brightnessBlender->SetSaturation(static_cast<float>(brightnessOption->saturation));
+    brightnessBlender->SetPositiveCoeff(Rosen::Vector3f(
+        brightnessOption->posRGB[0], brightnessOption->posRGB[1], brightnessOption->posRGB[INDEX_2]));
+    brightnessBlender->SetNegativeCoeff(Rosen::Vector3f(
+        brightnessOption->negRGB[0], brightnessOption->negRGB[1], brightnessOption->negRGB[INDEX_2]));
+    brightnessBlender->SetFraction(static_cast<float>(brightnessOption->fraction));
+    rsNode_->SetBlender(brightnessBlender.get());
+    ClearVibrancyState();
     RequestNextFrame();
 }
 
@@ -6366,8 +6562,24 @@ void RosenRenderContext::PaintClipShape(const std::unique_ptr<ClipProperty>& cli
 {
     CHECK_NULL_VOID(rsNode_);
     auto basicShape = clip->GetClipShapeValue();
+    auto animatableRect = AceType::DynamicCast<AnimatableShapeRect>(basicShape);
+    if (animatableRect) {
+        auto rrect = DrawingDecorationPainter::DrawingCreateRRect(animatableRect, frameSize);
+        if (clipBoundModifier_) {
+            RemoveModifier(clipBoundModifier_);
+            clipBoundModifier_.reset();
+        }
+        AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
+            &Rosen::ModifierNG::RSBoundsClipModifier::SetClipShape, Rosen::RRect>(
+            clipShapeModifier_, rrect);
+        return;
+    }
     auto rsPath = DrawingDecorationPainter::DrawingCreatePath(basicShape, frameSize);
     auto shapePath = Rosen::RSPath::CreateRSPath(rsPath);
+    if (clipShapeModifier_) {
+        RemoveModifier(clipShapeModifier_);
+        clipShapeModifier_.reset();
+    }
     AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
         &Rosen::ModifierNG::RSBoundsClipModifier::SetClipBounds, std::shared_ptr<Rosen::RSPath>>(
         clipBoundModifier_, shapePath);
@@ -6378,7 +6590,7 @@ void RosenRenderContext::PaintClipMask(const std::unique_ptr<ClipProperty>& clip
     CHECK_NULL_VOID(rsNode_);
     auto basicShape = clip->GetClipMaskValue();
     auto rsPath = DrawingDecorationPainter::DrawingCreatePath(basicShape, frameSize);
-
+    CHECK_NULL_VOID(basicShape);
     RSColor rsStrokeColor;
     rsStrokeColor.SetColorQuad(basicShape->GetStrokeColor());
     RSPen pen;
@@ -6599,9 +6811,15 @@ void RosenRenderContext::OnClipShapeUpdate(const RefPtr<BasicShape>& basicShape)
             RectF rect = GetPaintRectWithoutTransform();
             PaintClipShape(GetOrCreateClip(), rect.GetSize());
         }
-    } else if (clipBoundModifier_) {
-        rsNode_->RemoveModifier(clipBoundModifier_);
-        clipBoundModifier_ = nullptr;
+    } else {
+        if (clipBoundModifier_) {
+            rsNode_->RemoveModifier(clipBoundModifier_);
+            clipBoundModifier_ = nullptr;
+        }
+        if (clipShapeModifier_) {
+            rsNode_->RemoveModifier(clipShapeModifier_);
+            clipShapeModifier_ = nullptr;
+        }
     }
     RequestNextFrame();
 }
@@ -7186,6 +7404,11 @@ void RosenRenderContext::DumpInfo()
             DumpLog::GetInstance().AddDesc(
                 std::string("backgroundBrightnessInternal:").append(bgDynamicBrightness->ToString().c_str()));
         }
+        if (HasVibrancyMode()) {
+            auto mode = GetVibrancyModeValue();
+            std::string modeStr = VibrancyModeToString(mode);
+            DumpLog::GetInstance().AddDesc(std::string("vibrancyMode:").append(modeStr));
+        }
         if (!NearZero(rsNode_->GetStagingProperties().GetCameraDistance())) {
             DumpLog::GetInstance().AddDesc(
                 std::string("CameraDistance:")
@@ -7339,6 +7562,11 @@ void RosenRenderContext::DumpInfo()
                                                .append(anchor->GetX().ToString().c_str())
                                                .append(std::string(",anchorY :"))
                                                .append(anchor->GetY().ToString().c_str()));
+        }
+        if (HasFrontColorFilterEffect()) {
+            auto colorFilter = GetFrontColorFilterEffectValue({});
+            DumpLog::GetInstance().AddDesc(
+                std::string("colorFilterEffect :").append(FormatColorFilterMatrix(colorFilter)));
         }
 
         auto rsBlendMode = static_cast<int16_t>(rsNode_->GetStagingProperties().GetColorBlendMode());
@@ -9379,7 +9607,7 @@ void RosenRenderContext::MarkNeedDrawNode(bool condition)
     }
 }
 
-bool RosenRenderContext::ShouldSkipAffineTransformation(std::shared_ptr<RSNode>& rsNode)
+bool RosenRenderContext::ShouldSkipAffineTransformation(const std::shared_ptr<RSNode>& rsNode)
 {
     if (SystemProperties::GetContainerDeleteFlag() &&
         rsNode->GetDrawNodeType() != Rosen::DrawNodeType::GeometryPropertyType) {
@@ -9430,12 +9658,10 @@ void RosenRenderContext::ModifyCustomBackground()
     auto backgroundModifier = GetOrCreateBackgroundModifier();
     CHECK_NULL_VOID(backgroundModifier);
     if (GetIsTransitionBackgroundValue(false)) {
-        rsNode_->RemoveModifier(backgroundModifier);
-        rsNode_->AddModifier(transitionModifier);
+        rsNode_->SwapModifier(backgroundModifier, transitionModifier);
         transitionModifier->Modify();
     } else {
-        rsNode_->RemoveModifier(transitionModifier);
-        rsNode_->AddModifier(backgroundModifier);
+        rsNode_->SwapModifier(transitionModifier, backgroundModifier);
         backgroundModifier->Modify();
     }
 }
@@ -9540,9 +9766,9 @@ void RosenRenderContext::UpdateForegroundFilterDistortionParam(const DistortionP
 }
 
 std::shared_ptr<Rosen::RSNGFilterBase> RosenRenderContext::CreateFrostedGlassFilter(
-    const FrostedGlassParam& param, float dipScale)
+    const FrostedGlassParam& param, float dipScale, const ExtraGlassParam* extraParam)
 {
-    return RosenEffectConverter::ConvertToFrostedGlassFilter(param, dipScale);
+    return RosenEffectConverter::ConvertToFrostedGlassFilter(param, dipScale, extraParam);
 }
 
 void RosenRenderContext::SetBackgroundNGFilterEC(const std::shared_ptr<Rosen::RSNGFilterBase>& materialFilter)

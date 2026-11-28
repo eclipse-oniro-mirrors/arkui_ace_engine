@@ -52,6 +52,11 @@ public:
         return MakeRefPtr<TabsSideBarLayoutAlgorithm>();
     }
 
+    FocusPattern GetFocusPattern() const override
+    {
+        return { FocusType::SCOPE, true };
+    }
+
     void SetHeaderNode(const RefPtr<UINode>& header)
     {
         headerNode_ = header;
@@ -112,6 +117,11 @@ public:
         return footerContainerNode_;
     }
 
+    RefPtr<FrameNode> GetTitleBarRowNode() const
+    {
+        return titleBarRowNode_;
+    }
+
     void SetSwiperController(const RefPtr<SwiperController>& controller)
     {
         swiperController_ = controller;
@@ -125,6 +135,16 @@ public:
     void SetShowSidebarControlButton(bool show)
     {
         showControlButton_ = show;
+    }
+
+    void SetSidebarTitleBarOptions(const TabsSidebarTitleBarOptions& options)
+    {
+        titleBarOptions_ = options;
+    }
+
+    const TabsSidebarTitleBarOptions& GetSidebarTitleBarOptions() const
+    {
+        return titleBarOptions_;
     }
 
     void CreateChildNodeIfNeeded(const RefPtr<FrameNode>& tabsNode);
@@ -144,26 +164,31 @@ public:
     void ClearCollapseButtonState();
 
     void UpdateCollapseButtonIcon();
+    // Re-apply the glyph fill color (hamburger bars + triangle) from the theme;
+    // used on color-configuration updates (dark/light mode switch) — the colors
+    // are baked into the Shape paint properties at creation time.
+    void UpdateCollapseButtonIconColor();
+    // Re-apply the (possibly mirrored) left/top offsets of the hamburger bars
+    // inside the collapse button icon (Stack children tagged CollapseIconButtonBar).
+    void UpdateCollapseButtonBarPositions();
+    void AnimateCollapseButtonIconRotation(bool isCollapse);
+    void UpdateCollapseTrianglePoints(const RefPtr<FrameNode>& triangleNode, float progress);
+    void UpdateTitleBarContent();
+    Dimension ComputeTitleBarRowHeight() const;
 
     bool IsCollapsed() const
     {
         return isCollapsed_;
     }
 
-    bool IsCollapseAnimating() const
-    {
-        return isCollapseAnimating_;
-    }
-
-    void SetCollapseAnimating(bool animating)
-    {
-        isCollapseAnimating_ = animating;
-    }
-
     bool IsBottomBarScrollEffectEnabled() const
     {
         return isBottomBarScrollEffectEnabled_;
     }
+
+    bool ShouldAlignWithControlButtons() const;
+
+    void ApplySidebarSystemMaterial();
 
 private:
     void OnModifyDone() override;
@@ -180,12 +205,22 @@ private:
     void CreateMaskNodeIfNeeded();
     RefPtr<FrameNode> CreateCollapseButtonNode();
     RefPtr<FrameNode> CreateCollapseButtonIcon();
+    RefPtr<FrameNode> CreateCollapseIconButtonBar(
+        const Color& color, float left, float top, float width, float height);
+    bool IsSidebarOnEndSide() const;
+    // Whether the collapse-button icon is mirrored horizontally (RTL layouts only;
+    // independent of sidebarPosition — the triangle side is decided by the reading
+    // direction, its pointing direction by the sidebar's on-screen side).
+    bool IsIconMirroredByRtl() const;
+    void UpdateCollapseTrianglePosition(const RefPtr<FrameNode>& triangleNode) const;
+    void CreateTitleBarRowIfNeeded();
+    RefPtr<FrameNode> CreateTitleBarIconNode();
+    RefPtr<FrameNode> CreateTitleBarTextNode();
     void InitCollapseButtonClickEvent(const RefPtr<GestureEventHub>& gestureHub);
     void OnCollapseButtonClick();
-    void CollapseSideBarContent();
-    void ExpandSideBarContent();
     void CreateBottomBarMaskNodeIfNeeded();
     void OnTabListScroll(float totalOffset, float scrollableDistance);
+    void ResetSidebarSystemMaterial();
 
     // Gradual blur effect
     void InitHeaderContainerScrollEffect(bool isScrollEffectEnabled);
@@ -229,10 +264,17 @@ private:
 
     RefPtr<FrameNode> collapseButtonNode_ = nullptr;
     RefPtr<FrameNode> collapseButtonIconNode_ = nullptr;
-    RefPtr<FrameNode> buttonPlaceholderNode_ = nullptr;
+    RefPtr<FrameNode> collapseButtonTriangleNode_ = nullptr;
+    RefPtr<FrameNode> titleBarRowNode_ = nullptr;
+    RefPtr<FrameNode> titleBarIconNode_ = nullptr;
+    RefPtr<FrameNode> titleBarTextNode_ = nullptr;
+    TabsSidebarTitleBarOptions titleBarOptions_;
     bool isCollapsed_ = false;
-    bool isCollapseAnimating_ = false;
     bool showControlButton_ = false;
+
+    // Tracks whether the sidebar immersive material is currently applied on the
+    // TabBar node, so reset only touches material applied by the sidebar path.
+    bool isSidebarSystemMaterialApplied_ = false;
 
     // BottomBar gradual blur effect nodes & state
     RefPtr<FrameNode> bottomBarMaskBlurNode_ = nullptr;

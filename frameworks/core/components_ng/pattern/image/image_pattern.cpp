@@ -517,10 +517,20 @@ void ImagePattern::ReportPerfData(const RefPtr<NG::FrameNode>& host, int32_t sta
 
 void ImagePattern::ReportCompleteLoadEvent(const RefPtr<FrameNode>& host)
 {
+    if (host->GetId() == INVALID_ID) {
+        return;
+    }
     auto pipeline = host->GetContext();
     if (pipeline) {
-        ImagePerf::GetPerfMonitor()->CompleteLoadComponent(host->GetId());
+        bool isVisible = IsVisibleOnRenderTree(host);
+        ImagePerf::GetPerfMonitor()->CompleteLoadComponent(host->GetId(), isVisible);
     }
+}
+
+bool ImagePattern::IsVisibleOnRenderTree(const RefPtr<FrameNode>& host)
+{
+    auto renderContext = host->GetRenderContext();
+    return renderContext && renderContext->IsOnRenderTree();
 }
 
  void ImagePattern::ReportImageSuccessInfo(const RefPtr<FrameNode>& host)
@@ -547,6 +557,11 @@ void ImagePattern::ReportCompleteLoadEvent(const RefPtr<FrameNode>& host)
 void ImagePattern::OnImageLoadSuccess()
 {
     CHECK_NULL_VOID(loadingCtx_);
+    if (!decodeCacheActive_) {
+        TAG_LOGD(AceLogTag::ACE_IMAGE, "OnImageLoadSuccess discarded, decode cache inactive. %{public}s",
+            imageDfxConfig_.ToStringWithoutSrc().c_str());
+        return;
+    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     ReportCompleteLoadEvent(host);
@@ -692,6 +707,11 @@ bool ImagePattern::CheckIfNeedLayout()
 void ImagePattern::OnImageDataReady()
 {
     CHECK_NULL_VOID(loadingCtx_);
+    if (!decodeCacheActive_) {
+        TAG_LOGD(AceLogTag::ACE_IMAGE, "OnImageDataReady discarded, decode cache inactive. %{public}s",
+            imageDfxConfig_.ToStringWithoutSrc().c_str());
+        return;
+    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     const auto& geometryNode = host->GetGeometryNode();
@@ -706,6 +726,10 @@ void ImagePattern::OnImageDataReady()
 
     if (CheckIfNeedLayout()) {
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        if (isDecodeCacheReactivated_ && geometryNode->GetContentSize().IsPositive()) {
+            isDecodeCacheReactivated_ = false;
+            StartDecoding(geometryNode->GetContentSize());
+        }
         return;
     }
 
@@ -1141,6 +1165,7 @@ bool ImagePattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, 
     if (config.skipMeasure || dirty->SkipMeasureContent()) {
         return false;
     }
+    isDecodeCacheReactivated_ = false;
     const auto& dstSize = dirty->GetGeometryNode()->GetContentSize();
     StartDecoding(dstSize);
     LoadingContext();
@@ -1248,13 +1273,16 @@ void ImagePattern::LoadImage(const ImageSourceInfo& src, bool needLayout)
     if (onProgressCallback_) {
         loadingCtx_->SetOnProgressCallback(std::move(onProgressCallback_));
     }
+    
     if (!needLayout) {
         loadingCtx_->FinishMeasure();
     } else {
         CHECK_NULL_VOID(host);
         auto pipeline = host->GetContext();
-        if (pipeline && host->GetId() != INVALID_ID && src.IsValid()) {
-            ImagePerf::GetPerfMonitor()->AddLoadComponent(host->GetId());
+        if (pipeline && host->GetId() != INVALID_ID && src.IsValid() && src.GetSrcType() != SrcType::UNSUPPORTED) {
+            bool isVisible = IsVisibleOnRenderTree(host);
+            ImagePerf::GetPerfMonitor()->AddLoadComponent(
+                host->GetId(), static_cast<int32_t>(src.GetSrcType()), isVisible);
         }
     }
     ClearReloadFlagsAfterLoad();
@@ -1281,6 +1309,7 @@ void ImagePattern::LoadAltImage(const ImageSourceInfo& altImageSourceInfo)
 
 void ImagePattern::LoadImageDataIfNeed()
 {
+    CHECK_NULL_VOID(decodeCacheActive_);
     auto imageLayoutProperty = GetLayoutProperty<ImageLayoutProperty>();
     CHECK_NULL_VOID(imageLayoutProperty);
     auto host = GetHost();
@@ -1658,6 +1687,7 @@ LoadSuccessNotifyTask ImagePattern::CreateLoadSuccessCallbackForAlt()
         auto pattern = weak.Upgrade();
         CHECK_NULL_VOID(pattern);
         CHECK_NULL_VOID(pattern->altLoadingCtx_);
+        CHECK_NULL_VOID(pattern->decodeCacheActive_);
         auto layoutProps = pattern->GetLayoutProperty<ImageLayoutProperty>();
         CHECK_NULL_VOID(layoutProps);
         ImageSourceInfo currentAltSrc;
@@ -1743,6 +1773,38 @@ bool ImagePattern::DoRecycleImageData(const std::string& logSuffix, const std::s
     return true;
 }
 
+void ImagePattern::SetDecodeCacheActive(bool active)
+{
+    if (decodeCacheActive_ == active) {
+        return;
+    }
+    decodeCacheActive_ = active;
+    TAG_LOGD(AceLogTag::ACE_IMAGE, "decode cache %{public}s, %{public}s",
+        active ? "activated" : "deactivated", imageDfxConfig_.ToStringWithoutSrc().c_str());
+    if (!active) {
+        if (loadingCtx_) {
+            loadingCtx_->ResetLoading();
+        }
+        if (altLoadingCtx_) {
+            altLoadingCtx_->ResetLoading();
+        }
+        if (altErrorCtx_) {
+            altErrorCtx_->ResetLoading();
+        }
+        DoRecycleImageData("decodeWindow", "DecodeWindowDeactivate", false);
+    } else {
+        bool wasRecycled = isRecycledImage_;
+        isRecycledImage_ = false;
+        if (loadingCtx_ && !image_) {
+            isImageReloadNeeded_ = true;
+        }
+        if (wasRecycled) {
+            isDecodeCacheReactivated_ = true;
+        }
+        LoadImageDataIfNeed();
+    }
+}
+
 void ImagePattern::OnNotifyMemoryLevel(int32_t level)
 {
     // Intentionally left blank: no handling for memory level in current version.
@@ -1778,6 +1840,7 @@ void ImagePattern::OnRecycle()
 void ImagePattern::OnReuse()
 {
     ACE_SCOPED_TRACE("OnReuse %s", imageDfxConfig_.ToStringWithSrc().c_str());
+    decodeCacheActive_ = true;
     RegisterWindowStateChangedCallback();
     auto renderProp = GetPaintProperty<ImageRenderProperty>();
     CHECK_NULL_VOID(renderProp);
@@ -1833,6 +1896,12 @@ void ImagePattern::OnAttachToMainRenderTree()
         TAG_LOGD(AceLogTag::ACE_IMAGE, "OnAttachToMainRenderTree reload ImageData: %{public}s-%{private}s",
             imageDfxConfig_.ToStringWithoutSrc().c_str(), imageDfxConfig_.GetImageSrc().c_str());
         LoadImageDataIfNeed();
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    if (pipeline && host->GetId() != INVALID_ID) {
+        ImagePerf::GetPerfMonitor()->AttachComponent(host->GetId());
     }
 }
 
@@ -1921,6 +1990,7 @@ void ImagePattern::OnAttachToMainTree()
     CHECK_NULL_VOID(host);
     THREAD_SAFE_NODE_CHECK(host, OnAttachToMainTree);
     RegisterNavDestinationHiddenChange();
+    RegisterTabContentHiddenChange();
 }
 
 void ImagePattern::OnDetachFromMainTree()
@@ -1933,6 +2003,7 @@ void ImagePattern::OnDetachFromMainTree()
     }
     CancelNavDestRecycleTask();
     UnregisterNavDestinationHiddenChange();
+    UnregisterTabContentHiddenChange();
     THREAD_SAFE_NODE_CHECK(host, OnDetachFromMainTree);
     if (isNeedReset_) {
         ResetImageAndAlt();
@@ -2041,6 +2112,62 @@ void ImagePattern::ExecuteNavDestRecycle()
         return;
     }
     DoRecycleImageData("recycleImageData for Nav", "OnRecycleImageDataForNav");
+}
+
+void ImagePattern::RegisterTabContentHiddenChange()
+{
+    if (!SystemProperties::GetTabsImageRecycleEnabled()) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto memoryManager = pipeline->GetMemoryManager();
+    CHECK_NULL_VOID(memoryManager);
+    auto weakPattern = WeakPtr<ImagePattern>(Claim(this));
+    auto callback = [weakPattern](bool isShown) {
+        auto pattern = weakPattern.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        pattern->OnTabContentHiddenChange(isShown);
+    };
+    memoryManager->RegisterTabContentHiddenChange(host, std::move(callback));
+}
+
+void ImagePattern::UnregisterTabContentHiddenChange()
+{
+    if (!SystemProperties::GetTabsImageRecycleEnabled()) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto memoryManager = pipeline->GetMemoryManager();
+    CHECK_NULL_VOID(memoryManager);
+    memoryManager->UnregisterTabContentHiddenChange(host->GetId());
+}
+
+void ImagePattern::OnTabContentHiddenChange(bool isShown)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto nodeId = host->GetId();
+    if (isShown) {
+        if (isRecycledImage_) {
+            TAG_LOGD(AceLogTag::ACE_IMAGE,
+                "OnTabContentHiddenChange shown, reload ImageData. imageNodeId:%{public}d %{public}s", nodeId,
+                imageDfxConfig_.ToStringWithoutSrc().c_str());
+            LoadImageDataIfNeed();
+        }
+    } else {
+        if (isRecycledImage_) {
+            TAG_LOGD(AceLogTag::ACE_IMAGE,
+                "OnTabContentHiddenChange hidden, already recycled, skip. imageNodeId:%{public}d", nodeId);
+            return;
+        }
+        DoRecycleImageData("recycleImageData for Tab", "OnRecycleImageDataForTab");
+    }
 }
 
 void ImagePattern::EnableDrag()
@@ -2506,6 +2633,9 @@ void ImagePattern::DumpOtherInfo()
 {
     DumpLog::GetInstance().AddDesc("---- Image Component (Excluding Layout and Drawing) Other Info Dump ----");
     DumpLog::GetInstance().AddDesc(renderedImageInfo_.ToString());
+    if (image_) {
+        DumpLog::GetInstance().AddDesc(std::string("PixelSamplingDump: ").append(image_->PixelSamplingDump()));
+    }
     syncLoad_ ? DumpLog::GetInstance().AddDesc("syncLoad:true") : DumpLog::GetInstance().AddDesc("syncLoad:false");
     DumpLog::GetInstance().AddDesc(std::string("SystemRecycleImageEnabled:")
             .append(SystemProperties::GetRecycleImageEnabled() ? "true" : "false"));
@@ -2515,6 +2645,8 @@ void ImagePattern::DumpOtherInfo()
         std::string("UserRecycleImageEnabled:").append(GetIsRecycleInvisibleImageMemory() ? "true" : "false"));
     isRecycledImage_ ? DumpLog::GetInstance().AddDesc("isRecycled:true")
                      : DumpLog::GetInstance().AddDesc("isRecycled:false");
+    DumpLog::GetInstance().AddDesc(
+        std::string("decodeCacheActive:").append(decodeCacheActive_ ? "true" : "false"));
 
     if (loadingCtx_) {
         auto currentLoadImageState = loadingCtx_->GetCurrentLoadingState();
@@ -3324,6 +3456,7 @@ LoadSuccessNotifyTask ImagePattern::CreateLoadSuccessCallbackForAltError()
         auto pattern = weak.Upgrade();
         CHECK_NULL_VOID(pattern);
         CHECK_NULL_VOID(pattern->altErrorCtx_);
+        CHECK_NULL_VOID(pattern->decodeCacheActive_);
         auto layoutProps = pattern->GetLayoutProperty<ImageLayoutProperty>();
         CHECK_NULL_VOID(layoutProps);
         auto currentAltSrc = layoutProps->GetAltError().value_or(ImageSourceInfo(""));

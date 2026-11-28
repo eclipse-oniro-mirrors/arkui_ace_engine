@@ -18,7 +18,7 @@
 
 #include <array>
 
-#include "core/components_ng/property/measure_property.h"
+#include "core/components_ng/property/safe_area_inset_property.h"
 
 #if !defined(PREVIEW)
 #define OHOS_AAFWK_HILOG_TAG_WRAPPER_H
@@ -45,6 +45,8 @@
 #endif
 #include "drag_and_drop/native_drag_drop_global.h"
 #include "utils/ani_utils.h"
+#include "core/event/function_key_name.h"
+#include "core/event/key_event.h"
 
 namespace OHOS::Ace::Ani {
 namespace {
@@ -136,6 +138,16 @@ ani_boolean IsTransPageEnabled([[maybe_unused]] ani_env* env, ani_object obj, an
         return ANI_TRUE;
     }
     return modifier->getCommonAniModifier()->isTransPageEnabled(instanceId);
+}
+
+void SetDynamicDimming(ani_env* env, ani_object obj, ani_string id, ani_double dimming, ani_int instanceId)
+{
+    const auto* modifier = GetNodeAniModifier();
+    if (!modifier || !modifier->getCommonAniModifier() || !env) {
+        return;
+    }
+    auto key = AniUtils::ANIStringToStdString(env, id);
+    modifier->getCommonAniModifier()->setDynamicDimming(key, dimming, instanceId);
 }
 
 ani_object GetHostContext([[maybe_unused]] ani_env* env, ani_object obj, ani_int key)
@@ -718,6 +730,7 @@ void SetCustomCallbackWithCheck(ani_env* env, ani_object obj, ani_long ptr, ani_
         ani_env* env = nullptr;
         vm->GetEnv(ANI_VERSION_1, &env);
         env->WeakReference_Delete(*wref);
+        delete wref;
     });
     env->WeakReference_Create(frameNode, frameNodeWeakRef.get());
     if ((status = env->Object_GetType(frameNode, &frameNodeType)) != ANI_OK) {
@@ -2004,6 +2017,110 @@ ani_long GetPageRootNode(ani_env* env, [[maybe_unused]] ani_object obj)
     const auto* modifier = GetNodeAniModifier();
     CHECK_NULL_RETURN(modifier, 0);
     return modifier->getCommonAniModifier()->getPageRootNode();
+}
+
+namespace {
+class ApplicationShortcutCallbackRef final {
+public:
+    ApplicationShortcutCallbackRef(ani_vm* vm, ani_ref callback) : vm_(vm), callback_(callback) {}
+    ApplicationShortcutCallbackRef(const ApplicationShortcutCallbackRef&) = delete;
+    ApplicationShortcutCallbackRef& operator=(const ApplicationShortcutCallbackRef&) = delete;
+
+    ~ApplicationShortcutCallbackRef()
+    {
+        ani_env* env = nullptr;
+        auto attachStatus = GetAniEnv(vm_, &env);
+        if (env) {
+            env->GlobalReference_Delete(callback_);
+        }
+        if (attachStatus == ANI_OK) {
+            vm_->DetachCurrentThread();
+        }
+    }
+
+    ani_ref Get() const
+    {
+        return callback_;
+    }
+
+private:
+    ani_vm* vm_;
+    ani_ref callback_;
+};
+
+void ExecuteApplicationShortcutCallback(ani_vm* vm, ani_ref callback, int32_t instanceId)
+{
+    constexpr int32_t LOCAL_SCOPE_CAPACITY = 16;
+    ani_env* env = nullptr;
+    auto attachStatus = GetAniEnv(vm, &env);
+    if (env && env->CreateLocalScope(LOCAL_SCOPE_CAPACITY) == ANI_OK) {
+        ani_ref arg = AniUtils::CreateInt32(env, instanceId);
+        if (arg) {
+            ani_ref result = nullptr;
+            auto status = env->FunctionalObject_Call(static_cast<ani_fn_object>(callback), 1, &arg, &result);
+            if (status != ANI_OK) {
+                HILOGW("Application shortcut callback failed, status: %{public}d", status);
+            }
+        }
+        ani_boolean pending = ANI_FALSE;
+        if (env->ExistUnhandledError(&pending) == ANI_OK && pending) {
+            env->DescribeError();
+            env->ResetError();
+        }
+        env->DestroyLocalScope();
+    } else {
+        HILOGW("Application shortcut callback failed to obtain ANI env or create local scope");
+    }
+    if (attachStatus == ANI_OK) {
+        vm->DetachCurrentThread();
+    }
+}
+} // namespace
+
+ani_int RegisterApplicationShortcut(ani_env* env, [[maybe_unused]] ani_object obj, ani_string value,
+    ani_int functionKey, ani_int modifiers, ani_fn_object callback)
+{
+    CHECK_NULL_RETURN(env, 0);
+    CHECK_NULL_RETURN(callback, 0);
+    const auto* modifier = GetNodeAniModifier();
+    CHECK_NULL_RETURN(modifier, 0);
+    auto common = modifier->getCommonAniModifier();
+    CHECK_NULL_RETURN(common && common->registerApplicationShortcut, 0);
+    ani_vm* vm = nullptr;
+    if (env->GetVM(&vm) != ANI_OK || !vm) {
+        return 0;
+    }
+    ani_ref ref = nullptr;
+    if (env->GlobalReference_Create(callback, &ref) != ANI_OK) {
+        return 0;
+    }
+    auto callbackRef = std::make_shared<ApplicationShortcutCallbackRef>(vm, ref);
+    // The TS layer discriminates string vs FunctionKey (via instanceof + valueOf, same as
+    // the component shortcut peer) and passes the numeric value as functionKey. -1 means
+    // the value is a string. This avoids ani_object method-call extraction at the C++ level.
+    std::string shortcut;
+    if (functionKey >= 0) {
+        shortcut = GetFunctionKeyName(static_cast<FunctionKey>(functionKey));
+    } else {
+        shortcut = AniUtils::ANIStringToStdString(env, value);
+        if (shortcut.size() != 1) {
+            return 0;
+        }
+    }
+    return common->registerApplicationShortcut(shortcut, static_cast<uint8_t>(modifiers),
+        [vm, callbackRef](int32_t instanceId) {
+            ExecuteApplicationShortcutCallback(vm, callbackRef->Get(), instanceId);
+        });
+}
+
+void UnregisterApplicationShortcut([[maybe_unused]] ani_env* env, [[maybe_unused]] ani_object obj,
+    ani_int registrationId)
+{
+    const auto* modifier = GetNodeAniModifier();
+    CHECK_NULL_VOID(modifier);
+    auto common = modifier->getCommonAniModifier();
+    CHECK_NULL_VOID(common && common->unregisterApplicationShortcut);
+    common->unregisterApplicationShortcut(registrationId);
 }
 
 ani_int GetCallingScopeUIContext(ani_env* env, [[maybe_unused]] ani_object obj)

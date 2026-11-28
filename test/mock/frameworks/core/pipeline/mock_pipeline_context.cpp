@@ -17,8 +17,10 @@
 
 #include <gmock/gmock.h>
 
+#include "core/components_ng/base/scroll_viewport_coordinator.h"
 #include "core/common/thp_extra_manager.h"
 #include "mock_pipeline_context.h"
+#include "core/pipeline_ng/async_load_scheduler.h"
 
 #include "base/memory/ace_type.h"
 #include "core/common/ai/ai_write_adapter.h"
@@ -371,6 +373,36 @@ const RefPtr<ScrollPlaceholderManager>& PipelineContext::GetOrCreateScrollPlaceh
     return scrollPlaceholderManager_;
 }
 
+void PipelineContext::RegisterAsyncLoadIdleEntry(const WeakPtr<UINode>& node)
+{
+    // Test mock: the scheduler's idle set is driven by timestamps and OnIdle/
+    // FlushAsyncLoadTask callbacks that the mock harness does not pump; entries
+    // only need to register without crashing so CustomNode paths stay testable.
+}
+
+void PipelineContext::RemoveAsyncLoadIdleEntry(const WeakPtr<UINode>& node) {}
+
+// Unit-test link units include the pattern archive (custom_node_base.o calls
+// InBuildScope) without the pipeline target, so the real definitions in
+// async_load_scheduler.cpp are absent. Provide storage and functional
+// definitions here — identical semantics, so the suppression UTs stay green.
+thread_local int32_t AsyncLoadScheduler::buildScopeDepth_ = 0;
+
+void AsyncLoadScheduler::EnterBuildScope()
+{
+    ++buildScopeDepth_;
+}
+
+void AsyncLoadScheduler::ExitBuildScope()
+{
+    --buildScopeDepth_;
+}
+
+bool AsyncLoadScheduler::InBuildScope()
+{
+    return buildScopeDepth_ > 0;
+}
+
 float PipelineContext::GetCurrentRootWidth()
 {
     return static_cast<float>(MockPipelineContext::GetCurrent()->rootWidth_);
@@ -576,6 +608,25 @@ void PipelineContext::AddWindowStateChangedCallback(int32_t nodeId)
 void PipelineContext::RemoveWindowStateChangedCallback(int32_t nodeId)
 {
     onWindowStateChangedCallbacks_.erase(nodeId);
+}
+
+void PipelineContext::AddWindowVisibilityChangedCallback(int32_t nodeId, const std::function<void(bool)>& callback)
+{
+    onWindowVisibilityChangedCallbacks_.emplace(nodeId, callback);
+}
+
+void PipelineContext::RemoveWindowVisibilityChangedCallback(int32_t nodeId)
+{
+    onWindowVisibilityChangedCallbacks_.erase(nodeId);
+}
+
+void PipelineContext::OnWindowVisibilityChanged(bool isVisible)
+{
+    for (const auto& entry : onWindowVisibilityChangedCallbacks_) {
+        if (entry.second) {
+            entry.second(isVisible);
+        }
+    }
 }
 
 void PipelineContext::AddNodesToNotifyMemoryLevel(int32_t nodeId) {}
@@ -987,6 +1038,14 @@ void PipelineContext::AddBuildFinishCallBack(std::function<void()>&& callback)
 void PipelineContext::AddPredictTask(PredictTask&& task)
 {
     predictTasks_.emplace_back(task);
+}
+
+RefPtr<ScrollViewportCoordinator> PipelineContext::GetScrollViewportCoordinator()
+{
+    if (!scrollViewportCoordinator_) {
+        scrollViewportCoordinator_ = MakeRefPtr<ScrollViewportCoordinator>();
+    }
+    return scrollViewportCoordinator_;
 }
 
 void PipelineContext::AddAfterLayoutTask(std::function<void()>&& task, bool isFlushInImplicitAnimationTask)
@@ -1562,6 +1621,13 @@ void PipelineContext::InitManagers()
     frameRateManager_ = MakeRefPtr<FrameRateManager>();
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
 }
+
+int32_t PipelineContext::AddHostWindowInfoChangedCallback(HostWindowInfoChangedCallback&& callback)
+{
+    return -1;
+}
+
+void PipelineContext::RemoveHostWindowInfoChangedCallback(int32_t callbackId) {}
 } // namespace OHOS::Ace::NG
 // pipeline_context ============================================================
 
@@ -2284,4 +2350,5 @@ std::shared_ptr<UiTranslateManagerImpl> PipelineContext::GetUiTranslateManagerIm
 {
     return uiTranslateManager_;
 }
+void PipelineContext::FlushHostWindowInfoChangedCallback(uint32_t realHostWindowId, uint32_t focusWindowId) {}
 } // namespace OHOS::Ace::NG

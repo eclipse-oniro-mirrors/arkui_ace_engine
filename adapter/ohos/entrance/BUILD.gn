@@ -19,6 +19,7 @@ template("ace_ohos_standard_source_set") {
   forward_variables_from(invoker, "*")
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     subsystem_name = ace_engine_subsystem
     part_name = ace_engine_part
     defines += invoker.defines
@@ -65,8 +66,10 @@ template("ace_ohos_standard_source_set") {
       "$ace_root/adapter/ohos/entrance/ui_content_impl.cpp",
       "$ace_root/adapter/ohos/entrance/ui_event_tracker.cpp",
       "$ace_root/adapter/ohos/entrance/ui_event_impl.cpp",
+      "$ace_root/adapter/ohos/entrance/ui_session/page_scene_split_adapter.cpp",
       "$ace_root/adapter/ohos/entrance/ui_session/ui_session_batch_command.cpp",
       "$ace_root/adapter/ohos/entrance/ui_session/ui_session_command_result.cpp",
+      "$ace_root/adapter/ohos/entrance/ui_session/ui_session_accessibility_command.cpp",
       "$ace_root/adapter/ohos/entrance/utils.cpp",
 
       # drag window
@@ -83,6 +86,9 @@ template("ace_ohos_standard_source_set") {
 
       #Miscdevice Vibrator
       "$ace_root/adapter/ohos/entrance/vibrator/vibrator_utils.cpp",
+
+      # Text AI utils
+      "$ace_root/adapter/ohos/entrance/text/text_ai_utils.cpp",
 
       # CJUtils
       "$ace_root/adapter/ohos/entrance/cj_utils/cj_utils.cpp",

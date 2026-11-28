@@ -80,6 +80,14 @@ void RadioPatternTwoTestNg::SetUpTestSuite()
         radioTheme->defaultHeight_ = DEFAULT_HEIGHT_DIMENSION;
         return radioTheme;
     });
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly([](ThemeType, int32_t) -> RefPtr<Theme> {
+        auto radioTheme = AceType::MakeRefPtr<RadioTheme>();
+        radioTheme->hotZoneHorizontalPadding_ = HORIZONTAL_PADDING;
+        radioTheme->hotZoneVerticalPadding_ = VERTICAL_PADDING;
+        radioTheme->defaultWidth_ = DEFAULT_WIDTH_DIMENSION;
+        radioTheme->defaultHeight_ = DEFAULT_HEIGHT_DIMENSION;
+        return radioTheme;
+    });
     MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
     MockContainer::SetUp();
 }
@@ -858,6 +866,7 @@ HWTEST_F(RadioPatternTwoTestNg, OnColorConfigurationUpdate002, TestSize.Level1)
     g_isConfigChangePerform = false;
 }
 
+
 /**
  * @tc.name: IsJsonValid001
  * @tc.desc: Test IsJsonValid.
@@ -1046,4 +1055,5 @@ HWTEST_F(RadioPatternTwoTestNg, RadioNodeTest_OnClick_Report, TestSize.Level1)
     ASSERT_NE(paintProperty, nullptr);
     EXPECT_TRUE(paintProperty->GetRadioCheckValue());
 }
+
 } // namespace OHOS::Ace::NG

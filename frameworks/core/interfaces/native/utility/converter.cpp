@@ -61,6 +61,7 @@
 #include "core/interfaces/native/implementation/path_shape_peer.h"
 #include "core/interfaces/native/implementation/pixel_map_peer.h"
 #include "core/interfaces/native/implementation/rect_shape_peer.h"
+#include "core/interfaces/native/implementation/animatable_rect_shape_peer.h"
 #include "core/interfaces/native/implementation/symbol_glyph_modifier_peer.h"
 #include "core/interfaces/native/implementation/text_menu_item_id_peer.h"
 #include "core/interfaces/native/implementation/text_modifier_peer.h"
@@ -2157,6 +2158,13 @@ RefPtr<BasicShape> Convert(const Ark_RectShape& src)
 }
 
 template<>
+RefPtr<BasicShape> Convert(const Ark_AnimatableRectShape& src)
+{
+    CHECK_NULL_RETURN(src, nullptr);
+    return src->basicShape;
+}
+
+template<>
 ACE_FORCE_EXPORT RefPtr<ChainedTransitionEffect> Convert(const Ark_TransitionEffect& src)
 {
     auto effectPeer = src;
@@ -3363,6 +3371,8 @@ TextBackgroundStyle Convert(const Ark_TextBackgroundStyle& src)
         Validator::ValidateNonPercent(dst.backgroundRadius->radiusBottomLeft);
         Validator::ValidateNonPercent(dst.backgroundRadius->radiusBottomRight);
     }
+    dst.borderWidth = Converter::OptConvert<Dimension>(src.borderWidth);
+    dst.borderColor = Converter::OptConvert<Color>(src.borderColor);
     return dst;
 }
 
@@ -4493,6 +4503,26 @@ void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_Br
 }
 
 template<>
+void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_HdrBrightnessBlender& src)
+{
+    if (!src) {
+        dst = std::nullopt;
+        return;
+    }
+    dst = reinterpret_cast<OHOS::Rosen::Blender*>(src);
+}
+
+template<>
+void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_BlenderBase& src)
+{
+    if (!src) {
+        dst = std::nullopt;
+        return;
+    }
+    dst = reinterpret_cast<OHOS::Rosen::Blender*>(src);
+}
+
+template<>
 ACE_FORCE_EXPORT void AssignCast(std::optional<UiMaterial*>& dst, uiMaterial_MaterialPeer* const& src)
 {
     if (!src) {
@@ -4625,6 +4655,12 @@ void AssignCast(std::optional<ImmersiveOptions>& dst, const Ark_ImmersiveOptions
     if (lightEffectOptions.has_value()) {
         immersiveOptions.lightEffectOptions = lightEffectOptions;
     }
+    auto colorBlendMode = Converter::OptConvert<int32_t>(src.colorBlendMode);
+    if (colorBlendMode.has_value() &&
+        colorBlendMode.value() >= static_cast<int32_t>(MaterialColorBlendMode::LINEAR_MIX) &&
+        colorBlendMode.value() <= static_cast<int32_t>(MaterialColorBlendMode::TINTED_GLASS)) {
+        immersiveOptions.colorBlendMode = static_cast<MaterialColorBlendMode>(colorBlendMode.value());
+    }
 
     dst = immersiveOptions;
 }
@@ -4717,6 +4753,18 @@ void AssignCast(std::optional<ShadowClipMode>& dst, const Ark_ShadowClipMode& sr
         case ARK_SHADOW_CLIP_MODE_DEFAULT_SHAPE: dst = ShadowClipMode::DEFAULT_SHAPE; break;
         case ARK_SHADOW_CLIP_MODE_BOUNDS_SHAPE: dst = ShadowClipMode::BOUNDS_SHAPE; break;
         default: LOGE("Unexpected enum value in Ark_ShadowClipMode: %{public}d", src);
+    }
+}
+
+template<>
+void AssignCast(std::optional<VibrancyMode>& dst, const Ark_VibrancyMode& src)
+{
+    switch (src) {
+        case ARK_VIBRANCY_MODE_DISABLED: dst = VibrancyMode::DISABLED; break;
+        case ARK_VIBRANCY_MODE_AUTO: dst = VibrancyMode::AUTO; break;
+        case ARK_VIBRANCY_MODE_BRIGHTEN: dst = VibrancyMode::BRIGHTEN; break;
+        case ARK_VIBRANCY_MODE_DARKEN: dst = VibrancyMode::DARKEN; break;
+        default: LOGE("Unexpected enum value in Ark_VibrancyMode: %{public}d", src);
     }
 }
 } // namespace OHOS::Ace::NG::Converter

@@ -18,6 +18,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cinttypes>
+#include <cstring>
+#include <map>
+#include <string>
 
 #include "cJSON.h"
 
@@ -41,9 +44,14 @@ constexpr char SEND_COMMAND_CALLBACK_TIMEOUT_PREFIX[] = "SendCommandCallbackTime
 constexpr int32_t SPECIFIED_CONTENT_OFFSETS_LOOP_UPPERBOUND = 1024000;
 constexpr char PAGE_SCENE_RULE_SET_ID[] = "ruleSetId";
 constexpr char PAGE_SCENE_HITS[] = "hits";
+constexpr char PAGE_SCENE_EVENTS[] = "events";
 constexpr char PAGE_SCENE_EXITS[] = "exits";
+constexpr char PAGE_SCENE_EVENT_TYPE[] = "eventType";
+constexpr char PAGE_SCENE_RESPONSE_EVENT_TYPE[] = "RESPONSE_EVENT";
+constexpr char PAGE_SCENE_RULE_SETS[] = "ruleSets";
+constexpr char PAGE_SCENE_SCENE[] = "scene";
 
-// Legacy events carry a top-level ruleSetId; search events use hits/exits.
+// Legacy events carry a top-level ruleSetId; search uses hits/exits and SPLIT uses events.
 // Dispatch once per referenced ruleSet, filtering search evidence before delivery.
 std::vector<std::string> ExtractPageSceneRuleSetIds(const std::string& sceneJson)
 {
@@ -63,7 +71,7 @@ std::vector<std::string> ExtractPageSceneRuleSetIds(const std::string& sceneJson
         }
     };
     addRuleSetId(cJSON_GetObjectItem(root, PAGE_SCENE_RULE_SET_ID));
-    for (const auto* key : { PAGE_SCENE_HITS, PAGE_SCENE_EXITS }) {
+    for (const auto* key : { PAGE_SCENE_HITS, PAGE_SCENE_EXITS, PAGE_SCENE_EVENTS }) {
         auto array = cJSON_GetObjectItem(root, key);
         if (!cJSON_IsArray(array)) {
             continue;
@@ -94,7 +102,7 @@ std::string FilterPageSceneEvent(const std::string& sceneJson, const std::string
         return "";
     }
     bool filtered = false;
-    for (const auto* key : { PAGE_SCENE_HITS, PAGE_SCENE_EXITS }) {
+    for (const auto* key : { PAGE_SCENE_HITS, PAGE_SCENE_EXITS, PAGE_SCENE_EVENTS }) {
         auto array = cJSON_GetObjectItem(root, key);
         if (array == nullptr) {
             continue;
@@ -129,7 +137,6 @@ std::string FilterPageSceneEvent(const std::string& sceneJson, const std::string
     cJSON_Delete(root);
     return result;
 }
-
 
 inline int32_t NormalizeTimeout(int32_t timeout, int32_t defaultTimeout)
 {
@@ -192,6 +199,53 @@ void AddArkWebImagesByIds(OHOS::MessageParcel& data,
         }
         webImages.emplace(webId, std::move(imagesInOneWeb));
     }
+}
+
+bool ParseEnvelopeRuleSet(const cJSON* ruleSet, std::string& ruleSetId, std::string& scene)
+{
+    if (!cJSON_IsObject(ruleSet)) {
+        return false;
+    }
+    auto ruleSetIdItem = cJSON_GetObjectItem(ruleSet, PAGE_SCENE_RULE_SET_ID);
+    auto sceneItem = cJSON_GetObjectItem(ruleSet, PAGE_SCENE_SCENE);
+    if (!cJSON_IsString(ruleSetIdItem) || ruleSetIdItem->valuestring == nullptr ||
+        !cJSON_IsString(sceneItem) || sceneItem->valuestring == nullptr) {
+        return false;
+    }
+    ruleSetId = ruleSetIdItem->valuestring;
+    scene = sceneItem->valuestring;
+    return true;
+}
+
+void CollectEnvelopeRuleSets(const cJSON* root, bool& isEnvelope,
+    std::map<std::string, std::string>& sceneByRuleSetId)
+{
+    auto eventType = cJSON_GetObjectItem(root, PAGE_SCENE_EVENT_TYPE);
+    auto ruleSets = cJSON_GetObjectItem(root, PAGE_SCENE_RULE_SETS);
+    if (!cJSON_IsString(eventType) || eventType->valuestring == nullptr ||
+        strcmp(eventType->valuestring, PAGE_SCENE_RESPONSE_EVENT_TYPE) != 0 || !cJSON_IsArray(ruleSets)) {
+        return;
+    }
+    isEnvelope = true;
+    auto ruleSetSize = cJSON_GetArraySize(ruleSets);
+    for (int32_t index = 0; index < ruleSetSize; ++index) {
+        std::string ruleSetId;
+        std::string scene;
+        if (ParseEnvelopeRuleSet(cJSON_GetArrayItem(ruleSets, index), ruleSetId, scene)) {
+            sceneByRuleSetId[ruleSetId] = scene;
+        }
+    }
+}
+
+std::map<std::string, std::string> ParseResponseEnvelope(const std::string& sceneJson, bool& isEnvelope)
+{
+    std::map<std::string, std::string> sceneByRuleSetId;
+    auto root = cJSON_Parse(sceneJson.c_str());
+    if (cJSON_IsObject(root)) {
+        CollectEnvelopeRuleSets(root, isEnvelope, sceneByRuleSetId);
+    }
+    cJSON_Delete(root);
+    return sceneByRuleSetId;
 }
 
 } // namespace
@@ -355,7 +409,10 @@ int32_t UiReportStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messag
         }
         case SEND_CONTENT_CHANGE: {
             ChangeType type = static_cast<ChangeType>(data.ReadInt32());
-            std::string simpleTree = data.ReadString();
+            std::string simpleTree;
+            if (!UiSessionIpcUtil::ReadLargeString(data, simpleTree, "SendContentChange")) {
+                break;
+            }
             SendContentChange(type, simpleTree);
             break;
         }
@@ -441,6 +498,7 @@ int32_t UiReportStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messag
             if (requestId == 0 || !data.ReadString(resultJson)) {
                 return FAILED;
             }
+            UiSessionCommandResultTraceEnd(requestId);
             ReportCommandResult(requestId, resultJson);
             break;
         }
@@ -928,6 +986,11 @@ void UiReportStub::PostGetInspectorTreeCallbackRemoveTask(int32_t timeout)
         return;
     }
     wptr<UiReportStub> weakThis = this;
+    std::lock_guard<std::mutex> lock(inspectorTreeCallbackMutex_);
+    if (inspectorTreeCallback_ == nullptr) {
+        LOGD("PostGetInspectorTreeCallbackRemoveTask skipped, no pending callback");
+        return;
+    }
     bool postTaskSuccess = eventHandler->PostTask([weakThis]() {
         auto uiReportStub = weakThis.promote();
         if (uiReportStub == nullptr) {
@@ -938,7 +1001,6 @@ void UiReportStub::PostGetInspectorTreeCallbackRemoveTask(int32_t timeout)
     }, GET_INSPECTOR_TREE_CALLBACK_TIMEOUT, NormalizeTimeout(timeout, DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS));
     if (!postTaskSuccess) {
         LOGW("Post GetInspectorTree timeout task failed");
-        std::lock_guard<std::mutex> lock(inspectorTreeCallbackMutex_);
         inspectorTreeCallback_ = nullptr;
     }
 }
@@ -1053,6 +1115,10 @@ void UiReportStub::FinishPageTranslateTextRequest()
 void UiReportStub::HandleInspectorTreeCallbackTimeout()
 {
     std::lock_guard<std::mutex> lock(inspectorTreeCallbackMutex_);
+    if (inspectorTreeCallback_ == nullptr) {
+        LOGD("GetInspectorTree callback timeout ignored, no pending callback");
+        return;
+    }
     LOGW("GetInspectorTree callback timeout, clear pending callback");
     inspectorTreeCallback_ = nullptr;
 }
@@ -1506,8 +1572,14 @@ void UiReportStub::ReportPageSceneEvent(const std::string& sceneJson, bool isGet
         }
         return;
     }
-    // Snapshot callbacks, then filter and invoke outside the lock. Each callback
-    // receives only its own ruleSet's hits/exits; shared event metadata is preserved.
+    // RESPONSE envelope: dispatch per ruleSetId so a missing callback never blocks others.
+    bool isEnvelope = false;
+    auto sceneByRuleSetId = ParseResponseEnvelope(sceneJson, isEnvelope);
+    if (isEnvelope) {
+        DispatchEnvelopeCallbacks(sceneByRuleSetId);
+        return;
+    }
+    // Search/legacy events: snapshot callbacks, then filter and invoke outside the lock.
     auto ruleSetIds = ExtractPageSceneRuleSetIds(sceneJson);
     std::vector<std::pair<std::string, PageSceneEventCallback>> callbackSnapshot;
     {
@@ -1525,6 +1597,23 @@ void UiReportStub::ReportPageSceneEvent(const std::string& sceneJson, bool isGet
             if (!filteredJson.empty()) {
                 callback(filteredJson);
             }
+        }
+    }
+}
+
+void UiReportStub::DispatchEnvelopeCallbacks(const std::map<std::string, std::string>& sceneByRuleSetId)
+{
+    for (const auto& [ruleSetId, scene] : sceneByRuleSetId) {
+        PageSceneEventCallback pageSceneEventCallback;
+        {
+            std::lock_guard<std::mutex> lock(pageSceneCallbackMutex_);
+            auto callbackIter = pageSceneEventCallbacks_.find(ruleSetId);
+            if (callbackIter != pageSceneEventCallbacks_.end()) {
+                pageSceneEventCallback = callbackIter->second;
+            }
+        }
+        if (pageSceneEventCallback) {
+            pageSceneEventCallback(scene);
         }
     }
 }

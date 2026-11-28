@@ -29,6 +29,7 @@
 #include "core/components/theme/resource_adapter.h"
 #include "core/components/button/button_theme.h"
 #include "core/components/common/layout/constants.h"
+#include "core/components/common/properties/blur_style_option.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/divider/divider_pattern.h"
@@ -588,7 +589,7 @@ void MountBackButton(const RefPtr<TitleBarNode>& hostNode)
         auto navBarLayoutProperty = navBarNode->GetLayoutProperty<NavBarLayoutProperty>();
         CHECK_NULL_VOID(navBarLayoutProperty);
         auto hideBackButton = navBarLayoutProperty->GetHideBackButtonValue(false);
-        auto backButtonLayoutProperty = AceType::DynamicCast<FrameNode>(backButtonNode)->GetLayoutProperty();
+        auto backButtonLayoutProperty = backButtonNode->GetLayoutProperty();
         CHECK_NULL_VOID(backButtonLayoutProperty);
         backButtonLayoutProperty->UpdateVisibility(hideBackButton ? VisibleType::GONE : VisibleType::VISIBLE);
         backButtonNode->SetJSViewActive(hideBackButton ? false : true);
@@ -937,7 +938,7 @@ bool TitleBarPattern::GetColorParamWithColorInvertSupported(IconColorParam& para
     CHECK_NULL_RETURN(host, false);
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, false);
-    auto theme = context->GetTheme<NavigationBarTheme>();
+    auto theme = NavigationGetTheme(host->GetThemeScopeId());
     CHECK_NULL_RETURN(theme, false);
     ColorMode colorMode = ColorMode::DARK;
     bool isColorInvertEnabled = IsColorInvertEnabled();
@@ -972,7 +973,7 @@ std::optional<TitleBarPattern::IconColorParam> TitleBarPattern::GetCurrentIconCo
     CHECK_NULL_RETURN(host, std::nullopt);
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, std::nullopt);
-    auto theme = context->GetTheme<NavigationBarTheme>();
+    auto theme = NavigationGetTheme(host->GetThemeScopeId());
     CHECK_NULL_RETURN(theme, std::nullopt);
     ColorMode colorMode = GetCurrentColorMode(false);
     const auto& options = options_.bgOptions.scrollEffectOptions;
@@ -1275,6 +1276,18 @@ void TitleBarPattern::UpdateMenuMaterialInner(const RefPtr<UINode>& menuNode, co
             continue;
         }
         ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(subMaterial));
+    }
+
+    if (innerMaterial) {
+        auto options = innerMaterial->GetImmersiveOptions();
+        if (options && options->userColorMode != ThemeColorMode::SYSTEM) {
+            auto titleBarNode = AceType::DynamicCast<TitleBarNode>(host);
+            CHECK_NULL_VOID(titleBarNode);
+            auto parentNode = AceType::DynamicCast<NavDestinationNodeBase>(titleBarNode->GetParent());
+            CHECK_NULL_VOID(parentNode);
+            parentNode->SetExpectMoreMenuViewColorMode(
+                options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT);
+        }
     }
 }
 
@@ -1765,7 +1778,7 @@ bool TitleBarPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirt
     if (config.skipMeasure && config.skipLayout) {
         return false;
     }
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto titleBarLayoutAlgorithm = DynamicCast<TitleBarLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(titleBarLayoutAlgorithm, false);
@@ -2045,6 +2058,35 @@ bool TitleBarPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     shouldResetMainTitleProperty_ = true;
     shouldResetSubTitleProperty_ = true;
     host->MarkModifyDone();
+    // Only refresh the menu items' focus border color so the focus outline follows
+    // the updated token theme. Avoid the heavier UpdateMenuIconEffect here, which
+    // also re-applies icon/hover/pressed colors not affected by theme scope changes.
+    auto menuNode = host->GetMenu();
+    CHECK_NULL_RETURN(menuNode, false);
+    if (menuNode->GetTag() != V2::NAVIGATION_MENU_ETS_TAG) {
+        return false;
+    }
+    auto theme = NavigationGetTheme(host->GetThemeScopeId());
+    CHECK_NULL_RETURN(theme, false);
+    auto focusColor = theme->GetBackgroundFocusOutlineColor();
+    auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
+    CHECK_NULL_RETURN(buttonModifier, false);
+    for (const auto& child : menuNode->GetChildren()) {
+        auto menuItemNode = AceType::DynamicCast<FrameNode>(child);
+        CHECK_NULL_CONTINUE(menuItemNode);
+        if (menuItemNode->GetTag() != V2::MENU_ITEM_ETS_TAG) {
+            continue;
+        }
+        auto nodeHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(menuItemNode));
+        if (!buttonModifier->isButtonPattern(nodeHandle)) {
+            continue;
+        }
+        buttonModifier->setFocusBorderColor(nodeHandle, focusColor);
+        auto focusHub = menuItemNode->GetFocusHub();
+        if (focusHub) {
+            focusHub->SetPaintColor(focusColor);
+        }
+    }
     return false;
 }
 
@@ -2219,6 +2261,9 @@ bool TitleBarPattern::IsColorInvertEnabled()
     }
     const auto& options = material->GetImmersiveOptions();
     if (!options || !options->colorInvert) {
+        return false;
+    }
+    if (options->userColorMode != ThemeColorMode::SYSTEM) {
         return false;
     }
     auto transparencyLevel = static_cast<UiMaterialTransparency>(
@@ -2523,7 +2568,7 @@ void TitleBarPattern::UnregisterColorPicker(TitleBarAreaType type, const RefPtr<
         return;
     }
     colorPickerCtx->hasRegisterColorPicker = false;
-    auto host = AceType::DynamicCast<FrameNode>(GetHost());
+    auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto context = host->GetContext();
     CHECK_NULL_VOID(context);
@@ -2660,7 +2705,10 @@ bool TitleBarPattern::GetTextTitleColor(bool isMainText, Color& color)
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     bool isColorInvertEnabled = IsColorInvertEnabled();
-    if (!isColorInvertEnabled) {
+    auto material = GetCurrentMaterial();
+    auto options = material ? material->GetImmersiveOptions() : nullptr;
+    bool hasUserColorMode = options && options->userColorMode != ThemeColorMode::SYSTEM;
+    if (!isColorInvertEnabled && !hasUserColorMode) {
         auto theme = NavigationGetTheme(host->GetThemeScopeId());
         CHECK_NULL_RETURN(theme, false);
         if (isMainText) {
@@ -2676,7 +2724,12 @@ bool TitleBarPattern::GetTextTitleColor(bool isMainText, Color& color)
         }
         return true;
     }
-    auto colorMode = GetCurrentColorMode(isColorInvertEnabled, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+    ColorMode colorMode = ColorMode::COLOR_MODE_UNDEFINED;
+    if (hasUserColorMode) {
+        colorMode = options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT;
+    } else {
+        colorMode = GetCurrentColorMode(isColorInvertEnabled, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+    }
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, false);
     const auto colors = GetOrCreateTitleBarTokenColors(context, colorMode);

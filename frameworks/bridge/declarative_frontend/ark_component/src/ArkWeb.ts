@@ -1046,6 +1046,20 @@ class WebOverScrollModeModifier extends ModifierWithKey<OverScrollMode> {
   }
 }
 
+class WebAdaptToHandednessModifier extends ModifierWithKey<number> {
+  constructor(value: number) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('webAdaptToHandednessModifier');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().web.resetAdaptToHandedness(node);
+    } else {
+      getUINativeModule().web.setAdaptToHandedness(node, this.value);
+    }
+  }
+}
+
 class WebOnRenderProcessRespondingModifier extends ModifierWithKey<OnRenderProcessRespondingCallback> {
   constructor (value: OnRenderProcessRespondingCallback) {
     super(value);
@@ -1689,6 +1703,20 @@ class WebFlingSpeedLimitModifier extends ModifierWithKey<number> {
   }
 }
 
+class WebVisitedLinkPersistEnabledModifier extends ModifierWithKey<boolean> {
+  constructor(value: boolean) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('webVisitedLinkPersistEnabled');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().web.resetVisitedLinkPersistEnabled(node);
+    } else {
+      getUINativeModule().web.setVisitedLinkPersistEnabled(node, this.value);
+    }
+  }
+}
+
 class WebBackToTopModifier extends ModifierWithKey<boolean> {
   constructor(value: boolean) {
     super(value);
@@ -1973,6 +2001,10 @@ class ArkWebComponent extends ArkComponent implements WebAttribute {
   }
   overScrollMode(mode: OverScrollMode): this {
     modifierWithKey(this._modifiersWithKeys, WebOverScrollModeModifier.identity, WebOverScrollModeModifier, mode);
+    return this;
+  }
+  adaptToHandedness(mode: number): this {
+    modifierWithKey(this._modifiersWithKeys, WebAdaptToHandednessModifier.identity, WebAdaptToHandednessModifier, mode);
     return this;
   }
   textZoomAtio(textZoomAtio: number): this {
@@ -2462,6 +2494,10 @@ class ArkWebComponent extends ArkComponent implements WebAttribute {
   }
   flingSpeedLimit(value: number): this {
     modifierWithKey(this._modifiersWithKeys, WebFlingSpeedLimitModifier.identity, WebFlingSpeedLimitModifier, value);
+    return this;
+  }
+  visitedLinkPersistEnabled(enabled: boolean): this {
+    modifierWithKey(this._modifiersWithKeys, WebVisitedLinkPersistEnabledModifier.identity, WebVisitedLinkPersistEnabledModifier, enabled);
     return this;
   }
   rotateRenderEffect(effect: WebRotateEffect): this {

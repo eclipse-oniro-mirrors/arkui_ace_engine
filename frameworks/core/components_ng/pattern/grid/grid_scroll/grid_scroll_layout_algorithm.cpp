@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <unordered_set>
+
 #include "core/components_ng/pattern/grid/grid_scroll/grid_scroll_layout_algorithm.h"
 
 #include "base/log/event_report.h"
@@ -31,6 +33,19 @@
 
 namespace OHOS::Ace::NG {
 namespace {
+// Fast flag check on the Grid host pattern: with the scroll placeholder provider
+// set, the fill loops keep filling the viewport past the response deadline with
+// cheap placeholder items (deferred real builds) instead of stopping early.
+bool IsScrollPlaceholderEnabled(const LayoutWrapper* layoutWrapper)
+{
+    CHECK_NULL_RETURN(layoutWrapper, false);
+    const auto& host = layoutWrapper->GetHostNode();
+    CHECK_NULL_RETURN(host, false);
+    const auto& pattern = host->GetPattern<GridPattern>();
+    CHECK_NULL_RETURN(pattern, false);
+    return pattern->IsScrollPlaceholderEnabled();
+}
+
 void AddCacheItemsInFront(
     int32_t startIdx, LayoutWrapper* host, int32_t cacheCnt, std::list<GridPreloadItem>& buildList)
 {
@@ -46,18 +61,212 @@ void AddCacheItemsInFront(
 }
 } // namespace
 
-void GridScrollLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
+std::unique_ptr<GridScrollLayoutAlgorithm> GridScrollLayoutAlgorithm::CreateFastScrollPreparation(
+    LayoutWrapper* layoutWrapper)
 {
-    wrapper_ = layoutWrapper;
-    auto gridLayoutProperty = AceType::DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
-    CHECK_NULL_VOID(gridLayoutProperty);
+    if (HasLayoutOptions(layoutWrapper)) {
+        return nullptr;
+    }
+    return std::make_unique<GridScrollLayoutAlgorithm>(info_);
+}
 
-    // Pre-recycle
-    ScrollableUtils::RecycleItemsOutOfBoundary(
-        info_.axis_, info_.currentOffset_ - info_.prevOffset_, info_.startIndex_, info_.endIndex_, layoutWrapper);
+void GridScrollLayoutAlgorithm::SetFastScrollTargetForLayout(const GridFastScrollTarget& target)
+{
+    const int32_t index = target.index == LAST_ITEM ? info_.GetChildrenCount() - 1 : target.index;
+    if (!IsFastScrollEnabled(target.mode) || !std::isfinite(target.extraOffsetPx) ||
+        index < 0 || index >= info_.GetChildrenCount()) {
+        return;
+    }
+    fastScrollPreparation_ = target;
+    info_.targetIndex_.reset();
+    info_.jumpIndex_ = index;
+    info_.scrollAlign_ = target.align;
+    fastScrollKeepViewport_ = target.align == ScrollAlign::AUTO &&
+        index >= info_.startIndex_ && index <= info_.endIndex_;
+    if (target.align == ScrollAlign::AUTO && !fastScrollKeepViewport_) {
+        info_.scrollAlign_ = index < info_.startIndex_ ? ScrollAlign::START : ScrollAlign::END;
+    }
+    info_.extraOffset_ = -target.extraOffsetPx;
+}
 
-    // Step1: Decide size of Grid
-    Axis axis = info_.axis_;
+void GridScrollLayoutAlgorithm::PrepareFastScroll(LayoutWrapper* layoutWrapper)
+{
+    if (!info_.fastScrollTarget_ ||
+        info_.crossCount_ <= 0 || info_.GetChildrenCount() <= 0) {
+        return;
+    }
+    const float viewport = GetMainAxisSize(frameSize_, info_.axis_);
+    if (!std::isfinite(viewport) || NonPositive(viewport)) {
+        return;
+    }
+    const auto request = *info_.fastScrollTarget_;
+    const int32_t index = request.index == LAST_ITEM ? info_.GetChildrenCount() - 1 : request.index;
+    if (index < 0 || index >= info_.GetChildrenCount()) {
+        return;
+    }
+    auto preparationAlgorithm = CreateFastScrollPreparation(layoutWrapper);
+    CHECK_NULL_VOID(preparationAlgorithm);
+    auto& preparation = *preparationAlgorithm;
+    preparation.info_.ResetFastScroll();
+    preparation.SetFastScrollTargetForLayout(request);
+    preparation.fastScrollPreparationOnly_ = true;
+    preparation.contentClipMode_ = contentClipMode_;
+    preparation.clipShapeRect_ = clipShapeRect_;
+    preparation.safeAreaPad_ = safeAreaPad_;
+    preparation.Measure(layoutWrapper);
+    if (preparation.fastScrollPreparationFailed_ || preparation.MeasureInNextFrame()) {
+        return;
+    }
+    auto rect = preparation.GetFastScrollTargetRect(layoutWrapper, index);
+    if (!rect || !std::isfinite(rect->Left()) || !std::isfinite(rect->Top()) ||
+        !std::isfinite(rect->Width()) || !std::isfinite(rect->Height())) {
+        return;
+    }
+    const float offset = preparation.info_.GetFastScrollOffset(mainGap_, info_.lineHeightMap_);
+    if (!std::isfinite(offset)) {
+        return;
+    }
+    // Geometry is expressed in the layout's content coordinates. Unmeasured gaps use its offset estimate;
+    // the measured target size, occupied cells and alignment are never replaced by that estimate.
+    const bool reverse = info_.axis_ == Axis::HORIZONTAL &&
+        layoutWrapper->GetLayoutProperty()->GetNonAutoLayoutDirection() == TextDirection::RTL;
+    rect->SetOffset(rect->GetOffset() + OffsetF(0.0f, reverse ? -offset : offset, info_.axis_));
+    info_.fastScrollGeometry_ = GridFastScrollGeometry { *rect, offset,
+        std::min({ info_.startIndex_, index, preparation.info_.startIndex_ }),
+        std::max({ info_.endIndex_, index, preparation.info_.endIndex_ }), true };
+}
+
+bool GridScrollLayoutAlgorithm::BuildFastScrollSpanMatrix(
+    LayoutWrapper* layoutWrapper, int32_t targetIndex, int32_t& firstLine)
+{
+    // Read real GridItem spans through the existing placement algorithm, without measuring the prefix.
+    info_.gridMatrix_.clear();
+    info_.lineHeightMap_.clear();
+    info_.irregularItemsPosition_.clear();
+    currentMainLineIndex_ = 0;
+    lastCross_ = 0;
+    for (int32_t index = 0; index <= targetIndex; ++index) {
+        // Match the normal viewport's FillCurrentLine hole filling before advancing to the next row.
+        lastCross_ = 0;
+        auto child = GetGridItem(layoutWrapper, index, false);
+        CHECK_NULL_RETURN(child, false);
+        while (MeasureCachedChild(SizeF(), index, layoutWrapper, child) < 0) {
+            ++currentMainLineIndex_;
+            lastCross_ = 0;
+        }
+    }
+    return IsIndexInMatrix(targetIndex, firstLine);
+}
+
+void GridScrollLayoutAlgorithm::FindFastScrollAnchor(int32_t& firstLine, int32_t& firstIndex)
+{
+    // Close over origins of multi-line items which intersect the target row.
+    bool expanded = false;
+    do {
+        for (const auto& [column, item] : info_.gridMatrix_.at(firstLine)) {
+            if (item >= 0) {
+                firstIndex = std::min(firstIndex, item);
+            }
+        }
+        int32_t origin = firstLine;
+        expanded = IsIndexInMatrix(firstIndex, origin) && origin != firstLine;
+        if (expanded) {
+            firstLine = origin;
+        }
+    } while (expanded);
+}
+
+bool GridScrollLayoutAlgorithm::PrepareFastScrollAnchor(LayoutWrapper* layoutWrapper, int32_t targetIndex)
+{
+    int32_t firstLine = 0;
+    int32_t firstIndex = targetIndex;
+    bool known = IsIndexInMatrix(targetIndex, firstLine);
+    if (!known && fastScrollPreparation_->mode == FastScrollMode::SKIP_MEASURE) {
+        known = BuildFastScrollSpanMatrix(layoutWrapper, targetIndex, firstLine);
+        if (!known) {
+            return false;
+        }
+    }
+    if (known) {
+        FindFastScrollAnchor(firstLine, firstIndex);
+    } else {
+        if (info_.hasBigItem_) {
+            // Cold spanning input needs GridLayoutOptions; never switch mode2 to mode1.
+            return false;
+        }
+        firstIndex = targetIndex - targetIndex % info_.crossCount_;
+        firstLine = firstIndex / info_.crossCount_;
+    }
+    info_.startMainLineIndex_ = firstLine;
+    info_.startIndex_ = firstIndex;
+    info_.endIndex_ = firstIndex - 1;
+    info_.currentOffset_ = 0.0f;
+    info_.prevOffset_ = 0.0f;
+    info_.ResetPositionFlags();
+    info_.gridMatrix_.clear();
+    info_.lineHeightMap_.clear();
+    info_.irregularItemsPosition_.clear();
+    itemsCrossPosition_.clear();
+    fastScrollAnchorPrepared_ = true;
+    return true;
+}
+
+std::optional<RectF> GridScrollLayoutAlgorithm::GetFastScrollTargetRect(
+    LayoutWrapper* layoutWrapper, int32_t targetIndex)
+{
+    LargeItemForwardLineHeight(info_.startMainLineIndex_, layoutWrapper);
+    int32_t line = -1;
+    if (!IsIndexInMatrix(targetIndex, line)) {
+        return std::nullopt;
+    }
+    const auto& row = info_.gridMatrix_.at(line);
+    const auto cell = std::find_if(row.begin(), row.end(),
+        [targetIndex](const auto& entry) { return entry.second == targetIndex; });
+    if (cell == row.end() || itemsCrossSize_.find(cell->first) == itemsCrossSize_.end()) {
+        return std::nullopt;
+    }
+    const int32_t cross = cell->first;
+    auto child = layoutWrapper->GetChildByIndex(targetIndex, true);
+    CHECK_NULL_RETURN(child, std::nullopt);
+    auto props = AceType::DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_RETURN(props, std::nullopt);
+    auto padding = props->CreatePaddingAndBorder();
+    const float mainPos = line >= info_.startMainLineIndex_
+        ? info_.GetHeightInRange(info_.startMainLineIndex_, line, mainGap_)
+        : -info_.GetHeightInRange(line, info_.startMainLineIndex_, mainGap_);
+    auto offset = OffsetF(0.0f, padding.top.value_or(0.0f)) +
+        OffsetF(0.0f, info_.currentOffset_ + mainPos, info_.axis_);
+    const auto size = child->GetGeometryNode()->GetMarginFrameSize();
+    if (info_.axis_ == Axis::VERTICAL) {
+        offset.SetX(ComputeItemCrossPosition(cross));
+    } else {
+        offset.SetY(ComputeItemCrossPosition(cross));
+    }
+    Alignment align = info_.axis_ == Axis::VERTICAL ? Alignment::TOP_CENTER : Alignment::CENTER_LEFT;
+    if (props->GetPositionProperty()) {
+        align = props->GetPositionProperty()->GetAlignment().value_or(align);
+    }
+    const SizeF block(itemsCrossSize_.at(cross), info_.lineHeightMap_.at(line), info_.axis_);
+    if (props->GetNonAutoLayoutDirection() == TextDirection::RTL) {
+        offset.SetX(frameSize_.Width() - offset.GetX() - size.Width());
+    }
+    offset += OffsetF(padding.left.value_or(0.0f), 0.0f);
+    const auto& geometry = child->GetGeometryNode();
+    const auto marginOffset = geometry->GetFrameOffset() - geometry->GetMarginFrameOffset();
+    return RectF(offset + Alignment::GetAlignPosition(block, size, align) + marginOffset, geometry->GetFrameSize());
+}
+
+bool GridScrollLayoutAlgorithm::ShouldSyncLoad(
+    const RefPtr<GridLayoutProperty>& gridLayoutProperty, bool matchChildren) const
+{
+    return fastScrollPreparation_.has_value() || gridLayoutProperty->GetSyncLoad().value_or(true) ||
+        matchChildren || info_.targetIndex_.has_value() || !NearEqual(info_.currentOffset_, info_.prevOffset_);
+}
+
+bool GridScrollLayoutAlgorithm::UpdateFrameSizeForMeasure(
+    const RefPtr<GridLayoutProperty>& gridLayoutProperty, bool& matchChildren)
+{
+    const Axis axis = info_.axis_;
     frameSize_ = CreateIdealSize(
         gridLayoutProperty->GetLayoutConstraint().value(), axis, gridLayoutProperty->GetMeasureType(), true);
     auto layoutPolicy = gridLayoutProperty->GetLayoutPolicyProperty();
@@ -75,11 +284,32 @@ void GridScrollLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         // The early return bypasses CalculateContentClipFixOffset's reset;
         // clear the extension state explicitly (C-4).
         info_.ClearContentClipExtension();
+        return false;
+    }
+    matchChildren = ShouldMatchChildrenByLayoutPolicy(GetMainAxisSize(frameSize_, axis), layoutPolicy, axis);
+    return true;
+}
+
+void GridScrollLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
+{
+    wrapper_ = layoutWrapper;
+    if (!fastScrollPreparation_) {
+        info_.fastScrollGeometry_.reset();
+    }
+    auto gridLayoutProperty = AceType::DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(gridLayoutProperty);
+
+    // Pre-recycle
+    ScrollableUtils::RecycleItemsOutOfBoundary(
+        info_.axis_, info_.currentOffset_ - info_.prevOffset_, info_.startIndex_, info_.endIndex_, layoutWrapper);
+
+    // Step1: Decide size of Grid
+    Axis axis = info_.axis_;
+    bool matchChildren = false;
+    if (!UpdateFrameSizeForMeasure(gridLayoutProperty, matchChildren)) {
         return;
     }
-    bool matchChildren = ShouldMatchChildrenByLayoutPolicy(GetMainAxisSize(frameSize_, axis), layoutPolicy, axis);
-    syncLoad_ = gridLayoutProperty->GetSyncLoad().value_or(true) || matchChildren ||
-                info_.targetIndex_.has_value() || !NearEqual(info_.currentOffset_, info_.prevOffset_);
+    syncLoad_ = ShouldSyncLoad(gridLayoutProperty, matchChildren);
     layoutWrapper->GetGeometryNode()->SetFrameSize(frameSize_);
     double originalWidth = frameSize_.Width();
     MinusPaddingToSize(gridLayoutProperty->CreatePaddingAndBorder(), frameSize_);
@@ -121,6 +351,9 @@ void GridScrollLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         info_.ResetPositionFlags();
     }
     FillGridViewportAndMeasureChildren(mainSize, crossSize, layoutWrapper);
+    if (!fastScrollPreparation_) {
+        PrepareFastScroll(layoutWrapper);
+    }
     // keepGapStraddlingLine mirrors this algorithm's anchor advance
     // (UpdateStartIndexForExtralOffset), see SyncReportRange.
     info_.SyncReportRange(mainSize, mainGap_, true);
@@ -142,6 +375,9 @@ void GridScrollLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     // reset offsetEnd after scroll to moveToEndLineIndex_
     info_.offsetEnd_ = moveToEndLineIndex_ > 0 ? (info_.endIndex_ + 1 >= info_.GetChildrenCount()) : info_.offsetEnd_;
 
+    if (fastScrollPreparationOnly_) {
+        return;
+    }
     if (SystemProperties::GetGridCacheEnabled()) {
         if (measureInNextFrame_) {
             UpdateUnlayoutedItems();
@@ -162,7 +398,11 @@ void GridScrollLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         // start so the window matches cache.first (which is calculated from the same anchor).
         AddCacheItemsInFront(info_.GetEffectiveStartIndex(), layoutWrapper, cache.first, predictBuildList_);
         if (!predictBuildList_.empty()) {
-            PreloadItems(layoutWrapper);
+            // Sync-cache-in-layout strategy: skip posting the idle predict task; the deferred
+            // items are built and measured synchronously during Layout instead.
+            if (!IsSyncCacheLayoutEnabled(layoutWrapper)) {
+                PreloadItems(layoutWrapper);
+            }
             predictBuildList_.clear();
         }
     }
@@ -305,8 +545,8 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     int32_t endIndex = -1;
     if (info_.hasMultiLineItem_) {
         layoutWrapper->RemoveAllChildInRenderTree();
+        LargeItemForwardLineHeight(info_.startMainLineIndex_, layoutWrapper);
     }
-    LargeItemForwardLineHeight(info_.startMainLineIndex_, layoutWrapper);
     const int32_t cacheCount = props->GetCachedCountValue(info_.defCachedCount_);
     if (!props->HasCachedCount()) {
         info_.UpdateDefaultCachedCount();
@@ -314,6 +554,32 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     int32_t cacheStart = 0;
     int32_t cacheEnd = 0; // number of cache items at tail
     const bool showCached = props->GetShowCachedItemsValue(false);
+    // Resolve the strategy once per Layout: the item loop below used to re-check it per
+    // item, walking host -> pattern -> flag every time.
+    const bool syncCacheLayout = !showCached && IsSyncCacheLayoutEnabled(layoutWrapper);
+    if (syncCacheLayout) {
+        SyncLayoutCacheItems(layoutWrapper);
+    }
+
+    // Items covering at least one visible row. A multi-line (main-axis span > 1)
+    // item is recorded in every gridMatrix_ row it covers, so the loop below
+    // visits it once per row. Such an item must stay active while any of its rows
+    // is visible, even though another of its rows is a cache row (the
+    // SetActiveChildRange fallback at the end of Layout is skipped when
+    // hasMultiLineItem_, so nothing else restores its active state).
+    std::unordered_set<int32_t> itemsWithVisibleRow;
+    if (syncCacheLayout) {
+        for (int32_t i = info_.startMainLineIndex_; i <= info_.endMainLineIndex_; ++i) {
+            const auto& visibleLine = info_.gridMatrix_.find(i);
+            if (visibleLine == info_.gridMatrix_.end()) {
+                continue;
+            }
+            for (auto visibleIter = visibleLine->second.begin(); visibleIter != visibleLine->second.end();
+                 ++visibleIter) {
+                itemsWithVisibleRow.insert(visibleIter->second);
+            }
+        }
+    }
 
     const int32_t start = info_.startMainLineIndex_ - cacheCount;
     const int32_t end = info_.endMainLineIndex_ + cacheCount;
@@ -349,7 +615,9 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
             }
             auto crossOffset = crossIter->second;
             auto offset = childFrameOffset_ + prevLineOffset;
-            offset = CalculateLargeItemOffset(offset, itemIdex, i, iter->first);
+            if (info_.hasMultiLineItem_) {
+                offset = CalculateLargeItemOffset(offset, itemIdex, i, iter->first);
+            }
             if (info_.axis_ == Axis::VERTICAL) {
                 offset.SetX(crossOffset);
             } else {
@@ -359,6 +627,11 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
                                    : GetGridItem(layoutWrapper, itemIdex);
             if (!wrapper) {
                 continue;
+            }
+            if (info_.fastScrollGeometry_) {
+                auto& prepared = *info_.fastScrollGeometry_;
+                prepared.firstPreparedIndex = std::min(prepared.firstPreparedIndex, itemIdex);
+                prepared.lastPreparedIndex = std::max(prepared.lastPreparedIndex, itemIdex);
             }
             if (inRange) {
                 startIndex = startIndex == -1 ? itemIdex : std::min(startIndex, itemIdex);
@@ -383,6 +656,14 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
             }
             offset += OffsetF(padding.left.value_or(0.0f), 0.0f);
             wrapper->GetGeometryNode()->SetMarginFrameOffset(offset + translate);
+            if (isCache && syncCacheLayout &&
+                itemsWithVisibleRow.find(itemIdex) == itemsWithVisibleRow.end()) {
+                // Sync-cache-in-layout: deactivate cache items explicitly in the same frame,
+                // mirroring List's per-item SetActive(show) during cached item layout.
+                // Multi-line items straddling the visible/cache boundary are skipped:
+                // they are still visible through their visible row.
+                wrapper->SetActive(false);
+            }
             const bool forceLayout = info_.hasMultiLineItem_ || expandSafeArea_ ||
                                      wrapper->CheckNeedForceMeasureAndLayout() || wrapper->IsIgnoreOptsValid();
             if (!isCache && forceLayout) {
@@ -404,6 +685,11 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
         mainPos += info_.lineHeightMap_[line->first] + mainGap_;
     }
     info_.totalHeightOfItemsInView_ = info_.GetTotalHeightOfItemsInView(mainGap_);
+    if (!fastScrollPreparationOnly_) {
+        fastScrollPreparation_.reset();
+        fastScrollAnchorPrepared_ = false;
+        fastScrollKeepViewport_ = false;
+    }
 
     // No in-range item was laid out. Decide the fallback active range by the out-of-bounds direction.
     // When endMainLineIndex_ < 0 (top overscroll pushes all content below the viewport, and
@@ -449,6 +735,7 @@ void GridScrollLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
             return;
         }
     }
+    UpdateGridDecodeCacheWindow(layoutWrapper, cacheCount);
     UpdateOverlay(layoutWrapper);
     isLayouted_ = true;
     layoutWrapper->GetHostNode()->ChildrenUpdatedFrom(-1);
@@ -517,6 +804,47 @@ void GridScrollLayoutAlgorithm::InitialItemsCrossSize(const RefPtr<GridLayoutPro
     }
 }
 
+bool GridScrollLayoutAlgorithm::PrepareFastScrollViewport(
+    float mainSize, float crossSize, LayoutWrapper* layoutWrapper)
+{
+    if (fastScrollPreparation_ && fastScrollKeepViewport_) {
+        // Preserve AUTO's existing treatment of a fully or partly visible target.
+        ScrollToIndexAuto(layoutWrapper, mainSize, info_.jumpIndex_);
+    } else if (fastScrollPreparation_) {
+        if (!PrepareFastScrollAnchor(layoutWrapper, info_.jumpIndex_)) {
+            fastScrollPreparationFailed_ = true;
+            return false;
+        }
+        fastScrollAnchorPrepared_ = true;
+        ReloadToStartIndex(mainSize, crossSize, layoutWrapper);
+    } else {
+        UpdateGridLayoutInfo(layoutWrapper, mainSize);
+    }
+    return true;
+}
+
+float GridScrollLayoutAlgorithm::ClampOffsetOnReachStart()
+{
+    // Top clamp: positive over-scroll (content pushed below the content-area
+    // top) is always clamped; negative offset (produced by start-extension
+    // filling, content entering the top extension) is clamped to the
+    // extension boundary only while the extension is active. With
+    // startFixOffset_ == 0 (unset/CONTENT_ONLY) only the Positive branch
+    // takes effect, matching the original behavior.
+    auto offset = info_.currentOffset_ - info_.contentStartOffset_;
+    bool needClamp = Positive(offset) ||
+                     (GreatNotEqual(info_.startFixOffset_, 0.0f) &&
+                         LessNotEqual(info_.currentOffset_, info_.contentStartOffset_ - info_.startFixOffset_));
+    if (needClamp && !canOverScrollStart_) {
+        info_.currentOffset_ = info_.contentStartOffset_;
+        info_.prevOffset_ = info_.contentStartOffset_;
+        if (Negative(offset)) {
+            offset = 0.0f;
+        }
+    }
+    return offset;
+}
+
 void GridScrollLayoutAlgorithm::FillGridViewportAndMeasureChildren(
     float mainSize, float crossSize, LayoutWrapper* layoutWrapper)
 {
@@ -528,7 +856,9 @@ void GridScrollLayoutAlgorithm::FillGridViewportAndMeasureChildren(
         info_.currentOffset_ += info_.contentStartOffset_;
     }
     itemsCrossPosition_.clear();
-    UpdateGridLayoutInfo(layoutWrapper, mainSize);
+    if (!PrepareFastScrollViewport(mainSize, crossSize, layoutWrapper)) {
+        return;
+    }
     if (info_.targetIndex_.has_value()) {
         // Complete the gridLayoutInfo to get a complete set of data from 0 to targetIndex for the GridView. Make sure
         // that the index of the matrix_ and heightMap_ is incremented from 0 to targetIndex and sequentially
@@ -543,7 +873,9 @@ void GridScrollLayoutAlgorithm::FillGridViewportAndMeasureChildren(
         reason_ = GridReloadReason::INIT;
     }
 
-    CheckReset(mainSize, crossSize, layoutWrapper);
+    if (!fastScrollPreparation_) {
+        CheckReset(mainSize, crossSize, layoutWrapper);
+    }
 
     UpdateCurrentOffsetForJumpTo(mainSize);
     info_.jumpIndex_ = EMPTY_JUMP_INDEX;
@@ -561,23 +893,7 @@ void GridScrollLayoutAlgorithm::FillGridViewportAndMeasureChildren(
     // Step3: Check if need to fill blank at start (in situation of grid items moving down)
     auto haveNewLineAtStart = FillBlankAtStart(mainSize, crossSize, layoutWrapper);
     if (info_.reachStart_) {
-        // Top clamp: positive over-scroll (content pushed below the content-area
-        // top) is always clamped; negative offset (produced by start-extension
-        // filling, content entering the top extension) is clamped to the
-        // extension boundary only while the extension is active. With
-        // startFixOffset_ == 0 (unset/CONTENT_ONLY) only the Positive branch
-        // takes effect, matching the original behavior.
-        auto offset = info_.currentOffset_ - info_.contentStartOffset_;
-        bool needClamp = Positive(offset) ||
-                         (GreatNotEqual(info_.startFixOffset_, 0.0f) &&
-                             LessNotEqual(info_.currentOffset_, info_.contentStartOffset_ - info_.startFixOffset_));
-        if (needClamp && !canOverScrollStart_) {
-            info_.currentOffset_ = info_.contentStartOffset_;
-            info_.prevOffset_ = info_.contentStartOffset_;
-            if (Negative(offset)) {
-                offset = 0.0f;
-            }
-        }
+        const auto offset = ClampOffsetOnReachStart();
         if (!haveNewLineAtStart) {
             if (canOverScrollStart_) {
                 info_.UpdateEndIndex(offset, mainSize, mainGap_);
@@ -612,15 +928,18 @@ void GridScrollLayoutAlgorithm::ReloadToStartIndex(float mainSize, float crossSi
 {
     const int32_t currentItemIndex = info_.startIndex_;
     // adjust startMainLine based on the new cross count
-    UpdateMainLineOnReload(currentItemIndex);
-    auto firstItem = GetStartingItem(layoutWrapper, currentItemIndex);
+    if (!fastScrollAnchorPrepared_) {
+        UpdateMainLineOnReload(currentItemIndex);
+    }
+    auto firstItem = fastScrollAnchorPrepared_ ? currentItemIndex : GetStartingItem(layoutWrapper, currentItemIndex);
     info_.startIndex_ = firstItem;
     currentMainLineIndex_ = (firstItem == 0 ? 0 : info_.startMainLineIndex_) - 1;
     info_.endIndex_ = firstItem - 1;
     TAG_LOGI(AceLogTag::ACE_GRID,
         "data reload begin, firstItem:%{public}d, currentItemIndex:%{public}d, reason:%{public}s", firstItem,
         currentItemIndex, GetReloadReasonStr(reason_).c_str());
-    while (info_.endIndex_ < currentItemIndex) {
+    const int32_t reloadEndIndex = fastScrollAnchorPrepared_ ? info_.jumpIndex_ : currentItemIndex;
+    while (info_.endIndex_ < reloadEndIndex) {
         auto lineHeight = FillNewLineBackward(crossSize, mainSize, layoutWrapper, false);
         if (LessNotEqual(lineHeight, 0.0)) {
             info_.reachEnd_ = true;
@@ -633,7 +952,7 @@ void GridScrollLayoutAlgorithm::ReloadToStartIndex(float mainSize, float crossSi
     info_.startMainLineIndex_ = currentMainLineIndex_;
     info_.UpdateStartIndexByStartLine();
     // FillNewLineBackward sometimes make startIndex_ > currentItemIndex
-    while (info_.startIndex_ > currentItemIndex && info_.startMainLineIndex_ > 0 &&
+    while (info_.startIndex_ > reloadEndIndex && info_.startMainLineIndex_ > 0 &&
            info_.gridMatrix_.find(info_.startMainLineIndex_) != info_.gridMatrix_.end()) {
         info_.startMainLineIndex_--;
         info_.UpdateStartIndexByStartLine();
@@ -833,7 +1152,7 @@ void GridScrollLayoutAlgorithm::FillBlankAtEnd(
         float lineHeight = FillNewLineBackward(crossSize, mainSize, layoutWrapper, false);
         if (GreatOrEqual(lineHeight, 0.0)) {
             mainLength += (lineHeight + mainGap_);
-            if (!syncLoad_ && layoutWrapper->ReachResponseDeadline()) {
+            if (!syncLoad_ && layoutWrapper->ReachResponseDeadline() && !IsScrollPlaceholderEnabled(layoutWrapper)) {
                 measureInNextFrame_ = true;
                 break;
             }
@@ -881,7 +1200,7 @@ void GridScrollLayoutAlgorithm::FillCurrentLine(float mainSize, float crossSize,
             info_.endIndex_ = currentIndex;
             currentIndex++;
             doneFillCurrentLine = true;
-            if (!syncLoad_ && layoutWrapper->ReachResponseDeadline()) {
+            if (!syncLoad_ && layoutWrapper->ReachResponseDeadline() && !IsScrollPlaceholderEnabled(layoutWrapper)) {
                 measureInNextFrame_ = true;
                 break;
             }
@@ -896,10 +1215,12 @@ OffsetF GridScrollLayoutAlgorithm::CalculateLargeItemOffset(
     OffsetF currOffset, int32_t itemIndex, int32_t currLineIndex, int32_t currentCrossIndex)
 {
     OffsetF offset = currOffset;
-    for (int32_t lastCrossIndex = currLineIndex - 1; lastCrossIndex >= 0; lastCrossIndex--) {
-        auto lastGridMatrixIter = info_.gridMatrix_.find(lastCrossIndex);
-        if (lastGridMatrixIter == info_.gridMatrix_.end()) {
-            continue;
+    auto lastGridMatrixIter = info_.gridMatrix_.lower_bound(currLineIndex);
+    while (lastGridMatrixIter != info_.gridMatrix_.begin()) {
+        --lastGridMatrixIter;
+        const auto lastCrossIndex = lastGridMatrixIter->first;
+        if (lastCrossIndex < 0) {
+            break;
         }
         const auto& lastGridItemRecord = lastGridMatrixIter->second;
         auto lastLineCrossItem = lastGridItemRecord.find(currentCrossIndex);
@@ -1252,6 +1573,25 @@ void GridScrollLayoutAlgorithm::UpdateCurrentOffsetForJumpTo(float mainSize)
     if (info_.scrollAlign_ == ScrollAlign::START) {
         info_.currentOffset_ += info_.contentStartOffset_;
         info_.prevOffset_ = info_.currentOffset_;
+    }
+    if (fastScrollPreparation_ && !fastScrollPreparation_->preserveAutoAlignment &&
+        (info_.scrollAlign_ == ScrollAlign::CENTER || info_.scrollAlign_ == ScrollAlign::END)) {
+        auto rect = GetFastScrollTargetRect(wrapper_, info_.jumpIndex_);
+        if (rect) {
+            const auto padding = wrapper_->GetLayoutProperty()->CreatePaddingAndBorder();
+            const bool vertical = info_.axis_ == Axis::VERTICAL;
+            const float itemSize = vertical ? rect->Height() : rect->Width();
+            float start = vertical ? rect->Top() - padding.top.value_or(0.0f) :
+                rect->Left() - padding.left.value_or(0.0f);
+            if (!vertical && wrapper_->GetLayoutProperty()->GetNonAutoLayoutDirection() == TextDirection::RTL) {
+                start = mainSize - start - itemSize;
+            }
+            const float available = mainSize - info_.contentEndPadding_;
+            const float desired = info_.scrollAlign_ == ScrollAlign::CENTER ? (available - itemSize) / 2.0f :
+                available - itemSize - info_.contentEndOffset_;
+            info_.currentOffset_ += desired - start;
+            info_.prevOffset_ = info_.currentOffset_;
+        }
     }
     if (info_.extraOffset_.has_value() && !info_.targetIndex_.has_value()) {
         info_.currentOffset_ += info_.extraOffset_.value();
@@ -1675,6 +2015,8 @@ void GridScrollLayoutAlgorithm::AddForwardLines(
     if (!addLine) {
         return;
     }
+    // An empty recorded matrix means there are no old rows to merge back.
+    const auto lastRecordedLine = gridMatrix.empty() ? info_.startMainLineIndex_ : gridMatrix.rbegin()->first;
     // merge matrix
     auto forwardLines = info_.endMainLineIndex_ - info_.startMainLineIndex_;
     if (forwardLines >= 0) {
@@ -1689,14 +2031,16 @@ void GridScrollLayoutAlgorithm::AddForwardLines(
 
             MergeRemainingLines(gridMatrix, forwardLines);
         } else {
-            for (auto i = info_.startMainLineIndex_ + 1; i <= gridMatrix.rbegin()->first; i++) {
+            for (auto i = info_.startMainLineIndex_ + 1; i <= lastRecordedLine; i++) {
                 info_.gridMatrix_.emplace(forwardLines + i, std::move(gridMatrix[i]));
                 info_.lineHeightMap_.emplace(forwardLines + i, gridLineHeightMap[i]);
             }
+            // The visible tail moves together with the recorded rows.
+            endMainLineIndex += forwardLines;
         }
     } else {
         // delete more than one line items
-        for (auto i = info_.startMainLineIndex_ + 1; i <= gridMatrix.rbegin()->first; i++) {
+        for (auto i = info_.startMainLineIndex_ + 1; i <= lastRecordedLine; i++) {
             info_.gridMatrix_.emplace(forwardLines + i, std::move(gridMatrix[i]));
             info_.lineHeightMap_.emplace(forwardLines + i, gridLineHeightMap[i]);
         }
@@ -1818,7 +2162,7 @@ void GridScrollLayoutAlgorithm::LargeItemForwardLineHeight(int32_t currentLineIn
     auto currentIndex = -1;
 
     lineIndex = CalculateLineIndexForLargeItem(gridMatrixIter, currentIndex, lineIndex, layoutWrapper);
-    CalculateLineHeightForLargeItem(lineIndex, currentLineIndex, gridMatrixIter, layoutWrapper);
+    CalculateLineHeightForLargeItem(lineIndex, currentLineIndex, layoutWrapper);
 }
 
 int32_t GridScrollLayoutAlgorithm::CalculateLineIndexForLargeItem(
@@ -1835,12 +2179,13 @@ int32_t GridScrollLayoutAlgorithm::CalculateLineIndexForLargeItem(
             break;
         }
         AdjustRowColSpan(itemWrapper, layoutWrapper, currentIndex);
-        for (int32_t lastCrossIndex = lineIndex - 1; lastCrossIndex >= 0; lastCrossIndex--) {
-            auto lastGridMatrixIter = info_.gridMatrix_.find(lastCrossIndex);
-            if (lastGridMatrixIter == info_.gridMatrix_.end()) {
-                continue;
+        auto lastGridMatrixIter = info_.gridMatrix_.lower_bound(lineIndex);
+        while (lastGridMatrixIter != info_.gridMatrix_.begin()) {
+            --lastGridMatrixIter;
+            if (lastGridMatrixIter->first < 0) {
+                break;
             }
-            auto lastGridItemRecord = lastGridMatrixIter->second;
+            const auto& lastGridItemRecord = lastGridMatrixIter->second;
             auto lastLineCrossItem = lastGridItemRecord.find(gridItemRecord.first);
             if (lastLineCrossItem == lastGridItemRecord.end()) {
                 continue;
@@ -1855,18 +2200,19 @@ int32_t GridScrollLayoutAlgorithm::CalculateLineIndexForLargeItem(
     return lineIndex;
 }
 
-void GridScrollLayoutAlgorithm::CalculateLineHeightForLargeItem(int32_t lineIndex, int32_t currentLineIndex,
-    std::map<int32_t, std::map<int32_t, int32_t>>::iterator gridMatrixIter, LayoutWrapper* layoutWrapper)
+void GridScrollLayoutAlgorithm::CalculateLineHeightForLargeItem(
+    int32_t lineIndex, int32_t currentLineIndex, LayoutWrapper* layoutWrapper)
 {
     for (int32_t i = lineIndex; i <= currentLineIndex; i++) {
         auto currentGridMatrixIter = info_.gridMatrix_.find(i);
         if (currentGridMatrixIter == info_.gridMatrix_.end()) {
             continue;
         }
-        auto currentIndex = 0;
+        auto currentIndex = -1;
         cellAveLength_ = -1.0f;
-        for (auto itemIter = gridMatrixIter->second.rbegin(); itemIter != gridMatrixIter->second.rend(); ++itemIter) {
-            if (currentIndex == itemIter->second) {
+        for (auto itemIter = currentGridMatrixIter->second.rbegin(); itemIter != currentGridMatrixIter->second.rend();
+             ++itemIter) {
+            if (currentIndex == itemIter->second || itemIter->second == -1) {
                 continue;
             }
             currentIndex = itemIter->second;
@@ -2279,6 +2625,50 @@ void GridScrollLayoutAlgorithm::FillCacheLineAtEnd(float mainSize, float crossSi
     }
 }
 
+// Sync-cache-in-layout rework of Step 1: resolves the wrapper of the cache item at
+// currentIndex, building and measuring it in the current frame's Layout when
+// syncCacheBuild_ is set, instead of deferring it to an idle predict task. When the item
+// cannot be built now, records the remaining cells of the line from startCross on in
+// predictBuildList_ and seeds the missing line height; returns null so the caller fails
+// the fill with -1.0f. The recorded list is consumed by the idle predict task in async
+// mode only; in sync mode it is dropped right after the fill (Measure and
+// SyncLayoutCacheItems both clear it), so those cells are simply retried by the next
+// frame's fill.
+RefPtr<LayoutWrapper> GridScrollLayoutAlgorithm::GetSyncCacheItemOrDeferRest(
+    LayoutWrapper* layoutWrapper, int32_t currentIndex, int32_t startCross, int32_t currentLine)
+{
+    auto itemWrapper = layoutWrapper->GetChildByIndex(currentIndex, true);
+    if (GridUtils::CheckNeedCacheLayout(itemWrapper)) {
+        // Sync-cache-in-layout: build and measure the cache item in the current
+        // frame's Layout instead of deferring it to an idle predict task.
+        itemWrapper = syncCacheBuild_ ? BuildSyncCacheItem(layoutWrapper, currentIndex) : nullptr;
+    }
+    if (!itemWrapper) {
+        for (int32_t i = startCross; i < info_.crossCount_ && currentIndex < cacheEnd_; i++) {
+            predictBuildList_.emplace_back(currentIndex++);
+        }
+        if (GreatOrEqual(cellAveLength_, 0.0f) &&
+            info_.lineHeightMap_.find(currentLine) == info_.lineHeightMap_.end()) {
+            info_.lineHeightMap_[currentLine] = cellAveLength_;
+        }
+    }
+    return itemWrapper;
+}
+
+void GridScrollLayoutAlgorithm::RebuildRecordedLineItems(
+    LayoutWrapper* layoutWrapper, const std::map<int32_t, int32_t>& lineItems)
+{
+    for (const auto& elem : lineItems) {
+        auto itemWrapper = layoutWrapper->GetChildByIndex(elem.second, true);
+        if (GridUtils::CheckNeedCacheLayout(itemWrapper)) {
+            itemWrapper = BuildSyncCacheItem(layoutWrapper, elem.second);
+        }
+        if (itemWrapper) {
+            LargeItemLineHeight(itemWrapper);
+        }
+    }
+}
+
 float GridScrollLayoutAlgorithm::FillNewCacheLineBackward(
     float crossSize, float mainSize, LayoutWrapper* layoutWrapper, int32_t currentLine)
 {
@@ -2308,17 +2698,8 @@ float GridScrollLayoutAlgorithm::FillNewCacheLineBackward(
             for (int32_t i = static_cast<int32_t>(line->second.size()); i < info_.crossCount_; i++) {
                 // Step1. Get wrapper of [GridItem]
                 CHECK_NULL_RETURN(currentIndex < childrenCount, -1.0f);
-                auto itemWrapper = layoutWrapper->GetChildByIndex(currentIndex, true);
-                if (GridUtils::CheckNeedCacheLayout(itemWrapper)) {
-                    for (int32_t y = i; y < info_.crossCount_ && currentIndex < cacheEnd_; y++) {
-                        predictBuildList_.emplace_back(currentIndex++);
-                    }
-                    if (GreatOrEqual(cellAveLength_, 0.0f) &&
-                        info_.lineHeightMap_.find(currentLine) == info_.lineHeightMap_.end()) {
-                        info_.lineHeightMap_[currentLine] = cellAveLength_;
-                    }
-                    return -1.0f;
-                }
+                auto itemWrapper = GetSyncCacheItemOrDeferRest(layoutWrapper, currentIndex, i, currentLine);
+                CHECK_NULL_RETURN(itemWrapper, -1.0f);
                 // Step2. Measure child
                 auto frameSize = info_.axis_ == Axis::VERTICAL ? SizeF(crossSize, mainSize)
                                                                : SizeF(mainSize, crossSize);
@@ -2336,6 +2717,18 @@ float GridScrollLayoutAlgorithm::FillNewCacheLineBackward(
                 info_.endIndex_ = currentIndex;
                 currentIndex++;
             }
+        }
+        // Complete recorded line: the fill used to trust the matrix records and never touch
+        // the items. After a scrollToIndex jump or a fast multi-line swipe the recorded tail
+        // lines are still in gridMatrix_, but their nodes may have been recycled
+        // (RecycleItemsOutOfBoundary on the large delta) or never built (the recording pass
+        // deferred them) — this branch then walked the line without creating any node and
+        // the tail preload area stayed empty. In sync-build mode, rebuild the missing nodes
+        // in-frame like the partial branch above; LargeItemLineHeight also restores a
+        // missing line height through the NonNegative(cellAveLength_) return below, so the
+        // fill loop continues instead of aborting at the -1 fallback.
+        if (syncCacheBuild_) {
+            RebuildRecordedLineItems(layoutWrapper, line->second);
         }
         CompleteItemCrossPosition(layoutWrapper, line->second);
         for (const auto& elem : line->second) {
@@ -2360,6 +2753,11 @@ float GridScrollLayoutAlgorithm::FillNewCacheLineBackward(
         // Step1. Get wrapper of [GridItem]
         auto itemWrapper = layoutWrapper->GetChildByIndex(currentIndex, true);
         if (GridUtils::CheckNeedCacheLayout(itemWrapper)) {
+            // Sync-cache-in-layout: build and measure the cache item in the current frame's
+            // Layout instead of deferring it to an idle predict task.
+            itemWrapper = syncCacheBuild_ ? BuildSyncCacheItem(layoutWrapper, currentIndex) : nullptr;
+        }
+        if (!itemWrapper) {
             for (int32_t x = i; x < info_.crossCount_ && currentIndex < childrenCount; x++) {
                 predictBuildList_.emplace_back(currentIndex++);
             }
@@ -2540,12 +2938,16 @@ void GridScrollLayoutAlgorithm::SyncPreload(
 {
     moveToEndLineIndex_ = -1;
     TempLayoutRange scope(info_);
-    for (int32_t i = 0; i < cacheLineCnt; ++i) {
+    int32_t line = info_.endMainLineIndex_ + 1;
+    for (int32_t i = 0; i < cacheLineCnt; ++i, ++line) {
+        const int32_t previousEndLine = info_.endMainLineIndex_;
         FillNewLineForward(crossSize, mainSize, wrapper);
+        // Prepending shifts the recorded end and this cursor by the same amount,
+        // preserving their distance even when several rows move in one iteration.
+        line += info_.endMainLineIndex_ - previousEndLine;
 
         float len = 0.0f;
         int32_t endIdx = info_.endIndex_;
-        int32_t line = scope.subEndLine_ + i + 1;
         if (!MeasureExistingLine(line, len, endIdx)) {
             currentMainLineIndex_ = line - 1;
             FillCurrentLine(mainSize, crossSize, wrapper);
@@ -2584,6 +2986,93 @@ void GridScrollLayoutAlgorithm::CreateCachedChildConstraint(
 {
     auto gridLayoutProperty = DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
     cachedChildConstraint_ = CreateChildConstraint(mainSize, crossSize, gridLayoutProperty, 0, 1);
+}
+
+void GridScrollLayoutAlgorithm::SyncLayoutCacheItems(LayoutWrapper* layoutWrapper)
+{
+    CHECK_NULL_VOID(layoutWrapper);
+    auto gridLayoutProperty = DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(gridLayoutProperty);
+    if (!SystemProperties::GetGridCacheEnabled() || measureInNextFrame_) {
+        return;
+    }
+    const float mainSize = GetMainAxisSize(frameSize_, info_.axis_);
+    const float crossSize = GetCrossAxisSize(frameSize_, info_.axis_);
+    CreateCachedChildConstraint(layoutWrapper, mainSize, crossSize);
+    // Tail: re-run the cache fill with sync-build mode, so items deferred by Measure are
+    // built, measured, deactivated and placed into gridMatrix_ in the current frame.
+    syncCacheBuild_ = true;
+    FillCacheLineAtEnd(mainSize, crossSize, layoutWrapper);
+    syncCacheBuild_ = false;
+    // Cells the sync fill still could not build were deferred into predictBuildList_;
+    // in sync mode nothing consumes the list, so drop it — the next frame's fill retries.
+    predictBuildList_.clear();
+    // Front: record and measure the cache lines above the start line, mirroring SyncPreload's
+    // head fill. The main positioning loop derives every cache item's position from gridMatrix_ /
+    // lineHeightMap_ records and skips lines without records. After a data-change reset (e.g.
+    // items inserted above the preload area) the whole matrix is cleared and only re-recorded
+    // from the anchor line down, so head lines must be re-recorded here — FillNewLineForward
+    // rebuilds them with post-insert indices and measures their items; without it, existing
+    // head items keep stale offsets (never repositioned) and freshly built ones stay at (0,0)
+    // without ever passing through SyncGeometry.
+    // FillNewLineForward mutates the layout range; TempLayoutRange (the same guard SyncPreload
+    // uses) restores startIndex_ / startMainLineIndex_ / endIndex_ / endMainLineIndex_ on scope
+    // exit, keeping the viewport range untouched.
+    moveToEndLineIndex_ = -1;
+    TempLayoutRange scope(info_);
+    const int32_t cacheLineCnt = gridLayoutProperty->GetCachedCountValue(info_.defCachedCount_);
+    for (int32_t i = 0; i < cacheLineCnt; ++i) {
+        if (measureInNextFrame_) {
+            break;
+        }
+        FillNewLineForward(crossSize, mainSize, layoutWrapper);
+        // FillNewLineForward only measures the head items; the main positioning
+        // loop runs just SyncGeometry for cache items. Lay out the subtree of the
+        // line just filled — same as the tail path's BuildSyncCacheItem — so a
+        // changed size repositions the GridItem's children in the same frame.
+        // startMainLineIndex_ still points at the filled line here;
+        // TempLayoutRange restores it on scope exit.
+        auto headLine = info_.gridMatrix_.find(info_.startMainLineIndex_);
+        if (headLine == info_.gridMatrix_.end()) {
+            continue;
+        }
+        for (auto headIter = headLine->second.begin(); headIter != headLine->second.end(); ++headIter) {
+            auto itemWrapper = GetGridItem(layoutWrapper, headIter->second);
+            CHECK_NULL_CONTINUE(itemWrapper);
+            itemWrapper->Layout();
+        }
+    }
+}
+
+LayoutConstraintF GridScrollLayoutAlgorithm::GenerateSyncCacheItemConstraint(
+    const GridItemLayoutProperty& itemProperty, LayoutWrapper* /*layoutWrapper*/, int32_t /*itemIndex*/)
+{
+    // Base algorithm: the cross span comes from GridItemLayoutProperty, the same source as
+    // the base PredictBuildItem on the async predict path.
+    return GenerateCacheItemConstraint(
+        itemProperty, info_.axis_, GridPredictLayoutParam { cachedChildConstraint_, itemsCrossSize_, crossGap_ });
+}
+
+RefPtr<LayoutWrapper> GridScrollLayoutAlgorithm::BuildSyncCacheItem(
+    LayoutWrapper* layoutWrapper, int32_t itemIndex)
+{
+    // Cache build: not attached to the render tree, built through the lazy isCache path.
+    auto itemWrapper = GetGridItem(layoutWrapper, itemIndex, false, true);
+    CHECK_NULL_RETURN(itemWrapper, nullptr);
+    auto itemProperty = DynamicCast<GridItemLayoutProperty>(itemWrapper->GetLayoutProperty());
+    CHECK_NULL_RETURN(itemProperty, nullptr);
+    itemWrapper->SetActive(false);
+    // Measure with the same span-adjusted constraint the predict path uses (see
+    // PredictBuildItem / GenerateCacheItemConstraint). The span source is algorithm-specific,
+    // so resolve it through the virtual hook (WithOptions reads it from GridLayoutOptions).
+    // ProcessOffscreenNode cannot be used here: it defers via AddAfterLayoutTask while the
+    // pipeline is layouting.
+    auto constraint = GenerateSyncCacheItemConstraint(*itemProperty, layoutWrapper, itemIndex);
+    itemWrapper->Measure(constraint);
+    // Re-lay the subtree so a changed size repositions the item's children; the main
+    // positioning loop afterwards sets the frame offset and syncs geometry.
+    itemWrapper->Layout();
+    return itemWrapper;
 }
 
 void GridScrollLayoutAlgorithm::UpdateMainLineOnReload(int32_t startIdx)
@@ -2792,6 +3281,9 @@ float GridScrollLayoutAlgorithm::GetContentHeight(LayoutWrapper* layoutWrapper)
 
 bool GridScrollLayoutAlgorithm::HaveToMeasureInNextFrame(bool reverse, LayoutWrapper* layoutWrapper) const
 {
-    return !reverse && !syncLoad_ && layoutWrapper->ReachResponseDeadline() && info_.endIndex_ >= moveToEndLineIndex_;
+    // With scroll placeholder enabled the fill keeps going past the deadline with
+    // cheap placeholder items instead of deferring the tail to the next frame.
+    return !reverse && !syncLoad_ && layoutWrapper->ReachResponseDeadline() && !IsScrollPlaceholderEnabled(layoutWrapper)
+        && info_.endIndex_ >= moveToEndLineIndex_;
 }
 } // namespace OHOS::Ace::NG

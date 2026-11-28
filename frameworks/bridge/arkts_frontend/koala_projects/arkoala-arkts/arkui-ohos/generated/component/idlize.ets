@@ -4267,6 +4267,11 @@ export class LazyForEachOps {
         LazyForEachOps.SetOptions_serialize(node_casted, options_casted)
         return
     }
+    public static ClearCache(node: KPointer): void {
+        const node_casted = node as (KPointer)
+        LazyForEachOps.ClearCache_serialize(node_casted)
+        return
+    }
     private static NotifyChange_serialize(node: KPointer, startIndex: int32, endIndex: int32, count: int32): void {
         ArkUIGeneratedNativeModule._LazyForEachOps_NotifyChange(node, startIndex, endIndex, count)
     }
@@ -4304,6 +4309,9 @@ export class LazyForEachOps {
         LazyForEachOptions_serializer.write(thisSerializer, options)
         ArkUIGeneratedNativeModule._LazyForEachOps_SetOptions(node, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
+    }
+    private static ClearCache_serialize(node: KPointer): void {
+        ArkUIGeneratedNativeModule._LazyForEachOps_ClearCache(node)
     }
 }
 export class LazyWaterFlowLayoutExtender {
@@ -8258,6 +8266,7 @@ export interface ImmersiveOptionsInner {
     applyShadow?: boolean;
     interactive?: boolean;
     lightEffect?: LightEffectOptionsInner | null;
+    colorBlendMode?: int32;
 }
 export interface WaterFlowSectionsInterface {
     ptr: KPointer;
@@ -10733,6 +10742,14 @@ export class ImmersiveOptionsInner_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForColorBlendMode = value.colorBlendMode
+        if (valueHolderForColorBlendMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForColorBlendModeTmpValue = valueHolderForColorBlendMode!
+            valueSerializer.writeInt32(valueHolderForColorBlendModeTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): ImmersiveOptionsInner {
         let valueDeserializer: DeserializerBase = buffer
@@ -10785,7 +10802,13 @@ export class ImmersiveOptionsInner_serializer {
             lightEffectTmpBuf = LightEffectOptionsInner_serializer.read(valueDeserializer)
         }
         const lightEffectTmpResult: LightEffectOptionsInner | null | undefined = lightEffectTmpBuf
-        let value: ImmersiveOptionsInner = ({style: styleTmpResult, materialColor: materialColorTmpResult, colorInvert: colorInvertTmpResult, applyShadow: applyShadowTmpResult, interactive: interactiveTmpResult, lightEffect: lightEffectTmpResult} as ImmersiveOptionsInner)
+        const colorBlendModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let colorBlendModeTmpBuf: int32 | undefined = undefined
+        if ((colorBlendModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            colorBlendModeTmpBuf = valueDeserializer.readInt32()
+        }
+        const colorBlendModeTmpResult: int32 | undefined = colorBlendModeTmpBuf
+        let value: ImmersiveOptionsInner = ({style: styleTmpResult, materialColor: materialColorTmpResult, colorInvert: colorInvertTmpResult, applyShadow: applyShadowTmpResult, interactive: interactiveTmpResult, lightEffect: lightEffectTmpResult, colorBlendMode: colorBlendModeTmpResult} as ImmersiveOptionsInner)
         return value
     }
 }

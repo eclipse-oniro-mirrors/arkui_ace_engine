@@ -48,15 +48,33 @@ void WaterFlowLayoutSW::Measure(LayoutWrapper* wrapper)
     auto [size, matchChildren, originalWidth] = WaterFlowLayoutUtils::PreMeasureSelf(wrapper_, axis_);
     syncLoad_ = props_->GetSyncLoad().value_or(true) || matchChildren ||
                 !NearZero(info_->delta_) || info_->targetIndex_.has_value() || fastScrollState_;
+    if (info_->edgeSlots_) {
+        MeasureEdges(wrapper, info_, size);
+    }
     Init(size, originalWidth);
     CalculateContentClipFixOffset(wrapper_, info_);
 
+    if (info_->edgeSlots_ && itemCnt_ == 0 && (!sections_ || sections_->GetSectionInfo().empty())) {
+        if (matchChildren) {
+            const auto& constraint = props_->GetLayoutConstraint().value();
+            mainLen_ = std::clamp(info_->headerHeight_ + info_->edgeFooterHeight_,
+                constraint.minSize.MainSize(axis_), constraint.maxSize.MainSize(axis_));
+            size.SetMainSize(mainLen_, axis_);
+            AddPaddingToSize(props_->CreatePaddingAndBorder(), size);
+            wrapper_->GetGeometryNode()->SetFrameSize(size);
+        }
+        info_->SyncEmptyEdges(mainLen_);
+        return;
+    }
     if (!IsSectionValid(info_, itemCnt_) || !CheckData()) {
         info_->isDataValid_ = false;
         return;
     }
     InvalidateFastScrollIfNeeded();
+    CleanupTargetPreparation();
     if (int32_t change = CheckReset(); change > -1) {
+        info_->targetPreparation_.reset();
+        info_->targetPreparationCleanup_.reset();
         FillBack(info_->GetViewEndBound(mainLen_), change, itemCnt_ - 1);
     }
 
@@ -77,17 +95,53 @@ void WaterFlowLayoutSW::Measure(LayoutWrapper* wrapper)
         return;
     }
 
-    const int32_t cacheCount = props_->GetCachedCountValue(info_->defCachedCount_);
-    PreloadFixOffsetCacheIfNeeded(cacheCount);
-    if (props_->GetShowCachedItemsValue(false)) {
-        SyncPreloadItems(wrapper_, info_, cacheCount);
-    } else {
-        PreloadItems(wrapper_, info_, cacheCount);
-    }
+    FillCacheRange(props_->GetCachedCountValue(info_->defCachedCount_));
 
     measuredStartIndex_ = info_->StartIndex();
     measuredEndIndex_ = info_->EndIndex();
     isLayouted_ = false;
+}
+
+void WaterFlowLayoutSW::FillCacheRange(int32_t cacheCount)
+{
+    const bool showCache = props_->GetShowCachedItemsValue(false);
+    const bool syncCacheLayout = !showCache && IsSyncCacheLayoutEnabled(wrapper_);
+    // PreloadFixOffsetCacheIfNeeded fills the one clip-extended side up to the same cache
+    // bounds SyncLayoutCacheItems fills on both sides right below. Running both in one
+    // frame is redundant work: every item the fix-offset pass layouts is re-measured by
+    // the sync-cache pass (RecoverBack / RecoverFront re-measure under a cache deadline),
+    // so skip the first fill while the sync-cache strategy covers the range.
+    // needFixOffsetCache_ is left set and is honored on the first frame that runs
+    // without the sync-cache strategy.
+    if (!syncCacheLayout) {
+        PreloadFixOffsetCacheIfNeeded(cacheCount);
+    }
+    if (showCache) {
+        SyncPreloadItems(wrapper_, info_, cacheCount);
+    } else if (syncCacheLayout) {
+        // Sync-cache-in-layout strategy: fill the cache range in the current frame instead
+        // of posting the idle predict task; Layout positions and deactivates the items in
+        // the same frame (RecoverCacheItems / LayoutSection / SetActiveChildRange).
+        SyncLayoutCacheItems(cacheCount);
+    } else {
+        PreloadItems(wrapper_, info_, cacheCount);
+    }
+}
+
+void WaterFlowLayoutSW::CleanupTargetPreparation()
+{
+    if (const auto& cleanup = info_->targetPreparationCleanup_; cleanup) {
+        // The target position has been consumed or cancelled. Size checks and
+        // stale-layout cleanup must only visit the retained viewport, otherwise
+        // an implicit animation can recreate the entire released route at once.
+        prevStartIndex_ = cleanup->startIndex;
+        prevEndIndex_ = cleanup->endIndex;
+        ClearFront();
+        ClearBack(info_->GetViewEndBound(mainLen_));
+        info_->startIndex_ = info_->StartIndex();
+        info_->endIndex_ = info_->EndIndex();
+        info_->targetPreparationCleanup_.reset();
+    }
 }
 
 void WaterFlowLayoutSW::InvalidateFastScrollIfNeeded()
@@ -287,6 +341,10 @@ void WaterFlowLayoutSW::ApplyFastScrollWindow()
 
 void WaterFlowLayoutSW::Layout(LayoutWrapper* wrapper)
 {
+    if (info_->edgeSlots_ && (!info_->isDataValid_ || itemCnt_ == 0)) {
+        LayoutEdges(wrapper, info_, info_->headerHeight_);
+        return;
+    }
     if (info_->lanes_.empty()) {
         TAG_LOGW(AceLogTag::ACE_WATERFLOW, "Lanes not initialized, can't perform layout");
         return;
@@ -295,16 +353,32 @@ void WaterFlowLayoutSW::Layout(LayoutWrapper* wrapper)
         return;
     }
     if (info_->targetIndex_) {
-        // During target-position measurement the footer may remain active from the previous frame
-        // or become active before normal footer cleanup runs. Layout is skipped here, so explicitly
-        // deactivate it to avoid a one-frame flash.
-        DeactivateFooter();
+        // New edge slots keep their geometry during target-position measurement. Only the legacy
+        // footer is deactivated here to avoid a one-frame flash before normal footer cleanup.
+        if (info_->edgeSlots_) {
+            // A reload/jump may change the first lane before Pattern calibrates totalOffset_.
+            // Normalize both the edge origin and body boundary with the current measured offset.
+            const float edgeOffset = info_->StartIndex() == 0 &&
+                props_->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN
+                ? info_->StartPos() - info_->TopMargin() : info_->Offset();
+            LayoutEdges(wrapper, info_, info_->EndPos() - edgeOffset + info_->BotMargin(), edgeOffset);
+        } else {
+            DeactivateFooter();
+        }
         // no item moves during MeasureToTarget tasks
         return;
     }
     if (!GetHasMeasured()) {
         TAG_LOGW(AceLogTag::ACE_WATERFLOW, "Layout called before Measure, skip layout");
         return;
+    }
+
+    float edgeOffset = 0.0f;
+    if (info_->edgeSlots_) {
+        // Preserve the measured origin before EndCacheUpdate switches back to synchronized positions.
+        edgeOffset = info_->StartIndex() == 0 &&
+            props_->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN
+            ? info_->StartPos() - info_->TopMargin() : info_->Offset();
     }
 
     const int32_t cacheCount = props_->GetCachedCountValue(info_->defCachedCount_);
@@ -335,12 +409,15 @@ void WaterFlowLayoutSW::Layout(LayoutWrapper* wrapper)
     wrapper->SetActiveChildRange(
         nodeIdx(activeStartIndex), nodeIdx(activeEndIndex), cacheCount, cacheCount, showCache);
 
-    if (info_->itemEnd_) {
+    if (info_->edgeSlots_) {
+        LayoutEdges(wrapper, info_, info_->EndPos() - edgeOffset + info_->BotMargin(), edgeOffset);
+    } else if (info_->itemEnd_) {
         LayoutFooter(paddingOffset, reverse);
     } else if (info_->footerIndex_ == 0) {
         DeactivateFooter();
     }
 
+    UpdateWaterFlowDecodeCacheWindow(wrapper_, cacheCount);
     UpdateOverlay(wrapper_);
     isLayouted_ = true;
 }
@@ -445,7 +522,20 @@ bool WaterFlowLayoutSW::CheckItemSizeChanged(bool forceMeasure) const
 bool WaterFlowLayoutSW::LaneItemSizeChanged(
     const WaterFlowLayoutInfoSW::Lane& lane, size_t laneIdx, bool forceMeasure) const
 {
-    for (const auto& item : lane.items_) {
+    auto first = lane.items_.begin();
+    auto last = lane.items_.end();
+    if (info_->targetPreparation_ && !forceMeasure) {
+        // Preparation retains route geometry across frames, but releases its
+        // offscreen nodes. Only the original viewport can change independently.
+        // Data reloads and forced child measurement still take the full path.
+        const auto& state = *info_->targetPreparation_;
+        first = std::lower_bound(first, last, state.startIndex,
+            [](const auto& item, int32_t index) { return item.idx < index; });
+        last = std::upper_bound(first, last, state.endIndex,
+            [](int32_t index, const auto& item) { return index < item.idx; });
+    }
+    for (auto it = first; it != last; ++it) {
+        const auto& item = *it;
         // stable-state lanes_ only hold in-viewport items; pass isCache defensively
         auto child = wrapper_->GetChildByIndex(nodeIdx(item.idx), IsCache(info_, item.idx));
         // Measure lazy items later with a viewport reference.
@@ -567,13 +657,15 @@ void WaterFlowLayoutSW::ApplyDelta(float delta)
 
 void WaterFlowLayoutSW::MeasureBeforeAnimation(int32_t targetIdx)
 {
-    const std::pair prevRange { info_->startIndex_, info_->endIndex_ };
+    BeginTargetPreparation();
+    measuringTarget_ = true;
     MeasureToTarget(targetIdx);
-
-    // skip Layout, only measure to calculate target position
-    const int32_t cacheCount = props_->GetCachedCountValue(1);
-    wrapper_->SetActiveChildRange(nodeIdx(prevRange.first), nodeIdx(prevRange.second), cacheCount, cacheCount,
-        props_->GetShowCachedItemsValue(false));
+    measuringTarget_ = false;
+    if (targetIdx >= info_->StartIndex() && targetIdx <= info_->EndIndex()) {
+        info_->measureInNextFrame_ = false;
+    }
+    // Release each bounded batch while keeping the pre-animation viewport.
+    ReleaseTargetPreparationItems(wrapper_);
 }
 
 void WaterFlowLayoutSW::MeasureToTarget(int32_t targetIdx)
@@ -581,10 +673,13 @@ void WaterFlowLayoutSW::MeasureToTarget(int32_t targetIdx)
     if (itemCnt_ == 0) {
         return;
     }
-    if (targetIdx < info_->startIndex_) {
-        FillFront(-FLT_MAX, info_->startIndex_ - 1, targetIdx);
-    } else if (targetIdx > info_->endIndex_) {
-        FillBack(FLT_MAX, info_->endIndex_ + 1, targetIdx);
+    if (targetIdx == LAST_ITEM) {
+        targetIdx = itemCnt_ - 1;
+    }
+    if (targetIdx < info_->StartIndex()) {
+        FillFront(-FLT_MAX, info_->StartIndex() - 1, targetIdx);
+    } else if (targetIdx > info_->EndIndex()) {
+        FillBack(FLT_MAX, info_->EndIndex() + 1, targetIdx);
     }
 }
 
@@ -664,6 +759,9 @@ bool WaterFlowLayoutSW::FillBackSection(float viewportBound, int32_t& idx, int32
     maxChildIdx = std::min(maxChildIdx, info_->segmentTails_[section]);
     if (info_->idxToLane_.count(idx)) {
         RecoverBack(viewportBound, idx, maxChildIdx);
+        if (info_->measureInNextFrame_) {
+            return true;
+        }
     }
     EndPosQ q;
     PrepareEndPosQueue(q, info_->lanes_[section], mainGaps_[section], viewportBound);
@@ -677,10 +775,14 @@ bool WaterFlowLayoutSW::FillBackSection(float viewportBound, int32_t& idx, int32
         info_->idxToLane_[idx] = laneIdx;
         const float mainLen = MeasureChild(idx, laneIdx);
         float endPos = FillBackHelper(mainLen, idx++, laneIdx);
+        if (measuringTarget_ && YieldTargetPreparation(wrapper_)) {
+            return true;
+        }
         if (LessNotEqual(endPos, viewportBound)) {
             q.push({ endPos, laneIdx });
         }
-        if (!cacheDeadline_ && !syncLoad_ && wrapper_->ReachResponseDeadline()) {
+        if (!cacheDeadline_ && !syncLoad_ && wrapper_->ReachResponseDeadline() &&
+            !WaterFlowLayoutUtils::IsScrollPlaceholderEnabled(wrapper_)) {
             info_->measureInNextFrame_ = true;
             return true;
         }
@@ -708,6 +810,9 @@ bool WaterFlowLayoutSW::FillFrontSection(float viewportBound, int32_t& idx, int3
     minChildIdx = std::max(minChildIdx, secIdx > 0 ? info_->segmentTails_[secIdx - 1] + 1 : 0);
     if (info_->idxToLane_.count(idx)) {
         RecoverFront(viewportBound, idx, minChildIdx);
+        if (info_->measureInNextFrame_) {
+            return true;
+        }
     }
     StartPosQ q;
     PrepareStartPosQueue(q, info_->lanes_[secIdx], mainGaps_[secIdx], viewportBound);
@@ -721,6 +826,9 @@ bool WaterFlowLayoutSW::FillFrontSection(float viewportBound, int32_t& idx, int3
         info_->idxToLane_[idx] = laneIdx;
         const float mainLen = MeasureChild(idx, laneIdx, false);
         float startPos = FillFrontHelper(mainLen, idx--, laneIdx);
+        if (measuringTarget_ && YieldTargetPreparation(wrapper_)) {
+            return true;
+        }
         if (GreatNotEqual(startPos, viewportBound)) {
             q.push({ startPos, laneIdx });
         }
@@ -772,14 +880,21 @@ void WaterFlowLayoutSW::RecoverBack(float viewportBound, int32_t& idx, int32_t m
         }
     }
 
+    const auto syntax = ScrollablePattern::FindItemLazySyntax(wrapper_->GetHostNode());
+    const bool lazyReuse = syntax.arkoala || syntax.repeatV2;
     while (!lanes.empty() && idx <= maxChildIdx && info_->idxToLane_.count(idx)) {
         size_t laneIdx = info_->idxToLane_.at(idx);
-        const float mainLen = MeasureChild(idx, laneIdx);
+        const auto& lane = info_->lanes_[secIdx][laneIdx];
+        const auto cached = info_->GetCachedHeight(idx);
+        const float itemStart = lane.endPos + (lane.items_.empty() ? 0.0f : mainGaps_[secIdx]);
+        const bool crossed = lazyReuse && !measuringTarget_ && !cacheDeadline_ && cached &&
+            LessOrEqual(itemStart + *cached, info_->GetViewStartBound());
+        const float mainLen = crossed ? *cached : MeasureChild(idx, laneIdx);
         float endPos = FillBackHelper(mainLen, idx++, laneIdx);
         if (GreatOrEqual(endPos, viewportBound)) {
             lanes.erase(laneIdx);
         }
-        if (OverDue(cacheDeadline_)) {
+        if ((measuringTarget_ && YieldTargetPreparation(wrapper_)) || OverDue(cacheDeadline_)) {
             return;
         }
     }
@@ -796,14 +911,21 @@ void WaterFlowLayoutSW::RecoverFront(float viewportBound, int32_t& idx, int32_t 
             lanes.insert(i);
         }
     }
+    const auto syntax = ScrollablePattern::FindItemLazySyntax(wrapper_->GetHostNode());
+    const bool lazyReuse = syntax.arkoala || syntax.repeatV2;
     while (!lanes.empty() && idx >= minChildIdx && info_->idxToLane_.count(idx)) {
         size_t laneIdx = info_->idxToLane_.at(idx);
-        const float mainLen = MeasureChild(idx, laneIdx, false);
+        const auto& lane = info_->lanes_[secIdx][laneIdx];
+        const auto cached = info_->GetCachedHeight(idx);
+        const float itemEnd = lane.startPos - (lane.items_.empty() ? 0.0f : mainGaps_[secIdx]);
+        const bool crossed = lazyReuse && !measuringTarget_ && !cacheDeadline_ && cached &&
+            GreatOrEqual(itemEnd - *cached, info_->GetViewEndBound(mainLen_));
+        const float mainLen = crossed ? *cached : MeasureChild(idx, laneIdx, false);
         float startPos = FillFrontHelper(mainLen, idx--, laneIdx);
         if (LessOrEqual(startPos, viewportBound)) {
             lanes.erase(laneIdx);
         }
-        if (OverDue(cacheDeadline_)) {
+        if ((measuringTarget_ && YieldTargetPreparation(wrapper_)) || OverDue(cacheDeadline_)) {
             return;
         }
     }
@@ -878,9 +1000,10 @@ ScrollAlign WaterFlowLayoutSW::ParseAutoAlign(int32_t jumpIdx, bool inView)
 
 void WaterFlowLayoutSW::MeasureOnJump(int32_t jumpIdx, ScrollAlign align)
 {
+    const bool toContentEnd = jumpIdx == LAST_ITEM && info_->edgeSlots_;
     if (jumpIdx == LAST_ITEM) {
         jumpIdx = itemCnt_ - 1;
-    } else if (jumpIdx == itemCnt_ && info_->footerIndex_ == 0) {
+    } else if (jumpIdx == itemCnt_ && (info_->edgeSlots_ ? info_->footerIndex_ >= 0 : info_->footerIndex_ == 0)) {
         // jump to footer
         info_->delta_ = -Infinity<float>();
     }
@@ -904,6 +1027,9 @@ void WaterFlowLayoutSW::MeasureOnJump(int32_t jumpIdx, ScrollAlign align)
         info_->needFixOffsetCache_ = true;
     }
     Jump(jumpIdx, align, noSkip);
+    if (toContentEnd && align == ScrollAlign::END) {
+        info_->delta_ -= info_->edgeFooterHeight_ + info_->BotMargin();
+    }
     if (info_->extraOffset_) {
         info_->delta_ += *info_->extraOffset_;
     }
@@ -982,8 +1108,10 @@ void WaterFlowLayoutSW::AdjustOverScroll()
     float maxEnd = info_->EndPos();
     float minStart = info_->StartPos();
 
-    if (LessOrEqual(maxEnd, info_->GetViewEndBound(mainLen_, true)) && info_->footerIndex_ == 0) {
-        info_->footerHeight_ = WaterFlowLayoutUtils::MeasureFooter(wrapper_, axis_);
+    const bool hasFooter = info_->edgeSlots_ ? info_->footerIndex_ >= 0 : info_->footerIndex_ == 0;
+    if (LessOrEqual(maxEnd, info_->GetViewEndBound(mainLen_, true)) && hasFooter) {
+        info_->footerHeight_ = info_->edgeSlots_ ? info_->edgeFooterHeight_
+            : WaterFlowLayoutUtils::MeasureFooter(wrapper_, axis_);
         maxEnd += info_->footerHeight_;
     }
 
@@ -1078,7 +1206,12 @@ void WaterFlowLayoutSW::LayoutSection(
         float mainPos = lane.startPos;
         for (const auto& item : lane.items_) {
             const bool isCache = IsCache(info_, item.idx);
-            auto child = wrapper_->GetChildByIndex(nodeIdx(item.idx), isCache);
+            // Shell-aware lookup: a live placeholder shell of this index is
+            // invisible to the plain lazy index walk, and skipping it here
+            // would leave the measured shell at the stale origin offset (its
+            // reserved slot renders blank while scrolling).
+            auto child = WaterFlowLayoutUtils::GetWaterFlowItemForLayout(
+                wrapper_, nodeIdx(item.idx), isCache);
             if (!child) {
                 mainPos += item.mainSize + mainGaps_[idx];
                 continue;
@@ -1139,7 +1272,7 @@ void WaterFlowLayoutSW::PostMeasureSelf(float selfCrossLen)
 
 inline int32_t WaterFlowLayoutSW::nodeIdx(int32_t idx) const
 {
-    return idx + info_->footerIndex_ + 1;
+    return info_->NodeIdx(idx);
 }
 
 bool WaterFlowLayoutSW::PreloadItem(LayoutWrapper* host, int32_t itemIdx, int64_t deadline)
@@ -1201,6 +1334,30 @@ void WaterFlowLayoutSW::SyncPreloadFixOffsetCache(int32_t cacheCount)
 
     const int32_t startBound = std::max(0, info_->startIndex_ - cacheCount);
     if (!NearZero(info_->startFixOffset_) && info_->startIndex_ > startBound) {
+        FillFront(-FLT_MAX, info_->StartIndex() - 1, startBound);
+    }
+    EndCacheLayout();
+}
+
+void WaterFlowLayoutSW::SyncLayoutCacheItems(int32_t cacheCount)
+{
+    if (cacheCount <= 0 || info_->startIndex_ > info_->endIndex_) {
+        return;
+    }
+    // Non-expiring deadline (same as SyncPreloadFixOffsetCache): keeps builds on the cache
+    // path — not attached to the render tree, with MeasureChild performing the per-item
+    // Layout + SetActive(false) — and OverDue never fires, so the whole cache window on
+    // both sides fills within this frame. Items already recorded in idxToLane_ are merely
+    // re-placed by RecoverBack / RecoverFront, so repeated calls are idempotent.
+    cacheDeadline_ = INT64_MAX;
+    StartCacheLayout();
+    const int32_t endBound = std::min(itemCnt_ - 1, info_->endIndex_ + cacheCount);
+    if (info_->endIndex_ < endBound) {
+        FillBack(FLT_MAX, info_->EndIndex() + 1, endBound);
+    }
+
+    const int32_t startBound = std::max(0, info_->startIndex_ - cacheCount);
+    if (info_->startIndex_ > startBound) {
         FillFront(-FLT_MAX, info_->StartIndex() - 1, startBound);
     }
     EndCacheLayout();

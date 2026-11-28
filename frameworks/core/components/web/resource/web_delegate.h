@@ -65,6 +65,8 @@
 
 namespace OHOS::Ace {
 
+struct WebFocusedElementRect;
+
 class JsonValue;
 
 typedef struct WindowsSurfaceInfoTag {
@@ -273,6 +275,7 @@ public:
     std::vector<std::string> GetDescriptions() override;
     bool IsAcceptAllOptionExcluded() override;
     AcceptFileTypeLists GetAccepts() override;
+    std::shared_ptr<WebFocusedElementRect> GetFocusedElementRect() override;
 
 private:
     std::shared_ptr<OHOS::NWeb::NWebFileSelectorParams> param_;
@@ -798,6 +801,16 @@ private:
     WeakPtr<PipelineBase> context_;
 };
 
+typedef struct SecurityHitTestInfoTag {
+    int32_t id;
+    double x;
+    double y;
+    bool from_overlay;
+    int32_t callingUid;
+    uint64_t sessionId;
+    std::string response;
+}SecurityHitTestInfo;
+
 class GestureEventResultOhos : public GestureEventResult {
     DECLARE_ACE_TYPE(GestureEventResultOhos, GestureEventResult);
 
@@ -1187,6 +1200,7 @@ private:
 
 class WebDelegate : public WebResource {
     DECLARE_ACE_TYPE(WebDelegate, WebResource);
+    friend class WebStringValueCallbackImpl;
 
 public:
     using CreatedCallback = std::function<void()>;
@@ -1460,6 +1474,8 @@ public:
     void OnRenderExited(OHOS::NWeb::RenderExitReason reason);
     void OnRefreshAccessedHistory(const std::string& url, bool isRefreshed, bool isMainFrame = false);
     bool OnFileSelectorShow(const std::shared_ptr<BaseEventInfo>& info);
+    void UpdateFileSelectorHandednessInfo(const std::shared_ptr<BaseEventInfo>& info);
+    void ResetFileSelectorFocusedRect();
     void OnContextMenuDismissed();
     void OnContextMenuUpdate(WebContextMenuItemId menuItemId, WebContextMenuOptions options);
     bool OnContextMenuShow(const std::shared_ptr<BaseEventInfo>& info);
@@ -1469,6 +1485,7 @@ public:
     void OnResourceLoad(const std::string& url);
     void OnScaleChange(float oldScaleFactor, float newScaleFactor);
     void OnZoomChange(double oldZoomFactor, double newZoomFactor);
+    void UpdateVisitedLinkPersistEnabled(const bool& enabled);
     void OnScroll(double xOffset, double yOffset);
     bool LoadDataWithRichText();
     void OnSearchResultReceive(int activeMatchOrdinal, int numberOfMatches, bool isDoneCounting);
@@ -1532,6 +1549,10 @@ public:
     void OnNativeEmbedMouseEvent(std::shared_ptr<NWeb::NWebNativeEmbedMouseEvent> event);
     void OnNativeEmbedObjectParamChange(std::shared_ptr<NWeb::NWebNativeEmbedParamDataInfo> paramDataInfo);
     void SetNGWebPattern(const RefPtr<NG::WebPattern>& webPattern);
+    bool OnGetWindowBounds(int32_t& x, int32_t& y,
+                           uint32_t& w, uint32_t& h, std::string& state);
+    bool OnSetWindowBounds(int32_t x, int32_t y,
+                           uint32_t w, uint32_t h, const std::string& state);
     bool RequestFocus(OHOS::NWeb::NWebFocusSource source = OHOS::NWeb::NWebFocusSource::FOCUS_SOURCE_DEFAULT);
     bool IsCurrentFocus();
     void SetDrawSize(const Size& drawSize);
@@ -1569,6 +1590,8 @@ public:
     bool OnNestedScroll(float& x, float& y, float& xVelocity, float& yVelocity, bool& isAvailable);
     bool OnNestedScrollV2(float& x, float& y);
     bool OnNestedFling(float& xVelocity, float& yVelocity);
+    void GetElementInfoForSecurityHitTest(SecurityHitTestInfo& secInfo);
+    void OnTouchForSecurityHitTest(std::shared_ptr<SecurityHitTestInfo> state);
 #if defined(ENABLE_ROSEN_BACKEND)
     void SetSurface(const sptr<Surface>& surface);
     void SetPopupSurface(const RefPtr<NG::RenderSurface>& popupSurface);
@@ -1827,6 +1850,11 @@ public:
     void FetchCloudControlWebAutoLayoutConfig();
     void UpdateTouchEventFeatureDetectionEnabled();
 
+    void OnColorChooserPopup(const std::string& color,
+        const std::vector<OHOS::NWeb::NWebColorSuggestion>& suggestions,
+        std::shared_ptr<OHOS::NWeb::NWebColorChooserCallback> callback);
+    void OnColorChooserClose();
+
     // ===== PageScene Rule-Based Perception Methods =====
 
     void ExecuteReportOnRegisterMatch(int32_t processId);
@@ -1839,11 +1867,20 @@ public:
 
     // Page scene match execution
     void ProcessPageSceneDomReadyResult(const std::string& resultJson, const std::string& selectorJson);
-    void ExecuteGetPageSceneMatch(int32_t processId, const WebPageSceneRuleSet& ruleSet, bool isTemporary);
+    void ExecuteGetPageSceneMatch(int32_t processId, const WebPageSceneRuleSet& ruleSet);
     void ExecuteAllRuleSetMatch();
+
+    void RequestNativeDomTree(std::function<void(const std::string&)>&& callback,
+        const NG::OffsetF& offset, const std::string& rectJson = std::string());
 
 private:
     void ExecuteAllRuleSetMatchInternal();
+    static void ExecutePageSceneQuery(const WeakPtr<WebDelegate>& delegateWeak,
+        const std::string& selectorJson, const std::string& ruleId,
+        const std::vector<std::string>& nodeTypes,
+        std::function<void(const std::string& resultJson)>&& callback);
+    static void ForwardPageSceneQueryResult(const WeakPtr<WebDelegate>& delegateWeak,
+        const std::function<void(const std::string& resultJson)>& func, const std::string& result);
     void ResetPageSceneOnNavigate();
     void InitWebEvent();
     void RegisterWebEvent();
@@ -1872,6 +1909,10 @@ private:
     void SendAccessibilityPageChangeEvent(const RefPtr<NG::FrameNode>& webNode,
         const RefPtr<AccessibilityManager>& accessibilityManager);
     void HandleNativeEmbedLifecycle(std::shared_ptr<NWeb::NWebNativeEmbedDataInfo> dataInfo);
+
+    static std::string BuildNativeDomCommand(const NG::OffsetF& offset, const std::string& rectJson);
+    static void RequestNativeDomTreeInner(const WeakPtr<WebDelegate>& weak,
+        std::function<void(const std::string&)>&& callback, const NG::OffsetF& offset, const std::string& rectJson);
 
 #ifdef OHOS_STANDARD_SYSTEM
     sptr<OHOS::Rosen::Window> CreateWindow();

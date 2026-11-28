@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "ui/base/ace_type.h"
+#include "ui/properties/blur_style_option.h"
 #include "ui/properties/color.h"
 #include "ui/properties/ui_material_enums.h"
 #include "ui/resource/resource_object.h"
@@ -37,20 +38,27 @@ struct LightEffectOptions {
 };
 
 struct ImmersiveOptions {
+    /** ------------------ enum params ------------------ */
     UiMaterialStyle style = UiMaterialStyle::REGULAR;
-    std::optional<Color> materialColor = std::nullopt;
+    ColorMode colorMode = ColorMode::COLOR_MODE_UNDEFINED;
+    MaterialColorBlendMode colorBlendMode = MaterialColorBlendMode::LINEAR_MIX;
+    ThemeColorMode userColorMode = ThemeColorMode::SYSTEM;
+
+    /** ------------------ bool params ------------------ */
     bool colorInvert = false;
     bool applyShadow = true;
     // when disableLightEffect is true, do not add lightEffect. lightEffectOptions has no effect.
     bool disableLightEffect = false;
-    // std::nullopt means follow the behavior of component, otherwise is set by user.
-    std::optional<bool> interactive = std::nullopt;
-    // "std::nullopt and disableLightEffect==false" means follow the behavior of component, otherwise is set by user.
-    std::optional<LightEffectOptions> lightEffectOptions = std::nullopt;
-    RefPtr<ResourceObject> colorResObj = nullptr;
-    ColorMode colorMode = ColorMode::COLOR_MODE_UNDEFINED; // options' colorMode will override GetNodeColorMode
     // when needSplitOverlayShader is true, split material shader into base and overlay layers
     bool needSplitOverlayShader = false;
+
+    /** ------------------ complex params ------------------ */
+    std::optional<Color> materialColor = std::nullopt;
+    RefPtr<ResourceObject> colorResObj = nullptr;
+    // "std::nullopt and disableLightEffect==false" means follow the behavior of component, otherwise is set by user.
+    std::optional<LightEffectOptions> lightEffectOptions = std::nullopt;
+    // std::nullopt means follow the behavior of component, otherwise is set by user.
+    std::optional<bool> interactive = std::nullopt;
 
     bool HasLightEffect() const
     {

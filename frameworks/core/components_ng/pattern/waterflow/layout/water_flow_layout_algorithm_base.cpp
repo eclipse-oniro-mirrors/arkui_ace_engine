@@ -16,6 +16,8 @@
 #include "core/components_ng/pattern/waterflow/layout/water_flow_layout_algorithm_base.h"
 
 #include "core/components_ng/pattern/scrollable/scrollable_paint_property.h"
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
+#include "core/components_ng/pattern/lazy_layout/lazy_layout_utils.h"
 #include "core/components_ng/pattern/scrollable/scrollable_utils.h"
 #include "core/components_ng/pattern/waterflow/layout/water_flow_layout_utils.h"
 #include "core/components_ng/pattern/waterflow/water_flow_pattern.h"
@@ -23,6 +25,43 @@
 #include "core/pipeline_ng/pipeline_context.h"
 
 namespace OHOS::Ace::NG {
+void WaterFlowLayoutBase::BeginTargetPreparation()
+{
+    const auto info = LayoutInfo();
+    if (!info->targetIndex_ || info->targetPreparation_) {
+        return;
+    }
+    info->targetPreparation_ = WaterFlowLayoutInfoBase::TargetPreparation {
+        *info->targetIndex_, info->startIndex_, info->endIndex_, std::max(info->endIndex_, 0), false };
+}
+
+bool WaterFlowLayoutBase::YieldTargetPreparation(LayoutWrapper* wrapper)
+{
+    const auto info = LayoutInfo();
+    if (!info->targetPreparation_ || !wrapper->ReachResponseDeadline()) {
+        return false;
+    }
+    info->measureInNextFrame_ = true;
+    return true;
+}
+
+void WaterFlowLayoutBase::ReleaseTargetPreparationItems(LayoutWrapper* wrapper)
+{
+    const auto info = LayoutInfo();
+    CHECK_NULL_VOID(info->targetPreparation_);
+    const auto props = DynamicCast<WaterFlowLayoutProperty>(wrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(props);
+    auto& state = *info->targetPreparation_;
+    const int32_t cache = props->GetCachedCountValue(info->defCachedCount_);
+    const auto syntax = ScrollablePattern::FindItemLazySyntax(wrapper->GetHostNode());
+    // Only these lazy roots need prepared route geometry trimmed before animation.
+    // Eager children keep their geometry and must retain the existing path.
+    state.needsRouteCleanup = syntax.arkoala || syntax.repeatV2;
+    state.releaseToggle = syntax.arkoala && !state.releaseToggle;
+    wrapper->SetActiveChildRange(info->NodeIdx(state.startIndex), info->NodeIdx(state.endIndex), cache,
+        cache + (state.releaseToggle ? 1 : 0), props->GetShowCachedItemsValue(false));
+}
+
 namespace {
 std::pair<float, float> GetMainStartEnd(const RectF& rect, Axis axis, bool isReverse, float frameMainSize)
 {
@@ -127,6 +166,16 @@ void ApplyContentClipFixOffset(const RectF& clipRect, const RefPtr<WaterFlowLayo
 }
 } // namespace
 
+bool WaterFlowLayoutBase::IsSyncCacheLayoutEnabled(LayoutWrapper* layoutWrapper) const
+{
+    CHECK_NULL_RETURN(layoutWrapper, false);
+    auto host = layoutWrapper->GetHostNode();
+    CHECK_NULL_RETURN(host, false);
+    auto pattern = host->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_RETURN(pattern, false);
+    return pattern->IsSyncCacheLayoutEnabled();
+}
+
 void WaterFlowLayoutBase::PreloadItems(
     LayoutWrapper* host, const RefPtr<WaterFlowLayoutInfoBase>& info, int32_t cacheCount)
 {
@@ -227,6 +276,10 @@ int32_t WaterFlowLayoutBase::GetUpdateIdx(LayoutWrapper* host, int32_t footerIdx
     auto layoutHost = host->GetHostNode();
     CHECK_NULL_RETURN(layoutHost, 0);
     int32_t updateIdx = layoutHost->GetChildrenUpdated();
+    auto pattern = layoutHost->GetPattern<WaterFlowPattern>();
+    if (pattern && pattern->GetEdgeState().enabled && updateIdx >= 0) {
+        return std::max(0, pattern->GetEdgeIndexMap().NodeToData(updateIdx));
+    }
     if (updateIdx > 0 && footerIdx == 0) {
         --updateIdx;
     }
@@ -382,6 +435,101 @@ void WaterFlowLayoutBase::ClearUnlayoutedItems(LayoutWrapper* layoutWrapper)
     }
 }
 
+void WaterFlowLayoutBase::MeasureEdges(
+    LayoutWrapper* wrapper, const RefPtr<WaterFlowLayoutInfoBase>& info, const SizeF& size)
+{
+    if (!info->edgeSlots_) {
+        return;
+    }
+    auto props = AceType::DynamicCast<WaterFlowLayoutProperty>(wrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(props);
+    auto host = wrapper->GetHostNode();
+    auto pattern = host ? host->GetPattern<WaterFlowPattern>() : nullptr;
+    CHECK_NULL_VOID(pattern);
+    const bool supported = props->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN;
+    auto constraint = props->CreateChildConstraint();
+    const auto axis = props->GetAxis();
+    constraint.maxSize.SetMainSize(LayoutInfinity<float>(), axis);
+    if (axis == Axis::VERTICAL) {
+        constraint.maxSize.SetWidth(size.Width());
+        constraint.percentReference.SetWidth(size.Width());
+        constraint.selfIdealSize.SetWidth(size.Width());
+    } else {
+        constraint.maxSize.SetHeight(size.Height());
+        constraint.percentReference.SetHeight(size.Height());
+        constraint.selfIdealSize.SetHeight(size.Height());
+    }
+    const auto headerHeight = supported ? HeaderFooterUtils::MeasureHeaderFooter(
+        wrapper, info->edgeIndexMap_.HeaderIndex(), constraint, axis, MeasureType::MATCH_CONTENT) : 0.0f;
+    const bool showFooter = supported || !pattern->GetEdgeState().footerControlled;
+    info->edgeFooterHeight_ = showFooter ? HeaderFooterUtils::MeasureHeaderFooter(
+        wrapper, info->edgeIndexMap_.FooterIndex(), constraint, axis, MeasureType::MATCH_CONTENT) : 0.0f;
+    info->footerHeight_ = info->edgeFooterHeight_;
+    if (!NearEqual(headerHeight, info->headerHeight_)) {
+        // Cached item positions are body-local and must be invalidated when the prefix changes.
+        info->Reset();
+        info->headerHeight_ = headerHeight;
+    }
+    if (pattern->GetSections() && info->segmentTails_.empty()) {
+        info->InitSegments(pattern->GetSections()->GetSectionInfo(), 0);
+    }
+}
+
+void WaterFlowLayoutBase::LayoutEdges(
+    LayoutWrapper* wrapper, const RefPtr<WaterFlowLayoutInfoBase>& info, float bodyEnd,
+    std::optional<float> layoutOffset)
+{
+    if (!info->edgeSlots_) {
+        return;
+    }
+    auto host = wrapper->GetHostNode();
+    CHECK_NULL_VOID(host);
+    auto pattern = host->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_VOID(pattern);
+    auto props = AceType::DynamicCast<WaterFlowLayoutProperty>(wrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(props);
+    auto padding = props->CreatePaddingAndBorder();
+    if (props->GetWaterflowDirectionValue(FlexDirection::COLUMN) != FlexDirection::COLUMN) {
+        auto header = info->edgeIndexMap_.hasHeader
+            ? wrapper->GetChildByIndex(info->edgeIndexMap_.HeaderIndex()) : nullptr;
+        if (header) {
+            header->SetActive(false);
+        }
+        auto footer = info->edgeIndexMap_.hasFooter
+            ? wrapper->GetChildByIndex(info->edgeIndexMap_.FooterIndex()) : nullptr;
+        if (footer) {
+            if (pattern->GetEdgeState().footerControlled) {
+                footer->SetActive(false);
+            } else {
+                auto mainPos = bodyEnd + info->Offset();
+                if (props->IsReverse()) {
+                    mainPos = info->lastMainSize_ - info->edgeFooterHeight_ - mainPos;
+                }
+                const auto axis = props->GetAxis();
+                auto offset = axis == Axis::VERTICAL ? OffsetF(0.0f, mainPos) : OffsetF(mainPos, 0.0f);
+                offset += OffsetF(padding.left.value_or(0.0f), padding.top.value_or(0.0f));
+                footer->GetGeometryNode()->SetMarginFrameOffset(offset);
+                footer->SetActive(true);
+                footer->Layout();
+            }
+        }
+        return;
+    }
+    OffsetF origin(padding.left.value_or(0.0f), padding.top.value_or(0.0f) + layoutOffset.value_or(info->Offset()));
+    const float crossSize = wrapper->GetGeometryNode()->GetPaddingSize().Width();
+    HeaderFooterUtils::LayoutEdge(wrapper, info->edgeIndexMap_.HeaderIndex(), origin, false, false, crossSize);
+    bodyEnd = std::max(bodyEnd, info->headerHeight_);
+    const float measuredTotalSize = bodyEnd + info->edgeFooterHeight_;
+    if (info->isDataValid_ && info->EndIndex() < info->ItemCnt(info->GetChildrenCount()) - 1) {
+        // The footer follows the estimated full body, not the tail of the currently measured window.
+        bodyEnd = std::max(bodyEnd, info->EstimateTotalHeight() - info->edgeFooterHeight_);
+    }
+    HeaderFooterUtils::LayoutEdge(wrapper, info->edgeIndexMap_.FooterIndex(), origin + OffsetF(0.0f, bodyEnd),
+        false, false, crossSize);
+    // Estimates preserve the natural layout, but cannot prove a boundary for visible sticky edges.
+    pattern->SetEdgeGeometry(origin, bodyEnd + info->edgeFooterHeight_, measuredTotalSize);
+}
+
 void WaterFlowLayoutBase::CalcContentOffset(
     LayoutWrapper* layoutWrapper, const RefPtr<WaterFlowLayoutInfoBase>& info, float mainSize)
 {
@@ -414,6 +562,61 @@ void WaterFlowLayoutBase::CalcContentOffset(
     if (GreatOrEqual(info->contentStartOffset_ + info->contentEndOffset_, mainSize)) {
         info->contentStartOffset_ = 0.0f;
         info->contentEndOffset_ = 0.0f;
+    }
+}
+
+void WaterFlowLayoutBase::UpdateWaterFlowDecodeCacheWindow(LayoutWrapper* layoutWrapper, int32_t cacheCount)
+{
+    CHECK_NULL_VOID(layoutWrapper);
+    CHECK_NULL_VOID(ScrollableUtils::IsLowMemoryDeviceRuntime());
+    UpdateDecodeCacheWindowInternal(layoutWrapper, cacheCount);
+}
+
+void WaterFlowLayoutBase::UpdateDecodeCacheWindowInternal(LayoutWrapper* layoutWrapper, int32_t cacheCount)
+{
+    auto info = LayoutInfo();
+    CHECK_NULL_VOID(info);
+    auto host = layoutWrapper->GetHostNode();
+    CHECK_NULL_VOID(host);
+    auto props = host->GetLayoutProperty<WaterFlowLayoutProperty>();
+    CHECK_NULL_VOID(props);
+    if (props->GetShowCachedItemsValue(false)) {
+        return;
+    }
+    if (cacheCount <= 0) {
+        return;
+    }
+    const int32_t startIndex = info->startIndex_;
+    const int32_t endIndex = info->endIndex_;
+    if (startIndex < 0 || endIndex < 0) {
+        return;
+    }
+    const int32_t decodeWindow = ScrollableUtils::CalcDecodeWindowCount(cacheCount);
+    const int32_t totalItemCount = info->GetChildrenCount();
+    const int32_t firstCacheIdx = std::max(0, startIndex - cacheCount);
+    const int32_t lastCacheIdx = std::min(totalItemCount - 1, endIndex + cacheCount);
+    const int32_t decodeStart = std::max(0, startIndex - decodeWindow);
+    const int32_t decodeEnd = std::min(totalItemCount - 1, endIndex + decodeWindow);
+
+    TAG_LOGD(AceLogTag::ACE_WATERFLOW,
+        "decode window: cacheCount=%{public}d, window=%{public}d, visible=[%{public}d,%{public}d], "
+        "decode=[%{public}d,%{public}d], cache=[%{public}d,%{public}d]",
+        cacheCount, decodeWindow, startIndex, endIndex,
+        decodeStart, decodeEnd, firstCacheIdx, lastCacheIdx);
+
+    for (int32_t idx = 0; idx < totalItemCount; ++idx) {
+        bool active = (idx >= startIndex && idx <= endIndex) ||
+                      (idx >= decodeStart && idx <= decodeEnd);
+        // Segmented layout moves the footer to the last child (footerIndex_ = N-1),
+        // making FlowItem index identical to child index. Other modes keep the
+        // footer at child[0] (footerIndex_ = 0) or have no footer (footerIndex_ = -1),
+        // requiring NodeIdx conversion.
+        int32_t childIdx = (info->footerIndex_ > 0) ? idx : info->NodeIdx(idx);
+        auto wrapper = WaterFlowLayoutUtils::GetWaterFlowItemByIndex(layoutWrapper, childIdx, true);
+        CHECK_NULL_CONTINUE(wrapper);
+        auto itemFrameNode = wrapper->GetHostNode();
+        CHECK_NULL_CONTINUE(itemFrameNode);
+        ScrollableUtils::UpdateCachedItemDecodeState(itemFrameNode, active);
     }
 }
 } // namespace OHOS::Ace::NG

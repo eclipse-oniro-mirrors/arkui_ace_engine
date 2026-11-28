@@ -15,6 +15,11 @@
 
 #include "core/components_ng/pattern/ui_extension/ui_extension_config.h"
 #include "core/pipeline_ng/pipeline_context.h"
+
+#include "core/components_ng/base/scroll_viewport_coordinator.h"
+#include "core/pipeline_ng/async_load_scheduler.h"
+
+#include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
 #include "core/components_ng/base/ui_tree_collector.h"
 #include "core/components_ng/base/inspector_occlusion_collector.h"
 #include "core/accessibility/accessibility_manager.h"
@@ -24,12 +29,15 @@
 #include <cstdlib>
 #include <unistd.h>
 #include <unordered_set>
+#include "base/log/log_wrapper_without_instance.h"
+#include "base/input_manager/input_manager.h"
 #include "base/resource/data_provider_manager.h"
 #include "core/components_ng/base/inspector_tree_request_context.h"
 #include "base/json/json_util_internal.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "core/common/draw_delegate.h"
 #include "core/common/event_manager.h"
+#include "core/common/inspector_tree_input_guard.h"
 #include "core/common/reporter/reporter.h"
 #include "core/components_ng/event/event_constants.h"
 #include "core/components_ng/manager/avoid_info/avoid_info_manager.h"
@@ -100,6 +108,7 @@
 #include "core/common/stylus/stylus_detector_mgr.h"
 #include "core/common/text_field_manager.h"
 #include "core/common/thp_extra_manager.h"
+#include "core/components_ng/base/node_sensitive_input.h"
 #include "core/components_ng/base/node_render_status_monitor.h"
 #include "core/components_ng/base/simplified_inspector.h"
 #include "core/components_ng/base/ui_node_gc.h"
@@ -151,6 +160,7 @@
 
 namespace {
 constexpr uint64_t ONE_MS_IN_NS = 1 * 1000 * 1000;
+constexpr int32_t INVALID_CALLBACK_ID = -1;
 constexpr int32_t TIME_THRESHOLD = 2 * 1000000; // 3 millisecond
 constexpr int32_t PLATFORM_VERSION_TEN = 10;
 constexpr int32_t MILLISECONDS_TO_NANOSECONDS = 1000000; // Milliseconds to nanoseconds
@@ -159,6 +169,7 @@ constexpr int32_t MIN_IDLE_TIME = 1000;
 constexpr uint8_t SINGLECOLOR_UPDATE_ALPHA = 75;
 constexpr int8_t RENDERING_SINGLE_COLOR = 1;
 constexpr int32_t DELAY_TIME = 500;
+constexpr int32_t RELOAD_TRANSITION_DURATION = 400;
 constexpr int32_t PARAM_NUM = 2;
 constexpr int64_t MAX_MISS_COUNT = 3;
 constexpr int32_t MAX_FLUSH_COUNT = 2;
@@ -198,9 +209,8 @@ constexpr Dimension CARET_AVOID_OFFSET = 24.0_vp;
 
 bool InterruptRelaxedInteractionByMouse(const MouseEvent& event, const RefPtr<EventManager>& eventManager)
 {
-    if (!event.isInjected && (event.action == MouseAction::PRESS || event.action == MouseAction::PULL_DOWN) &&
-        eventManager) {
-        eventManager->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+    if (!event.isInjected && !event.isFalsifyCancel && eventManager) {
+        eventManager->HandleRelaxedInteractionMouse(event);
         return true;
     }
     return false;
@@ -972,7 +982,7 @@ void PipelineContext::FlushPendingDeleteCustomNode()
         auto node = pendingStack.top();
         pendingStack.pop();
         if (AceType::InstanceOf<NG::CustomNode>(node)) {
-            auto customNode = AceType::DynamicCast<NG::CustomNode>(node);
+            auto customNode = node;
             // for ArkTs1.2
             if (customNode->FireOnCleanup()) {
                 continue;
@@ -1370,7 +1380,7 @@ void PipelineContext::FlushVsync(uint64_t nanoTimestamp, uint64_t frameCount, in
     FlushBuild();
     ReloadNodesResource();
     if (isFormRender_ && drawDelegate_ && rootNode_) {
-        auto renderContext = AceType::DynamicCast<NG::RenderContext>(rootNode_->GetRenderContext());
+        auto renderContext = rootNode_->GetRenderContext();
         drawDelegate_->DrawRSFrame(renderContext);
         drawDelegate_ = nullptr;
     }
@@ -1449,18 +1459,13 @@ void PipelineContext::FlushVsync(uint64_t nanoTimestamp, uint64_t frameCount, in
             FlushFocusScroll();
         }
     }
-    if (SystemProperties::GetContainerDeleteFlag()) {
-        if (isNeedCallbackAreaChange_) {
-            isNeedCallbackAreaChange_ = false;
-            RenderContext::SetNeedCallbackNodeChange(true);
-            HandleOnAreaChangeEvent(nanoTimestamp);
-            HandleVisibleAreaChangeEvent(nanoTimestamp);
-        } else {
-            ACE_SCOPED_TRACE("SkipAreaChangeEvent");
-        }
-    } else {
+    if (isNeedCallbackAreaChange_) {
+        isNeedCallbackAreaChange_ = false;
+        RenderContext::SetNeedCallbackNodeChange(true);
         HandleOnAreaChangeEvent(nanoTimestamp);
         HandleVisibleAreaChangeEvent(nanoTimestamp);
+    } else {
+        ACE_SCOPED_TRACE("SkipAreaChangeEvent");
     }
     UpdateFormLinkInfos();
     FlushDragEventVoluntarily();
@@ -1960,15 +1965,15 @@ void PipelineContext::FlushRequestFocus()
             auto unfocusableParentFocusNode = focusNodeHub->GetUnfocusableParentFocusNode().Upgrade();
             if (unfocusableParentFocusNode) {
                 TAG_LOGI(AceLogTag::ACE_FOCUS,
-                    "Request focus by id on node: %{public}s/%{public}d return false, unfocusable node: "
-                    "%{public}s/%{public}d, focusable = %{public}d, shown = %{public}d, enabled = %{public}d",
+                    "Req focus by id on node: %{public}s/%{public}d return false, unfocusable: "
+                    "%{public}s/%{public}d, focusable=%{public}d, shown=%{public}d, enabled=%{public}d",
                     requestFocusNode->GetTag().c_str(), requestFocusNode->GetId(),
                     unfocusableParentFocusNode->GetFrameName().c_str(), unfocusableParentFocusNode->GetFrameId(),
                     unfocusableParentFocusNode->GetFocusable(), unfocusableParentFocusNode->IsShow(),
                     unfocusableParentFocusNode->IsEnabled());
                 unfocusableParentFocusNode = nullptr;
             } else {
-                TAG_LOGI(AceLogTag::ACE_FOCUS, "Request focus by id on node: %{public}s/%{public}d return false",
+                TAG_LOGI(AceLogTag::ACE_FOCUS, "Req focus by id on node: %{public}s/%{public}d return false",
                     requestFocusNode->GetTag().c_str(), requestFocusNode->GetId());
             }
         }
@@ -3221,7 +3226,7 @@ void PipelineContext::SyncSafeArea(SafeAreaSyncType syncType)
         syncType == SafeAreaSyncType::SYNC_TYPE_KEYBOARD && !safeAreaManager_->KeyboardSafeAreaEnabled();
     CHECK_NULL_VOID(stageManager_);
     stageManager_->SyncPageSafeArea(keyboardSafeArea);
-    SubwindowManager::GetInstance()->MarkDirtyDialogSafeArea();
+    SubwindowManager::GetInstance()->MarkDirtyDialogSafeArea(GetInstanceId());
     if (overlayManager_) {
         overlayManager_->MarkDirty(PROPERTY_UPDATE_MEASURE);
     }
@@ -3336,7 +3341,7 @@ void PipelineContext::AvoidanceLogic(float keyboardHeight, const std::shared_ptr
         auto bottomLen = safeAreaManager_->GetNavSafeArea().bottom_.IsValid()
                              ? safeAreaManager_->GetNavSafeArea().bottom_.Length()
                              : 0;
-        if (manager->IsScrollableChild() && rootHeight_ - positionY - safeHeight - bottomLen < 0) {
+        if (manager && manager->IsScrollableChild() && rootHeight_ - positionY - safeHeight - bottomLen < 0) {
             safeHeight = rootHeight_ - positionY - bottomLen;
         }
         if (NearZero(keyboardHeight) || LessOrEqual(positionY + safeHeight, rootHeight_ - keyboardHeight)) {
@@ -3952,6 +3957,16 @@ void PipelineContext::OnTouchEvent(const TouchEvent& point, bool isSubPipe)
     OnTouchEvent(point, rootNode_, isSubPipe);
 }
 
+void PipelineContext::SetTouchPadEventEnabled(bool enabled)
+{
+    if (touchPadRawEventEnableCallback_) {
+        touchPadRawEventEnableCallback_(enabled);
+    }
+    if (!enabled && eventManager_) {
+        eventManager_->ClearTouchPadEvents();
+    }
+}
+
 void PipelineContext::OnMouseEvent(const MouseEvent& event)
 {
     OnMouseEvent(event, rootNode_);
@@ -3966,14 +3981,14 @@ void PipelineContext::OnTouchEvent(const TouchEvent& point, const RefPtr<FrameNo
 {
     CHECK_RUN_ON(UI);
     if (!point.isInjected && !point.isGenerate && eventManager_) {
-        eventManager_->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        eventManager_->HandleRelaxedInteractionTouch(point);
         if (IsDestroyed()) {
             return;
         }
     }
     ACE_BENCH_MARK_TRACE("OnTouchEvent_start type:%d", static_cast<int32_t>(point.type));
 
-    TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW, "OnTouchEvent type:%{public}d, isGenerate:%{public}d",
+    TAG_LOGD_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW, "OnTouchEvent type:%{public}d, isGenerate:%{public}d",
         static_cast<int32_t>(point.type), point.isGenerate);
     if (ConvertFromMouseAxis(point) && !point.isGenerate && compatibleManager_.NotifyNewEvent(point)) {
         if (!eventManager_->touchDelegatesMap_.empty()) {
@@ -4041,13 +4056,13 @@ void PipelineContext::OnTouchEvent(const TouchEvent& point, const RefPtr<FrameNo
         scalePoint.type != TouchType::HOVER_MOVE) {
         eventManager_->GetEventTreeRecord(EventTreeType::TOUCH).AddTouchPoint(scalePoint);
 #ifdef IS_RELEASE_VERSION
-        TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "ITK Id:%{public}d, fId:%{public}d, T:%{public}d, I=%{public}d, "
             "M=%{public}d",
             scalePoint.touchEventId, scalePoint.id, (int)scalePoint.type, scalePoint.isInjected,
             scalePoint.isPrivacyMode);
 #else
-        TAG_LOGD(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGD_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "ITK Id:%{public}d, fId:%{public}d, x=%{public}.3f, y=%{public}.3f T=%{public}d, "
             "I=%{public}d",
             scalePoint.touchEventId, scalePoint.id, scalePoint.x, scalePoint.y, (int)scalePoint.type,
@@ -4151,7 +4166,7 @@ void PipelineContext::OnTouchEvent(const TouchEvent& point, const RefPtr<FrameNo
             }
         }
         for (const auto& weakContext : touchPluginPipelineContext_) {
-            auto pipelineContext = DynamicCast<OHOS::Ace::PipelineBase>(weakContext.Upgrade());
+            auto pipelineContext = weakContext.Upgrade();
             if (!pipelineContext) {
                 continue;
             }
@@ -4437,7 +4452,7 @@ void PipelineContext::NotifyFillRequestSuccess(AceAutoFillType autoFillType, Ref
         }
         auto frameNode = DynamicCast<FrameNode>(ElementRegister::GetInstance()->GetUINodeById(item->GetId()));
         if (frameNode == nullptr) {
-            TAG_LOGW(AceLogTag::ACE_AUTO_FILL, "frameNode is not found, id=%{public}d", item->GetId());
+            TAG_LOGW(AceLogTag::ACE_AUTO_FILL, "Node %{public}d is null", item->GetId());
             continue;
         }
         if ((triggerType == AceAutoFillTriggerType::PASTE_REQUEST ||
@@ -4807,7 +4822,7 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
         OnDumpInjection(params);
     } else if (params[0] == "-injectionkeycode" && params.size() > PARAM_NUM) {
 #ifndef CROSS_PLATFORM
-        UiSessionManager::GetInstance()->SendCommand(params[1]);
+        UiSessionManager::GetInstance()->SendCommand(params[1], SecurityAuthInfo {});
 #endif
 #endif
     } else if (params[0] == "-forcedark") {
@@ -4867,7 +4882,7 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
 #ifdef RELAXED_INTERACTION_SUPPORT
     } else if (params[0] == "-relaxedinteractioncmd" && params.size() >= PARAM_NUM) {
 #ifndef CROSS_PLATFORM
-        UiSessionManager::GetInstance()->SendCommand(params[1]);
+        UiSessionManager::GetInstance()->SendCommand(params[1], SecurityAuthInfo {});
 #endif
     } else if (params[0] == "-relaxedinteractionlog") {
         DumpLog::GetInstance().Print(WorkflowDumper::GetInstance().Dump());
@@ -5291,6 +5306,26 @@ void PipelineContext::UpdateLastMoveEvent(const MouseEvent& event)
     lastSourceType_ = event.sourceType;
 }
 
+namespace {
+MouseEvent PrepareAgentMouseDispatch(const MouseEvent& event, const RefPtr<FrameNode>& node,
+    const RefPtr<EventManager>& manager, float viewScale)
+{
+    MouseEvent dispatchEvent(event);
+    if (event.isAgent && !event.isStylusMouseMode && event.action == MouseAction::PRESS && node &&
+        (event.button == MouseButton::LEFT_BUTTON || event.button == MouseButton::RIGHT_BUTTON)) {
+        TouchRestrict restrict { TouchRestrict::NONE };
+        restrict.sourceType = event.sourceType;
+        restrict.sourceTool = event.sourceTool;
+        restrict.hitTestType = SourceType::MOUSE;
+        restrict.mouseAction = event.action;
+        restrict.inputEventType = InputEventType::MOUSE_BUTTON;
+        manager->MouseTest(event.CreateScaleEvent(viewScale), node, restrict);
+        manager->PrepareAgentMousePress(dispatchEvent);
+    }
+    return dispatchEvent;
+}
+} // namespace
+
 void PipelineContext::OnMouseEvent(const MouseEvent& event, const RefPtr<FrameNode>& node)
 {
     CHECK_RUN_ON(UI);
@@ -5312,11 +5347,11 @@ void PipelineContext::OnMouseEvent(const MouseEvent& event, const RefPtr<FrameNo
     lastMouseEvent_->node = node;
     if (event.action == MouseAction::PRESS || event.action == MouseAction::RELEASE) {
 #ifdef IS_RELEASE_VERSION
-        TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "InputTracking id:%{public}d, mouseId:%{public}d, type=%{public}d, button=%{public}d, inject=%{public}d",
             event.touchEventId, event.id, (int)event.action, (int)event.button, event.isInjected);
 #else
-        TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "InputTracking id:%{public}d, mouseId:%{public}d, x=%{public}.3f, y=%{public}.3f, z=%{public}.3f, "
             "type=%{public}d, button=%{public}d"
             "inject=%{public}d",
@@ -5341,22 +5376,29 @@ void PipelineContext::OnMouseEvent(const MouseEvent& event, const RefPtr<FrameNo
         lastMouseTime_ = GetTimeFromExternalTimer();
         CompensateMouseMoveEvent(event, node);
     }
-    NotifyDragMouseEvent(event);
-    DispatchMouseToTouchEvent(event, node);
+    auto dispatchEvent = PrepareAgentMouseDispatch(event, node, eventManager_, viewScale_);
+    NotifyDragMouseEvent(dispatchEvent);
+    DispatchMouseToTouchEvent(dispatchEvent, node);
+    FinishOnMouseEvent(event, dispatchEvent, node);
+}
+
+void PipelineContext::FinishOnMouseEvent(
+    const MouseEvent& event, const MouseEvent& dispatchEvent, const RefPtr<FrameNode>& node)
+{
     if (event.action == MouseAction::MOVE) {
         if (isMousePassThrough_ || event.passThrough) {
-            DispatchMouseEvent(event, node);
+            DispatchMouseEvent(dispatchEvent, node);
             if (postEventManager_) {
                 postEventManager_->SetPassThroughResult(eventManager_->GetPassThroughResult());
             }
             return;
         }
-        mouseEvents_[node].emplace_back(event);
+        mouseEvents_[node].emplace_back(dispatchEvent);
         hasIdleTasks_ = true;
         RequestFrame();
         return;
     }
-    DispatchMouseEvent(event, node);
+    DispatchMouseEvent(dispatchEvent, node);
     if (postEventManager_) {
         postEventManager_->SetPassThroughResult(eventManager_->GetPassThroughResult());
     }
@@ -5620,7 +5662,7 @@ void PipelineContext::ReDispatch(KeyEvent& keyEvent)
 bool PipelineContext::OnNonPointerEvent(const NonPointerEvent& event)
 {
     if (!event.isInjected && eventManager_) {
-        eventManager_->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        eventManager_->HandleRelaxedInteractionKey(event);
         if (IsDestroyed()) {
             return false;
         }
@@ -5641,7 +5683,7 @@ bool PipelineContext::RequestFocus(const std::string& targetNodeId, bool isSyncR
 
     auto focusManager = focusHub->GetFocusManager();
     if (focusManager && focusManager->IsModalFocusViewStackValid()) {
-        TAG_LOGI(AceLogTag::ACE_FOCUS, "ModalFocusViewStack is not empty, intercept focus request.");
+        TAG_LOGI(AceLogTag::ACE_FOCUS, "ModalFocusViewStack not empty, intercept focus request.");
         return false;
     }
 
@@ -5712,7 +5754,7 @@ MouseEvent ConvertAxisToMouse(const AxisEvent& event)
 void PipelineContext::OnAxisEvent(const AxisEvent& event, const RefPtr<FrameNode>& node)
 {
     if (!event.isInjected && eventManager_) {
-        eventManager_->ClearRelaxedInteraction(ExecutionState::INTERRUPTED_BY_USER);
+        eventManager_->HandleRelaxedInteractionAxis(event);
         if (IsDestroyed()) {
             return;
         }
@@ -5720,7 +5762,7 @@ void PipelineContext::OnAxisEvent(const AxisEvent& event, const RefPtr<FrameNode
     ACE_BENCH_MARK_TRACE("OnAxisEvent_start type:%d", event.action);
     eventManager_->NotifyAxisEvent(event);
     if (!axisEventChecker_.IsAxisEventSequenceCorrect(event)) {
-        TAG_LOGW(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGW_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "AxisEvent error occurred, the currentAction is %{public}d, the preAction is %{public}d", event.action,
             axisEventChecker_.GetPreAction());
     }
@@ -6182,10 +6224,13 @@ void PipelineContext::FlushReload(const ConfigurationChange& configurationChange
     };
     if (!onShow_) {
         changeTask();
+    } else if (!configurationChange.fontAnimationEnabled && configurationChange.OnlyFontChange()) {
+        // Safe to skip OnFlushReloadFinish: only fontScale, excluded by OnlyFontChange, registers after-reload tasks.
+        RecycleManager::Notify(configurationChange);
+        changeTask();
     } else {
         AnimationOption option;
-        const int32_t duration = 400;
-        option.SetDuration(duration);
+        option.SetDuration(RELOAD_TRANSITION_DURATION);
         option.SetCurve(Curves::FRICTION);
         RecycleManager::Notify(configurationChange);
         AnimationUtils::Animate(
@@ -6207,6 +6252,9 @@ void PipelineContext::FlushReload(const ConfigurationChange& configurationChange
 void PipelineContext::Destroy()
 {
     CHECK_RUN_ON(UI);
+    if (dragDropManager_) {
+        dragDropManager_->CancelPendingDragSnapshots();
+    }
     CloseUITreeRequests(*this);
     SetDestroyed();
     if (eventManager_) {
@@ -6298,6 +6346,41 @@ void PipelineContext::AddWindowStateChangedCallback(int32_t nodeId)
     onWindowStateChangedCallbacks_.emplace(nodeId);
 }
 
+void PipelineContext::AddWindowVisibilityChangedCallback(int32_t nodeId, const std::function<void(bool)>& callback)
+{
+    if (!CheckThreadSafe()) {
+        LOGE("AddWindowVisibilityChangedCallback doesn't run on UI thread!");
+        return;
+    }
+    onWindowVisibilityChangedCallbacks_.emplace(nodeId, callback);
+}
+
+void PipelineContext::RemoveWindowVisibilityChangedCallback(int32_t nodeId)
+{
+    if (!CheckThreadSafe()) {
+        LOGE("RemoveWindowVisibilityChangedCallback doesn't run on UI thread!");
+        return;
+    }
+    onWindowVisibilityChangedCallbacks_.erase(nodeId);
+}
+
+void PipelineContext::OnWindowVisibilityChanged(bool isVisible)
+{
+    if (!CheckThreadSafe()) {
+        LOGE("OnWindowVisibilityChanged doesn't run on UI thread!");
+        return;
+    }
+    // iterate over a copy: a callback may re-enter and add/remove callbacks
+    // (e.g. XComponent detached during visibility change), which would
+    // otherwise invalidate iterators of onWindowVisibilityChangedCallbacks_
+    auto onWindowVisibilityChangedCallbacks = onWindowVisibilityChangedCallbacks_;
+    for (const auto& entry : onWindowVisibilityChangedCallbacks) {
+        if (entry.second) {
+            entry.second(isVisible);
+        }
+    }
+}
+
 void PipelineContext::RemoveWindowStateChangedCallback(int32_t nodeId)
 {
     if (!CheckThreadSafe()) {
@@ -6330,6 +6413,40 @@ void PipelineContext::FlushWindowStateChangedCallback(bool isShow)
     std::swap(onWindowStateChangedCallbacks, onWindowStateChangedCallbacks_);
     HandleVisibleAreaChangeEvent(GetTimeFromExternalTimer());
     HandleSubwindow(isShow);
+}
+
+int32_t PipelineContext::AddHostWindowInfoChangedCallback(HostWindowInfoChangedCallback&& callback)
+{
+    if (!CheckThreadSafe()) {
+        LOGW("AddHostWindowInfoChangedCallback doesn't run on UI thread!");
+        return INVALID_CALLBACK_ID;
+    }
+    int32_t id = nextHostWindowInfoCallbackId_.fetch_add(1);
+    hostWindowInfoChangedCallbacks_[id] = std::move(callback);
+    return id;
+}
+
+void PipelineContext::RemoveHostWindowInfoChangedCallback(int32_t callbackId)
+{
+    if (!CheckThreadSafe()) {
+        LOGW("RemoveHostWindowInfoChangedCallback doesn't run on UI thread!");
+        return;
+    }
+    hostWindowInfoChangedCallbacks_.erase(callbackId);
+}
+
+void PipelineContext::FlushHostWindowInfoChangedCallback(uint32_t realHostWindowId, uint32_t focusWindowId)
+{
+    if (!CheckThreadSafe()) {
+        LOGW("FlushHostWindowInfoChangedCallback doesn't run on UI thread!");
+        return;
+    }
+    auto callbacks = hostWindowInfoChangedCallbacks_;
+    for (const auto& [id, callback] : callbacks) {
+        if (hostWindowInfoChangedCallbacks_.find(id) != hostWindowInfoChangedCallbacks_.end()) {
+            callback(realHostWindowId, focusWindowId);
+        }
+    }
 }
 
 void PipelineContext::AddWindowFocusChangedCallback(int32_t nodeId)
@@ -6712,6 +6829,9 @@ void PipelineContext::OnIdle(int64_t deadline)
     if (scrollPlaceholderManager_ && scrollPlaceholderManager_->HasPendingRealBuild()) {
         scrollPlaceholderManager_->FlushRealBuild(deadline - TIME_THRESHOLD);
     }
+    // Custom-component asynchronous loading, normal path: the same idle window
+    // as FlushRealBuild, consuming deferred builds with the remaining frame budget.
+    GetAsyncLoadScheduler()->FlushIdleBuild(deadline - TIME_THRESHOLD);
     currentTime = GetSysTimestamp();
     if (currentTime < deadline) {
         auto frontend = GetFrontend();
@@ -6756,6 +6876,19 @@ void PipelineContext::Finish(bool /* autoFinish */) const
 void PipelineContext::AddAfterLayoutTask(std::function<void()>&& task, bool isFlushInImplicitAnimationTask)
 {
     taskScheduler_->AddAfterLayoutTask(std::move(task), isFlushInImplicitAnimationTask);
+}
+
+RefPtr<ScrollViewportCoordinator> PipelineContext::GetScrollViewportCoordinator()
+{
+    if (!scrollViewportCoordinator_) {
+        scrollViewportCoordinator_ = MakeRefPtr<ScrollViewportCoordinator>();
+        AddPersistAfterLayoutTask([weak = WeakClaim(this)]() {
+            auto pipeline = weak.Upgrade();
+            CHECK_NULL_VOID(pipeline);
+            pipeline->scrollViewportCoordinator_->Flush(AceType::RawPtr(pipeline));
+        });
+    }
+    return scrollViewportCoordinator_;
 }
 
 void PipelineContext::AddPersistAfterLayoutTask(std::function<void()>&& task)
@@ -7612,7 +7745,8 @@ void PipelineContext::GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>
         overlayContent->PutRef("$children", std::move(overlayChildrenArray));
         RecordTreeNodeBytes(*overlayContent, config, true);
         RecordTreeChildInsertion(*root, config);
-        if (config.collectionState && config.collectionState->GetError()) {
+        if (InspectorTreeInputGuard::IsInterrupted() ||
+            (config.collectionState && config.collectionState->GetError())) {
             return;
         }
         overlayArray->Put(overlayContent);
@@ -7622,8 +7756,9 @@ void PipelineContext::GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>
 
 DumpStartNodeSet PipelineContext::GetDumpStartNodes() const
 {
+    auto lastPage = stageManager_ ? stageManager_->GetLastPage() : nullptr;
     return DumpUtil::CollectInspectorStartNodes(
-        rootNode_, GetContainerModalNode(), stageManager_ ? stageManager_->GetLastPage() : rootNode_, overlayManager_);
+        rootNode_, GetContainerModalNode(), lastPage ? lastPage : rootNode_, overlayManager_);
 }
 
 bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
@@ -7633,7 +7768,8 @@ bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& ro
     auto childNodes = rootNode->GetChildren();
     bool hasOverlay = false;
     for (const auto& child : childNodes) {
-        if (config.collectionState && config.collectionState->GetError()) {
+        if (InspectorTreeInputGuard::IsInterrupted() ||
+            (config.collectionState && config.collectionState->GetError())) {
             break;
         }
         auto tag = child->GetTag();
@@ -7643,9 +7779,7 @@ bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& ro
                 continue;
             }
             auto eachOverlayContent = JsonUtil::CreateSharedPtrJson();
-#ifndef CROSS_PLATFORM
             child->DumpSimplifyTreeWithParamConfig(0, eachOverlayContent, true, config, nullptr, rootNodeFinalOpacity);
-#endif
             if (config.collectionState && config.collectionState->GetError()) {
                 return hasOverlay;
             }
@@ -7666,7 +7800,8 @@ bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& ro
 void PipelineContext::GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root,
     RefPtr<NG::FrameNode> startNode, ParamConfig config, bool isInSubWindow, double parentFinalOpacity) const
 {
-    if (config.collectionState && config.collectionState->GetError()) {
+    if (InspectorTreeInputGuard::IsInterrupted() ||
+        (config.collectionState && config.collectionState->GetError())) {
         return;
     }
     CHECK_NULL_VOID(startNode);
@@ -7734,7 +7869,6 @@ void PipelineContext::GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefP
     for (auto& containerId : subContainerIds) {
         auto container = Container::GetContainer(containerId);
         CHECK_NULL_VOID(container);
-#ifndef CROSS_PLATFORM
         if (auto* context = config.inspectorContext) {
             auto pipeline = AceType::DynamicCast<PipelineContext>(container->GetPipelineContext());
             CHECK_NULL_CONTINUE(pipeline);
@@ -7747,7 +7881,6 @@ void PipelineContext::GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefP
         } else {
             container->DumpSimplifyTreeWithParamConfig(root, config, true);
         }
-#endif
     }
 }
 
@@ -7759,7 +7892,8 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
     }
     if (!root->Contains("$children")) {
         RecordTreeChildInsertion(*root, config);
-        if (config.collectionState && config.collectionState->GetError()) {
+        if (InspectorTreeInputGuard::IsInterrupted() ||
+            (config.collectionState && config.collectionState->GetError())) {
             return;
         }
         auto array = JsonUtil::CreateArray();
@@ -7767,7 +7901,8 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
     }
     auto childrenJson = root->GetValue("$children");
     for (const auto& navNode : navNodeList) {
-        if (config.collectionState && config.collectionState->GetError()) {
+        if (InspectorTreeInputGuard::IsInterrupted() ||
+            (config.collectionState && config.collectionState->GetError())) {
             return;
         }
         if (navNode == nullptr) {
@@ -7781,9 +7916,7 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
             }
         }
         auto navNodeJson = JsonUtil::CreateSharedPtrJson();
-#ifndef CROSS_PLATFORM
         navNode->DumpSimplifyTreeWithParamConfig(0, navNodeJson, true, config, nullptr, navNodeParentFinalOpacity);
-#endif
         if (!navNodeJson->Contains("$type")) {
             continue;
         }
@@ -7799,6 +7932,9 @@ void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> ro
     RefPtr<NG::FrameNode> startNode, const std::vector<RefPtr<NG::FrameNode>>& navNodes, ParamConfig config) const
 {
     CHECK_NULL_VOID(startNode);
+    if (InspectorTreeInputGuard::IsInterrupted()) {
+        return;
+    }
     auto startNodeRect = startNode->GetTransformRectRelativeToWindow();
     if (NearEqual(startNodeRect.Width(), 0) && NearEqual(startNodeRect.Height(), 0)) {
         return;
@@ -7810,6 +7946,9 @@ void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> ro
 
 void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, ParamConfig config) const
 {
+    if (InspectorTreeInputGuard::IsInterrupted()) {
+        return;
+    }
     config.minOpacity = NormalizeMinOpacity(config.minOpacity);
     CHECK_NULL_VOID(rootNode_);
     if (ShouldPruneNode(rootNode_, true, config)) {
@@ -7835,10 +7974,8 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
                 LessNotEqual(titleRowParentFinalOpacity * GetNodeOpacityValue(titleRow), config.minOpacity);
         }
         if (titleRow && !titleRowBelowMinOpacity) {
-#ifndef CROSS_PLATFORM
             titleRow->DumpSimplifyTreeWithParamConfig(
                 0, containerModalTitleJson, true, config, nullptr, titleRowParentFinalOpacity);
-#endif
         }
         pseudoRootJson = JsonUtil::CreateSharedPtrJson();
         // ContainerModal uses the inner stack as its main dump root. Keep the
@@ -7877,10 +8014,8 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
                         config.minOpacity);
             }
             if (atomicServiceMenuBar && !atomicServiceMenuBarBelowMinOpacity) {
-#ifndef CROSS_PLATFORM
                 atomicServiceMenuBar->DumpSimplifyTreeWithParamConfig(
                     0, atomicMenuBarJson, true, config, nullptr, menuBarParentFinalOpacity);
-#endif
                 if (HasDumpedJsonContent(atomicMenuBarJson)) {
                     AddJsonChild(atomicRootJson, atomicMenuBarJson, config);
                 }
@@ -7911,6 +8046,9 @@ void PipelineContext::SetInspectorWindowSnapshotCallback(
 void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
 {
     CHECK_NULL_VOID(taskExecutor_);
+    std::function<bool()> inputChecker = []() { return InputManager::HasPendingInputEvent(); };
+    InspectorTreeInputGuard inputGuard(config.inputCheckInterval, std::move(inputChecker));
+    bool interrupted = inputGuard.IsInterrupted();
     auto snapshot = inspectorWindowSnapshot_ ? inspectorWindowSnapshot_() :
         std::make_optional(InspectorWindowSnapshot {});
     InspectorTreeRequestContext context(config, snapshot.value_or(InspectorWindowSnapshot {}));
@@ -7921,7 +8059,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
         root = JsonUtil::CreateSharedPtrJson(true);
         if (!root || !root->IsObject() || !rootNode_ || !snapshot) {
             context.ReportError(InspectorTreeError::COLLECTION_FAILED);
-        } else {
+        } else if (!interrupted) {
             GetAppInfo(root);
             auto appInfo = root->GetObject("appInfo");
             appInfo->Put("WindowTitle", context.window.windowTitle.c_str());
@@ -7932,7 +8070,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
                 onlyNeedVisible, config.interactionInfo, config.accessibilityInfo, config.cacheNodes, config.withWeb,
                 config.rectCulling, config.minOpacity);
             CollectInspectorTreeInto(root, onlyNeedVisible, config);
-            if (!context.ShouldStop()) {
+            if (!context.ShouldStop() && !InspectorTreeInputGuard::IsInterrupted()) {
                 context.FinalizeNativeTree(root);
             }
         }
@@ -7940,19 +8078,36 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
             context.ReportError(InspectorTreeError::COLLECTION_FAILED);
         }
     }
+    interrupted = interrupted || InspectorTreeInputGuard::IsInterrupted();
     {
         JsonWriteErrorScope errors;
-        root = context.FinalizeResult(std::move(root));
-        if (!root || errors.HasError()) {
+        if (!interrupted) {
+            root = context.FinalizeResult(std::move(root));
+        }
+        if ((!root && !interrupted) || errors.HasError()) {
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree finalize failed, no result callback");
             return;
         }
     }
-    auto cb = [root = std::move(root)]() {
+    interrupted = inputGuard.CheckNow();
+    const auto visitedNodes = inputGuard.GetVisitedNodes();
+    auto cb = [root = std::move(root), interrupted, visitedNodes]() {
+        if (interrupted) {
+            auto res = JsonUtil::Create(true);
+            res->Put("result", 1);
+            res->Put("error", "INPUT_INTERRUPTED");
+            res->Put("visitedNodes", static_cast<double>(visitedNodes));
+#ifndef CROSS_PLATFORM
+            UiSessionManager::GetInstance()->ReportInspectorTreeValue(res->ToString());
+#endif
+            return;
+        }
         constexpr size_t MAX_REPORT_BYTES = 100 * 1024 * 1024;
         JsonWriteErrorScope errors;
         char* data = nullptr;
         size_t size = 0;
         if (WriteJsonBounded(*root, false, MAX_REPORT_BYTES, &data, &size) != JsonWriteResult::SUCCESS) {
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree serialize failed, no result callback");
             return;
         }
         auto res = JsonUtil::Create(true);
@@ -7960,6 +8115,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
         std::free(data);
         if (errors.HasError() ||
             WriteJsonBounded(*res, false, MAX_REPORT_BYTES, &data, &size) != JsonWriteResult::SUCCESS) {
+            TAG_LOGE(AceLogTag::ACE_UIEVENT, "GetInspectorTree wrap result failed, no result callback");
             return;
         }
         std::string result(data, size);
@@ -7968,8 +8124,14 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
         UiSessionManager::GetInstance()->ReportInspectorTreeValue(result);
 #endif
     };
-    taskExecutor_->PostTask(cb, TaskExecutor::TaskType::BACKGROUND,
-        onlyNeedVisible ? "ArkUIGetVisibleInspectorTree" : "ArkUIGetInspectorTree");
+    if (!taskExecutor_->PostTask(cb, TaskExecutor::TaskType::BACKGROUND,
+        onlyNeedVisible ? "ArkUIGetVisibleInspectorTree" : "ArkUIGetInspectorTree")) {
+#ifndef CROSS_PLATFORM
+        UiSessionManager::GetInstance()->ReportInspectorTreeValue(
+            R"({"result":1,"error":"COLLECTION_FAILED","reason":"BACKGROUND_POST_FAILED",)"
+            R"("phase":"AFTER_UI_COLLECTION","visitedNodes":0})");
+#endif
+    }
 }
 
 UITreeRequestState& PipelineContext::GetUITreeRequestState()
@@ -7983,7 +8145,7 @@ namespace {
 bool MarkOcclusionKeepIds(const RefPtr<FrameNode>& node, const InspectorOcclusionCollector::Decisions& decisions,
     std::unordered_set<int32_t>& keepIds)
 {
-    if (!node) {
+    if (InspectorTreeInputGuard::Checkpoint() || !node) {
         return false;
     }
     auto found = decisions.find(node->GetId());
@@ -8014,17 +8176,21 @@ void PipelineContext::CollectInspectorTreeInto(
             auto& state = *config.collectionState;
             state.occlusionDecisions = InspectorOcclusionCollector::Collect(
                 rootNode_, static_cast<double>(config.occlusionOpacityThreshold), GetInstanceId());
+            if (InspectorTreeInputGuard::IsInterrupted()) {
+                return;
+            }
             if (!state.occlusionDecisions.empty()) {
                 MarkOcclusionKeepIds(rootNode_, state.occlusionDecisions, state.occlusionKeepIds);
+            }
+            if (InspectorTreeInputGuard::IsInterrupted()) {
+                return;
             }
             state.occlusionEnabled = true;
         }
 #endif
         DumpVisibleInspectorTree(root, config);
     } else {
-#ifndef CROSS_PLATFORM
         rootNode_->DumpSimplifyTreeWithParamConfig(0, root, false, config);
-#endif
     }
 }
 
@@ -8904,6 +9070,12 @@ void PipelineContext::AddAsyncLoadTask(std::function<void()>&& task)
 
 void PipelineContext::FlushAsyncLoadTask()
 {
+    // Custom-component asynchronous loading timeout checkpoint: this flush
+    // runs inside the per-frame vsync handling, the designed timestamp-comparison
+    // point. Reset the per-frame force budget first, then transfer expired
+    // idle entries into this queue so they execute as forced builds below (timeout
+    // backstop). Existing queue semantics are untouched.
+    GetAsyncLoadScheduler()->OnVsyncFlush(GetSysTimestamp());
     auto asyncLoadTasks = std::move(asyncLoadTasks_);
     for (auto& task : asyncLoadTasks) {
         task();
@@ -9020,6 +9192,24 @@ const RefPtr<ScrollPlaceholderManager>& PipelineContext::GetOrCreateScrollPlaceh
     return scrollPlaceholderManager_;
 }
 
+void PipelineContext::RegisterAsyncLoadIdleEntry(const WeakPtr<UINode>& node)
+{
+    GetAsyncLoadScheduler()->RegisterIdleEntry(node);
+}
+
+void PipelineContext::RemoveAsyncLoadIdleEntry(const WeakPtr<UINode>& node)
+{
+    GetAsyncLoadScheduler()->RemoveIdleEntry(node);
+}
+
+AsyncLoadScheduler* PipelineContext::GetAsyncLoadScheduler()
+{
+    if (!asyncLoadScheduler_) {
+        asyncLoadScheduler_ = std::make_unique<AsyncLoadScheduler>(*this);
+    }
+    return asyncLoadScheduler_.get();
+}
+
 const RefPtr<ForceSplitManager>& PipelineContext::GetForceSplitManager() const
 {
     return forceSplitMgr_;
@@ -9099,16 +9289,23 @@ ProcessResult PipelineContext::ProcessCommand(const std::string& command,
 }
 
 void PipelineContext::ProcessCommandWithResult(
-    const std::string& command, const std::function<void(const CommandResult&)>& finish)
+    const std::string& command, const std::function<void(const RelaxedCommandResult&)>& finish)
 {
 #ifdef RELAXED_INTERACTION_SUPPORT
     if (!eventManager_) {
-        finish(CommandResult::Error(CommandErrorType::EXECUTE_FAIL));
+        auto json = JsonUtil::ParseJsonString(command);
+        auto cmd = json && json->IsObject() ? json->GetValue(CMD_KEY) : nullptr;
+        const auto type = cmd && cmd->IsObject() ? cmd->GetString(TYPE_KEY) : "";
+        const bool pcCommand = json && !json->Contains(FALLBACK_CMD_KEY) &&
+            (type == CLICK || type == PRESS_KEY || type == WHEEL_SCROLL || type == PRESS_AND_MOVE);
+        finish(pcCommand
+            ? RelaxedCommandResult::Error(RelaxedCommandErrorType::CONTEXT_UNAVAILABLE, "UI context is unavailable")
+            : RelaxedCommandResult::Error(RelaxedCommandErrorType::EXECUTE_FAIL));
         return;
     }
     eventManager_->ProcessCommandWithResult(command, [this]() { RequestFrame(); }, finish);
 #else
-    finish(CommandResult::Error(CommandErrorType::INVALID_COMMAND));
+    finish(RelaxedCommandResult::Error(RelaxedCommandErrorType::INVALID_COMMAND));
 #endif
 }
 

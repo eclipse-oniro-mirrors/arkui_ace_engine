@@ -56,6 +56,7 @@
 #include "adapter/ohos/osal/view_data_wrap_ohos.h"
 #include "adapter/ohos/osal/window_utils.h"
 #include "base/i18n/localization.h"
+#include "base/input_manager/input_manager.h"
 #include "base/log/event_report.h"
 #include "base/log/jank_frame_report.h"
 #include "base/memory/referenced.h"
@@ -89,6 +90,7 @@
 #include "core/components_ng/render/adapter/rosen_render_context.h"
 #include "core/components_ng/render/adapter/rosen_window.h"
 #include "core/components_ng/manager/force_split/force_split_manager.h"
+#include "core/components_ng/manager/page_scene/developer_response_observer.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/event/crown_event.h"
 #include "frameworks/core/common/dynamic_module_helper.h"
@@ -243,6 +245,33 @@ public:
 private:
     int32_t instanceId_ = -1;
     WeakPtr<NG::NavigationManager> mgr_;
+};
+
+class WindowVisibilityChangedListener : public OHOS::Rosen::IWindowVisibilityChangedListener {
+public:
+    explicit WindowVisibilityChangedListener(int32_t instanceId) : instanceId_(instanceId) {}
+    ~WindowVisibilityChangedListener() = default;
+
+    void OnWindowVisibilityChangedCallback(const bool isVisible) override
+    {
+        auto container = AceContainer::GetContainer(instanceId_);
+        CHECK_NULL_VOID(container);
+        auto taskExecutor = container->GetTaskExecutor();
+        CHECK_NULL_VOID(taskExecutor);
+        auto task = [instanceId = instanceId_, isVisible]() {
+            ContainerScope scope(instanceId);
+            auto container = AceContainer::GetContainer(instanceId);
+            CHECK_NULL_VOID(container);
+            auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+            CHECK_NULL_VOID(pipeline);
+            pipeline->OnWindowVisibilityChanged(isVisible);
+        };
+        taskExecutor->PostTask(std::move(task), TaskExecutor::TaskType::UI,
+            "ArkUIWindowVisibilityChanged", PriorityType::VIP);
+    }
+
+private:
+    int32_t instanceId_ = -1;
 };
 
 constexpr char DECLARATIVE_ARK_ENGINE_SHARED_LIB[] = "libace_engine_declarative_ark.z.so";
@@ -572,6 +601,8 @@ bool AceContainer::IsKeyboard()
 void AceContainer::Initialize()
 {
     ContainerScope scope(instanceId_);
+    // Cache the application permission before any input is dispatched.
+    InputManager::HasControlComponentPermission();
     // For DECLARATIVE_JS frontend use UI as JS Thread, so InitializeFrontend after UI thread created.
     // For STATIC_HYBRID_DYNAMIC and DYNAMIC_HYBRID_STATIC frontend, also initialize after AttachView
     if (type_ != FrontendType::DECLARATIVE_JS && type_ != FrontendType::DECLARATIVE_CJ &&
@@ -584,7 +615,7 @@ bool AceContainer::MaybeRelease()
 {
     CHECK_NULL_RETURN(taskExecutor_, true);
     if (taskExecutor_->WillRunOnCurrentThread(TaskExecutor::TaskType::PLATFORM)) {
-        LOGI("Destroy AceContainer on PLATFORM thread.");
+        LOGD("Destroy AceContainer on PLATFORM thread.");
         return true;
     } else {
         std::lock_guard lock(destructMutex_);
@@ -1067,6 +1098,10 @@ void AceContainer::OnHide(int32_t instanceId)
         auto pipelineBase = container->GetPipelineContext();
         CHECK_NULL_VOID(pipelineBase);
         pipelineBase->OnHide();
+        // A previously reported RESPONSE scene leaves the screen together with the window.
+        // Run the stable-point sweep here so the exit event (AC-9.10) does not depend on a
+        // frame being produced while the window is hidden.
+        NG::PageSceneResponseObserver::GetInstance()->OnContentStable();
     };
 
     // stege model needn't post task when already run on UI
@@ -1392,6 +1427,13 @@ void AceContainer::InitializeCallback()
     };
     aceView_->RegisterTouchEventCallback(touchEventCallback);
 
+    pipelineContext_->SetTouchPadRawEventEnableCallback(
+        [weakView = WeakPtr<AceView>(aceView_)](bool enabled) {
+            auto view = weakView.Upgrade();
+            CHECK_NULL_VOID(view);
+            view->EnableTouchpadRawEvent(enabled);
+        });
+
     auto&& mouseEventCallback = [context = pipelineContext_, id = instanceId_](const MouseEvent& event,
                                     const std::function<void()>& markProcess,
                                     const RefPtr<OHOS::Ace::NG::FrameNode>& node) {
@@ -1691,7 +1733,7 @@ void AceContainer::DestroyContainer(int32_t instanceId, const std::function<void
     // Complete pending tree requests on UI before destroying the pipeline.
     taskExecutor->PostSyncTask(
         [weakContainer = WeakPtr<Container>(container)]() {
-            LOGI("Wait UI thread before destroy...");
+            LOGD("Wait UI thread before destroy...");
             auto owner = weakContainer.Upgrade();
             CHECK_NULL_VOID(owner);
             auto pipeline = AceType::DynamicCast<NG::PipelineContext>(owner->GetPipelineContext());
@@ -1703,8 +1745,21 @@ void AceContainer::DestroyContainer(int32_t instanceId, const std::function<void
     // unregister watchdog before stop thread to avoid UI_BLOCK report
     AceEngine::Get().UnRegisterFromWatchDog(instanceId);
 
-    taskExecutor->PostSyncTask([] { LOGI("Wait UI thread..."); }, TaskExecutor::TaskType::UI, "ArkUIWaitLog");
-    taskExecutor->PostSyncTask([] { LOGI("Wait JS thread..."); }, TaskExecutor::TaskType::JS, "ArkUIWaitLog");
+    bool isFaMode = container->GetFrontendType() == FrontendType::JS;
+    taskExecutor->PostSyncTask(
+        [isFaMode]() {
+            if (isFaMode) {
+                LOGI("Wait UI thread...");
+            }
+        },
+        TaskExecutor::TaskType::UI, "ArkUIWaitLog");
+    taskExecutor->PostSyncTask(
+        [isFaMode] {
+            if (isFaMode) {
+                LOGI("Wait JS thread...");
+            }
+        },
+        TaskExecutor::TaskType::JS, "ArkUIWaitLog");
 
     container->DestroyView(); // Stop all threads(ui,gpu,io) for current ability.
     auto removeContainerTask = [instanceId, destroyCallback] {
@@ -1919,7 +1974,7 @@ public:
     virtual ~FillRequestCallback() = default;
     void OnFillRequestSuccess(const AbilityBase::ViewData& viewData) override
     {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "called OnFillRequestSuccess, pageUrl=[%{private}zu]",
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "OnFillReqSucc, pageUrl=[%{private}zu]",
             viewData.pageUrl.size());
         ProcessOnFinish();
         auto pipelineContext = pipelineContext_.Upgrade();
@@ -1946,7 +2001,10 @@ public:
             return;
         }
         taskExecutor->PostTask(
-            [viewDataWrap, pipelineContext, autoFillType = autoFillType_, triggerType = triggerType_, node]() {
+            [viewDataWrap, pipelineContext, autoFillType = autoFillType_, triggerType = triggerType_,
+                weakNode = node_]() {
+                auto node = weakNode.Upgrade();
+                CHECK_NULL_VOID(node);
                 if (pipelineContext) {
                     pipelineContext->NotifyFillRequestSuccess(autoFillType, viewDataWrap, triggerType, node);
                 }
@@ -1965,7 +2023,9 @@ public:
         auto taskExecutor = pipelineContext->GetTaskExecutor();
         CHECK_NULL_VOID(taskExecutor);
         taskExecutor->PostTask(
-            [errCode, pipelineContext, node, fillContent, isPopup]() {
+            [errCode, pipelineContext, weakNode = node_, fillContent, isPopup]() {
+                auto node = weakNode.Upgrade();
+                CHECK_NULL_VOID(node);
                 if (pipelineContext) {
                     pipelineContext->NotifyFillRequestFailed(node, errCode, fillContent, isPopup);
                 }
@@ -2163,7 +2223,7 @@ private:
 
 bool AceContainer::UpdatePopupUIExtension(const RefPtr<NG::FrameNode>& node, uint32_t autoFillSessionId, bool isNative)
 {
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "UpdatePopupUIExtension called");
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "UpdPopupUE");
     CHECK_NULL_RETURN(node, false);
     CHECK_NULL_RETURN(uiWindow_, false);
     auto uiContent = uiWindow_->GetUIContent();
@@ -2226,7 +2286,7 @@ void AceContainer::FillAutoFillViewData(const RefPtr<NG::FrameNode>& node, RefPt
     CHECK_NULL_VOID(node);
     CHECK_NULL_VOID(viewDataWrap);
     auto nodeInfoWraps = viewDataWrap->GetPageNodeInfoWraps();
-    auto pattern = node->GetPattern<NG::TextFieldPattern>();
+    auto pattern = node->GetPattern<TextInputClient>();
     CHECK_NULL_VOID(pattern);
     auto autoFillUserName = pattern->GetAutoFillUserName();
     auto autoFillNewPassword = pattern->GetAutoFillNewPassword();
@@ -2329,7 +2389,7 @@ int32_t AceContainer::RequestAutoFill(const RefPtr<NG::FrameNode>& node, AceAuto
     const std::function<void()>& onFinish, const std::function<void()>& onUIExtNodeBindingCompleted,
     AceAutoFillTriggerType triggerType)
 {
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "called, autoFillType: %{public}d", static_cast<int32_t>(autoFillType));
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "called, type: %{public}d", static_cast<int32_t>(autoFillType));
     auto pipelineContext = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
     CHECK_NULL_RETURN(node, AceAutoFillError::ACE_AUTO_FILL_DEFAULT);
     CHECK_NULL_RETURN(pipelineContext, AceAutoFillError::ACE_AUTO_FILL_DEFAULT);
@@ -2348,7 +2408,7 @@ int32_t AceContainer::RequestAutoFill(const RefPtr<NG::FrameNode>& node, AceAuto
     auto viewDataWrapOhos = AceType::DynamicCast<ViewDataWrapOhos>(viewDataWrap);
     CHECK_NULL_RETURN(viewDataWrapOhos, AceAutoFillError::ACE_AUTO_FILL_DEFAULT);
     auto viewData = viewDataWrapOhos->GetViewData();
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "isNewPassWord is: %{public}d", isNewPassWord);
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "isNewPassWord:%{public}d", isNewPassWord);
     if (isNewPassWord) {
         callback->OnFillRequestSuccess(viewData);
         return AceAutoFillError::ACE_AUTO_FILL_SUCCESS;
@@ -2393,13 +2453,13 @@ public:
     virtual ~SaveRequestCallback() = default;
     void OnSaveRequestSuccess() override
     {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "OnSaveRequestSuccess called");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "OnSaveRequestSuccess");
         ProcessOnFinish();
     }
 
     void OnSaveRequestFailed() override
     {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "OnSaveRequestFailed called");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "OnSaveRequestFailed");
         ProcessOnFinish();
     }
 
@@ -2430,7 +2490,7 @@ private:
 bool AceContainer::RequestAutoSave(const RefPtr<NG::FrameNode>& node, const std::function<void()>& onFinish,
     const std::function<void()>& onUIExtNodeBindingCompleted, bool isNative, int32_t instanceId)
 {
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "RequestAutoSave called");
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "ReqAutoSave");
     CHECK_NULL_RETURN(uiWindow_, false);
     auto uiContent = uiWindow_->GetUIContent();
     auto uiContentImpl = reinterpret_cast<UIContentImpl*>(uiContent);
@@ -2887,7 +2947,6 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
         auto pipeline = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
         UiSessionManager::GetInstance()->SaveTranslateManager(uiTranslateManager, instanceId_);
         if (pipeline) {
-            LOGI("set translateManager to pipeline, instanceId:%{public}d", pipeline->GetInstanceId());
             pipeline->SaveTranslateManager(uiTranslateManager);
         } else {
             LOGE("pipeline invalid,only new ArkUI pipeline support UIsession");
@@ -2905,7 +2964,6 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
     auto pipeline = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
     UiSessionManager::GetInstance()->SaveTranslateManager(uiTranslateManager, instanceId_);
     if (pipeline) {
-        LOGI("set translateManager to pipeline, instanceId:%{public}d", pipeline->GetInstanceId());
         pipeline->SaveTranslateManager(uiTranslateManager);
     } else {
         LOGE("pipeline invalid,only new ArkUI pipeline support UIsession");
@@ -3260,7 +3318,17 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
 
 void AceContainer::SetUIWindowInner(sptr<OHOS::Rosen::Window> uiWindow)
 {
+    if (uiWindow_ && windowVisibilityListener_) {
+        uiWindow_->UnregisterWindowVisibilityChangeListener(windowVisibilityListener_);
+        windowVisibilityListener_ = nullptr;
+    }
     uiWindow_ = uiWindow;
+    if (uiWindow_) {
+        windowVisibilityListener_ = new WindowVisibilityChangedListener(instanceId_);
+        auto res = uiWindow_->RegisterWindowVisibilityChangeListener(windowVisibilityListener_);
+        TAG_LOGI(AceLogTag::ACE_WINDOW, "register window visibility listener, instance: %{public}d, ret: %{public}d",
+            instanceId_, static_cast<int32_t>(res));
+    }
 }
 
 sptr<OHOS::Rosen::Window> AceContainer::GetUIWindowInner() const
@@ -3696,18 +3764,42 @@ void AceContainer::ProcessThemeUpdate(const ParsedConfig& parsedConfig, Configur
 {
     if (!parsedConfig.themeTag.empty()) {
         std::unique_ptr<JsonValue> json = JsonUtil::ParseJsonString(parsedConfig.themeTag);
-        int fontUpdate = json->GetInt("fonts");
-        configurationChange.fontUpdate = configurationChange.fontUpdate || fontUpdate;
-        int iconUpdate = json->GetInt("icons");
-        configurationChange.iconUpdate = iconUpdate;
-        int skinUpdate = json->GetInt("skin");
-        if (!skinUpdate && lastThemeHasSkin_) {
-            configurationChange.skinUpdate = true;
+        uint32_t currentFonts = json->GetUInt("fonts");
+        uint32_t currentIcons = json->GetUInt("icons");
+        uint32_t currentSkin = json->GetUInt("skin");
+        bool isFirst = lastThemeFonts_ == 0 && lastThemeIcons_ == 0 && lastThemeSkin_ == 0;
+        if (isFirst) {
+            if (!parsedConfig.themeSkin.empty()) {
+                configurationChange.skinUpdate = true;
+            }
+            if (!parsedConfig.themeIcon.empty()) {
+                configurationChange.iconUpdate = true;
+            }
+            if (!parsedConfig.fontId.empty()) {
+                configurationChange.fontUpdate = true;
+            }
         } else {
-            configurationChange.skinUpdate = skinUpdate;
+            if (currentFonts != lastThemeFonts_) {
+                configurationChange.fontUpdate = true;
+            }
+            if (currentIcons != lastThemeIcons_) {
+                configurationChange.iconUpdate = true;
+            }
+            if (currentSkin != lastThemeSkin_) {
+                configurationChange.skinUpdate = true;
+            }
         }
-        lastThemeHasSkin_ = skinUpdate;
-        if ((isDynamicRender_ || isFormRender_) && fontUpdate) {
+        TAG_LOGD(AceLogTag::ACE_THEME,
+            "ProcessThemeUpdate fonts %{public}u(last %{public}u) icons %{public}u(last %{public}u) "
+            "skin %{public}u(last %{public}u), fontUpdate %{public}d iconUpdate %{public}d "
+            "skinUpdate %{public}d, isFirst %{public}d",
+            currentFonts, lastThemeFonts_, currentIcons, lastThemeIcons_, currentSkin, lastThemeSkin_,
+            configurationChange.fontUpdate, configurationChange.iconUpdate, configurationChange.skinUpdate,
+            isFirst);
+        lastThemeFonts_ = currentFonts;
+        lastThemeIcons_ = currentIcons;
+        lastThemeSkin_ = currentSkin;
+        if ((isDynamicRender_ || isFormRender_) && configurationChange.fontUpdate) {
             CheckAndSetFontFamily();
         }
     }
@@ -3716,6 +3808,7 @@ void AceContainer::ProcessThemeUpdate(const ParsedConfig& parsedConfig, Configur
 void AceContainer::BuildResConfig(
     ResourceConfiguration& resConfig, ConfigurationChange& configurationChange, const ParsedConfig& parsedConfig)
 {
+    configurationChange.fontAnimationEnabled = parsedConfig.fontAnimationEnabled;
     if (!parsedConfig.colorMode.empty()) {
         ProcessColorModeUpdate(resConfig, configurationChange, parsedConfig);
     }
@@ -5291,7 +5384,7 @@ bool AceContainer::SetSystemBarEnabled(const sptr<OHOS::Rosen::Window>& window, 
             "Set page-level SystemBar: type:%{public}d, enable:%{public}d, animation:%{public}d",
             static_cast<int32_t>(winType), enable.value(), animation.value_or(false));
     } else {
-        TAG_LOGI(AceLogTag::ACE_NAVIGATION, "Clear page-level SystemBar type:%{public}d",
+        TAG_LOGD(AceLogTag::ACE_NAVIGATION, "Clear page-level SystemBar type:%{public}d",
             static_cast<int32_t>(winType));
     }
     if (Rosen::WMError::WM_OK != window->SetSystemBarPropertyForPage(winType, newProperty)) {

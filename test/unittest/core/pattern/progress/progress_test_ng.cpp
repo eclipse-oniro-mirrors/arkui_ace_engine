@@ -17,6 +17,7 @@
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 
+#include "base/i18n/localization.h"
 #include "core/components_ng/pattern/progress/progress_model_static.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 
@@ -620,6 +621,29 @@ HWTEST_F(ProgressTestNg, ProgressAccessibilityPropertyTestNg002, TestSize.Level0
     CreateDone();
     paintProperty_->UpdateValue(VALUE_OF_PROGRESS);
     EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+}
+
+/**
+ * @tc.name: ProgressAccessibilityPropertyTestNg003
+ * @tc.desc: Test GetText in non-Chinese (NumberFormat) and Chinese (to_string) locales.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressAccessibilityPropertyTestNg003, TestSize.Level0)
+{
+    CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
+    CreateDone();
+    paintProperty_->UpdateValue(VALUE_OF_PROGRESS);
+
+    // non-"zh" (languageTag_ empty => "Chinese") => NumberFormat path
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
+    EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+
+    // "zh" => to_string path
+    Localization::GetInstance()->SetLocaleImpl("zh", "", "", "", "");
+    EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+
+    // restore
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
 }
 
 /**
@@ -2364,12 +2388,20 @@ HWTEST_F(ProgressTestNg, ProgressModelNGSetCapsuleStyle, TestSize.Level0)
  */
 HWTEST_F(ProgressTestNg, ProgressModelStaticSetPrivacySensitive, TestSize.Level0)
 {
+    /**
+     * @tc.step: step1. create instance and update property.
+     */
     CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
     std::optional<bool> flag = true;
     ProgressModelStatic::SetPrivacySensitive(AceType::RawPtr(frameNode_), flag);
     ASSERT_NE(paintProperty_, nullptr);
     auto ret = paintProperty_->GetIsSensitiveValue(false);
     EXPECT_TRUE(ret);
+
+    /**
+     * @tc.case: case1 call to static function SetPrivacySensitive after reset.
+     * @tc.expected: it should be no value after reset.
+     */
     flag.reset();
     ProgressModelStatic::SetPrivacySensitive(AceType::RawPtr(frameNode_), flag);
     EXPECT_FALSE(paintProperty_->GetIsSensitive().has_value());
@@ -2382,6 +2414,9 @@ HWTEST_F(ProgressTestNg, ProgressModelStaticSetPrivacySensitive, TestSize.Level0
  */
 HWTEST_F(ProgressTestNg, ProgressModelStaticSetValue, TestSize.Level0)
 {
+    /**
+     * @tc.step: step1. create instance and update property.
+     */
     CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
     std::optional<double> value = 1.0;
     ASSERT_NE(pattern_, nullptr);
@@ -2391,6 +2426,10 @@ HWTEST_F(ProgressTestNg, ProgressModelStaticSetValue, TestSize.Level0)
     auto ret = paintProperty_->GetValueValue(0.0);
     EXPECT_EQ(ret, value.value());
 
+    /**
+     * @tc.case: case1 call to static function SetValue after reset.
+     * @tc.expected: it should be no value after reset.
+     */
     value.reset();
     pattern_->SetTextFromUser(false);
     ProgressModelStatic::SetValue(AceType::RawPtr(frameNode_), value);

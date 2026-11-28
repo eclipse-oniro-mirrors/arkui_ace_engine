@@ -236,6 +236,12 @@ JSRef<JSObject> JSRichEditor::CreateJsTextBackgroundStyle(const TextBackgroundSt
     JSRef<JSObject> textBackgroundStyleObj = JSRef<JSObject>::New();
     textBackgroundStyleObj->SetProperty<std::string>("color", style.backgroundColor->ColorToString());
     textBackgroundStyleObj->SetProperty<std::string>("radius", style.backgroundRadius->ToString());
+    if (style.borderWidth.has_value()) {
+        textBackgroundStyleObj->SetProperty<std::string>("borderWidth", style.borderWidth->ToString());
+    }
+    if (style.borderColor.has_value()) {
+        textBackgroundStyleObj->SetProperty<std::string>("borderColor", style.borderColor->ColorToString());
+    }
     return textBackgroundStyleObj;
 }
 
@@ -1377,15 +1383,16 @@ void JSRichEditorController::AddRichEditorBuilderSpan(const JSCallbackInfo& args
     ContainerScope scope(instanceId_ < 0 ? Container::CurrentId() : instanceId_);
     auto customNode = ExecuteBuilder(args);
     CHECK_NULL_VOID(customNode);
-    // Safe to cast: ExecuteBuilder guarantees args[0] is Function or Object
-    auto customObject = JSRef<JSObject>::Cast(args[0]);
     SpanOptionBase options;
     BuilderSpanRecord builderSpanRecord;
     auto controller = controllerWeak_.Upgrade();
     auto richEditorController = AceType::DynamicCast<RichEditorControllerBase>(controller);
     int32_t spanIndex = 0;
     if (richEditorController) {
-        ParseBuilderSpanInfo(args, customObject, options, builderSpanRecord);
+        if (args[0]->IsObject()) {
+            auto customObject = JSRef<JSObject>::Cast(args[0]);
+            ParseBuilderSpanInfo(args, customObject, options, builderSpanRecord);
+        }
         spanIndex = richEditorController->AddPlaceholderSpan(customNode, options, builderSpanRecord);
     }
     args.SetReturnValue(JSRef<JSVal>::Make(ToJSValue(spanIndex)));

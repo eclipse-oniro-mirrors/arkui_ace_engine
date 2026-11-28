@@ -15,8 +15,6 @@
 
 #include "core/components_ng/pattern/xcomponent/xcomponent_model_static.h"
 
-#include <any>
-
 #include "base/utils/utils.h"
 #include "core/components_ng/pattern/xcomponent/xcomponent_pattern.h"
 #include "core/components_ng/pattern/xcomponent/xcomponent_pattern_v2.h"
@@ -55,6 +53,13 @@ private:
     void OnDetachFromFrameNode(FrameNode* frameNode) override;
     void OnWindowHide() override;
     void OnWindowShow() override;
+    // visibility lifecycle hooks are virtual on XComponentPattern and overridden by
+    // XComponentPatternV2; without these overrides the V2 implementations answer for
+    // this pattern in the !isBindNative_ mode too, reading surfaceHolder-path state
+    // (hasSurfaceInitialized_/usesSuperMethod_) that mode never sets
+    bool IsSurfaceLifecycleReady() const override;
+    void OnVisibilityLifecycleCreate() override;
+    void OnVisibilityLifecycleDestroy() override;
     void OnRebuildFrame() override;
     void OnModifyDone() override;
     void DumpInfo() override;
@@ -218,6 +223,13 @@ void XComponentStaticPattern::InitializeNativeXComponent()
     CHECK_NULL_VOID(nativeXComponentImpl_);
     nativeXComponentImpl_->SetXComponentId(GetId());
     nativeXComponent_ = std::make_shared<OH_NativeXComponent>(AceType::RawPtr(nativeXComponentImpl_));
+    // wire the visibility lifecycle callback at every creation site, otherwise
+    // the C API entry stays silent for this paradigm
+    nativeXComponentImpl_->SetVisibilityLifecycleEventCallback([weak = AceType::WeakClaim(this)]() {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        pattern->UpdateVisibilityLifecycleRegistration();
+    });
     CHECK_EQUAL_VOID(isTypedNode_, false);
     InitializeAccessibility();
     SetExpectedRateRangeInit();
@@ -278,6 +290,24 @@ void XComponentStaticPattern::OnWindowHide()
 void XComponentStaticPattern::OnWindowShow()
 {
     XCOMPONENT_STATIC_PATTERN_METHOD(OnWindowShow);
+}
+
+bool XComponentStaticPattern::IsSurfaceLifecycleReady() const
+{
+    // the surface lifecycle driver follows isBindNative_, so the readiness check
+    // must dispatch the same way the lifecycle hooks do
+    return isBindNative_ ? XComponentPatternV2::IsSurfaceLifecycleReady()
+                         : XComponentPattern::IsSurfaceLifecycleReady();
+}
+
+void XComponentStaticPattern::OnVisibilityLifecycleCreate()
+{
+    XCOMPONENT_STATIC_PATTERN_METHOD(OnVisibilityLifecycleCreate);
+}
+
+void XComponentStaticPattern::OnVisibilityLifecycleDestroy()
+{
+    XCOMPONENT_STATIC_PATTERN_METHOD(OnVisibilityLifecycleDestroy);
 }
 
 void XComponentStaticPattern::OnRebuildFrame()

@@ -19,10 +19,14 @@
 #include "base/geometry/dimension.h"
 #include "core/common/container_scope.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/scrollable/scrollable_model_static.h"
 #include "core/components_ng/pattern/waterflow/bridge/waterflow/water_flow_sections_accessor_peer_impl.h"
+#include "core/components_ng/pattern/waterflow/water_flow_model_ng.h"
 #include "core/components_ng/pattern/waterflow/water_flow_model_static.h"
+#include "core/components_ng/pattern/waterflow/water_flow_pattern.h"
+#include "core/interfaces/native/ani/frame_node_peer_impl.h"
 #include "core/interfaces/native/implementation/water_flow_scroller_peer_impl.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "core/interfaces/native/utility/converter.h"
@@ -32,6 +36,34 @@
 
 namespace OHOS::Ace::NG {
 namespace Converter {
+// The provider size follows the ArkTS Length convention; the unit must survive
+// the conversion into the layout-side option (same contract as List's
+// SetScrollPlaceholderImpl).
+template<>
+inline ScrollPlaceholderOptions Convert(const Ark_PlaceholderOptions& src)
+{
+    ScrollPlaceholderOptions options;
+    options.id = Converter::OptConvert<std::string>(src.id).value_or("");
+    if (src.size.tag != INTEROP_TAG_UNDEFINED) {
+        ScrollPlaceholderSizeOption sizeOption;
+        // Keep the converted Dimension with its unit: "100%" maps to
+        // Dimension(1.0, PERCENT), and Value() would collapse it to 1.0.
+        sizeOption.width = Converter::OptConvert<Dimension>(src.size.value.width);
+        sizeOption.height = Converter::OptConvert<Dimension>(src.size.value.height);
+        options.size = sizeOption;
+    }
+    return options;
+}
+
+template<>
+inline std::optional<ScrollPlaceholderOptions> OptConvert(const Opt_PlaceholderOptions& src)
+{
+    if (src.tag == INTEROP_TAG_UNDEFINED) {
+        return std::nullopt;
+    }
+    return Convert<ScrollPlaceholderOptions>(src.value);
+}
+
 template<>
 void AssignCast(std::optional<WaterFlowLayoutMode>& dst, const Ark_WaterFlowLayoutMode& src)
 {
@@ -354,8 +386,28 @@ void SetScrollPlaceholderImpl(Ark_NativePointer node,
 {
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
-    //auto convValue = value ? Converter::OptConvert<type>(*value) : std::nullopt;
-    // WaterFlowModelNG::SetSetScrollPlaceholder(frameNode, convValue);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        TAG_LOGI(AceLogTag::ACE_SCROLL,
+            "WaterFlow scrollPlaceholder: provider cleared, node=%{public}s, id=%{public}d",
+            frameNode->GetTag().c_str(), frameNode->GetId());
+        WaterFlowModelNG::SetScrollPlaceholder(frameNode, nullptr);
+        return;
+    }
+    TAG_LOGI(AceLogTag::ACE_SCROLL,
+        "WaterFlow scrollPlaceholder: provider set, node=%{public}s, id=%{public}d "
+        "(placeholders appear only while this WaterFlow scrolls under load)",
+        frameNode->GetTag().c_str(), frameNode->GetId());
+    // The provider is a synchronous northbound callback: the continuation is
+    // invoked on the spot, so the invoke converts into a plain optional result.
+    auto provider = [arkCallback = CallbackHelper(*optValue)](
+        int32_t index) -> std::optional<ScrollPlaceholderOptions> {
+        Ark_Int32 arkIndex = Converter::ArkValue<Ark_Int32>(index);
+        auto result = arkCallback.InvokeWithOptConvertResult<ScrollPlaceholderOptions, Opt_PlaceholderOptions,
+            Callback_Opt_PlaceholderOptions_Void>(arkIndex);
+        return result;
+    };
+    WaterFlowModelNG::SetScrollPlaceholder(frameNode, std::move(provider));
 }
 void SetCachedCount1Impl(Ark_NativePointer node,
                          const Opt_Int32* count,
@@ -375,29 +427,136 @@ void SetSupportEmptyBranchInLazyLoadingImpl(Ark_NativePointer node, const Opt_Bo
     auto enabled = Converter::OptConvertPtr<bool>(value).value_or(false);
     WaterFlowModelStatic::SetSupportEmptyBranchInLazyLoading(frameNode, enabled);
 }
+void SetEdgeBuilder(Ark_NativePointer node, const Opt_CustomNodeBuilder* builder, bool header)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto generation = WaterFlowModelStatic::BeginEdgeUpdate(frameNode, header);
+    CHECK_NULL_VOID(generation);
+    auto optBuilder = Converter::GetOptPtr(builder);
+    if (!optBuilder) {
+        WaterFlowModelStatic::SetEdge(frameNode, header, nullptr, generation);
+        return;
+    }
+    CallbackHelper(*optBuilder).BuildAsync(
+        [weak = AceType::WeakClaim(frameNode), header, generation](const RefPtr<UINode>& content) {
+            auto host = weak.Upgrade();
+            CHECK_NULL_VOID(host);
+            WaterFlowModelStatic::SetEdge(AceType::RawPtr(host), header, content, generation);
+        }, node);
+}
+
+void SetHeaderImpl(Ark_NativePointer node, const Opt_CustomNodeBuilder* builder)
+{
+    SetEdgeBuilder(node, builder, true);
+}
+
+void SetFooterImpl(Ark_NativePointer node, const Opt_CustomNodeBuilder* builder)
+{
+    SetEdgeBuilder(node, builder, false);
+}
+
+void SetEdgeContent(Ark_NativePointer node,
+    const Opt_Union_CustomNodeBuilder_ComponentContentBase* value, bool header)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto content = Converter::GetOptPtr(value);
+    if (!content) {
+        SetEdgeBuilder(node, nullptr, header);
+        return;
+    }
+    if (content->selector == 0) {
+        auto builder = Converter::ArkValue<Opt_CustomNodeBuilder>(content->value0);
+        SetEdgeBuilder(node, &builder, header);
+    } else if (content->selector == 1) {
+        auto peer = reinterpret_cast<FrameNodePeer*>(content->value1);
+        CHECK_NULL_VOID(peer);
+        auto pattern = frameNode->GetPattern<WaterFlowPattern>();
+        CHECK_NULL_VOID(pattern);
+        pattern->SetEdgeContent(header, FrameNodePeer::GetFrameNodeByPeer(peer));
+    }
+}
+
+void SetHeaderContentImpl(Ark_NativePointer node, const Opt_Union_CustomNodeBuilder_ComponentContentBase* value)
+{
+    SetEdgeContent(node, value, true);
+}
+
+void SetFooterContentImpl(Ark_NativePointer node, const Opt_Union_CustomNodeBuilder_ComponentContentBase* value)
+{
+    SetEdgeContent(node, value, false);
+}
+
+void SetStickyImpl(Ark_NativePointer node, const Opt_StickyStyle* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto opt = Converter::GetOptPtr(value);
+    auto style = StickyStyle::NONE;
+    if (opt) {
+        switch (*opt) {
+            case ARK_STICKY_STYLE_HEADER: style = StickyStyle::HEADER; break;
+            case ARK_STICKY_STYLE_FOOTER: style = StickyStyle::FOOTER; break;
+            case ARK_STICKY_STYLE_BOTH: style = StickyStyle::BOTH; break;
+            default: break;
+        }
+    }
+    WaterFlowModelStatic::SetSticky(frameNode, style);
+}
+
 } // WaterFlowAttributeModifier
+namespace {
+// SDK preview builds can still use the table generated before the edge attributes.
+template<typename Modifier>
+constexpr auto SetEdgeModifiersIfSupported(Modifier& modifier, int)
+    -> decltype(modifier.setHeader = WaterFlowAttributeModifier::SetHeaderContentImpl, void())
+{
+    modifier.setHeader = WaterFlowAttributeModifier::SetHeaderContentImpl;
+    modifier.setFooter = WaterFlowAttributeModifier::SetFooterContentImpl;
+    modifier.setSticky = WaterFlowAttributeModifier::SetStickyImpl;
+}
+
+template<typename Modifier>
+constexpr auto SetEdgeModifiersIfSupported(Modifier& modifier, long)
+    -> decltype(modifier.setHeader = WaterFlowAttributeModifier::SetHeaderImpl, void())
+{
+    modifier.setHeader = WaterFlowAttributeModifier::SetHeaderImpl;
+    modifier.setFooter = WaterFlowAttributeModifier::SetFooterImpl;
+    modifier.setSticky = WaterFlowAttributeModifier::SetStickyImpl;
+}
+
+template<typename Modifier>
+constexpr void SetEdgeModifiersIfSupported(Modifier&, ...)
+{}
+} // namespace
+
 const GENERATED_ArkUIWaterFlowModifier* GetWaterFlowStaticModifier()
 {
-    static const GENERATED_ArkUIWaterFlowModifier ArkUIWaterFlowModifierImpl {
-        WaterFlowModifier::ConstructImpl,
-        WaterFlowInterfaceModifier::SetWaterFlowOptionsImpl,
-        WaterFlowAttributeModifier::SetColumnsTemplateImpl,
-        WaterFlowAttributeModifier::SetItemConstraintSizeImpl,
-        WaterFlowAttributeModifier::SetRowsTemplateImpl,
-        WaterFlowAttributeModifier::SetColumnsGapImpl,
-        WaterFlowAttributeModifier::SetRowsGapImpl,
-        WaterFlowAttributeModifier::SetLayoutDirectionImpl,
-        WaterFlowAttributeModifier::SetScrollSnapStrategyImpl,
-        WaterFlowAttributeModifier::SetCachedCount0Impl,
-        WaterFlowAttributeModifier::SetSyncLoadImpl,
-        WaterFlowAttributeModifier::SetSupportEmptyBranchInLazyLoadingImpl,
-        WaterFlowAttributeModifier::SetOnScrollFrameBeginImpl,
-        WaterFlowAttributeModifier::SetOnScrollIndexImpl,
-        WaterFlowAttributeModifier::SetOnWillScrollImpl,
-        WaterFlowAttributeModifier::SetOnDidScrollImpl,
-        WaterFlowAttributeModifier::SetScrollPlaceholderImpl,
-        WaterFlowAttributeModifier::SetCachedCount1Impl,
-    };
+    static constexpr GENERATED_ArkUIWaterFlowModifier ArkUIWaterFlowModifierImpl = [] {
+        GENERATED_ArkUIWaterFlowModifier modifier {};
+        modifier.construct = WaterFlowModifier::ConstructImpl;
+        modifier.setWaterFlowOptions = WaterFlowInterfaceModifier::SetWaterFlowOptionsImpl;
+        modifier.setColumnsTemplate = WaterFlowAttributeModifier::SetColumnsTemplateImpl;
+        modifier.setItemConstraintSize = WaterFlowAttributeModifier::SetItemConstraintSizeImpl;
+        modifier.setRowsTemplate = WaterFlowAttributeModifier::SetRowsTemplateImpl;
+        modifier.setColumnsGap = WaterFlowAttributeModifier::SetColumnsGapImpl;
+        modifier.setRowsGap = WaterFlowAttributeModifier::SetRowsGapImpl;
+        modifier.setLayoutDirection = WaterFlowAttributeModifier::SetLayoutDirectionImpl;
+        modifier.setScrollSnapStrategy = WaterFlowAttributeModifier::SetScrollSnapStrategyImpl;
+        modifier.setCachedCount0 = WaterFlowAttributeModifier::SetCachedCount0Impl;
+        modifier.setSyncLoad = WaterFlowAttributeModifier::SetSyncLoadImpl;
+        modifier.setSupportEmptyBranchInLazyLoading =
+            WaterFlowAttributeModifier::SetSupportEmptyBranchInLazyLoadingImpl;
+        modifier.setOnScrollFrameBegin = WaterFlowAttributeModifier::SetOnScrollFrameBeginImpl;
+        modifier.setOnScrollIndex = WaterFlowAttributeModifier::SetOnScrollIndexImpl;
+        modifier.setOnWillScroll = WaterFlowAttributeModifier::SetOnWillScrollImpl;
+        modifier.setOnDidScroll = WaterFlowAttributeModifier::SetOnDidScrollImpl;
+        modifier.setScrollPlaceholder = WaterFlowAttributeModifier::SetScrollPlaceholderImpl;
+        modifier.setCachedCount1 = WaterFlowAttributeModifier::SetCachedCount1Impl;
+        SetEdgeModifiersIfSupported(modifier, 0);
+        return modifier;
+    }();
     return &ArkUIWaterFlowModifierImpl;
 }
 

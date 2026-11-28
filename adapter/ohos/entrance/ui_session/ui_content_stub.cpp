@@ -27,22 +27,45 @@
 #include "adapter/ohos/entrance/ui_session/ui_translate_request_util.h"
 
 namespace OHOS::Ace {
-bool UiContentStub::IsSACalling() const
+bool UiContentStub::IsTrustedCallerUid(uint32_t uid)
+{
+    constexpr uint32_t UI_SA_UID = 16666;
+    constexpr uint32_t MSDP_UID = 6699;
+    constexpr uint32_t AI_APP_CONTROLLER_SERVICE_UID = 7101;
+    constexpr uint32_t trustedCallerUids[] = {
+        UI_SA_UID,
+        MSDP_UID,
+        AI_APP_CONTROLLER_SERVICE_UID,
+    };
+    for (auto trustedUid : trustedCallerUids) {
+        if (trustedUid == uid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool UiContentStub::IsTrustedCaller() const
 {
     using namespace Security::AccessToken;
     const auto tokenId = IPCSkeleton::GetCallingTokenID();
-    const auto flag = AccessTokenKit::GetTokenTypeFlag(tokenId);
-    if (flag == ATokenTypeEnum::TOKEN_NATIVE) {
-        LOGD("SA called, tokenId:%{private}u, flag:%{public}u", tokenId, flag);
-        return true;
+    if (AccessTokenKit::GetTokenTypeFlag(tokenId) != ATokenTypeEnum::TOKEN_NATIVE) {
+        LOGW("Not SA called, tokenId:%{private}u", tokenId);
+        return false;
     }
-    LOGW("Not SA called, tokenId:%{private}u, flag:%{public}u", tokenId, flag);
-    return false;
+    const auto uid = IPCSkeleton::GetCallingUid();
+    if (!IsTrustedCallerUid(uid)) {
+        LOGW("ui_session caller rejected, uid:%{public}d, pid:%{public}d",
+            static_cast<int32_t>(uid), static_cast<int32_t>(IPCSkeleton::GetCallingRealPid()));
+        return false;
+    }
+    LOGD("SA called, tokenId:%{private}u, uid:%{public}d", tokenId, static_cast<int32_t>(uid));
+    return true;
 }
 
 int32_t UiContentStub::OnRemoteRequest(uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
-    if (!IsSACalling()) {
+    if (!IsTrustedCaller()) {
         return -1;
     }
     if (data.ReadInterfaceToken() != GetDescriptor()) {
@@ -50,13 +73,14 @@ int32_t UiContentStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messa
         return -1;
     }
     switch (code) {
+        case GET_UI_EXTENSION_PERSISTENT_ID:
+            return GetUIExtensionPersistentIdInner(data, reply);
         case UI_CONTENT_SERVICE_GET_TREE: {
             GetInspectorTreeInner(data, reply, option);
             break;
         }
         case UI_CONTENT_CONNECT: {
-            ConnectInner(data, reply, option);
-            break;
+            return ConnectInner(data, reply, option);
         }
         case REGISTER_CLICK_EVENT: {
             RegisterClickEventCallbackInner(data, reply, option);
@@ -280,12 +304,34 @@ int32_t UiContentStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messa
     return 0;
 }
 
+int32_t UiContentStub::GetUIExtensionPersistentIdInner(MessageParcel& data, MessageParcel& reply)
+{
+    int32_t componentNodeId = -1;
+    if (!data.ReadInt32(componentNodeId)) {
+        return PARAM_INVALID;
+    }
+    int32_t persistentId = -1;
+    int32_t result = GetUIExtensionPersistentId(componentNodeId, persistentId);
+    if (result != NO_ERROR) {
+        persistentId = -1;
+    }
+    if (!reply.WriteInt32(result) || !reply.WriteInt32(persistentId)) {
+        return REPLY_ERROR;
+    }
+    return NO_ERROR;
+}
+
 int32_t UiContentStub::GetInspectorTreeInner(MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
     GetInspectorTreeConfigImpl* configImplPtr = data.ReadParcelable<GetInspectorTreeConfigImpl>();
     if (!configImplPtr) {
         LOGW("GetInspectorTreeInner read GetInspectorTreeConfigImpl failed");
         return FAILED;
+    }
+    if (configImplPtr->GetConfig().inputCheckInterval == 0) {
+        LOGW("GetInspectorTreeInner inputCheckInterval is invalid");
+        delete configImplPtr;
+        return PARAM_INVALID;
     }
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManager::GetInstance()->SaveProcessId("getInspectorTree", processId);
@@ -303,7 +349,10 @@ int32_t UiContentStub::ConnectInner(MessageParcel& data, MessageParcel& reply, M
     }
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManagerOhos* uisession = reinterpret_cast<UiSessionManagerOhos*>(UiSessionManager::GetInstance());
-    uisession->SaveReportProxy(reportProxy, processId);
+    int32_t result = uisession->SaveReportProxy(reportProxy, processId);
+    if (result != NO_ERROR) {
+        return result;
+    }
     uisession->SendBaseInfo(processId);
     return NO_ERROR;
 }
@@ -427,12 +476,27 @@ int32_t UiContentStub::RegisterSelectTextEventCallbackInner(
     return NO_ERROR;
 }
 
+namespace {
+// Read the trailing SecurityAuthInfo fields. Old proxies do not append them;
+// ReadBool/ReadUint64 then leave the legacy defaults in place.
+SecurityAuthInfo ReadSecurityAuthInfo(MessageParcel& data)
+{
+    SecurityAuthInfo securityAuth;
+    securityAuth.needSecurityAuth = data.ReadBool();
+    uint64_t agentTokenId = 0;
+    if (data.ReadUint64(agentTokenId)) {
+        securityAuth.agentTokenId = agentTokenId;
+    }
+    return securityAuth;
+}
+} // namespace
+
 int32_t UiContentStub::SendCommandInner(
     MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
     int32_t id = data.ReadInt32();
     std::string command = data.ReadString();
-    reply.WriteInt32(SendCommand(id, command));
+    reply.WriteInt32(SendCommand(id, command, ReadSecurityAuthInfo(data)));
     return NO_ERROR;
 }
 
@@ -441,7 +505,7 @@ int32_t UiContentStub::SendCommandInnerSync(
 {
     int32_t id = data.ReadInt32();
     std::string command = data.ReadString();
-    int32_t result = SendCommandSync(id, command);
+    int32_t result = SendCommandSync(id, command, ReadSecurityAuthInfo(data));
     if (!reply.WriteInt32(result)) {
         LOGE("SendCommandInnerSync write reply failed");
         return FAILED;
@@ -452,7 +516,7 @@ int32_t UiContentStub::SendCommandInnerSync(
 int32_t UiContentStub::SendCommandKeyCodeInner(MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
     std::string command = data.ReadString();
-    reply.WriteInt32(SendCommand(command));
+    reply.WriteInt32(SendCommand(command, ReadSecurityAuthInfo(data)));
     return NO_ERROR;
 }
 
@@ -469,9 +533,10 @@ int32_t UiContentStub::SendCommandWithFinishCallbackInner(
     if (!data.ReadString(command)) {
         return FAILED;
     }
+    SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     auto callback = UiSessionManager::GetInstance()->MakeCommandResultCallback(processId, requestId);
-    return callback ? SendCommand(id, command, callback) : FAILED;
+    return callback ? SendCommand(id, command, callback, securityAuth) : FAILED;
 }
 
 int32_t UiContentStub::SendCommandKeyCodeWithFinishCallbackInner(
@@ -486,9 +551,10 @@ int32_t UiContentStub::SendCommandKeyCodeWithFinishCallbackInner(
     if (!data.ReadString(command)) {
         return FAILED;
     }
+    SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     auto callback = UiSessionManager::GetInstance()->MakeCommandResultCallback(processId, requestId);
-    return callback ? SendCommand(command, callback) : FAILED;
+    return callback ? SendCommand(command, callback, securityAuth) : FAILED;
 }
 
 int32_t UiContentStub::UnregisterClickEventCallbackInner(
@@ -658,6 +724,11 @@ int32_t UiContentStub::GetVisibleInspectorTreeInner(MessageParcel& data, Message
     if (!configImplPtr) {
         LOGW("GetVisibleInspectorTreeInner read GetInspectorTreeConfigImpl failed");
         return FAILED;
+    }
+    if (configImplPtr->GetConfig().inputCheckInterval == 0) {
+        LOGW("GetVisibleInspectorTreeInner inputCheckInterval is invalid");
+        delete configImplPtr;
+        return PARAM_INVALID;
     }
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManager::GetInstance()->SaveProcessId("getInspectorTree", processId);

@@ -16,7 +16,9 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_XCOMPONENT_XCOMPONENT_PATTERN_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_XCOMPONENT_XCOMPONENT_PATTERN_H
 
+#include <mutex>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <utility>
 
@@ -130,6 +132,11 @@ public:
             // for XComponentType::NODE
             nativeXComponentImpl_ = AceType::MakeRefPtr<NativeXComponentImpl>();
             nativeXComponent_ = std::make_shared<OH_NativeXComponent>(AceType::RawPtr(nativeXComponentImpl_));
+            nativeXComponentImpl_->SetVisibilityLifecycleEventCallback([weak = AceType::WeakClaim(this)]() {
+                auto xComponentPattern = weak.Upgrade();
+                CHECK_NULL_VOID(xComponentPattern);
+                xComponentPattern->UpdateVisibilityLifecycleRegistration();
+            });
         }
         return std::make_pair(nativeXComponentImpl_, nativeXComponent_);
     }
@@ -358,6 +365,8 @@ public:
     float RoundValueToPixelGrid(float value, bool isRound, bool forceCeil, bool forceFloor);
     void OnSurfaceDestroyed(FrameNode* frameNode = nullptr);
     void SetRenderFit(RenderFit renderFit);
+    void SetSurfaceRenderFit(RenderFit renderFit, bool isRenderFitNewVersionEnabled);
+    bool GetSurfaceRenderFit(int32_t& renderFitNumber, bool& isRenderFitNewVersionEnabled);
     void SetScreenId(uint64_t screenId);
     void HandleSurfaceCreated();
     void HandleSurfaceDestroyed(FrameNode* frameNode = nullptr);
@@ -374,6 +383,11 @@ public:
     void SetExtraFlag(uint32_t flag);
     bool IsSolidColorEnabled() const;
     void EnableTransparentLayer(bool isTransparentLayer);
+    void SetSurfaceVisibilityLifecycle(bool isVisibilityLifecycle);
+    bool IsSurfaceVisibilityLifecycle() const;
+    void OnVisibilityLifecycleChange(bool visible);
+    void HandleVisibilityLifecycleChange(bool visible);
+    void UpdateVisibilityLifecycleRegistration();
     RenderFit GetSurfaceRenderFit() const;
     bool GetEnableAnalyzer();
     void NativeStartImageAnalyzer(std::function<void(int32_t)>& callback);
@@ -383,6 +397,7 @@ public:
     void SetBufferQueueCount(int32_t bufferQueueCount);
     int32_t GetBufferQueueCount() const;
     ArkUI_AccessibilityProvider* GetNativeProvider();
+    RefPtr<AccessibilityProvider> GetOrCreateAccessibilityProvider() override;
     void AddInspectorTreeInfo(std::shared_ptr<JsonValue>& node, InspectorTreeRequestContext& context) override;
     void PushType(StatisticEventType type);
     void OnFrameNodeChanged(FrameNodeChangeInfoFlag flag) override;
@@ -405,6 +420,12 @@ protected:
     void UpdateAnalyzerUIConfig(const RefPtr<NG::GeometryNode>& geometryNode);
     void RegisterTransformHintCallback(PipelineContext* context);
     void LoadNative();
+    void RegisterVisibilityLifecycleCallback();
+    void UnregisterVisibilityLifecycleCallback();
+    bool IsNodeVisibleInTree(const RefPtr<FrameNode>& host) const;
+    virtual bool IsSurfaceLifecycleReady() const;
+    virtual void OnVisibilityLifecycleCreate();
+    virtual void OnVisibilityLifecycleDestroy();
     void OnSurfaceCreated();
 
     std::optional<std::string> id_;
@@ -412,6 +433,7 @@ protected:
     XComponentType type_;
     bool hasGotSurfaceHolder_ = false;
     bool hasGotNativeXComponent_ = false;
+    bool hasXComponentInit_ = false;
     bool isNativeXComponentDisabled_ = false;
     bool isCNode_ = false;
     bool useNodeHandleAccessibilityProvider_ = false;
@@ -437,9 +459,14 @@ protected:
     uint32_t extraFlag_ = 0;
     bool isTransparentLayer_ = false;
     bool isEnableSecure_ = false;
+    bool isVisibilityLifecycle_ = false;
+    bool isVisibilityLifecycleDestroyed_ = false;
+    bool isVisibilityLifecycleRegistered_ = false;
+    bool isInVisibilityLifecycleChange_ = false;
     bool isSurfaceLock_ = false;
     bool isOpaque_ = false;
     RenderFit renderFit_ = RenderFit::RESIZE_FILL;
+    std::shared_mutex surfaceRenderMutex_;
     int32_t bufferQueueCount_ = DEFAULT_BUFFER_QUEUE_COUNT;
     RefPtr<UIXComponentDisplaySync> displaySync_ = AceType::MakeRefPtr<UIXComponentDisplaySync>();
     bool needRecoverDisplaySync_ = false;
@@ -472,7 +499,7 @@ protected:
 
 private:
     void OnAreaChangedInner() override;
-    void DumpSimplifyInfo(std::shared_ptr<JsonValue>& json) override {}
+    void DumpSimplifyInfo(std::shared_ptr<JsonValue>& json) override;
     void DumpInfo(std::unique_ptr<JsonValue>& json) override;
     void DumpAdvanceInfo() override;
     void DumpAdvanceInfo(std::unique_ptr<JsonValue>& json) override;
@@ -509,6 +536,8 @@ private:
     void ReportChangeEvent(const TouchEventInfo& info, const Offset& screenOffset,
         const TouchLocationInfo& touchInfo);
     ExternalEvent CreateExternalEvent();
+    void RegisterNode();
+    void UnregisterNode();
 
     void SetTouchPoint(
         const std::list<TouchLocationInfo>& touchInfoList, int64_t timeStamp, const TouchType& touchType);
@@ -529,8 +558,6 @@ private:
     void RegisterSurfaceRenderContext();
     void UnregisterSurfaceRenderContext();
     std::shared_ptr<Rosen::RSUIContext> GetRSUIContext(const RefPtr<FrameNode>& frameNode);
-    void RegisterNode();
-    void UnregisterNode();
 
     void InitSurfaceMultiThread(const RefPtr<FrameNode>& host);
     void InitControllerMultiThread();
@@ -555,7 +582,6 @@ private:
     std::optional<std::string> soPath_;
     std::optional<uint64_t> screenId_;
     WeakPtr<XComponentPattern> extPattern_;
-    bool hasXComponentInit_ = false;
     bool isXComponentSizeInit_ = false;
 
     RefPtr<TouchEventImpl> touchEvent_;

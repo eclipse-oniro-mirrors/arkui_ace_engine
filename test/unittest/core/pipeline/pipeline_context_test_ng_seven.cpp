@@ -14,6 +14,7 @@
  */
 
 #include "test/unittest/core/pipeline/pipeline_context_test_ng.h"
+#include "core/common/font_loader.h"
 
 #include "core/components_ng/base/ui_tree_collector.h"
 // Add the following two macro definitions to test the private and protected method.
@@ -580,109 +581,6 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest023, TestSize.Level1
 }
 
 /**
- * @tc.name: IsCurrentThreadSafeWithoutExecutor
- * @tc.desc: A missing executor remains permissive for all form and dynamic rendering combinations.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextFourTestNg, IsCurrentThreadSafeWithoutExecutor, TestSize.Level1)
-{
-    ASSERT_NE(context_, nullptr);
-    auto originalExecutor = context_->taskExecutor_;
-    const bool originalFormRender = context_->IsFormRender();
-    const bool originalDynamicRender = context_->IsDynamicRender();
-    context_->taskExecutor_.Reset();
-
-    for (bool formRender : { false, true }) {
-        for (bool dynamicRender : { false, true }) {
-            SCOPED_TRACE(testing::Message() << "form=" << formRender << ", dynamic=" << dynamicRender);
-            context_->SetIsFormRender(formRender);
-            context_->SetIsDynamicRender(dynamicRender);
-            EXPECT_TRUE(context_->IsCurrentThreadSafe());
-        }
-    }
-
-    context_->taskExecutor_ = originalExecutor;
-    context_->SetIsFormRender(originalFormRender);
-    context_->SetIsDynamicRender(originalDynamicRender);
-}
-
-/**
- * @tc.name: IsCurrentThreadSafeForNonDynamicForm
- * @tc.desc: Non-dynamic form rendering bypasses the executor's thread check.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextFourTestNg, IsCurrentThreadSafeForNonDynamicForm, TestSize.Level1)
-{
-    ASSERT_NE(context_, nullptr);
-    auto originalExecutor = context_->taskExecutor_;
-    const bool originalFormRender = context_->IsFormRender();
-    const bool originalDynamicRender = context_->IsDynamicRender();
-    const bool originalJsCard = context_->IsJsCard();
-    auto executor = AceType::MakeRefPtr<ThreadCheckTaskExecutor>();
-    context_->taskExecutor_ = executor;
-    context_->SetIsFormRender(true);
-    context_->SetIsDynamicRender(false);
-    context_->SetIsJsCard(false);
-
-    EXPECT_CALL(*executor, WillRunOnCurrentThread(_)).Times(0);
-    EXPECT_TRUE(context_->IsCurrentThreadSafe());
-
-    context_->taskExecutor_ = originalExecutor;
-    context_->SetIsFormRender(originalFormRender);
-    context_->SetIsDynamicRender(originalDynamicRender);
-    context_->SetIsJsCard(originalJsCard);
-}
-
-/**
- * @tc.name: IsCurrentThreadSafeUsesUIThreadCheck
- * @tc.desc: Ordinary, dynamic and JS card pipelines honor the executor's UI thread result.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextFourTestNg, IsCurrentThreadSafeUsesUIThreadCheck, TestSize.Level1)
-{
-    ASSERT_NE(context_, nullptr);
-    auto originalExecutor = context_->taskExecutor_;
-    const bool originalFormRender = context_->IsFormRender();
-    const bool originalDynamicRender = context_->IsDynamicRender();
-    const bool originalJsCard = context_->IsJsCard();
-    auto executor = AceType::MakeRefPtr<ThreadCheckTaskExecutor>();
-    context_->taskExecutor_ = executor;
-
-    struct ThreadCheckCase {
-        const char* name;
-        bool formRender;
-        bool dynamicRender;
-        bool jsCard;
-        bool onUIThread;
-    };
-    const ThreadCheckCase cases[] = {
-        { "ordinary on UI thread", false, false, false, true },
-        { "ordinary off UI thread", false, false, false, false },
-        { "dynamic non-form on UI thread", false, true, false, true },
-        { "dynamic non-form off UI thread", false, true, false, false },
-        { "dynamic form on UI thread", true, true, false, true },
-        { "dynamic form off UI thread", true, true, false, false },
-        { "JS card on UI thread", false, false, true, true },
-        { "JS card off UI thread", false, false, true, false },
-    };
-    for (const auto& testCase : cases) {
-        SCOPED_TRACE(testCase.name);
-        context_->SetIsFormRender(testCase.formRender);
-        context_->SetIsDynamicRender(testCase.dynamicRender);
-        context_->SetIsJsCard(testCase.jsCard);
-        EXPECT_CALL(*executor, WillRunOnCurrentThread(TaskExecutor::TaskType::UI))
-            .WillOnce(Return(testCase.onUIThread));
-        EXPECT_EQ(context_->IsCurrentThreadSafe(), testCase.onUIThread);
-        EXPECT_TRUE(testing::Mock::VerifyAndClearExpectations(AceType::RawPtr(executor)));
-    }
-
-    context_->taskExecutor_ = originalExecutor;
-    context_->SetIsFormRender(originalFormRender);
-    context_->SetIsDynamicRender(originalDynamicRender);
-    context_->SetIsJsCard(originalJsCard);
-}
-
-/**
  * @tc.name: PipelineContextSevenTest024
  * @tc.desc: Test RestoreDefault with positive and zero windowId.
  * @tc.type: FUNC
@@ -772,6 +670,106 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest028, TestSize.Level1
     EXPECT_EQ(context_->GetPageRootNode(), nullptr);
 
     context_->stageManager_ = originalStageManager;
+}
+/**
+ * @tc.name: IsCurrentThreadSafeWithoutExecutor
+ * @tc.desc: A missing executor remains permissive for all form and dynamic rendering combinations.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, IsCurrentThreadSafeWithoutExecutor, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    auto originalExecutor = context_->taskExecutor_;
+    const bool originalFormRender = context_->IsFormRender();
+    const bool originalDynamicRender = context_->IsDynamicRender();
+    context_->taskExecutor_.Reset();
+
+    for (bool formRender : { false, true }) {
+        for (bool dynamicRender : { false, true }) {
+            SCOPED_TRACE(testing::Message() << "form=" << formRender << ", dynamic=" << dynamicRender);
+            context_->SetIsFormRender(formRender);
+            context_->SetIsDynamicRender(dynamicRender);
+            EXPECT_TRUE(context_->IsCurrentThreadSafe());
+        }
+    }
+
+    context_->taskExecutor_ = originalExecutor;
+    context_->SetIsFormRender(originalFormRender);
+    context_->SetIsDynamicRender(originalDynamicRender);
+}
+/**
+ * @tc.name: IsCurrentThreadSafeForNonDynamicForm
+ * @tc.desc: Non-dynamic form rendering bypasses the executor's thread check.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, IsCurrentThreadSafeForNonDynamicForm, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    auto originalExecutor = context_->taskExecutor_;
+    const bool originalFormRender = context_->IsFormRender();
+    const bool originalDynamicRender = context_->IsDynamicRender();
+    const bool originalJsCard = context_->IsJsCard();
+    auto executor = AceType::MakeRefPtr<ThreadCheckTaskExecutor>();
+    context_->taskExecutor_ = executor;
+    context_->SetIsFormRender(true);
+    context_->SetIsDynamicRender(false);
+    context_->SetIsJsCard(false);
+
+    EXPECT_CALL(*executor, WillRunOnCurrentThread(_)).Times(0);
+    EXPECT_TRUE(context_->IsCurrentThreadSafe());
+
+    context_->taskExecutor_ = originalExecutor;
+    context_->SetIsFormRender(originalFormRender);
+    context_->SetIsDynamicRender(originalDynamicRender);
+    context_->SetIsJsCard(originalJsCard);
+}
+/**
+ * @tc.name: IsCurrentThreadSafeUsesUIThreadCheck
+ * @tc.desc: Ordinary, dynamic and JS card pipelines honor the executor's UI thread result.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, IsCurrentThreadSafeUsesUIThreadCheck, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    auto originalExecutor = context_->taskExecutor_;
+    const bool originalFormRender = context_->IsFormRender();
+    const bool originalDynamicRender = context_->IsDynamicRender();
+    const bool originalJsCard = context_->IsJsCard();
+    auto executor = AceType::MakeRefPtr<ThreadCheckTaskExecutor>();
+    context_->taskExecutor_ = executor;
+
+    struct ThreadCheckCase {
+        const char* name;
+        bool formRender;
+        bool dynamicRender;
+        bool jsCard;
+        bool onUIThread;
+    };
+    const ThreadCheckCase cases[] = {
+        { "ordinary on UI thread", false, false, false, true },
+        { "ordinary off UI thread", false, false, false, false },
+        { "dynamic non-form on UI thread", false, true, false, true },
+        { "dynamic non-form off UI thread", false, true, false, false },
+        { "dynamic form on UI thread", true, true, false, true },
+        { "dynamic form off UI thread", true, true, false, false },
+        { "JS card on UI thread", false, false, true, true },
+        { "JS card off UI thread", false, false, true, false },
+    };
+    for (const auto& testCase : cases) {
+        SCOPED_TRACE(testCase.name);
+        context_->SetIsFormRender(testCase.formRender);
+        context_->SetIsDynamicRender(testCase.dynamicRender);
+        context_->SetIsJsCard(testCase.jsCard);
+        EXPECT_CALL(*executor, WillRunOnCurrentThread(TaskExecutor::TaskType::UI))
+            .WillOnce(Return(testCase.onUIThread));
+        EXPECT_EQ(context_->IsCurrentThreadSafe(), testCase.onUIThread);
+        EXPECT_TRUE(testing::Mock::VerifyAndClearExpectations(AceType::RawPtr(executor)));
+    }
+
+    context_->taskExecutor_ = originalExecutor;
+    context_->SetIsFormRender(originalFormRender);
+    context_->SetIsDynamicRender(originalDynamicRender);
+    context_->SetIsJsCard(originalJsCard);
 }
 
 // ==========================================================================
@@ -1757,6 +1755,197 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest069, TestSize.Level1
 }
 
 /**
+ * @tc.name: PipelineContextSevenTest090
+ * @tc.desc: Test FlushReload on a font-only update with the animation policy disabled:
+ *           the only-font decision holds and the reload task still completes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest090, TestSize.Level1)
+{
+    AssertValidContext();
+    auto rootBackup = context_->rootNode_;
+    context_->rootNode_ = FrameNode::CreateFrameNodeWithTree(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<RootPattern>());
+    auto stageManagerBackup = context_->stageManager_;
+    context_->stageManager_ = AceType::MakeRefPtr<StageManager>(context_->rootNode_);
+    context_->onShow_ = true;
+    ConfigurationChange config;
+    config.fontUpdate = true;
+    config.fontAnimationEnabled = false;
+    EXPECT_TRUE(config.OnlyFontChange());
+    bool afterTaskExecuted = false;
+    context_->AddAfterReloadAnimationTask([&afterTaskExecuted]() { afterTaskExecuted = true; });
+    context_->FlushReload(config, true);
+    EXPECT_FALSE(context_->isReloading_);
+    // The animation-free branch defers nothing, so it does not drain the after-reload-animation
+    // tasks of the animation lifecycle.
+    EXPECT_FALSE(afterTaskExecuted);
+    EXPECT_NE(context_->stageManager_->GetStageNode(), nullptr);
+    EXPECT_NE(context_->rootNode_, nullptr);
+    // Drain the sentinel for the shared fixture.
+    context_->OnFlushReloadFinish();
+    EXPECT_TRUE(afterTaskExecuted);
+    EXPECT_TRUE(context_->afterReloadAnimationTasks_.empty());
+    context_->stageManager_ = stageManagerBackup;
+    context_->onShow_ = false;
+    context_->rootNode_ = rootBackup;
+}
+
+/**
+ * @tc.name: PipelineContextSevenTest091
+ * @tc.desc: Test OnlyFontChange and FlushReload completion when the configuration mixes
+ *           fontUpdate with any other update flag, so the animation must be kept.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest091, TestSize.Level1)
+{
+    AssertValidContext();
+    auto rootBackup = context_->rootNode_;
+    context_->rootNode_ = FrameNode::CreateFrameNodeWithTree(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<RootPattern>());
+    auto stageManagerBackup = context_->stageManager_;
+    context_->stageManager_ = AceType::MakeRefPtr<StageManager>(context_->rootNode_);
+    context_->onShow_ = true;
+    const std::vector<std::function<void(ConfigurationChange&)>> mixtures = {
+        [](ConfigurationChange& config) { config.colorModeUpdate = true; },
+        [](ConfigurationChange& config) { config.languageUpdate = true; },
+        [](ConfigurationChange& config) { config.directionUpdate = true; },
+        [](ConfigurationChange& config) { config.dpiUpdate = true; },
+        [](ConfigurationChange& config) { config.iconUpdate = true; },
+        [](ConfigurationChange& config) { config.skinUpdate = true; },
+        [](ConfigurationChange& config) { config.fontScaleUpdate = true; },
+        [](ConfigurationChange& config) { config.fontWeightScaleUpdate = true; },
+        [](ConfigurationChange& config) { config.hotReloadUpdate = true; },
+        [](ConfigurationChange& config) { config.hotReloadFullRebuild = true; },
+    };
+    for (const auto& mixture : mixtures) {
+        ConfigurationChange config;
+        config.fontUpdate = true;
+        config.fontAnimationEnabled = false;
+        mixture(config);
+        EXPECT_FALSE(config.OnlyFontChange());
+        bool afterTaskExecuted = false;
+        context_->AddAfterReloadAnimationTask([&afterTaskExecuted]() { afterTaskExecuted = true; });
+        context_->FlushReload(config, false);
+        EXPECT_TRUE(afterTaskExecuted);
+        EXPECT_TRUE(context_->afterReloadAnimationTasks_.empty());
+        EXPECT_FALSE(context_->isReloading_);
+    }
+    context_->stageManager_ = stageManagerBackup;
+    context_->onShow_ = false;
+    context_->rootNode_ = rootBackup;
+}
+
+/**
+ * @tc.name: PipelineContextSevenTest092
+ * @tc.desc: Test that font-only updates keep the reload transition when the animation policy
+ *           is defaulted or explicitly true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest092, TestSize.Level1)
+{
+    AssertValidContext();
+    auto rootBackup = context_->rootNode_;
+    context_->rootNode_ = FrameNode::CreateFrameNodeWithTree(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<RootPattern>());
+    auto stageManagerBackup = context_->stageManager_;
+    context_->stageManager_ = AceType::MakeRefPtr<StageManager>(context_->rootNode_);
+    context_->onShow_ = true;
+    ConfigurationChange defaultPolicyConfig;
+    defaultPolicyConfig.fontUpdate = true;
+    EXPECT_TRUE(defaultPolicyConfig.fontAnimationEnabled);
+    EXPECT_TRUE(defaultPolicyConfig.OnlyFontChange());
+    context_->FlushReload(defaultPolicyConfig, false);
+    EXPECT_FALSE(context_->isReloading_);
+    ConfigurationChange enabledPolicyConfig;
+    enabledPolicyConfig.fontUpdate = true;
+    enabledPolicyConfig.fontAnimationEnabled = true;
+    context_->FlushReload(enabledPolicyConfig, false);
+    EXPECT_FALSE(context_->isReloading_);
+    context_->stageManager_ = stageManagerBackup;
+    context_->onShow_ = false;
+    context_->rootNode_ = rootBackup;
+}
+
+/**
+ * @tc.name: PipelineContextSevenTest093
+ * @tc.desc: Test FlushReload applies the one-shot animation policy per call: a disabled
+ *           font-only reload does not leak into the next font-only reload with default policy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest093, TestSize.Level1)
+{
+    AssertValidContext();
+    auto rootBackup = context_->rootNode_;
+    context_->rootNode_ = FrameNode::CreateFrameNodeWithTree(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<RootPattern>());
+    auto stageManagerBackup = context_->stageManager_;
+    context_->stageManager_ = AceType::MakeRefPtr<StageManager>(context_->rootNode_);
+    context_->onShow_ = true;
+    ConfigurationChange disabledConfig;
+    disabledConfig.fontUpdate = true;
+    disabledConfig.fontAnimationEnabled = false;
+    bool firstTaskExecuted = false;
+    context_->AddAfterReloadAnimationTask([&firstTaskExecuted]() { firstTaskExecuted = true; });
+    context_->FlushReload(disabledConfig, false);
+    EXPECT_FALSE(firstTaskExecuted);
+    // Drain the sentinel for the shared fixture.
+    context_->OnFlushReloadFinish();
+    EXPECT_TRUE(firstTaskExecuted);
+    EXPECT_TRUE(context_->afterReloadAnimationTasks_.empty());
+    ConfigurationChange defaultConfig;
+    defaultConfig.fontUpdate = true;
+    EXPECT_TRUE(defaultConfig.fontAnimationEnabled);
+    bool secondTaskExecuted = false;
+    context_->AddAfterReloadAnimationTask([&secondTaskExecuted]() { secondTaskExecuted = true; });
+    context_->FlushReload(defaultConfig, false);
+    EXPECT_TRUE(secondTaskExecuted);
+    EXPECT_TRUE(context_->afterReloadAnimationTasks_.empty());
+    EXPECT_FALSE(context_->isReloading_);
+    context_->stageManager_ = stageManagerBackup;
+    context_->onShow_ = false;
+    context_->rootNode_ = rootBackup;
+}
+
+/**
+ * @tc.name: PipelineContextSevenTest094
+ * @tc.desc: Test FlushReload finishes a full font-only reload without animation completely:
+ *           reload state is reset, completion tasks are drained and the page stays usable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest094, TestSize.Level1)
+{
+    AssertValidContext();
+    auto rootBackup = context_->rootNode_;
+    context_->rootNode_ = FrameNode::CreateFrameNodeWithTree(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<RootPattern>());
+    auto stageManagerBackup = context_->stageManager_;
+    context_->stageManager_ = AceType::MakeRefPtr<StageManager>(context_->rootNode_);
+    context_->onShow_ = true;
+    ConfigurationChange config;
+    config.fontUpdate = true;
+    config.fontAnimationEnabled = false;
+    bool afterTaskExecuted = false;
+    context_->AddAfterReloadAnimationTask([&afterTaskExecuted]() { afterTaskExecuted = true; });
+    context_->FlushReload(config, true);
+    EXPECT_FALSE(context_->isReloading_);
+    EXPECT_FALSE(afterTaskExecuted);
+    EXPECT_NE(context_->stageManager_->GetStageNode(), nullptr);
+    EXPECT_NE(context_->rootNode_, nullptr);
+    // Drain the sentinel for the shared fixture.
+    context_->OnFlushReloadFinish();
+    EXPECT_TRUE(afterTaskExecuted);
+    EXPECT_TRUE(context_->afterReloadAnimationTasks_.empty());
+    // The page stays usable after the animation-free reload: a further reload still completes.
+    context_->FlushReload(config, true);
+    EXPECT_FALSE(context_->isReloading_);
+    EXPECT_NE(context_->rootNode_, nullptr);
+    context_->stageManager_ = stageManagerBackup;
+    context_->onShow_ = false;
+    context_->rootNode_ = rootBackup;
+}
+
+/**
  * @tc.name: PipelineContextSevenTest070
  * @tc.desc: Test TriggerIdleCallback when idleCallbackFuncs is empty,
  *           covering branch (idleCallbackFuncs_.empty()) as true.
@@ -1874,68 +2063,6 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest075, TestSize.Level1
     bool result = context_->ProcessOverlayChildrenDumpInfo(rootNode, overlayChildrenArray, subWindowOverlayArray,
         false, config, DEFAULT_NODE_OPACITY);
     EXPECT_FALSE(result);
-}
-
-HWTEST_F(PipelineContextFourTestNg, PublicVisibleBudgetIncludesOverlayAndPageBranches, TestSize.Level1)
-{
-    AssertValidContext();
-    auto startNode = FrameNode::CreateFrameNode(
-        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
-    SetInspectorNodeRect(startNode, PUBLIC_OVERLAY_ROOT_RECT);
-    constexpr size_t BRANCH_COUNT = 2;
-    std::vector<RefPtr<FrameNode>> pages;
-    for (size_t index = 0; index < BRANCH_COUNT; ++index) {
-        auto overlay = FrameNode::CreateFrameNode(
-            V2::TOAST_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
-        auto page = FrameNode::CreateFrameNode(
-            V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
-        SetInspectorNodeRect(overlay, PUBLIC_OVERLAY_CHILD_RECT);
-        SetInspectorNodeRect(page, PUBLIC_OVERLAY_CHILD_RECT);
-        startNode->AddChild(overlay);
-        startNode->AddChild(page);
-        pages.push_back(page);
-    }
-    TreeCollectionState state;
-    ParamConfig config;
-    config.collectionState = &state;
-    config.dumpMode = TreeDumpMode::PUBLIC_TREE;
-    auto root = JsonUtil::CreateSharedPtrJson();
-    context_->GetComponentOverlayInspector(root, startNode, config, false);
-    CheckCompactTreeBudget(state, root);
-    context_->DumpSimplifyTreeJsonFromTopNavNode(root, pages, config);
-    CheckCompactTreeBudget(state, root);
-    constexpr size_t ROOT_AND_OVERLAY_WRAPPERS = 2;
-    EXPECT_EQ(state.nodes, ROOT_AND_OVERLAY_WRAPPERS + BRANCH_COUNT + pages.size());
-}
-
-HWTEST_F(PipelineContextFourTestNg, PublicOverlayRespectsInteractionOption, TestSize.Level1)
-{
-    AssertValidContext();
-    auto startNode = FrameNode::CreateFrameNode(
-        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
-    auto overlayChild = FrameNode::CreateFrameNode(
-        V2::TOAST_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
-    SetInspectorNodeRect(startNode, PUBLIC_OVERLAY_ROOT_RECT);
-    SetInspectorNodeRect(overlayChild, PUBLIC_OVERLAY_CHILD_RECT);
-    startNode->AddChild(overlayChild);
-    for (bool publicRequest : { false, true }) {
-        for (bool interaction : { false, true }) {
-            TreeCollectionState state;
-            ParamConfig config;
-            config.collectionState = publicRequest ? &state : nullptr;
-            config.interactionInfo = interaction;
-            auto root = JsonUtil::CreateSharedPtrJson();
-            context_->GetComponentOverlayInspector(root, startNode, config, false);
-            if (publicRequest) {
-                CheckCompactTreeBudget(state, root);
-            }
-            auto overlay = root->GetValue("$children")->GetArrayItem(0);
-            ASSERT_EQ(overlay->GetString("$type"), "overlay");
-            EXPECT_EQ(overlay->Contains("clickable"), !publicRequest || interaction);
-            EXPECT_EQ(overlay->Contains("scrollable"), !publicRequest || interaction);
-            EXPECT_EQ(overlay->GetValue("$children")->GetArrayItem(0)->GetInt("$ID"), overlayChild->GetId());
-        }
-    }
 }
 
 /**
@@ -2302,6 +2429,66 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest089, TestSize.Level1
 
     context_->rootNode_ = originalRootNode;
     context_->windowModal_ = originalWindowModal;
+}
+HWTEST_F(PipelineContextFourTestNg, PublicVisibleBudgetIncludesOverlayAndPageBranches, TestSize.Level1)
+{
+    AssertValidContext();
+    auto startNode = FrameNode::CreateFrameNode(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    SetInspectorNodeRect(startNode, PUBLIC_OVERLAY_ROOT_RECT);
+    constexpr size_t BRANCH_COUNT = 2;
+    std::vector<RefPtr<FrameNode>> pages;
+    for (size_t index = 0; index < BRANCH_COUNT; ++index) {
+        auto overlay = FrameNode::CreateFrameNode(
+            V2::TOAST_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+        auto page = FrameNode::CreateFrameNode(
+            V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+        SetInspectorNodeRect(overlay, PUBLIC_OVERLAY_CHILD_RECT);
+        SetInspectorNodeRect(page, PUBLIC_OVERLAY_CHILD_RECT);
+        startNode->AddChild(overlay);
+        startNode->AddChild(page);
+        pages.push_back(page);
+    }
+    TreeCollectionState state;
+    ParamConfig config;
+    config.collectionState = &state;
+    config.dumpMode = TreeDumpMode::PUBLIC_TREE;
+    auto root = JsonUtil::CreateSharedPtrJson();
+    context_->GetComponentOverlayInspector(root, startNode, config, false);
+    CheckCompactTreeBudget(state, root);
+    context_->DumpSimplifyTreeJsonFromTopNavNode(root, pages, config);
+    CheckCompactTreeBudget(state, root);
+    constexpr size_t ROOT_AND_OVERLAY_WRAPPERS = 2;
+    EXPECT_EQ(state.nodes, ROOT_AND_OVERLAY_WRAPPERS + BRANCH_COUNT + pages.size());
+}
+HWTEST_F(PipelineContextFourTestNg, PublicOverlayRespectsInteractionOption, TestSize.Level1)
+{
+    AssertValidContext();
+    auto startNode = FrameNode::CreateFrameNode(
+        V2::ROOT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto overlayChild = FrameNode::CreateFrameNode(
+        V2::TOAST_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    SetInspectorNodeRect(startNode, PUBLIC_OVERLAY_ROOT_RECT);
+    SetInspectorNodeRect(overlayChild, PUBLIC_OVERLAY_CHILD_RECT);
+    startNode->AddChild(overlayChild);
+    for (bool publicRequest : { false, true }) {
+        for (bool interaction : { false, true }) {
+            TreeCollectionState state;
+            ParamConfig config;
+            config.collectionState = publicRequest ? &state : nullptr;
+            config.interactionInfo = interaction;
+            auto root = JsonUtil::CreateSharedPtrJson();
+            context_->GetComponentOverlayInspector(root, startNode, config, false);
+            if (publicRequest) {
+                CheckCompactTreeBudget(state, root);
+            }
+            auto overlay = root->GetValue("$children")->GetArrayItem(0);
+            ASSERT_EQ(overlay->GetString("$type"), "overlay");
+            EXPECT_EQ(overlay->Contains("clickable"), !publicRequest || interaction);
+            EXPECT_EQ(overlay->Contains("scrollable"), !publicRequest || interaction);
+            EXPECT_EQ(overlay->GetValue("$children")->GetArrayItem(0)->GetInt("$ID"), overlayChild->GetId());
+        }
+    }
 }
 
 } // namespace OHOS::Ace::NG

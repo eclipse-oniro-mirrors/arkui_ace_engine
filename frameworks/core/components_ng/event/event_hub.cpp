@@ -112,6 +112,9 @@ void EventHub::OnAttachContext(PipelineContext *context)
 
 void EventHub::OnDetachContext(PipelineContext *context)
 {
+    if (gestureEventHub_) {
+        gestureEventHub_->CancelDragSnapshot();
+    }
     auto host = host_.Upgrade();
     CHECK_NULL_VOID(host);
     if (HasOnAreaChanged() || HasInnerOnAreaChanged()) {
@@ -800,6 +803,9 @@ void EventHub::ClearStateStyle()
 
 void EventHub::OnDetachClear()
 {
+    if (gestureEventHub_) {
+        gestureEventHub_->CancelDragSnapshot();
+    }
     FireOnDetach();
     FireOnDisappear();
     ClearStateStyle();
@@ -1250,6 +1256,26 @@ void EventHub::SetKeyboardShortcut(
     keyboardShortcutSet->keyboardShortcut.emplace_back(keyboardShortcut);
 }
 
+void EventHub::RemoveKeyboardShortcut(const std::string& value, uint8_t keys)
+{
+    if (!keyboardShortcutSet_) {
+        return;
+    }
+    KeyboardShortcut keyboardShortcut;
+    for (auto&& ch : value) {
+        keyboardShortcut.value.push_back(static_cast<char>(std::toupper(ch)));
+    }
+    keyboardShortcut.keys = keys;
+    auto& shortcuts = keyboardShortcutSet_->keyboardShortcut;
+    for (auto iter = shortcuts.begin(); iter != shortcuts.end();) {
+        if (iter->IsEqualTrigger(keyboardShortcut)) {
+            iter = shortcuts.erase(iter);
+        } else {
+            ++iter;
+        }
+    }
+}
+
 void EventHub::ClearSingleKeyboardShortcut()
 {
     if (keyboardShortcutSet_ && keyboardShortcutSet_->keyboardShortcut.size() == 1) {
@@ -1277,8 +1303,11 @@ const std::vector<KeyboardShortcut>& EventHub::GetKeyboardShortcut() const
 
 void EventHub::SetDefaultOnDragStart(OnDragStartFunc&& defaultOnDragStart)
 {
-    GetOrCreateDragDropCallbackSet()->GetOrCreateInnerDragDropCallback()->defaultOnDragStart =
-        std::move(defaultOnDragStart);
+    auto dragDropCallbackSet = GetOrCreateDragDropCallbackSet();
+    CHECK_NULL_VOID(dragDropCallbackSet);
+    auto innerDragDropCallback = dragDropCallbackSet->GetOrCreateInnerDragDropCallback();
+    CHECK_NULL_VOID(innerDragDropCallback);
+    innerDragDropCallback->defaultOnDragStart = std::move(defaultOnDragStart);
 }
 
 bool EventHub::HasDefaultOnDragStart() const

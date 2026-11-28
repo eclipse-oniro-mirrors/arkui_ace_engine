@@ -38,11 +38,11 @@ import { LengthMetrics } from "../Graphics"
 import {  PixelMap, UniformDataType } from "#external"
 import { ResizableOptions } from "../component/image"
 import { Filter, VisualEffect, BrightnessBlender } from "#external"
-import { CircleShape, EllipseShape, PathShape, RectShape } from "@ohos.arkui.shape"
+import { CircleShape, EllipseShape, PathShape, RectShape, AnimatableRectShape } from "@ohos.arkui.shape"
 import { FocusBoxStyle, FocusPriority } from "../component/focus"
 import { GestureInfo, BaseGestureEvent, GestureJudgeResult, GestureType, GestureMask } from "../component/gesture"
 import { ComponentContent } from 'arkui/ComponentContent'
-import { BlendMode, Blender, Matrix4Transit } from "../component/common"
+import { BlendMode, Blender, BlenderBase, Matrix4Transit } from '../component/common'
 import { InteropNativeModule } from '@koalaui/interop';
 import { ArkUIAniModule } from 'arkui.ani';
 import { hookCustomPropertyImpl, hookAllowDrop, hookDragPreviewOptions, hookStateStyleImpl } from '#handwritten';
@@ -586,7 +586,11 @@ export class ArkBaseNode extends ComponentBase implements CommonAttribute {
         return this
     }
     public clipShape(value: CircleShape | EllipseShape | PathShape | RectShape | undefined): this {
-        this.getPeer().setClipShapeAttribute(value);
+        this.getPeer().setClipShape0Attribute(value);
+        return this
+    }
+    public clipShape(value: AnimatableRectShape | undefined): this {
+        this.getPeer().setClipShape1Attribute(value);
         return this
     }
     public mask(value: ProgressMask | undefined): this {
@@ -816,7 +820,11 @@ export class ArkBaseNode extends ComponentBase implements CommonAttribute {
         return this
     }
     public advancedBlendMode(effect: BlendMode | BrightnessBlender | undefined, type?: BlendApplyType): this {
-        this.getPeer().setAdvancedBlendModeAttribute(effect as (BlendMode | Blender | undefined), type);
+        this.getPeer().setAdvancedBlendMode0Attribute(effect as (BlendMode | Blender | undefined), type);
+        return this
+    }
+    public advancedBlendMode(effect: BlenderBase | undefined, type?: BlendApplyType): this {
+        this.getPeer().setAdvancedBlendMode1Attribute(effect, type);
         return this
     }
     public bindTips(message: TipsMessageType | undefined, options?: TipsOptions): this {

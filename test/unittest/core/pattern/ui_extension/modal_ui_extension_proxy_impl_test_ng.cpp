@@ -18,6 +18,7 @@
 #define private public
 #define protected public
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/modal_ui_extension_proxy_impl.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_component/ui_extension_proxy.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_component/session_wrapper_impl.h"
 #include "core/components_ng/pattern/ui_extension/session_wrapper_factory.h"
 
@@ -56,13 +57,5 @@ HWTEST_F(ModalUIExtensionProxyImplTestNg, ModalUIExtensionProxyImplTest001, Test
     RefPtr<SessionWrapper> sessionWrapper = SessionWrapperFactory::CreateSessionWrapper(
         sessionType, hostPattern, instanceId, isTransferringCaller);
     ASSERT_EQ(sessionWrapper, nullptr);
-    auto proxy = std::make_shared<ModalUIExtensionProxyImpl>(sessionWrapper);
-    ASSERT_EQ(proxy->sessionWrapper_, nullptr);
-
-    /**
-     * @tc.steps: step2. initialize SendData
-     */
-    AAFwk::WantParams wantParams;
-    proxy->SendData(wantParams);
 }
 } // namespace OHOS::Ace::NG

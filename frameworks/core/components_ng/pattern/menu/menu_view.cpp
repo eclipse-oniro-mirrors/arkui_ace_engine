@@ -17,6 +17,7 @@
 
 #include "base/subwindow/subwindow_manager.h"
 #include "base/geometry/dimension.h"
+#include "base/image/image_color_filter.h"
 #include "base/memory/ace_type.h"
 #include "core/accessibility/accessibility_manager.h"
 #include "core/common/container.h"
@@ -1213,6 +1214,20 @@ void MenuView::SetMenuSystemMaterial(const RefPtr<FrameNode>& menuNode, const Me
     paintProperty->UpdateIsUserSetMaterial(isSetMenuSystemMaterial);
 }
 
+void MenuView::SetMenuColorFilterEffect(const RefPtr<FrameNode>& menuNode, const MenuParam& menuParam)
+{
+    CHECK_NULL_VOID(menuNode);
+    if (!menuParam.colorFilterEffect.has_value()) {
+        return;
+    }
+    const auto& matrix = menuParam.colorFilterEffect.value();
+    if (matrix.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        ViewAbstract::SetColorFilterEffect(AceType::RawPtr(menuNode), matrix);
+    } else {
+        ViewAbstract::ResetColorFilterEffect(AceType::RawPtr(menuNode));
+    }
+}
+
 bool MenuView::ShouldHandleLowEndImmersiveMaterial(const RefPtr<UiMaterial>& systemMaterial)
 {
     if (SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::SMOOTH) {
@@ -1233,7 +1248,14 @@ bool MenuView::HandleLowEndImmersiveMaterialForMenu(const RefPtr<FrameNode>& men
         auto backgroundColor = Color::TRANSPARENT;
         auto themeScopeId = menuNode->GetThemeScopeId();
         auto tokenTheme = TokenThemeStorage::GetInstance()->GetTheme(themeScopeId);
-        if (tokenTheme && tokenTheme->Colors()) {
+        if (options->userColorMode != ThemeColorMode::SYSTEM) {
+            auto userColorMode =
+                options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT;
+            auto resId = Ace::TokenColors::GetSystemColorResIdByIndex(Ace::TokenColors::COMP_BACKGROUND_PRIMARY);
+            auto userColor = MaterialUtils::GetColorByMode(menuNode, userColorMode, static_cast<uint32_t>(resId));
+            CHECK_NULL_RETURN(userColor, false);
+            backgroundColor = userColor.value();
+        } else if (tokenTheme && tokenTheme->Colors()) {
             backgroundColor = tokenTheme->Colors()->CompBackgroundPrimary();
         } else {
             auto pipelineContext = menuNode->GetContext();
@@ -1566,6 +1588,7 @@ RefPtr<FrameNode> MenuView::Create(std::vector<OptionParam>&& params, int32_t ta
     CHECK_NULL_RETURN(wrapperNode && menuNode, nullptr);
     ReloadMenuParam(menuNode, menuParam);
     SetMenuSystemMaterial(menuNode, menuParam);
+    SetMenuColorFilterEffect(menuNode, menuParam);
     UpdateMenuBackgroundStyle(menuNode, menuParam);
     auto column = FrameNode::CreateFrameNode(COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<LinearLayoutPattern>(true));
@@ -1645,6 +1668,7 @@ RefPtr<FrameNode> MenuView::Create(std::vector<OptionParam>&& params, int32_t ta
     // set up option menu items
     ReloadMenuParam(menuNode, menuParam);
     SetMenuSystemMaterial(menuNode, menuParam);
+    SetMenuColorFilterEffect(menuNode, menuParam);
     UpdateMenuBackgroundStyle(menuNode, menuParam);
     auto column = FrameNode::CreateFrameNode(COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<LinearLayoutPattern>(true));
@@ -1840,6 +1864,7 @@ RefPtr<FrameNode> MenuView::Create(const RefPtr<UINode>& customNode, int32_t tar
 
     CustomPreviewNodeProc(previewNode, menuParam, previewCustomNode);
     SetMenuSystemMaterial(menuNode, menuParam);
+    SetMenuColorFilterEffect(menuNode, menuParam);
     UpdateMenuBackgroundStyle(menuNode, menuParam);
     SetPreviewTransitionEffect(wrapperNode, menuParam);
     SetHasCustomRadius(wrapperNode, menuNode, menuParam);
@@ -2310,7 +2335,7 @@ void MenuView::NeedAgingUpdateNode(const RefPtr<FrameNode>& optionNode)
         NearEqual(fontScale, menuTheme->GetMaxFontSizeScale())) {
         auto optionPattern = optionNode->GetPattern<MenuItemPattern>();
         CHECK_NULL_VOID(optionPattern);
-        auto textNode = AceType::DynamicCast<FrameNode>(optionPattern->GetTextNode());
+        auto textNode = optionPattern->GetTextNode();
         CHECK_NULL_VOID(textNode);
         auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
         CHECK_NULL_VOID(textLayoutProperty);

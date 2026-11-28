@@ -18,6 +18,7 @@
 #include "adapter/ohos/entrance/ui_session/ui_session_batch_command.h"
 #include "base/utils/string_utils.h"
 #include "core/components_ng/pattern/pattern.h"
+#include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -34,6 +35,41 @@ std::string SerializeCommandResult(const NG::CommandResult& result)
         case NG::CommandErrorType::NODE_NOT_FOUND: type = "NODE_NOT_FOUND"; break;
         case NG::CommandErrorType::INVALID_COMMAND: type = "INVALID_COMMAND"; break;
         case NG::CommandErrorType::INVALID_PARAM: type = "INVALID_PARAM"; break;
+        case NG::CommandErrorType::NOT_SUPPORTED: type = "NOT_SUPPORTED"; break;
+        case NG::CommandErrorType::SECURITY_DENIED: type = "SECURITY_DENIED"; break;
+        default: break;
+    }
+    auto message = result.errorMessage;
+    if (message.size() > MAX_COMMAND_MESSAGE_BYTES) {
+        message.clear();
+    }
+    return std::string(R"({"result":"FAILED","errorType":")") + type +
+        "\",\"errorMessage\":" + StringUtils::EscapeJsonString(message) + "}";
+}
+
+std::string SerializeCommandResult(const NG::RelaxedCommandResult& result)
+{
+    if (result.success) {
+        return R"({"result":"SUCCESS"})";
+    }
+    if (result.specialComponentFailed) {
+        // Dedicated special-component failure contract (UIExtension/DynamicComponent hit):
+        // offset is the component-local coordinate converted via NGGestureRecognizer::Transform.
+        return std::string(
+            "{\"resultCode\":\"SEC_UEC_FAILED\",\"message\":\"target is special component\",\"extraInfo\":{") +
+            "\"nodeId\":" + std::to_string(result.specialNodeId) + ",\"offset\":{\"x\":" +
+            std::to_string(result.specialOffsetX) + ",\"y\":" + std::to_string(result.specialOffsetY) + "}}}";
+    }
+    const char* type = "EXECUTE_FAIL";
+    switch (result.errorType) {
+        case NG::RelaxedCommandErrorType::TARGET_UNAVAILABLE: type = "TARGET_UNAVAILABLE"; break;
+        case NG::RelaxedCommandErrorType::CONTEXT_UNAVAILABLE: type = "CONTEXT_UNAVAILABLE"; break;
+        case NG::RelaxedCommandErrorType::NODE_NOT_FOUND: type = "NODE_NOT_FOUND"; break;
+        case NG::RelaxedCommandErrorType::INVALID_COMMAND: type = "INVALID_COMMAND"; break;
+        case NG::RelaxedCommandErrorType::INVALID_PARAM: type = "INVALID_PARAM"; break;
+        case NG::RelaxedCommandErrorType::TIMEOUT: type = "TIMEOUT"; break;
+        case NG::RelaxedCommandErrorType::CONTROL_DENIED: type = "CONTROL_DENIED"; break;
+        case NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY: type = "USER_ACTION_PRIORITY"; break;
         default: break;
     }
     auto message = result.errorMessage;
@@ -60,7 +96,9 @@ std::string UiSessionBatchCommand::ExecuteWithResult(const BatchParseResult& par
             result = CommandResult::Error(CommandErrorType::INVALID_PARAM);
         } else {
             auto target = resolveTarget ? resolveTarget(item.nodeId) : BatchResolvedTarget {};
-            if (target.status == BatchTargetStatus::NOT_FOUND) {
+            if (target.status == BatchTargetStatus::SECURITY_DENIED) {
+                result = CommandResult::Error(CommandErrorType::SECURITY_DENIED);
+            } else if (target.status == BatchTargetStatus::NOT_FOUND) {
                 result = CommandResult::Error(CommandErrorType::NODE_NOT_FOUND);
             } else if (target.status == BatchTargetStatus::UNSUPPORTED_TYPE) {
                 result = CommandResult::Error(CommandErrorType::INVALID_COMMAND);

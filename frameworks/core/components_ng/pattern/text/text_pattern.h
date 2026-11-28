@@ -323,7 +323,7 @@ public:
     ACE_FORCE_EXPORT void OnHandleMove(const RectF& handleRect, bool isFirstHandle) override;
     virtual std::vector<ParagraphManager::ParagraphInfo> GetParagraphs() const;
     const RefPtr<ParagraphManager>& GetParagraphManager() const;
-    bool IsContentOverflowForSmartLayout(const SizeF& allocatedSize);
+    bool IsContentOverflowForSmartLayout(LayoutWrapper* layoutWrapper);
     void MarkContentChange();
     void ResetContChange();
     bool GetContChange() const;
@@ -738,6 +738,7 @@ protected:
 private:
     void DumpAdvanceParagraphInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config);
     void DumpAdvanceFontInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config);
+    bool CheckPhoneCallAppExist(const AISpan& aiSpan);
 
     void ReportSelectionChangeEvent(int32_t nodeId, const std::string& dataStr,
         const std::string& value, int32_t start, int32_t end);

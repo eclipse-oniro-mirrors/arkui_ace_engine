@@ -29,6 +29,8 @@
 #include "core/components_ng/pattern/scrollable/scrollable_controller.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/waterflow/water_flow_model_ng.h"
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
+#include "core/components_ng/pattern/waterflow/water_flow_pattern.h"
 #include "core/components_ng/pattern/waterflow/water_flow_sections.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -481,7 +483,7 @@ RefPtr<NG::UINode> SetWaterFlowBuilderNode(EcmaVM* vm, const Local<ObjectRef>& f
     if (builderNodeParam->IsObject(vm)) {
         auto builderNodeObject = builderNodeParam->ToObject(vm);
         auto nodePtr = ArkTSUtils::GetProperty(vm, builderNodeObject, "nodePtr_");
-        if (!(nodePtr.IsEmpty() || nodePtr->IsNull() || nodePtr->IsUndefined())) {
+        if (IsNativePointerArg(vm, nodePtr)) {
             auto* node = nodePtr->ToNativePointer(vm)->Value();
             auto* myUINode = reinterpret_cast<NG::UINode*>(node);
             if (!myUINode) {
@@ -678,6 +680,111 @@ void SetWaterFlowParams(EcmaVM* vm, const Local<ObjectRef>& obj)
 }
 } // namespace
 
+namespace {
+FrameNode* GetWaterFlowEdgeHost(ArkUIRuntimeCallInfo* info)
+{
+    ArkUINodeHandle nativeNode = nullptr;
+    if (!GetNativeNode(nativeNode, info->GetCallArgRef(0), info->GetVM())) {
+        return nullptr;
+    }
+    return nativeNode ? reinterpret_cast<FrameNode*>(nativeNode)
+                      : ViewStackProcessor::GetInstance()->GetMainFrameNode();
+}
+
+ArkUINativeModuleValue SetWaterFlowEdge(ArkUIRuntimeCallInfo* info, bool header, bool reset)
+{
+    auto vm = info->GetVM();
+    CHECK_NULL_RETURN(vm, panda::Local<panda::JSValueRef>());
+    auto host = GetWaterFlowEdgeHost(info);
+    CHECK_NULL_RETURN(host, panda::JSValueRef::Undefined(vm));
+    auto pattern = host->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_RETURN(pattern, panda::JSValueRef::Undefined(vm));
+    auto value = info->GetCallArgRef(1);
+    if (!reset && !value.IsEmpty() && value->IsObject(vm) && !value->IsFunction(vm)) {
+        auto content = SetWaterFlowBuilderNode(vm, value->ToObject(vm));
+        pattern->SetEdgeContent(header, content);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    const auto generation = WaterFlowModelNG::BeginEdgeUpdate(host, header);
+    auto keepAlive = AceType::Claim(host);
+    RefPtr<UINode> content;
+    if (!reset && !value.IsEmpty() && value->IsFunction(vm)) {
+        auto stack = ViewStackProcessor::GetInstance();
+        const bool isBuilderNode = stack->IsBuilderNode();
+        const bool isExportTexture = stack->IsExportTexture();
+        ScopedViewStackProcessor scope;
+        stack = ViewStackProcessor::GetInstance();
+        stack->SetIsBuilderNode(isBuilderNode);
+        stack->SetIsExportTexture(isExportTexture);
+        panda::LocalScope localScope(vm);
+        panda::TryCatch trycatch(vm);
+        panda::Local<panda::FunctionRef> builder = value->ToObject(vm);
+        auto result = builder->Call(vm, builder, nullptr, 0);
+        bool failed = result.IsEmpty() || trycatch.HasCaught();
+        if (ArkTSUtils::IsJsView(info->GetCallArgRef(0), vm)) {
+            failed = !ArkTSUtils::HandleCallbackJobs(vm, trycatch, result);
+        }
+        if (failed) {
+            return panda::JSValueRef::Undefined(vm);
+        }
+        content = stack->Finish();
+    }
+    WaterFlowModelNG::SetEdge(AceType::RawPtr(keepAlive), header, content, generation);
+    return panda::JSValueRef::Undefined(vm);
+}
+} // namespace
+
+ArkUINativeModuleValue WaterFlowBridge::SetHeader(ArkUIRuntimeCallInfo* info)
+{
+    return SetWaterFlowEdge(info, true, false);
+}
+
+ArkUINativeModuleValue WaterFlowBridge::ResetHeader(ArkUIRuntimeCallInfo* info)
+{
+    return SetWaterFlowEdge(info, true, true);
+}
+
+ArkUINativeModuleValue WaterFlowBridge::SetFooter(ArkUIRuntimeCallInfo* info)
+{
+    return SetWaterFlowEdge(info, false, false);
+}
+
+ArkUINativeModuleValue WaterFlowBridge::ResetFooter(ArkUIRuntimeCallInfo* info)
+{
+    return SetWaterFlowEdge(info, false, true);
+}
+
+ArkUINativeModuleValue WaterFlowBridge::SetSticky(ArkUIRuntimeCallInfo* info)
+{
+    auto vm = info->GetVM();
+    CHECK_NULL_RETURN(vm, panda::Local<panda::JSValueRef>());
+    auto host = GetWaterFlowEdgeHost(info);
+    CHECK_NULL_RETURN(host, panda::JSValueRef::Undefined(vm));
+    auto pattern = host->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_RETURN(pattern, panda::JSValueRef::Undefined(vm));
+    auto value = info->GetCallArgRef(1);
+    const bool isNumber = !value.IsEmpty() && value->IsNumber();
+    int32_t style = isNumber ? value->Int32Value(vm) : 0;
+    if (style < 0 || style > static_cast<int32_t>(StickyStyle::BOTH) ||
+        (isNumber && value->ToNumber(vm)->Value() != static_cast<double>(style))) {
+        style = 0;
+    }
+    WaterFlowModelNG::SetSticky(host, static_cast<StickyStyle>(style));
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue WaterFlowBridge::ResetSticky(ArkUIRuntimeCallInfo* info)
+{
+    auto vm = info->GetVM();
+    CHECK_NULL_RETURN(vm, panda::Local<panda::JSValueRef>());
+    auto host = GetWaterFlowEdgeHost(info);
+    auto pattern = host ? host->GetPattern<WaterFlowPattern>() : nullptr;
+    if (pattern) {
+        WaterFlowModelNG::SetSticky(host, StickyStyle::NONE);
+    }
+    return panda::JSValueRef::Undefined(vm);
+}
+
 ArkUINativeModuleValue WaterFlowBridge::SetScrollSnapStrategy(ArkUIRuntimeCallInfo* runtimeCallInfo)
 {
     auto vm = runtimeCallInfo->GetVM();
@@ -716,6 +823,12 @@ ArkUINativeModuleValue WaterFlowBridge::ResetScrollSnapStrategy(ArkUIRuntimeCall
 void WaterFlowBridge::RegisterWaterFlowAttributes(Local<panda::ObjectRef> object, EcmaVM* vm)
 {
     const char* functionNames[] = {
+        "setHeader",
+        "resetHeader",
+        "setFooter",
+        "resetFooter",
+        "setSticky",
+        "resetSticky",
         "create",
         "resetColumnsTemplate",
         "setColumnsTemplate",
@@ -745,6 +858,8 @@ void WaterFlowBridge::RegisterWaterFlowAttributes(Local<panda::ObjectRef> object
         "setCachedCount",
         "resetSyncLoad",
         "setSyncLoad",
+        "resetScrollPlaceholder",
+        "setScrollPlaceholder",
         "resetWaterFlowInitialize",
         "setWaterFlowInitialize",
         "resetOnScrollIndex",
@@ -769,6 +884,12 @@ void WaterFlowBridge::RegisterWaterFlowAttributes(Local<panda::ObjectRef> object
         "resetScrollSnapStrategy",
     };
     Local<JSValueRef> funcValues[] = {
+        panda::FunctionRef::New(vm, WaterFlowBridge::SetHeader),
+        panda::FunctionRef::New(vm, WaterFlowBridge::ResetHeader),
+        panda::FunctionRef::New(vm, WaterFlowBridge::SetFooter),
+        panda::FunctionRef::New(vm, WaterFlowBridge::ResetFooter),
+        panda::FunctionRef::New(vm, WaterFlowBridge::SetSticky),
+        panda::FunctionRef::New(vm, WaterFlowBridge::ResetSticky),
         panda::FunctionRef::New(vm, WaterFlowBridge::CreateWaterFlow),
         panda::FunctionRef::New(vm, WaterFlowBridge::ResetColumnsTemplate),
         panda::FunctionRef::New(vm, WaterFlowBridge::SetColumnsTemplate),
@@ -798,6 +919,8 @@ void WaterFlowBridge::RegisterWaterFlowAttributes(Local<panda::ObjectRef> object
         panda::FunctionRef::New(vm, WaterFlowBridge::SetCachedCount),
         panda::FunctionRef::New(vm, WaterFlowBridge::ResetSyncLoad),
         panda::FunctionRef::New(vm, WaterFlowBridge::SetSyncLoad),
+        panda::FunctionRef::New(vm, WaterFlowBridge::ResetScrollPlaceholder),
+        panda::FunctionRef::New(vm, WaterFlowBridge::SetScrollPlaceholder),
         panda::FunctionRef::New(vm, WaterFlowBridge::ResetWaterFlowInitialize),
         panda::FunctionRef::New(vm, WaterFlowBridge::SetWaterFlowInitialize),
         panda::FunctionRef::New(vm, WaterFlowBridge::ResetOnWaterFlowScrollIndex),
@@ -1407,6 +1530,86 @@ ArkUINativeModuleValue WaterFlowBridge::ResetSyncLoad(ArkUIRuntimeCallInfo* runt
     CHECK_NULL_RETURN(IsNativePointerArg(vm, node), panda::JSValueRef::Undefined(vm));
     auto nativeNode = nodePtr(node->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getWaterFlowModifier()->resetSyncLoad(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+// Same provider contract as ListBridge::SetListScrollPlaceholder: a non-function
+// or undefined argument clears the provider (capability off), a function is
+// wrapped into the synchronous northbound provider called while scrolling.
+// The node argument accepts both forms used on this module: a native pointer
+// (modifier path) and the boolean "current node" convention of the static path.
+ArkUINativeModuleValue WaterFlowBridge::SetScrollPlaceholder(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> node = runtimeCallInfo->GetCallArgRef(NUM_0);
+    Local<JSValueRef> providerArg = runtimeCallInfo->GetCallArgRef(NUM_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_EQUAL_RETURN(ArkTSUtils::GetNativeNode(nativeNode, node, vm), false, panda::JSValueRef::Undefined(vm));
+    auto frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    if (!providerArg->IsFunction(vm)) {
+        WaterFlowModelNG::SetScrollPlaceholder(frameNode, nullptr);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    panda::Local<panda::FunctionRef> providerFuncLocal = providerArg->ToObject(vm);
+    auto providerFunc = panda::CopyableGlobal(vm, providerFuncLocal);
+    ScrollPlaceholderProvider provider =
+        [vm, providerFunc = std::move(providerFunc)](int32_t index) -> std::optional<ScrollPlaceholderOptions> {
+        panda::LocalScope localScope(vm);
+        panda::TryCatch tryCatch(vm);
+        panda::Local<panda::JSValueRef> params[1] = { panda::IntegerRef::New(vm, index) };
+        auto result = providerFunc->Call(vm, providerFunc.ToLocal(), params, 1);
+        if (tryCatch.HasCaught() || !result->IsObject(vm)) {
+            // A throwing provider is treated like "no placeholder for this item":
+            // the scroll path must stay a pure calculation without error fences.
+            return std::nullopt;
+        }
+        auto obj = result->ToObject(vm);
+        ScrollPlaceholderOptions options;
+        auto id = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "id"));
+        if (id->IsString(vm)) {
+            options.id = id->ToString(vm)->ToString(vm);
+        }
+        auto size = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "size"));
+        if (size->IsObject(vm)) {
+            auto sizeObj = size->ToObject(vm);
+            ScrollPlaceholderSizeOption sizeOption;
+            auto width = sizeObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "width"));
+            if (width->IsNumber()) {
+                sizeOption.width =
+                    Dimension(static_cast<float>(width->ToNumber(vm)->Value()), DimensionUnit::VP);
+            } else if (width->IsString(vm)) {
+                // Bare numbers mean vp; suffixed strings ("100%", "10px") keep their unit.
+                sizeOption.width =
+                    StringUtils::StringToDimension(width->ToString(vm)->ToString(vm), true);
+            }
+            auto height = sizeObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "height"));
+            if (height->IsNumber()) {
+                sizeOption.height =
+                    Dimension(static_cast<float>(height->ToNumber(vm)->Value()), DimensionUnit::VP);
+            } else if (height->IsString(vm)) {
+                sizeOption.height =
+                    StringUtils::StringToDimension(height->ToString(vm)->ToString(vm), true);
+            }
+            options.size = sizeOption;
+        }
+        return options;
+    };
+    WaterFlowModelNG::SetScrollPlaceholder(frameNode, std::move(provider));
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue WaterFlowBridge::ResetScrollPlaceholder(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> node = runtimeCallInfo->GetCallArgRef(NUM_0);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_EQUAL_RETURN(ArkTSUtils::GetNativeNode(nativeNode, node, vm), false, panda::JSValueRef::Undefined(vm));
+    auto frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    WaterFlowModelNG::SetScrollPlaceholder(frameNode, nullptr);
     return panda::JSValueRef::Undefined(vm);
 }
 

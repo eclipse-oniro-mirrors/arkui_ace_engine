@@ -22,6 +22,7 @@
 #include <mutex>
 #include <optional>
 #include <refbase.h>
+#include <shared_mutex>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -701,9 +702,16 @@ public:
      */
     virtual void SetUIExtensionDensityFollowHost(Rosen::DpiFollowStrategy dpiFollowStrategy) {};
 
+    /**
+     * @brief Called by window manager when UIExtension parent window changed.
+     *        Updates host window info and notifies registered Pipeline listeners.
+     * @param hostWindowId The latest host window id from window manager.
+     */
+    virtual void UpdateHostWindowInfo(uint32_t hostWindowId) {};
+
 private:
     static std::atomic<bool> successFlag_;
-    static std::mutex mtx_;
+    static std::shared_mutex mtx_;
     static std::string angleConfigJson_;
     static std::atomic<bool> setUICorrectionConfigSuccessFlag_;
     static std::mutex setUICorrectionConfigMutex_;

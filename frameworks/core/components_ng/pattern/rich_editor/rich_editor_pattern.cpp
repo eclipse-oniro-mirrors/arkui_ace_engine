@@ -26,7 +26,13 @@
 #include "core/components_ng/pattern/common_text/counter_decorator.h"
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_foreground_modifier.h"
-
+#include "core/common/autofill/auto_fill_trigger_state_holder.h"
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+#include "core/components_ng/render/paragraph.h"
+#include "core/components_ng/render/font_collection.h"
+#include "core/components_ng/pattern/text_field/text_field_pattern.h"
+#include "core/components_ng/pattern/rich_editor/rich_editor_content_modifier.h"
+#endif
 #include <chrono>
 #include <cstddef>
 #include <string_view>
@@ -35,6 +41,7 @@
 #include <functional>
 #include <future>
 #include <iterator>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -73,6 +80,7 @@
 #include "core/components/common/layout/layout_constants_string_utils.h"
 #include "core/components/common/properties/text_layout_info.h"
 #include "core/components/common/properties/text_style_parser.h"
+#include "core/components_ng/pattern/text/text_styles.h"
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/event/event_hub.h"
@@ -98,6 +106,7 @@
 #include "core/components_ng/pattern/text/layout_info_interface.h"
 #include "core/components_ng/pattern/text/span_node.h"
 #include "core/components_ng/pattern/text/text_base.h"
+#include "core/components_ng/pattern/text_field/text_field_type_utils.h"
 #include "core/common/text_field_manager_ng.h"
 #include "core/interfaces/native/node/node_text_input_modifier.h"
 #include "core/text/html_utils.h"
@@ -128,6 +137,7 @@
 #include "base/view_data/ace_auto_fill_type.h"
 #include "core/common/ime/text_input_filter.h"
 #include "core/common/ime/text_input_obscure_utils.h"
+#include "core/components_ng/pattern/text_field/text_content_type.h"
 #include "core/components_ng/pattern/text_field/text_input_response_area.h"
 #include "core/components/text_field/textfield_theme.h"
 
@@ -713,6 +723,7 @@ void RichEditorPattern::ReportTextChange()
     auto inspectorId = host->GetInspectorId().value_or("");
     TextChangeEventInfo info = { inspectorId, uniqueId, currentContent };
     UIObserverHandler::GetInstance().NotifyTextChangeEvent(info);
+    AutoFillValueChanged();
     ReportEditorEvent(std::string(EDITOR_TEXT_CHANGE_EVENT));
 }
 
@@ -734,7 +745,7 @@ void RichEditorPattern::ReportEditorEvent(const std::string& eventType)
     data->Put("event", eventType.data());
     data->Put("id", host->GetId());
     data->Put("$type", "RichEditor");
-    data->Put("inputType", static_cast<int16_t>(keyboard_));
+    data->Put("inputType", static_cast<int16_t>(GetKeyboard()));
     data->Put("text", currentContent.data());
     auto rectObj = JsonUtil::Create();
     auto hostGeometryNode = host->GetGeometryNode();
@@ -928,6 +939,7 @@ void RichEditorPattern::OnModifyDone()
     InitMargin();
     ProcessCounter();
     InitPasswordMode();
+    SyncAutoFillNodeInfo();
 }
 
 void RichEditorPattern::InitPasswordMode()
@@ -1348,7 +1360,7 @@ bool RichEditorPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& di
     CHECK_NULL_RETURN(!config.skipMeasure && !dirty->SkipMeasureContent(), false);
     auto originalFrameRect = frameRect_;
     frameRect_ = dirty->GetGeometryNode()->GetFrameRect();
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto layoutAlgorithm = DynamicCast<RichEditorLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(layoutAlgorithm, false);
@@ -2668,7 +2680,9 @@ bool RichEditorPattern::BeforeAddSymbol(RichEditorChangeValue& changeValue, cons
     return ret;
 }
 
-void RichEditorPattern::AfterContentChange(RichEditorChangeValue& changeValue)
+void RichEditorPattern::AfterContentChange(RichEditorChangeValue& changeValue,
+    const std::optional<std::u16string>& addText,
+    const std::optional<std::u16string>& deleteText)
 {
     auto eventHub = GetEventHub<RichEditorEventHub>();
     ReportTextChange();
@@ -2676,10 +2690,12 @@ void RichEditorPattern::AfterContentChange(RichEditorChangeValue& changeValue)
         eventHub->FireOnDidChange(changeValue);
     }
     ForceTriggerAvoidOnCaretChange();
-    ReportAfterContentChangeEvent();
+    ReportAfterContentChangeEvent(addText, deleteText);
 }
 
-void RichEditorPattern::ReportAfterContentChangeEvent()
+void RichEditorPattern::ReportAfterContentChangeEvent(
+    const std::optional<std::u16string>& addText,
+    const std::optional<std::u16string>& deleteText)
 {
     std::string currentContent;
     if (isSpanStringMode_) {
@@ -2688,6 +2704,22 @@ void RichEditorPattern::ReportAfterContentChangeEvent()
         std::u16string u16Str;
         GetContentBySpans(u16Str);
         currentContent = UtfUtils::Str16DebugToStr8(u16Str);
+    }
+
+    if ((addText.has_value() || deleteText.has_value()) && suppressAccessibilityEvent_) {
+        if (currentContent != textCache_) {
+            auto removedStr = deleteText.has_value() ? UtfUtils::Str16DebugToStr8(deleteText.value()) : "";
+            auto addedStr = addText.has_value() ? UtfUtils::Str16DebugToStr8(addText.value()) : "";
+            TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "incremental addLen=%{public}zu, removedLen=%{public}zu",
+                addedStr.length(), removedStr.length());
+            IF_TRUE(!removedStr.empty(),
+                OnAccessibilityEventTextChange(TextChangeType::REMOVE, removedStr));
+            IF_TRUE(!addedStr.empty(),
+                OnAccessibilityEventTextChange(TextChangeType::ADD, addedStr));
+        }
+        textCache_ = currentContent;
+        suppressAccessibilityEvent_ = true;
+        return;
     }
 
     auto weakThis = AceType::WeakClaim(this);
@@ -3698,7 +3730,7 @@ void RichEditorPattern::UpdateImageAttribute(RefPtr<FrameNode>& imageNode, const
     CHECK_NULL_VOID(imageNode);
     auto node = DynamicCast<ImageSpanNode>(imageNode);
     CHECK_NULL_VOID(node);
-    auto imageSpanItem = DynamicCast<ImageSpanItem>(node->GetSpanItem());
+    auto imageSpanItem = node->GetSpanItem();
     CHECK_NULL_VOID(imageSpanItem);
     auto& imageAttribute = imageSpanItem->options.imageAttribute;
     IF_TRUE(!imageAttribute.has_value(), imageAttribute = imageStyle);
@@ -4596,6 +4628,7 @@ void RichEditorPattern::HandleSingleClickEvent(OHOS::Ace::GestureEvent& info)
     CHECK_NULL_VOID(!IsClickEventOnlyForMenuToggle(info) && !HandleUrlSpanClickEvent(info));
 
     bool isMouseClick = info.GetSourceDevice() == SourceType::MOUSE;
+    shouldSkipAutoFillOnFocus_ = true;
     auto localOffset = info.GetLocalLocation();
     IF_TRUE(isMouseClick, AdjustMouseLocalOffset(localOffset));
  
@@ -4652,7 +4685,10 @@ void RichEditorPattern::HandleFocusByClick(
     RICH_EDITOR_SCOPE(requestFocusBySingleClick_);
     if (focusHub->RequestFocusImmediately()) {
         IF_TRUE(textSelector_.SelectNothing(), StartTwinkling());
-        RequestKeyboard(false, true, true, sourceDevice);
+        bool suppressKeyboard = DoProcessAutoFill(RichEditorAutoFillReason::SINGLE_CLICK, sourceDevice);
+        IF_TRUE(!suppressKeyboard, RequestKeyboard(false, true, true, sourceDevice));
+    } else {
+        DoProcessAutoFill(RichEditorAutoFillReason::SINGLE_CLICK, sourceDevice);
     }
     lastReportSelectionText_ = "";
 }
@@ -5029,6 +5065,7 @@ void RichEditorPattern::HandleBlurEventReset()
     StopTwinkling();
     cancelButtonTouched_ = false;
     focusIndex_ = FocuseIndex::TEXT;
+    SetAutoFillRequestSuccessOnFocus(false);
 }
 
 bool RichEditorPattern::IsCloseKeyboard()
@@ -5138,7 +5175,9 @@ void RichEditorPattern::HandleFocusEvent(FocusReason focusReason)
         needShowSoftKeyboard = false;
     }
 
-    IF_TRUE(!requestFocusBySingleClick_, RequestKeyboard(false, true, needShowSoftKeyboard));
+    bool suppressKeyboard = ProcessAutoFillOnFocus();
+    IF_TRUE(!suppressKeyboard && !requestFocusBySingleClick_, RequestKeyboard(false, true, needShowSoftKeyboard));
+    shouldSkipAutoFillOnFocus_ = false;
     HandleOnEditChanged(true);
 }
 
@@ -6596,12 +6635,36 @@ void RichEditorPattern::UpdateEditingValue(const std::shared_ptr<TextEditingValu
     } else {
 #ifdef CROSS_PLATFORM
         editingValue_ = value;
-#ifdef ANDROID_PLATFORM
+#if defined(ANDROID_PLATFORM) || defined(IOS_PLATFORM)
+#ifdef IOS_PLATFORM
+        if (value->appendText.empty() && value->unmarkText && value->compose.IsValid() &&
+            value->compose.GetEnd() > value->compose.GetStart() &&
+            value->selection.GetStart() == value->selection.GetEnd() &&
+            value->selection.GetEnd() == value->compose.GetStart() && !value->discardedMarkedText) {
+            DeleteRange(value->compose.GetStart(), value->compose.GetEnd());
+            value->compose.Update(-1);
+            return;
+        }
+#endif
         if (value->appendText.empty()) {
-            // update cursor position only
-            if (value->selection.IsValid() && value->selection.GetStart() == value->selection.GetEnd() &&
-                !value->text.empty()) {
-                TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "UpdateEditingValue set caret to %{public}d", value->selection.GetEnd());
+            // Selection-only event (no appended text, no delete). Apply it as a
+            // real caret move: it is either the IME caret echo or a
+            // native caret update from setSelectedTextRange: (e.g. hardware
+            // keyboard navigation while the soft keyboard is closed). Dropping it
+            // would clear the event selection and push the stale engine caret
+            // back to the adapter, so later input lands at the wrong offset.
+            bool isRealCaretMove = value->selection.IsValid() &&
+                value->selection.GetStart() == value->selection.GetEnd() && !value->text.empty();
+#ifdef IOS_PLATFORM
+            // On iOS, selections riding on composing/unmark events are the
+            // keyboard's temporary autocorrect anchors, not caret commands; keep
+            // skipping those.
+            isRealCaretMove = isRealCaretMove && !value->compose.IsValid() && !value->unmarkText &&
+                !value->discardedMarkedText;
+#endif
+            if (isRealCaretMove) {
+                TAG_LOGI(AceLogTag::ACE_RICH_TEXT,
+                    "UpdateEditingValue set caret to %{public}d", value->selection.GetEnd());
                 SetCaretPosition(value->selection.GetEnd());
                 StartTwinkling();
             }
@@ -6827,7 +6890,7 @@ bool RichEditorPattern::EnableStandardInput(bool needShowSoftKeyboard, SourceTyp
         std::unordered_map<std::string, MiscServices::PrivateDataValue> privateCommand;
         privateCommand.insert(std::make_pair("isEditorConsumeAlphaKey", true));
         inputMethod->SendPrivateCommand(privateCommand);
-        if (keyboard_ == TextInputType::NUMBER_DECIMAL) {
+        if (GetKeyboard() == TextInputType::NUMBER_DECIMAL) {
             std::unordered_map<std::string, MiscServices::PrivateDataValue> actualTypeCommand;
             actualTypeCommand.insert(
                 std::make_pair("actualTypeOfTheTextBox", static_cast<int32_t>(TextInputType::NUMBER_DECIMAL)));
@@ -6835,6 +6898,7 @@ bool RichEditorPattern::EnableStandardInput(bool needShowSoftKeyboard, SourceTyp
         }
         textFieldManager->SetIsImeAttached(true);
         textFieldManager->SetAttachInputId(host->GetId());
+        SendAccountRecommendCommand(textFieldManager);
     }
     UpdateCaretInfoToController();
     if (context) {
@@ -6886,7 +6950,7 @@ std::optional<MiscServices::TextConfig> RichEditorPattern::GetMiscTextConfig()
         .top = caretLeftTopPoint.GetY() + windowRect.Top(),
         .width = std::abs(caretLeftTopPoint.GetX() - caretRightBottomPoint.GetX()),
         .height = std::abs(caretLeftTopPoint.GetY() - caretRightBottomPoint.GetY()) };
-    MiscServices::InputAttribute inputAttribute = { .inputPattern = (int32_t)keyboard_,
+    MiscServices::InputAttribute inputAttribute = { .inputPattern = (int32_t)GetAutoFillKeyboardType(),
         .enterKeyType = (int32_t)GetTextInputActionValue(GetDefaultTextInputAction()),
         .isTextPreviewSupported = isTextPreviewSupported_ && (!isSpanStringMode_ || isAPI18Plus),
         .immersiveMode = static_cast<int32_t>(keyboardAppearance_),
@@ -6943,13 +7007,14 @@ bool RichEditorPattern::UnableStandardInput(bool isFocusViewChanged)
         return true;
     }
     TextInputConfiguration config;
-    config.type = keyboard_;
+    config.type = GetKeyboard();
     if (IsInPlainTextInputMode()) {
         // Input type configured via NODE_TEXT_EDITOR_TYPE: align with TextField spec.
         config.action = GetTextInputActionValue(GetDefaultTextInputAction());
         config.inputFilter = GetInputFilter();
         config.maxLength = maxLength_.value_or(INT_MAX);
-        if (keyboard_ == TextInputType::VISIBLE_PASSWORD || keyboard_ == TextInputType::NEW_PASSWORD) {
+        if (GetKeyboard() == TextInputType::VISIBLE_PASSWORD ||
+            GetKeyboard() == TextInputType::NEW_PASSWORD) {
             config.obscureText = IsPasswordObscured();
         }
     } else {
@@ -6988,13 +7053,16 @@ bool RichEditorPattern::UnableStandardInputCrossPlatform(bool isFocusViewChanged
     auto context = host->GetContext();
     CHECK_NULL_RETURN(context, false);
     TextInputConfiguration config;
-    config.type = keyboard_;
+    config.type = GetKeyboard();
     config.action = GetTextInputActionValue(GetDefaultTextInputAction());
     config.maxLength = maxLength_.value_or(INT_MAX);
+    config.insertNewlineOnEnter =
+        config.action == TextInputAction::NEW_LINE && !IsInPlainTextInputMode() && !blurOnSubmit_;
     if (IsInPlainTextInputMode()) {
         // Input type configured via NODE_TEXT_EDITOR_TYPE: align with TextField spec.
         config.inputFilter = GetInputFilter();
-        if (keyboard_ == TextInputType::VISIBLE_PASSWORD || keyboard_ == TextInputType::NEW_PASSWORD) {
+        if (GetKeyboard() == TextInputType::VISIBLE_PASSWORD ||
+            GetKeyboard() == TextInputType::NEW_PASSWORD) {
             config.obscureText = IsPasswordObscured();
         }
     } else {
@@ -7159,6 +7227,14 @@ void RichEditorPattern::OnColorConfigurationUpdate()
     HandleColorConfigurationUpdate();
 }
 
+// skin_change callback: refresh already-rendered span/URL colors on skin/theme change
+void RichEditorPattern::OnSkinConfigurationUpdate()
+{
+    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "OnSkinConfigurationUpdate");
+    Pattern::OnSkinConfigurationUpdate();
+    HandleColorConfigurationUpdate();
+}
+
 // withTheme callback
 bool RichEditorPattern::OnThemeScopeUpdate(int32_t themeScopeId)
 {
@@ -7177,17 +7253,57 @@ bool RichEditorPattern::OnThemeScopeUpdate(int32_t themeScopeId)
 void RichEditorPattern::UpdateCaretInfoToController()
 {
     CHECK_NULL_VOID(HasFocus());
+#if defined(ENABLE_STANDARD_INPUT)
+    PushCaretInfoToInputMethod();
+#else
+#if defined(CROSS_PLATFORM)
+    // Coalesce pushes to the end of the layout pass: during the keyboard's
+    // autocorrect replay (alternating delete/insert events) the intermediate
+    // states must not be pushed to the adapter, otherwise the adapter text is
+    // rewritten mid-replay and subsequent keyboard events land at wrong
+    // offsets, merging lines.
+    if (caretInfoPushPending_) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    caretInfoPushPending_ = true;
+    // Guarantee the after-layout task runs even when nothing else dirtied the
+    // node: without a layout pass the deferred push would never execute.
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    auto weak = WeakClaim(this);
+    pipeline->AddAfterLayoutTask([weak]() {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        pattern->caretInfoPushPending_ = false;
+        pattern->PushCaretInfoToInputMethod();
+    });
+#else
+    PushCaretInfoToInputMethod();
+#endif
+#endif
+}
+
+void RichEditorPattern::PushCaretInfoToInputMethod()
+{
+    CHECK_NULL_VOID(HasFocus());
     std::u16string text = u"";
     for (auto iter = spans_.begin(); iter != spans_.end(); iter++) {
         text += (*iter)->content;
     }
 #if defined(CROSS_PLATFORM)
-#if defined(IOS_PLATFORM)
-    if (editingValue_ && editingValue_->selection.IsValid() && editingValue_->selection.GetEnd() < caretPosition_) {
-#else
+    // The selection in a platform event is the keyboard's autocorrect buffer anchor,
+    // not a real caret command: replaying it back into the engine caret drags the
+    // caret to a stale position (older line ends), so later input lands on the wrong
+    // line and the candidate bar shows the whole line. Only real text-appending
+    // events may snap the caret (same as the platform-specific branch). Selection-only events
+    // never reach this guard as caret commands: they are applied in
+    // UpdateEditingValue before the caret is pushed back, so a native caret move is
+    // echoed to the adapter with its new position instead of being overwritten here.
     if (editingValue_ && editingValue_->selection.IsValid() &&
         editingValue_->selection.GetEnd() < caretPosition_ && !editingValue_->appendText.empty()) {
-#endif
         SetCaretPosition(editingValue_->selection.GetEnd());
     }
     if (editingValue_ && editingValue_->selection.IsValid()) {
@@ -7950,7 +8066,8 @@ void RichEditorPattern::ProcessInsertValueMore(const std::u16string& text, Opera
         record.deleteCaretPosition = dragRange_.first;
     }
     IF_TRUE(shouldCommitInput, AddInsertOperationRecord(record));
-    AfterContentChange(changeValue);
+    // record.addText is set in ProcessInsertValue; record.deleteText is set by DeleteSelectionOrPreviewText
+    AfterContentChange(changeValue, record.addText, record.deleteText);
 }
 
 // operationType: when type is IME, it controls whether to perform ime callbacks
@@ -7970,6 +8087,7 @@ void RichEditorPattern::ProcessInsertValue(const std::u16string& insertValue, Op
     if (hasActiveFilter_ && (shouldCommitInput || !IsPreviewTextInputting())) {
         FilterWithInputFilter(text);
         if (wasNonEmpty && text.empty()) {
+            IF_TRUE(shouldCommitInput && previewTextRecord_.IsValid(), FinishTextPreviewInner());
             HandleCounterWithLength(insertValueLength, maxLength_);
             return;
         }
@@ -10801,17 +10919,255 @@ void RichEditorPattern::InsertValueByPaste(const std::u16string& pasteStr)
     }
     InsertValueByOperationType(pasteStr, OperationType::PASTE);
 }
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+// GetOrCreateAutoFillController() is now provided by AutoFillHostBase<RichEditorPattern, RichEditorLayoutProperty>
+ 
+RefPtr<Paragraph> RichEditorPattern::GetAutoFillParagraph()
+{
+    auto controller = GetOrCreateAutoFillController();
+    CHECK_NULL_RETURN(controller, nullptr);
+    auto content = controller->GetAutoFillTextUtf16Value();
+    CHECK_NULL_RETURN(!content.empty(), nullptr);
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, nullptr);
+    // Build textStyle the same way the layout algorithm does: start from
+    // TextTheme's textStyle and overlay the layout property's fontStyle.
+    // CreateTextStyleByTypingStyle() falls back to RichEditorTheme when no
+    // typing style is set, which may have a different fontSize than what the
+    // layout actually uses (especially when showing placeholder).
+    auto pipeline = GetContext();
+    CHECK_NULL_RETURN(pipeline, nullptr);
+    auto textTheme = pipeline->GetTheme<TextTheme>();
+    TextStyle textStyle = textTheme ? textTheme->GetTextStyle() : TextStyle();
+    if (textTheme) {
+        CreateTextStyleUsingTheme(layoutProperty, textTheme, textStyle, false, AceType::Claim(static_cast<Pattern*>(this)));
+    }
+    // If user has explicitly set a typing style, overlay it on top.
+    if (styleManager_->HasTypingFontStyle() && styleManager_->HasTypingTextStyle()) {
+        textStyle = CreateTextStyleByTypingStyle();
+    }
+    auto theme = pipeline->GetTheme<TextFieldTheme>();
+    CHECK_NULL_RETURN(theme, nullptr);
+    // Set origin text color on controller — align with TextField which sets it during layout.
+    controller->SetAutoFillOriginTextColor(textStyle.GetTextColor());
+    bool needObscureText = true;
+    int32_t nakedCharPosition = -1;
+    // Apply text case transformation — align with TextField's CreateAutoFillParagraph.
+    StringUtils::TransformStrCase(content, static_cast<int32_t>(textStyle.GetTextCase()));
+    auto displayText = TextFieldPattern::CreateDisplayText(
+        content, nakedCharPosition, needObscureText, theme->IsShowPasswordDirectly());
+    // Build paragraph style from textStyle — align with TextField's GetParagraphStyle + alignment.
+    ParagraphStyle paraStyle;
+    paraStyle.maxLines = 1;
+    paraStyle.align = textStyle.GetTextAlign();
+    paraStyle.wordBreak = textStyle.GetWordBreak();
+    auto paragraph = Paragraph::Create(paraStyle, FontCollection::Current());
+    CHECK_NULL_RETURN(paragraph, nullptr);
+    UtfUtils::HandleInvalidUTF16(reinterpret_cast<uint16_t*>(displayText.data()), displayText.length(), 0);
+    for (size_t i = 0; i < displayText.length(); i++) {
+        paragraph->PushStyle(textStyle);
+        std::u16string tempStr(1, displayText[i]);
+        paragraph->AddText(tempStr);
+        paragraph->PopStyle();
+    }
+    paragraph->Build();
+    // Layout with infinity width so GetLongestLine() returns the full text width
+    // (not clamped to the component width). This matches TextField's horizontal
+    // scrolling path which layouts at infinity. AutoFillController relies on
+    // GetLongestLine() exceeding the content rect width to detect EXTRA_LONG
+    // mode and trigger PlayAutoFillTextScrollAnimation — the content scroll
+    // effect when text overflows the component.
+    paragraph->Layout(std::numeric_limits<double>::infinity());
+    return paragraph;
+}
+ 
+TextDirection RichEditorPattern::GetAutoFillParagraphDirection(TextDirection fallback)
+{
+    const auto& paragraphs = paragraphs_.GetParagraphs();
+    if (!paragraphs.empty() && paragraphs.front().paragraph) {
+        return paragraphs.front().paragraph->GetParagraphStyle().direction;
+    }
+    return fallback;
+}
+ 
+RefPtr<FrameNode> RichEditorPattern::GetAutoFillHostNode()
+{
+    return GetContentHost();
+}
+ 
+RectF RichEditorPattern::GetAutoFillTextContentRect()
+{
+    auto rect = GetTextContentRect();
+    auto contentHost = GetContentHost();
+    CHECK_NULL_RETURN(contentHost, rect);
+    auto geometryNode = contentHost->GetGeometryNode();
+    CHECK_NULL_RETURN(geometryNode, rect);
+    auto frameOffset = geometryNode->GetFrameOffset();
+    rect.SetLeft(rect.GetX() - frameOffset.GetX());
+    rect.SetTop(rect.GetY() - frameOffset.GetY());
+    return rect;
+}
+ 
+RectF RichEditorPattern::GetAutoFillTextRect()
+{
+    auto rect = GetTextRect();
+    auto contentHost = GetContentHost();
+    CHECK_NULL_RETURN(contentHost, rect);
+    auto geometryNode = contentHost->GetGeometryNode();
+    CHECK_NULL_RETURN(geometryNode, rect);
+    auto frameOffset = geometryNode->GetFrameOffset();
+    rect.SetLeft(rect.GetX() - frameOffset.GetX());
+    rect.SetTop(rect.GetY() - frameOffset.GetY());
+    return rect;
+}
+ 
+IAutoFillContentModifier* RichEditorPattern::GetAutoFillContentModifier()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, nullptr);
+    auto children = host->GetChildren();
+    for (const auto& child : children) {
+        auto frameNode = AceType::DynamicCast<FrameNode>(child);
+        CHECK_NULL_CONTINUE(frameNode);
+        auto contentPattern = frameNode->GetPattern<RichEditorContentPattern>();
+        CHECK_NULL_CONTINUE(contentPattern);
+        auto contentModifier = contentPattern->GetContentModifierInstance();
+        CHECK_NULL_RETURN(contentModifier, nullptr);
+        auto richEditorModifier = DynamicCast<RichEditorContentModifier>(contentModifier);
+        CHECK_NULL_RETURN(richEditorModifier, nullptr);
+        return static_cast<IAutoFillContentModifier*>(RawPtr(richEditorModifier));
+    }
+    return nullptr;
+}
+ 
+// BeforeAutoFillAnimation is now provided by AutoFillHostBase (delegates to ExecuteBeforeAutoFillAnimation).
+// PrepareAutoFillText and IsAutoFillAnimationEnabled use default implementations (no filtering, always enabled).
+// Only the text insertion hook is component-specific:
+void RichEditorPattern::ExecuteAutoFillInsert(const std::u16string& content)
+{
+    InsertValueByOperationType(content, OperationType::AUTO_FILL);
+}
+#endif
 
 void RichEditorPattern::NotifyFillRequestSuccess(RefPtr<ViewDataWrap> viewDataWrap,
     RefPtr<PageNodeInfoWrap> nodeWrap, AceAutoFillType autoFillType, AceAutoFillTriggerType triggerType)
 {
-    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "NotifyFillRequestSuccess, autoFillType:%{public}d, triggerType:%{public}d",
-        static_cast<int32_t>(autoFillType), static_cast<int32_t>(triggerType));
-    bool isInsertValue = triggerType == AceAutoFillTriggerType::PASTE_REQUEST ||
-        triggerType == AceAutoFillTriggerType::MANUAL_REQUEST;
-    CHECK_NULL_VOID(GetHost() && viewDataWrap && nodeWrap && isInsertValue);
-    InsertValueByOperationType(UtfUtils::Str8ToStr16(nodeWrap->GetValue()),
-        triggerType == AceAutoFillTriggerType::MANUAL_REQUEST ? OperationType::AUTO_FILL : OperationType::SAFE_PASTE);
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+    CHECK_NULL_VOID(GetHost() && viewDataWrap && nodeWrap);
+    SetFillRequestFinish(true);
+    auto fillData = UtfUtils::Str8ToStr16(nodeWrap->GetValue());
+    if (triggerType == AceAutoFillTriggerType::PASTE_REQUEST) {
+        HandleOnAutoFillSecurePaste(fillData);
+        return;
+    }
+    if (triggerType == AceAutoFillTriggerType::MANUAL_REQUEST) {
+        InsertValueByOperationType(fillData, OperationType::AUTO_FILL);
+        return;
+    }
+    HandleAutoRequestFill(fillData, nodeWrap, viewDataWrap->GetOtherAccount());
+#endif
+}
+
+void RichEditorPattern::HandleOnAutoFillSecurePaste(const std::u16string& fillData)
+{
+    InsertValueByOperationType(fillData, OperationType::SAFE_PASTE);
+}
+
+void RichEditorPattern::HandleAutoRequestFill(const std::u16string& fillData, const RefPtr<PageNodeInfoWrap>& nodeWrap,
+    bool fromOtherAccount)
+{
+    auto focusHub = GetFocusHub();
+    if (focusHub && nodeWrap->GetIsFocus() && !HasFocus()) {
+        shouldSkipAutoFillOnFocus_ = true;
+        focusHub->RequestFocusImmediately();
+    }
+    auto fillValue = nodeWrap->GetValue();
+    auto autoFillType = GetAutoFillType();
+    // New password generation and other-account data must not pollute the baseline for future comparisons
+    if (autoFillType != AceAutoFillType::ACE_NEW_PASSWORD && !fromOtherAccount) {
+        lastAutoFillTextValue_ = fillValue;
+    }
+    if (GetTextValue() == fillValue) {
+        return;
+    }
+    InsertValueByOperationType(fillData, OperationType::AUTO_FILL);
+}
+
+void RichEditorPattern::NotifyFillRequestFailed(int32_t errCode, const std::string& fillContent, bool isPopup)
+{
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+    SetFillRequestFinish(true);
+    if (GetAutoFillType() == AceAutoFillType::ACE_UNSPECIFIED) {
+        return;
+    }
+#if defined(ENABLE_STANDARD_INPUT)
+    if (errCode == AceAutoFillError::ACE_AUTO_FILL_CANCEL) {
+        if (!fillContent.empty() && IsTriggerAutoFillPassword()) {
+            auto jsonObject = JsonUtil::ParseJsonString(fillContent);
+            CHECK_NULL_VOID(jsonObject);
+            auto host = GetHost();
+            CHECK_NULL_VOID(host);
+            auto context = host->GetContext();
+            CHECK_NULL_VOID(context);
+            auto textFieldManager = DynamicCast<TextFieldManagerNG>(context->GetTextFieldManager());
+            CHECK_NULL_VOID(textFieldManager);
+            textFieldManager->ParseFillContentJsonValue(jsonObject);
+        }
+    }
+#endif
+    if (!isPopup || (isPopup && errCode == AceAutoFillError::ACE_AUTO_FILL_CANCEL)) {
+        // Skip !isEditing_ guard from RequestKeyboardToEdit — autofill suppression leaves isEditing_=true
+        // with keyboard hidden. Still require HasFocus() to avoid requesting keyboard on a blurred component.
+        if (HasFocus()) {
+            RequestKeyboard(false, true, true);
+            HandleOnEditChanged(true);
+        }
+    }
+#endif
+}
+
+void RichEditorPattern::AutoFillValueChanged()
+{
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+    if (IsFillRequestFinish()) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto autoFillType = GetAutoFillType();
+    auto container = Container::Current();
+    CHECK_NULL_VOID(container);
+    bool isValidType = (autoFillType >= AceAutoFillType::ACE_PASSWORD &&
+        autoFillType <= AceAutoFillType::END) || autoFillType == AceAutoFillType::ACE_USER_NAME;
+    if (isValidType && CheckAutoFill(AceAutoFillTriggerType::AUTO_REQUEST)) {
+        container->UpdatePopupUIExtension(host, autoFillSessionId_);
+    }
+#endif
+}
+
+bool RichEditorPattern::CheckAutoSave()
+{
+    auto enabled = IsAutoFillEnabled();
+    auto textValue = GetTextValue();
+    auto autoFillType = GetAutoFillType();
+    if (!enabled) {
+        return false;
+    }
+    if (textValue.empty()) {
+        return false;
+    }
+    if (IsAutoFillUserName(autoFillType)) {
+        if (!lastAutoFillTextValue_.empty() && textValue != lastAutoFillTextValue_) {
+            return true;
+        }
+    }
+    if (AceAutoFillType::ACE_UNSPECIFIED < autoFillType && autoFillType <= AceAutoFillType::END &&
+        !IsAutoFillUserName(autoFillType)) {
+        if (textValue != lastAutoFillTextValue_) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void RichEditorPattern::DumpViewDataPageNode(RefPtr<ViewDataWrap> viewDataWrap, bool needsRecordData)
@@ -10829,7 +11185,44 @@ void RichEditorPattern::DumpViewDataPageNode(RefPtr<ViewDataWrap> viewDataWrap, 
     pageNodeRect.SetOffset(offsetToWindow);
     info->SetPageNodeRect(pageNodeRect);
     info->SetIsFocus(HasFocus());
+    FillAutoFillPageNodeInfo(viewDataWrap, info);
+    if (needsRecordData) {
+        lastAutoFillTextValue_ = info->GetValue();
+    }
     viewDataWrap->AddPageNodeInfoWrap(info);
+}
+
+void RichEditorPattern::FillAutoFillPageNodeInfo(const RefPtr<ViewDataWrap>& viewDataWrap,
+    const RefPtr<PageNodeInfoWrap>& info)
+{
+    CHECK_NULL_VOID(info);
+    CHECK_NULL_VOID(IsAutoFillEnabled());
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    auto contentType = layoutProperty->GetTextContentTypeValue(TextContentType::UNSPECIFIED);
+    auto aceContentType = TextContentTypeToAceAutoFillType(contentType);
+    auto textInputType = layoutProperty->GetTextInputTypeValue(TextInputType::UNSPECIFIED);
+    auto aceInputType = ConvertToAceAutoFillType(textInputType);
+    auto passwordRules = layoutProperty->GetPasswordRulesValue("");
+    auto textValue = GetTextValue();
+    // Handle autoFillOtherAccount_ — mirror TextFieldPattern: set OtherAccount
+    // flag on viewDataWrap so the AutoFillManager knows this is an otherAccount
+    // request, then include the current value.
+    if (autoFillOtherAccount_) {
+        viewDataWrap->SetOtherAccount(true);
+        autoFillOtherAccount_ = false;
+    }
+    if (aceContentType != AceAutoFillType::ACE_UNSPECIFIED){
+        info->SetAutoFillType(aceContentType);
+    } else if (aceInputType != AceAutoFillType::ACE_UNSPECIFIED){
+        info->SetAutoFillType(aceInputType);
+    } else {
+        auto jsonValue = JsonUtil::Create(true);
+        jsonValue->Put("type", TextFieldTypeUtils::ToInputTypeString(textInputType, false, false).c_str());
+        info->SetMetadata(jsonValue->ToString());
+    }
+    info->SetPasswordRules(passwordRules);
+    info->SetValue(textValue);
 }
 
 void RichEditorPattern::HandleOnPaste()
@@ -10871,22 +11264,24 @@ void RichEditorPattern::HandleOnPaste()
 #endif
 }
 
-bool RichEditorPattern::ProcessAutoFill(AceAutoFillTriggerType triggerType)
+std::pair<bool, bool> RichEditorPattern::ProcessAutoFill(bool isNewPassWord, bool ignoreFillType,
+    AceAutoFillTriggerType triggerType)
 {
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
+    CHECK_NULL_RETURN(CheckAutoFill(triggerType, ignoreFillType), std::make_pair(false, false));
     if (auto focusHub = GetFocusHub(); focusHub && !HasFocus()) {
         focusHub->RequestFocusImmediately();
         isOnlyRequestFocus_ = true;
     }
     auto host = GetHost();
-    CHECK_NULL_RETURN(host, false);
+    CHECK_NULL_RETURN(host, std::make_pair(false, false));
     auto container = Container::Current();
     if (container == nullptr) {
-        TAG_LOGW(AceLogTag::ACE_AUTO_FILL, "Get current container is nullptr.");
-        return false;
+        TAG_LOGW(AceLogTag::ACE_AUTO_FILL, "Container is null");
+        return std::make_pair(false, false);
     }
     auto onUIExtNodeDestroy = [weak = WeakPtr<FrameNode>(host)]() {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeDestroy called.");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeDestroy");
         auto node = weak.Upgrade();
         CHECK_NULL_VOID(node);
         auto pageNode = node->GetPageNode();
@@ -10896,7 +11291,7 @@ bool RichEditorPattern::ProcessAutoFill(AceAutoFillTriggerType triggerType)
         pagePattern->SetIsModalCovered(false);
     };
     auto onUIExtNodeBindingCompleted = [weak = WeakPtr<FrameNode>(host)]() {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeBindingCompleted called.");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeBindingCompleted");
         auto node = weak.Upgrade();
         CHECK_NULL_VOID(node);
         auto pageNode = node->GetPageNode();
@@ -10906,31 +11301,316 @@ bool RichEditorPattern::ProcessAutoFill(AceAutoFillTriggerType triggerType)
         pagePattern->SetIsModalCovered(true);
     };
     bool isPopup = false;
-    uint32_t autoFillSessionId = 0;
-    auto resultCode = container->RequestAutoFill(host, AceAutoFillType::ACE_UNSPECIFIED, false, isPopup, autoFillSessionId, true,
-        onUIExtNodeDestroy, onUIExtNodeBindingCompleted, triggerType);
-    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "ProcessAutoFill, result = %{public}d", resultCode);
-    return resultCode == AceAutoFillError::ACE_AUTO_FILL_SUCCESS;
+    autoFillSessionId_ = 0;
+    auto autoFillType = GetAutoFillType();
+    auto resultCode = container->RequestAutoFill(host, autoFillType, isNewPassWord, isPopup,
+        autoFillSessionId_, true, onUIExtNodeDestroy, onUIExtNodeBindingCompleted, triggerType);
+    if (resultCode != AceAutoFillError::ACE_AUTO_FILL_PREVIOUS_REQUEST_NOT_FINISHED) {
+        SetAutoFillTriggeredStateByType(autoFillType);
+        SetFillRequestFinish(false);
+    }
+    return std::make_pair(resultCode == AceAutoFillError::ACE_AUTO_FILL_SUCCESS, isPopup);
 #else
-    return false;
+    return std::make_pair(false, false);
 #endif
+}
+
+void RichEditorPattern::ProcessAutoFillTrigger(AceAutoFillTriggerType triggerType)
+{
+    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "ProcessAutoFillTrigger, triggerType=%{public}d", (int32_t)triggerType);
+    ProcessAutoFill(false, true, triggerType);
 }
 
 void RichEditorPattern::ProcessAutoFillOnPaste()
 {
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "ProcessAutoFillOnPaste");
-    ProcessAutoFill(AceAutoFillTriggerType::PASTE_REQUEST);
+    ProcessAutoFill(false, false, AceAutoFillTriggerType::PASTE_REQUEST);
+}
+
+void RichEditorPattern::SendAccountRecommendCommand(const RefPtr<TextFieldManagerNG>& textFieldManager)
+{
+#if defined(ENABLE_STANDARD_INPUT)
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto fillContentMap = textFieldManager->GetFillContentMap(host->GetId());
+    if (fillContentMap.empty() || !IsTriggerAutoFillPassword()) {
+        TAG_LOGD(AceLogTag::ACE_AUTO_FILL, "map empty or not needed");
+        return;
+    }
+    // RichEditor has no firstAutoFillContainerNode_ / sibling userName node, so
+    // TryRecommendTypedUserName is skipped; fillContentMap is forwarded as-is.
+    auto inputMethod = MiscServices::InputMethodController::GetInstance();
+    CHECK_NULL_VOID(inputMethod);
+    inputMethod->SendPrivateCommand(fillContentMap);
+#else
+    (void)textFieldManager;
+#endif
 }
 
 void RichEditorPattern::HandleOnPasswordVault()
 {
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleOnPasswordVault");
-    ProcessAutoFill(AceAutoFillTriggerType::MANUAL_REQUEST);
+    ProcessAutoFill(false, false, AceAutoFillTriggerType::MANUAL_REQUEST);
+}
+
+bool RichEditorPattern::IsModalCovered()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto pageNode = host->GetPageNode();
+    CHECK_NULL_RETURN(pageNode, false);
+    auto pagePattern = pageNode->GetPattern<PagePattern>();
+    CHECK_NULL_RETURN(pagePattern, false);
+    bool covered = pagePattern->GetIsModalCovered();
+    return covered;
+}
+
+bool RichEditorPattern::ProcessAutoFillAndKeyboard(RichEditorAutoFillReason autoFillReason, SourceType sourceType)
+{
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+    auto [isSuccess, isPopup] = ProcessAutoFill(false, false, AceAutoFillTriggerType::AUTO_REQUEST);
+    if (!isPopup && isSuccess) {
+        if (autoFillReason == RichEditorAutoFillReason::EDITOR_FOCUS) {
+            SetAutoFillRequestSuccessOnFocus(true);
+        }
+        return true;
+    }
+    if (!isPopup && autoFillReason == RichEditorAutoFillReason::SINGLE_CLICK &&
+        IsAutoFillRequestSuccessOnFocus()) {
+        SetAutoFillRequestSuccessOnFocus(false);
+        return true;
+    }
+    return false;
+#else
+    return false;
+#endif
+}
+
+bool RichEditorPattern::DoProcessAutoFill(RichEditorAutoFillReason autoFillReason, SourceType sourceType)
+{
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+    if (!IsAutoFillEnabled()) {
+        return false;
+    }
+    return ProcessAutoFillAndKeyboard(autoFillReason, sourceType);
+#else
+    return false;
+#endif
+}
+
+bool RichEditorPattern::ProcessAutoFillOnFocus()
+{
+#ifdef ENABLE_AUTO_FILL_CONTROLLER
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    CHECK_NULL_RETURN(needToRequestKeyboardOnFocus_ && !shouldSkipAutoFillOnFocus_, false);
+    if (!IsModalCovered() && IsTriggerAutoFillPassword()) {
+        return DoProcessAutoFill(RichEditorAutoFillReason::EDITOR_FOCUS);
+    }
+#endif
+    return false;
 }
 
 bool RichEditorPattern::IsShowAutoFill()
 {
     return SystemProperties::IsAutoFillSupport();
+}
+
+bool RichEditorPattern::IsAutoFillEnabled() const
+{
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    return layoutProperty && layoutProperty->GetEnableAutoFillValue(false);
+}
+
+AceAutoFillType RichEditorPattern::GetAutoFillType()
+{
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, AceAutoFillType::ACE_UNSPECIFIED);
+    // Level 1: contentType
+    auto aceContentType = TextContentTypeToAceAutoFillType(
+        layoutProperty->GetTextContentTypeValue(TextContentType::UNSPECIFIED));
+    if (aceContentType != AceAutoFillType::ACE_UNSPECIFIED) {
+        return aceContentType;
+    }
+    // Level 2: inputType
+    auto aceInputType = ConvertToAceAutoFillType(
+        layoutProperty->GetTextInputTypeValue(TextInputType::UNSPECIFIED));
+    if (aceInputType != AceAutoFillType::ACE_UNSPECIFIED) {
+        return aceInputType;
+    }
+    // Level 3: UNSPECIFIED
+    return AceAutoFillType::ACE_UNSPECIFIED;
+}
+
+bool RichEditorPattern::IsAutoFillPasswordType(const AceAutoFillType& autoFillType)
+{
+    return autoFillType == AceAutoFillType::ACE_USER_NAME ||
+           autoFillType == AceAutoFillType::ACE_PASSWORD ||
+           autoFillType == AceAutoFillType::ACE_NEW_PASSWORD;
+}
+
+bool RichEditorPattern::HasAutoFillPasswordNode()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_RETURN(pipeline, false);
+    auto textFieldManager = DynamicCast<TextFieldManagerNG>(pipeline->GetTextFieldManager());
+    CHECK_NULL_RETURN(textFieldManager, false);
+    auto nodeId = host->GetId();
+    auto autoFillContainerNode = firstAutoFillContainerNode_.Upgrade();
+    CHECK_NULL_RETURN(autoFillContainerNode, false);
+    auto autoFillContainerNodeId = autoFillContainerNode->GetId();
+    return textFieldManager->HasAutoFillPasswordNodeInContainer(autoFillContainerNodeId, nodeId);
+}
+
+bool RichEditorPattern::IsAutoFillUserName(const AceAutoFillType& autoFillType)
+{
+    auto isUserName =
+        autoFillType == AceAutoFillType::ACE_USER_NAME || autoFillType == AceAutoFillType::ACE_UNSPECIFIED;
+    return isUserName && HasAutoFillPasswordNode();
+}
+
+bool RichEditorPattern::IsTriggerAutoFillPassword()
+{
+    auto autoFillType = GetAutoFillType();
+    if (autoFillType == AceAutoFillType::ACE_USER_NAME) {
+        return HasAutoFillPasswordNode();
+    }
+    return autoFillType == AceAutoFillType::ACE_PASSWORD ||
+           autoFillType == AceAutoFillType::ACE_NEW_PASSWORD;
+}
+
+bool RichEditorPattern::CheckAutoFill(AceAutoFillTriggerType triggerType, bool ignoreFillType)
+{
+    if (triggerType == AceAutoFillTriggerType::MANUAL_REQUEST ||
+        triggerType == AceAutoFillTriggerType::PASTE_REQUEST) {
+        return true;
+    }
+    if (!IsAutoFillEnabled()) {
+        return false;
+    }
+    if (ignoreFillType) {
+        return true;
+    }
+    auto autoFillType = GetAutoFillType();
+    auto isTriggerPassword = IsTriggerAutoFillPassword();
+    if (autoFillType == AceAutoFillType::ACE_UNSPECIFIED && !isTriggerPassword) {
+        return false;
+    }
+    if (isTriggerPassword) {
+        auto container = Container::Current();
+        CHECK_NULL_RETURN(container, true);
+        auto tempAutoFillType = IsAutoFillUserName(autoFillType)
+            ? AceAutoFillType::ACE_USER_NAME : autoFillType;
+        if (!container->IsNeedToCreatePopupWindow(tempAutoFillType)) {
+            return GetAutoFillTriggeredStateByType(autoFillType);
+        }
+    }
+    return true;
+}
+
+void RichEditorPattern::SetAutoFillTriggeredStateByType(const AceAutoFillType& autoFillType)
+{
+    auto autoFillContainerNode = firstAutoFillContainerNode_.Upgrade();
+    CHECK_NULL_VOID(autoFillContainerNode);
+    auto stateHolder = autoFillContainerNode->GetPattern<AutoFillTriggerStateHolder>();
+    CHECK_NULL_VOID(stateHolder);
+    if (IsAutoFillUserName(autoFillType) || autoFillType == AceAutoFillType::ACE_PASSWORD) {
+        stateHolder->SetAutoFillPasswordTriggered(true);
+    } else if (autoFillType == AceAutoFillType::ACE_NEW_PASSWORD) {
+        stateHolder->SetAutoFillNewPasswordTriggered(true);
+    }
+}
+
+bool RichEditorPattern::GetAutoFillTriggeredStateByType(const AceAutoFillType& autoFillType)
+{
+    auto autoFillContainerNode = firstAutoFillContainerNode_.Upgrade();
+    CHECK_NULL_RETURN(autoFillContainerNode, false);
+    auto stateHolder = autoFillContainerNode->GetPattern<AutoFillTriggerStateHolder>();
+    CHECK_NULL_RETURN(stateHolder, false);
+    if (IsAutoFillUserName(autoFillType) || autoFillType == AceAutoFillType::ACE_PASSWORD) {
+        return !stateHolder->IsAutoFillPasswordTriggered();
+    }
+    if (autoFillType == AceAutoFillType::ACE_NEW_PASSWORD) {
+        return !stateHolder->IsAutoFillNewPasswordTriggered();
+    }
+    return false;
+}
+
+TextFieldInfo RichEditorPattern::GenerateTextFieldInfo()
+{
+    TextFieldInfo textFieldInfo;
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, textFieldInfo);
+    textFieldInfo.nodeId = host->GetId();
+    auto autoFillContainerNode = firstAutoFillContainerNode_.Upgrade();
+    CHECK_NULL_RETURN(autoFillContainerNode, textFieldInfo);
+    textFieldInfo.autoFillContainerNodeId = autoFillContainerNode->GetId();
+    auto layoutProperty = GetLayoutProperty<RichEditorLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, textFieldInfo);
+    textFieldInfo.enableAutoFill = IsAutoFillEnabled();
+    textFieldInfo.inputType = layoutProperty->GetTextInputTypeValue(TextInputType::UNSPECIFIED);
+    textFieldInfo.contentType = layoutProperty->GetTextContentTypeValue(TextContentType::UNSPECIFIED);
+    textFieldInfo.autoFillType = GetAutoFillType();
+    return textFieldInfo;
+}
+
+void RichEditorPattern::AddAutoFillNodeInfo()
+{
+    CHECK_NULL_VOID(IsAutoFillEnabled());
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto autoFillContainerNode = host->GetFirstAutoFillContainerNode();
+    CHECK_NULL_VOID(autoFillContainerNode);
+    firstAutoFillContainerNode_ = WeakClaim(RawPtr(autoFillContainerNode));
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto textFieldManager = DynamicCast<TextFieldManagerNG>(pipeline->GetTextFieldManager());
+    CHECK_NULL_VOID(textFieldManager);
+    auto textFieldInfo = GenerateTextFieldInfo();
+    textFieldManager->AddTextFieldInfo(textFieldInfo);
+}
+
+void RichEditorPattern::RemoveAutoFillNodeInfo()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto textFieldManager = DynamicCast<TextFieldManagerNG>(pipeline->GetTextFieldManager());
+    CHECK_NULL_VOID(textFieldManager);
+    auto nodeId = host->GetId();
+    auto autoFillContainerNode = firstAutoFillContainerNode_.Upgrade();
+    CHECK_NULL_VOID(autoFillContainerNode);
+    auto autoFillContainerNodeId = autoFillContainerNode->GetId();
+    textFieldManager->RemoveTextFieldInfo(autoFillContainerNodeId, nodeId);
+}
+
+void RichEditorPattern::UpdateAutoFillNodeInfo()
+{
+    auto autoFillContainerNode = firstAutoFillContainerNode_.Upgrade();
+    CHECK_NULL_VOID(autoFillContainerNode);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto textFieldManager = DynamicCast<TextFieldManagerNG>(pipeline->GetTextFieldManager());
+    CHECK_NULL_VOID(textFieldManager);
+    auto textFieldInfo = GenerateTextFieldInfo();
+    textFieldManager->UpdateTextFieldInfo(textFieldInfo);
+}
+
+void RichEditorPattern::SyncAutoFillNodeInfo()
+{
+    if (!IsAutoFillEnabled()) {
+        return;
+    }
+    if (firstAutoFillContainerNode_.Upgrade()) {
+        UpdateAutoFillNodeInfo();
+    } else {
+        AddAutoFillNodeInfo();
+    }
 }
 
 std::function<void(std::vector<std::vector<uint8_t>>&, const std::string&, bool&, bool&)>
@@ -12598,6 +13278,21 @@ std::string RichEditorPattern::GetPositionSpansText(int32_t position, int32_t& s
     return sstream.str();
 }
 
+void RichEditorPattern::HandleOnTranslateInput()
+{
+#if defined(ENABLE_STANDARD_INPUT)
+    auto inputMethod = MiscServices::InputMethodController::GetInstance();
+    if (inputMethod) {
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleOnTranslateInput");
+        inputMethod->RequestSystemInputCapability(MiscServices::InputCapabilityType::TRANSLATION);
+    } else {
+        TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleOnTranslateInput, IMC is null");
+    }
+#endif
+    StartTwinkling();
+    CloseSelectOverlay();
+}
+
 void RichEditorPattern::HandleOnCameraInput()
 {
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "HandleOnCameraInput");
@@ -13404,6 +14099,133 @@ void RichEditorPattern::CloseTextCustomKeyboard(int32_t nodeId, bool isUIExtensi
 
 void RichEditorPattern::OnTextInputActionUpdate(TextInputAction value) {}
 
+#if defined(IOS_PLATFORM)
+void RichEditorPattern::UpdateFloatingCursor(FloatingCursorState state, double x, double y)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (state == FloatingCursorState::END) {
+        // Drag finished: echo the landed caret back to the keyboard so its
+        // autocorrect session continues from the new position.
+        StartTwinkling();
+        PushCaretInfoToInputMethod();
+        host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+        return;
+    }
+    // BEGIN/UPDATE: (x, y) is in the adapter window space; convert to this
+    // node's local space, then to paragraph text space exactly like the click
+    // path (CalcCaretInfoByClick) and hit-test the text layout.
+    auto globalOffset = GetParentGlobalOffset();
+    Offset local(static_cast<float>(x) - globalOffset.GetX(),
+        static_cast<float>(y) - globalOffset.GetY());
+    auto textRect = GetTextRect();
+    textRect.SetTop(textRect.GetY() - std::min(baselineOffset_, 0.0f));
+    textRect.SetHeight(textRect.Height() - std::max(baselineOffset_, 0.0f));
+    // Clamp the probe into the text rect. UIKit's lens can ride outside the
+    // text (magnet/drag inertia), and GetGlyphPositionAtCoordinate resolves a
+    // point above the first line as the document START regardless of x - the
+    // caret then jumps to position 0, the lens magnets to it, and the drag
+    // deadlocks at the text start. Clamping makes an out-of-bounds probe land
+    // on the nearest line at the probe's x, matching UITextView semantics.
+    float clampedX = local.GetX();
+    float clampedY = local.GetY();
+    if (GreatNotEqual(textRect.Width(), 2.0f) && GreatNotEqual(textRect.Height(), 2.0f)) {
+        clampedX = static_cast<float>(std::clamp(static_cast<double>(local.GetX()),
+            textRect.GetX() + 1.0, textRect.Right() - 1.0));
+        clampedY = static_cast<float>(std::clamp(static_cast<double>(local.GetY()),
+            textRect.GetY() + 1.0, textRect.Bottom() - 1.0));
+    }
+    if (paragraphs_.GetParagraphs().empty()) {
+        return;
+    }
+    Offset textOffset = { clampedX - textRect.GetX(), clampedY - textRect.GetY() };
+    auto positionWithAffinity = paragraphs_.GetGlyphPositionAtCoordinate(textOffset);
+    SetCaretPositionWithAffinity(positionWithAffinity);
+    // Keep the caret solid on while dragging. Otherwise it keeps blinking on
+    // its own timer phase and looks like it vanishes mid-drag, reappearing only
+    // when the drag ends (same reason the click path restarts twinkling).
+    StartTwinkling();
+    // Refresh the overlay caret rect synchronously. The overlay cache is
+    // normally refreshed at paint time (next frame), while UIKit queries
+    // caretRectForPosition in the same runloop turn to plan its next drag
+    // probe; a stale rect makes its probe loop oscillate and finally give up,
+    // so the caret freezes after a few sweeps.
+    auto [caretOffset, caretHeight] = CalculateCaretOffsetAndHeight();
+    auto richEditorOverlay = DynamicCast<RichEditorOverlayModifier>(overlayMod_);
+    CHECK_NULL_VOID(richEditorOverlay);
+    richEditorOverlay->SetCaretOffsetAndHeight(caretOffset, caretHeight);
+    host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+}
+
+Rect RichEditorPattern::GetCaretWindowRect()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, Rect());
+    auto caretRect = GetCaretRect();
+    auto globalOffset = GetParentGlobalOffset();
+    return Rect(globalOffset.GetX() + caretRect.Left(), globalOffset.GetY() + caretRect.Top(),
+        caretRect.Width(), caretRect.Height());
+}
+
+int32_t RichEditorPattern::GetIndexAfterLineMove(int32_t fromIndex, bool isUp, int32_t lines)
+{
+    if (lines <= 0) {
+        return fromIndex;
+    }
+    // Anchor caret rect in visual (click) space; CalcCursorOffsetByPosition is
+    // the same pure layout query the overlay uses for the current caret.
+    float caretHeight = 0.0f;
+    auto caretOffset = CalcCursorOffsetByPosition(fromIndex, caretHeight, false, false);
+    if (NearZero(caretHeight)) {
+        caretHeight = paragraphs_.minParagraphFontSize.value_or(GetTextThemeFontSize());
+    }
+    float targetY = isUp ? caretOffset.GetY() - (lines - 0.5f) * caretHeight
+                         : caretOffset.GetY() + caretHeight + (lines - 0.5f) * caretHeight;
+    // Convert the target point to paragraph text space exactly like the click
+    // path (CalcCaretInfoByClick) does, then hit-test the text layout.
+    auto textRect = GetTextRect();
+    textRect.SetTop(textRect.GetY() - std::min(baselineOffset_, 0.0f));
+    textRect.SetHeight(textRect.Height() - std::max(baselineOffset_, 0.0f));
+    // Clamp overshooting moves to the document boundaries. The glyph hit test
+    // resolves far-off coordinates by X proximity on the first/last line, which
+    // returns unstable indices (e.g. alternating 0/1) and makes UIKit re-probe
+    // with oscillating offsets; a stable boundary answer settles it.
+    if (isUp && targetY < textRect.GetY()) {
+        return 0;
+    }
+    if (!isUp && targetY > textRect.Bottom()) {
+        return GetTextContentLength();
+    }
+    Offset textOffset = { caretOffset.GetX() - textRect.GetX(), targetY - textRect.GetY() };
+    auto positionWithAffinity = paragraphs_.GetGlyphPositionAtCoordinate(textOffset);
+    auto result = static_cast<int32_t>(positionWithAffinity.position_);
+    return (result >= 0 && result <= GetTextContentLength()) ? result : -1;
+}
+
+int32_t RichEditorPattern::GetCaretIndexAtPoint(double x, double y)
+{
+    // Same window->local conversion and text-space math as UpdateFloatingCursor
+    // (including the clamp into the text rect), as a pure query.
+    auto globalOffset = GetParentGlobalOffset();
+    Offset local(static_cast<float>(x) - globalOffset.GetX(),
+        static_cast<float>(y) - globalOffset.GetY());
+    auto textRect = GetTextRect();
+    textRect.SetTop(textRect.GetY() - std::min(baselineOffset_, 0.0f));
+    textRect.SetHeight(textRect.Height() - std::max(baselineOffset_, 0.0f));
+    float clampedX = local.GetX();
+    float clampedY = local.GetY();
+    if (GreatNotEqual(textRect.Width(), 2.0f) && GreatNotEqual(textRect.Height(), 2.0f)) {
+        clampedX = static_cast<float>(std::clamp(static_cast<double>(local.GetX()),
+            textRect.GetX() + 1.0, textRect.Right() - 1.0));
+        clampedY = static_cast<float>(std::clamp(static_cast<double>(local.GetY()),
+            textRect.GetY() + 1.0, textRect.Bottom() - 1.0));
+    }
+    Offset textOffset = { clampedX - textRect.GetX(), clampedY - textRect.GetY() };
+    auto positionWithAffinity = paragraphs_.GetGlyphPositionAtCoordinate(textOffset);
+    return static_cast<int32_t>(positionWithAffinity.position_);
+}
+#endif
+
 void RichEditorPattern::PerformAction(TextInputAction action, bool forceCloseKeyboard)
 {
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "PerformAction, action=%{public}d", action);
@@ -13419,7 +14241,22 @@ void RichEditorPattern::PerformAction(TextInputAction action, bool forceCloseKey
     if (action == TextInputAction::NEW_LINE && !inputTypeConfigured) {
         TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "action=%{public}d, forceCloseKeyboard=%{public}d", action,
             forceCloseKeyboard);
+#if defined(IOS_PLATFORM)
+        // When the platform text delegate drives this action (soft keyboard), the
+        // native editor inserts '\n' itself (insertNewlineOnEnter) so the keyboard
+        // resets its autocorrect session at the line break; inserting here too
+        // would duplicate the newline. When Enter arrives from the key event path
+        // (physical keyboard while the soft keyboard is closed), the event never
+        // goes through shouldChangeTextInRange/insertText, so nobody else inserts
+        // and PerformAction must do it.
+        bool platformWillInsertNewline = platformWillInsertNewline_;
+        platformWillInsertNewline_ = false;
+        if (!blurOnSubmit_ && !platformWillInsertNewline) {
+            InsertValue(u"\n", true);
+        }
+#else
         IF_TRUE(!blurOnSubmit_, InsertValue(u"\n", true));
+#endif
     }
     // Enter key type callback
     TextFieldCommonEvent event;
@@ -15385,11 +16222,15 @@ const TextEditingValue& RichEditorPattern::GetInputEditingValue() const
             if (!span) {
                 continue;
             }
-            if (span->spanItemType == SpanItemType::NORMAL) {
-                text.append(UtfUtils::Str16ToStr8(span->content));
-            } else {
-                text.append(" ");
-            }
+            // Use the real span content for every span type so this text is identical
+            // to the one pushed by PushCaretInfoToInputMethod (raw content concat).
+            // Substituting a single space for non-NORMAL spans desynchronizes the
+            // adapter text length (symbol spans hold two spaces, image spans one):
+            // every keyboard Show then rewrites the adapter text with a different
+            // length, invalidating the keyboard's cached offsets and making its
+            // autocorrect re-anchor over the whole line (candidate bar shows the
+            // entire line).
+            text.append(UtfUtils::Str16ToStr8(span->content));
         }
         value.text = text;
     }
@@ -15955,12 +16796,14 @@ void RichEditorPattern::SetLongPressFlags()
 void RichEditorPattern::OnAttachToMainTree()
 {
     TextPattern::OnAttachToMainTree();
+    AddAutoFillNodeInfo();
 }
 
 void RichEditorPattern::OnDetachFromMainTree()
 {
     auto host = GetHost();
     THREAD_SAFE_NODE_CHECK(host, OnDetachFromMainTree);
+    RemoveAutoFillNodeInfo();
     TextPattern::OnDetachFromMainTree();
 }
 
@@ -17088,7 +17931,7 @@ void RichEditorPattern::ApplyInnerBorderColor()
 
 void RichEditorPattern::UltralimitShake()
 {
-    auto counterDec = DynamicCast<CounterDecorator>(counterDecorator_);
+    auto counterDec = counterDecorator_;
     CHECK_NULL_VOID(counterDec);
     counterDec->UltralimitShake();
 }
@@ -17237,12 +18080,32 @@ bool RichEditorPattern::IsInPlainTextInputMode() const
     return isSingleLineMode_ && SpanStringModeSwitcher::IsPlainTextInputType(GetTextInputType());
 }
 
+TextInputType RichEditorPattern::GetKeyboard() const
+{
+    return isSingleLineMode_ ? keyboard_ : TextInputType::UNSPECIFIED;
+}
+
+TextInputType RichEditorPattern::GetAutoFillKeyboardType()
+{
+    auto current = GetKeyboard();
+    if (current != TextInputType::UNSPECIFIED) {
+        return current;
+    }
+    auto autoFillType = GetAutoFillType();
+    const auto& keyBoardMap = TextInputClient::GetAutoFillKeyboardMap();
+    auto it = keyBoardMap.find(autoFillType);
+    if (it != keyBoardMap.end()) {
+        return it->second;
+    }
+    return TextInputType::UNSPECIFIED;
+}
+
 RefPtr<SpanString> RichEditorPattern::FilterSpanStringByInputType(const RefPtr<SpanString>& src, bool checkPreview)
 {
     CHECK_NULL_RETURN(src, src);
     CHECK_NULL_RETURN(IsInPlainTextInputMode(), src);
     CHECK_NULL_RETURN(!(checkPreview && IsPreviewTextInputting()), src);
-    return SpanStringModeSwitcher::FilterSpanString(src, keyboard_);
+    return SpanStringModeSwitcher::FilterSpanString(src, GetKeyboard());
 }
 
 void RichEditorPattern::FilterTextByInputType(std::u16string& text)
@@ -17256,9 +18119,9 @@ void RichEditorPattern::FilterTextByInputType(std::u16string& text)
         if (selStart >= 0 && selEnd > selStart && selEnd <= static_cast<int32_t>(existing.length())) {
             selected = existing.substr(selStart, selEnd - selStart);
         }
-        text = TextInputFilter::PreprocessValue(keyboard_, existing, text, selected);
+        text = TextInputFilter::PreprocessValue(GetKeyboard(), existing, text, selected);
     }
-    TextInputFilter::FilterByInputType(keyboard_, text);
+    TextInputFilter::FilterByInputType(GetKeyboard(), text);
 }
 
 void RichEditorPattern::FilterInitializeTextByInputType()
@@ -17267,9 +18130,9 @@ void RichEditorPattern::FilterInitializeTextByInputType()
     CHECK_NULL_VOID(isSingleLineMode_ && IsStyledStringModeEnabled());
     auto original = styledString_->GetU16string();
     std::u16string filtered = original;
-    TextInputFilter::FilterByInputType(keyboard_, filtered);
+    TextInputFilter::FilterByInputType(GetKeyboard(), filtered);
     TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "FilterInitializeTextByInputType completed, keyboard_=%{public}d",
-        static_cast<int32_t>(keyboard_));
+        static_cast<int32_t>(GetKeyboard()));
     CHECK_NULL_VOID(filtered != original);
     auto length = styledString_->GetLength();
     styledString_->ReplaceString(0, length, filtered);
@@ -17386,7 +18249,7 @@ void RichEditorPattern::DoKeyboardResetPlatform(
                 }
                 return;
             }
-            NotifyInputMethodConfigChange(action_, keyboard_);
+            NotifyInputMethodConfigChange(action_, GetKeyboard());
         }
 #else
         if (needToResetKeyboard && HasConnection()) {

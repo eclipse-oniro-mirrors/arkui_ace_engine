@@ -14,6 +14,8 @@
  */
 
 #include "core/components_ng/pattern/list/list_pattern.h"
+#include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
+#include "core/components_ng/pattern/scrollable/scroll_snap_utils.h"
 
 #include <cmath>
 #include <limits>
@@ -23,6 +25,7 @@
 #include "core/common/statistic_event_reporter.h"
 
 #include "base/geometry/rect.h"
+#include "base/hiviewdfx/histogram_wrapper.h"
 #include "base/log/dump_log.h"
 #include "base/log/event_report.h"
 #include "base/log/log_wrapper.h"
@@ -41,6 +44,7 @@
 #include "core/components_ng/manager/scroll_placeholder/scroll_placeholder_shell_node.h"
 #include "core/components_ng/pattern/lazy_layout/lazy_layout_utils.h"
 #include "core/components_ng/pattern/list/list_item_pattern.h"
+#include "core/components_ng/pattern/list/list_layout_property.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/pipeline/base/element_register.h"
 #include "base/log/ace_trace.h"
@@ -220,6 +224,13 @@ void ListPattern::SetScrollPlaceholder(ScrollPlaceholderProvider&& provider)
             // Selector replacement invalidates in-flight placeholder work of this
             // host; the new provider's decisions start from a clean queue.
             manager->CancelHostRealBuilds(host->GetId(), ScrollPlaceholderCancelReason::RE_REGISTER);
+            manager->SetPostFlushCallback(host->GetId(),
+                [weak = AceType::WeakClaim(this)] {
+                    auto pattern = weak.Upgrade();
+                    if (pattern) {
+                        pattern->SweepStaleScrollPlaceholderShells();
+                    }
+                });
         }
     }
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
@@ -246,6 +257,7 @@ void ListPattern::ResetScrollPlaceholder()
     auto* context = host->GetContext();
     CHECK_NULL_VOID(context);
     const auto& manager = context->GetOrCreateScrollPlaceholderManager();
+    manager->ClearPostFlushCallback(host->GetId());
     CHECK_NULL_VOID(manager);
     // Pending placeholder real-builds of this host turn stale immediately; the
     // manager never calls back into a detached pattern.
@@ -403,17 +415,45 @@ RefPtr<FrameNode> CreatePlaceholderShellNode(
         // favor of the component's own estimate — is enforced here: the layout chain
         // clamps a negative ideal size to 0 and passes a NaN through untouched, so a
         // non-finite or non-positive value never reaches the ideal size at all.
-        auto isValidDimension = [](const Dimension& dim) {
-            return std::isfinite(dim.Value()) && !LessNotEqual(dim.Value(), 0.0);
+        // A finite raw value can still overflow at px normalization (e.g.
+        // Number.MAX_VALUE vp: NormalizeToPx x density then static_cast<float> yields
+        // +Infinity) and poison the List scroll geometry, so those dimensions are
+        // dropped too. percentReference 0 keeps PERCENT finite (it still resolves
+        // against the List cross-axis at measure); a nullopt px (calc without rpnexp)
+        // stays on the existing passthrough path.
+        auto isValidDimension = [&shell](const Dimension& dim) {
+            if (!std::isfinite(dim.Value()) || LessNotEqual(dim.Value(), 0.0)) {
+                return false;
+            }
+            auto px = ConvertToPx(CalcLength(dim), ScaleProperty::CreateScaleProperty(shell->GetContext()),
+                0.0f, {});
+            return !px.has_value() || std::isfinite(px.value());
         };
         CalcSize idealSize;
-        if (options.size->width.has_value() && isValidDimension(options.size->width.value())) {
-            idealSize.SetWidth(CalcLength(options.size->width.value()));
+        bool hasUsableDimension = false;
+        if (options.size->width.has_value()) {
+            const auto& width = options.size->width.value();
+            if (isValidDimension(width)) {
+                idealSize.SetWidth(CalcLength(width));
+                hasUsableDimension = true;
+            } else {
+                TAG_LOGW(AceLogTag::ACE_SCROLL,
+                    "ScrollPlaceholder suggested size dropped as unusable: dim=%{public}s", width.ToString().c_str());
+            }
         }
-        if (options.size->height.has_value() && isValidDimension(options.size->height.value())) {
-            idealSize.SetHeight(CalcLength(options.size->height.value()));
+        if (options.size->height.has_value()) {
+            const auto& height = options.size->height.value();
+            if (isValidDimension(height)) {
+                idealSize.SetHeight(CalcLength(height));
+                hasUsableDimension = true;
+            } else {
+                TAG_LOGW(AceLogTag::ACE_SCROLL,
+                    "ScrollPlaceholder suggested size dropped as unusable: dim=%{public}s", height.ToString().c_str());
+            }
         }
-        shell->GetLayoutProperty()->UpdateUserDefinedIdealSize(idealSize);
+        if (hasUsableDimension) {
+            shell->GetLayoutProperty()->UpdateUserDefinedIdealSize(idealSize);
+        }
     }
     // Node-as-wrapper: the list algorithm will drive this shell through
     // FrameNode::Measure directly. The measure flag is consumed by that first
@@ -602,6 +642,22 @@ bool ListPattern::HasScrollPlaceholderItem(int32_t index) const
     return scrollPlaceholderItems_.find(index) != scrollPlaceholderItems_.end();
 }
 
+namespace {
+// Placeholder commit/sweep visibility margin: covers typical cachedCount prefetch
+// bands without consulting each component's cached-count plumbing. A deferred build
+// whose index fell outside the window is dropped — the index falls back to the normal
+// acquisition and re-defers on demand if the user scrolls back.
+constexpr int32_t SCROLL_PH_RANGE_MARGIN = 10;
+
+bool InScrollPhVisibleRange(int32_t start, int32_t end, int32_t index)
+{
+    if (start < 0 || end < 0 || index < 0) {
+        return true; // range unknown (pre-first-layout): fail open
+    }
+    return index >= start - SCROLL_PH_RANGE_MARGIN && index <= end + SCROLL_PH_RANGE_MARGIN;
+}
+} // namespace
+
 bool ListPattern::CommitScrollPlaceholderRealBuild(int32_t index)
 {
     // Framed real-build closure (UI thread, pipeline OnIdle flush). The real item
@@ -624,6 +680,16 @@ bool ListPattern::CommitScrollPlaceholderRealBuild(int32_t index)
     }
     if (index < 0 || index >= host->GetTotalChildCount()) {
         // Data shrank below this index: drop the placeholder, never mount.
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        scrollPlaceholderItems_.erase(iter);
+        return false;
+    }
+    // Visibility guard: a storm can leave a task queued for an index the viewport has
+    // long left behind (the queue itself has no scroll-position cleanup). Committing
+    // it would mount a full off-screen item and force a host re-measure for content
+    // the user may never revisit; retire the shell — the index re-defers through the
+    // normal path if the user scrolls back.
+    if (!InScrollPhVisibleRange(startIndex_, endIndex_, index)) {
         RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
         scrollPlaceholderItems_.erase(iter);
         return false;
@@ -653,14 +719,79 @@ bool ListPattern::CommitScrollPlaceholderRealBuild(int32_t index)
     // range (anchors follow the existing item-size change rules). The shell stays
     // mounted until that layout completes, then the reconcile retires it (content
     // back to the pool, shell unmounted outside the transaction).
-    retiringPlaceholderShells_.emplace_back(info.shell, info.templateId);
+    // Retire the shell NOW, in the same idle flush. The flush runs outside the
+    // layout transaction, so the structural removal (children list mutation,
+    // content back to the pool) is safe here, and the real item paints correctly
+    // from its first frame — observed on device: during a load-heavy fling decay
+    // the committed rows rendered complete while their shells still overlapped
+    // them, because the deferred retirement waited for a later layout round that
+    // measure breaks stretched out over several frames. Keeping the shell
+    // mounted only ever produced placeholder-over-real frames.
+    RetireScrollPlaceholderShell(info.shell, info.templateId);
+    // The stale-shell drain runs from the manager's post-flush hook (registered
+    // in SetScrollPlaceholder), right after each flush iteration at frame
+    // cadence — see SweepStaleScrollPlaceholderShells.
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
     return true;
+}
+
+void ListPattern::SweepStaleScrollPlaceholderShells()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* context = host->GetContext();
+    const auto& manager = context ? context->GetOrCreateScrollPlaceholderManager() : nullptr;
+    CHECK_NULL_VOID(manager);
+    int32_t examined = 0;
+    int32_t retired = 0;
+    for (auto iter = scrollPlaceholderItems_.begin(); iter != scrollPlaceholderItems_.end();) {
+        ++examined;
+        const bool realExists =
+            host->GetFrameNodeChildByIndexWithoutBuild(static_cast<uint32_t>(iter->first)) != nullptr;
+        const bool outOfWindow = !InScrollPhVisibleRange(startIndex_, endIndex_, iter->first);
+        if (!realExists && !outOfWindow) {
+            ++iter;
+            continue;
+        }
+        TAG_LOGD(AceLogTag::ACE_SCROLL,
+            "idle sweep retire idx=%{public}d realExists=%{public}d outOfWindow=%{public}d",
+            iter->first, static_cast<int32_t>(realExists), static_cast<int32_t>(outOfWindow));
+        ++retired;
+        if (outOfWindow) {
+            manager->CancelRealBuildTask(host->GetId(), iter->first,
+                ScrollPlaceholderCancelReason::OUT_OF_RANGE);
+        }
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        iter = scrollPlaceholderItems_.erase(iter);
+    }
+    if (examined > 0) {
+        TAG_LOGD(AceLogTag::ACE_SCROLL,
+            "idle sweep ran: examined=%{public}d retired=%{public}d", examined, retired);
+    }
 }
 
 void ListPattern::RetireScrollPlaceholderShell(const RefPtr<FrameNode>& shell, const std::string& templateId)
 {
     CHECK_NULL_VOID(shell);
+    // The structural removal below only reaches the RS render tree through a later
+    // host RebuildRenderContextTree — RemoveChild/DetachFromMainTree raise the sync
+    // flag, and no consumer is guaranteed to pick it up for the shell within the
+    // same frame (the mirror note in scroll_placeholder_shell_mount.h
+    // MountPlaceholderShellOnHost documents the same gap from the mount side).
+    // Until that rebuild runs, the retired shell's RS node keeps painting at its
+    // last-synced geometry, surfacing as one-frame placeholder-over-real overlap
+    // ghosts while the decay replacement phase retires shells at frame cadence.
+    // Hide the render output at the context level instead: the opacity update rides
+    // the modifier path straight onto the RS node and takes effect in the next
+    // submitted transaction no matter when the structural sync lands (same pattern
+    // as menu_wrapper_pattern's instant hide). Shells are one-shot nodes — the
+    // instance pool only ever recycles content subtrees — so the hide never needs
+    // revoking.
+    auto renderContext = shell->GetRenderContext();
+    if (renderContext) {
+        renderContext->UpdateOpacity(0.0);
+        shell->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+    }
     mountedPlaceholderShells_.erase(shell);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
@@ -694,24 +825,119 @@ void ListPattern::RetireScrollPlaceholderShell(const RefPtr<FrameNode>& shell, c
     shell->DetachFromMainTree();
 }
 
-void ListPattern::ReconcileScrollPlaceholderItems()
+void ListPattern::SweepScrollPlaceholderOutOfRange(int32_t start, int32_t end)
+{
+    // Scroll-driven hygiene for the framed real-build queue: a fast fling can defer
+    // more items than the viewport will ever revisit. Queued tasks whose index left
+    // the window (plus margin) can no longer render near the user — drop the task and
+    // retire the shell so the index falls back to the normal acquisition. Without
+    // this the backlog drains for minutes, building items the user has long passed.
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* context = host->GetContext();
+    const auto& manager = context ? context->GetOrCreateScrollPlaceholderManager() : nullptr;
+    CHECK_NULL_VOID(manager);
+    manager->SetHostVisibleRange(host->GetId(), start, end);
+    for (auto iter = scrollPlaceholderItems_.begin(); iter != scrollPlaceholderItems_.end();) {
+        const int32_t index = iter->first;
+        if (InScrollPhVisibleRange(start, end, index)) {
+            ++iter;
+            continue;
+        }
+        manager->CancelRealBuildTask(host->GetId(), index, ScrollPlaceholderCancelReason::OUT_OF_RANGE);
+        RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
+        iter = scrollPlaceholderItems_.erase(iter);
+    }
+}
+
+void ListPattern::SyncScrollPlaceholderShellCoverage(int32_t index, ScrollPlaceholderItemInfo& info)
+{
+    // Runs on UI-thread layout rounds only, from ReconcileScrollPlaceholderItems
+    // right after the layout swap: by then itemPosition_ mirrors exactly the
+    // indices the just-finished round's fill loops covered, and List applies a
+    // scroll offset by re-laying exactly those entries
+    // (ListLayoutAlgorithm::Layout: per entry, frame position = content position -
+    // currentOffset_). A shell whose index left that coverage (the fill loops
+    // moved past it during a fast scroll) never gets repositioned - its node keeps
+    // the last-synced host-space position, an on-screen stale position it keeps
+    // painting while the real rows scroll past (the zero-frame-count shell is
+    // invisible to the index-space recycling that reclaims real items), until its
+    // retirement (flush/commit cadence) catches up several layout rounds later.
+    // Suppress the render output for exactly that window - same mechanism as the
+    // retirement hide: the opacity update rides the modifier path onto the RS node
+    // and lands in the same frame's render flush, so the frozen shell paints no
+    // stale-geometry frame at all. Restore as soon as coverage returns: the round
+    // that covers the index again also re-positions it. Idempotent - only
+    // transitions flip the render dirty flag.
+    const auto& shell = info.shell;
+    CHECK_NULL_VOID(shell);
+    auto renderContext = shell->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    const bool covered = itemPosition_.find(index) != itemPosition_.end();
+    if (covered != info.frozenHidden) {
+        return;
+    }
+    if (covered) {
+        info.frozenHidden = false;
+        renderContext->UpdateOpacity(1.0);
+        TAG_LOGD(AceLogTag::ACE_SCROLL,
+            "ScrollPlaceholder shell coverage-restored: index=%{public}d", index);
+    } else {
+        info.frozenHidden = true;
+        renderContext->UpdateOpacity(0.0);
+        TAG_LOGD(AceLogTag::ACE_SCROLL,
+            "ScrollPlaceholder shell frozen-hidden: index=%{public}d", index);
+    }
+    shell->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+}
+
+void ListPattern::ReconcileScrollPlaceholderItems(int32_t layoutStart, int32_t layoutEnd)
 {
     // Layout-round reconcile: placeholders whose index already holds a
-    // real child (normal-path rebuild after data change) or fell out of range are
-    // dropped; shells of committed items are retired after the replacement
-    // layout finished (removed outside the transaction, per the commit ordering).
+    // real child (normal-path rebuild after data change) or fell out of the
+    // just-finished layout round's window are dropped; shells of committed
+    // items are retired after the replacement layout finished (removed
+    // outside the transaction, per the commit ordering). The out-of-window
+    // drop runs before the frame reaches the screen: an index the fill loops
+    // no longer visit keeps its shell geometry frozen at stale viewport
+    // coordinates, so a scrollbar jump would otherwise paint the previous
+    // window's shells on top of the new content until a later event-path
+    // sweep (ProcessEvent) caught up.
+    // The out-of-window drop keeps the ±SCROLL_PH_RANGE_MARGIN band on purpose
+    // (commit visibility guard / cache-band prefetch), so during a fast fling a
+    // frozen shell can stay pending inside that band for several layout rounds
+    // — each round painting it at its frozen on-screen position while the real
+    // rows scroll past (the device overlap frames). The coverage sync below
+    // closes that visual window: a shell the current round's fill loops no
+    // longer cover (its index left itemPosition_) never paints stale geometry
+    // even while it keeps waiting in the band.
     // The orphan sweep at the end also runs with both tables empty: an empty
     // table with a mounted shell is exactly the residual it exists to catch.
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     int32_t totalCount = host->GetTotalChildCount();
+    auto* context = host->GetContext();
+    const auto& manager = context ? context->GetOrCreateScrollPlaceholderManager() : nullptr;
+    // -1/-1 (empty itemPosition_, pre-first-layout) means unknown coverage:
+    // fail open like the window range below and leave every shell as-is.
+    const bool coverageKnown = layoutStart >= 0 && layoutEnd >= 0;
     for (auto iter = scrollPlaceholderItems_.begin(); iter != scrollPlaceholderItems_.end();) {
         if (iter->second.shell) {
             LogScrollPlaceholderShellState(host, iter->first, iter->second.shell);
         }
+        if (coverageKnown) {
+            SyncScrollPlaceholderShellCoverage(iter->first, iter->second);
+        }
+        bool outOfWindow = !InScrollPhVisibleRange(layoutStart, layoutEnd, iter->first);
         bool drop = iter->first >= totalCount ||
             (host->GetFrameNodeChildByIndexWithoutBuild(static_cast<uint32_t>(iter->first)) != nullptr);
-        if (drop) {
+        if (drop || outOfWindow) {
+            if (outOfWindow && manager) {
+                // Mirror the event-path sweep: the queued real-build of an index
+                // the layout window left behind is dropped with the shell.
+                manager->CancelRealBuildTask(host->GetId(), iter->first,
+                    ScrollPlaceholderCancelReason::OUT_OF_RANGE);
+            }
             RetireScrollPlaceholderShell(iter->second.shell, iter->second.templateId);
             iter = scrollPlaceholderItems_.erase(iter);
         } else {
@@ -930,10 +1156,7 @@ bool ListPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, c
     if (config.skipMeasure && config.skipLayout) {
         return false;
     }
-    // Scroll placeholder layout-round reconcile: retire shells whose replacement
-    // layout finished and drop placeholders overtaken by real children.
-    ReconcileScrollPlaceholderItems();
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto listLayoutAlgorithm = DynamicCast<ListLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(listLayoutAlgorithm, false);
@@ -947,6 +1170,13 @@ bool ListPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, c
         jumpIndex_.reset();
     }
     itemPosition_ = listLayoutAlgorithm->GetItemPosition();
+    // Scroll placeholder layout-round reconcile: retire shells whose replacement
+    // layout finished, drop placeholders overtaken by real children and shells
+    // whose index left this layout round's window (their frame geometry froze at
+    // stale viewport coordinates the moment the fill loops stopped visiting them
+    // — a scrollbar jump leaves such shells painted on screen until retired).
+    ReconcileScrollPlaceholderItems(itemPosition_.empty() ? -1 : itemPosition_.begin()->first,
+        itemPosition_.empty() ? -1 : itemPosition_.rbegin()->first);
     cachedItemPosition_ = listLayoutAlgorithm->GetCachedItemPosition();
     laneIdx4Divider_ = listLayoutAlgorithm->GetLaneIdx4Divider();
     maxListItemIndex_ = listLayoutAlgorithm->GetMaxListItemIndex();
@@ -1196,9 +1426,9 @@ RefPtr<NodePaintMethod> ListPattern::CreateNodePaintMethod()
     CHECK_NULL_RETURN(host, paint);
     const auto& geometryNode = host->GetGeometryNode();
     auto renderContext = host->GetRenderContext();
+    CHECK_NULL_RETURN(renderContext, paint);
     auto frameRect = renderContext->GetPaintRectWithoutTransform();
     if (!listContentModifier_) {
-        CHECK_NULL_RETURN(renderContext, paint);
         auto size = frameRect.GetSize();
         auto& padding = geometryNode->GetPadding();
         if (padding) {
@@ -1363,6 +1593,7 @@ void ListPattern::ProcessEvent(bool indexChanged, float finalOffset, bool isJump
     auto onJSFrameNodeScrollIndex = listEventHub->GetJSFrameNodeOnListScrollIndex();
     FireOnScrollIndex(indexChanged, onScrollIndex);
     FireOnScrollIndex(indexChanged, onJSFrameNodeScrollIndex);
+    SweepScrollPlaceholderOutOfRange(startIndex_, endIndex_);
     if (startIndexChanged_ || endIndexChanged_) {
         host->OnAccessibilityEvent(AccessibilityEventType::SCROLLING_EVENT, startIndex_, endIndex_);
     }
@@ -1724,6 +1955,17 @@ bool ListPattern::NeedScrollSnapAlignEffect() const
     return snapAlign != ScrollSnapAlign::NONE;
 }
 
+SnapType ListPattern::GetSnapType()
+{
+    // scrollSnapStrategy takes precedence; without a strategy the legacy scrollSnapAlign
+    // value decides (the attribute layer keeps the two mutually exclusive, last setter wins).
+    if (GetScrollSnapStrategy().IsEnabled()) {
+        return SnapType::LIST_SNAP;
+    }
+    auto snapAlign = GetScrollSnapAlign();
+    return snapAlign != ScrollSnapAlign::NONE ? SnapType::LIST_SNAP : SnapType::NONE_SNAP;
+}
+
 ScrollSnapAlign ListPattern::GetScrollSnapAlign() const
 {
     auto host = GetHost();
@@ -2080,6 +2322,12 @@ bool ListPattern::OnScrollCallback(float offset, int32_t source)
 
 bool ListPattern::StartSnapAnimation(SnapAnimationOptions snapAnimationOptions)
 {
+    // The scrollSnapStrategy capability (built-in align or custom provider)
+    // runs on the shared item snap chain; the legacy scrollSnapAlign path below only applies when
+    // no strategy is configured (the attribute layer keeps the two mutually exclusive).
+    if (GetScrollSnapStrategy().IsEnabled()) {
+        return StartItemSnapAnimation(snapAnimationOptions);
+    }
     auto snapDirection = snapAnimationOptions.snapDirection;
     auto listProperty = GetLayoutProperty<ListLayoutProperty>();
     CHECK_NULL_RETURN(listProperty, false);
@@ -2160,6 +2408,149 @@ bool ListPattern::ScrollToSnapIndex(SnapDirection snapDirection, ScrollSnapAlign
     lastSnapTargetIndex_ = std::min(lastSnapTargetIndex_.value(), maxListItemIndex_);
     ScrollToIndex(lastSnapTargetIndex_.value(), true, align);
     return true;
+}
+
+ScrollSnapStrategy ListPattern::GetScrollSnapStrategy() const
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, ScrollSnapStrategy());
+    auto layoutProperty = host->GetLayoutProperty<ListLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, ScrollSnapStrategy());
+    return layoutProperty->GetScrollSnapStrategy().value_or(ScrollSnapStrategy());
+}
+
+// Shared snap anchor math: the alignment formula turning a content-frame
+// item start into the scroll offset that aligns it (START edge / center / end edge).
+float ListPattern::GetSnapAnchorOffset(ScrollSnapAlign align, float itemStartContent, float itemMainSize,
+    float viewportMainSize)
+{
+    if (align == ScrollSnapAlign::CENTER) {
+        return itemStartContent + itemMainSize / 2.0f - viewportMainSize / 2.0f;
+    }
+    if (align == ScrollSnapAlign::END) {
+        return itemStartContent + itemMainSize - viewportMainSize;
+    }
+    return itemStartContent;
+}
+
+std::vector<SnapCandidate> ListPattern::BuildItemSnapCandidates(ScrollSnapAlign align)
+{
+    std::vector<SnapCandidate> candidates;
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, candidates);
+    if (align == ScrollSnapAlign::NONE || !isScrollable_) {
+        return candidates;
+    }
+    const float viewportMainSize = GetMainContentSize();
+    // itemPosition_ holds VIEWPORT-relative positions captured at the last layout pass; shift
+    // them back into scroll-invariant content coordinates with the offset of that same pass
+    // (startMainPos_ is synced from the layout algorithm's currentOffset). Lanes layouts put
+    // several items at the same main-axis position; the duplicates collapse in
+    // NormalizeCandidates and ties resolve by direction / smaller index in the shared selector.
+    if (itemPosition_.empty()) {
+        return candidates;
+    }
+    const float layoutOffset = static_cast<float>(GetTotalOffset());
+    for (const auto& [index, pos] : itemPosition_) {
+        const float itemMainSize = pos.endPos - pos.startPos;
+        if (LessOrEqual(itemMainSize, 0.0f)) {
+            continue;
+        }
+        candidates.push_back(
+            { GetSnapAnchorOffset(align, pos.startPos + layoutOffset, itemMainSize, viewportMainSize), index });
+    }
+    ScrollSnapUtils::NormalizeCandidates(candidates);
+    return candidates;
+}
+
+std::vector<SnapCandidate> ListPattern::BuildTrackedItemSnapCandidates(ScrollSnapAlign align)
+{
+    // Tracked selection compares anchors against drag-frame positions (-GetCurrentPos() /
+    // -GetFinalPosition()) while BuildItemSnapCandidates returns content-space anchors. During
+    // the fling the two frames advance in lockstep (currentPos_ = K - contentOffset for one
+    // constant K), so shifting by -(totalOffset + currentPos) maps the anchors onto the fling
+    // frame; the constant is sampled at one instant and stays invariant across frames.
+    auto candidates = BuildItemSnapCandidates(align);
+    auto scrollable = GetScrollable();
+    if (scrollable && scrollable->IsItemSnapTracking()) {
+        const float shift = -static_cast<float>(GetTotalOffset() + scrollable->GetCurrentPos());
+        for (auto& candidate : candidates) {
+            candidate.offset += shift;
+        }
+    }
+    return candidates;
+}
+
+// Axis / wheel stepping falls back to the neighbor anchor one item beyond the materialized
+// window: extrapolate from the window edge by the adjacent item pitch (or the edge item's own
+// size when only one item is materialized).
+std::optional<float> ListPattern::GetItemSnapNeighborAnchor(ScrollSnapAlign align, bool towardSmaller)
+{
+    if (itemPosition_.empty()) {
+        return std::nullopt;
+    }
+    const float viewportMainSize = GetMainContentSize();
+    const float layoutOffset = static_cast<float>(GetTotalOffset());
+    auto anchorOf = [this, align, viewportMainSize, layoutOffset](float startPos, float endPos) -> float {
+        return GetSnapAnchorOffset(align, startPos + layoutOffset, endPos - startPos, viewportMainSize);
+    };
+    if (towardSmaller) {
+        auto first = itemPosition_.begin();
+        if (first->first <= 0) {
+            return std::nullopt;
+        }
+        float pitch = first->second.endPos - first->second.startPos;
+        if (itemPosition_.size() > 1) {
+            auto second = std::next(first);
+            const float secondSize = second->second.endPos - second->second.startPos;
+            const float gap = std::max(0.0f, second->second.startPos - first->second.endPos);
+            pitch = std::max(pitch, secondSize + gap);
+        }
+        return anchorOf(first->second.startPos - pitch, first->second.startPos);
+    }
+    auto last = itemPosition_.rbegin();
+    if (last->first >= maxListItemIndex_) {
+        return std::nullopt;
+    }
+    float pitch = last->second.endPos - last->second.startPos;
+    return anchorOf(last->second.endPos, last->second.endPos + pitch);
+}
+
+float ListPattern::GetItemSnapMinOffset() const
+{
+    // With contentStartOffset the snap lower bound is the first-item alignment position: the
+    // snap never rests inside the leading gap.
+    return contentStartOffset_;
+}
+
+float ListPattern::GetItemSnapMaxOffset() const
+{
+    // itemPosition_ is a lazy viewport window (only nearby items are laid out), so bounds must
+    // come from the estimated full content height, not from the last laid-out endPos.
+    auto maxOffset = GetTotalHeight() - GetMainContentSize();
+    // Lazy content height can be underestimated before the end is reached; never clamp below the
+    // current position so that snap targets stay reachable.
+    return std::max(maxOffset, static_cast<float>(GetTotalOffset()));
+}
+
+float ListPattern::GetItemSnapCalibrationMargin() const
+{
+    // One average materialized item of headroom: the margin gates the mid-fling calibration
+    // start and scales the natural-landing bracket search. Lanes layouts share main-axis
+    // positions, so duplicate rows only pull the average toward the row pitch.
+    if (itemPosition_.empty()) {
+        return 0.0f;
+    }
+    double total = 0.0;
+    int32_t count = 0;
+    for (const auto& item : itemPosition_) {
+        const float itemMainSize = item.second.endPos - item.second.startPos;
+        if (std::isfinite(itemMainSize) && GreatNotEqual(itemMainSize, 0.0f)) {
+            total += itemMainSize;
+            ++count;
+        }
+    }
+    return count > 0 ? static_cast<float>(total / count) : 0.0f;
 }
 
 int32_t ListPattern::GetEndIndexExcludeEndOffset() const
@@ -2827,12 +3218,13 @@ void ListPattern::InitializeFastScrollRequest(int32_t index, ScrollAlign align, 
 
 bool ListPattern::MarkFastScrollVisibleTargetPrepared()
 {
-    const auto& request = *GetFastScrollRequest();
+    const auto* request = GetFastScrollRequest();
+    CHECK_NULL_RETURN(request, false);
     if (!isInitialized_ || prevMeasureBreak_ ||
-        !Positive(contentMainSize_) || !NearZero(request.extraOffset)) {
+        !Positive(contentMainSize_) || !NearZero(request->extraOffset)) {
         return false;
     }
-    auto item = itemPosition_.find(request.index);
+    auto item = itemPosition_.find(request->index);
     if (item == itemPosition_.end() || item->second.isGroup || item->second.isLazyChild) {
         return false;
     }
@@ -2880,15 +3272,16 @@ bool ListPattern::EstimateFastScrollPositions(int32_t firstMeasured, int32_t las
 
 void ListPattern::ResolveFastScrollAlign()
 {
-    auto& request = *GetFastScrollRequest();
-    if (request.align != ScrollAlign::AUTO ||
+    auto* request = GetFastScrollRequest();
+    CHECK_NULL_VOID(request);
+    if (request->align != ScrollAlign::AUTO ||
         GetFastScrollPreparation()->preparation == FastScrollPreparation::NEED_TARGET) {
         return;
     }
-    auto info = posMap_->GetPositionInfo(request.index);
+    auto info = posMap_->GetPositionInfo(request->index);
     float start = info.mainPos - currentOffset_;
     float end = start + info.mainSize;
-    auto iter = itemPosition_.find(request.index);
+    auto iter = itemPosition_.find(request->index);
     if (iter != itemPosition_.end() && (!childrenSize_ || iter->second.isGroup)) {
         start = iter->second.startPos;
         end = iter->second.endPos;
@@ -2896,31 +3289,32 @@ void ListPattern::ResolveFastScrollAlign()
     float target = CalculateTargetPos(start, end);
     float endTarget = 0.0f;
     GetListItemAnimatePos(start, end, ScrollAlign::END, endTarget);
-    request.align = NearEqual(target, endTarget) ? ScrollAlign::END : ScrollAlign::START;
-    if (NearZero(target) && request.align == ScrollAlign::START) {
+    request->align = NearEqual(target, endTarget) ? ScrollAlign::END : ScrollAlign::START;
+    if (NearZero(target) && request->align == ScrollAlign::START) {
         float startTarget = 0.0f;
         GetListItemAnimatePos(start, end, ScrollAlign::START, startTarget);
         // AUTO keeps an already visible item in place; do not reapply extraOffset each frame.
-        request.extraOffset -= startTarget;
+        request->extraOffset -= startTarget;
     }
 }
 
 bool ListPattern::GetFastScrollTargetPosition(float& position) const
 {
-    const auto& target = *GetFastScrollRequest();
-    auto info = posMap_->GetPositionInfo(target.index);
+    const auto* target = GetFastScrollRequest();
+    CHECK_NULL_RETURN(target, false);
+    auto info = posMap_->GetPositionInfo(target->index);
     if (Negative(info.mainSize)) {
         return false;
     }
     float start = info.mainPos - currentOffset_;
     float end = start + info.mainSize;
-    auto iter = itemPosition_.find(target.index);
+    auto iter = itemPosition_.find(target->index);
     if (iter != itemPosition_.end() && (!childrenSize_ || iter->second.isGroup)) {
         start = iter->second.startPos;
         end = iter->second.endPos;
     }
-    GetListItemAnimatePos(start, end, target.align, position);
-    position += target.extraOffset;
+    GetListItemAnimatePos(start, end, target->align, position);
+    position += target->extraOffset;
     if ((Positive(position) && IsAtBottom()) || (Negative(position) && IsAtTop())) {
         position = 0.0f;
     }
@@ -2999,8 +3393,9 @@ void ListPattern::TryStartFastScroll()
 
 void ListPattern::UpdateFastScrollAnimation(float coordinateCorrection)
 {
-    const auto& request = *GetFastScrollRequest();
-    if (!Positive(request.viewportSize) || GetFastScrollPreparation()->preparation != FastScrollPreparation::READY) {
+    const auto* request = GetFastScrollRequest();
+    CHECK_NULL_VOID(request);
+    if (!Positive(request->viewportSize) || GetFastScrollPreparation()->preparation != FastScrollPreparation::READY) {
         return;
     }
     float position = 0.0f;
@@ -3011,8 +3406,8 @@ void ListPattern::UpdateFastScrollAnimation(float coordinateCorrection)
         return;
     }
     if (!NearZero(coordinateCorrection, 0.1f) ||
-        !NearEqual(request.targetOffset, position, 0.1f) ||
-        !NearEqual(request.viewportSize, contentMainSize_)) {
+        !NearEqual(request->targetOffset, position, 0.1f) ||
+        !NearEqual(request->viewportSize, contentMainSize_)) {
         if (HasKnownFastScrollRowMismatch()) {
             return;
         }
@@ -3076,11 +3471,12 @@ void ListPattern::ApplyFastScrollLayoutResult(const RefPtr<ListLayoutAlgorithm>&
 
 void ListPattern::ApplyFastScrollPreparationResult(const RefPtr<ListLayoutAlgorithm>& algorithm)
 {
-    auto& request = *GetFastScrollRequest();
+    auto* request = GetFastScrollRequest();
+    CHECK_NULL_VOID(request);
     const auto* result = algorithm->GetFastScrollMeasureResult();
     CHECK_NULL_VOID(result);
     const auto& measuredPositions = result->measuredSizes;
-    const bool targetMeasured = measuredPositions.count(request.index);
+    const bool targetMeasured = measuredPositions.count(request->index);
     if (result->status == FastScrollMeasureStatus::UNSUPPORTED) {
         GetOrCreateFastScrollPreparation().preparation = FastScrollPreparation::UNSUPPORTED;
     } else if (result->status == FastScrollMeasureStatus::COMPLETE) {
@@ -3133,6 +3529,9 @@ void ListPattern::ScrollToIndex(int32_t index, bool smooth, ScrollAlign align, s
             jumpIndexInGroup_.reset();
             auto host = GetHost();
             CHECK_NULL_VOID(host);
+            ACE_ENGINE_HISTOGRAM_BOOLEAN("Scrollable.Scroller.ScrollToIndex",
+                (index >= 0 && std::isfinite(currentDelta_) && !NearZero(currentDelta_) &&
+                    index >= host->GetTotalChildCount() - itemStartIndex_) ? 0 : 1);
             ContentChangeReport(host, ContentChangeManager::SCROLL_TO_INDEX, false);
         }
         MarkDirtyNodeSelf();
@@ -3230,6 +3629,9 @@ bool ListPattern::GetListItemAnimatePos(float startPos, float endPos, ScrollAlig
 bool ListPattern::GetListItemGroupAnimatePosWithoutIndexInGroup(
     int32_t index, float startPos, float endPos, ScrollAlign align, float& targetPos) const
 {
+    if (index < 0) {
+        return false;
+    }
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     auto groupWrapper = host->GetChildByIndex(index);
@@ -3282,6 +3684,9 @@ bool ListPattern::GetListItemGroupAnimatePosWithoutIndexInGroup(
 bool ListPattern::GetListItemGroupAnimatePosWithIndexInGroup(
     int32_t index, int32_t indexInGroup, float startPos, ScrollAlign align, float& targetPos) const
 {
+    if (index < 0) {
+        return false;
+    }
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     auto groupWrapper = host->GetChildByIndex(index);
@@ -5003,7 +5408,7 @@ RefPtr<FrameNode> ListPattern::GetSelectableItemAtIndex(int32_t index) const
     }
     auto itemWrapper = host->GetChildByIndex(index + itemStartIndex_);
     CHECK_NULL_RETURN(itemWrapper, nullptr);
-    auto itemNode = AceType::DynamicCast<FrameNode>(itemWrapper->GetHostNode());
+    auto itemNode = itemWrapper->GetHostNode();
     CHECK_NULL_RETURN(itemNode, nullptr);
     auto itemPattern = itemNode->GetPattern<ListItemPattern>();
     if (itemPattern) {
@@ -5021,7 +5426,7 @@ RefPtr<FrameNode> ListPattern::GetSelectableItemAtIndex(int32_t index) const
     auto groupItemWrapper = itemNode->GetChildByIndex(
         resolvedItemInfo->indexInGroup + groupPattern->GetItemStartIndex(), isCache);
     CHECK_NULL_RETURN(groupItemWrapper, nullptr);
-    auto groupItemNode = AceType::DynamicCast<FrameNode>(groupItemWrapper->GetHostNode());
+    auto groupItemNode = groupItemWrapper->GetHostNode();
     if (!groupItemNode) {
         groupItemNode = AceType::DynamicCast<FrameNode>(groupItemWrapper);
     }
@@ -5190,7 +5595,7 @@ SelectableContainerPattern::SwipeSelectStateKey ListPattern::GetSwipeSelectState
     for (int32_t index = startIndex_; index <= endIndex_; ++index) {
         auto itemWrapper = host->GetChildByIndex(index + itemStartIndex_);
         CHECK_NULL_CONTINUE(itemWrapper);
-        auto itemNode = AceType::DynamicCast<FrameNode>(itemWrapper->GetHostNode());
+        auto itemNode = itemWrapper->GetHostNode();
         CHECK_NULL_CONTINUE(itemNode);
         auto itemPattern = itemNode->GetPattern<ListItemPattern>();
         if (itemPattern) {
@@ -5253,7 +5658,7 @@ void ListPattern::BuildSwipeSelectStateKeysInRange(const SwipeSelectStateKey& st
     for (int32_t index = startIndex_; index <= endIndex_; ++index) {
         auto itemWrapper = host->GetChildByIndex(index + itemStartIndex_);
         CHECK_NULL_CONTINUE(itemWrapper);
-        auto itemNode = AceType::DynamicCast<FrameNode>(itemWrapper->GetHostNode());
+        auto itemNode = itemWrapper->GetHostNode();
         CHECK_NULL_CONTINUE(itemNode);
         auto itemPattern = itemNode->GetPattern<ListItemPattern>();
         if (itemPattern) {
@@ -5801,8 +6206,8 @@ WeakPtr<FocusHub> ListPattern::FindChildFocusNodeByIndex(
 {
     auto focusWrapMode = GetFocusWrapMode();
     auto listProperty = GetLayoutProperty<ListLayoutProperty>();
-    auto isVertical = listProperty->GetListDirection().value_or(Axis::VERTICAL) == Axis::VERTICAL;
     CHECK_NULL_RETURN(listProperty, nullptr);
+    auto isVertical = listProperty->GetListDirection().value_or(Axis::VERTICAL) == Axis::VERTICAL;
     // Only for GetNextFocusNodeInList.
     auto listFrame = GetHost();
     CHECK_NULL_RETURN(listFrame, nullptr);

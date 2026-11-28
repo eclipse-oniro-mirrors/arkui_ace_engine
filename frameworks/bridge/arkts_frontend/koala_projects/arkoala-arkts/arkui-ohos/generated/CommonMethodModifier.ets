@@ -19,12 +19,12 @@
 import { AttributeModifier, DrawModifier, extractors, GestureModifier, GestureType, hookDrawModifier, hookAllowDrop, hookStateStyleImpl, hookGestureModifier, hookCustomPropertyImpl, hookGesture, hookPriorityGesture, hookParallelGesture, hookDragPreviewOptions, hookCommonMethodModifierCustomProperty } from '#handwritten'
 import { AttributeUpdaterFlag } from './AttributeUpdaterFlag'
 import { PeerNode } from './PeerNode'
-import { ArkCommonMethodPeer, LayoutPolicy, Rectangle, ResponseRegion, TouchTestInfo, TouchResult, PixelRoundPolicy, PixelMap, ForegroundEffectOptions, VisualEffect, Filter, BorderImageOption, OutlineStyle, ClickEvent, HoverEvent, Callback as arkui_component_common_Callback, AccessibilityCallback, AccessibilityHoverEvent, AccessibilityTransparentCallback, TouchEvent, MouseEvent, KeyEvent, CrownEvent, FocusAxisEvent, AxisEvent, FocusMovement, AnimateParam, TransitionEffect, MotionBlurOptions, InvertOptions, TranslateOptions, ScaleOptions, RotateOptions, RotateAngleOptions, Matrix4Transit, AlignRuleOption, LocalizedAlignRuleOptions, ClickEffect, DragEvent, DragItemInfo, UniformDataType, PreDragStatus, LinearGradientOptions, SweepGradientOptions, RadialGradientOptions, MotionPathOptions, ShadowOptions, ShadowStyle, ProgressMask, StateStyles, PixelStretchEffectOptions, SpatialEffectParams, AccessibilitySamePageMode, AccessibilityRoleType, AccessibilityFocusCallback, AccessibilityActionInterceptCallback, AccessibilityAction, ReuseOptions, BackgroundBrightnessOptions, GestureRecognizerJudgeBeginCallback, ShouldBuiltInRecognizerParallelWithCallback, ShouldRecognizerParallelWithCallback, SizeChangeCallback, TouchTestDoneCallback, GestureCollectInterceptCallback, SystemUiMaterial, OnNeedSoftkeyboardCallback, CustomProperty, SafeAreaType, SafeAreaEdge, SafeAreaInsetOptions, LayoutSafeAreaType, LayoutSafeAreaEdge, BackgroundOptions, BackgroundImageOptions, BlurStyle, BackgroundBlurStyleOptions, SystemAdaptiveOptions, BackgroundEffectOptions, ForegroundBlurStyleOptions, TransitionFinishCallback, BlurOptions, LinearGradientBlurOptions, EffectType, sharedTransitionOptions, ChainStyle, OnDragEventCallback, DropOptions, SpringLoadingContext, DragSpringLoadingConfiguration, PreviewConfiguration, DragPreviewOptions, DragInteractionOptions, OverlayOptions, BlendMode, BlendApplyType, Blender, GeometryTransitionOptions, TipsMessageType, TipsOptions, PopupOptions, CustomPopupOptions, MenuElement, MenuOptions, Bindable, ContextMenuOptions, ModalTransition, ContentCoverOptions, SheetOptions, VisibleAreaChangeCallback, VisibleAreaEventOptions, AreaChangeCallback, AreaChangeOptions, CommonMethod, GravityCenterOptions, EdgeLightParams, SmartGestureShortcutOptions } from './component/common'
+import { ArkCommonMethodPeer, LayoutPolicy, Rectangle, ResponseRegion, TouchTestInfo, TouchResult, PixelRoundPolicy, PixelMap, ForegroundEffectOptions, VisualEffect, Filter, BorderImageOption, OutlineStyle, ClickEvent, HoverEvent, Callback as arkui_component_common_Callback, AccessibilityCallback, AccessibilityHoverEvent, AccessibilityTransparentCallback, TouchEvent, MouseEvent, KeyEvent, CrownEvent, FocusAxisEvent, AxisEvent, FocusMovement, AnimateParam, TransitionEffect, MotionBlurOptions, InvertOptions, TranslateOptions, ScaleOptions, RotateOptions, RotateAngleOptions, Matrix4Transit, AlignRuleOption, LocalizedAlignRuleOptions, ClickEffect, DragEvent, DragItemInfo, UniformDataType, PreDragStatus, LinearGradientOptions, SweepGradientOptions, RadialGradientOptions, MotionPathOptions, ShadowOptions, ShadowStyle, ProgressMask, StateStyles, PixelStretchEffectOptions, SpatialEffectParams, AccessibilitySamePageMode, AccessibilityRoleType, AccessibilityFocusCallback, AccessibilityActionInterceptCallback, AccessibilityAction, ReuseOptions, BackgroundBrightnessOptions, GestureRecognizerJudgeBeginCallback, ShouldBuiltInRecognizerParallelWithCallback, ShouldRecognizerParallelWithCallback, SizeChangeCallback, TouchTestDoneCallback, GestureCollectInterceptCallback, SystemUiMaterial, OnNeedSoftkeyboardCallback, CustomProperty, SafeAreaType, SafeAreaEdge, SafeAreaInsetOptions, LayoutSafeAreaType, LayoutSafeAreaEdge, BackgroundOptions, BackgroundImageOptions, BlurStyle, BackgroundBlurStyleOptions, SystemAdaptiveOptions, BackgroundEffectOptions, ForegroundBlurStyleOptions, TransitionFinishCallback, BlurOptions, LinearGradientBlurOptions, EffectType, sharedTransitionOptions, ChainStyle, OnDragEventCallback, DropOptions, SpringLoadingContext, DragSpringLoadingConfiguration, PreviewConfiguration, DragPreviewOptions, DragInteractionOptions, OverlayOptions, BlendMode, BlendApplyType, Blender, BlenderBase, GeometryTransitionOptions, TipsMessageType, TipsOptions, PopupOptions, CustomPopupOptions, MenuElement, MenuOptions, Bindable, ContextMenuOptions, ModalTransition, ContentCoverOptions, SheetOptions, VisibleAreaChangeCallback, VisibleAreaEventOptions, AreaChangeCallback, AreaChangeOptions, CommonMethod, GravityCenterOptions, EdgeLightParams, SmartGestureShortcutOptions } from './component/common'
 import { int32, int64 } from '@koalaui/common'
 import { ModifierState } from './CommonModifier'
 import { Length, Resource as arkui_component_units_Resource, SizeOptions, ConstraintSizeOptions, ChainWeightOptions, Padding, LocalizedPadding, Margin, LocalizedMargin, ResourceColor, ColorMetrics as arkui_component_units_ColorMetrics, ResourceStr, Position, BorderOptions, EdgeStyles, EdgeWidths, LocalizedEdgeWidths, EdgeColors, LocalizedEdgeColors, OutlineOptions, EdgeOutlineStyles, Dimension, EdgeOutlineWidths, OutlineRadiuses, VoidCallback, Area, Edges, LocalizedEdges, LocalizedPosition, AccessibilityActionOptions, BorderRadiuses, LocalizedBorderRadiuses, AccessibilityOptions, AccessibilityCustomAction, AccessibilityNextFocusParams } from './component/units'
 import { Resource as global_resource_Resource } from 'global.resource'
-import { HitTestMode, Color as arkui_component_enums_Color, ImageSize, Alignment, BorderStyle, ColoringStrategy, HoverEffect, Visibility, ItemAlign, LocalizedAlignment, Direction, ShadowClipMode, ObscuredReasons, RenderFit, FocusDrawLevel, ImageRepeat, RenderStrategy, Axis, ResponseType, FunctionKey, ModifierKey } from './component/enums'
+import { HitTestMode, Color as arkui_component_enums_Color, ImageSize, Alignment, BorderStyle, ColoringStrategy, HoverEffect, Visibility, ItemAlign, LocalizedAlignment, Direction, ShadowClipMode, ObscuredReasons, RenderFit, FocusDrawLevel, ImageRepeat, RenderStrategy, Axis, ResponseType, FunctionKey, ModifierKey, AgentControlMode } from './component/enums'
 import { LengthMetrics as arkui_Graphics_LengthMetrics, ColorMetrics as arkui_Graphics_ColorMetrics } from 'arkui.Graphics'
 import { default as image } from '@ohos.multimedia.image'
 import { ResizableOptions } from './component/image'
@@ -33,7 +33,7 @@ import { FocusBoxStyle, FocusPriority } from './component/focus'
 import { default as matrix4 } from '@ohos.matrix4'
 import { CustomBuilder, CustomBuilderT } from './component/builder'
 import { default as uniformTypeDescriptor } from '@ohos.data.uniformTypeDescriptor'
-import { CircleShape, EllipseShape, PathShape, RectShape } from '@ohos.arkui.shape'
+import { CircleShape, EllipseShape, PathShape, RectShape, AnimatableRectShape } from '@ohos.arkui.shape'
 import { GestureInfo, BaseGestureEvent, GestureJudgeResult, GestureRecognizer, TouchRecognizer, GestureMask } from './component/gesture'
 import { default as uiMaterial } from '@ohos.arkui.uiMaterial'
 import { default as dragController } from '@ohos.arkui.dragController'
@@ -52,6 +52,7 @@ export class CommonMethodModifier implements CommonMethod {
         this._instanceId = instanceId
     }
     isUpdater: () => boolean = () => false
+    public _agentControlMode_0_0value?: AgentControlMode | undefined
     public _width_0_0value?: Length | LayoutPolicy | undefined
     public _height_0_0value?: Length | LayoutPolicy | undefined
     public _drawModifier_0_0value?: DrawModifier | undefined
@@ -182,6 +183,7 @@ export class CommonMethodModifier implements CommonMethod {
     public _CommonMethod_shadowClipMode_0_0value?: ShadowClipMode | undefined
     public _clip_0_0value?: boolean | undefined
     public _clipShape_0_0value?: CircleShape | EllipseShape | PathShape | RectShape | undefined
+    public _clipShape_1_0value?: AnimatableRectShape | undefined
     public _mask_0_0value?: ProgressMask | undefined
     public _maskShape_0_0value?: CircleShape | EllipseShape | PathShape | RectShape | undefined
     public _key_0_0value?: string | undefined
@@ -294,6 +296,8 @@ export class CommonMethodModifier implements CommonMethod {
     public _blendMode_0_1value?: BlendApplyType | undefined
     public _advancedBlendMode_0_0value?: BlendMode | Blender | undefined
     public _advancedBlendMode_0_1value?: BlendApplyType | undefined
+    public _advancedBlendMode_1_0value?: BlenderBase | undefined
+    public _advancedBlendMode_1_1value?: BlendApplyType | undefined
     public _geometryTransition_0_0value?: string | undefined
     public _geometryTransition_0_1value?: GeometryTransitionOptions | undefined
     public _bindTips_0_0value?: TipsMessageType | undefined
@@ -356,6 +360,25 @@ export class CommonMethodModifier implements CommonMethod {
         this._state.addRef()
         const peer = node as ArkCommonMethodPeer;
         const flagArray = this._flagArray;
+        if (flagArray[231] != 0) {
+            switch (flagArray[231]) {
+              case 1: {
+                peer.setAgentControlModeAttribute(
+                  (this._agentControlMode_0_0value as AgentControlMode | undefined)
+                );
+                flagArray[231] = 2;
+                break;
+              }
+              case 3: {
+                flagArray[231] = 2;
+                break;
+              }
+              default: {
+                flagArray[231] = 0;
+                peer.setAgentControlModeAttribute((undefined as AgentControlMode | undefined));
+              }
+            }
+        }
         this.applyModifierPatch0(peer, flagArray);
         this.applyModifierPatch1(peer, flagArray);
         this.applyModifierPatch2(peer, flagArray);
@@ -2476,7 +2499,7 @@ export class CommonMethodModifier implements CommonMethod {
         if (flagArray[123] != 0) {
             switch (flagArray[123]) {
                 case 1: {
-                    peer.setClipShapeAttribute((this._clipShape_0_0value as CircleShape | EllipseShape | PathShape | RectShape | undefined));
+                    peer.setClipShape0Attribute((this._clipShape_0_0value as CircleShape | EllipseShape | PathShape | RectShape | undefined));
                     flagArray[123] = 2;
                     break;
                 }
@@ -2486,7 +2509,7 @@ export class CommonMethodModifier implements CommonMethod {
                 }
                 default: {
                     flagArray[123] = 0;
-                    peer.setClipShapeAttribute(undefined);
+                    peer.setClipShape0Attribute(undefined);
                 }
             }
         }
@@ -3717,7 +3740,7 @@ export class CommonMethodModifier implements CommonMethod {
         if (flagArray[195] != 0) {
             switch (flagArray[195]) {
                 case 1: {
-                    peer.setAdvancedBlendModeAttribute((this._advancedBlendMode_0_0value as BlendMode | Blender | undefined), (this._advancedBlendMode_0_1value as BlendApplyType | undefined));
+                    peer.setAdvancedBlendMode0Attribute((this._advancedBlendMode_0_0value as BlendMode | Blender | undefined), (this._advancedBlendMode_0_1value as BlendApplyType | undefined));
                     flagArray[195] = 2;
                     break;
                 }
@@ -3727,7 +3750,7 @@ export class CommonMethodModifier implements CommonMethod {
                 }
                 default: {
                     flagArray[195] = 0;
-                    peer.setAdvancedBlendModeAttribute(undefined, undefined);
+                    peer.setAdvancedBlendMode0Attribute((undefined as BlendMode | Blender | undefined), (undefined as BlendApplyType | undefined));
                 }
             }
         }
@@ -4307,10 +4330,58 @@ export class CommonMethodModifier implements CommonMethod {
                 }
             }
         }
+        if (flagArray[231] != 0) {
+            switch (flagArray[231]) {
+                case 1: {
+                    peer.setAdvancedBlendMode1Attribute((this._advancedBlendMode_1_0value as BlenderBase | undefined), (this._advancedBlendMode_1_1value as BlendApplyType | undefined));
+                    flagArray[231] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[231] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[231] = 0;
+                    peer.setAdvancedBlendMode1Attribute((undefined as BlenderBase | undefined), (undefined as BlendApplyType | undefined));
+                }
+            }
+        }
+        if (flagArray[232] != 0) {
+            switch (flagArray[232]) {
+                case 1: {
+                    peer.setClipShape1Attribute((this._clipShape_1_0value as AnimatableRectShape | undefined));
+                    flagArray[232] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[232] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[232] = 0;
+                    peer.setClipShape1Attribute(undefined);
+                }
+            }
+        }
     }
     mergeModifier(modifier: CommonMethodModifier): void {
         this._state = modifier._state;
         const flagArray = modifier._flagArray;
+        if (flagArray[231] != 0) {
+            switch (flagArray[231]) {
+              case 1:
+              case 3: {
+                this.agentControlMode(
+                  (modifier._agentControlMode_0_0value as AgentControlMode | undefined)
+                );
+                break;
+              }
+              default: {
+                this.agentControlMode((undefined as AgentControlMode | undefined));
+              }
+            }
+        }
         this.mergeModifier0(modifier, flagArray);
         this.mergeModifier1(modifier, flagArray);
         this.mergeModifier2(modifier, flagArray);
@@ -6705,7 +6776,7 @@ export class CommonMethodModifier implements CommonMethod {
                     break;
                 }
                 default: {
-                    this.advancedBlendMode(undefined, undefined);
+                    this.advancedBlendMode((undefined as BlendMode | Blender | undefined), (undefined as BlendApplyType | undefined));
                 }
             }
         }
@@ -7114,6 +7185,30 @@ export class CommonMethodModifier implements CommonMethod {
                 }
                 default: {
                     this.shadowClipMode((undefined as ShadowClipMode | undefined));
+                }
+            }
+        }
+        if (flagArray[231] != 0) {
+            switch (flagArray[231]) {
+                case 1:
+                case 3: {
+                    this.advancedBlendMode((modifier._advancedBlendMode_1_0value as BlenderBase | undefined), (modifier._advancedBlendMode_1_1value as BlendApplyType | undefined));
+                    break;
+                }
+                default: {
+                    this.advancedBlendMode((undefined as BlenderBase | undefined), (undefined as BlendApplyType | undefined));
+                }
+            }
+        }
+        if (flagArray[232] != 0) {
+            switch (flagArray[232]) {
+                case 1:
+                case 3: {
+                    this.clipShape((modifier._clipShape_1_0value as AnimatableRectShape | undefined));
+                    break;
+                }
+                default: {
+                    this.clipShape(undefined);
                 }
             }
         }
@@ -8388,6 +8483,16 @@ export class CommonMethodModifier implements CommonMethod {
         }
         return this
     }
+    clipShape(value: AnimatableRectShape | undefined): this {
+        if (((this._flagArray[232]) == (0)) || (true)) {
+            this._flagArray[232] = 1
+            this._clipShape_1_0value = value
+            this._state.fireChange()
+        } else {
+            this._flagArray[232] = 3
+        }
+        return this
+    }
     mask(value: ProgressMask | undefined): this {
         if (((this._flagArray[124]) == (0)) || (true)) {
             this._flagArray[124] = 1
@@ -9145,6 +9250,17 @@ export class CommonMethodModifier implements CommonMethod {
         }
         return this
     }
+    advancedBlendMode(effect: BlenderBase | undefined, type?: BlendApplyType): this {
+        if (((this._flagArray[231]) == (0)) || (true) || (true)) {
+            this._flagArray[231] = 1
+            this._advancedBlendMode_1_0value = effect
+            this._advancedBlendMode_1_1value = type
+            this._state.fireChange()
+        } else {
+            this._flagArray[231] = 3
+        }
+        return this
+    }
     geometryTransition(id: string | undefined, options?: GeometryTransitionOptions): this {
         if (((this._flagArray[196]) == (0)) || ((this._geometryTransition_0_0value) !== (id)) || (true)) {
             this._flagArray[196] = 1
@@ -9501,6 +9617,16 @@ export class CommonMethodModifier implements CommonMethod {
             this._state.fireChange()
         } else {
             this._flagArray[227] = 3
+        }
+        return this
+    }
+    agentControlMode(value: AgentControlMode | undefined): this {
+        if (((this._flagArray[231]) == (0)) || (true)) {
+            this._flagArray[231] = 1
+            this._agentControlMode_0_0value = value
+            this._state.fireChange()
+        } else {
+            this._flagArray[231] = 3
         }
         return this
     }

@@ -166,6 +166,11 @@ public:
     TabBarPattern();
     ~TabBarPattern() override;
 
+    bool HasUserDefinedTranslate() const
+    {
+        return hasUserDefinedTranslate_;
+    }
+
     bool IsAtomicNode() const override
     {
         return false;
@@ -696,6 +701,17 @@ public:
     {
         isFloatingBar_ = isFloatingBar;
     }
+
+    bool IsTabBarClickHandled() const
+    {
+        return tabBarClickHandled_;
+    }
+
+    void ResetTabBarClickHandled()
+    {
+        tabBarClickHandled_ = false;
+    }
+    
     bool IsFloatingBar() const
     {
         return isFloatingBar_;
@@ -746,6 +762,7 @@ private:
     bool OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, const DirtySwapConfig& config) override;
     bool CustomizeExpandSafeArea() override;
     void OnSyncGeometryNode(const DirtySwapConfig& config) override;
+    void AdjustEllipseBadgePosition();
 
     void InitLongPressEvent(const RefPtr<GestureEventHub>& gestureHub);
     void InitDragEvent(const RefPtr<GestureEventHub>& gestureHub);
@@ -854,6 +871,7 @@ private:
     {
         return userDefinedTranslateY_;
     }
+    bool GetFloatingBaseOffset() const;
 
     void AddIsFocusActiveUpdateEvent();
     void RemoveIsFocusActiveUpdateEvent();
@@ -960,6 +978,7 @@ private:
     std::optional<WindowSizeChangeReason> windowSizeChangeReason_;
     std::pair<double, double> prevRootSize_;
     float userDefinedTranslateY_ = 0.0f;
+    bool hasUserDefinedTranslate_ = false;
 
     std::optional<int32_t> jumpIndex_;
     std::optional<int32_t> targetIndex_;
@@ -981,6 +1000,7 @@ private:
     bool isFloatingBar_ = false;
     bool isFloatingTopBar_ = false;
     ColorMode colorInvertColorMode_ = ColorMode::COLOR_MODE_UNDEFINED;
+    bool tabBarClickHandled_ = false;
 
     ACE_DISALLOW_COPY_AND_MOVE(TabBarPattern);
 

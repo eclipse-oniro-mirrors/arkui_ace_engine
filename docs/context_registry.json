@@ -7285,6 +7285,9 @@
         "InteractionInterface",
         "预拖拽",
         "SpringLoading",
+        "setDragWindowVisible",
+        "拖拽窗显隐",
+        "IsDragWindowHiddenByDeveloper",
         "GetDragCallback"
       ],
       "aliases": [
@@ -7296,6 +7299,7 @@
       "spec_domain": "specs/03-engine-framework/04-event-framework/02-drag-framework",
       "func_id": "03-04-02",
       "spec_status": "active",
+      "last_verified": "2026-11-13",
       "source_paths": {
         "pipeline": "frameworks/core/pipeline_ng/pipeline_context.cpp",
         "manager": "frameworks/core/components_ng/manager/drag_drop/drag_drop_manager.cpp",
@@ -7307,8 +7311,7 @@
         "test/unittest/core/manager/drag_drop/",
         "test/unittest/core/event/drag_event/"
       ],
-      "status": "active",
-      "last_verified": "2026-08-01"
+      "status": "active"
     },
     {
       "id": "DragCapability",
@@ -12853,6 +12856,46 @@
       "source_paths": {
         "rosen_render_context": "frameworks/core/components_ng/render/adapter/rosen_render_context.cpp",
         "rosen_render_context_h": "frameworks/core/components_ng/render/adapter/rosen_render_context.h"
+      }
+    },
+    {
+      "id": "FrameChildrenCycleCrash",
+      "name": "Frame Children Cycle Crash",
+      "name_cn": "frameChildren_成环递归异常问题",
+      "kind": "issue",
+      "category": "rendering",
+      "keywords": [
+        "FrameChildrenCycleCrash",
+        "frameChildren成环",
+        "RebuildRenderContextTree",
+        "needRebuildFrameChildren",
+        "needSyncRenderTree",
+        "IsOutOfTouchTestRegion",
+        "CAPI父子反转",
+        "FlushRebuildRenderTree",
+        "ProcessRenderTreeDiff",
+        "递归无限循环",
+        "visibility修复"
+      ],
+      "aliases": [
+        "frameChildren递归异常",
+        "render tree成环crash",
+        "CAPI节点交换导致递归异常"
+      ],
+      "kb": "docs/kb/issues/rendering/frame-children-cycle-crash.md",
+      "func_ids": [
+        "04-04-01"
+      ],
+      "status": "active",
+      "last_verified": "2026-11-26",
+      "source_paths": {
+        "frame_node": "frameworks/core/components_ng/base/frame_node.cpp",
+        "frame_node_h": "frameworks/core/components_ng/base/frame_node.h",
+        "ui_node": "frameworks/core/components_ng/base/ui_node.cpp",
+        "layout_property": "frameworks/core/components_ng/layout/layout_property.cpp",
+        "pipeline_context": "frameworks/core/pipeline_ng/pipeline_context.cpp",
+        "rosen_render_context": "frameworks/core/components_ng/render/adapter/rosen_render_context.cpp",
+        "node_model": "interfaces/native/node/node_model.cpp"
       }
     },
     {

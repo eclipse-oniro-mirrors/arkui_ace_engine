@@ -77,16 +77,19 @@ ohos_unittest("arkui_rosen_render_context_test") {
     "$ace_root/frameworks/core/common/font_manager.cpp",
     "$ace_root/frameworks/core/components/common/painter/debug_boundary_painter.cpp",
     "$ace_root/frameworks/core/components_ng/animation/geometry_transition.cpp",
+    "$ace_root/frameworks/core/components_ng/base/frame_node_adopted_render_adapter.cpp",
     "$ace_root/frameworks/core/components_ng/image_provider/image_state_manager.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/component_snapshot.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/detached_rs_node_manager.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/drawing_decoration_painter.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/drawing_image.cpp",
+    "$ace_root/frameworks/core/components_ng/render/adapter/image_painter_utils.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/focus_animation_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/focus_state_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/gradient_style_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/moon_progress_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/sidebar_content_mask_modifier.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/sheet/sheet_edge_light.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/rosen_animation_utils.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/rosen_effect_converter.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/rosen_mixed_render_child_list.cpp",
@@ -148,6 +151,7 @@ ohos_unittest("arkui_rosen_render_context_test") {
     "$ace_root/test/mock/frameworks/core/common/mock_clipboard.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_container.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_data_detector_adapter.cpp",
+    "$ace_root/test/mock/frameworks/core/common/mock_text_ai_utils.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_font_loader_ng.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_frontend.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_image_analyzer_manager.cpp",
@@ -180,13 +184,17 @@ ohos_unittest("arkui_rosen_render_context_test") {
     "$ace_root/test/mock/interfaces/mock_content_modifier.cpp",
     "$ace_root/test/mock/frameworks/core/components_ng/pattern/text/text_layout_adapter/mock_text_layout_adapter.cpp",
     "$ace_root/test/unittest/core/pipeline/mock_input_method_manager.cpp",
+    "$ace_root/test/unittest/core/rosen/mock_drawing_lattice_impl.cpp",
     "$ace_root/test/unittest/core/rosen/mock_internal_resource.cpp",
     "$ace_root/test/unittest/core/rosen/mock_task_runner_adapter_factory.cpp",
     "component_snapshot_test.cpp",
     "detached_rs_node_manager_test.cpp",
+    "frame_node_adopted_compensation_test.cpp",
     "overlay_modifier_test_ng.cpp",
     "rosen_render_context_test.cpp",
     "rosen_render_context_test_new.cpp",
+    "rs_lock_count_test.cpp",
+    "sheet_edge_light_test_ng.cpp",
     "ui_material_filter_creator_test_ng.cpp",
   ]
 
@@ -244,11 +252,13 @@ ohos_unittest("gradient_style_modifier_test") {
     "$ace_root/frameworks/core/components_ng/render/adapter/detached_rs_node_manager.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/drawing_decoration_painter.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/drawing_image.cpp",
+    "$ace_root/frameworks/core/components_ng/render/adapter/image_painter_utils.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/focus_animation_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/focus_state_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/gradient_style_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/moon_progress_modifier.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/sidebar_content_mask_modifier.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/sheet/sheet_edge_light.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/rosen_animation_utils.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/rosen_effect_converter.cpp",
     "$ace_root/frameworks/core/components_ng/render/adapter/rosen_mixed_render_child_list.cpp",
@@ -310,6 +320,7 @@ ohos_unittest("gradient_style_modifier_test") {
     "$ace_root/test/mock/frameworks/core/common/mock_clipboard.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_container.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_data_detector_adapter.cpp",
+    "$ace_root/test/mock/frameworks/core/common/mock_text_ai_utils.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_font_loader_ng.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_image_analyzer_manager.cpp",
     "$ace_root/test/mock/frameworks/core/common/mock_interaction.cpp",
@@ -338,6 +349,7 @@ ohos_unittest("gradient_style_modifier_test") {
     "$ace_root/test/mock/interfaces/mock_content_modifier.cpp",
     "$ace_root/test/mock/frameworks/core/components_ng/pattern/text/text_layout_adapter/mock_text_layout_adapter.cpp",
     "$ace_root/test/unittest/core/pipeline/mock_input_method_manager.cpp",
+    "$ace_root/test/unittest/core/rosen/mock_drawing_lattice_impl.cpp",
     "$ace_root/test/unittest/core/rosen/mock_internal_resource.cpp",
     "$ace_root/test/unittest/core/rosen/mock_task_runner_adapter_factory.cpp",
     "gradient_style_modifier_test.cpp",
@@ -381,3 +393,9 @@ ohos_unittest("gradient_style_modifier_test") {
     defines += [ "USE_ROSEN_DRAWING" ]
   }
 }
+
+group("rs_lock_count_test") {
+  testonly = true
+  deps = [ ":arkui_rosen_render_context_test" ]
+}
+

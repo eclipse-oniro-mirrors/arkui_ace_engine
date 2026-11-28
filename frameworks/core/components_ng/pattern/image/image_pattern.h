@@ -102,6 +102,7 @@ public:
     void CreateObscuredImage();
     void LoadImageDataIfNeed();
     bool DoRecycleImageData(const std::string& logSuffix, const std::string& traceTag, bool checkNetworkImage = true);
+    void SetDecodeCacheActive(bool active);
     void OnNotifyMemoryLevel(int32_t level) override;
     void OnWindowHide() override;
     void OnVisibleChange(bool isVisible) override;
@@ -391,6 +392,11 @@ private:
     void PostNavDestRecycleTask();
     void CancelNavDestRecycleTask();
     void ExecuteNavDestRecycle();
+    static bool IsVisibleOnRenderTree(const RefPtr<FrameNode>& host);
+
+    void RegisterTabContentHiddenChange();
+    void UnregisterTabContentHiddenChange();
+    void OnTabContentHiddenChange(bool isShown);
 
 private:
     RefPtr<DrawableDescriptor> drawable_;
@@ -462,6 +468,8 @@ private:
     bool isMeasured_ = false;
     bool loadFailed_ = false;
     bool isLoadAlt_ = false;
+    bool decodeCacheActive_ = true;
+    bool isDecodeCacheReactivated_ = false;
     ImageType imageType_ = ImageType::BASE;
     ContentTransitionType contentTransitionType_ = ContentTransitionType::IDENTITY;
     std::shared_ptr<CancelableCallback<void()>> navDestRecycleCallback_;

@@ -71,6 +71,7 @@
 #include "bridge/declarative_frontend/jsview/js_immersive_strategy.h"
 #include "bridge/declarative_frontend/jsview/js_layout_manager.h"
 #include "bridge/declarative_frontend/jsview/js_lazy_foreach.h"
+#include "bridge/declarative_frontend/jsview/js_lazy_foreach_controller.h"
 #include "bridge/declarative_frontend/jsview/js_linear_gradient.h"
 #include "bridge/declarative_frontend/jsview/js_linear_indicator.h"
 #include "bridge/declarative_frontend/jsview/js_linear_indicator_controller.h"
@@ -96,11 +97,13 @@
 #include "bridge/declarative_frontend/jsview/js_persistent.h"
 #include "bridge/declarative_frontend/jsview/js_rect.h"
 #include "bridge/declarative_frontend/jsview/js_rect_shape.h"
+#include "bridge/declarative_frontend/jsview/js_animatable_rect_shape.h"
 #include "bridge/declarative_frontend/jsview/js_recycle_view.h"
 #include "bridge/declarative_frontend/jsview/js_with_env.h"
 #include "bridge/declarative_frontend/jsview/js_repeat.h"
 #include "bridge/declarative_frontend/jsview/js_repeat_virtual_scroll.h"
 #include "bridge/declarative_frontend/jsview/js_repeat_virtual_scroll_2.h"
+#include "bridge/declarative_frontend/jsview/js_repeat_controller.h"
 #include "bridge/declarative_frontend/jsview/js_richeditor.h"
 #include "bridge/declarative_frontend/jsview/js_row.h"
 #include "bridge/declarative_frontend/jsview/js_save_button.h"
@@ -647,6 +650,7 @@ static const std::unordered_map<std::string, std::function<void(BindingTarget)>>
     { "__CircleShape__", JSCircleShape::JSBind },
     { "__EllipseShape__", JSEllipseShape::JSBind },
     { "__PathShape__", JSPathShape::JSBind },
+    { "__AnimatableRectShape__", JSAnimatableRectShape::JSBind },
     { "ContentSlot", JSContentSlot::JSBind },
     { "ArkUINativeNodeContent", JSNodeContent::JSBind },
     { "GestureRecognizer", JSGestureRecognizer::JSBind },
@@ -700,6 +704,8 @@ void RegisterAllModule(BindingTarget globalObj, void* nativeEngine, bool isCusto
     JSIndicatorControllerBinding::JSBind(globalObj);
     JSTabsControllerBinding::JSBind(globalObj);
     JSScrollerBinding::JSBind(globalObj);
+    JSLazyForEachController::JSBind(globalObj);
+    JSRepeatController::JSBind(globalObj);
     JSListScroller::JSBind(globalObj);
     JSCalendarController::JSBind(globalObj);
     JSRenderingContext::JSBind(globalObj);
@@ -739,6 +745,7 @@ void RegisterAllModule(BindingTarget globalObj, void* nativeEngine, bool isCusto
     JSCircleShape::JSBind(globalObj);
     JSEllipseShape::JSBind(globalObj);
     JSPathShape::JSBind(globalObj);
+    JSAnimatableRectShape::JSBind(globalObj);
     JSWithEnv::JSBind(globalObj);
 
     RegisterBindFuncs(globalObj, isCustomEnvSupported);
@@ -752,6 +759,8 @@ void RegisterAllFormModule(BindingTarget globalObj, void* nativeEngine)
     JSSwiperControllerBinding::JSBind(globalObj);
     JSIndicatorControllerBinding::JSBind(globalObj);
     JSScrollerBinding::JSBind(globalObj);
+    JSLazyForEachController::JSBind(globalObj);
+    JSRepeatController::JSBind(globalObj);
     JSListScroller::JSBind(globalObj);
     JSCalendarController::JSBind(globalObj);
     JSRenderingContext::JSBind(globalObj);
@@ -932,6 +941,8 @@ void JsBindFormViews(
         JSTouchHandler::JSBind(globalObj);
         JSPersistent::JSBind(globalObj);
         JSScrollerBinding::JSBind(globalObj);
+        JSLazyForEachController::JSBind(globalObj);
+        JSRepeatController::JSBind(globalObj);
         JSListScroller::JSBind(globalObj);
 
         JSProfiler::JSBind(globalObj);
@@ -947,6 +958,7 @@ void JsBindFormViews(
         JSCircleShape::JSBind(globalObj);
         JSEllipseShape::JSBind(globalObj);
         JSPathShape::JSBind(globalObj);
+        JSAnimatableRectShape::JSBind(globalObj);
         JSWithEnv::JSBind(globalObj);
         JSRect::JSBind(globalObj);
         JSCircle::JSBind(globalObj);
@@ -1003,6 +1015,8 @@ void JsBindViews(BindingTarget globalObj, void* nativeEngine, bool isCustomEnvSu
     JSCustomDialogController::JSBind(globalObj);
     JSPersistent::JSBind(globalObj);
     JSScrollerBinding::JSBind(globalObj);
+    JSLazyForEachController::JSBind(globalObj);
+    JSRepeatController::JSBind(globalObj);
     JSListScroller::JSBind(globalObj);
     JSMagnifierController::JSBind(globalObj);
 

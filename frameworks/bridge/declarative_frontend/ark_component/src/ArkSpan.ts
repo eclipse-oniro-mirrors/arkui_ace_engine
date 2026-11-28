@@ -114,7 +114,8 @@ class SpanTextBackgroundStyleModifier extends ModifierWithKey<TextBackgroundStyl
       }
       else {
         getUINativeModule().span.setTextBackgroundStyle(node, textBackgroundStyle.color, textBackgroundStyle.radius.topLeft,
-          textBackgroundStyle.radius.topRight, textBackgroundStyle.radius.bottomLeft, textBackgroundStyle.radius.bottomRight);
+          textBackgroundStyle.radius.topRight, textBackgroundStyle.radius.bottomLeft, textBackgroundStyle.radius.bottomRight,
+          textBackgroundStyle.borderColor, textBackgroundStyle.borderWidth);
       }
     }
   }
@@ -645,6 +646,10 @@ class ArkSpanComponent {
 
   grayscale(value: number): this {
     throw new BusinessError(100201, 'grayscale function not supported in attributeModifier scenario.');
+  }
+
+  colorFilterEffect(filter: ColorFilter | undefined): this {
+    throw new BusinessError(100201, 'colorFilterEffect function not supported in attributeModifier scenario.');
   }
 
   colorBlend(value: Color | string | Resource): this {

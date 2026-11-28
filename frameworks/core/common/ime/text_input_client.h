@@ -18,11 +18,14 @@
 
 #include <cstdint>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 #include "base/memory/ace_type.h"
+#include "base/geometry/rect.h"
 #include "base/utils/string_utils.h"
 #include "base/utils/utf_helper.h"
+#include "base/view_data/ace_auto_fill_type.h"
 #include "core/common/ime/text_editing_value.h"
 #include "core/common/ime/text_input_action.h"
 #include "core/common/ime/text_input_type.h"
@@ -128,6 +131,47 @@ public:
 
     // Requests that this client perform the given action.
     virtual void PerformAction(TextInputAction action, bool forceCloseKeyboard = false) = 0;
+
+#if defined(IOS_PLATFORM)
+    // iOS keyboard trackpad caret drag (UIKit floating cursor). The adapter has
+    // no text layout, so it cannot answer characterRangeAtPoint: itself; instead
+    // it forwards the drag lifecycle here. (x, y) is the drag point in the window
+    // coordinate space shared with GetInputEditingValue consumers (GetEditingBoxY).
+    enum class FloatingCursorState { BEGIN, UPDATE, END };
+    virtual void UpdateFloatingCursor(FloatingCursorState state, double x, double y) {}
+
+    // Caret rect in the window coordinate space. Pushed with the editing state
+    // so the adapter can answer caretRectForPosition:, which UIKit uses to
+    // anchor the floating cursor at the drag start.
+    virtual Rect GetCaretWindowRect() { return Rect(); }
+
+    // Index the caret would land on when moving `lines` visual lines up (isUp)
+    // or down from `fromIndex`; -1 when unavailable. Pure query relative to the
+    // given anchor: UIKit accumulates consecutive arrow presses as growing
+    // offsets from the pre-gesture caret, so the answer must NOT be computed
+    // from the engine's current caret (that double-counts applied moves).
+    virtual int32_t GetIndexAfterLineMove(int32_t fromIndex, bool isUp, int32_t lines) { return -1; }
+
+    // Caret index hit-tested at a point in the window coordinate space; -1 when
+    // unavailable. Pure query used by the adapter to answer UIKit's
+    // closestPositionToPoint: / characterRangeAtPoint: with real layout data
+    // instead of echoing the current selection - the echo made the floating
+    // cursor's magnet/target planning operate on stale data and dulled the
+    // trackpad drag compared with a real UITextView.
+    virtual int32_t GetCaretIndexAtPoint(double x, double y) { return -1; }
+
+    // The iOS soft keyboard inserts '\n' itself through shouldChangeTextInRange/
+    // insertText; the adapter calls this before PerformAction so the pattern must
+    // not insert the newline again. The flag is consumed and cleared by each
+    // PerformAction call. Non-virtual on purpose: keeps the vtable layout stable
+    // for already-compiled components.
+    void SetPlatformWillInsertNewline(bool willInsert) { platformWillInsertNewline_ = willInsert; }
+
+protected:
+    bool platformWillInsertNewline_ = false;
+
+public:
+#endif
 
     virtual void InsertValue(const std::string& insertValue, bool isIME = false) {};
     virtual void InsertValue(const std::u16string& insertValue, bool isIME = false)
@@ -271,6 +315,13 @@ public:
         return 0;
     }
 
+    virtual int32_t SetPreviewTextWithStyle(const PreviewTextStyling& styling)
+    {
+        isNeedPreviewTextStyling_ = true;
+        SetPreviewTextStyling(styling);
+        return 0;
+    }
+
     virtual void OnFinishTextPreview()
     {
         if (isNeedPreviewTextStyling_) {
@@ -324,6 +375,64 @@ public:
     virtual void ResetOriginCaretPosition() {};
     virtual bool RecordOriginCaretPosition() { return false; };
     virtual bool IsShortCutBlocked() { return false; };
+    // Dispatch AutoFill processing to the concrete pattern (TextField / RichEditor).
+    // Virtual dispatch avoids cross-split-SO link-time symbol dependencies between
+    // the text_field and rich_editor component shared libraries.
+    virtual void ProcessAutoFillTrigger(AceAutoFillTriggerType triggerType) {}
+    virtual std::string GetAutoFillUserName() { return ""; }
+    virtual std::string GetAutoFillNewPassword() { return ""; }
+    virtual void SetAutoFillUserName(const std::string& userName) {}
+    virtual void SetAutoFillNewPassword(const std::string& newPassword) {}
+ 
+    // Shared mapping from AutoFill content type to the TextInputType that drives
+    // IME keyboard selection (e.g. password -> secure keyboard, email -> email
+    // keyboard). Lives on TextInputClient so both TextField and RichEditor can
+    // reuse it. Defined inline in the header so each component shared library
+    // compiles its own copy: no cross-SO symbol dependency at link time.
+    static const std::unordered_map<AceAutoFillType, TextInputType>& GetAutoFillKeyboardMap()
+    {
+        static const std::unordered_map<AceAutoFillType, TextInputType> autoFillKeyboardMap = {
+            { AceAutoFillType::ACE_PASSWORD, TextInputType::VISIBLE_PASSWORD },
+            { AceAutoFillType::ACE_USER_NAME, TextInputType::USER_NAME },
+            { AceAutoFillType::ACE_NEW_PASSWORD, TextInputType::NEW_PASSWORD },
+            { AceAutoFillType::ACE_FULL_STREET_ADDRESS, TextInputType::TEXT },
+            { AceAutoFillType::ACE_HOUSE_NUMBER, TextInputType::TEXT },
+            { AceAutoFillType::ACE_DISTRICT_ADDRESS, TextInputType::TEXT },
+            { AceAutoFillType::ACE_CITY_ADDRESS, TextInputType::TEXT },
+            { AceAutoFillType::ACE_PROVINCE_ADDRESS, TextInputType::TEXT },
+            { AceAutoFillType::ACE_COUNTRY_ADDRESS, TextInputType::TEXT },
+            { AceAutoFillType::ACE_PERSON_FULL_NAME, TextInputType::TEXT },
+            { AceAutoFillType::ACE_PERSON_LAST_NAME, TextInputType::TEXT },
+            { AceAutoFillType::ACE_PERSON_FIRST_NAME, TextInputType::TEXT },
+            { AceAutoFillType::ACE_PHONE_NUMBER, TextInputType::PHONE },
+            { AceAutoFillType::ACE_PHONE_COUNTRY_CODE, TextInputType::PHONE },
+            { AceAutoFillType::ACE_FULL_PHONE_NUMBER, TextInputType::PHONE },
+            { AceAutoFillType::ACE_EMAIL_ADDRESS, TextInputType::EMAIL_ADDRESS },
+            { AceAutoFillType::ACE_BANK_CARD_NUMBER, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_ID_CARD_NUMBER, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_PRECISE_TIME, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_HOUR_AND_MINUTE, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_DATE, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_MONTH, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_YEAR, TextInputType::NUMBER },
+            { AceAutoFillType::ACE_NICKNAME, TextInputType::TEXT },
+            { AceAutoFillType::ACE_DETAIL_INFO_WITHOUT_STREET, TextInputType::TEXT },
+            { AceAutoFillType::ACE_FORMAT_ADDRESS, TextInputType::TEXT },
+            { AceAutoFillType::ACE_PASSPORT_NUMBER, TextInputType::TEXT },
+            { AceAutoFillType::ACE_VALIDITY, TextInputType::TEXT },
+            { AceAutoFillType::ACE_ISSUE_AT, TextInputType::TEXT },
+            { AceAutoFillType::ACE_ORGANIZATION, TextInputType::TEXT },
+            { AceAutoFillType::ACE_TAX_ID, TextInputType::TEXT },
+            { AceAutoFillType::ACE_ADDRESS_CITY_AND_STATE, TextInputType::TEXT },
+            { AceAutoFillType::ACE_FLIGHT_NUMBER, TextInputType::TEXT },
+            { AceAutoFillType::ACE_LICENSE_NUMBER, TextInputType::TEXT },
+            { AceAutoFillType::ACE_LICENSE_FILE_NUMBER, TextInputType::TEXT },
+            { AceAutoFillType::ACE_LICENSE_PLATE, TextInputType::TEXT },
+            { AceAutoFillType::ACE_ENGINE_NUMBER, TextInputType::TEXT },
+            { AceAutoFillType::ACE_LICENSE_CHASSIS_NUMBER, TextInputType::TEXT },
+        };
+        return autoFillKeyboardMap;
+    }
 protected:
     int32_t instanceId_ = -1;
     bool shiftFlag_ = false;

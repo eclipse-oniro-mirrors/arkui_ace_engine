@@ -21,9 +21,12 @@
 
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
+#include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
+#include "adapter/ohos/entrance/ace_container.h"
 #include "adapter/ohos/osal/js_accessibility_manager.h"
+#include "adapter/ohos/osal/ui_session_accessibility_action.h"
 
 using namespace OHOS::Accessibility;
 using namespace testing;
@@ -508,6 +511,103 @@ HWTEST_F(JsAccessibilityManagerTestFour, RegisterInteractionOperationAsChildTree
     SUCCEED();
 
     GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-end RegisterInteractionOperationAsChildTree001";
+}
+
+/**
+ * @tc.name: RegisterInteractionOperationAsChildTree002
+ * @tc.desc: Test top-level child tree registration (parentTreeId == 0) takes the host window id
+ *           carried by the registration request as the manager window id, so a registration
+ *           re-sent after cross-window migration binds to the new host window even while the
+ *           local pipeline still caches the stale old host window id
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, RegisterInteractionOperationAsChildTree002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-begin RegisterInteractionOperationAsChildTree002";
+
+    /**
+     * @tc.steps: step1. construct JsAccessibilityManager on a UIExtension window whose local
+     *            pipeline still caches the stale old host window id (the window manager
+     *            updates it later than the re-registration)
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    ASSERT_NE(jsAccessibilityManager, nullptr);
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    jsAccessibilityManager->SetPipelineContext(context);
+    constexpr uint32_t STALE_HOST_WINDOW_ID = 42;
+    context->SetRealHostWindowId(STALE_HOST_WINDOW_ID);
+    auto container = Platform::AceContainer::GetContainer(context->GetInstanceId());
+    ASSERT_NE(container, nullptr);
+    container->SetUIExtensionSubWindow(true);
+
+    /**
+     * @tc.steps: step2. register as a top-level child tree (parent is the new host window's
+     *            main tree, parentTreeId == 0) carrying the new host window id in the request
+     */
+    constexpr uint32_t NEW_HOST_WINDOW_ID = 100;
+    constexpr int64_t ELEMENT_ID = 7;
+    jsAccessibilityManager->RegisterInteractionOperationAsChildTree(NEW_HOST_WINDOW_ID, 0, ELEMENT_ID);
+
+    /**
+     * @tc.expected: the manager window id equals the request-carried new host window id
+     * (top-level window id freshness), not the stale local pipeline value
+     */
+    EXPECT_EQ(jsAccessibilityManager->GetWindowId(), NEW_HOST_WINDOW_ID);
+
+    // Restore shared mock state (singleton container and pipeline) for subsequent tests
+    container->SetUIExtensionSubWindow(false);
+    context->realHostWindowId_.reset();
+
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-end RegisterInteractionOperationAsChildTree002";
+}
+
+/**
+ * @tc.name: RegisterInteractionOperationAsChildTree003
+ * @tc.desc: Test nested child tree registration (parentTreeId != 0) keeps resolving the manager
+ *           window id from the local pipeline real host window id (original semantics unchanged)
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, RegisterInteractionOperationAsChildTree003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-begin RegisterInteractionOperationAsChildTree003";
+
+    /**
+     * @tc.steps: step1. construct JsAccessibilityManager on a UIExtension window with a known
+     *            local pipeline host window id
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    ASSERT_NE(jsAccessibilityManager, nullptr);
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    jsAccessibilityManager->SetPipelineContext(context);
+    constexpr uint32_t HOST_WINDOW_ID = 42;
+    context->SetRealHostWindowId(HOST_WINDOW_ID);
+    auto container = Platform::AceContainer::GetContainer(context->GetInstanceId());
+    ASSERT_NE(container, nullptr);
+    container->SetUIExtensionSubWindow(true);
+
+    /**
+     * @tc.steps: step2. register as a nested child tree (parent is another child tree,
+     *            parentTreeId != 0)
+     */
+    constexpr uint32_t PARENT_WINDOW_ID = 100;
+    constexpr int32_t NESTED_PARENT_TREE_ID = 5;
+    constexpr int64_t ELEMENT_ID = 8;
+    jsAccessibilityManager->RegisterInteractionOperationAsChildTree(
+        PARENT_WINDOW_ID, NESTED_PARENT_TREE_ID, ELEMENT_ID);
+
+    /**
+     * @tc.expected: the manager window id keeps the direct parent window resolved from the
+     * local pipeline (nested semantics unchanged by the top-level freshness fix)
+     */
+    EXPECT_EQ(jsAccessibilityManager->GetWindowId(), HOST_WINDOW_ID);
+
+    // Restore shared mock state (singleton container and pipeline) for subsequent tests
+    container->SetUIExtensionSubWindow(false);
+    context->realHostWindowId_.reset();
+
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-end RegisterInteractionOperationAsChildTree003";
 }
 
 /**
@@ -1045,6 +1145,55 @@ HWTEST_F(JsAccessibilityManagerTestFour, IsSelectReaderEnabled001, TestSize.Leve
 }
 
 /**
+ * @tc.name: SelectReaderStateObserver001
+ * @tc.desc: Test select reader state observer updates cached state and cache stays initialized
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, SelectReaderStateObserver001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-begin SelectReaderStateObserver001";
+
+    /**
+     * @tc.steps: step1. construct JsAccessibilityManager and subscribe select reader state observer
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    ASSERT_NE(jsAccessibilityManager, nullptr);
+    auto context = MockPipelineContext::GetCurrentContext();
+    jsAccessibilityManager->SetPipelineContext(context);
+
+    uint32_t eventType = AccessibilityStateEventType::EVENT_SELECT_READER_STATE_CHANGED;
+    jsAccessibilityManager->SubscribeStateObserver(eventType);
+    auto observer = jsAccessibilityManager->stateObserver_[eventType];
+    ASSERT_NE(observer, nullptr);
+
+    /**
+     * @tc.steps: step2. select reader turned on
+     * @tc.expected: IsSelectReaderEnabled returns true and cache is initialized
+     */
+    observer->OnStateChanged(true);
+    EXPECT_TRUE(jsAccessibilityManager->isSelectReaderEnabledInitialized_);
+    EXPECT_TRUE(jsAccessibilityManager->IsSelectReaderEnabled());
+
+    /**
+     * @tc.steps: step3. select reader turned off after turned on
+     * @tc.expected: IsSelectReaderEnabled returns false, cache is refreshed by observer
+     */
+    observer->OnStateChanged(false);
+    EXPECT_TRUE(jsAccessibilityManager->isSelectReaderEnabledInitialized_);
+    EXPECT_FALSE(jsAccessibilityManager->IsSelectReaderEnabled());
+
+    /**
+     * @tc.steps: step4. IsSelectReaderEnabled called frequently
+     * @tc.expected: cache stays initialized so client query interface is not called again
+     */
+    EXPECT_FALSE(jsAccessibilityManager->IsSelectReaderEnabled());
+    EXPECT_FALSE(jsAccessibilityManager->IsSelectReaderEnabled());
+    EXPECT_TRUE(jsAccessibilityManager->isSelectReaderEnabledInitialized_);
+
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-end SelectReaderStateObserver001";
+}
+
+/**
  * @tc.name: IsEventIgnoredByWorkModeSelectReader001
  * @tc.desc: Test IsEventIgnoredByWorkMode when select reader is enabled
  * @tc.type: FUNC
@@ -1134,4 +1283,228 @@ HWTEST_F(JsAccessibilityManagerTestFour, UpdateAccessibilityVisibleSelectReader0
 
     GTEST_LOG_(INFO) << "JsAccessibilityManagerTestFour-end UpdateAccessibilityVisibleSelectReader001";
 }
+/**
+ * @tc.name: SendCommandNativeActionClick
+ * @tc.desc: A collected FrameNode executes its accessibility click through the native action path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandNativeActionClick, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto node = FrameNode::CreateFrameNode("testNode", 1234601, AceType::MakeRefPtr<Pattern>(), true);
+    ASSERT_NE(node->GetOrCreateGestureEventHub(), nullptr);
+    auto property = node->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    int32_t clickCount = 0;
+    property->SetActionClick([&clickCount]() { ++clickCount; });
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+
+    EXPECT_TRUE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_CLICK, {}, context));
+    EXPECT_EQ(clickCount, 1);
+    EXPECT_FALSE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_SET_TEXT, {{ "setText", "value" }}, context));
+    EXPECT_EQ(clickCount, 1);
+}
+
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandNativeCustomAction, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto node = FrameNode::CreateFrameNode("testNode", 1234602, AceType::MakeRefPtr<Pattern>(), true);
+    auto property = node->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    int32_t count = 0;
+    property->SetAccessibilityCustomActions({ { "open", [&count]() { ++count; } } });
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+
+    EXPECT_TRUE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_CUSTOM, { { "customAction", "open" } }, context));
+    EXPECT_EQ(count, 1);
+    EXPECT_FALSE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_CUSTOM, { { "customAction", "missing" } }, context));
+    EXPECT_EQ(count, 1);
+}
+
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandUnsupportedHostsAndActions, TestSize.Level1)
+{
+    int32_t count = 0;
+    for (const auto& tag : { V2::WEB_ETS_TAG, V2::UI_EXTENSION_COMPONENT_ETS_TAG,
+        V2::EMBEDDED_COMPONENT_ETS_TAG, V2::ISOLATED_COMPONENT_ETS_TAG, V2::FORM_ETS_TAG,
+        V2::DYNAMIC_COMPONENT_ETS_TAG }) {
+        auto host = FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
+            AceType::MakeRefPtr<Pattern>(), true);
+        host->GetAccessibilityProperty<AccessibilityProperty>()->SetActionClick([&count]() { ++count; });
+        EXPECT_TRUE(IsUiSessionAccessibilityUnsupportedHost(host));
+        EXPECT_EQ(ExecuteUiSessionAccessibilityAction(host, std::nullopt,
+            Accessibility::ActionType::ACCESSIBILITY_ACTION_CLICK, {}),
+            UiSessionAccessibilityResult::NOT_SUPPORTED);
+        EXPECT_EQ(ExecuteUiSessionAccessibilityAction(host, 77,
+            Accessibility::ActionType::ACCESSIBILITY_ACTION_CLICK, {}),
+            UiSessionAccessibilityResult::NOT_SUPPORTED);
+    }
+    EXPECT_EQ(count, 0);
+    auto native = FrameNode::CreateFrameNode("testNode", 1234604, AceType::MakeRefPtr<Pattern>(), true);
+    EXPECT_FALSE(IsUiSessionAccessibilityUnsupportedHost(native));
+    for (auto action : { Accessibility::ActionType::ACCESSIBILITY_ACTION_INVALID,
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_BACK,
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_NEXT_HTML_ITEM,
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_PREVIOUS_HTML_ITEM }) {
+        EXPECT_EQ(ExecuteUiSessionAccessibilityAction(native, std::nullopt, action, {}),
+            UiSessionAccessibilityResult::EXECUTE_FAIL);
+    }
+    EXPECT_EQ(ExecuteUiSessionAccessibilityAction(nullptr, std::nullopt,
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_CLICK, {}),
+        UiSessionAccessibilityResult::NODE_NOT_FOUND);
+}
+
+/**
+ * @tc.name: SendCommandAccessibilityFocusDoesNotPaintFocusBox
+ * @tc.desc: Accessibility focus sent to a collected FrameNode updates the focus state but does not paint the focus box.
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandAccessibilityFocusDoesNotPaintFocusBox, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto node = FrameNode::CreateFrameNode("testNode", 1234611, AceType::MakeRefPtr<Pattern>(), true);
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    ASSERT_NE(renderContext, nullptr);
+    node->renderContext_ = renderContext;
+    auto property = node->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    int32_t focusCallbackCount = 0;
+    bool callbackFocus = false;
+    property->SetOnAccessibilityFocusCallback([&focusCallbackCount, &callbackFocus](bool isFocus) {
+        ++focusCallbackCount;
+        callbackFocus = isFocus;
+    });
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+
+    EXPECT_TRUE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_ACCESSIBILITY_FOCUS, {}, context));
+
+    // The focus box is not painted on the target.
+    EXPECT_FALSE(renderContext->GetAccessibilityFocus().value_or(false));
+    // The other logic is unchanged: focus state, callback and manager bookkeeping are updated.
+    EXPECT_TRUE(property->GetAccessibilityFocusState());
+    EXPECT_EQ(focusCallbackCount, 1);
+    EXPECT_TRUE(callbackFocus);
+    EXPECT_EQ(manager->currentFocusNodeId_, node->GetAccessibilityId());
+    EXPECT_EQ(manager->lastElementId_, node->GetAccessibilityId());
+}
+
+/**
+ * @tc.name: SendCommandAccessibilityFocusDoesNotClearPreviousFocusBox
+ * @tc.desc: Accessibility focus sent to a collected FrameNode does not clear the focus box of the previous node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandAccessibilityFocusDoesNotClearPreviousFocusBox, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto previous = FrameNode::CreateFrameNode("testNode", 1234612, AceType::MakeRefPtr<Pattern>(), true);
+    auto previousRenderContext = AceType::MakeRefPtr<MockRenderContext>();
+    ASSERT_NE(previousRenderContext, nullptr);
+    previous->renderContext_ = previousRenderContext;
+    auto node = FrameNode::CreateFrameNode("testNode", 1234613, AceType::MakeRefPtr<Pattern>(), true);
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    ASSERT_NE(renderContext, nullptr);
+    node->renderContext_ = renderContext;
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+
+    // The system accessibility path owns the focus box on the previous node.
+    RefPtr<FrameNode> previousTarget = previous;
+    RefPtr<PipelineContext> pipeline = context;
+    ASSERT_TRUE(manager->ConvertActionTypeToBoolen(
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_ACCESSIBILITY_FOCUS, previousTarget,
+        previous->GetAccessibilityId(), pipeline, {}));
+    ASSERT_TRUE(previousRenderContext->GetAccessibilityFocus().value_or(false));
+
+    EXPECT_TRUE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_ACCESSIBILITY_FOCUS, {}, context));
+
+    // The focus box of the previous node is kept and no focus box is painted on the target.
+    EXPECT_TRUE(previousRenderContext->GetAccessibilityFocus().value_or(false));
+    EXPECT_FALSE(renderContext->GetAccessibilityFocus().value_or(false));
+    // The other logic is unchanged: the target becomes the current accessibility focus node.
+    EXPECT_TRUE(node->GetAccessibilityProperty<AccessibilityProperty>()->GetAccessibilityFocusState());
+    EXPECT_EQ(manager->currentFocusNodeId_, node->GetAccessibilityId());
+}
+
+/**
+ * @tc.name: SendCommandClearAccessibilityFocusDoesNotClearFocusBox
+ * @tc.desc: Clearing accessibility focus on a collected FrameNode resets the focus state but keeps the focus box.
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandClearAccessibilityFocusDoesNotClearFocusBox, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto node = FrameNode::CreateFrameNode("testNode", 1234614, AceType::MakeRefPtr<Pattern>(), true);
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    ASSERT_NE(renderContext, nullptr);
+    node->renderContext_ = renderContext;
+    auto property = node->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    ASSERT_TRUE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_ACCESSIBILITY_FOCUS, {}, context));
+    // The focus box on the node is painted by the system accessibility path.
+    renderContext->UpdateAccessibilityFocus(true);
+    ASSERT_TRUE(property->GetAccessibilityFocusState());
+
+    // Clearing a node that is not the current accessibility focus node still fails.
+    auto other = FrameNode::CreateFrameNode("testNode", 1234615, AceType::MakeRefPtr<Pattern>(), true);
+    other->renderContext_ = AceType::MakeRefPtr<MockRenderContext>();
+    EXPECT_FALSE(manager->ExecuteActionForFrameNode(
+        other, Accessibility::ActionType::ACCESSIBILITY_ACTION_CLEAR_ACCESSIBILITY_FOCUS, {}, context));
+    EXPECT_EQ(manager->currentFocusNodeId_, node->GetAccessibilityId());
+
+    EXPECT_TRUE(manager->ExecuteActionForFrameNode(
+        node, Accessibility::ActionType::ACCESSIBILITY_ACTION_CLEAR_ACCESSIBILITY_FOCUS, {}, context));
+
+    // The focus box is not removed from the node.
+    EXPECT_TRUE(renderContext->GetAccessibilityFocus().value_or(false));
+    // The other logic is unchanged: focus state and manager bookkeeping are reset.
+    EXPECT_FALSE(property->GetAccessibilityFocusState());
+    EXPECT_EQ(manager->currentFocusNodeId_, -1);
+    EXPECT_EQ(manager->lastElementId_, node->GetAccessibilityId());
+}
+
+/**
+ * @tc.name: SendCommandAccessibilityFocusKeepsFocusBoxForSystemPath
+ * @tc.desc: The system accessibility path still paints and clears the focus box.
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestFour, SendCommandAccessibilityFocusKeepsFocusBoxForSystemPath, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    auto node = FrameNode::CreateFrameNode("testNode", 1234616, AceType::MakeRefPtr<Pattern>(), true);
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    ASSERT_NE(renderContext, nullptr);
+    node->renderContext_ = renderContext;
+    auto property = node->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    RefPtr<FrameNode> target = node;
+    RefPtr<PipelineContext> pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+
+    // ExecuteActionNG and ExecuteActionFromRoot share this path.
+    EXPECT_TRUE(manager->ConvertActionTypeToBoolen(
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_ACCESSIBILITY_FOCUS, target, node->GetAccessibilityId(),
+        pipeline, {}));
+    EXPECT_TRUE(renderContext->GetAccessibilityFocus().value_or(false));
+    EXPECT_TRUE(property->GetAccessibilityFocusState());
+    EXPECT_EQ(manager->currentFocusNodeId_, node->GetAccessibilityId());
+
+    EXPECT_TRUE(manager->ConvertActionTypeToBoolen(
+        Accessibility::ActionType::ACCESSIBILITY_ACTION_CLEAR_ACCESSIBILITY_FOCUS, target, node->GetAccessibilityId(),
+        pipeline, {}));
+    EXPECT_FALSE(renderContext->GetAccessibilityFocus().value_or(false));
+    EXPECT_FALSE(property->GetAccessibilityFocusState());
+    EXPECT_EQ(manager->currentFocusNodeId_, -1);
+}
+
 } // namespace OHOS::Ace::NG

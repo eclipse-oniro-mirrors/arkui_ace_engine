@@ -41,6 +41,7 @@ import { memo, memo_stable, memo_skip } from 'arkui.stateManagement.runtime'
 import { ComponentBuilder, Builder } from '@koalaui/builderLambda'
 import { CommonModifier } from 'arkui.CommonModifier'
 import { default as uiMaterial } from '@ohos.arkui.uiMaterial'
+import { TabVisibility, SidebarSection, SidebarSection_serializer } from './tabContent'
 import { TabsModifier } from './../TabsModifier'
 import { NodeAttach, remember } from '@koalaui/runtime'
 import { ModifierStateManager } from './../CommonModifier'
@@ -487,7 +488,7 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._TabsAttribute_setNestedScroll(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
-    setBarOverlapAttribute(value: boolean | undefined): void {
+    setBarOverlap0Attribute(value: boolean | undefined): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
             thisSerializer.writeInt8(RuntimeType.OBJECT)
@@ -496,7 +497,19 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
         } else {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        ArkUIGeneratedNativeModule._TabsAttribute_setBarOverlap(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        ArkUIGeneratedNativeModule._TabsAttribute_setBarOverlap0(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setBarOverlap1Attribute(value: BarOverlapMode | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = (value as BarOverlapMode)
+            thisSerializer.writeInt32(valueTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setBarOverlap1(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setBarBackgroundColorAttribute(value: ResourceColor | undefined): void {
@@ -995,6 +1008,18 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._TabsAttribute_setSidebarBackgroundBlurStyle(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setEnableSidebarImmersiveMaterialAttribute(value: boolean | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.writeBoolean(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setEnableSidebarImmersiveMaterial(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
     setSidebarDividerAttribute(value: DividerStyle | undefined): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
@@ -1041,6 +1066,42 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
         ArkUIGeneratedNativeModule._TabsAttribute_setShowSidebarControlButton(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setTabViewCustomizationAttribute(value: TabViewCustomization | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            TabViewCustomization_serializer.write(thisSerializer, valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setTabViewCustomization(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setShowBottomBarOnSidebarCollapseAttribute(value: boolean | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.writeBoolean(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setShowBottomBarOnSidebarCollapse(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setSidebarTitleBarAttribute(value: TabsSidebarTitleBarOptions | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            TabsSidebarTitleBarOptions_serializer.write(thisSerializer, valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setSidebarTitleBar(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setBarModeAttribute(value: BarMode | undefined, options?: ScrollableBarModeOptions): void {
@@ -1156,6 +1217,11 @@ export enum LayoutStyle {
     ALWAYS_AVERAGE_SPLIT = 1,
     SPACE_BETWEEN_OR_CENTER = 2
 }
+export enum BarOverlapMode {
+    STANDARD = 0,
+    STACK = 1,
+    SAFE_AREA_PADDING = 2
+}
 export enum TabsCacheMode {
     CACHE_BOTH_SIDE = 0,
     CACHE_LATEST_SWITCHED = 1
@@ -1240,6 +1306,15 @@ export interface TabsBreakpointType<T> {
     md?: T;
     lg?: T;
 }
+export interface TabViewCustomization {
+    visibilityMap?: Map<int32, TabVisibility>;
+    sectionMap?: Map<int32, SidebarSection>;
+    orderMap?: Map<int32, int32>;
+}
+export interface TabsSidebarTitleBarOptions {
+    icon?: ResourceStr;
+    text?: ResourceStr;
+}
 export interface TabsAttribute extends CommonMethod {
     setTabsOptions(options?: TabsOptions): this {
         throw new Error('Unimplemented method setTabsOptions')
@@ -1302,6 +1377,9 @@ export interface TabsAttribute extends CommonMethod {
         throw new Error('Unimplemented method nestedScroll')
     }
     barOverlap(value: boolean | undefined): this {
+        throw new Error('Unimplemented method barOverlap')
+    }
+    barOverlap(value: BarOverlapMode | undefined): this {
         throw new Error('Unimplemented method barOverlap')
     }
     barBackgroundColor(value: ResourceColor | undefined): this {
@@ -1388,6 +1466,9 @@ export interface TabsAttribute extends CommonMethod {
     sidebarBackgroundBlurStyle(value: BlurStyle | undefined): this {
         throw new Error('Unimplemented method sidebarBackgroundBlurStyle')
     }
+    enableSidebarImmersiveMaterial(value: boolean | undefined): this {
+        throw new Error('Unimplemented method enableSidebarImmersiveMaterial')
+    }
     sidebarDivider(value: DividerStyle | undefined): this {
         throw new Error('Unimplemented method sidebarDivider')
     }
@@ -1399,6 +1480,15 @@ export interface TabsAttribute extends CommonMethod {
     }
     showSidebarControlButton(value: boolean | undefined): this {
         throw new Error('Unimplemented method showSidebarControlButton')
+    }
+    tabViewCustomization(value: TabViewCustomization | undefined): this {
+        throw new Error('Unimplemented method tabViewCustomization')
+    }
+    showBottomBarOnSidebarCollapse(value: boolean | undefined): this {
+        throw new Error('Unimplemented method showBottomBarOnSidebarCollapse')
+    }
+    sidebarTitleBar(value: TabsSidebarTitleBarOptions | undefined): this {
+        throw new Error('Unimplemented method sidebarTitleBar')
     }
     barMode(value: BarMode | undefined, options?: ScrollableBarModeOptions): this {
         throw new Error('Unimplemented method barMode')
@@ -1528,7 +1618,12 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
     }
     public barOverlap(value: boolean | undefined): this {
         const value_casted = value as (boolean | undefined)
-        this.getPeer()?.setBarOverlapAttribute(value_casted)
+        this.getPeer()?.setBarOverlap0Attribute(value_casted)
+        return this
+    }
+    public barOverlap(value: BarOverlapMode | undefined): this {
+        const value_casted = value as (BarOverlapMode | undefined)
+        this.getPeer()?.setBarOverlap1Attribute(value_casted)
         return this
     }
     public barBackgroundColor(value: ResourceColor | undefined): this {
@@ -1671,6 +1766,11 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
         this.getPeer()?.setSidebarBackgroundBlurStyleAttribute(value_casted)
         return this
     }
+    public enableSidebarImmersiveMaterial(value: boolean | undefined): this {
+        const value_casted = value as (boolean | undefined)
+        this.getPeer()?.setEnableSidebarImmersiveMaterialAttribute(value_casted)
+        return this
+    }
     public sidebarDivider(value: DividerStyle | undefined): this {
         const value_casted = value as (DividerStyle | undefined)
         this.getPeer()?.setSidebarDividerAttribute(value_casted)
@@ -1689,6 +1789,21 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
     public showSidebarControlButton(value: boolean | undefined): this {
         const value_casted = value as (boolean | undefined)
         this.getPeer()?.setShowSidebarControlButtonAttribute(value_casted)
+        return this
+    }
+    public tabViewCustomization(value: TabViewCustomization | undefined): this {
+        const value_casted = value as (TabViewCustomization | undefined)
+        this.getPeer()?.setTabViewCustomizationAttribute(value_casted)
+        return this
+    }
+    public showBottomBarOnSidebarCollapse(value: boolean | undefined): this {
+        const value_casted = value as (boolean | undefined)
+        this.getPeer()?.setShowBottomBarOnSidebarCollapseAttribute(value_casted)
+        return this
+    }
+    public sidebarTitleBar(value: TabsSidebarTitleBarOptions | undefined): this {
+        const value_casted = value as (TabsSidebarTitleBarOptions | undefined)
+        this.getPeer()?.setSidebarTitleBarAttribute(value_casted)
         return this
     }
     public barMode(value: BarMode | undefined, options?: ScrollableBarModeOptions): this {
@@ -1895,6 +2010,100 @@ export class TabsBreakpointType_TabBarDisplayMode_serializer {
         }
         const lgTmpResult: TabBarDisplayMode | undefined = lgTmpBuf
         let value: TabsBreakpointType<TabBarDisplayMode> = ({sm: smTmpResult, md: mdTmpResult, lg: lgTmpResult} as TabsBreakpointType<TabBarDisplayMode>)
+        return value
+    }
+}
+export class TabViewCustomization_serializer {
+    public static write(buffer: SerializerBase, value: TabViewCustomization): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForVisibilityMap = value.visibilityMap
+        if (valueHolderForVisibilityMap !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForVisibilityMapTmpValue = valueHolderForVisibilityMap!
+            valueSerializer.writeInt32((valueHolderForVisibilityMapTmpValue.size).toInt())
+            for (const pair of valueHolderForVisibilityMapTmpValue) {
+                const valueHolderForVisibilityMapTmpValueKeyVar = pair[0]
+                const valueHolderForVisibilityMapTmpValueValueVar = pair[1]
+                valueSerializer.writeInt32(valueHolderForVisibilityMapTmpValueKeyVar)
+                valueSerializer.writeInt32(valueHolderForVisibilityMapTmpValueValueVar.valueOf())
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForSectionMap = value.sectionMap
+        if (valueHolderForSectionMap !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForSectionMapTmpValue = valueHolderForSectionMap!
+            valueSerializer.writeInt32((valueHolderForSectionMapTmpValue.size).toInt())
+            for (const pair of valueHolderForSectionMapTmpValue) {
+                const valueHolderForSectionMapTmpValueKeyVar = pair[0]
+                const valueHolderForSectionMapTmpValueValueVar = pair[1]
+                valueSerializer.writeInt32(valueHolderForSectionMapTmpValueKeyVar)
+                SidebarSection_serializer.write(valueSerializer, valueHolderForSectionMapTmpValueValueVar)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForOrderMap = value.orderMap
+        if (valueHolderForOrderMap !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForOrderMapTmpValue = valueHolderForOrderMap!
+            valueSerializer.writeInt32((valueHolderForOrderMapTmpValue.size).toInt())
+            for (const pair of valueHolderForOrderMapTmpValue) {
+                const valueHolderForOrderMapTmpValueKeyVar = pair[0]
+                const valueHolderForOrderMapTmpValueValueVar = pair[1]
+                valueSerializer.writeInt32(valueHolderForOrderMapTmpValueKeyVar)
+                valueSerializer.writeInt32(valueHolderForOrderMapTmpValueValueVar)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+    }
+    public static read(buffer: DeserializerBase): TabViewCustomization {
+        let valueDeserializer: DeserializerBase = buffer
+        const visibilityMapTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let visibilityMapTmpBuf: Map<int32, TabVisibility> | undefined = undefined
+        if ((visibilityMapTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const visibilityMapTmpBufOptSizeVar: int32 = valueDeserializer.readInt32()
+            let visibilityMapTmpBufOpt: Map<int32, TabVisibility> = new Map<int32, TabVisibility>()
+            // TODO: TS map resize
+            for (let visibilityMapTmpBufOptIVar = 0; visibilityMapTmpBufOptIVar < visibilityMapTmpBufOptSizeVar; visibilityMapTmpBufOptIVar++) {
+                const visibilityMapTmpBufOptKeyVar: int32 = valueDeserializer.readInt32()
+                const visibilityMapTmpBufOptValueVar: TabVisibility = TabVisibility.fromValue(valueDeserializer.readInt32())
+                visibilityMapTmpBufOpt.set(visibilityMapTmpBufOptKeyVar, visibilityMapTmpBufOptValueVar)
+            }
+            visibilityMapTmpBuf = visibilityMapTmpBufOpt
+        }
+        const visibilityMapTmpResult: Map<int32, TabVisibility> | undefined = visibilityMapTmpBuf
+        const sectionMapTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let sectionMapTmpBuf: Map<int32, SidebarSection> | undefined = undefined
+        if ((sectionMapTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const sectionMapTmpBufOptSizeVar: int32 = valueDeserializer.readInt32()
+            let sectionMapTmpBufOpt: Map<int32, SidebarSection> = new Map<int32, SidebarSection>()
+            // TODO: TS map resize
+            for (let sectionMapTmpBufOptIVar = 0; sectionMapTmpBufOptIVar < sectionMapTmpBufOptSizeVar; sectionMapTmpBufOptIVar++) {
+                const sectionMapTmpBufOptKeyVar: int32 = valueDeserializer.readInt32()
+                const sectionMapTmpBufOptValueVar: SidebarSection = SidebarSection_serializer.read(valueDeserializer)
+                sectionMapTmpBufOpt.set(sectionMapTmpBufOptKeyVar, sectionMapTmpBufOptValueVar)
+            }
+            sectionMapTmpBuf = sectionMapTmpBufOpt
+        }
+        const sectionMapTmpResult: Map<int32, SidebarSection> | undefined = sectionMapTmpBuf
+        const orderMapTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let orderMapTmpBuf: Map<int32, int32> | undefined = undefined
+        if ((orderMapTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const orderMapTmpBufOptSizeVar: int32 = valueDeserializer.readInt32()
+            let orderMapTmpBufOpt: Map<int32, int32> = new Map<int32, int32>()
+            // TODO: TS map resize
+            for (let orderMapTmpBufOptIVar = 0; orderMapTmpBufOptIVar < orderMapTmpBufOptSizeVar; orderMapTmpBufOptIVar++) {
+                const orderMapTmpBufOptKeyVar: int32 = valueDeserializer.readInt32()
+                const orderMapTmpBufOptValueVar: int32 = valueDeserializer.readInt32()
+                orderMapTmpBufOpt.set(orderMapTmpBufOptKeyVar, orderMapTmpBufOptValueVar)
+            }
+            orderMapTmpBuf = orderMapTmpBufOpt
+        }
+        const orderMapTmpResult: Map<int32, int32> | undefined = orderMapTmpBuf
+        let value: TabViewCustomization = ({visibilityMap: visibilityMapTmpResult, sectionMap: sectionMapTmpResult, orderMap: orderMapTmpResult} as TabViewCustomization)
         return value
     }
 }
@@ -2112,6 +2321,78 @@ export class TabsSidebarSearchableOptions_serializer {
         }
         const searchFilterTmpResult: TabsSidebarSearchFilterCallback | undefined = searchFilterTmpBuf
         let value: TabsSidebarSearchableOptions = ({searchText: searchTextTmpResult, placeholder: placeholderTmpResult, searchCallback: searchCallbackTmpResult, searchFilter: searchFilterTmpResult} as TabsSidebarSearchableOptions)
+        return value
+    }
+}
+export class TabsSidebarTitleBarOptions_serializer {
+    public static write(buffer: SerializerBase, value: TabsSidebarTitleBarOptions): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForIcon = value.icon
+        if (valueHolderForIcon !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForIconTmpValue = valueHolderForIcon!
+            if (valueHolderForIconTmpValue instanceof string) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForIconTmpValueForIdx0 = valueHolderForIconTmpValue as string
+                valueSerializer.writeString(valueHolderForIconTmpValueForIdx0)
+            } else if (valueHolderForIconTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForIconTmpValueForIdx1 = valueHolderForIconTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForIconTmpValueForIdx1)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForText = value.text
+        if (valueHolderForText !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForTextTmpValue = valueHolderForText!
+            if (valueHolderForTextTmpValue instanceof string) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForTextTmpValueForIdx0 = valueHolderForTextTmpValue as string
+                valueSerializer.writeString(valueHolderForTextTmpValueForIdx0)
+            } else if (valueHolderForTextTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForTextTmpValueForIdx1 = valueHolderForTextTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForTextTmpValueForIdx1)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+    }
+    public static read(buffer: DeserializerBase): TabsSidebarTitleBarOptions {
+        let valueDeserializer: DeserializerBase = buffer
+        const iconTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let iconTmpBuf: ResourceStr | undefined = undefined
+        if ((iconTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const iconTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let iconTmpBufOpt: string | arkui_component_units_Resource | undefined
+            if (iconTmpBufOptUnionSelector == (0).toByte()) {
+                iconTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (iconTmpBufOptUnionSelector == (1).toByte()) {
+                iconTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for iconTmpBufOpt has to be chosen through deserialisation.')
+            }
+            iconTmpBuf = (iconTmpBufOpt as string | arkui_component_units_Resource)
+        }
+        const iconTmpResult: ResourceStr | undefined = iconTmpBuf
+        const textTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let textTmpBuf: ResourceStr | undefined = undefined
+        if ((textTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const textTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let textTmpBufOpt: string | arkui_component_units_Resource | undefined
+            if (textTmpBufOptUnionSelector == (0).toByte()) {
+                textTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (textTmpBufOptUnionSelector == (1).toByte()) {
+                textTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for textTmpBufOpt has to be chosen through deserialisation.')
+            }
+            textTmpBuf = (textTmpBufOpt as string | arkui_component_units_Resource)
+        }
+        const textTmpResult: ResourceStr | undefined = textTmpBuf
+        let value: TabsSidebarTitleBarOptions = ({icon: iconTmpResult, text: textTmpResult} as TabsSidebarTitleBarOptions)
         return value
     }
 }

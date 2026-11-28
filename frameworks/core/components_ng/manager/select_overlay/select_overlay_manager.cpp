@@ -115,9 +115,9 @@ RefPtr<UINode> SelectOverlayManager::FindWindowScene(RefPtr<FrameNode> targetNod
         return rootNodeWeak_.Upgrade();
     }
     CHECK_NULL_RETURN(targetNode, nullptr);
-    auto parent = targetNode->GetParent();
+    auto parent = targetNode->GetParent(true);
     while (parent && parent->GetTag() != V2::WINDOW_SCENE_ETS_TAG) {
-        parent = parent->GetParent();
+        parent = parent->GetParent(true);
     }
     CHECK_NULL_RETURN(parent, nullptr);
     return parent;
@@ -156,7 +156,7 @@ bool SelectOverlayManager::ResetSelectionAndDestroySelectOverlay(bool isBackPres
     auto isClosed = selectContentManager_->CloseCurrent(
         animation, isBackPressed ? CloseReason::CLOSE_REASON_BACK_PRESSED : CloseReason::CLOSE_REASON_NORMAL);
     auto closeFlag = isDestroyed || (isClosed && isStopBackPress);
-    TAG_LOGI(AceLogTag::ACE_SELECT_OVERLAY, "isDestroyed:%{public}d,isClosed:%{public}d", isDestroyed, isClosed);
+    TAG_LOGI(AceLogTag::ACE_SELECT_OVERLAY, "ID:%{public}d,IC:%{public}d", isDestroyed, isClosed);
     return closeFlag;
 }
 

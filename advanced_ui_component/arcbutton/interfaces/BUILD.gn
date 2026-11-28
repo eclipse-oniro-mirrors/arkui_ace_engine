@@ -40,6 +40,7 @@ gen_obj("arcbutton_abc_preview") {
 }
 
 ohos_shared_library("arcbutton") {
+  branch_protector_ret = "pac_ret"
   sources = [ "arcbutton.cpp" ]
 
   if (use_mingw_win || use_mac || use_linux) {
@@ -50,9 +51,9 @@ ohos_shared_library("arcbutton") {
 
   external_deps = [
     "hilog:libhilog",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
     "ets_runtime:libark_jsruntime",
   ]
 

@@ -25,6 +25,7 @@
 #include "core/common/share/text_share_adapter.h"
 #include "core/components_ng/manager/select_content_overlay/select_content_overlay_manager.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
+#include "core/components_ng/pattern/select_overlay/select_overlay_property.h"
 #include "core/components_ng/pattern/web/web_pattern.h"
 #include "core/components_ng/pattern/web/view_data_common.h"
 #include "core/components_ng/pattern/web/transitional_node_info.h"
@@ -33,6 +34,10 @@
 #include "core/event/event_info_convertor.h"
 #include "nweb_handler.h"
 
+#if defined(ENABLE_STANDARD_INPUT)
+#include "input_method_controller.h"
+#endif
+
 namespace OHOS::Ace::NG {
 constexpr Dimension SELECT_HANDLE_DEFAULT_HEIGHT = 16.0_vp;
 constexpr float SELECT_MENE_HEIGHT = 140.0f;
@@ -40,6 +45,17 @@ constexpr int32_t HALF = 2;
 static constexpr std::string_view ASK_CELIA_TAG = "askCelia";
 
 namespace {
+bool IsTranslateInputSupported()
+{
+#if defined(ENABLE_STANDARD_INPUT)
+    auto inputMethod = MiscServices::InputMethodController::GetInstance();
+    CHECK_NULL_RETURN(inputMethod, false);
+    return inputMethod->IsInputTypeSupported(MiscServices::InputType::TRANSLATION_INPUT);
+#else
+    return false;
+#endif
+}
+
 struct InitStrategyTools {
     RefPtr<PipelineContext> pipeline = nullptr;
     RefPtr<TextOverlayTheme> theme = nullptr;
@@ -377,44 +393,23 @@ void WebSelectOverlay::SetMenuOptions(SelectOverlayInfo& selectInfo,
     CHECK_NULL_VOID(delegate);
     auto copyOption = delegate->GetCopyOptionMode();
     uint32_t flags = static_cast<uint32_t>(params->GetEditStateFlags());
-    if (!(flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_CUT) ||
-        copyOption == OHOS::NWeb::NWebPreference::CopyOptionMode::NONE) {
-        selectInfo.menuInfo.showCut = false;
-    } else {
-        selectInfo.menuInfo.showCut = true;
-    }
-    if (!(flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_COPY)) {
-        selectInfo.menuInfo.showCopy = false;
-    } else {
-        selectInfo.menuInfo.showCopy = true;
-    }
-    if (!(flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_PASTE)) {
-        selectInfo.menuInfo.showPaste = false;
-    } else {
-        selectInfo.menuInfo.showPaste = true;
-    }
-    if (!(flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_SELECT_ALL)) {
-        selectInfo.menuInfo.showCopyAll = false;
-    } else {
-        selectInfo.menuInfo.showCopyAll = true;
-    }
+    selectInfo.menuInfo.showCut = (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_CUT) != 0 &&
+        copyOption != OHOS::NWeb::NWebPreference::CopyOptionMode::NONE;
+    selectInfo.menuInfo.showCopy = (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_COPY) != 0;
+    selectInfo.menuInfo.showPaste = (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_PASTE) != 0;
+    selectInfo.menuInfo.showCopyAll = (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_SELECT_ALL) != 0;
     selectInfo.menuInfo.showAutoFill = IsShowMenuOfAutoFill(flags, selectInfo);
+    selectInfo.menuInfo.showTranslateInput = selectInfo.isSingleHandle &&
+        (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_TRANSLATE_INPUT) != 0 && CanShowTranslateInput();
 
     auto value = GetSelectedText();
     auto queryWord = std::regex_replace(value, std::regex("^\\s+|\\s+$"), "");
-    selectInfo.menuInfo.showSearch = false;
-    selectInfo.menuInfo.showTranslate = false;
-    if (!queryWord.empty()) {
-        selectInfo.menuInfo.showSearch = true;
-        selectInfo.menuInfo.showTranslate = true;
-    }
+    selectInfo.menuInfo.showSearch = !queryWord.empty();
+    selectInfo.menuInfo.showTranslate = !queryWord.empty();
     bool canCopyOut = (copyOption != OHOS::NWeb::NWebPreference::CopyOptionMode::NONE) &&
                       (copyOption != OHOS::NWeb::NWebPreference::CopyOptionMode::IN_APP);
-    selectInfo.menuInfo.showAIWrite = false;
-    if (pattern->IsShowAIWrite() && canCopyOut &&
-        (selectInfo.isSingleHandle || (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_CUT))) {
-        selectInfo.menuInfo.showAIWrite = true;
-    }
+    selectInfo.menuInfo.showAIWrite = pattern->IsShowAIWrite() && canCopyOut &&
+        (selectInfo.isSingleHandle || (flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_CUT));
     selectInfo.menuInfo.showShare = canCopyOut && !queryWord.empty();
     canShowAIMenu_ = canCopyOut && !(flags & OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_CUT) && !queryWord.empty();
     selectInfo.menuInfo.isAskCeliaEnabled = canShowAIMenu_;
@@ -531,7 +526,7 @@ void WebSelectOverlay::StartListenSelectOverlayParentScroll(const RefPtr<FrameNo
         }
         return;
     }
-    auto parent = host->GetParent();
+    auto parent = host->GetParent(true);
     while (parent && parent->GetTag() != V2::PAGE_ETS_TAG) {
         auto parentNode = AceType::DynamicCast<FrameNode>(parent);
         if (parentNode) {
@@ -541,7 +536,7 @@ void WebSelectOverlay::StartListenSelectOverlayParentScroll(const RefPtr<FrameNo
                 RegisterSelectOverlayParentScrollCallback(parentNode->GetId(), hostId);
             }
         }
-        parent = parent->GetParent();
+        parent = parent->GetParent(true);
     }
     scrollableParentInfo_.hasParent = !scrollableParentInfo_.parentIds.empty();
     TAG_LOGI(AceLogTag::ACE_WEB, "find scrollable parent %{public}d", scrollableParentInfo_.hasParent);
@@ -931,6 +926,27 @@ bool WebSelectOverlay::IsTouchHandleValid(std::shared_ptr<OHOS::NWeb::NWebTouchH
     return (handle != nullptr) && (handle->IsEnable());
 }
 
+bool WebSelectOverlay::CanShowTranslateInput() const
+{
+    return TextSystemMenu::IsShowTranslateInput() && IsTranslateInputSupported();
+}
+
+void WebSelectOverlay::HandleOnTranslateInput()
+{
+    auto pattern = GetPattern<WebPattern>();
+    CHECK_NULL_VOID(pattern);
+    bool canRequest = quickMenuCallback_ && webSelectInfo_.isSingleHandle &&
+        webSelectInfo_.menuInfo.showTranslateInput;
+    // Reuse the eligibility established for this menu; IMF validates the request.
+    // Consume the entry even if this action is rejected; the menu closes below.
+    webSelectInfo_.menuInfo.showTranslateInput = false;
+    if (canRequest) {
+        quickMenuCallback_->Continue(OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_TRANSLATE_INPUT,
+            OHOS::NWeb::MenuEventFlags::EF_LEFT_MOUSE_BUTTON);
+    }
+    pattern->CloseSelectOverlay();
+}
+
 void WebSelectOverlay::OnMenuItemAction(OptionMenuActionId id, OptionMenuType type)
 {
     TAG_LOGI(AceLogTag::ACE_WEB, "OnMenuItemAction menu option id %{public}d", id);
@@ -964,6 +980,9 @@ void WebSelectOverlay::OnMenuItemAction(OptionMenuActionId id, OptionMenuType ty
             quickMenuCallback_->Continue(OHOS::NWeb::NWebQuickMenuParams::QM_EF_CAN_SELECT_ALL,
                 OHOS::NWeb::MenuEventFlags::EF_LEFT_MOUSE_BUTTON);
             isSelectAll_ = true;
+            break;
+        case OptionMenuActionId::TRANSLATE_INPUT:
+            HandleOnTranslateInput();
             break;
         case OptionMenuActionId::TRANSLATE:
             HandleOnTranslate();

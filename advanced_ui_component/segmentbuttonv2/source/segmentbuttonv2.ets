@@ -1762,10 +1762,10 @@ struct SegmentButtonV2ItemContent {
   }
 
   aboutToDisappear(): void {
-    if (deviceInfo.sdkApiVersion >= 26 && this.environmentCallbackID) {
-      let abilityContext = this.getUIContext().getHostContext();
+    if (deviceInfo.sdkApiVersion >= 26 && this.environmentCallbackID !== undefined) {
+      let abilityContext = this.getUIContext()?.getHostContext();
       if (abilityContext) {
-        abilityContext.getApplicationContext().off('environment', this.environmentCallbackID);
+        abilityContext.getApplicationContext()?.off('environment', this.environmentCallbackID);
       }
       this.environmentCallbackID = void 0;
     }

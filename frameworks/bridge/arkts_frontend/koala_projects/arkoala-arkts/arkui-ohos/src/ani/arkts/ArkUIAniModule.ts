@@ -42,7 +42,7 @@ import { SymbolGlyphModifier } from 'arkui.SymbolGlyphModifier';
 import { TextModifier } from 'arkui.TextModifier'
 import { NodeAdapter, FrameNode } from 'arkui.FrameNode'
 import { Scene } from '@ohos.graphics.scene';
-import { RectShape, CircleShape, EllipseShape, PathShape } from '@ohos.arkui.shape';
+import { RectShape, CircleShape, EllipseShape, PathShape, AnimatableRectShape } from '@ohos.arkui.shape';
 import curves from '@ohos.curves';
 import matrix4 from '@ohos.matrix4';
 import uiEffect from '@ohos.graphics.uiEffect';
@@ -61,6 +61,7 @@ import { ColumnLayoutAlgorithm } from "arkui/LayoutAlgorithm"
 import { CustomLayoutAlgorithm } from "arkui/LayoutAlgorithm"
 import { GridLayoutAlgorithm } from "arkui/LayoutAlgorithm"
 import { LazyLayoutAlgorithm } from "arkui/LazyLayoutAlgorithm"
+import { FunctionKey } from 'arkui/component/enums'
 
 export class ArkUIAniModule {
     static {
@@ -96,6 +97,8 @@ export class ArkUIAniModule {
     native static _Extractors_FromTextParagraphPtr(ptr: KPointer): text.Paragraph;
     native static _Extractors_ToRectShapePtr(value: RectShape): KPointer;
     native static _Extractors_FromRectShapePtr(ptr: KPointer): RectShape;
+    native static _Extractors_ToAnimatableRectShapePtr(value: AnimatableRectShape): KPointer;
+    native static _Extractors_FromAnimatableRectShapePtr(ptr: KPointer): AnimatableRectShape;
     native static _Extractors_ToCircleShapePtr(value: CircleShape): KPointer;
     native static _Extractors_FromCircleShapePtr(ptr: KPointer): CircleShape;
     native static _Extractors_ToEllipseShapePtr(value: EllipseShape): KPointer;
@@ -106,6 +109,8 @@ export class ArkUIAniModule {
     native static _Extractors_ToMatrix4TransitPtr(value: matrix4.Matrix4Transit): KPointer;
     native static _Extractors_ToUiEffectFilterPtr(value: uiEffect.Filter): KPointer;
     native static _Extractors_ToUiEffectBrightnessBlenderPtr(value: uiEffect.BrightnessBlender): KPointer;
+    native static _Extractors_ToUiEffectHdrBrightnessBlenderPtr(value: uiEffect.HdrBrightnessBlender): KPointer;
+    native static _Extractors_ToUiEffectBlenderBasePtr(value: uiEffect.BlenderBase): KPointer;
     native static _Extractors_ToUiEffectVisualEffectPtr(value: uiEffect.VisualEffect): KPointer;
     native static _Extractors_ToUiMaterialMaterialPtr(value: uiMaterial.Material): KPointer;
     native static _Extractors_ToDrawContextPtr(value: DrawContext): KPointer;
@@ -185,6 +190,8 @@ export class ArkUIAniModule {
     native static _Repeat_IsChildOnMainTree(lazyNodePtr: KPointer, rid: KInt): KBoolean
     native static _Repeat_IsAllowAnimation(lazyNodePtr: KPointer): KBoolean
     native static _Repeat_IsImplicitAnimationOpen(lazyNodePtr: KPointer): KBoolean
+    native static _Repeat_SetAllowReuseInAnimation(lazyNodePtr: KPointer, allow: KBoolean): void
+    native static _Repeat_HasCustomComponent(lazyNodePtr: KPointer): KBoolean
     native static _SetOverlay_ComponentContent(node: KPointer, buildNodePtr: KPointer, options?: OverlayOptions): void
 
     native static _TransferKeyEventPointer(input: KPointer): KPointer
@@ -426,6 +433,9 @@ export class ArkUIAniModule {
     native static _DestroyWindowFreeContainer(instanceId: KInt): void
 
     // for UIContext
+    native static _RegisterApplicationShortcut(value: string, functionKey: KInt, modifiers: KInt,
+        callback: (instanceId: KInt) => void): KInt
+    native static _UnregisterApplicationShortcut(registrationId: KInt): void
     native static _GetCallingScopeUIContext(): KInt
     native static _GetLastFocusedUIContext(): KInt
     native static _GetLastForegroundUIContext(): KInt
@@ -463,6 +473,7 @@ export class ArkUIAniModule {
 
     native static _Common_IsEasySplit(instanceId: KInt): boolean
     native static _Common_IsTransPageEnabled(instanceId: KInt): boolean
+    native static _Common_SetDynamicDimming(id: string, value: double, instanceId: KInt): void
 
     // for transfer
     native static _createTouchEventAccessorWithPointer(input: KPointer): KPointer
@@ -485,6 +496,7 @@ export class ArkUIAniModule {
     native static _CanvasRenderer_GetCanvasDensity(peerPtr: KPointer): number
     native static _GetSystemDensity(): number
     native static _CanvasRenderer_GetImageData(peerPtr: KPointer, sx: number, sy: number, sw: number, sh: number): Uint8ClampedArray
+    native static _CanvasRenderer_GetPixelMap(peerPtr: KPointer, sx: number, sy: number, sw: number, sh: number): image.PixelMap | undefined
     native static _CanvasRenderer_PutImageData0(peerPtr: KPointer, array: Uint8ClampedArray, dx: number, dy: number, width: KInt, height: KInt): void
     native static _CanvasRenderer_PutImageData1(peerPtr: KPointer, array: Uint8ClampedArray, dx: number, dy: number, width: KInt, height: KInt,
         dirtyX: number, dirtyY: number, dirtyWidth: number, dirtyHeight: number): void

@@ -60,6 +60,7 @@ void WriteWebImagesStruct(const std::map<int32_t, std::map<int32_t,
 namespace OHOS::Ace {
 void UiReportProxy::ReportCommandResult(uint64_t requestId, const std::string& resultJson)
 {
+    UiSessionCommandResultTraceBegin(requestId);
     UI_SESSION_SCOPED_TRACE("SendCommand.ResultIPC.%llu", static_cast<unsigned long long>(requestId));
     MessageParcel messageData;
     MessageParcel reply;
@@ -579,8 +580,7 @@ void UiReportProxy::SendContentChange(ChangeType type, const std::string& simple
         LOGW("SendContentChange write type failed");
         return;
     }
-    if (!messageData.WriteString(simpleTree)) {
-        LOGW("SendContentChange write simple tree failed");
+    if (!UiSessionIpcUtil::WriteLargeString(messageData, SEND_CONTENT_CHANGE, simpleTree, "SendContentChange")) {
         return;
     }
     int32_t sendRequestErrorCode = Remote()->SendRequest(SEND_CONTENT_CHANGE, messageData, reply, option);

@@ -18,6 +18,9 @@
 
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+#include "core/components_ng/pattern/badge/badge_model_ng.h"
+#include "core/components_ng/pattern/badge/badge_layout_property.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 
 namespace OHOS::Ace::NG {
 class TabBarPatternTestNg : public TabsTestNg {
@@ -2815,17 +2818,23 @@ HWTEST_F(TabBarPatternTestNg, OnRestoreInfo, TestSize.Level1)
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
 
+    // Set restore info with index 2, indicator_ aligned to 2.
     std::string restoreInfo_ = R"({"Index":2})";
     auto info = JsonUtil::ParseJsonString(restoreInfo_);
     tabBarPattern_->indicator_ = 2;
+    // tabBarStyles_ has fewer entries than the restored index, so OnRestoreInfo
+    // should clamp/ignore the out-of-range index without crashing.
     tabBarPattern_->tabBarStyles_ = { TabBarStyle::NOSTYLE, TabBarStyle::SUBTABBATSTYLE };
     EXPECT_EQ(tabBarPattern_->tabBarStyles_.size(), 2);
     tabBarPattern_->OnRestoreInfo(restoreInfo_);
 
+    // tabBarStyles_ now covers the restored index; OnRestoreInfo should apply
+    // the animation duration from the Tabs pattern (NO_ANIMATION).
     tabBarPattern_->tabBarStyles_ = { TabBarStyle::NOSTYLE, TabBarStyle::SUBTABBATSTYLE,
     TabBarStyle::BOTTOMTABBATSTYLE };
     pattern_->SetAnimateMode(TabAnimateMode::NO_ANIMATION);
     tabBarPattern_->OnRestoreInfo(restoreInfo_);
+    // After restore, animationDuration should be populated from the Tabs config.
     EXPECT_EQ(tabBarPattern_->GetAnimationDuration().has_value(), true);
 }
 /**
@@ -2841,6 +2850,7 @@ HWTEST_F(TabBarPatternTestNg, FromJson, TestSize.Level1)
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
 
+    // Prepare indicator styles and selected modes so ToJsonValue has data to serialize.
     InspectorFilter filter;
     IndicatorStyle style1;
     style1.height = Dimension(12);
@@ -2850,9 +2860,11 @@ HWTEST_F(TabBarPatternTestNg, FromJson, TestSize.Level1)
     tabBarPattern_->indicatorStyles_ = { style1, style2 };
     tabBarPattern_->tabBarStyles_ = { TabBarStyle::NOSTYLE, TabBarStyle::SUBTABBATSTYLE };
 
+    // Round-trip: serialize to JSON then parse back via FromJson.
     auto json = JsonUtil::Create(true);
     tabBarPattern_->ToJsonValue(json, filter);
     tabBarPattern_->FromJson(json);
+    // After round-trip, tabBarStyles array should preserve the original count of 2.
     auto tabBarStyles = JsonUtil::ParseJsonString(json->GetString("tabBarStyles"));
     EXPECT_EQ(tabBarStyles->GetArraySize(), 2);
 }
@@ -2871,15 +2883,20 @@ HWTEST_F(TabBarPatternTestNg, ApplyTurnPageRateToIndicator, TestSize.Level1)
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
 
+    // Apply a turn-page rate that increases the indicator offset.
     tabBarPattern_->ApplyTurnPageRateToIndicator(0.9f);
 
+    // With a lower initial turnPageRate_, applying a higher rate should still
+    // produce a valid (clamped) offset without exceeding the threshold.
     tabBarPattern_->turnPageRate_ = 0.5f;
     EXPECT_EQ(tabBarPattern_->turnPageRate_ <= 0.673f, true);
     tabBarPattern_->ApplyTurnPageRateToIndicator(0.9f);
 
+    // Decreasing the rate should move the indicator back toward the origin.
     tabBarPattern_->turnPageRate_ = 0.9f;
     tabBarPattern_->ApplyTurnPageRateToIndicator(0.3f);
 
+    // In RTL mode the indicator offset direction is mirrored.
     tabBarPattern_->isRTL_ = true;
     tabBarPattern_->ApplyTurnPageRateToIndicator(0.3f);
     EXPECT_EQ(tabBarPattern_->currentIndicatorOffset_, 360);
@@ -2897,20 +2914,25 @@ HWTEST_F(TabBarPatternTestNg, HandleBottomTabBarAnimation, TestSize.Level1)
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
 
+    // Only one NOSTYLE entry: indicator (1) equals tabBarStyles size, boundary case.
     tabBarPattern_->tabBarStyles_ = { TabBarStyle::NOSTYLE };
     tabBarPattern_->indicator_ = 1;
     tabBarPattern_->HandleBottomTabBarAnimation(1);
     EXPECT_EQ(tabBarPattern_->indicator_, tabBarPattern_->tabBarStyles_.size());
 
+    // Forward animation from index 0.
     tabBarPattern_->indicator_ = 0;
     tabBarPattern_->HandleBottomTabBarAnimation(1);
 
+    // Negative indicator should be guarded against underflow.
     tabBarPattern_->indicator_ = -1;
     tabBarPattern_->HandleBottomTabBarAnimation(1);
 
+    // Backward animation from index 0 should clamp at 0.
     tabBarPattern_->indicator_ = 0;
     tabBarPattern_->HandleBottomTabBarAnimation(-1);
 
+    // Mixed styles: animating past a BOTTOMTABBATSTYLE entry should switch style.
     tabBarPattern_->tabBarStyles_ = { TabBarStyle::BOTTOMTABBATSTYLE, TabBarStyle::NOSTYLE };
     tabBarPattern_->indicator_ = 1;
     tabBarPattern_->HandleBottomTabBarAnimation(1);
@@ -2929,10 +2951,290 @@ HWTEST_F(TabBarPatternTestNg, SetOnTabBarItemsChangeEvent, TestSize.Level1)
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
 
+    // Notify before the event callback is set: should be a safe no-op.
     OnTabBarItemsChangeEvent func = [](){};
     tabBarPattern_->NotifyTabBarItemsChange();
+    // Register the callback, then notify again to trigger the registered event.
     tabBarPattern_->SetOnTabBarItemsChangeEvent(std::move(func));
     tabBarPattern_->NotifyTabBarItemsChange();
+    // The callback should now be registered (non-null).
     EXPECT_NE(tabBarPattern_->onTabBarItemsChangeEvent_, nullptr);
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdateClearsLabelAndIconColors001
+ * @tc.desc: Test OnThemeScopeUpdate clears cached label/icon selected and unselected colors
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, OnThemeScopeUpdateClearsLabelAndIconColors001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+
+    LabelStyle labelStyle;
+    labelStyle.selectedColor = Color::WHITE;
+    labelStyle.unselectedColor = Color::BLACK;
+    tabBarPattern_->SetLabelStyle(0, labelStyle);
+
+    IconStyle iconStyle;
+    iconStyle.selectedColor = Color::WHITE;
+    iconStyle.unselectedColor = Color::BLACK;
+    tabBarPattern_->SetIconStyle(iconStyle, 0);
+
+    ASSERT_TRUE(tabBarPattern_->labelStyles_[0].selectedColor.has_value());
+    ASSERT_TRUE(tabBarPattern_->labelStyles_[0].unselectedColor.has_value());
+
+    auto result = tabBarPattern_->OnThemeScopeUpdate(0);
+    EXPECT_FALSE(result);
+
+    EXPECT_FALSE(tabBarPattern_->labelStyles_[0].selectedColor.has_value());
+    EXPECT_FALSE(tabBarPattern_->labelStyles_[0].unselectedColor.has_value());
+    EXPECT_FALSE(tabBarPattern_->iconStyles_[0].selectedColor.has_value());
+    EXPECT_FALSE(tabBarPattern_->iconStyles_[0].unselectedColor.has_value());
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdateEmptyStyles001
+ * @tc.desc: Test OnThemeScopeUpdate when labelStyles and iconStyles are empty (loop body skipped)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, OnThemeScopeUpdateEmptyStyles001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(tabBarPattern_, nullptr);
+
+    tabBarPattern_->labelStyles_.clear();
+    tabBarPattern_->iconStyles_.clear();
+
+    auto result = tabBarPattern_->OnThemeScopeUpdate(0);
+    EXPECT_FALSE(result);
+    EXPECT_TRUE(tabBarPattern_->labelStyles_.empty());
+    EXPECT_TRUE(tabBarPattern_->iconStyles_.empty());
+}
+
+/**
+ * @tc.name: AdjustEllipseBadgePosition001
+ * @tc.desc: test AdjustEllipseBadgePosition when no badge node exists in tabBar children
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, AdjustEllipseBadgePosition001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+
+    // No badge nodes mounted; should not crash and should return normally.
+    tabBarPattern_->AdjustEllipseBadgePosition();
+    auto host = tabBarPattern_->GetHost();
+    ASSERT_NE(host, nullptr);
+    // Verify no child has BADGE_ETS_TAG.
+    for (const auto& child : host->GetChildren()) {
+        auto column = AceType::DynamicCast<FrameNode>(child);
+        if (!column || column->GetChildren().empty()) {
+            continue;
+        }
+        auto firstChild = AceType::DynamicCast<FrameNode>(column->GetChildren().front());
+        EXPECT_TRUE(!firstChild || firstChild->GetTag() != BADGE_ETS_TAG);
+    }
+}
+
+/**
+ * @tc.name: AdjustEllipseBadgePosition002
+ * @tc.desc: test AdjustEllipseBadgePosition with badge node but IsPositionXy not set
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, AdjustEllipseBadgePosition002, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(1);
+    CreateTabsDone(model);
+
+    auto host = tabBarPattern_->GetHost();
+    ASSERT_NE(host, nullptr);
+    ASSERT_FALSE(host->GetChildren().empty());
+
+    // Get the first column child of tabBar.
+    auto column = AceType::DynamicCast<FrameNode>(host->GetChildren().front());
+    ASSERT_NE(column, nullptr);
+
+    // Create a badge node and mount it as the first child of the column.
+    auto badgeNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto badgeNode = BadgeModelNG::CreateFrameNode(badgeNodeId);
+    ASSERT_NE(badgeNode, nullptr);
+    // Mount badge as first child (front of column children).
+    column->AddChild(badgeNode, 0);
+
+    // IsPositionXy is not set, so AdjustEllipseBadgePosition should skip this badge.
+    auto badgeLayoutProp = badgeNode->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeLayoutProp, nullptr);
+    EXPECT_FALSE(badgeLayoutProp->GetIsPositionXy().has_value());
+
+    tabBarPattern_->AdjustEllipseBadgePosition();
+
+    // Position should not have been updated since isPositionXy is not set.
+    auto positionX = badgeLayoutProp->GetBadgePositionX();
+    EXPECT_FALSE(positionX.has_value());
+}
+
+/**
+ * @tc.name: AdjustEllipseBadgePosition003
+ * @tc.desc: test AdjustEllipseBadgePosition with badge node and IsPositionXy set to true
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, AdjustEllipseBadgePosition003, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(1);
+    CreateTabsDone(model);
+
+    auto host = tabBarPattern_->GetHost();
+    ASSERT_NE(host, nullptr);
+    ASSERT_FALSE(host->GetChildren().empty());
+
+    auto column = AceType::DynamicCast<FrameNode>(host->GetChildren().front());
+    ASSERT_NE(column, nullptr);
+
+    // Create a badge node and mount it as the first child of the column.
+    auto badgeNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto badgeNode = BadgeModelNG::CreateFrameNode(badgeNodeId);
+    ASSERT_NE(badgeNode, nullptr);
+    column->AddChild(badgeNode, 0);
+
+    // Set IsPositionXy to true so AdjustEllipseBadgePosition schedules adjustment.
+    auto badgeLayoutProp = badgeNode->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeLayoutProp, nullptr);
+    badgeLayoutProp->UpdateIsPositionXy(true);
+    EXPECT_TRUE(badgeLayoutProp->GetIsPositionXy().value());
+
+    // Set badge geometry so the after-layout task does not early-return on zero width.
+    badgeNode->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 40.0f));
+
+    // Call AdjustEllipseBadgePosition; it should call ScheduleEllipsePositionAdjustment
+    // which adds an after-layout task. This should not crash.
+    tabBarPattern_->AdjustEllipseBadgePosition();
+
+    // The after-layout task sets positionX; flush tasks to let it run.
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->FlushUITasks();
+
+    // After flush, positionX should have been set by the scheduled task.
+    auto positionX = badgeLayoutProp->GetBadgePositionX();
+    EXPECT_TRUE(positionX.has_value());
+}
+
+/**
+ * @tc.name: AdjustEllipseBadgePosition004
+ * @tc.desc: test AdjustEllipseBadgePosition with IsPositionXy set to false
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, AdjustEllipseBadgePosition004, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(1);
+    CreateTabsDone(model);
+
+    auto host = tabBarPattern_->GetHost();
+    ASSERT_NE(host, nullptr);
+    ASSERT_FALSE(host->GetChildren().empty());
+
+    auto column = AceType::DynamicCast<FrameNode>(host->GetChildren().front());
+    ASSERT_NE(column, nullptr);
+
+    auto badgeNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto badgeNode = BadgeModelNG::CreateFrameNode(badgeNodeId);
+    ASSERT_NE(badgeNode, nullptr);
+    column->AddChild(badgeNode, 0);
+
+    auto badgeLayoutProp = badgeNode->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeLayoutProp, nullptr);
+    badgeLayoutProp->UpdateIsPositionXy(false);
+    EXPECT_FALSE(badgeLayoutProp->GetIsPositionXy().value());
+
+    // With IsPositionXy = false, AdjustEllipseBadgePosition should skip this badge.
+    tabBarPattern_->AdjustEllipseBadgePosition();
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->FlushUITasks();
+
+    // positionX should not have been set since isPositionXy is false.
+    auto positionX = badgeLayoutProp->GetBadgePositionX();
+    EXPECT_FALSE(positionX.has_value());
+}
+
+/**
+ * @tc.name: AdjustEllipseBadgePosition005
+ * @tc.desc: test AdjustEllipseBadgePosition with empty column (no children)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, AdjustEllipseBadgePosition005, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(1);
+    CreateTabsDone(model);
+
+    auto host = tabBarPattern_->GetHost();
+    ASSERT_NE(host, nullptr);
+
+    // Find a column and remove all its children to test the empty-column path.
+    auto column = AceType::DynamicCast<FrameNode>(host->GetChildren().front());
+    ASSERT_NE(column, nullptr);
+    column->Clean();
+
+    // Should not crash with an empty column.
+    tabBarPattern_->AdjustEllipseBadgePosition();
+}
+
+/**
+ * @tc.name: AdjustEllipseBadgePosition006
+ * @tc.desc: test AdjustEllipseBadgePosition with multiple columns, some with badges
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabBarPatternTestNg, AdjustEllipseBadgePosition006, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+
+    auto host = tabBarPattern_->GetHost();
+    ASSERT_NE(host, nullptr);
+    ASSERT_GE(host->GetChildren().size(), 2);
+
+    // Add a badge to the first column with IsPositionXy = true.
+    auto column0 = AceType::DynamicCast<FrameNode>(host->GetChildren().front());
+    ASSERT_NE(column0, nullptr);
+    auto badgeNode0 = BadgeModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(badgeNode0, nullptr);
+    column0->AddChild(badgeNode0, 0);
+    badgeNode0->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 40.0f));
+    auto badgeProp0 = badgeNode0->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeProp0, nullptr);
+    badgeProp0->UpdateIsPositionXy(true);
+
+    // Add a badge to the second column with IsPositionXy not set.
+    auto column1 = AceType::DynamicCast<FrameNode>(host->GetChildAtIndex(1));
+    ASSERT_NE(column1, nullptr);
+    auto badgeNode1 = BadgeModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(badgeNode1, nullptr);
+    column1->AddChild(badgeNode1, 0);
+    auto badgeProp1 = badgeNode1->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeProp1, nullptr);
+    // IsPositionXy not set for badgeNode1.
+
+    tabBarPattern_->AdjustEllipseBadgePosition();
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->FlushUITasks();
+
+    // badge0 should have positionX set (isPositionXy was true).
+    EXPECT_TRUE(badgeProp0->GetBadgePositionX().has_value());
+    // badge1 should NOT have positionX set (isPositionXy was not set).
+    EXPECT_FALSE(badgeProp1->GetBadgePositionX().has_value());
 }
 } // namespace OHOS::Ace::NG
