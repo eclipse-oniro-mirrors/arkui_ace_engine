@@ -394,6 +394,10 @@ private:
     void ExecuteNavDestRecycle();
     static bool IsVisibleOnRenderTree(const RefPtr<FrameNode>& host);
 
+    void RegisterTabContentHiddenChange();
+    void UnregisterTabContentHiddenChange();
+    void OnTabContentHiddenChange(bool isShown);
+
 private:
     RefPtr<DrawableDescriptor> drawable_;
     SizeF imageSize_;

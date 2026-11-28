@@ -328,6 +328,11 @@ public:
         return navigationImageRecycleEnabled_;
     }
 
+    static bool GetTabsImageRecycleEnabled()
+    {
+        return tabsImageRecycleEnabled_;
+    }
+
     static bool GetImageReleaseManageObjectEnabled()
     {
         return imageReleaseManageObjectEnabled_;
@@ -888,6 +893,7 @@ private:
     static bool downloadByNetworkEnabled_;
     static bool recycleImageEnabled_;
     static bool navigationImageRecycleEnabled_;
+    static bool tabsImageRecycleEnabled_;
     static bool imageReleaseManageObjectEnabled_;
     static bool svgCacheSkipEnabled_;
     static bool gpuUploadEnabled_;
