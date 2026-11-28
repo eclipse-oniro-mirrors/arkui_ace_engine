@@ -367,16 +367,28 @@ void Scrollable::PostItemSnapHandoff(uint32_t generation, float velocity, std::f
     }
 }
 
-void Scrollable::ProcessAxisUpdateEvent(float mainDelta, bool fromScrollBar)
+bool Scrollable::IsItemSnapBypassedByStrategy()
 {
-    // Wheel deltas bypass item snap strategies, but legacy scrollSnap and scrollSnapAlign still snap.
     auto host = weakHost_.Upgrade();
     auto pattern = host ? host->GetPattern<ScrollablePattern>() : nullptr;
-    const bool allowSnap = !pattern || !pattern->GetScrollSnapStrategy().IsEnabled();
-    if (!allowSnap && IsSnapAnimationRunning()) {
+    return pattern && pattern->GetScrollSnapStrategy().IsEnabled();
+}
+
+void Scrollable::ProcessAxisUpdateEvent(float mainDelta, bool fromScrollBar)
+{
+    // Wheel and arrow-key deltas bypass item snap strategies, but legacy scrollSnap and
+    // scrollSnapAlign still snap.
+    const bool allowSnap = !IsItemSnapBypassedByStrategy();
+    if (!allowSnap) {
+        // Kill the chain even when no snap spring is in flight: a parked provider handoff
+        // (TRANSITION) or a friction settle deferral (needItemSnapSettle_) would otherwise take
+        // over after this input.
+        const bool snapRunning = IsSnapAnimationRunning();
         CancelItemSnapChain();
-        StopSnapAnimation();
-        currentPos_ = 0.0;
+        if (snapRunning) {
+            StopSnapAnimation();
+            currentPos_ = 0.0;
+        }
     }
     UpdateAxisMotion(mainDelta, fromScrollBar, allowSnap);
 }

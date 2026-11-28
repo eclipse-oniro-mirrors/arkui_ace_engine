@@ -1082,6 +1082,12 @@ void Scrollable::ProcessAxisScroll(float mainDelta)
     }
     if (state_ != AnimationState::IDLE) {
         isDragUpdateStop_ = true;
+        if (IsItemSnapBypassedByStrategy()) {
+            // Cancel before stopping the animations (same order as the wheel): a friction
+            // completion delivered synchronously by the stop must not park a settle that this
+            // input would then have to cancel.
+            CancelItemSnapChain();
+        }
         StopFrictionAnimation();
         StopSpringAnimation();
         if (GetSnapType() == SnapType::NONE_SNAP) {
@@ -1099,7 +1105,9 @@ void Scrollable::ProcessAxisScroll(float mainDelta)
         HandleOverScroll(0);
         SetCanStayOverScroll(false);
     } else {
-        UpdateAxisMotion(mainDelta, false, true);
+        // Keys follow the same input policy as the wheel: a configured scrollSnapStrategy opts
+        // out of item snap, while the legacy scrollSnapAlign keeps snapping.
+        ProcessAxisUpdateEvent(mainDelta);
     }
 }
 

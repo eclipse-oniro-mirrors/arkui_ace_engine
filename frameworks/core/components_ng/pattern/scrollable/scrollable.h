@@ -807,6 +807,7 @@ private:
     bool UpdateScrollPosition(double offset, int32_t source) const;
     void ProcessSpringMotion(double position);
     bool TrySnapOnScrollMotionStop();
+    bool IsItemSnapBypassedByStrategy();
     int32_t GetScrollMotionSource(int32_t source) const;
     void ProcessScrollMotion(double position, int32_t source = SCROLL_FROM_ANIMATION);
     void ProcessListSnapMotion(double position);
