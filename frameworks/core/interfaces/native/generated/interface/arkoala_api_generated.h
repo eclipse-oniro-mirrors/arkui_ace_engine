@@ -26546,6 +26546,8 @@ typedef struct GENERATED_ArkUIImageModifier {
                                  const Opt_ContentTransitionEffect* value);
     void (*setAntialiased)(Ark_NativePointer node,
                            const Opt_Boolean* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
 } GENERATED_ArkUIImageModifier;
 
 typedef struct GENERATED_ArkUIImageAnimatorModifier {

@@ -1792,6 +1792,24 @@ class ImageAntiAliasModifier extends ModifierWithKey {
   }
 }
 ImageAntiAliasModifier.identity = Symbol('antialiased');
+class ImageVibrancyModeModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().image.resetVibrancyMode(node);
+    } else if (typeof this.value !== 'number') {
+      getUINativeModule().image.resetVibrancyMode(node);
+    } else {
+      getUINativeModule().image.setVibrancyMode(node, this.value);
+    }
+  }
+  checkObjectDiff() {
+    return !isBaseOrResourceEqual(this.stageValue, this.value);
+  }
+}
+ImageVibrancyModeModifier.identity = Symbol('imageVibrancyMode');
 class ArkImageComponent extends ArkComponent {
   constructor(nativePtr, classType) {
     super(nativePtr, classType);
@@ -1969,6 +1987,10 @@ class ArkImageComponent extends ArkComponent {
   }
   antialiased(value) {
     modifierWithKey(this._modifiersWithKeys, ImageAntiAliasModifier.identity, ImageAntiAliasModifier, value);
+    return this;
+  }
+  vibrancyMode(value) {
+    modifierWithKey(this._modifiersWithKeys, ImageVibrancyModeModifier.identity, ImageVibrancyModeModifier, value);
     return this;
   }
 }

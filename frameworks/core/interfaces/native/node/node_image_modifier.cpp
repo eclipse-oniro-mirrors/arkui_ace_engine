@@ -27,6 +27,7 @@
 #include "core/components_ng/pattern/image/image_model_static.h"
 #include "core/drawable/drawable_descriptor.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -1423,6 +1424,25 @@ void SetReloadKey(ArkUINodeHandle node, ArkUI_CharPtr reloadKey)
     ImageModelNG::SetReloadKey(frameNode, key);
 }
 
+void SetImageVibrancyMode(ArkUINodeHandle node, ArkUI_Int32 mode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    VibrancyMode vibrancyMode = VibrancyMode::DISABLED;
+    if (mode >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+        mode <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+        vibrancyMode = static_cast<VibrancyMode>(mode);
+    }
+    ImageModelNG::SetVibrancyMode(frameNode, vibrancyMode);
+}
+
+void ResetImageVibrancyMode(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ImageModelNG::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+}
+
 } // namespace
 
 namespace NodeModifier {
@@ -1556,6 +1576,8 @@ const ArkUIImageModifier* GetImageModifier()
         .setImageFillSetByUser = SetImageFillSetByUser,
         .setReloadKey = SetReloadKey,
         .getResizableLattice = GetResizableLattice,
+        .setImageVibrancyMode = SetImageVibrancyMode,
+        .resetImageVibrancyMode = ResetImageVibrancyMode,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

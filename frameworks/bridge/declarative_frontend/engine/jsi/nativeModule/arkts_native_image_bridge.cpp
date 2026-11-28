@@ -1539,4 +1539,36 @@ ArkUINativeModuleValue ImageBridge::SetReloadKey(ArkUIRuntimeCallInfo *runtimeCa
     nodeModifiers->getImageModifier()->setReloadKey(nativeNode, reloadKey.c_str());
     return panda::JSValueRef::Undefined(vm);
 }
+
+ArkUINativeModuleValue ImageBridge::SetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(INDEX_0);
+    Local<JSValueRef> secondArg = runtimeCallInfo->GetCallArgRef(INDEX_1);
+    CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    auto nodeModifiers = GetArkUINodeModifiers();
+    CHECK_NULL_RETURN(nodeModifiers, panda::JSValueRef::Undefined(vm));
+    if (!secondArg->IsNumber()) {
+        nodeModifiers->getImageModifier()->resetImageVibrancyMode(nativeNode);
+    } else {
+        int32_t mode = secondArg->Int32Value(vm);
+        nodeModifiers->getImageModifier()->setImageVibrancyMode(nativeNode, mode);
+    }
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue ImageBridge::ResetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(INDEX_0);
+    CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    auto nodeModifiers = GetArkUINodeModifiers();
+    CHECK_NULL_RETURN(nodeModifiers, panda::JSValueRef::Undefined(vm));
+    nodeModifiers->getImageModifier()->resetImageVibrancyMode(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
 } // namespace OHOS::Ace::NG
