@@ -69,6 +69,22 @@ bool GetEffectiveRouterStagePage(
 
 }
 
+void ParallelStageManager::InitLoadCallback(std::function<void()>&& callback)
+{
+    if (!isLoadCallbackInitializationNeeded_) {
+        return;
+    }
+    CHECK_NULL_VOID(stageNode_);
+    auto stagePattern = stageNode_->GetPattern<ParallelStagePattern>();
+    CHECK_NULL_VOID(stagePattern);
+    isLoadCallbackInitializationNeeded_ = false;
+    stagePattern->SetCreateRelatedPageOrPlaceHolderCallback([loadCallback = std::move(callback)]() {
+        if (loadCallback) {
+            loadCallback();
+        }
+    });
+}
+
 ParallelStageManager::ParallelStageManager(const RefPtr<FrameNode>& stageNode) : StageManager(stageNode)
 {
     CHECK_NULL_VOID(stageNode_);
