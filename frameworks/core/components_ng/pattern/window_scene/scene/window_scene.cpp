@@ -485,12 +485,13 @@ void WindowScene::BufferAvailableCallback()
             self->startingWindowAnimationReported_ = false;
             context->SetTransitionUserCallback([weakThis = WeakClaim(self.GetRawPtr()), weakSession = wptr(self->session_)](bool) {
                 AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
-                auto self = weakThis.Upgrade();
-                CHECK_NULL_VOID(self);
                 auto session = weakSession.promote();
                 CHECK_NULL_VOID(session);
                 // 启动页动效消失结束，上报动效完成时间，必须放在IsPcWindow提前return之前，否则手机等非PC窗口不会上报
-                self->ReportStartingWindowAnimationEnd();
+                auto windowScene = weakThis.Upgrade();
+                if (windowScene) {
+                    windowScene->ReportStartingWindowAnimationEnd();
+                }
                 CHECK_EQUAL_VOID(session->GetSystemConfig().IsPcWindow(), false);
                 auto leashSurfaceNode = session->GetLeashWinSurfaceNode();
                 CHECK_NULL_VOID(leashSurfaceNode);
