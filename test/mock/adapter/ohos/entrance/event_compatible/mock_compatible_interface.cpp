@@ -14,25 +14,42 @@
  */
 
 #include "adapter/ohos/entrance/event_compatible/compatible_interface.h"
+#include "test/mock/adapter/ohos/entrance/event_compatible/mock_compatible_interface.h"
 
 namespace OHOS::Ace::NG {
 // Stub for host/ohos unit tests: avoid querying the bundle manager so the real
 // EventInfoConvertor translation unit can link without a live system ability.
+// The whitelist fallback methods were removed from CompatibleInterface; the
+// switches below are kept as inert knobs (file-local, controlled only through
+// the MockCompatibleInterface setters): tests still enable them to prove that
+// an INIT_FAILED FeatureManager result never consults any whitelist state
+// (the removed fallback used to read them).
+namespace {
+bool g_matchCompatibleCondition = false;
+bool g_matchMouseTransform = false;
+bool g_isAppDevelopedForPC = false;
+} // namespace
+
+void MockCompatibleInterface::SetMatchCompatibleCondition(bool match)
+{
+    g_matchCompatibleCondition = match;
+}
+
+void MockCompatibleInterface::SetMatchMouseTransform(bool match)
+{
+    g_matchMouseTransform = match;
+}
+
+void MockCompatibleInterface::SetIsAppDevelopedForPC(bool developedForPC)
+{
+    g_isAppDevelopedForPC = developedForPC;
+}
+
 void CompatibleInterface::LoadBundleInfo() {}
-
-bool CompatibleInterface::MatchCompatibleCondition()
-{
-    return false;
-}
-
-CompatibleInfo CompatibleInterface::MatchMouseTransformState()
-{
-    return CompatibleInfo(false);
-}
 
 bool CompatibleInterface::IsAppDevelopedForPC()
 {
-    return false;
+    return g_isAppDevelopedForPC;
 }
 
 bool CompatibleInterface::QueryBundleInfo()

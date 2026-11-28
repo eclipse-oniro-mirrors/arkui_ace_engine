@@ -104,7 +104,6 @@ template("ace_ohos_standard_source_set") {
     if (ace_engine_feature_enable_event_extra_handling) {
       sources += [
         "$ace_root/adapter/ohos/entrance/event_compatible/compatible_interface.cpp",
-        "$ace_root/adapter/ohos/entrance/event_compatible/compatible_manager_ext.cpp",
         "$ace_root/adapter/ohos/entrance/event_convertor/event_info_convertor.cpp",
       ]
     }

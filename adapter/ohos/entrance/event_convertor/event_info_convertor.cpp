@@ -14,18 +14,12 @@
  */
 #include "frameworks/core/event/event_info_convertor.h"
 
-#include "adapter/ohos/entrance/ace_application_info.h"
 #include "core/common/transform/input_compatible_manager.h"
 #include "adapter/ohos/entrance/event_compatible/compatible_interface.h"
 #include "base/log/log_wrapper.h"
 #include "base/utils/feature_manager.h"
 #include "base/json/json_util.h"
-#include "base/utils/system_properties.h"
 namespace OHOS::Ace::NG {
-const int32_t COMPATIBLE_INPUT_MODE = 1;
-const int32_t DISABLE_TRANSFORM = 8;
-const char MOUSE_2_TOUCH_EVENT_MODE[] = "mouse2TouchEventMode";
-const char MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY[] = "xcomponentAndWebOnly";
 const char CONTEXT_MENU_OPTIONS[] = "contextMenuOptions";
 const char RIGHT_MOUSE_2_LONG_PRESS[] = "rightMouse2LongPress";
 const char NEED_TRANSFER_COMPONENT[] = "needTransferComponent";
@@ -34,17 +28,42 @@ EventInfoConvertor::Mouse2TouchEventModeResult EventInfoConvertor::IsCompatibleF
     const std::string& matchedMode)
 {
     std::string config;
-    auto ret = FeatureManager::GetInstance().GetFeatureParam(MOUSE_2_TOUCH_EVENT_MODE, config);
+    auto ret = FeatureManager::GetInstance().GetFeatureParam(MULTI_MODAL_INPUT_OPTIONS, config);
     if (ret == FeatureManager::INIT_FAILED) {
         return Mouse2TouchEventModeResult::INIT_FAILED;
     }
     if (ret != FeatureManager::SUCCESS) {
         return Mouse2TouchEventModeResult::NOT_FOUND;
     }
-    if (config == matchedMode) {
-        return Mouse2TouchEventModeResult::MATCHED;
+    // FeatureManager params are immutable at runtime; cache the parsed JSON and only
+    // re-parse when the raw config string changes, so repeated calls on the event
+    // hot path skip the JSON parsing and the error log is not spammed.
+    static std::string cachedConfig;
+    static bool cachedJsonValid = false;
+    static std::string cachedModeValue;
+    if (config != cachedConfig) {
+        auto configJson = JsonUtil::ParseJsonString(config);
+        cachedJsonValid = configJson && !configJson->IsNull() && configJson->IsObject();
+        if (cachedJsonValid) {
+            cachedModeValue = configJson->GetString(MOUSE_2_TOUCH_EVENT_MODE);
+        } else {
+            TAG_LOGE(AceLogTag::ACE_UIEVENT,
+                "key multiModalInputOptions, value is not valid json string: %{public}s", config.c_str());
+        }
+        cachedConfig = config;
     }
-    return Mouse2TouchEventModeResult::UNMATCHED;
+    if (!cachedJsonValid) {
+        return Mouse2TouchEventModeResult::NOT_FOUND;
+    }
+    return cachedModeValue == matchedMode ? Mouse2TouchEventModeResult::MATCHED
+                                          : Mouse2TouchEventModeResult::UNMATCHED;
+}
+
+bool EventInfoConvertor::IsMouse2TouchEventXcomponentAndWebOnly()
+{
+    return EventInfoConvertor::IsCompatibleFromFeatureManager(
+        MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY) ==
+        Mouse2TouchEventModeResult::MATCHED;
 }
 
 bool EventInfoConvertor::ConvertMouseToTouchIfNeeded(const MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo)
@@ -60,10 +79,7 @@ bool EventInfoConvertor::ConvertMouseToTouchIfNeeded(const MouseInfo& mouseInfo,
         return false;
     }
     if (convertControllByFeatureManager == Mouse2TouchEventModeResult::INIT_FAILED) {
-        auto condition = EventInfoConvertor::MatchCompatibleCondition();
-        if (!condition) {
-            return false;
-        }
+        return false;
     }
 
     TouchLocationInfo touchLocationInfo(0);
@@ -98,59 +114,11 @@ bool EventInfoConvertor::ConvertMouseToTouchIfNeeded(const MouseInfo& mouseInfo,
 bool EventInfoConvertor::IsTouchEventNeedAbandoned(const TouchEventInfo& touchEventInfo)
 {
     if (touchEventInfo.GetSourceDevice() == SourceType::MOUSE) {
-        return EventInfoConvertor::MatchCompatibleCondition();
+        return EventInfoConvertor::IsCompatibleFromFeatureManager(
+            MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY) ==
+            Mouse2TouchEventModeResult::MATCHED;
     }
     return false;
-}
-
-bool EventInfoConvertor::MatchCompatibleCondition()
-{
-    auto compatiable = DelayedSingleton<CompatibleInterface>::GetInstance();
-    if (compatiable == nullptr) {
-        TAG_LOGE(AceLogTag::ACE_XCOMPONENT, "fail to get compatiable instance.");
-        return false;
-    }
-    return compatiable->MatchCompatibleCondition();
-}
-
-bool EventInfoConvertor::IfNeedMouseTransform()
-{
-    static bool enable = false;
-    static CompatibleInfo info;
-    static bool isAppDevelopedForPC = false;
-
-    auto compatiable = DelayedSingleton<CompatibleInterface>::GetInstance();
-    if (compatiable == nullptr) {
-        TAG_LOGE(AceLogTag::ACE_XCOMPONENT, "fail to get compatiable instance.");
-        return false;
-    }
-
-    isAppDevelopedForPC = compatiable->IsAppDevelopedForPC();
-    if (isAppDevelopedForPC) {
-        enable = false;
-        AceApplicationInfo::GetInstance().SetMouseTransformEnable(enable);
-        TAG_LOGI(AceLogTag::ACE_XCOMPONENT,
-            "IfNeedMouseTransform get result successfully \n "
-            "isAppDevelopedForPC is %{public}d, result is %{public}d.",
-            isAppDevelopedForPC, enable);
-        return enable;
-    }
-
-    info = compatiable->MatchMouseTransformState();
-    if (info.mode == DISABLE_TRANSFORM || info.inputMode == COMPATIBLE_INPUT_MODE || !info.mouseTransform) {
-        enable = false;
-    } else {
-        enable = true;
-    }
-    AceApplicationInfo::GetInstance().SetMouseTransformEnable(enable);
-    if (SystemProperties::GetDebugEnabled()) {
-        TAG_LOGI(AceLogTag::ACE_XCOMPONENT,
-            "IfNeedMouseTransform get result successfully \n "
-            "mode is %{public}d, inputMode is %{public}d, mouseTransform is %{public}d \n"
-            "isAppDevelopedForPC is %{public}d, result is %{public}d.",
-            info.mode, info.inputMode, info.mouseTransform, isAppDevelopedForPC, enable);
-    }
-    return enable;
 }
 
 bool EventInfoConvertor::IsAppDevelopedForPC()

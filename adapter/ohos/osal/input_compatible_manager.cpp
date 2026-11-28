@@ -32,7 +32,6 @@ const std::string TRANSFORM_SO_PATH = "/system/lib/libtransform_interaction_ext.
 #endif
 constexpr int64_t LOG_DURATION = 5000;
 constexpr int64_t TRANSLATE_NS_TO_MS = 1000000;
-constexpr char MOUSE_2_TOUCH_EVENT_MODE_ALL[] = "all";
 } // namespace
 
 InputCompatibleManager& InputCompatibleManager::GetInstance()
@@ -86,7 +85,7 @@ void InputCompatibleManager::Close()
 bool InputCompatibleManager::IsCompatibleConvertingEnabledFor(Kit::InputCompatibleSource source)
 {
     auto convertControllByFeatureManager =
-        NG::EventInfoConvertor::IsCompatibleFromFeatureManager(MOUSE_2_TOUCH_EVENT_MODE_ALL);
+        NG::EventInfoConvertor::IsCompatibleFromFeatureManager(NG::MOUSE_2_TOUCH_EVENT_MODE_ALL);
     if (convertControllByFeatureManager == NG::EventInfoConvertor::Mouse2TouchEventModeResult::MATCHED) {
         AceApplicationInfo::GetInstance().SetMouseTransformEnable(true);
         return true;
@@ -131,8 +130,8 @@ bool InputCompatibleManager::IsCompatibleConvertingEnabledFor(Kit::InputCompatib
     }
 
     if (convertControllByFeatureManager == NG::EventInfoConvertor::Mouse2TouchEventModeResult::INIT_FAILED) {
-        convertingEnabledResult[source] = NG::EventInfoConvertor::IfNeedMouseTransform();
-        AceApplicationInfo::GetInstance().SetMouseTransformEnable(convertingEnabledResult[source]);
+        convertingEnabledResult[source] = false;
+        AceApplicationInfo::GetInstance().SetMouseTransformEnable(false);
         return convertingEnabledResult[source];
     } else {
         convertingEnabledResult[source] = !NG::EventInfoConvertor::IsAppDevelopedForPC();

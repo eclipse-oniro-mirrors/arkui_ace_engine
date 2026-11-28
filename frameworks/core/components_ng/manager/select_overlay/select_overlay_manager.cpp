@@ -292,7 +292,7 @@ void SelectOverlayManager::HandleGlobalEvent(
         }
     }
 
-    if ((EventInfoConvertor::MatchCompatibleCondition() || emulateTouchFromMouseEvent) &&
+    if ((EventInfoConvertor::IsMouse2TouchEventXcomponentAndWebOnly() || emulateTouchFromMouseEvent) &&
         (touchPoint.type == TouchType::DOWN && touchPoint.sourceType == SourceType::MOUSE) && !acceptTouchUp) {
         return;
     }

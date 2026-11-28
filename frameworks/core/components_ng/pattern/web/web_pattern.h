@@ -1180,9 +1180,6 @@ public:
     void HighlightSpecifiedContent(
         const std::string& content, const std::vector<std::string>& nodeIds, const std::string& configs) override;
 
-    bool ConvertMouseToTouchByWhiteList(MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo);
-    virtual bool IsConvertByWhiteList();
-
     bool ReportDecsionForSecurityHitTest(int32_t callingUid, uint64_t sessionId, std::string& response);
     void SetAILinkMenuShow(bool isAILinkMenuShow)
     {
