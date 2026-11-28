@@ -62,6 +62,7 @@
 #include "core/components_ng/pattern/symbol/symbol_source_info.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/image/image_source_info.h"
+#include "core/components_ng/pattern/image/image_event_hub.h"
 #include "core/components_ng/pattern/image/image_layout_property.h"
 #include "core/components_ng/pattern/image/image_render_property.h"
 #include "core/common/resource/resource_manager.h"
@@ -1350,6 +1351,20 @@ RefPtr<FrameNode> TabsSideBarPattern::CreateTitleBarIconNode()
         imageLayoutProp->UpdateUserDefinedIdealSize(
             CalcSize(CalcLength(TITLE_BAR_ICON_SIZE), CalcLength(TITLE_BAR_ICON_SIZE)));
     }
+    auto imageEventHub = iconNode->GetEventHub<ImageEventHub>();
+    if (imageEventHub) {
+        imageEventHub->SetOnError([weak = AceType::WeakClaim(AceType::RawPtr(iconNode))](
+            const LoadImageFailEvent&) {
+            auto node = weak.Upgrade();
+            CHECK_NULL_VOID(node);
+            auto layoutProp = node->GetLayoutProperty();
+            if (layoutProp) {
+                layoutProp->UpdateVisibility(VisibleType::GONE);
+            }
+            node->MarkNeedSyncRenderTree();
+            node->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        });
+    }
     return iconNode;
 }
 
@@ -1396,10 +1411,14 @@ void TabsSideBarPattern::UpdateTitleBarContent()
         if (!titleBarIconNode_) {
             titleBarIconNode_ = CreateTitleBarIconNode();
             if (titleBarIconNode_) {
-                titleBarIconNode_->MountToParent(titleBarRowNode_);
+                titleBarIconNode_->MountToParent(titleBarRowNode_, 0);
             }
         }
         if (titleBarIconNode_) {
+            auto iconProp = titleBarIconNode_->GetLayoutProperty();
+            if (iconProp) {
+                iconProp->UpdateVisibility(VisibleType::VISIBLE);
+            }
             auto imageLayoutProp = titleBarIconNode_->GetLayoutProperty<ImageLayoutProperty>();
             if (imageLayoutProp) {
                 ImageSourceInfo info(*titleBarOptions_.icon);
@@ -1432,6 +1451,7 @@ void TabsSideBarPattern::UpdateTitleBarContent()
                     iconMargin.end = CalcLength(TITLE_BAR_ICON_TEXT_PADDING);
                     iconProp->UpdateMargin(iconMargin);
                 }
+                titleBarIconNode_->MarkModifyDone();
             }
             titleBarTextNode_->MarkModifyDone();
         }
