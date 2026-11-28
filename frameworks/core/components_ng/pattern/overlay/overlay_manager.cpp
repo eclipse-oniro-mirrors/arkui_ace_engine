@@ -4082,6 +4082,22 @@ void OverlayManager::UpdateBindSheetByUIContext(const RefPtr<NG::FrameNode>& she
     return;
 }
 
+void OverlayManager::ReportSheetMaterialColorEvent(
+    const RefPtr<FrameNode>& sheetPageNode, const NG::SheetStyle& sheetStyle)
+{
+    CHECK_NULL_VOID(sheetPageNode);
+    if (sheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
+        auto immersiveOptions = sheetStyle.systemMaterial->GetImmersiveOptions();
+        if (immersiveOptions && immersiveOptions->materialColor.has_value()) {
+            auto context = sheetPageNode->GetContext();
+            CHECK_NULL_VOID(context);
+            auto reporter = context->GetStatisticEventReporter();
+            CHECK_NULL_VOID(reporter);
+            reporter->SendEvent(StatisticEventType::SHEETPAGE_MATERIALCOLOR);
+        }
+    }
+}
+
 void OverlayManager::UpdateSheetRender(
     const RefPtr<FrameNode>& sheetPageNode, const NG::SheetStyle& sheetStyle, bool isPartialUpdate)
 {
@@ -4712,6 +4728,7 @@ void OverlayManager::PlaySheetMaskTransition(RefPtr<FrameNode> maskNode,
 void OverlayManager::SetSheetBackgroundColor(const RefPtr<FrameNode>& sheetNode, const RefPtr<SheetTheme>& sheetTheme,
     const NG::SheetStyle& sheetStyle, bool isPartialUpdate)
 {
+    ReportSheetMaterialColorEvent(sheetNode, sheetStyle);
     if (!AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) {
         if (sheetStyle.backgroundColor.has_value()) {
             sheetNode->GetRenderContext()->UpdateBackgroundColor(sheetStyle.backgroundColor.value());

@@ -135,6 +135,9 @@ HWTEST_F(SheetPresentationTestNineNg, SafeAreaPaddingScrollClipMode001, TestSize
 HWTEST_F(SheetPresentationTestNineNg, SafeAreaPaddingScrollClipMode002, TestSize.Level1)
 {
     SheetPresentationTestNineNg::SetUpTestCase();
+    /**
+     * @tc.steps: step1. create sheet node and set style.
+     */
     auto builder = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<LinearLayoutPattern>(true));
     auto callback = [](const std::string&) {};
@@ -150,6 +153,10 @@ HWTEST_F(SheetPresentationTestNineNg, SafeAreaPaddingScrollClipMode002, TestSize
     ASSERT_NE(scrollNode, nullptr);
     auto paintProps = scrollNode->GetPaintProperty<ScrollablePaintProperty>();
     ASSERT_NE(paintProps, nullptr);
+    /**
+     * @tc.steps: step2. GetContentClip.
+     * @tc.expected: contentClip has value.
+     */
     auto contentClip = paintProps->GetContentClip();
     ASSERT_FALSE(contentClip.has_value());
     SheetPresentationTestNineNg::TearDownTestCase();
