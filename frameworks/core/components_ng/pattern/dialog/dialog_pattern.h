@@ -271,6 +271,17 @@ public:
         return isUIExtensionSubWindow_;
     }
 
+    // Called by the owning subwindow after the host window migrates or moves: overwrite the cached
+    // host window rect with the rect the subwindow just resolved. Mirrors the UIExtension branch
+    // of InitHostWindowRect() (which itself pulls subwindow->GetUIExtensionHostWindowRect());
+    // kept inline here so subwindow code (libace_compatible.z.so, which does not link
+    // dialog_pattern.o) does not need an out-of-line core symbol.
+    void RefreshHostWindowRect(const RectF& hostWindowRect)
+    {
+        isUIExtensionSubWindow_ = true;
+        hostWindowRect_ = hostWindowRect;
+    }
+
     std::optional<ForceSplitPageColumnType> GetCachedSplitColumnType() const
     {
         return cachedSplitColumnType_;
