@@ -4617,6 +4617,8 @@ struct ArkUIImageModifier {
     void (*setImageFillSetByUser)(ArkUINodeHandle node, ArkUI_Bool value);
     void (*setReloadKey)(ArkUINodeHandle node, ArkUI_CharPtr reloadKey);
     void* (*getResizableLattice)(ArkUINodeHandle node);
+    void (*setImageVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*resetImageVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUIColumnModifier {

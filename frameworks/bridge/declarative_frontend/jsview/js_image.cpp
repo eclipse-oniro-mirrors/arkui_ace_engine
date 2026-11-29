@@ -56,6 +56,7 @@
 #include "core/components_ng/pattern/image/image_model_ng.h"
 #include "core/drawable/drawable_descriptor.h"
 #include "core/image/image_source_info.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace {
 const std::vector<float> DEFAULT_COLORFILTER_MATRIX = { 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 };
@@ -748,6 +749,23 @@ void JSImage::JsAntiAlias(const JSCallbackInfo& info)
     ImageModel::GetInstance()->SetAntiAlias(antiAlias);
 }
 
+void JSImage::JsVibrancyMode(const JSCallbackInfo& info)
+{
+    if (info.Length() < 1) {
+        return;
+    }
+    auto infoObj = info[0];
+    VibrancyMode mode = VibrancyMode::DISABLED;
+    if (infoObj->IsNumber()) {
+        int32_t value = infoObj->ToNumber<int32_t>();
+        if (value >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+            value <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+            mode = static_cast<VibrancyMode>(value);
+        }
+    }
+    ImageModel::GetInstance()->SetVibrancyMode(mode);
+}
+
 void ApplySliceResource(ImageResizableSlice& sliceResult, const std::string& resKey,
     const RefPtr<ResourceObject>& resObj, BorderImageDirection direction)
 {
@@ -1208,6 +1226,7 @@ void JSImage::JSBind(BindingTarget globalObj)
     JSClass<JSImage>::StaticMethod("autoResize", &JSImage::SetAutoResize);
     JSClass<JSImage>::StaticMethod("resizable", &JSImage::JsImageResizable);
     JSClass<JSImage>::StaticMethod("antialiased", &JSImage::JsAntiAlias);
+    JSClass<JSImage>::StaticMethod("vibrancyMode", &JSImage::JsVibrancyMode);
 
     JSClass<JSImage>::StaticMethod("onTouch", &JSInteractableView::JsOnTouch);
     JSClass<JSImage>::StaticMethod("onHover", &JSInteractableView::JsOnHover);
