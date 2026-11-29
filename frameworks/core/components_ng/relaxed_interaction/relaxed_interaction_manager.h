@@ -59,7 +59,8 @@ public:
     void Clear();
     void Clear(ExecutionState reason);
 
-    // P2 security seam: deny check consulted by executors before injection.
+    // P2 security seam: stores the caller-provided deny policy, consulted by the deny
+    // closure wired in the constructor; the production security-gate fallback stays armed.
     void SetDenyCallback(RelaxedDenyCallback callback);
 
     // P2 conflict matrix: input class of the workflow being executed.

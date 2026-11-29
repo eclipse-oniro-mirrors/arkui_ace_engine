@@ -85,9 +85,12 @@ ExecutorResult PressKeyExecutor::ExecuteStep()
     }
     if (!denyChecked_) {
         denyChecked_ = true;
-        if (IsDenied(PointF())) {
+        // press_key carries no injection point: the seam is consulted with std::nullopt so
+        // caller policies may still refuse the sequence, while the production gate never
+        // probes space at a coordinate sentinel.
+        if (IsDenied(std::nullopt)) {
             Cancel();
-            return SetFailureState(ExecutionState::CONTROL_DENIED);
+            return ExecutorResult::FAILED;
         }
     }
     if (completed_) {

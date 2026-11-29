@@ -61,9 +61,19 @@ public:
         identity_ = identity;
     }
 
-    bool IsDenied(const PointF& coordinates) const
+    // Consults the composed deny seam (std::nullopt point = command carries no injection
+    // point); on refusal records the matching failure state - SECURITY_DENIED for the
+    // production security gate, CONTROL_DENIED for a caller policy - and returns true so
+    // the caller stops before injecting.
+    bool IsDenied(const std::optional<PointF>& point)
     {
-        return denyCallback_ && denyCallback_(coordinates, identity_);
+        auto verdict = denyCallback_ ? denyCallback_(point, identity_) : RelaxedDenyVerdict::ALLOW;
+        if (verdict == RelaxedDenyVerdict::ALLOW) {
+            return false;
+        }
+        SetFailureState(verdict == RelaxedDenyVerdict::SECURITY_DENIED ? ExecutionState::SECURITY_DENIED
+                                                                      : ExecutionState::CONTROL_DENIED);
+        return true;
     }
 
     virtual std::string GetDescription() const

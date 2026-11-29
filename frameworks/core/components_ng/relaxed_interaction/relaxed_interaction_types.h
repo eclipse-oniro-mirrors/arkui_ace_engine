@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,8 +34,17 @@ struct RelaxedCommandIdentity {
     std::string label;
 };
 
-// Deny check on the hit-tested frame node at the injection point.
-using RelaxedDenyCallback = std::function<bool(const PointF&, const RelaxedCommandIdentity&)>;
+// Verdict reported by the composed deny seam: ALLOW lets the injection proceed,
+// CONTROL_DENIED is a caller-policy refusal (tests / MSDP integration), and
+// SECURITY_DENIED is a production security-gate refusal (DENY-marked node under an
+// active security context).
+enum class RelaxedDenyVerdict : uint8_t { ALLOW, CONTROL_DENIED, SECURITY_DENIED };
+
+// Deny check on the injection point; std::nullopt when the command carries no point
+// (keyboard-class commands, e.g. press_key), so no coordinate value doubles as a
+// "no point" sentinel and the origin is probed like any other point.
+using RelaxedDenyCallback =
+    std::function<RelaxedDenyVerdict(const std::optional<PointF>&, const RelaxedCommandIdentity&)>;
 
 // Terminal result codes reported through the relaxed/PC command finish callback.
 // The first group keeps the legacy relaxed codes; the remaining codes are only
