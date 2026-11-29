@@ -48,12 +48,16 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 const InspectorFilter filter;
+// Default title and node tag used by test cases in this suite.
 const std::string NAVIGATION_TITLE = "NavigationTestNg";
 const std::string TEST_TAG = "test";
+// Default root component size used by RunMeasureAndLayout.
 constexpr float DEFAULT_ROOT_HEIGHT = 800.f;
 constexpr float DEFAULT_ROOT_WIDTH = 480.f;
 } // namespace
 
+// Test fixture of the Navigation component: provides mock pipeline context,
+// theme injection, layout execution and NavDestination creation helpers.
 class NavigationTestNg : public testing::Test {
 public:
     static void SetUpTestSuite();
@@ -63,6 +67,7 @@ public:
     static RefPtr<NavDestinationGroupNode> CreateDestination(const std::string name);
 };
 
+// Set up mock pipeline context, mock container and mock navigation route for the whole suite.
 void NavigationTestNg::SetUpTestSuite()
 {
     MockPipelineContext::SetUp();
@@ -71,12 +76,14 @@ void NavigationTestNg::SetUpTestSuite()
     auto context = MockPipelineContext::GetCurrent();
 }
 
+// Tear down mock pipeline context and mock container.
 void NavigationTestNg::TearDownTestSuite()
 {
     MockPipelineContext::TearDown();
     MockContainer::TearDown();
 }
 
+// Measure and layout the given layout wrapper with default root size, then mount it to host on main thread.
 void NavigationTestNg::RunMeasureAndLayout(RefPtr<LayoutWrapperNode>& layoutWrapper, float width)
 {
     layoutWrapper->SetActive();
@@ -91,6 +98,7 @@ void NavigationTestNg::RunMeasureAndLayout(RefPtr<LayoutWrapperNode>& layoutWrap
     layoutWrapper->MountToHostOnMainThread();
 }
 
+// Install a mock theme manager that always returns NavigationBarTheme for theme queries.
 void NavigationTestNg::MockPipelineContextGetTheme()
 {
     auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
@@ -99,6 +107,7 @@ void NavigationTestNg::MockPipelineContextGetTheme()
     EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<NavigationBarTheme>()));
 }
 
+// Create a NavDestinationGroupNode with the given name and a matching NavPathInfo.
 RefPtr<NavDestinationGroupNode> NavigationTestNg::CreateDestination(const std::string name)
 {
     auto* stack = ViewStackProcessor::GetInstance();
@@ -118,6 +127,7 @@ RefPtr<NavDestinationGroupNode> NavigationTestNg::CreateDestination(const std::s
     return frameNode;
 }
 
+// Optional toolbar/menu item appearance properties used to build test configurations.
 struct TestProperty {
     std::optional<bool> isOn = std::nullopt;
     std::optional<Color> selectedColor = std::nullopt;
@@ -870,6 +880,11 @@ HWTEST_F(NavigationTestNg, NavigationModelNG0025, TestSize.Level1)
     ASSERT_FALSE(barItem->isMoreItemNode_);
 }
 
+/**
+ * @tc.name: NavigationStackTest001
+ * @tc.desc: Test NavigationStack Add/Pop page and sync with js stack.
+ * @tc.type: FUNC
+ */
 HWTEST_F(NavigationTestNg, NavigationStackTest001, TestSize.Level1)
 {
     /**
@@ -919,6 +934,11 @@ HWTEST_F(NavigationTestNg, NavigationStackTest001, TestSize.Level1)
     ASSERT_EQ(replaceNode, stack->Get());
 }
 
+/**
+ * @tc.name: NavigationStackTest002
+ * @tc.desc: Test NavigationStack size change through Add/Remove with mock navigation stack.
+ * @tc.type: FUNC
+ */
 HWTEST_F(NavigationTestNg, NavigationStackTest002, TestSize.Level1)
 {
     /**
@@ -967,6 +987,11 @@ HWTEST_F(NavigationTestNg, NavigationStackTest002, TestSize.Level1)
     ASSERT_EQ(stack->Size(), 2);
 }
 
+/**
+ * @tc.name: NavigationReplaceTest001
+ * @tc.desc: Test replace value reset after syncing with js stack when replacing page.
+ * @tc.type: FUNC
+ */
 HWTEST_F(NavigationTestNg, NavigationReplaceTest001, TestSize.Level1)
 {
     /**
@@ -1019,6 +1044,11 @@ HWTEST_F(NavigationTestNg, NavigationReplaceTest001, TestSize.Level1)
     ASSERT_EQ(stack->GetReplaceValue(), 0);
 }
 
+/**
+ * @tc.name: NavigationReplaceTest002
+ * @tc.desc: Test replace value reset after syncing with js stack when popping page.
+ * @tc.type: FUNC
+ */
 HWTEST_F(NavigationTestNg, NavigationReplaceTest002, TestSize.Level1)
 {
     /**
@@ -1072,6 +1102,11 @@ HWTEST_F(NavigationTestNg, NavigationReplaceTest002, TestSize.Level1)
     ASSERT_EQ(stack->GetReplaceValue(), 0);
 }
 
+/**
+ * @tc.name: NavigationReplaceTest003
+ * @tc.desc: Test replace value reset after syncing with js stack when clearing stack.
+ * @tc.type: FUNC
+ */
 HWTEST_F(NavigationTestNg, NavigationReplaceTest003, TestSize.Level1)
 {
     /**
@@ -1126,7 +1161,7 @@ HWTEST_F(NavigationTestNg, NavigationReplaceTest003, TestSize.Level1)
 }
 
 /**
- * @tc.name: NavDestinationTest001
+ * @tc.name: NavDestinationDialogTest001
  * @tc.desc: Test Dialog page visibility
  * @tc.type: FUNC
  */

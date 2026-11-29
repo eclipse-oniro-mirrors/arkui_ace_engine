@@ -1471,7 +1471,7 @@ export class ArkNavigationPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._NavigationAttribute_setSystemBarStyle(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
-    setRecoverableAttribute(value: boolean | undefined): void {
+    setRecoverable0Attribute(value: boolean | undefined): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
             thisSerializer.writeInt8(RuntimeType.OBJECT)
@@ -1480,7 +1480,7 @@ export class ArkNavigationPeer extends ArkCommonMethodPeer {
         } else {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        ArkUIGeneratedNativeModule._NavigationAttribute_setRecoverable(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        ArkUIGeneratedNativeModule._NavigationAttribute_setRecoverable0(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setEnableDragBarAttribute(value: boolean | undefined): void {
@@ -1772,6 +1772,25 @@ export class ArkNavigationPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._NavigationAttribute_setIgnoreLayoutSafeArea(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setRecoverable1Attribute(recoverable: boolean | undefined, navDestinationRecoverable?: boolean): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (recoverable !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const recoverableTmpValue = recoverable!
+            thisSerializer.writeBoolean(recoverableTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        if (navDestinationRecoverable !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const navDestinationRecoverableTmpValue = navDestinationRecoverable!
+            thisSerializer.writeBoolean(navDestinationRecoverableTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._NavigationAttribute_setRecoverable1(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
 }
 export type SystemBarStyle = window.SystemBarStyle;
 export interface NavigationCommonTitle {
@@ -2006,8 +2025,9 @@ export interface NavigationAttribute extends CommonMethod {
     hideToolBar(hide: boolean | undefined, animated: boolean | undefined): this {
         throw new Error('Unimplemented method hideToolBar')
     }
-    ignoreLayoutSafeArea(types?: Array<LayoutSafeAreaType>, edges?: Array<LayoutSafeAreaEdge>): this {
-        throw new Error('Unimplemented method ignoreLayoutSafeArea')
+    ignoreLayoutSafeArea(types?: Array<LayoutSafeAreaType>, edges?: Array<LayoutSafeAreaEdge>): this
+    recoverable(recoverable: boolean | undefined, navDestinationRecoverable?: boolean): this {
+        throw new Error('Unimplemented method recoverable')
     }
     attributeModifier(value: AttributeModifier<NavigationAttribute> | AttributeModifier<CommonMethod> | undefined): this {
         throw new Error('Unimplemented method attributeModifier')
@@ -2140,7 +2160,7 @@ export class ArkNavigationComponent extends ArkCommonMethodComponent implements 
     }
     public recoverable(value: boolean | undefined): this {
         const value_casted = value as (boolean | undefined)
-        this.getPeer()?.setRecoverableAttribute(value_casted)
+        this.getPeer()?.setRecoverable0Attribute(value_casted)
         return this
     }
     public enableDragBar(value: boolean | undefined): this {
@@ -2212,6 +2232,12 @@ export class ArkNavigationComponent extends ArkCommonMethodComponent implements 
         const types_casted = types as (Array<LayoutSafeAreaType> | undefined)
         const edges_casted = edges as (Array<LayoutSafeAreaEdge> | undefined)
         this.getPeer()?.setIgnoreLayoutSafeAreaAttribute(types_casted, edges_casted)
+        return this
+    }
+    public recoverable(recoverable: boolean | undefined, navDestinationRecoverable?: boolean): this {
+        const recoverable_casted = recoverable as (boolean | undefined)
+        const navDestinationRecoverable_casted = navDestinationRecoverable as (boolean | undefined)
+        this.getPeer()?.setRecoverable1Attribute(recoverable_casted, navDestinationRecoverable_casted)
         return this
     }
     public attributeModifier(value: AttributeModifier<NavigationAttribute> | AttributeModifier<CommonMethod> | undefined): this {
