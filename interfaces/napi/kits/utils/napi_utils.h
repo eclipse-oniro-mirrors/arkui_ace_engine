@@ -150,6 +150,10 @@ bool GetFunctionProperty(napi_env env, napi_value object, const char* name, napi
 
 // Extract function property and wrap as std::function<void()> (auto-manages napi_ref lifecycle)
 bool GetVoidCallbackProperty(napi_env env, napi_value object, const char* name, std::function<void()>& result);
+
+// Extract 4x5 color filter matrix from a ColorFilter object passed from the frontend.
+// Returns an empty vector when the value is not a valid ColorFilter.
+std::vector<float> GetColorFilterMatrix(napi_env env, napi_value value);
 } // namespace OHOS::Ace::Napi
 
 #endif // FOUNDATION_ACE_INTERFACES_NAPI_KITS_UTILS_H

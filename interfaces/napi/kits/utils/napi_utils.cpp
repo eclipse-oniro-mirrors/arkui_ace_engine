@@ -15,6 +15,7 @@
 
 #include "napi_utils.h"
 #include "base/i18n/localization.h"
+#include "base/image/image_color_filter.h"
 #include "core/common/resource/resource_manager.h"
 #include "core/components/theme/resource_adapter.h"
 #include "core/pipeline/pipeline_base.h"
@@ -1446,5 +1447,49 @@ bool GetVoidCallbackProperty(napi_env env, napi_value object, const char* name, 
         napi_close_handle_scope(holder->env, scope);
     };
     return true;
+}
+
+std::vector<float> GetColorFilterMatrix(napi_env env, napi_value value)
+{
+    std::vector<float> matrix;
+    if (value == nullptr) {
+        return matrix;
+    }
+    napi_valuetype valueType = napi_undefined;
+    if (napi_typeof(env, value, &valueType) != napi_ok || valueType != napi_object) {
+        return matrix;
+    }
+    // The ColorFilter object is created by the frontend and holds the native
+    // ImageColorFilter pointer in its native pointer field. Use the global
+    // GetColorFilterPointer function registered by the engine to obtain it.
+    napi_value global = nullptr;
+    napi_status status = napi_get_global(env, &global);
+    if (status != napi_ok || global == nullptr) {
+        return matrix;
+    }
+    napi_value fn = nullptr;
+    status = napi_get_named_property(env, global, "GetColorFilterPointer", &fn);
+    if (status != napi_ok || fn == nullptr) {
+        return matrix;
+    }
+    napi_valuetype fnType = napi_undefined;
+    if (napi_typeof(env, fn, &fnType) != napi_ok || fnType != napi_function) {
+        return matrix;
+    }
+    napi_value result = nullptr;
+    status = napi_call_function(env, global, fn, 1, &value, &result);
+    if (status != napi_ok || result == nullptr) {
+        return matrix;
+    }
+    int64_t ptrValue = 0;
+    if (napi_get_value_int64(env, result, &ptrValue) != napi_ok || ptrValue == 0) {
+        return matrix;
+    }
+    auto* colorFilter = reinterpret_cast<Ace::ImageColorFilter*>(ptrValue);
+    if (colorFilter != nullptr &&
+        colorFilter->GetColorFilterMatrix().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        matrix = colorFilter->GetColorFilterMatrix();
+    }
+    return matrix;
 }
 } // namespace OHOS::Ace::Napi

@@ -84,6 +84,7 @@ public:
     void SetDistortionMode(Opt_DistortionMode distortionMode);
     void SetEdgeLightMode(Opt_EdgeLightMode edgeLightMode);
     void SetAdaptToHandedness(Opt_HandednessFollowMode adaptToHandedness);
+    void SetColorFilterEffect(Opt_ColorFilter colorFilterEffect);
 
     DialogProperties GetDialogProperties() const;
 

@@ -1296,6 +1296,13 @@ bool GetDialogBaseOptions(napi_env env, napi_value options, DialogProperties& di
         }
     }
 
+    // Color filter effect
+    {
+        napi_value colorFilterEffectApi = nullptr;
+        napi_get_named_property(env, options, "colorFilterEffect", &colorFilterEffectApi);
+        dialogProps.colorFilterEffect = Napi::GetColorFilterMatrix(env, colorFilterEffectApi);
+    }
+
     // Life cycle callbacks
     Napi::GetVoidCallbackProperty(env, options, "onWillAppear", dialogProps.onWillAppear);
     Napi::GetVoidCallbackProperty(env, options, "onDidAppear", dialogProps.onDidAppear);
