@@ -113,8 +113,9 @@ ExecutorResult MouseClickExecutor::ExecuteStep()
     if (!denyChecked_) {
         denyChecked_ = true;
         if (IsDenied(PointF(events_[nextEvent_].x, events_[nextEvent_].y))) {
+            // IsDenied already recorded the verdict-matched state (security gate or caller policy).
             Cancel();
-            return SetFailureState(ExecutionState::CONTROL_DENIED);
+            return ExecutorResult::FAILED;
         }
         if (DetectSpecialComponentHit(events_[nextEvent_].x, events_[nextEvent_].y)) {
             return SetFailureState(ExecutionState::TARGET_NOT_FOUND);

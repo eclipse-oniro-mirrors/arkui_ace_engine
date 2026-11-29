@@ -123,7 +123,7 @@ bool PressAndMoveExecutor::CheckDenyOnce()
         ? PointF(touchEvents_.front().x, touchEvents_.front().y)
         : PointF(mouseEvents_.front().x, mouseEvents_.front().y);
     if (IsDenied(point)) {
-        SetFailureState(ExecutionState::CONTROL_DENIED);
+        // IsDenied already recorded the verdict-matched state (security gate or caller policy).
         return false;
     }
     if (DetectSpecialComponentHit(point.GetX(), point.GetY())) {

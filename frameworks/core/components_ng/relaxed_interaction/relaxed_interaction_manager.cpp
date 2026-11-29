@@ -24,6 +24,7 @@
 #include "core/components_ng/relaxed_interaction/executor_choreographer.h"
 #include "core/components_ng/relaxed_interaction/executor_generator.h"
 #include "core/components_ng/relaxed_interaction/executors/backpress_executor.h"
+#include "core/components_ng/relaxed_interaction/frame_node_finder.h"
 #include "core/components_ng/relaxed_interaction/utils/workflow_dumper.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -90,6 +91,69 @@ RelaxedInteractionManager::RelaxedInteractionManager(WeakPtr<PipelineContext> co
 {
     executorGenerator_ = std::make_unique<ExecutorGenerator>(context);
     choreographer_ = std::make_unique<ExecutorChoreographer>();
+    WireDenySeam();
+}
+
+void RelaxedInteractionManager::WireDenySeam()
+{
+    // Caller policy first (tests / MSDP integration), production security-gate policy as
+    // the fallback: an active security context plus a DENY-marked node at the injection
+    // point refuses the injection, audited via ReportDeniedCommand. Keyboard-class
+    // commands carry no injection point (std::nullopt) and skip the spatial probe, so no
+    // coordinate value doubles as a "no point" sentinel and the origin is probed like
+    // any other point.
+    executorGenerator_->SetDenyCallback(
+        [weak = WeakClaim(this)](
+            const std::optional<PointF>& point, const RelaxedCommandIdentity& identity) {
+        auto manager = weak.Upgrade();
+        if (!manager) {
+            return RelaxedDenyVerdict::ALLOW;
+        }
+        // Caller-provided policy first (tests / MSDP integration); its refusal is a
+        // control-side decision (CONTROL_DENIED). An allow verdict still falls through
+        // to the production gate, so the caller seam cannot disable it.
+        if (manager->denyCallback_) {
+            auto verdict = manager->denyCallback_(point, identity);
+            if (verdict != RelaxedDenyVerdict::ALLOW) {
+                return verdict;
+            }
+        }
+        // No injection point (keyboard-class commands): the production gate probes nothing.
+        if (!point.has_value()) {
+            return RelaxedDenyVerdict::ALLOW;
+        }
+        // Production security-gate policy: an active security context plus a DENY-marked
+        // node at the injection point refuses the injection, audited via
+        // ReportDeniedCommand, keeping the SECURITY_DENIED classification the executors'
+        // own gate checks report.
+        return manager->ProductionDenyPolicy(point->GetX(), point->GetY())
+            ? RelaxedDenyVerdict::SECURITY_DENIED : RelaxedDenyVerdict::ALLOW;
+    });
+}
+
+bool RelaxedInteractionManager::ProductionDenyPolicy(double x, double y)
+{
+    const auto& security = UiCommandSecurityGate::GetContext();
+    if (!security.needSecurityAuth) {
+        return false;
+    }
+    FrameNodeFinder finder(context_, [](const RefPtr<NGGestureRecognizer>&) { return true; });
+    for (const auto& node : finder.FindAtRawNodes(static_cast<float>(x), static_cast<float>(y))) {
+        if (!node || node->GetAgentControlMode() != AgentControlMode::DENY) {
+            continue;
+        }
+        if (UiCommandSecurityGate::IsCommandDenied(node, security.needSecurityAuth)) {
+            UiCommandSecurityGate::ReportDeniedCommand(node, security);
+            TAG_LOGW(AceLogTag::ACE_UIEVENT,
+                "Deny policy refused the injection at (%{public}f, %{public}f), node %{public}d",
+                x, y, node->GetId());
+            WorkflowDumper::GetInstance().AddLog("Deny policy refused the injection at the target node");
+            return true;
+        }
+    }
+    TAG_LOGD(AceLogTag::ACE_UIEVENT,
+        "Deny policy: no DENY node at (%{public}f, %{public}f)", x, y);
+    return false;
 }
 
 ProcessResult RelaxedInteractionManager::ProcessCommand(const std::string& jsonStr)
@@ -266,9 +330,10 @@ bool RelaxedInteractionManager::HandleWorkflowTimeout(std::function<void(Executi
 
 void RelaxedInteractionManager::SetDenyCallback(RelaxedDenyCallback callback)
 {
-    if (executorGenerator_) {
-        executorGenerator_->SetDenyCallback(std::move(callback));
-    }
+    // Stored instead of forwarded to the executor generator: the closure wired by
+    // WireDenySeam consults this policy first and keeps the production security-gate
+    // fallback armed, so an integration can never wipe the gate by overwriting the seam.
+    denyCallback_ = std::move(callback);
 }
 
 bool RelaxedInteractionManager::IsPointerClassInjectionRunning() const
