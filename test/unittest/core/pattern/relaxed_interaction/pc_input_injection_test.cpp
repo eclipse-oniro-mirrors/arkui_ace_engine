@@ -1637,6 +1637,29 @@ HWTEST_F(PcInputInjectionParserTest, PressKey_CancelCompensationUpKeepsIntention
     EXPECT_TRUE(context->keys.back().msg.empty());
 }
 
+HWTEST_F(PcInputInjectionParserTest, PressKeyExecutor_DenyWithoutPointKeepsDefaultBehavior, TestSize.Level1)
+{
+    // press_key carries the default PointF placeholder: the production fallback skips the
+    // spatial probe and (without a caller policy) the sequence must complete normally.
+    auto context = AceType::MakeRefPtr<PcRecoveryContext>();
+    KeyInput input {{KeyCode::KEY_A}, 0};
+    PressKeyExecutor executor(context, input);
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::SUCCESS);
+    ASSERT_EQ(context->keys.size(), 2U);
+    EXPECT_EQ(context->keys.front().code, KeyCode::KEY_A);
+}
+
+HWTEST_F(PcInputInjectionParserTest, PressKeyExecutor_DenyRefusesInjection, TestSize.Level1)
+{
+    auto context = AceType::MakeRefPtr<PcRecoveryContext>();
+    KeyInput input {{KeyCode::KEY_A}, 0};
+    PressKeyExecutor executor(context, input);
+    executor.SetDenyCallback([](const PointF&, const RelaxedCommandIdentity&) { return true; }, {});
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
+    EXPECT_EQ(executor.GetFailureState(), ExecutionState::CONTROL_DENIED);
+    EXPECT_TRUE(context->keys.empty());
+}
+
 HWTEST_F(PcInputInjectionParserTest, SimulateTouchExecutor_RepeatsClickPerClickCount, TestSize.Level1)
 {
     auto context = AceType::MakeRefPtr<PcRecoveryContext>();
@@ -1694,8 +1717,18 @@ HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DeniedNodeReportsSecurityW
 {
     // needSecurityAuth + DENY node + control permission: the security gate precedes the
     // special-component contract (SECURITY_DENIED, audited, and no hit payload is carried).
+    // The mock caches the permission verdict, so reset it for an order-independent run.
     const bool savedGranted = MockInputManager::controlComponentPermissionGranted;
+    const auto savedCache = MockInputManager::controlComponentPermissionCache;
+    const auto savedReporter = MockInputManager::agentInputReporter;
     MockInputManager::controlComponentPermissionGranted = true;
+    MockInputManager::controlComponentPermissionCache.reset();
+    int32_t reportCount = 0;
+    MockInputManager::agentInputReporter = [&reportCount](const NG::AgentInputResult& result) {
+        EXPECT_FALSE(result.allowed);
+        EXPECT_EQ(result.nodeId, 5678);
+        ++reportCount;
+    };
     NG::UiCommandSecurityGate::SetContext(NG::CommandSecurityContext { true, 234 });
     auto frameNode = FrameNode::CreateFrameNode(
         V2::UI_EXTENSION_COMPONENT_ETS_TAG, 5678, AceType::MakeRefPtr<Pattern>());
@@ -1706,8 +1739,11 @@ HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DeniedNodeReportsSecurityW
     NG::SpecialComponentHitInfo info;
     NG::BaseExecutor::ConsumeSpecialComponentHit(info);
     EXPECT_FALSE(info.hit);
+    EXPECT_EQ(reportCount, 1);
     NG::UiCommandSecurityGate::ClearContext();
+    MockInputManager::agentInputReporter = savedReporter;
     MockInputManager::controlComponentPermissionGranted = savedGranted;
+    MockInputManager::controlComponentPermissionCache = savedCache;
 }
 
 HWTEST_F(PcInputInjectionParserTest, SimulateTouchExecutor_ReportsProducedInput, TestSize.Level1)

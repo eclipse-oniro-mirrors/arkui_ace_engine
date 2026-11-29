@@ -24,6 +24,7 @@
 #include "core/components_ng/relaxed_interaction/executor_choreographer.h"
 #include "core/components_ng/relaxed_interaction/executor_generator.h"
 #include "core/components_ng/relaxed_interaction/executors/backpress_executor.h"
+#include "core/components_ng/relaxed_interaction/frame_node_finder.h"
 #include "core/components_ng/relaxed_interaction/utils/workflow_dumper.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -90,6 +91,59 @@ RelaxedInteractionManager::RelaxedInteractionManager(WeakPtr<PipelineContext> co
 {
     executorGenerator_ = std::make_unique<ExecutorGenerator>(context);
     choreographer_ = std::make_unique<ExecutorChoreographer>();
+    WireDenySeam();
+}
+
+void RelaxedInteractionManager::WireDenySeam()
+{
+    // Caller policy first (tests / MSDP integration), production security-gate policy as
+    // the fallback: an active security context plus a DENY-marked node at the injection
+    // point refuses the injection, audited via ReportDeniedCommand. The empty-point guard
+    // keeps press_key's placeholder from probing the tree at the origin.
+    executorGenerator_->SetDenyCallback(
+        [weak = WeakClaim(this)](const PointF& point, const RelaxedCommandIdentity& identity) {
+        auto manager = weak.Upgrade();
+        if (!manager) {
+            return false;
+        }
+        // Caller-provided policy first (tests / MSDP integration).
+        if (manager->denyCallback_) {
+            return manager->denyCallback_(point, identity);
+        }
+        // Empty-point guard: press_key carries no injection point and reports the default
+        // PointF placeholder, which must not probe the tree at the origin.
+        if (point.GetX() == 0.0f && point.GetY() == 0.0f) {
+            return false;
+        }
+        // Production security-gate policy: an active security context plus a DENY-marked
+        // node at the injection point refuses the injection, audited via ReportDeniedCommand.
+        return manager->ProductionDenyPolicy(point.GetX(), point.GetY());
+    });
+}
+
+bool RelaxedInteractionManager::ProductionDenyPolicy(double x, double y)
+{
+    const auto& security = UiCommandSecurityGate::GetContext();
+    if (!security.needSecurityAuth) {
+        return false;
+    }
+    FrameNodeFinder finder(context_, [](const RefPtr<NGGestureRecognizer>&) { return true; });
+    for (const auto& node : finder.FindAtRawNodes(static_cast<float>(x), static_cast<float>(y))) {
+        if (!node || node->GetAgentControlMode() != AgentControlMode::DENY) {
+            continue;
+        }
+        if (UiCommandSecurityGate::IsCommandDenied(node, security.needSecurityAuth)) {
+            UiCommandSecurityGate::ReportDeniedCommand(node, security);
+            TAG_LOGW(AceLogTag::ACE_UIEVENT,
+                "Deny policy refused the injection at (%{public}f, %{public}f), node %{public}d",
+                x, y, node->GetId());
+            WorkflowDumper::GetInstance().AddLog("Deny policy refused the injection at the target node");
+            return true;
+        }
+    }
+    TAG_LOGD(AceLogTag::ACE_UIEVENT,
+        "Deny policy: no DENY node at (%{public}f, %{public}f)", x, y);
+    return false;
 }
 
 ProcessResult RelaxedInteractionManager::ProcessCommand(const std::string& jsonStr)
