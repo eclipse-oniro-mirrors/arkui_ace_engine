@@ -3628,6 +3628,7 @@ test/mock/frameworks/core/components_v2/inspector/mock_inspector_constants.cpp @
 test/mock/frameworks/core/event/ @ArkUI_Event
 test/mock/frameworks/core/interfaces/native/node/mock_dialog_modifier.cpp @arkuipopupwindow_all
 test/mock/frameworks/core/interfaces/native/node/mock_flow_item_modifier.cpp @arkuiscroll
+test/mock/frameworks/core/interfaces/native/node/mock_grid_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/node/mock_water_flow_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/utility/mock_error_message_manager.cpp @arkui_framework_xnode
 test/mock/frameworks/core/pipeline/ @arkui_framework_xnode
