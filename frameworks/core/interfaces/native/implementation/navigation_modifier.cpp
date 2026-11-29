@@ -412,12 +412,24 @@ void SetSystemBarStyleImpl(Ark_NativePointer node,
     }
     NavigationModelStatic::SetSystemBarStyle(frameNode, *contentColor);
 }
-void SetRecoverableImpl(Ark_NativePointer node,
-                        const Opt_Boolean* value)
+void SetRecoverable0Impl(Ark_NativePointer node,
+                         const Opt_Boolean* value)
 {
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
-    NavigationModelStatic::SetRecoverable(frameNode, Converter::OptConvertPtr<bool>(value).value_or(false));
+    NavigationModelNG::SetRecoverable(frameNode,
+        Converter::OptConvertPtr<bool>(value).value_or(false),
+        std::nullopt);
+}
+void SetRecoverable1Impl(Ark_NativePointer node,
+                         const Opt_Boolean* recoverable,
+                         const Opt_Boolean* navDestinationRecoverable)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    NavigationModelNG::SetRecoverable(frameNode,
+        Converter::OptConvertPtr<bool>(recoverable).value_or(false),
+        Converter::OptConvertPtr<bool>(navDestinationRecoverable));
 }
 void SetEnableDragBarImpl(Ark_NativePointer node,
                           const Opt_Boolean* value)
@@ -812,7 +824,7 @@ const GENERATED_ArkUINavigationModifier* GetNavigationModifier()
         NavigationAttributeModifier::SetOnNavigationModeChangeImpl,
         NavigationAttributeModifier::SetCustomNavContentTransitionImpl,
         NavigationAttributeModifier::SetSystemBarStyleImpl,
-        NavigationAttributeModifier::SetRecoverableImpl,
+        NavigationAttributeModifier::SetRecoverable0Impl,
         NavigationAttributeModifier::SetEnableDragBarImpl,
         NavigationAttributeModifier::SetDividerImpl,
         NavigationAttributeModifier::SetEnableModeChangeAnimationImpl,
@@ -826,6 +838,7 @@ const GENERATED_ArkUINavigationModifier* GetNavigationModifier()
         NavigationAttributeModifier::SetToolbarConfigurationImpl,
         NavigationAttributeModifier::SetHideToolBar1Impl,
         NavigationAttributeModifier::SetIgnoreLayoutSafeAreaImpl,
+        NavigationAttributeModifier::SetRecoverable1Impl,
     };
     return &ArkUINavigationModifierImpl;
 }

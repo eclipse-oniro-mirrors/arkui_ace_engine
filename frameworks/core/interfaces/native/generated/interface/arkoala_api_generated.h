@@ -27005,8 +27005,8 @@ typedef struct GENERATED_ArkUINavigationModifier {
                                           const Opt_Type_NavigationAttribute_customNavContentTransition* value);
     void (*setSystemBarStyle)(Ark_NativePointer node,
                               const Opt_window_SystemBarStyle* value);
-    void (*setRecoverable)(Ark_NativePointer node,
-                           const Opt_Boolean* value);
+    void (*setRecoverable0)(Ark_NativePointer node,
+                            const Opt_Boolean* value);
     void (*setEnableDragBar)(Ark_NativePointer node,
                              const Opt_Boolean* value);
     void (*setDivider)(Ark_NativePointer node,
@@ -27045,6 +27045,9 @@ typedef struct GENERATED_ArkUINavigationModifier {
     void (*setIgnoreLayoutSafeArea)(Ark_NativePointer node,
                                     const Opt_Array_LayoutSafeAreaType* types,
                                     const Opt_Array_LayoutSafeAreaEdge* edges);
+    void (*setRecoverable1)(Ark_NativePointer node,
+                            const Opt_Boolean* recoverable,
+                            const Opt_Boolean* navDestinationRecoverable);
 } GENERATED_ArkUINavigationModifier;
 
 typedef struct GENERATED_ArkUINodeContainerModifier {
