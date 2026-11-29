@@ -19,6 +19,7 @@
 #include <optional>
 #include <string>
 
+#include "core/common/resource/resource_object.h"
 #include "core/components_ng/pattern/navigation/navigation_declaration.h"
 #include "core/components_ng/pattern/navigation/navigation_options.h"
 #include "core/components_ng/pattern/navrouter/navdestination_context.h"
@@ -33,6 +34,8 @@ public:
         const std::string& src, const ImageOption& imageOption, RefPtr<PixelMap>& pixMap,
         const std::vector<std::string>& nameList, bool userDefinedAccessibilityText = false,
         const std::string& backButtonAccessibilityText = "");
+    static void SetBackButtonMaterialColor(FrameNode* frameNode, const std::optional<Color>& color,
+        const RefPtr<ResourceObject>& resObj);
     static void SetMenuItems(FrameNode* frameNode, std::vector<NG::BarItem>&& menuItems);
     static void SetMenuOptions(FrameNode* frameNode, NavigationMenuOptions&& opt);
     static void UpdateBindingWithScrollable(FrameNode* frameNode,

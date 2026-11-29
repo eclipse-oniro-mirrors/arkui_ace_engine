@@ -465,9 +465,9 @@ void SetConfigurationImpl(Ark_NativePointer node,
     NavigationModelNG::SetNavigationConfiguration(frameNode, config);
 }
 
-void SetBackButtonIconImpl(Ark_NativePointer node,
-                           const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
-                           const Opt_ResourceStr* accessibilityText)
+void SetBackButtonIcon0Impl(Ark_NativePointer node,
+                            const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
+                            const Opt_ResourceStr* accessibilityText)
 {
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
@@ -528,6 +528,20 @@ void SetBackButtonIconImpl(Ark_NativePointer node,
     nameList.emplace_back(moduleName);
     NavigationModelStatic::SetBackButtonIcon(
         frameNode, iconSymbol, src, imageOption, pixMap, nameList, true, backButtonAccessibilityText);
+}
+void SetBackButtonIcon1Impl(Ark_NativePointer node,
+                            const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
+                            const Opt_ResourceStr* accessibilityText,
+                            const Opt_NavigationBackButtonOptions* options)
+{
+    SetBackButtonIcon0Impl(node, icon, accessibilityText);
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    std::optional<Color> materialColor = std::nullopt;
+    if (options && options->tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        materialColor = Converter::OptConvertColorForMaterial(&options->value.materialColor);
+    }
+    NavigationModelNG::SetBackButtonMaterialColor(frameNode, materialColor, nullptr);
 }
 void SetTitleImpl(Ark_VMContext vmContext,
                   Ark_NativePointer node,
@@ -804,7 +818,8 @@ const GENERATED_ArkUINavigationModifier* GetNavigationModifier()
         NavigationAttributeModifier::SetEnableModeChangeAnimationImpl,
         NavigationAttributeModifier::SetEnableVisibilityLifecycleWithContentCoverImpl,
         NavigationAttributeModifier::SetConfigurationImpl,
-        NavigationAttributeModifier::SetBackButtonIconImpl,
+        NavigationAttributeModifier::SetBackButtonIcon0Impl,
+        NavigationAttributeModifier::SetBackButtonIcon1Impl,
         NavigationAttributeModifier::SetTitleImpl,
         NavigationAttributeModifier::SetHideTitleBar1Impl,
         NavigationAttributeModifier::SetMenusImpl,

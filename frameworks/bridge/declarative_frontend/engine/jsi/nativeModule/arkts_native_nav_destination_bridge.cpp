@@ -311,12 +311,27 @@ ArkUINativeModuleValue NavDestinationBridge::SetBackButtonIcon(ArkUIRuntimeCallI
     RefPtr<ResourceObject> textResourceObj;
     std::string textString;
     Local<JSValueRef> jsText = runtimeCallInfo->GetCallArgRef(NUM_2);
-    if (!ArkTSUtils::ParseJsString(vm, jsText, textString, textResourceObj)) {
-        return panda::JSValueRef::Undefined(vm);
+    if (ArkTSUtils::ParseJsString(vm, jsText, textString, textResourceObj)) {
+        GetArkUINodeModifiers()->getNavDestinationModifier()
+            ->setNavDestinationBackButtonText(nativeNode, textString.c_str(),
+                                              AceType::RawPtr(textResourceObj));
     }
-    GetArkUINodeModifiers()->getNavDestinationModifier()
-        ->setNavDestinationBackButtonText(nativeNode, textString.c_str(),
-                                          AceType::RawPtr(textResourceObj));
+    // parse materialColor from options
+    Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(2);
+    std::optional<Color> backColor = std::nullopt;
+    RefPtr<ResourceObject> backColorResObj = nullptr;
+    if (jsOptions->IsObject(vm)) {
+        auto optionsObj = jsOptions->ToObject(vm);
+        auto jsMaterialColor = optionsObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "materialColor"));
+        if (!jsMaterialColor->IsNull() && !jsMaterialColor->IsUndefined()) {
+            Color materialColor;
+            auto nodeInfo = ArkTSUtils::MakeNativeNodeInfo(nativeNode);
+            if (ArkTSUtils::ParseJsColor(vm, jsMaterialColor, materialColor, backColorResObj, nodeInfo)) {
+                backColor = materialColor;
+            }
+        }
+    }
+    NavDestinationModelNG::SetBackButtonMaterialColor(frameNode, backColor, backColorResObj);
     return panda::JSValueRef::Undefined(vm);
 }
 
@@ -360,6 +375,7 @@ ArkUINativeModuleValue NavDestinationBridge::ResetBackButtonIcon(ArkUIRuntimeCal
     std::string src;
     NavDestinationModelNG::SetBackButtonIcon(frameNode, nullptr, src, noPixMap, pixMap);
     GetArkUINodeModifiers()->getNavDestinationModifier()->resetNavDestinationBackButtonText(nativeNode);
+    NavDestinationModelNG::SetBackButtonMaterialColor(frameNode, std::nullopt, nullptr);
     return panda::JSValueRef::Undefined(vm);
 }
 

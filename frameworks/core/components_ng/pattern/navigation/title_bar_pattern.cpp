@@ -35,6 +35,7 @@
 #include "core/components_ng/pattern/divider/divider_pattern.h"
 #include "core/components_ng/pattern/effect_component/effect_component_pattern.h"
 #include "core/components_ng/pattern/navigation/bar_item_node.h"
+#include "core/components_ng/pattern/navigation/bar_item_pattern.h"
 #include "core/components_ng/pattern/navigation/nav_bar_layout_property.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
 #include "core/components_ng/pattern/navigation/navdestination_node_base.h"
@@ -1100,6 +1101,9 @@ void TitleBarPattern::UpdateBackButtonMaterialInner(const RefPtr<UiMaterial>& ma
         if (IsColorInvertEnabled()) {
             options->colorMode = GetCurrentColorMode(true, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
         }
+        if (HasUserSystemMaterial() && backButtonMaterialColor_.has_value()) {
+            options->materialColor = backButtonMaterialColor_;
+        }
         innerMaterial->SetImmersiveOptions(*options);
     } while (false);
     UpdateTitleBarClipForMask(ShouldEnableTitleBarClip(innerMaterial));
@@ -1275,7 +1279,24 @@ void TitleBarPattern::UpdateMenuMaterialInner(const RefPtr<UINode>& menuNode, co
         if (menuItemNode->GetTag() != V2::MENU_ITEM_ETS_TAG) {
             continue;
         }
-        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(subMaterial));
+        RefPtr<UiMaterial> itemMaterial = subMaterial;
+        if (HasUserSystemMaterial() && !menuItemNode->GetChildren().empty()) {
+            auto barItemNode = AceType::DynamicCast<BarItemNode>(menuItemNode->GetChildren().front());
+            if (barItemNode) {
+                auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+                if (barItemPattern && barItemPattern->GetMaterialColor().has_value()) {
+                    itemMaterial = subMaterial ? subMaterial->Copy() : nullptr;
+                    if (itemMaterial) {
+                        auto itemOptions = itemMaterial->GetImmersiveOptions();
+                        if (itemOptions) {
+                            itemOptions->materialColor = barItemPattern->GetMaterialColor();
+                            itemMaterial->SetImmersiveOptions(*itemOptions);
+                        }
+                    }
+                }
+            }
+        }
+        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(itemMaterial));
     }
 
     if (innerMaterial) {
@@ -2645,6 +2666,9 @@ void TitleBarPattern::UpdateBackButtonMaterialColorModeForColorInvert()
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "TitleBar backBtn material change to colorMode:%{public}d",
             static_cast<int32_t>(options->colorMode));
     }
+    if (HasUserSystemMaterial() && backButtonMaterialColor_.has_value()) {
+        options->materialColor = backButtonMaterialColor_;
+    }
     innerMaterial->SetImmersiveOptions(*options);
     ViewAbstract::SetSystemMaterial(AceType::RawPtr(backButtonNode), AceType::RawPtr(innerMaterial));
 }
@@ -2693,7 +2717,24 @@ void TitleBarPattern::UpdateMenuMaterialColorModeForColorInvert()
         if (menuItemNode->GetTag() != V2::MENU_ITEM_ETS_TAG) {
             continue;
         }
-        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(subMaterial));
+        RefPtr<UiMaterial> itemMaterial = subMaterial;
+        if (HasUserSystemMaterial() && !menuItemNode->GetChildren().empty()) {
+            auto barItemNode = AceType::DynamicCast<BarItemNode>(menuItemNode->GetChildren().front());
+            if (barItemNode) {
+                auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+                if (barItemPattern && barItemPattern->GetMaterialColor().has_value()) {
+                    itemMaterial = subMaterial ? subMaterial->Copy() : nullptr;
+                    if (itemMaterial) {
+                        auto itemOptions = itemMaterial->GetImmersiveOptions();
+                        if (itemOptions) {
+                            itemOptions->materialColor = barItemPattern->GetMaterialColor();
+                            itemMaterial->SetImmersiveOptions(*itemOptions);
+                        }
+                    }
+                }
+            }
+        }
+        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(itemMaterial));
     }
     auto parentNode = AceType::DynamicCast<NavDestinationNodeBase>(host->GetParent());
     CHECK_NULL_VOID(parentNode);

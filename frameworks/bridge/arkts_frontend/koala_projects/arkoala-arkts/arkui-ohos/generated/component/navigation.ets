@@ -1543,7 +1543,7 @@ export class ArkNavigationPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._NavigationAttribute_setConfiguration(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
-    setBackButtonIconAttribute(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr): void {
+    setBackButtonIcon0Attribute(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (icon !== undefined) {
             thisSerializer.writeInt8(RuntimeType.OBJECT)
@@ -1583,7 +1583,57 @@ export class ArkNavigationPeer extends ArkCommonMethodPeer {
         } else {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        ArkUIGeneratedNativeModule._NavigationAttribute_setBackButtonIcon(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        ArkUIGeneratedNativeModule._NavigationAttribute_setBackButtonIcon0(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setBackButtonIcon1Attribute(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr, options?: NavigationBackButtonOptions): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (icon !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const iconTmpValue = icon!
+            if (iconTmpValue instanceof string) {
+                thisSerializer.writeInt8((0).toByte())
+                const iconTmpValueForIdx0 = iconTmpValue as string
+                thisSerializer.writeString(iconTmpValueForIdx0)
+            } else if (iconTmpValue instanceof PixelMap) {
+                thisSerializer.writeInt8((1).toByte())
+                const iconTmpValueForIdx1 = iconTmpValue as PixelMap
+                image_PixelMap_serializer.write(thisSerializer, iconTmpValueForIdx1)
+            } else if (iconTmpValue instanceof global_resource_Resource) {
+                thisSerializer.writeInt8((2).toByte())
+                const iconTmpValueForIdx2 = iconTmpValue as global_resource_Resource
+                global_resource_Resource_serializer.write(thisSerializer, iconTmpValueForIdx2)
+            } else if (iconTmpValue instanceof SymbolGlyphModifier) {
+                thisSerializer.writeInt8((3).toByte())
+                const iconTmpValueForIdx3 = iconTmpValue as SymbolGlyphModifier
+                SymbolGlyphModifier_serializer.write(thisSerializer, iconTmpValueForIdx3)
+            }
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        if (accessibilityText !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const accessibilityTextTmpValue = accessibilityText!
+            if (accessibilityTextTmpValue instanceof string) {
+                thisSerializer.writeInt8((0).toByte())
+                const accessibilityTextTmpValueForIdx0 = accessibilityTextTmpValue as string
+                thisSerializer.writeString(accessibilityTextTmpValueForIdx0)
+            } else if (accessibilityTextTmpValue instanceof arkui_component_units_Resource) {
+                thisSerializer.writeInt8((1).toByte())
+                const accessibilityTextTmpValueForIdx1 = accessibilityTextTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(thisSerializer, accessibilityTextTmpValueForIdx1)
+            }
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        if (options !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const optionsTmpValue = options!
+            NavigationBackButtonOptions_serializer.write(thisSerializer, optionsTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._NavigationAttribute_setBackButtonIcon1(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setTitleAttribute(value: ResourceStr | CustomBuilder | NavigationCommonTitle | NavigationCustomTitle | undefined, options?: NavigationTitleOptions): void {
@@ -1803,6 +1853,7 @@ export interface NavigationMenuItem {
     symbolIcon?: SymbolGlyphModifier;
     isEnabled?: boolean;
     action?: (() => void);
+    materialColor?: ResourceColor;
 }
 export interface PopInfo {
     info: NavPathInfo;
@@ -1890,6 +1941,9 @@ export interface NavigationToolbarOptions {
     moreButtonOptions?: MoreButtonOptions;
     barStyle?: BarStyle;
     hideItemValue?: boolean;
+}
+export interface NavigationBackButtonOptions {
+    materialColor?: ResourceColor;
 }
 export interface NavigationMenuOptions {
     moreButtonOptions?: MoreButtonOptions;
@@ -1989,6 +2043,9 @@ export interface NavigationAttribute extends CommonMethod {
         throw new Error('Unimplemented method configuration')
     }
     backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr): this {
+        throw new Error('Unimplemented method backButtonIcon')
+    }
+    backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText: ResourceStr | undefined, options: NavigationBackButtonOptions | undefined): this {
         throw new Error('Unimplemented method backButtonIcon')
     }
     title(value: ResourceStr | CustomBuilder | NavigationCommonTitle | NavigationCustomTitle | undefined, options?: NavigationTitleOptions): this {
@@ -2175,7 +2232,14 @@ export class ArkNavigationComponent extends ArkCommonMethodComponent implements 
     public backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr): this {
         const icon_casted = icon as (string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined)
         const accessibilityText_casted = accessibilityText as (ResourceStr | undefined)
-        this.getPeer()?.setBackButtonIconAttribute(icon_casted, accessibilityText_casted)
+        this.getPeer()?.setBackButtonIcon0Attribute(icon_casted, accessibilityText_casted)
+        return this
+    }
+    public backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText: ResourceStr | undefined, options: NavigationBackButtonOptions | undefined): this {
+        const icon_casted = icon as (string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined)
+        const accessibilityText_casted = accessibilityText as (ResourceStr | undefined)
+        const options_casted = options as (NavigationBackButtonOptions | undefined)
+        this.getPeer()?.setBackButtonIcon1Attribute(icon_casted, accessibilityText_casted, options_casted)
         return this
     }
     public title(value: ResourceStr | CustomBuilder | NavigationCommonTitle | NavigationCustomTitle | undefined, options?: NavigationTitleOptions): this {
@@ -2930,6 +2994,30 @@ export class NavigationMenuItem_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForMaterialColor = value.materialColor
+        if (valueHolderForMaterialColor !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMaterialColorTmpValue = valueHolderForMaterialColor!
+            if (valueHolderForMaterialColorTmpValue instanceof arkui_component_enums_Color) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx0 = valueHolderForMaterialColorTmpValue as arkui_component_enums_Color
+                valueSerializer.writeInt32((valueHolderForMaterialColorTmpValueForIdx0.getOrdinal()) % (12))
+            } else if (valueHolderForMaterialColorTmpValue instanceof int32) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx1 = valueHolderForMaterialColorTmpValue as int32
+                valueSerializer.writeInt32(valueHolderForMaterialColorTmpValueForIdx1)
+            } else if (valueHolderForMaterialColorTmpValue instanceof string) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx2 = valueHolderForMaterialColorTmpValue as string
+                valueSerializer.writeString(valueHolderForMaterialColorTmpValueForIdx2)
+            } else if (valueHolderForMaterialColorTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((3).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx3 = valueHolderForMaterialColorTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaterialColorTmpValueForIdx3)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): NavigationMenuItem {
         let valueDeserializer: DeserializerBase = buffer
@@ -2989,7 +3077,26 @@ export class NavigationMenuItem_serializer {
             actionTmpBuf = actionTmpBufOptClosure
         }
         const actionTmpResult: (() => void) | undefined = actionTmpBuf
-        let value: NavigationMenuItem = ({value: valueTmpResult, icon: iconTmpResult, symbolIcon: symbolIconTmpResult, isEnabled: isEnabledTmpResult, action: actionTmpResult} as NavigationMenuItem)
+        const materialColorTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let materialColorTmpBuf: ResourceColor | undefined = undefined
+        if ((materialColorTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const materialColorTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let materialColorTmpBufOpt: arkui_component_enums_Color | int32 | string | arkui_component_units_Resource | undefined
+            if (materialColorTmpBufOptUnionSelector == (0).toByte()) {
+                materialColorTmpBufOpt = arkui_component_enums_Color.values()[valueDeserializer.readInt32()]
+            } else if (materialColorTmpBufOptUnionSelector == (1).toByte()) {
+                materialColorTmpBufOpt = valueDeserializer.readInt32()
+            } else if (materialColorTmpBufOptUnionSelector == (2).toByte()) {
+                materialColorTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (materialColorTmpBufOptUnionSelector == (3).toByte()) {
+                materialColorTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for materialColorTmpBufOpt has to be chosen through deserialisation.')
+            }
+            materialColorTmpBuf = (materialColorTmpBufOpt as arkui_component_enums_Color | int32 | string | arkui_component_units_Resource)
+        }
+        const materialColorTmpResult: ResourceColor | undefined = materialColorTmpBuf
+        let value: NavigationMenuItem = ({value: valueTmpResult, icon: iconTmpResult, symbolIcon: symbolIconTmpResult, isEnabled: isEnabledTmpResult, action: actionTmpResult, materialColor: materialColorTmpResult} as NavigationMenuItem)
         return value
     }
 }
@@ -3714,6 +3821,59 @@ export class NavigationTitleOptions_serializer {
         }
         const systemMaterialTmpResult: uiMaterial.Material | undefined = systemMaterialTmpBuf
         let value: NavigationTitleOptions = ({backgroundColor: backgroundColorTmpResult, backgroundBlurStyle: backgroundBlurStyleTmpResult, backgroundBlurStyleOptions: backgroundBlurStyleOptionsTmpResult, backgroundEffect: backgroundEffectTmpResult, barStyle: barStyleTmpResult, paddingStart: paddingStartTmpResult, paddingEnd: paddingEndTmpResult, mainTitleModifier: mainTitleModifierTmpResult, subTitleModifier: subTitleModifierTmpResult, enableHoverMode: enableHoverModeTmpResult, scrollEffectOptions: scrollEffectOptionsTmpResult, systemMaterial: systemMaterialTmpResult} as NavigationTitleOptions)
+        return value
+    }
+}
+export class NavigationBackButtonOptions_serializer {
+    public static write(buffer: SerializerBase, value: NavigationBackButtonOptions): void {
+        let valueSerializer: SerializerBase = buffer
+        const valueHolderForMaterialColor = value.materialColor
+        if (valueHolderForMaterialColor !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForMaterialColorTmpValue = valueHolderForMaterialColor!
+            if (valueHolderForMaterialColorTmpValue instanceof arkui_component_enums_Color) {
+                valueSerializer.writeInt8((0).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx0 = valueHolderForMaterialColorTmpValue as arkui_component_enums_Color
+                valueSerializer.writeInt32((valueHolderForMaterialColorTmpValueForIdx0.getOrdinal()) % (12))
+            } else if (valueHolderForMaterialColorTmpValue instanceof int32) {
+                valueSerializer.writeInt8((1).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx1 = valueHolderForMaterialColorTmpValue as int32
+                valueSerializer.writeInt32(valueHolderForMaterialColorTmpValueForIdx1)
+            } else if (valueHolderForMaterialColorTmpValue instanceof string) {
+                valueSerializer.writeInt8((2).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx2 = valueHolderForMaterialColorTmpValue as string
+                valueSerializer.writeString(valueHolderForMaterialColorTmpValueForIdx2)
+            } else if (valueHolderForMaterialColorTmpValue instanceof arkui_component_units_Resource) {
+                valueSerializer.writeInt8((3).toByte())
+                const valueHolderForMaterialColorTmpValueForIdx3 = valueHolderForMaterialColorTmpValue as arkui_component_units_Resource
+                global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaterialColorTmpValueForIdx3)
+            }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+    }
+    public static read(buffer: DeserializerBase): NavigationBackButtonOptions {
+        let valueDeserializer: DeserializerBase = buffer
+        const materialColorTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let materialColorTmpBuf: ResourceColor | undefined = undefined
+        if ((materialColorTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const materialColorTmpBufOptUnionSelector: int32 = valueDeserializer.readInt8()
+            let materialColorTmpBufOpt: arkui_component_enums_Color | int32 | string | arkui_component_units_Resource | undefined
+            if (materialColorTmpBufOptUnionSelector == (0).toByte()) {
+                materialColorTmpBufOpt = arkui_component_enums_Color.values()[valueDeserializer.readInt32()]
+            } else if (materialColorTmpBufOptUnionSelector == (1).toByte()) {
+                materialColorTmpBufOpt = valueDeserializer.readInt32()
+            } else if (materialColorTmpBufOptUnionSelector == (2).toByte()) {
+                materialColorTmpBufOpt = (valueDeserializer.readString() as string)
+            } else if (materialColorTmpBufOptUnionSelector == (3).toByte()) {
+                materialColorTmpBufOpt = global_resource_Resource_serializer.read(valueDeserializer)
+            } else {
+                throw new Error('One of the branches for materialColorTmpBufOpt has to be chosen through deserialisation.')
+            }
+            materialColorTmpBuf = (materialColorTmpBufOpt as arkui_component_enums_Color | int32 | string | arkui_component_units_Resource)
+        }
+        const materialColorTmpResult: ResourceColor | undefined = materialColorTmpBuf
+        let value: NavigationBackButtonOptions = ({materialColor: materialColorTmpResult} as NavigationBackButtonOptions)
         return value
     }
 }

@@ -71,6 +71,8 @@ public:
         NG::FrameNode* frameNode, const RefPtr<ResourceObject>& backButtonIconResObj) override;
     void UpdateBackButtonIconText(bool userDefinedAccessibilityText,
         const RefPtr<NG::TitleBarNode>& titleBarNode, const RefPtr<ResourceObject>& backButtonTextResObj) override;
+    void SetBackButtonMaterialColor(const std::optional<Color>& color,
+        const RefPtr<ResourceObject>& resObj) override;
     void SetHideBackButton(bool hideBackButton) override;
     void SetHideToolBar(bool hideToolBar, bool animated = false) override;
     void SetCustomToolBar(const RefPtr<AceType>& customNode) override;
@@ -132,6 +134,8 @@ public:
         const std::string& src, const ImageOption& imageOption, RefPtr<PixelMap>& pixMap);
     static void SetBackButtonIcon(FrameNode* frameNode, const std::function<void(WeakPtr<NG::FrameNode>)>& symbolApply,
         const ImageOption& imageOption, RefPtr<PixelMap>& pixMap, const RefPtr<ResourceObject>& backButtonIconResObj);
+    static void SetBackButtonMaterialColor(
+        FrameNode* frameNode, const std::optional<Color>& color, const RefPtr<ResourceObject>& resObj);
     static void SetHideNavBar(FrameNode* frameNode, bool hideNavBar);
     static void SetHideTitleBar(FrameNode* frameNode, bool hideTitleBar, bool animated);
     static void SetSubtitle(FrameNode* frameNode, const std::string& subtitle);

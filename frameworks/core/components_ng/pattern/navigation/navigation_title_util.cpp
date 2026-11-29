@@ -538,6 +538,9 @@ void NavigationTitleUtil::UpdateBarItemNodeWithItem(const RefPtr<BarItemNode>& b
         eventHub->SetItemAction(barItem.action);
     }
     auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+    if (barItemPattern) {
+        barItemPattern->SetMaterialColor(barItem.materialColor);
+    }
     barItemNode->MarkModifyDone();
 }
 

@@ -86,6 +86,8 @@ public:
         const RefPtr<ResourceObject>& backButtonResObj, const NG::ImageOption& imageOption, RefPtr<PixelMap>& pixMap,
         const std::vector<std::string>& nameList, bool userDefinedAccessibilityText,
         const RefPtr<ResourceObject>& backButtonTextResObj);
+    virtual void SetBackButtonMaterialColor(const std::optional<Color>& color,
+        const RefPtr<ResourceObject>& resObj) {}
     virtual void UpdateBackButtonIcon(const std::vector<std::string>& nameList,
         NG::FrameNode* frameNode, const RefPtr<ResourceObject>& backButtonIconResObj);
     virtual void UpdateBackButtonIconText(bool userDefinedAccessibilityText,

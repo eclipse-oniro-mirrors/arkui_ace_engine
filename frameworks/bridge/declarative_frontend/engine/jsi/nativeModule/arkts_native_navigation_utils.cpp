@@ -34,6 +34,7 @@ void NativeNavigationUtils::ParseBarItems(
         ArkUIBarItem menuItem;
         ParseBarItemsValue(vm, obj, menuItem);
         ParseBarItemsIcon(vm, obj, menuItem);
+        ParseBarItemsMaterialColor(vm, obj, menuItem);
         auto itemEnabledObject = obj->Get(vm, panda::StringRef::NewFromUtf8(vm, "isEnabled"));
         if (itemEnabledObject->IsBoolean()) {
             menuItem.isEnable = { 1, itemEnabledObject->ToBoolean(vm)->Value() };
@@ -107,6 +108,35 @@ void NativeNavigationUtils::ParseBarItemsIcon(
             toolBarItem.icon.value = new char[icon.length() + 1];
             DeepCopyStringValue(toolBarItem.icon.value, icon.length() + 1, icon);
         }
+    }
+}
+
+void NativeNavigationUtils::ParseBarItemsMaterialColor(
+    EcmaVM* vm, const Local<panda::ObjectRef>& itemObject, ArkUIBarItem& toolBarItem)
+{
+    auto itemColorObject = itemObject->Get(vm, panda::StringRef::NewFromUtf8(vm, "materialColor"));
+    if (itemColorObject->IsNull() || itemColorObject->IsUndefined()) {
+        return;
+    }
+    Color color;
+    if (!SystemProperties::ConfigChangePerform()) {
+        if (ArkTSUtils::ParseJsColor(vm, itemColorObject, color)) {
+            toolBarItem.materialColor = ArkUIOptionalUint { 1, color.GetValue() };
+        }
+        return;
+    }
+    RefPtr<ResourceObject> itemColorResObj;
+    if (ArkTSUtils::ParseJsColor(vm, itemColorObject, color, itemColorResObj)) {
+        toolBarItem.materialColor = ArkUIOptionalUint { 1, color.GetValue() };
+    }
+    if (itemColorResObj) {
+        auto&& updateFunc = [](const RefPtr<ResourceObject>& itemColorResObj, ArkUIBarItem& toolBarItem) {
+            Color colorResult;
+            if (ResourceParseUtils::ParseResColor(itemColorResObj, colorResult)) {
+                toolBarItem.materialColor = ArkUIOptionalUint { 1, colorResult.GetValue() };
+            }
+        };
+        toolBarItem.AddResource("navigation.barItem.materialColor", itemColorResObj, std::move(updateFunc));
     }
 }
 

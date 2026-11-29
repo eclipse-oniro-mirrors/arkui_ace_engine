@@ -20874,6 +20874,14 @@ typedef struct Opt_NavigationAnimatedTransition {
     Ark_Tag tag;
     Ark_NavigationAnimatedTransition value;
 } Opt_NavigationAnimatedTransition;
+typedef struct Ark_NavigationBackButtonOptions {
+    /* kind: Interface */
+    Opt_ResourceColor materialColor;
+} Ark_NavigationBackButtonOptions;
+typedef struct Opt_NavigationBackButtonOptions {
+    Ark_Tag tag;
+    Ark_NavigationBackButtonOptions value;
+} Opt_NavigationBackButtonOptions;
 typedef struct Ark_NavigationCommonTitle {
     /* kind: Interface */
     Opt_Union_String_Resource main;
@@ -26927,9 +26935,13 @@ typedef struct GENERATED_ArkUINavDestinationModifier {
     void (*setHideTitleBar1)(Ark_NativePointer node,
                              const Opt_Boolean* hide,
                              const Opt_Boolean* animated);
-    void (*setBackButtonIcon)(Ark_NativePointer node,
+    void (*setBackButtonIcon0)(Ark_NativePointer node,
                               const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
                               const Opt_ResourceStr* accessibilityText);
+    void (*setBackButtonIcon1)(Ark_NativePointer node,
+                               const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
+                               const Opt_ResourceStr* accessibilityText,
+                               const Opt_NavigationBackButtonOptions* options);
     void (*setMenus)(Ark_VMContext vmContext,
                      Ark_NativePointer node,
                      const Opt_Union_Array_NavigationMenuItem_CustomNodeBuilder* items,
@@ -27005,9 +27017,13 @@ typedef struct GENERATED_ArkUINavigationModifier {
                                                          const Opt_Boolean* value);
     void (*setConfiguration)(Ark_NativePointer node,
                              const Opt_NavigationConfiguration* value);
-    void (*setBackButtonIcon)(Ark_NativePointer node,
+    void (*setBackButtonIcon0)(Ark_NativePointer node,
                               const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
                               const Opt_ResourceStr* accessibilityText);
+    void (*setBackButtonIcon1)(Ark_NativePointer node,
+                               const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
+                               const Opt_ResourceStr* accessibilityText,
+                               const Opt_NavigationBackButtonOptions* options);
     void (*setTitle)(Ark_VMContext vmContext,
                      Ark_NativePointer node,
                      const Opt_Union_ResourceStr_CustomNodeBuilder_NavigationCommonTitle_NavigationCustomTitle* value,

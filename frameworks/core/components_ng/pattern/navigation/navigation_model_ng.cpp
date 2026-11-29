@@ -1222,6 +1222,45 @@ void NavigationModelNG::SetBackButtonIconTextRes(const std::function<void(WeakPt
     }
 }
 
+void NavigationModelNG::SetBackButtonMaterialColor(const std::optional<Color>& color,
+    const RefPtr<ResourceObject>& resObj)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navigationGroupNode);
+    auto navBarNode = AceType::DynamicCast<NavBarNode>(navigationGroupNode->GetNavBarNode());
+    CHECK_NULL_VOID(navBarNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navBarNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navigation.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
+    }
+}
+
 void NavigationModelNG::SetHideBackButton(bool hideBackButton)
 {
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
@@ -2302,6 +2341,44 @@ void NavigationModelNG::SetBackButtonIcon(FrameNode* frameNode,
         pattern->AddResObj(key, backButtonIconResObj, std::move(updateFunc));
     } else {
         pattern->RemoveResObj(key);
+    }
+}
+
+void NavigationModelNG::SetBackButtonMaterialColor(
+    FrameNode* frameNode, const std::optional<Color>& color, const RefPtr<ResourceObject>& resObj)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navigationGroupNode);
+    auto navBarNode = AceType::DynamicCast<NavBarNode>(navigationGroupNode->GetNavBarNode());
+    CHECK_NULL_VOID(navBarNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navBarNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navigation.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
     }
 }
 
