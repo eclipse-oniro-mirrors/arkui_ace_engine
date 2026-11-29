@@ -885,12 +885,12 @@ void Scrollable::ProcessDragUpdateScroll(const GestureEvent& info)
     HandleScroll(mainDelta, source, NestedState::GESTURE);
 }
 
-void Scrollable::ProcessAxisUpdateEvent(float mainDelta, bool fromScrollBar)
+void Scrollable::UpdateAxisMotion(float mainDelta, bool fromScrollBar, bool allowSnap)
 {
     auto context = context_.Upgrade();
     CHECK_NULL_VOID(context);
     auto currentVsyncTime = context->GetVsyncTime();
-    if (HandleAxisSnapUpdate(mainDelta, fromScrollBar)) {
+    if (allowSnap && HandleAxisSnapUpdate(mainDelta, fromScrollBar)) {
         return;
     }
     lastAxisVsyncTime_ = currentVsyncTime;
@@ -1082,6 +1082,12 @@ void Scrollable::ProcessAxisScroll(float mainDelta)
     }
     if (state_ != AnimationState::IDLE) {
         isDragUpdateStop_ = true;
+        if (IsItemSnapBypassedByStrategy()) {
+            // Cancel before stopping the animations (same order as the wheel): a friction
+            // completion delivered synchronously by the stop must not park a settle that this
+            // input would then have to cancel.
+            CancelItemSnapChain();
+        }
         StopFrictionAnimation();
         StopSpringAnimation();
         if (GetSnapType() == SnapType::NONE_SNAP) {
@@ -1099,6 +1105,8 @@ void Scrollable::ProcessAxisScroll(float mainDelta)
         HandleOverScroll(0);
         SetCanStayOverScroll(false);
     } else {
+        // Keys follow the same input policy as the wheel: a configured scrollSnapStrategy opts
+        // out of item snap, while the legacy scrollSnapAlign keeps snapping.
         ProcessAxisUpdateEvent(mainDelta);
     }
 }

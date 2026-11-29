@@ -23,11 +23,17 @@
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_utils.h"
 #include "core/components_ng/pattern/waterflow/water_flow_model_static.h"
+#include "core/event/key_event.h"
 #include "interfaces/inner_api/ui_session/param_config.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/components_ng/pattern/mock_nestable_scroll_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
+
+// Scoped access macro so the tests can pin the process-wide keyboard scroll settings cache.
+#define private public
+#include "core/components_ng/pattern/scrollable/keyboard_scroll_settings_utils.h"
+#undef private
 
 // Feat-20260806915269: WaterFlow scrollSnapStrategy. WaterFlow supplies real laid-out item candidates and the
 // legal scroll range; selection, animation and cancellation belong to the shared item snap mechanism.
@@ -1939,5 +1945,59 @@ HWTEST_F(WaterFlowScrollSnapTestNg, ItemSnapCalibrationMarginCappedAtViewport, T
     ASSERT_TRUE(sawTall);
     EXPECT_NEAR(pattern_->GetItemSnapCalibrationMargin(), static_cast<float>(capped / count), 0.5f);
     EXPECT_LT(pattern_->GetItemSnapCalibrationMargin(), static_cast<float>(raw / count));
+}
+
+/**
+ * @tc.name: MouseWheelKeepsDistance
+ * @tc.desc: A configured strategy must not replace the wheel delta with an item snap.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, MouseWheelKeepsDistance, TestSize.Level1)
+{
+    CreateUnequalItems();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    GestureEvent wheel;
+    wheel.SetInputEventType(InputEventType::AXIS);
+    wheel.SetSourceTool(SourceTool::MOUSE);
+    scrollable->HandleDragStart(wheel);
+    wheel.SetMainDelta(-37.0);
+    scrollable->HandleDragUpdate(wheel);
+    scrollable->HandleDragEnd(wheel);
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ArrowKeyKeepsDistance
+ * @tc.desc: An arrow key under a configured strategy keeps the key delta, matching the wheel.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ArrowKeyKeepsDistance, TestSize.Level1)
+{
+    // Bypass the settings probe: the key path uses the default wheel rows (3).
+    KeyboardScrollSettingsUtils::observerRegistered_ = true;
+    KeyboardScrollSettingsUtils::rowsValid_ = true;
+    KeyboardScrollSettingsUtils::cachedRows_ = 3;
+    CreateUnequalItems();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    pattern_->SetIsAllowKeyboard(true);
+    const float delta = pattern_->CalculateScrollDelta(3);
+    EXPECT_TRUE(pattern_->HandleArrowKeyScroll(KeyEvent(KeyCode::KEY_DPAD_DOWN, KeyAction::DOWN)));
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -delta);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
 }
 } // namespace OHOS::Ace::NG
