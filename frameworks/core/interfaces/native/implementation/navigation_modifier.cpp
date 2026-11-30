@@ -412,12 +412,24 @@ void SetSystemBarStyleImpl(Ark_NativePointer node,
     }
     NavigationModelStatic::SetSystemBarStyle(frameNode, *contentColor);
 }
-void SetRecoverableImpl(Ark_NativePointer node,
-                        const Opt_Boolean* value)
+void SetRecoverable0Impl(Ark_NativePointer node,
+                         const Opt_Boolean* value)
 {
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
-    NavigationModelStatic::SetRecoverable(frameNode, Converter::OptConvertPtr<bool>(value).value_or(false));
+    NavigationModelNG::SetRecoverable(frameNode,
+        Converter::OptConvertPtr<bool>(value).value_or(false),
+        std::nullopt);
+}
+void SetRecoverable1Impl(Ark_NativePointer node,
+                         const Opt_Boolean* recoverable,
+                         const Opt_Boolean* navDestinationRecoverable)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    NavigationModelNG::SetRecoverable(frameNode,
+        Converter::OptConvertPtr<bool>(recoverable).value_or(false),
+        Converter::OptConvertPtr<bool>(navDestinationRecoverable));
 }
 void SetEnableDragBarImpl(Ark_NativePointer node,
                           const Opt_Boolean* value)
@@ -465,9 +477,9 @@ void SetConfigurationImpl(Ark_NativePointer node,
     NavigationModelNG::SetNavigationConfiguration(frameNode, config);
 }
 
-void SetBackButtonIconImpl(Ark_NativePointer node,
-                           const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
-                           const Opt_ResourceStr* accessibilityText)
+void SetBackButtonIcon0Impl(Ark_NativePointer node,
+                            const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
+                            const Opt_ResourceStr* accessibilityText)
 {
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
@@ -528,6 +540,20 @@ void SetBackButtonIconImpl(Ark_NativePointer node,
     nameList.emplace_back(moduleName);
     NavigationModelStatic::SetBackButtonIcon(
         frameNode, iconSymbol, src, imageOption, pixMap, nameList, true, backButtonAccessibilityText);
+}
+void SetBackButtonIcon1Impl(Ark_NativePointer node,
+                            const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
+                            const Opt_ResourceStr* accessibilityText,
+                            const Opt_NavigationBackButtonOptions* options)
+{
+    SetBackButtonIcon0Impl(node, icon, accessibilityText);
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    std::optional<Color> materialColor = std::nullopt;
+    if (options && options->tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        materialColor = Converter::OptConvertColorForMaterial(&options->value.materialColor);
+    }
+    NavigationModelNG::SetBackButtonMaterialColor(frameNode, materialColor, nullptr);
 }
 void SetTitleImpl(Ark_VMContext vmContext,
                   Ark_NativePointer node,
@@ -798,19 +824,21 @@ const GENERATED_ArkUINavigationModifier* GetNavigationModifier()
         NavigationAttributeModifier::SetOnNavigationModeChangeImpl,
         NavigationAttributeModifier::SetCustomNavContentTransitionImpl,
         NavigationAttributeModifier::SetSystemBarStyleImpl,
-        NavigationAttributeModifier::SetRecoverableImpl,
+        NavigationAttributeModifier::SetRecoverable0Impl,
         NavigationAttributeModifier::SetEnableDragBarImpl,
         NavigationAttributeModifier::SetDividerImpl,
         NavigationAttributeModifier::SetEnableModeChangeAnimationImpl,
         NavigationAttributeModifier::SetEnableVisibilityLifecycleWithContentCoverImpl,
         NavigationAttributeModifier::SetConfigurationImpl,
-        NavigationAttributeModifier::SetBackButtonIconImpl,
+        NavigationAttributeModifier::SetBackButtonIcon0Impl,
+        NavigationAttributeModifier::SetBackButtonIcon1Impl,
         NavigationAttributeModifier::SetTitleImpl,
         NavigationAttributeModifier::SetHideTitleBar1Impl,
         NavigationAttributeModifier::SetMenusImpl,
         NavigationAttributeModifier::SetToolbarConfigurationImpl,
         NavigationAttributeModifier::SetHideToolBar1Impl,
         NavigationAttributeModifier::SetIgnoreLayoutSafeAreaImpl,
+        NavigationAttributeModifier::SetRecoverable1Impl,
     };
     return &ArkUINavigationModifierImpl;
 }

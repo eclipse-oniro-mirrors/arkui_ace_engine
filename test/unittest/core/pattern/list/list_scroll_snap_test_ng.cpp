@@ -25,8 +25,10 @@
 #include "core/components_ng/pattern/grid/grid_layout_property.h"
 #include "core/components_ng/pattern/list/list_layout_property.h"
 #include "core/components_ng/pattern/waterflow/water_flow_layout_property.h"
+#include "core/components_ng/pattern/scrollable/keyboard_scroll_settings_utils.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_utils.h"
+#include "core/event/key_event.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -933,5 +935,33 @@ HWTEST_F(ListScrollSnapTestNg, ScrollSnapStrategyInspectorDump002, TestSize.Leve
     EXPECT_EQ(dump(listProp), dump(gridProp));
     EXPECT_EQ(dump(listProp), dump(flowProp));
     EXPECT_EQ(dump(listProp), "ScrollSnapOffsetProvider");
+}
+
+/**
+ * @tc.name: LegacyArrowKeyStillSnaps
+ * @tc.desc: The legacy scrollSnapAlign keeps snapping for arrow keys; only scrollSnapStrategy
+ *           opts out of item snap.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, LegacyArrowKeyStillSnaps, TestSize.Level1)
+{
+    // Bypass the settings probe: the key path uses the default wheel rows (3).
+    KeyboardScrollSettingsUtils::observerRegistered_ = true;
+    KeyboardScrollSettingsUtils::rowsValid_ = true;
+    KeyboardScrollSettingsUtils::cachedRows_ = 3;
+    CreateEqualItems();
+    ListModelNG::SetScrollSnapAlign(AceType::RawPtr(frameNode_), ScrollSnapAlign::START);
+    FlushUITasks();
+    ASSERT_FALSE(layoutProperty_->GetScrollSnapStrategy().has_value());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    pattern_->SetIsAllowKeyboard(true);
+    EXPECT_TRUE(pattern_->OnKeyEvent(KeyEvent(KeyCode::KEY_DPAD_DOWN, KeyAction::DOWN)));
+    // The legacy path selects the next item anchor instead of starting a raw delta motion.
+    ASSERT_TRUE(pattern_->lastSnapTargetIndex_.has_value());
+    EXPECT_EQ(pattern_->lastSnapTargetIndex_.value(), 1);
+    EXPECT_EQ(scrollable->axisAnimator_, nullptr);
 }
 } // namespace OHOS::Ace::NG

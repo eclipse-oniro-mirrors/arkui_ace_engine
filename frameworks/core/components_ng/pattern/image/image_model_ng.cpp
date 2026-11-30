@@ -29,9 +29,7 @@
 #include "core/components_ng/pattern/image/image_render_property.h"
 #include "core/components_ng/pattern/text/span_node.h"
 #include "core/image/image_source_info.h"
-#ifndef ACE_UNITTEST
 #include "core/components_ng/base/view_abstract.h"
-#endif
 #include "core/common/resource/resource_manager.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/theme/resource_adapter.h"
@@ -1496,6 +1494,12 @@ void ImageModelNG::SetAntiAlias(bool antiAlias)
     ACE_UPDATE_PAINT_PROPERTY(ImageRenderProperty, AntiAlias, antiAlias);
 }
 
+void ImageModelNG::SetVibrancyMode(VibrancyMode mode)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
+}
+
 void ImageModelNG::SetAntiAlias(FrameNode* frameNode, bool antiAlias)
 {
     ACE_UPDATE_NODE_PAINT_PROPERTY(ImageRenderProperty, AntiAlias, antiAlias, frameNode);
@@ -1520,6 +1524,12 @@ void ImageModelNG::SetImageFillSetByUser(FrameNode* frameNode, bool value)
         }
         ACE_UPDATE_NODE_LAYOUT_PROPERTY(ImageLayoutProperty, ImageFillSetByUser, value, frameNode);
     }
+}
+
+void ImageModelNG::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
 }
 } // namespace OHOS::Ace::NG
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_IMAGE_IMAGE_MODEL_NG_CPP

@@ -33,6 +33,8 @@ public:
         ParamSendFunction& actionSendFunc, ParamSendFunction& symbolSendFunc);
     static void ParseBarItemsValue(EcmaVM* vm, const Local<panda::ObjectRef>& itemObject, ArkUIBarItem& toolBarItem);
     static void ParseBarItemsIcon(EcmaVM* vm, const Local<panda::ObjectRef>& itemObject, ArkUIBarItem& toolBarItem);
+    static void ParseBarItemsMaterialColor(
+        EcmaVM* vm, const Local<panda::ObjectRef>& itemObject, ArkUIBarItem& toolBarItem);
     static void UpdateNavigationBackgroundColor(const EcmaVM* vm, const Local<panda::ObjectRef>& obj,
         ArkUINodeHandle nativeNode, ArkUINavigationTitlebarOptions& options);
     static void AddBackgroundColorResource(

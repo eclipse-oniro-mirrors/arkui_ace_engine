@@ -102,7 +102,6 @@
 ## 相关主题
 
 - [WaterFlow/FlowItem](../components/container/waterflow.md)。
-- [WaterFlow/FlowItem](../components/container/waterflow.md)。
 - [Scroll 组件实现](../components/container/scroll.md)
 - [List 组件实现](../components/container/list.md)
 - [Grid 组件实现](../components/container/grid.md)

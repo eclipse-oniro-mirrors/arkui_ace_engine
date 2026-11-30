@@ -15,12 +15,13 @@
 
 #include "gtest/gtest.h"
 #include "refresh_test_ng.h"
-#include "core/components_ng/pattern/refresh/refresh_layout_algorithm.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "core/components_ng/pattern/loading_progress/loading_progress_paint_property.h"
+#include "core/components_ng/pattern/refresh/refresh_layout_algorithm.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/interfaces/native/node/node_loading_progress_modifier.h"
 
 namespace OHOS::Ace::NG {
 class RefreshLayoutTestNg : public RefreshTestNg {
@@ -672,6 +673,53 @@ HWTEST_F(RefreshLayoutTestNg, InitChildNode001, TestSize.Level1)
     EXPECT_EQ(progressAccessibilityProperty->accessibilityLevel_.value(), "no");
     EXPECT_TRUE(textAccessibilityProperty->accessibilityLevel_.has_value());
     EXPECT_EQ(textAccessibilityProperty->accessibilityLevel_.value(), "no");
+}
+
+/**
+ * @tc.name: InitProgressNodeRefCount001
+ * @tc.desc: Test the default LoadingProgress node created by InitProgressNode does not leak.
+ *           The C API bridge returns the node with one reference, and Claim adds another one,
+ *           so InitProgressNode must release the bridge reference to avoid an orphan reference.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RefreshLayoutTestNg, InitProgressNodeRefCount001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a refresh node and its default loading progress node.
+     * @tc.expected: progress child exists and is attached to the refresh node.
+     */
+    RefreshModelNG model = CreateRefresh();
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+    pattern_->InitProgressNode(frameNode_);
+    ASSERT_NE(pattern_->progressChild_, nullptr);
+
+    /**
+     * @tc.steps: step2. create a control loading progress node with the same bridge,
+     *                   but release the bridge reference explicitly.
+     * @tc.expected: control node is attached to the same parent.
+     */
+    auto* loadingProgressModifier = NodeModifier::GetLoadingProgressModifier();
+    ASSERT_NE(loadingProgressModifier, nullptr);
+    auto control = AceType::Claim(reinterpret_cast<FrameNode*>(
+        loadingProgressModifier->createLoadingProgressFrameNode(ElementRegister::GetInstance()->MakeUniqueId())));
+    ASSERT_NE(control, nullptr);
+    control->DecRefCount();
+    frameNode_->AddChild(control, 0);
+
+    /**
+     * @tc.steps: step3. compare the reference counts.
+     * @tc.expected: the progress child holds the same number of references as the control node,
+     *              i.e. the reference returned by the C API bridge has been released.
+     */
+    EXPECT_EQ(pattern_->progressChild_->RefCount(), control->RefCount());
+
+    /**
+     * @tc.steps: step4. cleanup the control node and finish the view stack.
+     */
+    frameNode_->RemoveChild(control);
+    control = nullptr;
+    CreateDone();
 }
 
 /**

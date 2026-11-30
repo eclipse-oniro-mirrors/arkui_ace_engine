@@ -221,8 +221,13 @@ class ArkNavigationComponent extends ArkComponent implements NavigationAttribute
     }
     return this;
   }
-  recoverable(value: boolean | undefined): NavigationAttribute {
-    modifierWithKey(this._modifiersWithKeys, NavigationRecoverableModifier.identity, NavigationRecoverableModifier, value);
+  recoverable(value: boolean | undefined, navDestinationRecoverable?: boolean): NavigationAttribute {
+    let recoverable: ArkNavigationRecoverable = new ArkNavigationRecoverable();
+    recoverable.recoverable = value;
+    recoverable.navDestinationRecoverable = navDestinationRecoverable;
+    modifierWithKey(this._modifiersWithKeys, NavigationRecoverableModifier.identity,
+      NavigationRecoverableModifier,
+      value === undefined && navDestinationRecoverable === undefined ? undefined : recoverable);
     return this;
   }
 
@@ -653,8 +658,8 @@ class IgnoreNavLayoutSafeAreaModifier extends ModifierWithKey<ArkSafeAreaExpandO
   }
 }
 
-class NavigationRecoverableModifier extends ModifierWithKey<boolean | undefined> {
-  constructor(value: boolean | undefined) {
+class NavigationRecoverableModifier extends ModifierWithKey<ArkNavigationRecoverable | undefined> {
+  constructor(value: ArkNavigationRecoverable | undefined) {
     super(value);
   }
   static identity: Symbol = Symbol('recoverable');
@@ -663,8 +668,14 @@ class NavigationRecoverableModifier extends ModifierWithKey<boolean | undefined>
     if (reset) {
       getUINativeModule().navigation.resetRecoverable(node);
     } else {
-      getUINativeModule().navigation.setRecoverable(node, this.value);
+      getUINativeModule().navigation.setRecoverable(
+        node, this.value?.recoverable, this.value?.navDestinationRecoverable);
     }
+  }
+
+  checkObjectDiff(): boolean {
+    return !isBaseOrResourceEqual(this.stageValue?.recoverable, this.value?.recoverable) ||
+      !isBaseOrResourceEqual(this.stageValue?.navDestinationRecoverable, this.value?.navDestinationRecoverable);
   }
 }
 

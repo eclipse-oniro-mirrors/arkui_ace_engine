@@ -34,6 +34,9 @@
 #undef private
 #include "test/mock/frameworks/core/animation/mock_animation_proxy.h"
 #include "test/unittest/core/pattern/grid/grid_test_ng.h"
+// Included after grid_test_ng.h so the test access macros also cover the settings cache here.
+#include "core/components_ng/pattern/scrollable/keyboard_scroll_settings_utils.h"
+#include "core/event/key_event.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -63,6 +66,131 @@ ScrollSnapStrategy MakeProviderStrategy(std::function<double(double)> snapFunc)
 } // namespace
 
 class GridScrollSnapTestNg : public GridTestNg {};
+
+/**
+ * @tc.name: ContentMouseWheelKeepsDistance
+ * @tc.desc: Wheel input on a snapping Grid scrolls by the wheel delta, not a row.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, ContentMouseWheelKeepsDistance, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    GestureEvent wheel;
+    wheel.SetInputEventType(InputEventType::AXIS);
+    wheel.SetSourceTool(SourceTool::MOUSE);
+    scrollable->HandleDragStart(wheel);
+    wheel.SetMainDelta(-37.0);
+    scrollable->HandleDragUpdate(wheel);
+    scrollable->HandleDragEnd(wheel);
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ScrollBarMouseWheelKeepsDistance
+ * @tc.desc: A wheel routed by the scrollbar also keeps its non-row-sized delta.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, ScrollBarMouseWheelKeepsDistance, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollBarMode(DisplayMode::ON);
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    auto bar = pattern_->GetScrollBar();
+    ASSERT_NE(bar, nullptr);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    ASSERT_TRUE(bar->GetScrollPositionCallback()(-37.0, SCROLL_FROM_AXIS, true));
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ContentArrowKeyKeepsDistance
+ * @tc.desc: An arrow key on a Grid with scrollSnapStrategy keeps the key delta, matching the wheel.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, ContentArrowKeyKeepsDistance, TestSize.Level1)
+{
+    // Pin the system wheel rows so the key delta is exactly CalculateScrollDelta(3).
+    KeyboardScrollSettingsUtils::observerRegistered_ = true;
+    KeyboardScrollSettingsUtils::rowsValid_ = true;
+    KeyboardScrollSettingsUtils::cachedRows_ = 3;
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    pattern_->SetIsAllowKeyboard(true);
+    const float delta = pattern_->CalculateScrollDelta(3);
+    EXPECT_TRUE(pattern_->HandleArrowKeyScroll(KeyEvent(KeyCode::KEY_DPAD_DOWN, KeyAction::DOWN)));
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -delta);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ArrowKeyCancelsPendingItemSnapChain
+ * @tc.desc: An arrow key under scrollSnapStrategy drops a pending item-snap chain even when no
+ *           snap spring is running (friction settle deferral / provider handoff in TRANSITION).
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, ArrowKeyCancelsPendingItemSnapChain, TestSize.Level1)
+{
+    // Bypass the settings probe: the key path uses the default wheel rows (3).
+    KeyboardScrollSettingsUtils::observerRegistered_ = true;
+    KeyboardScrollSettingsUtils::rowsValid_ = true;
+    KeyboardScrollSettingsUtils::cachedRows_ = 3;
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    // A fling release defers its item-snap settle (needItemSnapSettle_); a provider chain parks
+    // its handoff in TRANSITION. Neither state has a snap spring in flight.
+    scrollable->needItemSnapSettle_ = true;
+    scrollable->itemSnapTakeoverPending_ = true;
+    scrollable->state_ = Scrollable::AnimationState::TRANSITION;
+    const uint32_t generationBefore = scrollable->itemSnapGeneration_;
+    pattern_->SetIsAllowKeyboard(true);
+    EXPECT_TRUE(pattern_->HandleArrowKeyScroll(KeyEvent(KeyCode::KEY_DPAD_DOWN, KeyAction::DOWN)));
+    EXPECT_FALSE(scrollable->needItemSnapSettle_);
+    EXPECT_FALSE(scrollable->itemSnapTakeoverPending_);
+    EXPECT_EQ(scrollable->state_, Scrollable::AnimationState::IDLE);
+    // The bumped generation is what makes a posted handoff task bail out.
+    EXPECT_GT(scrollable->itemSnapGeneration_, generationBefore);
+    // The input itself still scrolls by the key delta.
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -pattern_->CalculateScrollDelta(3));
+}
 
 /**
  * @tc.name: SelectWithScroll_001

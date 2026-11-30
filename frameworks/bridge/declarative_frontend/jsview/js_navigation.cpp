@@ -660,6 +660,22 @@ void JSNavigation::SetBackButtonIcon(const JSCallbackInfo& info)
         SetSymbolOptionApply(info, iconSymbol, info[0]);
     }
     bool configChange = SystemProperties::ConfigChangePerform();
+    std::optional<Color> backColor = std::nullopt;
+    RefPtr<ResourceObject> backColorResObj = nullptr;
+    if (info.Length() > 2 && info[2]->IsObject()) {
+        auto optionsObj = JSRef<JSObject>::Cast(info[2]);
+        auto jsMaterialColor = optionsObj->GetProperty("materialColor");
+        if (!jsMaterialColor->IsNull() && !jsMaterialColor->IsUndefined()) {
+            Color materialColor;
+            if (ParseJsColor(jsMaterialColor, materialColor, backColorResObj)) {
+                backColor = materialColor;
+            }
+        }
+    }
+    {
+        auto frameNode = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
+        NG::NavigationModelNG::SetBackButtonMaterialColor(frameNode, backColor, backColorResObj);
+    }
     if (info.Length() > 1 && !info[1]->IsNull() && !info[1]->IsUndefined()) {
         ParseBackButtonText(info, pixMap, imageOption, iconSymbol, src, nameList, backButtonIconResObj);
         return;
@@ -1230,11 +1246,15 @@ void JSNavigation::SetRecoverable(const JSCallbackInfo& info)
 {
     if (!info[0]->IsBoolean()) {
         // the default value of navigation's recoverable is false
-        NavigationModel::GetInstance()->SetRecoverable(false);
+        NavigationModel::GetInstance()->SetRecoverable(false, std::nullopt);
         return;
     }
     auto recoverable = info[0]->ToBoolean();
-    NavigationModel::GetInstance()->SetRecoverable(recoverable);
+    std::optional<bool> navDestinationRecoverable;
+    if (info[1]->IsBoolean()) {
+        navDestinationRecoverable = info[1]->ToBoolean();
+    }
+    NavigationModel::GetInstance()->SetRecoverable(recoverable, navDestinationRecoverable);
 }
 
 void JSNavigation::SetEnableDragBar(const JSCallbackInfo& info)

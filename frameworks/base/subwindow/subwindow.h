@@ -168,6 +168,14 @@ public:
         uiExtensionHostWindowId_ = id;
     }
 
+    // UIExtension cross-window migration: track host window change so the subwindow refreshes its
+    // cached host window id (and modal dialog layout) after the extension window migrates.
+    virtual void EnableHostWindowMigration() {}
+
+    // UIExtension: re-init the host window rect cached by dialogs in this subwindow and request re-layout,
+    // so subwindow dialogs follow the host after migration or while the host window moves (drag).
+    virtual void RefreshDialogHostWindowRect() {}
+
     void SetAboveApps(bool isAboveApps)
     {
         isAboveApps_ = isAboveApps;

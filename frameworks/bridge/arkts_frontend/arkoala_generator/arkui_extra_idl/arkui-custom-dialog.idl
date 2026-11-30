@@ -54,6 +54,7 @@ import ohos.promptAction.ImmersiveMode as ImmersiveMode;
 import ohos.promptAction.promptAction.CommonState as PromptActionCommonState;
 import arkui.component.actionSheet.DismissDialogAction as DismissDialogAction;
 import ohos.arkui.dialog.HandednessFollowMode as HandednessFollowMode;
+import arkui.component.units.ColorFilter as ColorFilter;
 
 [Entity=Interface]
 interface CustomDialogBuildOptions {
@@ -189,6 +190,8 @@ interface CustomDialogControllerOptionsExtender {
   attribute EdgeLightMode edgeLightMode;
   [Optional]
   attribute HandednessFollowMode adaptToHandedness;
+  [Optional]
+  attribute ColorFilter colorFilterEffect;
 };
 
 interface CustomDialogControllerExternalOptionsExtender {

@@ -811,6 +811,283 @@ HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetConstraintDeterminedAxes001, TestSize
 }
 
 /**
+ * @tc.name: SafeAreaInsetMatchParentFromColumn001
+ * @tc.desc: A start Row uses the height of a matching, fixed, or percentage-sized Stack.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentFromColumn001, TestSize.Level0)
+{
+    constexpr float hostSize = 400.0f;
+    constexpr float stripWidth = 40.0f;
+    constexpr float spacing = 8.0f;
+    LayoutConstraintF outerConstraint;
+    outerConstraint.maxSize = SizeF(hostSize, hostSize);
+    outerConstraint.percentReference = outerConstraint.maxSize;
+    for (const auto& extent : { std::optional<CalcLength>(),
+             std::optional<CalcLength>(CalcLength(hostSize, DimensionUnit::PX)),
+             std::optional<CalcLength>(CalcLength(1.0, DimensionUnit::PERCENT)) }) {
+        auto outer = CreateColumn([](ColumnModelNG) {
+            auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+            const CalcLength size(hostSize, DimensionUnit::PX);
+            property->UpdateUserDefinedIdealSize(CalcSize(size, size));
+        });
+        auto host = CreateStack([&extent](StackModelNG) {
+            auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+            if (extent) {
+                property->UpdateUserDefinedIdealSize(CalcSize(extent, extent));
+            } else {
+                property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+                property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+            }
+        });
+        auto row = CreateRow([](RowModelNG) {
+            auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+            property->UpdateUserDefinedIdealSize(CalcSize(CalcLength(stripWidth, DimensionUnit::PX), std::nullopt));
+            property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+        });
+        auto rowContent = MakeContent("rowContent", 12.0f, 14.0f);
+        rowContent->MountToParent(row);
+        auto business = MakeContent("business", 200.0f, 150.0f);
+        business->MountToParent(host);
+        SafeAreaInsetContentArray contents;
+        contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::START)] = row;
+        SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host),
+            MakeOptions(SafeAreaInsetEdge::START, SafeAreaInsetAlignment::START, spacing), contents);
+        host->MarkModifyDone();
+        host->MountToParent(outer);
+        // Supply a fixed viewport for every variant, independent of earlier pipeline tests.
+        outer->SetActive();
+        outer->Measure(outerConstraint);
+        outer->Layout();
+        EXPECT_EQ(outer->GetGeometryNode()->GetFrameSize(), SizeF(hostSize, hostSize));
+
+        const auto& rowInput = row->GetGeometryNode()->GetParentLayoutConstraint();
+        ASSERT_TRUE(rowInput.has_value());
+        EXPECT_EQ(rowInput->parentIdealSize.Height(), hostSize);
+        EXPECT_EQ(host->GetGeometryNode()->GetFrameSize(), SizeF(hostSize, hostSize));
+        EXPECT_EQ(row->GetGeometryNode()->GetFrameSize(), SizeF(stripWidth, hostSize));
+        EXPECT_EQ(row->GetGeometryNode()->GetMarginFrameOffset(), OffsetF());
+        EXPECT_EQ(business->GetGeometryNode()->GetMarginFrameOffset(), OffsetF(124.0f, 125.0f));
+        const auto& insetState = host->GetLayoutProperty()->GetSafeAreaInsetState();
+        EXPECT_EQ(insetState.GetSafeAreaInsetContribution().left, stripWidth + spacing);
+    }
+}
+
+/**
+ * @tc.name: SafeAreaInsetMatchParentMixedAxes001
+ * @tc.desc: Match one axis after margin, padding and border, without changing the other edge's input.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentMixedAxes001, TestSize.Level0)
+{
+    auto host = CreateStack([](StackModelNG) {
+        auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+        property->UpdateUserDefinedIdealSize(CalcSize(CalcLength(300.0f, DimensionUnit::PX), std::nullopt));
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+        MarginProperty margin;
+        margin.top = CalcLength(5.0f, DimensionUnit::PX);
+        margin.bottom = CalcLength(15.0f, DimensionUnit::PX);
+        property->UpdateMargin(margin);
+        PaddingProperty padding;
+        padding.top = CalcLength(10.0f, DimensionUnit::PX);
+        padding.bottom = CalcLength(20.0f, DimensionUnit::PX);
+        property->UpdatePadding(padding);
+        BorderWidthProperty border;
+        border.topDimen = Dimension(2.0f, DimensionUnit::PX);
+        border.bottomDimen = Dimension(3.0f, DimensionUnit::PX);
+        property->UpdateBorderWidth(border);
+    });
+    auto matching = CreateStack([](StackModelNG) {
+        auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    });
+    auto other = MakeContent("otherInset", 30.0f, 20.0f);
+    other->GetLayoutProperty()->UpdateUserDefinedIdealSize(
+        CalcSize(std::nullopt, CalcLength(0.5, DimensionUnit::PERCENT)));
+    SafeAreaInsetContentArray contents;
+    contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::TOP)] = matching;
+    contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::BOTTOM)] = other;
+    auto options = MakeOptions(SafeAreaInsetEdge::TOP);
+    options.GetEdge(SafeAreaInsetEdge::BOTTOM) = MakeEdgeOptions();
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), options, contents);
+    host->MarkModifyDone();
+    host->SetActive();
+
+    LayoutConstraintF input;
+    input.maxSize = SizeF(500.0f, 500.0f);
+    input.percentReference = input.maxSize;
+    input.parentIdealSize.SetHeight(300.0f);
+    host->Measure(input);
+    host->Layout();
+
+    const auto& matchingInput = matching->GetGeometryNode()->GetParentLayoutConstraint();
+    const auto& otherInput = other->GetGeometryNode()->GetParentLayoutConstraint();
+    ASSERT_TRUE(matchingInput.has_value());
+    ASSERT_TRUE(otherInput.has_value());
+    EXPECT_EQ(matchingInput->parentIdealSize.Width(), 300.0f);
+    EXPECT_EQ(matchingInput->parentIdealSize.Height(), 245.0f);
+    auto baseline = *matchingInput;
+    baseline.parentIdealSize.SetHeight(std::nullopt);
+    EXPECT_EQ(*otherInput, baseline);
+    EXPECT_EQ(otherInput->maxSize, SizeF(300.0f, 445.0f));
+    EXPECT_EQ(otherInput->percentReference, SizeF(300.0f, 445.0f));
+    EXPECT_EQ(matching->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 245.0f));
+    EXPECT_FLOAT_EQ(other->GetGeometryNode()->GetFrameSize().Height(), 222.5f);
+    EXPECT_EQ(host->GetSafeAreaInsetNode()->GetGeometryNode()->GetFrameOffset(), OffsetF(0.0f, 12.0f));
+    const auto& state = host->GetLayoutProperty()->GetSafeAreaInsetState();
+    EXPECT_EQ(state.GetSafeAreaInsetContribution().top, 245.0f + SPACING);
+    ASSERT_TRUE(host->GetLayoutProperty()->GetContentLayoutConstraint().has_value());
+    EXPECT_EQ(host->GetLayoutProperty()->GetContentLayoutConstraint()->parentIdealSize.Height(), 0.0f);
+    EXPECT_FLOAT_EQ(other->GetGeometryNode()->GetMarginFrameOffset().GetY(), 22.5f);
+}
+
+/**
+ * @tc.name: SafeAreaInsetMatchParentReferenceChanges001
+ * @tc.desc: Repeated carrier constraints still update edge measurement when the match reference changes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentReferenceChanges001, TestSize.Level0)
+{
+    int32_t measureCount = 0;
+    auto host = CreateStack([](StackModelNG) {
+        auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    });
+    auto matching = FrameNode::CreateFrameNode("matchingInset", ViewStackProcessor::GetInstance()->ClaimNodeId(),
+        AceType::MakeRefPtr<CountingPattern>(measureCount));
+    matching->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    matching->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    SafeAreaInsetContentArray contents;
+    contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::END)] = matching;
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), MakeOptions(SafeAreaInsetEdge::END), contents);
+    host->MarkModifyDone();
+    host->SetActive();
+    LayoutConstraintF input;
+    input.maxSize = SizeF(500.0f, 500.0f);
+    input.percentReference = input.maxSize;
+    input.parentIdealSize.SetWidth(400.0f);
+    auto measure = [&]() {
+        host->Measure(input);
+        host->Layout();
+        return matching->GetGeometryNode()->GetParentLayoutConstraint();
+    };
+    auto result = measure();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->parentIdealSize.Width(), 400.0f);
+    EXPECT_FALSE(result->parentIdealSize.Height().has_value());
+    EXPECT_EQ(measureCount, 1);
+
+    const auto stable = measure();
+    ASSERT_TRUE(stable.has_value());
+    EXPECT_EQ(*result, *stable);
+    EXPECT_EQ(measureCount, 1);
+
+    input.parentIdealSize.SetWidth(0.0f);
+    result = measure();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->parentIdealSize.Width(), 0.0f);
+    EXPECT_EQ(measureCount, 2);
+
+    input.parentIdealSize.Reset();
+    result = measure();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_FALSE(result->parentIdealSize.Width().has_value());
+    EXPECT_FALSE(result->parentIdealSize.Height().has_value());
+    EXPECT_EQ(result->maxSize, input.maxSize);
+    EXPECT_EQ(measureCount, 3);
+}
+
+/**
+ * @tc.name: SafeAreaInsetMatchParentConstraintSize001
+ * @tc.desc: Use the normalized match reference only when the base observation has no ideal on that axis.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentConstraintSize001, TestSize.Level0)
+{
+    auto host = CreateStack(nullptr);
+    auto property = host->GetLayoutProperty();
+    property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    property->UpdateCalcMaxSize(CalcSize(std::nullopt, CalcLength(200.0f, DimensionUnit::PX)));
+    auto matching = CreateStack(nullptr);
+    matching->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    SafeAreaInsetContentArray contents;
+    contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::TOP)] = matching;
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), MakeOptions(SafeAreaInsetEdge::TOP), contents);
+    host->MarkModifyDone();
+    host->SetActive();
+
+    LayoutConstraintF input;
+    input.maxSize = SizeF(500.0f, 500.0f);
+    input.percentReference = input.maxSize;
+    input.parentIdealSize.SetHeight(300.0f);
+    host->Measure(input);
+    host->Layout();
+    const auto& carrierInput = host->GetSafeAreaInsetNode()->GetGeometryNode()->GetParentLayoutConstraint();
+    const auto& edgeInput = matching->GetGeometryNode()->GetParentLayoutConstraint();
+    ASSERT_TRUE(carrierInput.has_value());
+    ASSERT_TRUE(edgeInput.has_value());
+    EXPECT_FALSE(carrierInput->parentIdealSize.Height().has_value());
+    EXPECT_EQ(edgeInput->parentIdealSize.Height(), 200.0f);
+
+    input.selfIdealSize.SetHeight(160.0f);
+    host->Measure(input);
+    host->Layout();
+    ASSERT_TRUE(carrierInput.has_value());
+    ASSERT_TRUE(edgeInput.has_value());
+    EXPECT_EQ(carrierInput->parentIdealSize.Height(), 160.0f);
+    EXPECT_EQ(edgeInput->parentIdealSize.Height(), 160.0f);
+    EXPECT_EQ(edgeInput->maxSize.Height(), 160.0f);
+    EXPECT_EQ(edgeInput->percentReference.Height(), 160.0f);
+}
+
+/**
+ * @tc.name: SafeAreaInsetMatchParentLayoutAnchors001
+ * @tc.desc: Use the actual inner frame for bottom and RTL start placement after aspect ratio changes the host.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SafeAreaInsetTestNg, SafeAreaInsetMatchParentLayoutAnchors001, TestSize.Level0)
+{
+    auto host = CreateStack([](StackModelNG) {
+        auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+        property->UpdateUserDefinedIdealSize(CalcSize(CalcLength(300.0f, DimensionUnit::PX), std::nullopt));
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+        property->UpdateAspectRatio(2.0f);
+        property->UpdateLayoutDirection(TextDirection::RTL);
+    });
+    auto bottom = CreateStack([](StackModelNG) {
+        auto property = ViewStackProcessor::GetInstance()->GetMainFrameNode()->GetLayoutProperty();
+        property->UpdateUserDefinedIdealSize(CalcSize(CalcLength(60.0f, DimensionUnit::PX), std::nullopt));
+        property->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    });
+    auto start = MakeContent("rtlStartInset", 40.0f, 30.0f);
+    SafeAreaInsetContentArray contents;
+    contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::BOTTOM)] = bottom;
+    contents[SafeAreaInsetOptions::ToIndex(SafeAreaInsetEdge::START)] = start;
+    auto options = MakeOptions(SafeAreaInsetEdge::BOTTOM);
+    options.GetEdge(SafeAreaInsetEdge::START) = MakeEdgeOptions();
+    SafeAreaInsetView::SetSafeAreaInset(AceType::RawPtr(host), options, contents);
+    host->MarkModifyDone();
+    host->SetActive();
+
+    LayoutConstraintF input;
+    input.maxSize = SizeF(500.0f, 500.0f);
+    input.percentReference = input.maxSize;
+    input.parentIdealSize.SetHeight(260.0f);
+    host->Measure(input);
+    host->Layout();
+
+    const auto& bottomInput = bottom->GetGeometryNode()->GetParentLayoutConstraint();
+    ASSERT_TRUE(bottomInput.has_value());
+    EXPECT_EQ(bottomInput->parentIdealSize.Height(), 260.0f);
+    auto container = host->GetSafeAreaInsetNode()->GetGeometryNode();
+    EXPECT_EQ(container->GetFrameSize(), SizeF(300.0f, 150.0f));
+    EXPECT_EQ(bottom->GetGeometryNode()->GetMarginFrameOffset(), OffsetF(120.0f, -110.0f));
+    EXPECT_EQ(start->GetGeometryNode()->GetMarginFrameOffset(), OffsetF(260.0f, 60.0f));
+}
+
+/**
  * @tc.name: SafeAreaInsetLayoutRectPremeasure001
  * @tc.desc: The layoutRect constraint path still premeasures inset content before host content.
  * @tc.type: FUNC

@@ -35,7 +35,7 @@ import { ComponentBase } from './../ComponentBase'
 import { PeerNode } from './../PeerNode'
 import { Resource as global_resource_Resource } from 'global.resource'
 import { default as image } from '@ohos.multimedia.image'
-import { Color as arkui_component_enums_Color, ImageFit, ImageRepeat, CopyOptions } from './enums'
+import { Color as arkui_component_enums_Color, ImageFit, ImageRepeat, CopyOptions, VibrancyMode } from './enums'
 import { ColorMetrics as arkui_Graphics_ColorMetrics } from 'arkui.Graphics'
 import { default as matrix4 } from '@ohos.matrix4'
 import { default as drawing } from '@ohos.graphics.drawing'
@@ -688,6 +688,18 @@ export class ArkImagePeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._ImageAttribute_setAntialiased(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setVibrancyModeAttribute(value: VibrancyMode | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = (value as VibrancyMode)
+            thisSerializer.writeInt32(valueTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._ImageAttribute_setVibrancyMode(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
 }
 export type DrawingColorFilter = drawing.ColorFilter;
 export type ResolutionQuality = image.ResolutionQuality;
@@ -1140,6 +1152,18 @@ export interface ImageAttribute extends CommonMethod {
         }
         throw new Error('Unimplemented method antialiased')
     }
+    vibrancyMode(value: VibrancyMode | undefined): this {
+        const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
+        if (commonStyle) {
+            (commonStyle as Array<(instance: CommonMethod) => void>).push((instance: CommonMethod): void => (instance as ImageAttribute).vibrancyMode(value));
+            return this;
+        } else {
+            if (this.__is_CustomComponent__Internal()) {
+                throw new Error('Image attribute vibrancyMode can only be set when creating an extendable component.')
+            }
+        }
+        throw new Error('Unimplemented method vibrancyMode')
+    }
     attributeModifier(value: AttributeModifier<ImageAttribute> | AttributeModifier<CommonMethod> | undefined): this {
         const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
         if (commonStyle) {
@@ -1430,6 +1454,11 @@ export class ArkImageComponent extends ArkCommonMethodComponent implements Image
     public antialiased(value: boolean | undefined): this {
         const value_casted = value as (boolean | undefined)
         this.getPeer()?.setAntialiasedAttribute(value_casted)
+        return this
+    }
+    public vibrancyMode(value: VibrancyMode | undefined): this {
+        const value_casted = value as (VibrancyMode | undefined)
+        this.getPeer()?.setVibrancyModeAttribute(value_casted)
         return this
     }
     public attributeModifier(value: AttributeModifier<ImageAttribute> | AttributeModifier<CommonMethod> | undefined): this {

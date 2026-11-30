@@ -6,7 +6,7 @@
 
 ## 定位
 
-UIContext 是 ArkUI 引擎的核心上下文入口能力，为 ArkTS 和 C API 提供统一的实例级 UI 操作接口。它涵盖 UIContext 报象基类与 UIContextImpl 实现、ArkUI_ContextHandle C API 透传桥、IUIContextAccessor 静态版 accessor 桥、AbilityContext 平台适配、FrameCallback 帧回调调度、以及 31 个 NAPI 子模块（Router、PromptAction、Animator、Measure、Observer 等）的挂载分发点。UIContext 不是独立组件，而是引擎级通用能力，是所有 UI 操作的实例级入口。
+UIContext 是 ArkUI 引擎的核心上下文入口能力，为 ArkTS 和 C API 提供统一的实例级 UI 操作接口。它涵盖 UIContext 抽象基类与 UIContextImpl 实现、ArkUI_ContextHandle C API 透传桥、IUIContextAccessor 静态版 accessor 桥、AbilityContext 平台适配、FrameCallback 帧回调调度、以及 33 个 NAPI 子模块（Router、PromptAction、Animator、Measure、Observer 等）的挂载分发点。UIContext 不是独立组件，而是引擎级通用能力，是所有 UI 操作的实例级入口。
 
 本文档只提供稳定的源码、API、测试和 Spec 路由。具体子工厂方法、回调调度语义和 C API handle 行为应回到当前源码、测试和 Spec 核实。
 
@@ -16,7 +16,7 @@ UIContext 是 ArkUI 引擎的核心上下文入口能力，为 ArkTS 和 C API �
 
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
-| UIContext 报象基类 | `interfaces/inner_api/ace_kit/include/ui/view/ui_context.h` | Kit 层 UIContext 报象基类；RunScopeUITask/RunScopeUITaskSync、OnBackPressed、GetColorMode/GetFontScale、GetOverlayManager、RequestFrame 等 ~30 个纯虚方法 |
+| UIContext 抽象基类 | `interfaces/inner_api/ace_kit/include/ui/view/ui_context.h` | Kit 层 UIContext 抽象基类；RunScopeUITask/RunScopeUITaskSync、OnBackPressed、GetColorMode/GetFontScale、GetOverlayManager、RequestFrame 等 ~30 个纯虚方法 |
 | UIContextImpl 实现 | `interfaces/inner_api/ace_kit/src/view/ui_context_impl.h` | Kit 层 UIContextImpl；继承 UIContext，持有 PipelineContext*，所有方法委托到 PipelineContext |
 | UIContextImpl 实现.cpp | `interfaces/inner_api/ace_kit/src/view/ui_context_impl.cpp` | UIContextImpl 实现；UIContext::Current() 静态方法通过 PipelineContext::GetCurrentContextSafelyWithCheck() 获取实例 |
 | PipelineContext 持有 UIContext | `frameworks/core/pipeline_ng/pipeline_context.h` | PipelineContext::GetUIContext() 惰性创建 UIContextImpl；FrameCallback 类型定义 |
@@ -53,13 +53,13 @@ UIContext 是 ArkUI 引擎的核心上下文入口能力，为 ArkTS 和 C API �
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| Kit 层 | `interfaces/inner_api/ace_kit/include/ui/view/ui_context.h` | UIContext 报象基类 |
+| Kit 层 | `interfaces/inner_api/ace_kit/include/ui/view/ui_context.h` | UIContext 抽象基类 |
 | C API Handle | `interfaces/native/native_type.h` | ArkUI_ContextHandle 定义 |
 | C API 方法 | `interfaces/native/native_node.h` | OH_ArkUI_GetContextByNode、OH_ArkUI_RunTaskInScope、OH_ArkUI_PostUITask/PostUITaskAndWait/PostAsyncUITask |
 | NAPI 桥接 | `interfaces/native/native_node_napi.h` | OH_ArkUI_GetContextFromNapiValue、OH_ArkUI_PostFrameCallback、OH_ArkUI_PostIdleCallback |
 | ANI 桥接 | `interfaces/native/native_node_ani.h` | OH_ArkUI_NativeModule_GetContextFromAniValue |
 | 动态版 IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-iuicontext.idl` | 静态版 IUIContext IDL |
-| NAPI 子模块挂载 | `interfaces/napi/kits/` | ~32 个子模块目录（Router、PromptAction、Animator、Measure、Observer 等） |
+| NAPI 子模块挂载 | `interfaces/napi/kits/` | ~33 个子模块目录（Router、PromptAction、Animator、Measure、Observer 等） |
 | 动态版 API 声明 | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.d.ts` | 动态版 UIContext 类和 ~20 个子对象接口定义 |
 | 静态版 API 声明 | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | 静态版 UIContext 类和子对象接口定义 |
 | C API 功能模块 | `interfaces/native/` | animate/drag/focus 等功能模块通过 ArkUI_ContextHandle 获取 PipelineContext，各模块头文件在 native_animate.h、drag_and_drop.h、native_interface_focus.h 等 |
@@ -85,7 +85,7 @@ UIContext 动态接口覆盖 ~20 个 getXxx 工厂方法（返回绑定 instance
 | getUINativeModule 工具 | `frameworks/bridge/declarative_frontend/engine/arkCommon.js` | getUINativeModule() 返回 arkUINativeModule 全局对象；UIContext 直接方法（getWindowWidthBreakpoint/getFrameNodeById 等）通过此模块调用 |
 | withInstanceId 守卫 | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | `function withInstanceId(instanceId, callback)` → `__JSScopeUtil__.syncInstanceId(instanceId)` + try/callback + `__JSScopeUtil__.restoreInstanceId()` |
 | __availableInstanceIds__ | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js` | `const __availableInstanceIds__ = new Set()`；isAvailable() 校验实例可用性；`__addAvailableInstanceId__/__removeAvailableInstanceId__` 由 C++ 侧回调 |
-| NAPI 子模块挂载 | `interfaces/napi/kits/`（~32 个子模块） | 各 Impl 构造时 `globalThis.requireNapi('moduleName')` 按需加载 NAPI 子模块（router/animator/promptAction/mediaquery/measure/arkui.inspector/arkui.dragController 等） |
+| NAPI 子模块挂载 | `interfaces/napi/kits/`（~33 个子模块） | 各 Impl 构造时 `globalThis.requireNapi('moduleName')` 按需加载 NAPI 子模块（router/animator/promptAction/mediaquery/measure/arkui.inspector/arkui.dragController 等） |
 | UIContextHelper 缓存 | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/ui_context_helper.h` | instanceId→JSValue 全局缓存（uiContextMap_）；线程安全读写锁 |
 | UIContextHelper 实现 | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/ui_context_helper.cpp` | AddUIContext（注册实例）/RemoveUIContext（容器销毁时移除）/GetUIContext（先查缓存再通过 ArkTSUtils::GetContext 回填）/HasUIContext |
 | C++ 侧回调注册 | `frameworks/bridge/declarative_frontend/engine/jsi/jsi_declarative_engine.cpp` | CallAddAvailableInstanceIdFunc/CallRemoveAvailableInstanceIdFunc 调用 JS 层 `__addAvailableInstanceId__/__removeAvailableInstanceId__`；CallGetUIContextFunc 调用 `__getUIContext__`；RegisterRemoveUIContextFunc 注册容器销毁回调 |
@@ -93,7 +93,7 @@ UIContext 动态接口覆盖 ~20 个 getXxx 工厂方法（返回绑定 instance
 
 **动态版管道调用链**（架构级，不展开各子模块）：
 
-```
+```text
 应用层 UIContext.getXxx / UIContext.animateTo / ...
   ↓
 jsUIContext.js → new UIContext(instanceId_) → getXxx() → new XxxImpl(instanceId_)
@@ -109,7 +109,7 @@ PipelineContext::GetCurrentContext() → C++ 引擎层
 
 **直接方法路由**（不走子对象 Impl）：
 
-```
+```text
 UIContext.animateTo/animateToImmediately → Context.animateTo/animateToImmediately（JS 引擎内置）
 UIContext.getWindowWidthBreakpoint/getWindowId → getUINativeModule().common.xxx（arkUINativeModule）
 UIContext.getFrameNodeById/getFrameNodeByKey → getUINativeModule().xxx → C++ Native
@@ -142,7 +142,7 @@ UIContext.vp2px/px2vp → globalThis.vp2px/px2vp（JS 引擎内置）
 
 **静态版管道调用链**（架构级，不展开各子模块）：
 
-```
+```text
 应用层 UIContext.getXxx / UIContext.animateTo / ...
   ↓
 @ohos.arkui.UIContext.ts → new XxxImpl(instanceId_)
@@ -180,7 +180,7 @@ PipelineContext::GetContextByContainerId(instanceId) → PipelineContext → C++
 | Rosen 渲染 | `frameworks/core/components_ng/render/adapter/rosen_render_context.h` | `graphic_2d` | RS 渲染上下文绑定 |
 | IPC Token | `interfaces/inner_api/ace_kit/include/ui/view/ui_context.h`（`IRemoteObject` 前向声明） | `ipc_core` | UIContext::GetToken() 返回 sptr<IRemoteObject>；AceContainer::GetToken() 提供实现；用于权限校验和 Ability 连接 |
 | PixelMap | `adapter/ohos/osal/pixel_map_ohos.h` | `multimedia_image_framework` | 动态版 CursorController.setCustomCursor/静态版 common_ani_modifier setBackgroundImagePixelMap 通过 PixelMap::CreatePixelMap 使用图片资源 |
-| 静态版 ANI PixelMap | `frameworks/bridge/arkts_frontend/...src/ani/native/common/common_module.cpp`（`OHOS::Media::PixelMapTaiheAni`） | `multimedia_image_framework` | 静态版 common_module 通过 PixelMapTaiheAni::GetNativePixelMap 获取原生 PixelMap |
+| 静态版 ANI PixelMap | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/native/common/common_module.cpp`（`OHOS::Media::PixelMapTaiheAni`） | `multimedia_image_framework` | 静态版 common_module 通过 PixelMapTaiheAni::GetNativePixelMap 获取原生 PixelMap |
 | DisplayManager | `adapter/ohos/osal/display_manager_ohos.h` | `graphic_2d`（Rosen::DisplayManager） | UIContext::GetDisplayInfo() → DisplayManagerOhos → Rosen::DisplayManager::GetDefaultDisplay/GetDisplayById |
 | Bundle Manager | `frameworks/bridge/declarative_frontend/engine/jsUIContext.js`（`globalThis.requireNapi('bundle.bundleManager')`） | `bundle_framework` | 动态版 isEasySplit() 通过 bundle.bundleManager 查询分屏状态 |
 | 资源管理 | `frameworks/core/common/resource/resource_manager.h` | 内部（AceType 派生） | UIContextImpl::GetOrCreateResourceAdapter → ResourceManager::GetInstance()；资源适配器内部通过 ResourceAdapterImpl 按平台桥接外部资源仓 |

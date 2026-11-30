@@ -19,9 +19,11 @@
 
 #include "frameworks/base/error/error_code.h"
 #include "frameworks/base/i18n/localization.h"
+#include "frameworks/base/image/image_color_filter.h"
 #include "frameworks/core/common/ace_engine.h"
 #include "frameworks/core/components_ng/base/ui_node.h"
 #include "frameworks/core/components_ng/base/view_stack_processor.h"
+#include "frameworks/core/interfaces/native/implementation/color_filter_peer.h"
 #include "frameworks/core/interfaces/native/implementation/frame_node_peer_impl.h"
 #include "frameworks/core/interfaces/native/implementation/transition_effect_peer_impl.h"
 
@@ -1088,6 +1090,21 @@ bool GetTransitionEffectParam(ani_env* env, ani_object object, const char *name,
     return true;
 }
 
+bool GetColorFilterEffect(ani_env* env, ani_object object, std::vector<float>& result)
+{
+    int64_t colorFilterPtr;
+    if (!GetInt64Param(env, object, "colorFilterEffect", colorFilterPtr)) {
+        return false;
+    }
+
+    Ark_ColorFilter colorFilter = (Ark_ColorFilter)colorFilterPtr;
+    CHECK_NULL_RETURN(colorFilter, false);
+    if (colorFilter->GetColorFilterMatrix().size() == OHOS::Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        result = colorFilter->GetColorFilterMatrix();
+    }
+    return true;
+}
+
 bool GetDialogOptionsInternal(ani_env* env, ani_object object, OHOS::Ace::DialogProperties& dialogProps)
 {
     if (IsUndefinedObject(env, object)) {
@@ -1105,6 +1122,7 @@ bool GetDialogOptionsInternal(ani_env* env, ani_object object, OHOS::Ace::Dialog
         GetDoubleParamOpt(env, object, "levelOrder", dialogProps.levelOrder);
     }
     GetSystemMaterial(env, object, dialogProps.systemMaterial);
+    GetColorFilterEffect(env, object, dialogProps.colorFilterEffect);
     return true;
 }
 

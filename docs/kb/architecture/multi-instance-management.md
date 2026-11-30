@@ -53,7 +53,7 @@
 | 关注点 | 稳定路径 | 说明 |
 |-------|---------|------|
 | Subwindow | `frameworks/base/subwindow/subwindow.h` | 子窗口抽象；SubwindowType 枚举（Toast/Menu/Popup/Dialog/Sheet 等） |
-| SubwindowManager（单例） | `frameworks/base/subwindow/subwindow_manager.h/cpp` | SubwindowKey 含 instanceId/displayId/windowType/nodeId；管理菜单/对话框/Toast 子窗口；映射 windowId→containerId 和 containerId→parentContainerId |
+| SubwindowManager（单例） | `frameworks/base/subwindow/subwindow_manager.h/cpp` | SubwindowKey 含 instanceId/displayId/foldStatus/windowType/nodeId；管理菜单/对话框/Toast 子窗口；映射 windowId→containerId 和 containerId→parentContainerId |
 
 #### 窗口场景 Pattern（UIExtension / SceneBoard）
 
@@ -192,5 +192,5 @@
 - [基础渲染管线](basic-render-pipeline.md)
 - [UIContext 接口](../capabilities/ui-context.md)
 - [窗口机制](window-mechanism.md)
-- [[UIContext 实例 ID 泄漏](../issues/lifecycle/uicontext-instance-id-leak.md) — 动态前端历史配对问题（已修复）与多路径实例栈排查
+- [UIContext 实例 ID 泄漏](../issues/lifecycle/uicontext-instance-id-leak.md) — 动态前端历史配对问题（已修复）与多路径实例栈排查
 - [UISession](uisession-service.md)（跨进程 UI 会话通道）

@@ -10,7 +10,7 @@ Router 是 ArkUI 早期提供的页面路由管理 NAPI 模块（`@ohos.router`�
 
 **废弃与不推荐标注**：
 - **Router 整体不推荐使用** — 推荐替代为 Navigation + NavPathStack（详见 [Navigation KB](../components/container/navigation.md)）
-- `@ohos.router` 模块虽未整体废弃声明，但多个方法自 API 18 起废弃（`@deprecated since 18`），推荐替代为 `ohos.arkui.UIContext.Router` 实例谬用法
+- `@ohos.router` 模块虽未整体废弃声明，但多个方法自 API 18 起废弃（`@deprecated since 18`），推荐替代为 `ohos.arkui.UIContext.Router` 实例方法
 - `@system.router` **整体废弃**（`@deprecated since 8`），推荐替代为 `@ohos.router`
 - `push(options)` 方法废弃（`@deprecated since 9`），推荐替代为 `pushUrl`
 
@@ -32,7 +32,7 @@ Router 是 ArkUI 早期提供的页面路由管理 NAPI 模块（`@ohos.router`�
 | ArkTS 静态版索引 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/router/index.ets` | 静态版 Router 模块导出 |
 | ArkTS 静态版 IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/router_extender.idl` | Router Extender IDL 定义 |
 | ArkTS 静态版声明 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/@ohos/router.d.ets` | 静态版 Router API 声明 |
-| UIContext | `frameworks/core/interfaces/native/implementation/iui_context_accessor.cpp` | UIContext accessor — API 18 推荐的 Router 实例谬用法入口 |
+| UIContext | `frameworks/core/interfaces/native/implementation/iui_context_accessor.cpp` | UIContext accessor — API 18 推荐的 Router 实例方法入口 |
 
 ### API 入口
 
@@ -67,7 +67,7 @@ Router 为 NAPI kit，无独立单元测试目录。测试通过系统级 XTS �
 | 页面栈溢出（100003 错误） | `page_router_manager_factory.cpp`（栈深度限制逻辑） |
 | 命名路由找不到页面 | `manifest_router.cpp`（命名路由表注册与匹配） |
 | 路由恢复失败 | `router_recover_record.h`（恢复记录结构） |
-| API 18 后 pushUrl 等静态谬用法不推荐 | **推荐 Navigation**，或 UIContext.Router 实例谬用法 |
+| API 18 后 pushUrl 等静态方法不推荐 | **推荐 Navigation**，或 UIContext.Router 实例方法 |
 | @system.router 方法不可用 | 已废弃，迁移到 Navigation |
 
 ## 调试入口

@@ -1452,6 +1452,12 @@ declare enum DynamicRangeMode {
   STANDARD = 1,
   RESTRICTED = 2,
 }
+declare enum VibrancyMode {
+  DISABLED = 0,
+  AUTO = 1,
+  BRIGHTEN = 2,
+  DARKEN = 3,
+}
 declare enum ImageRotateOrientation {
   AUTO = 0,
   RESPECT_EXIF = 1,

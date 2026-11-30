@@ -617,6 +617,14 @@ void SetAntialiasedImpl(Ark_NativePointer node,
     auto convValue = Converter::OptConvertPtr<bool>(value);
     ImageModelStatic::SetAntialiased(frameNode, convValue);
 }
+void SetVibrancyModeImpl(Ark_NativePointer node,
+                         const Opt_VibrancyMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<VibrancyMode>(value);
+    ImageModelStatic::SetVibrancyMode(frameNode, convValue);
+}
 } // namespace ImageAttributeModifier
 const GENERATED_ArkUIImageModifier* GetImageModifier()
 {
@@ -656,6 +664,7 @@ const GENERATED_ArkUIImageModifier* GetImageModifier()
         ImageAttributeModifier::SetSupportSvg2Impl,
         ImageAttributeModifier::SetContentTransitionImpl,
         ImageAttributeModifier::SetAntialiasedImpl,
+        ImageAttributeModifier::SetVibrancyModeImpl,
     };
     return &ArkUIImageModifierImpl;
 }

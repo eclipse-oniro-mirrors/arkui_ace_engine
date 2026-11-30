@@ -28,9 +28,7 @@ SecurityUIExtensionComponent 是 ArkUI 的安全 UIExtension 容器，用于嵌�
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/security_ui_extension_component.d.ts` | `SecurityUIExtensionComponentInterface`、`SecurityUIExtensionComponentAttribute` |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/security_ui_extension_component.static.d.ets` | Static SecurityUIExtensionComponent 声明（若已发布） |
-| Modifier API（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/arkui/SecurityUIExtensionComponentModifier.d.ts` | Dynamic Modifier 声明 |
-| Modifier API（Static） | `<OH_ROOT>/interface/sdk-js/api/arkui/SecurityUIExtensionComponentModifier.static.d.ets` | Static Modifier 声明 |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/securityUIExtensionComponent.static.d.ets` | Static SecurityUIExtensionComponent 声明（若已发布） |
 | Native Node C API | `interfaces/native/native_node.h` | 当前 SecurityUIExtensionComponent 无专属 ARKUI_NODE 枚举 |
 
 ### API 解析实现路径

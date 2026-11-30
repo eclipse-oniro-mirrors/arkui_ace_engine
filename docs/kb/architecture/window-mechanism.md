@@ -34,7 +34,7 @@ Window Mechanism 是 ArkUI 引擎与 OHOS 窗口系统（Rosen WindowManager）�
 
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
-| Subwindow 抽象 | `frameworks/base/subwindow/subwindow.h` | 子窗口接口；`SubwindowType` enum（Toast/Menu/Popup/Dialog/Sheet/SelectMenu/Tips）；`ShowMenuNG/ShowPopupNG/ShowDialogNG/ShowToast/ShowBindSheetNG` |
+| Subwindow 抽象 | `frameworks/base/subwindow/subwindow.h` | 子窗口接口；`SubwindowType` enum（SystemTopMostToast/Toast/Menu/Popup/Dialog/Sheet/SelectMenu/Tips）；`ShowMenuNG/ShowPopupNG/ShowDialogNG/ShowToast/ShowBindSheetNG` |
 | Subwindow OHOS 实现 | `adapter/ohos/entrance/subwindow/subwindow_ohos.h`、`adapter/ohos/entrance/subwindow/subwindow_ohos.cpp` | 持有 `sptr<Rosen::Window>` 和子容器；创建 Rosen 子窗口 |
 | Subwindow 静态变体 | `adapter/ohos/entrance/subwindow/subwindow_ohos_static.cpp` | ArkTS 1.2（static）子窗口操作变体 |
 | SubwindowManager | `frameworks/base/subwindow/subwindow_manager.h`、`frameworks/base/subwindow/subwindow_manager.cpp` | 单例注册表；按 instanceId/displayId/foldStatus/windowType/nodeId 映射 Subwindow 实例 |
@@ -84,13 +84,13 @@ Window Mechanism 是 ArkUI 引擎与 OHOS 窗口系统（Rosen WindowManager）�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| WindowManager (Rosen) | `adapter/ohos/entrance/ui_content_impl.cpp` | `foundation/window/window_manager` | `wm/include/window.h`、`wm/include/window_option.h` | Rosen Window 创建、listener 注册、GetUIContentRemoteObj |
-| WindowManager (Rosen) | `adapter/ohos/entrance/subwindow/subwindow_ohos.cpp` | `foundation/window/window_manager` | `wm/include/window.h` | 子窗口创建（app sub-window、system float、toast 类型） |
-| WindowManager (Rosen) | `adapter/ohos/entrance/window/drag_window_ohos.cpp` | `foundation/window/window_manager` | `wm/include/window.h` | 拖拽浮窗创建 |
-| RenderService (Rosen) | `adapter/ohos/entrance/ace_container.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/` | AceView → RSRootNode、vsync |
-| RenderService (Rosen) | `adapter/ohos/entrance/window/drag_window_ohos.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/` | DragWindow RSUIDirector |
-| DisplayManager (Rosen) | `adapter/ohos/osal/display_info_utils.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/display_manager/` | 默认 display 查询、fold status |
-| DisplayManager (Rosen) | `adapter/ohos/entrance/window/foldable_window_ohos.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/display_manager/` | Fold expand 查询 |
+| WindowManager (Rosen) | `adapter/ohos/entrance/ui_content_impl.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/wm/window.h`、`<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/wm/window_option.h` | Rosen Window 创建、listener 注册、GetUIContentRemoteObj |
+| WindowManager (Rosen) | `adapter/ohos/entrance/subwindow/subwindow_ohos.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/wm/window.h` | 子窗口创建（app sub-window、system float、toast 类型） |
+| WindowManager (Rosen) | `adapter/ohos/entrance/window/drag_window_ohos.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/wm/window.h` | 拖拽浮窗创建 |
+| RenderService (Rosen) | `adapter/ohos/entrance/ace_container.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/` | AceView → RSRootNode、vsync |
+| RenderService (Rosen) | `adapter/ohos/entrance/window/drag_window_ohos.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/` | DragWindow RSUIDirector |
+| DisplayManager (Rosen) | `adapter/ohos/osal/display_info_utils.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/dm/display_manager.h` | 默认 display 查询、fold status |
+| DisplayManager (Rosen) | `adapter/ohos/entrance/window/foldable_window_ohos.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `<OH_ROOT>/foundation/window/window_manager/interfaces/innerkits/dm/display_manager.h` | Fold expand 查询 |
 
 ### API 入口
 

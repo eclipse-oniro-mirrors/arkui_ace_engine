@@ -44,7 +44,8 @@ ExecutorResult SimulateTouchExecutor::ExecuteStep()
         return SetFailureState(ExecutionState::TARGET_NOT_FOUND);
     }
     if (IsDenied(coordinates_)) {
-        return SetFailureState(ExecutionState::CONTROL_DENIED);
+        // IsDenied already recorded the verdict-matched state (security gate or caller policy).
+        return ExecutorResult::FAILED;
     }
 
     if (IsTargetDeniedAt(coordinates_.GetX(), coordinates_.GetY())) {

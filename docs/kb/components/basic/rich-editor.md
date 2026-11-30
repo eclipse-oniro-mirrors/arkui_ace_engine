@@ -86,7 +86,7 @@ RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern �
 | 剪贴板 | `frameworks/core/common/clipboard/`、`adapter/ohos/capability/clipboard/` | `foundation/distributeddatamgr/pasteboard` | `framework/innerkits/include/pasteboard_client.h` | 复制/剪切/粘贴、富文本剪贴板 |
 | UDMF / 拖拽数据 | `frameworks/core/common/udmf/udmf_client.h`、`adapter/ohos/capability/udmf/` | `foundation/distributeddatamgr/udmf` | `interfaces/innerkits/client/udmf_client.h` | 文本拖拽、跨应用数据交换 |
 | 图片 / PixelMap | `frameworks/core/components_ng/render/adapter/pixelmap_image.*` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h` | ImageSpan 图片内容、拖拽预览 |
-| 振动反馈 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（enableHapticFeedback） | `foundation/multimodalinput/input` | `interfaces/innerkits/include/vibrator_agent.h` | 长按/滑动触觉反馈 |
+| 振动反馈 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（enableHapticFeedback） | `<OH_ROOT>/base/sensors/miscdevice` | `<OH_ROOT>/base/sensors/miscdevice/interfaces/inner_api/vibrator/vibrator_agent.h` | 长按/滑动触觉反馈 |
 | AI 数据检测 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（DataDetectorAdapter） | AI 服务适配层 | — | 电话/邮箱/网址实体识别 |
 
 ### 测试入口
@@ -157,7 +157,7 @@ RichEditor 长期规格位于 `specs/05-ui-components/09-text-components/02-rich
 
 - [Text](text.md) — 基础文本组件，RichEditor 继承自 TextPattern
 - [SpanString / 属性字符串] — MutableSpanString 和 StyledString 实现
-- [Scroll](../../capabilities/) — 滚动能力，RichEditor 继承 ScrollablePattern
+- [Scroll](../../capabilities/scroll-common-capability.md) — 滚动能力，RichEditor 继承 ScrollablePattern
 - [TextInput / TextArea] — 文本输入组件，共享 TextInputClient 接口
-- [Drag & Drop](../../capabilities/) — 拖拽框架，RichEditor 集成拖拽能力
+- [Drag & Drop](../../capabilities/drag-capability.md) — 拖拽框架，RichEditor 集成拖拽能力
 - [Safe Area](../../capabilities/safe-area.md) — 安全区机制，RichEditor 集成键盘避让

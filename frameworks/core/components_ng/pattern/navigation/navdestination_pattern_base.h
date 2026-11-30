@@ -304,10 +304,7 @@ public:
         return false;
     }
 
-    void SetNavigationNode(const RefPtr<UINode>& navigationNode)
-    {
-        navigationNode_ = AceType::WeakClaim(RawPtr(navigationNode));
-    }
+    void SetNavigationNode(const RefPtr<UINode>& navigationNode);
     RefPtr<UINode> GetNavigationNode()
     {
         return navigationNode_.Upgrade();

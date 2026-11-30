@@ -22,6 +22,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/drawable/drawable_descriptor.h"
 #include "core/image/image_source_info.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace {
 class DrawingColorFilter;
@@ -58,6 +59,7 @@ public:
     static void SetDrawingColorFilter(FrameNode* frameNode, const RefPtr<DrawingColorFilter>& colorFilter);
     static void SetDrawableDescriptor(FrameNode* frameNode, DrawableDescriptor* drawableAddr);
     static void SetHdrBrightness(FrameNode* frameNode, const std::optional<float>& hdrBrightness);
+    static void SetVibrancyMode(FrameNode* frameNode, const std::optional<VibrancyMode>& mode);
     static void ResetDraggable(FrameNode* frameNode);
 };
 } // namespace OHOS::Ace::NG

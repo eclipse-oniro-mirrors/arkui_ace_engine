@@ -8521,15 +8521,17 @@ Local<panda::ObjectRef> CommonBridge::CreateTapGestureInfo(EcmaVM* vm, GestureEv
     const OHOS::Ace::Offset& globalDisplayLocation = fingerInfo.globalDisplayLocation_;
     const char* keys[] = { "x", "y", "windowX", "windowY", "displayX", "displayY",
                            "globalDisplayX", "globalDisplayY", "getCurrentLocalPosition" };
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     Local<JSValueRef> values[] = {
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(localLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(localLocation.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY())),
+        panda::NumberRef::New(vm, localLocation.GetX() / density),
+        panda::NumberRef::New(vm, localLocation.GetY() / density),
+        panda::NumberRef::New(vm, globalLocation.GetX() / density),
+        panda::NumberRef::New(vm, globalLocation.GetY() / density),
+        panda::NumberRef::New(vm, screenLocation.GetX() / density),
+        panda::NumberRef::New(vm, screenLocation.GetY() / density),
+        panda::NumberRef::New(vm, globalDisplayLocation.GetX() / density),
+        panda::NumberRef::New(vm, globalDisplayLocation.GetY() / density),
         panda::FunctionRef::New(vm, Framework::JsGetCurrentLocalPosition),
     };
     auto tapInfoObj = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(keys), keys, values);
@@ -12259,13 +12261,15 @@ ArkUINativeModuleValue CommonBridge::ResetOnTouchIntercept(ArkUIRuntimeCallInfo*
 Local<panda::ObjectRef> CommonBridge::CreateTouchTestInfo(EcmaVM *vm, const NG::TouchTestInfo &info)
 {
     const char *keys[] = {"windowX", "windowY", "parentX", "parentY", "x", "y", "rect", "id"};
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     Local<JSValueRef> values[] = {
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.windowPoint.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.windowPoint.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.currentCmpPoint.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.currentCmpPoint.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.subCmpPoint.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.subCmpPoint.GetY())),
+        panda::NumberRef::New(vm, info.windowPoint.GetX() / density),
+        panda::NumberRef::New(vm, info.windowPoint.GetY() / density),
+        panda::NumberRef::New(vm, info.currentCmpPoint.GetX() / density),
+        panda::NumberRef::New(vm, info.currentCmpPoint.GetY() / density),
+        panda::NumberRef::New(vm, info.subCmpPoint.GetX() / density),
+        panda::NumberRef::New(vm, info.subCmpPoint.GetY() / density),
         CreateRectangle(vm, info.subRect),
         panda::StringRef::NewFromUtf8(vm, info.id.c_str())};
     auto obj = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(keys), keys, values);
@@ -12275,10 +12279,12 @@ Local<panda::ObjectRef> CommonBridge::CreateTouchTestInfo(EcmaVM *vm, const NG::
 Local<panda::ObjectRef> CommonBridge::CreateRectangle(EcmaVM *vm, const NG::RectF &rect)
 {
     const char *rectKeys[] = {"x", "y", "width", "height"};
-    Local<JSValueRef> rectValues[] = {panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.Width())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.Height()))};
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    Local<JSValueRef> rectValues[] = {panda::NumberRef::New(vm, rect.GetX() / density),
+        panda::NumberRef::New(vm, rect.GetY() / density),
+        panda::NumberRef::New(vm, rect.Width() / density),
+        panda::NumberRef::New(vm, rect.Height() / density)};
 
     return panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(rectKeys), rectKeys, rectValues);
 }

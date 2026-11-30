@@ -209,12 +209,34 @@ void SecurityUIExtensionPattern::OnAttachContext(PipelineContext *context)
     CHECK_NULL_VOID(context);
     hasAttachContext_ = true;
     auto newInstanceId = context->GetInstanceId();
-    if (newInstanceId != instanceId_) {
+    bool instanceIdChanged = newInstanceId != instanceId_;
+    bool hasAccessibilityCallback = (accessibilityChildTreeCallback_ != nullptr);
+    TAG_LOGI(AceLogTag::ACE_ACCESSIBILITY, "OnAttachContext newInstanceId: %{public}d, oldInstanceId: %{public}d.",
+        newInstanceId, instanceId_);
+    if (instanceIdChanged) {
+        if (hasAccessibilityCallback) {
+            // Cross-instance window migration: the accessibility child tree callback was
+            // registered on the old instance's accessibility manager, deregister it from the
+            // old window before rebinding. Must run before instanceId_ is updated: the
+            // instanceId overload resolves the old pipeline by container id.
+            ResetAccessibilityChildTreeCallback(instanceId_);
+        }
         instanceId_ = newInstanceId;
         UpdateSessionInstanceId(newInstanceId);
     }
     if (sessionWrapper_) {
         sessionWrapper_->UpdateWindowSceneId();
+    }
+    if (instanceIdChanged && hasAccessibilityCallback) {
+        // Re-register the callback on the new instance's accessibility manager and notify
+        // UEA to re-register the accessibility child tree bound to the new host window.
+        // InitializeAccessibility re-reads the fresh host window id; an identical parent
+        // triple is skipped idempotently on UEA side.
+        InitializeAccessibility();
+        if (sessionWrapper_) {
+            // Refresh the UEA geometry info under the new host window.
+            TransferAccessibilityRectInfo(true);
+        }
     }
     if (needReNotifyForeground_ && hasMountToParent_) {
         needReNotifyForeground_ = false;
@@ -375,6 +397,14 @@ void SecurityUIExtensionPattern::OnConnect()
             WeakClaim(this), sessionWrapper_);
     }
     ReDispatchWantParams();
+    if (accessibilityChildTreeCallback_ != nullptr) {
+        // Session (re)connected while an accessibility child tree callback from a previous
+        // session or cross-instance migration already exists: rebuild the callback so UEA is
+        // notified to register again. The registration transfer is idempotent on UEA side
+        // (identical parent triple is skipped), which deterministically recovers a transfer
+        // lost when the previous session died, instead of relying only on the UEA ready event.
+        ResetAccessibilityChildTreeCallback();
+    }
     InitializeAccessibility();
     InitBusinessDataHandleCallback();
 }
@@ -1095,17 +1125,65 @@ void SecurityUIExtensionPattern::OnAccessibilityDumpChildInfo(
 void SecurityUIExtensionPattern::ResetAccessibilityChildTreeCallback()
 {
     CHECK_NULL_VOID(accessibilityChildTreeCallback_);
-    ContainerScope scope(instanceId_);
+    auto accessibilityId = accessibilityChildTreeCallback_->GetAccessibilityId();
+    auto host = GetHost();
+    auto instanceId = host ? host->GetInstanceId() : instanceId_;
+    ContainerScope scope(instanceId);
     auto ngPipeline = NG::PipelineContext::GetCurrentContext();
-    CHECK_NULL_VOID(ngPipeline);
-    auto frontend = ngPipeline->GetFrontend();
-    CHECK_NULL_VOID(frontend);
-    auto accessibilityManager = frontend->GetAccessibilityManager();
-    CHECK_NULL_VOID(accessibilityManager);
-    accessibilityManager->DeregisterAccessibilityChildTreeCallback(
-        accessibilityChildTreeCallback_->GetAccessibilityId());
+    if (ngPipeline) {
+        auto frontend = ngPipeline->GetFrontend();
+        auto mainAccessibilityManager = frontend ? frontend->GetAccessibilityManager() : nullptr;
+        // Resolve the manager by node so a callback registered on a componentized sub
+        // accessibility manager is deregistered from the same manager (the registry lookup
+        // falls back to this main manager when no binding is found).
+        auto accessibilityManager = (host && mainAccessibilityManager)
+            ? mainAccessibilityManager->GetAccessibilityManagerForNode(host)
+            : mainAccessibilityManager;
+        if (accessibilityManager) {
+            accessibilityManager->DeregisterAccessibilityChildTreeCallback(accessibilityId);
+        } else {
+            TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "accessibilityManager is nullptr, instanceId: %{public}d",
+                instanceId);
+        }
+    } else {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "pipeline of instanceId: %{public}d is nullptr, "
+            "skip deregister child tree callback",
+            instanceId);
+    }
+    // Always release the callback so the following InitializeAccessibility can rebuild it and
+    // re-notify UEA even when the owning manager is temporarily unresolvable.
     accessibilityChildTreeCallback_.reset();
-    accessibilityChildTreeCallback_ = nullptr;
+}
+
+void SecurityUIExtensionPattern::ResetAccessibilityChildTreeCallback(int32_t instanceId)
+{
+    CHECK_NULL_VOID(accessibilityChildTreeCallback_);
+    auto accessibilityId = accessibilityChildTreeCallback_->GetAccessibilityId();
+    auto host = GetHost();
+    ContainerScope scope(instanceId);
+    auto pipeline = PipelineContext::GetContextByContainerId(instanceId);
+    if (pipeline) {
+        auto frontend = pipeline->GetFrontend();
+        auto mainAccessibilityManager = frontend ? frontend->GetAccessibilityManager() : nullptr;
+        // Align with the no-arg overload: resolve the owning manager by node so a callback
+        // registered on a componentized sub accessibility manager (possible for a component
+        // inside an exported subtree of the old window) is deregistered from the same manager.
+        // The registry lookup falls back to this old main manager when no binding is found.
+        auto accessibilityManager = (host && mainAccessibilityManager)
+            ? mainAccessibilityManager->GetAccessibilityManagerForNode(host)
+            : mainAccessibilityManager;
+        if (accessibilityManager) {
+            accessibilityManager->DeregisterAccessibilityChildTreeCallback(accessibilityId);
+        } else {
+            TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "mainAccessibilityManager is nullptr, instanceId: %{public}d",
+                instanceId);
+        }
+    } else {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "pipeline of instanceId: %{public}d is nullptr, "
+            "skip deregister child tree callback",
+            instanceId);
+    }
+    accessibilityChildTreeCallback_.reset();
 }
 
 void SecurityUIExtensionPattern::RegisterEventProxyFlagCallback()

@@ -59,7 +59,8 @@ public:
     void Clear();
     void Clear(ExecutionState reason);
 
-    // P2 security seam: deny check consulted by executors before injection.
+    // P2 security seam: stores the caller-provided deny policy, consulted by the deny
+    // closure wired in the constructor; the production security-gate fallback stays armed.
     void SetDenyCallback(RelaxedDenyCallback callback);
 
     // P2 conflict matrix: input class of the workflow being executed.
@@ -94,6 +95,12 @@ private:
     void CompleteCurrentWorkflow(std::function<void(ExecutionState)>& finishCallback, bool stepFinished);
     // Completes the running workflow with TIMEOUT when it exceeds the per-command timeout.
     bool HandleWorkflowTimeout(std::function<void(ExecutionState)>& timeoutCallback);
+    // Installs the composed deny closure (caller policy first, production security-gate
+    // fallback) on the executor generator.
+    void WireDenySeam();
+    // Production deny fallback: an active security context plus a DENY-marked node at the
+    // injection point refuses the injection (audited via ReportDeniedCommand).
+    bool ProductionDenyPolicy(double x, double y);
     std::string ExecutionStateToString(ExecutionState state);
     std::string ExecutorsToString(const std::vector<std::unique_ptr<BaseExecutor>>& executors);
 
@@ -133,6 +140,9 @@ private:
     ExecutionPhase executionPhase_ = ExecutionPhase::IDLE;
     ExecutionState clearReason_ = ExecutionState::FAILED;
     int32_t commandTimeoutMs_ = DEFAULT_COMMAND_TIMEOUT_MS;
+    // Caller-provided deny policy (P2 seam): consulted by the deny closure wired in the
+    // constructor before the production security-gate fallback.
+    RelaxedDenyCallback denyCallback_;
 };
 
 } // namespace OHOS::Ace::NG

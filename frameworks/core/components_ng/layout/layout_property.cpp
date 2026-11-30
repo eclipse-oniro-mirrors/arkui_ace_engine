@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <cmath>
+
 #include "core/components_ng/event/error_reporter/general_interaction_error_reporter.h"
 #include "core/common/container.h"
 #include "core/components_ng/layout/layout_property.h"
@@ -924,6 +926,14 @@ LayoutConstraintF LayoutProperty::CreateChildConstraint() const
 
 LayoutConstraintF LayoutProperty::CreateSafeAreaInsetConstraint()
 {
+    return CreateSafeAreaInsetConstraint(nullptr);
+}
+
+LayoutConstraintF LayoutProperty::CreateSafeAreaInsetConstraint(OptionalSizeF* matchParentInnerSize)
+{
+    if (matchParentInnerSize) {
+        matchParentInnerSize->Reset();
+    }
     CHECK_NULL_RETURN(layoutConstraint_, {});
     auto constraint = layoutConstraint_.value();
     auto host = GetHost();
@@ -931,6 +941,20 @@ LayoutConstraintF LayoutProperty::CreateSafeAreaInsetConstraint()
     constraint.MinusPaddingToNonNegativeSize(
         insetOuterSpace.left, insetOuterSpace.right, insetOuterSpace.top, insetOuterSpace.bottom);
     const auto determinedIdealSize = constraint.selfIdealSize;
+    if (matchParentInnerSize) {
+        const auto matchSize =
+            ConstrainIdealSizeByLayoutPolicy(*layoutConstraint_, GetLayoutPolicyProperty(), Axis::HORIZONTAL);
+        const auto isUsable = [](const std::optional<float>& size) {
+            return size && std::isfinite(*size) && *size >= 0.0f && !GreaterOrEqualToInfinity(*size);
+        };
+        // Check the reference before deflating it so an invalid value cannot become a valid zero.
+        if (!determinedIdealSize.Width() && isUsable(matchSize.Width())) {
+            matchParentInnerSize->SetWidth(constraint.parentIdealSize.Width());
+        }
+        if (!determinedIdealSize.Height() && isUsable(matchSize.Height())) {
+            matchParentInnerSize->SetHeight(constraint.parentIdealSize.Height());
+        }
+    }
     constraint.parentIdealSize.Reset();
     if (determinedIdealSize.Width()) {
         constraint.parentIdealSize.SetWidth(determinedIdealSize.Width().value());

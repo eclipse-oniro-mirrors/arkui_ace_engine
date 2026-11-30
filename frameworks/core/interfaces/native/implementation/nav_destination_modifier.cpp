@@ -639,9 +639,9 @@ void SetHideTitleBar1Impl(Ark_NativePointer node,
     NavDestinationModelStatic::SetHideTitleBar(frameNode, Converter::OptConvertPtr<bool>(hide).value_or(false),
         Converter::OptConvertPtr<bool>(animated).value_or(false));
 }
-void SetBackButtonIconImpl(Ark_NativePointer node,
-                           const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
-                           const Opt_ResourceStr* accessibilityText)
+void SetBackButtonIcon0Impl(Ark_NativePointer node,
+                            const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
+                            const Opt_ResourceStr* accessibilityText)
 {
     auto frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
@@ -701,6 +701,20 @@ void SetBackButtonIconImpl(Ark_NativePointer node,
     nameList.emplace_back(moduleName);
     NavDestinationModelStatic::SetBackButtonIcon(
         frameNode, iconSymbol, src, imageOption, pixMap, nameList, true, backButtonAccessibilityText);
+}
+void SetBackButtonIcon1Impl(Ark_NativePointer node,
+                            const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
+                            const Opt_ResourceStr* accessibilityText,
+                            const Opt_NavigationBackButtonOptions* options)
+{
+    SetBackButtonIcon0Impl(node, icon, accessibilityText);
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    std::optional<Color> materialColor = std::nullopt;
+    if (options && options->tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+        materialColor = Converter::OptConvertColorForMaterial(&options->value.materialColor);
+    }
+    NavDestinationModelNG::SetBackButtonMaterialColor(frameNode, materialColor, nullptr);
 }
 void SetMenusImpl(Ark_VMContext vmContext,
                   Ark_NativePointer node,
@@ -888,7 +902,8 @@ const GENERATED_ArkUINavDestinationModifier* GetNavDestinationModifier()
         NavDestinationAttributeModifier::SetOnRestoreStateImpl,
         NavDestinationAttributeModifier::SetTitleImpl,
         NavDestinationAttributeModifier::SetHideTitleBar1Impl,
-        NavDestinationAttributeModifier::SetBackButtonIconImpl,
+        NavDestinationAttributeModifier::SetBackButtonIcon0Impl,
+        NavDestinationAttributeModifier::SetBackButtonIcon1Impl,
         NavDestinationAttributeModifier::SetMenusImpl,
         NavDestinationAttributeModifier::SetToolbarConfigurationImpl,
         NavDestinationAttributeModifier::SetHideToolBarImpl,

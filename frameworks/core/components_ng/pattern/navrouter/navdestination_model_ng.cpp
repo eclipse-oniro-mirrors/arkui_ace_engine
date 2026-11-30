@@ -796,6 +796,43 @@ void NavDestinationModelNG::SetBackButtonIconTextRes(const std::function<void(We
     }
 }
 
+void NavDestinationModelNG::SetBackButtonMaterialColor(const std::optional<Color>& color,
+    const RefPtr<ResourceObject>& resObj)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navDestinationNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navDestination.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
+    }
+}
+
 void NavDestinationModelNG::SetSubtitle(const std::string& subtitle)
 {
     ParseCommonTitle(true, false, subtitle, "");
@@ -1112,6 +1149,42 @@ void NavDestinationModelNG::SetBackButtonIcon(FrameNode* frameNode,
     }
 }
 
+void NavDestinationModelNG::SetBackButtonMaterialColor(
+    FrameNode* frameNode, const std::optional<Color>& color, const RefPtr<ResourceObject>& resObj)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navDestinationNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navDestination.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
+    }
+}
+
 void NavDestinationModelNG::SetNavDestinationMode(FrameNode* frameNode, NavDestinationMode mode)
 {
     auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
@@ -1133,6 +1206,7 @@ void NavDestinationModelNG::SetRecoverable(FrameNode* frameNode, bool recoverabl
     auto navDestination = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
     CHECK_NULL_VOID(navDestination);
     navDestination->SetRecoverable(recoverable);
+    navDestination->SetHasExplicitRecoverable(true);
 }
 
 void NavDestinationModelNG::SetRecoverable(bool recoverable)
@@ -1141,6 +1215,7 @@ void NavDestinationModelNG::SetRecoverable(bool recoverable)
     auto navDestination = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
     CHECK_NULL_VOID(navDestination);
     navDestination->SetRecoverable(recoverable);
+    navDestination->SetHasExplicitRecoverable(true);
 }
 
 void NavDestinationModelNG::SetMenuItems(std::vector<NG::BarItem>&& menuItems)

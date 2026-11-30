@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <functional>
+#include <optional>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -482,13 +483,36 @@ HWTEST_F(PcInputInjectionParserTest, Manager_ReportsDenyAsControlDenied, TestSiz
 {
     auto context = AceType::MakeRefPtr<MockPipelineContext>();
     auto manager = AceType::MakeRefPtr<RelaxedInteractionManager>(WeakPtr<PipelineContext>(context));
-    manager->SetDenyCallback([](const PointF&, const RelaxedCommandIdentity&) { return true; });
+    manager->SetDenyCallback(
+        [](const std::optional<PointF>&, const RelaxedCommandIdentity&) { return RelaxedDenyVerdict::CONTROL_DENIED; });
     NG::ExecutionState observed = ExecutionState::NONE;
     EXPECT_EQ(manager->ProcessCommand(
         R"({"cmd":{"type":"wheel_scroll", "action_info":{"delta":1, "coordinates":{"x1":0, "y1":0}}}})",
         [&observed](NG::ExecutionState state) { observed = state; }, true), ProcessResult::SUCCESS);
     EXPECT_EQ(manager->ExecuteNextStep(), ExecutionState::CONTROL_DENIED);
     EXPECT_EQ(observed, ExecutionState::CONTROL_DENIED);
+}
+
+HWTEST_F(PcInputInjectionParserTest, Manager_CallerPolicyConsultsWithOptionalPointForPressKey, TestSize.Level1)
+{
+    // The composed deny closure survives SetDenyCallback and hands caller policies a
+    // std::nullopt point for keyboard-class commands (press_key), never a coordinate
+    // sentinel, while the caller refusal keeps the CONTROL_DENIED classification.
+    auto context = AceType::MakeRefPtr<MockPipelineContext>();
+    auto manager = AceType::MakeRefPtr<RelaxedInteractionManager>(WeakPtr<PipelineContext>(context));
+    bool observedPoint = true;
+    manager->SetDenyCallback([&observedPoint](
+        const std::optional<PointF>& point, const RelaxedCommandIdentity&) {
+        observedPoint = point.has_value();
+        return RelaxedDenyVerdict::CONTROL_DENIED;
+    });
+    NG::ExecutionState observed = ExecutionState::NONE;
+    EXPECT_EQ(manager->ProcessCommand(R"({"cmd":{"type":"press_key", "action_info":{"key":"a"}}})",
+        [&observed](NG::ExecutionState state) { observed = state; }, true), ProcessResult::SUCCESS);
+    EXPECT_EQ(manager->ExecuteNextStep(), ExecutionState::CONTROL_DENIED);
+    EXPECT_EQ(observed, ExecutionState::CONTROL_DENIED);
+    EXPECT_FALSE(observedPoint);
+    EXPECT_FALSE(manager->HasPendingWorkflow());
 }
 
 HWTEST_F(PcInputInjectionParserTest, ClickParser_SupportsMouseButtonAndLegacyAlias, TestSize.Level1)
@@ -685,10 +709,10 @@ HWTEST_F(PcWheelCoordinateTest, WheelExecutor_UsesRootCenterOnlyWhenCoordinatesO
     ASSERT_EQ(implicit.size(), 1U);
     PointF observed;
     size_t checked = 0;
-    auto deny = [&observed, &checked](const PointF& point, const RelaxedCommandIdentity&) {
-        observed = point;
+    auto deny = [&observed, &checked](const std::optional<PointF>& point, const RelaxedCommandIdentity&) {
+        observed = point ? *point : PointF();
         ++checked;
-        return true;
+        return RelaxedDenyVerdict::CONTROL_DENIED;
     };
     implicit.front()->SetDenyCallback(deny, {});
     EXPECT_EQ(implicit.front()->ExecuteStep(), ExecutorResult::FAILED);
@@ -724,9 +748,9 @@ HWTEST_F(PcWheelCoordinateTest, WheelExecutor_RejectsMissingTargetForImplicitPoi
     input.delta = 120;
     WheelScrollExecutor executor(WeakPtr<PipelineContext>(context_), input);
     size_t checked = 0;
-    executor.SetDenyCallback([&checked](const PointF&, const RelaxedCommandIdentity&) {
+    executor.SetDenyCallback([&checked](const std::optional<PointF>&, const RelaxedCommandIdentity&) {
         ++checked;
-        return false;
+        return RelaxedDenyVerdict::ALLOW;
     }, {});
     EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
     EXPECT_EQ(executor.GetFailureState(), ExecutionState::TARGET_NOT_FOUND);
@@ -740,10 +764,10 @@ HWTEST_F(PcWheelCoordinateTest, MouseClick_ClipsOffWindowCoordinatesIntoWindowRe
     MouseClickExecutor executor(WeakPtr<PipelineContext>(context_), input);
     PointF observed;
     size_t checked = 0;
-    executor.SetDenyCallback([&observed, &checked](const PointF& point, const RelaxedCommandIdentity&) {
-        observed = point;
+    executor.SetDenyCallback([&observed, &checked](const std::optional<PointF>& point, const RelaxedCommandIdentity&) {
+        observed = point ? *point : PointF();
         ++checked;
-        return true;
+        return RelaxedDenyVerdict::CONTROL_DENIED;
     }, {});
     EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
     EXPECT_EQ(executor.GetFailureState(), ExecutionState::CONTROL_DENIED);
@@ -992,7 +1016,9 @@ HWTEST_F(PcInputInjectionParserTest, Move_DenyHasNoPartialInputOrDragSuppression
 {
     auto context = AceType::MakeRefPtr<PcRecoveryContext>();
     PressAndMoveExecutor executor(context, RecoveryMoveInput(MoveInputType::TOUCH));
-    executor.SetDenyCallback([](const PointF&, const RelaxedCommandIdentity&) { return true; }, {});
+    executor.SetDenyCallback(
+        [](const std::optional<PointF>&, const RelaxedCommandIdentity&) { return RelaxedDenyVerdict::CONTROL_DENIED; },
+        {});
     EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
     EXPECT_EQ(executor.GetFailureState(), ExecutionState::CONTROL_DENIED);
     executor.Cancel();
@@ -1136,7 +1162,9 @@ HWTEST_F(PcInputInjectionParserTest, PressKey_ReentrantCancelDuringUpReleasesRem
 HWTEST_F(PcInputInjectionParserTest, Click_DenyProtectsStrictAndSimulatedFallback, TestSize.Level1)
 {
     auto context = AceType::MakeRefPtr<PcRecoveryContext>();
-    auto deny = [](const PointF&, const RelaxedCommandIdentity&) { return true; };
+    auto deny = [](const std::optional<PointF>&, const RelaxedCommandIdentity&) {
+        return RelaxedDenyVerdict::CONTROL_DENIED;
+    };
     StrictClickExecutor strict(context, PointF(10.0f, 20.0f));
     strict.SetDenyCallback(deny, {});
     EXPECT_EQ(strict.ExecuteStep(), ExecutorResult::FAILED);
@@ -1448,9 +1476,9 @@ HWTEST_F(PcCommandEntryTest, StandardEntry_CompensatesBeforeCallbackAndRejectsRe
 HWTEST_F(PcCommandEntryTest, StandardEntry_DenyIsTerminalBeforeClickFallback, TestSize.Level1)
 {
     size_t checks = 0;
-    manager_->SetDenyCallback([&checks](const PointF&, const RelaxedCommandIdentity&) {
+    manager_->SetDenyCallback([&checks](const std::optional<PointF>&, const RelaxedCommandIdentity&) {
         ++checks;
-        return true;
+        return RelaxedDenyVerdict::CONTROL_DENIED;
     });
     Submit(R"({"cmd":{"type":"click", "action_info":{"coordinates":{"x1":10, "y1":20}}}})");
     Flush();
@@ -1637,6 +1665,56 @@ HWTEST_F(PcInputInjectionParserTest, PressKey_CancelCompensationUpKeepsIntention
     EXPECT_TRUE(context->keys.back().msg.empty());
 }
 
+HWTEST_F(PcInputInjectionParserTest, PressKeyExecutor_DenyWithoutPointKeepsDefaultBehavior, TestSize.Level1)
+{
+    // press_key carries no injection point (std::nullopt): the production gate skips the
+    // spatial probe and (without a caller policy) the sequence must complete normally.
+    auto context = AceType::MakeRefPtr<PcRecoveryContext>();
+    KeyInput input {{KeyCode::KEY_A}, 0};
+    PressKeyExecutor executor(context, input);
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::SUCCESS);
+    ASSERT_EQ(context->keys.size(), 2U);
+    EXPECT_EQ(context->keys.front().code, KeyCode::KEY_A);
+}
+
+HWTEST_F(PcInputInjectionParserTest, PressKeyExecutor_DenyRefusesInjection, TestSize.Level1)
+{
+    auto context = AceType::MakeRefPtr<PcRecoveryContext>();
+    KeyInput input {{KeyCode::KEY_A}, 0};
+    PressKeyExecutor executor(context, input);
+    // The seam is consulted with std::nullopt so no coordinate value doubles as a
+    // "no point" sentinel.
+    bool observedPoint = true;
+    executor.SetDenyCallback([&observedPoint](
+        const std::optional<PointF>& point, const RelaxedCommandIdentity&) {
+        observedPoint = point.has_value();
+        return RelaxedDenyVerdict::CONTROL_DENIED;
+    }, {});
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
+    EXPECT_EQ(executor.GetFailureState(), ExecutionState::CONTROL_DENIED);
+    EXPECT_FALSE(observedPoint);
+    EXPECT_TRUE(context->keys.empty());
+}
+
+HWTEST_F(PcInputInjectionParserTest, DenySeam_MapsSecurityVerdictToSecurityDenied, TestSize.Level1)
+{
+    // Production security-gate refusals (SECURITY_DENIED verdict) keep the same failure
+    // classification the executors' own gate checks report; caller-policy refusals stay
+    // CONTROL_DENIED.
+    auto context = AceType::MakeRefPtr<PcRecoveryContext>();
+    WheelInput input;
+    input.delta = 120;
+    input.coordinates = PointF(42.0f, 64.0f);
+    input.hasCoordinates = true;
+    WheelScrollExecutor executor(context, input);
+    executor.SetDenyCallback(
+        [](const std::optional<PointF>&, const RelaxedCommandIdentity&) { return RelaxedDenyVerdict::SECURITY_DENIED; },
+        {});
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
+    EXPECT_EQ(executor.GetFailureState(), ExecutionState::SECURITY_DENIED);
+    EXPECT_TRUE(context->axes.empty());
+}
+
 HWTEST_F(PcInputInjectionParserTest, SimulateTouchExecutor_RepeatsClickPerClickCount, TestSize.Level1)
 {
     auto context = AceType::MakeRefPtr<PcRecoveryContext>();
@@ -1694,8 +1772,18 @@ HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DeniedNodeReportsSecurityW
 {
     // needSecurityAuth + DENY node + control permission: the security gate precedes the
     // special-component contract (SECURITY_DENIED, audited, and no hit payload is carried).
+    // The mock caches the permission verdict, so reset it for an order-independent run.
     const bool savedGranted = MockInputManager::controlComponentPermissionGranted;
+    const auto savedCache = MockInputManager::controlComponentPermissionCache;
+    const auto savedReporter = MockInputManager::agentInputReporter;
     MockInputManager::controlComponentPermissionGranted = true;
+    MockInputManager::controlComponentPermissionCache.reset();
+    int32_t reportCount = 0;
+    MockInputManager::agentInputReporter = [&reportCount](const NG::AgentInputResult& result) {
+        EXPECT_FALSE(result.allowed);
+        EXPECT_EQ(result.nodeId, 5678);
+        ++reportCount;
+    };
     NG::UiCommandSecurityGate::SetContext(NG::CommandSecurityContext { true, 234 });
     auto frameNode = FrameNode::CreateFrameNode(
         V2::UI_EXTENSION_COMPONENT_ETS_TAG, 5678, AceType::MakeRefPtr<Pattern>());
@@ -1706,8 +1794,11 @@ HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DeniedNodeReportsSecurityW
     NG::SpecialComponentHitInfo info;
     NG::BaseExecutor::ConsumeSpecialComponentHit(info);
     EXPECT_FALSE(info.hit);
+    EXPECT_EQ(reportCount, 1);
     NG::UiCommandSecurityGate::ClearContext();
+    MockInputManager::agentInputReporter = savedReporter;
     MockInputManager::controlComponentPermissionGranted = savedGranted;
+    MockInputManager::controlComponentPermissionCache = savedCache;
 }
 
 HWTEST_F(PcInputInjectionParserTest, SimulateTouchExecutor_ReportsProducedInput, TestSize.Level1)

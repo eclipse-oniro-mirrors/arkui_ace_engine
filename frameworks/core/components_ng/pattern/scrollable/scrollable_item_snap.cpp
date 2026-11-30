@@ -26,7 +26,9 @@
 #include "core/common/container.h"
 #include "core/components_ng/base/modifier.h"
 #include "core/components_ng/pattern/scrollable/item_snap_prediction.h"
+#include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/scrollable/scrollable_animation_consts.h"
+#include "core/components_ng/pattern/scrollable/scrollable_pattern.h"
 #include "core/components_ng/render/animation_utils.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -363,6 +365,32 @@ void Scrollable::PostItemSnapHandoff(uint32_t generation, float velocity, std::f
         state_ = AnimationState::IDLE;
         ProcessScrollMotionStop(snapAnimationSource_);
     }
+}
+
+bool Scrollable::IsItemSnapBypassedByStrategy()
+{
+    auto host = weakHost_.Upgrade();
+    auto pattern = host ? host->GetPattern<ScrollablePattern>() : nullptr;
+    return pattern && pattern->GetScrollSnapStrategy().IsEnabled();
+}
+
+void Scrollable::ProcessAxisUpdateEvent(float mainDelta, bool fromScrollBar)
+{
+    // Wheel and arrow-key deltas bypass item snap strategies, but legacy scrollSnap and
+    // scrollSnapAlign still snap.
+    const bool allowSnap = !IsItemSnapBypassedByStrategy();
+    if (!allowSnap) {
+        // Kill the chain even when no snap spring is in flight: a parked provider handoff
+        // (TRANSITION) or a friction settle deferral (needItemSnapSettle_) would otherwise take
+        // over after this input.
+        const bool snapRunning = IsSnapAnimationRunning();
+        CancelItemSnapChain();
+        if (snapRunning) {
+            StopSnapAnimation();
+            currentPos_ = 0.0;
+        }
+    }
+    UpdateAxisMotion(mainDelta, fromScrollBar, allowSnap);
 }
 
 // Feat-20260806915268 cmetrics helper: the snap branch of ProcessAxisUpdateEvent, extracted

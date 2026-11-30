@@ -41,7 +41,7 @@ Dialog 是 ArkUI 弹窗类组件，提供自定义弹窗（CustomDialog）、警
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| Dynamic API (CustomDialog) | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/custom_dialog.d.ts` | 动态 ArkTS `CustomDialogController` 声明 |
+| Dynamic API (CustomDialog) | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/custom_dialog_controller.d.ts` | 动态 ArkTS `CustomDialogController` 声明 |
 | Dynamic API (AlertDialog) | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/alert_dialog.d.ts` | `AlertDialog.show()` API 声明 |
 | Dynamic API (ActionSheet) | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/action_sheet.d.ts` | `ActionSheet.show()` API 声明 |
 | Dynamic API (promptAction) | `<OH_ROOT>/interface/sdk-js/api/@ohos.promptAction.d.ts` | `showActionMenu` / `openCustomDialog` / `openCustomDialogWithController` / `presentCustomDialog` 命令式 API 声明 |

@@ -105,7 +105,7 @@ UISession 是框架内部 IPC 通道，没有独立 SDK API。IPC 接口通过 `
 | Feat-09 页面场景规则化感知 | `specs/03-engine-framework/09-uisession/01-uisession-service/Feat-09-pagescene-rule-awareness-spec.md` | Draft |
 | Feat-10 WM验证链路 | `specs/03-engine-framework/09-uisession/01-uisession-service/Feat-10-wm-uicontent-remoteobj-verification-spec.md` | Draft |
 
-| Feat-11 SendCommand 完成回调 | `specs/03-engine-framework/09-uisession/01-uisession-service/Feat-11-send-command-finish-callback-spec.md` | Draft；设备验收未闭合 |
+| Feat-11 SendCommand 完成回调 | `specs/03-engine-framework/09-uisession/01-uisession-service/Feat-11-send-command-finish-callback-spec.md` | 待创建；设备验收未闭合 |
 
 ### 测试入口
 
@@ -148,7 +148,7 @@ UISession 是框架内部 IPC 通道，没有独立 SDK API。IPC 接口通过 `
 
 ### 本地回归环境核对
 
-- relaxed/Slide测试依赖根Geometry：`test/mock/frameworks/core/pipeline/mock_pipeline_context.cpp:2097`的`GetRootRect`应读取rootNode的frame rect。空实现会让已设置根尺寸的用例进入错误分支；先核对mock与正式实现，再判断业务回归。vector结果先ASSERT长度再索引，避免断言失败后越界中止。
+- relaxed/Slide测试依赖根Geometry：`test/mock/frameworks/core/pipeline/mock_pipeline_context.cpp:2177`的`GetRootRect`应读取rootNode的frame rect。空实现会让已设置根尺寸的用例进入错误分支；先核对mock与正式实现，再判断业务回归。vector结果先ASSERT长度再索引，避免断言失败后越界中止。
 - ARM用户态QEMU的动态库搜索目录不能仅按basename任选同名库。`libutils.z.so`同时存在于`commonlibrary/c_utils`和`commonlibrary/ets_utils`；Binder/RefBase所需的是前者。记录每个软链接的来源及实际loader错误，修复运行环境后再采集XML。
 - TimePicker成功测试需通过Model初始化主题和列节点。裸Pattern没有hour列，不能作为可执行成功场景。TextField/Search的requestKeyboard完成结果需检查真实焦点请求bool；无焦点能力时不能因旧parser返回成功而判定执行成功。
 

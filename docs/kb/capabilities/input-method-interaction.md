@@ -14,20 +14,20 @@
 
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
-| IME 框架管理器（HIDE 编排） | `frameworks/core/common/ime/input_method_manager.h` + `adapter/ohos/osal/input_method_manager_ohos.cpp` | `InputMethodManager`：`OnFocusNodeChange`/`ManageFocusNode`/`ProcessKeyboard`/`ProcessKeyboardInWindowScene`/`CloseKeyboard*`(6)/`CloseCustomKeyboard`/`HideKeyboardAcrossProcesses`/`ProcessModalPageScene`/`NeedSoftKeyboard`；状态 `curFocusNode_`/`lastFocusNodeId_`/`lastTextInputSessionId_`/`lastKeep_`/`isLastFocusUIExtension_` |
+| IME 框架管理器（HIDE 编排） | `frameworks/core/common/ime/input_method_manager.h` + `adapter/ohos/osal/input_method_manager_ohos.cpp` | `InputMethodManager`：`OnFocusNodeChange`/`ManageFocusNode`/`ProcessKeyboard`/`ProcessKeyboardInWindowScene`/`CloseKeyboard*`(5)/`CloseCustomKeyboard`/`HideKeyboardAcrossProcesses`/`ProcessModalPageScene`/`NeedSoftKeyboard`；状态 `curFocusNode_`/`lastFocusNodeId_`/`lastTextInputSessionId_`/`lastKeep_`/`isLastFocusUIExtension_` |
 | 跨平台 IME attach | `adapter/preview/osal/input_method_manager_preview.cpp` | `ShowKeyboard`/`Attach`/`SetEditingState`/`FinishComposing`/`CloseKeyboard(instanceId)`（CROSS_PLATFORM 面） |
 | 输入框 attach/show（SHOW） | `frameworks/core/components_ng/pattern/text_field/text_field_pattern.h/.cpp` | `RequestKeyboard`(OnTextChangedListenerImpl+GetIMEClientInfo+FireOnWillAttachIME+`inputMethod->Attach`，`attachOptions.isShowKeyboard`)/`CloseKeyboard`/`RequestCustomKeyboard`/`SetCustomKeyboardOption`(supportAvoidance)/`TriggerAvoidOnCaretChange` |
 | RichEditor attach/show | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.h/.cpp` | `RequestKeyboard`(FireOnWillAttachIME+Attach)/`CloseKeyboard`/`ForceTriggerAvoidOnCaretChange` |
 | Search attach | `frameworks/core/components_ng/pattern/search/search_pattern.h/.cpp` | `RequestKeyboard`→委托 `textFieldPattern->SearchRequestKeyboard` |
-| IME 回调 hub | `frameworks/core/components_ng/pattern/text_field/text_field_event_hub.h`、`.../rich_editor/rich_editor_event_hub.h` | 仅 `SetOnWillAttachIME`/`FireOnWillAttachIME`/`onWillAttachIME_`+`IMEClient{nodeId,extraInfo}` |
+| IME 回调 hub | `frameworks/core/components_ng/pattern/text_field/text_field_event_hub.h`、`frameworks/core/components_ng/pattern/rich_editor/rich_editor_event_hub.h` | 仅 `SetOnWillAttachIME`/`FireOnWillAttachIME`/`onWillAttachIME_`+`IMEClient{nodeId,extraInfo}` |
 | IME→输入框桥 | `frameworks/core/components_ng/pattern/text_field/on_text_changed_listener_impl.h/.cpp` | `InsertText`→`InsertValue(isIME)`/`DeleteBackward`/`Forward`/`MoveCursor(Direction→CaretMoveIntent)`/`HandleSelect(keyCode→CaretMoveIntent)`/`HandleSetSelection`/`HandleExtendAction`/`SetKeyboardStatus`/`NotifyKeyboardHeight`/`NotifyPanelStatusInfo`/`SetPreviewText`/`FinishTextPreview`/`ReceivePrivateCommand`/`OnDetach`，全 `PostTaskToUI` |
 | 输入处理契约 | `frameworks/core/common/ime/text_input_client.h/.cpp` | `TextInputClient` 抽象（IME 与物理键共用：`UpdateEditingValue`/`InsertValue(isIME)`/`DeleteBackward`/`Forward`/`HandleSetSelection`/`HandleKeyEvent`/`CursorMove`/`HandleSelect`/`SetSelection`/`SetPreviewText`/`FinishTextPreview`） |
 | 合成态 | `frameworks/core/common/ime/text_editing_value.h`、`text_compose.h` | IME 合成态；`FinishComposing` 仅 CROSS_PLATFORM `InputMethodManager` |
 | 避让模式枚举 | `frameworks/core/components/common/layout/constants.h` | `KeyBoardAvoidMode`(OFFSET/RESIZE/OFFSET_WITH_CARET/RESIZE_WITH_CARET/NONE) |
 | 避让机制（引用） | `frameworks/core/components_ng/manager/safe_area/safe_area_manager.h/.cpp` | `UpdateKeyboardSafeArea`/`GetKeyboardInset`(NONE-gated)/`keyboardInset_`/`GetKeyBoardAvoidMode`（机制归 04-02-01 Feat-05） |
 | 公共 API bridge | `frameworks/bridge/declarative_frontend/ark_modifier/src/text_input_modifier.ts`、`rich_editor_modifier.ts` | `customKeyboard`/`keyboardAppearance`/`enableKeyboardOnFocus`/`onWillAttachIME`/`onEditChange` |
-| Model 层 | `.../text_field/text_field_model.h`/`text_field_model_ng.h`、`.../rich_editor/rich_editor_model.h`、`.../search/search_model.h` | `SetOnWillAttachIME`/`SetCustomKeyboardWithNode` |
-| ArkTS native bridge | `.../rich_editor/bridge/arkts_native_rich_editor_bridge.h` | `SetEnableKeyboardOnFocus`/`SetOnWillAttachIME` |
+| Model 层 | `frameworks/core/components_ng/pattern/text_field/text_field_model.h`/`text_field_model_ng.h`、`frameworks/core/components_ng/pattern/rich_editor/rich_editor_model.h`、`frameworks/core/components_ng/pattern/search/search_model.h` | `SetOnWillAttachIME`/`SetCustomKeyboardWithNode` |
+| ArkTS native bridge | `frameworks/core/components_ng/pattern/rich_editor/bridge/arkts_native_rich_editor_bridge.h` | `SetEnableKeyboardOnFocus`/`SetOnWillAttachIME` |
 
 ### API 入口
 

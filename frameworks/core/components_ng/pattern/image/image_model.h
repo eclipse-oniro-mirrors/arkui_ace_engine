@@ -36,6 +36,7 @@
 #include "core/components/image/image_event.h"
 #include "core/components_ng/event/gesture_event_hub.h"
 #include "core/drawable/drawable_descriptor.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace {
 class ImageSourceInfo;
@@ -117,6 +118,7 @@ public:
     virtual void SetAltError(const ImageSourceInfo& src) = 0;
     virtual void SetAltPlaceholder(const ImageSourceInfo& src) = 0;
     virtual void SetAntiAlias(bool antiAlias) = 0;
+    virtual void SetVibrancyMode(VibrancyMode mode) = 0;
 
 private:
     static std::unique_ptr<ImageModel> instance_;

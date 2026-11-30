@@ -85,6 +85,5 @@
 
 ## 相关主题
 
-- `docs/syntax/Repeat_Knowledge_Base.md`
-- `docs/syntax/ForEach_Knowledge_Base.md`
-- `docs/syntax/RepeatVirtualScroll_Knowledge_Base.md`
+- `docs/kb/syntax/repeat.md`
+- `docs/kb/syntax/render-control.md`

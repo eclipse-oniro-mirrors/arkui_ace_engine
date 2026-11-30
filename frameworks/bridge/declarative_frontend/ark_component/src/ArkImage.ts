@@ -782,6 +782,24 @@ class ImageAntiAliasModifier extends ModifierWithKey<boolean> {
     return this.stageValue !== this.value;
   }
 }
+class ImageVibrancyModeModifier extends ModifierWithKey<VibrancyMode> {
+  constructor(value: VibrancyMode) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('imageVibrancyMode');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().image.resetVibrancyMode(node);
+    } else if (typeof this.value !== 'number') {
+      getUINativeModule().image.resetVibrancyMode(node);
+    } else {
+      getUINativeModule().image.setVibrancyMode(node, this.value);
+    }
+  }
+  checkObjectDiff(): boolean {
+    return !isBaseOrResourceEqual(this.stageValue, this.value);
+  }
+}
 class ArkImageComponent extends ArkComponent {
   constructor(nativePtr: KNode, classType?: ModifierType) {
     super(nativePtr, classType);
@@ -983,6 +1001,10 @@ class ArkImageComponent extends ArkComponent {
   }
   antialiased(value: boolean): this {
     modifierWithKey(this._modifiersWithKeys, ImageAntiAliasModifier.identity, ImageAntiAliasModifier, value);
+    return this;
+  }
+  vibrancyMode(value: VibrancyMode): this {
+    modifierWithKey(this._modifiersWithKeys, ImageVibrancyModeModifier.identity, ImageVibrancyModeModifier, value);
     return this;
   }
 }
