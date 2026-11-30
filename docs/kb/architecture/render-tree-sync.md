@@ -22,7 +22,7 @@
 | **Z 序排序** | `frameworks/core/components_ng/base/frame_node.h` | `ZIndexComparator`、`frameChildren_` multiset |
 | **RS 节点树重建** | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `RebuildFrame`、`ReCreateRsNodeTree`、`ReCreateMixedRsNodeTree`、`ReCreateRsNodeTreeByTargetList` |
 | **isPendingState_ 生命周期** | `frameworks/core/components_ng/base/frame_node.h`、`frame_node.cpp` | `isPendingState_`、`IsPendingOnMainRenderTree()`、`CleanRenderTreeLifeCycle` |
-| **Pattern 生命周期回调** | `frameworks/core/components_ng/pattern/pattern.h` | `OnAttachToMainRenderTree`/`OnDetachFromMainRenderTree` 虚函数；ImagePattern 唯一 override（`image_pattern.cpp`） |
+| **Pattern 生命周期回调** | `frameworks/core/components_ng/pattern/pattern.h` | `OnAttachToMainRenderTree`/`OnDetachFromMainRenderTree` 虚函数；ImagePattern 仅 override `OnAttachToMainRenderTree`（`image_pattern.cpp`） |
 | **渲染状态监控** | `frameworks/core/components_ng/base/node_render_status_monitor.cpp` | `NodeRenderStatusMonitor`：注册回调、祖先遍历状态判断、节点释放通知 |
 | **多线程变体** | `frameworks/core/components_ng/base/frame_node_multi_thread.cpp` | `RebuildRenderContextTreeMultiThread`：投递到 UI 线程 |
 

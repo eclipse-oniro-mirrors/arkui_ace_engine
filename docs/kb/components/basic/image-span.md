@@ -22,7 +22,7 @@ ImageSpan 属于 Span 类（FuncID 05-09-06）。行为事实以 SDK 声明、�
 | 样式结构 | `frameworks/core/components_ng/pattern/text/text_styles.h` | `ImageSpanOptions`、`ImageSpanAttribute`、`ImageSpanSize` |
 | 图片布局 | `frameworks/core/components_ng/pattern/image/image_layout_algorithm.h` | ImageLayoutAlgorithm 测量图像内在尺寸 |
 | 图片绘制 | `frameworks/core/components_ng/pattern/image/image_paint_method.h` | ImagePaintMethod 在占位符槽位内绘制 |
-| 占位符槽位 | `frameworks/core/components_ng/render/paragraph.h`、`render/frameworks/core/components_ng/render/adapter/txt_paragraph.h` | `Paragraph::AddPlaceholder` 预留槽位 |
+| 占位符槽位 | `frameworks/core/components_ng/render/paragraph.h`、`frameworks/core/components_ng/render/adapter/txt_paragraph.h` | `Paragraph::AddPlaceholder` 预留槽位 |
 | ArkTS-native Bridge | `frameworks/core/components_ng/pattern/text/span/bridge/image_span/arkts_native_image_span_bridge.cpp` | `ImageSpanBridge` 注册 Create/SetXxx/Reset |
 | 动态模块 | `frameworks/core/components_ng/pattern/text/span/bridge/image_span/image_span_dynamic_module.cpp` | `ImageSpanDynamicModule`，模块名 "span"，输出 `libarkui_span.z.so` |
 | C API 生成桩 | `frameworks/core/interfaces/native/implementation/image_span_modifier.cpp` | 桩：经 `DynamicModuleHelper::GetDynamicModule("ImageSpan")` 加载动态模块 |

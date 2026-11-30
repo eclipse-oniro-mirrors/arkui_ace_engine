@@ -44,9 +44,7 @@ UIExtension 机制层（功能 ID `04-17-01`）为多个嵌入显示组件提供
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/ui_extension_component.d.ts` | `UIExtensionComponentInterface`、`UIExtensionComponentAttribute` |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/ui_extension_component.static.d.ets` | Static UIExtensionComponent 声明（若已发布） |
-| Modifier API（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/arkui/UIExtensionComponentModifier.d.ts` | Dynamic `UIExtensionComponentModifier` 声明 |
-| Modifier API（Static） | `<OH_ROOT>/interface/sdk-js/api/arkui/UIExtensionComponentModifier.static.d.ets` | Static `UIExtensionComponentModifier` 声明 |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/uiExtensionComponent.static.d.ets` | Static UIExtensionComponent 声明（若已发布） |
 | Native Node C API | `interfaces/native/native_node.h` | 当前 UIExtensionComponent 无专属 ARKUI_NODE 枚举 |
 
 ### API 解析实现路径

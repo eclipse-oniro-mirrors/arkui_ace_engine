@@ -28,7 +28,7 @@ SymbolGlyph 是 HMSymbol 矢量符号字体渲染组件，支持多色/多层透
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/symbolglyph.d.ts` | 公共契约 `SymbolGlyphAttribute`、7 个 `SymbolEffect` 子类、枚举 |
-| Static | `<OH_ROOT>/interface/sdk-js/api/arkui/component/SymbolGlyph.static.d.ets` | 静态 ArkTS |
+| Static | `<OH_ROOT>/interface/sdk-js/api/arkui/component/symbolglyph.static.d.ets` | 静态 ArkTS |
 | Modifier Dynamic | `<OH_ROOT>/interface/sdk-js/api/arkui/SymbolGlyphModifier.d.ts` | 动态 Modifier |
 | C API | `frameworks/core/interfaces/arkoala/arkoala_api.h`（`ArkUISymbolGlyphModifier` 函数指针表） | NDK Modifier 面，无独立 `NODE_SYMBOL*` 节点类型 |
 | C API accessor | `frameworks/core/interfaces/native/node/node_symbol_glyph_modifier.h` | `GetSymbolGlyphModifier()`/`GetCJUISymbolGlyphModifier()`/`GetSymbolGlyphCustomModifier()` |

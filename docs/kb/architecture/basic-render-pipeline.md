@@ -50,7 +50,7 @@
 
 ### NG 管线帧编排概览
 
-```
+```text
 FlushVsync(nano, frameCount):
   DispatchDisplaySync (非恢复帧) → FlushRebuildRenderTree → FlushAnimation → FlushFrameCallback → FlushModifierAnimation
   FlushTouchEvents / FlushDragEvents

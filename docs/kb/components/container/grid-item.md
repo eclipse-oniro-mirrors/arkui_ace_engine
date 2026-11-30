@@ -29,7 +29,7 @@ GridItem 不等同于 GridCol。本文档只提供 GridItem 源码、SDK、解�
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/grid_item.d.ts` | GridItemInterface、GridItemOptions、GridItemStyle 声明 |
+| Dynamic API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/gridItem.static.d.ets` | GridItemInterface、GridItemOptions、GridItemStyle 声明 |
 | Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/gridItem.static.d.ets` | 静态 ArkTS GridItem 组件和属性声明 |
 | Modifier API (Dynamic) | `<OH_ROOT>/interface/sdk-js/api/arkui/GridItemModifier.d.ts` | 动态 Modifier 声明 |
 | Modifier API (Static) | `<OH_ROOT>/interface/sdk-js/api/arkui/GridItemModifier.static.d.ets` | 静态 Modifier 声明 |

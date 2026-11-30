@@ -26,11 +26,11 @@
 
 | 范式 | 稳定路径 | 说明 |
 |---|---|---|
-| 动态 ArkTS 通用组件 API | `<OH_ROOT>/interface_sdk-js/api/@internal/component/ets/common.d.ts` | 查找 `draggable`、`allowDrop`、drag lifecycle、preview、`onPreDrag` 与 `onDragSpringLoading`。 |
-| 静态 ArkTS 通用组件 API | `<OH_ROOT>/interface_sdk-js/api/arkui/component/common.static.d.ets` | 动态接口的静态前端声明；版本与可空性需独立核对。 |
-| 动态 ArkTS DragController | `<OH_ROOT>/interface_sdk-js/api/@ohos.arkui.dragController.d.ts`、`<OH_ROOT>/interface_sdk-js/api/@ohos.arkui.UIContext.d.ts` | 程序化 Action、DragController、SpringLoading context 等公开合同。 |
-| 静态 ArkTS DragController | `<OH_ROOT>/interface_sdk-js/api/@ohos.arkui.dragController.static.d.ets`、`<OH_ROOT>/interface_sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | 静态 DragController 与 UIContext 合同。 |
-| C API | `<OH_ROOT>/interface_sdk_c/arkui/ace_engine/native/drag_and_drop.h` | 节点事件、DragEvent、预览、Action、结果和延迟完成的 NDK 合同。 |
+| 动态 ArkTS 通用组件 API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/common.d.ts` | 查找 `draggable`、`allowDrop`、drag lifecycle、preview、`onPreDrag` 与 `onDragSpringLoading`。 |
+| 静态 ArkTS 通用组件 API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/common.static.d.ets` | 动态接口的静态前端声明；版本与可空性需独立核对。 |
+| 动态 ArkTS DragController | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.dragController.d.ts`、`<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.d.ts` | 程序化 Action、DragController、SpringLoading context 等公开合同。 |
+| 静态 ArkTS DragController | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.dragController.static.d.ets`、`<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.UIContext.static.d.ets` | 静态 DragController 与 UIContext 合同。 |
+| C API | `<OH_ROOT>/interface/sdk_c/arkui/ace_engine/native/drag_and_drop.h` | 节点事件、DragEvent、预览、Action、结果和延迟完成的 C API 合同。 |
 
 ### 外部依赖入口
 
@@ -66,8 +66,8 @@
 
 ## 调试入口
 
-- 用 `rg -n "onDragSpringLoading|onPreDrag|onDrop" <OH_ROOT>/interface_sdk-js/api` 对照公开 ArkTS 合同。
-- 用 `rg -n "OH_ArkUI_.*Drag" <OH_ROOT>/interface_sdk_c/arkui/ace_engine/native/drag_and_drop.h` 检索 C API 分组。
+- 用 `rg -n "onDragSpringLoading|onPreDrag|onDrop" <OH_ROOT>/interface/sdk-js/api` 对照公开 ArkTS 合同。
+- 用 `rg -n "OH_ArkUI_.*Drag" <OH_ROOT>/interface/sdk_c/arkui/ace_engine/native/drag_and_drop.h` 检索 C API 分组。
 - 用 `rg -n "DragController|DragAction" interfaces/api/kits frameworks/core/interfaces/native` 回溯 Controller 桥接与 Action 消费。
 
 ## 相关主题

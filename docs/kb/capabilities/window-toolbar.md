@@ -39,7 +39,7 @@
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| Static ArkTS 组件 | `<OH_ROOT>/interface/sdk-js/api/@ohos.window.titlebar.component.d.ts` | `@ohos.window.titlebar.component`（TitleBar/ButtonBar），路径以 SDK 仓实际为准 |
+| Static ArkTS 组件 | `<OH_ROOT>/interface/sdk-js/api/@ohos.window.titlebar.component.d.ts` | `@ohos.window.titlebar.component`（TitleBar/ButtonBar），SDK 接口文件不存在，路径以 SDK 仓实际为准 |
 | 静态组件仓内源 | `frameworks/core/components_ng/pattern/container_modal/static/source/@ohos.window.titlebar.component.defalut.ets` | 仓内默认 ets 源（含 custombutton/customtitle） |
 | 反射类名（Arkoala） | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/XBarProxy.ts` | `@ohos.window.titlebar.component.System__Reserved_$$$__UI__TitleBar__Component` / `...ButtonBar__Component` |
 | Inner API / UIContent | `adapter/ohos/entrance/ui_content_impl.h` | `SetContainerModalTitleVisible/Height`、`SubscribeContainerModalButtonsRectChange` 等 |

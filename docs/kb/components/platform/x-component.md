@@ -36,10 +36,9 @@ XComponent 是 ArkUI 的平台类绘制承载组件，为应用提供独立的 S
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/x_component.d.ts` | 动态 ArkTS XComponent 声明（路径以 SDK 仓实际为准） |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/xComponent.static.d.ets` | 静态 ArkTS XComponent 声明（路径以 SDK 仓实际为准） |
-| Modifier API (Dynamic) | `<OH_ROOT>/interface/sdk-js/api/arkui/XComponentModifier.d.ts` | 动态 Modifier 声明（路径以 SDK 仓实际为准） |
-| Modifier API (Static) | `<OH_ROOT>/interface/sdk-js/api/arkui/XComponentModifier.static.d.ets` | 静态 Modifier 声明（路径以 SDK 仓实际为准） |
+| Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/xcomponent.d.ts` | 动态 ArkTS XComponent 声明（路径以 SDK 仓实际为准） |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/xcomponent.static.d.ets` | 静态 ArkTS XComponent 声明（路径以 SDK 仓实际为准） |
+| Modifier API (Dynamic) | `<OH_ROOT>/interface/sdk-js/api/arkui/XComponentNode.d.ts` | 动态 Modifier 声明（路径以 SDK 仓实际为准） |
 | 经典 NDK（OH_NativeXComponent） | `interfaces/native/native_interface_xcomponent.h` | 面向 NDK 的 `OH_NativeXComponent` C API |
 | Node C API / NDK | `interfaces/native/native_node.h` | `ARKUI_NODE_XCOMPONENT`、`NODE_XCOMPONENT_*` 节点属性枚举 |
 
