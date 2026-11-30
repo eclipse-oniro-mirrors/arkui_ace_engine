@@ -987,4 +987,92 @@ HWTEST_F(WithThemeTestNg, CreateSystemTokenThemeWithSpecifiedId001, TestSize.Lev
     MockContainer::TearDown();
     MockPipelineContext::TearDown();
 }
+
+/**
+ * @tc.name: UpdateInstanceDefaultThemeSkipWhenNoInstanceTheme001
+ * @tc.desc: When no instance theme is cached for the instanceId, UpdateInstanceDefaultTheme
+ *           should skip rebuilding and must NOT create a new entry in instanceDefaultThemerMap_,
+ *           so that dark/light switching is not overwritten by a freshly built instance theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WithThemeTestNg, UpdateInstanceDefaultThemeSkipWhenNoInstanceTheme001, TestSize.Level0)
+{
+    constexpr int32_t TEST_INSTANCE_ID = 100001;
+
+    // Set up container -> pipeline -> themeManager -> themeConstants chain so that
+    // CreateSystemTokenTheme would return a non-null theme IF it were called.
+    MockPipelineContext::SetUp();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    MockContainer::SetUp(pipeline);
+    MockContainer::SetMockColorMode(ColorMode::DARK);
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto themeConstants = AceType::MakeRefPtr<ThemeConstants>(nullptr);
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetThemeConstants()).WillRepeatedly(Return(themeConstants));
+
+    auto storage = TokenThemeStorage::GetInstance();
+    storage->ClearAllInstanceBrandColors();
+
+    // Precondition: no instance theme cached for TEST_INSTANCE_ID.
+    EXPECT_EQ(storage->instanceDefaultThemerMap_.count(TEST_INSTANCE_ID), 0);
+
+    // With the fix, the absent path skips rebuild and returns early instead of
+    // unconditionally creating instanceDefaultThemerMap_[TEST_INSTANCE_ID].
+    storage->UpdateInstanceDefaultTheme(TEST_INSTANCE_ID);
+
+    // No entry should be created: the instance must keep falling back to the default theme.
+    EXPECT_EQ(storage->instanceDefaultThemerMap_.count(TEST_INSTANCE_ID), 0);
+    EXPECT_EQ(storage->GetDefaultThemeWithInstance(TEST_INSTANCE_ID), storage->GetDefaultTheme());
+
+    storage->ClearAllInstanceBrandColors();
+    pipeline->SetThemeManager(nullptr);
+    MockContainer::TearDown();
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: UpdateInstanceDefaultThemeRefreshWhenInstanceThemeExists001
+ * @tc.desc: When an instance theme is already cached (created via StoreInstanceBrandColor),
+ *           UpdateInstanceDefaultTheme should refresh it in place (it->second = theme) and
+ *           must NOT erase the entry when the rebuilt theme is non-null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WithThemeTestNg, UpdateInstanceDefaultThemeRefreshWhenInstanceThemeExists001, TestSize.Level0)
+{
+    constexpr int32_t TEST_INSTANCE_ID = 100002;
+
+    MockPipelineContext::SetUp();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    MockContainer::SetUp(pipeline);
+    MockContainer::SetMockColorMode(ColorMode::DARK);
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto themeConstants = AceType::MakeRefPtr<ThemeConstants>(nullptr);
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetThemeConstants()).WillRepeatedly(Return(themeConstants));
+
+    auto storage = TokenThemeStorage::GetInstance();
+    storage->ClearAllInstanceBrandColors();
+
+    // Cache an instance theme by storing a brand color (StoreInstanceBrandColor creates
+    // instanceDefaultThemerMap_[TEST_INSTANCE_ID] via CreateSystemTokenTheme).
+    NG::BrandColorInfo info;
+    info.brandColor = Color::RED;
+    info.colorStrategy = NG::BrandColorStrategy::BRAND_COLOR_FOLLOW_SYSTEM;
+    storage->StoreInstanceBrandColor(TEST_INSTANCE_ID, info);
+    ASSERT_EQ(storage->instanceDefaultThemerMap_.count(TEST_INSTANCE_ID), 1);
+    ASSERT_TRUE(storage->instanceDefaultThemerMap_[TEST_INSTANCE_ID]);
+
+    // Refresh in place: entry must remain (not erased) and still hold a valid theme.
+    storage->UpdateInstanceDefaultTheme(TEST_INSTANCE_ID);
+    EXPECT_EQ(storage->instanceDefaultThemerMap_.count(TEST_INSTANCE_ID), 1);
+    EXPECT_TRUE(storage->instanceDefaultThemerMap_[TEST_INSTANCE_ID]);
+
+    // The instance theme must be returned by GetDefaultThemeWithInstance, not the default.
+    EXPECT_NE(storage->GetDefaultThemeWithInstance(TEST_INSTANCE_ID), storage->GetDefaultTheme());
+
+    storage->ClearAllInstanceBrandColors();
+    pipeline->SetThemeManager(nullptr);
+    MockContainer::TearDown();
+    MockPipelineContext::TearDown();
+}
 } //namespace OHOS::Ace::NG
