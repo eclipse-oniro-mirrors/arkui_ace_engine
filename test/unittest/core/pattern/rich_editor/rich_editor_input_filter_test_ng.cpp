@@ -21,6 +21,7 @@
 #include "core/components_ng/pattern/rich_editor/rich_editor_model_ng.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_undo_manager.h"
 #include "core/common/ime/text_input_filter.h"
+#include "core/components_ng/pattern/rich_editor/rich_editor_layout_property.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -547,4 +548,19 @@ HWTEST_F(RichEditorInputFilterTestNg, InputFilterIntegration016, TestSize.Level0
     EXPECT_FALSE(pattern->FilterInitializeText());
 }
 
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorInputFilterTestNg, GetInputFilter001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetInputFilter(), "");
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(
+        RichEditorLayoutProperty, InputFilter, std::string("[a-z]"), AceType::RawPtr(richEditorNode_));
+    EXPECT_EQ(pattern->GetInputFilter(), "[a-z]");
+}
 } // namespace OHOS::Ace::NG

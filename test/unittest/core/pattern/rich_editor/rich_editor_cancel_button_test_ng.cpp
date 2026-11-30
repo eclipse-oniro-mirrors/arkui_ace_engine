@@ -24,6 +24,8 @@
 #include "core/components_ng/pattern/text_field/clean_node_host.h"
 #include "core/components_ng/pattern/text_field/text_input_response_area.h"
 #include "core/common/resource/pattern_resource_manager.h"
+#include "core/components_ng/pattern/rich_editor/rich_editor_layout_property.h"
+#include "core/components_ng/pattern/text/span/mutable_span_string.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -2082,4 +2084,159 @@ HWTEST_F(RichEditorCancelButtonTestNg, HandleFocusBackwardImpl_NoFocus_ReturnsFa
     EXPECT_FALSE(pattern->HandleOnTab(true));
 }
 
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+namespace {
+void SetUpCleanNodeGeometry(const RefPtr<RichEditorPattern>& pattern, const RefPtr<FrameNode>& frameNode)
+{
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(RichEditorLayoutProperty, SingleLine, true, AceType::RawPtr(frameNode));
+    RichEditorModelNG::SetCancelButton(AceType::RawPtr(frameNode), static_cast<int32_t>(CleanNodeStyle::CONSTANT),
+        CalcDimension(16.0_vp), Color::BLACK, "");
+    pattern->OnModifyDone();
+    ASSERT_NE(pattern->cleanNodeResponseArea_, nullptr);
+    auto cleanNode = pattern->cleanNodeResponseArea_->cleanNode_;
+    ASSERT_NE(cleanNode, nullptr);
+    auto imageNode = AceType::DynamicCast<FrameNode>(cleanNode->GetFirstChild());
+    ASSERT_NE(imageNode, nullptr);
+    cleanNode->GetGeometryNode()->SetFrameSize(SizeF(30.0f, 30.0f));
+    cleanNode->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 0.0f));
+    imageNode->GetGeometryNode()->SetFrameSize(SizeF(20.0f, 20.0f));
+    imageNode->GetGeometryNode()->SetFrameOffset(OffsetF(5.0f, 5.0f));
+    pattern->focusIndex_ = FocuseIndex::CANCEL;
+}
+} // namespace
+
+HWTEST_F(RichEditorCancelButtonTestNg, InitPasswordMode001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    // aligned: span string mode + single line mode + non UNSPECIFIED/TEXT type
+    pattern->isSpanStringMode_ = true;
+    pattern->styledString_ = AceType::MakeRefPtr<MutableSpanString>(u"init");
+    pattern->isSingleLineMode_ = true;
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(RichEditorLayoutProperty, TypeChanged, true, richEditorNode_);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(RichEditorLayoutProperty, TextInputType, TextInputType::MULTILINE, richEditorNode_);
+    pattern->InitPasswordMode();
+    auto layoutProperty = richEditorNode_->GetLayoutProperty<RichEditorLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_FALSE(layoutProperty->GetTypeChangedValue(false));
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, InitPasswordMode002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    // not aligned: span string mode disabled
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(RichEditorLayoutProperty, TypeChanged, true, richEditorNode_);
+    pattern->InitPasswordMode();
+    auto layoutProperty = richEditorNode_->GetLayoutProperty<RichEditorLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_TRUE(layoutProperty->GetTypeChangedValue(false));
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, HandleCleanNodeClicked001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    richEditorNode_->GetOrCreateFocusHub()->SetCurrentFocus(true);
+    // preview text is valid: exit preview and notify selection change on caret
+    pattern->previewTextRecord_.previewContent = u"pv";
+    pattern->previewTextRecord_.previewTextHasStarted = true;
+    pattern->previewTextRecord_.startOffset = 0;
+    pattern->previewTextRecord_.endOffset = 0;
+    EXPECT_TRUE(pattern->IsPreviewTextInputting());
+    pattern->HandleCleanNodeClicked();
+    EXPECT_FALSE(pattern->IsPreviewTextInputting());
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, HandleCleanNodeClicked002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    // styled-string fixture: restore non-styled mode so DeleteForward covers the spans_ branch
+    pattern->isSpanStringMode_ = false;
+    AddImageSpan();
+    // one image span mounted as real child, content length is 1
+    EXPECT_EQ(pattern->GetTextContentLength(), 1);
+    pattern->HandleCleanNodeClicked();
+    // DeleteForward(1) removes the image span, content becomes empty
+    EXPECT_EQ(pattern->GetTextContentLength(), 0);
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, HandleCleanNodeClicked003, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->HandleCleanNodeClicked();
+    EXPECT_EQ(pattern->GetTextContentLength(), 0);
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, GetInnerFocusPaintRect001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    SetUpCleanNodeGeometry(pattern, richEditorNode_);
+    // LTR: rect = RectF(stackRect pos, imageRect size)
+    RoundRect paintRect;
+    pattern->GetInnerFocusPaintRect(paintRect);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().GetY(), 0.0f);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().Width(), 20.0f);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().Height(), 20.0f);
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, GetInnerFocusPaintRect002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    SetUpCleanNodeGeometry(pattern, richEditorNode_);
+    auto layoutProperty = richEditorNode_->GetLayoutProperty<RichEditorLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateLayoutDirection(TextDirection::RTL);
+    // RTL: x = stackRect.x + stackRect.width - imageRect.width
+    RoundRect paintRect;
+    pattern->GetInnerFocusPaintRect(paintRect);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().GetX(), 10.0f);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().GetY(), 0.0f);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().Width(), 20.0f);
+    EXPECT_FLOAT_EQ(paintRect.GetRect().Height(), 20.0f);
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, GetInnerFocusPaintRect003, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    SetUpCleanNodeGeometry(pattern, richEditorNode_);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    int32_t apiVersionBackUp = pipeline->GetApiTargetVersion();
+    pipeline->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
+    richEditorNode_->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN);
+    RoundRect paintRect;
+    pattern->GetInnerFocusPaintRect(paintRect);
+    pipeline->SetApiTargetVersion(apiVersionBackUp);
+    EXPECT_GT(paintRect.GetRect().Width(), 0.0f);
+    EXPECT_GT(paintRect.GetRect().Height(), 0.0f);
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, IsOnCleanNodeByPosition001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->cleanNodeResponseArea_, nullptr);
+    EXPECT_FALSE(pattern->IsOnCleanNodeByPosition(Offset(10.0, 10.0)));
+}
+
+HWTEST_F(RichEditorCancelButtonTestNg, IsOnCleanNodeByPosition002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    SetUpCleanNodeGeometry(pattern, richEditorNode_);
+    // clean node rect: (0, 0) - (30, 30)
+    EXPECT_TRUE(pattern->IsOnCleanNodeByPosition(Offset(10.0, 10.0)));
+    EXPECT_FALSE(pattern->IsOnCleanNodeByPosition(Offset(100.0, 100.0)));
+}
 } // namespace OHOS::Ace::NG

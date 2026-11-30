@@ -1872,4 +1872,18 @@ HWTEST_F(RichEditorSelectOverlayTestNg, TranslateInputEditorModes, TestSize.Leve
         EXPECT_FALSE(info.showTranslateInput);
     }
 }
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorSelectOverlayTestNg, CloseSelectionMenu001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->CloseSelectionMenu();
+    EXPECT_FALSE(pattern->SelectOverlayIsOn());
+}
 } // namespace OHOS::Ace::NG

@@ -1252,4 +1252,17 @@ HWTEST_F(RichEditorKeyboardTestNg, GetAutoFillKeyboardType010, TestSize.Level0)
     GTEST_SKIP() << "ENABLE_STANDARD_INPUT not defined, GetMiscTextConfig e2e verification skipped";
 #endif
 }
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorKeyboardTestNg, RequestKeyboardForStylus001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->RequestKeyboardForStylus();
+    EXPECT_TRUE(true);
+}
 }

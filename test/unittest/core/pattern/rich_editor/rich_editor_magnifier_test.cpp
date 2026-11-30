@@ -353,4 +353,18 @@ HWTEST_F(RichEditorMagnifierTest, HandleSurfaceChanged002, TestSize.Level2)
     EXPECT_EQ(richEditorPattern->magnifierController_->GetShowMagnifier(), false);
 }
 
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorMagnifierTest, GetHostScale001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto scale = pattern->GetHostScale();
+    EXPECT_FLOAT_EQ(scale.x, 1.0f);
+    EXPECT_FLOAT_EQ(scale.y, 1.0f);
+}
 }
