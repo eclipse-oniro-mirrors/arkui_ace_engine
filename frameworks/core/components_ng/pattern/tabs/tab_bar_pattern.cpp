@@ -1275,6 +1275,7 @@ void TabBarPattern::ResetOnForceMeasure(int32_t index)
         UpdateIndicator(index);
         UpdatePaintIndicator(index, true);
         HandleBottomTabBarChange(index);
+        UpdateVibrancyModeForIndex(index);
     }
 }
 
@@ -2349,6 +2350,7 @@ void TabBarPattern::OnTabBarIndexChange(int32_t index)
         }
         tabBarPattern->isTouchingSwiper_ = false;
         tabBarPattern->SetClickRepeat(false);
+        tabBarPattern->UpdateVibrancyModeForIndex(index);
         if (tabBarPattern->GetChangeByClick()) {
             tabBarPattern->SetChangeByClick(false);
             return;
@@ -2545,6 +2547,47 @@ void TabBarPattern::UpdateImageColor(int32_t indicator)
         imageNode->MarkDirtyNode();
     }
     SetImageColorOnIndex(indicator);
+}
+
+void TabBarPattern::UpdateVibrancyModeForIndex(int32_t index)
+{
+    if (!IsFloatingBar()) {
+        return;
+    }
+    auto tabBarNode = GetHost();
+    CHECK_NULL_VOID(tabBarNode);
+    auto parent = AceType::DynamicCast<FrameNode>(tabBarNode->GetParent());
+    CHECK_NULL_VOID(parent);
+    auto tabsLayoutProperty = parent->GetLayoutProperty<TabsLayoutProperty>();
+    CHECK_NULL_VOID(tabsLayoutProperty);
+    auto barStyle = tabsLayoutProperty->GetBarFloatingStyle();
+    auto mode = (barStyle.has_value() && barStyle->vibrancyMode.has_value())
+        ? barStyle->vibrancyMode.value() : VibrancyMode::DISABLED;
+    auto childCount = tabBarNode->TotalChildCount();
+    for (int32_t i = 0; i < childCount; i++) {
+        auto childNode = AceType::DynamicCast<FrameNode>(tabBarNode->GetChildAtIndex(i));
+        if (!childNode) {
+            continue;
+        }
+        if (i == index) {
+            ViewAbstract::SetVibrancyMode(AceType::RawPtr(childNode), mode);
+        } else {
+            ViewAbstract::SetVibrancyMode(AceType::RawPtr(childNode), VibrancyMode::DISABLED);
+        }
+    }
+}
+
+void TabBarPattern::ClearVibrancyMode()
+{
+    auto tabBarNode = GetHost();
+    CHECK_NULL_VOID(tabBarNode);
+    auto childCount = tabBarNode->TotalChildCount();
+    for (int32_t i = 0; i < childCount; i++) {
+        auto childNode = AceType::DynamicCast<FrameNode>(tabBarNode->GetChildAtIndex(i));
+        if (childNode) {
+            ViewAbstract::SetVibrancyMode(AceType::RawPtr(childNode), VibrancyMode::DISABLED);
+        }
+    }
 }
 
 void TabBarPattern::UpdateSymbolStats(int32_t index, int32_t preIndex)

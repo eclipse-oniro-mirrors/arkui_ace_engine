@@ -2750,6 +2750,7 @@ struct ArkUINavigationTitlebarOptions {
     ArkUIOptionalBool enableCustomTitlePaddingCheck;
     void* material = NULL;
     ArkUIScrollEffectOptions scrollEffectOptions;
+    ArkUIOptionalInt vibrancyMode;
 
     struct resourceUpdater {
         OHOS::Ace::RefPtr<OHOS::Ace::ResourceObject> resObj;

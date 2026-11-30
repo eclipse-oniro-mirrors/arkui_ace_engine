@@ -40,7 +40,7 @@ import { AsyncCallback, BusinessError } from '@ohos.base'
 import { default as colorSpaceManager } from '@ohos.graphics.colorSpaceManager'
 import { default as rpc } from '@ohos.rpc'
 import { SymbolGlyphAttribute } from './symbolglyph'
-import { TitleHeight, Color as arkui_component_enums_Color } from './enums'
+import { TitleHeight, Color as arkui_component_enums_Color, VibrancyMode } from './enums'
 import { LengthMetrics as arkui_Graphics_LengthMetrics } from 'arkui.Graphics'
 import { TextModifier } from 'arkui.TextModifier'
 import { default as uiMaterial } from '@ohos.arkui.uiMaterial'
@@ -1946,6 +1946,7 @@ export interface NavigationTitleOptions {
     enableHoverMode?: boolean;
     scrollEffectOptions?: ScrollEffectOptions;
     systemMaterial?: uiMaterial.Material;
+    vibrancyMode?: VibrancyMode;
 }
 export enum BarStyle {
     STANDARD = 0,
@@ -3756,6 +3757,14 @@ export class NavigationTitleOptions_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForVibrancyMode = value.vibrancyMode
+        if (valueHolderForVibrancyMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForVibrancyModeTmpValue = (valueHolderForVibrancyMode as VibrancyMode)
+            valueSerializer.writeInt32(valueHolderForVibrancyModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): NavigationTitleOptions {
         let valueDeserializer: DeserializerBase = buffer
@@ -3846,7 +3855,13 @@ export class NavigationTitleOptions_serializer {
             systemMaterialTmpBuf = (uiMaterial_Material_serializer.read(valueDeserializer) as uiMaterial.Material)
         }
         const systemMaterialTmpResult: uiMaterial.Material | undefined = systemMaterialTmpBuf
-        let value: NavigationTitleOptions = ({backgroundColor: backgroundColorTmpResult, backgroundBlurStyle: backgroundBlurStyleTmpResult, backgroundBlurStyleOptions: backgroundBlurStyleOptionsTmpResult, backgroundEffect: backgroundEffectTmpResult, barStyle: barStyleTmpResult, paddingStart: paddingStartTmpResult, paddingEnd: paddingEndTmpResult, mainTitleModifier: mainTitleModifierTmpResult, subTitleModifier: subTitleModifierTmpResult, enableHoverMode: enableHoverModeTmpResult, scrollEffectOptions: scrollEffectOptionsTmpResult, systemMaterial: systemMaterialTmpResult} as NavigationTitleOptions)
+        const vibrancyModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let vibrancyModeTmpBuf: VibrancyMode | undefined = undefined
+        if ((vibrancyModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
+        }
+        const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
+        let value: NavigationTitleOptions = ({backgroundColor: backgroundColorTmpResult, backgroundBlurStyle: backgroundBlurStyleTmpResult, backgroundBlurStyleOptions: backgroundBlurStyleOptionsTmpResult, backgroundEffect: backgroundEffectTmpResult, barStyle: barStyleTmpResult, paddingStart: paddingStartTmpResult, paddingEnd: paddingEndTmpResult, mainTitleModifier: mainTitleModifierTmpResult, subTitleModifier: subTitleModifierTmpResult, enableHoverMode: enableHoverModeTmpResult, scrollEffectOptions: scrollEffectOptionsTmpResult, systemMaterial: systemMaterialTmpResult, vibrancyMode: vibrancyModeTmpResult} as NavigationTitleOptions)
         return value
     }
 }

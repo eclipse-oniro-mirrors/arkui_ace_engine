@@ -469,6 +469,7 @@ public:
     void UpdateMenuIconEffect(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
     void UpdateMenuMaterial(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
     void UpdateMenuBrightnessEffect(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
+    void UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode);
     void MarkMenuUIEffectNeedUpdate();
     RefPtr<UiMaterial> GetCurrentMaterial();
     enum class TitleBarAreaType {
@@ -600,6 +601,7 @@ private:
     void UpdateBackButtonBrightnessEffect(bool forceUpdate = false);
     void UpdateMenuMaterialInner(const RefPtr<UINode>& menuNode, const RefPtr<UiMaterial>& material);
     void UpdateTitleTextUIEffect();
+    void UpdateVibrancyMode();
     RefPtr<UiMaterial> GetOrCreateDefaultMaterial();
     void CreateBrightnessEffectIfNeeded();
     void UpdateTitleBarUIEffectForColorModeChange();
