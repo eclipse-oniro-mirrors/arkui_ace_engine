@@ -85,7 +85,7 @@ void WebAgentEventReporter::AddTapEvent(const std::unique_ptr<JsonValue>& tapEve
     auto host = pattern->GetHost();
     auto pipelineContext = host ? host->GetContext() : nullptr;
     auto clickOptimizer = pipelineContext ? pipelineContext->GetClickOptimizer() : nullptr;
-    if (clickOptimizer && clickOptimizer->GetClickExtEnabled()) {
+    if (clickOptimizer && clickOptimizer->GetClickExtEnabledForArkWeb()) {
         clickOptimizer->ReportClickWithExtData(
             tapEventJson->GetString("text", ""),
             tapEventJson->GetString("xpath", "")

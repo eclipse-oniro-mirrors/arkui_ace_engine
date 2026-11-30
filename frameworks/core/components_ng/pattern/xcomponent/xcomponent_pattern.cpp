@@ -284,6 +284,20 @@ void XComponentPattern::InitSurface()
 #endif
     UpdateTransformHint();
     RegisterNode();
+
+    CHECK_NULL_VOID(nativeXComponentImpl_);
+    nativeXComponentImpl_->SetReportInnerPathCallback(
+        [weak = AceType::WeakClaim(this)](const std::string& path) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->ReportInnerPath(path);
+        });
+    nativeXComponentImpl_->SetReportInnerPathEnableCallback(
+        [weak = AceType::WeakClaim(this)]() -> bool {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_RETURN(pattern, false);
+            return pattern->IsReportInnerPathEnable();
+        });
 }
 
 #ifdef RENDER_EXTRACT_SUPPORTED
@@ -2004,6 +2018,24 @@ void XComponentPattern::HandleUnregisterOnFrameEvent()
         displaySync_->GetId());
     displaySync_->DelFromPipelineOnContainer();
     needRecoverDisplaySync_ = false;
+}
+
+void XComponentPattern::ReportInnerPath(const std::string& path)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->ReportXComponentInnerPath(WeakPtr<NG::FrameNode>(host), path);
+}
+
+bool XComponentPattern::IsReportInnerPathEnable()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_RETURN(pipeline, false);
+    return pipeline->IsXComponentInnerPathEnable();
 }
 
 bool XComponentPattern::DoTextureExport()

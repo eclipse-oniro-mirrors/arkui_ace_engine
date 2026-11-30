@@ -32,6 +32,7 @@
 #include "test/mock/frameworks/core/components_ng/pattern/mock_pattern.h"
 
 #include "base/log/dump_log.h"
+#include "base/ressched/ressched_click_optimizer.h"
 #include "core/common/ai/ai_write_adapter.h"
 #include "core/components_ng/pattern/button/button_event_hub.h"
 #include "core/components_ng/pattern/container_modal/container_modal_pattern.h"
@@ -1535,6 +1536,32 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest060, TestSize.Level1
     ASSERT_NE(context->clickOptimizer_, nullptr);
     ASSERT_NE(context->dynamicComponentSafeManager_, nullptr);
     EXPECT_EQ(context->avoidInfoMgr_->instanceId_, DEFAULT_INSTANCE_ID);
+}
+
+/**
+ * @tc.name: PipelineContextSevenTest_IsXComponentInnerPathEnable
+ * @tc.desc: Test IsXComponentInnerPathEnable reflects clickOptimizer Flutter ext state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest_IsXComponentInnerPathEnable, TestSize.Level1)
+{
+    auto window = std::make_shared<MockWindow>();
+    EXPECT_CALL(*window, RequestFrame()).Times(AnyNumber());
+    EXPECT_CALL(*window, FlushTasks(testing::_)).Times(AnyNumber());
+    EXPECT_CALL(*window, OnHide()).Times(AnyNumber());
+    EXPECT_CALL(*window, RecordFrameTime(_, _)).Times(AnyNumber());
+    auto context = AceType::MakeRefPtr<PipelineContext>(
+        window, AceType::MakeRefPtr<MockTaskExecutor>(), nullptr,
+        AceType::MakeRefPtr<MockResourceRegister>(), nullptr, DEFAULT_INSTANCE_ID);
+    ASSERT_NE(context, nullptr);
+    ASSERT_NE(context->clickOptimizer_, nullptr);
+    EXPECT_FALSE(context->IsXComponentInnerPathEnable());
+    context->clickOptimizer_->SetClickExtEnabled(1u << 2);
+    EXPECT_TRUE(context->IsXComponentInnerPathEnable());
+    context->clickOptimizer_->SetClickExtEnabled(0);
+    EXPECT_FALSE(context->IsXComponentInnerPathEnable());
+    context->clickOptimizer_ = nullptr;
+    EXPECT_FALSE(context->IsXComponentInnerPathEnable());
 }
 
 /**

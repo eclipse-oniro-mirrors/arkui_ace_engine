@@ -33,12 +33,24 @@ public:
 
     void ReportClickWithExtData(const std::string& text, const std::string& xpath);
 
-    bool GetClickExtEnabled()
+    void ReportInnerPath(const WeakPtr<NG::FrameNode> weakNode, const std::string& innerPath);
+
+    bool GetClickExtEnabledForArkUI() const
     {
-        return clickExtEnabled_;
+        return (clickExtEnabled_.load() & ClickExtBit::ArkUI) != 0;
     }
 
-    void SetClickExtEnabled(bool value)
+    bool GetClickExtEnabledForArkWeb() const
+    {
+        return (clickExtEnabled_.load() & ClickExtBit::ArkWeb) != 0;
+    }
+
+    bool GetClickExtEnabledForFlutter() const
+    {
+        return (clickExtEnabled_.load() & ClickExtBit::Flutter) != 0;
+    }
+
+    void SetClickExtEnabled(uint32_t value)
     {
         clickExtEnabled_ = value;
     }
@@ -56,13 +68,18 @@ public:
     void HandleTouchClickableFrameNodeReport(const WeakPtr<NG::FrameNode>& frameNode);
 
 private:
+    enum ClickExtBit : uint32_t {
+        ArkUI = 1 << 0,
+        ArkWeb = 1 << 1,
+        Flutter = 1 << 2,
+    };
     bool BuildComponentPayload(const WeakPtr<NG::FrameNode>& weakNode,
         std::unordered_map<std::string, std::string>& payload, const int32_t depth, int32_t maxNodes = INT_MAX);
     void GetComponentTextRecursive(const WeakPtr<NG::FrameNode> weakNode, std::string& text,
         const int32_t remain, int32_t& maxNodes);
 
     bool isInit_ = false;
-    std::atomic_bool clickExtEnabled_ = false;
+    std::atomic<uint32_t> clickExtEnabled_ = 0;
     std::atomic<int32_t> depth_ = DEFAULT_DEPTH;
     std::atomic<uint64_t> lastClickReportedTimestamp_ = 0;
 

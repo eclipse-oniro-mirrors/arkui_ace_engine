@@ -196,6 +196,29 @@ int32_t OH_NativeXComponent::RegisterCallback(OH_NativeXComponent_Callback* call
     return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
 }
 
+int32_t OH_NativeXComponent::ReportInnerPath(const char* path)
+{
+    if (xcomponentImpl_ == nullptr || path == nullptr) {
+        return ARKUI_ERROR_CODE_PARAM_INVALID;
+    }
+
+    const auto& enableCallback = xcomponentImpl_->GetReportInnerPathEnableCallback();
+    if (!enableCallback) {
+        return OH_NATIVEXCOMPONENT_RESULT_BAD_PARAMETER;
+    }
+    if (!enableCallback()) {
+        return OHOS::Ace::ERROR_CODE_XCOMPONENT_NOT_SUPPORTED;
+    }
+
+    const auto& callback = xcomponentImpl_->GetReportInnerPathCallback();
+    if (!callback) {
+        return OH_NATIVEXCOMPONENT_RESULT_BAD_PARAMETER;
+    }
+
+    callback(path);
+    return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
+}
+
 int32_t OH_NativeXComponent::RegisterMouseEventCallback(OH_NativeXComponent_MouseEvent_Callback* callback)
 {
     if (xcomponentImpl_ == nullptr) {
