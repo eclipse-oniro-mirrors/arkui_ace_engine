@@ -349,6 +349,7 @@ if (ace_engine_feature_asbng_path == "") {
 }
 
 ace_platforms = []
+ace_use_android_osal_anr_thread = false
 
 _ace_map_dir = rebase_path("$ace_root/build", root_build_dir)
 ace_module_map_files = exec_script("build/list_map_files.py", [ _ace_map_dir ], "list lines")
@@ -369,6 +370,10 @@ foreach(item, _adapters) {
            platform.cross_platform_support)) {
         if (defined(platform.name)) {
           ace_platforms += [ platform ]
+          if (platform.name == "android" &&
+              defined(platform.has_osal_anr_thread)) {
+            ace_use_android_osal_anr_thread = platform.has_osal_anr_thread
+          }
         }
       }
     }
