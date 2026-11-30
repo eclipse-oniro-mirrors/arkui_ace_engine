@@ -643,7 +643,6 @@ ArkUINativeModuleValue GridRowBridge::SetOnBreakpointChange(ArkUIRuntimeCallInfo
     }
     panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
     std::function<void(const std::string&)> callback = [frameNode = AceType::WeakClaim(frameNode), isJsView,
-        execCtx = Framework::JsiExecutionContext(vm),
         func = panda::CopyableGlobal(vm, func)](const std::string& changeStr) {
         auto vm = func.GetEcmaVM();
         CHECK_EQUAL_VOID(ArkTSUtils::CheckJavaScriptScope(vm), false);
@@ -657,7 +656,7 @@ ArkUINativeModuleValue GridRowBridge::SetOnBreakpointChange(ArkUIRuntimeCallInfo
             }
         };
         if (isJsView) {
-            JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(execCtx);
+            panda::LocalScope pandaScope(vm);
             ACE_SCORING_EVENT("GridRow.onBreakpointChange");
             invokeCallback();
             return;
