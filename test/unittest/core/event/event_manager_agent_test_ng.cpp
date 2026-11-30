@@ -172,10 +172,13 @@ void CheckMouseSequence(AgentInputProbe& probe, const RefPtr<EventManager>& mana
             manager->touchTestResults_[event.CreateTouchPoint().id] = { targets.front(), targets.back() };
             manager->PrepareAgentMousePress(event);
         }
+        // The mouse-derived touch and the mouse event are two delivery channels of the same
+        // physical input; each channel reports the reached DENY node exactly once.
+        probe.reports.clear();
+        probe.ExpectReports(expected);
         probe.reports.clear();
         EXPECT_TRUE(manager->DispatchTouchEvent(event.CreateTouchPoint()));
         EXPECT_EQ(manager->DispatchMouseEventNG(event), denied);
-        // Mouse-derived touch and mouse dispatch together produce one report set per round.
         probe.ExpectReports(expected);
         ++dispatched;
         EXPECT_EQ(received.front(), dispatched);
@@ -371,6 +374,8 @@ HWTEST_F(EventManagerTestNg, AgentKeyInputControl002, TestSize.Level1)
         MockInputManager::controlComponentPermissionGranted = permission;
         auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
         auto child = MakeNode();
+        auto manager = AceType::MakeRefPtr();
+        pipeline->eventManager_ = manager;
         auto parent = MakeNode(DENY);
         child->AttachContext(AceType::RawPtr(pipeline));
         parent->AttachContext(AceType::RawPtr(pipeline));
@@ -413,6 +418,8 @@ HWTEST_F(EventManagerTestNg, SafFenceTC007AgentEnterDeny, TestSize.Level1)
 {
     AgentInputProbe probe;
     auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto manager = AceType::MakeRefPtr();
+    pipeline->eventManager_ = manager;
     auto child = MakeNode();
     auto parent = MakeNode(DENY);
     child->AttachContext(AceType::RawPtr(pipeline));
@@ -490,13 +497,15 @@ HWTEST_F(EventManagerTestNg, AgentClickInputControl001, TestSize.Level1)
 
 /**
  * @tc.name: AgentKeyCancel001
- * @tc.desc: Cancel closes the operation; the next DOWN reads fresh policy and reuses the application ACL.
+ * @tc.desc: Cancel closes the operation; the next DOWN reads fresh policy and re-checks the permission once.
  * @tc.type: FUNC
  */
 HWTEST_F(EventManagerTestNg, AgentKeyCancel001, TestSize.Level1)
 {
     AgentInputProbe probe;
     auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto manager = AceType::MakeRefPtr();
+    pipeline->eventManager_ = manager;
     auto node = MakeNode();
     node->AttachContext(AceType::RawPtr(pipeline));
     auto focus = node->GetOrCreateFocusHub();
@@ -515,7 +524,8 @@ HWTEST_F(EventManagerTestNg, AgentKeyCancel001, TestSize.Level1)
     EXPECT_TRUE(focus->HandleEvent(event));
     probe.ExpectReports({ { node, false } });
     EXPECT_EQ(calls, 2);
-    EXPECT_EQ(MockInputManager::controlComponentPermissionCheckCount, 1);
+    // Each new key gesture freezes its targets once, so the permission is checked once per DOWN.
+    EXPECT_EQ(MockInputManager::controlComponentPermissionCheckCount, 2);
     event.action = KeyAction::CANCEL;
     EXPECT_TRUE(focus->HandleEvent(event));
 }
