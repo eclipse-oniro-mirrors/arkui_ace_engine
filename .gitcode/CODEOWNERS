@@ -3239,8 +3239,10 @@ interfaces/inner_api/ace/viewport_config.h @arkui_framework_xnode
 interfaces/inner_api/ace_kit/include/ @arkui_architecture
 interfaces/inner_api/ace_kit/include/ui/properties/ui_material.h @arkui_navigation
 interfaces/inner_api/ace_kit/include/ui/properties/ui_material_enums.h @arkui_navigation
+interfaces/inner_api/ace_kit/include/ui/view/components/tabs/tabs.h @arkui_navigation
 interfaces/inner_api/ace_kit/src/ @arkui_framework_xnode
 interfaces/inner_api/ace_kit/src/view/components/symbol.cpp @huawei_g_five
+interfaces/inner_api/ace_kit/src/view/components/tabs.cpp @arkui_navigation
 interfaces/inner_api/BUILD.gn @arkui_architecture
 interfaces/inner_api/drawable_descriptor/ @arkui001
 interfaces/inner_api/form_render/ @form_framework
@@ -3631,6 +3633,7 @@ test/mock/frameworks/core/event/ @ArkUI_Event
 test/mock/frameworks/core/interfaces/native/node/mock_dialog_modifier.cpp @arkuipopupwindow_all
 test/mock/frameworks/core/interfaces/native/node/mock_flow_item_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/node/mock_grid_modifier.cpp @arkuiscroll
+test/mock/frameworks/core/interfaces/native/node/mock_tabs_modifier.cpp @arkui_navigation
 test/mock/frameworks/core/interfaces/native/node/mock_water_flow_modifier.cpp @arkuiscroll
 test/mock/frameworks/core/interfaces/native/utility/mock_error_message_manager.cpp @arkui_framework_xnode
 test/mock/frameworks/core/pipeline/ @arkui_framework_xnode

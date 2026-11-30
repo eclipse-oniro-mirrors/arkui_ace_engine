@@ -49,6 +49,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_abstract_model_ng.h"
+#include "ui/properties/ui_material_enums.h"
 #include "core/components_ng/base/view_stack_model.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/overflow_scroll_event_hub.h"
@@ -2431,6 +2432,25 @@ void ResetColorFilterEffect(ArkUINodeHandle node)
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
     ViewAbstract::ResetColorFilterEffect(frameNode);
+}
+
+void SetVibrancyMode(ArkUINodeHandle node, ArkUI_Int32 mode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (mode < static_cast<ArkUI_Int32>(VibrancyMode::DISABLED) ||
+        mode > static_cast<ArkUI_Int32>(VibrancyMode::DARKEN)) {
+        ViewAbstract::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+        return;
+    }
+    ViewAbstract::SetVibrancyMode(frameNode, static_cast<VibrancyMode>(mode));
+}
+
+void ResetVibrancyMode(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
 }
 
 void SetContrast(ArkUINodeHandle node, ArkUI_Float64 contrast)
@@ -12215,6 +12235,8 @@ const ArkUICommonModifier* GetCommonModifier()
         .unregisterNodeKeyboardShortcut = UnregisterNodeKeyboardShortcut,
         .setColorFilterEffect = SetColorFilterEffect,
         .resetColorFilterEffect = ResetColorFilterEffect,
+        .setVibrancyMode = SetVibrancyMode,
+        .resetVibrancyMode = ResetVibrancyMode,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
 

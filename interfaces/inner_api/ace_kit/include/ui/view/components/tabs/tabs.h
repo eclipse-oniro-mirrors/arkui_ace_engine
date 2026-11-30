@@ -24,6 +24,7 @@
 #include "ui/properties/blur_style_option.h"
 #include "ui/properties/brightness_option.h"
 #include "ui/properties/color.h"
+#include "ui/properties/ui_material_enums.h"
 #include "ui/properties/ng/transition_property.h"
 #include "ui/properties/tabs_effect_node_option.h"
 #include "ui/resource/resource_object.h"
@@ -94,6 +95,9 @@ public:
     void SetOnAnimationStart(OnAnimationStartEvent onAnimationStart);
     void SetTabBarFolded(bool isTabBarFolded);
     RefPtr<FrameNode> GetTabBarActiveItem();
+
+    void SetTabBarActiveItemVibrancy(VibrancyMode vibrancyMode);
+    void SetDividerVibrancy(VibrancyMode vibrancyMode);
 
     void SetTabBarWidth(const Dimension& tabBarWidth, const RefPtr<ResourceObject>& resObj);
     void SetTabBarHeight(const Dimension& tabBarHeight, const RefPtr<ResourceObject>& resObj);

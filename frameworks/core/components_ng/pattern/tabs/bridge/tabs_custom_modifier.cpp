@@ -353,6 +353,30 @@ void TabBarClickCustom(ArkUINodeHandle node, ArkUI_Int32 index)
     CHECK_NULL_VOID(tabBarPattern);
     tabBarPattern->TapToHandle(index, true);
 }
+
+void SetTabsTabBarActiveItemVibrancy(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (vibrancyMode < static_cast<ArkUI_Int32>(VibrancyMode::DISABLED) ||
+        vibrancyMode > static_cast<ArkUI_Int32>(VibrancyMode::DARKEN)) {
+        TabsModelNG::SetTabBarActiveItemVibrancy(frameNode, VibrancyMode::DISABLED);
+        return;
+    }
+    TabsModelNG::SetTabBarActiveItemVibrancy(frameNode, static_cast<VibrancyMode>(vibrancyMode));
+}
+
+void SetTabsDividerVibrancy(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (vibrancyMode < static_cast<ArkUI_Int32>(VibrancyMode::DISABLED) ||
+        vibrancyMode > static_cast<ArkUI_Int32>(VibrancyMode::DARKEN)) {
+        TabsModelNG::SetDividerVibrancy(frameNode, VibrancyMode::DISABLED);
+        return;
+    }
+    TabsModelNG::SetDividerVibrancy(frameNode, static_cast<VibrancyMode>(vibrancyMode));
+}
 } // namespace
 
 namespace NodeModifier {
@@ -397,6 +421,8 @@ const ArkUITabsCustomModifier* GetTabsCustomModifier()
         .setKeepTabBarInSideBar = SetTabsKeepTabBarInSideBarCustom,
         .setTabBarClickIntercept = SetTabsTabBarClickInterceptCustom,
         .tabBarClick = TabBarClickCustom,
+        .setTabBarActiveItemVibrancy = SetTabsTabBarActiveItemVibrancy,
+        .setDividerVibrancy = SetTabsDividerVibrancy,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

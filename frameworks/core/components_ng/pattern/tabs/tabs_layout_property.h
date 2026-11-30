@@ -19,6 +19,7 @@
 #include "base/geometry/axis.h"
 #include "base/geometry/dimension.h"
 #include "ui/properties/tabs_effect_node_option.h"
+#include "ui/properties/ui_material_enums.h"
 #include "base/utils/macros.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/layout/layout_property.h"
@@ -81,6 +82,7 @@ public:
         value->propBarBackgroundColorSetByUser_ = CloneBarBackgroundColorSetByUser();
         value->propKeepTabBarInSideBar_ = CloneKeepTabBarInSideBar();
         value->propShowBottomBarOnSidebarCollapse_ = CloneShowBottomBarOnSidebarCollapse();
+        value->propActivedVibrancyMode_ = CloneActivedVibrancyMode();
         return value;
     }
 
@@ -127,6 +129,7 @@ public:
         ResetKeepTabBarInSideBar();
         ResetBarTopFloatingStyle();
         ResetShowBottomBarOnSidebarCollapse();
+        ResetActivedVibrancyMode();
     }
 
     void ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const override
@@ -339,6 +342,7 @@ public:
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(SidebarDividerColorSetByUser, bool, PROPERTY_UPDATE_RENDER);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(KeepTabBarInSideBar, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(ShowBottomBarOnSidebarCollapse, bool, PROPERTY_UPDATE_MEASURE);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(ActivedVibrancyMode, VibrancyMode, PROPERTY_UPDATE_NORMAL);
 };
 
 } // namespace OHOS::Ace::NG

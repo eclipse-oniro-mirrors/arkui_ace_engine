@@ -2551,18 +2551,21 @@ void TabBarPattern::UpdateImageColor(int32_t indicator)
 
 void TabBarPattern::UpdateVibrancyModeForIndex(int32_t index)
 {
-    if (!IsFloatingBar()) {
-        return;
-    }
     auto tabBarNode = GetHost();
     CHECK_NULL_VOID(tabBarNode);
     auto parent = AceType::DynamicCast<FrameNode>(tabBarNode->GetParent());
     CHECK_NULL_VOID(parent);
     auto tabsLayoutProperty = parent->GetLayoutProperty<TabsLayoutProperty>();
     CHECK_NULL_VOID(tabsLayoutProperty);
-    auto barStyle = tabsLayoutProperty->GetBarFloatingStyle();
-    auto mode = (barStyle.has_value() && barStyle->vibrancyMode.has_value())
-        ? barStyle->vibrancyMode.value() : VibrancyMode::DISABLED;
+    auto mode = tabsLayoutProperty->GetActivedVibrancyModeValue(VibrancyMode::DISABLED);
+    if (mode == VibrancyMode::DISABLED) {
+        if (!IsFloatingBar()) {
+            return;
+        }
+        auto barStyle = tabsLayoutProperty->GetBarFloatingStyle();
+        mode = (barStyle.has_value() && barStyle->vibrancyMode.has_value()) ? barStyle->vibrancyMode.value()
+                                                                                 : VibrancyMode::DISABLED;
+    }
     auto childCount = tabBarNode->TotalChildCount();
     for (int32_t i = 0; i < childCount; i++) {
         auto childNode = AceType::DynamicCast<FrameNode>(tabBarNode->GetChildAtIndex(i));

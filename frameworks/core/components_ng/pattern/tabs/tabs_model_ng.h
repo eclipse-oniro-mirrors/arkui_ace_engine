@@ -18,6 +18,7 @@
 
 #include "base/geometry/dimension.h"
 #include "ui/properties/tabs_effect_node_option.h"
+#include "ui/properties/ui_material_enums.h"
 #include "base/memory/referenced.h"
 #include "base/utils/macros.h"
 #include "core/components/common/layout/constants.h"
@@ -123,6 +124,8 @@ public:
     static void SetOnUnselected(FrameNode* frameNode, std::function<void(const BaseEventInfo* info)>&& onUnselected);
     static void SetOnContentDidScroll(FrameNode* frameNode, ContentDidScrollEvent&& onContentDidScroll);
     static void SetDivider(FrameNode* frameNode, const TabsItemDivider& divider, bool updateForSideBar = true);
+    static void SetTabBarActiveItemVibrancy(FrameNode* frameNode, VibrancyMode mode);
+    static void SetDividerVibrancy(FrameNode* frameNode, VibrancyMode mode);
     static void SetDividerColorByUser(FrameNode* frameNode, bool isByUser);
     static void SetEffectNodeOption(FrameNode* frameNode, const TabsEffectNodeOption& option);
     static void SetFadingEdge(FrameNode* frameNode, bool fadingEdge);
