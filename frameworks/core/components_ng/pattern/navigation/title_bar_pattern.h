@@ -727,6 +727,7 @@ private:
     bool needUpdateMenuEffect_ = false;
     bool needUpdateMenuMaterial_ = false;
     bool needUpdateMenuBrightness_ = false;
+    bool needUpdateVibrancyMode_ = false;
     std::optional<int32_t> transparencyListenerId_;
     RefPtr<FrameNode> backBtnAndTextColorPickerNode_;
     RefPtr<FrameNode> menuColorPickerNode_;

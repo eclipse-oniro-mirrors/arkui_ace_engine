@@ -1410,6 +1410,9 @@ void TitleBarPattern::OnModifyDone()
 
 void TitleBarPattern::UpdateVibrancyMode()
 {
+    if (!needUpdateVibrancyMode_) {
+        return;
+    }
     auto host = AceType::DynamicCast<TitleBarNode>(GetHost());
     CHECK_NULL_VOID(host);
     auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
@@ -1429,6 +1432,7 @@ void TitleBarPattern::UpdateVibrancyMode()
     if (menuNode) {
         UpdateMenuVibrancyMode(menuNode);
     }
+    needUpdateVibrancyMode_ = false;
 }
 
 void TitleBarPattern::UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode)
@@ -3325,8 +3329,7 @@ void TitleBarPattern::SetTitlebarOptions(NavigationTitlebarOptions& opt)
         }
     }
     if (options_.vibrancyMode != opt.vibrancyMode) {
-        needUpdateBackButtonMaterial_ = true;
-        needUpdateMenuMaterial_ = true;
+        needUpdateVibrancyMode_ = true;
     }
     options_ = opt;
     // Material state may have changed (options_.material / scrollEffectOptions); reconcile

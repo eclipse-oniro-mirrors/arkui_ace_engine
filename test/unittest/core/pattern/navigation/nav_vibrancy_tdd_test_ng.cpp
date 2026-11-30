@@ -323,29 +323,42 @@ HWTEST_F(NavVibrancyTddTestNg, NavVibrancyMode009, TestSize.Level1)
  */
 HWTEST_F(NavVibrancyTddTestNg, NavVibrancyMode010, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create titleBar with children and get titleBarPattern.
+     * @tc.expected: titleBarNode and titleBarPattern are non-null.
+     */
     auto titleBarNode = CreateTitleBarWithChildren();
     ASSERT_NE(titleBarNode, nullptr);
     auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
     ASSERT_NE(titleBarPattern, nullptr);
 
+    /**
+     * @tc.steps: step2. Set vibrancyMode to BRIGHTEN and verify needUpdateVibrancyMode_ is set.
+     * @tc.expected: needUpdateVibrancyMode_ is true after vibrancyMode changes.
+     */
     NavigationTitlebarOptions options1;
     options1.vibrancyMode = VibrancyMode::BRIGHTEN;
     titleBarPattern->SetTitlebarOptions(options1);
-    EXPECT_TRUE(titleBarPattern->needUpdateBackButtonMaterial_);
-    EXPECT_TRUE(titleBarPattern->needUpdateMenuMaterial_);
+    EXPECT_TRUE(titleBarPattern->needUpdateVibrancyMode_);
 
-    titleBarPattern->needUpdateBackButtonMaterial_ = false;
-    titleBarPattern->needUpdateMenuMaterial_ = false;
+    /**
+     * @tc.steps: step3. Reset dirty flag, set same vibrancyMode and verify flag is NOT set.
+     * @tc.expected: needUpdateVibrancyMode_ remains false when vibrancyMode is unchanged.
+     */
+    titleBarPattern->needUpdateVibrancyMode_ = false;
 
     NavigationTitlebarOptions options2;
     options2.vibrancyMode = VibrancyMode::BRIGHTEN;
     titleBarPattern->SetTitlebarOptions(options2);
-    EXPECT_FALSE(titleBarPattern->needUpdateBackButtonMaterial_);
+    EXPECT_FALSE(titleBarPattern->needUpdateVibrancyMode_);
 
+    /**
+     * @tc.steps: step4. Set different vibrancyMode to DARKEN and verify flag is set again.
+     * @tc.expected: needUpdateVibrancyMode_ is true when vibrancyMode changes to a new value.
+     */
     NavigationTitlebarOptions options3;
     options3.vibrancyMode = VibrancyMode::DARKEN;
     titleBarPattern->SetTitlebarOptions(options3);
-    EXPECT_TRUE(titleBarPattern->needUpdateBackButtonMaterial_);
-    EXPECT_TRUE(titleBarPattern->needUpdateMenuMaterial_);
+    EXPECT_TRUE(titleBarPattern->needUpdateVibrancyMode_);
 }
 } // namespace OHOS::Ace::NG
