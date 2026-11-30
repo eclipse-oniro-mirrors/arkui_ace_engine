@@ -2429,6 +2429,7 @@ frameworks/core/components_ng/dump_utils/ @arkui_framework_xnode
 frameworks/core/components_ng/event/ @ArkUI_Event
 frameworks/core/components_ng/event/developer_response_publisher.cpp @arkui_framework_xnode
 frameworks/core/components_ng/event/developer_response_publisher.h @arkui_framework_xnode
+frameworks/core/components_ng/event/event_hub.h @ArkUI_Event
 frameworks/core/components_ng/export_texture_info/export_texture_info.h @arkuilayout1
 frameworks/core/components_ng/gestures/ @ArkUI_Event
 frameworks/core/components_ng/image_provider/ @arkui001
