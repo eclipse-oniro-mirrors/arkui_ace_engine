@@ -565,6 +565,10 @@ void DialogPattern::UpdateContentRenderContext(const RefPtr<FrameNode>& contentN
         if (!DialogManager::ShouldApplySystemMaterialShadow(dialogProperties_.systemMaterial)) {
             UpdateDialogShadow(contentRenderContext, props);
         }
+        if (props.colorFilterEffect.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+            contentRenderContext->SetClipToFrame(true);
+            return;
+        }
         contentRenderContext->SetClipToBounds(true);
         return;
     }
