@@ -1853,11 +1853,17 @@ void SwiperLayoutAlgorithm::MeasureForwardFakeDrag(
     auto measureEndPos = prevItemPosition_[prevEndIndex].startPos - spaceWidth_;
     auto backwardMeasureIndex = prevEndIndex - 1;
     startMainPos_ = currentOffset_;
+    bool isBackwardMeasureBase = true;
     // The current node layout has not reached the left boundary of the container, continue layout.
     while (GreatNotEqual(measureEndPos, startMainPos_ - prevMarginWithSpace - ignoreBlankOffset_)) {
         if (!isLoop_ && backwardMeasureIndex < 0) {
             break;
         }
+        // Prevent circular layout.
+        if (!isBackwardMeasureBase && GetLoopIndex(backwardMeasureIndex) == GetLoopIndex(prevEndIndex)) {
+            break;
+        }
+        isBackwardMeasureBase = false;
         MeasureBackwardItemFakeDrag(layoutWrapper, layoutConstraint, backwardMeasureIndex, measureEndPos);
         --backwardMeasureIndex;
     }
@@ -1903,11 +1909,17 @@ void SwiperLayoutAlgorithm::MeasureBackwardFakeDrag(
     auto measureStartPos = prevItemPosition_[prevStartIndex].endPos + spaceWidth_;
     auto forwardMeasureIndex = prevStartIndex + 1;
     endMainPos_ = currentOffset_ + mainSizeWithoutMargin_;
+    bool isForwardMeasureBase = true;
     // The current node layout has not reached the right boundary of the container, continue layout.
     while (LessNotEqual(measureStartPos, endMainPos_ + nextMarginWithSpace - ignoreBlankOffset_)) {
         if (!isLoop_ && forwardMeasureIndex > totalItemCount_ - 1) {
             break;
         }
+        // Prevent circular layout.
+        if (!isForwardMeasureBase && GetLoopIndex(forwardMeasureIndex) == GetLoopIndex(prevStartIndex)) {
+            break;
+        }
+        isForwardMeasureBase = false;
         MeasureForwardItemFakeDrag(layoutWrapper, layoutConstraint, forwardMeasureIndex, measureStartPos);
         ++forwardMeasureIndex;
     }
@@ -1927,6 +1939,7 @@ void SwiperLayoutAlgorithm::MeasureForwardItemFakeDrag(LayoutWrapper* layoutWrap
     CHECK_NULL_VOID(swiperLayoutProperty);
     auto loopMeasureIndex = GetLoopIndex(forwardMeasureIndex);
     auto wrapper = layoutWrapper->GetOrCreateChildByIndex(loopMeasureIndex);
+    CHECK_NULL_VOID(wrapper);
     wrapper->Measure(layoutConstraint);
     float mainAxisSize = GetChildMainAxisSize(wrapper, swiperLayoutProperty);
     auto endPos = measureStartPos + mainAxisSize;
@@ -1948,6 +1961,7 @@ void SwiperLayoutAlgorithm::MeasureBackwardItemFakeDrag(LayoutWrapper* layoutWra
     CHECK_NULL_VOID(swiperLayoutProperty);
     auto loopMeasureIndex = GetLoopIndex(backwardMeasureIndex);
     auto wrapper = layoutWrapper->GetOrCreateChildByIndex(loopMeasureIndex);
+    CHECK_NULL_VOID(wrapper);
     wrapper->Measure(layoutConstraint);
     float mainAxisSize = GetChildMainAxisSize(wrapper, swiperLayoutProperty);
     auto startPos = measureEndPos - mainAxisSize;
