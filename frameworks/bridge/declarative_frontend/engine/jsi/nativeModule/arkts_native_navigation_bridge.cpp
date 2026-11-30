@@ -39,6 +39,7 @@ constexpr int NUM_0 = 0;
 constexpr int NUM_1 = 1;
 constexpr int NUM_2 = 2;
 constexpr int NUM_3 = 3;
+constexpr int ARG_CNT_FOUR = 4;
 constexpr int32_t MIN_INFO_LENGTH = 2;
 constexpr int32_t NAVIGATION_ANIMATION_TIMEOUT = 1000; // ms
 constexpr char MORE_BUTTON_OPTIONS_PROPERTY[] = "moreButtonOptions";
@@ -853,22 +854,23 @@ ArkUINativeModuleValue NavigationBridge::SetBackButtonIcon(ArkUIRuntimeCallInfo*
             AceType::RawPtr(textResourceObj));
     }
     // parse materialColor from options
-    if(runtimeCallInfo->GetArgsNumber() == 4){
-    Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(NUM_3);
-    std::optional<Color> backColor = std::nullopt;
-    RefPtr<ResourceObject> backColorResObj = nullptr;
-    if (jsOptions->IsObject(vm)) {
-        auto optionsObj = jsOptions->ToObject(vm);
-        auto jsMaterialColor = optionsObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "materialColor"));
-        if (!jsMaterialColor->IsNull() && !jsMaterialColor->IsUndefined()) {
-            Color materialColor;
-            auto nodeInfo = ArkTSUtils::MakeNativeNodeInfo(nativeNode);
-            if (ArkTSUtils::ParseJsColor(vm, jsMaterialColor, materialColor, backColorResObj, nodeInfo)) {
-                backColor = materialColor;
+    if(runtimeCallInfo->GetArgsNumber() == ARG_CNT_FOUR) {
+        Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(NUM_3);
+        std::optional<Color> backColor = std::nullopt;
+        RefPtr<ResourceObject> backColorResObj = nullptr;
+        if (jsOptions->IsObject(vm)) {
+            auto optionsObj = jsOptions->ToObject(vm);
+            auto jsMaterialColor = optionsObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "materialColor"));
+            if (!jsMaterialColor->IsNull() && !jsMaterialColor->IsUndefined()) {
+                Color materialColor;
+                auto nodeInfo = ArkTSUtils::MakeNativeNodeInfo(nativeNode);
+                if (ArkTSUtils::ParseJsColor(vm, jsMaterialColor, materialColor, backColorResObj, nodeInfo)) {
+                    backColor = materialColor;
+                }
             }
         }
+        NavigationModelNG::SetBackButtonMaterialColor(frameNode, backColor, backColorResObj);
     }
-    NavigationModelNG::SetBackButtonMaterialColor(frameNode, backColor, backColorResObj);
     return panda::JSValueRef::Undefined(vm);
 }
 

@@ -6431,10 +6431,11 @@ class ArkNavBackButton {
   constructor() {
     this.icon = undefined;
     this.text = undefined;
+    this.options = undefined;
   }
 
   isEqual(another) {
-    return this.icon === another.icon && this.text === another.text;
+    return this.icon === another.icon && this.text === another.text && this.options === another.options;
   }
 }
 
@@ -7219,11 +7220,14 @@ class ArkNavDestinationComponent extends ArkComponent {
       NavDestinationHideBackButtonModifier, value);
     return this;
   }
-  backButtonIcon(value, text) {
+  backButtonIcon(value, text, options) {
     let config = new ArkNavBackButton();
     config.icon = value;
     if (!isNull(text)) {
       config.text = text;
+    }
+    if (!isNull(options)) {
+      config.options = options;
     }
     modifierWithKey(this._modifiersWithKeys, NavDestinationBackButtonIconModifier.identity,
       NavDestinationBackButtonIconModifier, config);
@@ -8165,11 +8169,14 @@ class ArkNavigationComponent extends ArkComponent {
     modifierWithKey(this._modifiersWithKeys, ModeModifier.identity, ModeModifier, value);
     return this;
   }
-  backButtonIcon(value, text) {
+  backButtonIcon(value, text, options) {
     let config = new ArkNavBackButton();
     config.icon = value;
     if (!isNull(text)) {
       config.text = text;
+    }
+    if (!isNull(options)) {
+      config.options = options;
     }
     modifierWithKey(this._modifiersWithKeys, BackButtonIconModifier.identity, BackButtonIconModifier, config);
     return this;
@@ -8496,7 +8503,7 @@ class BackButtonIconModifier extends ModifierWithKey {
       getUINativeModule().navigation.resetBackButtonIcon(node);
     }
     else {
-      getUINativeModule().navigation.setBackButtonIcon(node, this.value.icon, this.value.text);
+      getUINativeModule().navigation.setBackButtonIcon(node, this.value.icon, this.value.text, this.value.options);
     }
   }
   checkObjectDiff() {
@@ -8592,7 +8599,7 @@ class NavDestinationBackButtonIconModifier extends ModifierWithKey {
     if (reset) {
       getUINativeModule().navDestination.resetBackButtonIcon(node);
     } else {
-      getUINativeModule().navDestination.setBackButtonIcon(node, this.value.icon, this.value.text);
+      getUINativeModule().navDestination.setBackButtonIcon(node, this.value.icon, this.value.text, this.value.options);
     }
   }
 }
