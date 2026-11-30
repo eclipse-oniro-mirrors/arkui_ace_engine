@@ -82,6 +82,8 @@ private:
     void UpdateCurrentIndex();
     void StopLongPressRepeatTimer(int32_t pointerId);
     void SendTouchEventToNextRecognizer(const RefPtr<NGGestureRecognizer> curRecognizer, int64_t beforeDuration = 0);
+    void SendCancelToSucceedRecognizers(const TouchEvent& point);
+    void DispatchToCurrentRecognizer(const TouchEvent& point, const RefPtr<NGGestureRecognizer>& curRecognizer);
     bool CheckBetweenTwoLongPressRecognizer(int32_t currentIndex = 0);
     bool NeedStartDeadlineTimerInner(const RefPtr<NGGestureRecognizer> curRecognizer, SourceTool sourceTool);
     RefPtr<NGGestureRecognizer> GetCurrentRecognizer();

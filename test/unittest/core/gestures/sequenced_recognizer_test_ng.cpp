@@ -1880,4 +1880,179 @@ HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest045, TestSize.Level1)
     sequencedRecognizer->StopLongPressRepeatTimer(touchEvent.id);
     EXPECT_EQ(longPressRecognizer->longPressFingerCountForSequence_, -1);
 }
+
+/**
+ * @tc.name: SequencedRecognizerTest046
+ * @tc.desc: Test HandleEvent CANCEL supplement to SUCCEED recognizers after currentIndex
+ * @tc.type: FUNC
+ */
+HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest046, TestSize.Level1)
+{
+    std::vector<RefPtr<NGGestureRecognizer>> recognizers = {};
+    RefPtr<SequencedRecognizer> sequencedRecognizer = AceType::MakeRefPtr<SequencedRecognizer>(recognizers);
+    RefPtr<ClickRecognizer> clickRecognizerPtr1 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    RefPtr<ClickRecognizer> clickRecognizerPtr2 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    sequencedRecognizer->recognizers_.clear();
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr1);
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr2);
+
+    sequencedRecognizer->currentIndex_ = 0;
+    clickRecognizerPtr2->refereeState_ = RefereeState::SUCCEED;
+    clickRecognizerPtr2->fingersId_.insert(TEST_EVENT_ID);
+    clickRecognizerPtr2->touchPoints_[TEST_EVENT_ID];
+    clickRecognizerPtr2->currentFingers_ = 1;
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    touchEvent.type = TouchType::CANCEL;
+    bool result = sequencedRecognizer->HandleEvent(touchEvent);
+    EXPECT_EQ(result, true);
+    EXPECT_NE(clickRecognizerPtr2->extraInfo_.find("cancel received."), std::string::npos);
+}
+
+/**
+ * @tc.name: SequencedRecognizerTest047
+ * @tc.desc: Test CANCEL not supplemented to non-SUCCEED recognizers after currentIndex
+ * @tc.type: FUNC
+ */
+HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest047, TestSize.Level1)
+{
+    std::vector<RefPtr<NGGestureRecognizer>> recognizers = {};
+    RefPtr<SequencedRecognizer> sequencedRecognizer = AceType::MakeRefPtr<SequencedRecognizer>(recognizers);
+    RefPtr<ClickRecognizer> clickRecognizerPtr1 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    RefPtr<ClickRecognizer> clickRecognizerPtr2 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    sequencedRecognizer->recognizers_.clear();
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr1);
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr2);
+
+    sequencedRecognizer->currentIndex_ = 0;
+    clickRecognizerPtr2->refereeState_ = RefereeState::READY;
+    clickRecognizerPtr2->fingersId_.insert(TEST_EVENT_ID);
+    clickRecognizerPtr2->touchPoints_[TEST_EVENT_ID];
+    clickRecognizerPtr2->currentFingers_ = 1;
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    touchEvent.type = TouchType::CANCEL;
+    bool result = sequencedRecognizer->HandleEvent(touchEvent);
+    EXPECT_EQ(result, true);
+    EXPECT_EQ(clickRecognizerPtr2->extraInfo_.find("cancel received."), std::string::npos);
+}
+
+/**
+ * @tc.name: SequencedRecognizerTest048
+ * @tc.desc: Test SendCancelToSucceedRecognizers boundary check with invalid currentIndex
+ * @tc.type: FUNC
+ */
+HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest048, TestSize.Level1)
+{
+    std::vector<RefPtr<NGGestureRecognizer>> recognizers = {};
+    RefPtr<SequencedRecognizer> sequencedRecognizer = AceType::MakeRefPtr<SequencedRecognizer>(recognizers);
+    RefPtr<ClickRecognizer> clickRecognizerPtr = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    sequencedRecognizer->recognizers_.clear();
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr);
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr);
+    clickRecognizerPtr->refereeState_ = RefereeState::SUCCEED;
+    clickRecognizerPtr->fingersId_.insert(TEST_EVENT_ID);
+    clickRecognizerPtr->touchPoints_[TEST_EVENT_ID];
+    clickRecognizerPtr->currentFingers_ = 1;
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    touchEvent.type = TouchType::CANCEL;
+
+    sequencedRecognizer->currentIndex_ = -1;
+    sequencedRecognizer->SendCancelToSucceedRecognizers(touchEvent);
+    EXPECT_EQ(clickRecognizerPtr->extraInfo_.find("cancel received."), std::string::npos);
+
+    sequencedRecognizer->currentIndex_ = 10;
+    sequencedRecognizer->SendCancelToSucceedRecognizers(touchEvent);
+    EXPECT_EQ(clickRecognizerPtr->extraInfo_.find("cancel received."), std::string::npos);
+}
+
+/**
+ * @tc.name: SequencedRecognizerTest049
+ * @tc.desc: Test CANCEL not supplemented to SUCCEED recognizers without matching touchId
+ * @tc.type: FUNC
+ */
+HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest049, TestSize.Level1)
+{
+    std::vector<RefPtr<NGGestureRecognizer>> recognizers = {};
+    RefPtr<SequencedRecognizer> sequencedRecognizer = AceType::MakeRefPtr<SequencedRecognizer>(recognizers);
+    RefPtr<ClickRecognizer> clickRecognizerPtr1 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    RefPtr<ClickRecognizer> clickRecognizerPtr2 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    sequencedRecognizer->recognizers_.clear();
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr1);
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr2);
+
+    sequencedRecognizer->currentIndex_ = 0;
+    clickRecognizerPtr2->refereeState_ = RefereeState::SUCCEED;
+    clickRecognizerPtr2->fingersId_.insert(TEST_EVENT_ID);
+    clickRecognizerPtr2->currentFingers_ = 1;
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    touchEvent.type = TouchType::CANCEL;
+    bool result = sequencedRecognizer->HandleEvent(touchEvent);
+    EXPECT_EQ(result, true);
+    EXPECT_EQ(clickRecognizerPtr2->extraInfo_.find("cancel received."), std::string::npos);
+}
+
+/**
+ * @tc.name: SequencedRecognizerTest050
+ * @tc.desc: Test SendCancelToSucceedRecognizers skips null recognizer and continues loop
+ * @tc.type: FUNC
+ */
+HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest050, TestSize.Level1)
+{
+    std::vector<RefPtr<NGGestureRecognizer>> recognizers = {};
+    RefPtr<SequencedRecognizer> sequencedRecognizer = AceType::MakeRefPtr<SequencedRecognizer>(recognizers);
+    RefPtr<ClickRecognizer> clickRecognizerPtr1 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    RefPtr<ClickRecognizer> clickRecognizerPtr2 = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    sequencedRecognizer->recognizers_.clear();
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr1);
+    sequencedRecognizer->recognizers_.push_back(RefPtr<NGGestureRecognizer>());
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr2);
+
+    sequencedRecognizer->currentIndex_ = 0;
+    clickRecognizerPtr2->refereeState_ = RefereeState::SUCCEED;
+    clickRecognizerPtr2->fingersId_.insert(TEST_EVENT_ID);
+    clickRecognizerPtr2->touchPoints_[TEST_EVENT_ID];
+    clickRecognizerPtr2->currentFingers_ = 1;
+
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    touchEvent.type = TouchType::CANCEL;
+    bool result = sequencedRecognizer->HandleEvent(touchEvent);
+    EXPECT_EQ(result, true);
+    EXPECT_NE(clickRecognizerPtr2->extraInfo_.find("cancel received."), std::string::npos);
+}
+
+/**
+ * @tc.name: SequencedRecognizerTest051
+ * @tc.desc: Test DispatchToCurrentRecognizer DOWN with multiple touchPoints skips deadlineTimer
+ * @tc.type: FUNC
+ */
+HWTEST_F(SequencedRecognizerTestNg, SequencedRecognizerTest051, TestSize.Level1)
+{
+    std::vector<RefPtr<NGGestureRecognizer>> recognizers = {};
+    RefPtr<SequencedRecognizer> sequencedRecognizer = AceType::MakeRefPtr<SequencedRecognizer>(recognizers);
+    RefPtr<ClickRecognizer> clickRecognizerPtr = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    sequencedRecognizer->recognizers_.clear();
+    sequencedRecognizer->recognizers_.push_back(clickRecognizerPtr);
+
+    TouchEvent touchEvent1;
+    touchEvent1.id = 1;
+    touchEvent1.type = TouchType::DOWN;
+    sequencedRecognizer->HandleEvent(touchEvent1);
+
+    EXPECT_EQ(sequencedRecognizer->touchPoints_.size(), 1);
+
+    TouchEvent touchEvent2;
+    touchEvent2.id = 2;
+    touchEvent2.type = TouchType::DOWN;
+    bool result = sequencedRecognizer->HandleEvent(touchEvent2);
+    EXPECT_EQ(result, true);
+    EXPECT_EQ(sequencedRecognizer->touchPoints_.size(), 2);
+}
 } // namespace OHOS::Ace::NG
