@@ -551,7 +551,7 @@ HWTEST_F(UIInputEventTest, OH_ArkUI_TouchTestInfoItem_GetChildId003, TestSize.Le
     * @tc.expect: Error message should contain ERROR_CODE_BUFFER_SIZE_NOT_ENOUGH and function name.
     */
     const char* errorMsg = OHOS::Ace::ErrorMessageManager::GetInstance().GetErrorMessage();
-    std::string errorCodeStr = std::to_string(OHOS::Ace::ERROR_CODE_BUFFER_SIZE_NOT_ENOUGH);
+    std::string errorCodeStr = std::to_string(static_cast<int32_t>(ARKUI_ERROR_CODE_BUFFER_SIZE_NOT_ENOUGH));
     EXPECT_NE(std::string(errorMsg).find(errorCodeStr), std::string::npos);
     EXPECT_NE(std::string(errorMsg).find("OH_ArkUI_TouchTestInfoItem_GetChildId"), std::string::npos);
 }

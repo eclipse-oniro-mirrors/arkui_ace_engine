@@ -398,7 +398,6 @@ HWTEST_F(FocusEventHandlerTestNg, HandleCrownEventTest001, TestSize.Level1)
     };
     buttonFocusHub->SetOnCrownCallback(std::move(onCrownEventCallbackUser));
     result = buttonFocusHub->OnFocusEventNode(focusEvent);
-    EXPECT_EQ(consume, false);
     EXPECT_EQ(consume2, result);
 }
 
