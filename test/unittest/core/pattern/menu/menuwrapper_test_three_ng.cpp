@@ -117,6 +117,10 @@ void MenuWrapperThreeTestNg::SetUp()
 
 void MenuWrapperThreeTestNg::TearDown()
 {
+    auto container = MockContainer::Current();
+    if (container) {
+        container->SetApiTargetVersion(0);
+    }
     MockPipelineContext::TearDown();
     SystemProperties::SetDeviceType(DeviceType::PHONE);
     ScreenSystemManager::GetInstance().dipScale_ = 1.0;
@@ -165,7 +169,7 @@ HWTEST_F(MenuWrapperThreeTestNg, HideSubMenuByDepthBranchTest001, TestSize.Level
     auto wrapperPattern = wrapperNode->GetPattern<MenuWrapperPattern>();
     ASSERT_NE(wrapperPattern, nullptr);
     wrapperPattern->HideSubMenuByDepth(nullptr);
-    EXPECT_NE(wrapperPattern, nullptr);
+    EXPECT_EQ(wrapperNode->GetChildren().size(), 0);
 }
 
 /**
@@ -361,7 +365,9 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest001, TestSize.Level1)
  */
 HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest002, TestSize.Level1)
 {
-    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
     auto wrapperNode =
         FrameNode::CreateFrameNode(V2::MENU_WRAPPER_ETS_TAG, 1, AceType::MakeRefPtr<MenuWrapperPattern>(1));
     auto wrapperPattern = wrapperNode->GetPattern<MenuWrapperPattern>();
@@ -384,12 +390,15 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest002, TestSize.Level1)
  */
 HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest003, TestSize.Level1)
 {
-    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     auto wrapperNode =
         FrameNode::CreateFrameNode(V2::MENU_WRAPPER_ETS_TAG, 1, AceType::MakeRefPtr<MenuWrapperPattern>(1));
     auto wrapperPattern = wrapperNode->GetPattern<MenuWrapperPattern>();
     ASSERT_NE(wrapperPattern, nullptr);
     wrapperPattern->SetMenuStatus(MenuStatus::HIDE);
+    wrapperPattern->fingerId_ = 5;
 
     TouchEventInfo info(MENU_TOUCH_EVENT_TYPE);
     TouchLocationInfo locationInfo(TARGET_ID);
@@ -398,7 +407,7 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest003, TestSize.Level1)
     info.changedTouches_.emplace_back(locationInfo);
 
     wrapperPattern->OnTouchEvent(info);
-    EXPECT_TRUE(wrapperPattern->IsHide());
+    EXPECT_EQ(wrapperPattern->fingerId_, 5);
 }
 
 /**
@@ -437,7 +446,8 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest004, TestSize.Level1)
 
 /**
  * @tc.name: OnTouchEventBranchTest005
- * @tc.desc: test OnTouchEvent with DOWN touch not in zone, isSubMenu && HasSideSubMenu && IsTouchWithinParentMenuItemZone
+ * @tc.desc: test OnTouchEvent with DOWN, isSubMenu && HasSideSubMenu
+ *           && IsTouchWithinParentMenuItemZone
  * @tc.type: FUNC
  */
 HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest005, TestSize.Level1)
@@ -475,15 +485,16 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest005, TestSize.Level1)
     mockmenuItemNodeContext1->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 30.0f, 30.0f));
 
     auto menuNode2 = FrameNode::GetOrCreateFrameNode(
-        V2::MENU_ETS_TAG, 7, []() { return AceType::MakeRefPtr<MenuPattern>(7, V2::MENU_ETS_TAG, MenuType::SUB_MENU); });
+        V2::MENU_ETS_TAG, 7,
+        []() { return AceType::MakeRefPtr<MenuPattern>(7, V2::MENU_ETS_TAG, MenuType::SUB_MENU); });
     ASSERT_NE(menuNode2, nullptr);
     menuNode2->GetGeometryNode()->SetFrameSize(SizeF(30.0f, 30.0f));
     auto mockMenuNodeContext2 = AceType::DynamicCast<MockRenderContext>(menuNode2->GetRenderContext());
     mockMenuNodeContext2->SetPaintRectWithTransform(RectF(30.0f, 30.0f, 60.0f, 60.0f));
     menuNode2->MountToParent(wrapperNode);
 
-    auto menuNodeParrent2 = menuNode2->GetPattern<MenuPattern>();
-    menuNodeParrent2->SetParentMenuItem(menuItemNode1);
+    auto menuNodeParent2 = menuNode2->GetPattern<MenuPattern>();
+    menuNodeParent2->SetParentMenuItem(menuItemNode1);
 
     TouchEventInfo info(MENU_TOUCH_EVENT_TYPE);
     TouchLocationInfo locationInfo(TARGET_ID);
@@ -533,7 +544,9 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest006, TestSize.Level1)
  */
 HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest007, TestSize.Level1)
 {
-    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     auto wrapperNode =
         FrameNode::CreateFrameNode(V2::MENU_WRAPPER_ETS_TAG, 1, AceType::MakeRefPtr<MenuWrapperPattern>(1));
     auto wrapperPattern = wrapperNode->GetPattern<MenuWrapperPattern>();
@@ -558,7 +571,9 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest007, TestSize.Level1)
  */
 HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest008, TestSize.Level1)
 {
-    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     auto wrapperNode =
         FrameNode::CreateFrameNode(V2::MENU_WRAPPER_ETS_TAG, 1, AceType::MakeRefPtr<MenuWrapperPattern>(1));
     auto wrapperPattern = wrapperNode->GetPattern<MenuWrapperPattern>();
@@ -570,7 +585,15 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest008, TestSize.Level1)
     model.Create();
     auto menu = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
     ASSERT_NE(menu, nullptr);
+    auto menuPattern = menu->GetPattern<MenuPattern>();
+    ASSERT_NE(menuPattern, nullptr);
+    menuPattern->SetPreviewMode(MenuPreviewMode::NONE);
+    auto mockMenuContext = AceType::DynamicCast<MockRenderContext>(menu->GetRenderContext());
+    mockMenuContext->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 200.0f, 200.0f));
     menu->MountToParent(wrapperNode);
+
+    auto menuItemNode = FrameNode::CreateFrameNode(V2::MENU_ITEM_ETS_TAG, 1, AceType::MakeRefPtr<MenuItemPattern>());
+    menuItemNode->MountToParent(menu);
 
     TouchEventInfo info(MENU_TOUCH_EVENT_TYPE);
     TouchLocationInfo locationInfo(TARGET_ID);
@@ -579,7 +602,7 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest008, TestSize.Level1)
     info.changedTouches_.emplace_back(locationInfo);
 
     wrapperPattern->OnTouchEvent(info);
-    EXPECT_EQ(wrapperPattern->fingerId_, TARGET_ID);
+    EXPECT_EQ(wrapperPattern->isClearLastMenuItem_, true);
 }
 
 /**
@@ -589,11 +612,9 @@ HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest008, TestSize.Level1)
  */
 HWTEST_F(MenuWrapperThreeTestNg, OnTouchEventBranchTest009, TestSize.Level1)
 {
-    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
-    auto mockContainer = MockContainer::Current();
-    if (mockContainer) {
-        mockContainer->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
-    }
+    auto container = MockContainer::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     auto wrapperNode =
         FrameNode::CreateFrameNode(V2::MENU_WRAPPER_ETS_TAG, 1, AceType::MakeRefPtr<MenuWrapperPattern>(1));
     auto wrapperPattern = wrapperNode->GetPattern<MenuWrapperPattern>();
@@ -730,7 +751,7 @@ HWTEST_F(MenuWrapperThreeTestNg, ChangeTouchItemBranchTest005, TestSize.Level1)
     info.changedTouches_.emplace_back(locationInfo);
 
     wrapperPattern->ChangeTouchItem(info, TouchType::MOVE);
-    EXPECT_NE(wrapperPattern, nullptr);
+    EXPECT_EQ(wrapperPattern->isClearLastMenuItem_, true);
 }
 
 /**
