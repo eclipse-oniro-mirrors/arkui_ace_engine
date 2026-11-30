@@ -134,6 +134,103 @@ HWTEST_F(GridFocusTestNg, OnThemeScopeUpdate001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: GetFocusPattern003
+ * @tc.desc: GridItem without a host returns the default focus pattern.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, GetFocusPattern003, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+
+    auto focusPattern = gridItemPattern->GetFocusPattern();
+
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+}
+
+/**
+ * @tc.name: GetFocusPattern004
+ * @tc.desc: GridItem without a theme context returns the default focus pattern.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, GetFocusPattern004, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_FIVE);
+    auto themeManager = MockPipelineContext::pipeline_->GetThemeManager();
+    MockPipelineContext::pipeline_->SetThemeManager(nullptr);
+
+    auto focusPattern = gridItemPattern->GetFocusPattern();
+
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+    MockPipelineContext::pipeline_->SetThemeManager(themeManager);
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate002
+ * @tc.desc: GridItem theme update handles a missing host and missing focus hub.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, OnThemeScopeUpdate002, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate003
+ * @tc.desc: GridItem theme update returns early when its focus hub was removed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, OnThemeScopeUpdate003, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    gridItem->focusHub_ = nullptr;
+
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate004
+ * @tc.desc: GridItem theme update returns early when its theme is unavailable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridFocusTestNg, OnThemeScopeUpdate004, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto gridItemPattern = AceType::MakeRefPtr<GridItemPattern>(shallowBuilder, GridItemStyle::NONE);
+    auto gridItem = FrameNode::CreateFrameNode(
+        V2::GRID_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), gridItemPattern);
+    ASSERT_NE(gridItem, nullptr);
+    gridItemPattern->frameNode_ = gridItem;
+    gridItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    auto themeManager = MockPipelineContext::pipeline_->GetThemeManager();
+    MockPipelineContext::pipeline_->SetThemeManager(nullptr);
+
+    EXPECT_FALSE(gridItemPattern->OnThemeScopeUpdate(0));
+    MockPipelineContext::pipeline_->SetThemeManager(themeManager);
+}
+
+/**
  * @tc.name: GetFocusNodeIndex001
  * @tc.desc: Test GridFocus GetFocusNodeIndex
  * @tc.type: FUNC

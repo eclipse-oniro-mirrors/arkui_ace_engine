@@ -189,8 +189,6 @@ bool ListItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
         std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
         paintParams->SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
         focusHub->SetFocusPaintParamsPtr(paintParams);
-        // The focus color is resolved dynamically from the token theme, so repaint the focus frame
-        // directly to reflect the new theme scope / system highlight color.
         if (focusHub->IsCurrentFocus()) {
             focusHub->PaintFocusState(false);
         }
@@ -1837,9 +1835,6 @@ FocusPattern ListItemPattern::GetFocusPattern() const
         auto listItemTheme = host->GetTheme<ListItemTheme>(true);
         CHECK_NULL_RETURN(listItemTheme, FocusPattern());
         FocusPaintParam paintParam;
-        // Do not cache the focus color for API >= 26. FocusHub::GetPaintColorFromBox will read the
-        // token theme's InteractiveFocus() at paint time, so the focus frame follows system highlight
-        // color changes immediately (same as Button).
         if (!host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
             paintParam.SetPaintColor(listItemTheme->GetItemFocusBorderColor());
         }

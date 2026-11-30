@@ -51,6 +51,18 @@ public:
     };
 };
 
+class ListItemPatternWithoutEventHub : public ListItemPattern {
+public:
+    ListItemPatternWithoutEventHub(const RefPtr<ShallowBuilder>& shallowBuilder, V2::ListItemStyle listItemStyle)
+        : ListItemPattern(shallowBuilder, listItemStyle)
+    {}
+
+    RefPtr<EventHub> CreateEventHub() override
+    {
+        return nullptr;
+    }
+};
+
 /**
  * @tc.name: OnThemeScopeUpdate000
  * @tc.desc: Test ListItemPattern OnThemeScopeUpdate: API>=26 + CARD + UserNotSetBgColor
@@ -1125,6 +1137,133 @@ HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate014, TestSize.Level1)
 }
 
 /**
+ * @tc.name: OnThemeScopeUpdate015
+ * @tc.desc: ListItem theme update ignores non-CARD items and API versions below 26.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate015, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto nonePattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::NONE);
+    auto noneItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), nonePattern);
+    ASSERT_NE(noneItem, nullptr);
+    nonePattern->frameNode_ = noneItem;
+    noneItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    EXPECT_FALSE(nonePattern->OnThemeScopeUpdate(0));
+
+    auto cardPattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto cardItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), cardPattern);
+    ASSERT_NE(cardItem, nullptr);
+    cardPattern->frameNode_ = cardItem;
+    cardItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_FIVE);
+    EXPECT_FALSE(cardPattern->OnThemeScopeUpdate(0));
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate016
+ * @tc.desc: ListItem theme update handles missing focus and event hubs with a user-defined background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate016, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPatternWithoutEventHub>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    auto layoutProperty = listItem->GetLayoutProperty<ListItemLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateIsUserSetBackgroundColor(true);
+    auto renderContext = listItem->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->UpdateBackgroundColor(Color::GREEN);
+    listItem->focusHub_ = nullptr;
+    listItem->eventHub_ = nullptr;
+
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
+    EXPECT_EQ(listItem->GetEventHubOnly<ListItemEventHub>(), nullptr);
+    EXPECT_EQ(renderContext->GetBackgroundColor(), Color::GREEN);
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate017
+ * @tc.desc: ListItem theme update returns when the render context was removed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate017, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    auto themeManager = MockPipelineContext::pipeline_->GetThemeManager();
+    MockPipelineContext::pipeline_->SetThemeManager(nullptr);
+
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
+    MockPipelineContext::pipeline_->SetThemeManager(themeManager);
+    auto originalRenderContext = listItem->renderContext_;
+    listItem->renderContext_ = nullptr;
+
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
+    listItem->renderContext_ = originalRenderContext;
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate018
+ * @tc.desc: ListItem theme update skips background blending when the selected state style is active.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate018, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    auto eventHub = listItem->GetEventHub<ListItemEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->AddSupportedState(UI_STATE_SELECTED);
+    eventHub->MarkModifyDone();
+    eventHub->UpdateCurrentUIState(UI_STATE_SELECTED);
+    ASSERT_TRUE(eventHub->HasStateStyle(UI_STATE_SELECTED));
+
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
+    EXPECT_TRUE(eventHub->HasStateStyle(UI_STATE_SELECTED));
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate019
+ * @tc.desc: ListItem theme update blends the selected background when no selected state style is active.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, OnThemeScopeUpdate019, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    auto eventHub = listItem->GetEventHub<ListItemEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_FALSE(eventHub->HasStateStyle(UI_STATE_SELECTED));
+    pattern->isSelected_ = true;
+
+    EXPECT_FALSE(pattern->OnThemeScopeUpdate(0));
+    EXPECT_FALSE(eventHub->HasStateStyle(UI_STATE_SELECTED));
+}
+
+/**
  * @tc.name: ApplyListItemDefaultAttributes001
  * @tc.desc: ListItem before API 26 keeps the theme focus color in default attributes.
  * @tc.type: FUNC
@@ -1173,6 +1312,72 @@ HWTEST_F(ListItemPatternTestNg, ApplyListItemDefaultAttributes002, TestSize.Leve
 }
 
 /**
+ * @tc.name: ApplyListItemDefaultAttributes003
+ * @tc.desc: ListItem default attributes return early when render context or layout property is missing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, ApplyListItemDefaultAttributes003, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    auto originalRenderContext = listItem->renderContext_;
+    listItem->renderContext_ = nullptr;
+    pattern->ApplyListItemDefaultAttributes(listItem);
+    listItem->renderContext_ = originalRenderContext;
+
+    auto originalLayoutProperty = listItem->layoutProperty_;
+    listItem->layoutProperty_ = nullptr;
+    pattern->ApplyListItemDefaultAttributes(listItem);
+    listItem->layoutProperty_ = originalLayoutProperty;
+    EXPECT_EQ(listItem->GetRenderContext(), originalRenderContext);
+}
+
+/**
+ * @tc.name: ApplyListItemDefaultAttributes004
+ * @tc.desc: ListItem default attributes return before configuring focus when the focus hub is missing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, ApplyListItemDefaultAttributes004, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    listItem->focusHub_ = nullptr;
+
+    pattern->ApplyListItemDefaultAttributes(listItem);
+
+    EXPECT_EQ(listItem->GetFocusHub(), nullptr);
+}
+
+/**
+ * @tc.name: ApplyListItemDefaultAttributes005
+ * @tc.desc: ListItem default attributes return when the theme context is unavailable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, ApplyListItemDefaultAttributes005, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+    auto themeManager = MockPipelineContext::pipeline_->GetThemeManager();
+    MockPipelineContext::pipeline_->SetThemeManager(nullptr);
+
+    pattern->ApplyListItemDefaultAttributes(listItem);
+
+    MockPipelineContext::pipeline_->SetThemeManager(themeManager);
+}
+
+/**
  * @tc.name: GetFocusPattern001
  * @tc.desc: ListItem before API 26 keeps the theme focus color in the focus pattern.
  * @tc.type: FUNC
@@ -1214,6 +1419,40 @@ HWTEST_F(ListItemPatternTestNg, GetFocusPattern002, TestSize.Level1)
     ASSERT_NE(focusPattern.GetFocusPaintParams(), nullptr);
     EXPECT_FALSE(focusPattern.GetFocusPaintParams()->HasPaintColor());
     EXPECT_TRUE(focusPattern.GetFocusPaintParams()->HasPaintWidth());
+}
+
+/**
+ * @tc.name: GetFocusPattern003
+ * @tc.desc: Non-CARD ListItem returns the default focus pattern.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, GetFocusPattern003, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::NONE);
+    auto listItem = FrameNode::CreateFrameNode(
+        V2::LIST_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(listItem, nullptr);
+    pattern->frameNode_ = listItem;
+
+    auto focusPattern = pattern->GetFocusPattern();
+
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+}
+
+/**
+ * @tc.name: GetFocusPattern004
+ * @tc.desc: CARD ListItem without a host returns the default focus pattern.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListItemPatternTestNg, GetFocusPattern004, TestSize.Level2)
+{
+    auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+    auto pattern = AceType::MakeRefPtr<ListItemPattern>(shallowBuilder, V2::ListItemStyle::CARD);
+
+    auto focusPattern = pattern->GetFocusPattern();
+
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
 }
 
 /**

@@ -70,9 +70,6 @@ FocusPattern GridItemPattern::GetFocusPattern() const
     auto host = GetHost();
     CHECK_NULL_RETURN(host, FocusPattern());
     if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
-        // Do not cache the focus color. FocusHub::GetPaintColorFromBox will read the token theme's
-        // InteractiveFocus() at paint time, so the focus frame follows system highlight color changes
-        // immediately (same as Button).
         return { FocusType::SCOPE, true, FocusStyleType::CUSTOM_REGION };
     }
     auto theme = host->GetTheme<GridItemTheme>(true);
@@ -145,8 +142,6 @@ bool GridItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     }
     auto focusHub = host->GetFocusHub();
     CHECK_NULL_RETURN(focusHub, false);
-    // The focus color is resolved dynamically from the token theme, so repaint the focus frame
-    // directly to reflect the new theme scope / system highlight color.
     if (focusHub->IsCurrentFocus()) {
         focusHub->PaintFocusState(false);
     }
