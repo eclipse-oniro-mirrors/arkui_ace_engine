@@ -27,6 +27,7 @@
 #include "core/components_ng/pattern/rich_editor/rich_editor_theme.h"
 #include "core/common/text_field_manager_ng.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/pattern/text/paragraph_manager.h"
 
 using namespace testing::ext;
 
@@ -1354,5 +1355,67 @@ HWTEST_F(RichEditorCaretTestNg, LastCaretPos001, TestSize.Level0)
     pattern->SetLastCaretPos(42.0f);
     EXPECT_TRUE(pattern->GetLastCaretPos().has_value());
     EXPECT_EQ(pattern->GetLastCaretPos().value(), 42.0f);
+}
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorCaretTestNg, RegisiterCaretChangeListener001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    int32_t firedPos = -1;
+    int32_t fireCount = 0;
+    pattern->RegisiterCaretChangeListener(
+        [&firedPos, &fireCount](int32_t pos) {
+            firedPos = pos;
+            fireCount++;
+        });
+    pattern->SetCaretPosition(1);
+    EXPECT_EQ(fireCount, 1);
+    EXPECT_EQ(firedPos, 1);
+    // same position: not fired
+    pattern->SetCaretPosition(1);
+    EXPECT_EQ(fireCount, 1);
+}
+
+HWTEST_F(RichEditorCaretTestNg, RegisiterCaretChangeListener002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->SetCaretPosition(1);
+    EXPECT_EQ(pattern->caretPosition_, 1);
+}
+
+HWTEST_F(RichEditorCaretTestNg, CreateNewLineRect001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    auto rect = pattern->CreateNewLineRect(0, true);
+    EXPECT_GE(rect.GetY(), 0.0f);
+    EXPECT_GE(rect.Height(), 0.0f);
+}
+
+HWTEST_F(RichEditorCaretTestNg, CreateNewLineRect002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    auto p = AceType::MakeRefPtr<MockParagraph>();
+    EXPECT_CALL(*p, ComputeOffsetForCaretDownstream(_, _, _)).WillOnce(DoAll(
+        SetArgReferee<1>(CaretMetricsF(OffsetF(10.0f, 20.0f), 50.0f)), Return(true)));
+    ParagraphManager::ParagraphInfo info;
+    info.paragraph = p;
+    info.start = 0;
+    info.end = 10;
+    pattern->paragraphs_.AddParagraph(std::move(info));
+    auto rect = pattern->CreateNewLineRect(5, true);
+    EXPECT_FLOAT_EQ(rect.GetY(), 20.0f);
+    EXPECT_FLOAT_EQ(rect.Height(), 50.0f);
 }
 }

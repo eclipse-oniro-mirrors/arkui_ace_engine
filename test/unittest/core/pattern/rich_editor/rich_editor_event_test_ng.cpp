@@ -2227,4 +2227,17 @@ HWTEST_F(RichEditorEventTestNg, CapiContentSizeChange001, TestSize.Level2)
     richEditorPattern->HandleContentSizeChange(smallTextRect);
     EXPECT_FLOAT_EQ(receivedWidth, 0.0f);
 }
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorEventTestNg, OnWindowHide001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->OnWindowHide();
+    EXPECT_TRUE(true);
+}
 }
