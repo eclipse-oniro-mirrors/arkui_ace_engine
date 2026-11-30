@@ -68,6 +68,15 @@ RefPtr<LayoutAlgorithm> SafeAreaInsetPattern::CreateLayoutAlgorithm()
     return MakeRefPtr<SafeAreaInsetLayoutAlgorithm>();
 }
 
+bool SafeAreaInsetPattern::UpdateMatchParentInnerSize(const OptionalSizeF& size)
+{
+    if (matchParentInnerSize_ == size) {
+        return false;
+    }
+    matchParentInnerSize_ = size;
+    return true;
+}
+
 size_t SafeAreaInsetPattern::GetEdgeCount()
 {
     return SAFE_AREA_INSET_EDGE_COUNT;

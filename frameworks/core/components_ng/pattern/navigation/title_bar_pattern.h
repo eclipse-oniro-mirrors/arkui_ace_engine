@@ -236,6 +236,24 @@ public:
         return options_;
     }
 
+    bool HasUserSystemMaterial() const
+    {
+        return options_.material != nullptr;
+    }
+
+    void SetBackButtonMaterialColor(const std::optional<Color>& color)
+    {
+        if (backButtonMaterialColor_ != color) {
+            backButtonMaterialColor_ = color;
+            needUpdateBackButtonMaterial_ = true;
+        }
+    }
+
+    std::optional<Color> GetBackButtonMaterialColor() const
+    {
+        return backButtonMaterialColor_;
+    }
+
     RefPtr<FrameNode> GetLargeFontPopUpDialogNode() const
     {
         return largeFontPopUpDialogNode_.Upgrade();
@@ -700,6 +718,7 @@ private:
     std::shared_ptr<Rosen::BrightnessBlender> titleBarMaskBlender_;
 
     RefPtr<UiMaterial> defaultMaterial_ = nullptr;
+    std::optional<Color> backButtonMaterialColor_;
     bool needUpdateBackButtonEffect_ = false;
     bool needUpdateBackButtonMaterial_ = false;
     bool needUpdateBackButtonBrightness_ = false;

@@ -368,6 +368,9 @@ void UpdateNavDestinationMenuItem(FrameNode* frameNode, ArkUIBarItem* items, Ark
             if (items[i].isEnable.isSet) {
                 menuItem.isEnabled = items[i].isEnable.value;
             }
+            if (items[i].materialColor.isSet) {
+                menuItem.materialColor = Color(items[i].materialColor.value);
+            }
             menuItems.push_back(menuItem);
             if (items[i].text.value && !items[i].isStringText) {
                 delete[] items[i].text.value;
@@ -409,6 +412,9 @@ void SetMenus(ArkUINodeHandle node, ArkUIBarItem* items, ArkUI_Uint32 length)
         }
         if (items[i].isEnable.isSet) {
             menuItem.isEnabled = items[i].isEnable.value;
+        }
+        if (items[i].materialColor.isSet) {
+            menuItem.materialColor = Color(items[i].materialColor.value);
         }
         menuItems.push_back(menuItem);
         if (!SystemProperties::ConfigChangePerform()) {

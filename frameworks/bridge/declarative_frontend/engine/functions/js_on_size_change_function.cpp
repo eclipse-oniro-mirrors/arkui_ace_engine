@@ -25,10 +25,12 @@ void JsOnSizeChangeFunction::Execute(const NG::RectF& oldRect, const NG::RectF& 
 {
     JSRef<JSObject> oldSize = JSRef<JSObject>::New();
     JSRef<JSObject> newSize = JSRef<JSObject>::New();
-    oldSize->SetProperty<double>("width", PipelineBase::Px2VpWithCurrentDensity(oldRect.Width()));
-    oldSize->SetProperty<double>("height", PipelineBase::Px2VpWithCurrentDensity(oldRect.Height()));
-    newSize->SetProperty<double>("width", PipelineBase::Px2VpWithCurrentDensity(rect.Width()));
-    newSize->SetProperty<double>("height", PipelineBase::Px2VpWithCurrentDensity(rect.Height()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    oldSize->SetProperty<double>("width", oldRect.Width() / density);
+    oldSize->SetProperty<double>("height", oldRect.Height() / density);
+    newSize->SetProperty<double>("width", rect.Width() / density);
+    newSize->SetProperty<double>("height", rect.Height() / density);
     JSRef<JSVal> params[2];
     params[0] = oldSize;
     params[1] = newSize;

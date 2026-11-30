@@ -664,10 +664,12 @@ void JsDragEvent::Destructor(JsDragEvent* dragEvent)
 JSRef<JSObject> JsDragEvent::CreateRectangle(const Rect& info)
 {
     JSRef<JSObject> rectObj = JSRef<JSObject>::New();
-    rectObj->SetProperty<double>("x", PipelineBase::Px2VpWithCurrentDensity(info.Left()));
-    rectObj->SetProperty<double>("y", PipelineBase::Px2VpWithCurrentDensity(info.Top()));
-    rectObj->SetProperty<double>("width", PipelineBase::Px2VpWithCurrentDensity(info.Width()));
-    rectObj->SetProperty<double>("height", PipelineBase::Px2VpWithCurrentDensity(info.Height()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    rectObj->SetProperty<double>("x", info.Left() / density);
+    rectObj->SetProperty<double>("y", info.Top() / density);
+    rectObj->SetProperty<double>("width", info.Width() / density);
+    rectObj->SetProperty<double>("height", info.Height() / density);
     return rectObj;
 }
 

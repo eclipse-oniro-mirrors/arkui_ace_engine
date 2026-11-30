@@ -28,6 +28,38 @@ namespace OHOS::Ace {
 constexpr double CAPSULE_NONE_SHADOW_VALUE = 6.0;
 constexpr double CAPSULE_HOVER_EFFECT_SCALE = 2.0;
 
+// HSL transform helpers scoped to progress ring color adjustment.
+// Implementations live in progress_theme.cpp; this header exposes the
+// public conversion API plus the per-color-mode HSL deltas used by ProgressTheme.
+namespace ProgressColorHSL {
+// HSL representation: h in degrees [0, 360), s and l in [0, 1].
+struct HSLValue {
+    double h = 0.0;
+    double s = 0.0;
+    double l = 0.0;
+};
+
+// Convert an 8-bit RGB triple to HSL.
+HSLValue RGBToHSL(uint8_t r8, uint8_t g8, uint8_t b8);
+
+// Convert HSL back to a Color, preserving the supplied alpha channel.
+Color HSLToRGB(const HSLValue& hsl, uint8_t alpha);
+
+// Apply additive HSL deltas to a Color. Hue is wrapped to [0, 360); S and L
+// are clamped to [0, 1]. Alpha is preserved.
+Color TransformHSL(const Color& src, double deltaH, double deltaS, double deltaL);
+} // namespace ProgressColorHSL
+
+// HSL adjustments used to derive ringProgressEndSideColor_ from the begin color
+// per color mode. Light: hue -1deg, saturation +0.06, lightness +0.26.
+// Dark : hue +3deg, saturation -0.5,  lightness +0.06.
+constexpr double PROGRESS_RING_END_HSL_LIGHT_DELTA_H = -1.0;
+constexpr double PROGRESS_RING_END_HSL_LIGHT_DELTA_S = 0.06;
+constexpr double PROGRESS_RING_END_HSL_LIGHT_DELTA_L = 0.26;
+constexpr double PROGRESS_RING_END_HSL_DARK_DELTA_H = 3.0;
+constexpr double PROGRESS_RING_END_HSL_DARK_DELTA_S = -0.5;
+constexpr double PROGRESS_RING_END_HSL_DARK_DELTA_L = 0.06;
+
 /**
  * ProgressTheme defines color and styles of ProgressComponent. ProgressTheme should be built
  * using ProgressTheme::Builder.
@@ -113,10 +145,22 @@ public:
             theme->clickEffect_ = pattern->GetAttr<Color>("progress_click_effect", Color::RED);
             theme->capsuleBgColor_ = pattern->GetAttr<Color>("capsule_progress_bg_color", Color::RED)
                 .BlendOpacity(pattern->GetAttr<double>("capsule_progress_bg_alpha", 1.0));
-            theme->ringProgressEndSideColor_ =
-                pattern->GetAttr<Color>("ring_progress_fg_color_end", theme->trackSelectedColor_);
             theme->ringProgressBeginSideColor_ =
                 pattern->GetAttr<Color>("ring_progress_fg_color_begin", theme->trackSelectedColor_);
+            // ringProgressEndSideColor_ is derived from the begin color via an HSL
+            // transform per current color mode, instead of reading
+            // ring_progress_fg_color_end from pattern. Only the primary assignment
+            // path derives end from begin; the VERSION_TEN fallback below keeps the
+            // legacy trackSelectedColor_ value untouched.
+            if (Container::CurrentColorMode() == ColorMode::DARK) {
+                theme->ringProgressEndSideColor_ = ProgressColorHSL::TransformHSL(
+                    theme->ringProgressBeginSideColor_, PROGRESS_RING_END_HSL_DARK_DELTA_H,
+                    PROGRESS_RING_END_HSL_DARK_DELTA_S, PROGRESS_RING_END_HSL_DARK_DELTA_L);
+            } else {
+                theme->ringProgressEndSideColor_ = ProgressColorHSL::TransformHSL(
+                    theme->ringProgressBeginSideColor_, PROGRESS_RING_END_HSL_LIGHT_DELTA_H,
+                    PROGRESS_RING_END_HSL_LIGHT_DELTA_S, PROGRESS_RING_END_HSL_LIGHT_DELTA_L);
+            }
             theme->ringProgressBackgroundColor_ =
                 pattern->GetAttr<Color>("ring_progress_bg_color", Color::GRAY);
             theme->loadingFocusedColor_ =

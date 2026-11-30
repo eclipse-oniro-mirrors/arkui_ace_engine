@@ -317,6 +317,28 @@ void ParseBarItemsIcon(const JSRef<JSObject>& itemObject, NG::BarItem& toolBarIt
         toolBarItem.AddResource("navigation.barItem.icon", itemIconResObj, std::move(updateFunc));
     }
 }
+
+void ParseBarItemsMaterialColor(const JSRef<JSObject>& itemObject, NG::BarItem& toolBarItem)
+{
+    auto itemColorObject = itemObject->GetProperty("materialColor");
+    if (itemColorObject->IsNull() || itemColorObject->IsUndefined()) {
+        return;
+    }
+    Color color;
+    RefPtr<ResourceObject> itemColorResObj;
+    if (JSViewAbstract::ParseJsColor(itemColorObject, color, itemColorResObj)) {
+        toolBarItem.materialColor = color;
+    }
+    if (itemColorResObj && SystemProperties::ConfigChangePerform()) {
+        auto&& updateFunc = [](const RefPtr<ResourceObject>& itemColorResObj, NG::BarItem& toolBarItem) {
+            Color colorResult;
+            if (ResourceParseUtils::ParseResColor(itemColorResObj, colorResult)) {
+                toolBarItem.materialColor = colorResult;
+            }
+        };
+        toolBarItem.AddResource("navigation.barItem.materialColor", itemColorResObj, std::move(updateFunc));
+    }
+}
 }
 
 void JSNavigationUtils::ParseToolbarItemsConfiguration(const WeakPtr<NG::FrameNode>& targetNode,
@@ -459,6 +481,7 @@ void JSNavigationUtils::ParseBarItems(const WeakPtr<NG::FrameNode>& targetNode,
             toolBarItem.iconSymbol = iconSymbol;
         }
         ParseBarItemsIcon(itemObject, toolBarItem);
+        ParseBarItemsMaterialColor(itemObject, toolBarItem);
 
         auto itemEnabledObject = itemObject->GetProperty("isEnabled");
         if (itemEnabledObject->IsBoolean()) {

@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_ACE_ENGINE_FRAMEWORKS_CORE_COMPONENTS_COMMON_PROPERTIES_DIALOG_PROPERTIES_H
 
 #include <cstdint>
+#include <vector>
 
 #include "base/geometry/dimension_offset.h"
 #include "base/geometry/dimension.h"
@@ -242,6 +243,7 @@ struct DialogProperties {
     std::optional<DistortionMode> distortionMode;
     std::optional<EdgeLightMode> edgeLightMode;
     std::optional<NG::HandednessFollowMode> adaptToHandedness;
+    std::vector<float> colorFilterEffect;
     HasInvertColor hasInvertColor;
 
 #ifndef NG_BUILD
@@ -340,6 +342,7 @@ struct PromptDialogAttr {
     std::optional<DistortionMode> distortionMode;
     std::optional<EdgeLightMode> edgeLightMode;
     std::optional<NG::HandednessFollowMode> adaptToHandedness;
+    std::vector<float> colorFilterEffect;
     bool focusable = true;
     LevelMode dialogLevelMode = LevelMode::OVERLAY;
     int32_t dialogLevelUniqueId = -1;

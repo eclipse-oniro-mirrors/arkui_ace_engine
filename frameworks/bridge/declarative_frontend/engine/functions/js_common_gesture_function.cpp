@@ -28,16 +28,16 @@ JSRef<JSObject> JsCommonGestureFunction::GetTapLocation(const FingerInfo& finger
     const OHOS::Ace::Offset& globalOffset = fingerInfo.globalLocation_;
     const OHOS::Ace::Offset& screenOffset = fingerInfo.screenLocation_;
     const OHOS::Ace::Offset& globalDisplayLocation = fingerInfo.globalDisplayLocation_;
-    tapLocation->SetProperty<double>("windowX", PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetX()));
-    tapLocation->SetProperty<double>("windowY", PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetY()));
-    tapLocation->SetProperty<double>("x", PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX()));
-    tapLocation->SetProperty<double>("y", PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY()));
-    tapLocation->SetProperty<double>("displayX", PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetX()));
-    tapLocation->SetProperty<double>("displayY", PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetY()));
-    tapLocation->SetProperty<double>(
-        "globalDisplayX", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX()));
-    tapLocation->SetProperty<double>(
-        "globalDisplayY", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    tapLocation->SetProperty<double>("windowX", globalOffset.GetX() / density);
+    tapLocation->SetProperty<double>("windowY", globalOffset.GetY() / density);
+    tapLocation->SetProperty<double>("x", localOffset.GetX() / density);
+    tapLocation->SetProperty<double>("y", localOffset.GetY() / density);
+    tapLocation->SetProperty<double>("displayX", screenOffset.GetX() / density);
+    tapLocation->SetProperty<double>("displayY", screenOffset.GetY() / density);
+    tapLocation->SetProperty<double>("globalDisplayX", globalDisplayLocation.GetX() / density);
+    tapLocation->SetProperty<double>("globalDisplayY", globalDisplayLocation.GetY() / density);
     tapLocation->SetPropertyObject("getCurrentLocalPosition",
         JSRef<JSFunc>::New<FunctionCallback>(JsGetCurrentLocalPositionForFinger));
     auto* fingerInfoPtr = new FingerInfo(fingerInfo);

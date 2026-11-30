@@ -34,9 +34,7 @@ DynamicComponent 是 ArkUI 的动态组件容器，用于动态加载和渲染�
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/dynamic_component.d.ts` | `DynamicComponentInterface`、`DynamicComponentAttribute` |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/dynamic_component.static.d.ets` | Static DynamicComponent 声明（若已发布） |
-| Modifier API（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/arkui/DynamicComponentModifier.d.ts` | Dynamic Modifier 声明 |
-| Modifier API（Static） | `<OH_ROOT>/interface/sdk-js/api/arkui/DynamicComponentModifier.static.d.ets` | Static Modifier 声明 |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/dynamicComponent.static.d.ets` | Static DynamicComponent 声明（若已发布） |
 | Native Node C API | `interfaces/native/native_node.h` | 当前 DynamicComponent 无专属 ARKUI_NODE 枚举；布局属性通过 `dynamic_layout_modifier.cpp` 处理 |
 
 ### API 解析实现路径

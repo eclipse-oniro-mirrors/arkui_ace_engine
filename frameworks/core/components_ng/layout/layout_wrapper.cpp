@@ -873,9 +873,14 @@ void MeasureSafeAreaInsetContainer(LayoutWrapper* self, LayoutWrapper* insetCont
         return;
     }
 
-    // The container algorithm measures every stable edge wrapper once with this
-    // same preliminary observation constraint. No measured edge feeds another.
-    insetContainer->Measure(layoutProperty->CreateSafeAreaInsetConstraint());
+    OptionalSizeF matchParentInnerSize;
+    auto constraintForInset = layoutProperty->CreateSafeAreaInsetConstraint(&matchParentInnerSize);
+    auto containerNode = insetContainer->GetHostNode();
+    auto pattern = containerNode ? containerNode->GetPattern<SafeAreaInsetPattern>() : nullptr;
+    if (pattern && pattern->UpdateMatchParentInnerSize(matchParentInnerSize)) {
+        insetContainer->GetLayoutProperty()->UpdatePropertyChangeFlag(PROPERTY_UPDATE_MEASURE);
+    }
+    insetContainer->Measure(constraintForInset);
 
     const auto& constraint = layoutProperty->GetLayoutConstraint();
     CHECK_NULL_VOID(constraint);

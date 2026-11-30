@@ -241,6 +241,8 @@ void RefreshPattern::InitProgressNode(const RefPtr<FrameNode>& host)
     progressChild_ = AceType::Claim(reinterpret_cast<FrameNode*>(
         loadingProgressModifier->createLoadingProgressFrameNode(ElementRegister::GetInstance()->MakeUniqueId())));
     CHECK_NULL_VOID(progressChild_);
+    // The C API bridge returns the node with one reference, release it after Claim takes its own reference.
+    progressChild_->DecRefCount();
     host->AddChild(progressChild_, 0);
     auto gestureHub = progressChild_->GetEventHub<EventHub>();
     if (gestureHub) {

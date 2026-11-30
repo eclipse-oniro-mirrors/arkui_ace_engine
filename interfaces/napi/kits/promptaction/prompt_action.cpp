@@ -752,6 +752,7 @@ struct PromptAsyncContext {
     napi_value distortionModeApi = nullptr;
     napi_value edgeLightModeApi = nullptr;
     napi_value adaptToHandednessApi = nullptr;
+    napi_value colorFilterEffectApi = nullptr;
 };
 
 void DeleteContextAndThrowError(
@@ -1597,6 +1598,7 @@ void GetNapiNamedProperties(napi_env env, napi_value* argv, size_t index,
     napi_get_named_property(env, argv[index], "distortionMode", &asyncContext->distortionModeApi);
     napi_get_named_property(env, argv[index], "edgeLightMode", &asyncContext->edgeLightModeApi);
     napi_get_named_property(env, argv[index], "adaptToHandedness", &asyncContext->adaptToHandednessApi);
+    napi_get_named_property(env, argv[index], "colorFilterEffect", &asyncContext->colorFilterEffectApi);
 
     GetNapiNamedBoolProperties(env, asyncContext);
 }
@@ -1767,6 +1769,11 @@ std::optional<NG::HandednessFollowMode> GetAdaptToHandednessParam(
     return static_cast<NG::HandednessFollowMode>(adaptToHandedness);
 }
 
+std::vector<float> GetColorFilterEffectParam(napi_env env, const std::shared_ptr<PromptAsyncContext>& asyncContext)
+{
+    return Napi::GetColorFilterMatrix(env, asyncContext->colorFilterEffectApi);
+}
+
 PromptDialogAttr GetDialogLifeCycleCallback(napi_env env, const std::shared_ptr<PromptAsyncContext>& asyncContext)
 {
     auto onDidAppear = [env = asyncContext->env, onDidAppearRef = asyncContext->onDidAppearRef]() {
@@ -1907,6 +1914,7 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
             napi_get_named_property(env, argv[0], "distortionMode", &asyncContext->distortionModeApi);
             napi_get_named_property(env, argv[0], "edgeLightMode", &asyncContext->edgeLightModeApi);
             napi_get_named_property(env, argv[0], "adaptToHandedness", &asyncContext->adaptToHandednessApi);
+            napi_get_named_property(env, argv[0], "colorFilterEffect", &asyncContext->colorFilterEffectApi);
             napi_get_named_property(env, argv[0], "onDidAppear", &asyncContext->onDidAppear);
             napi_get_named_property(env, argv[0], "onDidDisappear", &asyncContext->onDidDisappear);
             napi_get_named_property(env, argv[0], "onWillAppear", &asyncContext->onWillAppear);
@@ -2099,6 +2107,7 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
         .distortionMode = GetDistortionModeParam(env, asyncContext),
         .edgeLightMode = GetEdgeLightModeParam(env, asyncContext),
         .adaptToHandedness = GetAdaptToHandednessParam(env, asyncContext),
+        .colorFilterEffect = GetColorFilterEffectParam(env, asyncContext),
     };
 
 #ifdef OHOS_STANDARD_SYSTEM
@@ -2315,6 +2324,7 @@ napi_value JSPromptShowActionMenu(napi_env env, napi_callback_info info)
             napi_get_named_property(env, argv[0], "distortionMode", &asyncContext->distortionModeApi);
             napi_get_named_property(env, argv[0], "edgeLightMode", &asyncContext->edgeLightModeApi);
             napi_get_named_property(env, argv[0], "adaptToHandedness", &asyncContext->adaptToHandednessApi);
+            napi_get_named_property(env, argv[0], "colorFilterEffect", &asyncContext->colorFilterEffectApi);
             GetNapiString(env, asyncContext->titleNApi, asyncContext->titleString, valueType);
             if (!HasProperty(env, argv[0], "buttons")) {
                 DeleteContextAndThrowError(env, asyncContext, "Required input parameters are missing.");
@@ -2440,6 +2450,7 @@ napi_value JSPromptShowActionMenu(napi_env env, napi_callback_info info)
         .distortionMode = GetDistortionModeParam(env, asyncContext),
         .edgeLightMode = GetEdgeLightModeParam(env, asyncContext),
         .adaptToHandedness = GetAdaptToHandednessParam(env, asyncContext),
+        .colorFilterEffect = GetColorFilterEffectParam(env, asyncContext),
     };
 #ifdef OHOS_STANDARD_SYSTEM
     if (SystemProperties::GetExtSurfaceEnabled() || !ContainerIsService()) {
@@ -2787,6 +2798,7 @@ PromptDialogAttr GetPromptActionDialog(napi_env env, const std::shared_ptr<Promp
         .distortionMode = GetDistortionModeParam(env, asyncContext),
         .edgeLightMode = GetEdgeLightModeParam(env, asyncContext),
         .adaptToHandedness = GetAdaptToHandednessParam(env, asyncContext),
+        .colorFilterEffect = GetColorFilterEffectParam(env, asyncContext),
     };
     return promptDialogAttr;
 }
@@ -3075,6 +3087,7 @@ void ParseBaseDialogOptions(napi_env env, napi_value arg, std::shared_ptr<Prompt
     napi_get_named_property(env, arg, "distortionMode", &asyncContext->distortionModeApi);
     napi_get_named_property(env, arg, "edgeLightMode", &asyncContext->edgeLightModeApi);
     napi_get_named_property(env, arg, "adaptToHandedness", &asyncContext->adaptToHandednessApi);
+    napi_get_named_property(env, arg, "colorFilterEffect", &asyncContext->colorFilterEffectApi);
 
     ParseBaseDialogOptionsEvent(env, arg, asyncContext);
 }

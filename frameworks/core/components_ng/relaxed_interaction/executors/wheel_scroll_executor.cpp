@@ -54,7 +54,8 @@ ExecutorResult WheelScrollExecutor::ExecuteStep()
         if (!denyChecked_) {
             denyChecked_ = true;
             if (IsDenied(coordinates_)) {
-                return SetFailureState(ExecutionState::CONTROL_DENIED);
+                // IsDenied already recorded the verdict-matched state (security gate or caller policy).
+                return ExecutorResult::FAILED;
             }
         }
         if (DetectSpecialComponentHit(coordinates_.GetX(), coordinates_.GetY())) {

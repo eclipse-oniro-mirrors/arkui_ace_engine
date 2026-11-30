@@ -35,6 +35,7 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/parsers/wheel_scroll_command_parser.cpp",
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/relaxed_interaction_manager.cpp",
     "$ace_root/frameworks/core/event/key_event_recognizer.cpp",
+    "$ace_root/test/mock/adapter/ohos/osal/mock_input_manager.cpp",
     "relaxed_interaction_manager_test_ng.cpp",
   ]
 

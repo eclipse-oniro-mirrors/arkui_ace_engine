@@ -16,9 +16,11 @@
 #include "core/components_ng/pattern/dialog/custom_dialog/bridge/custom_dialog_controller_static_peer_impl.h"
 
 #include "core/common/container.h"
+#include "base/image/image_color_filter.h"
 #include "core/components/theme/shadow_theme.h"
 #include "core/components_ng/pattern/dialog/custom_dialog/custom_dialog_controller_model_static.h"
 #include "core/components_ng/pattern/overlay/level_order.h"
+#include "core/interfaces/native/implementation/color_filter_peer.h"
 #include "core/interfaces/native/implementation/dialog_common.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "core/interfaces/native/utility/converter.h"
@@ -638,6 +640,15 @@ void CustomDialogControllerPeerImpl::SetAdaptToHandedness(Opt_HandednessFollowMo
     auto result = Converter::OptConvert<HandednessFollowMode>(adaptToHandedness);
     if (result.has_value()) {
         dialogProperties_.adaptToHandedness = result.value();
+    }
+}
+
+void CustomDialogControllerPeerImpl::SetColorFilterEffect(Opt_ColorFilter colorFilterEffect)
+{
+    auto colorFilter = Converter::GetOpt(colorFilterEffect).value_or(nullptr);
+    if (colorFilter &&
+        colorFilter->GetColorFilterMatrix().size() == ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        dialogProperties_.colorFilterEffect = colorFilter->GetColorFilterMatrix();
     }
 }
 

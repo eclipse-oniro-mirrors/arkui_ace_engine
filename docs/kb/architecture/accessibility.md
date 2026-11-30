@@ -87,7 +87,7 @@ Accessibility 是 ACE Engine 中的**无障碍桥接层**，负责把 ArkUI 组�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
-| 系统无障碍服务 | `adapter/ohos/osal/accessibility/focus_move/accessibility_focus_strategy.h`、`adapter/ohos/osal/accessibility/accessibility_hidumper_osal.cpp`、`adapter/ohos/osal/js_third_provider_interaction_operation.cpp` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `services/accessibility/src/accessibility_system_ability_client.h` | `AccessibilitySystemAbilityClient` 焦点移动、HiDumper、第三方 Provider 交互等；运行时通过 `ServiceProxy` 跨进程调用 |
+| 系统无障碍服务 | `adapter/ohos/osal/accessibility/focus_move/accessibility_focus_strategy.h`、`adapter/ohos/osal/accessibility/accessibility_hidumper_osal.cpp`、`adapter/ohos/osal/js_third_provider_interaction_operation.cpp` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `<OH_ROOT>/foundation/barrierfree/accessibility/interfaces/innerkits/asacfwk/include/accessibility_system_ability_client.h` | `AccessibilitySystemAbilityClient` 焦点移动、HiDumper、第三方 Provider 交互等；运行时通过 `ServiceProxy` 跨进程调用 |
 | 窗口管理 | `adapter/ohos/entrance/ace_container.h`、跨进程 `AccessibilitySessionAdapter` 子类 | `<OH_ROOT>/foundation/window/window_manager` | `interfaces/innerkits/wm/` | 窗口句柄和 Session 通道，用于跨进程组件无障碍适配 |
 | SDK 通用无障碍属性 | 应用侧 `accessibilityText` 等通用属性 | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/common.d.ts` | 应用侧属性声明入口 | 属 `04-03-09` 主题（通用无障碍属性） |
 

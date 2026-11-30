@@ -64,6 +64,12 @@ public:
 
     int32_t GetContentFrameIndex(SafeAreaInsetEdge edge) const;
 
+    bool UpdateMatchParentInnerSize(const OptionalSizeF& size);
+    const OptionalSizeF& GetMatchParentInnerSize() const
+    {
+        return matchParentInnerSize_;
+    }
+
     static size_t GetEdgeCount();
 
     bool Empty() const;
@@ -74,6 +80,7 @@ private:
     // Element count is the SafeAreaInset edge count (TOP, END, BOTTOM, START);
     // kept in sync with SAFE_AREA_INSET_EDGE_COUNT by a static_assert in the cpp.
     std::array<RefPtr<UINode>, 4> contents_;
+    OptionalSizeF matchParentInnerSize_;
 };
 
 } // namespace OHOS::Ace::NG

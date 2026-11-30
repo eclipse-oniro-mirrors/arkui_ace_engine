@@ -151,6 +151,7 @@ struct BarItem {
     NavToolbarItemStatus status;
     std::optional<std::string> activeIcon;
     std::optional<std::function<void(WeakPtr<NG::FrameNode>)>> activeIconSymbol;
+    std::optional<Color> materialColor;
     std::string bundleName = "";
     std::string moduleName = "";
     struct resourceUpdater {

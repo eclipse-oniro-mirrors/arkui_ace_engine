@@ -20874,6 +20874,14 @@ typedef struct Opt_NavigationAnimatedTransition {
     Ark_Tag tag;
     Ark_NavigationAnimatedTransition value;
 } Opt_NavigationAnimatedTransition;
+typedef struct Ark_NavigationBackButtonOptions {
+    /* kind: Interface */
+    Opt_ResourceColor materialColor;
+} Ark_NavigationBackButtonOptions;
+typedef struct Opt_NavigationBackButtonOptions {
+    Ark_Tag tag;
+    Ark_NavigationBackButtonOptions value;
+} Opt_NavigationBackButtonOptions;
 typedef struct Ark_NavigationCommonTitle {
     /* kind: Interface */
     Opt_Union_String_Resource main;
@@ -23970,6 +23978,7 @@ typedef struct Ark_CustomDialogControllerOptions {
     Opt_EdgeLightMode edgeLightMode;
     Opt_ExtendableComponent baseComponent;
     Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_CustomDialogControllerOptions;
 typedef struct Opt_CustomDialogControllerOptions {
     Ark_Tag tag;
@@ -24020,6 +24029,7 @@ typedef struct Ark_CustomDialogControllerOptionsExtender {
     Opt_DistortionMode distortionMode;
     Opt_EdgeLightMode edgeLightMode;
     Opt_HandednessFollowMode adaptToHandedness;
+    Opt_ColorFilter colorFilterEffect;
 } Ark_CustomDialogControllerOptionsExtender;
 typedef struct Opt_CustomDialogControllerOptionsExtender {
     Ark_Tag tag;
@@ -26546,6 +26556,8 @@ typedef struct GENERATED_ArkUIImageModifier {
                                  const Opt_ContentTransitionEffect* value);
     void (*setAntialiased)(Ark_NativePointer node,
                            const Opt_Boolean* value);
+    void (*setVibrancyMode)(Ark_NativePointer node,
+                            const Opt_VibrancyMode* value);
 } GENERATED_ArkUIImageModifier;
 
 typedef struct GENERATED_ArkUIImageAnimatorModifier {
@@ -26923,9 +26935,13 @@ typedef struct GENERATED_ArkUINavDestinationModifier {
     void (*setHideTitleBar1)(Ark_NativePointer node,
                              const Opt_Boolean* hide,
                              const Opt_Boolean* animated);
-    void (*setBackButtonIcon)(Ark_NativePointer node,
+    void (*setBackButtonIcon0)(Ark_NativePointer node,
                               const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
                               const Opt_ResourceStr* accessibilityText);
+    void (*setBackButtonIcon1)(Ark_NativePointer node,
+                               const Opt_Union_ResourceStr_image_PixelMap_SymbolGlyphModifier* icon,
+                               const Opt_ResourceStr* accessibilityText,
+                               const Opt_NavigationBackButtonOptions* options);
     void (*setMenus)(Ark_VMContext vmContext,
                      Ark_NativePointer node,
                      const Opt_Union_Array_NavigationMenuItem_CustomNodeBuilder* items,
@@ -26989,8 +27005,8 @@ typedef struct GENERATED_ArkUINavigationModifier {
                                           const Opt_Type_NavigationAttribute_customNavContentTransition* value);
     void (*setSystemBarStyle)(Ark_NativePointer node,
                               const Opt_window_SystemBarStyle* value);
-    void (*setRecoverable)(Ark_NativePointer node,
-                           const Opt_Boolean* value);
+    void (*setRecoverable0)(Ark_NativePointer node,
+                            const Opt_Boolean* value);
     void (*setEnableDragBar)(Ark_NativePointer node,
                              const Opt_Boolean* value);
     void (*setDivider)(Ark_NativePointer node,
@@ -27001,9 +27017,13 @@ typedef struct GENERATED_ArkUINavigationModifier {
                                                          const Opt_Boolean* value);
     void (*setConfiguration)(Ark_NativePointer node,
                              const Opt_NavigationConfiguration* value);
-    void (*setBackButtonIcon)(Ark_NativePointer node,
+    void (*setBackButtonIcon0)(Ark_NativePointer node,
                               const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
                               const Opt_ResourceStr* accessibilityText);
+    void (*setBackButtonIcon1)(Ark_NativePointer node,
+                               const Opt_Union_String_image_PixelMap_Resource_SymbolGlyphModifier* icon,
+                               const Opt_ResourceStr* accessibilityText,
+                               const Opt_NavigationBackButtonOptions* options);
     void (*setTitle)(Ark_VMContext vmContext,
                      Ark_NativePointer node,
                      const Opt_Union_ResourceStr_CustomNodeBuilder_NavigationCommonTitle_NavigationCustomTitle* value,
@@ -27025,6 +27045,9 @@ typedef struct GENERATED_ArkUINavigationModifier {
     void (*setIgnoreLayoutSafeArea)(Ark_NativePointer node,
                                     const Opt_Array_LayoutSafeAreaType* types,
                                     const Opt_Array_LayoutSafeAreaEdge* edges);
+    void (*setRecoverable1)(Ark_NativePointer node,
+                            const Opt_Boolean* recoverable,
+                            const Opt_Boolean* navDestinationRecoverable);
 } GENERATED_ArkUINavigationModifier;
 
 typedef struct GENERATED_ArkUINodeContainerModifier {

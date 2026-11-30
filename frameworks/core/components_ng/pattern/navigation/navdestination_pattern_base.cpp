@@ -128,6 +128,22 @@ void RecordTouchWhenHomeDestinationIsHome(const RefPtr<NavigationPattern>& navPa
 }
 } // namespace
 
+void NavDestinationPatternBase::SetNavigationNode(const RefPtr<UINode>& navigationNode)
+{
+    navigationNode_ = AceType::WeakClaim(RawPtr(navigationNode));
+    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(navigationNode);
+    CHECK_NULL_VOID(navigationGroupNode);
+    auto navDestinationRecoverable = navigationGroupNode->GetNavDestinationRecoverable();
+    if (!navDestinationRecoverable.has_value()) {
+        return;
+    }
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(GetHost());
+    CHECK_NULL_VOID(navDestinationNode);
+    if (!navDestinationNode->HasExplicitRecoverable()) {
+        navDestinationNode->SetRecoverable(navDestinationRecoverable.value());
+    }
+}
+
 void NavDestinationPatternBase::SetTitleBarStyle(const std::optional<BarStyle>& barStyle)
 {
     if (titleBarStyle_ != barStyle) {

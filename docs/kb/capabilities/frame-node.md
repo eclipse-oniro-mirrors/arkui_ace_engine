@@ -18,7 +18,7 @@ ArkTS `FrameNode` 是一层薄包装：它持有对底层 `NG::FrameNode`（C++�
 
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
-| **ArkTS 运行时类（主角）** | `frameworks/bridge/declarative_frontend/ark_node/src/frame_node.ts` | `FrameNode` 类：构造分发（CustomFrameNode/BuilderRootFrameNode/ProxyFrameNode/TypedFrameNode）、`checkType`→100021、`getValidNodePtr`→100026、`isDisposed`、引用持有（`_nativeRef`/`nodePtr_`/`ElementIdToOwningFrameNode_`）、`isTransferred`/`isMinimized` 桩、树操作守卫与 `errorMap_` 错误码映射 |
+| **ArkTS 运行时类（主角）** | `frameworks/bridge/declarative_frontend/ark_node/src/frame_node.ts` | `FrameNode` 类：构造分发（CustomFrameNode/BuilderRootFrameNode/ProxyFrameNode/TypedFrameNode）、`checkType`→100021、`getValidNodePtr`→100026、`isDisposed`、引用持有（`_nativeRef`/`nodePtr_`/`ElementIdToOwningFrameNode_`）、`isTransferred` 桩、树操作守卫与 `errorMap_` 错误码映射 |
 | 静态前端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/FrameNode.ets` | Koala 静态前端 `FrameNode`（`@stagemodelonly`，含 `isMinimized` 桩） |
 | ArkTS 事件/属性句柄 | `frameworks/bridge/declarative_frontend/ark_node/src/`（`UICommonEvent`/`UIGestureEvent`/`ArkComponent`） | `commonEvent`/`gestureEvent`/`commonAttribute` getter 懒创建的句柄类型；`commonAttribute` 返回 `ArkComponent` 修饰器门面（`@noninterop`） |
 | **JSI Bridge（ArkTS→native 边界）** | `frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_frame_node_bridge.cpp` | FrameNodeBridge ArkTS→native 边界：CreateFrameNode/AppendChild/GetInspectorInfo/CreateAnimation 等；native 返回码映射为 ArkTS BusinessError |

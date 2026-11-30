@@ -56,6 +56,7 @@
 #include "core/common/text_field_manager.h"
 #include "core/components/bubble/bubble_component.h"
 #include "core/components/popup/popup_component.h"
+#include "core/components_ng/pattern/dialog/dialog_pattern.h"
 #include "core/components_ng/pattern/menu/wrapper/menu_wrapper_pattern.h"
 #include "core/components_ng/pattern/menu/bridge/inner_modifier/menu_view_inner_modifier.h"
 #include "core/components_ng/pattern/overlay/dialog_manager_static.h"
@@ -86,6 +87,7 @@ constexpr int32_t PLATFORM_VERSION_TEN = 10;
 #endif
 constexpr uint64_t DEFAULT_DISPLAY_ID = 0;
 constexpr int32_t DEFAULT_NODE_ID = -1;
+constexpr int32_t INVALID_CALLBACK_ID = -1;
 
 } // namespace
 
@@ -419,6 +421,9 @@ void SubwindowOhos::InitContainer()
     childContainerId_ = SubwindowManager::GetInstance()->GetContainerId(window_->GetWindowId());
     TAG_LOGD(AceLogTag::ACE_SUB_WINDOW, "Window child containerId : %{public}d", childContainerId_);
     SubwindowManager::GetInstance()->AddParentContainerId(childContainerId_, parentContainerId_);
+    // UIExtension cross-window migration: refresh cached host window id and follow the new host
+    // window (reparent best-effort, layout fix for modal dialog). Guarded by IsUIExtensionWindow.
+    EnableHostWindowMigration();
 
     auto container = Platform::AceContainer::GetContainer(childContainerId_);
     if (!container) {
@@ -1532,7 +1537,10 @@ void SubwindowOhos::ResizeWindowForDialog(const DialogProperties& dialogProps)
         SetFollowParentWindowLayoutEnabled(true);
     }
     // UEC subwindow modal dialog follows the parent window.
-    if (parentAceContainer->IsUIExtensionWindow() && dialogProps.isModal) {
+    // Set (not just raise) the flag: the subwindow is cached and reused per containerId,
+    // so a non-modal dialog shown later must clear a stale modal marker.
+    isUIExtensionModalDialog_ = parentAceContainer->IsUIExtensionWindow() && dialogProps.isModal;
+    if (isUIExtensionModalDialog_) {
         auto parentWindowRect = GetUIExtensionHostWindowRect();
         // keep consistent with the size and position of the parent window in first frame.
         CHECK_NULL_VOID(window_);
@@ -2573,6 +2581,118 @@ bool SubwindowOhos::CheckHostWindowStatus() const
     return true;
 }
 
+void SubwindowOhos::EnableHostWindowMigration()
+{
+    if (hostWindowInfoCallbackId_ != INVALID_CALLBACK_ID) {
+        return;
+    }
+    auto parentContainer = Platform::AceContainer::GetContainer(parentContainerId_);
+    CHECK_NULL_VOID(parentContainer);
+    // Business isolation: only subwindow of a UIExtension window tracks host window migration
+    if (!parentContainer->IsUIExtensionWindow()) {
+        return;
+    }
+    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(parentContainer->GetPipelineContext());
+    CHECK_NULL_VOID(pipeline);
+    CHECK_NULL_VOID(window_);
+    hostWindowInfoCallbackId_ = pipeline->AddHostWindowInfoChangedCallback(
+        [weak = WeakClaim(this)](uint32_t hostWindowId, uint32_t windowSceneId) {
+            auto subwindow = weak.Upgrade();
+            CHECK_NULL_VOID(subwindow);
+            subwindow->OnHostWindowInfoChanged(hostWindowId, windowSceneId);
+        });
+}
+
+void SubwindowOhos::UnRegisterHostWindowInfoChangedCallback()
+{
+    if (hostWindowInfoCallbackId_ == INVALID_CALLBACK_ID) {
+        return;
+    }
+    auto parentContainer = Platform::AceContainer::GetContainer(parentContainerId_);
+    CHECK_NULL_VOID(parentContainer);
+    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(parentContainer->GetPipelineContext());
+    CHECK_NULL_VOID(pipeline);
+    pipeline->RemoveHostWindowInfoChangedCallback(hostWindowInfoCallbackId_);
+    hostWindowInfoCallbackId_ = INVALID_CALLBACK_ID;
+}
+
+void SubwindowOhos::OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t windowSceneId)
+{
+    // All subwindows of a UIExtension window register this callback from InitContainer.
+    // windowSceneId is the new focus window id, consistent with the id cached at creation time.
+    if (static_cast<int32_t>(windowSceneId) == GetUIExtensionHostWindowId()) {
+        return;
+    }
+    CHECK_NULL_VOID(window_);
+    // Dialog subwindows are already transferred by WindowExtensionSessionImpl::UpdateExtensionParent
+    // (registered under extension window via AddSubWindowMapForExtensionWindow), so this reparent is a
+    // best-effort for toast subwindows which are excluded from that list. Do not gate layout update on it.
+    SetUIExtensionHostWindowId(static_cast<int32_t>(windowSceneId));
+    std::string errMsg;
+    window_->SetParentWindow(static_cast<int32_t>(windowSceneId), errMsg);
+    // UEC modal dialog keeps consistent with the new host window rect after migration.
+    if (isUIExtensionModalDialog_) {
+        // The WM may not have the new host rect ready at the migration instant (observed 0x0 for
+        // ~4ms), which would move/resize the window to a zero rect. Skip then; the window rect
+        // change path in ui_content_impl re-aligns the window once the rect is ready.
+        auto hostWindowRect = GetUIExtensionHostWindowRect();
+        if (GreatNotEqual(hostWindowRect.Width(), 0.0) && GreatNotEqual(hostWindowRect.Height(), 0.0)) {
+            window_->MoveTo(hostWindowRect.GetOffset().GetX(), hostWindowRect.GetOffset().GetY());
+            ResizeWindow(hostWindowRect.Width(), hostWindowRect.Height());
+        }
+        // Follow-parent is set once at creation (ResizeWindowForDialog). Whether it survives the
+        // sceneboard scene recreation on migration has no evidence, so re-assert it here
+        // (idempotent) to keep the modal dialog tracking the new host on subsequent moves.
+        window_->SetFollowParentWindowLayoutEnabled(true);
+        if (window_->GetWindowState() == OHOS::Rosen::WindowState::STATE_HIDDEN) {
+            window_->Show();
+        }
+    }
+    // Dialog content in the subwindow is aligned to the host window rect cached at open time
+    // (DialogPattern::hostWindowRect_, see dialog_layout_algorithm). After migration the cache
+    // points to the old host; re-init it from the updated host id and request re-layout so the
+    // dialog follows the new host. Also invoked on host window rect change (drag/move).
+    RefreshDialogHostWindowRect();
+}
+
+void SubwindowOhos::RefreshDialogHostWindowRect()
+{
+    auto aceContainer = Platform::AceContainer::GetContainer(childContainerId_);
+    CHECK_NULL_VOID(aceContainer);
+    auto context = DynamicCast<NG::PipelineContext>(aceContainer->GetPipelineContext());
+    CHECK_NULL_VOID(context);
+    auto overlay = context->GetOverlayManager();
+    CHECK_NULL_VOID(overlay);
+    auto dialogMap = overlay->GetDialogMap();
+    if (dialogMap.empty()) {
+        return;
+    }
+    // One host window query per refresh (was per-dialog: N dialogs meant N cross-process WM IPCs,
+    // per frame during host drag). Skip when the new host rect is not ready yet (0x0 at the
+    // migration instant) to avoid flushing a zero rect into the dialog layout; the window rect
+    // change path refreshes it once the rect is ready.
+    auto hostWindowRect = GetUIExtensionHostWindowRect();
+    if (!GreatNotEqual(hostWindowRect.Width(), 0.0) || !GreatNotEqual(hostWindowRect.Height(), 0.0)) {
+        return;
+    }
+    for (const auto& [dialogId, dialogNode] : dialogMap) {
+        if (!dialogNode) {
+            continue;
+        }
+        auto dialogPattern = dialogNode->GetPattern<NG::DialogPattern>();
+        if (!dialogPattern) {
+            continue;
+        }
+        // Same source of truth as InitHostWindowRect()'s UIExtension branch (which pulls
+        // GetUIExtensionHostWindowRect() from this very subwindow) - feed the freshly resolved
+        // rect through the inline setter instead of the out-of-line core symbol, because
+        // libace_compatible.z.so does not link dialog_pattern.o.
+        dialogPattern->RefreshHostWindowRect(NG::RectF(hostWindowRect.Left(), hostWindowRect.Top(),
+            hostWindowRect.Width(), hostWindowRect.Height()));
+        dialogNode->MarkDirtyNode(NG::PROPERTY_UPDATE_MEASURE);
+    }
+}
+
 bool SubwindowOhos::Close()
 {
     // prevent repeated closure when subWindow's container is destroying
@@ -2583,6 +2703,7 @@ bool SubwindowOhos::Close()
 
     TAG_LOGI(AceLogTag::ACE_SUB_WINDOW, "Close subwindow");
     CHECK_NULL_RETURN(window_, false);
+    UnRegisterHostWindowInfoChangedCallback();
     window_->UnregisterSwitchFreeMultiWindowListener(freeMultiWindowListener_);
     isClosing_ = true;
     OHOS::Rosen::WMError ret = window_->Destroy();
@@ -2640,6 +2761,9 @@ bool SubwindowOhos::IsToastSubWindow()
 void SubwindowOhos::DestroyWindow()
 {
     CHECK_NULL_VOID(window_);
+    // Symmetric with Close(): DestroyWindow is another teardown path (several call sites in
+    // subwindow_manager); without this the host window info callback leaks on the parent pipeline.
+    UnRegisterHostWindowInfoChangedCallback();
     OHOS::Rosen::WMError ret = window_->Destroy();
     if (ret != OHOS::Rosen::WMError::WM_OK) {
         TAG_LOGE(AceLogTag::ACE_SUB_WINDOW, "SubwindowOhos failed to destroy the dialog subwindow.");

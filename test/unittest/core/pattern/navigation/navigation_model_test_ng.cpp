@@ -3761,6 +3761,30 @@ HWTEST_F(NavigationModelTestNg, StaticSetRecoverable003, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SetRecoverableNavDestinationDefault001
+ * @tc.desc: Test NavigationModelNG instance SetRecoverable with navDestinationRecoverable
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationModelTestNg, SetRecoverableNavDestinationDefault001, TestSize.Level1)
+{
+    MockPipelineContextGetTheme();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    navigationModel.SetRecoverable(true, false);
+    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
+    ASSERT_NE(navigationGroupNode, nullptr);
+    EXPECT_TRUE(navigationGroupNode->recoverable_);
+    ASSERT_TRUE(navigationGroupNode->GetNavDestinationRecoverable().has_value());
+    EXPECT_FALSE(navigationGroupNode->GetNavDestinationRecoverable().value());
+    navigationModel.SetRecoverable(false, std::nullopt);
+    EXPECT_FALSE(navigationGroupNode->recoverable_);
+    EXPECT_FALSE(navigationGroupNode->GetNavDestinationRecoverable().has_value());
+}
+
+/**
  * @tc.name: StaticSetEnableToolBarAdaptation001
  * @tc.desc: Test SetEnableToolBarAdaptation basic
  * @tc.type: FUNC

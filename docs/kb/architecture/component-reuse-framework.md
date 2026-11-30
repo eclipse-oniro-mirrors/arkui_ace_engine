@@ -25,13 +25,13 @@
 | Model 门控 | `frameworks/core/components_ng/base/view_partial_update_model_ng.cpp` | CustomNode 构造 + `@ReusableV2` 门控（`AllowReusableV2Descendant`） |
 | JS 桥接 / hooks | `frameworks/bridge/declarative_frontend/jsview/js_view.cpp`、`js_view_functions.cpp` | `CreateRecycle` / `TryReleaseExpiringNode`、`__*__Internal` hooks |
 | C-API / ANI 命令式复用桥 | `frameworks/core/interfaces/native/implementation/frame_node_extender_accessor.cpp`（Reuse/Recycle）、`frameworks/core/interfaces/native/ani/custom_node_ani_modifier.cpp` | 命令式节点 `OnReuse` / `OnRecycle` |
-| 全局复用池（TS-only） | `frameworks/bridge/declarative_frontend/state_mgmt/` 下 `puv2_globalreuse.ts`、`puv2_view_base.ts`、`v2_change_observation.ts` | `__ReusePool__Internal`（TS-only，无 C++ 类）、preRender `setTimeout`、maxCount 同步强制 |
+| 全局复用池（TS-only） | `frameworks/bridge/declarative_frontend/state_mgmt/` 下 `src/lib/puv2_common/puv2_globalreuse.ts`、`src/lib/puv2_common/puv2_view_base.ts`、`src/lib/v2/v2_change_observation.ts` | `__ReusePool__Internal`（TS-only，无 C++ 类）、preRender `setTimeout`、maxCount 同步强制 |
 
 ### API 入口
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
-| @since26 公开池 API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/customComponent.static.d.ets`、`<OH_ROOT>/interface/sdk-js/api/.../StateManagement.d.ts` | `ReusePoolOwnership`、`@Component/@ComponentV2.reusePool`、`poolAccepts`、`CustomComponentContext.getReusePool`、`IReusePool` / `IReusableInfo` / `preRender`、`ReusableMemOptStrategy` |
+| @since26 公开池 API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/customComponent.static.d.ets`、`<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.StateManagement.d.ts` | `ReusePoolOwnership`、`@Component/@ComponentV2.reusePool`、`poolAccepts`、`CustomComponentContext.getReusePool`、`IReusePool` / `IReusableInfo` / `preRender`、`ReusableMemOptStrategy` |
 | 前端装饰器（07-03-03） | `<OH_ROOT>/interface/sdk-js` 中 `@Reusable` / `@ReusableV2` | TS @Reusable 池（本域仅作边界引用） |
 
 API 检索建议：在 SDK 中搜索 `ReusePoolOwnership`、`IReusePool`、`preRender`、`ReusableMemOptStrategy`、`memoryOptimizationStrategy`。

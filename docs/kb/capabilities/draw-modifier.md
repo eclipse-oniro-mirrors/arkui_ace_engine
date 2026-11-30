@@ -79,7 +79,7 @@ ArkTS `DrawModifier` 的解析自上而下：JS Bridge → Model → FrameNode �
 ## 调试入口
 
 - **ExtensionHandler 状态**：`extension_handler.cpp` 的 `needRender_`/`drawModifier_`/`innerDrawImpl_` 为分发与回退状态来源。
-- **画布裁剪**：`js_view_abstract.cpp/13023` 的 ClipCanvas 裁剪到组件 bounds（drawOverlay 同样裁剪——越界机制存疑）。
+- **画布裁剪**：`js_view_abstract.cpp/13167` 的 ClipCanvas 裁剪到组件 bounds（drawOverlay 同样裁剪——越界机制存疑）。
 - **Pattern 门控**：6 个 opt-out Pattern 重写 `IsSupportDrawModifier=false`。
 
 ## 相关主题

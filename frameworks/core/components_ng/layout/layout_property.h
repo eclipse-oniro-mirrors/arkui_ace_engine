@@ -247,6 +247,8 @@ public:
 
     LayoutConstraintF CreateChildConstraint() const;
     LayoutConstraintF CreateSafeAreaInsetConstraint();
+    // Matching edges consume the extra reference separately from the base observation constraint.
+    LayoutConstraintF CreateSafeAreaInsetConstraint(OptionalSizeF* matchParentInnerSize);
 
     LayoutConstraintF CreateContentConstraint() const;
 

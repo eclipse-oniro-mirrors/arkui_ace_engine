@@ -37,6 +37,7 @@ void SafeAreaInsetLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     CHECK_NULL_VOID(host);
     auto pattern = host->GetPattern<SafeAreaInsetPattern>();
     CHECK_NULL_VOID(pattern);
+    const auto matchParentInnerSize = pattern->GetMatchParentInnerSize();
     for (size_t index = 0; index < SafeAreaInsetPattern::GetEdgeCount(); ++index) {
         auto edge = static_cast<SafeAreaInsetEdge>(index);
         if (!pattern->GetEdgeContent(edge) || pattern->GetEdgeContent(edge)->FrameCount() == 0) {
@@ -44,7 +45,17 @@ void SafeAreaInsetLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         }
         auto contentWrapper = layoutWrapper->GetOrCreateChildByIndex(pattern->GetContentFrameIndex(edge));
         CHECK_NULL_CONTINUE(contentWrapper);
-        contentWrapper->Measure(childConstraint);
+        auto edgeConstraint = childConstraint;
+        auto contentProperty = contentWrapper->GetLayoutProperty();
+        auto policy = contentProperty ? contentProperty->GetLayoutPolicyProperty() : std::nullopt;
+        // Keep the base observation constraint for edges that do not request a match.
+        if (policy && policy->IsWidthMatch() && matchParentInnerSize.Width()) {
+            edgeConstraint.parentIdealSize.SetWidth(matchParentInnerSize.Width());
+        }
+        if (policy && policy->IsHeightMatch() && matchParentInnerSize.Height()) {
+            edgeConstraint.parentIdealSize.SetHeight(matchParentInnerSize.Height());
+        }
+        contentWrapper->Measure(edgeConstraint);
     }
 
     // The auxiliary container never contributes its own size to the host. Its

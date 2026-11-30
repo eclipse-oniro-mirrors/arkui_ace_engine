@@ -721,3 +721,9 @@ export enum EdgeLightPosition {
     LEFT = 6,
     RIGHT = 7
 }
+export enum VibrancyMode {
+    DISABLED = 0,
+    AUTO = 1,
+    BRIGHTEN = 2,
+    DARKEN = 3
+}

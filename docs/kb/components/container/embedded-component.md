@@ -31,9 +31,7 @@ EmbeddedComponent 是 ArkUI 的嵌入式 UIExtension 容器，允许宿主应用
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/embedded_component.d.ts` | `EmbeddedComponentInterface`、`EmbeddedComponentAttribute` |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/embedded_component.static.d.ets` | Static EmbeddedComponent 声明（若已发布） |
-| Modifier API（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/arkui/EmbeddedComponentModifier.d.ts` | Dynamic `EmbeddedComponentModifier` 声明 |
-| Modifier API（Static） | `<OH_ROOT>/interface/sdk-js/api/arkui/EmbeddedComponentModifier.static.d.ets` | Static `EmbeddedComponentModifier` 声明 |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/embeddedComponent.static.d.ets` | Static EmbeddedComponent 声明（若已发布） |
 | Native Node C API | `interfaces/native/native_node.h` | `ARKUI_NODE_EMBEDDED_COMPONENT`、`NODE_EMBEDDED_COMPONENT_WANT`、`NODE_EMBEDDED_COMPONENT_OPTION` |
 | C API Option | `interfaces/native/node/embeddedComponent_option.h`、`embeddedComponent_option.cpp` | `ArkUI_EmbeddedComponentOption` 结构定义 |
 

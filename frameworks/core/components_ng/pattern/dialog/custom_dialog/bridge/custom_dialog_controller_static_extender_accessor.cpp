@@ -74,6 +74,7 @@ Ark_CustomDialogControllerExtender ConstructImpl(const Ark_CustomDialogControlle
     peer->SetDistortionMode(value->distortionMode);
     peer->SetEdgeLightMode(value->edgeLightMode);
     peer->SetAdaptToHandedness(value->adaptToHandedness);
+    peer->SetColorFilterEffect(value->colorFilterEffect);
 
     return AceType::RawPtr(peer);
 }

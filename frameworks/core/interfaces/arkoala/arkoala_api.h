@@ -2787,6 +2787,7 @@ struct ArkUIBarItem {
     ArkUIOptionalBool isEnable;
     ArkUI_Bool isStringText;
     ArkUI_Bool isStringIcon;
+    ArkUIOptionalUint materialColor;
 
     struct resourceUpdater {
         OHOS::Ace::RefPtr<OHOS::Ace::ResourceObject> resObj;
@@ -4617,6 +4618,8 @@ struct ArkUIImageModifier {
     void (*setImageFillSetByUser)(ArkUINodeHandle node, ArkUI_Bool value);
     void (*setReloadKey)(ArkUINodeHandle node, ArkUI_CharPtr reloadKey);
     void* (*getResizableLattice)(ArkUINodeHandle node);
+    void (*setImageVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*resetImageVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUIColumnModifier {

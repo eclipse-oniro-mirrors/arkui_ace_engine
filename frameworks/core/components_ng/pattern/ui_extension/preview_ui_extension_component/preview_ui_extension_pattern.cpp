@@ -136,6 +136,14 @@ void PreviewUIExtensionPattern::OnConnect()
             WeakClaim(this), sessionWrapper_);
     }
     ReDispatchWantParams();
+    if (accessibilityChildTreeCallback_ != nullptr) {
+        // Session (re)connected while an accessibility child tree callback from a previous
+        // session or cross-instance migration already exists: rebuild the callback so UEA is
+        // notified to register again. The registration transfer is idempotent on UEA side
+        // (identical parent triple is skipped), which deterministically recovers a transfer
+        // lost when the previous session died, instead of relying only on the UEA ready event.
+        ResetAccessibilityChildTreeCallback();
+    }
     InitializeAccessibility();
     InitBusinessDataHandleCallback();
 }
