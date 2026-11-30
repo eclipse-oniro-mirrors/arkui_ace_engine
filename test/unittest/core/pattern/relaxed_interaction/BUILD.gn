@@ -26,6 +26,8 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
   module_name = "Gesture-BasicAndCombinationGesture"
   type = "new"
   cflags = [ "-fno-access-control" ]
+  extra_deps = []
+  extra_deps += [ ":relaxed_interaction_destruction_mock" ]
   defines = [
     "GESTURE_DEBUG_BOUNDARY_SUPPORTED",
     "RELAXED_INTERACTION_SUPPORT",
@@ -44,6 +46,7 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/parsers/wheel_scroll_command_parser.cpp",
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/relaxed_interaction_manager.cpp",
     "$ace_root/frameworks/core/event/key_event_recognizer.cpp",
+    "$ace_root/test/mock/adapter/ohos/osal/mock_input_manager.cpp",
     "$ace_root/frameworks/core/interfaces/native/node/relaxed_command_processor.cpp",
     "$ace_root/frameworks/core/interfaces/native/utility/error_message_manager.cpp",
     "$ace_root/test/mock/adapter/ohos/osal/mock_input_manager.cpp",
@@ -104,7 +107,6 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     sources = []
     sources = [ "relaxed_interaction_manager_test_core.cpp" ]
   } else {
-    deps = [ ":relaxed_interaction_destruction_mock" ]
     sources += [ "relaxed_interaction_manager_test_core.cpp" ]
   }
 
@@ -112,7 +114,10 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
 }
 
 config("relaxed_injection_loader_config") {
-  ldflags = [ "-Wl,--wrap=dlopen,--wrap=dlsym" ]
+  ldflags = [
+    "-Wl,--wrap=dlopen",
+    "-Wl,--wrap=dlsym",
+  ]
 }
 
 source_set("relaxed_injection_loader_mock") {
@@ -124,13 +129,14 @@ ace_unittest("relaxed_injection_boundary_test_ng") {
   module_name = "Gesture-BasicAndCombinationGesture"
   type = "new"
   cflags = [ "-fno-access-control" ]
+  extra_deps = []
+  extra_deps += [ ":relaxed_injection_loader_mock" ]
   sources = [
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/executors/backpress_executor.cpp",
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/parsers/backpress_command_parser.cpp",
     "$ace_root/interfaces/native/node/node_model.cpp",
     "backpress_command_parser_test.cpp",
   ]
-  deps = [ ":relaxed_injection_loader_mock" ]
   external_deps = [
     "image_framework:image_native",
     "resource_management:global_resmgr",
