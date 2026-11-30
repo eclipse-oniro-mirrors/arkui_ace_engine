@@ -3980,6 +3980,8 @@ struct ArkUICommonModifier {
     void (*unregisterNodeKeyboardShortcut)(ArkUINodeHandle node, const std::string& value, uint8_t keys);
     void (*setColorFilterEffect)(ArkUINodeHandle node, const ArkUI_Float32* matrix, ArkUI_Int32 size);
     void (*resetColorFilterEffect)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUICommonShapeModifier {

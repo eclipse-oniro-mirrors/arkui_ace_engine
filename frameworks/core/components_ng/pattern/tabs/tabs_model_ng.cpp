@@ -26,6 +26,7 @@
 #include "core/components/common/properties/decoration.h"
 #include "core/components/swiper/swiper_controller.h"
 #include "core/components_ng/base/group_node.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/divider/divider_layout_property.h"
 #include "core/components_ng/pattern/divider/divider_render_property.h"
@@ -988,6 +989,38 @@ void TabsModelNG::SetDivider(FrameNode* frameNode, const TabsItemDivider& divide
         if (updateForSideBar) {
             ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, DividerForSideBar, divider, frameNode);
         }
+    }
+}
+
+void TabsModelNG::SetTabBarActiveItemVibrancy(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, ActivedVibrancyMode, mode, frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    CHECK_NULL_VOID(tabBar);
+    auto tabBarPattern = tabBar->GetPattern<TabBarPattern>();
+    CHECK_NULL_VOID(tabBarPattern);
+
+    tabBarPattern->ClearVibrancyMode();
+    if (mode != VibrancyMode::DISABLED) {
+        auto property = frameNode->GetLayoutProperty<TabsLayoutProperty>();
+        CHECK_NULL_VOID(property);
+        tabBarPattern->UpdateVibrancyModeForIndex(property->GetIndex().value_or(0));
+    }
+}
+
+void TabsModelNG::SetDividerVibrancy(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto dividerNode = AceType::DynamicCast<FrameNode>(tabsNode->GetDivider());
+    CHECK_NULL_VOID(dividerNode);
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(dividerNode), VibrancyMode::DISABLED);
+    if (mode != VibrancyMode::DISABLED) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(dividerNode), mode);
     }
 }
 

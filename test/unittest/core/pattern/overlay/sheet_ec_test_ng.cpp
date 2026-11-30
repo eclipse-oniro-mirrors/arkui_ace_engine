@@ -1481,19 +1481,12 @@ HWTEST_F(SheetECTestNg, SheetECUpdateSheetBackgroundBlurStyle001, TestSize.Level
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
 
     stageNode->MountToParent(rootNode);
-
     targetNode->MountToParent(stageNode);
-
     rootNode->MarkDirtyNode();
-
     SheetStyle sheetStyle;
-
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
-
     sheetStyle.showDragBar = true;
-
     sheetStyle.backgroundBlurStyle = BlurStyleOption { .blurStyle = BlurStyle::COMPONENT_THICK };
-
     auto overlayManager = AceType::MakeRefPtr<OverlayManager>(rootNode);
     CreateSheetBuilder();
     overlayManager->OnBindSheet(true, nullptr, std::move(builderFunc_), std::move(titleBuilderFunc_), sheetStyle,
@@ -1539,11 +1532,17 @@ HWTEST_F(SheetECTestNg, SheetECSetSheetHeightForTranslate001, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECNeedDoubleAvoidAfterLayout001, TestSize.Level1)
 {
     auto pattern = AceType::MakeRefPtr<SheetPresentationPattern>(100, "Button", nullptr);
+
     EXPECT_FALSE(pattern->GetNeedDoubleAvoidAfterLayout());
+
     pattern->SetNeedDoubleAvoidAfterLayout(true);
+
     EXPECT_TRUE(pattern->GetNeedDoubleAvoidAfterLayout());
+
     pattern->SetNeedDoubleAvoidAfterLayout(false);
+
     EXPECT_FALSE(pattern->GetNeedDoubleAvoidAfterLayout());
+
 }
 
 /**
@@ -1556,6 +1555,7 @@ HWTEST_F(SheetECTestNg, SheetECRenderContextBackBlurStyle001, TestSize.Level1)
     auto frameNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<LinearLayoutPattern>(true));
     auto renderContext = frameNode->GetRenderContext();
+
     ASSERT_TRUE(renderContext);
     BlurStyleOption option { .blurStyle = BlurStyle::COMPONENT_THICK };
     renderContext->UpdateBackBlurStyle(option);
