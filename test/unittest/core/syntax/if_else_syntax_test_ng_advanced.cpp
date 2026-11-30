@@ -22,6 +22,7 @@
 #include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/syntax/if_else_model_ng.h"
 #include "core/components_v2/inspector/inspector_constants.h"
+#include "core/pipeline/base/element_register.h"
 
 #define private public
 #include "core/components_ng/syntax/if_else_node.h"
@@ -38,6 +39,7 @@ constexpr int32_t IF_ELSE_BRANCH_ID_2 = 2;
 constexpr int32_t IF_ELSE_BRANCH_ID_3 = 3;
 constexpr int32_t IF_ELSE_NODE_ID_1 = 100;
 constexpr int32_t IF_ELSE_NODE_ID_2 = 200;
+constexpr int32_t IF_ELSE_NODE_ID_3 = 300;
 constexpr int32_t IF_ELSE_CHILDREN_COUNT_0 = 0;
 constexpr int32_t IF_ELSE_CHILDREN_COUNT_1 = 1;
 constexpr int32_t IF_ELSE_CHILDREN_COUNT_3 = 3;
@@ -332,13 +334,28 @@ HWTEST_F(IfElseSyntaxAdvancedTestNg, IfElseBranchChangeWithMultipleChildrenTest0
  */
 HWTEST_F(IfElseSyntaxAdvancedTestNg, IfElseSameNodeIdMultipleInstancesTest016, TestSize.Level1)
 {
-    auto ifElseNode1 = IfElseNode::GetOrCreateIfElseNode(IF_ELSE_NODE_ID_1);
-    auto ifElseNode2 = IfElseNode::GetOrCreateIfElseNode(IF_ELSE_NODE_ID_1);
-    auto ifElseNode3 = IfElseNode::GetOrCreateIfElseNode(IF_ELSE_NODE_ID_1);
+    /**
+     * @tc.steps: step1. Get or create IfElseNode with a fresh nodeId three times
+     * @tc.expected: All calls return the same non-null instance, and the node is registered
+     *               in ElementRegister with the requested nodeId
+     */
+    auto ifElseNode1 = IfElseNode::GetOrCreateIfElseNode(IF_ELSE_NODE_ID_3);
+    ASSERT_NE(ifElseNode1, nullptr);
+    EXPECT_EQ(ifElseNode1->GetId(), IF_ELSE_NODE_ID_3);
+    EXPECT_EQ(ifElseNode1->GetTag(), V2::JS_IF_ELSE_ETS_TAG);
+
+    auto ifElseNode2 = IfElseNode::GetOrCreateIfElseNode(IF_ELSE_NODE_ID_3);
+    auto ifElseNode3 = IfElseNode::GetOrCreateIfElseNode(IF_ELSE_NODE_ID_3);
+    ASSERT_NE(ifElseNode2, nullptr);
+    ASSERT_NE(ifElseNode3, nullptr);
 
     EXPECT_EQ(ifElseNode1, ifElseNode2);
     EXPECT_EQ(ifElseNode2, ifElseNode3);
     EXPECT_EQ(ifElseNode1, ifElseNode3);
+
+    auto registeredNode = ElementRegister::GetInstance()->GetUINodeById(IF_ELSE_NODE_ID_3);
+    ASSERT_NE(registeredNode, nullptr);
+    EXPECT_EQ(ifElseNode1, registeredNode);
 }
 
 /**
