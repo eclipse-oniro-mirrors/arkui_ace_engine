@@ -50,12 +50,12 @@ void InputManager::ReportAgentInputDecision(const NG::AgentInputResult& decision
     CHECK_NULL_VOID(container);
     auto executor = container->GetTaskExecutor();
     CHECK_NULL_VOID(executor);
-    const auto sessionId = decision.sessionId;
+    const auto callingUid = decision.callingUid;
     const bool posted = executor->PostTask(
-        [sessionId, result]() {
-            // SAF routes the fence notification by the caller-relayed sessionId (agentTokenId).
+        [callingUid, result]() {
+            // SAF routes the fence notification by the controlling-side app process uid (callingUid).
             TAG_LOGI(AceLogTag::ACE_INPUTTRACKING, "SendCommand notify security fence.");
-            auto ret = OHOS::Security::SAF::SafGuiFence::ReportComponentClickDecision(sessionId, result);
+            auto ret = OHOS::Security::SAF::SafGuiFence::ReportComponentClickDecision(callingUid, result);
             if (ret != 0) {
                 TAG_LOGW(AceLogTag::ACE_INPUTTRACKING,
                     "report agent input decision failed, error=%{public}d", ret);

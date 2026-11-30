@@ -487,6 +487,7 @@ SecurityAuthInfo ReadSecurityAuthInfo(MessageParcel& data)
     if (data.ReadUint64(agentTokenId)) {
         securityAuth.agentTokenId = agentTokenId;
     }
+    securityAuth.callingUid = static_cast<int32_t>(IPCSkeleton::GetCallingUid());
     return securityAuth;
 }
 } // namespace

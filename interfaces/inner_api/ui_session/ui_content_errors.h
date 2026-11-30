@@ -32,9 +32,13 @@ enum ErrorCode { NO_ERROR = 0, NOT_CONNECTED, FAILED, REPLY_ERROR, PARAM_INVALID
 // agentTokenId: access token id identifying the originating controller relayed by the
 //   UISession caller; used to route the security-fence notification for refused
 //   commands. UINT64_MAX means unset.
+// callingUid: trusted uid of the originating controller's app process, captured from
+//   the binder thread by the stub; used to route the security-fence notification for
+//   refused commands. -1 means unset.
 struct SecurityAuthInfo {
     bool needSecurityAuth = false;
     uint64_t agentTokenId = UINT64_MAX;
+    int32_t callingUid = -1;
 };
 } // namespace OHOS::Ace
 #endif // FOUNDATION_ACE_INTERFACE_UI_CONTENT_ERRORS_H

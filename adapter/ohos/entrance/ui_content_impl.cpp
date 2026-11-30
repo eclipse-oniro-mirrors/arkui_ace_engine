@@ -6674,7 +6674,8 @@ void SendCommandCallbackInner(const WeakPtr<TaskExecutor>& taskExecutor)
                 AceAsyncTraceEnd(0, "SendCommand.Request.Legacy.Global");
                 CHECK_NULL_VOID(pipeline);
                 NG::UiCommandSecurityGate::SetContext(
-                    NG::CommandSecurityContext { securityAuth.needSecurityAuth, securityAuth.agentTokenId });
+                    NG::CommandSecurityContext { securityAuth.needSecurityAuth, securityAuth.agentTokenId,
+                        securityAuth.callingUid });
                 if (IsFocusedTargetDenied(pipeline, "UiSessionSendCommandKeyCode")) {
                     return;
                 }
@@ -6720,6 +6721,7 @@ NG::CommandSecurityContext MakeSecurityContext(const SecurityAuthInfo& securityA
     NG::CommandSecurityContext security;
     security.needSecurityAuth = securityAuth.needSecurityAuth;
     security.agentTokenId = securityAuth.agentTokenId;
+    security.callingUid = securityAuth.callingUid;
     return security;
 }
 
