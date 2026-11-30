@@ -566,4 +566,131 @@ HWTEST_F(TabsModelTestNg, HandleBackgroundBlurStyleInactiveColorTest002, TestSiz
     CreateDone();
     ResetMockResourceData();
 }
+
+// ===================== SetOnShouldBuiltInRecognizerParallelWith =====================
+
+/**
+ * @tc.name: SetOnShouldBuiltInRecognizerParallelWith_NullFrameNode
+ * @tc.desc: SetOnShouldBuiltInRecognizerParallelWith with null frameNode should not crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelTestNg, SetOnShouldBuiltInRecognizerParallelWith_NullFrameNode, TestSize.Level1)
+{
+    NG::ShouldBuiltInRecognizerParallelWithFunc callback =
+        [](const RefPtr<NGGestureRecognizer>&, const std::vector<RefPtr<NGGestureRecognizer>>&)
+        -> RefPtr<NGGestureRecognizer> { return nullptr; };
+    TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(nullptr, std::move(callback));
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: SetOnShouldBuiltInRecognizerParallelWith_Valid
+ * @tc.desc: SetOnShouldBuiltInRecognizerParallelWith with valid tabs node sets callback on swiper gesture hub
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelTestNg, SetOnShouldBuiltInRecognizerParallelWith_Valid, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(frameNode_, nullptr);
+
+    bool callbackInvoked = false;
+    NG::ShouldBuiltInRecognizerParallelWithFunc callback =
+        [&callbackInvoked](const RefPtr<NGGestureRecognizer>& current,
+            const std::vector<RefPtr<NGGestureRecognizer>>& others) -> RefPtr<NGGestureRecognizer> {
+        callbackInvoked = true;
+        return current;
+    };
+    auto frameNode = AceType::RawPtr(frameNode_);
+    TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(frameNode, std::move(callback));
+
+    auto swiperNode = AceType::DynamicCast<FrameNode>(frameNode_->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto gestureHub = swiperNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    auto func = gestureHub->GetParallelInnerGestureToFunc();
+    EXPECT_TRUE(func != nullptr);
+
+    RefPtr<NGGestureRecognizer> currentRecognizer;
+    std::vector<RefPtr<NGGestureRecognizer>> others;
+    auto result = func(currentRecognizer, others);
+    EXPECT_TRUE(callbackInvoked);
+    EXPECT_EQ(result, currentRecognizer);
+}
+
+/**
+ * @tc.name: SetOnShouldBuiltInRecognizerParallelWith_NonTabsNode
+ * @tc.desc: SetOnShouldBuiltInRecognizerParallelWith with non-TabsNode frameNode should not crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelTestNg, SetOnShouldBuiltInRecognizerParallelWith_NonTabsNode, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(frameNode, nullptr);
+    NG::ShouldBuiltInRecognizerParallelWithFunc callback =
+        [](const RefPtr<NGGestureRecognizer>&, const std::vector<RefPtr<NGGestureRecognizer>>&)
+        -> RefPtr<NGGestureRecognizer> { return nullptr; };
+    TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(AceType::RawPtr(frameNode), std::move(callback));
+    EXPECT_TRUE(true);
+}
+
+// ===================== ResetOnShouldBuiltInRecognizerParallelWith =====================
+
+/**
+ * @tc.name: ResetOnShouldBuiltInRecognizerParallelWith_NullFrameNode
+ * @tc.desc: ResetOnShouldBuiltInRecognizerParallelWith with null frameNode should not crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelTestNg, ResetOnShouldBuiltInRecognizerParallelWith_NullFrameNode, TestSize.Level1)
+{
+    TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(nullptr);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: ResetOnShouldBuiltInRecognizerParallelWith_Valid
+ * @tc.desc: ResetOnShouldBuiltInRecognizerParallelWith with valid tabs node resets callback to nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelTestNg, ResetOnShouldBuiltInRecognizerParallelWith_Valid, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(frameNode_, nullptr);
+
+    NG::ShouldBuiltInRecognizerParallelWithFunc callback =
+        [](const RefPtr<NGGestureRecognizer>&, const std::vector<RefPtr<NGGestureRecognizer>>&)
+        -> RefPtr<NGGestureRecognizer> { return nullptr; };
+    auto frameNode = AceType::RawPtr(frameNode_);
+    TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(frameNode, std::move(callback));
+
+    auto swiperNode = AceType::DynamicCast<FrameNode>(frameNode_->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto gestureHub = swiperNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    EXPECT_TRUE(gestureHub->GetParallelInnerGestureToFunc() != nullptr);
+
+    TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(frameNode);
+    auto funcAfterReset = gestureHub->GetParallelInnerGestureToFunc();
+    EXPECT_TRUE(funcAfterReset == nullptr);
+}
+
+/**
+ * @tc.name: ResetOnShouldBuiltInRecognizerParallelWith_NonTabsNode
+ * @tc.desc: ResetOnShouldBuiltInRecognizerParallelWith with non-TabsNode frameNode should not crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelTestNg, ResetOnShouldBuiltInRecognizerParallelWith_NonTabsNode, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(frameNode, nullptr);
+    TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(AceType::RawPtr(frameNode));
+    EXPECT_TRUE(true);
+}
 } // namespace OHOS::Ace::NG

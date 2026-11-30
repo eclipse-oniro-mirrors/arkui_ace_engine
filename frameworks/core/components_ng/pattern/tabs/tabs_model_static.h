@@ -58,6 +58,8 @@ public:
     static void SetOnAnimationStart(FrameNode* frameNode, AnimationStartEvent&& onAnimationStart);
     static void SetOnAnimationEnd(FrameNode* frameNode, AnimationEndEvent&& onAnimationEnd);
     static void SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&& onGestureSwipe);
+    static void SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+        ShouldBuiltInRecognizerParallelWithFunc&& parallelFunc);
     static void SetFadingEdge(FrameNode* frameNode, bool fadingEdge);
     static void SetDivider(FrameNode* frameNode, const TabsItemDivider& dividerOpt);
     static void SetDividerColorByUser(FrameNode* frameNode, bool isByUser);

@@ -17,6 +17,7 @@
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 
 #include "base/error/error_code.h"
+#include "core/components_ng/gestures/recognizers/click_recognizer.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
 #include "core/components_ng/pattern/navrouter/navdestination_pattern.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
@@ -1712,5 +1713,4 @@ HWTEST_F(TabsEventTestNg, SetOnSelectedEvent001, TestSize.Level1)
     ChangeIndex(3);
     EXPECT_EQ(currentIndex, 3);
 }
-
 } // namespace OHOS::Ace::NG

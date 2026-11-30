@@ -302,6 +302,7 @@ type IndicatorStyle = object;
 type ContentDidScrollCallback = (selectedIndex: number, index: number, position: number, mainAxisLength: number) => void;
 type ContentWillScrollCallback = (result: SwiperContentWillScrollResult) => boolean;
 type OnTabsContentDidScrollCallback = (selectedIndex: number, index: number, position: number, mainAxisLength: number) => void;
+type ShouldBuiltInRecognizerParallelWithCallback = (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer;
 type ResponsiveFillType = object;
 type ComponentContentBase = object;
 type ComponentContent = object;
@@ -422,6 +423,14 @@ interface TabsAnimationEvent {
     currentOffset: number;
     targetOffset: number;
     velocity: number;
+}
+
+declare class GestureRecognizer {
+    getTag(): string;
+    getType(): any;
+    isBuiltIn(): boolean;
+    setEnabled(isEnabled: boolean): void;
+    isEnabled(): boolean;
 }
 
 interface BarGridColumnOptions {

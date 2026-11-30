@@ -107,6 +107,11 @@ class LazyArkTabsComponent extends ArkComponent {
     return this;
   }
 
+  onShouldBuiltInRecognizerParallelWith(handler: ShouldBuiltInRecognizerParallelWithCallback | undefined): this {
+    this.lazyComponent.onShouldBuiltInRecognizerParallelWith(handler);
+    return this;
+  }
+
   onSelected(event: (index: number) => void): this {
     this.lazyComponent.onSelected(event);
     return this;

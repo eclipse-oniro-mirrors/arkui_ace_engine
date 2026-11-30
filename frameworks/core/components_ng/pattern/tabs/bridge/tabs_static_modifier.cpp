@@ -17,6 +17,13 @@
 #include "core/components_ng/pattern/tabs/tabs_model_ng.h"
 #include "core/common/container.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
+#include "core/interfaces/native/implementation/gesture_recognizer_peer_impl.h"
+#include "core/interfaces/native/implementation/tap_recognizer_peer.h"
+#include "core/interfaces/native/implementation/long_press_recognizer_peer.h"
+#include "core/interfaces/native/implementation/pan_recognizer_peer.h"
+#include "core/interfaces/native/implementation/pinch_recognizer_peer.h"
+#include "core/interfaces/native/implementation/swipe_recognizer_peer.h"
+#include "core/interfaces/native/implementation/rotation_recognizer_peer.h"
 #include "core/interfaces/native/implementation/frame_node_peer_impl.h"
 #include "core/interfaces/native/implementation/i_curve_peer_impl.h"
 #include "core/components_ng/pattern/tabs/bridge/tabs_controller_modifier_peer_impl.h"
@@ -180,10 +187,108 @@ void ParseOrderMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization
         customization.orderMap[orderMapOpt->keys[i]] = orderMapOpt->values[i];
     }
 }
+
+Ark_GestureRecognizer CreateArkGestureRecognizer(const RefPtr<NGGestureRecognizer>& recognizer)
+{
+    Ark_GestureRecognizer peer = nullptr;
+    auto tapRecognizer = AceType::DynamicCast<ClickRecognizer>(recognizer);
+    if (tapRecognizer) {
+        peer = PeerUtils::CreatePeer<TapRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(tapRecognizer);
+        }
+        return peer;
+    }
+    auto longPressRecognizer = AceType::DynamicCast<LongPressRecognizer>(recognizer);
+    if (longPressRecognizer) {
+        peer = PeerUtils::CreatePeer<LongPressRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(longPressRecognizer);
+        }
+        return peer;
+    }
+    auto panRecognizer = AceType::DynamicCast<PanRecognizer>(recognizer);
+    if (panRecognizer) {
+        peer = PeerUtils::CreatePeer<PanRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(panRecognizer);
+        }
+        return peer;
+    }
+    auto pinchRecognizer = AceType::DynamicCast<PinchRecognizer>(recognizer);
+    if (pinchRecognizer) {
+        peer = PeerUtils::CreatePeer<PinchRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(pinchRecognizer);
+        }
+        return peer;
+    }
+    auto swipeRecognizer = AceType::DynamicCast<SwipeRecognizer>(recognizer);
+    if (swipeRecognizer) {
+        peer = PeerUtils::CreatePeer<SwipeRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(swipeRecognizer);
+        }
+        return peer;
+    }
+    auto rotationRecognizer = AceType::DynamicCast<RotationRecognizer>(recognizer);
+    if (rotationRecognizer) {
+        peer = PeerUtils::CreatePeer<RotationRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(rotationRecognizer);
+        }
+        return peer;
+    }
+    peer = PeerUtils::CreatePeer<GestureRecognizerPeer>();
+    if (peer) {
+        peer->IncRefCount();
+        peer->Update(recognizer);
+    }
+    return peer;
+}
+ 
+template<typename Container>
+Array_GestureRecognizer CreateArkGestureRecognizerArray(const Container& recognizers)
+{
+    Array_GestureRecognizer result = {nullptr, 0};
+    if (!Converter::FC) {
+        return result;
+    }
+    result.length = static_cast<Ark_Int32>(recognizers.size());
+    if (result.length <= 0) {
+        return result;
+    }
+    result.array = static_cast<Ark_GestureRecognizer*>(
+        Converter::FC->Allocate(result.length * sizeof(Ark_GestureRecognizer)));
+    if (result.array == nullptr) {
+        result.length = 0;
+        return result;
+    }
+    size_t i = 0;
+    for (const auto& recognizer : recognizers) {
+        result.array[i++] = CreateArkGestureRecognizer(recognizer);
+    }
+    return result;
+}
 } // namespace
 }
 
 namespace OHOS::Ace::NG::Converter {
+template<>
+inline RefPtr<NG::NGGestureRecognizer> Convert(const Ark_GestureRecognizer& src)
+{
+    if (src) {
+        return src->GetRecognizer().Upgrade();
+    }
+    return nullptr;
+}
+
 template<>
 TabsItemDivider Convert(const Ark_DividerStyle& src)
 {
@@ -662,6 +767,30 @@ void SetOnGestureSwipeImpl(Ark_NativePointer node,
         arkCallback.InvokeSync(arkIndex, tabsAnimationEvent);
     };
     TabsModelStatic::SetOnGestureSwipe(frameNode, std::move(onGestureSwipe));
+}
+void SetOnShouldBuiltInRecognizerParallelWithImpl(Ark_NativePointer node,
+                                                  const Opt_ShouldBuiltInRecognizerParallelWithCallback* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(frameNode, nullptr);
+        return;
+    }
+    auto weakNode = AceType::WeakClaim(frameNode);
+    auto shouldBuiltInRecognizerParallelWithFunc = [callback = CallbackHelper(*optValue), node = weakNode](
+        const RefPtr<NGGestureRecognizer>& current, const std::vector<RefPtr<NGGestureRecognizer>>& others
+    ) -> RefPtr<NGGestureRecognizer> {
+        PipelineContext::SetCallBackNode(node);
+        auto arkValCurrent = CreateArkGestureRecognizer(current);
+        auto arkValOthers = CreateArkGestureRecognizerArray(others);
+        auto resultOpt = callback.InvokeWithOptConvertResult<RefPtr<NGGestureRecognizer>, Ark_GestureRecognizer,
+            Callback_GestureRecognizer_Void>(arkValCurrent, arkValOthers);
+        return resultOpt.value_or(nullptr);
+    };
+    TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(frameNode,
+        std::move(shouldBuiltInRecognizerParallelWithFunc));
 }
 void SetFadingEdgeImpl(Ark_NativePointer node,
                        const Opt_Boolean* value)
@@ -1484,6 +1613,7 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetSidebarBottomBarImpl,
         TabsAttributeModifier::SetShowSideBarControlButtonImpl,
         TabsAttributeModifier::SetTabViewCustomizationImpl,
+        TabsAttributeModifier::SetOnShouldBuiltInRecognizerParallelWithImpl,
         TabsAttributeModifier::SetShowBottomBarOnSidebarCollapseImpl,
         TabsAttributeModifier::SetSidebarTitleBarImpl,
         TabsAttributeModifier::SetBarModeImpl,

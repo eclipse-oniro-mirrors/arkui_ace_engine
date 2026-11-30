@@ -58,6 +58,7 @@ public:
     void SetOnAnimationStart(AnimationStartEvent&& onAnimationStart) override;
     void SetOnAnimationEnd(AnimationEndEvent&& onAnimationEnd) override;
     void SetOnGestureSwipe(GestureSwipeEvent&& gestureSwipe) override;
+    void SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func) override;
     void SetOnSelected(std::function<void(const BaseEventInfo*)>&& onSelected) override;
     void SetDivider(const TabsItemDivider& divider) override;
     void SetDividerColorByUser(bool isByUser) override;
@@ -170,6 +171,9 @@ public:
     static void SetOnAnimationStart(FrameNode* frameNode, AnimationStartEvent&& onAnimationStart);
     static void SetOnAnimationEnd(FrameNode* frameNode, AnimationEndEvent&& onAnimationEnd);
     static void SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&& gestureSwipe);
+    static void SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+        NG::ShouldBuiltInRecognizerParallelWithFunc&& func);
+    static void ResetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode);
     static void SetIsCustomAnimation(FrameNode* frameNode, bool isCustom);
     static void SetOnContentWillChange(FrameNode* frameNode, std::function<bool(int32_t, int32_t)>&& callback);
 

@@ -20,7 +20,7 @@ import { Finalizable, RuntimeType, SerializerBase, DeserializerBase, toPeerPtr, 
 import { unsafeCast, int32, int64, float32 } from '@koalaui/common'
 import { ArkUIGeneratedNativeModule } from '#components'
 import { CallbackTransformer } from './../CallbackTransformer'
-import { TranslateOptions_serializer, TranslateOptions, DividerStyle_serializer, BackgroundEffectOptions_serializer, BackgroundBlurStyleOptions_serializer, ArkCommonMethodPeer, CommonMethod, ICurve, Callback as arkui_component_common_Callback, DividerStyle, BlurStyle, BackgroundEffectOptions, BackgroundBlurStyleOptions, BlurStyleOptions, BlurStyleActivePolicy, Bindable, ArkCommonMethodComponent, Bindable_I32_serializer } from './common'
+import { TranslateOptions_serializer, TranslateOptions, DividerStyle_serializer, BackgroundEffectOptions_serializer, BackgroundBlurStyleOptions_serializer, ArkCommonMethodPeer, CommonMethod, ICurve, Callback as arkui_component_common_Callback, DividerStyle, BlurStyle, BackgroundEffectOptions, BackgroundBlurStyleOptions, BlurStyleOptions, BlurStyleActivePolicy, Bindable, ArkCommonMethodComponent, Bindable_I32_serializer, ShouldBuiltInRecognizerParallelWithCallback } from './common'
 import { ArkThemeScopeManager } from '#arktheme'
 import { global_resource_Resource_serializer } from './../framework/resource'
 import { curves_ICurve_serializer } from './../framework/ohos.curves'
@@ -450,6 +450,18 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
         ArkUIGeneratedNativeModule._TabsAttribute_setOnGestureSwipe(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setOnShouldBuiltInRecognizerParallelWithAttribute(value: ShouldBuiltInRecognizerParallelWithCallback | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.holdAndWriteCallback(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setOnShouldBuiltInRecognizerParallelWith(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setFadingEdgeAttribute(value: boolean | undefined): void {
@@ -1368,6 +1380,9 @@ export interface TabsAttribute extends CommonMethod {
     onGestureSwipe(value: OnTabsGestureSwipeCallback | undefined): this {
         throw new Error('Unimplemented method onGestureSwipe')
     }
+    onShouldBuiltInRecognizerParallelWith(value: ShouldBuiltInRecognizerParallelWithCallback | undefined): this {
+        throw new Error('Unimplemented method onShouldBuiltInRecognizerParallelWith')
+    }
     fadingEdge(value: boolean | undefined): this {
         throw new Error('Unimplemented method fadingEdge')
     }
@@ -1600,6 +1615,11 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
     public onGestureSwipe(value: OnTabsGestureSwipeCallback | undefined): this {
         const value_casted = value as (OnTabsGestureSwipeCallback | undefined)
         this.getPeer()?.setOnGestureSwipeAttribute(value_casted)
+        return this
+    }
+    public onShouldBuiltInRecognizerParallelWith(value: ShouldBuiltInRecognizerParallelWithCallback | undefined): this {
+        const value_casted = value as (ShouldBuiltInRecognizerParallelWithCallback | undefined)
+        this.getPeer()?.setOnShouldBuiltInRecognizerParallelWithAttribute(value_casted)
         return this
     }
     public fadingEdge(value: boolean | undefined): this {

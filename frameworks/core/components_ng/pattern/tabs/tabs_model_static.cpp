@@ -609,6 +609,17 @@ void TabsModelStatic::SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&
     eventHub->SetGestureSwipeEvent(std::move(onGestureSwipe));
 }
 
+void TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+    ShouldBuiltInRecognizerParallelWithFunc&& parallelFunc)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(parallelFunc));
+}
+
 RefPtr<TabBarPaintProperty> TabsModelStatic::GetTabBarPaintProperty(FrameNode* frameNode)
 {
     auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);

@@ -846,6 +846,17 @@ void TabsPattern::RecoverInnerOnGestureRecognizerJudgeBegin()
     gestureHub->SetInnerNodeGestureRecognizerJudge(false);
 }
 
+void TabsPattern::AddInnerShouldBuiltInRecognizerParallelWith(ShouldBuiltInRecognizerParallelWithFunc&& parallelFunc)
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(GetHost());
+    CHECK_NULL_VOID(tabsNode);
+    auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
+    CHECK_NULL_VOID(swiperNode);
+    auto gestureHub = swiperNode->GetOrCreateGestureEventHub();
+    CHECK_NULL_VOID(gestureHub);
+    gestureHub->SetShouldBuildinRecognizerParallelWithFunc(std::move(parallelFunc));
+}
+
 namespace {
 RefPtr<FocusHub> GetSideBarFocusHub(const RefPtr<FrameNode>& sideBarNode)
 {

@@ -64,6 +64,10 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, TabsGestureSwipeModifier.identity, TabsGestureSwipeModifier, handler);
         return this;
       }
+      onShouldBuiltInRecognizerParallelWith(handler: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsShouldBuiltInRecognizerParallelWithModifier.identity, TabsShouldBuiltInRecognizerParallelWithModifier, handler);
+        return this;
+      }
       vertical(value: boolean): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabsVerticalModifier.identity, TabsVerticalModifier, value);
         return this;
@@ -1164,6 +1168,24 @@ function loadComponent(): ComponentObj | undefined {
         return !isBaseOrResourceEqual(this.stageValue, this.value);
       }
     }
+
+    class TabsShouldBuiltInRecognizerParallelWithModifier extends ModifierWithKey<(current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer> {
+      constructor(value: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('tabsonshouldbuiltinrecognizerparallelwith');
+    
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetTabsOnShouldBuiltInRecognizerParallelWith(node);
+        } else {
+          getUINativeModule().tabs.setTabsOnShouldBuiltInRecognizerParallelWith(node, this.value);
+        }
+      }
+      checkObjectDiff(): boolean {
+        return !isBaseOrResourceEqual(this.stageValue, this.value);
+      }
+    }
     
     class TabsOnContentWillChange extends ModifierWithKey<(currentIndex: number, targetIndex: number) => void> {
       constructor(value: (currentIndex: number, targetIndex: number) => void) {
@@ -1628,6 +1650,10 @@ class JSTabs extends JSContainerBase {
 
   static onGestureSwipe(value: any): void {
     getUINativeModule().tabs.setTabsOnGestureSwipe(true, value);
+  }
+
+  static onShouldBuiltInRecognizerParallelWith(value: any): void {
+    getUINativeModule().tabs.setTabsOnShouldBuiltInRecognizerParallelWith(true, value);
   }
 
   static onContentDidScroll(value: any): void {

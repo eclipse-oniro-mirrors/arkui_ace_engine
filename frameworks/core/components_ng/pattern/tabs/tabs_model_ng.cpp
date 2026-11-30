@@ -588,6 +588,15 @@ void TabsModelNG::SetOnGestureSwipe(GestureSwipeEvent&& onGestureSwipe)
     eventHub->SetGestureSwipeEvent(std::move(onGestureSwipe));
 }
 
+void TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func)
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(func));
+}
+
 void TabsModelNG::SetOnSelected(std::function<void(const BaseEventInfo* info)>&& onSelected)
 {
     auto tabsNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
@@ -1665,6 +1674,28 @@ void TabsModelNG::SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&& ge
     CHECK_NULL_VOID(eventHub);
     eventHub->SetGestureSwipeEvent(std::move(gestureSwipe));
 }
+
+void TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+    NG::ShouldBuiltInRecognizerParallelWithFunc&& func)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(func));
+}
+
+void TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(nullptr);
+}
+
 void TabsModelNG::SetIsCustomAnimation(FrameNode* frameNode, bool isCustom)
 {
     CHECK_NULL_VOID(frameNode);
