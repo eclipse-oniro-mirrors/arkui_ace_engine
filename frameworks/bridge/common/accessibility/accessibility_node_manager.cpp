@@ -216,6 +216,10 @@ void AccessibilityNodeManager::SetPipelineContext(const RefPtr<PipelineBase>& co
 
 void AccessibilityNodeManager::AddSubPipelineContext(const RefPtr<PipelineBase>& context)
 {
+    // Purge expired entries and duplicates of the same context to avoid stale accumulation and double registration.
+    subContexts_.remove_if([&context](const WeakPtr<PipelineBase>& subContext) {
+        return !subContext.Upgrade() || subContext.Upgrade() == context;
+    });
     subContexts_.emplace_back(WeakPtr<PipelineBase>(context));
 }
 
