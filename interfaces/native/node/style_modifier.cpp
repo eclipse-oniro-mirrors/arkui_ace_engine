@@ -21115,6 +21115,12 @@ bool IsNodeAttributeSupported(int32_t nodeType, int32_t attribute, int32_t attri
         case NODE_TEXT_MAX_FONT_SIZE:
         case NODE_TEXT_MIN_FONT_SIZE:
         case NODE_TEXT_TEXT_SHADOW:
+        case NODE_XCOMPONENT_ID:
+        case NODE_XCOMPONENT_TYPE:
+        case NODE_XCOMPONENT_SURFACE_SIZE:
+        case NODE_XCOMPONENT_SURFACE_RECT:
+        case NODE_XCOMPONENT_ENABLE_ANALYZER:
+        case NODE_XCOMPONENT_BUFFER_QUEUE_SIZE:
             return true;
         default:
             return false;
