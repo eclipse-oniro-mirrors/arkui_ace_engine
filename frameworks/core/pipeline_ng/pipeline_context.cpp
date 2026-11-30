@@ -4838,7 +4838,6 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
         auto snapshot = inspectorWindowSnapshot_ ? inspectorWindowSnapshot_() :
             std::make_optional(InspectorWindowSnapshot {});
         InspectorTreeRequestContext context(config, snapshot.value_or(InspectorWindowSnapshot {}));
-        config.inspectorContext = &context;
         std::shared_ptr<JsonValue> root;
         {
             JsonWriteErrorScope errors;
@@ -4850,7 +4849,7 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
                 auto appInfo = root->GetObject("appInfo");
                 appInfo->Put("WindowTitle", context.window.windowTitle.c_str());
                 appInfo->Put("PID", context.window.pid);
-                rootNode_->DumpSimplifyTreeWithParamConfig(0, root, params[1] == "1", config);
+                rootNode_->DumpSimplifyTreeWithParamConfig(0, root, params[1] == "1", context.config);
                 if (!context.ShouldStop()) {
                     context.FinalizeNativeTree(root);
                 }
@@ -7726,7 +7725,7 @@ void PipelineContext::RegisterFocusCallback()
 
 void PipelineContext::GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>& root,
     std::shared_ptr<JsonValue>& overlayContent, std::unique_ptr<JsonValue>& overlayChildrenArray,
-    std::unique_ptr<JsonValue>& overlayArray, ParamConfig config) const
+    std::unique_ptr<JsonValue>& overlayArray, const ParamConfig& config) const
 {
     if (config.collectionState && config.collectionState->GetError()) {
         return;
@@ -7763,7 +7762,7 @@ DumpStartNodeSet PipelineContext::GetDumpStartNodes() const
 
 bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
     std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
-    bool isInSubWindow, ParamConfig config, double rootNodeFinalOpacity) const
+    bool isInSubWindow, const ParamConfig& config, double rootNodeFinalOpacity) const
 {
     auto childNodes = rootNode->GetChildren();
     bool hasOverlay = false;
@@ -7798,7 +7797,7 @@ bool PipelineContext::ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& ro
 }
 
 void PipelineContext::GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root,
-    RefPtr<NG::FrameNode> startNode, ParamConfig config, bool isInSubWindow, double parentFinalOpacity) const
+    RefPtr<NG::FrameNode> startNode, const ParamConfig& config, bool isInSubWindow, double parentFinalOpacity) const
 {
     if (InspectorTreeInputGuard::IsInterrupted() ||
         (config.collectionState && config.collectionState->GetError())) {
@@ -7856,7 +7855,7 @@ void PipelineContext::GetComponentOverlayInspector(std::shared_ptr<JsonValue>& r
 }
 
 void PipelineContext::GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
-    ParamConfig config, double parentFinalOpacity) const
+    const ParamConfig& config, double parentFinalOpacity) const
 {
     // component overlay
     GetComponentOverlayInspector(root, startNode, config, false, parentFinalOpacity);
@@ -7929,7 +7928,8 @@ void PipelineContext::DumpSimplifyTreeJsonFromTopNavNode(std::shared_ptr<JsonVal
 }
 
 void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root,
-    RefPtr<NG::FrameNode> startNode, const std::vector<RefPtr<NG::FrameNode>>& navNodes, ParamConfig config) const
+    RefPtr<NG::FrameNode> startNode, const std::vector<RefPtr<NG::FrameNode>>& navNodes,
+    const ParamConfig& config) const
 {
     CHECK_NULL_VOID(startNode);
     if (InspectorTreeInputGuard::IsInterrupted()) {
@@ -7944,17 +7944,18 @@ void PipelineContext::DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> ro
     DumpSimplifyTreeJsonFromTopNavNode(root, navNodes, config);
 }
 
-void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, ParamConfig config) const
+void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, const ParamConfig& config) const
 {
     if (InspectorTreeInputGuard::IsInterrupted()) {
         return;
     }
-    config.minOpacity = NormalizeMinOpacity(config.minOpacity);
+    ParamConfig requestConfig = config;
+    requestConfig.minOpacity = NormalizeMinOpacity(requestConfig.minOpacity);
     CHECK_NULL_VOID(rootNode_);
-    if (ShouldPruneNode(rootNode_, true, config)) {
+    if (ShouldPruneNode(rootNode_, true, requestConfig)) {
         return;
     }
-    if (!NearZero(config.minOpacity) && LessNotEqual(GetNodeOpacityValue(rootNode_), config.minOpacity)) {
+    if (!NearZero(requestConfig.minOpacity) && LessNotEqual(GetNodeOpacityValue(rootNode_), requestConfig.minOpacity)) {
         return;
     }
     auto startNodes = GetDumpStartNodes();
@@ -7968,71 +7969,71 @@ void PipelineContext::DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJ
         auto titleRow = startNodes.containerModalTitleRow;
         auto titleRowParentFinalOpacity = DEFAULT_NODE_OPACITY;
         auto titleRowBelowMinOpacity = false;
-        if (titleRow && !NearZero(config.minOpacity)) {
+        if (titleRow && !NearZero(requestConfig.minOpacity)) {
             titleRowParentFinalOpacity = GetAncestorOpacityBeforeNode(titleRow);
             titleRowBelowMinOpacity =
-                LessNotEqual(titleRowParentFinalOpacity * GetNodeOpacityValue(titleRow), config.minOpacity);
+                LessNotEqual(titleRowParentFinalOpacity * GetNodeOpacityValue(titleRow), requestConfig.minOpacity);
         }
         if (titleRow && !titleRowBelowMinOpacity) {
             titleRow->DumpSimplifyTreeWithParamConfig(
-                0, containerModalTitleJson, true, config, nullptr, titleRowParentFinalOpacity);
+                0, containerModalTitleJson, true, requestConfig, nullptr, titleRowParentFinalOpacity);
         }
         pseudoRootJson = JsonUtil::CreateSharedPtrJson();
         // ContainerModal uses the inner stack as its main dump root. Keep the
         // pipeline root wrapper and collect any overlay attached directly to
         // that root as a separate branch.
-        GetComponentOverlayInspector(rootJson, rootNode_, config, false);
+        GetComponentOverlayInspector(rootJson, rootNode_, requestConfig, false);
     }
     auto dumpBeginParentFinalOpacity = DEFAULT_NODE_OPACITY;
-    if (!NearZero(config.minOpacity)) {
+    if (!NearZero(requestConfig.minOpacity)) {
         dumpBeginParentFinalOpacity = GetAncestorOpacityBeforeNode(dumpBeginNode);
     }
-    GetOverlayInspector(pseudoRootJson, dumpBeginNode, config, dumpBeginParentFinalOpacity);
+    GetOverlayInspector(pseudoRootJson, dumpBeginNode, requestConfig, dumpBeginParentFinalOpacity);
     if (startNodes.atomicServiceRoot) {
         auto atomicRootJson = JsonUtil::CreateSharedPtrJson(true);
         auto atomicMenuBarJson = JsonUtil::CreateSharedPtrJson(true);
         auto atomicServiceRoot = startNodes.atomicServiceRoot;
         auto atomicServiceRootParentFinalOpacity = DEFAULT_NODE_OPACITY;
         auto atomicServiceRootBelowMinOpacity = false;
-        if (!NearZero(config.minOpacity)) {
+        if (!NearZero(requestConfig.minOpacity)) {
             atomicServiceRootParentFinalOpacity = GetAncestorOpacityBeforeNode(atomicServiceRoot);
             atomicServiceRootBelowMinOpacity = LessNotEqual(
-                atomicServiceRootParentFinalOpacity * GetNodeOpacityValue(atomicServiceRoot), config.minOpacity);
+                atomicServiceRootParentFinalOpacity * GetNodeOpacityValue(atomicServiceRoot), requestConfig.minOpacity);
         }
         if (!atomicServiceRootBelowMinOpacity) {
             // dump component-overlay only, sub-window overlay has been dumped in rootJson
-            GetComponentOverlayInspector(atomicRootJson, atomicServiceRoot, config, false,
+            GetComponentOverlayInspector(atomicRootJson, atomicServiceRoot, requestConfig, false,
                 atomicServiceRootParentFinalOpacity);
-            DumpSimplifyTreeJsonEntrance(atomicRootJson, atomicServiceRoot, startNodes.pageStartNodes, config);
+            DumpSimplifyTreeJsonEntrance(atomicRootJson, atomicServiceRoot, startNodes.pageStartNodes, requestConfig);
             auto atomicServiceMenuBar = startNodes.atomicServiceMenuBar;
             auto menuBarParentFinalOpacity = DEFAULT_NODE_OPACITY;
             auto atomicServiceMenuBarBelowMinOpacity = false;
-            if (atomicServiceMenuBar && !NearZero(config.minOpacity)) {
+            if (atomicServiceMenuBar && !NearZero(requestConfig.minOpacity)) {
                 menuBarParentFinalOpacity = GetAncestorOpacityBeforeNode(atomicServiceMenuBar);
                 atomicServiceMenuBarBelowMinOpacity =
                     LessNotEqual(menuBarParentFinalOpacity * GetNodeOpacityValue(atomicServiceMenuBar),
-                        config.minOpacity);
+                        requestConfig.minOpacity);
             }
             if (atomicServiceMenuBar && !atomicServiceMenuBarBelowMinOpacity) {
                 atomicServiceMenuBar->DumpSimplifyTreeWithParamConfig(
-                    0, atomicMenuBarJson, true, config, nullptr, menuBarParentFinalOpacity);
+                    0, atomicMenuBarJson, true, requestConfig, nullptr, menuBarParentFinalOpacity);
                 if (HasDumpedJsonContent(atomicMenuBarJson)) {
-                    AddJsonChild(atomicRootJson, atomicMenuBarJson, config);
+                    AddJsonChild(atomicRootJson, atomicMenuBarJson, requestConfig);
                 }
             }
-            if (!config.rectCulling || HasDumpedJsonContent(atomicRootJson)) {
-                AddJsonChild(pseudoRootJson, atomicRootJson, config);
+            if (!requestConfig.rectCulling || HasDumpedJsonContent(atomicRootJson)) {
+                AddJsonChild(pseudoRootJson, atomicRootJson, requestConfig);
             }
         }
     } else {
-        DumpSimplifyTreeJsonEntrance(pseudoRootJson, dumpBeginNode, startNodes.pageStartNodes, config);
+        DumpSimplifyTreeJsonEntrance(pseudoRootJson, dumpBeginNode, startNodes.pageStartNodes, requestConfig);
     }
     if (pseudoRootJson != rootJson) {
         if (HasDumpedJsonContent(containerModalTitleJson)) {
-            AddJsonChild(rootJson, containerModalTitleJson, config);
+            AddJsonChild(rootJson, containerModalTitleJson, requestConfig);
         }
-        if (!config.rectCulling || HasDumpedJsonContent(pseudoRootJson)) {
-            AddJsonChild(rootJson, pseudoRootJson, config);
+        if (!requestConfig.rectCulling || HasDumpedJsonContent(pseudoRootJson)) {
+            AddJsonChild(rootJson, pseudoRootJson, requestConfig);
         }
     }
 }
@@ -8043,7 +8044,7 @@ void PipelineContext::SetInspectorWindowSnapshotCallback(
     inspectorWindowSnapshot_ = std::move(callback);
 }
 
-void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
+void PipelineContext::GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config)
 {
     CHECK_NULL_VOID(taskExecutor_);
     std::function<bool()> inputChecker = []() { return InputManager::HasPendingInputEvent(); };
@@ -8052,7 +8053,6 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
     auto snapshot = inspectorWindowSnapshot_ ? inspectorWindowSnapshot_() :
         std::make_optional(InspectorWindowSnapshot {});
     InspectorTreeRequestContext context(config, snapshot.value_or(InspectorWindowSnapshot {}));
-    config.inspectorContext = &context;
     std::shared_ptr<JsonValue> root;
     {
         JsonWriteErrorScope errors;
@@ -8069,7 +8069,7 @@ void PipelineContext::GetInspectorTree(bool onlyNeedVisible, ParamConfig config)
                              "[config.rectCulling:%d][config.minOpacity:%f]",
                 onlyNeedVisible, config.interactionInfo, config.accessibilityInfo, config.cacheNodes, config.withWeb,
                 config.rectCulling, config.minOpacity);
-            CollectInspectorTreeInto(root, onlyNeedVisible, config);
+            CollectInspectorTreeInto(root, onlyNeedVisible, context.config);
             if (!context.ShouldStop() && !InspectorTreeInputGuard::IsInterrupted()) {
                 context.FinalizeNativeTree(root);
             }
@@ -8165,7 +8165,7 @@ bool MarkOcclusionKeepIds(const RefPtr<FrameNode>& node, const InspectorOcclusio
 #endif
 
 void PipelineContext::CollectInspectorTreeInto(
-    std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config)
+    std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, const ParamConfig& config)
 {
     if (!rootNode_) {
         return;

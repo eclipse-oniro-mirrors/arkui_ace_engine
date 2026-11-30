@@ -44,9 +44,10 @@ class FrameNode;
 enum class PrivacyReason { PASSWORD, OBSCURED, PRIVACY_WINDOW };
 enum class InspectorTextKind { DISPLAY_TEXT, INPUT_VALUE, EDITABLE_TEXT, PLACEHOLDER, HINT };
 
-// UI-thread request state. No component retains this object or its borrowed config pointer.
+// UI-thread request state. No component retains this object or its self-wired config pointer.
 class ACE_FORCE_EXPORT InspectorTreeRequestContext {
 public:
+    // The owned config carries inspectorContext = this for the request lifetime.
     InspectorTreeRequestContext(ParamConfig config, InspectorWindowSnapshot window);
 
     bool CanExportText(InspectorTextKind kind, bool password, bool obscured);
