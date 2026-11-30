@@ -29,6 +29,7 @@ namespace OHOS::Ace::NG {
 constexpr int NUM_0 = 0;
 constexpr int NUM_1 = 1;
 constexpr int NUM_2 = 2;
+constexpr int NUM_3 = 3;
 constexpr int32_t JS_EMUN_TRANSITIONTYPE_NONE = 1;
 constexpr int32_t JS_EMUN_TRANSITIONTYPE_TITLE = 2;
 constexpr int32_t JS_EMUN_TRANSITIONTYPE_CONTENT = 3;
@@ -317,7 +318,8 @@ ArkUINativeModuleValue NavDestinationBridge::SetBackButtonIcon(ArkUIRuntimeCallI
                                               AceType::RawPtr(textResourceObj));
     }
     // parse materialColor from options
-    Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(2);
+    if(runtimeCallInfo->GetArgsNumber() == 4){
+    Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(NUM_3);
     std::optional<Color> backColor = std::nullopt;
     RefPtr<ResourceObject> backColorResObj = nullptr;
     if (jsOptions->IsObject(vm)) {

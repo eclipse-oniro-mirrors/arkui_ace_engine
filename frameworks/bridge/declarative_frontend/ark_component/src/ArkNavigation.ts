@@ -50,13 +50,16 @@ class ArkNavigationComponent extends ArkComponent implements NavigationAttribute
     modifierWithKey(this._modifiersWithKeys, ModeModifier.identity, ModeModifier, value);
     return this;
   }
-  backButtonIcon(value: any, text?: ResourceStr): NavigationAttribute {
+  backButtonIcon(value: any, text?: ResourceStr, options?: any): NavigationAttribute {
     let configuration: ArkNavBackButton = new ArkNavBackButton();
     configuration.icon = value;
     if (!isNull(text)) {
       configuration.text = text;
     }
-    modifierWithKey(this._modifiersWithKeys, BackButtonIconModifier.identity, BackButtonIconModifier, value);
+    if (!isNull(options)) {
+      configuration.options = options;
+    }
+    modifierWithKey(this._modifiersWithKeys, BackButtonIconModifier.identity, BackButtonIconModifier, configuration);
     return this;
   }
   hideNavBar(value: boolean): NavigationAttribute {
@@ -373,7 +376,7 @@ class BackButtonIconModifier extends ModifierWithKey<ArkNavBackButton> {
     if (reset) {
       getUINativeModule().navigation.resetBackButtonIcon(node);
     } else {
-      getUINativeModule().navigation.setBackButtonIcon(node, this.value.icon, this.value.text);
+      getUINativeModule().navigation.setBackButtonIcon(node, this.value.icon, this.value.text, this.value.options);
     }
   }
 
