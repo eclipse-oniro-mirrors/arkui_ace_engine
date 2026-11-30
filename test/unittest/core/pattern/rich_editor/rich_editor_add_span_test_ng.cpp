@@ -1041,4 +1041,106 @@ HWTEST_F(RichEditorAddSpanTestNg, InitPlaceholderAccessibility001, TestSize.Leve
     CHECK_NULL_VOID(accessibilityProperty);
     EXPECT_TRUE(accessibilityProperty->GetAccessibilityDescription().empty());
 }
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorAddSpanTestNg, AddSpanHoverEvent001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = richEditorNode_->GetEventHub<EventHub>();
+    auto inputHub = eventHub->GetOrCreateInputEventHub();
+    size_t baseline = inputHub->hoverInputEvents_.size();
+    // no onHover callback: early return, nothing registered
+    auto spanItem = AceType::MakeRefPtr<SpanItem>();
+    SpanOptionBase options;
+    pattern->AddSpanHoverEvent(spanItem, richEditorNode_, options);
+    EXPECT_EQ(spanItem->onHover, nullptr);
+    EXPECT_EQ(inputHub->hoverInputEvents_.size(), baseline);
+    // null span: early return, no crash
+    pattern->AddSpanHoverEvent(nullptr, richEditorNode_, options);
+    EXPECT_EQ(inputHub->hoverInputEvents_.size(), baseline);
+}
+
+HWTEST_F(RichEditorAddSpanTestNg, AddSpanHoverEvent002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto spanItem = AceType::MakeRefPtr<SpanItem>();
+    bool hoverFlag = false;
+    bool hoverState = false;
+    SpanOptionBase options;
+    options.userMouseOption.onHover = [&hoverFlag, &hoverState](bool isHover, HoverInfo& info) {
+        hoverFlag = true;
+        hoverState = isHover;
+    };
+    pattern->AddSpanHoverEvent(spanItem, richEditorNode_, options);
+    EXPECT_NE(spanItem->onHover, nullptr);
+    auto eventHub = richEditorNode_->GetEventHub<EventHub>();
+    auto inputHub = eventHub->GetOrCreateInputEventHub();
+    HoverInfo info;
+    auto inputEvent = inputHub->hoverInputEvents_.back();
+    (*inputEvent)(true, info);
+    EXPECT_TRUE(hoverFlag);
+    EXPECT_TRUE(hoverState);
+    (*inputEvent)(false, info);
+    EXPECT_FALSE(hoverState);
+}
+
+HWTEST_F(RichEditorAddSpanTestNg, AddSpanHoverEvent003, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto spanItem = AceType::MakeRefPtr<SpanItem>();
+    bool hoverFlag = false;
+    SpanOptionBase options;
+    options.userMouseOption.onHover = [&hoverFlag](bool isHover, HoverInfo& info) { hoverFlag = true; };
+    pattern->AddSpanHoverEvent(spanItem, richEditorNode_, options);
+    auto eventHub = richEditorNode_->GetEventHub<EventHub>();
+    auto inputHub = eventHub->GetOrCreateInputEventHub();
+    auto inputEvent = inputHub->hoverInputEvents_.back();
+    spanItem = nullptr; // destroy the span, weak upgrade in lambda should fail
+    HoverInfo info;
+    (*inputEvent)(true, info);
+    EXPECT_FALSE(hoverFlag);
+}
+
+HWTEST_F(RichEditorAddSpanTestNg, AdjustAddPosition001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    TextSpanOptions options;
+    options.offset = 8;
+    pattern->AdjustAddPosition(options);
+    EXPECT_EQ(*options.offset, 8);
+    // preview active but no offset value: no crash
+    pattern->previewTextRecord_.previewContent = u"pv";
+    pattern->previewTextRecord_.previewTextHasStarted = true;
+    pattern->previewTextRecord_.startOffset = 2;
+    pattern->previewTextRecord_.endOffset = 5;
+    TextSpanOptions noOffsetOptions;
+    pattern->AdjustAddPosition(noOffsetOptions);
+    EXPECT_FALSE(noOffsetOptions.offset.has_value());
+}
+
+HWTEST_F(RichEditorAddSpanTestNg, AdjustAddPosition002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->previewTextRecord_.previewContent = u"pv";
+    pattern->previewTextRecord_.previewTextHasStarted = true;
+    pattern->previewTextRecord_.startOffset = 2;
+    pattern->previewTextRecord_.endOffset = 5;
+    TextSpanOptions options;
+    options.offset = 10; // delta = 8, clamp to range 3, 10 - 3 = 7
+    pattern->AdjustAddPosition(options);
+    EXPECT_EQ(*options.offset, 7);
+    TextSpanOptions negativeOptions;
+    negativeOptions.offset = 1; // delta = -1, clamp to 0, unchanged
+    pattern->AdjustAddPosition(negativeOptions);
+    EXPECT_EQ(*negativeOptions.offset, 1);
+}
 } // namespace OHOS::Ace::NG

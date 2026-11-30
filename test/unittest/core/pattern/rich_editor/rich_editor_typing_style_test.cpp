@@ -25,6 +25,7 @@
 #include "core/components_ng/pattern/rich_editor/rich_editor_theme.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_model_ng.h"
 #include "core/components_ng/pattern/rich_editor/style_manager.h"
+#include "core/components_ng/pattern/rich_editor/rich_editor_layout_property.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -403,5 +404,32 @@ HWTEST_F(RichEditorTypingStyleTest, SetTypingParagraphStyle006, TestSize.Level0)
     richEditorPattern->SetTypingParagraphStyle(std::nullopt);
     EXPECT_FALSE(richEditorPattern->styleManager_->HasTypingParagraphStyle());
     richEditorPattern->spans_.clear();
+}
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorTypingStyleTest, SyncTypingStyleToPlainText001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    // not single line mode: early return
+    pattern->SyncTypingStyleToPlainText();
+    EXPECT_EQ(pattern->isSingleLineMode_, false);
+}
+
+HWTEST_F(RichEditorTypingStyleTest, SyncTypingStyleToPlainText002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->isSpanStringMode_ = true;
+    pattern->isSingleLineMode_ = true;
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(
+        RichEditorLayoutProperty, TextInputType, TextInputType::NUMBER, AceType::RawPtr(richEditorNode_));
+    pattern->styledString_ = AceType::MakeRefPtr<PlainTextSpanString>(u"abc");
+    pattern->SyncTypingStyleToPlainText();
+    EXPECT_NE(pattern->styledString_, nullptr);
 }
 }
