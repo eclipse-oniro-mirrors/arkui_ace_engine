@@ -21,6 +21,7 @@
 #include "core/interfaces/native/utility/reverse_converter.h"
 #include "arkoala_api_generated.h"
 #include "generated/type_helpers.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1036,6 +1037,50 @@ HWTEST_F(SymbolGlyphModifierTest, setEnableDeviceFontWeightCategoryTestReset, Te
     ASSERT_TRUE(configsStr.has_value());
     auto result = GetAttrValue<bool>(configsStr.value(), ATTRIBUTE_ENABLE_DEVICE_FONT_WEIGHT_CATEGORY_NAME);
     EXPECT_THAT(result, Eq(true));
+}
+
+/**
+ * @tc.name: SetVibrancyModeModel_001
+ * @tc.desc: Verify SymbolGlyph NG model vibrancyMode stores all supported modes in the render context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyModeModel_001, TestSize.Level1)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
+        g_uiMaterialLevel = level;
+        for (const auto mode : { VibrancyMode::AUTO, VibrancyMode::BRIGHTEN, VibrancyMode::DARKEN }) {
+            SymbolModelNG::SetVibrancyMode(frameNode, mode);
+            EXPECT_TRUE(renderContext->HasVibrancyMode());
+            EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), mode);
+        }
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyModeModel_002
+ * @tc.desc: Verify disabling SymbolGlyph NG model vibrancyMode clears the effect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyModeModel_002, TestSize.Level1)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    SymbolModelNG::SetVibrancyMode(frameNode, VibrancyMode::BRIGHTEN);
+    SymbolModelNG::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    g_uiMaterialLevel = backupLevel;
 }
 
 } // namespace OHOS::Ace::NG

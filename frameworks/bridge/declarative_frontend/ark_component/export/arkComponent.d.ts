@@ -826,6 +826,7 @@ declare class ArkTextComponent extends ArkComponent implements TextAttribute {
     strokeWidth(value: LengthMetrics): TextAttribute;
     strokeColor(value: ResourceColor): TextAttribute;
     strokeJoinStyle(value: StrokeJoinStyle): TextAttribute;
+    vibrancyMode(value: number): TextAttribute;
 }
 declare class ArkTextAreaComponent extends ArkComponent implements CommonMethod<TextAreaAttribute> {
     constructor(nativePtr: KNode, classType?: ModifierType);
@@ -857,6 +858,7 @@ declare class ArkTextAreaComponent extends ArkComponent implements CommonMethod<
     maxLines(value: number, options?: MaxLinesOptions): TextAreaAttribute;
     customKeyboard(value: CustomBuilder): TextAreaAttribute;
     ellipsisMode(value: EllipsisMode): TextAreaAttribute;
+    vibrancyMode(value: number): TextAreaAttribute;
     strokeWidth(value: LengthMetrics): TextAreaAttribute;
     strokeColor(value: ResourceColor): TextAreaAttribute;
     orphanCharOptimization(enable: boolean): TextAreaAttribute;
@@ -2229,6 +2231,7 @@ declare class ArkSymbolGlyphComponent extends ArkComponent implements SymbolGlyp
     maxFontScale(value: Optional<number | Resource>): SymbolGlyphAttribute;
     symbolShadow(value: Optional<ShadowOptions>): SymbolGlyphAttribute;
     shaderStyle(value: (ShaderStyle | undefined)[] | ShaderStyle): SymbolGlyphAttribute;
+    vibrancyMode(value: number): SymbolGlyphAttribute;
 }
 
 declare class ArkSymbolSpanComponent extends ArkComponent implements SymbolSpanAttribute {

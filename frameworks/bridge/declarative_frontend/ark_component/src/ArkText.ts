@@ -49,6 +49,24 @@ class TextSelectDetectorEnableModifier extends ModifierWithKey<boolean> {
   }
 }
 
+class TextVibrancyModeModifier extends ModifierWithKey<number> {
+  constructor(value: number) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('textVibrancyMode');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().text.resetVibrancyMode(node);
+    } else {
+      getUINativeModule().text.setVibrancyMode(node, this.value);
+    }
+  }
+
+  checkObjectDiff(): boolean {
+    return !isBaseOrResourceEqual(this.stageValue, this.value);
+  }
+}
+
 class FontColorModifier extends ModifierWithKey<ResourceColor> {
   constructor(value: ResourceColor) {
     super(value);
@@ -1729,6 +1747,10 @@ class ArkTextComponent extends ArkComponent implements TextAttribute {
   }
   strokeJoinStyle(value: StrokeJoinStyle): TextAttribute {
     modifierWithKey(this._modifiersWithKeys, TextStrokeJoinStyleModifier.identity, TextStrokeJoinStyleModifier, value);
+    return this;
+  }
+  vibrancyMode(value: number): TextAttribute {
+    modifierWithKey(this._modifiersWithKeys, TextVibrancyModeModifier.identity, TextVibrancyModeModifier, value);
     return this;
   }
 }

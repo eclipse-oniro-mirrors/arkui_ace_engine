@@ -2518,6 +2518,7 @@
       "OHOS::Ace::NG::SymbolEffectOptions::SetTriggerNum(int)";
       "OHOS::Ace::NG::SymbolEffectOptions::SymbolEffectOptions()";
       "OHOS::Ace::NG::SymbolEffectOptions::UpdateFlags(OHOS::Ace::NG::SymbolEffectOptions const&)";
+      "OHOS::Ace::NG::SymbolModelNG::SetVibrancyMode(OHOS::Ace::NG::FrameNode*, OHOS::Ace::VibrancyMode)";
       "OHOS::Ace::NG::SymbolSourceInfo::~SymbolSourceInfo()";
       "OHOS::Ace::NG::SymbolSourceInfo::GetUnicode() const";
       "OHOS::Ace::NG::SymbolSourceInfo::operator==(OHOS::Ace::NG::SymbolSourceInfo const&) const";

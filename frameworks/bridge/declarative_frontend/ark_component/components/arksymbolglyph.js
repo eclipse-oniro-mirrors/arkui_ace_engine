@@ -137,6 +137,15 @@ function loadComponent() {
         );
         return this;
       }
+      vibrancyMode(value) {
+        modifierWithKey(
+          this._modifiersWithKeys,
+          SymbolVibrancyModeModifier.identity,
+          SymbolVibrancyModeModifier,
+          value
+        );
+        return this;
+      }
     }
     
     class SymbolFontColorModifier extends ModifierWithKey {
@@ -328,6 +337,22 @@ function loadComponent() {
       }
     }
     SymbolMaxFontScaleModifier.identity = Symbol('symbolGlyphMaxFontScale');
+    class SymbolVibrancyModeModifier extends ModifierWithKey {
+      constructor(value) {
+        super(value);
+      }
+      applyPeer(node, reset) {
+        if (reset) {
+          getUINativeModule().symbolGlyph.resetVibrancyMode(node);
+        } else {
+          getUINativeModule().symbolGlyph.setVibrancyMode(node, this.value);
+        }
+      }
+      checkObjectDiff() {
+        return !isBaseOrResourceEqual(this.stageValue, this.value);
+      }
+    }
+    SymbolVibrancyModeModifier.identity = Symbol('symbolGlyphVibrancyMode');
     loadComponent.componentObj = {'component' : ArkSymbolGlyphComponent };
   }
  return loadComponent.componentObj;
@@ -371,6 +396,9 @@ class JSSymbolGlyph extends JSViewAbstract {
   }
   static maxFontScale(value) {
     getUINativeModule().symbolGlyph.setMaxFontScale(true, value);
+  }
+  static vibrancyMode(value) {
+    getUINativeModule().symbolGlyph.setVibrancyMode(true, value);
   }
   static clip(value) {
     JSViewAbstract.clip(value);

@@ -23,6 +23,7 @@
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/pattern/blank/blank_model_ng.h"
 #include "core/components_ng/pattern/stage/page_event_hub.h"
+#include "core/components_ng/pattern/text_field/text_field_model_ng.h"
 #include "core/components_ng/pattern/text_field/text_field_model_static.h"
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
 #include "core/interfaces/native/implementation/paste_event_peer.h"
@@ -32,6 +33,7 @@
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
 #include "core/interfaces/native/utility/callback_helper.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 namespace OHOS::Ace::NG {
 
@@ -2136,4 +2138,49 @@ HWTEST_F(TextAreaModifierTest, setEditMenuOptionsTest, TestSize.Level1)
     EXPECT_FALSE(selectOverlayInfo.onCreateCallback.onMenuItemClick(params[1]));
 }
 #endif
+
+/**
+ * @tc.name: SetVibrancyModeModel_001
+ * @tc.desc: Verify TextArea NG model vibrancyMode stores all supported modes in the render context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaModifierTest, SetVibrancyModeModel_001, TestSize.Level1)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
+        g_uiMaterialLevel = level;
+        for (const auto mode : { VibrancyMode::AUTO, VibrancyMode::BRIGHTEN, VibrancyMode::DARKEN }) {
+            TextFieldModelNG::SetVibrancyMode(frameNode, mode);
+            EXPECT_TRUE(renderContext->HasVibrancyMode());
+            EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), mode);
+        }
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyModeModel_002
+ * @tc.desc: Verify disabling TextArea NG model vibrancyMode clears the effect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaModifierTest, SetVibrancyModeModel_002, TestSize.Level1)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    TextFieldModelNG::SetVibrancyMode(frameNode, VibrancyMode::BRIGHTEN);
+    TextFieldModelNG::ResetVibrancyMode(frameNode);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    g_uiMaterialLevel = backupLevel;
+}
+
 } // namespace OHOS::Ace::NG

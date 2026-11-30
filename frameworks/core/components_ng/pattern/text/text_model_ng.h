@@ -34,6 +34,7 @@ public:
     void SetFont(const Font& value) override;
     void SetFontSize(const Dimension& value) override;
     void SetTextColor(const Color& value) override;
+    void SetVibrancyMode(VibrancyMode mode) override;
     void ResetTextColor() override;
     void SetTextSelection(int32_t startIndex, int32_t endIndex) override;
     void SetTextShadow(const std::vector<Shadow>& value) override;
@@ -156,6 +157,8 @@ public:
     static void SetTextContentAlign(FrameNode* frameNode, Ace::TextContentAlign value);
     static void SetTextColor(FrameNode* frameNode, const Color& value);
     static void ResetTextColor(FrameNode* frameNode);
+    static void SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode);
+    static void ResetVibrancyMode(FrameNode* frameNode);
     static void SetFontSize(FrameNode* frameNode, const Dimension& value);
     static void SetLineHeight(FrameNode* frameNode, const Dimension& value);
     static void SetLineHeightMultiply(FrameNode* frameNode, double value);

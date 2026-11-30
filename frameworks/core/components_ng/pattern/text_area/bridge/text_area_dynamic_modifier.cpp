@@ -2680,6 +2680,20 @@ ArkUI_Int32 GetEllipsisMode(ArkUINodeHandle node)
     return static_cast<ArkUI_Int32>(TextFieldModelNG::GetEllipsisMode(frameNode));
 }
 
+void SetVibrancyMode(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TextFieldModelNG::SetVibrancyMode(frameNode, static_cast<VibrancyMode>(vibrancyMode));
+}
+
+void ResetVibrancyMode(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TextFieldModelNG::ResetVibrancyMode(frameNode);
+}
+
 void SetStopBackPress(ArkUINodeHandle node, ArkUI_Uint32 value)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -3824,6 +3838,8 @@ const ArkUITextAreaModifier* GetTextAreaDynamicModifier()
             .resetTextAreaGradient = nullptr,
             .setTextAreaColorShaderColor = nullptr,
             .resetTextAreaColorShaderColor = nullptr,
+            .setVibrancyMode = nullptr,
+            .resetVibrancyMode = nullptr,
         };
         CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
         return &modifier;
@@ -4120,6 +4136,8 @@ const ArkUITextAreaModifier* GetTextAreaDynamicModifier()
         .resetTextAreaGradient = ResetTextAreaGradient,
         .setTextAreaColorShaderColor = SetTextAreaColorShaderColor,
         .resetTextAreaColorShaderColor = ResetTextAreaColorShaderColor,
+        .setVibrancyMode = SetVibrancyMode,
+        .resetVibrancyMode = ResetVibrancyMode,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

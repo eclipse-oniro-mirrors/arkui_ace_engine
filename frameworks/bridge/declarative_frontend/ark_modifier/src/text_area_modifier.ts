@@ -394,6 +394,11 @@ class LazyArkTextAreaComponent extends ArkComponent {
     return this;
   }
 
+  vibrancyMode(value: any): this {
+    this.lazyComponent.vibrancyMode(value);
+    return this;
+  }
+
   ellipsisMode(value: any): this {
     this.lazyComponent.ellipsisMode(value);
     return this;

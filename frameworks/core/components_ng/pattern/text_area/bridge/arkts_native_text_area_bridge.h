@@ -216,6 +216,8 @@ public:
     static ArkUINativeModuleValue ResetStrokeJoinStyle(ArkUIRuntimeCallInfo *runtimeCallInfo);
     static ArkUINativeModuleValue SetShaderStyle(ArkUIRuntimeCallInfo* runtimeCallInfo);
     static ArkUINativeModuleValue ResetShaderStyle(ArkUIRuntimeCallInfo* runtimeCallInfo);
+    static ArkUINativeModuleValue SetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo);
+    static ArkUINativeModuleValue ResetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo);
 
 private:
      static void SetControllerInternal(ArkUINodeHandle frameNode, Local<JSValueRef> controllerVal, EcmaVM* vm);

@@ -55,6 +55,7 @@
 #include "core/components/common/properties/text_style_gradient.h"
 #include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/frame_node_adopted_compensation.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/gestures/recognizers/gesture_recognizer.h"
 #include "core/components_ng/manager/select_content_overlay/selection_container.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
@@ -76,6 +77,7 @@
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 #include "core/components_ng/pattern/text/one_step_drag_controller.h"
 #include "core/components_ng/pattern/text/text_event_hub.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -6940,6 +6942,7 @@ void TextPattern::OnColorConfigurationUpdate()
     }
 
     UpdateStyledStringByColorMode();
+    UpdateVibrancyModeIfNeeded();
     ACE_TEXT_SCOPED_TRACE("OnColorConfigurationUpdate[Text][self:%d]", host->GetId());
 }
 
@@ -6954,12 +6957,24 @@ void TextPattern::OnColorModeChange(uint32_t colorMode)
     }
 }
 
+void TextPattern::UpdateVibrancyModeIfNeeded()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(host), VibrancyMode::AUTO);
+    }
+}
+
 bool TextPattern::OnThemeScopeUpdate(int32_t themeScopeId)
 {
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     auto contex = host->GetRenderContext();
     CHECK_NULL_RETURN(contex, false);
+    UpdateVibrancyModeIfNeeded();
     auto textLayoutProperty = GetLayoutProperty<TextLayoutProperty>();
     CHECK_NULL_RETURN(textLayoutProperty, false);
 
