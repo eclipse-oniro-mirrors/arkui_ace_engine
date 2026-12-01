@@ -634,6 +634,17 @@ public:
     virtual void OnCollectRemoved() {}
     int32_t OnRecvCommand(const std::string& command);
     CommandResult OnRecvCommandWithResult(const std::string& command);
+
+    /**
+     * @brief Tries to complete the command asynchronously through the callback.
+     * @return true when the command has been (or will be) completed through the callback;
+     *         false to let the caller fall back to the synchronous OnRecvCommandWithResult path.
+     */
+    virtual bool OnRecvCommandWithResultAsync(const std::string& command,
+        const std::function<void(const CommandResult&, const std::string&)>& callback)
+    {
+        return false;
+    }
     virtual std::vector<std::pair<float, float>> GetSpecifiedContentOffsets(const std::string& content)
     {
         return std::vector<std::pair<float, float>> {};

@@ -42,7 +42,12 @@ std::unique_ptr<JsonValue> WebAgentUtils::ValidateHighlightResultJson(const std:
     }
 
     auto sourceJson = JsonUtil::ParseJsonString(resultJson);
-    auto arrayJson = JsonUtil::ParseJsonString(sourceJson->GetString());
+    // Accept a non-empty bare JSON array from the kernel highlight result;
+    // an empty array is rejected as invalid, same as the string-wrapped path.
+    if (sourceJson && sourceJson->IsArray() && sourceJson->GetArraySize()) {
+        return sourceJson;
+    }
+    auto arrayJson = sourceJson ? JsonUtil::ParseJsonString(sourceJson->GetString()) : nullptr;
     if (arrayJson && arrayJson->IsArray() && arrayJson->GetArraySize()) {
         return arrayJson;
     }

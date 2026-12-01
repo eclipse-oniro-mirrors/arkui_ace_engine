@@ -6860,7 +6860,8 @@ void ExecuteGlobalCommandWithResult(const std::string& command,
     auto json = JsonUtil::ParseJsonString(command);
     if (!json || !json->IsValid() || !json->IsObject()) {
         AceAsyncTraceEnd(0, "SendCommand.Request.Callback.Global");
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::INVALID_PARAM)));
+        finishCallback(SerializeWebCommandErrorJson(
+            NG::CommandResult::Error(NG::CommandErrorType::INVALID_PARAM, "Invalid command JSON.")));
         return;
     }
     auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
@@ -6971,7 +6972,8 @@ void ExecuteNodeCommandWithResult(int32_t id, const std::string& command,
     }
     auto node = AceType::DynamicCast<NG::FrameNode>(ElementRegister::GetInstance()->GetUINodeById(id));
     if (!node) {
-        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::NODE_NOT_FOUND)));
+        finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::NODE_NOT_FOUND,
+            "Node not found by id: " + std::to_string(id))));
         return;
     }
     if (NG::UiCommandSecurityGate::IsCommandDenied(node, securityAuth.needSecurityAuth)) {
@@ -6979,7 +6981,21 @@ void ExecuteNodeCommandWithResult(int32_t id, const std::string& command,
         finishCallback(SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::SECURITY_DENIED)));
         return;
     }
-    finishCallback(SerializeCommandResult(node->OnRecvCommandWithResult(command)));
+    // Patterns able to complete the command asynchronously (e.g. Web) handle it here;
+    // the base implementation returns false and the synchronous path below is taken.
+    const auto& pattern = node->GetPattern();
+    if (pattern && pattern->OnRecvCommandWithResultAsync(command, [finishCallback](const NG::CommandResult& result,
+        const std::string& detailsJson) {
+        finishCallback(SerializeCommandResult(result, detailsJson));
+    })) {
+        return;
+    }
+    auto result = node->OnRecvCommandWithResult(command);
+    // Successful plain-node commands (e.g. {"cmd":"click"}) must expose the same
+    // 7-field result shape as the Web path: result/code/message/data.
+    finishCallback(result.success
+        ? SerializeWebCommandSuccessJson(command)
+        : SerializeCommandResult(result));
 }
 
 void PostNodeCommandWithResult(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t id,

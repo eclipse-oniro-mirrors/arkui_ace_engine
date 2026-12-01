@@ -37,6 +37,8 @@ void SetMockSerializeWebState(const std::vector<uint8_t>& result);
 void ResetMockSerializeWebState();
 void SetMockRestoreWebState(bool result);
 void ResetMockRestoreWebState();
+void SetMockCommandActionDeferred(bool deferred);
+void CompleteMockCommandAction(const std::string& result);
 // Test-only recording for WebDelegate::GetElementInfoForSecurityHitTest. GetRecordedSecurityHitTestInfo
 // copies the values captured from the last call and returns whether the delegate method was called;
 // ResetMockSecurityHitTestInfo clears the recording.

@@ -5312,46 +5312,99 @@ void WebDelegate::LoadUrl()
         TaskExecutor::TaskType::PLATFORM, "ArkUIWebLoadSrcUrl");
 }
 
-int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<OHOS::NWeb::NWebCommandAction>& commandAction)
+int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<NWebCommandActionImpl>& commandAction)
 {
+    if (!commandAction) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandActionToNWeb action is null");
+        return static_cast<int>(WebCommandResult::FAILED);
+    }
     auto context = context_.Upgrade();
     if (!context) {
         TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandActionToNWeb Context upgrade failed");
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
         return static_cast<int>(WebCommandResult::CONTEXT_NULL);
     }
     auto taskExecutor = context->GetTaskExecutor();
     if (!taskExecutor) {
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
         return static_cast<int>(WebCommandResult::TASK_EXECUTOR_NULL);
     }
-    if (taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::PLATFORM)) {
+    // Layered timeout: SA callback cleanup (DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS,
+    // 5000ms) > this watchdog > arkweb inner worst case (500ms UI-hop + 3000ms
+    // renderer wait). Must stay below 5000ms, otherwise the SA drops the finish
+    // callback first and the watchdog result is silently discarded; must stay
+    // above the inner budgets, otherwise this watchdog masks real inner codes.
+    constexpr uint32_t COMMAND_RESULT_WATCHDOG_MS = 4500;
+    // The parameter type is NWebCommandActionImpl, so no RTTI (unavailable
+    // under -fno-rtti) is needed to reach the completion flag.
+    auto completedFlag = commandAction ? commandAction->GetCompletedFlag() : nullptr;
+    if (!taskExecutor->PostDelayedTask(
+        [commandAction, completedFlag]() {
+            if (completedFlag && completedFlag->load()) {
+                return;
+            }
+            TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandActionToNWeb watchdog fired, no command result delivered");
+            commandAction->OnCommandResult(
+                "{\"code\":130,\"message\":\"command execution timed out\",\"data\":{}}");
+        }, TaskExecutor::TaskType::PLATFORM, COMMAND_RESULT_WATCHDOG_MS, "ArkUIWebSendCommandActionTimeout")) {
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
+        return static_cast<int>(WebCommandResult::TASK_EXECUTOR_NULL);
+    }
+    bool willRunOnPlatform = taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::PLATFORM);
+    if (willRunOnPlatform) {
         if (!nweb_) {
+            commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
             return static_cast<int>(WebCommandResult::WEB_NWEB_NULL);
         }
-        return nweb_->SendCommandAction(commandAction);
+        int32_t syncResult = nweb_->SendCommandAction(commandAction);
+        // This call is synchronous: NWeb has already executed the command and
+        // delivered its result to the action callback before returning. The
+        // result callback can be lost in the NWeb glue layer, so complete from
+        // the return code as well. NWebCommandAction guarantees a single
+        // completion, so this is a no-op when the callback did arrive.
+        if (syncResult == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+            commandAction->OnCommandResult("{\"code\":10,\"message\":\"command completed\",\"data\":{}}");
+        }
+        return syncResult;
     }
 
-    auto promise = std::make_shared<std::promise<int>>();
-    context->GetTaskExecutor()->PostTask(
-        [weak = WeakClaim(this), commandAction, promise]() {
+    if (!taskExecutor->PostTask(
+        [weak = WeakClaim(this), commandAction]() {
             auto delegate = weak.Upgrade();
             if (!delegate) {
-                promise->set_value(static_cast<int>(WebCommandResult::DELEGATE_NULL));
+                commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
                 return;
             }
             if (!delegate->nweb_) {
-                promise->set_value(static_cast<int>(WebCommandResult::WEB_NWEB_NULL));
+                commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
                 return;
             }
-            promise->set_value(delegate->nweb_->SendCommandAction(commandAction));
+            const int32_t asyncResult = delegate->nweb_->SendCommandAction(commandAction);
+            if (asyncResult != static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+                // The caller already returned success, so nobody else can complete this
+                // action: report the failure instead of letting the watchdog time out.
+                TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandAction async path failed, result=%{public}d", asyncResult);
+                commandAction->OnCommandResult("{\"code\":" + std::to_string(asyncResult) +
+                    ",\"message\":\"command dispatch failed\",\"data\":{}}");
+            }
         },
-        TaskExecutor::TaskType::PLATFORM, "ArkUIWebSendCommandAction");
-
-    auto future = promise->get_future();
-    if (future.wait_for(std::chrono::milliseconds(1000)) == std::future_status::ready) {
-        return future.get();
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebSendCommandAction")) {
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
+        return static_cast<int>(WebCommandResult::TASK_EXECUTOR_NULL);
     }
+    return static_cast<int>(WebCommandResult::SUCCESS);
+}
 
-    return static_cast<int>(WebCommandResult::WEB_EXECUTE_TIMEOUT);
+void WebDelegate::ExecuteAIPageCommand(const std::string& command,
+    std::shared_ptr<OHOS::NWeb::NWebStringValueCallback> callback)
+{
+    if (!nweb_) {
+        if (callback) {
+            callback->OnReceiveValue("");
+        }
+        return;
+    }
+    nweb_->ExecuteAIPageCommand(command, callback);
 }
 
 std::shared_ptr<OHOS::NWeb::NWebCommandActionManager>
