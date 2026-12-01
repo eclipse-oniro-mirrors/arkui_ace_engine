@@ -23,12 +23,14 @@ import {
 import { ElementInfo } from '../utils';
 import { ObserveWrappedKeyedMeta } from '../base/observeWrappedBase';
 import { IObservedAnyProp } from '../decorator';
+import { AtomicInt } from 'std/concurrency';
 
 export class MonitorFunctionDecorator implements IMonitorDecoratedVariable, IMonitor, IDecoratorBaseRegistry {
     public static readonly MIN_MONITOR_ID: RenderIdType = 0x20000000;
     public static readonly MIN_SYNC_MONITOR_ID: RenderIdType = 0x25000000;
-    public static nextWatchId_ = MonitorFunctionDecorator.MIN_MONITOR_ID;
-    public static nextSyncWatchId_ = MonitorFunctionDecorator.MIN_SYNC_MONITOR_ID;
+    // Atomic — fetchAdd(1) for race-free concurrent id allocation.
+    public static nextWatchId_ = new AtomicInt(MonitorFunctionDecorator.MIN_MONITOR_ID);
+    public static nextSyncWatchId_ = new AtomicInt(MonitorFunctionDecorator.MIN_SYNC_MONITOR_ID);
     public readonly decorator: string;
     private readonly monitorFunction_: (m: IMonitor) => void;
     private readonly values_: MonitorValueInternal[] = new Array<MonitorValueInternal>();
@@ -197,7 +199,9 @@ export class MonitorValueInternal implements IMonitorValue<Any>, ITrackedDecorat
 
     constructor(path: string, lambda: () => Any, monitor: MonitorFunctionDecorator,
         isSync: boolean, enableWildcard?: boolean) {
-        this.id = isSync ? MonitorFunctionDecorator.nextSyncWatchId_++ : MonitorFunctionDecorator.nextWatchId_++;
+        this.id = (isSync
+            ? MonitorFunctionDecorator.nextSyncWatchId_.fetchAdd(1)
+            : MonitorFunctionDecorator.nextWatchId_.fetchAdd(1)) as RenderIdType;
         this.path = path;
         this.lambda = lambda;
         this.weakThis = new WeakRef<ITrackedDecoratorRef>(this);
