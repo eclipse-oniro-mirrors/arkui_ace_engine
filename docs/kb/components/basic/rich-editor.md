@@ -1,7 +1,7 @@
 # RichEditor Context
 
 > 文档版本：v1.0
-> 更新时间：2026-07-29
+> 更新时间：2026-12-01
 > 来源：`docs/context_registry.json` 主题 `RichEditor`
 
 ## 定位
@@ -62,7 +62,7 @@ API 检索建议：
 
 ### API 解析实现路径
 
-RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern 目录下。同时旧 JSView 文件仍保留（过渡状态）。编译产物为独立 so。
+RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern 目录下。同时旧 JSView 文件仍保留（过渡状态）。编译产物与 text_field 合并为同一个 so：`adapter/ohos/build/BUILD.gn` 中 rich_editor pattern 源集作为 text_field 共享库的附加依赖，链接进 `libarkui_textfield.z.so`；运行时 soMap 将 `Richeditor` 映射到该 so。
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
@@ -70,7 +70,7 @@ RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern �
 | 统一 Bridge（声明式 + 动态属性） | `frameworks/core/components_ng/pattern/rich_editor/bridge/arkts_native_rich_editor_bridge.cpp` | 通过 `IsJsView()` 区分模式，统一参数解析和 Modifier 调用 |
 | Dynamic Modifier | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_dynamic_modifier.cpp` | 动态属性路径，`GetRichEditorDynamicModifier()` 暴露 |
 | Static Modifier | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_static_modifier.cpp` | 静态编译路径，`RichEditorInterfaceModifier` / `RichEditorAttributeModifier` 命名空间 |
-| Dynamic Module | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_dynamic_module.cpp` | `DynamicModule` 派生类，独立 so 入口 |
+| Dynamic Module | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_dynamic_module.cpp` | `DynamicModule` 派生类，导出 `OHOS_ACE_DynamicModule_Create_Richeditor`，链接进 `libarkui_textfield.z.so` |
 | Model 实现桥接 | `frameworks/core/components_ng/pattern/rich_editor/bridge/richeditor_model_impl.cpp` | Model 实现委托 |
 | Custom Modifier | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_custom_modifier.h` | 自定义 modifier 支持 |
 | 旧 JSView（过渡保留） | `frameworks/bridge/declarative_frontend/jsview/js_richeditor.cpp` | 旧版声明式组件入口，仍保留但优先走 Bridge 路径 |

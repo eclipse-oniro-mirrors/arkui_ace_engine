@@ -9523,6 +9523,11 @@ RefPtr<TextContentModifier> TextPattern::GetContentModifier()
     return contentMod_;
 }
 
+std::vector<TextDataDetectType> TextPattern::GetSelectDetectConfig()
+{
+    return std::vector<TextDataDetectType>();
+}
+
 bool TextPattern::GetTextDetectEnable()
 {
     return textDetectEnable_;

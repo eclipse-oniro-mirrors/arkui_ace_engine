@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#include "core/components_ng/pattern/common_text/text_content_type.h"
+#include "core/components_ng/pattern/text_field/text_content_type.h"
 
 #include <unordered_map>
 

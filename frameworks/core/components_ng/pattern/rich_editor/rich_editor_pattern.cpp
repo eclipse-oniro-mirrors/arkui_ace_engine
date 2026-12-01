@@ -100,7 +100,7 @@
 #include "core/components_ng/pattern/rich_editor/rich_editor_undo_manager.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_utils.h"
 #include "core/components_ng/pattern/rich_editor/style_manager.h"
-#include "core/components_ng/pattern/common_text/text_input_response_area.h"
+#include "core/components_ng/pattern/text_field/text_input_response_area.h"
 #include "core/components_ng/pattern/rich_editor_drag/rich_editor_drag_pattern.h"
 #include "core/components_ng/pattern/select_overlay/magnifier_controller.h"
 #include "core/components_ng/pattern/text/layout_info_interface.h"
@@ -137,8 +137,8 @@
 #include "base/view_data/ace_auto_fill_type.h"
 #include "core/common/ime/text_input_filter.h"
 #include "core/common/ime/text_input_obscure_utils.h"
-#include "core/components_ng/pattern/common_text/text_content_type.h"
-#include "core/components_ng/pattern/common_text/text_input_response_area.h"
+#include "core/components_ng/pattern/text_field/text_content_type.h"
+#include "core/components_ng/pattern/text_field/text_input_response_area.h"
 #include "core/components/text_field/textfield_theme.h"
 
 namespace OHOS::Ace::NG {
@@ -10954,7 +10954,7 @@ RefPtr<Paragraph> RichEditorPattern::GetAutoFillParagraph()
     int32_t nakedCharPosition = -1;
     // Apply text case transformation — align with TextField's CreateAutoFillParagraph.
     StringUtils::TransformStrCase(content, static_cast<int32_t>(textStyle.GetTextCase()));
-    auto displayText = TextInputObscureUtils::CreateDisplayText(
+    auto displayText = TextFieldPattern::CreateDisplayText(
         content, nakedCharPosition, needObscureText, theme->IsShowPasswordDirectly());
     // Build paragraph style from textStyle — align with TextField's GetParagraphStyle + alignment.
     ParagraphStyle paraStyle;

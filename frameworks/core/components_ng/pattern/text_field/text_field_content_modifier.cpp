@@ -18,7 +18,7 @@
 
 #include "base/utils/utils.h"
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-#include "core/components_ng/pattern/common_text/auto_fill_controller.h"
+#include "core/components_ng/pattern/text_field/auto_fill_controller.h"
 #endif
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
 #include "core/components_ng/render/drawing.h"

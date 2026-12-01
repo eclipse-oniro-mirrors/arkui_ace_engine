@@ -29,7 +29,7 @@
 #include "core/components/common/properties/text_style.h"
 #include "core/components_ng/property/border_property.h"
 #include "core/components_ng/property/measure_property.h"
-#include "core/components_ng/pattern/common_text/text_input_response_area.h"
+#include "core/components_ng/pattern/text_field/text_input_response_area.h"
 
 namespace OHOS::Ace::NG {
 

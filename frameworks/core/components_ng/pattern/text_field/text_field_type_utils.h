@@ -20,7 +20,7 @@
 
 #include "base/utils/macros.h"
 #include "core/common/ime/text_input_type.h"
-#include "core/components_ng/pattern/common_text/text_content_type.h"
+#include "core/components_ng/pattern/text_field/text_content_type.h"
 
 namespace OHOS::Ace::NG::TextFieldTypeUtils {
 

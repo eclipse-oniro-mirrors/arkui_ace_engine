@@ -54,7 +54,6 @@ component_modules = [
   "loading_progress",
   "symbol",
   "span",
-  "rich_editor",
   "menu",
   "toolbaritem",
   "lazy_column_layout",
@@ -112,6 +111,7 @@ foreach(module, component_modules) {
   if (module == "span") {
     module_path = "text/span"
   }
+
   ohos_shared_library(module_name) {
     branch_protector_ret = "pac_ret"
     configs = [ "$ace_root:ace_coverage_config" ]
@@ -133,6 +133,20 @@ foreach(module, component_modules) {
       deps += [ "$ace_root/frameworks/core/components_ng/pattern/${module_path}:ace_core_components_${module}_pattern_ng_mac" ]
     } else if (use_linux) {
       deps += [ "$ace_root/frameworks/core/components_ng/pattern/${module_path}:ace_core_components_${module}_pattern_ng_linux" ]
+    }
+
+    if (module == "text_field") {
+      # RichEditor is linked into the textfield SO (libarkui_textfield.z.so)
+      # instead of a separate libarkui_richeditor.z.so.
+      if (is_ohos) {
+        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_ohos" ]
+      } else if (use_mingw_win) {
+        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_windows" ]
+      } else if (use_mac) {
+        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_mac" ]
+      } else if (use_linux) {
+        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_linux" ]
+      }
     }
 
     deps += [

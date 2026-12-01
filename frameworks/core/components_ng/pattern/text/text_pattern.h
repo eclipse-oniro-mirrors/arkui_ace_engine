@@ -190,7 +190,7 @@ public:
     bool GetSelectDetectEnable();
     void ResetSelectDetectEnable();
     void SetSelectDetectConfig(std::vector<TextDataDetectType>& types) {}
-    std::vector<TextDataDetectType> GetSelectDetectConfig() { return std::vector<TextDataDetectType>(); }
+    std::vector<TextDataDetectType> GetSelectDetectConfig();
     void ResetSelectDetectConfig() {}
     virtual void SelectAIDetect();
     // --------------- select AI detect end -------------------

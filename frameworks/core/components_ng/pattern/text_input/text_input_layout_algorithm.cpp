@@ -19,7 +19,7 @@
 #include "base/utils/utils.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-#include "core/components_ng/pattern/common_text/auto_fill_controller.h"
+#include "core/components_ng/pattern/text_field/auto_fill_controller.h"
 #endif
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
 #include "core/components_ng/property/position_property.h"
