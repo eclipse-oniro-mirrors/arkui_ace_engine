@@ -23,6 +23,7 @@
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
+#include "test/mock/frameworks/core/components_ng/render/mock_canvas_image.h"
 
 #include "core/accessibility/accessibility_manager.h"
 #include "core/common/multi_thread_build_manager.h"
@@ -7552,6 +7553,93 @@ TEST_F(ListDecodeWindowTest, OnReuse_ResetsDecodeCacheActive)
     pattern->decodeCacheActive_ = false;
     pattern->OnReuse();
     EXPECT_TRUE(pattern->decodeCacheActive_);
+}
+
+/**
+ * @tc.name: SetDecodeCacheActive_Deactivate_ContentNotReady_RetainsLoadingCtx
+ * @tc.desc: When geometry content is not established, loadingCtx_ is retained
+ *           so imageObj_ dimensions remain available for MeasureContent.
+ */
+TEST_F(ListDecodeWindowTest, SetDecodeCacheActive_Deactivate_ContentNotReady_RetainsLoadingCtx)
+{
+    auto frameNode = CreateImageFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    ASSERT_NE(pattern, nullptr);
+    LoadNotifier notifier(
+        [](const ImageSourceInfo&) {}, [](const ImageSourceInfo&) {},
+        [](const ImageSourceInfo&, const std::string&, const ImageErrorInfo&) {});
+    auto ctx = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(""), std::move(notifier), false, false, ImageDfxConfig());
+    pattern->loadingCtx_ = ctx;
+    pattern->SetDecodeCacheActive(false);
+    EXPECT_FALSE(pattern->decodeCacheActive_);
+    EXPECT_EQ(pattern->loadingCtx_, ctx);
+    EXPECT_TRUE(pattern->isRecycledImage_);
+}
+
+/**
+ * @tc.name: SetDecodeCacheActive_Deactivate_ContentReady_RecyclesCtx
+ * @tc.desc: When geometry content is established, loadingCtx_ is fully recycled.
+ */
+TEST_F(ListDecodeWindowTest, SetDecodeCacheActive_Deactivate_ContentReady_RecyclesCtx)
+{
+    auto frameNode = CreateImageFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->GetGeometryNode()->SetContentSize(SizeF(100.0f, 100.0f));
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    ASSERT_NE(pattern, nullptr);
+    LoadNotifier notifier(
+        [](const ImageSourceInfo&) {}, [](const ImageSourceInfo&) {},
+        [](const ImageSourceInfo&, const std::string&, const ImageErrorInfo&) {});
+    auto ctx = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(""), std::move(notifier), false, false, ImageDfxConfig());
+    pattern->loadingCtx_ = ctx;
+    pattern->image_ = AceType::MakeRefPtr<MockCanvasImage>();
+    pattern->SetDecodeCacheActive(false);
+    EXPECT_FALSE(pattern->decodeCacheActive_);
+    EXPECT_EQ(pattern->loadingCtx_, nullptr);
+    EXPECT_EQ(pattern->image_, nullptr);
+    EXPECT_TRUE(pattern->isRecycledImage_);
+}
+
+/**
+ * @tc.name: OnImageLoadFail_DeactivatedGuard
+ * @tc.desc: OnImageLoadFail returns early when decodeCacheActive_ is false.
+ */
+TEST_F(ListDecodeWindowTest, OnImageLoadFail_DeactivatedGuard)
+{
+    auto frameNode = CreateImageFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetDecodeCacheActive(false);
+    EXPECT_FALSE(pattern->decodeCacheActive_);
+    pattern->OnImageLoadFail("test error", ImageErrorInfo());
+    EXPECT_FALSE(pattern->loadFailed_);
+}
+
+/**
+ * @tc.name: StartDecoding_DeactivatedGuard
+ * @tc.desc: StartDecoding returns early when decodeCacheActive_ is false.
+ */
+TEST_F(ListDecodeWindowTest, StartDecoding_DeactivatedGuard)
+{
+    auto frameNode = CreateImageFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ImagePattern>();
+    ASSERT_NE(pattern, nullptr);
+    LoadNotifier notifier(
+        [](const ImageSourceInfo&) {}, [](const ImageSourceInfo&) {},
+        [](const ImageSourceInfo&, const std::string&, const ImageErrorInfo&) {});
+    auto ctx = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(""), std::move(notifier), false, false, ImageDfxConfig());
+    pattern->loadingCtx_ = ctx;
+    pattern->SetDecodeCacheActive(false);
+    SizeF dstSize(100.0f, 100.0f);
+    pattern->StartDecoding(dstSize);
+    auto dstSizeAfter = pattern->loadingCtx_->GetDstSize();
+    EXPECT_FALSE(dstSizeAfter.IsPositive());
 }
 
 /**

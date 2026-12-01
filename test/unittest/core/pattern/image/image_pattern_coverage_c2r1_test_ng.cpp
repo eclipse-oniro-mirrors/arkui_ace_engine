@@ -104,6 +104,7 @@ HWTEST_F(ImagePatternCoverageC2r1TestNg, SetDecodeCacheActiveDeactivateResetsAll
     if (!pattern) {
         return;
     }
+    frameNode->GetGeometryNode()->SetContentSize(SizeF(100.0f, 100.0f));
     pattern->loadingCtx_ = MakePlainCtx(C2R1_SRC);
     pattern->altLoadingCtx_ = MakePlainCtx(C2R1_ALT);
     pattern->altErrorCtx_ = MakePlainCtx(C2R1_ALT);
@@ -161,6 +162,7 @@ HWTEST_F(ImagePatternCoverageC2r1TestNg, SetDecodeCacheActiveReactivateReloadsPe
     if (!pattern) {
         return;
     }
+    frameNode->GetGeometryNode()->SetContentSize(SizeF(100.0f, 100.0f));
     pattern->SetDecodeCacheActive(false);
     EXPECT_EQ(pattern->loadingCtx_, nullptr);
     auto plainCtx = MakePlainCtx(C2R1_SRC);
@@ -192,6 +194,7 @@ HWTEST_F(ImagePatternCoverageC2r1TestNg, SetDecodeCacheActiveReactivateWithoutCt
     if (!pattern) {
         return;
     }
+    frameNode->GetGeometryNode()->SetContentSize(SizeF(100.0f, 100.0f));
     pattern->SetDecodeCacheActive(false);
     EXPECT_EQ(pattern->loadingCtx_, nullptr);
     pattern->SetDecodeCacheActive(true);
