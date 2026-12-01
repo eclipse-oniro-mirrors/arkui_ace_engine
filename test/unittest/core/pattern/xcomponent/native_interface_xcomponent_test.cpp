@@ -1634,7 +1634,7 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportInnerPathCal
  */
 HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_NullPath, TestSize.Level1)
 {
-    EXPECT_EQ(component_->ReportInnerPath(nullptr), BAD_PARAMETER_RESULT);
+    EXPECT_EQ(component_->ReportInnerPath(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
 }
 
 /**
