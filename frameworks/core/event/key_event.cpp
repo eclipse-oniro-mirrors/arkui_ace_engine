@@ -79,7 +79,7 @@ bool KeyEvent::IsFunctionKeyName(const std::string& name)
         "TAB", "ESC", "F1", "F2", "F3", "F4", "F5", "F6",
         "F7", "F8", "F9", "F10", "F11", "F12",
         "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT",
-        "CAPS_LOCK", "PRINT_SCREEN", "SCROLL_LOCK", "PAUSE_BREAK",
+        "CAPS_LOCK", "SCROLL_LOCK", "PAUSE_BREAK",
         "NUM_LOCK", "INSERT", "DELETE", "HOME", "END",
         "PAGE_UP", "PAGE_DOWN", "ENTER", "BACKSPACE"
     };
@@ -232,13 +232,12 @@ std::string KeyEvent::ConvertInputCodeToString() const
         { KeyCode::KEY_F10, "F10" }, { KeyCode::KEY_F11, "F11" }, { KeyCode::KEY_F12, "F12" },
         { KeyCode::KEY_DPAD_UP, "DPAD_UP" }, { KeyCode::KEY_DPAD_DOWN, "DPAD_DOWN" },
         { KeyCode::KEY_DPAD_LEFT, "DPAD_LEFT" }, { KeyCode::KEY_DPAD_RIGHT, "DPAD_RIGHT" },
-        { KeyCode::KEY_CAPS_LOCK, "CAPS_LOCK" }, { KeyCode::KEY_PRINT, "PRINT_SCREEN" },
-        { KeyCode::KEY_SCROLL_LOCK, "SCROLL_LOCK" }, { KeyCode::KEY_BREAK, "PAUSE_BREAK" },
-        { KeyCode::KEY_NUM_LOCK, "NUM_LOCK" }, { KeyCode::KEY_INSERT, "INSERT" },
-        { KeyCode::KEY_FORWARD_DEL, "DELETE" }, { KeyCode::KEY_MOVE_HOME, "HOME" },
-        { KeyCode::KEY_MOVE_END, "END" }, { KeyCode::KEY_PAGE_UP, "PAGE_UP" },
-        { KeyCode::KEY_PAGE_DOWN, "PAGE_DOWN" }, { KeyCode::KEY_ENTER, "ENTER" },
-        { KeyCode::KEY_DEL, "BACKSPACE" } };
+        { KeyCode::KEY_CAPS_LOCK, "CAPS_LOCK" }, { KeyCode::KEY_SCROLL_LOCK, "SCROLL_LOCK" },
+        { KeyCode::KEY_BREAK, "PAUSE_BREAK" }, { KeyCode::KEY_NUM_LOCK, "NUM_LOCK" },
+        { KeyCode::KEY_INSERT, "INSERT" }, { KeyCode::KEY_FORWARD_DEL, "DELETE" },
+        { KeyCode::KEY_MOVE_HOME, "HOME" }, { KeyCode::KEY_MOVE_END, "END" },
+        { KeyCode::KEY_PAGE_UP, "PAGE_UP" }, { KeyCode::KEY_PAGE_DOWN, "PAGE_DOWN" },
+        { KeyCode::KEY_ENTER, "ENTER" }, { KeyCode::KEY_DEL, "BACKSPACE" } };
     if (KeyCode::KEY_NUMPAD_0 <= code && code <= KeyCode::KEY_NUMPAD_9) {
         return std::to_string(static_cast<int32_t>(code) - static_cast<int32_t>(KeyCode::KEY_NUMPAD_0));
     }
