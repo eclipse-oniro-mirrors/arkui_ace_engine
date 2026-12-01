@@ -40,6 +40,9 @@ void SetMockRestoreWebState(bool result);
 void ResetMockRestoreWebState();
 void SetMockCommandActionDeferred(bool deferred);
 void CompleteMockCommandAction(const std::string& result);
+// Test-only knob: makes WebDelegate::SendCommandActionToNWeb report the given web result code
+// instead of the default -1, so result-code dependent branches can be exercised.
+void SetMockCommandActionResult(int32_t result);
 // Test-only recording for WebDelegate::GetElementInfoForSecurityHitTest. GetRecordedSecurityHitTestInfo
 // copies the values captured from the last call and returns whether the delegate method was called;
 // ResetMockSecurityHitTestInfo clears the recording.

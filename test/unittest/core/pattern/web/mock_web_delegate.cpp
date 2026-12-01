@@ -39,6 +39,7 @@ static std::vector<uint8_t> g_serializeWebStateResult;
 static bool g_restoreWebStateResult = false;
 static bool g_deferCommandAction = false;
 static std::shared_ptr<NWeb::NWebCommandAction> g_pendingCommandAction;
+static int32_t g_commandActionResult = -1;
 // Recording for WebDelegate::GetElementInfoForSecurityHitTest so tests can verify the values the
 // WebPattern passed to the delegate. Empty/not-recorded by default.
 static bool g_securityHitTestInfoRecorded = false;
@@ -1618,12 +1619,16 @@ int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<NWebCommandAction
         g_pendingCommandAction = simulatedAction;
         return static_cast<int32_t>(WebCommandResult::SUCCESS);
     }
-    return -1;
+    return g_commandActionResult;
 }
 void SetMockCommandActionDeferred(bool deferred)
 {
     g_deferCommandAction = deferred;
     g_pendingCommandAction.reset();
+}
+void SetMockCommandActionResult(int32_t result)
+{
+    g_commandActionResult = result;
 }
 void CompleteMockCommandAction(const std::string& result)
 {
