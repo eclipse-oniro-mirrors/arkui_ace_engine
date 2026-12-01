@@ -314,6 +314,7 @@ examples/ImagStatic/ @arkui001
 examples/Info/ @huawei_g_five
 examples/Layout/ @arkuilayout1
 examples/LuminanceSampling @arkui_navigation
+examples/Menu/ @arkuipopupwindow_all
 examples/Navigation/ @arkui_navigation
 examples/PickDialog/ @arkui001
 examples/Picker/ @arkui001

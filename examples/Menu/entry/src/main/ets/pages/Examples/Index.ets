@@ -84,6 +84,11 @@ struct Index {
     { title: '示例53：Menu组件主题场景1', url: 'pages/Examples/MenuTestLevel1_5' },
     { title: '示例54：Menu组件主题场景2', url: 'pages/Examples/MenuTestLevel1_6' },
     { title: '示例55：安全区易用性', url: 'pages/Examples/MenuTestLevel1_7' },
+    { title: '示例56：宫格菜单gridStyle栅格菜单', url: 'pages/Examples/MenuGridStyle' },
+    { title: '示例57：菜单颜色滤镜colorFilterEffect', url: 'pages/Examples/MenuColorFilterEffect' },
+    { title: '示例58：bindContextMenuByIsShow示例', url: 'pages/Examples/MenuBindContextMenuByIsShow' },
+    { title: '示例59：bindContextMenuByResponseType', url: 'pages/Examples/MenuBindContextMenuByResponseType' },
+    { title: '示例60：bindContextMenuWithResponse', url: 'pages/Examples/MenuBindContextMenuWithResponse' },
   ]
 
   build() {

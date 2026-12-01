@@ -52,6 +52,11 @@
     "pages/Examples/MenuTestLevel1_5",
     "pages/Examples/MenuTestLevel1_6",
     "pages/Examples/MenuTestLevel1_7",
+    "pages/Examples/MenuGridStyle",
+    "pages/Examples/MenuColorFilterEffect",
+    "pages/Examples/MenuBindContextMenuByIsShow",
+    "pages/Examples/MenuBindContextMenuByResponseType",
+    "pages/Examples/MenuBindContextMenuWithResponse",
 
     "pages/Examples/MenuAdvancedIndex",
     "pages/Examples/MenuAdvancedOptions",
