@@ -29,13 +29,15 @@
 namespace OHOS::Ace {
 bool UiContentStub::IsTrustedCallerUid(uint32_t uid)
 {
+    constexpr uint32_t ROOT_UID = 0;
     constexpr uint32_t UI_SA_UID = 16666;
     constexpr uint32_t MSDP_UID = 6699;
     constexpr uint32_t AI_APP_CONTROLLER_SERVICE_UID = 7101;
     constexpr uint32_t trustedCallerUids[] = {
-        UI_SA_UID,
-        MSDP_UID,
-        AI_APP_CONTROLLER_SERVICE_UID,
+        ROOT_UID,                      // root, for device debug tools
+        UI_SA_UID,                     // ui_sa, sa id 16666
+        MSDP_UID,                      // msdp
+        AI_APP_CONTROLLER_SERVICE_UID, // ai_app_controller_service
     };
     for (auto trustedUid : trustedCallerUids) {
         if (trustedUid == uid) {

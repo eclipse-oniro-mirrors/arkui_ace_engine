@@ -72,6 +72,7 @@ constexpr int64_t TRANSLATE_SECOND_VERSION = 2;
 constexpr int64_t TRANSLATE_THIRD_VERSION = 3;
 constexpr int64_t TRANSLATE_LARGE_VERSION = 3000000000;
 
+constexpr uint32_t ROOT_UID = 0;
 constexpr uint32_t UI_SA_UID = 16666;
 constexpr uint32_t MSDP_UID = 6699;
 constexpr uint32_t APP_CONTROLLER_SERVICE_UID = 7101;
@@ -3413,11 +3414,12 @@ public:
 
 /**
  * @tc.name: UIContentStubCallerWhitelistTest001
- * @tc.desc: The three whitelisted SA uids are accepted.
+ * @tc.desc: The whitelisted SA uids and root are accepted.
  * @tc.type: FUNC
  */
 HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest001, TestSize.Level1)
 {
+    EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(ROOT_UID));
     EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(UI_SA_UID));
     EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(MSDP_UID));
     EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(APP_CONTROLLER_SERVICE_UID));
@@ -3430,7 +3432,7 @@ HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest001, 
  */
 HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest002, TestSize.Level1)
 {
-    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(0));
+    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(ROOT_UID + 1));
     EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(UNTRUSTED_CALLER_UID));
     EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(5523));
     EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(UI_SA_UID + 1));
