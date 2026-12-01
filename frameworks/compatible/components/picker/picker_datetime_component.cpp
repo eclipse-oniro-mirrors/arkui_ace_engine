@@ -14,6 +14,7 @@
  */
 
 #include "compatible/components/picker/picker_datetime_component.h"
+#include "base/i18n/date_time_localization.h"
 
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 
@@ -173,22 +174,22 @@ std::string PickerDateTimeComponent::GetMonthDayFormatString(bool lunar, uint32_
     outDate.FromDays(days);
     auto nowadays = PickerDate::Current().ToDays();
     if (days == nowadays) {
-        return Localization::GetInstance()->GetRelativeDateTime(0.0);
+        return DateTimeLocalization::GetRelativeDateTime(0.0);
     }
     if (!lunar) {
         DateTime dateTime;
         dateTime.year = outDate.GetYear();
         dateTime.month = outDate.GetMonth() ? outDate.GetMonth() - 1 : 0; // W3C's month start from 0 to 11
         dateTime.day = outDate.GetDay();
-        return Localization::GetInstance()->FormatDateTime(dateTime, "MMMd");
+        return DateTimeLocalization::FormatDateTime(dateTime, "MMMd");
     }
     Date date;
     date.year = outDate.GetYear();
     date.month = outDate.GetMonth();
     date.day = outDate.GetDay();
-    auto lunarDate = Localization::GetInstance()->GetLunarDate(date);
-    return Localization::GetInstance()->GetLunarMonth(lunarDate.month, lunarDate.isLeapMonth) +
-        Localization::GetInstance()->GetLunarDay(lunarDate.day);
+    auto lunarDate = DateTimeLocalization::GetLunarDate(date);
+    return DateTimeLocalization::GetLunarMonth(lunarDate.month, lunarDate.isLeapMonth) +
+        DateTimeLocalization::GetLunarDay(lunarDate.day);
 }
 
 void PickerDateTimeComponent::FillSolarLunarDays(bool lunar, const PickerDate& currentDate)

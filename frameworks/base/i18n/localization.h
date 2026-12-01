@@ -33,6 +33,7 @@ namespace OHOS::Ace {
 
 struct LocaleProxy;
 
+class DateTimeLocalization;
 
 struct LunarDate : Date {
     bool isLeapMonth = false;
@@ -58,17 +59,11 @@ struct DateTime final : Date {
 };
 
 enum DateTimeStyle { NONE, FULL, LONG, MEDIUM, SHORT };
-
 enum MeasureFormatStyle { WIDTH_WIDE, WIDTH_SHORT, WIDTH_NARROW, WIDTH_NUMERIC, WIDTH_COUNT };
-
 enum TimeUnitStyle { YEAR, MONTH, DAY, HOUR, MINUTE, SECOND, MILLISECOND };
 
 class ACE_FORCE_EXPORT Localization : public NonCopyable {
 public:
-    /**
-     * Get language list to select the best language.
-     * @return language list which is supported
-     */
     virtual ~Localization();
     static const std::vector<std::string>& GetLanguageList(const std::string& language);
 
@@ -111,26 +106,6 @@ public:
         }
     }
 
-    bool GetDateColumnFormatOrder(std::vector<std::string>& outOrder);
-
-    bool GetDateOrder(std::vector<std::string>& outOrder);
-
-    bool IsAmPmHour()
-    {
-        bool isAmPm = false;
-        bool hasZero = true;
-        GetHourFormat(isAmPm, hasZero);
-        return isAmPm;
-    }
-
-    bool HasZeroHour()
-    {
-        bool isAmPm = false;
-        bool hasZero = true;
-        GetHourFormat(isAmPm, hasZero);
-        return hasZero;
-    }
-
     bool IsInit() const
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -144,185 +119,49 @@ public:
     std::string GetLanguageTag();
     std::string GetFontLocale();
 
-    /**
-     * For formatting local format duration. Cannot be formatted correctly when duration greater than 24
-     * hours. For example: 10:00.
-     * @param duration    The value used to set the duration, the range is 0 to 90,000.
-     * @return local format duration.
-     */
-    const std::string FormatDuration(uint32_t duration, bool needShowHour = false);
-
-    /**
-     * For formatting local format duration. Cannot be formatted correctly when duration greater than 24
-     * hours. For example: 10:00.
-     * @param duration    The value used to set the duration, the range is 0 to 90,000.
-     * @param format      the pattern for the format.For example: HH-mm-ss-SS.
-     * @return local format duration.
-     */
-    std::string FormatDuration(uint32_t duration, const std::string& format);
-
-    /**
-     * Same as FormatDuration, but additionally localizes the decimal separator (the '.' in
-     * patterns like "HH:mm:ss.SS") to the locale-specific decimal symbol. Intended for
-     * TextTimer so that locales such as Arabic render the seconds/milliseconds separator
-     * with the proper symbol (e.g. U+066B).
-     * @param duration    The value used to set the duration, the range is 0 to 90,000.
-     * @param format      the pattern for the format. For example: HH:mm:ss.SS.
-     * @return local format duration with localized decimal separator.
-     */
-    std::string FormatDurationLocalized(uint32_t duration, const std::string& format);
-
-    /**
-     * For formatting date time. For example: 2020/03/30 08:00:00.
-     * @param dateTime    The value of date time.
-     * @param format      the pattern for the format.
-     * @return local format date time.
-     */
-    const std::string FormatDateTime(DateTime dateTime, const std::string& format);
-
-    /**
-     * Same as FormatDateTime, but aligns the hour field width in the getBestPattern result
-     * with the caller's format ("HH"/"hh" => 2 digits, "H"/"h" => 1 digit).
-     * @param dateTime    The value of date time.
-     * @param format      the pattern for the format.
-     * @return local format date time with adjusted hour leading zero.
-     */
-    const std::string FormatDateTimeMatchHourField(DateTime dateTime, const std::string& format);
-
-    /**
-     * For formatting date time.
-     * @param dateTime     The value of date time.
-     * @param dateStyle    The value of date style.
-     * @param timeStyle    The value of time style.
-     * @return local format date time.
-     */
-    const std::string FormatDateTime(DateTime dateTime, DateTimeStyle dateStyle, DateTimeStyle timeStyle);
-
-    /**
-     * Gets month strings. For example: "January", "February", etc.
-     * @param isShortType    The month style.
-     * @param calendarType   The calendar style.
-     * @return the month string vector.
-     */
-    std::vector<std::string> GetMonths(bool isShortType = false, const std::string& calendarType = "");
-
-    /**
-     * Gets weekdays strings. For example: "Monday", "Tuesday", etc.
-     * @param isShortType    The weekday style.
-     * @return the weekday string vector.
-     */
-    std::vector<std::string> GetWeekdays(bool isShortType = false);
-
-    /**
-     * Gets AM/PM strings. For example: "AM", "PM".
-     * @return the AM/PM string vector.
-     */
-    std::vector<std::string> GetAmPmStrings();
-
-    /**
-     * Gets relative date. For example: "yesterday", "today", "tomorrow", "in 2 days", etc.
-     * @param offset    The relative date time offset.
-     * @return the relative date string.
-     */
-    std::string GetRelativeDateTime(double offset);
-
-    /**
-     * Gets lunar date.
-     * @param date the western calendar date.
-     * @return the lunar calendar date.
-     */
-    LunarDate GetLunarDate(Date date);
-
-    /**
-     * Gets lunar month.
-     * @param month the western calendar month.
-     * @param isLeapMonth is a leap month.
-     * @return the lunar calendar month.
-     */
-    std::string GetLunarMonth(uint32_t month, bool isLeapMonth);
-
-    /**
-     * Gets lunar day.
-     * @param dayOfMonth the western calendar day.
-     * @return the lunar calendar day.
-     */
-    std::string GetLunarDay(uint32_t dayOfMonth);
-
-    /**
-     * For formatting time unit. For example: "8hours", "8min", etc .
-     * @param timeValue the format time value.
-     * @param timeStyle the time unit style.
-     * @param formatStyle the measure format style.
-     * @return local format time unit.
-     */
-    std::string TimeUnitFormat(double timeValue, TimeUnitStyle timeStyle, MeasureFormatStyle formatStyle);
-
-    /**
-     * For formatting plural rules.
-     * @param number the number to be formatted.
-     * @param isCardinal the plural is cardinal type.
-     * @return local keyword of the plural rule.
-     */
-    std::string PluralRulesFormat(double number, bool isCardinal = true);
-
-    /**
-     * Gets Letter strings for indexer. For example: "A", "B", etc.
-     * @return the letter string vector.
-     */
     std::vector<std::u16string> GetIndexLetter();
 
-    /**
-     * For formatting number.
-     * @param number the number to be formatted.
-     * @return local format number.
-     */
     std::string NumberFormat(double number);
 
-    /**
-     * For formatting an integer with locale-aware digits (e.g. "٥" in ar). Intended for
-     * callers that always pass integer values (such as Badge count / Gauge limit value) so
-     * they no longer go through the double overload.
-     * @param number the integer to be formatted.
-     * @return local format integer.
-     */
     std::string NumberFormat(int32_t number);
 
-    /**
-     * For formatting percent. For example: "50%", "%50" (tr-TR), "٥٠٪" (ar-SA).
-     * @param number the percent value (0..100), caller should truncate to integer.
-     * @return local format percent.
-     */
     std::string FormatPercent(int32_t number);
 
-    /**
-     * Gets alphabet strings. For example: "A", "B", etc.
-     * @return the alphabet string vector.
-     */
     std::vector<std::u16string> GetIndexAlphabet();
 
-    /**
-     * Gets entry letters, read from resource/binary/entry.json.
-     * @param lettersIndex letters index, like "common.ok"
-     * @return letters
-     */
     std::string GetEntryLetters(const std::string& lettersIndex);
 
-    /**
-     * Gets error description, read from resource/binary/errorcode.json.
-     * @param errorIndex error index, like "error_video_000001"
-     * @return error description
-     */
     std::string GetErrorDescription(const std::string& errorIndex);
+
+    bool GetDateColumnFormatOrder(std::vector<std::string>& outOrder);
+    bool GetDateOrder(std::vector<std::string>& outOrder);
+    bool IsAmPmHour();
+    bool HasZeroHour();
+    const std::string FormatDuration(uint32_t duration, bool needShowHour = false);
+    std::string FormatDuration(uint32_t duration, const std::string& format);
+    std::string FormatDurationLocalized(uint32_t duration, const std::string& format);
+    const std::string FormatDateTime(DateTime dateTime, const std::string& format);
+    const std::string FormatDateTimeMatchHourField(DateTime dateTime, const std::string& format);
+    const std::string FormatDateTime(DateTime dateTime, DateTimeStyle dateStyle, DateTimeStyle timeStyle);
+    std::vector<std::string> GetMonths(bool isShortType = false, const std::string& calendarType = "");
+    std::vector<std::string> GetWeekdays(bool isShortType = false);
+    std::vector<std::string> GetAmPmStrings();
+    std::string GetRelativeDateTime(double offset);
+    LunarDate GetLunarDate(Date date);
+    std::string GetLunarMonth(uint32_t month, bool isLeapMonth);
+    std::string GetLunarDay(uint32_t dayOfMonth);
+    std::string TimeUnitFormat(double timeValue, TimeUnitStyle timeStyle, MeasureFormatStyle formatStyle);
+    std::string PluralRulesFormat(double number, bool isCardinal = true);
+
     static bool ConvertToDouble(const std::string& str, double& outValue);
     static bool IsValidValue(const char* end, const std::string& str);
 
 private:
+    friend class DateTimeLocalization;
+
     void SetLocaleImpl(const std::string& language, const std::string& countryOrRegion, const std::string& script,
         const std::string& selectLanguage, const std::string& keywordsAndValues);
     std::vector<std::u16string> GetLetters(bool alphabet);
-    bool GetHourFormat(bool& isAmPm, bool& hasZero);
-    bool Contain(const std::string& str, const std::string& tag);
-    LunarDate GetIcuLunarDate(Date date);
 
     std::unique_ptr<LocaleProxy> locale_;
     std::string languageTag_;

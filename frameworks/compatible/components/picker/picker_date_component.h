@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_COMPATIBLE_COMPONENTS_PICKER_PICKER_DATE_COMPONENT_H
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "compatible/components/picker/picker_base_component.h"
 #include "core/components_ng/pattern/date_picker/picker_date.h"
 #include "core/components_ng/pattern/date_picker/picker_string_formatter.h"

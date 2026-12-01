@@ -18,6 +18,7 @@
 #include <set>
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/log.h"
 #include "base/utils/system_properties.h"
 #include "core/common/ace_application_info.h"

@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/date_picker/datepicker_pattern.h"
+#include "base/i18n/date_time_localization.h"
 
 #include <algorithm>
 #include <functional>
@@ -2992,7 +2993,7 @@ LunarDate DatePickerPattern::SolarToLunar(const PickerDate& date) const
     result.year = date.GetYear();
     result.month = date.GetMonth();
     result.day = date.GetDay();
-    return Localization::GetInstance()->GetLunarDate(result);
+    return DateTimeLocalization::GetLunarDate(result);
 }
 
 PickerDate DatePickerPattern::LunarToSolar(const LunarDate& date) const
@@ -3029,7 +3030,7 @@ void DatePickerPattern::Init()
     solarMonthDays_.clear();
     lunarMonths_.clear();
     lunarDays_.clear();
-    localizedMonths_ = Localization::GetInstance()->GetMonths(true);
+    localizedMonths_ = DateTimeLocalization::GetMonths(true);
 
     inited_ = true;
     Localization::GetInstance()->SetOnChange([]() { inited_ = false; });
@@ -3047,7 +3048,7 @@ const std::string& DatePickerPattern::GetYear(uint32_t year)
         DateTime date;
         date.year = year;
         auto& dateYear = years_[index];
-        dateYear = Localization::GetInstance()->FormatDateTime(date, "y");
+        dateYear = DateTimeLocalization::FormatDateTime(date, "y");
         return dateYear;
     }
     return it->second; // index in [0, 200]
@@ -3068,7 +3069,7 @@ const std::string& DatePickerPattern::GetSolarMonth(uint32_t month)
         } else {
             DateTime date;
             date.month = month - 1; // W3C's month start from 0 to 11
-            dateMonth = Localization::GetInstance()->FormatDateTime(date, "M");
+            dateMonth = DateTimeLocalization::FormatDateTime(date, "M");
         }
         return dateMonth;
     }
@@ -3087,7 +3088,7 @@ const std::string& DatePickerPattern::GetSolarDay(uint32_t day)
         auto& dateDay = solarDays_[index];
         DateTime date;
         date.day = day;
-        dateDay = Localization::GetInstance()->FormatDateTime(date, "d");
+        dateDay = DateTimeLocalization::FormatDateTime(date, "d");
         return dateDay;
     }
     return it->second; // index in [0,30]
@@ -3110,7 +3111,7 @@ const std::string& DatePickerPattern::GetSolarMonthDay(uint32_t month, uint32_t 
         // "MMMd" lets ICU pick the locale's own month-day pattern (separator + field
         // order), e.g. "M月d日" for zh, "MMM d" for en, "d. MMM" for de. This avoids
         // hardcoding a language list to decide the separator.
-        value = Localization::GetInstance()->FormatDateTime(date, "MMMd");
+        value = DateTimeLocalization::FormatDateTime(date, "MMMd");
         return value;
     }
     return it->second;
@@ -3126,7 +3127,7 @@ const std::string& DatePickerPattern::GetLunarMonth(uint32_t month, bool isLeap)
     auto it = lunarMonths_.find(index - 1);
     if (it == lunarMonths_.end()) {
         auto& dateMonth = lunarMonths_[index - 1];
-        dateMonth = Localization::GetInstance()->GetLunarMonth(month, isLeap);
+        dateMonth = DateTimeLocalization::GetLunarMonth(month, isLeap);
         return dateMonth;
     }
     return it->second; // index in [0,23]
@@ -3142,7 +3143,7 @@ const std::string& DatePickerPattern::GetLunarDay(uint32_t day)
     auto it = lunarDays_.find(index);
     if (it == lunarDays_.end()) {
         auto& dateDay = lunarDays_[index];
-        dateDay = Localization::GetInstance()->GetLunarDay(day);
+        dateDay = DateTimeLocalization::GetLunarDay(day);
         return dateDay;
     }
     return it->second; // index in [0,29]

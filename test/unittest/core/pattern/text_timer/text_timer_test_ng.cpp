@@ -29,6 +29,7 @@
 #include "test/mock/frameworks/core/components_ng/render/mock_paragraph.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/json/json_util.h"
 #include "base/memory/ace_type.h"
 #include "core/components_ng/base/view_stack_processor.h"
@@ -909,12 +910,12 @@ HWTEST_F(TextTimerTestNg, TextTimerStartTimeCountUpTest001, TestSize.Level1)
 
     pattern->OnModifyDone();
     auto expectedInitial = StringUtils::Str8ToStr16(
-        Localization::GetInstance()->FormatDuration(static_cast<uint32_t>(START_TIME), pattern->GetFormat()));
+        DateTimeLocalization::FormatDuration(static_cast<uint32_t>(START_TIME), pattern->GetFormat()));
     EXPECT_EQ(textLayoutProperty->GetContentValue(), expectedInitial);
 
     constexpr uint64_t tickDuration = 2000;
     pattern->Tick(tickDuration);
-    auto expectedAfterTick = StringUtils::Str8ToStr16(Localization::GetInstance()->FormatDuration(
+    auto expectedAfterTick = StringUtils::Str8ToStr16(DateTimeLocalization::FormatDuration(
         static_cast<uint32_t>(START_TIME + tickDuration), pattern->GetFormat()));
     EXPECT_EQ(textLayoutProperty->GetContentValue(), expectedAfterTick);
 

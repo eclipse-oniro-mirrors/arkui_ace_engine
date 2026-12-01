@@ -21,6 +21,7 @@
 
 #include "base/i18n/date_time_sequence.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/pattern/time_picker/timepicker_event_types.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
@@ -836,7 +837,7 @@ private:
     bool hasSecond_ = false;
     bool loop_ = true;
     std::vector<WeakPtr<FrameNode>> timePickerColumns_;
-    std::vector<std::string> vecAmPm_ = Localization::GetInstance()->GetAmPmStrings();
+    std::vector<std::string> vecAmPm_ = DateTimeLocalization::GetAmPmStrings();
 
     bool hasUserDefinedDisappearFontFamily_ = false;
     bool hasUserDefinedNormalFontFamily_ = false;

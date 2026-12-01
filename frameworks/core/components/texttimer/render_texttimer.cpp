@@ -16,6 +16,7 @@
 #include "core/components/texttimer/render_texttimer.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/components/texttimer/texttimer_component.h"
 
 namespace OHOS::Ace {
@@ -110,7 +111,7 @@ void RenderTextTimer::PerformLayout()
 
 void RenderTextTimer::UpdateValue(uint32_t elapsedTime)
 {
-    std::string timerText = Localization::GetInstance()->FormatDuration(elapsedTime, format_);
+    std::string timerText = DateTimeLocalization::FormatDuration(elapsedTime, format_);
 
     if (!textComponent_) {
         LOGE("(RenderTextTimer::UpdateValue)texttimer component is null.");

@@ -14,6 +14,7 @@
  */
 
 #include "compatible/components/picker/picker_date_component.h"
+#include "base/i18n/date_time_localization.h"
 
 #include "core/components_ng/pattern/date_picker/picker_data.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
@@ -514,7 +515,7 @@ LunarDate PickerDateComponent::SolarToLunar(const PickerDate& date) const
     result.year = date.GetYear();
     result.month = date.GetMonth();
     result.day = date.GetDay();
-    return Localization::GetInstance()->GetLunarDate(result);
+    return DateTimeLocalization::GetLunarDate(result);
 }
 
 PickerDate PickerDateComponent::LunarToSolar(const LunarDate& date) const

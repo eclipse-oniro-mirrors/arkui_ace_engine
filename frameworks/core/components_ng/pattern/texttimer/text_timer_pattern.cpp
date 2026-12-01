@@ -20,6 +20,7 @@
 
 #include "base/log/dump_log.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/animation/scheduler.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
@@ -295,14 +296,14 @@ void TextTimerPattern::UpdateTextTimer(double elapsedTime)
     auto textTimerLayoutProperty = host->GetLayoutProperty<TextTimerLayoutProperty>();
     CHECK_NULL_VOID(textTimerLayoutProperty);
     if (!textTimerLayoutProperty->HasFormat() && Localization::GetInstance()->GetLanguage() != "zh") {
-        timerText = Localization::GetInstance()->FormatDurationLocalized(
+        timerText = DateTimeLocalization::FormatDurationLocalized(
             static_cast<uint32_t>(elapsedTime), std::string(DEFAULT_FORMAT));
     } else {
-        timerText = Localization::GetInstance()->FormatDuration(static_cast<uint32_t>(elapsedTime),
+        timerText = DateTimeLocalization::FormatDuration(static_cast<uint32_t>(elapsedTime),
             textTimerLayoutProperty->GetFormat().value_or(std::string(DEFAULT_FORMAT)));
     }
     if (timerText.empty()) {
-        timerText = Localization::GetInstance()->FormatDurationLocalized(
+        timerText = DateTimeLocalization::FormatDurationLocalized(
             static_cast<uint32_t>(elapsedTime), std::string(DEFAULT_FORMAT));
     }
     if (isNegative) {

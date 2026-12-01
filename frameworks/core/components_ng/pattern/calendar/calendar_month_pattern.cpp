@@ -20,6 +20,7 @@
 
 #include "base/geometry/offset.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/utils/utils.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/container.h"
@@ -413,7 +414,7 @@ void CalendarMonthPattern::OnLanguageConfigurationUpdate()
     auto rowNode = columnNode->GetChildAtIndex(WEEK_ROW_INDEX);
     CHECK_NULL_VOID(rowNode);
     auto textNodes = rowNode->GetChildren();
-    std::vector<std::string> weekNumbers = Localization::GetInstance()->GetWeekdays(true);
+    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdays(true);
     if (weekNumbers.size() < static_cast<size_t>(CALENDAR_WEEK_DAYS)) {
         return;
     }

@@ -16,6 +16,7 @@
 #include "frameworks/bridge/card_frontend/js_card_parser.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/resource/ace_res_config.h"
 
 namespace OHOS::Ace::Framework {

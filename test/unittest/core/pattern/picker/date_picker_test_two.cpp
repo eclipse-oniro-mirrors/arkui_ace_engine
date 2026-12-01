@@ -15,6 +15,7 @@
 
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 #include "test/unittest/core/pattern/test_ng.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
