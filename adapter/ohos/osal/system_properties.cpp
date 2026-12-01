@@ -968,6 +968,11 @@ ACE_WEAK_SYM DeviceType SystemProperties::GetDeviceType()
     return deviceType_;
 }
 
+std::string SystemProperties::GetImageMemStrategyParam(const std::string& key)
+{
+    return system::GetParameter(key, "");
+}
+
 ACE_WEAK_SYM bool SystemProperties::GetNeedAvoidWindow()
 {
     return needAvoidWindow_;

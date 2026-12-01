@@ -15,6 +15,7 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
   "image_base.cpp",
+  "image_memory_strategy_test.cpp",
   "image_model_ng_test_ng.cpp",
   "image_model_static_test_ng.cpp",
   "image_paint_method_test_ng.cpp",

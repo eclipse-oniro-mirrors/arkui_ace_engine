@@ -100,4 +100,24 @@ HWTEST_F(SystemPropertiesTest, SystemPropertiesTest004, TestSize.Level1)
      */
     EXPECT_EQ(SystemProperties::GetTransformEnabled(), true);
 }
+
+/**
+ * @tc.name: SystemPropertiesTest005
+ * @tc.desc: Test GetImageMemStrategyParam unset raw access (image memory strategy, VM-4)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SystemPropertiesTest, SystemPropertiesTest005, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. query strategy keys through the real adapter path with mocked syspara
+     * @tc.expected: step1. empty string means unset (tri-state UNSET); set/inject paths are
+     *               covered by image_test_ng via MockSystemProperties map
+     */
+    EXPECT_EQ(SystemProperties::GetImageMemStrategyParam(
+        "const.arkui.image.mem.strategy.tier.boundaries"), "");
+    EXPECT_EQ(SystemProperties::GetImageMemStrategyParam(
+        "const.arkui.image.mem.strategy.recycle.enabled.tier1"), "");
+    EXPECT_EQ(SystemProperties::GetImageMemStrategyParam(
+        "persist.ace.recycle.image.enabled"), "");
+}
 }

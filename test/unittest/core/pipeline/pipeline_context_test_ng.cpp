@@ -1394,9 +1394,9 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg025, TestSize.Level1)
         { "-velocityscale", "1", "2", "3" }, { "-scrollfriction", "1", "2", "3" }, { "-threadstuck", "1", "2", "3" },
         { "-rotation" }, { "-animationscale" }, { "-velocityscale" }, { "-scrollfriction" }, { "-threadstuck" },
         { "test" }, { "-navigation" }, { "-focuswindowscene" }, { "-focusmanager" }, { "-jsdump" }, { "-event" },
-        { "-imagecache" }, { "-imagefilecache" }, { "-allelements" }, { "-default" }, { "-overlay" }, { "--stylus" },
-        { "-bindaicaller" }, { "-bindaicaller", "-bind" }, { "-bindaicaller", "-unbind" },
-        { "-bindaicaller", "-bind", "1" }, { "-bindaicaller", "-unbind", "1" },
+        { "-imagecache" }, { "-imagefilecache" }, { "-imagememstrategy" }, { "-allelements" }, { "-default" },
+        { "-overlay" }, { "--stylus" }, { "-bindaicaller" }, { "-bindaicaller", "-bind" },
+        { "-bindaicaller", "-unbind" }, { "-bindaicaller", "-bind", "1" }, { "-bindaicaller", "-unbind", "1" },
         { "-allInfoWithParamConfigTotal" }, { "-featuremanager", "testKey" } };
     int turn = 0;
     for (; turn < params.size(); turn++) {
