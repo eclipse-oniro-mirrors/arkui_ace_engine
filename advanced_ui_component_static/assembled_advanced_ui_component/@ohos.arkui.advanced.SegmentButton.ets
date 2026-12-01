@@ -83,7 +83,8 @@ import {
   PanDirection,
   ScaleOptions,
   LongPressGesture,
-  Visibility
+  Visibility,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 import {
   Observed,
@@ -224,6 +225,7 @@ export interface CommonSegmentButtonOptions {
   backgroundBlurStyle?: BlurStyle,
   direction?: Direction,
   backgroundSystemMaterial?: uiMaterial.Material,
+  selectedVibrancyMode?: VibrancyMode,
   borderRadiusMode?: BorderRadiusMode,
   backgroundBorderRadius?: LengthMetrics,
   itemBorderRadius?: LengthMetrics,
@@ -579,6 +581,7 @@ export class SegmentButtonOptions {
   private _buttons: SegmentButtonItemOptionsArray | undefined = undefined;
   public interactionMode?: SegmentButtonInteractionMode;
   public backgroundSystemMaterial?: uiMaterial.Material;
+  public selectedVibrancyMode?: VibrancyMode;
   public borderRadiusMode?: BorderRadiusMode;
   public backgroundBorderRadius?: LengthMetrics;
   public itemBorderRadius?: LengthMetrics;
@@ -635,6 +638,7 @@ export class SegmentButtonOptions {
     let themePadding: double = LengthMetrics.resource($r('sys.float.padding_level1')).value;
     this.componentPadding = this.multiply ? 0.0 : themePadding;
     this.backgroundSystemMaterial = options.backgroundSystemMaterial;
+    this.selectedVibrancyMode = options.selectedVibrancyMode;
     if (options instanceof TabSegmentButtonOptions) {
       this.borderRadiusMode = options.borderRadiusMode ?? BorderRadiusMode.DEFAULT;
       this.backgroundBorderRadius = options.backgroundBorderRadius;
@@ -679,6 +683,7 @@ export class SegmentButtonOptions {
       direction: options.direction,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
       borderRadiusMode: options.borderRadiusMode,
       backgroundBorderRadius: options.backgroundBorderRadius,
       itemBorderRadius: options.itemBorderRadius,
@@ -707,6 +712,7 @@ export class SegmentButtonOptions {
       direction: options.direction,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
       borderRadiusMode: options.borderRadiusMode,
       backgroundBorderRadius: options.backgroundBorderRadius,
       itemBorderRadius: options.itemBorderRadius,
@@ -785,7 +791,7 @@ struct SelectItem {
 
   build() {
     if (this.selectedIndexes !== undefined && this.selectedIndexes.length > 0) {
-      Stack()
+      Text('')
         .id("SelectItem")
         .direction(this.options.direction)
         .borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]])
@@ -794,6 +800,7 @@ struct SelectItem {
         .backgroundColor(this.getBackgroundColor())
         .scale(this.getScale())
         .opacity(this.getOpacity())
+        .vibrancyMode(this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
     }
   }
 }
@@ -990,6 +997,9 @@ struct SegmentButtonItem {
           .draggable(false)
           .fillColor(this.getFontColor())
           .accessibilityText(this.getAccessibilityText())
+          .vibrancyMode(this.property.isSelected
+            ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+            : VibrancyMode.DISABLED)
       }
       if (this.options.showText) {
         Text(this.itemOptions.text)
@@ -1013,6 +1023,9 @@ struct SegmentButtonItem {
           .padding(this.getTextPadding())
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
+          .vibrancyMode(this.property.isSelected
+            ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+            : VibrancyMode.DISABLED)
       }
     }
     .id("SegmentButtonItem")

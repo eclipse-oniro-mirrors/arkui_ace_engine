@@ -58,7 +58,8 @@ import {
   TextAlign,
   TextOverflow,
   VoidCallback,
-  Rectangle
+  Rectangle,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 import { SymbolGlyphModifier } from '@ohos.arkui.modifier';
 import { PropRef, Require, State } from '@ohos.arkui.stateManagement';
@@ -287,6 +288,7 @@ export interface ChipOptions {
   activatedBackgroundColor?: ResourceColor;
   backgroundSystemMaterial?: uiMaterial.Material;
   activatedBackgroundSystemMaterial?: uiMaterial.Material;
+  activatedVibrancyMode?: VibrancyMode;
   borderRadius?: Dimension;
   size?: ChipSize | SizeOptions;
   direction?: Direction;
@@ -337,6 +339,7 @@ export function Chip(options: ChipOptions): void {
     chipNodeActivatedBackgroundColor: options.activatedBackgroundColor,
     backgroundSystemMaterial: options.backgroundSystemMaterial,
     activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+    activatedVibrancyMode: options.activatedVibrancyMode,
     chipNodeRadius: options.borderRadius,
     chipDirection: (options.direction ?? Direction.Auto),
     chipAccessibilitySelectedType: options.accessibilitySelectedType,
@@ -509,6 +512,7 @@ export struct ChipComponent {
   @PropRef chipNodeActivatedBackgroundColor?: ResourceColor;
   @PropRef backgroundSystemMaterial?: uiMaterial.Material;
   @PropRef activatedBackgroundSystemMaterial?: uiMaterial.Material;
+  @PropRef activatedVibrancyMode?: VibrancyMode;
   @PropRef chipNodeRadius?: Dimension;
   @PropRef chipEnabled?: boolean;
   @PropRef chipActivated?: boolean;
@@ -646,6 +650,7 @@ export struct ChipComponent {
             .attributeModifier(this.getPrefixSymbolModifier())
             .effectStrategy(SymbolEffectStrategy.NONE)
             .symbolEffect(this.symbolEffect, false)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
         } else if (this.prefixIcon?.src) {
           Image(this.prefixIcon!.src)
             .direction(this.chipDirection)
@@ -655,11 +660,13 @@ export struct ChipComponent {
             .focusable(false)
             .flexShrink(0)
             .draggable(false)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
         }
 
         Text(this.getChipText())
           .draggable(false)
           .flexShrink(1)
+          .vibrancyMode(this.getChipActivatedVibrancyMode())
           .focusable(true)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -686,6 +693,7 @@ export struct ChipComponent {
               .effectStrategy(SymbolEffectStrategy.NONE)
               .symbolEffect(this.symbolEffect, false)
               .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .onClick(this.getSuffixSymbolAction())
           .accessibilityText(this.getSuffixSymbolAccessibilityText())
@@ -706,6 +714,7 @@ export struct ChipComponent {
               .fillColor(this.getSuffixIconFilledColor())
               .objectFit(ImageFit.Cover)
               .draggable(false)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -726,6 +735,7 @@ export struct ChipComponent {
               .maxFontScale(this.maxFontScale)
               .minFontScale(this.minFontScale)
               .fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL))
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -1357,6 +1367,11 @@ export struct ChipComponent {
     return this.chipActivated ?? false;
   }
 
+
+  private getChipActivatedVibrancyMode(): VibrancyMode {
+    if (!this.isChipActivated()) { return VibrancyMode.DISABLED }
+    return this.activatedVibrancyMode ?? VibrancyMode.DISABLED
+  }
   private resourceToNumber(resource: Resource, defaultValue: number): number {
     if (!resource || !resource.type) {
       console.error('[Chip] failed: resource get fail');

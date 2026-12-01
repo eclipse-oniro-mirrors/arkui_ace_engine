@@ -71,7 +71,8 @@ import {
   BlendMode,
   BlendApplyType,
   BarState,
-  HitTestMode
+  HitTestMode,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 import { ImageModifier, SymbolGlyphModifier, TextModifier } from '@ohos.arkui.modifier';
 import {
@@ -242,6 +243,7 @@ export interface ChipGroupV2ItemStyleConfig {
   selectedBackgroundColor?: ColorMetrics;
   backgroundSystemMaterial?: uiMaterial.Material;
   selectedBackgroundSystemMaterial?: uiMaterial.Material;
+  activatedVibrancyMode?: VibrancyMode;
 }
 
 @ObservedV2
@@ -253,6 +255,7 @@ export class ChipGroupV2ItemStyle {
   @Trace public selectedBackgroundColor?: ColorMetrics;
   @Trace public backgroundSystemMaterial?: uiMaterial.Material;
   @Trace public selectedBackgroundSystemMaterial?: uiMaterial.Material;
+  @Trace public activatedVibrancyMode?: VibrancyMode;
 
   constructor(config: ChipGroupV2ItemStyleConfig) {
     this.size = config.size;
@@ -262,6 +265,7 @@ export class ChipGroupV2ItemStyle {
     this.selectedBackgroundColor = config.selectedBackgroundColor;
     this.backgroundSystemMaterial = config.backgroundSystemMaterial;
     this.selectedBackgroundSystemMaterial = config.selectedBackgroundSystemMaterial;
+    this.activatedVibrancyMode = config.activatedVibrancyMode;
   }
 }
 
@@ -746,6 +750,7 @@ export struct ChipGroupV2 {
             backgroundColor: this.getBackgroundColor(),
             backgroundSystemMaterial: options.backgroundSystemMaterial,
             activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+            activatedVibrancyMode: this.itemStyle?.activatedVibrancyMode,
             size: this.getChipSize(),
             activatedBackgroundColor: this.getSelectedBackgroundColor(),
             accessibilitySelectedType:
