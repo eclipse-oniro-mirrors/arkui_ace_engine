@@ -1012,11 +1012,11 @@ void TabsModelNG::SetTabBarActiveItemVibrancy(FrameNode* frameNode, VibrancyMode
     auto tabBarPattern = tabBar->GetPattern<TabBarPattern>();
     CHECK_NULL_VOID(tabBarPattern);
 
-    tabBarPattern->ClearVibrancyMode();
+    tabBarPattern->ClearVibrancyModeHDS();
     if (mode != VibrancyMode::DISABLED) {
         auto property = frameNode->GetLayoutProperty<TabsLayoutProperty>();
         CHECK_NULL_VOID(property);
-        tabBarPattern->UpdateVibrancyModeForIndex(property->GetIndex().value_or(0));
+        tabBarPattern->UpdateVibrancyModeForIndexHDS(property->GetIndex().value_or(0));
     }
 }
 
