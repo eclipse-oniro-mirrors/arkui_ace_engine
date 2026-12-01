@@ -844,6 +844,7 @@ frameworks/bridge/declarative_frontend/engine/bindings_implementation.h @arkui_s
 frameworks/bridge/declarative_frontend/engine/bindings_implementation.inl @arkui_statemgmt
 frameworks/bridge/declarative_frontend/engine/declarative_engine_loader.cpp @arkui_framework_xnode
 frameworks/bridge/declarative_frontend/engine/declarative_engine_loader.h @arkui_framework_xnode
+frameworks/bridge/declarative_frontend/engine/jsEnumStyle.js @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_animation_on_finish_function.cpp @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_animation_on_finish_function.h @ArkUI_Event
 frameworks/bridge/declarative_frontend/engine/functions/js_animator_function.cpp @arkui_navigation
@@ -2856,6 +2857,7 @@ frameworks/core/pipeline_ng/ @arkui_architecture
 [Native Node Interfaces]
 
 frameworks/core/interfaces/arkoala/arkoala_api.h @arkui_architecture
+frameworks/core/interfaces/arkoala/ark_touch_pad_event_types.h @ArkUI_Event
 frameworks/core/interfaces/cjui/cjui_api.h @arkui_architecture
 frameworks/core/interfaces/native/BUILD.gn @arkui_architecture
 frameworks/core/interfaces/native/common/ @arkui_framework_xnode
@@ -3125,6 +3127,7 @@ interfaces/native/native_error_message_macros.h @arkui_framework_xnode
 interfaces/native/native_error_message_wrapper.cpp @arkui_framework_xnode
 interfaces/native/native_error_message_wrapper.h @arkui_framework_xnode
 interfaces/native/native_gesture.h @ArkUI_Event
+interfaces/native/native_touch_pad_event.h @ArkUI_Event
 interfaces/native/native_interface.h @arkui_framework_xnode
 interfaces/native/native_interface_accessibility.cpp @arkui_framework_xnode
 interfaces/native/native_interface_accessibility.h @arkui_framework_xnode
