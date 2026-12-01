@@ -26,7 +26,7 @@ import { ModifierState } from './CommonModifier'
 import { CommonMethod, ShadowOptions } from './component/common'
 import { Resource as global_resource_Resource } from 'global.resource'
 import { ResourceColor, Resource as arkui_component_units_Resource, ColorMetrics as arkui_component_units_ColorMetrics, ResourceStr } from './component/units'
-import { Color as arkui_component_enums_Color, FontWeight } from './component/enums'
+import { Color as arkui_component_enums_Color, FontWeight, VibrancyMode } from './component/enums'
 import { ColorMetrics as arkui_Graphics_ColorMetrics } from 'arkui.Graphics'
 import { ShaderStyle, FontWeightConfigs } from './component/textCommon'
 // instructive change start
@@ -73,6 +73,7 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
     public _maxFontScale_0_0value?: double | global_resource_Resource | undefined
     public _shaderStyle_0_0value?: Array<ShaderStyle | undefined> | ShaderStyle | undefined
     public _symbolShadow_0_0value?: ShadowOptions | undefined
+    public _vibrancyMode_0_0value?: VibrancyMode | undefined
     public _fontWeight_1_0value?: int32 | FontWeight | ResourceStr | undefined
     public _fontWeight_1_1value?: FontWeightConfigs | undefined
     public _symbolEffect_1_0value?: SymbolEffect | undefined
@@ -296,7 +297,7 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
         if (flagArray[11] != 0) {
             switch (flagArray[11]) {
                 case 1: {
-                    peer.setFontWeight1Attribute((this._fontWeight_1_0value as int32 | FontWeight | ResourceStr | undefined), (this._fontWeight_1_1value as FontWeightConfigs | undefined));
+                    peer.setVibrancyModeAttribute((this._vibrancyMode_0_0value as VibrancyMode | undefined));
                     flagArray[11] = 2;
                     break;
                 }
@@ -306,14 +307,14 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
                 }
                 default: {
                     flagArray[11] = 0;
-                    peer.setFontWeight1Attribute((undefined as int32 | FontWeight | ResourceStr | undefined), (undefined as FontWeightConfigs | undefined));
+                    peer.setVibrancyModeAttribute((undefined as VibrancyMode | undefined));
                 }
             }
         }
         if (flagArray[12] != 0) {
             switch (flagArray[12]) {
                 case 1: {
-                    peer.setSymbolEffect1Attribute((this._symbolEffect_1_0value as SymbolEffect | undefined), (this._symbolEffect_1_1value as boolean | undefined));
+                    peer.setFontWeight1Attribute((this._fontWeight_1_0value as int32 | FontWeight | ResourceStr | undefined), (this._fontWeight_1_1value as FontWeightConfigs | undefined));
                     flagArray[12] = 2;
                     break;
                 }
@@ -323,14 +324,14 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
                 }
                 default: {
                     flagArray[12] = 0;
-                    peer.setSymbolEffect1Attribute((undefined as SymbolEffect | undefined), (undefined as boolean | undefined));
+                    peer.setFontWeight1Attribute((undefined as int32 | FontWeight | ResourceStr | undefined), (undefined as FontWeightConfigs | undefined));
                 }
             }
         }
         if (flagArray[13] != 0) {
             switch (flagArray[13]) {
                 case 1: {
-                    peer.setSymbolEffect2Attribute((this._symbolEffect_2_0value as SymbolEffect | undefined), (this._symbolEffect_2_1value as int32 | undefined));
+                    peer.setSymbolEffect1Attribute((this._symbolEffect_1_0value as SymbolEffect | undefined), (this._symbolEffect_1_1value as boolean | undefined));
                     flagArray[13] = 2;
                     break;
                 }
@@ -340,6 +341,23 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
                 }
                 default: {
                     flagArray[13] = 0;
+                    peer.setSymbolEffect1Attribute((undefined as SymbolEffect | undefined), (undefined as boolean | undefined));
+                }
+            }
+        }
+        if (flagArray[14] != 0) {
+            switch (flagArray[14]) {
+                case 1: {
+                    peer.setSymbolEffect2Attribute((this._symbolEffect_2_0value as SymbolEffect | undefined), (this._symbolEffect_2_1value as int32 | undefined));
+                    flagArray[14] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[14] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[14] = 0;
                     peer.setSymbolEffect2Attribute((undefined as SymbolEffect | undefined), (undefined as int32 | undefined));
                 }
             }
@@ -502,6 +520,18 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
             switch (flagArray[11]) {
                 case 1:
                 case 3: {
+                    this.vibrancyMode((modifier._vibrancyMode_0_0value as VibrancyMode | undefined));
+                    break;
+                }
+                default: {
+                    this.vibrancyMode((undefined as VibrancyMode | undefined));
+                }
+            }
+        }
+        if (flagArray[12] != 0) {
+            switch (flagArray[12]) {
+                case 1:
+                case 3: {
                     this.fontWeight((modifier._fontWeight_1_0value as int32 | FontWeight | ResourceStr | undefined), (modifier._fontWeight_1_1value as FontWeightConfigs | undefined));
                     break;
                 }
@@ -510,8 +540,8 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
                 }
             }
         }
-        if (flagArray[12] != 0) {
-            switch (flagArray[12]) {
+        if (flagArray[13] != 0) {
+            switch (flagArray[13]) {
                 case 1:
                 case 3: {
                     this.symbolEffect((modifier._symbolEffect_1_0value as SymbolEffect | undefined), (modifier._symbolEffect_1_1value as boolean | undefined));
@@ -522,8 +552,8 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
                 }
             }
         }
-        if (flagArray[13] != 0) {
-            switch (flagArray[13]) {
+        if (flagArray[14] != 0) {
+            switch (flagArray[14]) {
                 case 1:
                 case 3: {
                     this.symbolEffect((modifier._symbolEffect_2_0value as SymbolEffect | undefined), (modifier._symbolEffect_2_1value as int32 | undefined));
@@ -658,36 +688,46 @@ export class SymbolGlyphModifier extends CommonMethodModifier implements SymbolG
         }
         return this
     }
-    fontWeight(value: int32 | FontWeight | ResourceStr | undefined, fontWeightConfigs?: FontWeightConfigs): this {
-        if (((this._flagArray[11]) == (0)) || (true) || (true)) {
+    vibrancyMode(value: VibrancyMode | undefined): this {
+        if (((this._flagArray[11]) == (0)) || (true)) {
             this._flagArray[11] = 1
-            this._fontWeight_1_0value = value
-            this._fontWeight_1_1value = fontWeightConfigs
+            this._vibrancyMode_0_0value = value
             this._state.fireChange()
         } else {
             this._flagArray[11] = 3
         }
         return this
     }
-    symbolEffect(symbolEffect: SymbolEffect | undefined, isActive: boolean | undefined): this {
-        if (((this._flagArray[12]) == (0)) || (true) || ((this._symbolEffect_1_1value) !== (isActive))) {
+    fontWeight(value: int32 | FontWeight | ResourceStr | undefined, fontWeightConfigs?: FontWeightConfigs): this {
+        if (((this._flagArray[12]) == (0)) || (true) || (true)) {
             this._flagArray[12] = 1
-            this._symbolEffect_1_0value = symbolEffect
-            this._symbolEffect_1_1value = isActive
+            this._fontWeight_1_0value = value
+            this._fontWeight_1_1value = fontWeightConfigs
             this._state.fireChange()
         } else {
             this._flagArray[12] = 3
         }
         return this
     }
-    symbolEffect(symbolEffect: SymbolEffect | undefined, triggerValue: int32 | undefined): this {
-        if (((this._flagArray[13]) == (0)) || (true) || ((this._symbolEffect_2_1value) !== (triggerValue))) {
+    symbolEffect(symbolEffect: SymbolEffect | undefined, isActive: boolean | undefined): this {
+        if (((this._flagArray[13]) == (0)) || (true) || ((this._symbolEffect_1_1value) !== (isActive))) {
             this._flagArray[13] = 1
+            this._symbolEffect_1_0value = symbolEffect
+            this._symbolEffect_1_1value = isActive
+            this._state.fireChange()
+        } else {
+            this._flagArray[13] = 3
+        }
+        return this
+    }
+    symbolEffect(symbolEffect: SymbolEffect | undefined, triggerValue: int32 | undefined): this {
+        if (((this._flagArray[14]) == (0)) || (true) || ((this._symbolEffect_2_1value) !== (triggerValue))) {
+            this._flagArray[14] = 1
             this._symbolEffect_2_0value = symbolEffect
             this._symbolEffect_2_1value = triggerValue
             this._state.fireChange()
         } else {
-            this._flagArray[13] = 3
+            this._flagArray[14] = 3
         }
         return this
     }
