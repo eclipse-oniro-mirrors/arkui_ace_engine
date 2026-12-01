@@ -106,6 +106,8 @@ declare class ArkComponent implements CommonMethod<CommonAttribute> {
     onHover(event: (isHover?: boolean, event?: HoverEvent) => void): this;
     hoverEffect(value: HoverEffect): this;
     onMouse(event: (event?: MouseEvent) => void): this;
+    onTouchPadEvent(event: (event: TouchPadEvent) => void): this;
+    onTouchPadEventIntercept(event: (event: TouchPadEvent) => HitTestMode): this;
     onTouch(event: (event?: TouchEvent) => void): this;
     onKeyEvent(event: (event?: KeyEvent) => void): this;
     focusable(value: boolean): this;

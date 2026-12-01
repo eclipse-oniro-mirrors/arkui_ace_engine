@@ -12,6 +12,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <cmath>
+
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.h"
 #include <array>
 #include <cmath>
@@ -50,6 +52,8 @@
 #include "core/components/progress/progress_theme.h"
 #include "core/event/function_key.h"
 #include "core/event/focus_axis_event.h"
+#include "core/event/touch_pad_event.h"
+#include "core/components_ng/event/touch_pad_event.h"
 #include "frameworks/bridge/declarative_frontend/engine/functions/js_accessibility_function.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_utils.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_shape_abstract.h"
@@ -9531,6 +9535,142 @@ ArkUINativeModuleValue CommonBridge::ResetOnTouch(ArkUIRuntimeCallInfo* runtimeC
     return panda::JSValueRef::Undefined(vm);
 }
 
+namespace {
+panda::Local<panda::ObjectRef> CreateContactObject(EcmaVM* vm, const TouchPadEventContact& contact)
+{
+    auto contactObj = panda::ObjectRef::New(vm);
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "id"), panda::NumberRef::New(vm, contact.id));
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "phase"),
+        panda::NumberRef::New(vm, static_cast<int32_t>(contact.phase)));
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "positionX"), panda::NumberRef::New(vm, contact.positionX));
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "positionY"), panda::NumberRef::New(vm, contact.positionY));
+    return contactObj;
+}
+
+void SetEventScalarFields(EcmaVM* vm, panda::Local<panda::ObjectRef>& eventObj, const TouchPadEvent& event)
+{
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "phase"),
+        panda::NumberRef::New(vm, static_cast<int32_t>(event.changedContact.phase)));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "timestamp"),
+        panda::NumberRef::New(vm, static_cast<double>(event.timestamp)));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "source"), panda::NumberRef::New(vm, 6));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "sourceTool"),
+        panda::NumberRef::New(vm, static_cast<int32_t>(event.sourceTool)));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "deviceId"), panda::NumberRef::New(vm, event.deviceId));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "x"), panda::NumberRef::New(vm, event.x));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "y"), panda::NumberRef::New(vm, event.y));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "windowX"), panda::NumberRef::New(vm, event.windowX));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "windowY"), panda::NumberRef::New(vm, event.windowY));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "displayX"), panda::NumberRef::New(vm, event.displayX));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "displayY"), panda::NumberRef::New(vm, event.displayY));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "globalDisplayX"),
+        panda::NumberRef::New(vm, event.globalDisplayX));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "globalDisplayY"),
+        panda::NumberRef::New(vm, event.globalDisplayY));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "deviceWidth"),
+        panda::NumberRef::New(vm, event.deviceWidth));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "deviceHeight"),
+        panda::NumberRef::New(vm, event.deviceHeight));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "targetDisplayId"),
+        panda::NumberRef::New(vm, event.targetDisplayId));
+}
+
+panda::Local<panda::ObjectRef> CreateTouchPadEventObject(EcmaVM* vm, const TouchPadEvent& event,
+    const RefPtr<FrameNode>& frameNode, BaseEventInfo* infoPtr)
+{
+    // The public SourceType.TOUCHPAD_TOUCH is 6; the internal value also includes CROWN.
+    infoPtr->SetPressedKeyCodes(event.pressedKeyCodes);
+    if (frameNode) {
+        auto eventHub = frameNode->GetEventHub<NG::EventHub>();
+        if (eventHub) {
+            auto getTargetImpl = eventHub->CreateGetEventTargetImpl();
+            auto target = getTargetImpl();
+            if (target.has_value()) {
+                infoPtr->SetTarget(target.value());
+            }
+        }
+    }
+    auto eventObj = panda::ObjectRef::New(vm);
+    SetEventScalarFields(vm, eventObj, event);
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "target"),
+        FrameNodeBridge::CreateEventTargetObject(vm, *infoPtr));
+    auto contactsArray = panda::ArrayRef::New(vm, event.contacts.size());
+    for (size_t i = 0; i < event.contacts.size(); ++i) {
+        panda::ArrayRef::SetValueAt(vm, contactsArray, i, CreateContactObject(vm, event.contacts[i]));
+    }
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "contacts"), contactsArray);
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "changedContact"),
+        CreateContactObject(vm, event.changedContact));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "stopPropagation"),
+        panda::FunctionRef::New(vm, Framework::JsStopPropagation));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "getModifierKeyState"),
+        panda::FunctionRef::New(vm, ArkTSUtils::JsGetModifierKeyState));
+    eventObj->SetNativePointerFieldCount(vm, 1);
+    eventObj->SetConcurrentNativePointerField(vm, 0, static_cast<void*>(infoPtr),
+        FrameNodeBridge::ReleaseNativePtrFunc, (void*)NATIVE_PTR_TAG_TOUCH_PAD_EVENT_INFO);
+    return eventObj;
+}
+} // namespace
+
+void CommonBridge::BindTouchPadEvent(EcmaVM* vm, const panda::Local<panda::JSValueRef>& callback,
+    FrameNode* frameNode, bool intercept)
+{
+    CHECK_NULL_VOID(vm);
+    CHECK_NULL_VOID(frameNode);
+    auto input = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(input);
+    if (callback->IsUndefined() || callback->IsNull()) {
+        auto& actuator = input->GetTouchPadEventActuator();
+        if (actuator) {
+            if (intercept) {
+                actuator->ClearInterceptCallback();
+            } else {
+                actuator->ClearUserCallback();
+            }
+            if (!actuator->HasCallback()) {
+                actuator.Reset();
+            }
+        }
+        return;
+    }
+    CHECK_NULL_VOID(callback->IsFunction(vm));
+    panda::Local<panda::FunctionRef> function = callback->ToObject(vm);
+    auto flag = FrameNodeBridge::IsCustomFrameNode(frameNode);
+    auto context = frameNode->GetContext();
+    auto containerId = context ? context->GetInstanceId() : Container::CurrentId();
+    auto invoke = [vm, func = JSFuncObjRef(panda::CopyableGlobal(vm, function), flag),
+        node = AceType::WeakClaim(frameNode), containerId](TouchPadEvent& event) {
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        ContainerScope scope(containerId);
+        auto function = func.Lock();
+        auto target = node.Upgrade();
+        if (function.IsEmpty() || !function->IsFunction(vm) || !target) {
+            return HitTestMode::HTMDEFAULT;
+        }
+        PipelineContext::SetCallBackNode(node);
+        auto* info = new BaseEventInfo("onTouchPadEvent");
+        auto object = CreateTouchPadEventObject(vm, event, target, info);
+        panda::Local<panda::JSValueRef> params[] = { object };
+        auto value = function->Call(vm, function.ToLocal(), params, 1);
+        event.stopPropagation = info->IsStopPropagation();
+        if (!value.IsEmpty() && value->IsNumber()) {
+            auto mode = value->ToNumber(vm)->Value();
+            if (mode >= static_cast<int32_t>(HitTestMode::HTMDEFAULT) &&
+                mode <= static_cast<int32_t>(HitTestMode::HTMTRANSPARENT_SELF) && std::floor(mode) == mode) {
+                return static_cast<HitTestMode>(static_cast<int32_t>(mode));
+            }
+        }
+        return HitTestMode::HTMDEFAULT;
+    };
+    if (intercept) {
+        input->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEventIntercept(std::move(invoke));
+    } else {
+        auto onEvent = [invoke = std::move(invoke)](TouchPadEvent& event) { invoke(event); };
+        input->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEvent(std::move(onEvent));
+    }
+}
+
 ArkUINativeModuleValue CommonBridge::EnableTouchPadEvent(ArkUIRuntimeCallInfo* info)
 {
     auto* vm = info->GetVM();
@@ -9538,6 +9678,34 @@ ArkUINativeModuleValue CommonBridge::EnableTouchPadEvent(ArkUIRuntimeCallInfo* i
     if (pipeline && info->GetCallArgRef(0)->IsBoolean()) {
         pipeline->SetTouchPadEventEnabled(info->GetCallArgRef(0)->ToBoolean(vm)->Value());
     }
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::SetOnTouchPadEvent(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, info->GetCallArgRef(1), GetFrameNode(info), false);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::SetOnTouchPadEventIntercept(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, info->GetCallArgRef(1), GetFrameNode(info), true);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetOnTouchPadEvent(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, panda::JSValueRef::Undefined(vm), GetFrameNode(info), false);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetOnTouchPadEventIntercept(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, panda::JSValueRef::Undefined(vm), GetFrameNode(info), true);
     return panda::JSValueRef::Undefined(vm);
 }
 

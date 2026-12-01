@@ -3967,6 +3967,25 @@ void PipelineContext::SetTouchPadEventEnabled(bool enabled)
     }
 }
 
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event)
+{
+    OnTouchPadEvent(event, rootNode_);
+}
+
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<FrameNode>& node)
+{
+    CHECK_RUN_ON(UI);
+    if (IsFormRender()) {
+        return;
+    }
+    auto container = Container::Current();
+    if (container && container->IsUIExtensionWindow()) {
+        return;
+    }
+    CHECK_NULL_VOID(eventManager_);
+    eventManager_->DispatchTouchPadEvent(event, node);
+}
+
 void PipelineContext::OnMouseEvent(const MouseEvent& event)
 {
     OnMouseEvent(event, rootNode_);

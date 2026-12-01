@@ -15,6 +15,9 @@
 
 #include "adapter/ohos/entrance/mmi_event_convertor.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/event/touch_pad_event.h"
+#include <chrono>
+#include <optional>
 
 #include "adapter/ohos/entrance/ace_application_info.h"
 #include "adapter/ohos/entrance/ace_extra_input_data.h"
@@ -512,6 +515,93 @@ TouchEvent ConvertTouchEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEv
     return event;
 }
 
+std::optional<TouchPadEventPhase> ConvertTouchPadEventPhase(int32_t pointerAction)
+{
+    switch (pointerAction) {
+        case MMI::PointerEvent::POINTER_ACTION_DOWN:
+            return TouchPadEventPhase::BEGIN;
+        case MMI::PointerEvent::POINTER_ACTION_MOVE:
+            return TouchPadEventPhase::MOVE;
+        case MMI::PointerEvent::POINTER_ACTION_UP:
+            return TouchPadEventPhase::END;
+        case MMI::PointerEvent::POINTER_ACTION_CANCEL:
+            return TouchPadEventPhase::CANCEL;
+        default:
+            return std::nullopt;
+    }
+}
+
+bool FillTouchPadContacts(TouchPadEvent& event, TouchPadEventPhase phase,
+    const std::shared_ptr<MMI::PointerEvent>& pointerEvent)
+{
+    if (!pointerEvent->HasTouchpadRawExt()) {
+        return false;
+    }
+    const auto& ext = pointerEvent->GetTouchpadRawExt();
+    double deviceWidth = ext.GetDeviceWidth();
+    double deviceHeight = ext.GetDeviceHeight();
+    event.deviceWidth = deviceWidth;
+    event.deviceHeight = deviceHeight;
+    int32_t changedSeatSlot = ext.GetSeatSlot();
+    bool changedContactFound = false;
+    for (const auto& rawPoint : ext.GetRawPoints()) {
+        TouchPadEventContact contact;
+        contact.id = rawPoint.GetSeatSlot();
+        contact.phase = (rawPoint.GetSeatSlot() == changedSeatSlot ||
+            phase == TouchPadEventPhase::CANCEL)
+            ? phase : TouchPadEventPhase::MOVE;
+        contact.positionX = (deviceWidth > 0.0) ? rawPoint.GetX() / deviceWidth : 0.0;
+        contact.positionY = (deviceHeight > 0.0) ? rawPoint.GetY() / deviceHeight : 0.0;
+        if (rawPoint.GetSeatSlot() == changedSeatSlot) {
+            event.changedContact = contact;
+            changedContactFound = true;
+        }
+        event.contacts.emplace_back(std::move(contact));
+    }
+    return changedContactFound;
+}
+
+void ConvertTouchPadEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent, TouchPadEvent& out)
+{
+    TouchPadEvent event;
+    CHECK_NULL_VOID(pointerEvent);
+    MMI::PointerEvent::PointerItem item;
+    bool ret = pointerEvent->GetPointerItem(pointerEvent->GetPointerId(), item);
+    if (!ret) {
+        LOGE("get pointer item failed.");
+        return;
+    }
+    auto phase = ConvertTouchPadEventPhase(pointerEvent->GetPointerAction());
+    if (!phase.has_value()) {
+        LOGE("unknown touchpad pointer action");
+        return;
+    }
+    event.timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::microseconds(pointerEvent->GetActionTime())).count();
+    event.deviceId = pointerEvent->GetDeviceId();
+    event.targetDisplayId = pointerEvent->GetTargetDisplayId();
+    event.source = (pointerEvent->GetSourceType() == MMI::PointerEvent::SOURCE_TYPE_TOUCHPAD_RAW)
+        ? SourceType::TOUCHPAD_TOUCH : SourceType::NONE;
+    event.sourceTool = GetSourceTool(item.GetToolType());
+    event.x = static_cast<double>(item.GetWindowX());
+    event.y = static_cast<double>(item.GetWindowY());
+    event.windowX = static_cast<double>(item.GetWindowX());
+    event.windowY = static_cast<double>(item.GetWindowY());
+    event.displayX = static_cast<double>(item.GetDisplayXPos());
+    event.displayY = static_cast<double>(item.GetDisplayYPos());
+    event.globalDisplayX = static_cast<double>(item.GetGlobalX());
+    event.globalDisplayY = static_cast<double>(item.GetGlobalY());
+    if (!FillTouchPadContacts(event, phase.value(), pointerEvent)) {
+        LOGE("touchpad raw event has no changed contact");
+        return;
+    }
+    event.pressedKeyCodes.clear();
+    for (const auto& curCode : pointerEvent->GetPressedKeys()) {
+        event.pressedKeyCodes.emplace_back(static_cast<KeyCode>(curCode));
+    }
+    event.SetPointerEvent(pointerEvent);
+    out = std::move(event);
+}
 bool IsTouchTypeUnknownUpdate(int32_t orgAction)
 {
     switch (orgAction) {

@@ -82,6 +82,7 @@ class ResponseRegion;
 class UiMaterial;
 struct ImmersiveOptions;
 struct ImmersiveMaterialConfig;
+struct TouchPadEvent;
 enum class VibrancyMode : int8_t;
 }
 
@@ -464,6 +465,9 @@ public:
     static void SetOnTouchTestDone(NG::TouchTestDoneCallback&& touchTestDoneCallback);
     static void SetOnTouchTestDone(FrameNode* frameNode, NG::TouchTestDoneCallback&& touchTestDoneCallback);
     static void SetOnTouch(TouchEventFunc &&touchEventFunc);
+    static void SetOnTouchPadEvent(std::function<void(TouchPadEvent&)>&& touchPadEventFunc);
+    static void SetOnTouchPadEventIntercept(
+        std::function<NG::HitTestMode(TouchPadEvent&)>&& touchPadEventInterceptFunc);
     static void SetOnMouse(OnMouseEventFunc &&onMouseEventFunc);
     static void SetOnAxisEvent(OnAxisEventFunc &&onAxisEventFunc);
     static void SetOnHover(OnHoverFunc &&onHoverEventFunc);
@@ -642,6 +646,8 @@ public:
     // Disable event
     static void DisableOnClick();
     static void DisableOnTouch();
+    static void DisableOnTouchPadEvent();
+    static void DisableOnTouchPadEventIntercept();
     static void DisableOnKeyEvent();
     static void DisableOnKeyEventDispatch();
 #ifdef SUPPORT_DIGITAL_CROWN
@@ -1007,6 +1013,11 @@ public:
         double distanceThreshold = std::numeric_limits<double>::infinity());
     static void SetOnClick(FrameNode* frameNode, GestureEventFunc &&clickEventFunc, Dimension distanceThreshold);
     static void SetOnTouch(FrameNode* frameNode, TouchEventFunc &&touchEventFunc);
+    static void SetOnTouchPadEvent(FrameNode* frameNode, std::function<void(TouchPadEvent&)>&& touchPadEventFunc);
+    static void SetOnTouchPadEventIntercept(FrameNode* frameNode,
+        std::function<NG::HitTestMode(TouchPadEvent&)>&& touchPadEventInterceptFunc);
+    static void DisableOnTouchPadEvent(FrameNode* frameNode);
+    static void DisableOnTouchPadEventIntercept(FrameNode* frameNode);
     static void AddOnTouch(FrameNode* frameNode, const RefPtr<TouchEventImpl>& touchEventImpl);
     static void RemoveTouchEvent(FrameNode* frameNode, const RefPtr<TouchEventImpl>& touchEventImpl);
     static void SetOnDragStart(FrameNode* frameNode,

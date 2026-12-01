@@ -15,6 +15,8 @@
 
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/property/safe_area_inset_property.h"
+#include "core/event/touch_pad_event.h"
+#include "core/components_ng/event/touch_pad_event.h"
 
 #include <cstdint>
 
@@ -2877,6 +2879,32 @@ void ViewAbstract::DisableOnTouch()
     gestureHub->ClearUserOnTouch();
 }
 
+void ViewAbstract::DisableOnTouchPadEvent()
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearUserCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
+}
+
+void ViewAbstract::DisableOnTouchPadEventIntercept()
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearInterceptCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
+}
+
 void ViewAbstract::DisableOnKeyEvent()
 {
     auto focusHub = ViewStackProcessor::GetInstance()->GetOrCreateMainFrameNodeFocusHub();
@@ -3315,6 +3343,20 @@ void ViewAbstract::SetOnTouch(TouchEventFunc&& touchEventFunc)
     auto gestureHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeGestureEventHub();
     CHECK_NULL_VOID(gestureHub);
     gestureHub->SetTouchEvent(std::move(touchEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEvent(TouchPadEventFunc&& touchPadEventFunc)
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEvent(std::move(touchPadEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEventIntercept(TouchPadEventInterceptFunc&& touchPadEventInterceptFunc)
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEventIntercept(std::move(touchPadEventInterceptFunc));
 }
 
 void ViewAbstract::SetOnMouse(OnMouseEventFunc&& onMouseEventFunc)
@@ -10616,6 +10658,51 @@ void ViewAbstract::SetOnTouch(FrameNode* frameNode, TouchEventFunc &&touchEventF
     auto gestureHub = frameNode->GetOrCreateGestureEventHub();
     CHECK_NULL_VOID(gestureHub);
     gestureHub->SetTouchEvent(std::move(touchEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEvent(FrameNode* frameNode, TouchPadEventFunc &&touchPadEventFunc)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEvent(std::move(touchPadEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEventIntercept(FrameNode* frameNode,
+    TouchPadEventInterceptFunc &&touchPadEventInterceptFunc)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEventIntercept(std::move(touchPadEventInterceptFunc));
+}
+
+void ViewAbstract::DisableOnTouchPadEvent(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearUserCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
+}
+
+void ViewAbstract::DisableOnTouchPadEventIntercept(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearInterceptCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
 }
 
 void ViewAbstract::AddOnTouch(FrameNode* frameNode, const RefPtr<TouchEventImpl>& touchEventImpl)

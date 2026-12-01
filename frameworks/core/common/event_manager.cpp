@@ -50,6 +50,7 @@
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_manager.h"
+#include "core/components_ng/event/touch_pad_event_manager.h"
 
 namespace OHOS::Ace {
 constexpr int32_t DUMP_DOUBLE_NUMBER = 2;
@@ -3439,6 +3440,7 @@ void EventManager::ClearResults()
 EventManager::EventManager()
     : rectCallbackListImpl_(std::make_unique<RectCallbackListImpl>())
 {
+    touchPadEventManager_ = std::make_unique<NG::TouchPadEventManager>();
     refereeNG_ = AceType::MakeRefPtr<NG::GestureReferee>();
     postEventRefereeNG_ = AceType::MakeRefPtr<NG::GestureReferee>();
     referee_ = AceType::MakeRefPtr<GestureReferee>();
@@ -3496,6 +3498,18 @@ EventManager::EventManager()
 }
 
 EventManager::~EventManager() = default;
+
+void EventManager::DispatchTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& root)
+{
+    CHECK_NULL_VOID(touchPadEventManager_);
+    touchPadEventManager_->Dispatch(event, root);
+}
+
+void EventManager::ClearTouchPadEvents()
+{
+    CHECK_NULL_VOID(touchPadEventManager_);
+    touchPadEventManager_->Clear();
+}
 
 const RefPtr<NG::SmartGestureManager>& EventManager::GetOrCreateSmartGestureManager()
 {

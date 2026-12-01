@@ -18,6 +18,7 @@
 
 #include <functional>
 #include <list>
+#include <memory>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -56,6 +57,7 @@ class SmartGestureManager;
 class ResponseCtrl;
 class ActiveRecognizerManager;
 class RelaxedInteractionManager;
+class TouchPadEventManager;
 class TouchDelegate : public AceType {
     DECLARE_ACE_TYPE(TouchDelegate, AceType);
 public:
@@ -68,6 +70,7 @@ class RenderNode;
 class Element;
 class TextOverlayManager;
 class CoastingAxisEventGenerator;
+struct TouchPadEvent;
 using TouchDelegates = std::vector<RefPtr<NG::TouchDelegate>>;
 using TouchDelegatesIter = TouchDelegates::const_iterator;
 
@@ -110,7 +113,8 @@ class EventManager : public NG::KeyEventManager {
     DECLARE_ACE_TYPE(EventManager, KeyEventManager);
 
 public:
-    void ClearTouchPadEvents() {}
+    void DispatchTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& root);
+    void ClearTouchPadEvents();
 
     EventManager();
     ~EventManager() override;
@@ -532,6 +536,8 @@ public:
 #endif
 
 private:
+    std::unique_ptr<NG::TouchPadEventManager> touchPadEventManager_;
+
     RefPtr<NG::ActiveRecognizerManager> activeRecognizerManager_;
     void SetHittedFrameNode(const std::list<RefPtr<NG::NGGestureRecognizer>>& touchTestResults);
     void CleanGestureEventHub();

@@ -2351,4 +2351,7 @@ std::shared_ptr<UiTranslateManagerImpl> PipelineContext::GetUiTranslateManagerIm
     return uiTranslateManager_;
 }
 void PipelineContext::FlushHostWindowInfoChangedCallback(uint32_t realHostWindowId, uint32_t focusWindowId) {}
+
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event) {}
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<FrameNode>& node) {}
 } // namespace OHOS::Ace::NG

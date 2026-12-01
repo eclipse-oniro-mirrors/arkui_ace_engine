@@ -67,6 +67,7 @@ namespace OHOS::Ace {
 struct InspectorWindowSnapshot;
 class AIWriteAdapter;
 class RRect;
+struct TouchPadEvent;
 #ifndef CROSS_PLATFORM
 class ResSchedClickOptimizer;
 class ResSchedTouchOptimizer;
@@ -864,6 +865,8 @@ public:
     void SetIsDragging(bool isDragging) override;
 
     void SetTouchPadEventEnabled(bool enabled);
+    void OnTouchPadEvent(const TouchPadEvent& event);
+    void OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& node);
 
     void ResetDragging() override;
     const RefPtr<PostEventManager>& GetPostEventManager();

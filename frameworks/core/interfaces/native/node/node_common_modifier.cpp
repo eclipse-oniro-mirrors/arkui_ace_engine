@@ -14,6 +14,7 @@
  */
 #include "core/interfaces/native/node/node_common_modifier.h"
 #include "core/components_ng/event/event_constants.h"
+#include "core/event/touch_pad_event.h"
 
 #include "base/image/image_color_filter.h"
 #include "base/log/log_wrapper.h"
@@ -67,6 +68,7 @@
 #include "core/event/focus_axis_event.h"
 #include "core/image/image_source_info.h"
 #include "core/interfaces/arkoala/arkoala_api.h"
+#include "core/interfaces/arkoala/ark_touch_pad_event_types.h"
 #include "core/interfaces/native/node/node_api.h"
 #include "core/interfaces/native/node/node_drag_modifier.h"
 #include "core/interfaces/native/node/node_gesture_modifier.h"
@@ -13406,6 +13408,89 @@ void ConvertTouchPointsToPoints(std::vector<TouchPoint>& touchPointes,
         points[i].operatingHand = touchPoint.operatingHand;
         i++;
     }
+}
+
+namespace {
+int32_t SendTouchPadEvent(FrameNode* node, void* extraParam, TouchPadEvent& info, bool intercept)
+{
+    ArkUINodeEvent event {};
+    event.kind = TOUCH_PAD_EVENT;
+    event.nodeId = node->GetId();
+    event.extraParam = reinterpret_cast<intptr_t>(extraParam);
+    auto* raw = AsTouchPadEvent(&event);
+    raw->subKind = intercept ? ON_TOUCH_PAD_EVENT_INTERCEPT : ON_TOUCH_PAD_EVENT;
+    raw->phase = static_cast<int32_t>(info.changedContact.phase);
+    raw->timeStamp = info.timestamp;
+    raw->deviceId = info.deviceId;
+    raw->targetDisplayId = info.targetDisplayId;
+    auto context = node->GetContext();
+    raw->density = context ? context->GetDensity() : 1.0;
+    raw->x = info.x;
+    raw->y = info.y;
+    raw->windowX = info.windowX;
+    raw->windowY = info.windowY;
+    raw->displayX = info.displayX;
+    raw->displayY = info.displayY;
+    raw->globalDisplayX = info.globalDisplayX;
+    raw->globalDisplayY = info.globalDisplayY;
+    raw->deviceWidth = info.deviceWidth;
+    raw->deviceHeight = info.deviceHeight;
+    raw->changedContact = { info.changedContact.id, static_cast<int32_t>(info.changedContact.phase),
+        info.changedContact.positionX, info.changedContact.positionY };
+    std::vector<ArkUITouchPadContact> contacts;
+    contacts.reserve(info.contacts.size());
+    for (const auto& contact : info.contacts) {
+        contacts.push_back({ contact.id, static_cast<int32_t>(contact.phase), contact.positionX, contact.positionY });
+    }
+    raw->contacts = contacts.data();
+    raw->contactCount = contacts.size();
+    std::vector<int32_t> keys;
+    for (auto key : info.pressedKeyCodes) {
+        keys.push_back(static_cast<int32_t>(key));
+    }
+    raw->pressedKeyCodes = keys.data();
+    raw->pressedKeyCount = keys.size();
+    raw->modifierKeyState = NodeModifier::CalculateModifierKeyState(info.pressedKeyCodes);
+    raw->interceptResult = static_cast<int32_t>(HitTestMode::HTMDEFAULT);
+    PipelineContext::SetCallBackNode(AceType::WeakClaim(node));
+    SendArkUISyncEvent(&event);
+    info.stopPropagation = raw->stopPropagation;
+    return raw->interceptResult;
+}
+} // namespace
+
+void SetOnTouchPadEvent(ArkUINodeHandle node, void* extraParam)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetOnTouchPadEvent(frameNode,
+        [weak = AceType::WeakClaim(frameNode), extraParam](TouchPadEvent& event) {
+            auto target = weak.Upgrade();
+            CHECK_NULL_VOID(target);
+            SendTouchPadEvent(AceType::RawPtr(target), extraParam, event, false);
+        });
+}
+
+void SetOnTouchPadEventIntercept(ArkUINodeHandle node, void* extraParam)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetOnTouchPadEventIntercept(frameNode,
+        [weak = AceType::WeakClaim(frameNode), extraParam](TouchPadEvent& event) -> HitTestMode {
+            auto target = weak.Upgrade();
+            CHECK_NULL_RETURN(target, HitTestMode::HTMDEFAULT);
+            return static_cast<HitTestMode>(SendTouchPadEvent(AceType::RawPtr(target), extraParam, event, true));
+        });
+}
+
+void ResetOnTouchPadEvent(ArkUINodeHandle node)
+{
+    ViewAbstract::DisableOnTouchPadEvent(reinterpret_cast<FrameNode*>(node));
+}
+
+void ResetOnTouchPadEventIntercept(ArkUINodeHandle node)
+{
+    ViewAbstract::DisableOnTouchPadEventIntercept(reinterpret_cast<FrameNode*>(node));
 }
 
 void SetOnTouch(ArkUINodeHandle node, void* extraParam)

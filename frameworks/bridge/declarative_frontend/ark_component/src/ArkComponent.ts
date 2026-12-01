@@ -2127,6 +2127,28 @@ class DragEndModifier extends ModifierWithKey<DragEndCallback> {
 }
 
 declare type TouchCallback = (event: TouchEvent) => void;
+class OnTouchPadEventModifier extends ModifierWithKey<(event: TouchPadEvent) => void> {
+  static identity: Symbol = Symbol('onTouchPadEvent');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().common.resetOnTouchPadEvent(node);
+    } else {
+      getUINativeModule().common.setOnTouchPadEvent(node, this.value);
+    }
+  }
+}
+
+class OnTouchPadEventInterceptModifier extends ModifierWithKey<(event: TouchPadEvent) => HitTestMode> {
+  static identity: Symbol = Symbol('onTouchPadEventIntercept');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().common.resetOnTouchPadEventIntercept(node);
+    } else {
+      getUINativeModule().common.setOnTouchPadEventIntercept(node, this.value);
+    }
+  }
+}
+
 class OnTouchModifier extends ModifierWithKey<TouchCallback> {
   constructor(value: TouchCallback) {
     super(value);
@@ -4404,6 +4426,8 @@ class ArkComponent {
   private _onChildTouchTestEvent: ChildTouchTestCallback;
   private _clickEvent: ClickCallback;
   private _touchEvent: TouchCallback;
+  private _touchPadEvent: (event: TouchPadEvent) => void;
+  private _touchPadEventIntercept: (event: TouchPadEvent) => HitTestMode;
   private _onAppearEvent: VoidCallback;
   private _onDisappearEvent: VoidCallback;
   private _onAttach: VoidCallback;
@@ -5188,6 +5212,19 @@ class ArkComponent {
     return this;
   }
   
+  onTouchPadEvent(event: (event: TouchPadEvent) => void): this {
+    this._touchPadEvent = event;
+    modifierWithKey(this._modifiersWithKeys, OnTouchPadEventModifier.identity, OnTouchPadEventModifier, event);
+    return this;
+  }
+
+  onTouchPadEventIntercept(event: (event: TouchPadEvent) => HitTestMode): this {
+    this._touchPadEventIntercept = event;
+    modifierWithKey(this._modifiersWithKeys, OnTouchPadEventInterceptModifier.identity,
+      OnTouchPadEventInterceptModifier, event);
+    return this;
+  }
+
   onTouch(event: (event?: TouchEvent) => void): this {
     this._touchEvent = event;
     modifierWithKey(this._modifiersWithKeys, OnTouchModifier.identity, OnTouchModifier, event);

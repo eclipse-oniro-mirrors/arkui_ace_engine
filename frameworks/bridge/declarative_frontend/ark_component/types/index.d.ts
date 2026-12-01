@@ -2551,3 +2551,34 @@ declare class WaterFlowSections {
   values(): Array<any>;
   length(): number;
 }
+
+// Raw touchpad events are independent of touchscreen events.
+declare enum TouchPadEventPhase { BEGIN = 0, MOVE = 1, END = 2, CANCEL = 3 }
+declare interface TouchPadEventContact {
+  id: number;
+  phase: TouchPadEventPhase;
+  positionX: number;
+  positionY: number;
+}
+declare interface TouchPadEvent {
+  target: { area: Area };
+  targetDisplayId?: number;
+  timestamp: number;
+  source: number;
+  sourceTool: SourceTool;
+  deviceId: number;
+  x: number;
+  y: number;
+  windowX: number;
+  windowY: number;
+  displayX: number;
+  displayY: number;
+  globalDisplayX: number;
+  globalDisplayY: number;
+  deviceWidth: number;
+  deviceHeight: number;
+  contacts: TouchPadEventContact[];
+  changedContact: TouchPadEventContact;
+  stopPropagation(): void;
+  getModifierKeyState(keys: string[]): boolean;
+}
