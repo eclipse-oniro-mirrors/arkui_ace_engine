@@ -281,8 +281,8 @@ let ToolBarScrollController = class ToolBarScrollController extends ToolBarHideC
                 return;
             }
             if (this.scroller !== undefined) {
-                const currentY = this.scroller.currentOffset().yOffset;
-                if (currentY < 0 || this.scroller.isAtEnd()) {
+                const currentY = this.scroller.offset()?.yOffset;
+                if (currentY === undefined || currentY < 0 || this.scroller.isAtEnd()) {
                     this.showScroll(false);
                     return;
                 }
@@ -485,9 +485,6 @@ __decorate([
 __decorate([
     Trace
 ], ToolBarContainerConfigs.prototype, 'debugMode', void 0);
-__decorate([
-    Trace
-], ToolBarContainerConfigs.prototype, 'debugAnimationMode', void 0);
 ToolBarContainerConfigs = __decorate([
     ObservedV2
 ], ToolBarContainerConfigs);
@@ -745,7 +742,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 776, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 774, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1029,7 +1026,7 @@ class ToolBarPositionUtils {
             left >= 0 ? left : bpsdo, right >= 0 ? right : bpsdo);
     }
 
-    static mergeToolPadding(base, dir, occupy) {
+    static mergeToolBarPadding(base, dir, occupy) {
         if (occupy === undefined || dir === undefined) {
             return base;
         }
@@ -1044,7 +1041,7 @@ class ToolBarPositionUtils {
 
     static getContainerRectWithDockOffsetApplied(cw, ch, dockOffset, dir, occupy) {
         const offset0 = ToolBarPositionUtils.getEffectiveDockOffset(cw, ch, dockOffset);
-        const offset = ToolBarPositionUtils.mergeToolPadding(offset0, dir, occupy);
+        const offset = ToolBarPositionUtils.mergeToolBarPadding(offset0, dir, occupy);
         if (ch < 0 || cw < 0) {
             return new ToolBarRect(0, 0, 0, 0);
         }
@@ -1184,14 +1181,8 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
         return result;
     }
 
-    getBuoyIconSize(index) {
-        const size = this.toolbars[index]?.floatingConfigs?.minimizeConfigs?.buoySize;
-        const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
-        const fallback = crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE;
-        const maxSize = Math.max(36, crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE);
-        const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : fallback;
-        const value = Number.isFinite(requested) ? requested : fallback;
-        return Math.max(36, Math.min(maxSize, value));
+    getBuoySize(index) {
+        return this.bridges[index]?.buoySizeVp ?? DEFAULT_BUOY_SIZE;
     }
 
     getDockAreas(index) {
@@ -1205,8 +1196,8 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
     getToolBarLabel(index) {
         const rs = this.runtimeStates[index];
         const isMin = this.isMinimized(index);
-        const bw = Math.round(isMin ? this.getBuoyIconSize(0) : rs.width);
-        const bh = Math.round(isMin ? this.getBuoyIconSize(0) : rs.height);
+        const bw = Math.round(isMin ? this.getBuoySize(0) : rs.width);
+        const bh = Math.round(isMin ? this.getBuoySize(0) : rs.height);
         const tag = rs.state === ToolBarState.MINIMIZED ? 'MIN'
             : rs.state === ToolBarState.FLOATING ? 'FLT' : 'FIX';
         const area = DockAreaRect.DOCKAREA_LABELS.get(rs.dockArea) ?? 'UND';
@@ -1328,9 +1319,9 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         Stack.create();
                         Stack.width(
-                            this.isMinimized(index) ? this.getBuoyIconSize(index) : this.runtimeStates[index].width);
+                            this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].width);
                         Stack.height(
-                            this.isMinimized(index) ? this.getBuoyIconSize(index) : this.runtimeStates[index].height);
+                            this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].height);
                         Stack.offset({
                             x: this.runtimeStates[index].offsetX + this.runtimeStates[index].hiddenOffsetX,
                             y: this.runtimeStates[index].offsetY + this.runtimeStates[index].hiddenOffsetY
@@ -2019,12 +2010,8 @@ export class ToolBarContainer extends ViewV2 {
         return curves.interpolatingSpring(0, 1, HIDE_ANIM_SPRING_STIFFNESS, HIDE_ANIM_SPRING_DAMPING);
     }
 
-    getHiddenAnimTempo() {
-        return this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1;
-    }
-
     getHiddenPhaseDelay(durationMs) {
-        return Math.max(1, Math.round(durationMs * this.getHiddenAnimTempo()));
+        return Math.max(1, Math.round(durationMs));
     }
 
     playToolBarShowAnimation(index, slide) {
@@ -2044,7 +2031,6 @@ export class ToolBarContainer extends ViewV2 {
         rs.displayVisibility = Visibility.Visible;
         Context.animateTo({
             duration: HIDE_ANIM_PHASE_MS,
-            tempo: this.getHiddenAnimTempo(),
             curve: this.getHiddenAnimCurve()
         }, () => {
             rs.hiddenOpacity = 1;
@@ -2058,7 +2044,6 @@ export class ToolBarContainer extends ViewV2 {
         const phaseTimer = setTimeout(() => {
             Context.animateTo({
                 duration: HIDE_ANIM_PHASE_MS,
-                tempo: this.getHiddenAnimTempo(),
                 curve: this.getHiddenAnimCurve()
             }, () => {
                 rs.hiddenOpacity = 1;
@@ -2091,7 +2076,6 @@ export class ToolBarContainer extends ViewV2 {
         const finalOffsetY = slide && horizontal ? (topSide ? -crossSize : crossSize) : 0;
         Context.animateTo({
             duration: HIDE_ANIM_PHASE_MS,
-            tempo: this.getHiddenAnimTempo(),
             curve: this.getHiddenAnimCurve()
         }, () => {
             rs.hiddenOpacity = 1;
@@ -2105,7 +2089,6 @@ export class ToolBarContainer extends ViewV2 {
         const phaseTimer = setTimeout(() => {
             Context.animateTo({
                 duration: HIDE_ANIM_PHASE_MS,
-                tempo: this.getHiddenAnimTempo(),
                 curve: this.getHiddenAnimCurve()
             }, () => {
                 rs.hiddenOpacity = 0;
@@ -2141,7 +2124,7 @@ export class ToolBarContainer extends ViewV2 {
             rs.dragStartPosY = rs.offsetY + rs.lastFingerLocalY;
             rs.dragOffsetX = 0;
             rs.dragOffsetY = 0;
-            const buoySize = this.getBuoyIconSize(index);
+            const buoySize = this.getBuoySize(index);
             const con =
                 ToolBarPositionUtils.getContainerRectWithDockOffsetApplied(this.containerWidth, this.containerHeight,
                     this.containerConfigs?.dockOffset);
@@ -2153,7 +2136,6 @@ export class ToolBarContainer extends ViewV2 {
             this.activeToolBarIndex = index;
             Context.animateTo({
                 duration: AnimateUtils.getMoveSpringDuration(),
-                tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
                 curve: this.getBuoySpringCurve()
             }, () => {
                 rs.dragVisualMinimized = true;
@@ -2168,7 +2150,7 @@ export class ToolBarContainer extends ViewV2 {
             }
             rs.dragOffsetX = offsetX;
             rs.dragOffsetY = offsetY;
-            const buoySize = this.getBuoyIconSize(index);
+            const buoySize = this.getBuoySize(index);
             const con =
                 ToolBarPositionUtils.getContainerRectWithDockOffsetApplied(this.containerWidth, this.containerHeight,
                     this.containerConfigs?.dockOffset);
@@ -2259,14 +2241,12 @@ export class ToolBarContainer extends ViewV2 {
                 HANDEDNESS_DAMPING);
         Context.animateTo({
             duration: HANDEDNESS_SCALE_DURATION,
-            tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
             curve: springCurve
         }, () => {
             this.updateToolBarState(index, undefined, targetArea, undefined);
         });
         Context.animateTo({
             duration: HANDEDNESS_SCALE_DURATION,
-            tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
             curve: springCurve
         }, () => {
             rs.handXScale = HANDEDNESS_ITEM_X_SCALE;
@@ -2275,7 +2255,6 @@ export class ToolBarContainer extends ViewV2 {
         setTimeout(() => {
             Context.animateTo({
                 duration: HANDEDNESS_SCALE_DURATION,
-                tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
                 curve: springCurve
             }, () => {
                 rs.handXScale = HANDEDNESS_NORMAL_SCALE;
@@ -2358,7 +2337,7 @@ export class ToolBarContainer extends ViewV2 {
         if (rs.state === ToolBarState.MINIMIZED) {
             const buoyRect =
                 ToolBarPositionUtils.getToolBarRectForDockMinimized(this.containerWidth, this.containerHeight,
-                    this.getBuoyIconSize(index), rs.dockArea, this.containerConfigs?.dockOffset);
+                    this.getBuoySize(index), rs.dockArea, this.containerConfigs?.dockOffset);
             return [buoyRect];
         }
         const result = [];
@@ -2504,7 +2483,7 @@ export class ToolBarContainer extends ViewV2 {
         bridge.buoyDragging = rs.dragVisualMinimized;
         bridge.buoyVisible = bridge.buoyMinimized || bridge.buoyDragging;
         bridge.buoyDraggable = this.isDraggable(index);
-        bridge.buoySizeVp = this.getBuoyIconSize(index);
+        bridge.buoySizeVp = this.getBuoySize(index);
         bridge.buoyIconSizeVp = this.getBuoyIconContentSize(index);
         bridge.buoyIcon = icon !== undefined && !(icon instanceof SymbolGlyphModifier) ? icon : undefined;
         bridge.buoySymbolModifier = icon instanceof SymbolGlyphModifier ? icon : undefined;
@@ -2624,7 +2603,6 @@ export class ToolBarContainer extends ViewV2 {
         this.moveLayoutOrderByState(index);
         Context.animateTo({
             duration: AnimateUtils.getMoveSpringDuration(),
-            tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
             curve: this.getBuoySpringCurve()
         }, () => {
             this.syncAllToolBarLayouts(ToolBarLayoutChangeReason.DRAG_CANCEL);
@@ -2635,7 +2613,7 @@ export class ToolBarContainer extends ViewV2 {
         const rs = this.runtimeStates[index];
         const cw = this.containerWidth;
         const ch = this.containerHeight;
-        const buoySize = this.getBuoyIconSize(index);
+        const buoySize = this.getBuoySize(index);
         if (this.isMinimized(index)) {
             return ToolBarPositionUtils.getToolBarRectForDockMinimized(cw, ch, buoySize, rs.dockArea,
                 this.containerConfigs?.dockOffset);
@@ -2660,7 +2638,6 @@ export class ToolBarContainer extends ViewV2 {
         if (needsAnimation) {
             Context.animateTo({
                 duration: AnimateUtils.getMoveSpringDuration(),
-                tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
                 curve: this.getBuoySpringCurve()
             }, applyState);
         } else {
@@ -2685,7 +2662,6 @@ export class ToolBarContainer extends ViewV2 {
         this.activeToolBarIndex = index;
         Context.animateTo({
             duration: AnimateUtils.getMoveSpringDuration(),
-            tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
             curve: this.getMoveSpringCurve()
         }, () => {
             this.updateToolBarState(index, undefined, area, dir);
@@ -2780,7 +2756,6 @@ export class ToolBarContainer extends ViewV2 {
             !willMinimize && this.isEdgeOccupiedByOther(index, area, targetDir)) {
             Context.animateTo({
                 duration: AnimateUtils.getMoveSpringDuration(),
-                tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
                 curve: this.getBuoySpringCurve()
             }, () => {
                 rs.dragVisualMinimized = false;
@@ -2807,7 +2782,6 @@ export class ToolBarContainer extends ViewV2 {
         setTimeout(() => {
             Context.animateTo({
                 duration: AnimateUtils.getMoveSpringDuration(),
-                tempo: (this.containerConfigs?.debugAnimationMode === true ? 0.05 : 1),
                 curve: this.getBuoySpringCurve()
             }, () => {
                 rs.dragVisualMinimized = false;
@@ -2816,7 +2790,7 @@ export class ToolBarContainer extends ViewV2 {
         }, 0);
     }
 
-    getBuoyIconSize(index) {
+    getBuoySize(index) {
         const size = this.toolbars[index].floatingConfigs?.minimizeConfigs?.buoySize;
         const crossAxis = this.bridges[index]?.getEffectiveCrossAxisVp?.() ?? DEFAULT_BUOY_SIZE;
         const fallback = crossAxis > 0 ? crossAxis : DEFAULT_BUOY_SIZE;
@@ -2835,16 +2809,6 @@ export class ToolBarContainer extends ViewV2 {
             }
         }
         return DEFAULT_BUOY_ICON_SIZE;
-    }
-
-    getBuoyDragScale(h) {
-        if (h <= 40) {
-            return 1.35;
-        }
-        if (h <= 72) {
-            return 1.35 - (h - 40) / 32 * 0.35;
-        }
-        return 72 / h;
     }
 
     getBuoyIconDescriptor(index) {
@@ -2890,14 +2854,6 @@ export class ToolBarContainer extends ViewV2 {
         const img = item.icon;
         if (img.src) {
             return { kind: 'resource', resource: img.src };
-        }
-        return undefined;
-    }
-
-    getBuoyIcon(index) {
-        const d = this.getBuoyIconDescriptor(index);
-        if (d && d.kind === 'resource') {
-            return d.resource;
         }
         return undefined;
     }
@@ -3264,7 +3220,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 3045, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2982, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3357,7 +3313,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 3097,
+                                    line: 3034,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);
