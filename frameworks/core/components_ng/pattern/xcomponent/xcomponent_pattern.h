@@ -397,11 +397,11 @@ public:
     void SetBufferQueueCount(int32_t bufferQueueCount);
     int32_t GetBufferQueueCount() const;
     ArkUI_AccessibilityProvider* GetNativeProvider();
-    RefPtr<AccessibilityProvider> GetOrCreateAccessibilityProvider() override;
     void AddInspectorTreeInfo(std::shared_ptr<JsonValue>& node, InspectorTreeRequestContext& context) override;
     void PushType(StatisticEventType type);
     void OnFrameNodeChanged(FrameNodeChangeInfoFlag flag) override;
     static std::string GetCompensationAngleFromFeatureManager();
+    RefPtr<AccessibilityProvider> GetOrCreateAccessibilityProvider() override;
 protected:
     void OnAttachToMainTree() override;
     void OnDetachFromMainTree() override;
@@ -592,7 +592,7 @@ private:
     std::vector<XComponentTouchPoint> nativeXComponentTouchPoints_;
     RefPtr<XComponentExtSurfaceCallbackClient> extSurfaceClient_;
     SizeF initSize_;
-
+    
     uint32_t windowId_ = 0;
     int32_t treeId_ = 0;
     RefPtr<XComponentAccessibilityProvider> accessibilityProvider_;

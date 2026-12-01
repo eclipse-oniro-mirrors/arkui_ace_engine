@@ -43,7 +43,7 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 constexpr XComponentType XCOMPONENT_SURFACE_TYPE_VALUE = XComponentType::SURFACE;
-ArkUI_XComponent_Params g_params;
+ArkUI_XComponent_Params params;
 bool g_isCreated = false;
 bool g_isChanged = false;
 bool g_isDestroyed = false;
@@ -87,10 +87,10 @@ void XComponentV2TestNg::TearDownTestSuite()
 
 RefPtr<FrameNode> XComponentV2TestNg::CreateXComponentNode()
 {
-    g_params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &g_params);
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
     return frameNode;
 }
 
@@ -1090,10 +1090,10 @@ HWTEST_F(XComponentV2TestNg, FlushRemoveChild001, TestSize.Level1)
     SystemProperties::multiInstanceEnabled_ = false;
     ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
 
-    g_params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &g_params);
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
 
     ASSERT_TRUE(frameNode);
     auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
@@ -1120,10 +1120,10 @@ HWTEST_F(XComponentV2TestNg, FlushRemoveChild002, TestSize.Level1)
     SystemProperties::multiInstanceEnabled_ = true;
     ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
 
-    g_params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &g_params);
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
 
     ASSERT_TRUE(frameNode);
     auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
