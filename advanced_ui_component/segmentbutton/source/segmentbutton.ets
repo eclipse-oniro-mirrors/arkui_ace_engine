@@ -178,6 +178,7 @@ interface CommonSegmentButtonOptions {
   itemBorderRadius?: LengthMetrics
   backgroundSystemMaterial?: uiMaterial.Material
   interactionMode?: SegmentButtonInteractionMode
+  selectedVibrancyMode?: VibrancyMode
 }
 
 export type ItemRestriction<T> = [T, T, T?, T?, T?]
@@ -373,6 +374,7 @@ export class SegmentButtonOptions {
   public itemBorderRadius?: LengthMetrics
   public interactionMode?: SegmentButtonInteractionMode;
   public backgroundSystemMaterial?: uiMaterial.Material
+  public selectedVibrancyMode?: VibrancyMode
   private _buttons: SegmentButtonItemOptionsArray | undefined = void 0
 
   get buttons() {
@@ -409,6 +411,7 @@ export class SegmentButtonOptions {
     this.localizedTextPadding = options.localizedTextPadding
     this.localizedButtonPadding = options.localizedButtonPadding
     this.interactionMode = options.interactionMode;
+    this.selectedVibrancyMode = options.selectedVibrancyMode;
     this.direction = options.direction ?? Direction.Auto
     this.borderRadiusMode = options.borderRadiusMode ?? BorderRadiusMode.DEFAULT
     if (this.borderRadiusMode !== BorderRadiusMode.DEFAULT &&
@@ -479,7 +482,8 @@ export class SegmentButtonOptions {
       backgroundBorderRadius: options.backgroundBorderRadius,
       itemBorderRadius: options.itemBorderRadius,
       interactionMode: options.interactionMode,
-      backgroundSystemMaterial: options.backgroundSystemMaterial
+      backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode
     })
   }
 
@@ -507,7 +511,8 @@ export class SegmentButtonOptions {
       backgroundBorderRadius: options.backgroundBorderRadius,
       itemBorderRadius: options.itemBorderRadius,
       interactionMode: options.interactionMode,
-      backgroundSystemMaterial: options.backgroundSystemMaterial
+      backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode
     })
   }
 }
@@ -581,7 +586,7 @@ struct SelectItem {
 
   build() {
     if (this.selectedIndexes !== void 0 && this.selectedIndexes.length !== 0) {
-      Stack()
+      Text('')
         .direction(this.options.direction)
         .borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]])
         .width('100%')
@@ -589,6 +594,7 @@ struct SelectItem {
         .backgroundColor(this.getBackgroundColor())
         .scale(this.getScale())
         .opacity(this.getOpacity())
+        .vibrancyMode(this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
     }
   }
 }
@@ -744,6 +750,9 @@ struct SegmentButtonItem {
           .draggable(false)
           .fillColor(this.getFontColor())
           .accessibilityText(this.getAccessibilityText())
+          .vibrancyMode(this.property.isSelected
+            ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+            : VibrancyMode.DISABLED)
       }
       if (this.options.showText) {
         Text(this.itemOptions.text)
@@ -767,6 +776,9 @@ struct SegmentButtonItem {
           .padding(this.getTextPadding())
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
+          .vibrancyMode(this.property.isSelected
+            ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+            : VibrancyMode.DISABLED)
       }
     }
     .direction(this.options.direction)

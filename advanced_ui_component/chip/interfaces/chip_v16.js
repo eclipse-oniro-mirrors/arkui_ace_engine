@@ -109,6 +109,7 @@ export function Chip(options, parent = null) {
               chipNodeActivatedBackgroundColor: options.activatedBackgroundColor,
               backgroundSystemMaterial: options.backgroundSystemMaterial,
               activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+              activatedVibrancyMode: options.activatedVibrancyMode,
               chipNodeRadius: options.borderRadius,
               chipDirection: options.direction,
               chipAccessibilitySelectedType: options.accessibilitySelectedType,
@@ -144,6 +145,7 @@ export function Chip(options, parent = null) {
               chipNodeActivatedBackgroundColor: options.activatedBackgroundColor,
               backgroundSystemMaterial: options.backgroundSystemMaterial,
               activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+              activatedVibrancyMode: options.activatedVibrancyMode,
               chipNodeRadius: options.borderRadius,
               chipDirection: options.direction,
               chipAccessibilitySelectedType: options.accessibilitySelectedType,
@@ -685,6 +687,11 @@ export class ChipComponent extends ViewPU {
       this,
       'activatedBackgroundSystemMaterial'
     );
+    this.__activatedVibrancyMode = new SynchedPropertyObjectOneWayPU(
+      params.activatedVibrancyMode,
+      this,
+      'activatedVibrancyMode'
+    );
     this.__chipNodeRadius = new SynchedPropertyObjectOneWayPU(params.chipNodeRadius, this, 'chipNodeRadius');
     this.__chipEnabled = new SynchedPropertySimpleOneWayPU(params.chipEnabled, this, 'chipEnabled');
     this.__chipActivated = new SynchedPropertySimpleOneWayPU(params.chipActivated, this, 'chipActivated');
@@ -909,6 +916,7 @@ export class ChipComponent extends ViewPU {
     this.__chipNodeActivatedBackgroundColor.purgeDependencyOnElmtId(rmElmtId);
     this.__backgroundSystemMaterial.purgeDependencyOnElmtId(rmElmtId);
     this.__activatedBackgroundSystemMaterial.purgeDependencyOnElmtId(rmElmtId);
+    this.__activatedVibrancyMode.purgeDependencyOnElmtId(rmElmtId);
     this.__chipNodeRadius.purgeDependencyOnElmtId(rmElmtId);
     this.__chipEnabled.purgeDependencyOnElmtId(rmElmtId);
     this.__chipActivated.purgeDependencyOnElmtId(rmElmtId);
@@ -946,6 +954,7 @@ export class ChipComponent extends ViewPU {
     this.__chipNodeActivatedBackgroundColor.aboutToBeDeleted();
     this.__backgroundSystemMaterial.aboutToBeDeleted();
     this.__activatedBackgroundSystemMaterial.aboutToBeDeleted();
+    this.__activatedVibrancyMode.aboutToBeDeleted();
     this.__chipNodeRadius.aboutToBeDeleted();
     this.__chipEnabled.aboutToBeDeleted();
     this.__chipActivated.aboutToBeDeleted();
@@ -1053,6 +1062,12 @@ export class ChipComponent extends ViewPU {
   }
   set activatedBackgroundSystemMaterial(newValue) {
     this.__activatedBackgroundSystemMaterial.set(newValue);
+  }
+  get activatedVibrancyMode() {
+    return this.__activatedVibrancyMode.get();
+  }
+  set activatedVibrancyMode(newValue) {
+    this.__activatedVibrancyMode.set(newValue);
   }
   get chipNodeRadius() {
     return this.__chipNodeRadius.get();
@@ -1347,6 +1362,7 @@ export class ChipComponent extends ViewPU {
             SymbolGlyph.effectStrategy(SymbolEffectStrategy.NONE);
             SymbolGlyph.symbolEffect(this.symbolEffect, false);
             SymbolGlyph.symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect);
+            SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
           }, SymbolGlyph);
         });
       } else if (this.prefixIcon?.src) {
@@ -1360,6 +1376,7 @@ export class ChipComponent extends ViewPU {
             Image.focusable(false);
             Image.flexShrink(0);
             Image.draggable(false);
+            Image.vibrancyMode(this.getChipActivatedVibrancyMode());
           }, Image);
         });
       } else {
@@ -1385,6 +1402,7 @@ export class ChipComponent extends ViewPU {
       Text.margin(this.getLabelMargin());
       Text.includeFontPadding(this.useAdaptiveLineHeight);
       Text.fallbackLineSpacing(this.useAdaptiveLineHeight);
+      Text.vibrancyMode(this.getChipActivatedVibrancyMode());
     }, Text);
     Text.pop();
     this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -1415,6 +1433,7 @@ export class ChipComponent extends ViewPU {
             SymbolGlyph.effectStrategy(SymbolEffectStrategy.NONE);
             SymbolGlyph.symbolEffect(this.symbolEffect, false);
             SymbolGlyph.symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect);
+            SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
           }, SymbolGlyph);
           Button.pop();
         });
@@ -1442,6 +1461,7 @@ export class ChipComponent extends ViewPU {
             Image.fillColor(this.getSuffixIconFilledColor());
             Image.objectFit(ImageFit.Cover);
             Image.draggable(false);
+            Image.vibrancyMode(this.getChipActivatedVibrancyMode());
           }, Image);
           Button.pop();
         });
@@ -1509,6 +1529,7 @@ export class ChipComponent extends ViewPU {
             SymbolGlyph.maxFontScale(ObservedObject.GetRawObject(this.maxFontScale));
             SymbolGlyph.minFontScale(ObservedObject.GetRawObject(this.minFontScale));
             SymbolGlyph.fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL));
+            SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
           }, SymbolGlyph);
           Button.pop();
         });
@@ -2106,6 +2127,10 @@ export class ChipComponent extends ViewPU {
   }
   isChipActivated() {
     return this.chipActivated ?? false;
+  }
+  getChipActivatedVibrancyMode() {
+    if (!this.isChipActivated()) { return VibrancyMode.DISABLED; }
+    return this.activatedVibrancyMode ?? VibrancyMode.DISABLED;
   }
   getResourceNumber(resource) {
     const resourceManager = this.getUIContext().getHostContext()?.resourceManager;
