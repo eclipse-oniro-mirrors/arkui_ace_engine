@@ -977,6 +977,7 @@ void SecurityUIExtensionPattern::DumpInfo()
 {
     UIEXT_LOGI("Dump SecurityUEC Info In String Format");
     DumpLog::GetInstance().AddDesc(std::string("UecType: ").append("SecurityUIExtensionComponent"));
+    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
     std::string eventProxyStr = "[]";
     if (platformEventProxy_) {
         eventProxyStr = platformEventProxy_->GetCurEventProxyToString();
@@ -1002,6 +1003,7 @@ void SecurityUIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     CHECK_NULL_VOID(json);
     UIEXT_LOGI("Dump SecurityUEC Info In Json Format");
     json->Put("UecType: ", "SecurityUIExtensionComponent");
+    json->Put("persistentId: ", std::to_string(GetSessionId()).c_str());
     std::string eventProxyStr = "[]";
     if (platformEventProxy_) {
         eventProxyStr = platformEventProxy_->GetCurEventProxyToString();

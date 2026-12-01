@@ -42,6 +42,7 @@
 #include "adapter/ohos/osal/want_wrap_ohos.h"
 #include "base/error/error_code.h"
 #include "base/geometry/offset.h"
+#include "base/log/dump_log.h"
 #include "base/utils/utils.h"
 
 #include "core/common/window.h"
@@ -1128,6 +1129,90 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, DumpInfoTest001, TestSize.Level1)
     pattern->platformEventProxy_ = AceType::MakeRefPtr<PlatformEventProxy>();
     ASSERT_NE(pattern->platformEventProxy_, nullptr);
     pattern->DumpInfo(testValue);
+#endif
+}
+
+/**
+ * @tc.name: DumpInfoPersistentId001
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, DumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent node and get pattern
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
+ * @tc.name: DumpInfoPersistentId002
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output persistentId 0 when sessionWrapper_ is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, DumpInfoPersistentId002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent node and get pattern
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    InvalidSessionWrapper(pattern);
+    ASSERT_EQ(pattern->sessionWrapper_, nullptr);
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    bool hasUecType = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: 0\n") {
+            hasPersistentId = true;
+        }
+        if (desc == "UecType: SecurityUIExtensionComponent\n") {
+            hasUecType = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+    EXPECT_TRUE(hasUecType);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), "0");
+    EXPECT_EQ(json->GetString("UecType: "), "SecurityUIExtensionComponent");
 #endif
 }
 

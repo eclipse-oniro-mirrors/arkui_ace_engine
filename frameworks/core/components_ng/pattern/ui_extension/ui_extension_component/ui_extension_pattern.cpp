@@ -2211,6 +2211,7 @@ void UIExtensionPattern::DumpInfo()
     CHECK_NULL_VOID(sessionWrapper_);
     UIEXT_LOGD("Dump UIE Info In String Format");
     DumpLog::GetInstance().AddDesc(std::string("focusWindowId: ").append(std::to_string(focusWindowId_)));
+    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
     DumpLog::GetInstance().AddDesc(std::string("realHostWindowId: ").append(std::to_string(realHostWindowId_)));
     DumpLog::GetInstance().AddDesc(std::string("want: ").append(want_));
     DumpLog::GetInstance().AddDesc(std::string("displayArea: ").append(displayArea_.ToString()));
@@ -2262,6 +2263,7 @@ void UIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     CHECK_NULL_VOID(sessionWrapper_);
     UIEXT_LOGI("Dump UIE Info In Json Format");
     json->Put("focusWindowId: ", std::to_string(focusWindowId_).c_str());
+    json->Put("persistentId: ", std::to_string(GetSessionId()).c_str());
     json->Put("realHostWindowId: ", std::to_string(realHostWindowId_).c_str());
     json->Put("want: ", want_.c_str());
     json->Put("displayArea: ", displayArea_.ToString().c_str());
