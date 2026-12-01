@@ -618,7 +618,8 @@ void FrameNode::SetActive(bool active, bool needRebuildRenderContext)
 void FrameNode::SetOverlayNodeIsFree(bool isFree)
 {}
 
-void FrameNode::TriggerVisibleAreaChangeCallback(uint64_t timestamp, bool forceDisappear, int32_t isVisibleChangeMinDepth)
+void FrameNode::TriggerVisibleAreaChangeCallback(
+    std::pair<uint64_t, int32_t> timestampInstanceId, bool forceDisappear, int32_t isVisibleChangeMinDepth)
 {}
 
 #pragma clang diagnostic pop
