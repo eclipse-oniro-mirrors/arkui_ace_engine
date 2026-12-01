@@ -99,6 +99,7 @@ enum class StatisticEventType {
     NAVIGATION_HOME_DESTINATION = 11100,
     // Sheet events (11300-11399)
     SHEETPAGE_ATTACH_ERR = 11300,
+    SHEETPAGE_MATERIALCOLOR = 11301,
 };
 
 struct StatisticAppInfo {
