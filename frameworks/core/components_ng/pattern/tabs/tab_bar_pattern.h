@@ -242,6 +242,10 @@ public:
 
     void ClearVibrancyMode();
 
+    void UpdateVibrancyModeForIndexHDS(int32_t index);
+
+    void ClearVibrancyModeHDS();
+
     void UpdateSymbolStats(int32_t index, int32_t preIndex);
     void AdjustSymbolStats(int32_t index);
 

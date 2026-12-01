@@ -909,14 +909,11 @@ HWTEST_F(SheetECTestNg, SheetECUpdateSheetRenderProperty002, TestSize.Level1)
     auto stageNode = FrameNode::CreateFrameNode(
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
-
     stageNode->MountToParent(rootNode);
     targetNode->MountToParent(stageNode);
     rootNode->MarkDirtyNode();
-
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
-
     sheetStyle.showDragBar = true;
     sheetStyle.sheetEdgeLightMode = EdgeLightMode::EDGELIGHT_DISABLED;
 
@@ -1532,15 +1529,10 @@ HWTEST_F(SheetECTestNg, SheetECSetSheetHeightForTranslate001, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECNeedDoubleAvoidAfterLayout001, TestSize.Level1)
 {
     auto pattern = AceType::MakeRefPtr<SheetPresentationPattern>(100, "Button", nullptr);
-
     EXPECT_FALSE(pattern->GetNeedDoubleAvoidAfterLayout());
-
     pattern->SetNeedDoubleAvoidAfterLayout(true);
-
     EXPECT_TRUE(pattern->GetNeedDoubleAvoidAfterLayout());
-
     pattern->SetNeedDoubleAvoidAfterLayout(false);
-
     EXPECT_FALSE(pattern->GetNeedDoubleAvoidAfterLayout());
 
 }
@@ -1584,9 +1576,13 @@ HWTEST_F(SheetECTestNg, SheetECRenderContextBackBlurStyle002, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECSheetKeyboardAvoidMode001, TestSize.Level1)
 {
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::NONE), 0);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::TRANSLATE_AND_RESIZE), 1);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::RESIZE_ONLY), 2);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::TRANSLATE_AND_SCROLL), 3);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::POPUP_SHEET), 4);
 }
 
@@ -1613,7 +1609,9 @@ HWTEST_F(SheetECTestNg, SheetECUpdateSheetParamResource001, TestSize.Level1)
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
     stageNode->MountToParent(rootNode);
+
     targetNode->MountToParent(stageNode);
+
     rootNode->MarkDirtyNode();
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
