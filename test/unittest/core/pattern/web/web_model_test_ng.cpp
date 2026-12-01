@@ -6297,6 +6297,30 @@ HWTEST_F(WebModelTestNg, SetOnMediaCastEnter001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SetOnCloseMediaCastPicker001
+ * @tc.desc: Test WebModelNG::SetOnCloseMediaCastPicker forwards to WebPattern callback
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebModelTestNg, SetOnCloseMediaCastPicker001, TestSize.Level1)
+{
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = stack->GetMainFrameNodePattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    bool pickerClosed = false;
+    WebModelNG webModelNG;
+    webModelNG.SetOnCloseMediaCastPicker([&pickerClosed]() { pickerClosed = true; });
+    auto closeCallback = webPattern->GetOnCloseMediaCastPickerCallback();
+    ASSERT_TRUE(closeCallback);
+    closeCallback();
+    EXPECT_TRUE(pickerClosed);
+}
+
+/**
  * @tc.name: SetAISessionOptions001
  * @tc.desc: Test SetAISessionOptions with valid callbacks
  * @tc.type: FUNC

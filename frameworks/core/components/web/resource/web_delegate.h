@@ -1817,6 +1817,7 @@ public:
     void OnPdfScrollAtBottom(const std::string& url);
     void OnPdfLoadEvent(int32_t result, const std::string& url);
     void OnMediaCastEnter();
+    void OnCloseMediaCastPicker();
     void SetImeShow(bool visible);
     int SendCommandActionToNWeb(const std::shared_ptr<OHOS::NWeb::NWebCommandAction>& simulatedAction);
     std::shared_ptr<OHOS::NWeb::NWebCommandActionManager> GetNWebCommandActionManager();

@@ -3510,6 +3510,15 @@ void JSWeb::SetCallbackFromController(const JSRef<JSObject> controller)
             };
     }
 
+    auto onCloseMediaCastPickerFunction = controller->GetProperty("OnCloseMediaCastPicker");
+    std::function<void()> onCloseMediaCastPickerCallback = nullptr;
+    if (onCloseMediaCastPickerFunction->IsFunction()) {
+        onCloseMediaCastPickerCallback = [webviewController = controller,
+            func = JSRef<JSFunc>::Cast(onCloseMediaCastPickerFunction)]() {
+                auto result = func->Call(webviewController);
+            };
+    }
+
     auto innerWebNativeMessageManagerFunction = controller->GetProperty("innerWebNativeMessageManager");
     std::function<void(const std::shared_ptr<BaseEventInfo>&)> webNativeMessageManagerFunctionCallback = nullptr;
     if (innerWebNativeMessageManagerFunction->IsFunction()) {
@@ -3604,6 +3613,7 @@ void JSWeb::SetCallbackFromController(const JSRef<JSObject> controller)
 
     WebModel::GetInstance()->SetOnFullScreenVideoOverlayEnterFunction(std::move(onFullScreenVideoOverlayEnterCallback));
     WebModel::GetInstance()->SetOnMediaCastEnter(std::move(onMediaCastEnterrCallback));
+    WebModel::GetInstance()->SetOnCloseMediaCastPicker(std::move(onCloseMediaCastPickerCallback));
     WebModel::GetInstance()->SetDefaultFileSelectorShow(std::move(fileSelectorShowFromUserCallback));
     WebModel::GetInstance()->SetPermissionClipboard(std::move(requestPermissionsFromUserCallback));
     WebModel::GetInstance()->SetOpenAppLinkFunction(std::move(openAppLinkCallback));

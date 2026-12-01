@@ -239,6 +239,7 @@ public:
     using WebNodeInfoCallback = const std::function<void(std::shared_ptr<JsonValue>& jsonNodeArray, int32_t webId)>;
     using TextBlurCallback = std::function<void(int64_t, const std::string)>;
     using OnMediaCastEnterCallback = std::function<void()>;
+    using OnCloseMediaCastPickerCallback = std::function<void()>;
     using OnContextMenuUpdateCallback =
         std::function<void(WebContextMenuItemId menuItemId, const WebContextMenuOptions& options)>;
     using WebComponentClickCallback = std::function<void(int64_t, const std::string)>;
@@ -452,6 +453,16 @@ public:
     OnMediaCastEnterCallback GetOnMediaCastEnterCallback()
     {
         return onMediaCastEnterCallback_;
+    }
+
+    void SetOnCloseMediaCastPickerCallback(OnCloseMediaCastPickerCallback&& callback)
+    {
+        onCloseMediaCastPickerCallback_ = std::move(callback);
+    }
+
+    OnCloseMediaCastPickerCallback GetOnCloseMediaCastPickerCallback()
+    {
+        return onCloseMediaCastPickerCallback_;
     }
 
     void SetOnContextMenuUpdateCallback(OnContextMenuUpdateCallback&& callback)
@@ -1731,6 +1742,7 @@ private:
     SetWebIdCallback setWebIdCallback_ = nullptr;
     SetWebDetachCallback setWebDetachCallback_ = nullptr;
     OnMediaCastEnterCallback onMediaCastEnterCallback_ = nullptr;
+    OnCloseMediaCastPickerCallback onCloseMediaCastPickerCallback_ = nullptr;
     OnContextMenuUpdateCallback onContextMenuUpdateCallback_ = nullptr;
     PermissionClipboardCallback permissionClipboardCallback_ = nullptr;
     OnOpenAppLinkCallback onOpenAppLinkCallback_ = nullptr;
