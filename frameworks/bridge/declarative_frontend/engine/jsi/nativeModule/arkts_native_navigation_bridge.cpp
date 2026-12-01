@@ -854,7 +854,7 @@ ArkUINativeModuleValue NavigationBridge::SetBackButtonIcon(ArkUIRuntimeCallInfo*
             AceType::RawPtr(textResourceObj));
     }
     // parse materialColor from options
-    if(runtimeCallInfo->GetArgsNumber() == ARG_CNT_FOUR) {
+    if (runtimeCallInfo->GetArgsNumber() == ARG_CNT_FOUR) {
         Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(NUM_3);
         std::optional<Color> backColor = std::nullopt;
         RefPtr<ResourceObject> backColorResObj = nullptr;
