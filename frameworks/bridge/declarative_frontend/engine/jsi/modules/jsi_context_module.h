@@ -35,6 +35,7 @@ public:
 
     static void AddContext(int32_t key, const std::shared_ptr<JsValue>&);
     static void RemoveContext(int32_t key);
+    static void CleanContext();
     static std::shared_ptr<JsValue> GetContext(const std::shared_ptr<JsRuntime>& runtime,
         const std::shared_ptr<JsValue>& thisObj, const std::vector<std::shared_ptr<JsValue>>& argv, int32_t argc);
     static void RemoveDynamicComponentContext(int32_t key);

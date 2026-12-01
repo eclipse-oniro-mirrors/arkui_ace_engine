@@ -888,255 +888,6 @@ HWTEST_F(XComponentV2TestNg, AccessibilityProviderLifecycleTest, TestSize.Level1
 }
 
 /**
- * @tc.name: GetRSTransactionHandlerTest001
- * @tc.desc: Test GetRSTransactionHandler method when multiInstanceEnabled is false
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetRSTransactionHandlerTest001, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to false
-     * @tc.expected: multiInstanceEnabled is false
-     */
-    SystemProperties::multiInstanceEnabled_ = false;
-    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
-
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    auto hostNode = xcomponentPattern->GetHost();
-    /**
-     * @tc.steps: step2. call GetRSTransactionHandle
-     * @tc.expected: GetRSTransactionHandle return nullptr
-     */
-    auto transactionHandler = xcomponentPattern->GetRSTransactionHandler(hostNode);
-    ASSERT_EQ(transactionHandler, nullptr);
-}
-
-/**
- * @tc.name: GetRSTransactionHandlerTest002
- * @tc.desc: Test GetRSTransactionHandler method when multiInstanceEnabled is true
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetRSTransactionHandlerTest002, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to true
-     * @tc.expected: multiInstanceEnabled is true
-     */
-    SystemProperties::multiInstanceEnabled_ = true;
-    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
-    /**
-     * @tc.steps: step2. create new xcomponent node
-     * @tc.expected: create xcomponent node, do not set a RSUIContext
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    auto hostNode = xcomponentPattern->GetHost();
-    /**
-     * @tc.steps: step3. call GetRSTransactionHandle
-     * @tc.expected: GetRSTransactionHandle return nullptr
-     */
-    auto transactionHandler = xcomponentPattern->GetRSTransactionHandler(hostNode);
-    ASSERT_EQ(transactionHandler, nullptr);
-}
-
-/**
- * @tc.name: GetRSUIContextTest001
- * @tc.desc: Test GetRSUIContext method when framenode is a new node
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetRSUIContextTest001, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to false
-     * @tc.expected: multiInstanceEnabled is false
-     */
-    SystemProperties::multiInstanceEnabled_ = false;
-    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
-    /**
-     * @tc.steps: step2. create xcomponent frameNode by GetOrCreateFrameNode
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto* stack = ViewStackProcessor::GetInstance();
-    XComponentType type = XComponentType::COMPONENT;
-    auto frameNode = FrameNode::GetOrCreateFrameNode(
-        V2::XCOMPONENT_ETS_TAG, stack->ClaimNodeId(), [type]() {
-            return AceType::MakeRefPtr<XComponentPatternV2>(type, XComponentNodeType::DECLARATIVE_NODE); });
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    /**
-     * @tc.steps: step3. call GetRSUIContext
-     * @tc.expected: GetRSUIContext return nullptr
-     */
-    auto transactionHandler = xcomponentPattern->GetRSUIContext(frameNode);
-    ASSERT_EQ(transactionHandler, nullptr);
-}
-
-/**
- * @tc.name: GetRSUIContextTest002
- * @tc.desc: Test GetRSUIContext method when frameNode is host node
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetRSUIContextTest002, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to false
-     * @tc.expected: multiInstanceEnabled is false
-     */
-    SystemProperties::multiInstanceEnabled_ = false;
-    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
-    /**
-     * @tc.steps: step2. create xcomponent frameNode by XComponentModelNG
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    auto hostNode = xcomponentPattern->GetHost();
-    /**
-     * @tc.steps: step3. call GetRSUIContext
-     * @tc.expected: GetRSUIContext return nullptr
-     */
-    auto transactionHandler = xcomponentPattern->GetRSUIContext(hostNode);
-    ASSERT_EQ(transactionHandler, nullptr);
-}
-
-/**
- * @tc.name: GetRSUIContextTest003
- * @tc.desc: Test GetRSUIContext method when framenode is a new node
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetRSUIContextTest003, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to true
-     * @tc.expected: multiInstanceEnabled is true
-     */
-    SystemProperties::multiInstanceEnabled_ = true;
-    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
-    /**
-     * @tc.steps: step2. create xcomponent frameNode by GetOrCreateFrameNode
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto* stack = ViewStackProcessor::GetInstance();
-    XComponentType type = XComponentType::COMPONENT;
-    auto frameNode = FrameNode::GetOrCreateFrameNode(
-        V2::XCOMPONENT_ETS_TAG, stack->ClaimNodeId(), [type]() {
-            return AceType::MakeRefPtr<XComponentPatternV2>(type, XComponentNodeType::DECLARATIVE_NODE); });
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    /**
-     * @tc.steps: step3. call GetRSUIContext
-     * @tc.expected: GetRSUIContext return nullptr
-     */
-    auto transactionHandler = xcomponentPattern->GetRSUIContext(frameNode);
-    ASSERT_EQ(transactionHandler, nullptr);
-}
-
-/**
- * @tc.name: GetRSUIContextTest004
- * @tc.desc: Test GetRSUIContext method when frameNode is host node
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetRSUIContextTest004, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to true
-     * @tc.expected: multiInstanceEnabled is true
-     */
-    SystemProperties::multiInstanceEnabled_ = true;
-    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
-    /**
-     * @tc.steps: step2. create xcomponent frameNode by XComponentModelNG
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    auto hostNode = xcomponentPattern->GetHost();
-    /**
-     * @tc.steps: step3. call GetRSUIContext
-     * @tc.expected: GetRSUIContext return nullptr
-     */
-    auto transactionHandler = xcomponentPattern->GetRSUIContext(hostNode);
-    ASSERT_EQ(transactionHandler, nullptr);
-}
-
-/**
- * @tc.name: FlushRemoveChild001
- * @tc.desc: Test FlushRemoveChild method when multiInstanceEnabled is false
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, FlushRemoveChild001, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to false
-     * @tc.expected: multiInstanceEnabled is false
-     */
-    SystemProperties::multiInstanceEnabled_ = false;
-    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
-
-    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
-    auto* stack = ViewStackProcessor::GetInstance();
-    auto nodeId = stack->ClaimNodeId();
-    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
-
-    ASSERT_TRUE(frameNode);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    /**
-     * @tc.steps: step2. call FlushRemoveChild
-     * @tc.expected: frameNode is not affected
-     */
-    xcomponentPattern->FlushRemoveChild();
-    EXPECT_EQ(frameNode->GetId(), nodeId);
-}
-
-/**
- * @tc.name: FlushRemoveChild002
- * @tc.desc: Test FlushRemoveChild method when multiInstanceEnabled is true
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, FlushRemoveChild002, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. set multiInstanceEnabled property to true
-     * @tc.expected: multiInstanceEnabled is true
-     */
-    SystemProperties::multiInstanceEnabled_ = true;
-    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
-
-    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
-    auto* stack = ViewStackProcessor::GetInstance();
-    auto nodeId = stack->ClaimNodeId();
-    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
-
-    ASSERT_TRUE(frameNode);
-    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_NE(xcomponentPattern, nullptr);
-    /**
-     * @tc.steps: step2. call FlushRemoveChild
-     * @tc.expected: frameNode is not affected
-     */
-    xcomponentPattern->FlushRemoveChild();
-    EXPECT_EQ(frameNode->GetId(), nodeId);
-}
-
-/**
  * @tc.name: GetSurfaceHolderTest
  * @tc.desc: Test GetSurfaceHolder Func
  * @tc.type: FUNC
@@ -1469,5 +1220,254 @@ HWTEST_F(XComponentV2TestNg, XComponentV2DisposeSurfaceTwiceTest, TestSize.Level
     pattern->DisposeSurface();
     EXPECT_FALSE(pattern->renderContextForSurface_);
     EXPECT_FALSE(pattern->handlingSurfaceRenderContext_);
+}
+
+/**
+ * @tc.name: GetRSTransactionHandlerTest001
+ * @tc.desc: Test GetRSTransactionHandler method when multiInstanceEnabled is false
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetRSTransactionHandlerTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to false
+     * @tc.expected: multiInstanceEnabled is false
+     */
+    SystemProperties::multiInstanceEnabled_ = false;
+    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
+
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    auto hostNode = xcomponentPattern->GetHost();
+    /**
+     * @tc.steps: step2. call GetRSTransactionHandle
+     * @tc.expected: GetRSTransactionHandle return nullptr
+     */
+    auto transactionHandler = xcomponentPattern->GetRSTransactionHandler(hostNode);
+    ASSERT_EQ(transactionHandler, nullptr);
+}
+
+/**
+ * @tc.name: GetRSTransactionHandlerTest002
+ * @tc.desc: Test GetRSTransactionHandler method when multiInstanceEnabled is true
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetRSTransactionHandlerTest002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to true
+     * @tc.expected: multiInstanceEnabled is true
+     */
+    SystemProperties::multiInstanceEnabled_ = true;
+    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
+    /**
+     * @tc.steps: step2. create new xcomponent node
+     * @tc.expected: create xcomponent node, do not set a RSUIContext
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    auto hostNode = xcomponentPattern->GetHost();
+    /**
+     * @tc.steps: step3. call GetRSTransactionHandle
+     * @tc.expected: GetRSTransactionHandle return nullptr
+     */
+    auto transactionHandler = xcomponentPattern->GetRSTransactionHandler(hostNode);
+    ASSERT_EQ(transactionHandler, nullptr);
+}
+
+/**
+ * @tc.name: GetRSUIContextTest001
+ * @tc.desc: Test GetRSUIContext method when framenode is a new node
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetRSUIContextTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to false
+     * @tc.expected: multiInstanceEnabled is false
+     */
+    SystemProperties::multiInstanceEnabled_ = false;
+    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
+    /**
+     * @tc.steps: step2. create xcomponent frameNode by GetOrCreateFrameNode
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto* stack = ViewStackProcessor::GetInstance();
+    XComponentType type = XComponentType::COMPONENT;
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::XCOMPONENT_ETS_TAG, stack->ClaimNodeId(), [type]() {
+            return AceType::MakeRefPtr<XComponentPatternV2>(type, XComponentNodeType::DECLARATIVE_NODE); });
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    /**
+     * @tc.steps: step3. call GetRSUIContext
+     * @tc.expected: GetRSUIContext return nullptr
+     */
+    auto transactionHandler = xcomponentPattern->GetRSUIContext(frameNode);
+    ASSERT_EQ(transactionHandler, nullptr);
+}
+
+/**
+ * @tc.name: GetRSUIContextTest002
+ * @tc.desc: Test GetRSUIContext method when frameNode is host node
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetRSUIContextTest002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to false
+     * @tc.expected: multiInstanceEnabled is false
+     */
+    SystemProperties::multiInstanceEnabled_ = false;
+    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
+    /**
+     * @tc.steps: step2. create xcomponent frameNode by XComponentModelNG
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    auto hostNode = xcomponentPattern->GetHost();
+    /**
+     * @tc.steps: step3. call GetRSUIContext
+     * @tc.expected: GetRSUIContext return nullptr
+     */
+    auto transactionHandler = xcomponentPattern->GetRSUIContext(hostNode);
+    ASSERT_EQ(transactionHandler, nullptr);
+}
+
+/**
+ * @tc.name: GetRSUIContextTest003
+ * @tc.desc: Test GetRSUIContext method when framenode is a new node
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetRSUIContextTest003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to true
+     * @tc.expected: multiInstanceEnabled is true
+     */
+    SystemProperties::multiInstanceEnabled_ = true;
+    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
+    /**
+     * @tc.steps: step2. create xcomponent frameNode by GetOrCreateFrameNode
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto* stack = ViewStackProcessor::GetInstance();
+    XComponentType type = XComponentType::COMPONENT;
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::XCOMPONENT_ETS_TAG, stack->ClaimNodeId(), [type]() {
+            return AceType::MakeRefPtr<XComponentPatternV2>(type, XComponentNodeType::DECLARATIVE_NODE); });
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    /**
+     * @tc.steps: step3. call GetRSUIContext
+     * @tc.expected: GetRSUIContext return nullptr
+     */
+    auto transactionHandler = xcomponentPattern->GetRSUIContext(frameNode);
+    ASSERT_EQ(transactionHandler, nullptr);
+}
+
+/**
+ * @tc.name: GetRSUIContextTest004
+ * @tc.desc: Test GetRSUIContext method when frameNode is host node
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetRSUIContextTest004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to true
+     * @tc.expected: multiInstanceEnabled is true
+     */
+    SystemProperties::multiInstanceEnabled_ = true;
+    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
+    /**
+     * @tc.steps: step2. create xcomponent frameNode by XComponentModelNG
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    auto hostNode = xcomponentPattern->GetHost();
+    /**
+     * @tc.steps: step3. call GetRSUIContext
+     * @tc.expected: GetRSUIContext return nullptr
+     */
+    auto transactionHandler = xcomponentPattern->GetRSUIContext(hostNode);
+    ASSERT_EQ(transactionHandler, nullptr);
+}
+
+/**
+ * @tc.name: FlushRemoveChild001
+ * @tc.desc: Test FlushRemoveChild method when multiInstanceEnabled is false
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, FlushRemoveChild001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to false
+     * @tc.expected: multiInstanceEnabled is false
+     */
+    SystemProperties::multiInstanceEnabled_ = false;
+    ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
+
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
+
+    ASSERT_TRUE(frameNode);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    /**
+     * @tc.steps: step2. call FlushRemoveChild
+     * @tc.expected: frameNode is not affected
+     */
+    xcomponentPattern->FlushRemoveChild();
+    EXPECT_EQ(frameNode->GetId(), nodeId);
+}
+
+/**
+ * @tc.name: FlushRemoveChild002
+ * @tc.desc: Test FlushRemoveChild method when multiInstanceEnabled is true
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, FlushRemoveChild002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set multiInstanceEnabled property to true
+     * @tc.expected: multiInstanceEnabled is true
+     */
+    SystemProperties::multiInstanceEnabled_ = true;
+    ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
+
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
+
+    ASSERT_TRUE(frameNode);
+    auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_NE(xcomponentPattern, nullptr);
+    /**
+     * @tc.steps: step2. call FlushRemoveChild
+     * @tc.expected: frameNode is not affected
+     */
+    xcomponentPattern->FlushRemoveChild();
+    EXPECT_EQ(frameNode->GetId(), nodeId);
 }
 } // namespace OHOS::Ace::NG
