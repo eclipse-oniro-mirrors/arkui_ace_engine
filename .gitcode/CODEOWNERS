@@ -315,6 +315,7 @@ examples/Info/ @huawei_g_five
 examples/Layout/ @arkuilayout1
 examples/LuminanceSampling @arkui_navigation
 examples/Navigation/ @arkui_navigation
+examples/Overlay/ @arkuipopupwindow_all
 examples/PickDialog/ @arkui001
 examples/Picker/ @arkui001
 examples/Reusable/ @arkui001
