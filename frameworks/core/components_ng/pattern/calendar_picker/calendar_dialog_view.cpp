@@ -635,6 +635,8 @@ RefPtr<FrameNode> CalendarDialogView::CreateCalendarSwiperNode()
     CHECK_NULL_RETURN(modifier, nullptr);
     auto swiperNode = AceType::Claim(reinterpret_cast<FrameNode*>(
         modifier->createCalendarSwiperNode(ElementRegister::GetInstance()->MakeUniqueId())));
+    CHECK_NULL_RETURN(swiperNode, nullptr);
+    swiperNode->DecRefCount();
     return swiperNode;
 }
 
