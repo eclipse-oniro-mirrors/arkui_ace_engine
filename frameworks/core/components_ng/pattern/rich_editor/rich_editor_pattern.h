@@ -49,7 +49,7 @@
 #include "core/components_ng/pattern/text_field/password_icon_host.h"
 #include "core/components_ng/pattern/text_field/auto_fill_host.h"
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-#include "core/components_ng/pattern/text_field/auto_fill_controller.h"
+#include "core/components_ng/pattern/common_text/auto_fill_controller.h"
 #endif
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/pattern/rich_editor/span_string_mode_switcher.h"

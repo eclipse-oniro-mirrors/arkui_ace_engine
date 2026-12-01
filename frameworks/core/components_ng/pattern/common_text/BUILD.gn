@@ -22,7 +22,11 @@ build_component_ng("common_text_pattern_ng") {
     "counter_foreground_modifier.cpp",
     "preview_text_decoration_utils.cpp",
     "text_border_utils.cpp",
+    "text_content_type.cpp",
     "text_margin_utils.cpp",
+    "text_input_response_area.cpp",
+    "../../../common/ime/text_input_obscure_utils.cpp",
   ]
+  auto_fill_controller_sources = [ "auto_fill_controller.cpp" ]
   ark_sources = []
 }

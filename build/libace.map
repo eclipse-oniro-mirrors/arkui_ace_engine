@@ -1184,6 +1184,7 @@
       "OHOS::Ace::NG::BaseTextSelectOverlay::GetVisibleContentRectWithTransform(float)";
       "OHOS::Ace::NG::BaseTextSelectOverlay::ConvertToGlobalRectWithTransform(OHOS::Ace::NG::RectT<float> const&)";
       "OHOS::Ace::NG::BaseTextSelectOverlay::ConvertToLocalOffsetWithTransform(OHOS::Ace::NG::OffsetT<float> const&)";
+      "OHOS::Ace::NG::BaseTextSelectOverlay::ConvertToLocalRectWithTransform(OHOS::Ace::NG::RectT<float> const&)";
       "OHOS::Ace::NG::BorderColorProperty OHOS::Ace::NG::Converter::Convert<OHOS::Ace::NG::BorderColorProperty, Ark_EdgeColors>(Ark_EdgeColors const&)";
       "OHOS::Ace::NG::BorderColorProperty OHOS::Ace::NG::Converter::Convert<OHOS::Ace::NG::BorderColorProperty, Ark_LocalizedEdgeColors>(Ark_LocalizedEdgeColors const&)";
       "OHOS::Ace::NG::BorderColorProperty::ToString() const";

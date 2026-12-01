@@ -63,10 +63,10 @@
 #include "core/components_ng/pattern/common_text/counter_decorator.h"
 #include "core/components_ng/pattern/text_field/error_decorator.h"
 #include "core/components_ng/pattern/text_field/text_editing_value_ng.h"
-#include "core/components_ng/pattern/text_field/text_content_type.h"
+#include "core/components_ng/pattern/common_text/text_content_type.h"
 #include "core/components_ng/pattern/text_field/auto_fill_host.h"
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-#include "core/components_ng/pattern/text_field/auto_fill_controller.h"
+#include "core/components_ng/pattern/common_text/auto_fill_controller.h"
 #endif
 #include "core/components_ng/pattern/text_field/clean_node_host.h"
 #include "core/components_ng/pattern/text_field/text_field_accessibility_property.h"

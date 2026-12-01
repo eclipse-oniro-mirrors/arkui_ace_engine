@@ -18,12 +18,12 @@
 #include "base/utils/utils.h"
 #include "core/components_ng/pattern/common_text/counter_decorator.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_pattern.h"
-#include "core/components_ng/pattern/text_field/text_input_response_area.h"
+#include "core/components_ng/pattern/common_text/text_input_response_area.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_theme.h"
 #include "core/components_ng/pattern/rich_editor/style_manager.h"
 #include "core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.h"
 #include "core/components_ng/pattern/text/paragraph_util.h"
-#include "core/components_ng/pattern/text_field/text_input_response_area.h"
+#include "core/components_ng/pattern/common_text/text_input_response_area.h"
 #include "core/components_ng/property/measure_utils.h"
 
 namespace OHOS::Ace::NG {

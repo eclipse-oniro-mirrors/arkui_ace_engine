@@ -27,7 +27,7 @@
 #include "core/components_ng/pattern/common_text/counter_host.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
-#include "core/components_ng/pattern/text_field/text_input_response_area.h"
+#include "core/components_ng/pattern/common_text/text_input_response_area.h"
 #include "core/components_ng/render/animation_utils.h"
 #include "frameworks/base/utils/multi_thread.h"
 #include "frameworks/base/utils/utils.h"

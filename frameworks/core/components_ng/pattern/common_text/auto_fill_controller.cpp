@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "core/components_ng/pattern/text_field/auto_fill_controller.h"
+#include "core/components_ng/pattern/common_text/auto_fill_controller.h"
 
 #include <algorithm>
 #include <cstdint>

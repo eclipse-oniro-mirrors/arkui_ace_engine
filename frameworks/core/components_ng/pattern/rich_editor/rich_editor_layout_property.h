@@ -18,7 +18,7 @@
 
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text_field/text_field_model.h"
-#include "core/components_ng/pattern/text_field/text_content_type.h"
+#include "core/components_ng/pattern/common_text/text_content_type.h"
 #include "core/common/ime/text_input_type.h"
 #include "core/image/image_source_info.h"
 
