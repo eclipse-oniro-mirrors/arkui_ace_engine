@@ -1330,8 +1330,8 @@ int32_t OH_ArkUI_XComponent_EnableSurfaceVisibilityLifecycle(
 /**
  * @brief report the path information of the XComponent component node.
  *
- * @param component a pointer to {@link OH_NativeXComponent} instance, which cannot be NULL.
- * @param path component node path string, which cannot be NULL or empty.
+ * @param component [in] a pointer to {@link OH_NativeXComponent} instance, which cannot be NULL.
+ * @param path [in] component node path string, which cannot be NULL or empty.
  * @return Result code
  *         <ul>
  *         <li>{@link ARKUI_ERROR_CODE_NO_ERROR} - success</li>
@@ -1340,7 +1340,7 @@ int32_t OH_ArkUI_XComponent_EnableSurfaceVisibilityLifecycle(
  *         </ul>
  * @since 26.1.0
  */
-int32_t OH_ArkUI_XComponent_ReportNodePath(OH_NativeXComponent *component, const char* path);
+int32_t OH_ArkUI_XComponent_ReportNodePath(OH_NativeXComponent *component, const char *path);
 #ifdef __cplusplus
 };
 #endif

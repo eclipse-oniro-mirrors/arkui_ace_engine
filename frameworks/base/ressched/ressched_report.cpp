@@ -15,7 +15,6 @@
 
 #include "base/ressched/ressched_report.h"
 #include "base/log/ace_trace.h"
-#include "base/utils/string_utils.h"
 
 #include "core/common/container.h"
 #include "core/event/key_event.h"
@@ -412,11 +411,11 @@ bool ResSchedReport::AppRVSEnableCheck(const std::unordered_map<std::string, std
     return reply["result"] == "\"true\"";
 }
 
-uint32_t ResSchedReport::AppClickExtEnableCheck(const std::unordered_map<std::string, std::string>& payload,
+bool ResSchedReport::AppClickExtEnableCheck(const std::unordered_map<std::string, std::string>& payload,
     std::unordered_map<std::string, std::string>& reply)
 {
     ResScheSyncEventReport(SYNC_RES_TYPE_APP_IS_IN_TAIHANG_LIST, 0, payload, reply);
-    return StringUtils::StringToUint(reply["result"], 0);
+    return reply["result"] == "\"true\"";
 }
 
 bool ResSchedReport::AppSwiperReportEnableCheck(const std::unordered_map<std::string, std::string>& payload,

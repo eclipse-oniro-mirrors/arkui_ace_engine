@@ -8963,17 +8963,17 @@ const std::shared_ptr<ResSchedClickOptimizer>& PipelineContext::GetClickOptimize
     return clickOptimizer_;
 }
 
-void PipelineContext::ReportXComponentInnerPath(const WeakPtr<NG::FrameNode>& frameNode,
+void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
     const std::string& innerPath) const
 {
     CHECK_NULL_VOID(clickOptimizer_);
-    clickOptimizer_->ReportInnerPath(frameNode, innerPath);
+    clickOptimizer_->ReportNodePath(frameNode, innerPath);
 }
 
-bool PipelineContext::IsXComponentInnerPathEnable() const
+bool PipelineContext::IsXComponentNodePathEnable() const
 {
     CHECK_NULL_RETURN(clickOptimizer_, false);
-    return clickOptimizer_->GetClickExtEnabledForFlutter();
+    return clickOptimizer_->GetClickExtEnabled();
 }
 
 const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() const

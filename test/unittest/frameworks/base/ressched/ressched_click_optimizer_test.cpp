@@ -47,35 +47,16 @@ public:
 
 /**
  * @tc.name: GetClickExtEnabledTest001
- * @tc.desc: test GetClickExtEnabledForArkUI/ArkWeb/Flutter method
+ * @tc.desc: test GetClickExtEnabled method
  * @tc.type: FUNC
  */
 HWTEST_F(ResSchedClickOptimizerTest, GetClickExtEnabledTest001, TestSize.Level1)
 {
-    optimizer_->SetClickExtEnabled(0);
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkUI());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkWeb());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForFlutter());
+    optimizer_->clickExtEnabled_ = false;
+    EXPECT_FALSE(optimizer_->GetClickExtEnabled());
 
-    optimizer_->SetClickExtEnabled(1u << 0);
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForArkUI());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkWeb());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForFlutter());
-
-    optimizer_->SetClickExtEnabled(1u << 1);
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkUI());
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForArkWeb());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForFlutter());
-
-    optimizer_->SetClickExtEnabled(1u << 2);
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkUI());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkWeb());
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForFlutter());
-
-    optimizer_->SetClickExtEnabled(7u);
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForArkUI());
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForArkWeb());
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForFlutter());
+    optimizer_->clickExtEnabled_ = true;
+    EXPECT_TRUE(optimizer_->GetClickExtEnabled());
 }
 
 /**
@@ -120,31 +101,30 @@ HWTEST_F(ResSchedClickOptimizerTest, ReportClickTest001, TestSize.Level1)
 
     /**
      * @tc.steps: step2. call ReportClick and compare result.
-     * @tc.steps: case1: GetClickExtEnabledForArkUI is false
+     * @tc.steps: case1: GetClickExtEnabled is false
      * @tc.expected: step2. result equals.
      */
-    optimizer_->SetClickExtEnabled(0);
+    optimizer_->SetClickExtEnabled(false);
     optimizer_->ReportClick(host, info);
-    EXPECT_EQ(optimizer_->GetClickExtEnabledForArkUI(), false);
+    EXPECT_EQ(optimizer_->GetClickExtEnabled(), false);
 
     /**
      * @tc.steps: step2. call ReportClick and compare result.
-     * @tc.steps: case2: GetClickExtEnabledForArkUI is true
+     * @tc.steps: case2: GetClickExtEnabled is true
      * @tc.expected: step2. result equals.
      */
-    optimizer_->SetClickExtEnabled(1u << 0);
+    optimizer_->SetClickExtEnabled(true);
     optimizer_->SetDepth(20);
     optimizer_->ReportClick(host, info);
-    EXPECT_EQ(optimizer_->GetClickExtEnabledForArkUI(), true);
+    EXPECT_EQ(optimizer_->GetClickExtEnabled(), true);
     EXPECT_EQ(optimizer_->GetDepth(), 20);
 
     /**
      * @tc.steps: step2. call ReportClick and compare result.
-     * @tc.steps: case3: when timestamp differs from lastClickReportedTimestamp_ and
-     *             GetClickExtEnabledForArkUI is false
+     * @tc.steps: case3: when timestamp differs from lastClickReportedTimestamp_ and clickExtEnabled_ is false
      * @tc.expected: step2. lastClickReportedTimestamp_ should be updated
      */
-    optimizer_->SetClickExtEnabled(0);
+    optimizer_->SetClickExtEnabled(false);
     optimizer_->lastClickReportedTimestamp_.store(1000, std::memory_order_relaxed);
     GestureEvent info3 = GestureEvent();
     info3.SetTimeStamp(TimeStamp() + std::chrono::milliseconds(2000));
@@ -153,17 +133,17 @@ HWTEST_F(ResSchedClickOptimizerTest, ReportClickTest001, TestSize.Level1)
 
     /**
      * @tc.steps: step2. call ReportClick and compare result.
-     * @tc.steps: case4: when timestamp differs from lastClickReportedTimestamp_ and GetClickExtEnabledForArkUI is true
+     * @tc.steps: case4: when timestamp differs from lastClickReportedTimestamp_ and clickExtEnabled_ is true
      * @tc.expected: step2. lastClickReportedTimestamp_ should be updated and depth should be set correctly
      */
-    optimizer_->SetClickExtEnabled(1u << 0);
+    optimizer_->SetClickExtEnabled(true);
     optimizer_->SetDepth(15);
     optimizer_->lastClickReportedTimestamp_.store(3000, std::memory_order_relaxed);
     GestureEvent info4 = GestureEvent();
     info4.SetTimeStamp(TimeStamp() + std::chrono::milliseconds(4000));
     optimizer_->ReportClick(host, info4);
     EXPECT_EQ(optimizer_->lastClickReportedTimestamp_.load(std::memory_order_relaxed), 4000000000);
-    optimizer_->SetClickExtEnabled(0);
+    optimizer_->SetClickExtEnabled(false);
 }
 
 /**
@@ -183,47 +163,44 @@ HWTEST_F(ResSchedClickOptimizerTest, ReportClickWithExtDataTest001, TestSize.Lev
 
     /**
      * @tc.steps: step2. call ReportClickWithExtData and compare result.
-     * @tc.steps: case1: GetClickExtEnabledForArkUI is false, all params provided
+     * @tc.steps: case1: GetClickExtEnabled is false, all params provided
      * @tc.expected: step2. ResSchedReport::GetInstance().ResSchedDataReport("click") called without payload.
      */
-    optimizer_->SetClickExtEnabled(0);
+    optimizer_->SetClickExtEnabled(false);
     optimizer_->ReportClickWithExtData("test_text", "test_xpath");
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkUI());
+    EXPECT_FALSE(optimizer_->GetClickExtEnabled());
 
     /**
      * @tc.steps: step3. call ReportClickWithExtData and compare result.
-     * @tc.steps: case2: GetClickExtEnabledForArkUI is true, all params provided
-     * @tc.expected: step3. ResSchedReport::GetInstance().ResSchedDataReport("click", payload)
-     *             called with full payload.
+     * @tc.steps: case2: GetClickExtEnabled is true, all params provided
+     * @tc.expected: step3. ResSchedReport::GetInstance().ResSchedDataReport("click", payload) called with full payload.
      */
-    optimizer_->SetClickExtEnabled(1u << 0);
+    optimizer_->SetClickExtEnabled(true);
     optimizer_->ReportClickWithExtData("test_text", "test_xpath");
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForArkUI());
+    EXPECT_TRUE(optimizer_->GetClickExtEnabled());
 }
 
 /**
- * @tc.name: ReportInnerPathTest001
- * @tc.desc: test ReportInnerPath with different ext-enabled states and innerPath
+ * @tc.name: ReportNodePathTest001
+ * @tc.desc: test ReportNodePath with different ext-enabled states and innerPath
  * @tc.type: FUNC
  */
-HWTEST_F(ResSchedClickOptimizerTest, ReportInnerPathTest001, TestSize.Level1)
+HWTEST_F(ResSchedClickOptimizerTest, ReportNodePathTest001, TestSize.Level1)
 {
     auto node = NG::FrameNode::CreateFrameNode("myButton", 101, AceType::MakeRefPtr<NG::Pattern>());
     WeakPtr<NG::FrameNode> host = AceType::WeakClaim(AceType::RawPtr(node));
 
-    optimizer_->SetClickExtEnabled(0);
-    optimizer_->ReportInnerPath(host, "test/path");
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForArkUI());
-    EXPECT_FALSE(optimizer_->GetClickExtEnabledForFlutter());
+    optimizer_->SetClickExtEnabled(false);
+    optimizer_->ReportNodePath(host, "test/path");
+    EXPECT_FALSE(optimizer_->GetClickExtEnabled());
 
-    optimizer_->SetClickExtEnabled(1u << 2);
-    optimizer_->ReportInnerPath(host, "test/inner/path");
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForFlutter());
+    optimizer_->SetClickExtEnabled(true);
+    optimizer_->ReportNodePath(host, "test/inner/path");
+    EXPECT_TRUE(optimizer_->GetClickExtEnabled());
 
-    optimizer_->ReportInnerPath(host, "");
-    EXPECT_TRUE(optimizer_->GetClickExtEnabledForFlutter());
+    optimizer_->ReportNodePath(host, "");
 
-    optimizer_->SetClickExtEnabled(0);
+    optimizer_->SetClickExtEnabled(false);
 }
 
 /**

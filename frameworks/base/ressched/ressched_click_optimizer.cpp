@@ -72,7 +72,7 @@ void ResSchedClickOptimizer::Init()
         std::unordered_map<std::string, std::string> reply;
         optimizerRef->SetClickExtEnabled(ResSchedReport::GetInstance().AppClickExtEnableCheck(payload, reply));
         TAG_LOGD(AceLogTag::ACE_UIEVENT, "CLICK_EXT_ENABLE_CHECK Result: %{public}d",
-            static_cast<int32_t>(optimizerRef->clickExtEnabled_.load()));
+            static_cast<int32_t>(optimizerRef->clickExtEnabled_));
 
         auto iter = reply.find("depth");
         CHECK_EQUAL_VOID(iter, reply.end());
@@ -98,7 +98,7 @@ void ResSchedClickOptimizer::ReportClick(const WeakPtr<NG::FrameNode> weakNode, 
     ResSchedReport::GetInstance().ResSchedDataReport("click", payload);
 }
 
-void ResSchedClickOptimizer::ReportInnerPath(const WeakPtr<NG::FrameNode> weakNode, const std::string& innerPath)
+void ResSchedClickOptimizer::ReportNodePath(const WeakPtr<NG::FrameNode> weakNode, const std::string& innerPath)
 {
     std::unordered_map<std::string, std::string> payload;
     if (!BuildComponentPayload(weakNode, payload, GetDepth())) {
@@ -123,7 +123,7 @@ void ResSchedClickOptimizer::HandleTouchClickableFrameNodeReport(const WeakPtr<N
 bool ResSchedClickOptimizer::BuildComponentPayload(const WeakPtr<NG::FrameNode>& weakNode,
     std::unordered_map<std::string, std::string>& payload, const int32_t depth, int32_t maxNodes)
 {
-    CHECK_EQUAL_RETURN((GetClickExtEnabledForArkUI() || GetClickExtEnabledForFlutter()), false, false);
+    CHECK_EQUAL_RETURN(clickExtEnabled_, false, false);
 
     payload["pid"] = std::to_string(AceApplicationInfo::GetInstance().GetPid());
     payload["uid"] = std::to_string(AceApplicationInfo::GetInstance().GetUid());
@@ -142,7 +142,7 @@ bool ResSchedClickOptimizer::BuildComponentPayload(const WeakPtr<NG::FrameNode>&
 
 void ResSchedClickOptimizer::ReportClickWithExtData(const std::string& text, const std::string& xpath)
 {
-    if (!GetClickExtEnabledForArkWeb()) {
+    if (!GetClickExtEnabled()) {
         ResSchedReport::GetInstance().ResSchedDataReport("click");
         return;
     }

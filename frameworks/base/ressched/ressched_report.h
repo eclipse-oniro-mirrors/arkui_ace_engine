@@ -88,7 +88,7 @@ public:
         std::unordered_map<std::string, std::string>& reply);
     bool AppRVSEnableCheck(const std::unordered_map<std::string, std::string>& payload,
         std::unordered_map<std::string, std::string>& reply);
-    uint32_t AppClickExtEnableCheck(const std::unordered_map<std::string, std::string>& payload,
+    bool AppClickExtEnableCheck(const std::unordered_map<std::string, std::string>& payload,
         std::unordered_map<std::string, std::string>& reply);
     bool AppSwiperReportEnableCheck(const std::unordered_map<std::string, std::string>& payload,
         std::unordered_map<std::string, std::string>& reply);

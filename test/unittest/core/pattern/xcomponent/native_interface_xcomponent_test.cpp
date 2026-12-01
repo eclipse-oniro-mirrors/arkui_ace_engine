@@ -1570,82 +1570,57 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_GetNativeWindow_NullI
 }
 
 /**
- * @tc.name: NativeXComponent_ReportInnerPathCallback_DefaultEmpty
- * @tc.desc: Test GetReportInnerPathEnableCallback/GetReportInnerPathCallback return empty by default
+ * @tc.name: NativeXComponent_SetReportNodePathCallback
+ * @tc.desc: Test SetReportNodePathCallback/SetIsReportNodePathEnableCallback round-trip
  * @tc.type: FUNC
  */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPathCallback_DefaultEmpty, TestSize.Level1)
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportNodePathCallback, TestSize.Level1)
 {
-    EXPECT_FALSE(static_cast<bool>(impl_->GetReportInnerPathEnableCallback()));
-    EXPECT_FALSE(static_cast<bool>(impl_->GetReportInnerPathCallback()));
-}
+    EXPECT_FALSE(static_cast<bool>(impl_->GetIsReportNodePathEnableCallback()));
+    EXPECT_FALSE(static_cast<bool>(impl_->GetReportNodePathCallback()));
 
-/**
- * @tc.name: NativeXComponent_SetReportInnerPathEnableCallback
- * @tc.desc: Test SetReportInnerPathEnableCallback/GetReportInnerPathEnableCallback round-trip
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportInnerPathEnableCallback, TestSize.Level1)
-{
     int32_t callCount = 0;
-    impl_->SetReportInnerPathEnableCallback([&callCount]() {
+    impl_->SetIsReportNodePathEnableCallback([&callCount]() {
         callCount++;
         return true;
     });
-    const auto& callback = impl_->GetReportInnerPathEnableCallback();
-    EXPECT_TRUE(static_cast<bool>(callback));
-    EXPECT_TRUE(callback());
+    const auto& enableCallback = impl_->GetIsReportNodePathEnableCallback();
+    EXPECT_TRUE(static_cast<bool>(enableCallback));
+    EXPECT_TRUE(enableCallback());
     EXPECT_EQ(callCount, 1);
-}
 
-/**
- * @tc.name: NativeXComponent_SetReportInnerPathCallback
- * @tc.desc: Test SetReportInnerPathCallback/GetReportInnerPathCallback round-trip
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportInnerPathCallback, TestSize.Level1)
-{
     std::string captured;
-    impl_->SetReportInnerPathCallback([&captured](const std::string& path) {
+    impl_->SetReportNodePathCallback([&captured](const std::string& path) {
         captured = path;
     });
-    const auto& callback = impl_->GetReportInnerPathCallback();
-    EXPECT_TRUE(static_cast<bool>(callback));
-    callback("dummy/path");
+    const auto& reportCallback = impl_->GetReportNodePathCallback();
+    EXPECT_TRUE(static_cast<bool>(reportCallback));
+    reportCallback("dummy/path");
     EXPECT_EQ(captured, "dummy/path");
 }
 
 /**
- * @tc.name: NativeXComponent_ReportInnerPath
- * @tc.desc: Test ReportInnerPath with param-null and callback states
+ * @tc.name: NativeXComponent_ReportNodePathImpl
+ * @tc.desc: Test ReportNodePath(impl) with param-null and callback states
  * @tc.type: FUNC
  */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath, TestSize.Level1)
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePathImpl, TestSize.Level1)
 {
-    EXPECT_EQ(component_->ReportInnerPath(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(component_->ReportNodePath(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(component_->ReportNodePath(""), ARKUI_ERROR_CODE_PARAM_INVALID);
     auto* comp = new OH_NativeXComponent(nullptr);
-    EXPECT_EQ(comp->ReportInnerPath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(comp->ReportNodePath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
     delete comp;
-    EXPECT_EQ(component_->ReportInnerPath("test/path"), BAD_PARAMETER_RESULT);
-    impl_->SetReportInnerPathEnableCallback([]() { return false; });
-    EXPECT_EQ(component_->ReportInnerPath("test/path"), NOT_SUPPORTED_RESULT);
-    impl_->SetReportInnerPathEnableCallback([]() { return true; });
-    EXPECT_EQ(component_->ReportInnerPath("test/path"), BAD_PARAMETER_RESULT);
-}
-
-/**
- * @tc.name: NativeXComponent_ReportInnerPath_Success
- * @tc.desc: Test ReportInnerPath returns SUCCESS and invokes report callback with the path
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_Success, TestSize.Level1)
-{
+    EXPECT_EQ(component_->ReportNodePath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    impl_->SetIsReportNodePathEnableCallback([]() { return false; });
+    EXPECT_EQ(component_->ReportNodePath("test/path"), NOT_SUPPORTED_RESULT);
+    impl_->SetIsReportNodePathEnableCallback([]() { return true; });
+    EXPECT_EQ(component_->ReportNodePath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
     std::string captured;
-    impl_->SetReportInnerPathEnableCallback([]() { return true; });
-    impl_->SetReportInnerPathCallback([&captured](const std::string& path) {
+    impl_->SetReportNodePathCallback([&captured](const std::string& path) {
         captured = path;
     });
-    EXPECT_EQ(component_->ReportInnerPath("test/inner/path"), SUCCESS_RESULT);
+    EXPECT_EQ(component_->ReportNodePath("test/inner/path"), ARKUI_ERROR_CODE_NO_ERROR);
     EXPECT_EQ(captured, "test/inner/path");
 }
 
@@ -1658,26 +1633,17 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePath, TestS
 {
     EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(nullptr, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
-    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), BAD_PARAMETER_RESULT);
-    impl_->SetReportInnerPathEnableCallback([]() { return false; });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, ""), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    impl_->SetIsReportNodePathEnableCallback([]() { return false; });
     EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), NOT_SUPPORTED_RESULT);
-    impl_->SetReportInnerPathEnableCallback([]() { return true; });
-    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), BAD_PARAMETER_RESULT);
-}
-
-/**
- * @tc.name: NativeXComponent_ReportNodePath_Success
- * @tc.desc: Test OH_ArkUI_XComponent_ReportNodePath returns SUCCESS and invokes report callback
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePath_Success, TestSize.Level1)
-{
+    impl_->SetIsReportNodePathEnableCallback([]() { return true; });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
     std::string captured;
-    impl_->SetReportInnerPathEnableCallback([]() { return true; });
-    impl_->SetReportInnerPathCallback([&captured](const std::string& path) {
+    impl_->SetReportNodePathCallback([&captured](const std::string& path) {
         captured = path;
     });
-    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/inner/path"), SUCCESS_RESULT);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/inner/path"), ARKUI_ERROR_CODE_NO_ERROR);
     EXPECT_EQ(captured, "test/inner/path");
 }
 } // namespace OHOS::Ace::NG

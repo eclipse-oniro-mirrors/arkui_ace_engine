@@ -1539,11 +1539,11 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest060, TestSize.Level1
 }
 
 /**
- * @tc.name: PipelineContextSevenTest_IsXComponentInnerPathEnable
- * @tc.desc: Test IsXComponentInnerPathEnable reflects clickOptimizer Flutter ext state.
+ * @tc.name: PipelineContextSevenTest_IsXComponentNodePathEnable
+ * @tc.desc: Test IsXComponentNodePathEnable reflects clickOptimizer ext state.
  * @tc.type: FUNC
  */
-HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest_IsXComponentInnerPathEnable, TestSize.Level1)
+HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest_IsXComponentNodePathEnable, TestSize.Level1)
 {
     auto window = std::make_shared<MockWindow>();
     EXPECT_CALL(*window, RequestFrame()).Times(AnyNumber());
@@ -1555,13 +1555,13 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextSevenTest_IsXComponentInnerPa
         AceType::MakeRefPtr<MockResourceRegister>(), nullptr, DEFAULT_INSTANCE_ID);
     ASSERT_NE(context, nullptr);
     ASSERT_NE(context->clickOptimizer_, nullptr);
-    EXPECT_FALSE(context->IsXComponentInnerPathEnable());
-    context->clickOptimizer_->SetClickExtEnabled(1u << 2);
-    EXPECT_TRUE(context->IsXComponentInnerPathEnable());
-    context->clickOptimizer_->SetClickExtEnabled(0);
-    EXPECT_FALSE(context->IsXComponentInnerPathEnable());
+    EXPECT_FALSE(context->IsXComponentNodePathEnable());
+    context->clickOptimizer_->SetClickExtEnabled(true);
+    EXPECT_TRUE(context->IsXComponentNodePathEnable());
+    context->clickOptimizer_->SetClickExtEnabled(false);
+    EXPECT_FALSE(context->IsXComponentNodePathEnable());
     context->clickOptimizer_ = nullptr;
-    EXPECT_FALSE(context->IsXComponentInnerPathEnable());
+    EXPECT_FALSE(context->IsXComponentNodePathEnable());
 }
 
 /**

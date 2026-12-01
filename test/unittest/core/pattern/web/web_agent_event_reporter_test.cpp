@@ -1064,17 +1064,17 @@ HWTEST_F(WebAgentEventReporterTest, AddTapEvent_ClickOptimizer, TestSize.Level0)
      * @tc.steps: step1. set clickExtEnabled to true and call AddTapEvent
      * @tc.expected: step1. ReportClickWithExtData is called
      */
-    clickOptimizer->SetClickExtEnabled(1u << 1);
+    clickOptimizer->SetClickExtEnabled(true);
     reporter->AddTapEvent(tapEventJson);
-    EXPECT_TRUE(clickOptimizer->GetClickExtEnabledForArkWeb());
+    EXPECT_TRUE(clickOptimizer->GetClickExtEnabled());
 
     /**
      * @tc.steps: step2. set clickExtEnabled to false and call AddTapEvent
      * @tc.expected: step2. ReportClickWithExtData is not called
      */
-    clickOptimizer->SetClickExtEnabled(0);
+    clickOptimizer->SetClickExtEnabled(false);
     reporter->AddTapEvent(tapEventJson);
-    EXPECT_FALSE(clickOptimizer->GetClickExtEnabledForArkWeb());
+    EXPECT_FALSE(clickOptimizer->GetClickExtEnabled());
 #endif
 }
 

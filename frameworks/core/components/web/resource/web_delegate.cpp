@@ -10796,7 +10796,7 @@ void WebDelegate::SetClickExtEnabled()
     CHECK_NULL_VOID(pipeline);
     auto clickOptimizer = pipeline->GetClickOptimizer();
     if (clickOptimizer) {
-        auto enable = clickOptimizer->GetClickExtEnabledForArkWeb();
+        auto enable = clickOptimizer->GetClickExtEnabled();
         TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate::SetClickExtEnabled enable: %{public}d", enable);
         nweb_->SetClickExtEnabled(enable);
     }
