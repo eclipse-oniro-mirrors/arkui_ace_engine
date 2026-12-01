@@ -24,6 +24,7 @@
 #include "core/components_ng/event/long_press_event.h"
 #include "core/components_ng/pattern/image/image_content_modifier.h"
 #include "core/components_ng/pattern/image/image_layout_algorithm.h"
+#include "core/components_ng/pattern/image/image_memory_strategy.h"
 #include "core/components_ng/pattern/image/image_overlay_modifier.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_proxy.h"
@@ -751,7 +752,7 @@ void ImagePattern::OnImageDataReady()
 
 void ImagePattern::PreprocessYUVDecodeFormat(const RefPtr<FrameNode>& host)
 {
-    if (!SystemProperties::IsOpenYuvDecode()) {
+    if (!ImageMemoryStrategy::GetInstance().IsYUVDecodeEnabled()) {
         return;
     }
     CHECK_NULL_VOID(loadingCtx_);
@@ -1899,9 +1900,10 @@ void ImagePattern::OnWindowHide()
         if (!pipeline) {
             return;
         }
-        // Use app-level recycle setting if provided; otherwise fall back to system default.
+        // Use app-level recycle setting if provided; otherwise fall back to strategy framework.
         std::optional<bool> isAppRecycleEnabled = pipeline->GetIsRecycleInvisibleImageMemory();
-        bool enableImageRecycle = isAppRecycleEnabled.value_or(SystemProperties::GetRecycleImageEnabled());
+        bool enableImageRecycle = isAppRecycleEnabled.value_or(
+            ImageMemoryStrategy::GetInstance().IsInvisibleImageRecycleEnabled());
         if (!enableImageRecycle) {
             return;
         }
@@ -2032,7 +2034,7 @@ void ImagePattern::OnDetachFromMainTree()
 
 void ImagePattern::RegisterNavDestinationHiddenChange()
 {
-    if (!SystemProperties::GetNavigationImageRecycleEnabled()) {
+    if (!ImageMemoryStrategy::GetInstance().IsNavigationImageRecycleEnabled()) {
         return;
     }
     auto host = GetHost();
@@ -2052,7 +2054,7 @@ void ImagePattern::RegisterNavDestinationHiddenChange()
 
 void ImagePattern::UnregisterNavDestinationHiddenChange()
 {
-    if (!SystemProperties::GetNavigationImageRecycleEnabled()) {
+    if (!ImageMemoryStrategy::GetInstance().IsNavigationImageRecycleEnabled()) {
         return;
     }
     auto host = GetHost();
@@ -2659,8 +2661,8 @@ void ImagePattern::DumpOtherInfo()
         DumpLog::GetInstance().AddDesc(std::string("PixelSamplingDump: ").append(image_->PixelSamplingDump()));
     }
     syncLoad_ ? DumpLog::GetInstance().AddDesc("syncLoad:true") : DumpLog::GetInstance().AddDesc("syncLoad:false");
-    DumpLog::GetInstance().AddDesc(std::string("SystemRecycleImageEnabled:")
-            .append(SystemProperties::GetRecycleImageEnabled() ? "true" : "false"));
+    DumpLog::GetInstance().AddDesc(
+        ImageMemoryStrategy::GetInstance().GetDumpInfo());
     DumpLog::GetInstance().AddDesc(std::string("SystemImageReleaseManageObjectEnabled:")
             .append(SystemProperties::GetImageReleaseManageObjectEnabled() ? "true" : "false"));
     DumpLog::GetInstance().AddDesc(

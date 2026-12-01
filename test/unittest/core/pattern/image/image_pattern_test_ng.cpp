@@ -17,6 +17,7 @@
 
 #define private public
 #define protected public
+#include "core/components_ng/pattern/image/image_memory_strategy.h"
 #include "test/mock/frameworks/base/image/mock_pixel_map.h"
 #include "test/mock/frameworks/core/common/mock_image_analyzer_manager.h"
 #include "core/drawable/drawable_descriptor.h"
@@ -27,7 +28,9 @@
 
 namespace OHOS::Ace::NG {
 
-namespace {} // namespace
+namespace {
+constexpr char YUV_LEGACY_KEY[] = "persist.ace.yuv.decode.enabled";
+} // namespace
 
 class ImagePatternTestNg : public ImageBases {};
 
@@ -3541,12 +3544,15 @@ HWTEST_F(ImagePatternTestNg, PreprocessYUVDecodeFormat001, TestSize.Level0)
     loadingCtx->imageObj_ = AceType::MakeRefPtr<MockImageObject>(sourceInfo, SizeF(100.0f, 200.0f), mockImageData);
     imagePattern->loadingCtx_ = loadingCtx;
 
-    SystemProperties::isOpenYuvDecode_ = false;
+    MockSystemProperties::g_imageMemStrategyParams[YUV_LEGACY_KEY] = "false";
+    ImageMemoryStrategy::ResetForTest();
     auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
     layoutProperty->UpdateIsYUVDecode(true);
     imagePattern->PreprocessYUVDecodeFormat(frameNode);
     EXPECT_FALSE(loadingCtx->imageObj_->GetIsYUVDecode());
+    MockSystemProperties::g_imageMemStrategyParams.erase(YUV_LEGACY_KEY);
+    ImageMemoryStrategy::ResetForTest();
 }
 
 /**
@@ -3568,12 +3574,15 @@ HWTEST_F(ImagePatternTestNg, PreprocessYUVDecodeFormat002, TestSize.Level0)
     loadingCtx->imageObj_ = AceType::MakeRefPtr<MockImageObject>(sourceInfo, SizeF(100.0f, 200.0f), mockImageData);
     imagePattern->loadingCtx_ = loadingCtx;
 
-    SystemProperties::isOpenYuvDecode_ = true;
+    MockSystemProperties::g_imageMemStrategyParams[YUV_LEGACY_KEY] = "true";
+    ImageMemoryStrategy::ResetForTest();
     auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
     layoutProperty->UpdateIsYUVDecode(true);
     imagePattern->PreprocessYUVDecodeFormat(frameNode);
     EXPECT_TRUE(loadingCtx->imageObj_->GetIsYUVDecode());
+    MockSystemProperties::g_imageMemStrategyParams.erase(YUV_LEGACY_KEY);
+    ImageMemoryStrategy::ResetForTest();
 }
 
 /**
@@ -3595,12 +3604,53 @@ HWTEST_F(ImagePatternTestNg, PreprocessYUVDecodeFormat003, TestSize.Level0)
     loadingCtx->imageObj_ = AceType::MakeRefPtr<MockImageObject>(sourceInfo, SizeF(100.0f, 200.0f), mockImageData);
     imagePattern->loadingCtx_ = loadingCtx;
 
-    SystemProperties::isOpenYuvDecode_ = true;
+    MockSystemProperties::g_imageMemStrategyParams[YUV_LEGACY_KEY] = "true";
+    ImageMemoryStrategy::ResetForTest();
     auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
     layoutProperty->UpdateIsYUVDecode(false);
     imagePattern->PreprocessYUVDecodeFormat(frameNode);
     EXPECT_FALSE(loadingCtx->imageObj_->GetIsYUVDecode());
+    MockSystemProperties::g_imageMemStrategyParams.erase(YUV_LEGACY_KEY);
+    ImageMemoryStrategy::ResetForTest();
+}
+
+/**
+ * @tc.name: PreprocessYUVDecodeFormat004
+ * @tc.desc: PC/PAD alignment spec R-7: resizable slice forces YUV decode off even when switch and property are on.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ImagePatternTestNg, PreprocessYUVDecodeFormat004, TestSize.Level0)
+{
+    auto frameNode = CreateImageNode("", "", nullptr);
+    ASSERT_NE(frameNode, nullptr);
+    auto imagePattern = frameNode->GetPattern<ImagePattern>();
+    ASSERT_NE(imagePattern, nullptr);
+    auto loadingCtx = AceType::MakeRefPtr<ImageLoadingContext>(
+        ImageSourceInfo(IMAGE_SRC_URL, IMAGE_SOURCEINFO_WIDTH, IMAGE_SOURCEINFO_HEIGHT),
+        LoadNotifier(nullptr, nullptr, nullptr));
+    auto mockImageData = AceType::MakeRefPtr<MockImageData>();
+    ImageSourceInfo sourceInfo(IMAGE_SRC_URL);
+    loadingCtx->imageObj_ = AceType::MakeRefPtr<MockImageObject>(sourceInfo, SizeF(100.0f, 200.0f), mockImageData);
+    imagePattern->loadingCtx_ = loadingCtx;
+
+    MockSystemProperties::g_imageMemStrategyParams[YUV_LEGACY_KEY] = "true";
+    ImageMemoryStrategy::ResetForTest();
+    auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateIsYUVDecode(true);
+    auto renderProperty = imagePattern->GetPaintProperty<ImageRenderProperty>();
+    ASSERT_NE(renderProperty, nullptr);
+    ImageResizableSlice slice;
+    slice.left = Dimension(10.0);
+    slice.right = Dimension(10.0);
+    slice.top = Dimension(10.0);
+    slice.bottom = Dimension(10.0);
+    renderProperty->UpdateImageResizableSlice(slice);
+    imagePattern->PreprocessYUVDecodeFormat(frameNode);
+    EXPECT_FALSE(loadingCtx->imageObj_->GetIsYUVDecode());
+    MockSystemProperties::g_imageMemStrategyParams.erase(YUV_LEGACY_KEY);
+    ImageMemoryStrategy::ResetForTest();
 }
 
 /**
