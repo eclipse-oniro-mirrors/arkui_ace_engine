@@ -174,6 +174,11 @@ void JsiContextModule::RemoveContext(int32_t key)
     }
 }
 
+void JsiContextModule::CleanContext()
+{
+    contexts_.clear();
+}
+
 #ifdef PREVIEW
 void JsiContextModule::IsPreview()
 {
