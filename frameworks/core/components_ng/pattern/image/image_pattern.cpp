@@ -220,7 +220,8 @@ DataReadyNotifyTask ImagePattern::CreateDataReadyCallback()
         auto imageLayoutProperty = pattern->GetLayoutProperty<ImageLayoutProperty>();
         CHECK_NULL_VOID(imageLayoutProperty);
         auto currentSourceInfo = imageLayoutProperty->GetImageSourceInfo().value_or(ImageSourceInfo(""));
-        if (currentSourceInfo != sourceInfo) {
+        if (currentSourceInfo != sourceInfo &&
+            sourceInfo != pattern->recycledSrc_.value_or(ImageSourceInfo(""))) {
             TAG_LOGW(AceLogTag::ACE_IMAGE, "src not match, %{public}s: %{private}s - %{private}s",
                 pattern->imageDfxConfig_.ToStringWithoutSrc().c_str(), currentSourceInfo.ToString().c_str(),
                 sourceInfo.ToString().c_str());
@@ -238,7 +239,8 @@ LoadSuccessNotifyTask ImagePattern::CreateLoadSuccessCallback()
         auto imageLayoutProperty = pattern->GetLayoutProperty<ImageLayoutProperty>();
         CHECK_NULL_VOID(imageLayoutProperty);
         auto currentSourceInfo = imageLayoutProperty->GetImageSourceInfo().value_or(ImageSourceInfo(""));
-        if (currentSourceInfo != sourceInfo) {
+        if (currentSourceInfo != sourceInfo &&
+            sourceInfo != pattern->recycledSrc_.value_or(ImageSourceInfo(""))) {
             TAG_LOGW(AceLogTag::ACE_IMAGE, "src not match, %{public}s: %{private}s - %{private}s",
                 pattern->imageDfxConfig_.ToStringWithoutSrc().c_str(), currentSourceInfo.ToString().c_str(),
                 sourceInfo.ToString().c_str());
@@ -257,7 +259,8 @@ LoadFailNotifyTask ImagePattern::CreateLoadFailCallback()
         auto imageLayoutProperty = pattern->GetLayoutProperty<ImageLayoutProperty>();
         CHECK_NULL_VOID(imageLayoutProperty);
         auto currentSourceInfo = imageLayoutProperty->GetImageSourceInfo().value_or(ImageSourceInfo(""));
-        if (currentSourceInfo != sourceInfo) {
+        if (currentSourceInfo != sourceInfo &&
+            sourceInfo != pattern->recycledSrc_.value_or(ImageSourceInfo(""))) {
             TAG_LOGW(AceLogTag::ACE_IMAGE, "src not match, %{public}s: %{private}s - %{private}s",
                 pattern->imageDfxConfig_.ToStringWithoutSrc().c_str(), currentSourceInfo.ToString().c_str(),
                 sourceInfo.ToString().c_str());
@@ -277,7 +280,8 @@ OnCompleteInDataReadyNotifyTask ImagePattern::CreateCompleteCallBackInDataReady(
         auto imageLayoutProperty = pattern->GetLayoutProperty<ImageLayoutProperty>();
         CHECK_NULL_VOID(imageLayoutProperty);
         auto currentSourceInfo = imageLayoutProperty->GetImageSourceInfo().value_or(ImageSourceInfo(""));
-        if (currentSourceInfo != sourceInfo) {
+        if (currentSourceInfo != sourceInfo &&
+            sourceInfo != pattern->recycledSrc_.value_or(ImageSourceInfo(""))) {
             TAG_LOGW(AceLogTag::ACE_IMAGE, "src not match, %{public}s: %{private}s - %{private}s",
                 pattern->imageDfxConfig_.ToStringWithoutSrc().c_str(), currentSourceInfo.ToString().c_str(),
                 sourceInfo.ToString().c_str());
@@ -626,6 +630,7 @@ void ImagePattern::OnImageLoadSuccess()
         eventHub->FireCompleteEvent(event);
     }
     isRecycledImage_ = false;
+    recycledSrc_.reset();
     host->MarkNeedRenderOnly();
 }
 
@@ -1318,6 +1323,11 @@ void ImagePattern::LoadImageDataIfNeed()
     auto src = imageLayoutProperty->GetImageSourceInfo().value_or(ImageSourceInfo(""));
     UpdateInternalResource(src);
 
+    if (recycledSrc_.has_value() && src.GetSrcType() == SrcType::UNSUPPORTED) {
+        src = recycledSrc_.value();
+    } else if (src.GetSrcType() != SrcType::UNSUPPORTED) {
+        recycledSrc_.reset();
+    }
     if (!loadingCtx_ || loadingCtx_->GetSourceInfo() != src || isImageReloadNeeded_ || isOrientationChange_) {
         loadFailed_ = false;
         // When only reloadKey changes (same URL), skip cache read to force reload from source
@@ -1738,6 +1748,15 @@ void ImagePattern::UpdateInternalResource(ImageSourceInfo& sourceInfo)
     }
 }
 
+bool ImagePattern::CheckCurrentImageSourceSupported(const RefPtr<FrameNode>& frameNode)
+{
+    CHECK_NULL_RETURN(frameNode, false);
+    auto layoutProperty = frameNode->GetLayoutProperty<ImageLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, false);
+    auto sourceInfo = layoutProperty->GetImageSourceInfo().value_or(ImageSourceInfo(""));
+    return sourceInfo.GetSrcType() != SrcType::UNSUPPORTED;
+}
+
 bool ImagePattern::DoRecycleImageData(const std::string& logSuffix, const std::string& traceTag, bool checkNetworkImage)
 {
     auto frameNode = GetHost();
@@ -1747,18 +1766,13 @@ bool ImagePattern::DoRecycleImageData(const std::string& logSuffix, const std::s
     if (checkNetworkImage && loadingCtx_ && !loadingCtx_->IsNetworkImageSafeToRecycle()) {
         return false;
     }
+    if (loadingCtx_) {
+        recycledSrc_ = loadingCtx_->GetSourceInfo();
+    }
     loadingCtx_ = nullptr;
     image_ = nullptr;
-    altLoadingCtx_ = nullptr;
-    altImage_ = nullptr;
-    altErrorCtx_ = nullptr;
-    altErrorImage_ = nullptr;
     srcRect_.Reset();
     dstRect_.Reset();
-    altDstRect_.reset();
-    altSrcRect_.reset();
-    altErrorDstRect_.reset();
-    altErrorSrcRect_.reset();
     isRecycledImage_ = true;
     imagePaintMethod_ = nullptr;
     auto rsRenderContext = frameNode->GetRenderContext();
@@ -1792,6 +1806,8 @@ void ImagePattern::SetDecodeCacheActive(bool active)
             altErrorCtx_->ResetLoading();
         }
         DoRecycleImageData("decodeWindow", "DecodeWindowDeactivate", false);
+        recycledSrc_.reset();
+        ClearAltData();
     } else {
         bool wasRecycled = isRecycledImage_;
         isRecycledImage_ = false;
@@ -1832,6 +1848,8 @@ void ImagePattern::OnRecycle()
         GetCanvasImageFromHolder(contentMod_) });
 
     DoRecycleImageData("OnRecycle", "OnRecycle", false);
+    recycledSrc_.reset();
+    ClearAltData();
     UnregisterWindowStateChangedCallback();
 
     ReleaseDmaPixelMapsOnBackground(std::move(dmaPixelMaps));
@@ -1873,7 +1891,8 @@ void ImagePattern::OnWindowHide()
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto renderContext = host->GetRenderContext();
-    if (!isRecycledImage_ && renderContext && !renderContext->IsOnRenderTree()) {
+    if (!isRecycledImage_ && renderContext && !renderContext->IsOnRenderTree() &&
+        CheckCurrentImageSourceSupported(host)) {
         TAG_LOGD(AceLogTag::ACE_IMAGE, "OnWindowHide recycle ImageData: %{public}s-%{private}s",
             imageDfxConfig_.ToStringWithoutSrc().c_str(), imageDfxConfig_.GetImageSrc().c_str());
         auto pipeline = host->GetContext();
@@ -2109,6 +2128,9 @@ void ImagePattern::ExecuteNavDestRecycle()
     CHECK_NULL_VOID(pipeline);
     auto memoryManager = pipeline->GetMemoryManager();
     if (memoryManager && memoryManager->CheckNeedSkipRecycle(host->GetId())) {
+        return;
+    }
+    if (!CheckCurrentImageSourceSupported(host)) {
         return;
     }
     DoRecycleImageData("recycleImageData for Nav", "OnRecycleImageDataForNav");
@@ -2645,6 +2667,9 @@ void ImagePattern::DumpOtherInfo()
         std::string("UserRecycleImageEnabled:").append(GetIsRecycleInvisibleImageMemory() ? "true" : "false"));
     isRecycledImage_ ? DumpLog::GetInstance().AddDesc("isRecycled:true")
                      : DumpLog::GetInstance().AddDesc("isRecycled:false");
+    if (recycledSrc_.has_value()) {
+        DumpLog::GetInstance().AddDesc(std::string("recycledSrc:").append(recycledSrc_.value().ToString()));
+    }
     DumpLog::GetInstance().AddDesc(
         std::string("decodeCacheActive:").append(decodeCacheActive_ ? "true" : "false"));
 
@@ -3203,6 +3228,8 @@ void ImagePattern::ResetImageAndAlt()
         return;
     }
     DoRecycleImageData("ResetImageAndAlt", "ResetImageAndAlt", false);
+    ClearAltData();
+    recycledSrc_.reset();
     CloseSelectOverlay();
 #ifdef SUPPORT_IMAGE_ANALYZER
     DestroyAnalyzerOverlay();
