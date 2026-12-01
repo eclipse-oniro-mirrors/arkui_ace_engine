@@ -30,9 +30,12 @@ import {
   OnScrollCallback,
   AttributeModifier,
   ScrollableCommonMethod,
-  CommonMethod
+  CommonMethod,
+  CustomBuilder,
+  StickyStyle
 } from '../framework';
 import { Resource } from 'global.resource'
+import { ComponentContentBase } from 'arkui.ComponentContent'
 export class ArkWaterFlowNode extends ArkScrollableNode implements WaterFlowAttribute {
     constructParam(...param: Object[]): this {
         if (param.length > 1) {
@@ -189,6 +192,21 @@ export class ArkWaterFlowNode extends ArkScrollableNode implements WaterFlowAttr
  	    this.markDirty()
  	    return this
  	}
+    header(value: CustomBuilder | ComponentContentBase | undefined): this {
+        this.getPeer()?.setHeaderAttribute(value)
+        this.markDirty()
+        return this
+    }
+    footer(value: CustomBuilder | ComponentContentBase | undefined): this {
+        this.getPeer()?.setFooterAttribute(value)
+        this.markDirty()
+        return this
+    }
+    sticky(value: StickyStyle | undefined): this {
+        this.getPeer()?.setStickyAttribute(value)
+        this.markDirty()
+        return this
+    }
     attributeModifier(value: AttributeModifier<WaterFlowAttribute> | AttributeModifier<ScrollableCommonMethod> |
         AttributeModifier<CommonMethod> | undefined): this {
         throw new Error('Unimplemented method attributeModifier')

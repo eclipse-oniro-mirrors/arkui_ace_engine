@@ -554,6 +554,8 @@ const GENERATED_ArkUIWaterFlowModifier* GetWaterFlowStaticModifier()
         modifier.setOnDidScroll = WaterFlowAttributeModifier::SetOnDidScrollImpl;
         modifier.setScrollPlaceholder = WaterFlowAttributeModifier::SetScrollPlaceholderImpl;
         modifier.setCachedCount1 = WaterFlowAttributeModifier::SetCachedCount1Impl;
+        // The int literal 0 prefers the current union signature. An older CustomNodeBuilder*
+        // table selects the long overload, and a table without these fields selects the no-op.
         SetEdgeModifiersIfSupported(modifier, 0);
         return modifier;
     }();

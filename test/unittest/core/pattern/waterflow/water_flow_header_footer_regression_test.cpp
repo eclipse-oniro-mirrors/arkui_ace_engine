@@ -78,6 +78,28 @@ public:
     int32_t publications_ = 0;
 };
 
+class SyncCacheSubtreeProbeAlgorithm : public LayoutAlgorithm {
+    DECLARE_ACE_TYPE(SyncCacheSubtreeProbeAlgorithm, LayoutAlgorithm);
+public:
+    void Layout(LayoutWrapper* /*layoutWrapper*/) override
+    {
+        ++layoutCount_;
+    }
+
+    int32_t layoutCount_ = 0;
+};
+
+class SyncCacheSubtreeProbePattern : public Pattern {
+    DECLARE_ACE_TYPE(SyncCacheSubtreeProbePattern, Pattern);
+public:
+    RefPtr<LayoutAlgorithm> CreateLayoutAlgorithm() override
+    {
+        return algorithm_;
+    }
+
+    RefPtr<SyncCacheSubtreeProbeAlgorithm> algorithm_ = AceType::MakeRefPtr<SyncCacheSubtreeProbeAlgorithm>();
+};
+
 } // namespace
 class WaterFlowHeaderFooterRegressionTest : public WaterFlowTestNg {
 protected:
@@ -497,7 +519,7 @@ HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_FooterEnablesPendingSticky, T
 
 /**
  * @tc.name: WFHF_DirectionReset
- * @tc.desc: Unsupported direction hides new edges and restores Column.
+ * @tc.desc: ColumnReverse mirrors edges, and returning to Column restores the forward order.
  * @tc.type: FUNC
  */
 HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_DirectionReset, TestSize.Level1)
@@ -508,7 +530,11 @@ HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_DirectionReset, TestSize.Leve
     CreateDone();
     WaterFlowModelNG::SetLayoutDirection(AceType::RawPtr(frameNode_), FlexDirection::COLUMN_REVERSE);
     FlushUITasks();
-    EXPECT_FALSE(Header()->IsActive());
+    EXPECT_TRUE(Header()->IsActive());
+    auto map = pattern_->GetEdgeIndexMap();
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.HeaderIndex()).Top(), 750.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.DataToNode(0)).Top(), 650.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.FooterIndex()).Top(), 410.0f);
     WaterFlowModelNG::SetLayoutDirection(AceType::RawPtr(frameNode_), FlexDirection::COLUMN);
     FlushUITasks();
     EXPECT_TRUE(Header()->IsActive());
@@ -576,11 +602,11 @@ HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_ZeroClipRestoresNaturalPositi
 }
 
 /**
- * @tc.name: WFHF_ReverseParentBlocksOuterViewport
- * @tc.desc: A reverse WaterFlow parent cancels pinning without borrowing an outer Scroll viewport.
+ * @tc.name: WFHF_ReverseParentKeepsTargetPinEdge
+ * @tc.desc: A reverse vertical WaterFlow parent stays the viewport and does not flip the child's pin edge.
  * @tc.type: FUNC
  */
-HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_ReverseParentBlocksOuterViewport, TestSize.Level1)
+HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_ReverseParentKeepsTargetPinEdge, TestSize.Level1)
 {
     CreateWaterFlow();
     CreateWaterFlowItems(20);
@@ -605,8 +631,8 @@ HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_ReverseParentBlocksOuterViewp
     property->UpdateWaterflowDirection(FlexDirection::COLUMN_REVERSE);
     ASSERT_TRUE(parent->GetPattern<WaterFlowPattern>()->IsReverse());
     pattern_->UpdateEdgePositions();
-    EXPECT_FLOAT_EQ(Header()->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0.0f);
-    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, pattern_->GetEdgeIndexMap().FooterIndex()).Top(), 960.0f);
+    EXPECT_FLOAT_EQ(Header()->GetGeometryNode()->GetMarginFrameOffset().GetY(), 200.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, pattern_->GetEdgeIndexMap().FooterIndex()).Top(), 460.0f);
 
     property->UpdateWaterflowDirection(FlexDirection::COLUMN);
     pattern_->UpdateEdgePositions();
@@ -1638,4 +1664,70 @@ HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_LegacyZeroTailEndState, TestS
     algorithm.HandleItemEnd(2);
     EXPECT_TRUE(info->itemEnd_);
 }
+
+#ifndef TEST_WATER_FLOW_SW
+/**
+ * @tc.name: WFHF_SyncCacheExistingSubtreeLayout
+ * @tc.desc: Sections sync-cache must layout the existing head and tail cache subtrees through NodeIdx.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterRegressionTest, WFHF_SyncCacheExistingSubtreeLayout, TestSize.Level1)
+{
+    auto model = CreateWaterFlow();
+    CreateWaterFlowItems(30);
+    model.SetCachedCount(10);
+    SetEdges(50.0f, 40.0f);
+    auto sections = pattern_->GetOrCreateWaterFlowSections();
+    WaterFlowSections::Section section;
+    section.itemsCount = 30;
+    section.crossCount = 1;
+    sections->ChangeData(0, 0, { section });
+    pattern_->AddSyncCacheLayoutChild();
+    CreateDone();
+
+    UpdateCurrentOffset(-1200.0f);
+    auto info = pattern_->layoutInfo_;
+    ASSERT_GT(info->startIndex_, 0);
+    ASSERT_LT(info->endIndex_, 29);
+    auto map = pattern_->GetEdgeIndexMap();
+    ASSERT_TRUE(map.hasHeader);
+
+    const int32_t headData = info->startIndex_ - 1;
+    const int32_t tailData = info->endIndex_ + 1;
+    auto head = GetChildFrameNode(frameNode_, map.DataToNode(headData));
+    auto tail = GetChildFrameNode(frameNode_, map.DataToNode(tailData));
+    auto header = Header();
+    auto visibleStart = GetChildFrameNode(frameNode_, map.DataToNode(info->startIndex_));
+    auto visibleEnd = GetChildFrameNode(frameNode_, map.DataToNode(info->endIndex_));
+    ASSERT_NE(head, nullptr);
+    ASSERT_NE(tail, nullptr);
+    ASSERT_NE(header, nullptr);
+    ASSERT_NE(visibleStart, nullptr);
+    ASSERT_NE(visibleEnd, nullptr);
+
+    auto AttachProbe = [](const RefPtr<FrameNode>& host) {
+        auto probePattern = AceType::MakeRefPtr<SyncCacheSubtreeProbePattern>();
+        auto probe = FrameNode::CreateFrameNode(
+            "SyncCacheProbe", ElementRegister::GetInstance()->MakeUniqueId(), probePattern);
+        probe->GetLayoutProperty()->UpdateUserDefinedIdealSize(CalcSize(CalcLength(10.0f), CalcLength(10.0f)));
+        host->AddChild(probe);
+        probe->GetLayoutProperty()->UpdatePropertyChangeFlag(PROPERTY_UPDATE_LAYOUT);
+        host->GetLayoutProperty()->UpdatePropertyChangeFlag(PROPERTY_UPDATE_LAYOUT);
+        return probePattern;
+    };
+    auto headProbe = AttachProbe(head);
+    auto tailProbe = AttachProbe(tail);
+    EXPECT_EQ(headProbe->algorithm_->layoutCount_, 0);
+    EXPECT_EQ(tailProbe->algorithm_->layoutCount_, 0);
+
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks();
+
+    EXPECT_GT(headProbe->algorithm_->layoutCount_, 0);
+    EXPECT_GT(tailProbe->algorithm_->layoutCount_, 0);
+    EXPECT_TRUE(header->IsActive());
+    EXPECT_TRUE(visibleStart->IsActive());
+    EXPECT_TRUE(visibleEnd->IsActive());
+}
+#endif
 } // namespace OHOS::Ace::NG

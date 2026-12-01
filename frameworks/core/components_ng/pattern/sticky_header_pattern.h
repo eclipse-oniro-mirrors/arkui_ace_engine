@@ -48,9 +48,13 @@ public:
         std::optional<float> nextStickyHeaderGap;
         bool lastNotifiedHasStickyHeader = false;
         OffsetF origin;
+        // Content offset included in origin.y. LayoutEdges writes it with origin; reverse sticky reads this field.
+        float scroll = 0.0f;
         float totalSize = 0.0f;
         float measuredTotalSize = 0.0f;
         bool viewportRegistered = false;
+        // ColumnReverse pins to the physical bottom. Handoff runs only when both neighbors share this edge.
+        bool stickyPinBottom = false;
 
         uint64_t BeginUpdate(bool isHeader)
         {
@@ -91,8 +95,15 @@ public:
     }
     void NotifyStickyHeaderChange();
     // Save natural layout geometry and register one weak viewport callback until detach.
-    void SetEdgeGeometry(const OffsetF& origin, float totalSize, std::optional<float> measuredTotalSize = std::nullopt);
+    // scroll is the content offset baked into origin. Omit it to keep the value from the last layout.
+    void SetEdgeGeometry(const OffsetF& origin, float totalSize, std::optional<float> measuredTotalSize = std::nullopt,
+        std::optional<float> scroll = std::nullopt);
     virtual void UpdateEdgePositions() {}
+    // Live pin edge. WaterFlow reads layout direction so a skipped measure does not keep the default.
+    virtual bool IsStickyPinBottom() const
+    {
+        return edgeState_.stickyPinBottom;
+    }
     const EdgeState& GetEdgeState() const
     {
         return edgeState_;
@@ -104,7 +115,10 @@ protected:
     {
         return nullptr;
     }
-    void UpdateStickyEdgePositions(float headerHeight, float footerHeight);
+    // verticalReverse projects logical sticky positions with the same mirror items use.
+    // scroll is EdgeState::scroll written with origin, and mainSize is the content-box length.
+    void UpdateStickyEdgePositions(float headerHeight, float footerHeight, bool verticalReverse = false,
+        float mainSize = 0.0f, float scroll = 0.0f);
     void DetachStickyEdges(FrameNode* frameNode);
     EdgeState edgeState_;
 

@@ -691,10 +691,12 @@ float WaterFlowLayoutInfo::CalcOverScroll(float mainSize, float delta) const
     if (offsetEnd_) {
 		// Fix over-scroll when content doesn't fill the viewport.
 		// Use totalOffset delta to avoid excessive friction at low scroll speed.
-        if (GetMaxMainHeight() < mainSize) {
+        // Sync adds the edge footer onto maxHeight_. Legacy content height stays GetMaxMainHeight().
+        const float contentHeight = GetMaxMainHeight() + (edgeSlots_ ? edgeFooterHeight_ : 0.0f);
+        if (contentHeight < mainSize) {
             res = currentOffset_ - contentStartOffset_ + delta;
         } else {
-            res = mainSize - (GetMaxMainHeight() + contentEndOffset_ + currentOffset_ - delta);
+            res = mainSize - (contentHeight + contentEndOffset_ + currentOffset_ - delta);
         }
     }
     return res;

@@ -98,7 +98,9 @@ bool ResolveStickyViewport(const RefPtr<FrameNode>& host, const OffsetF& origin,
         auto scroll = AceType::DynamicCast<ScrollablePattern>(nested);
         const auto& tag = parent->GetTag();
         const bool boundary = nested && (tag != PARENT_GRID_ETS_TAG || (scroll && scroll->IsScrollable()));
-        const bool eligible = boundary && scroll && scroll->GetAxis() == Axis::VERTICAL && !scroll->IsReverse() &&
+        // Ancestor reverse stays eligible. It only transforms this viewport; the child's own direction
+        // chooses which physical edge the header and footer pin to.
+        const bool eligible = boundary && scroll && scroll->GetAxis() == Axis::VERTICAL &&
             (tag == V2::SCROLL_ETS_TAG || tag == PARENT_LIST_ETS_TAG ||
              tag == PARENT_GRID_ETS_TAG || tag == V2::WATERFLOW_ETS_TAG);
         const auto size = parent->GetGeometryNode()->GetFrameSize();
@@ -232,7 +234,7 @@ void StickyHeaderPattern::SetSticky(StickyStyle style)
 }
 
 void StickyHeaderPattern::SetEdgeGeometry(
-    const OffsetF& origin, float totalSize, std::optional<float> measuredTotalSize)
+    const OffsetF& origin, float totalSize, std::optional<float> measuredTotalSize, std::optional<float> scroll)
 {
     if (!edgeState_.enabled) {
         return;
@@ -240,6 +242,9 @@ void StickyHeaderPattern::SetEdgeGeometry(
     edgeState_.origin = origin;
     edgeState_.totalSize = totalSize;
     edgeState_.measuredTotalSize = measuredTotalSize.value_or(totalSize);
+    if (scroll.has_value()) {
+        edgeState_.scroll = scroll.value();
+    }
     auto host = GetStickyHost();
     CHECK_NULL_VOID(host);
     auto pipeline = host->GetContext();
@@ -274,7 +279,8 @@ void StickyHeaderPattern::DetachStickyEdges(FrameNode* frameNode)
     edgeState_.viewportRegistered = false;
 }
 
-void StickyHeaderPattern::UpdateStickyEdgePositions(float headerHeight, float footerHeight)
+void StickyHeaderPattern::UpdateStickyEdgePositions(
+    float headerHeight, float footerHeight, bool verticalReverse, float mainSize, float scroll)
 {
     if (!edgeState_.enabled || (!edgeState_.header.Upgrade() && !GetStickyFooter())) {
         return;
@@ -288,7 +294,19 @@ void StickyHeaderPattern::UpdateStickyEdgePositions(float headerHeight, float fo
     metrics.footerMainSize = footerHeight;
     const bool canPin =
         edgeState_.sticky != StickyStyle::NONE && ResolveStickyViewport(host, edgeState_.origin, metrics);
-    auto place = [this, canPin, &metrics](const RefPtr<UINode>& edge, bool header) {
+    if (verticalReverse && canPin) {
+        // origin already includes scroll, so a physical Y maps back to logical as mainSize - 2*scroll - Y.
+        // Swapping the ends makes the header pin to the physical bottom and the footer to the physical top.
+        const float mirrorBase = mainSize - 2.0f * scroll;
+        const float physicalStart = metrics.viewStart;
+        const float physicalEnd = metrics.viewEnd;
+        metrics.viewStart = mirrorBase - physicalEnd;
+        metrics.viewEnd = mirrorBase - physicalStart;
+        const float topInset = metrics.stickyBottomInset;
+        metrics.stickyBottomInset = metrics.stickyTopInset;
+        metrics.stickyTopInset = topInset;
+    }
+    auto place = [this, canPin, verticalReverse, mainSize, scroll, &metrics](const RefPtr<UINode>& edge, bool header) {
         auto node = AceType::DynamicCast<FrameNode>(edge);
         CHECK_NULL_VOID(node);
         const bool sticky = canPin && (header ? HeaderFooterUtils::IsHeaderSticky(edgeState_.sticky)
@@ -298,6 +316,10 @@ void StickyHeaderPattern::UpdateStickyEdgePositions(float headerHeight, float fo
         if (sticky) {
             y = header ? HeaderFooterUtils::CalcStickyHeaderPos(metrics)
                        : HeaderFooterUtils::CalcStickyFooterPos(metrics);
+        }
+        if (verticalReverse) {
+            const float edgeHeight = header ? metrics.headerMainSize : metrics.footerMainSize;
+            y = mainSize - edgeHeight - 2.0f * scroll - y;
         }
         const auto offset = edgeState_.origin + OffsetF(0.0f, y);
         const bool moved = node->GetGeometryNode()->GetMarginFrameOffset() != offset;

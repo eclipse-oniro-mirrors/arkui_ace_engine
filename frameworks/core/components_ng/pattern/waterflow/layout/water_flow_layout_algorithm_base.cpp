@@ -446,7 +446,8 @@ void WaterFlowLayoutBase::MeasureEdges(
     auto host = wrapper->GetHostNode();
     auto pattern = host ? host->GetPattern<WaterFlowPattern>() : nullptr;
     CHECK_NULL_VOID(pattern);
-    const bool supported = props->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN;
+    const bool supported = props->GetAxis() == Axis::VERTICAL;
+    pattern->SetStickyPinBottom(supported && props->IsVerticalReverse());
     auto constraint = props->CreateChildConstraint();
     const auto axis = props->GetAxis();
     constraint.maxSize.SetMainSize(LayoutInfinity<float>(), axis);
@@ -489,7 +490,7 @@ void WaterFlowLayoutBase::LayoutEdges(
     auto props = AceType::DynamicCast<WaterFlowLayoutProperty>(wrapper->GetLayoutProperty());
     CHECK_NULL_VOID(props);
     auto padding = props->CreatePaddingAndBorder();
-    if (props->GetWaterflowDirectionValue(FlexDirection::COLUMN) != FlexDirection::COLUMN) {
+    if (props->GetAxis() != Axis::VERTICAL) {
         auto header = info->edgeIndexMap_.hasHeader
             ? wrapper->GetChildByIndex(info->edgeIndexMap_.HeaderIndex()) : nullptr;
         if (header) {
@@ -515,19 +516,33 @@ void WaterFlowLayoutBase::LayoutEdges(
         }
         return;
     }
-    OffsetF origin(padding.left.value_or(0.0f), padding.top.value_or(0.0f) + layoutOffset.value_or(info->Offset()));
+    const float padLeft = padding.left.value_or(0.0f);
+    const float padTop = padding.top.value_or(0.0f);
+    const float scroll = layoutOffset.value_or(info->Offset());
+    // origin stays on the logical axis. ColumnReverse only changes the screen position written below.
+    OffsetF origin(padLeft, padTop + scroll);
+    const bool verticalReverse = props->IsVerticalReverse();
+    const float mainSize = info->lastMainSize_;
+    auto project = [verticalReverse, mainSize, scroll, padLeft, padTop, origin](float logicalY, float edgeHeight) {
+        if (!verticalReverse) {
+            return origin + OffsetF(0.0f, logicalY);
+        }
+        // Same mirror as item layout: screen = pad + mainSize - size - (logical + scroll).
+        return OffsetF(padLeft, padTop + mainSize - edgeHeight - scroll - logicalY);
+    };
     const float crossSize = wrapper->GetGeometryNode()->GetPaddingSize().Width();
-    HeaderFooterUtils::LayoutEdge(wrapper, info->edgeIndexMap_.HeaderIndex(), origin, false, false, crossSize);
+    HeaderFooterUtils::LayoutEdge(wrapper, info->edgeIndexMap_.HeaderIndex(), project(0.0f, info->headerHeight_),
+        false, false, crossSize);
     bodyEnd = std::max(bodyEnd, info->headerHeight_);
     const float measuredTotalSize = bodyEnd + info->edgeFooterHeight_;
     if (info->isDataValid_ && info->EndIndex() < info->ItemCnt(info->GetChildrenCount()) - 1) {
         // The footer follows the estimated full body, not the tail of the currently measured window.
         bodyEnd = std::max(bodyEnd, info->EstimateTotalHeight() - info->edgeFooterHeight_);
     }
-    HeaderFooterUtils::LayoutEdge(wrapper, info->edgeIndexMap_.FooterIndex(), origin + OffsetF(0.0f, bodyEnd),
-        false, false, crossSize);
+    HeaderFooterUtils::LayoutEdge(wrapper, info->edgeIndexMap_.FooterIndex(),
+        project(bodyEnd, info->edgeFooterHeight_), false, false, crossSize);
     // Estimates preserve the natural layout, but cannot prove a boundary for visible sticky edges.
-    pattern->SetEdgeGeometry(origin, bodyEnd + info->edgeFooterHeight_, measuredTotalSize);
+    pattern->SetEdgeGeometry(origin, bodyEnd + info->edgeFooterHeight_, measuredTotalSize, scroll);
 }
 
 void WaterFlowLayoutBase::CalcContentOffset(

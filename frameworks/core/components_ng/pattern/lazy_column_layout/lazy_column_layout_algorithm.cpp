@@ -801,8 +801,12 @@ void LazyColumnLayoutAlgorithm::UpdateSiblingHandoffGap(
     }
     const bool currentHasStickyHeader = currentPattern && currentPattern->HasStickyHeader();
     const bool previousHasStickyHeader = previousPattern->HasStickyHeader();
+    // Neighbors pinned to opposite physical edges leave on their own boundary.
+    // Read the live direction. A cached previous item can skip MeasureEdges and keep the default flag.
+    const bool samePinEdge = currentPattern &&
+        previousPattern->IsStickyPinBottom() == currentPattern->IsStickyPinBottom();
     std::optional<float> handoffGap;
-    if (previousHasStickyHeader && currentHasStickyHeader) {
+    if (previousHasStickyHeader && currentHasStickyHeader && samePinEdge) {
         // Item positions advance by margin-frame size, so the frame-to-frame distance includes both margins.
         handoffGap = space_ + GetVerticalMargin(previousWrapper, false) + GetVerticalMargin(wrapper, true);
     }

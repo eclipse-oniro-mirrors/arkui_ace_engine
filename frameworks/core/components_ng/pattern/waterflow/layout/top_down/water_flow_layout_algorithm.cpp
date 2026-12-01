@@ -234,16 +234,19 @@ void WaterFlowLayoutAlgorithm::MeasureItems(LayoutWrapper* layoutWrapper)
 bool WaterFlowLayoutAlgorithm::MeasureToTarget(
     LayoutWrapper* layoutWrapper, int32_t startFrom, std::optional<int64_t> cacheDeadline)
 {
-    if (layoutInfo_->targetIndex_.value() >= layoutInfo_->GetChildrenCount()) {
+    // Edge LAST_ITEM is the last data item. Legacy still uses the raw child count.
+    const int32_t itemLimit = layoutInfo_->edgeSlots_ ? layoutInfo_->ItemCnt(layoutInfo_->GetChildrenCount())
+                                                      : layoutInfo_->GetChildrenCount();
+    if (layoutInfo_->targetIndex_.value() == LAST_ITEM) {
+        layoutInfo_->targetIndex_ = itemLimit - 1;
+    }
+    if (layoutInfo_->targetIndex_.value() >= itemLimit) {
         layoutInfo_->targetIndex_.reset();
         return false;
     }
     auto layoutProperty = AceType::DynamicCast<WaterFlowLayoutProperty>(layoutWrapper->GetLayoutProperty());
     int32_t currentIndex = startFrom;
     auto position = GetItemPosition(currentIndex);
-    if (layoutInfo_->targetIndex_.value() == LAST_ITEM) {
-        layoutInfo_->targetIndex_ = layoutInfo_->GetChildrenCount() - 1;
-    }
     // The cursor can equal the destination after yielding immediately before
     // it. That item still needs to be measured before starting the animation.
     while (layoutInfo_->targetIndex_.has_value() && currentIndex <= layoutInfo_->targetIndex_.value()) {
@@ -634,10 +637,12 @@ bool WaterFlowLayoutAlgorithm::PreloadItem(LayoutWrapper* host, int32_t itemIdx,
         startFrom = 0;
     }
     if (itemIdx <= lastItem) {
+        // Data index on the way in. Legacy raw indexes stay unchanged; edge maps through NodeIdx.
+        const int32_t childIdx = layoutInfo_->edgeSlots_ ? layoutInfo_->NodeIdx(itemIdx) : itemIdx;
         // Scroll placeholder load observation at the WaterFlow preload build call point.
         ScrollPlaceholderItemBuildScope buildScope(
-            ScrollPlaceholderComponentType::WATER_FLOW, host, itemIdx, true);
-        auto wrapper = host->GetOrCreateChildByIndex(itemIdx, false, true);
+            ScrollPlaceholderComponentType::WATER_FLOW, host, childIdx, true);
+        auto wrapper = host->GetOrCreateChildByIndex(childIdx, false, true);
         buildScope.SetAcquiredWrapper(wrapper);
         return wrapper;
     }

@@ -7677,6 +7677,15 @@ struct ArkUIWaterFlowModifier {
     void* (*getEventResetHandler)(uint32_t kind);
     void (*setSupportLazyLoadingEmptyBranch)(ArkUINodeHandle node, ArkUI_Bool enable);
     ArkUI_Bool (*getSupportLazyLoadingEmptyBranch)(ArkUINodeHandle node);
+    void (*setWaterFlowHeader)(ArkUINodeHandle node, ArkUINodeHandle header);
+    void (*resetWaterFlowHeader)(ArkUINodeHandle node);
+    ArkUINodeHandle (*getWaterFlowHeader)(ArkUINodeHandle node);
+    void (*setWaterFlowEdgeFooter)(ArkUINodeHandle node, ArkUINodeHandle footer);
+    void (*resetWaterFlowEdgeFooter)(ArkUINodeHandle node);
+    ArkUINodeHandle (*getWaterFlowEdgeFooter)(ArkUINodeHandle node);
+    void (*setWaterFlowSticky)(ArkUINodeHandle node, ArkUI_Int32 sticky);
+    void (*resetWaterFlowSticky)(ArkUINodeHandle node);
+    ArkUI_Int32 (*getWaterFlowSticky)(ArkUINodeHandle node);
 };
 
 struct ArkUIWaterFlowItemModifier {

@@ -462,6 +462,9 @@ class WaterFlowStickyModifier extends ModifierWithKey {
       getUINativeModule().waterFlow.setSticky(node, this.value);
     }
   }
+  checkObjectDiff() {
+    return this.stageValue !== this.value;
+  }
 }
 WaterFlowStickyModifier.identity = Symbol('waterFlowSticky');
 
