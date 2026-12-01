@@ -430,6 +430,43 @@ ohos_unittest("rosen_window_test") {
   ]
 }
 
+
+ohos_unittest("data_share_observer_helper_test_ng") {
+  module_out_path = adapter_test_output_path
+  sources = [
+    "data_share_observer_helper_test_ng.cpp",
+    "$ace_root/adapter/ohos/entrance/data_share_observer_helper.cpp",
+    "$ace_root/frameworks/base/json/json_util.cpp",
+    "$ace_root/adapter/ohos/osal/log_wrapper.cpp",
+    "$ace_root/frameworks/base/log/log_wrapper.cpp",
+    "$ace_root/frameworks/core/components_ng/base/inspector_filter.cpp",
+    "$ace_root/test/mock/adapter/ohos/osal/mock_log_wrapper.cpp",
+    "$ace_root/test/mock/adapter/ohos/osal/mock_system_properties.cpp",
+  ]
+  configs = [ "$ace_root/test/unittest:ace_unittest_config" ]
+  defines = [ "OS_ACCOUNT_EXISTS" ]
+
+  external_deps = [
+    "ability_base:base",
+    "ability_base:string_utils",
+    "ability_base:want",
+    "ability_runtime:dataobs_manager",
+    "bounds_checking_function:libsec_shared",
+    "c_utils:utils",
+    "cJSON:cjson",
+    "data_share:datashare_consumer",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "napi:ace_napi",
+    "os_account:os_account_innerkits",
+    "ability_runtime:abilitykit_native",
+    "window_manager:libdm",
+    "window_manager:libwm",
+  ]
+}
+
 group("entrance_unittest") {
   testonly = true
   deps = [
@@ -439,6 +476,7 @@ group("entrance_unittest") {
     ":rs_adapter_test",
     ":mmi_event_converter_test",
     ":rosen_window_test",
-    ":right_mouse_mapping_config_test_ng"
+    ":right_mouse_mapping_config_test_ng",
+    ":data_share_observer_helper_test_ng"
   ]
 }
