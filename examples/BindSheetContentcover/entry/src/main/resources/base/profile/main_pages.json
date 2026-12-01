@@ -1,0 +1,18 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/contentCoverExamples/Index",
+    "pages/contentCoverExamples/Example1",
+    "pages/contentCoverExamples/Example2",
+    "pages/contentCoverExamples/Example3",
+    "pages/contentCoverExamples/Example4",
+    "pages/contentCoverExamples/Example5",
+    "pages/contentCoverExamples/Example6",
+    "pages/contentCoverExamples/Example7",
+    "pages/contentCoverExamples/Example8",
+    "pages/contentCoverExamples/Example9",
+    "pages/contentCoverExamples/Example10",
+    "pages/contentCoverExamples/Example11",
+    "pages/contentCoverExamples/Example12"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "BindSheetContentcover"
+    },
+    {
+      "name": "ContentCoverExample1",
+      "value": "ContentCover基础显示与modalTransition转场"
+    },
+    {
+      "name": "ContentCoverExample2",
+      "value": "ContentCover设置backgroundColor背板颜色"
+    },
+    {
+      "name": "ContentCoverExample3",
+      "value": "ContentCover生命周期回调"
+    },
+    {
+      "name": "ContentCoverExample4",
+      "value": "ContentCover shouldDismiss交互式关闭"
+    },
+    {
+      "name": "ContentCoverExample5",
+      "value": "ContentCover onWillDismiss关闭原因拦截"
+    },
+    {
+      "name": "ContentCoverExample6",
+      "value": "ContentCover onHeightDidChange/onWidthDidChange/onTypeDidChange"
+    },
+    {
+      "name": "ContentCoverExample7",
+      "value": "ContentCover blurStyle模糊背景"
+    },
+    {
+      "name": "ContentCoverExample8",
+      "value": "ContentCover radiusRenderStrategy圆角绘制模式"
+    },
+    {
+      "name": "ContentCoverExample9",
+      "value": "ContentCover systemMaterial系统材质"
+    },
+    {
+      "name": "ContentCoverExample10",
+      "value": "ContentCover综合示例_多接口组合"
+    },
+    {
+      "name": "ContentCoverExample11",
+      "value": "ContentCover ModalTransition.NONE无转场"
+    },
+    {
+      "name": "ContentCoverExample12",
+      "value": "ContentCover ModalTransition.ALPHA透明度渐变"
+    }
+  ]
+}
