@@ -1570,15 +1570,14 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_GetNativeWindow_NullI
 }
 
 /**
- * @tc.name: NativeXComponent_GetReportInnerPathEnableCallback_DefaultEmpty
- * @tc.desc: Test GetReportInnerPathEnableCallback returns empty by default
+ * @tc.name: NativeXComponent_ReportInnerPathCallback_DefaultEmpty
+ * @tc.desc: Test GetReportInnerPathEnableCallback/GetReportInnerPathCallback return empty by default
  * @tc.type: FUNC
  */
-HWTEST_F(NativeInterfaceXComponentTestNg,
-    NativeXComponent_GetReportInnerPathEnableCallback_DefaultEmpty, TestSize.Level1)
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPathCallback_DefaultEmpty, TestSize.Level1)
 {
-    const auto& callback = impl_->GetReportInnerPathEnableCallback();
-    EXPECT_FALSE(static_cast<bool>(callback));
+    EXPECT_FALSE(static_cast<bool>(impl_->GetReportInnerPathEnableCallback()));
+    EXPECT_FALSE(static_cast<bool>(impl_->GetReportInnerPathCallback()));
 }
 
 /**
@@ -1600,17 +1599,6 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportInnerPathEna
 }
 
 /**
- * @tc.name: NativeXComponent_GetReportInnerPathCallback_DefaultEmpty
- * @tc.desc: Test GetReportInnerPathCallback returns empty by default
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_GetReportInnerPathCallback_DefaultEmpty, TestSize.Level1)
-{
-    const auto& callback = impl_->GetReportInnerPathCallback();
-    EXPECT_FALSE(static_cast<bool>(callback));
-}
-
-/**
  * @tc.name: NativeXComponent_SetReportInnerPathCallback
  * @tc.desc: Test SetReportInnerPathCallback/GetReportInnerPathCallback round-trip
  * @tc.type: FUNC
@@ -1628,43 +1616,19 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportInnerPathCal
 }
 
 /**
- * @tc.name: NativeXComponent_ReportInnerPath_NullPath
- * @tc.desc: Test ReportInnerPath returns BAD_PARAMETER when path is nullptr
+ * @tc.name: NativeXComponent_ReportInnerPath
+ * @tc.desc: Test ReportInnerPath with param-null and callback states
  * @tc.type: FUNC
  */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_NullPath, TestSize.Level1)
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath, TestSize.Level1)
 {
     EXPECT_EQ(component_->ReportInnerPath(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
-}
-
-/**
- * @tc.name: NativeXComponent_ReportInnerPath_NoEnableCallback
- * @tc.desc: Test ReportInnerPath returns BAD_PARAMETER when enable callback is not registered
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_NoEnableCallback, TestSize.Level1)
-{
+    auto* comp = new OH_NativeXComponent(nullptr);
+    EXPECT_EQ(comp->ReportInnerPath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    delete comp;
     EXPECT_EQ(component_->ReportInnerPath("test/path"), BAD_PARAMETER_RESULT);
-}
-
-/**
- * @tc.name: NativeXComponent_ReportInnerPath_EnableCallbackReturnsFalse
- * @tc.desc: Test ReportInnerPath returns NOT_SUPPORTED when enable callback returns false
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_EnableCallbackReturnsFalse, TestSize.Level1)
-{
     impl_->SetReportInnerPathEnableCallback([]() { return false; });
     EXPECT_EQ(component_->ReportInnerPath("test/path"), NOT_SUPPORTED_RESULT);
-}
-
-/**
- * @tc.name: NativeXComponent_ReportInnerPath_NoReportCallback
- * @tc.desc: Test ReportInnerPath returns BAD_PARAMETER when enable is true but report callback unset
- * @tc.type: FUNC
- */
-HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_NoReportCallback, TestSize.Level1)
-{
     impl_->SetReportInnerPathEnableCallback([]() { return true; });
     EXPECT_EQ(component_->ReportInnerPath("test/path"), BAD_PARAMETER_RESULT);
 }
@@ -1682,6 +1646,38 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportInnerPath_Succe
         captured = path;
     });
     EXPECT_EQ(component_->ReportInnerPath("test/inner/path"), SUCCESS_RESULT);
+    EXPECT_EQ(captured, "test/inner/path");
+}
+
+/**
+ * @tc.name: NativeXComponent_ReportNodePath
+ * @tc.desc: Test OH_ArkUI_XComponent_ReportNodePath with param-null and callback states
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePath, TestSize.Level1)
+{
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(nullptr, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), BAD_PARAMETER_RESULT);
+    impl_->SetReportInnerPathEnableCallback([]() { return false; });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), NOT_SUPPORTED_RESULT);
+    impl_->SetReportInnerPathEnableCallback([]() { return true; });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), BAD_PARAMETER_RESULT);
+}
+
+/**
+ * @tc.name: NativeXComponent_ReportNodePath_Success
+ * @tc.desc: Test OH_ArkUI_XComponent_ReportNodePath returns SUCCESS and invokes report callback
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePath_Success, TestSize.Level1)
+{
+    std::string captured;
+    impl_->SetReportInnerPathEnableCallback([]() { return true; });
+    impl_->SetReportInnerPathCallback([&captured](const std::string& path) {
+        captured = path;
+    });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/inner/path"), SUCCESS_RESULT);
     EXPECT_EQ(captured, "test/inner/path");
 }
 } // namespace OHOS::Ace::NG

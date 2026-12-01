@@ -1014,7 +1014,7 @@ int32_t OH_ArkUI_XComponent_ReportNodePath(OH_NativeXComponent *component, const
 {
     CHECK_UI_THREAD("OH_ArkUI_XComponent_ReportNodePath");
     if ((component == nullptr) || (path == nullptr)) {
-        return ReturnNativeXComponentParamError(__FUNCTION__, "component or path is null");
+        return ReturnArkUIParamError(__FUNCTION__, "component or path is null");
     }
     return ReturnResultWithFunctionName(
         component->ReportInnerPath(path), OHOS::Ace::ERROR_CODE_NO_ERROR, __FUNCTION__);
