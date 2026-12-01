@@ -116,6 +116,7 @@ group("advanced_ui_component") {
       "swiperefresherv2/interfaces:swiperefresherv2",
       "tabtitlebar/interfaces:tabtitlebar",
       "toolbar/interfaces:toolbar",
+      "toolbarcontainer/interfaces:toolbarcontainer",
       "toolbarv2/interfaces:toolbarv2",
       "treeview/interfaces:treeview",
       "treeviewv2/interfaces:treeviewv2",
