@@ -296,7 +296,6 @@ HWTEST_F(RecognizerGroupTestNg, RecognizerGroupTest011, TestSize.Level1)
     auto gesture = AceType::MakeRefPtr<NG::GestureReferee>();
     RefPtr<NG::NGGestureRecognizer> Ngg = testRecognizer;
     recognizerTest->recognizers_.push_back(Ngg);
-    auto result = recognizerTest->IsReady();
 }
 
 /**
