@@ -1477,6 +1477,8 @@ private:
     void HandleCancelFling();
     void HandleDragMove(const GestureEvent& event);
     void InitDragEvent(const RefPtr<GestureEventHub>& gestureHub);
+    void InitDragEventWithUserOnDragStart(const RefPtr<GestureEventHub>& gestureHub,
+        const RefPtr<WebEventHub>& eventHub, EventHub::OnDragStartFunc&& userWebDragStartFunc);
     void HandleDragStart(int32_t x, int32_t y);
     void HandleDragEnd(int32_t x, int32_t y);
     void HandleDragCancel();
@@ -1781,6 +1783,10 @@ private:
     bool isReceivedArkDrag_ = false;
     bool isW3cDragEvent_ = false;
     bool isDragStartFromWeb_ = false;
+    // One-shot guard for the private onWebDragStart path: dragEvent_ is intentionally
+    // not created there, so InitDragEvent needs a separate flag to avoid re-running
+    // the whole init on every OnModifyDone.
+    bool isWebDragStartInited_ = false;
     bool isNeedMouseMoveOnDragEnd_ = false;
     RefPtr<AccessibilitySessionAdapter> accessibilitySessionAdapter_;
 

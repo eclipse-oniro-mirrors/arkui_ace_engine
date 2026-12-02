@@ -861,6 +861,24 @@ void WebModelNG::SetOnDragStart(
     ViewAbstract::SetOnDragStart(std::move(dragStart));
 }
 
+void WebModelNG::SetOnWebDragStart(
+    std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
+        onWebDragStart)
+{
+    auto dragStart = [dragStartFunc = std::move(onWebDragStart)](
+                         const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraParams) -> DragDropInfo {
+        auto dragInfo = dragStartFunc(event, extraParams);
+        DragDropInfo info;
+        info.extraInfo = dragInfo.extraInfo;
+        info.pixelMap = dragInfo.pixelMap;
+        info.customNode = AceType::DynamicCast<UINode>(dragInfo.node);
+        return info;
+    };
+    auto webEventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeEventHub<WebEventHub>();
+    CHECK_NULL_VOID(webEventHub);
+    webEventHub->SetOnWebDragStart(std::move(dragStart));
+}
+
 void WebModelNG::SetOnDragEnter(
     std::function<void(const RefPtr<OHOS::Ace::DragEvent>&, const std::string&)>&& onDragEnter)
 {

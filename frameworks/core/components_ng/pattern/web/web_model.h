@@ -122,6 +122,9 @@ public:
     virtual void SetOnDragStart(
         std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
             onDragStart) = 0;
+    virtual void SetOnWebDragStart(
+        std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&)
+    {}
     virtual void SetOnDragEnter(
         std::function<void(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
             onDragEnter) = 0;
