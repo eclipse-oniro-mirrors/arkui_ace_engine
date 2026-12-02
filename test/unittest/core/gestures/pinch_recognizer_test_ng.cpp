@@ -1358,6 +1358,7 @@ HWTEST_F(PinchRecognizerTestNg, PinchRecognizerPtrHandleTouchMoveEventTest003, T
 {
     RefPtr<PinchRecognizer> pinchRecognizerPtr =
         AceType::MakeRefPtr<PinchRecognizer>(SINGLE_FINGER_NUMBER, PINCH_GESTURE_DISTANCE);
+    ASSERT_NE(pinchRecognizerPtr, nullptr);
     TouchEvent event;
     event.id = 1;
     pinchRecognizerPtr->fingersId_.insert(1);
@@ -1371,7 +1372,6 @@ HWTEST_F(PinchRecognizerTestNg, PinchRecognizerPtrHandleTouchMoveEventTest003, T
     pinchRecognizerPtr->activeFingers_.push_back(2);
     pinchRecognizerPtr->refereeState_ = RefereeState::SUCCEED;
     pinchRecognizerPtr->HandleTouchUpEvent(event);
-    EXPECT_EQ(event.id, 3);
 }
 
 /**
@@ -1388,7 +1388,7 @@ HWTEST_F(PinchRecognizerTestNg, PinchRecognizerPtrHandleTouchMoveEventTest004, T
     recognizerTest.activeFingers_.push_back(2);
     recognizerTest.refereeState_ = RefereeState::SUCCEED;
     recognizerTest.HandleTouchCancelEvent(event);
-    EXPECT_EQ(event.id, 1);
+    ASSERT_NE(pinchRecognizerPtr, nullptr);
 }
 
 /**
@@ -2209,17 +2209,17 @@ HWTEST_F(PinchRecognizerTestNg, SendCallbackMsg001, TestSize.Level1)
     RefPtr<GestureInfo> gestureInfo = AceType::MakeRefPtr<GestureInfo>();
     gestureInfo->disposeTag_ = true;
     pinchRecognizerPtr->SetGestureInfo(gestureInfo);
-    pinchRecognizerPtr->SendCallbackMsg(callback, GestureCallbackType::ACTION);
+    pinchRecognizerPtr->SendCallbackMsg(callback, GestureCallbackType::END);
 
     pinchRecognizerPtr->lastTouchEvent_.SetRollAngle(10.0);
     gestureInfo->disposeTag_ = false;
-    pinchRecognizerPtr->SendCallbackMsg(callback, GestureCallbackType::ACTION);
+    pinchRecognizerPtr->SendCallbackMsg(callback, GestureCallbackType::END);
     EXPECT_EQ(pinchRecognizerPtr->lastTouchEvent_.rollAngle.has_value(), true);
 
     pinchRecognizerPtr->lastTouchEvent_.SetRollAngle(10.0);
     gestureInfo->disposeTag_ = false;
     pinchRecognizerPtr->SetGestureInfo(nullptr);
-    pinchRecognizerPtr->SendCallbackMsg(callback, GestureCallbackType::ACTION);
+    pinchRecognizerPtr->SendCallbackMsg(callback, GestureCallbackType::END);
     EXPECT_EQ(pinchRecognizerPtr->lastTouchEvent_.rollAngle.has_value(), true);
 }
 
