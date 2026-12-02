@@ -112,10 +112,31 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexTest
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    EXPECT_TRUE(lazyForEachBuilder->GetAllChildren().empty());
 
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_0, true);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_1, false);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_2, true);
+    auto child0 = lazyForEachBuilder->GetChildByIndex(INDEX_0, true);
+    ASSERT_NE(child0.second, nullptr);
+    EXPECT_EQ(child0.first, std::to_string(INDEX_0));
+    // needBuild = false on an index that was never built creates nothing
+    auto child1 = lazyForEachBuilder->GetChildByIndex(INDEX_1, false);
+    EXPECT_EQ(child1.second, nullptr);
+    EXPECT_TRUE(child1.first.empty());
+    auto child2 = lazyForEachBuilder->GetChildByIndex(INDEX_2, true);
+    ASSERT_NE(child2.second, nullptr);
+    EXPECT_EQ(child2.first, std::to_string(INDEX_2));
+
+    // the item is cached, so the second call returns the same instance without building
+    auto cachedChild0 = lazyForEachBuilder->GetChildByIndex(INDEX_0, false);
+    EXPECT_EQ(AceType::RawPtr(cachedChild0.second), AceType::RawPtr(child0.second));
+
+    // only the items built with needBuild = true are cached, each index gets its own instance
+    const auto& children = lazyForEachBuilder->GetAllChildren();
+    EXPECT_EQ(children.size(), 2);
+    EXPECT_EQ(children.count(INDEX_0), 1);
+    EXPECT_EQ(children.count(INDEX_1), 0);
+    EXPECT_EQ(children.count(INDEX_2), 1);
+    EXPECT_NE(AceType::RawPtr(child0.second), AceType::RawPtr(child2.second));
+    EXPECT_TRUE(lazyForEachBuilder->GetCachedUINodeMap().empty());
 }
 
 /**
@@ -129,6 +150,13 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexNega
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
     auto child = lazyForEachBuilder->GetChildByIndex(INDEX_NEGATIVE, true);
+    EXPECT_EQ(child.first, std::to_string(INDEX_NEGATIVE));
+    ASSERT_NE(child.second, nullptr);
+    EXPECT_EQ(child.second->GetTag(), V2::TEXT_ETS_TAG);
+
+    // the mock builder does not validate the index, so the item is cached under the negative index
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 1);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().count(INDEX_NEGATIVE), 1);
 }
 
 /**
@@ -142,92 +170,70 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexLarg
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
     auto child = lazyForEachBuilder->GetChildByIndex(INDEX_LARGE, true);
+    EXPECT_EQ(child.first, std::to_string(INDEX_LARGE));
+    ASSERT_NE(child.second, nullptr);
+
+    // the second call returns the cached instance instead of building a new one
+    auto cachedChild = lazyForEachBuilder->GetChildByIndex(INDEX_LARGE, false);
+    EXPECT_EQ(AceType::RawPtr(cachedChild.second), AceType::RawPtr(child.second));
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 1);
 }
 
 /**
- * @tc.name: LazyForEachBuilderGetChildByIndexNoBuildTest004
- * @tc.desc: Test GetChildByIndex with needBuild = false
+ * @tc.name: LazyForEachBuilderGetChildByIndexWithCacheTest039
+ * @tc.desc: Test GetChildByIndex with isCache parameter
  * @tc.type: FUNC
  */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexNoBuildTest004, TestSize.Level1)
+HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexWithCacheTest039, TestSize.Level1)
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
-    auto child = lazyForEachBuilder->GetChildByIndex(INDEX_1, false);
+    auto child = lazyForEachBuilder->GetChildByIndex(INDEX_1, true, true);
+    ASSERT_NE(child.second, nullptr);
+    EXPECT_EQ(child.first, std::to_string(INDEX_1));
+    EXPECT_EQ(lazyForEachBuilder->GetCachedUINodeMap().size(), 1);
+    EXPECT_EQ(lazyForEachBuilder->GetCachedUINodeMap().count(child.first), 1);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().at(INDEX_1).second, nullptr);
+
+    // needBuild = false never creates an item, even with isCache = true
+    auto notBuiltChild = lazyForEachBuilder->GetChildByIndex(INDEX_2, false, true);
+    EXPECT_EQ(notBuiltChild.second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->GetCachedUINodeMap().size(), 1);
 }
 
 /**
- * @tc.name: LazyForEachBuilderOnDataAddedTest005
- * @tc.desc: Test OnDataAdded with various indices
+ * @tc.name: LazyForEachBuilderDataChangeOpsOnEmptyBuilderTest
+ * @tc.desc: Test the data change operations on a builder without cached items
  * @tc.type: FUNC
  */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataAddedTest005, TestSize.Level1)
+HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderDataChangeOpsOnEmptyBuilderTest, TestSize.Level1)
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
-    (void)lazyForEachBuilder->OnDataAdded(INDEX_0);
-    (void)lazyForEachBuilder->OnDataAdded(INDEX_5);
-    (void)lazyForEachBuilder->OnDataAdded(INDEX_10);
-}
+    // nothing is cached, so no node is returned and only the add/move report a handled change
+    EXPECT_TRUE(lazyForEachBuilder->OnDataAdded(INDEX_0));
+    EXPECT_EQ(lazyForEachBuilder->OnDataDeleted(INDEX_0), nullptr);
+    EXPECT_FALSE(lazyForEachBuilder->OnDataChanged(INDEX_0));
+    EXPECT_TRUE(lazyForEachBuilder->OnDataMoved(INDEX_0, INDEX_2));
 
-/**
- * @tc.name: LazyForEachBuilderOnDataDeletedTest006
- * @tc.desc: Test OnDataDeleted with various indices
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataDeletedTest006, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
+    // nothing is cached, so the bulk operations collect no node
+    EXPECT_TRUE(lazyForEachBuilder->OnDataBulkAdded(INDEX_0, COUNT_2));
+    EXPECT_TRUE(lazyForEachBuilder->OnDataBulkDeleted(INDEX_0, COUNT_2).empty());
+    EXPECT_TRUE(lazyForEachBuilder->OnDataBulkChanged(INDEX_0, COUNT_2).empty());
 
-    (void)lazyForEachBuilder->OnDataDeleted(INDEX_0);
-    (void)lazyForEachBuilder->OnDataDeleted(INDEX_2);
-    (void)lazyForEachBuilder->OnDataDeleted(INDEX_5);
-}
+    std::list<V2::Operation> operations;
+    V2::Operation op1 = {.type = "add", .index = 0};
+    V2::Operation op2 = {.type = "remove", .index = 1};
+    operations.push_back(op1);
+    operations.push_back(op2);
+    auto result = lazyForEachBuilder->OnDatasetChange(operations);
+    EXPECT_EQ(result.first, 0);
+    EXPECT_TRUE(result.second.empty());
 
-/**
- * @tc.name: LazyForEachBuilderOnDataChangedTest007
- * @tc.desc: Test OnDataChanged with various indices
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataChangedTest007, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->OnDataChanged(INDEX_0);
-    (void)lazyForEachBuilder->OnDataChanged(INDEX_1);
-    (void)lazyForEachBuilder->OnDataChanged(INDEX_2);
-}
-
-/**
- * @tc.name: LazyForEachBuilderOnDataBulkAddedTest008
- * @tc.desc: Test OnDataBulkAdded with various ranges
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataBulkAddedTest008, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->OnDataBulkAdded(INDEX_0, COUNT_2);
-    (void)lazyForEachBuilder->OnDataBulkAdded(INDEX_5, COUNT_5);
-}
-
-/**
- * @tc.name: LazyForEachBuilderOnDataBulkDeletedTest009
- * @tc.desc: Test OnDataBulkDeleted with various ranges
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataBulkDeletedTest009, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->OnDataBulkDeleted(INDEX_0, COUNT_2);
-    (void)lazyForEachBuilder->OnDataBulkDeleted(INDEX_5, COUNT_5);
+    EXPECT_TRUE(lazyForEachBuilder->GetAllChildren().empty());
+    EXPECT_TRUE(lazyForEachBuilder->operationList_.empty());
 }
 
 /**
@@ -239,66 +245,41 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataReloadedTest0
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_1, true).second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 2);
 
     lazyForEachBuilder->OnDataReloaded();
+
+    // the cached items are cleared and moved to the expiring cache
+    EXPECT_TRUE(lazyForEachBuilder->GetAllChildren().empty());
+    EXPECT_EQ(lazyForEachBuilder->GetCachedUINodeMap().size(), 2);
+    EXPECT_EQ(lazyForEachBuilder->GetTotalCount(), 0);
 }
 
 /**
- * @tc.name: LazyForEachBuilderOnDataMovedTest011
- * @tc.desc: Test OnDataMoved with various from/to combinations
+ * @tc.name: LazyForEachBuilderTotalCountTest
+ * @tc.desc: Test GetTotalCount, GetTotalCountOfOriginalDataset and UpdateHistoricalTotalCount
  * @tc.type: FUNC
  */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataMovedTest011, TestSize.Level1)
+HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderTotalCountTest, TestSize.Level1)
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
-    (void)lazyForEachBuilder->OnDataMoved(INDEX_0, INDEX_2);
-    (void)lazyForEachBuilder->OnDataMoved(INDEX_1, INDEX_5);
-    (void)lazyForEachBuilder->OnDataMoved(INDEX_NEGATIVE, INDEX_1);
-}
-
-/**
- * @tc.name: LazyForEachBuilderGetTotalCountTest012
- * @tc.desc: Test GetTotalCount returns correct count
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetTotalCountTest012, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    auto count = lazyForEachBuilder->GetTotalCount();
-    EXPECT_GE(count, 0);
-}
-
-/**
- * @tc.name: LazyForEachBuilderGetTotalCountOfOriginalDatasetTest013
- * @tc.desc: Test GetTotalCountOfOriginalDataset
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetTotalCountOfOriginalDatasetTest013, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    auto count = lazyForEachBuilder->GetTotalCountOfOriginalDataset();
-    EXPECT_GE(count, 0);
-}
-
-/**
- * @tc.name: LazyForEachBuilderUpdateHistoricalTotalCountTest014
- * @tc.desc: Test UpdateHistoricalTotalCount
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderUpdateHistoricalTotalCountTest014, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
+    // the mock actuator reports the number of cached items, and the historical count starts at zero
+    EXPECT_EQ(lazyForEachBuilder->GetTotalCount(), 0);
+    EXPECT_EQ(lazyForEachBuilder->GetTotalCountOfOriginalDataset(), 0);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_1, true).second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->GetTotalCount(), 2);
 
     lazyForEachBuilder->UpdateHistoricalTotalCount(COUNT_5);
-    auto count = lazyForEachBuilder->GetHistoryTotalCount();
-    EXPECT_EQ(count, COUNT_5);
+    EXPECT_EQ(lazyForEachBuilder->GetHistoryTotalCount(), COUNT_5);
+
+    // the query returns the historical count and refreshes it with the current total count
+    EXPECT_EQ(lazyForEachBuilder->GetTotalCountOfOriginalDataset(), COUNT_5);
+    EXPECT_EQ(lazyForEachBuilder->GetHistoryTotalCount(), 2);
 }
 
 /**
@@ -311,8 +292,14 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetActiveChildRange
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
-    (void)lazyForEachBuilder->SetActiveChildRange(INDEX_0, INDEX_5);
-    (void)lazyForEachBuilder->SetActiveChildRange(INDEX_5, INDEX_10);
+    // nothing is cached, so no item needs to be built
+    EXPECT_FALSE(lazyForEachBuilder->SetActiveChildRange(INDEX_0, INDEX_5));
+    EXPECT_FALSE(lazyForEachBuilder->SetActiveChildRange(INDEX_5, INDEX_10));
+
+    // the latest range is recorded on the builder
+    EXPECT_EQ(lazyForEachBuilder->activeRangeStart_, INDEX_5);
+    EXPECT_EQ(lazyForEachBuilder->activeRangeEnd_, INDEX_10);
+    EXPECT_EQ(lazyForEachBuilder->GetHistoryTotalCount(), 0);
 }
 
 /**
@@ -331,59 +318,67 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildIndexTest01
 }
 
 /**
- * @tc.name: LazyForEachBuilderSetCacheCountTest017
- * @tc.desc: Test SetCacheCount
+ * @tc.name: LazyForEachBuilderSettersTest
+ * @tc.desc: Test the simple setters of LazyForEachBuilder store the latest values
  * @tc.type: FUNC
  */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetCacheCountTest017, TestSize.Level1)
+HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSettersTest, TestSize.Level1)
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
+    EXPECT_EQ(lazyForEachBuilder->cacheCount_, 0);
     lazyForEachBuilder->SetCacheCount(COUNT_5);
+    EXPECT_EQ(lazyForEachBuilder->cacheCount_, COUNT_5);
     lazyForEachBuilder->SetCacheCount(COUNT_10);
-}
+    EXPECT_EQ(lazyForEachBuilder->cacheCount_, COUNT_10);
 
-/**
- * @tc.name: LazyForEachBuilderSetIsLoopTest018
- * @tc.desc: Test SetIsLoop
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetIsLoopTest018, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
+    EXPECT_FALSE(lazyForEachBuilder->isLoop_);
     lazyForEachBuilder->SetIsLoop(true);
+    EXPECT_TRUE(lazyForEachBuilder->isLoop_);
     lazyForEachBuilder->SetIsLoop(false);
-}
-
-/**
- * @tc.name: LazyForEachBuilderSetShowCachedTest019
- * @tc.desc: Test SetShowCached
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetShowCachedTest019, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
+    EXPECT_FALSE(lazyForEachBuilder->isLoop_);
 
     lazyForEachBuilder->SetShowCached(INDEX_0, INDEX_5);
+    EXPECT_EQ(lazyForEachBuilder->startShowCached_, INDEX_0);
+    EXPECT_EQ(lazyForEachBuilder->endShowCached_, INDEX_5);
     lazyForEachBuilder->SetShowCached(INDEX_2, INDEX_10);
+    EXPECT_EQ(lazyForEachBuilder->startShowCached_, INDEX_2);
+    EXPECT_EQ(lazyForEachBuilder->endShowCached_, INDEX_10);
+
+    EXPECT_FALSE(lazyForEachBuilder->useNewInterface_);
+    lazyForEachBuilder->SetUseNewInterface(true);
+    EXPECT_TRUE(lazyForEachBuilder->useNewInterface_);
+    lazyForEachBuilder->SetUseNewInterface(false);
+    EXPECT_FALSE(lazyForEachBuilder->useNewInterface_);
+
+    EXPECT_TRUE(lazyForEachBuilder->enablePreBuild_);
+    lazyForEachBuilder->EnablePreBuild(false);
+    EXPECT_FALSE(lazyForEachBuilder->enablePreBuild_);
+    lazyForEachBuilder->EnablePreBuild(true);
+    EXPECT_TRUE(lazyForEachBuilder->enablePreBuild_);
 }
 
 /**
- * @tc.name: LazyForEachBuilderSetJSViewActiveTest020
- * @tc.desc: Test SetJSViewActive
+ * @tc.name: LazyForEachBuilderFlagsPropagatedToChildrenTest
+ * @tc.desc: Test SetJSViewActive and PaintDebugBoundaryTreeAll walk the cached items without changing the cache
  * @tc.type: FUNC
  */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetJSViewActiveTest020, TestSize.Level1)
+HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderFlagsPropagatedToChildrenTest, TestSize.Level1)
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    auto child = lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second;
+    ASSERT_NE(child, nullptr);
 
     lazyForEachBuilder->SetJSViewActive(true);
     lazyForEachBuilder->SetJSViewActive(false);
+    lazyForEachBuilder->PaintDebugBoundaryTreeAll(true);
+    lazyForEachBuilder->PaintDebugBoundaryTreeAll(false);
+
+    // both flags are propagated to the cached item, which stays cached
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 1);
+    EXPECT_EQ(AceType::RawPtr(lazyForEachBuilder->GetAllChildren().at(INDEX_0).second), AceType::RawPtr(child));
 }
 
 /**
@@ -395,14 +390,20 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetDestroyingTest02
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    auto child = lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second;
+    ASSERT_NE(child, nullptr);
+    EXPECT_FALSE(child->isInDestroying_);
 
     lazyForEachBuilder->SetDestroying(true, true);
+    EXPECT_TRUE(child->isInDestroying_);
+
     lazyForEachBuilder->SetDestroying(false, false);
+    EXPECT_FALSE(child->isInDestroying_);
 }
 
 /**
  * @tc.name: LazyForEachBuilderNotifyColorModeChangeTest022
- * @tc.desc: Test NotifyColorModeChange
+ * @tc.desc: Test NotifyColorModeChange propagates the rerenderable flag to the expiring items
  * @tc.type: FUNC
  */
 HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderNotifyColorModeChangeTest022, TestSize.Level1)
@@ -410,55 +411,20 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderNotifyColorModeChan
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
+    // building with isCache = true puts the item into the expiring cache
+    auto child = lazyForEachBuilder->GetChildByIndex(INDEX_0, true, true).second;
+    ASSERT_NE(child, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->GetCachedUINodeMap().size(), 1);
+
+    // rerenderable = true: the expiring item is marked to measure anyway and to rerender
     lazyForEachBuilder->NotifyColorModeChange(0, true);
+    EXPECT_TRUE(child->measureAnyWay_);
+    EXPECT_TRUE(child->shouldRerender_);
+
+    // rerenderable = false: both marks are cleared
     lazyForEachBuilder->NotifyColorModeChange(1, false);
-}
-
-/**
- * @tc.name: LazyForEachBuilderEnablePreBuildTest023
- * @tc.desc: Test EnablePreBuild
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderEnablePreBuildTest023, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    lazyForEachBuilder->EnablePreBuild(true);
-    lazyForEachBuilder->EnablePreBuild(false);
-}
-
-/**
- * @tc.name: LazyForEachBuilderOnDatasetChangeTest024
- * @tc.desc: Test OnDatasetChange with operation list
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDatasetChangeTest024, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    std::list<V2::Operation> operations;
-    V2::Operation op1 = {.type = "add", .index = 0};
-    V2::Operation op2 = {.type = "remove", .index = 1};
-    operations.push_back(op1);
-    operations.push_back(op2);
-
-    (void)lazyForEachBuilder->OnDatasetChange(operations);
-}
-
-/**
- * @tc.name: LazyForEachBuilderOnDataBulkChangedTest025
- * @tc.desc: Test OnDataBulkChanged with various ranges
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataBulkChangedTest025, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->OnDataBulkChanged(INDEX_0, COUNT_5);
-    (void)lazyForEachBuilder->OnDataBulkChanged(INDEX_10, COUNT_10);
+    EXPECT_FALSE(child->measureAnyWay_);
+    EXPECT_FALSE(child->shouldRerender_);
 }
 
 /**
@@ -470,38 +436,24 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderOnDataMoveToNewPlac
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    auto child0 = lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second;
+    auto child1 = lazyForEachBuilder->GetChildByIndex(INDEX_1, true).second;
+    auto child2 = lazyForEachBuilder->GetChildByIndex(INDEX_2, true).second;
+    ASSERT_NE(child0, nullptr);
+    ASSERT_NE(child1, nullptr);
+    ASSERT_NE(child2, nullptr);
 
+    // move index 0 to index 2: [child0, child1, child2] becomes [child1, child2, child0]
     lazyForEachBuilder->OnDataMoveToNewPlace(INDEX_0, INDEX_2);
+    EXPECT_EQ(AceType::RawPtr(lazyForEachBuilder->GetAllChildren().at(INDEX_0).second), AceType::RawPtr(child1));
+    EXPECT_EQ(AceType::RawPtr(lazyForEachBuilder->GetAllChildren().at(INDEX_2).second), AceType::RawPtr(child0));
+
+    // move index 1 to index 5: [child1, child2, child0] becomes { 0: child1, 1: child0, 5: child2 }
     lazyForEachBuilder->OnDataMoveToNewPlace(INDEX_1, INDEX_5);
-}
-
-/**
- * @tc.name: LazyForEachBuilderGetChildByIndexZeroTest027
- * @tc.desc: Test GetChildByIndex with index 0
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexZeroTest027, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_0, true);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_0, false);
-}
-
-/**
- * @tc.name: LazyForEachBuilderGetChildByIndexConsecutiveTest028
- * @tc.desc: Test GetChildByIndex with consecutive indices
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexConsecutiveTest028, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_0, true);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_1, true);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_2, true);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 3);
+    EXPECT_EQ(AceType::RawPtr(lazyForEachBuilder->GetAllChildren().at(INDEX_1).second), AceType::RawPtr(child0));
+    EXPECT_EQ(AceType::RawPtr(lazyForEachBuilder->GetAllChildren().at(INDEX_5).second), AceType::RawPtr(child2));
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().count(INDEX_2), 0);
 }
 
 /**
@@ -515,6 +467,10 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderExpandChildrenOnIni
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
     lazyForEachBuilder->ExpandChildrenOnInitial();
+
+    // the mock builder expands nothing on initial, so no item is cached
+    EXPECT_TRUE(lazyForEachBuilder->GetAllChildren().empty());
+    EXPECT_EQ(lazyForEachBuilder->GetTotalCount(), 0);
 }
 
 /**
@@ -526,34 +482,17 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderRemoveAllChildTest0
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_1, true).second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 2);
 
     lazyForEachBuilder->RemoveAllChild();
-}
 
-/**
- * @tc.name: LazyForEachBuilderGetCachedUINodeMapTest031
- * @tc.desc: Test GetCachedUINodeMap
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetCachedUINodeMapTest031, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->GetCachedUINodeMap();
-}
-
-/**
- * @tc.name: LazyForEachBuilderGetAllChildrenTest032
- * @tc.desc: Test GetAllChildren
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetAllChildrenTest032, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->GetAllChildren();
+    // the children are moved to the expiring cache and the cached entries become empty shells
+    EXPECT_EQ(lazyForEachBuilder->GetCachedUINodeMap().size(), 2);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().size(), 2);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().at(INDEX_0).second, nullptr);
+    EXPECT_EQ(lazyForEachBuilder->GetAllChildren().at(INDEX_1).second, nullptr);
 }
 
 /**
@@ -565,36 +504,17 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderClearDeletedNodesTe
 {
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_0, true).second, nullptr);
+    ASSERT_NE(lazyForEachBuilder->GetChildByIndex(INDEX_1, true).second, nullptr);
+
+    // a bulk delete records the removed nodes in nodeList_
+    auto& deletedNodes = lazyForEachBuilder->OnDataBulkDeleted(INDEX_0, COUNT_2);
+    EXPECT_EQ(deletedNodes.size(), 2);
 
     lazyForEachBuilder->clearDeletedNodes();
-}
 
-/**
- * @tc.name: LazyForEachBuilderSetUseNewInterfaceTest034
- * @tc.desc: Test SetUseNewInterface
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderSetUseNewInterfaceTest034, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    lazyForEachBuilder->SetUseNewInterface(true);
-    lazyForEachBuilder->SetUseNewInterface(false);
-}
-
-/**
- * @tc.name: LazyForEachBuilderPaintDebugBoundaryTreeAllTest035
- * @tc.desc: Test PaintDebugBoundaryTreeAll
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderPaintDebugBoundaryTreeAllTest035, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    lazyForEachBuilder->PaintDebugBoundaryTreeAll(true);
-    lazyForEachBuilder->PaintDebugBoundaryTreeAll(false);
+    EXPECT_TRUE(lazyForEachBuilder->nodeList_.empty());
+    EXPECT_TRUE(lazyForEachBuilder->GetAllChildren().empty());
 }
 
 /**
@@ -608,21 +528,14 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderUpdateMoveFromToTes
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
     lazyForEachBuilder->UpdateMoveFromTo(INDEX_0, INDEX_5);
+    ASSERT_TRUE(lazyForEachBuilder->moveFromTo_.has_value());
+    EXPECT_EQ(lazyForEachBuilder->moveFromTo_->first, INDEX_0);
+    EXPECT_EQ(lazyForEachBuilder->moveFromTo_->second, INDEX_5);
+
+    // only the destination is updated when a move is already recorded
     lazyForEachBuilder->UpdateMoveFromTo(INDEX_1, INDEX_10);
-}
-
-/**
- * @tc.name: LazyForEachBuilderResetMoveFromToTest037
- * @tc.desc: Test ResetMoveFromTo
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderResetMoveFromToTest037, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    lazyForEachBuilder->UpdateMoveFromTo(INDEX_0, INDEX_5);
-    lazyForEachBuilder->ResetMoveFromTo();
+    EXPECT_EQ(lazyForEachBuilder->moveFromTo_->first, INDEX_0);
+    EXPECT_EQ(lazyForEachBuilder->moveFromTo_->second, INDEX_10);
 }
 
 /**
@@ -635,38 +548,26 @@ HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderConvertFromToIndexT
     auto lazyForEachBuilder = CreateLazyForEachBuilder();
     ASSERT_NE(lazyForEachBuilder, nullptr);
 
-    (void)lazyForEachBuilder->ConvertFromToIndex(INDEX_5);
-}
+    // no move recorded: the index is returned unchanged
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_5), INDEX_5);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_NEGATIVE), INDEX_NEGATIVE);
 
-/**
- * @tc.name: LazyForEachBuilderGetChildByIndexWithCacheTest039
- * @tc.desc: Test GetChildByIndex with isCache parameter
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderGetChildByIndexWithCacheTest039, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder();
-    ASSERT_NE(lazyForEachBuilder, nullptr);
+    // forward move: the destination maps to the source and the items in between are shifted by one
+    lazyForEachBuilder->UpdateMoveFromTo(INDEX_0, INDEX_5);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_5), INDEX_0);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_2), INDEX_2 + 1);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_10), INDEX_10);
 
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_1, true, true);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_2, false, true);
-}
+    // reset: no move is recorded any more and the index is returned unchanged
+    lazyForEachBuilder->ResetMoveFromTo();
+    EXPECT_FALSE(lazyForEachBuilder->moveFromTo_.has_value());
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_5), INDEX_5);
 
-/**
- * @tc.name: LazyForEachBuilderDeleteExpiringItemImmediatelyTest040
- * @tc.desc: Test builder with deleteExpiringItemImmediately flag
- * @tc.type: FUNC
- */
-HWTEST_F(LazyForEachBuilderAdvancedTestNg, LazyForEachBuilderDeleteExpiringItemImmediatelyTest040, TestSize.Level1)
-{
-    auto lazyForEachBuilder = CreateLazyForEachBuilder(true);
-    ASSERT_NE(lazyForEachBuilder, nullptr);
-
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_0, true);
-    (void)lazyForEachBuilder->GetChildByIndex(INDEX_1, true);
-
-    lazyForEachBuilder->OnDataDeleted(INDEX_0);
-    lazyForEachBuilder->OnDataDeleted(INDEX_1);
+    // backward move: the items in between are shifted back by one
+    lazyForEachBuilder->UpdateMoveFromTo(INDEX_10, INDEX_5);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_5), INDEX_10);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_5 + INDEX_2), INDEX_5 + INDEX_1);
+    EXPECT_EQ(lazyForEachBuilder->ConvertFromToIndex(INDEX_2), INDEX_2);
 }
 
 } // namespace OHOS::Ace::NG
