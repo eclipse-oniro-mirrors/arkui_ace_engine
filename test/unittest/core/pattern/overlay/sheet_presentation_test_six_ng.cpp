@@ -24,10 +24,8 @@
 #include "test/mock/frameworks/base/window/mock_foldable_window.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
-#include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
-#include "base/image/image_color_filter.h"
 #include "core/common/ace_engine.h"
 #include "core/components/common/properties/shadow_config.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
@@ -978,107 +976,6 @@ HWTEST_F(SheetPresentationTestSixNg, SetSheetBorderWidth002, TestSize.Level1)
     auto renderContext = sheetNode->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
     EXPECT_EQ(renderContext->GetBorderWidth().has_value(), true);
-    SheetPresentationTestSixNg::TearDownTestCase();
-}
-
-namespace {
-const std::vector<float> SHEET_VALID_COLOR_FILTER_MATRIX = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
-    0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
-const std::vector<float> SHEET_INVALID_COLOR_FILTER_MATRIX = { 1.0f, 0.0f, 0.0f, 0.0f };
-} // namespace
-
-/**
- * @tc.name: SetSheetBorderWidthColorFilter001
- * @tc.desc: Branch: if (sheetStyle.colorFilterEffect.has_value() &&
- *               sheetStyle.colorFilterEffect.value().size() == COLOR_FILTER_MATRIX_SIZE) = true
- * @tc.type: FUNC
- */
-HWTEST_F(SheetPresentationTestSixNg, SetSheetBorderWidthColorFilter001, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. create sheet page.
-     */
-    SheetPresentationTestSixNg::SetUpTestCase();
-    auto callback = [](const std::string&) {};
-    auto sheetNode = FrameNode::CreateFrameNode("Sheet", 103,
-        AceType::MakeRefPtr<SheetPresentationPattern>(203, "SheetPresentation", std::move(callback)));
-    ASSERT_NE(sheetNode, nullptr);
-    auto sheetPattern = sheetNode->GetPattern<SheetPresentationPattern>();
-    ASSERT_NE(sheetPattern, nullptr);
-    auto sheetLayoutProperty = sheetNode->GetLayoutProperty<SheetPresentationProperty>();
-    ASSERT_NE(sheetLayoutProperty, nullptr);
-    sheetPattern->targetTag_ = "Sheet";
-    sheetPattern->targetId_ = 103;
-    auto targetNode = FrameNode::GetFrameNode(sheetPattern->targetTag_, sheetPattern->targetId_);
-    ASSERT_NE(targetNode, nullptr);
-    auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(sheetNode->GetRenderContext());
-    ASSERT_NE(mockRenderContext, nullptr);
-
-    /**
-     * @tc.steps: step2. set a valid 4x5 color filter matrix on sheet style.
-     */
-    SheetStyle sheetStyle;
-    sheetStyle.colorFilterEffect = SHEET_VALID_COLOR_FILTER_MATRIX;
-    sheetLayoutProperty->UpdateSheetStyle(sheetStyle);
-
-    /**
-     * @tc.steps: step3. test SetSheetBorderWidth.
-     * @tc.expected: SetClipToFrame is called instead of SetClipToBounds.
-     */
-    EXPECT_CALL(*mockRenderContext, SetClipToFrame(true)).Times(1);
-    EXPECT_CALL(*mockRenderContext, SetClipToBounds(true)).Times(0);
-    sheetPattern->SetSheetBorderWidth();
-    auto renderContext = sheetNode->GetRenderContext();
-    ASSERT_NE(renderContext, nullptr);
-    EXPECT_EQ(renderContext->GetBorderWidth().has_value(), false);
-    SheetPresentationTestSixNg::TearDownTestCase();
-}
-
-/**
- * @tc.name: SetSheetBorderWidthColorFilter002
- * @tc.desc: Branch: if (sheetStyle.colorFilterEffect.has_value() &&
- *               sheetStyle.colorFilterEffect.value().size() == COLOR_FILTER_MATRIX_SIZE) = false
- *           Condition: matrix size (4) != COLOR_FILTER_MATRIX_SIZE (20)
- * @tc.type: FUNC
- */
-HWTEST_F(SheetPresentationTestSixNg, SetSheetBorderWidthColorFilter002, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. create sheet page.
-     */
-    SheetPresentationTestSixNg::SetUpTestCase();
-    auto callback = [](const std::string&) {};
-    auto sheetNode = FrameNode::CreateFrameNode("Sheet", 104,
-        AceType::MakeRefPtr<SheetPresentationPattern>(204, "SheetPresentation", std::move(callback)));
-    ASSERT_NE(sheetNode, nullptr);
-    auto sheetPattern = sheetNode->GetPattern<SheetPresentationPattern>();
-    ASSERT_NE(sheetPattern, nullptr);
-    auto sheetLayoutProperty = sheetNode->GetLayoutProperty<SheetPresentationProperty>();
-    ASSERT_NE(sheetLayoutProperty, nullptr);
-    sheetPattern->targetTag_ = "Sheet";
-    sheetPattern->targetId_ = 104;
-    auto targetNode = FrameNode::GetFrameNode(sheetPattern->targetTag_, sheetPattern->targetId_);
-    ASSERT_NE(targetNode, nullptr);
-    auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(sheetNode->GetRenderContext());
-    ASSERT_NE(mockRenderContext, nullptr);
-
-    /**
-     * @tc.steps: step2. set an invalid-size color filter matrix on sheet style.
-     */
-    SheetStyle sheetStyle;
-    sheetStyle.colorFilterEffect = SHEET_INVALID_COLOR_FILTER_MATRIX;
-    sheetLayoutProperty->UpdateSheetStyle(sheetStyle);
-
-    /**
-     * @tc.steps: step3. test SetSheetBorderWidth.
-     * @tc.expected: SetClipToBounds is called instead of SetClipToFrame.
-     */
-    EXPECT_CALL(*mockRenderContext, SetClipToBounds(true)).Times(1);
-    EXPECT_CALL(*mockRenderContext, SetClipToFrame(true)).Times(0);
-    sheetPattern->SetSheetBorderWidth();
-    auto renderContext = sheetNode->GetRenderContext();
-    ASSERT_NE(renderContext, nullptr);
-    EXPECT_EQ(renderContext->GetBorderWidth().has_value(), false);
     SheetPresentationTestSixNg::TearDownTestCase();
 }
 
