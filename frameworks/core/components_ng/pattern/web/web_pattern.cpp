@@ -2481,12 +2481,6 @@ void WebPattern::InitMouseEvent(const RefPtr<InputEventHub>& inputHub)
 
         TouchEventInfo touchEventInfo("touchEvent");
 
-        if (pattern->ConvertMouseToTouchByWhiteList(info, touchEventInfo)) {
-            pattern->isMouseEvent_ = false;
-            pattern->HandleTouchEvent(touchEventInfo);
-            return;
-        }
-
         if (EventInfoConvertor::ConvertMouseToTouchIfNeeded(info, touchEventInfo)) {
             TAG_LOGI(AceLogTag::ACE_WEB, "Convert mouse event to touch event: button %{public}d, action %{public}d.",
                 static_cast<int>(info.GetButton()), static_cast<int>(info.GetAction()));
@@ -12976,59 +12970,6 @@ void WebPattern::HighlightSpecifiedContent(
     command->PutRef("params", std::move(params));
     delegate_->ExecuteAIPageCommand(command->ToString(),
         std::make_shared<HighlightSpecifiedContentCallback>(std::move(Xpaths)));
-}
-
-bool WebPattern::ConvertMouseToTouchByWhiteList(MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo)
-{
-    if (mouseInfo.GetButton() != MouseButton::LEFT_BUTTON) {
-        return false;
-    }
-
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "WebPattern::ConvertMouseToTouchByWhiteList: IsConvertByWhiteList %{public}d.",
-        IsConvertByWhiteList());
-
-    if (!IsConvertByWhiteList()) {
-        return false;
-    }
-
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "WebPattern::ConvertMouseToTouchByWhiteList: Action %{public}d, Button %{public}d",
-        static_cast<int32_t>(mouseInfo.GetAction()), static_cast<int32_t>(mouseInfo.GetButton()));
-
-    // Only process PRESS/MOVE/RELEASE/CANCEL event
-    TouchLocationInfo touchLocationInfo(0);
-    switch (mouseInfo.GetAction()) {
-        case MouseAction::PRESS:
-            touchLocationInfo.SetTouchType(TouchType::DOWN);
-            break;
-        case MouseAction::RELEASE:
-            touchLocationInfo.SetTouchType(TouchType::UP);
-            break;
-        case MouseAction::MOVE:
-            touchLocationInfo.SetTouchType(TouchType::MOVE);
-            break;
-        case MouseAction::CANCEL:
-            touchLocationInfo.SetTouchType(TouchType::CANCEL);
-            break;
-        default:
-            TAG_LOGW(AceLogTag::ACE_WEB, "Mouse action is not match, skip convert.");
-            return false;
-    }
-    touchLocationInfo.SetLocalLocation(mouseInfo.GetLocalLocation());
-    touchLocationInfo.SetScreenLocation(mouseInfo.GetScreenLocation());
-    touchLocationInfo.SetTimeStamp(mouseInfo.GetTimeStamp());
-
-    touchEventInfo.AddChangedTouchLocationInfo(std::move(touchLocationInfo));
-    touchEventInfo.AddTouchLocationInfo(std::move(touchLocationInfo));
-    touchEventInfo.SetSourceDevice(SourceType::TOUCH);
-    touchEventInfo.SetTouchEventsEnd(true);
-    return true;
-}
-
-bool WebPattern::IsConvertByWhiteList()
-{
-    return EventInfoConvertor::IfNeedMouseTransform();
 }
 
 void WebPattern::RemoveOfflineWebWindowStateChangedCallbackIfNeed(const RefPtr<PipelineContext>& context, int32_t nodeId)

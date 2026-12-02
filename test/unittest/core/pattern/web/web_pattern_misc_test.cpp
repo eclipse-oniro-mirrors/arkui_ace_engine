@@ -1590,39 +1590,6 @@ HWTEST_F(WebPatternMiscTest, ParseNWebViewDataCommonField006, TestSize.Level1)
 #endif
 }
 
-// Covers ConvertMouseToTouchByWhiteList branch 'mouseInfo.GetButton() != LEFT_BUTTON' true ->
-// return false (non-left button is rejected before any whitelist check).
-HWTEST_F(WebPatternMiscTest, ConvertMouseToTouchByWhiteList001, TestSize.Level1)
-{
-#ifdef OHOS_STANDARD_SYSTEM
-    auto webPattern = CreateWebPattern();
-    ASSERT_NE(webPattern, nullptr);
-    OHOS::Ace::MouseInfo mouseInfo;
-    mouseInfo.SetButton(MouseButton::RIGHT_BUTTON);
-    OHOS::Ace::TouchEventInfo touchEventInfo("touchEvent");
-    bool result = webPattern->ConvertMouseToTouchByWhiteList(mouseInfo, touchEventInfo);
-    EXPECT_FALSE(result);
-#endif
-}
-
-// Covers ConvertMouseToTouchByWhiteList branch 'GetButton() == LEFT_BUTTON' (proceeds past the
-// button check). IsConvertByWhiteList() returns false in the unit-test environment, so the
-// whitelist guard returns false. (The switch cases need IsConvertByWhiteList() == true, which is
-// feature-manager gated and unreachable here.)
-HWTEST_F(WebPatternMiscTest, ConvertMouseToTouchByWhiteList002, TestSize.Level1)
-{
-#ifdef OHOS_STANDARD_SYSTEM
-    auto webPattern = CreateWebPattern();
-    ASSERT_NE(webPattern, nullptr);
-    OHOS::Ace::MouseInfo mouseInfo;
-    mouseInfo.SetButton(MouseButton::LEFT_BUTTON);
-    mouseInfo.SetAction(MouseAction::PRESS);
-    OHOS::Ace::TouchEventInfo touchEventInfo("touchEvent");
-    bool result = webPattern->ConvertMouseToTouchByWhiteList(mouseInfo, touchEventInfo);
-    EXPECT_FALSE(result);
-#endif
-}
-
 /**
  * @tc.name: QueryHandednessAnchorTest001
  * @tc.desc: Test QueryHandednessAnchor with and without focused element rect.

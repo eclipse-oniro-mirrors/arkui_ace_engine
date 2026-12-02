@@ -17,14 +17,12 @@
 #include "iservice_registry.h"
 
 #include "base/log/log_wrapper.h"
-#include "adapter/ohos/entrance/event_compatible/compatible_manager_ext.h"
 
 using namespace OHOS::AppExecFwk;
 
 namespace OHOS::Ace::NG {
 
 const int32_t BUNDLE_MGR_SERVICE_SYS_ABILITY_ID = 401;
-const int32_t COMPATIBLE_INPUT_MODE = 1;
 constexpr const char* DEVICE_TYPE_PC = "2in1";
 
 void CompatibleInterface::LoadBundleInfo()
@@ -35,32 +33,6 @@ void CompatibleInterface::LoadBundleInfo()
             isQueryBundleInfo_ = true;
         }
     }
-}
-
-bool CompatibleInterface::MatchCompatibleCondition()
-{
-    LoadBundleInfo();
-    auto manager = DelayedSingleton<CompatibleManagerExt>::GetInstance();
-    if (manager == nullptr) {
-        TAG_LOGE(AceLogTag::ACE_XCOMPONENT, "fail to get manager instance.");
-        return false;
-    }
-    int32_t inputMode = manager->GetCompatibleinputMode(bundleName_);
-    if (inputMode == COMPATIBLE_INPUT_MODE) {
-        return true;
-    }
-    return false;
-}
-
-CompatibleInfo CompatibleInterface::MatchMouseTransformState()
-{
-    LoadBundleInfo();
-    auto manager = DelayedSingleton<CompatibleManagerExt>::GetInstance();
-    if (manager == nullptr) {
-        TAG_LOGE(AceLogTag::ACE_XCOMPONENT, "fail to get manager instance.");
-        return CompatibleInfo(false);
-    }
-    return manager->GetCompatibleMouseTransform(bundleName_);
 }
 
 bool CompatibleInterface::IsAppDevelopedForPC()
