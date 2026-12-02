@@ -248,6 +248,7 @@ ArkUI_NodeHandle CreateNodeSafely(ArkUI_NodeType type)
         std::lock_guard<std::mutex> lock(g_nodeSetMutex_);
         g_nodeSetSafely.emplace(arkUINode);
     }
+    RegisterAllArkUINode(arkUINode);
     threadSafeNodeScope.IncludeNode(arkUINode);
     return arkUINode;
 }
@@ -270,8 +271,11 @@ void DisposeNodeSafely(ArkUI_NodeHandle nativePtr)
     ThreadSafeNodeScope threadSafeNodeScope({ nativePtr }, __FUNCTION__);
     impl->getBasicAPI()->disposeNode(nativePtr->uiNodeHandle);
     DisposeNativeSource(nativePtr);
-    std::lock_guard<std::mutex> lock(g_nodeSetMutex_);
-    g_nodeSetSafely.erase(nativePtr);
+    {
+        std::lock_guard<std::mutex> lock(g_nodeSetMutex_);
+        g_nodeSetSafely.erase(nativePtr);
+    }
+    UnregisterAllArkUINode(nativePtr);
     // Prevent the invalidation store from being optimized away before deallocation.
     volatile uint32_t* magic = &nativePtr->magic;
     *magic = ARKUI_NODE_MAGIC_INVALID;
