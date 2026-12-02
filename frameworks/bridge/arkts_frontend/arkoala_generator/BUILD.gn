@@ -143,7 +143,16 @@ if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
     # Normal compilation input, rather than an order-only dependency. A real
     # deployed native header change must rebuild consumers in this invocation.
     inputs = [ "$target_out_dir/idlize_native_signature" ]
-    include_dirs = [ "$idlize_gen_bridges_output_path" ]
+    include_dirs = [
+      # Bare includes ("arkoala_api_generated.h", "callback_kind.h") resolve
+      # from the generator bridges output.
+      "$idlize_gen_bridges_output_path",
+      # Path-prefixed includes ("core/interfaces/native/...") resolve from the
+      # out-of-tree deployment mirror written by idlize_install --native-dest.
+      "$idlize_gen_output_path/deployed/frameworks",
+      # Relative includes from utility headers ("generated/converter_generated.h").
+      "$idlize_gen_output_path/deployed/frameworks/core/interfaces/native/utility",
+    ]
   }
   action("idlize_install") {
     script = "gn/command/deploy.py"
@@ -153,13 +162,18 @@ if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
       rebase_path(idlize_gen_output_path),
       "--destination",
       rebase_path(
-          "//foundation/arkui/ace_engine/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated"),
+          # Managed Modifier.ets files are deployed to an out-of-tree mirror,
+          # consumed by annotate.py as an extra input root, so generated .ets
+          # never land in the ace_engine source tree.
+          "$idlize_gen_output_path/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated"),
       "--config",
       rebase_path("./generation_config/instructive-config.json"),
       "--stamp",
       rebase_path("$target_out_dir/idlize_install_stamp"),
       "--native-stamp",
       rebase_path("$target_out_dir/idlize_native_signature"),
+      "--native-dest",
+      rebase_path("$idlize_gen_output_path/deployed"),
       "--depfile",
       rebase_path(depfile, root_build_dir),
     ]

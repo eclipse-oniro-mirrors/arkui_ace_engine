@@ -24,6 +24,8 @@ Arguments:
     --destination  Destination directory to copy files to
     --config       JSON configuration file containing ignore list of files to skip
     --stamp        Path to stamp file created on successful completion
+    --native-dest  Optional out-of-tree root for native header deployment, mirroring
+                   the ace_engine "frameworks/..." hierarchy under it
 
 Ignore format (relative paths from source directory):
     {
@@ -206,19 +208,40 @@ def log_file_diff(src, dst):
         print(line.rstrip('\n'))
 
 
-def copy_native_files(out_dir, config_dir, native_list):
+def native_dest_path(entry, config_dir, native_dest=None):
+    """
+    Resolve deployment destination for a native (C/C++) config entry.
+
+    Default destination is <config_dir>/<to>, i.e. the ace_engine source tree.
+    When native_dest is provided, the header is redirected to
+    <native_dest>/<path relative to the ace_engine root>, mirroring the
+    "frameworks/..." hierarchy out of tree so that consumers can keep resolving
+    the same "core/interfaces/..." include paths from the deployment root.
+    """
+    cfg_path = Path(os.path.abspath(config_dir))
+    dst = Path(os.path.normpath(str(cfg_path / entry['to'])))
+    if not native_dest:
+        return dst
+    # generation_config lives at
+    # <ace_root>/frameworks/bridge/arkts_frontend/arkoala_generator/generation_config
+    ace_root = cfg_path.parents[4]
+    return Path(os.path.abspath(native_dest)) / dst.relative_to(ace_root)
+
+
+def copy_native_files(out_dir, config_dir, native_list, native_dest=None):
     """
     Copy native (C/C++) files from generator output to ace_engine tree.
 
     Each entry has 'from' (relative to out_dir) and 'to' (relative to config_dir).
+    When native_dest is set, files are deployed under that root instead,
+    mirroring the ace_engine "frameworks/..." hierarchy out of tree.
     """
     out_path = Path(out_dir)
-    cfg_path = Path(config_dir)
 
     copied = 0
     for entry in native_list:
         src = out_path / entry['from']
-        dst = cfg_path / entry['to']
+        dst = native_dest_path(entry, config_dir, native_dest)
 
         if not src.exists():
             print(f"  Skipped (not found): {entry['from']}")
@@ -265,10 +288,10 @@ def generate_gitignore(dst_dir, ignore_list):
         for i in range(1, len(parts)):
             ignore_dirs.add(str(Path(*parts[:i])))
     for dirname in sorted(ignore_dirs):
-        lines.append(f"!{dirname}/")
+        lines.append(f"!/{dirname}/")
 
     for filename in sorted(ignore_list):
-        lines.append(f"!{filename}")
+        lines.append(f"!/{filename}")
 
     content = "\n".join(lines) + "\n"
 
@@ -299,7 +322,9 @@ def write_deployment_depfile(path, target, args, ignore_list, native_list):
             # Missing optional native mappings keep their existing skip policy.
             if source.is_file():
                 dependencies.add(source.absolute())
-                dependencies.add((Path(args.config).parent / entry["to"]).absolute())
+                dependencies.add(
+                    native_dest_path(entry, str(Path(args.config).parent),
+                                     getattr(args, "native_dest", None)))
 
     def escape(value):
         if "\n" in value or "\r" in value:
@@ -350,6 +375,12 @@ def main():
 
     parser.add_argument('--native-stamp')
     parser.add_argument('--depfile')
+    parser.add_argument(
+        '--native-dest',
+        required=False,
+        help='Out-of-tree root for native header deployment, mirroring the '
+             'ace_engine "frameworks/..." hierarchy (keeps the source tree clean)'
+    )
     args = parser.parse_args()
 
     print("=" * 60)
@@ -371,7 +402,8 @@ def main():
     if native_list and args.config:
         config_dir = str(Path(args.config).parent)
         print()
-        success = copy_native_files(args.source, config_dir, native_list) and success
+        success = copy_native_files(args.source, config_dir, native_list,
+                                    args.native_dest) and success
     elif native_list:
         print("\nWarning: native entries found but --config not provided, skipping native copy")
 
@@ -379,7 +411,10 @@ def main():
     generate_gitignore(args.destination, ignore_list)
 
     if success:
-        native_files = [Path(args.config).parent / entry['to'] for entry in native_list] if args.config else []
+        native_files = [
+            native_dest_path(entry, str(Path(args.config).parent), args.native_dest)
+            for entry in native_list
+        ] if args.config else []
         managed_files = [file for file in Path(args.destination).rglob('*') if file.is_file()]
         if args.depfile:
             write_deployment_depfile(args.depfile, args.stamp, args, ignore_list, native_list)

@@ -76,27 +76,65 @@ def get_matching_files(patterns, root_dir):
                 matched.add(os.path.abspath(f))
     return matched
 
-def main(options: Config):
+
+def get_matching_files_in_root(patterns, input_dir, root_dir):
+    """
+    Match include/exclude glob patterns for files inside an extra input root.
+
+    Patterns are written relative to the primary input tree (e.g.
+    "./arkui-ohos/**/*.ets"). The primary input prefix (e.g. "./arkui-ohos")
+    is stripped and the remainder is matched inside root_dir, so files from
+    out-of-tree roots follow the same include/exclude rules as primary files.
+    """
+    prefix = os.path.relpath(input_dir, os.path.abspath(".")).replace("\\", "/")
+    prefixes = [f"./{prefix}/", f"{prefix}/"]
+    matched = set()
+    for pattern in patterns:
+        pattern = str(pattern).replace("\\", "/")
+        sub_pattern = None
+        for candidate in prefixes:
+            if pattern.startswith(candidate):
+                sub_pattern = pattern[len(candidate):]
+                break
+        if sub_pattern is None:
+            continue
+        files = glob.glob(os.path.join(root_dir, sub_pattern), recursive=True)
+        for f in files:
+            if os.path.isfile(f):
+                matched.add(os.path.abspath(f))
+    return matched
+
+
+def main(options: Config, extra_input_roots=None):
+    extra_roots = [os.path.abspath(root) for root in (extra_input_roots or [])]
     os.chdir(options.baseUrl)
     input_dir = os.path.abspath(options.inputDir)
     output_dir = os.path.abspath(options.outputDir)
     if os.path.exists(output_dir):
         shutil.rmtree(output_dir)
 
-    # 递归获取所有文件，保持相对路径
-    all_files = []
-    for root, _, files in os.walk(input_dir):
-        for file in files:
-            full_path = os.path.join(root, file)
-            rel_path = os.path.relpath(full_path, input_dir)
-            all_files.append((full_path, rel_path))
+    # 收集全部输入根（主根 + 额外 out 镜像根）的文件，路径相对各自根。
+    # 额外根只包含不部署进主根的生成物，rel_path 按构造不冲突；
+    # 若主根残留同名旧文件，额外根（更新）优先并告警。
+    all_files = {}
+    for scan_root in [input_dir] + extra_roots:
+        for root, _, files in os.walk(scan_root):
+            for file in files:
+                full_path = os.path.join(root, file)
+                rel_path = os.path.relpath(full_path, scan_root)
+                if rel_path in all_files:
+                    print(f"Warning: {rel_path} found in multiple input roots, using {full_path}")
+                all_files[rel_path] = (full_path, rel_path)
 
     include_files = get_matching_files(options.include, ".")
     exclude_files = get_matching_files(options.exclude, ".")
+    for scan_root in extra_roots:
+        include_files |= get_matching_files_in_root(options.include, input_dir, scan_root)
+        exclude_files |= get_matching_files_in_root(options.exclude, input_dir, scan_root)
 
     os.makedirs(output_dir, exist_ok=True)
 
-    for full_path, rel_path in all_files:
+    for full_path, rel_path in all_files.values():
         abs_path = os.path.abspath(full_path)
 
         # 判断是否include且不在exclude里
@@ -133,13 +171,15 @@ if __name__ == "__main__":
     if len(sys.argv) >= 3:
         base_url_path = os.path.abspath(sys.argv[1])
         config_path = os.path.abspath(sys.argv[2])
+        # Extra input roots (out-of-tree deployment mirrors) after the stamp.
+        extra_input_roots = sys.argv[4:]
         with open(config_path, "r", encoding="utf-8") as f:
             config_data = json.load(f)
         config = Config()
         config.baseUrl = base_url_path
         for k, v in config_data.items():
             setattr(config, k, v)
-        main(config)
+        main(config, extra_input_roots)
     elif len(sys.argv) == 2:
         base_url_path = os.path.abspath(sys.argv[1])
         config = Config()

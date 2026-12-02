@@ -27,7 +27,11 @@ ohos_shared_library("arkuicustomnode_ani") {
     version_script = "$ace_root/build/libarkuicustomnode_ani.map"
   }
   if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
-    deps += [ "$ace_root/frameworks/bridge/arkts_frontend:ArkoalaNative_ark" ]
+    deps += [
+      "$ace_root/frameworks/bridge/arkts_frontend:ArkoalaNative_ark",
+      # Provides idlize_gen_config so deployed native headers resolve out of tree.
+      "$ace_root/frameworks/bridge/arkts_frontend/arkoala_generator:idlize_gen",
+    ]
   }
   defines = []
   include_dirs = [

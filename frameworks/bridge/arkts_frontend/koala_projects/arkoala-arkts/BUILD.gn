@@ -14,6 +14,7 @@
 import("//build/config/components/ets_frontend/ets2abc_config.gni")
 import("//build/ohos.gni")
 import("//foundation/arkui/ace_engine/ace_config.gni")
+import("//foundation/arkui/ace_engine/idlize_config.gni")
 import("./components.gni")
 
 koala_root = ".."
@@ -38,6 +39,9 @@ action("ui2abc_annotate") {
     rebase_path("."),
     rebase_path("annotate-ui2abc-config.json"),
     rebase_path("$target_out_dir/ui2abc_annotate.stamp", root_build_dir),
+    # Extra out-of-tree input root holding deployed generated sources.
+    rebase_path(
+        "$idlize_gen_output_path/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos"),
   ]
 }
 action("ui2abc_process") {
@@ -161,6 +165,9 @@ action("arkoala_annotate") {
     rebase_path("."),
     rebase_path("annotate-config.json"),
     rebase_path("$target_out_dir/arkoala_annotate.stamp", root_build_dir),
+    # Extra out-of-tree input root holding deployed generated sources.
+    rebase_path(
+        "$idlize_gen_output_path/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos"),
   ]
 
   deps = [ "../../arkoala_generator:idlize_gen" ]
