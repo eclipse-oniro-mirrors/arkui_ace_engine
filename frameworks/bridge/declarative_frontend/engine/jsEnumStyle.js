@@ -2165,6 +2165,7 @@ let SheetType;
   SheetType[SheetType.POPUP = 2] = 'POPUP';
   SheetType[SheetType.SIDE = 3] = 'SIDE';
   SheetType[SheetType.CONTENT_COVER = 4] = 'CONTENT_COVER';
+  SheetType[SheetType.CENTER_LARGE = 5] = 'CENTER_LARGE';
 })(SheetType || (SheetType = {}));
 
 let SheetMode;

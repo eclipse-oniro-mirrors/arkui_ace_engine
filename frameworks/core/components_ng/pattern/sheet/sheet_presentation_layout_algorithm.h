@@ -96,6 +96,7 @@ private:
         LayoutWrapper* layoutWrapper) const;
     float GetHeightBySheetStyle(const float parentConstraintHeight, const float parentConstraintWidth,
         LayoutWrapper* layoutWrapper) const;
+    bool IsCenterLargeStyle() const;
     bool SheetInSplitWindow() const;
     void CalcMaxHeightMinusDoubleStatusBarHeight(
         LayoutWrapper* layoutWrapper, double& maxHeight, float sheetMaxHeight) const;
