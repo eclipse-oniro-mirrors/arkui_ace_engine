@@ -1387,8 +1387,6 @@ void RosenRenderContext::ScheduleBackgroundPaint(bool requestNextFrame)
             pendingDecodeTask_.Reset([weakCtx = WeakClaim(this), image, requestNextFrame]() {
                 auto ctx = weakCtx.Upgrade();
                 CHECK_NULL_VOID(ctx);
-                auto host = ctx->GetHost();
-                CHECK_NULL_VOID(host);
                 CHECK_EQUAL_VOID(CheckFirstPixelMap(ctx->bgImage_), false);
                 ctx->OnPaintBackgroundDynamic(requestNextFrame);
             });
