@@ -32,6 +32,7 @@ namespace {
 constexpr int32_t IF_ELSE_BRANCH_ID_1 = 1;
 constexpr int32_t IF_ELSE_BRANCH_ID_2 = 2;
 constexpr int32_t IF_ELSE_BRANCH_ID_0 = 0;
+constexpr int32_t IF_ELSE_BRANCH_ID_INVALID = -1;
 const std::string TEST_RETAKE_ID = "test_retake_id";
 const std::string TEST_RETAKE_ID_2 = "test_retake_id_2";
 } // namespace
@@ -116,11 +117,18 @@ HWTEST_F(IfElseModelTestNg, IfElseModelSetBranchIdTest003, TestSize.Level1)
  */
 HWTEST_F(IfElseModelTestNg, IfElseModelSetBranchIdTest004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Clear ViewStackProcessor so GetMainElementNode returns nullptr
+     * @tc.expected: SetBranchId is skipped and no branch is created
+     */
+    ViewStackProcessor::GetInstance()->ClearStack();
     IfElseModelNG ifElseModel;
     std::list<int32_t> removedElmtId;
     std::list<int32_t> reservedElmtId;
     ifElseModel.SetBranchId(IF_ELSE_BRANCH_ID_1, removedElmtId, reservedElmtId);
-    SUCCEED();
+    EXPECT_EQ(ifElseModel.GetBranchId(), IF_ELSE_BRANCH_ID_INVALID);
+    EXPECT_TRUE(removedElmtId.empty());
+    EXPECT_TRUE(reservedElmtId.empty());
 }
 
 /**
@@ -145,8 +153,17 @@ HWTEST_F(IfElseModelTestNg, IfElseModelGetBranchIdTest005, TestSize.Level1)
  */
 HWTEST_F(IfElseModelTestNg, IfElseModelGetBranchIdTest006, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Clear ViewStackProcessor so GetMainElementNode returns nullptr
+     * @tc.expected: GetBranchId returns -1 and SetBranchId cannot recover the branch
+     */
+    ViewStackProcessor::GetInstance()->ClearStack();
     IfElseModelNG ifElseModel;
-    EXPECT_EQ(ifElseModel.GetBranchId(), IF_ELSE_BRANCH_ID_2);
+    EXPECT_EQ(ifElseModel.GetBranchId(), IF_ELSE_BRANCH_ID_INVALID);
+    std::list<int32_t> removedElmtId;
+    std::list<int32_t> reservedElmtId;
+    ifElseModel.SetBranchId(IF_ELSE_BRANCH_ID_1, removedElmtId, reservedElmtId);
+    EXPECT_EQ(ifElseModel.GetBranchId(), IF_ELSE_BRANCH_ID_INVALID);
 }
 
 /**
