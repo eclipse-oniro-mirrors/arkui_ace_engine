@@ -63,7 +63,9 @@ public:
             auto hostNode = DynamicCast<FrameNode>(GetHost());
             CHECK_NULL_VOID(hostNode);
             auto swiperNode = DynamicCast<FrameNode>(hostNode->GetParent());
+            CHECK_NULL_VOID(swiperNode);
             auto stepperNode = DynamicCast<StepperNode>(swiperNode->GetParent());
+            CHECK_NULL_VOID(stepperNode);
             stepperNode->MarkModifyDone();
         }
     }
