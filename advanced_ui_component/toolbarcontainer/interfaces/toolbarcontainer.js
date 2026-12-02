@@ -602,6 +602,7 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.buoyBuilder = undefined;
         this.buoyHasBuilder = false;
         this.isFixedState = false;
+        this.isTopVertical = false;
     }
 
     _setAreaRect(placement, x, y, w, h) {
@@ -711,6 +712,9 @@ __decorate([
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'isFixedState', void 0);
+__decorate([
+    Trace
+], ToolBarContainerBridge.prototype, 'isTopVertical', void 0);
 ToolBarContainerBridge = __decorate([
     ObservedV2
 ], ToolBarContainerBridge);
@@ -742,7 +746,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 774, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 776, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1329,7 +1333,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                         Stack.borderWidth(2);
                         Stack.borderColor(0xFFFF8800);
                         Stack.borderStyle(BorderStyle.Dashed);
-                        Stack.hitTestBehavior(HitTestMode.Transparent);
+                        Stack.hitTestBehavior(HitTestMode.None);
                         Stack.zIndex(3);
                         Stack.alignContent(Alignment.TopStart);
                     }, Stack);
@@ -1339,7 +1343,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                         Text.fontWeight(FontWeight.Bold);
                         Text.offset({ x: 0, y: -14 });
                         Text.fontColor(0xFFFF8800);
-                        Text.hitTestBehavior(HitTestMode.Transparent);
+                        Text.hitTestBehavior(HitTestMode.None);
                         Text.zIndex(3);
                         Text.backgroundColor(0x7FFFFFFF);
                         Text.width(LayoutPolicy.fixAtIdealSize);
@@ -1368,7 +1372,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                     Stack.borderWidth(2);
                     Stack.borderColor(0xFF00DDDD);
                     Stack.backgroundColor(0x3300DDDD);
-                    Stack.hitTestBehavior(HitTestMode.Transparent);
+                    Stack.hitTestBehavior(HitTestMode.None);
                     Stack.zIndex(3);
                 }, Stack);
                 this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -1393,7 +1397,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
             Stack.width('100%');
             Stack.height('100%');
             Stack.alignContent(Alignment.TopStart);
-            Stack.hitTestBehavior(HitTestMode.Transparent);
+            Stack.hitTestBehavior(HitTestMode.None);
         }, Stack);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             ForEach.create();
@@ -1419,7 +1423,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
             Text.fontColor(0xFFFF0088);
             Text.lineHeight(14);
             Text.textAlign(TextAlign.Start);
-            Text.hitTestBehavior(HitTestMode.Transparent);
+            Text.hitTestBehavior(HitTestMode.None);
             Text.zIndex(3);
             Text.backgroundColor(0x7FFFFFFF);
         }, Text);
@@ -2037,8 +2041,8 @@ export class ToolBarContainer extends ViewV2 {
             rs.hiddenOffsetX = midOffsetX;
             rs.hiddenOffsetY = midOffsetY;
             if (bridge) {
-                bridge.animScaleX = horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y;
-                bridge.animScaleY = horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X;
+                bridge.animScaleX = slide ? (horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y) : 1;
+                bridge.animScaleY = slide ? (horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X) : 1;
             }
         });
         const phaseTimer = setTimeout(() => {
@@ -2078,12 +2082,12 @@ export class ToolBarContainer extends ViewV2 {
             duration: HIDE_ANIM_PHASE_MS,
             curve: this.getHiddenAnimCurve()
         }, () => {
-            rs.hiddenOpacity = 1;
+            rs.hiddenOpacity = slide ? 1 : 0;
             rs.hiddenOffsetX = midOffsetX;
             rs.hiddenOffsetY = midOffsetY;
             if (bridge) {
-                bridge.animScaleX = horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y;
-                bridge.animScaleY = horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X;
+                bridge.animScaleX = slide ? (horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y) : HIDE_ANIM_SCALE_END;
+                bridge.animScaleY = slide ? (horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X) : HIDE_ANIM_SCALE_END;
             }
         });
         const phaseTimer = setTimeout(() => {
@@ -2212,6 +2216,16 @@ export class ToolBarContainer extends ViewV2 {
             HANDEDNESS_DAMPING);
     }
 
+    hasToolBarResizing() {
+        for (let i = 0; i < this.bridges.length; i++) {
+            const bridge = this.bridges[i];
+            if (bridge?.isResizing?.() === true) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     isHandednessAdaptionEnabled() {
         if (this.containerConfigs?.adaptToHandedness === undefined ||
             this.containerConfigs.adaptToHandedness === HandednessAdaptationMode.NONE) {
@@ -2221,6 +2235,9 @@ export class ToolBarContainer extends ViewV2 {
             return false;
         }
         if (this.containerWidth <= 600) {
+            return false;
+        }
+        if (this.hasToolBarResizing()) {
             return false;
         }
         return this.containerConfigs.adaptToHandedness === HandednessAdaptationMode.DEFAULT;
@@ -2568,6 +2585,8 @@ export class ToolBarContainer extends ViewV2 {
         rs.dockArea = area ?? rs.dockArea;
         rs.direction = direction ?? rs.direction;
         this.bridges[index].isFixedState = rs.state === ToolBarState.FIXED;
+        this.bridges[index].isTopVertical =
+            DockAreaUtils.getBelongingEdgeDockArea(rs.dockArea, rs.direction) === DockArea.TOP;
         if (dockUpdated || (stateUpdated && (wasMinimized || rs.state === ToolBarState.MINIMIZED))) {
             this.moveLayoutOrderByState(index);
         }
@@ -3220,7 +3239,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2982, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2992, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3313,7 +3332,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 3034,
+                                    line: 3044,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);

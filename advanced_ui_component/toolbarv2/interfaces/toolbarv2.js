@@ -1419,6 +1419,9 @@ export class ToolBarV2 extends ViewV2 {
             this.bridge.setGroupFade = (active) => {
                 this.setAdvGroupFade(active);
             };
+            this.bridge.isResizing = () => {
+                return this.advAreaResizePlacement !== undefined;
+            };
             this.bridge.onAccessorReady?.();
         }
         try {
@@ -2027,6 +2030,111 @@ export class ToolBarV2 extends ViewV2 {
         };
     }
 
+    renderAdvItemContent(item, parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.justifyContent(FlexAlign.Center);
+            Column.alignItems(HorizontalAlign.Center);
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (item.icon) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        If.create();
+                        if (item.icon instanceof ToolBarV2SymbolGlyph) {
+                            this.ifElseBranchUpdateFunction(0, () => {
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    SymbolGlyph.create();
+                                    SymbolGlyph.fontSize(IMAGE_SIZE);
+                                    SymbolGlyph.symbolEffect(new SymbolEffect(), false);
+                                    SymbolGlyph.attributeModifier.bind(this)(
+                                        item.isActivated() ? item.icon.activated ?? item.icon.normal :
+                                            item.icon.normal);
+                                    SymbolGlyph.fontColor([this.getEffectiveItemIconColor(item)]);
+                                    SymbolGlyph.margin({
+                                        bottom: (item.content && item.isShowText !== false) ?
+                                            LengthMetrics.vp(ICON_TEXT_MARGIN) :
+                                            LengthMetrics.vp(0)
+                                    });
+                                }, SymbolGlyph);
+                            });
+                        } else if (Util.isSymbolResource(item.icon.src)) {
+                            this.ifElseBranchUpdateFunction(1, () => {
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    SymbolGlyph.create(item.icon.src);
+                                    SymbolGlyph.fontSize(IMAGE_SIZE);
+                                    SymbolGlyph.fontColor([this.getEffectiveItemIconColor(item)]);
+                                    SymbolGlyph.margin({
+                                        bottom: (item.content && item.isShowText !== false) ?
+                                            LengthMetrics.vp(ICON_TEXT_MARGIN) :
+                                            LengthMetrics.vp(0)
+                                    });
+                                }, SymbolGlyph);
+                            });
+                        } else {
+                            this.ifElseBranchUpdateFunction(2, () => {
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    Image.create(item.icon.src);
+                                    Image.width(IMAGE_SIZE);
+                                    Image.height(IMAGE_SIZE);
+                                    Image.fillColor(this.getEffectiveItemIconColor(item));
+                                    Image.objectFit(ImageFit.Contain);
+                                    Image.draggable(false);
+                                    Image.margin({
+                                        bottom: (item.content && item.isShowText !== false) ?
+                                            LengthMetrics.vp(ICON_TEXT_MARGIN) :
+                                            LengthMetrics.vp(0)
+                                    });
+                                }, Image);
+                            });
+                        }
+                    }, If);
+                    If.pop();
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        If.create();
+                        if (item.content && item.isShowText !== false) {
+                            this.ifElseBranchUpdateFunction(0, () => {
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    Text.create(item.content.text);
+                                    Text.fontColor(this.getEffectiveItemTextColor(item));
+                                    Text.fontSize(this.getEffectiveItemFontSize());
+                                    Text.fontWeight(FontWeight.Regular);
+                                    Text.maxLines(1);
+                                    Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+                                    Text.textAlign(TextAlign.Center);
+                                }, Text);
+                                Text.pop();
+                            });
+                        } else {
+                            this.ifElseBranchUpdateFunction(1, () => {
+                            });
+                        }
+                    }, If);
+                    If.pop();
+                });
+            } else if (item.content) {
+                this.ifElseBranchUpdateFunction(1, () => {
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        Text.create(item.content.text);
+                        Text.fontColor(this.getEffectiveItemTextColor(item));
+                        Text.fontSize(this.getEffectiveItemFontSize());
+                        Text.fontWeight(FontWeight.Regular);
+                        Text.maxLines(1);
+                        Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+                        Text.textAlign(TextAlign.Center);
+                    }, Text);
+                    Text.pop();
+                });
+            } else {
+                this.ifElseBranchUpdateFunction(2, () => {
+                });
+            }
+        }, If);
+        If.pop();
+        Column.pop();
+    }
+
     renderAdvItem(item, inGroup = false, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
@@ -2126,108 +2234,7 @@ export class ToolBarV2 extends ViewV2 {
                             Button.borderRadius(this.getEffectiveItemBorderRadius(inGroup, item));
                             Button.backgroundColor(this.getEffectiveItemInnerDisplayBg(item));
                         }, Button);
-                        this.observeComponentCreation2((elmtId, isInitialRender) => {
-                            Column.create();
-                            Column.justifyContent(FlexAlign.Center);
-                            Column.alignItems(HorizontalAlign.Center);
-                        }, Column);
-                        this.observeComponentCreation2((elmtId, isInitialRender) => {
-                            If.create();
-                            if (item.icon) {
-                                this.ifElseBranchUpdateFunction(0, () => {
-                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                        If.create();
-                                        if (item.icon instanceof ToolBarV2SymbolGlyph) {
-                                            this.ifElseBranchUpdateFunction(0, () => {
-                                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                                    SymbolGlyph.create();
-                                                    SymbolGlyph.fontSize(IMAGE_SIZE);
-                                                    SymbolGlyph.symbolEffect(new SymbolEffect(), false);
-                                                    SymbolGlyph.attributeModifier.bind(this)(
-                                                        item.isActivated() ? item.icon.activated ?? item.icon.normal :
-                                                            item.icon.normal);
-                                                    SymbolGlyph.fontColor([this.getEffectiveItemIconColor(item)]);
-                                                    SymbolGlyph.margin({
-                                                        bottom: (item.content && item.isShowText !== false) ?
-                                                            LengthMetrics.vp(ICON_TEXT_MARGIN) :
-                                                            LengthMetrics.vp(0)
-                                                    });
-                                                }, SymbolGlyph);
-                                            });
-                                        } else if (Util.isSymbolResource(item.icon.src)) {
-                                            this.ifElseBranchUpdateFunction(1, () => {
-                                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                                    SymbolGlyph.create(item.icon.src);
-                                                    SymbolGlyph.fontSize(IMAGE_SIZE);
-                                                    SymbolGlyph.fontColor([this.getEffectiveItemIconColor(item)]);
-                                                    SymbolGlyph.margin({
-                                                        bottom: (item.content && item.isShowText !== false) ?
-                                                            LengthMetrics.vp(ICON_TEXT_MARGIN) :
-                                                            LengthMetrics.vp(0)
-                                                    });
-                                                }, SymbolGlyph);
-                                            });
-                                        } else {
-                                            this.ifElseBranchUpdateFunction(2, () => {
-                                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                                    Image.create(item.icon.src);
-                                                    Image.width(IMAGE_SIZE);
-                                                    Image.height(IMAGE_SIZE);
-                                                    Image.fillColor(this.getEffectiveItemIconColor(item));
-                                                    Image.objectFit(ImageFit.Contain);
-                                                    Image.draggable(false);
-                                                    Image.margin({
-                                                        bottom: (item.content && item.isShowText !== false) ?
-                                                            LengthMetrics.vp(ICON_TEXT_MARGIN) :
-                                                            LengthMetrics.vp(0)
-                                                    });
-                                                }, Image);
-                                            });
-                                        }
-                                    }, If);
-                                    If.pop();
-                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                        If.create();
-                                        if (item.content && item.isShowText !== false) {
-                                            this.ifElseBranchUpdateFunction(0, () => {
-                                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                                    Text.create(item.content.text);
-                                                    Text.fontColor(this.getEffectiveItemTextColor(item));
-                                                    Text.fontSize(this.getEffectiveItemFontSize());
-                                                    Text.fontWeight(FontWeight.Regular);
-                                                    Text.maxLines(1);
-                                                    Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-                                                    Text.textAlign(TextAlign.Center);
-                                                }, Text);
-                                                Text.pop();
-                                            });
-                                        } else {
-                                            this.ifElseBranchUpdateFunction(1, () => {
-                                            });
-                                        }
-                                    }, If);
-                                    If.pop();
-                                });
-                            } else if (item.content) {
-                                this.ifElseBranchUpdateFunction(1, () => {
-                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                        Text.create(item.content.text);
-                                        Text.fontColor(this.getEffectiveItemTextColor(item));
-                                        Text.fontSize(this.getEffectiveItemFontSize());
-                                        Text.fontWeight(FontWeight.Regular);
-                                        Text.maxLines(1);
-                                        Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-                                        Text.textAlign(TextAlign.Center);
-                                    }, Text);
-                                    Text.pop();
-                                });
-                            } else {
-                                this.ifElseBranchUpdateFunction(2, () => {
-                                });
-                            }
-                        }, If);
-                        If.pop();
-                        Column.pop();
+                        this.renderAdvItemContent.bind(this)(item);
                         Button.pop();
                         Button.pop();
                     }
@@ -2241,7 +2248,7 @@ export class ToolBarV2 extends ViewV2 {
         if (this.isBuoyMode()) {
             return this.getBuoySizeVp();
         }
-        if (this.isVertical() == isW) {
+        if (this.isVertical() === isW) {
             return this.toLengthString(this.getEffectiveCrossAxisLength());
         } else {
             return this.getAdvAreaResizeGroupMainLength(group) ?? 'auto';
@@ -2393,7 +2400,7 @@ export class ToolBarV2 extends ViewV2 {
         if (this.isBuoyMode()) {
             return this.getBuoySizeVp();
         }
-        if (this.isVertical() == isW) {
+        if (this.isVertical() === isW) {
             return this.toLengthString(this.getEffectiveCrossAxisLength());
         } else {
             return undefined;
@@ -2603,7 +2610,7 @@ export class ToolBarV2 extends ViewV2 {
         DynamicLayout.pop();
     }
 
-    renderAdvItemOrGroup(item, parent = null) {
+    renderAdvEntry(item, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
             if (this.isToolBarItemGroup(item)) {
@@ -2949,7 +2956,7 @@ export class ToolBarV2 extends ViewV2 {
                     }
                 }, If);
                 If.pop();
-                this.renderAdvItemOrGroup.bind(this)(item);
+                this.renderAdvEntry.bind(this)(item);
             };
             this.forEachUpdateFunction(elmtId, this.getItemsByPlacement(placement), forEachItemGenFunction,
                 (item, index) => `toolbar_${placement}_${this.getEntryKey(item, index)}_` +
@@ -3225,7 +3232,7 @@ export class ToolBarV2 extends ViewV2 {
             return this.getBuoySizeVp();
         }
         return this.toLengthString(
-            this.isVertical() == isW ? this.getEffectiveCrossAxisLength() : this.getEffectiveMainAxisLength());
+            this.isVertical() === isW ? this.getEffectiveCrossAxisLength() : this.getEffectiveMainAxisLength());
     }
 
     advToolBarContent(parent = null) {
@@ -3505,6 +3512,7 @@ export class ToolBarV2 extends ViewV2 {
         this.advItemOriginalIndex = new Map();
         const entries = [];
         const groupMap = new Map();
+        this.advTitleConfigs = undefined;
         for (let i = 0; i < list.length; i++) {
             const item = list[i];
             if (!(item instanceof AdvancedToolBarV2Item)) {
@@ -3513,12 +3521,14 @@ export class ToolBarV2 extends ViewV2 {
             }
             this.advItemOriginalIndex.set(item, i);
             if (item.titleConfigs) {
-                this.advTitleConfigs = item.titleConfigs;
-                this.advTitleDeclItem = item;
-                this.advTitleDeclIndex = i;
-                item.titleConfigs.onChange = () => {
-                    this.rebuildAdvState();
-                };
+                if (this.advTitleConfigs === undefined) {
+                    this.advTitleConfigs = item.titleConfigs;
+                    this.advTitleDeclItem = item;
+                    this.advTitleDeclIndex = i;
+                    item.titleConfigs.onChange = () => {
+                        this.rebuildAdvState();
+                    };
+                }
                 continue;
             }
             if (item.groupID) {
@@ -4691,7 +4701,8 @@ export class ToolBarV2 extends ViewV2 {
 
     hasAdvTitle() {
         return !this.isVertical() && this.advTitleConfigs !== undefined &&
-            this.hasAdvTitleContent() && !this.advTitleGone;
+            this.hasAdvTitleContent() && !this.advTitleGone &&
+            (this.bridge?.isTopVertical ?? true);
     }
 
     hasAdvSubtitle() {
@@ -5620,11 +5631,23 @@ export class ToolBarV2 extends ViewV2 {
             FlexAlign.Start : FlexAlign.Center;
     }
 
+    getAdvAreaManualFingerprint() {
+        return `${this.formatAdvAreaManualSize(this.advAreaManualMainSizes.get(ToolBarV2ItemPlacement.LEADING))}` +
+            `_${this.formatAdvAreaManualSize(this.advAreaManualMainSizes.get(ToolBarV2ItemPlacement.MAIN))}` +
+            `_${this.formatAdvAreaManualSize(this.advAreaManualMainSizes.get(ToolBarV2ItemPlacement.TRAILING))}`;
+    }
+
+    formatAdvAreaManualSize(size) {
+        return size === undefined ? 'x' : `${Math.round(size * 100)}`;
+    }
+
     getRenderMetrics() {
-        const key = `${this.advVisibilityRevision}_${this.advHiddenItems.length}_` +
-            `${Math.round(this.advTitleRenderWidth)}_${this.advTitleGone ? 1 : 0}_` +
-            `${this.getEffectiveTitlePlacement()}`;
-        if (this.advRenderMetricsCache !== undefined && this.advRenderMetricsKey === key) {
+        const key = `${this.advVisibilityRevision}_${this.advHiddenItems.length}` +
+            `_${Math.round(this.advTitleRenderWidth)}_${this.advTitleGone ? 1 : 0}` +
+            `_${this.getEffectiveTitlePlacement()}` +
+            `_${this.getAdvAreaManualFingerprint()}`;
+        if (this.advAreaResizePlacement === undefined &&
+            this.advRenderMetricsCache !== undefined && this.advRenderMetricsKey === key) {
             return this.advRenderMetricsCache;
         }
         const metrics = this.computeAdvZoneWidths(new Set(this.advHiddenItems), this.advTitleRenderWidth);
@@ -6184,7 +6207,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5522, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5500, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
@@ -6279,16 +6302,40 @@ export class ToolBarV2 extends ViewV2 {
             if (this.isAdvancedMode) {
                 this.ifElseBranchUpdateFunction(0, () => {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
-                        Column.create();
-                    }, Column);
-                    this.advToolBarContent.bind(this)();
-                    Column.pop();
+                        If.create();
+                        if (this.shouldUseEffectComponent()) {
+                            this.ifElseBranchUpdateFunction(0, () => {
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    EffectComponent.create();
+                                    EffectComponent.systemMaterial(this.getECMaterial());
+                                    EffectComponent.scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() });
+                                }, EffectComponent);
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    Column.create();
+                                }, Column);
+                                this.advToolBarContent.bind(this)();
+                                Column.pop();
+                                EffectComponent.pop();
+                            });
+                        } else {
+                            this.ifElseBranchUpdateFunction(1, () => {
+                                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                    Column.create();
+                                    Column.scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() });
+                                }, Column);
+                                this.advToolBarContent.bind(this)();
+                                Column.pop();
+                            });
+                        }
+                    }, If);
+                    If.pop();
                 });
             } else {
                 this.ifElseBranchUpdateFunction(1, () => {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         Column.create();
                         Column.attributeModifier.bind(this)(this.toolBarModifier);
+                        Column.scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() });
                     }, Column);
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         Divider.create();

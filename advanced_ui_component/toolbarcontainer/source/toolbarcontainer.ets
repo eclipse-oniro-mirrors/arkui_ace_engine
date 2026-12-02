@@ -30,10 +30,10 @@ import { curves } from '@kit.ArkUI'
 //=====常量=====
 //尺寸类常量
 const DEFAULT_DOCK_OFFSET: number = 16;
-const DEFAULT_GUTTER: number = 8; 
-const DEFAULT_BUOY_SIZE: number = 48; 
+const DEFAULT_GUTTER: number = 8;
+const DEFAULT_BUOY_SIZE: number = 48;
 const DEFAULT_BUOY_ICON_SIZE: number = 24;
-const RESOURCE_TYPE_SYMBOL: number = 40000; 
+const RESOURCE_TYPE_SYMBOL: number = 40000;
 
 //跟手相关
 const HANDEDNESS_SPRING_VELOCITY: number = 0;
@@ -691,6 +691,7 @@ class ToolBarContainerBridge {
   public buoyBuilder: (() => void) | undefined = undefined;
   @Trace public buoyHasBuilder: boolean = false;
   @Trace public isFixedState: boolean = false;
+  @Trace public isTopVertical: boolean = false;
 
   _setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
     const rect = new AdvAreaRect(placement, x, y, w, h);
@@ -756,6 +757,7 @@ class ToolBarContainerBridge {
   public setConstraintMaxSize?: (maxWidth?: number, maxHeight?: number) => void;
   public setAdvAreaAlign?: (placement: ToolBarV2ItemPlacement) => void;
   public updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void; //计算advAreas，并在ToolBarV2侧调用填充函数
+  public isResizing?: () => boolean;
   public onAccessorReady?: () => void;
 }
 
@@ -808,7 +810,7 @@ class DockAreaUtils {
         return DockAreaType.EDGE;
       default:
         console.error(
-          'ToolBarContainer: Unexpected branch! DockAreaUtils.getDockAreaType area' + area); 
+          'ToolBarContainer: Unexpected branch! DockAreaUtils.getDockAreaType area' + area);
         return DockAreaType.CORNER;
     }
   }
@@ -1045,7 +1047,7 @@ class ToolBarPositionUtils {
   private static getToolBarRectForDock(cw: number, ch: number, tw: number, th: number, area: DockArea): ToolBarRect {
     switch (area) {
       case DockArea.TOP:
-        return new ToolBarRect((cw - tw) / 2, 0, tw, th); 
+        return new ToolBarRect((cw - tw) / 2, 0, tw, th);
       case DockArea.BOTTOM:
         return new ToolBarRect((cw - tw) / 2, ch - th, tw, th);
       case DockArea.LEFT:
@@ -1083,7 +1085,7 @@ class ToolBarPositionUtils {
     const chSafe = Number.isFinite(ch) && ch > 0 ? ch : 0;
     const mainSafe = Number.isFinite(main) && main > 0 ? main : 0;
     const crossSafe = Number.isFinite(cross) && cross > 0 ? cross : 0;
-    const horizontal = DockAreaUtils.getDirectionFromDockArea(area, dir); 
+    const horizontal = DockAreaUtils.getDirectionFromDockArea(area, dir);
     const tw = dir === Axis.Horizontal ? mainSafe : crossSafe;
     const th = dir === Axis.Horizontal ? crossSafe : mainSafe;
     const rect = ToolBarPositionUtils.getToolBarRectForDock(cwSafe, chSafe, tw, th, area);
@@ -1105,7 +1107,7 @@ class ToolBarPositionUtils {
 
 //=====动画相关=====
 class AnimateUtils {
-  private static readonly ANIMATION_DURATION: number = 500; 
+  private static readonly ANIMATION_DURATION: number = 500;
   private static readonly SNAP_DURATION: number = 200;
   private static readonly MOVE_SPRING_DURATION: number = 300;
 
@@ -1163,11 +1165,11 @@ struct ToolBarContainerDebugOverlay {
     return this.bridges[index]?.buoySizeVp ?? DEFAULT_BUOY_SIZE;
   }
 
-  private getDockAreas(index: number): DockArea[] { 
+  private getDockAreas(index: number): DockArea[] {
     return this.toolbars[index].floatingConfigs?.dockAreas ?? DockAreaUtils.ALL_DOCKAREAS;
   }
 
-  private isMinimized(index: number): boolean { 
+  private isMinimized(index: number): boolean {
     return this.runtimeStates[index].state === ToolBarState.MINIMIZED;
   }
 
@@ -1176,7 +1178,7 @@ struct ToolBarContainerDebugOverlay {
     const isMin = this.isMinimized(index);
     const bw = Math.round(isMin ? this.getBuoySize(0) : rs.width);
     const bh = Math.round(isMin ? this.getBuoySize(0) : rs.height);
-    
+
     const tag = rs.state === ToolBarState.MINIMIZED ? 'MIN'
       : rs.state === ToolBarState.FLOATING ? 'FLT' : 'FIX';
     const area = DockAreaRect.DOCKAREA_LABELS.get(rs.dockArea) ?? 'UND';
@@ -1247,7 +1249,7 @@ struct ToolBarContainerDebugOverlay {
   }
 
   private getAdvAreasForDebug(index: number): AdvAreaRect[] {
-    return this.bridges[index]?.getAdvAreaRects() || []; 
+    return this.bridges[index]?.getAdvAreaRects() || [];
   }
 
   @Builder
@@ -1280,7 +1282,7 @@ struct ToolBarContainerDebugOverlay {
           .fontWeight(FontWeight.Bold)
           .offset({ x: 0, y: -14 })
           .fontColor(0xFFFF8800)
-          .hitTestBehavior(HitTestMode.Transparent)
+          .hitTestBehavior(HitTestMode.None)
           .zIndex(3)
           .backgroundColor(0x7FFFFFFF)
           .width(LayoutPolicy.fixAtIdealSize)
@@ -1294,7 +1296,7 @@ struct ToolBarContainerDebugOverlay {
       .borderWidth(2)
       .borderColor(0xFFFF8800)
       .borderStyle(BorderStyle.Dashed)
-      .hitTestBehavior(HitTestMode.Transparent)
+      .hitTestBehavior(HitTestMode.None)
       .zIndex(3)
       .alignContent(Alignment.TopStart)
     }
@@ -1316,7 +1318,7 @@ struct ToolBarContainerDebugOverlay {
         .borderWidth(2)
         .borderColor(0xFF00DDDD)
         .backgroundColor(0x3300DDDD)
-        .hitTestBehavior(HitTestMode.Transparent)
+        .hitTestBehavior(HitTestMode.None)
         .zIndex(3)
       }, (entry: AdvAreaRect,
         rectIndex: number) => `draggable_${index}_${entry.label}_${entry.x}_${entry.y}_${entry.w}_${entry.h}`)
@@ -1337,7 +1339,7 @@ struct ToolBarContainerDebugOverlay {
           .fontColor(0xFFFF0088)
           .lineHeight(14)
           .textAlign(TextAlign.Start)
-          .hitTestBehavior(HitTestMode.Transparent)
+          .hitTestBehavior(HitTestMode.None)
           .zIndex(3)
           .backgroundColor(0x7FFFFFFF)
       }
@@ -1348,7 +1350,7 @@ struct ToolBarContainerDebugOverlay {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.TopStart)
-    .hitTestBehavior(HitTestMode.Transparent)
+    .hitTestBehavior(HitTestMode.None)
   }
 }
 
@@ -1496,7 +1498,7 @@ export struct ToolBarContainer {
   private handRecognizer: HandednessAdaptationRecognizer = new HandednessAdaptationRecognizer({
     onChange: (hand: InteractionHand) => {
       if (this.isHandednessAdaptionEnabled()) {
-        this.applyHandednessAdjustment(0, hand); 
+        this.applyHandednessAdjustment(0, hand);
       }
     }
   })
@@ -1504,7 +1506,7 @@ export struct ToolBarContainer {
   @Monitor('containerConfigs.adaptToHandedness')
   onAdaptToHandednessChange(mon: IMonitor): void {
     const on: HandednessAdaptationMode = mon.value<HandednessAdaptationMode>()?.now ?? HandednessAdaptationMode.NONE;
-    if (on !== HandednessAdaptationMode.DEFAULT) { 
+    if (on !== HandednessAdaptationMode.DEFAULT) {
       this.handRecognizer.reset();
     }
   }
@@ -1522,7 +1524,7 @@ export struct ToolBarContainer {
     return `toolbar_${id}`;
   }
 
-  private isIndexValid(index: number): boolean { 
+  private isIndexValid(index: number): boolean {
     return index >= 0 && index < this.getToolBarCount();
   }
 
@@ -1558,7 +1560,7 @@ export struct ToolBarContainer {
     const rs = this.runtimeStates[index];
     const dockArea = config.initialParams.dockArea;
     rs.dockArea = DockAreaUtils.ALL_DOCKAREAS.includes(dockArea) ? dockArea : DockArea.BOTTOM;
-    rs.state = config.initialParams.state ? config.initialParams.state : ToolBarState.FLOATING; 
+    rs.state = config.initialParams.state ? config.initialParams.state : ToolBarState.FLOATING;
     const direction = DockAreaUtils.getDirectionFromDockArea(dockArea, config.initialParams.direction);
     rs.direction = direction === Axis.Horizontal || direction === Axis.Vertical ? direction : Axis.Horizontal;
   }
@@ -1833,8 +1835,8 @@ export struct ToolBarContainer {
       rs.hiddenOffsetX = midOffsetX;
       rs.hiddenOffsetY = midOffsetY;
       if (bridge) {
-        bridge.animScaleX = horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y;
-        bridge.animScaleY = horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X;
+        bridge.animScaleX = slide ? (horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y) : 1;
+        bridge.animScaleY = slide ? (horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X) : 1;
       }
     });
     const phaseTimer = setTimeout(() => {
@@ -1874,12 +1876,12 @@ export struct ToolBarContainer {
       duration: HIDE_ANIM_PHASE_MS,
       curve: this.getHiddenAnimCurve()
     }, () => {
-      rs.hiddenOpacity = 1;
+      rs.hiddenOpacity = slide ? 1 : 0;
       rs.hiddenOffsetX = midOffsetX;
       rs.hiddenOffsetY = midOffsetY;
       if (bridge) {
-        bridge.animScaleX = horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y;
-        bridge.animScaleY = horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X;
+        bridge.animScaleX = slide ? (horizontal ? HIDE_ANIM_SCALE_X : HIDE_ANIM_SCALE_Y) : HIDE_ANIM_SCALE_END;
+        bridge.animScaleY = slide ? (horizontal ? HIDE_ANIM_SCALE_Y : HIDE_ANIM_SCALE_X) : HIDE_ANIM_SCALE_END;
       }
     });
     const phaseTimer = setTimeout(() => {
@@ -2010,11 +2012,21 @@ export struct ToolBarContainer {
     return curves.interpolatingSpring(0, 1, BUOY_ANIM_SPRING_STIFFNESS, BUOY_ANIM_SPRING_DAMPING);
   }
 
-  private getMoveSpringCurve(): ICurve { 
+  private getMoveSpringCurve(): ICurve {
     return curves.interpolatingSpring(
       HANDEDNESS_SPRING_VELOCITY, HANDEDNESS_SPRING_MASS,
       HANDEDNESS_STIFFNESS, HANDEDNESS_DAMPING,
     );
+  }
+
+  private hasToolBarResizing(): boolean {
+    for (let i = 0; i < this.bridges.length; i++) {
+      const bridge = this.bridges[i];
+      if (bridge?.isResizing?.() === true) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private isHandednessAdaptionEnabled(): boolean {
@@ -2028,6 +2040,9 @@ export struct ToolBarContainer {
     if (this.containerWidth <= 600) {
       return false;
     }
+    if (this.hasToolBarResizing()) { //工具栏改宽期间不支持跟手 
+      return false;
+    }
     return this.containerConfigs.adaptToHandedness === HandednessAdaptationMode.DEFAULT;
   }
 
@@ -2039,7 +2054,7 @@ export struct ToolBarContainer {
 
     const currentArea = rs.dockArea;
     const targetArea = this.handRecognizer.getHandednessTargetArea(currentArea, hand);
-    if (targetArea === currentArea) { 
+    if (targetArea === currentArea) {
       return;
     }
 
@@ -2062,7 +2077,7 @@ export struct ToolBarContainer {
       rs.handXScale = HANDEDNESS_ITEM_X_SCALE;
       rs.handYScale = HANDEDNESS_ITEM_Y_SCALE;
     });
-    setTimeout(() => { 
+    setTimeout(() => {
       animateTo({
         duration: HANDEDNESS_SCALE_DURATION,
         curve: springCurve
@@ -2207,7 +2222,7 @@ export struct ToolBarContainer {
       if (other.isDragging) {
         continue;
       }
-      if (selfPos >= 0 && this.layoutOrder.indexOf(j) > selfPos) { 
+      if (selfPos >= 0 && this.layoutOrder.indexOf(j) > selfPos) {
         continue;
       }
       if (other.state !== ToolBarState.MINIMIZED &&
@@ -2377,6 +2392,8 @@ export struct ToolBarContainer {
     rs.direction = direction ?? rs.direction;
 
     this.bridges[index].isFixedState = rs.state === ToolBarState.FIXED;
+    this.bridges[index].isTopVertical =
+      DockAreaUtils.getBelongingEdgeDockArea(rs.dockArea, rs.direction) === DockArea.TOP;
 
     if (dockUpdated || (stateUpdated && (wasMinimized || rs.state === ToolBarState.MINIMIZED))) {
       this.moveLayoutOrderByState(index);
@@ -2393,7 +2410,7 @@ export struct ToolBarContainer {
 
   private setToolBarPositionToDock(index: number, occupy?: ToolBarDockOffset): void {
     const rs = this.runtimeStates[index];
-    if (rs.isDragging) { 
+    if (rs.isDragging) {
       return;
     }
     const rct = this.getCurrentPosition(index, occupy);
@@ -2401,7 +2418,7 @@ export struct ToolBarContainer {
     rs.offsetY = rct.y;
   }
 
-  private abortDragSession(index: number): void { 
+  private abortDragSession(index: number): void {
     const rs = this.runtimeStates[index];
     if (!rs.isDragging) {
       return;
@@ -2446,7 +2463,6 @@ export struct ToolBarContainer {
     const needsAnimation = newState === ToolBarState.MINIMIZED || rs.state === ToolBarState.MINIMIZED;
     const applyState = (): void => {
       this.updateToolBarState(index, newState, undefined, undefined);
-      // rs.dragVisualMinimized = newState === ToolBarState.MINIMIZED;
     };
     if (needsAnimation) {
       animateTo({
@@ -2485,7 +2501,7 @@ export struct ToolBarContainer {
     if (this.isFixed(index)) {
       return;
     }
-    this.abortDragSession(index); 
+    this.abortDragSession(index);
     this.activeToolBarIndex = index;
     this.transitionToState(index, ToolBarState.FIXED);
   }
@@ -2516,9 +2532,9 @@ export struct ToolBarContainer {
 
     if (backToPrevious === true && DockAreaUtils.isCorner(rs.dockArea)) {
       if (this.getToolBarCount() > getMaxDraggableToolBars()) {
-        return; //??
+        return;
       }
-      
+
       const dir = this.getEffectiveDirection(index);
       const isH = dir === Axis.Horizontal;
       const edges = DockAreaUtils.getAdjacentEdgesForCorner(rs.dockArea, isH);
@@ -2546,7 +2562,7 @@ export struct ToolBarContainer {
     if (!this.isIndexValid(index)) {
       return DockArea.BOTTOM;
     }
-    return this.runtimeStates[index].dockArea; // QPY：许多的this.runtimeStates[index]这种写法，会不会数组越界？感觉直接传对象更好吧
+    return this.runtimeStates[index].dockArea;
   }
 
   private doGetDirection(index: number): Axis {
@@ -2594,7 +2610,6 @@ export struct ToolBarContainer {
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
-      // this.syncToolBarSizeForDirection(index, direction);
     }
 
     setTimeout(() => {
@@ -2630,7 +2645,6 @@ export struct ToolBarContainer {
   }
 
   private getBuoyIconDescriptor(index: number): BuoyIconDescriptor | undefined {
-    //
     const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
     if (customIcon !== undefined) {
       if (customIcon instanceof SymbolGlyphModifier) {
@@ -2638,9 +2652,7 @@ export struct ToolBarContainer {
       }
       return { kind: 'resource', resource: customIcon as ResourceStr };
     }
-    //
     const items = this.toolbars[index].toolBarList;
-    //
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       if (it.state === ToolBarV2ItemState.ACTIVATE && it.icon) {
@@ -2650,7 +2662,6 @@ export struct ToolBarContainer {
         }
       }
     }
-    //
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       if (it.icon && it.state !== ToolBarV2ItemState.DISABLE) {
@@ -2663,7 +2674,6 @@ export struct ToolBarContainer {
     return undefined;
   }
 
-  //
   private extractItemIconDescriptor(item: ToolBarV2Item): BuoyIconDescriptor | undefined { //我理解悬浮球相关的功能可以全部转到ToolBarV2中
     if (!item.icon) {
       return undefined;
@@ -2689,7 +2699,7 @@ export struct ToolBarContainer {
     return undefined;
   }
 
-  private getBuoyIconColor(index: number): ResourceColor { 
+  private getBuoyIconColor(index: number): ResourceColor {
     const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
     if (customIcon !== undefined) {
       return $r('sys.color.icon_primary');
@@ -2724,7 +2734,7 @@ export struct ToolBarContainer {
     return img.color?.color ?? $r('sys.color.icon_primary');
   }
 
-  private isSymbolResource(resource: ResourceStr | undefined): boolean { 
+  private isSymbolResource(resource: ResourceStr | undefined): boolean {
     if (!resource || typeof resource === 'string') {
       return false;
     }
@@ -2858,7 +2868,7 @@ export struct ToolBarContainer {
     return false;
   }
 
-  private getToolBarPadding(): Padding | undefined { 
+  private getToolBarPadding(): Padding | undefined {
     let top = 0;
     let bottom = 0;
     let left = 0;
