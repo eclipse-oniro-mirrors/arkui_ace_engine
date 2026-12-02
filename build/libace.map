@@ -1946,6 +1946,9 @@
       "OHOS::Ace::NG::ScrollPlaceholderManager::LookupTemplateForCreate(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::ScrollPlaceholderManager::AcquireTemplateInstance(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::ScrollPlaceholderManager::CacheTemplateInstance(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::UINode> const&)";
+      "OHOS::Ace::NG::scroll_placeholder_mount::LogScrollPlaceholderShellState(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, int, OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&)";
+      "OHOS::Ace::NG::scroll_placeholder_mount::CreatePlaceholderShellNode(OHOS::Ace::NG::ScrollPlaceholderOptions const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::ScrollPlaceholderManager> const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::Pattern> const&)";
+      "OHOS::Ace::NG::scroll_placeholder_mount::MountPlaceholderShellOnHost(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&)";
       "OHOS::Ace::NG::UINode::AttachToMainTree(bool, OHOS::Ace::NG::PipelineContext*)";
       "OHOS::Ace::NG::UINode::DetachFromMainTree(bool, bool)";
       "OHOS::Ace::V2::SCROLL_PLACEHOLDER_SHELL_ETS_TAG";
