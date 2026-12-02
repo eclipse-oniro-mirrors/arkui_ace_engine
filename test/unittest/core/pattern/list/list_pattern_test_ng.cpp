@@ -33,6 +33,19 @@ namespace {
 constexpr int DEFAULT_HEADER_VALUE = 2;
 constexpr int DEFAULT_FOOTER_VALUE = 3;
 
+class ScrollToListPatternProbe : public ListPattern {
+public:
+    bool UpdateCurrentOffset(float offset, int32_t source) override
+    {
+        updateOffset_ = offset;
+        updateSource_ = source;
+        return true;
+    }
+
+    float updateOffset_ = 0.0f;
+    int32_t updateSource_ = -1;
+};
+
 class ChildIndexTrackingFrameNode : public FrameNode {
 public:
     explicit ChildIndexTrackingFrameNode(const RefPtr<Pattern>& pattern)
@@ -3712,6 +3725,183 @@ HWTEST_F(ListPatternTestNg, FindChildFocusNodeByIndexWithoutListProperty001, Tes
      */
     ASSERT_NE(frameNode_->GetLayoutProperty<ListLayoutProperty>(), nullptr);
     pattern_->FindChildFocusNodeByIndex(0, FocusStep::DOWN, 0);
+}
+
+/**
+ * @tc.name: ScrollTo_001
+ * @tc.desc: ScrollTo reports a position before the over-scroll start boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_001, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(-20.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 20.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_002
+ * @tc.desc: ScrollTo reports a position after the over-scroll end boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_002, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(120.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -120.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_003
+ * @tc.desc: ScrollTo reports a position inside the over-scroll range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_003, TestSize.Level1)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(50.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -50.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_004
+ * @tc.desc: ScrollTo reports the normal path when canStayOverScroll is disabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_004, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = false;
+
+    listPattern->ScrollTo(-20.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 20.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_005
+ * @tc.desc: ScrollTo classifies the exact over-scroll start boundary as out of range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_005, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(-10.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 10.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_006
+ * @tc.desc: ScrollTo classifies the exact over-scroll end boundary as out of range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_006, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(100.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -100.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_007
+ * @tc.desc: ScrollTo with no measurable content still performs the jump without changing over-scroll state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_007, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(50.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -50.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_008
+ * @tc.desc: ScrollTo skips out-of-range classification when the viewport has no measurable main size.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_008, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 0.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(-20.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 20.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
 }
 
 /**
