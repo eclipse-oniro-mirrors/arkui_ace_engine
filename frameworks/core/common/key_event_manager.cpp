@@ -664,8 +664,15 @@ bool KeyEventManager::OnKeyEvent(const KeyEvent& event)
 #else
     if (event.code == KeyCode::KEY_ESCAPE) {
 #endif
+        // Injected keys are delivered app-side and never intercepted by the drag
+        // service, so skip the synchronous drag-state probe for them: consulting the
+        // drag service on the UI thread while a drag-cancel exchange is in flight
+        // forms a circular synchronous IPC wait that blocks the dispatch until the
+        // caller's command timeout. Real input keeps the probe unchanged. The guard
+        // is folded into the condition (no extra nesting: OnKeyEvent sits at the
+        // depth limit) and short-circuits before the cross-process call.
         auto dragDropMgr = GetDragDropManager(GetInstanceId());
-        if (dragDropMgr && dragDropMgr->IsMSDPDragging()) {
+        if (!event.isInjected && dragDropMgr && dragDropMgr->IsMSDPDragging()) {
             return true;
         }
     }

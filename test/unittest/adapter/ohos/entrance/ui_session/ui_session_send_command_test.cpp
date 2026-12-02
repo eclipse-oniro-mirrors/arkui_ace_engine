@@ -798,6 +798,22 @@ TEST(CommandResultTest, SpecialComponentFailureUsesDedicatedContract)
     ASSERT_TRUE(offset && offset->IsObject());
     EXPECT_EQ(offset->GetInt("x"), 12);
     EXPECT_EQ(offset->GetInt("y"), 30);
+    // Single-point commands carry no destination: the established shape has no offsetTo.
+    EXPECT_FALSE(extraInfo->Contains("offsetTo"));
+
+    // press_and_move failures report the blocked from->to drag: offsetTo joins extraInfo
+    // in the same component-local space.
+    result.specialHasTo = true;
+    result.specialToX = 90.0f;
+    result.specialToY = 180.0f;
+    auto dragJson = JsonUtil::ParseJsonString(SerializeCommandResult(result));
+    ASSERT_TRUE(dragJson && dragJson->IsObject());
+    auto dragExtra = dragJson->GetValue("extraInfo");
+    ASSERT_TRUE(dragExtra && dragExtra->IsObject());
+    auto offsetTo = dragExtra->GetValue("offsetTo");
+    ASSERT_TRUE(offsetTo && offsetTo->IsObject());
+    EXPECT_EQ(offsetTo->GetInt("x"), 90);
+    EXPECT_EQ(offsetTo->GetInt("y"), 180);
 
     // Ordinary failures keep the legacy three-field contract (no resultCode/extraInfo).
     auto legacy = JsonUtil::ParseJsonString(SerializeCommandResult(
