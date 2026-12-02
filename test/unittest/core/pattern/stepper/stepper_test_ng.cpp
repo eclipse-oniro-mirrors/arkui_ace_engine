@@ -141,6 +141,10 @@ RefPtr<FrameNode> StepperTestNg::CreateStepperItemNode(TestProperty& testPropert
 
 void StepperTestNg::InitStepperTestNg()
 {
+    // Build the node hierarchy: StepperNode -> SwiperNode -> StepperItemNode.
+    // This hierarchy is expected by StepperItemPattern::OnModifyDone when it
+    // traverses parents via GetParent(). Null checks (CHECK_NULL_VOID) on
+    // swiperNode and stepperNode guard against unexpected hierarchy changes.
     frameNode_ = StepperNode::GetOrCreateStepperNode(V2::STEPPER_ETS_TAG,
         ViewStackProcessor::GetInstance()->ClaimNodeId(), []() { return AceType::MakeRefPtr<StepperPattern>(); });
     ASSERT_NE(frameNode_, nullptr);
@@ -164,6 +168,9 @@ void StepperTestNg::InitStepperTestNg()
  * @tc.name: StepperFrameNodeCreator001
  * @tc.desc: Test all the event of stepper.
  * @tc.type: FUNC
+ * @tc.note: Verifies that StepperModelNG creates a valid FrameNode and that
+ *           all event callbacks (OnChange, OnFinish, OnNext, OnPrevious, OnSkip)
+ *           fire with correct parameters through StepperEventHub.
  */
 HWTEST_F(StepperTestNg, StepperFrameNodeCreator001, TestSize.Level1)
 {
@@ -214,6 +221,9 @@ HWTEST_F(StepperTestNg, StepperFrameNodeCreator001, TestSize.Level1)
  * @tc.name: StepperNodeGetOrCreateStepperNode001
  * @tc.desc: test create stepper node.
  * @tc.type: FUNC
+ * @tc.note: Ensures GetOrCreateStepperNode returns a valid node on first call
+ *           and reuses the existing node on subsequent calls with the same id.
+ *           Also verifies that AddChild and ElementRegister integration work.
  */
 HWTEST_F(StepperTestNg, StepperNodeGetOrCreateStepperNode001, TestSize.Level1)
 {
