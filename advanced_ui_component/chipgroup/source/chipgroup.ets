@@ -395,6 +395,7 @@ export struct ChipGroup {
   @Prop chipGroupSpace: ChipGroupSpaceOptions = defaultTheme.chipGroupSpace;
   @Prop backgroundSystemMaterial?: uiMaterial.Material = undefined;
   @Prop selectedBackgroundSystemMaterial?: uiMaterial.Material = undefined;
+  @Prop activatedVibrancyMode?: VibrancyMode = undefined;
   @BuilderParam suffix?: Callback<void>;
   public onChange: Callback<Array<number>> = noop;
   public onItemsChange?: Callback<ChipGroupItemOptions[]> = undefined;
@@ -650,6 +651,7 @@ export struct ChipGroup {
             activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
             size: this.getChipSize(),
             activatedBackgroundColor: this.getSelectedBackgroundColor(),
+            activatedVibrancyMode: this.activatedVibrancyMode,
             accessibilitySelectedType:
             this.multiple ? AccessibilitySelectedType.CHECKED : AccessibilitySelectedType.SELECTED,
             accessibilityDescription: chipItem.accessibilityDescription,

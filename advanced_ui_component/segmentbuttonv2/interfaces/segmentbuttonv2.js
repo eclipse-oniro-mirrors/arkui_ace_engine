@@ -509,6 +509,10 @@ export class TabSegmentButtonV2 extends ViewV2 {
       'enableStateAnimation',
       params && 'enableStateAnimation' in params ? params.enableStateAnimation : false
     );
+    this.initParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
     this.finalizeConstruction();
   }
   resetStateVarsOnReuse(params) {
@@ -601,6 +605,10 @@ export class TabSegmentButtonV2 extends ViewV2 {
       'enableStateAnimation',
       params && 'enableStateAnimation' in params ? params.enableStateAnimation : false
     );
+    this.resetParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
   }
   initialRender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -649,6 +657,7 @@ export class TabSegmentButtonV2 extends ViewV2 {
                 backgroundSystemMaterial: this.backgroundSystemMaterial,
                 interactionMode: this.interactionMode,
                 enableStateAnimation: this.enableStateAnimation,
+                selectedVibrancyMode: this.selectedVibrancyMode,
               },
               undefined,
               elmtId,
@@ -696,6 +705,7 @@ export class TabSegmentButtonV2 extends ViewV2 {
                 backgroundSystemMaterial: this.backgroundSystemMaterial,
                 interactionMode: this.interactionMode,
                 enableStateAnimation: this.enableStateAnimation,
+                selectedVibrancyMode: this.selectedVibrancyMode,
               };
             };
             componentCall.paramsGenerator_ = paramsLambda;
@@ -735,6 +745,7 @@ export class TabSegmentButtonV2 extends ViewV2 {
               backgroundSystemMaterial: this.backgroundSystemMaterial,
               interactionMode: this.interactionMode,
               enableStateAnimation: this.enableStateAnimation,
+              selectedVibrancyMode: this.selectedVibrancyMode,
             });
           }
         },
@@ -846,6 +857,9 @@ export class TabSegmentButtonV2 extends ViewV2 {
     if ('enableStateAnimation' in params) {
       this.updateParam('enableStateAnimation', params.enableStateAnimation);
     }
+    if ('selectedVibrancyMode' in params) {
+      this.updateParam('selectedVibrancyMode', params.selectedVibrancyMode);
+    }
   }
   rerender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -888,6 +902,7 @@ __decorate([Param], TabSegmentButtonV2.prototype, 'languageDirection', void 0);
 __decorate([Param], TabSegmentButtonV2.prototype, 'backgroundSystemMaterial', void 0);
 __decorate([Param], TabSegmentButtonV2.prototype, 'interactionMode', void 0);
 __decorate([Param], TabSegmentButtonV2.prototype, 'enableStateAnimation', void 0);
+__decorate([Param], TabSegmentButtonV2.prototype, 'selectedVibrancyMode', void 0);
 export class CapsuleSegmentButtonV2 extends ViewV2 {
   constructor(parent, params, __localStorage, elmtId = -1, paramsLambda, extraInfo) {
     super(parent, elmtId, extraInfo);
@@ -974,6 +989,10 @@ export class CapsuleSegmentButtonV2 extends ViewV2 {
       'enableStateAnimation',
       params && 'enableStateAnimation' in params ? params.enableStateAnimation : false
     );
+    this.initParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
     this.finalizeConstruction();
   }
   resetStateVarsOnReuse(params) {
@@ -1066,6 +1085,10 @@ export class CapsuleSegmentButtonV2 extends ViewV2 {
       'enableStateAnimation',
       params && 'enableStateAnimation' in params ? params.enableStateAnimation : false
     );
+    this.resetParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
   }
   initialRender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -1114,6 +1137,7 @@ export class CapsuleSegmentButtonV2 extends ViewV2 {
                 backgroundSystemMaterial: this.backgroundSystemMaterial,
                 interactionMode: this.interactionMode,
                 enableStateAnimation: this.enableStateAnimation,
+                selectedVibrancyMode: this.selectedVibrancyMode,
               },
               undefined,
               elmtId,
@@ -1161,6 +1185,7 @@ export class CapsuleSegmentButtonV2 extends ViewV2 {
                 backgroundSystemMaterial: this.backgroundSystemMaterial,
                 interactionMode: this.interactionMode,
                 enableStateAnimation: this.enableStateAnimation,
+                selectedVibrancyMode: this.selectedVibrancyMode,
               };
             };
             componentCall.paramsGenerator_ = paramsLambda;
@@ -1200,6 +1225,7 @@ export class CapsuleSegmentButtonV2 extends ViewV2 {
               backgroundSystemMaterial: this.backgroundSystemMaterial,
               interactionMode: this.interactionMode,
               enableStateAnimation: this.enableStateAnimation,
+              selectedVibrancyMode: this.selectedVibrancyMode,
             });
           }
         },
@@ -1311,6 +1337,9 @@ export class CapsuleSegmentButtonV2 extends ViewV2 {
     if ('enableStateAnimation' in params) {
       this.updateParam('enableStateAnimation', params.enableStateAnimation);
     }
+    if ('selectedVibrancyMode' in params) {
+      this.updateParam('selectedVibrancyMode', params.selectedVibrancyMode);
+    }
   }
   rerender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -1353,6 +1382,7 @@ __decorate([Param], CapsuleSegmentButtonV2.prototype, 'languageDirection', void 
 __decorate([Param], CapsuleSegmentButtonV2.prototype, 'backgroundSystemMaterial', void 0);
 __decorate([Param], CapsuleSegmentButtonV2.prototype, 'interactionMode', void 0);
 __decorate([Param], CapsuleSegmentButtonV2.prototype, 'enableStateAnimation', void 0);
+__decorate([Param], CapsuleSegmentButtonV2.prototype, 'selectedVibrancyMode', void 0);
 class SimpleSegmentButtonV2 extends ViewV2 {
   constructor(parent, params, __localStorage, elmtId = -1, paramsLambda, extraInfo) {
     super(parent, elmtId, extraInfo);
@@ -1747,6 +1777,7 @@ class SimpleSegmentButtonV2 extends ViewV2 {
                         itemMinHeight: this.itemMinHeight,
                         itemPadding: this.itemPadding,
                         languageDirection: this.languageDirection,
+                        selectedVibrancyMode: this.selectedVibrancyMode,
                         hasHybrid: this.getItems().hasHybrid,
                       },
                       undefined,
@@ -1777,6 +1808,7 @@ class SimpleSegmentButtonV2 extends ViewV2 {
                         itemMinHeight: this.itemMinHeight,
                         itemPadding: this.itemPadding,
                         languageDirection: this.languageDirection,
+                        selectedVibrancyMode: this.selectedVibrancyMode,
                         hasHybrid: this.getItems().hasHybrid,
                       };
                     };
@@ -1803,6 +1835,7 @@ class SimpleSegmentButtonV2 extends ViewV2 {
                       itemMinHeight: this.itemMinHeight,
                       itemPadding: this.itemPadding,
                       languageDirection: this.languageDirection,
+                      selectedVibrancyMode: this.selectedVibrancyMode,
                       hasHybrid: this.getItems().hasHybrid,
                     });
                   }
@@ -1827,23 +1860,24 @@ class SimpleSegmentButtonV2 extends ViewV2 {
         if (this.selectedItemRect) {
           this.ifElseBranchUpdateFunction(0, () => {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
-              Stack.create();
+              Text.create('');
               globalThis.Context.animation(
                 !this.tempDisableAnimation && this.enableStateAnimation
                   ? { curve: curves.springMotion(0.347, 0.99) }
                   : undefined
               );
-              Stack.position(this.getBackplatePosition());
+              Text.position(this.getBackplatePosition());
               globalThis.Context.animation(null);
-              Stack.backgroundColor(this.getItemSelectedBackgroundColor());
-              Stack.borderRadius(this.getItemBorderRadius());
-              Stack.scale(this.getBackplateScale());
-              Stack.opacity(this.getBackplateOpacity());
-              Stack.shadow(this.getItemBackplateShadow());
-              Stack.height(this.selectedItemRect.size.height);
-              Stack.width(this.selectedItemRect.size.width);
-            }, Stack);
-            Stack.pop();
+              Text.backgroundColor(this.getItemSelectedBackgroundColor());
+              Text.borderRadius(this.getItemBorderRadius());
+              Text.scale(this.getBackplateScale());
+              Text.opacity(this.getBackplateOpacity());
+              Text.vibrancyMode(this.selectedVibrancyMode ?? VibrancyMode.DISABLED);
+              Text.shadow(this.getItemBackplateShadow());
+              Text.height(this.selectedItemRect.size.height);
+              Text.width(this.selectedItemRect.size.width);
+            }, Text);
+            Text.pop();
           });
         } else {
           this.ifElseBranchUpdateFunction(1, () => {});
@@ -1973,6 +2007,10 @@ class SimpleSegmentButtonV2 extends ViewV2 {
       'enableStateAnimation',
       params && 'enableStateAnimation' in params ? params.enableStateAnimation : false
     );
+    this.initParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
     this.openSelectedItemSystemMaterial = false;
     this.selectedItemScale = undefined;
     this.tempDisableAnimation = false;
@@ -2076,6 +2114,10 @@ class SimpleSegmentButtonV2 extends ViewV2 {
     this.resetParam(
       'enableStateAnimation',
       params && 'enableStateAnimation' in params ? params.enableStateAnimation : false
+    );
+    this.resetParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
     );
     this.openSelectedItemSystemMaterial = false;
     this.selectedItemScale = undefined;
@@ -2583,6 +2625,9 @@ class SimpleSegmentButtonV2 extends ViewV2 {
     if ('enableStateAnimation' in params) {
       this.updateParam('enableStateAnimation', params.enableStateAnimation);
     }
+    if ('selectedVibrancyMode' in params) {
+      this.updateParam('selectedVibrancyMode', params.selectedVibrancyMode);
+    }
   }
   rerender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -2631,6 +2676,7 @@ __decorate([Local], SimpleSegmentButtonV2.prototype, 'hoveredItemIndex', void 0)
 __decorate([Local], SimpleSegmentButtonV2.prototype, 'mousePressedItemIndex', void 0);
 __decorate([Local], SimpleSegmentButtonV2.prototype, 'touchPressedItemIndex', void 0);
 __decorate([Param], SimpleSegmentButtonV2.prototype, 'enableStateAnimation', void 0);
+__decorate([Param], SimpleSegmentButtonV2.prototype, 'selectedVibrancyMode', void 0);
 __decorate([Local], SimpleSegmentButtonV2.prototype, 'openSelectedItemSystemMaterial', void 0);
 __decorate([Local], SimpleSegmentButtonV2.prototype, 'selectedItemScale', void 0);
 __decorate([Local], SimpleSegmentButtonV2.prototype, 'tempDisableAnimation', void 0);
@@ -2839,6 +2885,7 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
     this.initParam('itemMinHeight', params && 'itemMinHeight' in params ? params.itemMinHeight : undefined);
     this.initParam('itemPadding', params && 'itemPadding' in params ? params.itemPadding : undefined);
     this.initParam('languageDirection', params && 'languageDirection' in params ? params.languageDirection : undefined);
+    this.initParam('selectedVibrancyMode', params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined);
     this.theme = multiplyCapsuleTheme;
     this.focusGroupId = GroupIdGenerator.getInstance().generate();
     this.finalizeConstruction();
@@ -2914,6 +2961,7 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
       'languageDirection',
       params && 'languageDirection' in params ? params.languageDirection : undefined
     );
+    this.resetParam('selectedVibrancyMode', params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined);
   }
   initialRender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -3000,6 +3048,7 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
                       itemMinHeight: this.itemMinHeight,
                       itemPadding: this.itemPadding,
                       languageDirection: this.languageDirection,
+                      selectedVibrancyMode: this.selectedVibrancyMode,
                     },
                     undefined,
                     elmtId,
@@ -3030,6 +3079,7 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
                       itemMinHeight: this.itemMinHeight,
                       itemPadding: this.itemPadding,
                       languageDirection: this.languageDirection,
+                      selectedVibrancyMode: this.selectedVibrancyMode,
                     };
                   };
                   componentCall.paramsGenerator_ = paramsLambda;
@@ -3056,6 +3106,7 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
                     itemMinHeight: this.itemMinHeight,
                     itemPadding: this.itemPadding,
                     languageDirection: this.languageDirection,
+                    selectedVibrancyMode: this.selectedVibrancyMode,
                   });
                 }
               },
@@ -3225,6 +3276,9 @@ export class MultiCapsuleSegmentButtonV2 extends ViewV2 {
     if ('languageDirection' in params) {
       this.updateParam('languageDirection', params.languageDirection);
     }
+    if ('selectedVibrancyMode' in params) {
+      this.updateParam('selectedVibrancyMode', params.selectedVibrancyMode);
+    }
   }
   rerender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -3246,6 +3300,7 @@ __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemSelectedFontSize
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemFontWeight', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemSelectedFontWeight', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemBorderRadius', void 0);
+__decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'selectedVibrancyMode', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemBackgroundColor', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemBackgroundEffect', void 0);
 __decorate([Param], MultiCapsuleSegmentButtonV2.prototype, 'itemBackgroundBlurStyle', void 0);
@@ -3305,6 +3360,10 @@ class SegmentButtonV2ItemContent extends ViewV2 {
     this.initParam('itemMinHeight', params && 'itemMinHeight' in params ? params.itemMinHeight : undefined);
     this.initParam('itemPadding', params && 'itemPadding' in params ? params.itemPadding : undefined);
     this.initParam('languageDirection', params && 'languageDirection' in params ? params.languageDirection : undefined);
+    this.initParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
     this.useAdaptiveLineHeight = false;
     this.environmentCallbackID = undefined;
     this.environmentCallback = {
@@ -3364,6 +3423,10 @@ class SegmentButtonV2ItemContent extends ViewV2 {
       'languageDirection',
       params && 'languageDirection' in params ? params.languageDirection : undefined
     );
+    this.resetParam(
+      'selectedVibrancyMode',
+      params && 'selectedVibrancyMode' in params ? params.selectedVibrancyMode : undefined
+    );
     this.useAdaptiveLineHeight = false;
   }
   updateLanguageLineHeight() {
@@ -3415,6 +3478,7 @@ class SegmentButtonV2ItemContent extends ViewV2 {
             SymbolGlyph.fontColor([this.getItemSymbolFillColor()]);
             SymbolGlyph.direction(this.languageDirection);
             SymbolGlyph.attributeModifier.bind(this)(this.item.symbolModifier);
+            SymbolGlyph.vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED);
           }, SymbolGlyph);
         });
       } else if (this.item.icon) {
@@ -3427,6 +3491,7 @@ class SegmentButtonV2ItemContent extends ViewV2 {
             Image.direction(this.languageDirection);
             Image.draggable(false);
             Image.attributeModifier.bind(this)(this.item.iconModifier);
+            Image.vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED);
           }, Image);
         });
       } else {
@@ -3451,6 +3516,7 @@ class SegmentButtonV2ItemContent extends ViewV2 {
             Text.attributeModifier.bind(this)(this.item.textModifier);
             Text.includeFontPadding(this.useAdaptiveLineHeight);
             Text.fallbackLineSpacing(this.useAdaptiveLineHeight);
+            Text.vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED);
           }, Text);
           Text.pop();
         });
@@ -3676,6 +3742,9 @@ class SegmentButtonV2ItemContent extends ViewV2 {
     if ('languageDirection' in params) {
       this.updateParam('languageDirection', params.languageDirection);
     }
+    if ('selectedVibrancyMode' in params) {
+      this.updateParam('selectedVibrancyMode', params.selectedVibrancyMode);
+    }
   }
   rerender() {
     PUV2ViewBase.contextStack && PUV2ViewBase.contextStack.push(this);
@@ -3704,6 +3773,7 @@ __decorate([Param], SegmentButtonV2ItemContent.prototype, 'itemSelectedSymbolFon
 __decorate([Param], SegmentButtonV2ItemContent.prototype, 'itemMinHeight', void 0);
 __decorate([Param], SegmentButtonV2ItemContent.prototype, 'itemPadding', void 0);
 __decorate([Param], SegmentButtonV2ItemContent.prototype, 'languageDirection', void 0);
+__decorate([Param], SegmentButtonV2ItemContent.prototype, 'selectedVibrancyMode', void 0);
 __decorate([Local], SegmentButtonV2ItemContent.prototype, 'useAdaptiveLineHeight', void 0);
 class LengthMetricsUtils {
   constructor() {}

@@ -407,6 +407,7 @@ let SegmentButtonOptions = (SegmentButtonOptions_1 = class SegmentButtonOptions 
     this.localizedTextPadding = options.localizedTextPadding;
     this.localizedButtonPadding = options.localizedButtonPadding;
     this.interactionMode = options.interactionMode;
+    this.selectedVibrancyMode = options.selectedVibrancyMode;
     this.direction = options.direction ?? Direction.Auto;
     this.borderRadiusMode = options.borderRadiusMode ?? BorderRadiusMode.DEFAULT;
     if (this.borderRadiusMode !== BorderRadiusMode.DEFAULT && this.borderRadiusMode !== BorderRadiusMode.CUSTOM) {
@@ -481,6 +482,7 @@ let SegmentButtonOptions = (SegmentButtonOptions_1 = class SegmentButtonOptions 
       itemBorderRadius: options.itemBorderRadius,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
     });
   }
   static capsule(options) {
@@ -508,6 +510,7 @@ let SegmentButtonOptions = (SegmentButtonOptions_1 = class SegmentButtonOptions 
       itemBorderRadius: options.itemBorderRadius,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
     });
   }
 });
@@ -730,16 +733,17 @@ class SelectItem extends ViewPU {
       if (this.selectedIndexes !== void 0 && this.selectedIndexes.length !== 0) {
         this.ifElseBranchUpdateFunction(0, () => {
           this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Stack.create();
-            Stack.direction(this.options.direction);
-            Stack.borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]]);
-            Stack.width('100%');
-            Stack.height('100%');
-            Stack.backgroundColor(this.getBackgroundColor());
-            Stack.scale(this.getScale());
-            Stack.opacity(this.getOpacity());
-          }, Stack);
-          Stack.pop();
+            Text.create('');
+            Text.direction(this.options.direction);
+            Text.borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]]);
+            Text.width('100%');
+            Text.height('100%');
+            Text.backgroundColor(this.getBackgroundColor());
+            Text.scale(this.getScale());
+            Text.opacity(this.getOpacity());
+            Text.vibrancyMode(this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED);
+          }, Text);
+          Text.pop();
         });
       } else {
         this.ifElseBranchUpdateFunction(1, () => {});
@@ -1154,6 +1158,9 @@ class SegmentButtonItem extends ViewPU {
             Image.draggable(false);
             Image.fillColor(this.getFontColor());
             Image.accessibilityText(this.getAccessibilityText());
+            Image.vibrancyMode(this.property.isSelected
+              ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+              : VibrancyMode.DISABLED);
           }, Image);
         });
       } else {
@@ -1187,6 +1194,9 @@ class SegmentButtonItem extends ViewPU {
             Text.padding(this.getTextPadding());
             Text.includeFontPadding(this.useAdaptiveLineHeight);
             Text.fallbackLineSpacing(this.useAdaptiveLineHeight);
+            Text.vibrancyMode(this.property.isSelected
+              ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+              : VibrancyMode.DISABLED);
           }, Text);
           Text.pop();
         });
