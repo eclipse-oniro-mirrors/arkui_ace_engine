@@ -13,5 +13,5 @@
 		"./arkui-ohos/build/**/*.ts",
 		"./arkui-ohos/src/stateManagement/tools/ts/*.ts"
 	],
-	"fileExtension": ".ets"
+	"fileExtension": ".ats"
 }

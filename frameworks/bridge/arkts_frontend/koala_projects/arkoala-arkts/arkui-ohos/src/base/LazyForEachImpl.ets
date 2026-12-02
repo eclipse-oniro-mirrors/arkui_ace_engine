@@ -29,7 +29,7 @@ import { ObserveSingleton } from '../stateManagement/base/observeSingleton'
 import { ExtendableComponent } from '../component/extendableComponent'
 import { STATE_MGMT_FACTORY } from '../stateManagement/decorator'
 import { KoalaCallsiteKey } from '@koalaui/common'
-import { getRepeatReuseKey } from './RepeatImpl.ets'
+import { getRepeatReuseKey } from './RepeatImpl'
 import { RepeatArray, RepeatItemBuilder, TemplateTypedFunc } from '../component/repeat'
 import { LazyForEachController } from '../component/lazyForEach'
 

@@ -15,7 +15,7 @@
 
 import { ArkUIAniModule } from "arkui.ani"
 import { ArkListPeer, ArkListItemGroupPeer, ChildrenMainSize } from "#generated";
-import { ArkArcListPeer, ArkArcListComponent, ArcListAttribute } from "../../@ohos.arkui.ArcList.ets";
+import { ArkArcListPeer, ArkArcListComponent, ArcListAttribute } from "../../@ohos.arkui.ArcList";
 import { AttributeModifier, CommonMethod } from "../component/common";
 import { CommonModifier } from "../CommonModifier";
 import { applyAttributeModifierNoCommonMethod, applyCommonModifier } from "./modifiers/ArkCommonModifier";

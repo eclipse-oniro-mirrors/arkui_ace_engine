@@ -19,6 +19,7 @@ action("runtime_annotate") {
   outputs = [ "$target_out_dir/runtime_annotate.stamp" ] # Stamp file for GN incremental build tracking
 
   script = "../../tools/annotate.py"
+  inputs = [ "annotate-config.json" ]
 
   args = [
     rebase_path("."),

@@ -6,6 +6,6 @@
     ],
 	"exclude": [
 	],
-	"fileExtension": ".ets",
+	"fileExtension": ".ats",
 	"memoTypeImport": "arkui.incremental.runtime.state"
 }

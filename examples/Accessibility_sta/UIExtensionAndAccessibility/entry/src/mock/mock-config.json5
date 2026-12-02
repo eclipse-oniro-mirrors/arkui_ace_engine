@@ -14,6 +14,6 @@
  */
 {
   "libentry.so": {
-    "source": "src/mock/Libentry.mock.ets"
+    "source": "src/mock/Libentry.mock.ats"
   }
 }

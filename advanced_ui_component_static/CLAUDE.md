@@ -109,7 +109,7 @@ if (ace_engine_feature_wearable) {
 **Uniqueness**: FormMenu is the **only** component with a C++ ANI backend.
 
 ```
-ArkTS Layer: @ohos.arkui.advanced.FormMenu.ets
+ArkTS Layer: @ohos.arkui.advanced.FormMenu.ats
     ↓ requestPublishFormWithSnapshot()
 C++ Layer: formmenu.cpp
     ↓ FormMgr::GetInstance().RequestPublishFormWithSnapshot()

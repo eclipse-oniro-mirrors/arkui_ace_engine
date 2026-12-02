@@ -47,88 +47,88 @@
                 "./arkui/stateManagement/runtime"
             ],
             "arkui.incremental.runtime.state": [
-                "../../incremental/public/src/state.ets"
+                "../../incremental/public/src/state.ats"
             ],
             "@ohos/animator": [
-                "@ohos.animator.ets"
+                "@ohos.animator.ats"
             ],
             "@ohos/arkui/UIContext": [
-                "@ohos.arkui.UIContext.ets"
+                "@ohos.arkui.UIContext.ats"
             ],
             "@ohos/arkui/smartGestureController": [
-                "@ohos.arkui.smartGestureController.ets"
+                "@ohos.arkui.smartGestureController.ats"
             ],
             "@ohos/measure": [
-                "@ohos.measure.ets"
+                "@ohos.measure.ats"
             ],
             "@ohos/font": [
-                "@ohos.font.ets"
+                "@ohos.font.ats"
             ],
             "@ohos/router": [
-                "@ohos.router.ets"
+                "@ohos.router.ats"
             ],
             "@ohos/arkui/observer": [
-                "@ohos.arkui.observer.ets"
+                "@ohos.arkui.observer.ats"
             ],
             "@ohos/promptAction": [
-                "@ohos.promptAction.ets"
+                "@ohos.promptAction.ats"
             ],
             "@ohos/overlayManager": [
-                "@ohos.overlayManager.ets"
+                "@ohos.overlayManager.ats"
             ],
             "@ohos/arkui/inspector": [
-                "@ohos.arkui.inspector.ets"
+                "@ohos.arkui.inspector.ats"
             ],
             "@ohos/arkui/componentUtils": [
-                "@ohos.arkui.componentUtils.ets"
+                "@ohos.arkui.componentUtils.ats"
             ],
             "@ohos/arkui/focusController": [
-                "@ohos.arkui.focusController.ets"
+                "@ohos.arkui.focusController.ats"
             ],
             "@ohos/arkui/componentSnapshot": [
-                "@ohos.arkui.componentSnapshot.ets"
+                "@ohos.arkui.componentSnapshot.ats"
             ],
             "@ohos/mediaquery": [
-                "@ohos.mediaquery.ets"
+                "@ohos.mediaquery.ats"
             ],
             "@ohos/arkui/dragController": [
-                "@ohos.arkui.dragController.ets"
+                "@ohos.arkui.dragController.ats"
             ],
             "@ohos/arkui/dialog": [
-                "@ohos.arkui.dialog.ets"
+                "@ohos.arkui.dialog.ats"
             ],
             "@ohos/arkui/theme": [
-                "@ohos.arkui.theme.ets"
+                "@ohos.arkui.theme.ats"
             ],
             "arkui.Graphics": [
-                "./arkui/Graphics.ets"
+                "./arkui/Graphics.ats"
             ],
             "arkui.FrameNode": [
-                "./arkui/FrameNode.ets"
+                "./arkui/FrameNode.ats"
             ],
             "arkui.ComponentContent": [
-                "./arkui/ComponentContent.ets"
+                "./arkui/ComponentContent.ats"
             ],
             "arkui.BuilderNode": [
-                "./arkui/BuilderNode.ets"
+                "./arkui/BuilderNode.ats"
             ],
             "arkui.SymbolGlyphModifier": [
-                "./arkui/SymbolGlyphModifier.ets"
+                "./arkui/SymbolGlyphModifier.ats"
             ],
             "arkui.Content": [
-                "./arkui/Content.ets"
+                "./arkui/Content.ats"
             ],
             "arkui.NodeController": [
-                "./arkui/NodeController.ets"
+                "./arkui/NodeController.ats"
             ],
             "arkui.NodeContent": [
-                "./arkui/NodeContent.ets"
+                "./arkui/NodeContent.ats"
             ],
             "arkui.RenderNode": [
-                "./arkui/RenderNode.ets"
+                "./arkui/RenderNode.ats"
             ],
             "arkui.UserView": [
-                "./arkui/UserView.ets"
+                "./arkui/UserView.ats"
             ],
             "@ohos.arkui.component": [
                 "./arkui/framework"
@@ -137,25 +137,25 @@
                 "./arkui/stateManagement"
             ],
             "@ohos.arkui.placeholderRegister": [
-                "./@ohos.arkui.placeholderRegister.ets"
+                "./@ohos.arkui.placeholderRegister.ats"
             ],
             "@ohos.arkui.ArcAlphabetIndexer": [
-                "./@ohos.arkui.ArcAlphabetIndexer.ets"
+                "./@ohos.arkui.ArcAlphabetIndexer.ats"
             ],
             "@ohos.arkui.ArcList": [
-                "./@ohos.arkui.ArcList.ets"
+                "./@ohos.arkui.ArcList.ats"
             ],
             "@ohos.arkui.ArcScrollBar": [
-                "./@ohos.arkui.ArcScrollBar.ets"
+                "./@ohos.arkui.ArcScrollBar.ats"
             ],
             "@ohos.arkui.ArcSwiper": [
-                "./@ohos.arkui.ArcSwiper.ets"
+                "./@ohos.arkui.ArcSwiper.ats"
             ],
             "@ohos.arkui.components.ArkLazyColumnLayout": [
-                "./@ohos.arkui.components.ArkLazyColumnLayout.ets"
+                "./@ohos.arkui.components.ArkLazyColumnLayout.ats"
             ],
             "@ohos.arkui.components.ArkLazyWaterFlowLayout": [
-                "./@ohos.arkui.components.ArkLazyWaterFlowLayout.ets"
+                "./@ohos.arkui.components.ArkLazyWaterFlowLayout.ats"
             ],
             "#arktheme": [
                 "./arkui/theme"
@@ -164,10 +164,10 @@
                 "./@ohos.arkui.components.ArkDynamicLayout"
             ],
             "@ohos.arkui.components.ContainerReader": [
-                "./@ohos.arkui.components.ContainerReader.ets"
+                "./@ohos.arkui.components.ContainerReader.ats"
             ],
             "@ohos.arkui.components.SelectionContainer": [
-                "./@ohos.arkui.components.SelectionContainer.ets"
+                "./@ohos.arkui.components.SelectionContainer.ats"
             ],
             "@ohos.arkui.components.ArkLazyDynamicLayout": [
                 "./@ohos.arkui.components.ArkLazyDynamicLayout"
@@ -176,30 +176,30 @@
                 "./@ohos.arkui.WithEnv"
             ],
             "@component/customComponent": [
-                "./arkui/component/customComponent.ets"
+                "./arkui/component/customComponent.ats"
             ],
             "@component/extendableComponent": [
-                "./arkui/component/extendableComponent.ets"
+                "./arkui/component/extendableComponent.ats"
             ],
             "@component/interop": [
                 "./arkui/component/interop"
             ],
             "@peerNode": [
-                "./arkui/PeerNode.ets"
+                "./arkui/PeerNode.ats"
             ],
             "@aceTrace": [
-                "./arkui/base/AceTrace.ets"
+                "./arkui/base/AceTrace.ats"
             ],
             "@decoratorEnv": [
-                "./arkui/stateManagement/decoratorImpl/decoratorEnv.ets"
+                "./arkui/stateManagement/decoratorImpl/decoratorEnv.ats"
             ]
         }
     },
     "include": [
-        "./arkui-preprocessed/arkui/**/*.ets",
-        "./arkui-preprocessed/@ohos.*.ets"
+        "./arkui-preprocessed/arkui/**/*.ats",
+        "./arkui-preprocessed/@ohos.*.ats"
     ],
     "exclude": [
-        "./arkui-preprocessed/arkui/framework/main.ets"
+        "./arkui-preprocessed/arkui/framework/main.ats"
     ]
 }

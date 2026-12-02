@@ -122,7 +122,7 @@ import { FrameNodeExtender, SizeTLengthMetrics, NodeEdgesLengthMetrics } from '.
 import { extractors } from "#handwritten";
 import { PeerNode } from './PeerNode';
 import hilog from '@ohos.hilog';
-import { Vector2 } from "./Graphics.ets"
+import { Vector2 } from "./Graphics"
 import { ObserveSingleton } from 'arkui/stateManagement/base/observeSingleton';
 
 export interface CrossLanguageOptions {

@@ -1,6 +1,6 @@
 // this file will be merged with component/xxx.ets by compiler pre-process script
 
-import { PeerNode } from "../PeerNode.ets"
+import { PeerNode } from "../PeerNode"
 import { WrappedBuilder, CustomBuilderT } from "./builder"
 import { GestureGroupHandler, GestureHandler, GesturePriority } from "./gesture"
 import { GestureOps } from "./idlize"

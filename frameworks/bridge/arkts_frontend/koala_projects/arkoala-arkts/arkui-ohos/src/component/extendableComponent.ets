@@ -36,7 +36,7 @@ import { IEnvironmentValueBase, IEnvVariable, EnvDecoratedVariable } from '../st
 import { ActiveAndInactiveCallbackType, CustomComponentAsyncLoadOptions,
     CustomComponentContext } from '../stateManagement/utils';
 import { ArkUIAniCustomNodeModule } from "arkui.ani";
-import { CustomComponentContextImpl } from './customComponent.ets';
+import { CustomComponentContextImpl } from './customComponent';
 import { ObserveSingleton } from '../stateManagement/base/observeSingleton';
 import { ExtendableComponentDFX } from './extendableComponentDFX';
 import { GlobalReusePool } from '../stateManagement/tools/globalReusePool';

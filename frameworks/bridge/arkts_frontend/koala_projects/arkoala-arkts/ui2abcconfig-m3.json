@@ -33,7 +33,7 @@
                 "../../incremental/runtime/ets"
             ],
             "@ohos.arkui.stateManagement": [
-                "./arkui/stateManagement/index.ets"
+                "./arkui/stateManagement/index.ats"
             ],
             "arkui.stateManagement.runtime": [
                 "./arkui/stateManagement/runtime"
@@ -42,76 +42,76 @@
                 "../../incremental/runtime/annotations"
             ],
             "@ohos/animator": [
-                "@ohos.animator.ets"
+                "@ohos.animator.ats"
             ],
             "@ohos/arkui/UIContext": [
-                "@ohos.arkui.UIContext.ets"
+                "@ohos.arkui.UIContext.ats"
             ],
             "@ohos/arkui/smartGestureController": [
-                "@ohos.arkui.smartGestureController.ets"
+                "@ohos.arkui.smartGestureController.ats"
             ],
             "@ohos.arkui.UIContext": [
-                "@ohos.arkui.UIContext.ets"
+                "@ohos.arkui.UIContext.ats"
             ],
             "@ohos.arkui.node": [
-                "./arkui/ohos.arkui.node.ets"
+                "./arkui/ohos.arkui.node.ats"
             ],
             "@ohos/measure": [
-                "@ohos.measure.ets"
+                "@ohos.measure.ats"
             ],
             "@ohos/font": [
-                "@ohos.font.ets"
+                "@ohos.font.ats"
             ],
             "@ohos/mediaquery": [
-                "@ohos.mediaquery.ets"
+                "@ohos.mediaquery.ats"
             ],
             "@ohos/router": [
-                "@ohos.router.ets"
+                "@ohos.router.ats"
             ],
             "@ohos/arkui/observer": [
-                "@ohos.arkui.observer.ets"
+                "@ohos.arkui.observer.ats"
             ],
             "@ohos/graphics/common2D": [
-                "@ohos.graphics.common2D.ets"
+                "@ohos.graphics.common2D.ats"
             ],
             "@ohos/graphics/drawing": [
-                "@ohos.graphics.drawing.ets"
+                "@ohos.graphics.drawing.ats"
             ],
             "@ohos/arkui/graphics": [
-                "@ohos.arkui.graphics.ets"
+                "@ohos.arkui.graphics.ats"
             ],
             "@ohos/overlayManager": [
-                "@ohos.overlayManager.ets"
+                "@ohos.overlayManager.ats"
             ],
             "@ohos/promptAction": [
-                "@ohos.promptAction.ets"
+                "@ohos.promptAction.ats"
             ],
             "@ohos/arkui/inspector": [
-                "@ohos.arkui.inspector.ets"
+                "@ohos.arkui.inspector.ats"
             ],
             "@ohos/arkui/componentUtils": [
-                "@ohos.arkui.componentUtils.ets"
+                "@ohos.arkui.componentUtils.ats"
             ],
             "@ohos/arkui/focusController": [
-                "@ohos.arkui.focusController.ets"
+                "@ohos.arkui.focusController.ats"
             ],
             "@ohos/arkui/componentSnapshot": [
-                "@ohos.arkui.componentSnapshot.ets"
+                "@ohos.arkui.componentSnapshot.ats"
             ],
             "@ohos.multimodalInput.intentionCode": [
-                "@ohos.multimodalInput.intentionCode.ets"
+                "@ohos.multimodalInput.intentionCode.ats"
             ],
             "@ohos/arkui/dragController": [
-                "@ohos.arkui.dragController.ets"
+                "@ohos.arkui.dragController.ats"
             ],
             "@ohos/arkui/dialog": [
-                "@ohos.arkui.dialog.ets"
+                "@ohos.arkui.dialog.ats"
             ],
             "#stateMgmtTool": [
                 "./arkui/stateManagement/tools/arkts"
             ],
             "@ohos/arkui/theme": [
-                "./@ohos.arkui.theme.ets"
+                "./@ohos.arkui.theme.ats"
             ]
         },
         "plugins": [
@@ -123,13 +123,13 @@
         ]
     },
     "include": [
-        "./arkui-ui2abc-processed/arkui/**/*.ets",
-        "./arkui-ui2abc-processed/@ohos.*.ets",
-        "./arkui-ui2abc-processed/global/**/*.ets"
+        "./arkui-ui2abc-processed/arkui/**/*.ats",
+        "./arkui-ui2abc-processed/@ohos.*.ats",
+        "./arkui-ui2abc-processed/global/**/*.ats"
     ],
     "exclude": [
-        "./arkui-ui2abc-processed/arkui/component/main.ets",
-        "./arkui-ui2abc-processed/arkui/index-test.d.ets"
+        "./arkui-ui2abc-processed/arkui/component/main.ats",
+        "./arkui-ui2abc-processed/arkui/index-test.d.ats"
     ],
     "dependencies": {
         "@koalaui/runtime": ["../incremental/runtime/ui2abcconfig.json"]
