@@ -252,13 +252,6 @@ public:
 
     // Feat-20260806915268: item scroll snap (scrollSnapStrategy) integration.
     SnapType GetSnapType() override;
-    // Reflects the ACTUAL capability, not the property presence: cross-row and other gated
-    // layouts keep the grid fully snap-inactive, and the inherited property-only answer would
-    // wrongly bypass PARENT_FIRST nested-scroll forwarding for those grids.
-    bool IsScrollSnap() override
-    {
-        return GetSnapType() == SnapType::LIST_SNAP;
-    }
     bool StartSnapAnimation(SnapAnimationOptions snapAnimationOptions) override;
     ScrollSnapStrategy GetScrollSnapStrategy() const override;
     std::vector<SnapCandidate> BuildItemSnapCandidates(ScrollSnapAlign align) override;
