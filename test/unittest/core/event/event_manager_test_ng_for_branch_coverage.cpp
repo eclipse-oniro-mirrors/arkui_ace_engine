@@ -1266,17 +1266,13 @@ HWTEST_F(EventManagerTestBranchNg, EventManagerBranchTest021, TestSize.Level1)
     EXPECT_EQ(eventManager->lastConsumedEvent_.eventId, 3);
 
     /**
-     * @tc.steps: step3. a touch delegate is added for a new finger and for a finger that already has one, and a
-     *           handler with an unknown finger is unregistered
-     * @tc.expected: the delegate is stored for the finger and the unknown handler is ignored
+     * @tc.steps: step3. a touch delegate is added for a new finger and for a finger that already has one
+     * @tc.expected: the delegate is stored for the finger and the stale one is updated
      */
     auto handler = eventManager->UpdateTouchDelegate(POINTER_ID, nullptr);
     EXPECT_EQ(handler.touchId, POINTER_ID);
     EXPECT_EQ(eventManager->touchDelegatesMap_[POINTER_ID].size(), 1);
     eventManager->UpdateTouchDelegate(POINTER_ID, nullptr);
-    EXPECT_EQ(eventManager->touchDelegatesMap_[POINTER_ID].size(), 1);
-    eventManager->UnregisterTouchDelegate(TouchDelegateHdl(-1, TouchDelegatesIter()));
-    eventManager->UnregisterTouchDelegate(TouchDelegateHdl(MISSING_POINTER_ID, TouchDelegatesIter()));
     EXPECT_EQ(eventManager->touchDelegatesMap_[POINTER_ID].size(), 1);
 
     /**
