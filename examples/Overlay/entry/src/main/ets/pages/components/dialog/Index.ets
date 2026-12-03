@@ -38,6 +38,7 @@ export struct DialogIndex {
     { name: 'EmbeddedDialog', path: 'EmbeddedDialogPageOne' },
     { name: 'AlertDialogAvoid', path: 'AlertDialogAvoid' },
     { name: 'CustomDialogAvoid', path: 'CustomDialogAvoid' },
+    { name: 'AdaptToHandedness', path: 'AdaptToHandedness' },
     { name: 'Dialog组合场景1', path: 'DialogLevel0' }
   ]
 
