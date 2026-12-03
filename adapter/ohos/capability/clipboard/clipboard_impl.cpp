@@ -714,8 +714,10 @@ void ClipboardImpl::ProcessSpanStringData(std::vector<std::vector<uint8_t>>& arr
             // entryValue InstanceOf OHOS::MiscServices::EntryValue.
             auto entryValue = entryPtr->GetValue();
             auto spanStringBuffer = std::get_if<std::vector<uint8_t>>(&entryValue);
-            arrays.emplace_back(*spanStringBuffer);
-            hasSpanString = true;
+            if (spanStringBuffer) {
+                arrays.emplace_back(*spanStringBuffer);
+                hasSpanString = true;
+            }
         }
         if (pasteDataRecord->GetHtmlText() != nullptr && !hasSpanString) {
             auto htmlText = pasteDataRecord->GetHtmlText();
