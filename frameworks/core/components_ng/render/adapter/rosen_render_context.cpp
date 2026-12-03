@@ -6559,7 +6559,13 @@ void RosenRenderContext::PaintClipShape(const std::unique_ptr<ClipProperty>& cli
     auto basicShape = clip->GetClipShapeValue();
     auto animatableRect = AceType::DynamicCast<AnimatableShapeRect>(basicShape);
     if (animatableRect) {
-        auto rrect = DrawingDecorationPainter::DrawingCreateRRect(animatableRect, frameSize);
+        using helper = DrawingDecorationPainter;
+        float posX = helper::DrawingDimensionToPx(
+            basicShape->GetPosition().GetX(), frameSize, LengthMode::HORIZONTAL);
+        float posY = helper::DrawingDimensionToPx(
+            basicShape->GetPosition().GetY(), frameSize, LengthMode::VERTICAL);
+        OffsetF position(posX, posY);
+        auto rrect = helper::DrawingCreateRRect(animatableRect, frameSize, position);
         if (clipBoundModifier_) {
             RemoveModifier(clipBoundModifier_);
             clipBoundModifier_.reset();
@@ -6567,6 +6573,9 @@ void RosenRenderContext::PaintClipShape(const std::unique_ptr<ClipProperty>& cli
         AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
             &Rosen::ModifierNG::RSBoundsClipModifier::SetClipShape, Rosen::RRect>(
             clipShapeModifier_, rrect);
+        AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
+            &Rosen::ModifierNG::RSBoundsClipModifier::SetClipToBounds, bool>(
+            clipShapeModifier_, true);
         return;
     }
     auto rsPath = DrawingDecorationPainter::DrawingCreatePath(basicShape, frameSize);
