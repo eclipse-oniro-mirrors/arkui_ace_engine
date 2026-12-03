@@ -32,7 +32,7 @@ struct Index {
     {title:'Tabs_ForEach',utl:'pages/Tabs_ForEach'},
     {title:'Tabs_modifier',utl:'pages/Tabs_modifier'},
     {title:'Tabs_RecognizerParallel',utl:'pages/Tabs_RecognizerParallel'},
-
+    {title:'Tabs_RecognizerParallel',utl:'pages/Tabs_RecognizerParallel1'}
   ]
 
   build() {
