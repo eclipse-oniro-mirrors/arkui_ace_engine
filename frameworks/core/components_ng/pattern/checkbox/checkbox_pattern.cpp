@@ -976,16 +976,7 @@ void CheckBoxPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 
 FocusPattern CheckBoxPattern::GetFocusPattern() const
 {
-    auto host = GetHost();
-    CHECK_NULL_RETURN(host, FocusPattern());
-    auto* pipeline = host->GetContextWithCheck();
-    CHECK_NULL_RETURN(pipeline, FocusPattern());
-    auto checkBoxTheme = pipeline->GetTheme<CheckboxTheme>(GetThemeScopeId());
-    CHECK_NULL_RETURN(checkBoxTheme, FocusPattern());
-    auto activeColor = checkBoxTheme->GetFocusLineColor();
-    FocusPaintParam focusPaintParam;
-    focusPaintParam.SetPaintColor(activeColor);
-    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParam };
+    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION };
 }
 
 // Set the default hot zone for the component.

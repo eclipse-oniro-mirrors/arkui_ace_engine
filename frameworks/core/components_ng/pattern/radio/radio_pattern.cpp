@@ -936,19 +936,7 @@ void RadioPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 
 FocusPattern RadioPattern::GetFocusPattern() const
 {
-    auto host = GetHost();
-    CHECK_NULL_RETURN(host, FocusPattern());
-    auto radioTheme = host->GetTheme<RadioTheme>(true);
-    CHECK_NULL_RETURN(radioTheme, FocusPattern());
-    FocusPaintParam focusPaintParam;
-    if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWELVE)) {
-        auto focusColor = radioTheme->GetFocusColor();
-        focusPaintParam.SetPaintColor(focusColor);
-    } else {
-        auto activeColor = radioTheme->GetActiveColor();
-        focusPaintParam.SetPaintColor(activeColor);
-    }
-    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParam };
+    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION };
 }
 
 bool RadioPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, const DirtySwapConfig& /*config*/)
