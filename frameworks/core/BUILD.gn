@@ -977,6 +977,7 @@ template("ace_core_ng_source_set") {
       "components/font/rosen_font_loader.cpp",
       "components/font/rosen_font_manager.cpp",
       "components/panel/sliding_events.cpp",
+      "components/progress/progress_theme.cpp",
       "components/rating/rating_theme.cpp",
       "components/scroll/scrollable.cpp",
       "components/slider/slider_theme.cpp",
