@@ -408,9 +408,10 @@ public:
     std::optional<float> GetItemSnapNeighborAnchor(ScrollSnapAlign align, bool towardSmaller) override;
     float GetItemSnapMinOffset() const override;
     float GetItemSnapMaxOffset() const override;
+    double GetItemSnapCurrentOffset() const override;
     float GetItemSnapCalibrationMargin() const override;
     static float GetSnapAnchorOffset(ScrollSnapAlign align, float itemStartContent, float itemMainSize,
-        float viewportMainSize);
+        float viewportMainSize, float contentStartOffset, float contentEndOffset);
 
     void SetLastSnapTargetIndex(int32_t lastSnapTargetIndex) override
     {

@@ -21,6 +21,7 @@
 #include <tuple>
 
 #include <gtest/gtest.h>
+#include <gmock/gmock.h>
 
 #include "core/components_ng/pattern/scrollable/scrollable_model_ng.h"
 #include "core/components_ng/pattern/scrollable/scrollable_animation_consts.h"
@@ -34,6 +35,9 @@
 #undef private
 #include "test/mock/frameworks/core/animation/mock_animation_proxy.h"
 #include "test/unittest/core/pattern/grid/grid_test_ng.h"
+// Included after grid_test_ng.h: its access window is the first to include
+// nestable_scroll_container.h, so no explicit private/public window is needed here.
+#include "test/mock/frameworks/core/components_ng/pattern/mock_nestable_scroll_container.h"
 // Included after grid_test_ng.h so the test access macros also cover the settings cache here.
 #include "core/components_ng/pattern/scrollable/keyboard_scroll_settings_utils.h"
 #include "core/event/key_event.h"
@@ -1678,6 +1682,124 @@ HWTEST_F(GridScrollSnapTestNg, ScrollSnapStrategyDump001, TestSize.Level1)
         allDesc += line;
     }
     EXPECT_NE(allDesc.find("ScrollSnapStrategy: ScrollSnapAlign.NONE\n"), std::string::npos);
+}
+
+
+/**
+ * @tc.name: SnapGridParentFirstForwardsDragToParent001
+ * @tc.desc: An align-only snap Grid hands forward gesture deltas to the nested parent under PARENT_FIRST.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, SnapGridParentFirstForwardsDragToParent001, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+
+    auto parent = AceType::MakeRefPtr<MockNestableScrollContainer>();
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_CHECK_OVER_SCROLL, testing::_))
+        .WillOnce(testing::Return(ScrollResult { -40.0f, true }));
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_SCROLL, testing::_))
+        .Times(1)
+        .WillOnce(testing::Return(ScrollResult { 0.0f, false }));
+    pattern_->SetNestedScroll({ NestedScrollMode::PARENT_FIRST, NestedScrollMode::PARENT_FIRST });
+    pattern_->parent_ = parent;
+
+    const float offsetBefore = pattern_->GetTotalOffset();
+    auto result = pattern_->HandleScroll(-40.0f, SCROLL_FROM_UPDATE, NestedState::GESTURE, 0.0f);
+    EXPECT_EQ(pattern_->GetTotalOffset(), offsetBefore);
+    EXPECT_EQ(result.remain, 0.0f);
+}
+
+/**
+ * @tc.name: SnapGridParentFirstForwardsDragToParent002
+ * @tc.desc: A provider-strategy snap Grid behaves the same as the align-only strategy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, SnapGridParentFirstForwardsDragToParent002, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeProviderStrategy([](double /* velocity */) { return 0.0; }));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+
+    auto parent = AceType::MakeRefPtr<MockNestableScrollContainer>();
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_CHECK_OVER_SCROLL, testing::_))
+        .WillOnce(testing::Return(ScrollResult { -40.0f, true }));
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_SCROLL, testing::_))
+        .Times(1)
+        .WillOnce(testing::Return(ScrollResult { 0.0f, false }));
+    pattern_->SetNestedScroll({ NestedScrollMode::PARENT_FIRST, NestedScrollMode::PARENT_FIRST });
+    pattern_->parent_ = parent;
+
+    const float offsetBefore = pattern_->GetTotalOffset();
+    auto result = pattern_->HandleScroll(-40.0f, SCROLL_FROM_UPDATE, NestedState::GESTURE, 0.0f);
+    EXPECT_EQ(pattern_->GetTotalOffset(), offsetBefore);
+    EXPECT_EQ(result.remain, 0.0f);
+}
+
+/**
+ * @tc.name: SnapGridParentFirstBackwardToParent
+ * @tc.desc: Backward gesture deltas also reach the parent when scrollBackward is PARENT_FIRST.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, SnapGridParentFirstBackwardToParent, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+
+    auto parent = AceType::MakeRefPtr<MockNestableScrollContainer>();
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_CHECK_OVER_SCROLL, testing::_))
+        .WillOnce(testing::Return(ScrollResult { 40.0f, true }));
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_SCROLL, testing::_))
+        .Times(1)
+        .WillOnce(testing::Return(ScrollResult { 0.0f, false }));
+    pattern_->SetNestedScroll({ NestedScrollMode::PARENT_FIRST, NestedScrollMode::PARENT_FIRST });
+    pattern_->parent_ = parent;
+
+    const float offsetBefore = pattern_->GetTotalOffset();
+    auto result = pattern_->HandleScroll(40.0f, SCROLL_FROM_UPDATE, NestedState::GESTURE, 0.0f);
+    EXPECT_EQ(pattern_->GetTotalOffset(), offsetBefore);
+    EXPECT_EQ(result.remain, 0.0f);
+}
+
+/**
+ * @tc.name: SnapGridSelfFirstKeepsSelfConsumption
+ * @tc.desc: SELF_FIRST is unaffected by the snap capability: the Grid consumes in-bounds deltas itself.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollSnapTestNg, SnapGridSelfFirstKeepsSelfConsumption, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetScrollSnapStrategy(MakeStrategy(ScrollSnapAlign::START));
+    CreateGridItems(GRID_ITEM_NUMBER, ITEM_MAIN_SIZE, ITEM_MAIN_SIZE);
+    CreateDone();
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+
+    auto parent = AceType::MakeRefPtr<MockNestableScrollContainer>();
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_CHECK_OVER_SCROLL, testing::_))
+        .WillOnce(testing::Return(ScrollResult { -40.0f, true }));
+    EXPECT_CALL(*parent, HandleScroll(testing::_, testing::_, NestedState::CHILD_SCROLL, testing::_))
+        .Times(0);
+    pattern_->SetNestedScroll({ NestedScrollMode::SELF_FIRST, NestedScrollMode::SELF_FIRST });
+    pattern_->parent_ = parent;
+
+    auto result = pattern_->HandleScroll(-40.0f, SCROLL_FROM_UPDATE, NestedState::GESTURE, 0.0f);
+    EXPECT_EQ(result.remain, 0.0f);
 }
 
 } // namespace OHOS::Ace::NG

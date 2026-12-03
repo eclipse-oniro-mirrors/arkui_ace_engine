@@ -2430,15 +2430,18 @@ ScrollSnapStrategy ListPattern::GetScrollSnapStrategy() const
 // Shared snap anchor math: the alignment formula turning a content-frame
 // item start into the scroll offset that aligns it (START edge / center / end edge).
 float ListPattern::GetSnapAnchorOffset(ScrollSnapAlign align, float itemStartContent, float itemMainSize,
-    float viewportMainSize)
+    float viewportMainSize, float contentStartOffset, float contentEndOffset)
 {
+    // The align line is inset by the content offsets: an anchor rests the item on the inset line
+    // (startOffset below the viewport start, endOffset above its end), not on the raw edge.
     if (align == ScrollSnapAlign::CENTER) {
-        return itemStartContent + itemMainSize / 2.0f - viewportMainSize / 2.0f;
+        const float centerLine = (contentStartOffset + viewportMainSize - contentEndOffset) / 2.0f;
+        return itemStartContent + itemMainSize / 2.0f - centerLine;
     }
     if (align == ScrollSnapAlign::END) {
-        return itemStartContent + itemMainSize - viewportMainSize;
+        return itemStartContent + itemMainSize - (viewportMainSize - contentEndOffset);
     }
-    return itemStartContent;
+    return itemStartContent - contentStartOffset;
 }
 
 std::vector<SnapCandidate> ListPattern::BuildItemSnapCandidates(ScrollSnapAlign align)
@@ -2465,7 +2468,8 @@ std::vector<SnapCandidate> ListPattern::BuildItemSnapCandidates(ScrollSnapAlign 
             continue;
         }
         candidates.push_back(
-            { GetSnapAnchorOffset(align, pos.startPos + layoutOffset, itemMainSize, viewportMainSize), index });
+            { GetSnapAnchorOffset(align, pos.startPos + layoutOffset, itemMainSize, viewportMainSize,
+                contentStartOffset_, contentEndOffset_), index });
     }
     ScrollSnapUtils::NormalizeCandidates(candidates);
     return candidates;
@@ -2500,7 +2504,8 @@ std::optional<float> ListPattern::GetItemSnapNeighborAnchor(ScrollSnapAlign alig
     const float viewportMainSize = GetMainContentSize();
     const float layoutOffset = static_cast<float>(GetTotalOffset());
     auto anchorOf = [this, align, viewportMainSize, layoutOffset](float startPos, float endPos) -> float {
-        return GetSnapAnchorOffset(align, startPos + layoutOffset, endPos - startPos, viewportMainSize);
+        return GetSnapAnchorOffset(align, startPos + layoutOffset, endPos - startPos, viewportMainSize,
+            contentStartOffset_, contentEndOffset_);
     };
     if (towardSmaller) {
         auto first = itemPosition_.begin();
@@ -2526,9 +2531,18 @@ std::optional<float> ListPattern::GetItemSnapNeighborAnchor(ScrollSnapAlign alig
 
 float ListPattern::GetItemSnapMinOffset() const
 {
-    // With contentStartOffset the snap lower bound is the first-item alignment position: the
-    // snap never rests inside the leading gap.
-    return contentStartOffset_;
+    // The lower bound is the first item resting on the content start line: the leading gap stays
+    // scrollable, the first anchor shows it fully and the snap never rests with it half-scrolled.
+    return -contentStartOffset_;
+}
+
+double ListPattern::GetItemSnapCurrentOffset() const
+{
+    // currentDelta_ is the frame's scroll delta not yet committed by a layout pass
+    // (UpdateCurrentOffset only records it). The snap chain needs the live position —
+    // starting a spring from the committed value alone leaves the content ahead of the
+    // spring by the pending amount, which lands past the target.
+    return currentOffset_ + currentDelta_;
 }
 
 float ListPattern::GetItemSnapMaxOffset() const
