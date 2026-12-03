@@ -452,7 +452,7 @@ ArkUINativeModuleValue ArkUINativeModule::SetTransPageEnabled(ArkUIRuntimeCallIn
     if (firstArg.IsEmpty()) {
         return panda::JSValueRef::Undefined(vm);
     }
-    if (!firstArg->IsBoolean() && !firstArg->IsUndefined()) {
+    if (!firstArg->IsBoolean() && !firstArg->IsUndefined() && !firstArg->IsNull()) {
         return panda::JSValueRef::Undefined(vm);
     }
     bool enabled = firstArg->IsBoolean() ? firstArg->ToBoolean(vm)->Value() : true;
