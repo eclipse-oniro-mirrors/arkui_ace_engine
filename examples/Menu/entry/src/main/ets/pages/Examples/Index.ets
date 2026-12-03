@@ -89,6 +89,7 @@ struct Index {
     { title: '示例58：bindContextMenuByIsShow示例', url: 'pages/Examples/MenuBindContextMenuByIsShow' },
     { title: '示例59：bindContextMenuByResponseType', url: 'pages/Examples/MenuBindContextMenuByResponseType' },
     { title: '示例60：bindContextMenuWithResponse', url: 'pages/Examples/MenuBindContextMenuWithResponse' },
+    { title: '示例61：Menu文档示例移植(29个示例)', url: 'pages/MenuDocExamples/Index' },
   ]
 
   build() {
