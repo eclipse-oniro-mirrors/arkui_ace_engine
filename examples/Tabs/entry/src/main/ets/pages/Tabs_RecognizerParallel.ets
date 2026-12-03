@@ -57,7 +57,8 @@ struct Tabs_RecognizerParallel {
       .tabBar('Tab2')
     }
     .barMode(BarMode.Fixed)
-    .onShouldBuiltInRecognizerParallelWith((current: GestureRecognizer, others: Array<GestureRecognizer>): GestureRecognizer | undefined => {
+    .onShouldBuiltInRecognizerParallelWith(
+      (current: GestureRecognizer, others: Array<GestureRecognizer>): GestureRecognizer | undefined => {
       // 查找TabContent内Scroll组件的内置Pan手势识别器，与Tabs内置滑动手势建立并行识别
       for (let i = 0; i < others.length; i++) {
         let target = others[i].getEventTargetInfo();
