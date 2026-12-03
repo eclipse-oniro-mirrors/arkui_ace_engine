@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "gtest/gtest-message.h"
+#include "base/i18n/date_time_localization.h"
 #include "gtest/gtest.h"
 
 #define private public

@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "core/components_ng/pattern/date_picker/datepicker_model_ng.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/accessibility/accessibility_manager.h"
 
 #include <functional>

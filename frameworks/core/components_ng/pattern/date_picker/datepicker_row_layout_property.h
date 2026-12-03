@@ -21,6 +21,7 @@
 
 #include "base/geometry/dimension.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/json/json_util.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/layout/layout_property.h"

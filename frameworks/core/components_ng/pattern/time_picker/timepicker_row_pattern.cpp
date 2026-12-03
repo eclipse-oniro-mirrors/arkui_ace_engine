@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/time_picker/timepicker_row_pattern.h"
+#include "base/i18n/date_time_localization.h"
 
 #include <cstdint>
 #include <ctime>
@@ -1454,7 +1455,7 @@ void TimePickerRowPattern::UpdateDialogButtons()
 
 void TimePickerRowPattern::FlushAmPmFormatString()
 {
-    auto amPmStrings = Localization::GetInstance()->GetAmPmStrings();
+    auto amPmStrings = DateTimeLocalization::GetAmPmStrings();
     if (amPmStrings.size() > 1) {
         vecAmPm_.clear();
         std::string am = amPmStrings[0];
@@ -1471,10 +1472,10 @@ std::string TimePickerRowPattern::GetTranslatedTimeString(uint32_t timeValue, bo
     if (hasZeroPrefix) {
         DateTime timeZero;
         timeZero.minute = 0;
-        auto zeroPrefix = Localization::GetInstance()->FormatDateTime(timeZero, "m");
-        return zeroPrefix + Localization::GetInstance()->FormatDateTime(time, "m");
+        auto zeroPrefix = DateTimeLocalization::FormatDateTime(timeZero, "m");
+        return zeroPrefix + DateTimeLocalization::FormatDateTime(time, "m");
     }
-    return Localization::GetInstance()->FormatDateTime(time, "m");
+    return DateTimeLocalization::FormatDateTime(time, "m");
 }
 
 std::string TimePickerRowPattern::GetHourColumnFormatString(uint32_t hour)

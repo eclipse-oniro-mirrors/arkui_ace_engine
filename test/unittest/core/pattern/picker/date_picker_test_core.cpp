@@ -14,6 +14,7 @@
  */
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 
 #include <set>
 
@@ -288,7 +289,7 @@ HWTEST_F(DatePickerTestCore, DatePickerCore006, TestSize.Level1)
     DateTime expected;
     expected.month = 3; // 4 - 1, W3C month is 0-based
     expected.day = 16;
-    EXPECT_EQ(result, Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+    EXPECT_EQ(result, DateTimeLocalization::FormatDateTime(expected, "MMMd"));
 }
 
 /**
@@ -320,7 +321,7 @@ HWTEST_F(DatePickerTestCore, DatePickerCore007, TestSize.Level1)
     DateTime expected;
     expected.month = 3; // 4 - 1, W3C month is 0-based
     expected.day = 16;
-    EXPECT_EQ(result, Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+    EXPECT_EQ(result, DateTimeLocalization::FormatDateTime(expected, "MMMd"));
 }
 
 /**
@@ -352,7 +353,7 @@ HWTEST_F(DatePickerTestCore, DatePickerCore025, TestSize.Level1)
     DateTime expected;
     expected.month = 3; // 4 - 1, W3C month is 0-based
     expected.day = 16;
-    EXPECT_EQ(result, Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+    EXPECT_EQ(result, DateTimeLocalization::FormatDateTime(expected, "MMMd"));
     // CJK month-day is compact: no space separator is inserted.
     EXPECT_EQ(result.find(' '), std::string::npos);
 }

@@ -21,6 +21,7 @@
 #include "base/geometry/offset.h"
 #include "base/geometry/point.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/memory/referenced.h"
 #include "base/utils/string_utils.h"
 #include "base/utils/utils.h"
@@ -122,7 +123,7 @@ void CalendarPaintMethod::PaintContent(RSCanvas& canvas, const RefPtr<CalendarPa
 
 void CalendarPaintMethod::DrawWeekAndDates(RSCanvas& canvas, Offset offset)
 {
-    weekNumbers_ = Localization::GetInstance()->GetWeekdays(true);
+    weekNumbers_ = DateTimeLocalization::GetWeekdays(true);
     if (!obtainedMonth_.days.empty()) {
         calendarDays_.assign(obtainedMonth_.days.begin(), obtainedMonth_.days.end());
     }

@@ -66,6 +66,7 @@ template("ace_base_i18n") {
     sources = [
       "date_time_sequence.cpp",
       "localization.cpp",
+      "date_time_localization.cpp",
     ]
 
     if (use_hilog) {

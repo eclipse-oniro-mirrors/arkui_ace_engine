@@ -370,6 +370,8 @@ frameworks/base/i18n/date_time_sequence.cpp @arkuipopupwindow_all
 frameworks/base/i18n/date_time_sequence.h @arkuipopupwindow_all
 frameworks/base/i18n/localization.cpp @arkuipopupwindow_all
 frameworks/base/i18n/localization.h @arkuipopupwindow_all
+frameworks/base/i18n/date_time_localization.cpp @arkui001
+frameworks/base/i18n/date_time_localization.h @arkui001
 frameworks/base/i18n/time_format.h @arkuipopupwindow_all
 frameworks/base/image/ @arkui001
 frameworks/base/input_manager/input_manager.h @ArkUI_Event

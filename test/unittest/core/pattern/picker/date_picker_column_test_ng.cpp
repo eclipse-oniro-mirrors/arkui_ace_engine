@@ -15,6 +15,7 @@
 
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/accessibility/accessibility_manager.h"
 
 #define private public
@@ -2486,7 +2487,7 @@ HWTEST_F(DatePickerColumnTest, DatePickerGetCurrentOption001, TestSize.Level1)
     columnPattern->SetOptions(options);
     DateTime date;
     date.year = DEFAULT_VALUE.at(1);
-    EXPECT_EQ(columnPattern->GetCurrentOption(), Localization::GetInstance()->FormatDateTime(date, "y"));
+    EXPECT_EQ(columnPattern->GetCurrentOption(), DateTimeLocalization::FormatDateTime(date, "y"));
     options[yearColumnNode].clear();
     columnPattern->SetOptions(options);
     EXPECT_EQ(columnPattern->GetCurrentOption(), "");

@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/time_picker/timepicker_column_pattern.h"
+#include "base/i18n/date_time_localization.h"
 
 #include <cerrno>
 #include <climits>
@@ -693,7 +694,7 @@ std::string TimePickerColumnPattern::GetTimeUnitString(const std::string& timeVa
         return timeValue;
     }
     double time = static_cast<double>(timeLong);
-    std::string unitString = Localization::GetInstance()->TimeUnitFormat(time, timeStyle, formatStyle);
+    std::string unitString = DateTimeLocalization::TimeUnitFormat(time, timeStyle, formatStyle);
     if (unitString.empty()) {
         return timeValue;
     }

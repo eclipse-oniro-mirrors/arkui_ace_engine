@@ -15,6 +15,7 @@
 
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/accessibility/accessibility_manager.h"
 
 #define private public
@@ -286,7 +287,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder001, TestSize.Level1)
     date.month = DEFAULT_MONTH_DAY.at(YEARINDEX);
     date.day = DEFAULT_MONTH_DAY.at(YEARINDEX);
     EXPECT_EQ(textLayoutProperty->GetContentValue(),
-        StringUtils::Str8ToStr16(Localization::GetInstance()->FormatDateTime(date, "MMdd")));
+        StringUtils::Str8ToStr16(DateTimeLocalization::FormatDateTime(date, "MMdd")));
 }
 
 /**
@@ -349,7 +350,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder002, TestSize.Level1)
     date.month = DEFAULT_MONTH_DAY.at(YEARINDEX);
     date.day = DEFAULT_MONTH_DAY.at(YEARINDEX);
     EXPECT_EQ(textLayoutProperty->GetContentValue(),
-        StringUtils::Str8ToStr16(Localization::GetInstance()->FormatDateTime(date, "MMdd")));
+        StringUtils::Str8ToStr16(DateTimeLocalization::FormatDateTime(date, "MMdd")));
 }
 
 /**
@@ -412,7 +413,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder003, TestSize.Level1)
     date.month = DEFAULT_MONTH_DAY.at(YEARINDEX);
     date.day = DEFAULT_MONTH_DAY.at(YEARINDEX);
     EXPECT_EQ(textLayoutProperty->GetContentValue(),
-        StringUtils::Str8ToStr16(Localization::GetInstance()->FormatDateTime(date, "MMdd")));
+        StringUtils::Str8ToStr16(DateTimeLocalization::FormatDateTime(date, "MMdd")));
 }
 
 /**
@@ -2346,7 +2347,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder038, TestSize.Level1)
     expected.month = 3; // 4 - 1, W3C month is 0-based
     expected.day = 16;
     EXPECT_EQ(datePickerPattern->GetFormatString(date),
-        Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+        DateTimeLocalization::FormatDateTime(expected, "MMMd"));
 
     /**
      * @tc.steps: steps3. Switch language and city.
@@ -2357,7 +2358,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder038, TestSize.Level1)
     // Re-verify under the en locale.
     datePickerPattern->solarMonthDays_.clear();
     EXPECT_EQ(datePickerPattern->GetFormatString(date),
-        Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+        DateTimeLocalization::FormatDateTime(expected, "MMMd"));
 }
 
 /**
@@ -2411,7 +2412,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder042, TestSize.Level1)
     expected.month = 3; // 4 - 1, W3C month is 0-based
     expected.day = 16;
     EXPECT_EQ(datePickerPattern->GetFormatString(date),
-        Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+        DateTimeLocalization::FormatDateTime(expected, "MMMd"));
     AceApplicationInfo::GetInstance().language_ = oldLanguage_;
 }
 
@@ -2442,7 +2443,7 @@ HWTEST_F(DatePickerOrderTest, DatePickerOrder043, TestSize.Level1)
     expected.month = 3; // 4 - 1, W3C month is 0-based
     expected.day = 16;
     auto result = datePickerPattern->GetFormatString(date);
-    EXPECT_EQ(result, Localization::GetInstance()->FormatDateTime(expected, "MMMd"));
+    EXPECT_EQ(result, DateTimeLocalization::FormatDateTime(expected, "MMMd"));
     // CJK month-day is compact: no space separator is inserted.
     EXPECT_EQ(result.find(' '), std::string::npos);
     AceApplicationInfo::GetInstance().language_ = oldLanguage_;

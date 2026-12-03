@@ -23,6 +23,7 @@
 #include "ui/base/utils/utils.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/dump_log.h"
 #include "base/utils/multi_thread.h"
 #include "base/utils/system_properties.h"
@@ -428,14 +429,14 @@ std::string TextClockPattern::GetCurrentFormatDateTime()
     dateTime.minute = static_cast<uint32_t>(timeZoneTime->tm_min);
     dateTime.second = static_cast<uint32_t>(timeZoneTime->tm_sec);
     if (Container::LessThanAPIVersion(PlatformVersion::VERSION_ELEVEN) && !isForm_) {
-        return Localization::GetInstance()->FormatDateTime(dateTime, GetFormat());
+        return DateTimeLocalization::FormatDateTime(dateTime, GetFormat());
     }
     auto textClockLayoutProperty = GetLayoutProperty<TextClockLayoutProperty>();
     CHECK_NULL_RETURN(textClockLayoutProperty, "");
     auto propFormat = textClockLayoutProperty->GetFormat();
     if ((!propFormat.has_value() || propFormat.value().empty())
         && !ShouldSkipDigitLocalization()) {
-        return Localization::GetInstance()->FormatDateTimeMatchHourField(dateTime, GetDefaultFormat());
+        return DateTimeLocalization::FormatDateTimeMatchHourField(dateTime, GetDefaultFormat());
     }
     dateTime.week = static_cast<uint32_t>(timeZoneTime->tm_wday); // 0-6
 
@@ -627,7 +628,7 @@ std::string TextClockPattern::GetAmPm(int32_t hour)
 {
     std::string language = Localization::GetInstance()->GetLanguage();
     std::string curAmPm = "";
-    std::vector<std::string> amPmStrings = Localization::GetInstance()->GetAmPmStrings();
+    std::vector<std::string> amPmStrings = DateTimeLocalization::GetAmPmStrings();
     if (amPmStrings.size() < SIZE_OF_AM_PM_STRING) {
         return curAmPm;
     }
@@ -775,7 +776,7 @@ int32_t TextClockPattern::GetDigitNumber(const std::string& strSource)
 std::string TextClockPattern::GetWeek(const bool& isShortType, const int32_t& week)
 {
     std::string language = Localization::GetInstance()->GetLanguage();
-    std::vector<std::string> weeks = Localization::GetInstance()->GetWeekdays(isShortType);
+    std::vector<std::string> weeks = DateTimeLocalization::GetWeekdays(isShortType);
     std::string curWeek = "";
 
     if (week < (int32_t)weeks.size()) {
@@ -791,7 +792,7 @@ std::string TextClockPattern::GetWeek(const bool& isShortType, const int32_t& we
 
 std::string TextClockPattern::GetMonth(int32_t month)
 {
-    std::vector<std::string> months = Localization::GetInstance()->GetMonths(true);
+    std::vector<std::string> months = DateTimeLocalization::GetMonths(true);
     std::string curMonth = "";
     if (month < (int32_t)months.size()) {
         curMonth = months[month];

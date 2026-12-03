@@ -23,6 +23,7 @@
 #include <dlfcn.h>
 #endif
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "bridge/js_frontend/engine/jsi/ark_js_value.h"
 #include "bridge/js_frontend/engine/jsi/jsi_base_utils.h"
 #include "core/common/clipboard/clipboard_proxy.h"

@@ -20,6 +20,7 @@
 #include "core/components_ng/pattern/date_picker/picker_time.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/log_wrapper.h"
 
 namespace OHOS::Ace {
@@ -111,7 +112,7 @@ std::string PickerDate::ToString(bool jsonFormat, int32_t status) const
         date.year = year_;
         date.month = month_ ? month_ - 1 : 0; // W3C's month start from 0 to 11
         date.day = day_;
-        return Localization::GetInstance()->FormatDateTime(date, DateTimeStyle::FULL, DateTimeStyle::NONE);
+        return DateTimeLocalization::FormatDateTime(date, DateTimeStyle::FULL, DateTimeStyle::NONE);
     }
 
     return std::string("{\"year\":") + std::to_string(year_) + ",\"month\":" + std::to_string(month_) +
@@ -377,10 +378,10 @@ void PickerStringFormatter::Init()
     for (uint32_t year = 1900; year <= 2100; ++year) {
         DateTime date;
         date.year = year;
-        years_[year - 1900] = Localization::GetInstance()->FormatDateTime(date, "y"); // index start from 0
+        years_[year - 1900] = DateTimeLocalization::FormatDateTime(date, "y"); // index start from 0
     }
     // init solar month from 1 to 12
-    auto months = Localization::GetInstance()->GetMonths(true);
+    auto months = DateTimeLocalization::GetMonths(true);
     for (uint32_t month = 1; month <= 12; ++month) {
         if (month - 1 < months.size()) {
             solarMonths_[month - 1] = months[month - 1];
@@ -388,23 +389,23 @@ void PickerStringFormatter::Init()
         }
         DateTime date;
         date.month = month - 1; // W3C's month start from 0 to 11
-        solarMonths_[month - 1] = Localization::GetInstance()->FormatDateTime(date, "M"); // index start from 0
+        solarMonths_[month - 1] = DateTimeLocalization::FormatDateTime(date, "M"); // index start from 0
     }
     // init solar day from 1 to 31
     for (uint32_t day = 1; day <= 31; ++day) {
         DateTime date;
         date.day = day;
-        solarDays_[day - 1] = Localization::GetInstance()->FormatDateTime(date, "d"); // index start from 0
+        solarDays_[day - 1] = DateTimeLocalization::FormatDateTime(date, "d"); // index start from 0
     }
     // init lunar month from 1 to 24 which is 1th, 2th, ... leap 1th, leap 2th ...
     for (uint32_t index = 1; index <= 24; ++index) {
         uint32_t month = (index > 12 ? index - 12 : index);
         bool isLeap = (index > 12);
-        lunarMonths_[index - 1] = Localization::GetInstance()->GetLunarMonth(month, isLeap); // index start from 0
+        lunarMonths_[index - 1] = DateTimeLocalization::GetLunarMonth(month, isLeap); // index start from 0
     }
     // init lunar day from 1 to 30
     for (uint32_t day = 1; day <= 30; ++day) {
-        lunarDays_[day - 1] = Localization::GetInstance()->GetLunarDay(day); // index start from 0
+        lunarDays_[day - 1] = DateTimeLocalization::GetLunarDay(day); // index start from 0
     }
     inited_ = true;
     Localization::GetInstance()->SetOnChange([]() { PickerStringFormatter::inited_ = false; });
@@ -459,7 +460,7 @@ const std::string& PickerStringFormatter::GetLunarDay(uint32_t day)
 const std::vector<std::string>& PickerStringFormatter::GetTagOrder()
 {
     tagOrder_.clear();
-    Localization::GetInstance()->GetDateColumnFormatOrder(tagOrder_);
+    DateTimeLocalization::GetDateColumnFormatOrder(tagOrder_);
     return tagOrder_;
 }
 
