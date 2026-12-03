@@ -59,6 +59,30 @@ namespace {
 const std::string CHECKBOXGROUP_NAME = "checkboxGroup";
 constexpr int CHILD_NODE_ID = 100;
 const Color DEFAULT_COLOR = Color::BLACK;
+
+// Constants for CheckBoxGroupPattern TDD branch-coverage tests.
+constexpr int32_t ELEMENT_ID_GROUP = 200;
+constexpr int32_t ELEMENT_ID_CHILD_A = 201;
+constexpr int32_t ELEMENT_ID_CHILD_B = 202;
+constexpr int32_t ELEMENT_ID_PARENT = 203;
+constexpr int32_t ELEMENT_ID_NAV_CONTENT = 204;
+constexpr int32_t ELEMENT_ID_MODIFIER = 205;
+constexpr int32_t ELEMENT_ID_CHECKBOX = 206;
+constexpr int EXPECTED_CHILD_COUNT = 2;
+const std::string CHILD_NAME_A = "checkboxA";
+const std::string CHILD_NAME_B = "checkboxB";
+const std::string GROUP_INSPECTOR_ID = "groupInspectorId";
+const std::string PRESET_NAV_ID = "presetNav";
+const std::string OLD_GROUP_NAME = "oldGroup";
+const std::string NAVDESTINATION_CONTENT_TAG = "NavDestinationContent";
+
+// Constants for InitializeModifierParam theme-driven values.
+constexpr float THEME_BORDER_WIDTH_PX = 2.0f;
+constexpr float THEME_BORDER_RADIUS_PX = 4.0f;
+constexpr float THEME_CHECK_MARK_SIZE_PX = 24.0f;
+const Color THEME_POINT_COLOR = Color::RED;
+const Color THEME_ACTIVE_COLOR = Color::BLUE;
+const Color THEME_INACTIVE_COLOR = Color::GRAY;
 } // namespace
 
 class CheckBoxGroupPatternTestNG : public testing::Test {
@@ -1201,5 +1225,318 @@ HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternDumpInfo009, TestSize.L
      */
     pattern->DumpInfo();
     EXPECT_EQ(DumpLog::GetInstance().description_.back(), "MarkColor: #FF0000FF\n");
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternUpdateStateSkipFlag001
+ * @tc.desc: Test UpdateState skip branch when HasChangeEvent is true and skipFlag_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternUpdateStateSkipFlag001, TestSize.Level1)
+{
+    CheckBoxGroupModelNG checkBoxGroupModelNG;
+    checkBoxGroupModelNG.Create(CHECKBOXGROUP_NAME);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = frameNode->GetEventHub<CheckBoxGroupEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+
+    // Finish() already ran OnModifyDone -> UpdateState -> InitPreGroup, so preGroup_ equals the
+    // current group name. Re-arm select/changeEvent/skipFlag_/updateFlag_ to reach the skip branch.
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxGroupPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxGroupSelect(true);
+    pattern->SetSkipFlag(true);
+    pattern->SetUpdateFlag(true);
+    auto changeEvent = [](const BaseEventInfo* info) {};
+    eventHub->SetChangeEvent(changeEvent);
+    EXPECT_TRUE(eventHub->HasChangeEvent());
+
+    pattern->UpdateState();
+
+    // Skip branch: skipFlag_ cleared, early return keeps updateFlag_ armed, select consumed.
+    EXPECT_FALSE(pattern->skipFlag_);
+    EXPECT_TRUE(pattern->updateFlag_);
+    EXPECT_FALSE(paintProperty->HasCheckBoxGroupSelect());
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternUpdateStateSkipFlag002
+ * @tc.desc: Test UpdateState proceed path when the skip condition is false (no change event).
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternUpdateStateSkipFlag002, TestSize.Level1)
+{
+    CheckBoxGroupModelNG checkBoxGroupModelNG;
+    checkBoxGroupModelNG.Create(CHECKBOXGROUP_NAME);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = frameNode->GetEventHub<CheckBoxGroupEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxGroupPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    paintProperty->UpdateCheckBoxGroupSelect(true);
+    pattern->SetUpdateFlag(true);
+    pattern->SetSkipFlag(false);
+    EXPECT_FALSE(eventHub->HasChangeEvent());
+
+    pattern->UpdateState();
+
+    // Not skipped: updateFlag_ cleared after status propagation; selectStatus becomes ALL.
+    EXPECT_FALSE(pattern->skipFlag_);
+    EXPECT_FALSE(pattern->updateFlag_);
+    EXPECT_EQ(paintProperty->GetSelectStatus(), CheckBoxGroupPaintProperty::SelectStatus::ALL);
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternUpdateStatePreGroupDiff001
+ * @tc.desc: Test UpdateState branch where preGroup differs from the current group name.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternUpdateStatePreGroupDiff001, TestSize.Level1)
+{
+    CheckBoxGroupModelNG checkBoxGroupModelNG;
+    checkBoxGroupModelNG.Create(CHECKBOXGROUP_NAME);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // Finish set preGroup_ to the current group; overwrite to a stale value to force the
+    // preGroup != group branch, which re-registers the group and syncs preGroup_.
+    pattern->SetPreGroup(OLD_GROUP_NAME);
+    ASSERT_NE(pattern->GetPreGroup().value_or(""), CHECKBOXGROUP_NAME);
+
+    pattern->UpdateState();
+
+    EXPECT_EQ(pattern->GetPreGroup().value_or(""), CHECKBOXGROUP_NAME);
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternOnAfterModifyDoneList001
+ * @tc.desc: Test OnAfterModifyDone initSelected path iterates the registered checkbox list.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternOnAfterModifyDoneList001, TestSize.Level1)
+{
+    auto groupFrameNode = FrameNode::CreateFrameNode(
+        V2::CHECKBOXGROUP_ETS_TAG, ELEMENT_ID_GROUP, AceType::MakeRefPtr<CheckBoxGroupPattern>());
+    ASSERT_NE(groupFrameNode, nullptr);
+    auto pattern = groupFrameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto groupEventHub = AceType::MakeRefPtr<CheckBoxGroupEventHub>();
+    groupEventHub->SetGroupName(CHECKBOXGROUP_NAME);
+    groupFrameNode->eventHub_ = groupEventHub;
+    groupFrameNode->paintProperty_ = AceType::MakeRefPtr<CheckBoxGroupPaintProperty>();
+    pattern->groupManager_ = GroupManager::GetGroupManager();
+    ASSERT_NE(pattern->groupManager_.Upgrade(), nullptr);
+    groupFrameNode->UpdateInspectorId(GROUP_INSPECTOR_ID);
+    pattern->initSelected_ = true;
+
+    // Register checkbox children so GetCheckboxList returns a non-empty list and the loop body
+    // (reading each child's name) executes.
+    auto registerChild = [&pattern](int32_t id, const std::string& name) {
+        auto child = FrameNode::CreateFrameNode("Checkbox", id, AceType::MakeRefPtr<CheckBoxPattern>());
+        EXPECT_NE(child, nullptr);
+        auto childHub = AceType::MakeRefPtr<CheckBoxEventHub>();
+        childHub->SetName(name);
+        child->eventHub_ = childHub;
+        child->paintProperty_ = AceType::MakeRefPtr<CheckBoxPaintProperty>();
+        pattern->GetGroupManager()->AddCheckBoxToGroup(CHECKBOXGROUP_NAME, child);
+        return child;
+    };
+    // Hold the returned RefPtrs for the duration of the test: GroupManager stores WeakPtr<FrameNode>
+    // for each child, and GetCheckboxList Upgrades them — if the children are destroyed first the
+    // WeakPtrs dangle and the list reads back empty.
+    [[maybe_unused]] auto childA = registerChild(ELEMENT_ID_CHILD_A, CHILD_NAME_A);
+    [[maybe_unused]] auto childB = registerChild(ELEMENT_ID_CHILD_B, CHILD_NAME_B);
+
+    pattern->OnAfterModifyDone();
+
+    EXPECT_TRUE(pattern->initSelected_);
+    EXPECT_FALSE(groupFrameNode->GetInspectorId().value_or("").empty());
+    auto list = pattern->GetGroupManager()->GetCheckboxList(CHECKBOXGROUP_NAME);
+    EXPECT_EQ(static_cast<int>(list.size()), EXPECTED_CHILD_COUNT);
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternInitializeModifierParam001
+ * @tc.desc: Test InitializeModifierParam populates paint parameters from the CheckboxTheme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternInitializeModifierParam001, TestSize.Level1)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto theme = AceType::MakeRefPtr<CheckboxTheme>();
+    ASSERT_NE(theme, nullptr);
+    theme->borderWidth_ = Dimension(THEME_BORDER_WIDTH_PX);
+    theme->borderRadius_ = Dimension(THEME_BORDER_RADIUS_PX);
+    theme->defaultWidth_ = Dimension(THEME_CHECK_MARK_SIZE_PX);
+    theme->pointColor_ = THEME_POINT_COLOR;
+    theme->activeColor_ = THEME_ACTIVE_COLOR;
+    theme->inactiveColor_ = THEME_INACTIVE_COLOR;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(theme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(theme));
+
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::CHECKBOXGROUP_ETS_TAG, ELEMENT_ID_GROUP, AceType::MakeRefPtr<CheckBoxGroupPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    CheckBoxGroupModifier::Parameters paintParameters;
+    pattern->InitializeModifierParam(paintParameters);
+
+    EXPECT_FLOAT_EQ(paintParameters.borderWidth, THEME_BORDER_WIDTH_PX);
+    EXPECT_FLOAT_EQ(paintParameters.borderRadius, THEME_BORDER_RADIUS_PX);
+    EXPECT_FLOAT_EQ(paintParameters.checkMarkPaintSize, THEME_CHECK_MARK_SIZE_PX);
+    EXPECT_EQ(paintParameters.pointColor, THEME_POINT_COLOR);
+    EXPECT_EQ(paintParameters.activeColor, THEME_ACTIVE_COLOR);
+    EXPECT_EQ(paintParameters.inactiveColor, THEME_INACTIVE_COLOR);
+    EXPECT_EQ(paintParameters.uiStatus, UIStatus::UNSELECTED);
+    EXPECT_EQ(paintParameters.status, CheckBoxGroupPaintProperty::SelectStatus::NONE);
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternFireBuilder001
+ * @tc.desc: Test FireBuilder null-makeFunc path nulls a pre-existing content modifier node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternFireBuilder001, TestSize.Level1)
+{
+    CheckBoxGroupModelNG checkBoxGroupModelNG;
+    checkBoxGroupModelNG.Create(CHECKBOXGROUP_NAME);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // makeFunc_ stays unset (default). A non-null content modifier node makes the inner
+    // `if (contentModifierNode_)` branch null it and mark the host dirty.
+    auto modifierNode = FrameNode::CreateFrameNode(
+        "ContentModifier", ELEMENT_ID_MODIFIER, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(modifierNode, nullptr);
+    pattern->contentModifierNode_ = modifierNode;
+    EXPECT_NE(pattern->contentModifierNode_, nullptr);
+
+    pattern->FireBuilder();
+    EXPECT_EQ(pattern->contentModifierNode_, nullptr);
+
+    // Second call with already-null node: inner branch skipped, no crash, still null.
+    pattern->FireBuilder();
+    EXPECT_EQ(pattern->contentModifierNode_, nullptr);
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternOnAttachToMainTree001
+ * @tc.desc: Test OnAttachToMainTree clears currentNavId_ under a non-NavDestinationContent parent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternOnAttachToMainTree001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::CHECKBOXGROUP_ETS_TAG, ELEMENT_ID_GROUP, AceType::MakeRefPtr<CheckBoxGroupPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = AceType::MakeRefPtr<CheckBoxGroupEventHub>();
+    eventHub->SetGroupName(CHECKBOXGROUP_NAME);
+    frameNode->eventHub_ = eventHub;
+    frameNode->paintProperty_ = AceType::MakeRefPtr<CheckBoxGroupPaintProperty>();
+    pattern->groupManager_ = GroupManager::GetGroupManager();
+
+    auto parent = FrameNode::CreateFrameNode("STAGE", ELEMENT_ID_PARENT, AceType::MakeRefPtr<Pattern>());
+    parent->AddChild(frameNode);
+    pattern->currentNavId_ = PRESET_NAV_ID;
+
+    // No NavDestinationContent ancestor -> post-loop branch clears the stale currentNavId_.
+    pattern->OnAttachToMainTree();
+    EXPECT_EQ(pattern->currentNavId_.value_or(""), "");
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternOnAttachToMainTreeNavDest001
+ * @tc.desc: Test OnAttachToMainTree sets currentNavId_ under a NavDestinationContent parent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternOnAttachToMainTreeNavDest001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::CHECKBOXGROUP_ETS_TAG, ELEMENT_ID_GROUP, AceType::MakeRefPtr<CheckBoxGroupPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxGroupPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = AceType::MakeRefPtr<CheckBoxGroupEventHub>();
+    eventHub->SetGroupName(CHECKBOXGROUP_NAME);
+    frameNode->eventHub_ = eventHub;
+    frameNode->paintProperty_ = AceType::MakeRefPtr<CheckBoxGroupPaintProperty>();
+    pattern->groupManager_ = GroupManager::GetGroupManager();
+
+    auto navContent = FrameNode::CreateFrameNode(
+        NAVDESTINATION_CONTENT_TAG, ELEMENT_ID_NAV_CONTENT, AceType::MakeRefPtr<Pattern>());
+    navContent->AddChild(frameNode);
+
+    // Parent chain contains a NavDestinationContent node -> currentNavId_ becomes its node id.
+    pattern->OnAttachToMainTree();
+    EXPECT_EQ(pattern->currentNavId_.value_or(""), std::to_string(ELEMENT_ID_NAV_CONTENT));
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternSetCheckBoxStyle001
+ * @tc.desc: Test SetCheckBoxStyle applies group style when checkbox style is unset (enter branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternSetCheckBoxStyle001, TestSize.Level1)
+{
+    auto groupPattern = AceType::MakeRefPtr<CheckBoxGroupPattern>();
+    ASSERT_NE(groupPattern, nullptr);
+
+    auto checkboxNode = FrameNode::CreateFrameNode(
+        "Checkbox", ELEMENT_ID_CHECKBOX, AceType::MakeRefPtr<CheckBoxPattern>());
+    ASSERT_NE(checkboxNode, nullptr);
+    auto paintProperty = AceType::MakeRefPtr<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    checkboxNode->paintProperty_ = paintProperty;
+    auto checkboxPattern = checkboxNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(checkboxPattern, nullptr);
+    EXPECT_EQ(checkboxPattern->GetOriginalCheckboxStyle(), OriginalCheckBoxStyle::CIRCULAR_STYLE);
+    EXPECT_FALSE(paintProperty->HasCheckBoxSelectedStyle());
+
+    // Condition true (style unset) -> sets originalStyle NONE and applies the group style.
+    groupPattern->SetCheckBoxStyle(paintProperty, checkboxNode, CheckBoxStyle::SQUARE_STYLE);
+    EXPECT_EQ(checkboxPattern->GetOriginalCheckboxStyle(), OriginalCheckBoxStyle::NONE);
+    EXPECT_EQ(paintProperty->GetCheckBoxSelectedStyleValue(), CheckBoxStyle::SQUARE_STYLE);
+}
+
+/**
+ * @tc.name: CheckBoxGroupPatternSetCheckBoxStyle002
+ * @tc.desc: Test SetCheckBoxStyle skips when style is set and originalStyle is not NONE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupPatternTestNG, CheckBoxGroupPatternSetCheckBoxStyle002, TestSize.Level1)
+{
+    auto groupPattern = AceType::MakeRefPtr<CheckBoxGroupPattern>();
+    ASSERT_NE(groupPattern, nullptr);
+
+    auto checkboxNode = FrameNode::CreateFrameNode(
+        "Checkbox", ELEMENT_ID_CHECKBOX, AceType::MakeRefPtr<CheckBoxPattern>());
+    ASSERT_NE(checkboxNode, nullptr);
+    auto paintProperty = AceType::MakeRefPtr<CheckBoxPaintProperty>();
+    paintProperty->UpdateCheckBoxSelectedStyle(CheckBoxStyle::CIRCULAR_STYLE);
+    checkboxNode->paintProperty_ = paintProperty;
+    auto checkboxPattern = checkboxNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(checkboxPattern, nullptr);
+    checkboxPattern->SetOriginalCheckboxStyle(OriginalCheckBoxStyle::CIRCULAR_STYLE);
+
+    // Condition false (style set AND originalStyle != NONE) -> block skipped, values unchanged.
+    groupPattern->SetCheckBoxStyle(paintProperty, checkboxNode, CheckBoxStyle::SQUARE_STYLE);
+    EXPECT_EQ(checkboxPattern->GetOriginalCheckboxStyle(), OriginalCheckBoxStyle::CIRCULAR_STYLE);
+    EXPECT_EQ(paintProperty->GetCheckBoxSelectedStyleValue(), CheckBoxStyle::CIRCULAR_STYLE);
 }
 } // namespace OHOS::Ace::NG
