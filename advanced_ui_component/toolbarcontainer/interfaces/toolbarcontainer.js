@@ -38,10 +38,7 @@ const ToolBarV2ItemPlacement = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2
 const curves = requireNativeModule('ohos.curves');
 
 const DEFAULT_DOCK_OFFSET = 16;
-const DEFAULT_GUTTER = 8;
 const DEFAULT_BUOY_SIZE = 48;
-const DEFAULT_BUOY_ICON_SIZE = 24;
-const RESOURCE_TYPE_SYMBOL = 40000;
 const HANDEDNESS_SPRING_VELOCITY = 0;
 const HANDEDNESS_SPRING_MASS = 1;
 const HANDEDNESS_STIFFNESS = 224;
@@ -585,15 +582,15 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.leadingRect = undefined;
         this.mainRect = undefined;
         this.trailingRect = undefined;
-        this.animScaleX = 1;
-        this.animScaleY = 1;
         this.directionValue = Axis.Horizontal;
+        this.isFixedState = false;
+        this.isTopVertical = false;
         this.buoyMinimized = false;
         this.buoyDragging = false;
         this.buoyVisible = false;
         this.buoyDraggable = true;
-        this.buoySizeVp = 48;
-        this.buoyIconSizeVp = 24;
+        this.buoySizeVp = undefined;
+        this.buoyIconSize = undefined;
         this.buoyIcon = undefined;
         this.buoySymbolModifier = undefined;
         this.buoyIconColor = undefined;
@@ -601,11 +598,11 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.buoyTextColor = undefined;
         this.buoyBuilder = undefined;
         this.buoyHasBuilder = false;
-        this.isFixedState = false;
-        this.isTopVertical = false;
+        this.animScaleX = 1;
+        this.animScaleY = 1;
     }
 
-    _setAreaRect(placement, x, y, w, h) {
+    setAreaRect(placement, x, y, w, h) {
         const rect = new AdvAreaRect(placement, x, y, w, h);
         if (placement === ToolBarV2ItemPlacement.LEADING) {
             this.leadingRect = rect;
@@ -621,6 +618,15 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
             this.leadingRect?.contains(localX, localY) ||
             this.trailingRect?.contains(localX, localY) ||
             false;
+    }
+
+    contain_any_touches(event) {
+        for (let i = 0; i < event.touches.length; i++) {
+            if (this.contains(event.touches[i].x, event.touches[i].y)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     getAdvAreaRects() {
@@ -666,13 +672,13 @@ __decorate([
 ], ToolBarContainerBridge.prototype, 'trailingRect', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, 'animScaleX', void 0);
-__decorate([
-    Trace
-], ToolBarContainerBridge.prototype, 'animScaleY', void 0);
-__decorate([
-    Trace
 ], ToolBarContainerBridge.prototype, 'directionValue', void 0);
+__decorate([
+    Trace
+], ToolBarContainerBridge.prototype, 'isFixedState', void 0);
+__decorate([
+    Trace
+], ToolBarContainerBridge.prototype, 'isTopVertical', void 0);
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'buoyMinimized', void 0);
@@ -690,7 +696,7 @@ __decorate([
 ], ToolBarContainerBridge.prototype, 'buoySizeVp', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, 'buoyIconSizeVp', void 0);
+], ToolBarContainerBridge.prototype, 'buoyIconSize', void 0);
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'buoyIcon', void 0);
@@ -708,13 +714,16 @@ __decorate([
 ], ToolBarContainerBridge.prototype, 'buoyTextColor', void 0);
 __decorate([
     Trace
+], ToolBarContainerBridge.prototype, 'buoyBuilder', void 0);
+__decorate([
+    Trace
 ], ToolBarContainerBridge.prototype, 'buoyHasBuilder', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, 'isFixedState', void 0);
+], ToolBarContainerBridge.prototype, 'animScaleX', void 0);
 __decorate([
     Trace
-], ToolBarContainerBridge.prototype, 'isTopVertical', void 0);
+], ToolBarContainerBridge.prototype, 'animScaleY', void 0);
 ToolBarContainerBridge = __decorate([
     ObservedV2
 ], ToolBarContainerBridge);
@@ -746,7 +755,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 776, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 784, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -1096,7 +1105,6 @@ class ToolBarPositionUtils {
         const chSafe = Number.isFinite(ch) && ch > 0 ? ch : 0;
         const mainSafe = Number.isFinite(main) && main > 0 ? main : 0;
         const crossSafe = Number.isFinite(cross) && cross > 0 ? cross : 0;
-        const horizontal = DockAreaUtils.getDirectionFromDockArea(area, dir);
         const tw = dir === Axis.Horizontal ? mainSafe : crossSafe;
         const th = dir === Axis.Horizontal ? crossSafe : mainSafe;
         const rect = ToolBarPositionUtils.getToolBarRectForDock(cwSafe, chSafe, tw, th, area);
@@ -1116,21 +1124,11 @@ class ToolBarPositionUtils {
 }
 
 class AnimateUtils {
-    static getAnimationDuration() {
-        return AnimateUtils.ANIMATION_DURATION;
-    }
-
-    static getSnapDuration() {
-        return AnimateUtils.SNAP_DURATION;
-    }
-
     static getMoveSpringDuration() {
         return AnimateUtils.MOVE_SPRING_DURATION;
     }
 }
 
-AnimateUtils.ANIMATION_DURATION = 500;
-AnimateUtils.SNAP_DURATION = 200;
 AnimateUtils.MOVE_SPRING_DURATION = 300;
 
 class ToolBarContainerDebugOverlay extends ViewV2 {
@@ -2187,7 +2185,7 @@ export class ToolBarContainer extends ViewV2 {
             }
             this.doRestore(index, true);
         };
-        bridge.updateAxisConfigChange = () => {
+        bridge.onAxisConfigChange = () => {
             this.moveLayoutOrderByState(index, false);
             this.syncAllToolBarLayouts(ToolBarLayoutChangeReason.ADV_AREA_CHANGE);
         };
@@ -2501,7 +2499,7 @@ export class ToolBarContainer extends ViewV2 {
         bridge.buoyVisible = bridge.buoyMinimized || bridge.buoyDragging;
         bridge.buoyDraggable = this.isDraggable(index);
         bridge.buoySizeVp = this.getBuoySize(index);
-        bridge.buoyIconSizeVp = this.getBuoyIconContentSize(index);
+        bridge.buoyIconSize = minimizeConfigs?.iconSize;
         bridge.buoyIcon = icon !== undefined && !(icon instanceof SymbolGlyphModifier) ? icon : undefined;
         bridge.buoySymbolModifier = icon instanceof SymbolGlyphModifier ? icon : undefined;
         bridge.buoyIconColor = minimizeConfigs?.iconColor;
@@ -2819,152 +2817,6 @@ export class ToolBarContainer extends ViewV2 {
         return Math.max(36, Math.min(maxSize, value));
     }
 
-    getBuoyIconContentSize(index) {
-        const size = this.toolbars[index].floatingConfigs?.minimizeConfigs?.iconSize;
-        if (size !== undefined) {
-            const sizeVp = CommonUtils.lengthMetricsToVp(size);
-            if (Number.isFinite(sizeVp) && sizeVp > 0) {
-                return sizeVp;
-            }
-        }
-        return DEFAULT_BUOY_ICON_SIZE;
-    }
-
-    getBuoyIconDescriptor(index) {
-        const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
-        if (customIcon !== undefined) {
-            if (customIcon instanceof SymbolGlyphModifier) {
-                return { kind: 'symbolModifier', modifier: customIcon };
-            }
-            return { kind: 'resource', resource: customIcon };
-        }
-        const items = this.toolbars[index].toolBarList;
-        for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            if (it.state === ToolBarV2ItemState.ACTIVATE && it.icon) {
-                const d = this.extractItemIconDescriptor(it);
-                if (d) {
-                    return d;
-                }
-            }
-        }
-        for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            if (it.icon && it.state !== ToolBarV2ItemState.DISABLE) {
-                const d = this.extractItemIconDescriptor(it);
-                if (d) {
-                    return d;
-                }
-            }
-        }
-        return undefined;
-    }
-
-    extractItemIconDescriptor(item) {
-        if (!item.icon) {
-            return undefined;
-        }
-        if (item.icon instanceof ToolBarV2SymbolGlyph) {
-            const sym = item.icon;
-            const mod = (item.state === ToolBarV2ItemState.ACTIVATE && sym.activated)
-                ? sym.activated : sym.normal;
-            return { kind: 'symbolModifier', modifier: mod };
-        }
-        const img = item.icon;
-        if (img.src) {
-            return { kind: 'resource', resource: img.src };
-        }
-        return undefined;
-    }
-
-    getBuoySymbolModifier(index) {
-        const d = this.getBuoyIconDescriptor(index);
-        if (d && d.kind === 'symbolModifier') {
-            return d.modifier;
-        }
-        return undefined;
-    }
-
-    getBuoyIconColor(index) {
-        const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
-        if (customIcon !== undefined) {
-            return {
-                'id': 125830991,
-                'type': 10001,
-                params: ['sys.color.icon_primary'],
-                'bundleName': '__harDefaultBundleName__',
-                'moduleName': '__harDefaultModuleName__'
-            };
-        }
-        const items = this.toolbars[index].toolBarList;
-        for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            if (it.state === ToolBarV2ItemState.ACTIVATE && it.icon) {
-                return this.itemIconColorForBuoy(it, true);
-            }
-        }
-        for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            if (it.icon && it.state !== ToolBarV2ItemState.DISABLE) {
-                return this.itemIconColorForBuoy(it, false);
-            }
-        }
-        return {
-            'id': 125830991,
-            'type': 10001,
-            params: ['sys.color.icon_primary'],
-            'bundleName': '__harDefaultBundleName__',
-            'moduleName': '__harDefaultModuleName__'
-        };
-    }
-
-    itemIconColorForBuoy(item, activated) {
-        const icon = item.icon;
-        if (icon instanceof ToolBarV2SymbolGlyph) {
-            return activated ? {
-                'id': 125830995,
-                'type': 10001,
-                params: ['sys.color.icon_emphasize'],
-                'bundleName': '__harDefaultBundleName__',
-                'moduleName': '__harDefaultModuleName__'
-            } : {
-                'id': 125830991,
-                'type': 10001,
-                params: ['sys.color.icon_primary'],
-                'bundleName': '__harDefaultBundleName__',
-                'moduleName': '__harDefaultModuleName__'
-            };
-        }
-        const img = icon;
-        if (activated) {
-            return img.activatedColor?.color ?? img.color?.color ?? {
-                'id': 125830995,
-                'type': 10001,
-                params: ['sys.color.icon_emphasize'],
-                'bundleName': '__harDefaultBundleName__',
-                'moduleName': '__harDefaultModuleName__'
-            };
-        }
-        return img.color?.color ?? {
-            'id': 125830991,
-            'type': 10001,
-            params: ['sys.color.icon_primary'],
-            'bundleName': '__harDefaultBundleName__',
-            'moduleName': '__harDefaultModuleName__'
-        };
-    }
-
-    isSymbolResource(resource) {
-        if (!resource || typeof resource === 'string') {
-            return false;
-        }
-        return resource.type === RESOURCE_TYPE_SYMBOL;
-    }
-
-    isBuoyVisible(index) {
-        return this.isMinimized(index) || this.runtimeStates[index].dragVisualMinimized;
-    }
-
     get draggableConfigFingerprint() {
         let fingerprint = '';
         for (let i = 0; i < this.toolbars.length; i++) {
@@ -3230,6 +3082,13 @@ export class ToolBarContainer extends ViewV2 {
                     }
                 }
             });
+            Stack.onTouchIntercept((event) => {
+                const bridge = this.bridges[index];
+                if (bridge?.contain_any_touches(event)) {
+                    return HitTestMode.Default;
+                }
+                return HitTestMode.Transparent;
+            });
         }, Stack);
         {
             this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -3239,7 +3098,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2992, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2876, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3271,6 +3130,12 @@ export class ToolBarContainer extends ViewV2 {
             Stack.onTouch((event) => {
                 if (!this.isHandednessAdaptionEnabled()) {
                     return;
+                }
+                for (let i = 0; i < this.bridges.length; i++) {
+                    const bridge = this.bridges[i];
+                    if (bridge.contain_any_touches(event)) {
+                        return;
+                    }
                 }
                 this.handRecognizer.updateFromTouch(event.touches);
             });
@@ -3332,7 +3197,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 3044,
+                                    line: 2935,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);

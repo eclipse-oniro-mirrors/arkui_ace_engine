@@ -30,10 +30,7 @@ import { curves } from '@kit.ArkUI'
 //=====常量=====
 //尺寸类常量
 const DEFAULT_DOCK_OFFSET: number = 16;
-const DEFAULT_GUTTER: number = 8;
 const DEFAULT_BUOY_SIZE: number = 48;
-const DEFAULT_BUOY_ICON_SIZE: number = 24;
-const RESOURCE_TYPE_SYMBOL: number = 40000;
 
 //跟手相关
 const HANDEDNESS_SPRING_VELOCITY: number = 0;
@@ -633,12 +630,6 @@ class DockAreaRect extends ToolBarRect {
   }
 }
 
-interface BuoyIconDescriptor {
-  kind: 'symbolModifier' | 'resource';
-  modifier?: SymbolGlyphModifier;
-  resource?: ResourceStr;
-}
-
 interface HandednessAdaptationCallbacks {
   onChange: (hand: InteractionHand) => void;
 }
@@ -671,29 +662,53 @@ class CommonUtils {
 //=====ToolBarV2与ToolBarContainer交互的桥接层=====
 @ObservedV2
 class ToolBarContainerBridge {
+  //-----ToolBarContainer用的内部状态-----
   @Trace private leadingRect: AdvAreaRect | undefined = undefined;
   @Trace private mainRect: AdvAreaRect | undefined = undefined;
   @Trace private trailingRect: AdvAreaRect | undefined = undefined;
-  @Trace public animScaleX: number = 1;
-  @Trace public animScaleY: number = 1;
+  //-----直通的状态变量-----
   @Trace public directionValue: Axis = Axis.Horizontal;
+  @Trace public isFixedState: boolean = false;
+  @Trace public isTopVertical: boolean = false;
+  //悬浮球相关:
   @Trace public buoyMinimized: boolean = false;
   @Trace public buoyDragging: boolean = false;
   @Trace public buoyVisible: boolean = false;
   @Trace public buoyDraggable: boolean = true;
-  @Trace public buoySizeVp: number = 48;
-  @Trace public buoyIconSizeVp: number = 24;
+  @Trace public buoySizeVp: number | undefined = undefined;
+  @Trace public buoyIconSize: LengthMetrics | undefined = undefined;
   @Trace public buoyIcon: ResourceStr | undefined = undefined;
   @Trace public buoySymbolModifier: SymbolGlyphModifier | undefined = undefined;
   @Trace public buoyIconColor: ColorMetrics | undefined = undefined;
   @Trace public buoyText: ResourceStr | undefined = undefined;
   @Trace public buoyTextColor: ColorMetrics | undefined = undefined;
-  public buoyBuilder: (() => void) | undefined = undefined;
+  @Trace public buoyBuilder: (() => void) | undefined = undefined;
   @Trace public buoyHasBuilder: boolean = false;
-  @Trace public isFixedState: boolean = false;
-  @Trace public isTopVertical: boolean = false;
+  //动效相关:
+  @Trace public animScaleX: number = 1;
+  @Trace public animScaleY: number = 1;
+  //-----方法属性-----
+  public onAccessorReady?: () => void; //ToolBarV2准备好(注册好所有方法)后通知ToolBarContainer
+  //事件回调类（注册给ToolBarV2调用以通知ToolBarContainer的）:
+  public onDragStart?: () => void;
+  public onDragUpdate?: (offsetX: number, offsetY: number) => void;
+  public onDragEnd?: (offsetX: number, offsetY: number) => void;
+  public onDragCancel?: () => void;
+  public onBuoyTap?: () => void;
+  public onGroupResizeEnd?: () => void;
+  public onAxisConfigChange?: () => void;
+  //控制类（调用来控制ToolBarV2的）:
+  public setGroupFade?: (active: boolean) => void;
+  public setDirection?: (dir: number) => void;
+  public getEffectiveMainAxisVp?: (percentRef?: number) => number;
+  public getEffectiveCrossAxisVp?: (percentRef?: number) => number;
+  public setConstraintMaxSize?: (maxWidth?: number, maxHeight?: number) => void;
+  public setAdvAreaAlign?: (placement: ToolBarV2ItemPlacement) => void;
+  public updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void; //计算advAreas，并在ToolBarV2侧调用填充函数
+  public isResizing?: () => boolean;
 
-  _setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
+  //-----提供给ToolBarV2用的方法-----
+  setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
     const rect = new AdvAreaRect(placement, x, y, w, h);
     if (placement === ToolBarV2ItemPlacement.LEADING) {
       this.leadingRect = rect;
@@ -704,11 +719,21 @@ class ToolBarContainerBridge {
     }
   }
 
+  //-----提供给ToolBarContainer内部用的方法-----
   contains(localX: number, localY: number): boolean {
     return this.mainRect?.contains(localX, localY) ||
       this.leadingRect?.contains(localX, localY) ||
       this.trailingRect?.contains(localX, localY) ||
       false;
+  }
+
+  contain_any_touches(event: TouchEvent): boolean {
+    for (let i = 0; i < event.touches.length; i++) {
+      if (this.contains(event.touches[i].x, event.touches[i].y)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   getAdvAreaRects(): AdvAreaRect[] {
@@ -742,23 +767,6 @@ class ToolBarContainerBridge {
     }
     return [min, max];
   }
-
-  public onDragStart?: () => void;
-  public onDragUpdate?: (offsetX: number, offsetY: number) => void;
-  public onDragEnd?: (offsetX: number, offsetY: number) => void;
-  public onDragCancel?: () => void;
-  public onBuoyTap?: () => void;
-  public setGroupFade?: (active: boolean) => void;
-  public updateAxisConfigChange?: () => void;
-  public onGroupResizeEnd?: () => void;
-  public setDirection?: (dir: number) => void;
-  public getEffectiveMainAxisVp?: (percentRef?: number) => number;
-  public getEffectiveCrossAxisVp?: (percentRef?: number) => number;
-  public setConstraintMaxSize?: (maxWidth?: number, maxHeight?: number) => void;
-  public setAdvAreaAlign?: (placement: ToolBarV2ItemPlacement) => void;
-  public updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void; //计算advAreas，并在ToolBarV2侧调用填充函数
-  public isResizing?: () => boolean;
-  public onAccessorReady?: () => void;
 }
 
 @ComponentV2
@@ -1085,7 +1093,6 @@ class ToolBarPositionUtils {
     const chSafe = Number.isFinite(ch) && ch > 0 ? ch : 0;
     const mainSafe = Number.isFinite(main) && main > 0 ? main : 0;
     const crossSafe = Number.isFinite(cross) && cross > 0 ? cross : 0;
-    const horizontal = DockAreaUtils.getDirectionFromDockArea(area, dir);
     const tw = dir === Axis.Horizontal ? mainSafe : crossSafe;
     const th = dir === Axis.Horizontal ? crossSafe : mainSafe;
     const rect = ToolBarPositionUtils.getToolBarRectForDock(cwSafe, chSafe, tw, th, area);
@@ -1107,17 +1114,7 @@ class ToolBarPositionUtils {
 
 //=====动画相关=====
 class AnimateUtils {
-  private static readonly ANIMATION_DURATION: number = 500;
-  private static readonly SNAP_DURATION: number = 200;
   private static readonly MOVE_SPRING_DURATION: number = 300;
-
-  static getAnimationDuration(): number {
-    return AnimateUtils.ANIMATION_DURATION;
-  }
-
-  static getSnapDuration(): number {
-    return AnimateUtils.SNAP_DURATION;
-  }
 
   static getMoveSpringDuration(): number {
     return AnimateUtils.MOVE_SPRING_DURATION;
@@ -1178,7 +1175,6 @@ struct ToolBarContainerDebugOverlay {
     const isMin = this.isMinimized(index);
     const bw = Math.round(isMin ? this.getBuoySize(0) : rs.width);
     const bh = Math.round(isMin ? this.getBuoySize(0) : rs.height);
-
     const tag = rs.state === ToolBarState.MINIMIZED ? 'MIN'
       : rs.state === ToolBarState.FLOATING ? 'FLT' : 'FIX';
     const area = DockAreaRect.DOCKAREA_LABELS.get(rs.dockArea) ?? 'UND';
@@ -1498,7 +1494,7 @@ export struct ToolBarContainer {
   private handRecognizer: HandednessAdaptationRecognizer = new HandednessAdaptationRecognizer({
     onChange: (hand: InteractionHand) => {
       if (this.isHandednessAdaptionEnabled()) {
-        this.applyHandednessAdjustment(0, hand);
+        this.applyHandednessAdjustment(0, hand); //只有单工具栏支持，直接0
       }
     }
   })
@@ -1985,7 +1981,7 @@ export struct ToolBarContainer {
       this.doRestore(index, true);
     }
 
-    bridge.updateAxisConfigChange = () => {
+    bridge.onAxisConfigChange = () => {
       this.moveLayoutOrderByState(index, false);
       this.syncAllToolBarLayouts(ToolBarLayoutChangeReason.ADV_AREA_CHANGE);
     }
@@ -2309,7 +2305,7 @@ export struct ToolBarContainer {
     bridge.buoyVisible = bridge.buoyMinimized || bridge.buoyDragging;
     bridge.buoyDraggable = this.isDraggable(index);
     bridge.buoySizeVp = this.getBuoySize(index);
-    bridge.buoyIconSizeVp = this.getBuoyIconContentSize(index);
+    bridge.buoyIconSize = minimizeConfigs?.iconSize;
     bridge.buoyIcon = icon !== undefined && !(icon instanceof SymbolGlyphModifier) ? icon as ResourceStr : undefined;
     bridge.buoySymbolModifier = icon instanceof SymbolGlyphModifier ? icon : undefined;
     bridge.buoyIconColor = minimizeConfigs?.iconColor;
@@ -2410,7 +2406,7 @@ export struct ToolBarContainer {
 
   private setToolBarPositionToDock(index: number, occupy?: ToolBarDockOffset): void {
     const rs = this.runtimeStates[index];
-    if (rs.isDragging) {
+    if (rs.isDragging) { //isDragging状态应该进不到这个函数，会被提前abortDragSession拦截切换
       return;
     }
     const rct = this.getCurrentPosition(index, occupy);
@@ -2534,7 +2530,6 @@ export struct ToolBarContainer {
       if (this.getToolBarCount() > getMaxDraggableToolBars()) {
         return;
       }
-
       const dir = this.getEffectiveDirection(index);
       const isH = dir === Axis.Horizontal;
       const edges = DockAreaUtils.getAdjacentEdgesForCorner(rs.dockArea, isH);
@@ -2610,6 +2605,7 @@ export struct ToolBarContainer {
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
+      // this.syncToolBarSizeForDirection(index, direction);
     }
 
     setTimeout(() => {
@@ -2631,118 +2627,6 @@ export struct ToolBarContainer {
     const requested = size !== undefined ? CommonUtils.lengthMetricsToVp(size) : fallback;
     const value = Number.isFinite(requested) ? requested : fallback;
     return Math.max(36, Math.min(maxSize, value));
-  }
-
-  private getBuoyIconContentSize(index: number): number {
-    const size = this.toolbars[index].floatingConfigs?.minimizeConfigs?.iconSize;
-    if (size !== undefined) {
-      const sizeVp = CommonUtils.lengthMetricsToVp(size);
-      if (Number.isFinite(sizeVp) && sizeVp > 0) {
-        return sizeVp;
-      }
-    }
-    return DEFAULT_BUOY_ICON_SIZE;
-  }
-
-  private getBuoyIconDescriptor(index: number): BuoyIconDescriptor | undefined {
-    const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
-    if (customIcon !== undefined) {
-      if (customIcon instanceof SymbolGlyphModifier) {
-        return { kind: 'symbolModifier', modifier: customIcon };
-      }
-      return { kind: 'resource', resource: customIcon as ResourceStr };
-    }
-    const items = this.toolbars[index].toolBarList;
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.state === ToolBarV2ItemState.ACTIVATE && it.icon) {
-        const d = this.extractItemIconDescriptor(it);
-        if (d) {
-          return d;
-        }
-      }
-    }
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.icon && it.state !== ToolBarV2ItemState.DISABLE) {
-        const d = this.extractItemIconDescriptor(it);
-        if (d) {
-          return d;
-        }
-      }
-    }
-    return undefined;
-  }
-
-  private extractItemIconDescriptor(item: ToolBarV2Item): BuoyIconDescriptor | undefined { //我理解悬浮球相关的功能可以全部转到ToolBarV2中
-    if (!item.icon) {
-      return undefined;
-    }
-    if (item.icon instanceof ToolBarV2SymbolGlyph) {
-      const sym = item.icon as ToolBarV2SymbolGlyph;
-      const mod = (item.state === ToolBarV2ItemState.ACTIVATE && sym.activated)
-        ? sym.activated : sym.normal;
-      return { kind: 'symbolModifier', modifier: mod };
-    }
-    const img = item.icon as ToolBarV2ItemImage;
-    if (img.src) {
-      return { kind: 'resource', resource: img.src };
-    }
-    return undefined;
-  }
-
-  private getBuoySymbolModifier(index: number): SymbolGlyphModifier | undefined {
-    const d = this.getBuoyIconDescriptor(index);
-    if (d && d.kind === 'symbolModifier') {
-      return d.modifier;
-    }
-    return undefined;
-  }
-
-  private getBuoyIconColor(index: number): ResourceColor {
-    const customIcon = this.toolbars[index].floatingConfigs?.minimizeConfigs?.icon;
-    if (customIcon !== undefined) {
-      return $r('sys.color.icon_primary');
-    }
-    const items = this.toolbars[index].toolBarList;
-
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.state === ToolBarV2ItemState.ACTIVATE && it.icon) {
-        return this.itemIconColorForBuoy(it, true);
-      }
-    }
-
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.icon && it.state !== ToolBarV2ItemState.DISABLE) {
-        return this.itemIconColorForBuoy(it, false);
-      }
-    }
-    return $r('sys.color.icon_primary');
-  }
-
-  private itemIconColorForBuoy(item: ToolBarV2Item, activated: boolean): ResourceColor {
-    const icon = item.icon;
-    if (icon instanceof ToolBarV2SymbolGlyph) {
-      return activated ? $r('sys.color.icon_emphasize') : $r('sys.color.icon_primary');
-    }
-    const img = icon as ToolBarV2ItemImage;
-    if (activated) {
-      return img.activatedColor?.color ?? img.color?.color ?? $r('sys.color.icon_emphasize');
-    }
-    return img.color?.color ?? $r('sys.color.icon_primary');
-  }
-
-  private isSymbolResource(resource: ResourceStr | undefined): boolean {
-    if (!resource || typeof resource === 'string') {
-      return false;
-    }
-    return (resource as Resource).type === RESOURCE_TYPE_SYMBOL;
-  }
-
-  private isBuoyVisible(index: number): boolean { //用于控制悬浮球的显示
-    return this.isMinimized(index) || this.runtimeStates[index].dragVisualMinimized;
   }
 
   @Computed
@@ -3023,6 +2907,13 @@ export struct ToolBarContainer {
         }
       }
     })
+    .onTouchIntercept((event: TouchEvent) => { //根据内容区判定事件穿透
+      const bridge = this.bridges[index];
+      if (bridge?.contain_any_touches(event)) {
+        return HitTestMode.Default;
+      }
+      return HitTestMode.Transparent;
+    })
   }
 
   build() {
@@ -3062,6 +2953,12 @@ export struct ToolBarContainer {
     .onTouch((event: TouchEvent) => {
       if (!this.isHandednessAdaptionEnabled()) {
         return;
+      }
+      for (let i = 0; i < this.bridges.length; i++) {
+        const bridge = this.bridges[i];
+        if (bridge.contain_any_touches(event)) {
+          return;
+        }
       }
       this.handRecognizer.updateFromTouch(event.touches);
     })

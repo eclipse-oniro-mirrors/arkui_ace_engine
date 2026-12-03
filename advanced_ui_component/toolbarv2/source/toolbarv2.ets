@@ -59,13 +59,8 @@ const FOCUS_BOX_BORDER_WIDTH: number = 2;
 const RESOURCE_TYPE_SYMBOL: number = 40000;
 const DEFAULT_ITEM_MAIN_AXIS: number = 56;
 const MAX_ITEM_MAIN_AXIS: number = 76;
-const MIN_BUTTON_WIDTH: number = 36;
 const ITEM_PADDING: number = 4;
 const ICON_TEXT_MARGIN: number = 2;
-const ITEM_MARGIN: number = 0;
-const PRESSED_AREA_SIZE: number = 48;
-const PRESSED_AREA_RADIUS: number = 24;
-const HOVER_BORDER_RADIUS: number = 26;
 const DEFAULT_TITLE_FONT_SIZE: number = 20;
 const DEFAULT_TITLE_MIN_LENGTH: number = 48;
 const DEFAULT_TITLE_FONT_WEIGHT: FontWeight = FontWeight.Bold;
@@ -93,11 +88,6 @@ const ADV_ITEM_SPRING_DAMPING: number = 22;
 const ADV_ITEM_OPACITY_SPRING_DAMPING: number = 36;
 const ADV_ITEM_SPRING_DURATION: number = 500;
 const ADV_ITEM_SCALE_MIN: number = 0.4;
-// 规格里的模糊度 0->1 归一化到 0->8vp 的模糊半径，系数可按手感调
-// 规格原文：模糊度 0 -> 1
-const ADV_ITEM_BLUR_RADIUS: number = 1;
-// 规格原文：不透明度 100% -> 0%
-const ADV_ITEM_LEAVE_OPACITY: number = 0;
 // 布局重排动效：宽度变化或收纳集合变化引起的移动
 const ADV_LAYOUT_SPRING_STIFFNESS: number = 228;
 const ADV_LAYOUT_SPRING_DAMPING: number = 22;
@@ -860,19 +850,18 @@ type AdvancedToolBarV2Entry = AdvancedToolBarV2Item | ToolBarV2ItemGroup;
  * （d.ts 不暴露这些字段，跨 SO 时只能通过 bridge 间接访问）。
  */
 interface IToolBarBridge {
-  _setAreaRect(placement: number, x: number, y: number, w: number, h: number): void;
+  //-----直通的状态变量-----
+  directionValue?: Axis;
+  isFixedState?: boolean;
+  isTopVertical?: boolean;
 
-  onDragStart?: () => void;
-  onDragUpdate?: (offsetX: number, offsetY: number) => void;
-  onDragEnd?: (offsetX: number, offsetY: number) => void;
-  onDragCancel?: () => void;
-  onBuoyTap?: () => void;
+  //悬浮球相关:
   buoyMinimized?: boolean;
   buoyDragging?: boolean;
   buoyVisible?: boolean;
   buoyDraggable?: boolean;
   buoySizeVp?: number;
-  buoyIconSizeVp?: number;
+  buoyIconSize?: LengthMetrics;
   buoyIcon?: ResourceStr;
   buoySymbolModifier?: SymbolGlyphModifier;
   buoyIconColor?: ColorMetrics;
@@ -880,24 +869,35 @@ interface IToolBarBridge {
   buoyTextColor?: ColorMetrics;
   buoyBuilder?: () => void;
   buoyHasBuilder?: boolean;
-  isFixedState?: boolean;
-  isTopVertical?: boolean;
-  setGroupFade?: (active: boolean) => void;
-  updateAxisConfigChange?: () => void;
-  isResizing?: () => boolean;
 
-  // Modifier accessor
-  directionValue?: Axis;
+  //动效相关:
+  animScaleX?: number;
+  animScaleY?: number;
+
+  //-----方法属性-----
+  onAccessorReady?: () => void;
+
+  //事件回调类（注册给ToolBarV2调用以通知ToolBarContainer的）:
+  onDragStart?: () => void;
+  onDragUpdate?: (offsetX: number, offsetY: number) => void;
+  onDragEnd?: (offsetX: number, offsetY: number) => void;
+  onDragCancel?: () => void;
+  onBuoyTap?: () => void;
+  onGroupResizeEnd?: () => void;
+  onAxisConfigChange?: () => void;
+
+  //控制类（调用来控制ToolBarV2的）:
+  setGroupFade?: (active: boolean) => void;
   setDirection?: (dir: number) => void;
   getEffectiveMainAxisVp?: () => number;
   getEffectiveCrossAxisVp?: () => number;
   setConstraintMaxSize?: (maxWidth?: number, maxHeight?: number) => void;
   setAdvAreaAlign?: (placement: ToolBarV2ItemPlacement) => void;
   updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void;
-  onGroupResizeEnd?: () => void;
-  animScaleX?: number;
-  animScaleY?: number;
-  onAccessorReady?: () => void;
+  isResizing?: () => boolean;
+
+  //-----提供给ToolBarV2用的方法-----
+  setAreaRect(placement: number, x: number, y: number, w: number, h: number): void;
 }
 
 //=====悬浮球相关=====
@@ -1155,6 +1155,8 @@ export struct ToolBarV2 {
   // 标题可见性过渡只在“可见值真的变化”时播放
   private advTitleVisibleApplied: boolean = false;
   private advTitleVisibleValue: boolean = true;
+  @Local
+  isAdvOverflowMenuShow: boolean = false;
 
   @Computed
   get advTitleVisible(): boolean {
@@ -1244,12 +1246,12 @@ export struct ToolBarV2 {
 
   @Monitor('mainAxisConfig')
   onMainAxisConfigChange(): void {
-    this.bridge?.updateAxisConfigChange?.();
+    this.bridge?.onAxisConfigChange?.();
   }
 
   @Monitor('crossAxisConfig')
   onCrossAxisConfigChange(): void {
-    this.bridge?.updateAxisConfigChange?.();
+    this.bridge?.onAxisConfigChange?.();
   }
 
   @Computed
@@ -1702,11 +1704,9 @@ export struct ToolBarV2 {
   @Builder
   renderAdvItem(item: AdvancedToolBarV2Item, inGroup: boolean = false): void {
     if (this.setItemContentBuilder(item) && this.itemContentBuilder) {
-      DynamicLayout(this.isVertical() ?
-        new ColumnLayoutAlgorithm({ justifyContent: FlexAlign.Center, alignItems: HorizontalAlign.Center }) :
-        new RowLayoutAlgorithm({ justifyContent: FlexAlign.Center, alignItems: VerticalAlign.Center })) {
+      Stack() {
         this.itemContentBuilder();
-      }
+      } //不需要配置stateStyles，可以由开发者在自定义的内容中配置实现
       .width(this.getEffectiveItemWidth(item, inGroup).value)
       .height(this.getEffectiveItemHeight(item, inGroup).value)
       .borderRadius(this.getEffectiveItemBorderRadius(inGroup))
@@ -1740,7 +1740,7 @@ export struct ToolBarV2 {
       Button({ type: ButtonType.Normal, stateEffect: false }) {
         Button({ type: ButtonType.Normal, stateEffect: false }) {
           this.renderAdvItemContent(item);
-        }
+        } //这个button是为了激活态渲染背景色。按理来说不是非要用button
         .width(this.getEffectiveItemInnerWidth(item, inGroup).value)
         .height(this.getEffectiveItemInnerHeight(item, inGroup).value)
         .padding({
@@ -1789,14 +1789,14 @@ export struct ToolBarV2 {
     }
   }
 
-  private getAdvItemGroupWidthHeight(group: ToolBarV2ItemGroup, isW: boolean): Length {
+  private getAdvEntryWidthHeight(entry: AdvancedToolBarV2Entry, isW: boolean): Length {
     if (this.isBuoyMode()) {
       return this.getBuoySizeVp();
     }
     if (this.isVertical() === isW) {
       return this.toLengthString(this.getEffectiveCrossAxisLength());
     } else {
-      return this.getAdvAreaResizeGroupMainLength(group) ?? 'auto';
+      return this.getAdvAreaResizeEntryMainLength(entry) ?? 'auto';
     }
   }
 
@@ -1851,15 +1851,16 @@ export struct ToolBarV2 {
         y: this.isVertical() ? this.getBuoyGroupContentOffset(group) : 0
       })
     }
-    .width(this.getAdvItemGroupWidthHeight(group, true))
-    .height(this.getAdvItemGroupWidthHeight(group, false))
+    .width(this.getAdvEntryWidthHeight(group, true))
+    .height(this.getAdvEntryWidthHeight(group, false))
     .backgroundColor(this.getEffectiveGroupBg(group))
     .backgroundBlurStyle(this.getEffectiveBackgroundBlurStyle())
     .borderRadius(this.isBuoyMode() ? this.getBuoySizeVp() / 2 : this.getEffectiveGroupBorderRadius(group))
-    .borderWidth(this.getEffectiveGroupBorderWidth(group))
+    .borderWidth(this.getAdvAreaResizeEntryBorderWidth(group))
     .borderColor(this.getEffectiveGroupBorderColor(group))
     .systemMaterial(this.resolveGroupMaterial())
-    .padding(this.isBuoyMode() ? 0 : this.getAdvAreaResizeGroupPadding(group))
+    .padding(this.isBuoyMode() ? 0 : this.getAdvAreaResizeEntryPadding(group))
+    .margin(this.isBuoyMode() ? 0 : this.getAdvAreaResizeEntryMargin(group))
     .opacity(this.isBuoyMode() && !this.isBuoyGroup(group) ? this.advGroupFadeProgress : 1)
     .hitTestBehavior(this.isBuoyMode() && !this.isBuoyGroup(group) ? HitTestMode.None : HitTestMode.Default)
     .enabled(!(this.isBuoyMode() && !this.isBuoyGroup(group)))
@@ -1885,17 +1886,6 @@ export struct ToolBarV2 {
     })
   }
 
-  private getAdvSingleItemWidthHeight(item: AdvancedToolBarV2Item, isW: boolean): number | string | undefined {
-    if (this.isBuoyMode()) {
-      return this.getBuoySizeVp();
-    }
-    if (this.isVertical() === isW) {
-      return this.toLengthString(this.getEffectiveCrossAxisLength());
-    } else {
-      return undefined;
-    }
-  }
-
   @Builder
   renderAdvSingleItem(item: AdvancedToolBarV2Item): void {
     DynamicLayout(this.isVertical() ?
@@ -1905,7 +1895,9 @@ export struct ToolBarV2 {
         new ColumnLayoutAlgorithm({ space: this.getEffectiveSpacing(), alignItems: HorizontalAlign.Center }) :
         new RowLayoutAlgorithm({ space: this.getEffectiveSpacing(), alignItems: VerticalAlign.Center })) {
 
-        this.renderAdvItem(item, true);
+        if (this.shouldRenderAdvItem(item)) {
+          this.renderAdvItem(item, true);
+        }
 
         if (this.isBuoySingleItem(item) && this.buoyContext.hasCustomBuoyContent()) { //悬浮球自定义图标
           Stack() {
@@ -1920,15 +1912,16 @@ export struct ToolBarV2 {
         y: this.isVertical() ? this.getBuoySingleItemContentOffset(item) : 0
       })
     }
-    .width(this.getAdvSingleItemWidthHeight(item, true))
-    .height(this.getAdvSingleItemWidthHeight(item, false))
+    .width(this.getAdvEntryWidthHeight(item, true))
+    .height(this.getAdvEntryWidthHeight(item, false))
     .backgroundColor(this.getDefaultItemBg())
     .backgroundBlurStyle(this.getEffectiveBackgroundBlurStyle())
     .borderRadius(this.isBuoyMode() ? this.getBuoySizeVp() / 2 : this.getEffectiveBorderRadius())
-    .borderWidth(this.getEffectiveBorderWidth())
+    .borderWidth(this.getAdvAreaResizeEntryBorderWidth(item))
     .borderColor(this.getEffectiveBorderColor())
     .systemMaterial(this.resolveItemMaterial())
-    .padding(this.isBuoyMode() ? 0 : this.getEffectivePadding())
+    .padding(this.isBuoyMode() ? 0 : this.getAdvAreaResizeEntryPadding(item))
+    .margin(this.isBuoyMode() ? 0 : this.getAdvAreaResizeEntryMargin(item))
     .opacity(this.isBuoyMode() ? (this.isBuoySingleItem(item) ? 1 : this.advGroupFadeProgress) : 1)
     .hitTestBehavior(this.isBuoyMode() && !this.isBuoySingleItem(item) ? HitTestMode.None : HitTestMode.Default)
     .enabled(!(this.isBuoyMode() && !this.isBuoySingleItem(item)))
@@ -2009,9 +2002,19 @@ export struct ToolBarV2 {
         .backgroundColor(this.getEffectiveItemPressedBg(item, inGroup))
       }
     })
-    .bindMenu(this.overflowMenuBuilder, {
+    .bindMenu(this.isAdvOverflowMenuShow, this.overflowMenuBuilder, {
       placement: this.isVertical() ? Placement.Right : Placement.Bottom,
       scrollBar: BarState.Off,
+      onWillDisappear: () => {
+        this.isAdvOverflowMenuShow = false;
+      }
+    })
+    .onClick(() => {
+      if (this.isBuoyRepresentativeItem(item)) {
+        this.bridge?.onBuoyTap?.();
+        return;
+      }
+      this.isAdvOverflowMenuShow = true;
     })
     .accessibilityGroup(true)
     .accessibilityText(this.getAdvAccessibilityText(item))
@@ -2056,14 +2059,15 @@ export struct ToolBarV2 {
     if (this.isToolBarItemGroup(item)) {
       if (this.isBuoyGroup(item as ToolBarV2ItemGroup) ||
         this.hasVisibleGroupChild(item as ToolBarV2ItemGroup) ||
-        this.shouldRenderAdvAreaResizeGroup(item as ToolBarV2ItemGroup)) { //改宽中，已经一个项都不显示了，但是还剩一点点
+        this.shouldRenderAdvAreaResizeEntry(item as ToolBarV2ItemGroup)) { //改宽中，已经一个项都不显示了，但是还剩一点点
         this.renderAdvItemGroup(item as ToolBarV2ItemGroup);
       }
     } else if (this.isAdvOverflowTriggerActive(item as AdvancedToolBarV2Item)) {
       if (this.hasAdvOverflowItems()) {
         this.renderAdvOverflowItem(item as AdvancedToolBarV2Item);
       }
-    } else if (this.shouldRenderAdvItem(item as AdvancedToolBarV2Item)) {
+    } else if (this.shouldRenderAdvItem(item as AdvancedToolBarV2Item) ||
+      this.shouldRenderAdvAreaResizeEntry(item as AdvancedToolBarV2Item)) {
       this.renderAdvSingleItem(item as AdvancedToolBarV2Item);
     }
   }
@@ -2128,7 +2132,7 @@ export struct ToolBarV2 {
   renderAdvTitle(): void {
     if (this.hasAdvTitle()) {
       Column() {
-        if (this.isVertical()) { //似乎没有生效？
+        if (this.isVertical()) {
           Text(this.advTitleConfigs?.content)
             .fontSize(this.getEffectiveTitleFontSize())
             .fontColor(this.getAdvTitleFontColor())
@@ -2224,7 +2228,7 @@ export struct ToolBarV2 {
             this.renderAdvTitle();
           }
           ForEach(this.getItemsByPlacement(placement),
-            (item: AdvancedToolBarV2Entry, index: number) => {
+            (entry: AdvancedToolBarV2Entry, index: number) => {
               // 标题只在“插入位 > 0”时才放进 ForEach 的生成器：同一个生成器里同时产出
               // 标题和 item 是两棵子树，一旦生成器不重跑，标题就可能整棵丢掉；
               // 插入位为 0（声明在最前，绝大多数场景）时改为在 ForEach 之前直接渲染。
@@ -2232,14 +2236,14 @@ export struct ToolBarV2 {
                 this.getAdvTitleInsertIndex(placement) === index) {
                 this.renderAdvTitle();
               }
-              this.renderAdvEntry(item);
-            }, (item: AdvancedToolBarV2Entry, index: number) =>
+              this.renderAdvEntry(entry);
+            }, (entry: AdvancedToolBarV2Entry, index: number) =>
             // key 里带上“该项当前是否可见”：可见性一变 key 才变，
             // 既保证 ForEach 重建、shouldRenderAdvItem 重新求值，
             // 又不会因为收纳集合变化把整条工具栏全部重挂（那会整条闪一下）
             // 条目实例变化时 key 整体变化，子节点以新实例重建
-            `toolbar_${placement}_${this.getEntryKey(item, index)}_` +
-              `${this.getAdvItemVisibleKey(item)}_${this.getAdvTitleInsertIndex(placement)}_` +
+            `toolbar_${placement}_${this.getEntryKey(entry, index)}_` +
+              `${this.getAdvItemVisibleKey(entry)}_${this.getAdvTitleInsertIndex(placement)}_` +
               `${this.advEntriesRevision}`)
           // 插入位落在末尾：只有区域非空时才在这里补渲染（区域为空时上面已经渲染过）
           if (this.getItemsByPlacement(placement).length > 0 &&
@@ -2268,7 +2272,7 @@ export struct ToolBarV2 {
           let ry = Number(newValue.position.y) || 0;
           let rw = Number(newValue.width) || 0;
           let rh = Number(newValue.height) || 0;
-          this.bridge._setAreaRect(placement, rx, ry, rw, rh);
+          this.bridge.setAreaRect(placement, rx, ry, rw, rh);
         }
       })
       .gesture(
@@ -2328,11 +2332,9 @@ export struct ToolBarV2 {
     .height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : '100%')
     .backgroundColor(Color.Transparent)
     .opacity(this.isBuoyMode() ? this.advGroupFadeProgress : 1)
-    .hitTestBehavior(this.isBuoyMode() ? HitTestMode.None : HitTestMode.Block)
     .enabled(!this.isBuoyMode())
     .visibility(this.isBuoyMode() && this.advGroupFadeProgress <= 0.01 ?
       Visibility.Hidden : Visibility.Visible)
-    .hitTestBehavior(HitTestMode.Transparent)
     .gesture(
       PanGesture({ fingers: 1, distance: 1 })
         .onActionStart(() => {
@@ -2364,7 +2366,7 @@ export struct ToolBarV2 {
     return undefined;
   }
 
-  private getAdvAreaResizeTargetGroup(placement: ToolBarV2ItemPlacement): ToolBarV2ItemGroup | undefined {
+  private getAdvAreaResizeTargetEntry(placement: ToolBarV2ItemPlacement): AdvancedToolBarV2Entry | undefined {
     if (this.advAreaResizePlacement !== placement ||
       this.advAreaManualMainSizes.get(placement) === undefined) {
       return undefined;
@@ -2374,20 +2376,18 @@ export struct ToolBarV2 {
     for (let i = foldables.length - 1; i >= 0; i--) {
       if (hidden.has(foldables[i].item)) {
         const group = this.getAdvGroupForItem(placement, foldables[i].item);
-        if (group !== undefined) {
-          return group;
-        }
+        return group ?? foldables[i].item;
       }
     }
-    return this.getAdvAreaResizeHandleEdgeGroup(placement, this.advAreaResizeIsStart);
+    return undefined;
   }
 
-  private getAdvAreaResizeGroupMainSize(group: ToolBarV2ItemGroup): number | undefined {
+  private getAdvAreaResizeEntryRawWidth(entry: AdvancedToolBarV2Entry): number | undefined {
     if (this.advAreaResizePlacement === undefined) {
       return undefined;
     }
-    const placement = this.getEffectivePlacement(group.placement);
-    if (this.getAdvAreaResizeTargetGroup(placement) !== group) {
+    const placement = this.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
+    if (this.getAdvAreaResizeTargetEntry(placement) !== entry) {
       return undefined;
     }
     const manual = this.advAreaManualMainSizes.get(placement);
@@ -2396,33 +2396,58 @@ export struct ToolBarV2 {
     }
     const hidden = new Set(this.advHiddenItems);
     const natural = this.computeAdvAreaNaturalWidth(placement, hidden, this.advTitleRenderWidth);
-    const groupNatural = this.computeAdvGroupUnitWidth(group, hidden);
-    const emptyGap = groupNatural <= ADV_FIT_EPSILON ?
+    const entryNatural = this.computeAdvEntryUnitWidth(entry, hidden);
+    const emptyGap = entryNatural <= ADV_FIT_EPSILON ?
       Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;
-    const target = Math.max(0, groupNatural + manual - natural - emptyGap);
-    return target > ADV_FIT_EPSILON ? target : undefined;
+    return entryNatural + manual - natural - emptyGap;
   }
 
-  private getAdvAreaResizeGroupMainLength(group: ToolBarV2ItemGroup): Length | undefined {
-    const target = this.getAdvAreaResizeGroupMainSize(group);
+  private getAdvAreaResizeEntryMainSize(entry: AdvancedToolBarV2Entry): number | undefined {
+    const raw = this.getAdvAreaResizeEntryRawWidth(entry);
+    if (raw === undefined) {
+      return undefined;
+    }
+    const hidden = new Set(this.advHiddenItems);
+    const isEmpty = this.computeAdvEntryUnitWidth(entry, hidden) <= ADV_FIT_EPSILON;
+    if (isEmpty) {
+      if (raw <= -Util.lengthMetricsToVp(this.getEffectiveSpacing()) + ADV_FIT_EPSILON) {
+        return undefined; // B 相耗尽：零脚印卸载
+      }
+      return Math.max(0, raw); // A 相 = raw（1:1）；B 相 = 0 宽挂载
+    }
+    const clamped = Math.max(0, raw);
+    return clamped > ADV_FIT_EPSILON ? clamped : undefined;
+  }
+
+  private getAdvAreaResizeEntryMainLength(entry: AdvancedToolBarV2Entry): Length | undefined {
+    const target = this.getAdvAreaResizeEntryMainSize(entry);
     return target === undefined ? undefined : `${target}vp`;
   }
 
-  private getAdvAreaResizeGroupPadding(group: ToolBarV2ItemGroup): Padding {
-    const padding: Padding = this.getEffectiveGroupPadding(group);
-    const target = this.getAdvAreaResizeGroupMainSize(group);
+  private computeAdvEntryUnitWidth(entry: AdvancedToolBarV2Entry, hidden: Set<AdvancedToolBarV2Item>): number {
+    if (this.isToolBarItemGroup(entry)) {
+      return this.computeAdvGroupUnitWidth(entry as ToolBarV2ItemGroup, hidden);
+    }
+    return hidden.has(entry as AdvancedToolBarV2Item) ? 0 :
+      this.computeAdvSingleUnitWidth(entry as AdvancedToolBarV2Item);
+  }
+
+  private getAdvAreaResizeEntryPadding(entry: AdvancedToolBarV2Entry): Padding {
+    const padding: Padding = this.isToolBarItemGroup(entry) ?
+      this.getEffectiveGroupPadding(entry as ToolBarV2ItemGroup) : this.getEffectivePadding();
+    const target = this.getAdvAreaResizeEntryMainSize(entry);
     if (target === undefined) {
       return padding;
     }
-    const hidden = new Set(this.advHiddenItems);
-    const groupNatural = this.computeAdvGroupUnitWidth(group, hidden);
     const configured = this.isVertical() ?
       (Number(padding.top) || 0) + (Number(padding.bottom) || 0) :
       (Number(padding.left) || 0) + (Number(padding.right) || 0);
     if (configured <= 0) {
       return padding;
     }
-    const content = Math.max(0, groupNatural - configured);
+    const hidden = new Set(this.advHiddenItems);
+    const entryNatural = this.computeAdvEntryUnitWidth(entry, hidden);
+    const content = Math.max(0, entryNatural - configured);
     const available = Math.max(0, target - content);
     const scale = Math.min(1, available / configured);
     const result: Padding = {};
@@ -2440,34 +2465,52 @@ export struct ToolBarV2 {
     return result;
   }
 
-  private shouldRenderAdvAreaResizeGroup(group: ToolBarV2ItemGroup): boolean {
-    return this.getAdvAreaResizeGroupMainLength(group) !== undefined;
+  private getAdvAreaResizeEntryBorderWidth(entry: AdvancedToolBarV2Entry): Length {
+    const raw: LengthMetrics | undefined = this.isToolBarItemGroup(entry) ?
+      (entry as ToolBarV2ItemGroup).style?.borderWidth :
+      this.advancedToolBarModifier?.styleConfigsValue?.borderWidth;
+    const base: Length = this.isToolBarItemGroup(entry) ?
+      this.getEffectiveGroupBorderWidth(entry as ToolBarV2ItemGroup) : this.getEffectiveBorderWidth();
+    const target = this.getAdvAreaResizeEntryMainSize(entry);
+    if (raw === undefined || target === undefined) {
+      return base;
+    }
+    const baseVp = Util.lengthMetricsToVp(raw);
+    if (!Number.isFinite(baseVp) || baseVp <= 0) {
+      return base;
+    }
+    const scaled = Math.min(baseVp, target / 2); // 两侧边框不重叠的上限
+    return scaled > ADV_FIT_EPSILON ? `${scaled}vp` : 0;
   }
 
-  private getAdvAreaResizeHandleEdgeGroup(placement: ToolBarV2ItemPlacement,
-    isStart: boolean): ToolBarV2ItemGroup | undefined {
-    const entries = this.getItemsByPlacement(placement);
-    if (isStart) {
-      for (let i = 0; i < entries.length; i++) {
-        if (this.isToolBarItemGroup(entries[i])) {
-          return entries[i] as ToolBarV2ItemGroup;
-        }
-      }
-      return undefined;
+  private getAdvAreaResizeEntryMargin(entry: AdvancedToolBarV2Entry): Margin {
+    const result: Margin = {};
+    const raw = this.getAdvAreaResizeEntryRawWidth(entry);
+    if (raw === undefined || raw >= 0) {
+      return result; // A 相：无补偿（含尾部，条保持 1:1）
     }
-    for (let i = entries.length - 1; i >= 0; i--) {
-      if (this.isToolBarItemGroup(entries[i])) {
-        return entries[i] as ToolBarV2ItemGroup;
-      }
+    const hidden = new Set(this.advHiddenItems);
+    if (this.computeAdvEntryUnitWidth(entry, hidden) > ADV_FIT_EPSILON) {
+      return result; // 可见目标无 gap 可抵
     }
-    return undefined;
+    const spacing = Util.lengthMetricsToVp(this.getEffectiveSpacing());
+    const compensator = Math.min(-raw, spacing);
+    if (this.isVertical()) {
+      result.bottom = -compensator;
+    } else {
+      result.right = -compensator;
+    }
+    return result;
+  }
+
+  private shouldRenderAdvAreaResizeEntry(entry: AdvancedToolBarV2Entry): boolean {
+    return this.getAdvAreaResizeEntryMainLength(entry) !== undefined;
   }
 
   private getAdvAreaResizeHandleEdgeRadius(placement: ToolBarV2ItemPlacement, isStart: boolean): number {
     const groupLength = this.getEffectiveToolBarCross();
     const maxRadius = groupLength / 2;
-    const group = this.getAdvAreaResizeHandleEdgeGroup(placement, isStart);
-    const raw = group?.style?.borderRadius ?? this.advancedToolBarModifier?.styleConfigsValue?.borderRadius;
+    const raw = this.advancedToolBarModifier?.styleConfigsValue?.borderRadius;
     if (raw !== undefined) {
       const radius = Util.lengthMetricsToVp(raw);
       if (radius >= 0) {
@@ -2544,7 +2587,7 @@ export struct ToolBarV2 {
       ToolBarV2ItemPlacement.LEADING, ToolBarV2ItemPlacement.MAIN, ToolBarV2ItemPlacement.TRAILING
     ];
     for (let i = 0; i < placements.length; i++) {
-      this.bridge?._setAreaRect(placements[i], 0, 0, 0, 0);
+      this.bridge?.setAreaRect(placements[i], 0, 0, 0, 0);
     }
     const vertical = this.isVertical();
     const mainReference = vertical ? (crossRef ?? 0) : (mainRef ?? 0);
@@ -2569,9 +2612,9 @@ export struct ToolBarV2 {
       const zone = zones[zi];
       if (zone[2] > 0) {
         if (vertical) {
-          this.bridge._setAreaRect(zone[0], 0, zone[1], crossSize, zone[2]);
+          this.bridge.setAreaRect(zone[0], 0, zone[1], crossSize, zone[2]);
         } else {
-          this.bridge._setAreaRect(zone[0], zone[1], 0, zone[2], crossSize);
+          this.bridge.setAreaRect(zone[0], zone[1], 0, zone[2], crossSize);
         }
       }
     }
@@ -2631,7 +2674,7 @@ export struct ToolBarV2 {
 
   private getAdvAccessibilityLevel(item: AdvancedToolBarV2Item): string {
     if (this.isBuoyRepresentativeItem(item)) {
-      return 'yes';
+      return 'auto';
     }
     return item.accessibilityLevel ?? 'auto';
   }
@@ -3102,10 +3145,6 @@ export struct ToolBarV2 {
 
   private isAdvTitleInGroup(): boolean {
     return this.advTitleDeclItem !== undefined && this.getAdvItemGroupId(this.advTitleDeclItem) !== undefined;
-  }
-
-  private isAdvTitleItem(item: AdvancedToolBarV2Item): boolean {
-    return this.advTitleDeclItem !== undefined && item === this.advTitleDeclItem;
   }
 
   onAdvTitleVisibleChange(): void {
@@ -3711,18 +3750,6 @@ export struct ToolBarV2 {
     return result;
   }
 
-  private findGroupByItem(item: AdvancedToolBarV2Item): ToolBarV2ItemGroup | undefined {
-    for (const entry of this.advEntries) {
-      if (this.isToolBarItemGroup(entry)) {
-        const group = entry as ToolBarV2ItemGroup;
-        if (group.items && group.items.includes(item)) {
-          return group;
-        }
-      }
-    }
-    return undefined;
-  }
-
   private isItemWithIconAndText(item?: AdvancedToolBarV2Item): boolean {
     if (!item) {
       return false;
@@ -4190,10 +4217,9 @@ export struct ToolBarV2 {
     const trailingApplied = this.applyAdvAreaManualWidth(ToolBarV2ItemPlacement.TRAILING,
       trailingContent, hidden, titleTextWidth);
     const metrics: AdvZoneMetrics = {
-      leading: leadingApplied > 0 ? leadingApplied + this.getAdvZoneHandleOccupancy(ToolBarV2ItemPlacement.LEADING) : 0,
-      main: mainApplied > 0 ? mainApplied + this.getAdvZoneHandleOccupancy(ToolBarV2ItemPlacement.MAIN) : 0,
-      trailing: trailingApplied > 0 ?
-        trailingApplied + this.getAdvZoneHandleOccupancy(ToolBarV2ItemPlacement.TRAILING) : 0,
+      leading: leadingApplied > 0 ? leadingApplied : 0,
+      main: mainApplied > 0 ? mainApplied : 0,
+      trailing: trailingApplied > 0 ? trailingApplied : 0,
       titleTextWidth: titleTextWidth,
     };
     return metrics;
@@ -4464,10 +4490,6 @@ export struct ToolBarV2 {
     this.storeAdvVisibilityCache(effectiveHidden, budget);
   }
 
-  private getAdvAreaManualSize(placement: ToolBarV2ItemPlacement): number | undefined {
-    return this.advAreaManualMainSizes.get(placement);
-  }
-
   private setAdvAreaManualSize(placement: ToolBarV2ItemPlacement, size: number): void {
     const next: Map<ToolBarV2ItemPlacement, number> = new Map(this.advAreaManualMainSizes);
     next.set(placement, size);
@@ -4634,11 +4656,6 @@ export struct ToolBarV2 {
     return true;
   }
 
-  // 拖拽手柄是区域内部的真实子节点，[startHandle] [内容] [endHandle] 之间还有 spacing
-  private getAdvZoneHandleOccupancy(placement: ToolBarV2ItemPlacement): number {
-    return 0;
-  }
-
   private getAdvAreaContentLength(placement: ToolBarV2ItemPlacement): Length | undefined {
     if (this.advAreaManualMainSizes.get(placement) === undefined) {
       return undefined;
@@ -4801,7 +4818,7 @@ export struct ToolBarV2 {
     const total = metrics.leading + metrics.main + metrics.trailing +
       this.computeAdvGapCount(metrics) * DEFAULT_ZONE_GAP;
     const otherWidth = Math.max(0, total - areaUnit);
-    const available = budget - otherWidth - this.getAdvZoneHandleOccupancy(placement);
+    const available = budget - otherWidth;
     return Math.max(bounds[0], Math.min(bounds[1], available));
   }
 
@@ -4915,7 +4932,7 @@ export struct ToolBarV2 {
       const ordered = this.getAdvFoldOrder(this.collectAdvPriorityEntries());
       const hidden: Set<AdvancedToolBarV2Item> = new Set();
       for (let i = 0; i < ordered.length; i++) {
-        if (ordered[i].priority <= DISPLAY_PRIORITY_MIN) {
+        if (ordered[i].priority <= DISPLAY_PRIORITY_MIN) { //优先级<=0强制隐藏
           hidden.add(ordered[i].item);
         }
       }
@@ -5383,8 +5400,14 @@ export struct ToolBarV2 {
   }
 
   private getBuoyIconContentSizeVp(): number {
-    const size = this.bridge?.buoyIconSizeVp;
-    return size !== undefined && Number.isFinite(size) && size > 0 ? size : BUOY_ICON_SIZE;
+    const size = this.bridge?.buoyIconSize;
+    if (size !== undefined) {
+      const vp = Util.lengthMetricsToVp(size);
+      if (Number.isFinite(vp) && vp > 0) {
+        return vp;
+      }
+    }
+    return BUOY_ICON_SIZE; //默认取工具栏图标的默认尺寸
   }
 
   private getBuoyIconInfo(): ToolBarV2BuoyIconInfo | undefined {
