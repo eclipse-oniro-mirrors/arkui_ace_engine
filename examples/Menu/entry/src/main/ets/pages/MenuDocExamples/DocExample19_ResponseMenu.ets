@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// 示例19（根据触发方式弹出不同内容的菜单）：bindContextMenuWithResponse根据ResponseType弹出差异化内容。
+@Entry
+@Component
+struct DocExample19_ResponseMenu {
+  @State longPress: string = 'LONG_PRESS';
+  @State rightClick: string = 'RIGHT_CLICK';
+
+  @Builder
+  MenuBuilderWithParam(type: ResponseType) {
+    Flex({ direction: FlexDirection.Column, justifyContent: FlexAlign.Center, alignItems: ItemAlign.Center }) {
+      Text('Current ResponseType = ' + (type === 0 ? 'RIGHT_CLICK' : 'LONG_PRESS'))
+      Divider().height(10)
+      if (type === ResponseType.LongPress) {
+        Text('Item: ' + this.longPress)
+          .fontSize(20)
+          .width(200)
+          .height(20)
+          .textAlign(TextAlign.Center)
+      }
+      if (type === ResponseType.RightClick) {
+        Text('Item: ' + this.rightClick)
+          .fontSize(20)
+          .width(200)
+          .height(20)
+          .textAlign(TextAlign.Center)
+      }
+    }
+  }
+
+  build() {
+    Stack() {
+      Button('BindContextMenu长按和右键点击触发菜单')
+        .bindContextMenuWithResponse(this.MenuBuilderWithParam, {
+          enableArrow: true,
+        })
+    }
+    .height('100%')
+    .width('100%')
+    .backgroundColor('#f0f0f0')
+  }
+}

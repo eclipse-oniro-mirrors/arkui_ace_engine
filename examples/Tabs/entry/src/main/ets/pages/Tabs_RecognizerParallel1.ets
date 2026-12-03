@@ -576,8 +576,8 @@ struct Tabs_RecognizerParallel1 {
       .parallelGesture(
         PanGesture({ direction: PanDirection.Horizontal })
           .onActionUpdate((event: GestureEvent) => {
-            if (this.genericChildRecognizer.getState() != GestureRecognizerState.SUCCESSFUL
-              || this.genericCurrentRecognizer.getState() != GestureRecognizerState.SUCCESSFUL) {
+            if (this.genericChildRecognizer.getState() != GestureRecognizerState.SUCCESSFUL ||
+                this.genericCurrentRecognizer.getState() != GestureRecognizerState.SUCCESSFUL) {
               return;
             }
             this.genericPanTriggered = 'pan_update'
