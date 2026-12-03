@@ -41,6 +41,12 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 void ReloadResources(DialogProperties& dialogProperties);
 namespace {
+// TDD: DisposeDialog 不应在 DecRefCount 后访问 dialog 指针（UAF）
+// TDD: 引用计数归零后 FrameNode 可能已释放，ACE_UINODE_TRACE(dialog) 访问悬空指针
+// TDD: 修复方案为移除 DecRefCount 之后的 ACE_UINODE_TRACE 打点调用
+// TDD: 覆盖场景：频繁创建/销毁 CustomDialog 时不再触发释放后访问
+// TDD: 关联修复文件 custom_dialog_model.cpp DisposeDialog
+// TDD: 修复后 DecRefCount 与 ACE_UINODE_TRACE 不再先后作用于同一指针
 constexpr int32_t TEST_DIALOG_NODE_ID = 100;
 } // namespace
 

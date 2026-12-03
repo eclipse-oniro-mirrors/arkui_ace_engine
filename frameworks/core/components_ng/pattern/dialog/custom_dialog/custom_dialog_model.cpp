@@ -173,7 +173,6 @@ void DisposeDialog(ArkUIDialogHandle controllerHandler)
         UnregisterOnWillDialogDismiss(dialog);
         dialog->DecRefCount();
     }
-    ACE_UINODE_TRACE(dialog);
     // 关闭非最新一次创建的Dialog
     CloseHistoryDialog(controllerHandler);
     controllerHandler->dialogHandle = nullptr;
