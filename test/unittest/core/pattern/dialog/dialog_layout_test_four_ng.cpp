@@ -243,12 +243,22 @@ HWTEST_F(DialogLayoutFourTestNg, CreateDialogChildConstraint001, TestSize.Level1
  */
 HWTEST_F(DialogLayoutFourTestNg, CreateDialogChildConstraint002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. create frame node and layoutWrapper without updating layout constraint.
+     * @tc.expected: the frame node and layoutWrapper created successfully.
+     */
     DialogLayoutAlgorithm algo;
     auto frameNode = FrameNode::CreateFrameNode(V2::DIALOG_ETS_TAG, 1, AceType::MakeRefPtr<Pattern>());
     ASSERT_NE(frameNode, nullptr);
     auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
         frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
     ASSERT_NE(layoutWrapper, nullptr);
+    /**
+     * @tc.steps: step2. test DialogLayoutAlgorithm's CreateDialogChildConstraint function
+     *                   with a layoutProperty whose layout constraint is not set.
+     * @tc.expected: CreateChildConstraint returns a default constraint and the maxSize of child
+     *               constraint still equals to the given height.
+     */
     auto constraint = algo.CreateDialogChildConstraint(layoutWrapper.rawPtr_, 200.0f, 400.0f);
     EXPECT_EQ(constraint.maxSize.Height(), 200.0f);
 }
