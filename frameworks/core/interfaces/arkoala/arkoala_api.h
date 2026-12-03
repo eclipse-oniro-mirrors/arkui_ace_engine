@@ -5944,6 +5944,10 @@ struct ArkUITabsModifier {
     void (*resetTabViewCustomization)(ArkUINodeHandle node);
     void (*setShowBottomBarOnSidebarCollapse)(ArkUINodeHandle node, ArkUI_Bool show);
     void (*resetShowBottomBarOnSidebarCollapse)(ArkUINodeHandle node);
+    void (*setTabSidebarResizable)(ArkUINodeHandle node, ArkUI_Bool resizable);
+    void (*resetTabSidebarResizable)(ArkUINodeHandle node);
+    void (*setOnSidebarStatusChange)(ArkUINodeHandle node, void* callback);
+    void (*resetOnSidebarStatusChange)(ArkUINodeHandle node);
 };
 
 struct ArkUIStepperItemModifier {

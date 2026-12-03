@@ -104,6 +104,8 @@ public:
     void SetBarDisplayModeBreakpoint(const TabBarDisplayModeBreakpoint& breakpoint) override;
     void SetOnBarDisplayModeChange(std::function<void(NG::TabBarDisplayMode)>&& onBarDisplayModeChange) override;
     void SetKeepTabBarInSideBar(bool keepTabBarInSideBar) override;
+    void SetSidebarResizable(bool sidebarResizable) override;
+    void SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange) override;
 
     static void ProcessDimensionWithResourceObj(
         FrameNode* frameNode, const std::string& name, const RefPtr<ResourceObject>& resObj);
@@ -144,6 +146,9 @@ public:
     static void SetEnableSidebarImmersiveMaterial(FrameNode* frameNode, bool enable);
     static void ResetBarOverlapMode(FrameNode* frameNode);
     static void SetKeepTabBarInSideBar(FrameNode* frameNode, bool keepTabBarInSideBar);
+    static void SetSidebarResizable(FrameNode* frameNode, bool sidebarResizable);
+    static void SetOnSidebarStatusChange(FrameNode* frameNode,
+        std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange);
     static void SetIsVertical(FrameNode* frameNode, bool isVertical);
     static void SetTabBarPosition(FrameNode* frameNode, BarPosition tabBarPosition);
     static void SetScrollable(FrameNode* frameNode, bool scrollable);

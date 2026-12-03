@@ -1201,6 +1201,12 @@ void TabsModelNG::SetKeepTabBarInSideBar(FrameNode* frameNode, bool keepTabBarIn
     ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, KeepTabBarInSideBar, keepTabBarInSideBar, frameNode);
 }
 
+void TabsModelNG::SetSidebarResizable(FrameNode* frameNode, bool sidebarResizable)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarResizable, sidebarResizable, frameNode);
+}
+
 void TabsModelNG::SetIsVertical(FrameNode* frameNode, bool isVertical)
 {
     auto axis = isVertical ? Axis::VERTICAL : Axis::HORIZONTAL;
@@ -1658,6 +1664,11 @@ void TabsModelNG::SetCachedMaxCount(
 void TabsModelNG::SetKeepTabBarInSideBar(bool keepTabBarInSideBar)
 {
     ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, KeepTabBarInSideBar, keepTabBarInSideBar);
+}
+
+void TabsModelNG::SetSidebarResizable(bool sidebarResizable)
+{
+    ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarResizable, sidebarResizable);
 }
 
 void TabsModelNG::SetOnChange(FrameNode* frameNode, std::function<void(const BaseEventInfo*)>&& onChange)
@@ -3019,6 +3030,24 @@ void TabsModelNG::SetOnBarDisplayModeChange(FrameNode* frameNode,
     auto tabsPattern = frameNode->GetPattern<TabsPattern>();
     CHECK_NULL_VOID(tabsPattern);
     tabsPattern->SetOnBarDisplayModeChangeEvent(std::move(onBarDisplayModeChange));
+}
+
+void TabsModelNG::SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    auto tabsPattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->SetOnSidebarStatusChangeEvent(std::move(onSidebarStatusChange));
+}
+
+void TabsModelNG::SetOnSidebarStatusChange(FrameNode* frameNode,
+    std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsPattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->SetOnSidebarStatusChangeEvent(std::move(onSidebarStatusChange));
 }
 
 void TabsModelNG::SetSidebarWidth(FrameNode* frameNode, const std::optional<Dimension>& width)

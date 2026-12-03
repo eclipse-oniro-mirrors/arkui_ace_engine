@@ -1027,6 +1027,14 @@ void SetOnBarDisplayModeChangeImpl(ArkUINodeHandle node, void* callback) {}
 
 void ResetOnBarDisplayModeChangeImpl(ArkUINodeHandle node) {}
 
+void SetTabSidebarResizableImpl(ArkUINodeHandle node, ArkUI_Bool resizable) {}
+
+void ResetTabSidebarResizableImpl(ArkUINodeHandle node) {}
+
+void SetOnSidebarStatusChangeImpl(ArkUINodeHandle node, void* callback) {}
+
+void ResetOnSidebarStatusChangeImpl(ArkUINodeHandle node) {}
+
 void SetTabSidebarWidthImpl(ArkUINodeHandle node, ArkUI_Float32 value, ArkUI_Int32 unit) {}
 
 void ResetTabSidebarWidthImpl(ArkUINodeHandle node) {}
@@ -2402,6 +2410,39 @@ void ResetOnBarDisplayModeChange(ArkUINodeHandle node)
     TabsModelNG::SetOnBarDisplayModeChange(frameNode, nullptr);
 }
 
+void SetTabSidebarResizable(ArkUINodeHandle node, ArkUI_Bool resizable)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetSidebarResizable(frameNode, resizable);
+}
+
+void ResetTabSidebarResizable(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetSidebarResizable(frameNode, false);
+}
+
+void SetOnSidebarStatusChange(ArkUINodeHandle node, void* callback)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (callback) {
+        auto onEvent = reinterpret_cast<std::function<void(NG::TabsSidebarStatus)>*>(callback);
+        TabsModelNG::SetOnSidebarStatusChange(frameNode, std::move(*onEvent));
+    } else {
+        TabsModelNG::SetOnSidebarStatusChange(frameNode, nullptr);
+    }
+}
+
+void ResetOnSidebarStatusChange(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsModelNG::SetOnSidebarStatusChange(frameNode, nullptr);
+}
+
 void SetTabSidebarWidth(ArkUINodeHandle node, ArkUI_Float32 value, ArkUI_Int32 unit)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -2826,6 +2867,10 @@ const ArkUITabsModifier* GetTabsModifier()
             .resetTabViewCustomization = ResetTabViewCustomization,
             .setShowBottomBarOnSidebarCollapse = SetShowBottomBarOnSidebarCollapse,
             .resetShowBottomBarOnSidebarCollapse = ResetShowBottomBarOnSidebarCollapse,
+            .setTabSidebarResizable = SetTabSidebarResizable,
+            .resetTabSidebarResizable = ResetTabSidebarResizable,
+            .setOnSidebarStatusChange = SetOnSidebarStatusChange,
+            .resetOnSidebarStatusChange = ResetOnSidebarStatusChange,
         };
         CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
         return &modifier;
@@ -2993,6 +3038,10 @@ const ArkUITabsModifier* GetTabsModifier()
         .resetTabViewCustomization = ResetTabViewCustomizationImpl,
         .setShowBottomBarOnSidebarCollapse = SetShowBottomBarOnSidebarCollapseImpl,
         .resetShowBottomBarOnSidebarCollapse = ResetShowBottomBarOnSidebarCollapseImpl,
+        .setTabSidebarResizable = SetTabSidebarResizableImpl,
+        .resetTabSidebarResizable = ResetTabSidebarResizableImpl,
+        .setOnSidebarStatusChange = SetOnSidebarStatusChangeImpl,
+        .resetOnSidebarStatusChange = ResetOnSidebarStatusChangeImpl,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

@@ -1635,6 +1635,11 @@ declare enum TabBarDisplayMode {
   SIDEBAR = 1,
   TOP_TABBAR = 2,
 }
+declare enum TabsSidebarStatus {
+  HIDDEN = 0,
+  COLLAPSED = 1,
+  EXPANDED = 2,
+}
 declare enum TabVisibility {
   VISIBLE = 0,
   HIDDEN = 1,

@@ -70,6 +70,8 @@
 #include "core/common/resource/resource_manager.h"
 #include "core/interfaces/native/node/node_button_modifier.h"
 #include "core/components/tab_bar/tab_theme.h"
+#include "core/components/theme/theme_constants.h"
+#include "core/components/theme/theme_manager.h"
 #include "core/components_ng/property/gradient_property.h"
 #include "core/components_ng/property/property.h"
 #include "core/components_ng/render/animation_utils.h"
@@ -99,6 +101,12 @@ constexpr double GRADUAL_BLUR_MAX_OPACITY = 0.8;
 
 const Color DEFAULT_GRADIENT_MASK_BLEND_COLOR = Color(0xFFF1F3F5);
 const Dimension COLLAPSE_BUTTON_SIZE = 40.0_vp;
+// Header-tablist divider: shown only when sidebar is narrow (<=96vp).
+const Dimension HEADER_TABLIST_DIVIDER_WIDTH = 30.0_vp;
+const Dimension HEADER_TABLIST_DIVIDER_HEIGHT = 1.0_vp;
+const Dimension HEADER_TABLIST_DIVIDER_TOP_MARGIN = 16.0_vp;
+const Dimension HEADER_TABLIST_DIVIDER_BOTTOM_MARGIN = 24.0_vp;
+const Color HEADER_TABLIST_DIVIDER_COLOR = Color(0x19182431); // fallback: sys.color.interactive_pressed
 const Dimension COLLAPSE_BUTTON_HORIZONTAL_PADDING = 8.0_vp;
 const Dimension TITLE_BAR_ICON_SIZE = 24.0_vp;
 const Dimension COLLAPSE_BUTTON_ICON_SIZE = 24.0_vp;
@@ -213,6 +221,21 @@ constexpr CollapseIconPoint COLLAPSE_ICON_TRIANGLE_RING_OPEN[] = {
     { 3.439f, 0.036f },
     { 3.287f, 0.121f },
 };
+// Sidebar width breakpoints.
+// 96vp: tab items switch Row→Column; text-only titlebar hides text.
+// 116vp: icon+text / icon-only titlebar hides icon and text (wider than 96vp so
+//        icon+text disappears before the vertical-tab layout kicks in).
+const Dimension TAB_SIDEBAR_COLLAPSE_BREAKPOINT = 96.0_vp;
+const Dimension TAB_SIDEBAR_TITLEBAR_ICON_HIDE_BREAKPOINT = 116.0_vp;
+// In narrow (<=96vp) layout, constrain the search container to render as a circle (matches DEFAULT_SEARCH_NODE_HEIGHT = 40vp).
+const Dimension TAB_SIDEBAR_COLLAPSE_SEARCH_WIDTH = 40.0_vp;
+
+// Spring params for 96vp breakpoint transition — same as tab item layout switch
+// (InterpolatingSpring: velocity=0, mass=1, stiffness=228, damping=24).
+constexpr float SIDEBAR_BREAKPOINT_SPRING_VELOCITY = 0.0f;
+constexpr float SIDEBAR_BREAKPOINT_SPRING_MASS = 1.0f;
+constexpr float SIDEBAR_BREAKPOINT_SPRING_STIFFNESS = 228.0f;
+constexpr float SIDEBAR_BREAKPOINT_SPRING_DAMPING = 24.0f;
 
 const std::vector<std::pair<float, float>> MASK_BLUR_STOPS = {
     { 1.0f, 0.0f }, { 0.6f, 0.6f }, { 0.0f, 1.0f }
@@ -753,6 +776,90 @@ void TabsSideBarPattern::CreateTabListIfNeeded(const RefPtr<FrameNode>& tabsNode
     host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
+// Ensure the header-tablist divider exists and set its visibility.
+void TabsSideBarPattern::ReattachHeaderTabListDivider(bool visible)
+{
+    EnsureHeaderTabListDivider(visible);
+}
+
+void TabsSideBarPattern::EnsureHeaderTabListDivider(bool visible)
+{
+    auto tabListPattern = tabListNode_ ? tabListNode_->GetPattern<TabsSideBarTabListPattern>() : nullptr;
+    auto columnNode = tabListPattern ? tabListPattern->GetTabItemContainerNode() : nullptr;
+    if (headerTabListDividerNode_ && columnNode) {
+        bool stillMounted = false;
+        int32_t mountedIndex = -1;
+        int32_t childIdx = 0;
+        for (const auto& child : columnNode->GetChildren()) {
+            if (child == headerTabListDividerNode_) {
+                stillMounted = true;
+                mountedIndex = childIdx;
+                break;
+            }
+            childIdx++;
+        }
+        if (!stillMounted) {
+            headerTabListDividerNode_.Reset();
+        } else if (mountedIndex != 0) {
+            // ReorderWithSections/ReorderWithoutSections move tab items to slots 0,1,2,...
+            // via MovePosition, which pushes the divider (not a tab item) toward the end.
+            // Re-mount it at index 0 so it stays the first child of the column.
+            headerTabListDividerNode_->MovePosition(0);
+        }
+    }
+    if (!headerTabListDividerNode_) {
+        headerTabListDividerNode_ = CreateHeaderTabListDividerNode();
+        CHECK_NULL_VOID(headerTabListDividerNode_);
+    }
+    auto layoutProperty = headerTabListDividerNode_->GetLayoutProperty();
+    CHECK_NULL_VOID(layoutProperty);
+    auto target = visible ? VisibleType::VISIBLE : VisibleType::GONE;
+    auto curVis = layoutProperty->GetVisibility().value_or(VisibleType::VISIBLE);
+    if (curVis != target) {
+        layoutProperty->UpdateVisibility(target);
+        headerTabListDividerNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+}
+
+RefPtr<FrameNode> TabsSideBarPattern::CreateHeaderTabListDividerNode()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, nullptr);
+    Color dividerColor = HEADER_TABLIST_DIVIDER_COLOR;
+    auto pipeline = host->GetContextRefPtr();
+    if (pipeline) {
+        auto themeManager = pipeline->GetThemeManager();
+        if (themeManager) {
+            auto themeConstants = themeManager->GetThemeConstants();
+            if (themeConstants) {
+                dividerColor = themeConstants->GetColorByName("sys.color.interactive_pressed");
+            }
+        }
+    }
+    auto dividerNode = FrameNode::CreateFrameNode("TabsSideBarHeaderTabListDivider",
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    CHECK_NULL_RETURN(dividerNode, nullptr);
+    auto renderContext = dividerNode->GetRenderContext();
+    CHECK_NULL_RETURN(renderContext, nullptr);
+    renderContext->UpdateBackgroundColor(dividerColor);
+    auto layoutProperty = dividerNode->GetLayoutProperty();
+    CHECK_NULL_RETURN(layoutProperty, nullptr);
+    layoutProperty->UpdateUserDefinedIdealSize(CalcSize(
+        CalcLength(HEADER_TABLIST_DIVIDER_WIDTH), CalcLength(HEADER_TABLIST_DIVIDER_HEIGHT)));
+    MarginProperty margin;
+    margin.top = CalcLength(HEADER_TABLIST_DIVIDER_TOP_MARGIN);
+    margin.bottom = CalcLength(HEADER_TABLIST_DIVIDER_BOTTOM_MARGIN);
+    layoutProperty->UpdateMargin(margin);
+    layoutProperty->UpdateAlignment(Alignment::TOP_CENTER);
+    layoutProperty->UpdateVisibility(VisibleType::GONE);
+    // Mount inside the scrollable item column (index 0) so it scrolls with tab items.
+    auto tabListPattern = tabListNode_->GetPattern<TabsSideBarTabListPattern>();
+    auto columnNode = tabListPattern ? tabListPattern->GetTabItemContainerNode() : nullptr;
+    CHECK_NULL_RETURN(columnNode, nullptr);
+    dividerNode->MountToParent(columnNode, 0);
+    return dividerNode;
+}
+
 void TabsSideBarPattern::UpdateTabListIfNeeded()
 {
     // Bind SwiperController (shared with bottom TabBar)
@@ -973,6 +1080,9 @@ void TabsSideBarPattern::OnModifyDone()
 
     // Update title bar content (icon + text) based on latest sidebarTitleBar options.
     UpdateTitleBarContent();
+
+    // Sidebar width breakpoint response — called after layout so geometry width is known.
+    UpdateLayoutModeByWidth();
 
     // TabsPattern::OnModifyDone syncs tabs attributes to the sidebar via
     // SyncPropertiesToSideBar() and then calls sideBarNode_->MarkModifyDone(),
@@ -1306,10 +1416,41 @@ void TabsSideBarPattern::OnCollapseButtonClick()
     // tab bar additionally animates in; the sidebar slide itself always runs.
     bool toCollapsed = !isCollapsed_;
     isCollapsed_ = toCollapsed;
+    // Fire onSidebarStatusChange BEFORE the animation (per spec). Target status
+    // is derived from isCollapsed_ + current width: collapse→HIDDEN,
+    // expand→COLLAPSED (width==min) or EXPANDED (width>min). Fires only in the
+    // sidebarResizable + sidebar-style path.
+    if (tabsPattern->ShouldFireSidebarStatusChange()) {
+        auto targetStatus = tabsPattern->EvaluateSidebarStatus();
+        if (!tabsPattern->GetLastSidebarStatus().has_value() ||
+            tabsPattern->GetLastSidebarStatus().value() != targetStatus) {
+            tabsPattern->SetLastSidebarStatus(targetStatus);
+            tabsPattern->FireSidebarStatusChangeDeferred(targetStatus);
+        }
+    }
     tabsPattern->RequestSidebarCollapseSwitchAnimation(toCollapsed);
     tabsNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     TAG_LOGI(AceLogTag::ACE_TABS,
         "Collapse button clicked: sidebar collapse switch requested, toCollapsed=%{public}d", toCollapsed);
+}
+
+void TabsSideBarPattern::CollapseSideBar()
+{
+    // Drag-triggered collapse toward HIDDEN (never toggles). Same path as
+    // OnCollapseButtonClick so the 20vp-threshold drag matches a button click.
+    if (isCollapsed_) {
+        return; // already collapsed
+    }
+    auto tabsNode = tabsNode_.Upgrade();
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    if (tabsPattern->IsSidebarCollapseSwitchBusy()) {
+        return;
+    }
+    isCollapsed_ = true;
+    tabsPattern->RequestSidebarCollapseSwitchAnimation(true);
+    tabsNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
 void TabsSideBarPattern::UpdateCollapseButtonIcon()
@@ -1513,6 +1654,237 @@ void TabsSideBarPattern::UpdateTitleBarContent()
     titleBarRowNode_->MarkModifyDone();
     titleBarRowNode_->MarkNeedSyncRenderTree();
     titleBarRowNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+
+    // Apply the current breakpoint state to newly created/updated titlebar nodes.
+    // UpdateLayoutModeByWidth only acts on width transitions, so dynamic
+    // titlebar reconfiguration (e.g. runtime sidebarTitleBar change) needs this
+    // unconditional apply to stay in sync with the current narrow/expanded layout.
+    if (isCollapsedLayoutMode_ || isTitleBarContentHidden_) {
+        auto tabsNode = tabsNode_.Upgrade();
+        auto tabsPattern = tabsNode ? tabsNode->GetPattern<TabsPattern>() : nullptr;
+        float widthPx = tabsPattern ? tabsPattern->GetSideBarActualWidthPx() : 0.0f;
+        if (widthPx > 0.0f) {
+            UpdateTitleBarByWidth(widthPx, isCollapsedLayoutMode_);
+        }
+    }
+}
+
+void TabsSideBarPattern::UpdateLayoutModeByWidth()
+{
+    auto tabsNode = tabsNode_.Upgrade();
+    CHECK_NULL_VOID(tabsNode);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    // Guard: the breakpoint-driven layout switch is a sidebarResizable feature.
+    // Without it, sidebar keeps its default layout and must not be perturbed by
+    // width-based breakpoint transitions from OnModifyDone or drag paths.
+    auto tabsLayoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    CHECK_NULL_VOID(tabsLayoutProperty);
+    if (!tabsLayoutProperty->GetSidebarResizableValue(false)) {
+        return;
+    }
+    float widthPx = tabsPattern->GetSideBarActualWidthPx();
+    if (widthPx <= 0.0f) {
+        return;
+    }
+    float collapseBreakpointPx = static_cast<float>(TAB_SIDEBAR_COLLAPSE_BREAKPOINT.ConvertToPx());
+    float iconHideBreakpointPx =
+        static_cast<float>(TAB_SIDEBAR_TITLEBAR_ICON_HIDE_BREAKPOINT.ConvertToPx());
+    // Two independent breakpoints: 96vp (tab item Row→Column + text-only titlebar hide text)
+    // and 116vp (icon+text / icon-only titlebar hide icon and text).
+    bool shouldCollapse = LessOrEqual(widthPx, collapseBreakpointPx);
+    bool shouldHideTitleBarContent = LessOrEqual(widthPx, iconHideBreakpointPx);
+    bool collapseChanged = shouldCollapse != isCollapsedLayoutMode_;
+    bool titleBarChanged = shouldHideTitleBarContent != isTitleBarContentHidden_;
+    isCollapsedLayoutMode_ = shouldCollapse;
+    isTitleBarContentHidden_ = shouldHideTitleBarContent;
+    // Titlebar reacts to either breakpoint transition.
+    if (collapseChanged || titleBarChanged) {
+        UpdateTitleBarByWidth(widthPx, shouldCollapse);
+    }
+    // Tab list reacts only to the 96vp breakpoint transition.
+    if (collapseChanged) {
+        // Animate collapse button position change (spring 228/24, same as tab item layout switch).
+        PlayCollapseButtonPositionAnimation();
+        UpdateTabListLayoutByWidth(shouldCollapse);
+        EnsureHeaderTabListDivider(shouldCollapse);
+        PlaySearchNodePositionAnimation(shouldCollapse);
+    }
+    // Capture current button offset for the next transition's spring source.
+    if (collapseButtonNode_) {
+        auto buttonGeo = collapseButtonNode_->GetGeometryNode();
+        if (buttonGeo) {
+            lastCollapseButtonOffset_ = buttonGeo->GetMarginFrameOffset();
+        }
+    }
+}
+
+void TabsSideBarPattern::PlayNodePositionSpringAnimation(
+    const RefPtr<FrameNode>& node, const OffsetF& oldOffset)
+{
+    auto geom = node->GetGeometryNode();
+    auto rc = node->GetRenderContext();
+    CHECK_NULL_VOID(geom);
+    CHECK_NULL_VOID(rc);
+    OffsetF newOffset = geom->GetMarginFrameOffset();
+    OffsetF delta = oldOffset - newOffset;
+    if (NearZero(delta.GetX()) && NearZero(delta.GetY())) {
+        return;
+    }
+    // Visually hold at the old position, then spring to the new position.
+    rc->UpdateTransformTranslate(TranslateOptions(delta.GetX(), delta.GetY(), 0.0f));
+    auto springCurve = AceType::MakeRefPtr<InterpolatingSpring>(
+        SIDEBAR_BREAKPOINT_SPRING_VELOCITY, SIDEBAR_BREAKPOINT_SPRING_MASS,
+        SIDEBAR_BREAKPOINT_SPRING_STIFFNESS, SIDEBAR_BREAKPOINT_SPRING_DAMPING);
+    AnimationOption option;
+    option.SetCurve(springCurve);
+    option.SetDuration(400); // Spring curves ignore duration; framework requires a value.
+    option.SetFillMode(FillMode::FORWARDS);
+    auto weakNode = WeakPtr<FrameNode>(node);
+    AnimationUtils::Animate(option,
+        [weakNode]() {
+            if (auto n = weakNode.Upgrade()) {
+                if (auto r = n->GetRenderContext()) {
+                    r->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                }
+            }
+        },
+        [weakNode]() {
+            if (auto n = weakNode.Upgrade()) {
+                if (auto r = n->GetRenderContext()) {
+                    r->UpdateTransformTranslate(TranslateOptions(0.0f, 0.0f, 0.0f));
+                }
+            }
+        });
+}
+
+void TabsSideBarPattern::PlayCollapseButtonPositionAnimation()
+{
+    CHECK_NULL_VOID(collapseButtonNode_);
+    if (!lastCollapseButtonOffset_.has_value()) {
+        return; // First call — no previous offset to animate from.
+    }
+    PlayNodePositionSpringAnimation(collapseButtonNode_, lastCollapseButtonOffset_.value());
+}
+
+void TabsSideBarPattern::PlaySearchNodePositionAnimation(bool isCollapsedLayout)
+{
+    CHECK_NULL_VOID(searchContainerNode_);
+    auto geo = searchContainerNode_->GetGeometryNode();
+    CHECK_NULL_VOID(geo);
+    // Capture old offset before the width/alignment change triggers re-layout.
+    OffsetF oldOffset = geo->GetMarginFrameOffset();
+    UpdateSearchNodeByWidth(isCollapsedLayout);
+    // Animate from old to new position after the next layout pass.
+    auto weakNode = WeakPtr<FrameNode>(searchContainerNode_);
+    auto pipeline = searchContainerNode_->GetContextRefPtr();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->AddAfterLayoutTask([weakNode, oldOffset]() {
+        auto node = weakNode.Upgrade();
+        CHECK_NULL_VOID(node);
+        TabsSideBarPattern::PlayNodePositionSpringAnimation(node, oldOffset);
+    });
+}
+
+void TabsSideBarPattern::UpdateTitleBarByWidth(float widthPx, bool isCollapsedLayout)
+{
+    CHECK_NULL_VOID(titleBarRowNode_);
+    bool hasIcon = !titleBarOptions_.isNull && titleBarOptions_.icon.has_value() &&
+                   !titleBarOptions_.icon->empty();
+    bool hasText = !titleBarOptions_.isNull && titleBarOptions_.text.has_value() &&
+                   !titleBarOptions_.text->empty();
+    // icon+text or icon-only: hide when width ≤ 116vp; text-only: hide when ≤ 96vp.
+    bool hideContent = false;
+    if (hasIcon) {
+        float iconHideBreakpointPx =
+            static_cast<float>(TAB_SIDEBAR_TITLEBAR_ICON_HIDE_BREAKPOINT.ConvertToPx());
+        hideContent = LessOrEqual(widthPx, iconHideBreakpointPx);
+    } else if (hasText) {
+        hideContent = isCollapsedLayout;
+    }
+    if (titleBarIconNode_) {
+        auto iconProp = titleBarIconNode_->GetLayoutProperty();
+        if (iconProp) {
+            iconProp->UpdateVisibility(hideContent ? VisibleType::GONE : VisibleType::VISIBLE);
+        }
+        titleBarIconNode_->MarkNeedSyncRenderTree();
+        titleBarIconNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+    if (titleBarTextNode_) {
+        auto textProp = titleBarTextNode_->GetLayoutProperty();
+        if (textProp) {
+            textProp->UpdateVisibility(hideContent ? VisibleType::GONE : VisibleType::VISIBLE);
+        }
+        titleBarTextNode_->MarkNeedSyncRenderTree();
+        titleBarTextNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+    // When content is hidden, keep the row visible only if the collapse button
+    // is present; otherwise hide the entire row to reclaim space.
+    if (!showControlButton_ && hideContent) {
+        auto rowProp = titleBarRowNode_->GetLayoutProperty();
+        if (rowProp) {
+            rowProp->UpdateVisibility(VisibleType::GONE);
+        }
+    } else if (showControlButton_) {
+        auto rowProp = titleBarRowNode_->GetLayoutProperty();
+        if (rowProp) {
+            rowProp->UpdateVisibility(VisibleType::VISIBLE);
+        }
+    }
+    titleBarRowNode_->MarkNeedSyncRenderTree();
+    titleBarRowNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
+void TabsSideBarPattern::UpdateTabListLayoutByWidth(bool isCollapsedLayout)
+{
+    CHECK_NULL_VOID(tabListNode_);
+    auto tabListPattern = tabListNode_->GetPattern<TabsSideBarTabListPattern>();
+    if (tabListPattern) {
+        tabListPattern->UpdateTabItemLayoutMode(isCollapsedLayout);
+    }
+}
+
+void TabsSideBarPattern::UpdateSearchNodeByWidth(bool isCollapsedLayout)
+{
+    // Narrow (<=96vp): constrain the search container to 40vp (matching its
+    // 40vp height → circle look) and center it; other header children are either
+    // content-hidden or manually positioned, so cross-axis CENTER is safe.
+    // Expanded: restore left alignment (FLEX_START) for titleBar/footer rows.
+    if (headerContainerNode_) {
+        auto headerProp = headerContainerNode_->GetLayoutProperty<LinearLayoutProperty>();
+        if (headerProp) {
+            headerProp->UpdateCrossAxisAlign(
+                isCollapsedLayout ? FlexAlign::CENTER : FlexAlign::FLEX_START);
+            headerContainerNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        }
+    }
+    CHECK_NULL_VOID(searchContainerNode_);
+    auto property = searchContainerNode_->GetLayoutProperty();
+    CHECK_NULL_VOID(property);
+    if (isCollapsedLayout) {
+        // Save the user-defined width before overriding to 40vp, to restore on expand.
+        if (!searchContainerOriginalWidth_.has_value()) {
+            std::optional<CalcLength> width = std::nullopt;
+            auto&& layoutConstraint = property->GetCalcLayoutConstraint();
+            if (layoutConstraint && layoutConstraint->selfIdealSize) {
+                width = layoutConstraint->selfIdealSize->Width();
+            }
+            searchContainerOriginalWidth_ = width;
+        }
+        property->UpdateUserDefinedIdealSize(CalcSize(
+            CalcLength(TAB_SIDEBAR_COLLAPSE_SEARCH_WIDTH), CalcLength(DEFAULT_SEARCH_NODE_HEIGHT)));
+    } else {
+        // Restore the saved width. When the original was nullopt, UpdateUserDefinedIdealSize
+        // won't overwrite it (UpdateSizeWithCheck skips nullopt), so explicitly clear.
+        if (searchContainerOriginalWidth_.has_value()) {
+            property->UpdateUserDefinedIdealSize(
+                CalcSize(searchContainerOriginalWidth_, CalcLength(DEFAULT_SEARCH_NODE_HEIGHT)));
+        } else {
+            property->ClearUserDefinedIdealSize(true, false);
+        }
+        searchContainerOriginalWidth_.reset();
+    }
+    searchContainerNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
 } // namespace OHOS::Ace::NG

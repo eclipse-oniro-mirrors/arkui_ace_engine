@@ -288,6 +288,16 @@ class LazyArkTabsComponent extends ArkComponent {
     return this;
   }
 
+  sidebarResizable(value: boolean): this {
+    this.lazyComponent.sidebarResizable(value);
+    return this;
+  }
+
+  onSidebarStatusChange(value: (status: TabsSidebarStatus) => void): this {
+    this.lazyComponent.onSidebarStatusChange(value);
+    return this;
+  }
+
   sidebarWidth(value: Optional<Length>): this {
     this.lazyComponent.sidebarWidth(value);
     return this;
