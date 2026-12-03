@@ -29,11 +29,9 @@ constexpr const char* DEVICE_TYPE_PC = "2in1";
 
 void CompatibleInterface::LoadBundleInfo()
 {
-    if (!isQueryBundleInfo_) {
-        std::lock_guard<std::mutex> lock(compatibleBundleInfoMutex_);
-        if (!isQueryBundleInfo_ && QueryBundleInfo()) {
-            isQueryBundleInfo_ = true;
-        }
+    std::lock_guard<std::mutex> lock(compatibleBundleInfoMutex_);
+    if (!isQueryBundleInfo_ && QueryBundleInfo()) {
+        isQueryBundleInfo_ = true;
     }
 }
 
