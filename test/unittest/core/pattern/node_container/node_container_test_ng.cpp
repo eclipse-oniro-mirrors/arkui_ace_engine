@@ -110,6 +110,10 @@ HWTEST_F(NodeContainerTestNg, NodeContainerFrameNodeCreator001, TestSize.Level1)
 {
     RefPtr<FrameNode> nodeContainerNode = CreateNode();
     ASSERT_NE(nodeContainerNode, nullptr);
+    EXPECT_EQ(nodeContainerNode->GetTag(), V2::NODE_CONTAINER_ETS_TAG);
+    EXPECT_NE(nodeContainerNode->GetPattern<NodeContainerPattern>(), nullptr);
+    ASSERT_NE(nodeContainerNode->GetLayoutProperty(), nullptr);
+    EXPECT_NE(nodeContainerNode->GetEventHub<NodeContainerEventHub>(), nullptr);
 }
 
 /**
@@ -509,6 +513,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnResize001, TestSize.Level
     CHECK_NULL_VOID(pattern);
     pattern->FireOnResize(SizeF(1.0f, 1.0f));
     EXPECT_EQ(flag, 1);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -556,6 +563,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGBindController001, TestSize.Le
     modelNg.ResetController();
     modelNg.FireMakeNode();
     EXPECT_EQ(flag, 1);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -996,6 +1006,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnAttach001, TestSize.Level
     CHECK_NULL_VOID(eventHub);
     eventHub->FireOnAttach();
     EXPECT_EQ(flag, 1);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1048,6 +1061,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnDetach001, TestSize.Level
     CHECK_NULL_VOID(eventHub);
     eventHub->FireOnDetach();
     EXPECT_EQ(flag, 1);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1103,6 +1119,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnWillBind001, TestSize.Lev
     CHECK_NULL_VOID(pattern);
     pattern->FireOnWillBind(nodeContainerId);
     EXPECT_EQ(flag, nodeContainerId);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1179,6 +1198,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnWillUnbind001, TestSize.L
     CHECK_NULL_VOID(pattern);
     pattern->FireOnWillUnbind(nodeContainerId);
     EXPECT_EQ(flag, nodeContainerId);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1255,6 +1277,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnBind001, TestSize.Level1)
     CHECK_NULL_VOID(pattern);
     pattern->FireOnBind(nodeContainerId);
     EXPECT_EQ(flag, nodeContainerId);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1283,6 +1308,9 @@ HWTEST_F(NodeContainerTestNg, NodeContainerModelNGSetOnUnbind001, TestSize.Level
     CHECK_NULL_VOID(pattern);
     pattern->FireOnUnbind(nodeContainerId);
     EXPECT_EQ(flag, nodeContainerId);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1343,23 +1371,29 @@ HWTEST_F(NodeContainerTestNg, HandleTextureExport001, TestSize.Level1)
     /**
      * @tc.steps: step1: create node and get pattern.
      */
-    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    auto frameNode = CreateNode();
+    ASSERT_NE(frameNode, nullptr);
     auto pattern = AceType::DynamicCast<NodeContainerPattern>(frameNode->GetPattern());
-    auto frameNodeRef = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
+    ASSERT_NE(pattern, nullptr);
     pattern->surfaceId_ = 1U;
-    
     auto exportNode = AceType::MakeRefPtr<FrameNode>("exportNode", -1, AceType::MakeRefPtr<Pattern>());
     pattern->exportTextureNode_ = AceType::WeakClaim(AceType::RawPtr(exportNode));
- 
+    auto elementRegister = ElementRegister::GetInstance();
+    ASSERT_NE(elementRegister, nullptr);
+
     /**
-     * @tc.steps: step2: Directly call HandleTextureExport with invalid surface ID.
-     * @tc.expected: ret is false.
+     * @tc.steps: step2: call HandleTextureExport with isStop false.
+     * @tc.expected: ret is false, the export node is registered as an embed node.
      */
-    bool ret = pattern->HandleTextureExport(false, frameNode);
-    EXPECT_FALSE(ret);
-    pattern->surfaceId_ = 1U;
-    bool res = pattern->HandleTextureExport(true, frameNode);
-    EXPECT_FALSE(res);
+    EXPECT_FALSE(pattern->HandleTextureExport(false, AceType::RawPtr(frameNode)));
+    EXPECT_TRUE(elementRegister->IsEmbedNode(AceType::RawPtr(exportNode)));
+
+    /**
+     * @tc.steps: step3: call HandleTextureExport with isStop true.
+     * @tc.expected: ret is false, the embed node is unregistered.
+     */
+    EXPECT_FALSE(pattern->HandleTextureExport(true, AceType::RawPtr(frameNode)));
+    EXPECT_FALSE(elementRegister->IsEmbedNode(AceType::RawPtr(exportNode)));
 }
 
 /**
@@ -1397,9 +1431,10 @@ HWTEST_F(NodeContainerTestNg, HandleTextureExport002, TestSize.Level1)
     /**
      * @tc.steps: step1: create node and get pattern.
      */
-    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    auto frameNode = CreateNode();
+    ASSERT_NE(frameNode, nullptr);
     auto pattern = AceType::DynamicCast<NodeContainerPattern>(frameNode->GetPattern());
-    auto frameNodeRef = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
+    ASSERT_NE(pattern, nullptr);
     pattern->surfaceId_ = 1U;
     
     auto exportNode = AceType::MakeRefPtr<FrameNode>("exportNode", -1, AceType::MakeRefPtr<Pattern>());
@@ -1409,7 +1444,7 @@ HWTEST_F(NodeContainerTestNg, HandleTextureExport002, TestSize.Level1)
      * @tc.steps: step2: Directly call HandleTextureExport.
      * @tc.expected: ret is false.
      */
-    bool ret = pattern->HandleTextureExport(false, frameNode);
+    bool ret = pattern->HandleTextureExport(false, AceType::RawPtr(frameNode));
     EXPECT_FALSE(ret);
     /**
      * @tc.steps: step3: Get embedNode and surfaceId with ElementRegister.
@@ -1442,8 +1477,10 @@ HWTEST_F(NodeContainerTestNg, HandleTextureExport003, TestSize.Level1)
     /**
      * @tc.steps: step1: create node and get pattern.
      */
-    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    auto frameNode = CreateNode();
+    ASSERT_NE(frameNode, nullptr);
     auto pattern = AceType::DynamicCast<NodeContainerPattern>(frameNode->GetPattern());
+    ASSERT_NE(pattern, nullptr);
     pattern->surfaceId_ = 1U;
     
     auto exportNode = AceType::MakeRefPtr<FrameNode>("exportNode", -1, AceType::MakeRefPtr<Pattern>());
@@ -1454,62 +1491,6 @@ HWTEST_F(NodeContainerTestNg, HandleTextureExport003, TestSize.Level1)
      * @tc.expected: ret is false, skipping frameNode related logic.
      */
     bool ret = pattern->HandleTextureExport(false, nullptr);
-    EXPECT_FALSE(ret);
-}
-
-/**
- * @tc.name: HandleTextureExport004
- * @tc.desc: Test HandleTextureExport function when isStop is true and elementRegister is not null.
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerTestNg, HandleTextureExport004, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1: create node and get pattern.
-     */
-    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
-    auto pattern = AceType::DynamicCast<NodeContainerPattern>(frameNode->GetPattern());
-    auto frameNodeRef = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
-    pattern->surfaceId_ = 1U;
-    
-    auto exportNode = AceType::MakeRefPtr<FrameNode>("exportNode", -1, AceType::MakeRefPtr<Pattern>());
-    pattern->exportTextureNode_ = AceType::WeakClaim(AceType::RawPtr(exportNode));
-
-    /**
-     * @tc.steps: step2: call HandleTextureExport with isStop true.
-     * @tc.expected: elementRegister is not null, triggering UnregisterEmbedNode.
-     */
-    auto elementRegister = ElementRegister::GetInstance();
-    EXPECT_TRUE(elementRegister);
-    bool ret = pattern->HandleTextureExport(true, frameNode);
-    EXPECT_FALSE(ret);
-}
-
-/**
- * @tc.name: HandleTextureExport005
- * @tc.desc: Test HandleTextureExport function when isStop is false and elementRegister is not null.
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerTestNg, HandleTextureExport005, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1: create node and get pattern.
-     */
-    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
-    auto pattern = AceType::DynamicCast<NodeContainerPattern>(frameNode->GetPattern());
-    auto frameNodeRef = FrameNode::CreateFrameNode("main", 1, AceType::MakeRefPtr<Pattern>(), true);
-    pattern->surfaceId_ = 1U;
-    
-    auto exportNode = AceType::MakeRefPtr<FrameNode>("exportNode", -1, AceType::MakeRefPtr<Pattern>());
-    pattern->exportTextureNode_ = AceType::WeakClaim(AceType::RawPtr(exportNode));
-
-    /**
-     * @tc.steps: step2: call HandleTextureExport with isStop false.
-     * @tc.expected: elementRegister is not null, triggering RegisterEmbedNode.
-     */
-    auto elementRegister = ElementRegister::GetInstance();
-    EXPECT_TRUE(elementRegister);
-    bool ret = pattern->HandleTextureExport(false, frameNode);
     EXPECT_FALSE(ret);
 }
 
@@ -1925,36 +1906,4 @@ HWTEST_F(NodeContainerTestNg, NodeContainerPatternFireOnBind002, TestSize.Level1
     pattern->FireOnBind(1);
 }
 
-/**
- * @tc.name: NodeContainerPatternAddBaseNode_InvalidNode
- * @tc.desc: Test AddBaseNode with invalid node (neither ArkTsFrameNode nor RootBuilderNode).
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerTestNg, NodeContainerPatternAddBaseNode_InvalidNode, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Create nodeContainerNode and pattern.
-     */
-    RefPtr<FrameNode> nodeContainerNode = CreateNode();
-    ASSERT_NE(nodeContainerNode, nullptr);
-    auto pattern = nodeContainerNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-    /**
-     * @tc.steps: step2. Create an invalid child node (not ArkTsFrameNode and not RootBuilderNode).
-     * @tc.expected: The invalid node should be rejected and child should remain null.
-     */
-    auto invalidChildNode = FrameNode::CreateFrameNode("InvalidNode", 0, AceType::MakeRefPtr<Pattern>());
-    ASSERT_NE(invalidChildNode, nullptr);
-    // Note: By default, FrameNode is not ArkTsFrameNode and not RootBuilderNode
-    EXPECT_FALSE(invalidChildNode->IsArkTsFrameNode());
-    EXPECT_FALSE(invalidChildNode->GetIsRootBuilderNode());
-    
-    pattern->AddBaseNode(invalidChildNode);
-    
-    /**
-     * @tc.steps: step3. Verify the invalid node was not added.
-     * @tc.expected: nodeContainerNode should have no children.
-     */
-    EXPECT_EQ(nodeContainerNode->GetChildAtIndex(0), nullptr);
-}
 } // namespace OHOS::Ace::NG

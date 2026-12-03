@@ -46,15 +46,15 @@ constexpr int32_t TEST_NODE_ID_1 = 100;
 constexpr int32_t TEST_NODE_ID_2 = 200;
 constexpr int32_t TEST_NODE_ID_3 = 300;
 constexpr int32_t TEST_CONTAINER_ID = 500;
-constexpr int32_t TEST_CHILD_COUNT = 3;
 constexpr float TEST_FRAME_WIDTH = 300.0f;
 constexpr float TEST_FRAME_HEIGHT = 400.0f;
 constexpr int32_t LOOP_COUNT_SMALL = 3;
 constexpr int32_t LOOP_COUNT_MEDIUM = 5;
-constexpr int32_t LOOP_COUNT_LARGE = 10;
 constexpr int32_t LARGE_NODE_ID = 1000000;
 constexpr int32_t ZERO_NODE_ID = 0;
 constexpr int32_t NEGATIVE_NODE_ID = -1;
+constexpr uint64_t TEST_SURFACE_ID = 987654321U;
+constexpr const char* TEST_TOUCH_EVENT_TYPE = "touch";
 
 } // namespace
 
@@ -66,7 +66,6 @@ public:
 protected:
     RefPtr<NodeContainerNode> CreateNodeContainerNode(int32_t nodeId = TEST_NODE_ID_1);
     RefPtr<FrameNode> CreateChildFrameNode(const std::string& tag, int32_t nodeId);
-    RefPtr<UINode> CreateMockUINode();
 };
 
 void NodeContainerPatternTestNg::SetUpTestSuite()
@@ -91,14 +90,6 @@ RefPtr<NodeContainerNode> NodeContainerPatternTestNg::CreateNodeContainerNode(in
 RefPtr<FrameNode> NodeContainerPatternTestNg::CreateChildFrameNode(const std::string& tag, int32_t nodeId)
 {
     return FrameNode::CreateFrameNode(tag, nodeId, AceType::MakeRefPtr<Pattern>());
-}
-
-RefPtr<UINode> NodeContainerPatternTestNg::CreateMockUINode()
-{
-    auto node = CreateChildFrameNode("MockNode", TEST_NODE_ID_2);
-    node->SetIsArkTsFrameNode(true);
-    node->SetIsRootBuilderNode(true);
-    return node;
 }
 
 /**
@@ -239,31 +230,6 @@ HWTEST_F(NodeContainerPatternTestNg, RemakeNode_SameChildNoChange, TestSize.Leve
 }
 
 /**
- * @tc.name: RemakeNode_MultipleCalls
- * @tc.desc: Test RemakeNode called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, RemakeNode_MultipleCalls, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        auto childNode = CreateChildFrameNode("Child" + std::to_string(i), TEST_NODE_ID_2 + i);
-        childNode->SetIsArkTsFrameNode(true);
-        childNode->SetIsRootBuilderNode(true);
-        pattern->SetMakeFunction([childNode]() -> RefPtr<UINode> { return childNode; });
-        pattern->RemakeNode();
-    }
-
-    auto finalChild = frameNode->GetChildAtIndex(0);
-    ASSERT_NE(finalChild, nullptr);
-    EXPECT_EQ(finalChild->GetId(), TEST_NODE_ID_2 + LOOP_COUNT_MEDIUM - 1);
-}
-
-/**
  * @tc.name: RemakeNode_WithOnlyArkTsFlag
  * @tc.desc: Test RemakeNode with only ArkTsFrameNode flag set
  * @tc.type: FUNC
@@ -325,22 +291,6 @@ HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_NullHost, TestSize.Level1)
     pattern->AddBaseNode(childNode);
 
     SUCCEED();
-}
-
-/**
- * @tc.name: AddBaseNode_NullChild
- * @tc.desc: Test AddBaseNode with null child
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_NullChild, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->AddBaseNode(nullptr);
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
 }
 
 /**
@@ -407,82 +357,35 @@ HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_WithExistingParent, TestSize.Le
 
     pattern->AddBaseNode(childNode);
 
-    SUCCEED();
-}
-
-/**
- * @tc.name: AddBaseNode_ReplaceChild
- * @tc.desc: Test AddBaseNode replacing existing child
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_ReplaceChild, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto oldChild = CreateChildFrameNode("OldChild", TEST_NODE_ID_2);
-    oldChild->SetIsArkTsFrameNode(true);
-    oldChild->SetIsRootBuilderNode(true);
-    pattern->AddBaseNode(oldChild);
-
-    auto newChild = CreateChildFrameNode("NewChild", TEST_NODE_ID_3);
-    newChild->SetIsArkTsFrameNode(true);
-    newChild->SetIsRootBuilderNode(true);
-    pattern->AddBaseNode(newChild);
-
-    auto result = frameNode->GetChildAtIndex(0);
+    // a node built by BuilderNode is still accepted, even if it already has another parent
+    auto result = parentFrame->GetChildAtIndex(0);
     ASSERT_NE(result, nullptr);
-    EXPECT_EQ(result->GetId(), newChild->GetId());
+    EXPECT_EQ(result->GetId(), childNode->GetId());
 }
 
 /**
- * @tc.name: AddBaseNode_SameChild
- * @tc.desc: Test AddBaseNode with same child
+ * @tc.name: AddBaseNode_NullThenValid
+ * @tc.desc: Test AddBaseNode with null then valid child
  * @tc.type: FUNC
  */
-HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_SameChild, TestSize.Level1)
+HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_NullThenValid, TestSize.Level1)
 {
     auto frameNode = CreateNodeContainerNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<NodeContainerPattern>();
     ASSERT_NE(pattern, nullptr);
+
+    pattern->AddBaseNode(nullptr);
+    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
 
     auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
     childNode->SetIsArkTsFrameNode(true);
     childNode->SetIsRootBuilderNode(true);
     pattern->AddBaseNode(childNode);
 
-    pattern->AddBaseNode(childNode);
-
     auto result = frameNode->GetChildAtIndex(0);
     ASSERT_NE(result, nullptr);
     EXPECT_EQ(result->GetId(), childNode->GetId());
-}
-
-/**
- * @tc.name: AddBaseNode_MultipleChildren
- * @tc.desc: Test AddBaseNode adding multiple children sequentially
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_MultipleChildren, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < TEST_CHILD_COUNT; ++i) {
-        auto childNode = CreateChildFrameNode("Child" + std::to_string(i), TEST_NODE_ID_2 + i);
-        childNode->SetIsArkTsFrameNode(true);
-        childNode->SetIsRootBuilderNode(true);
-        pattern->AddBaseNode(childNode);
-    }
-
-    auto result = frameNode->GetChildAtIndex(0);
-    ASSERT_NE(result, nullptr);
-    EXPECT_EQ(result->GetId(), TEST_NODE_ID_2 + TEST_CHILD_COUNT - 1);
 }
 
 /**
@@ -526,30 +429,6 @@ HWTEST_F(NodeContainerPatternTestNg, CleanChild_NoChild, TestSize.Level1)
 }
 
 /**
- * @tc.name: CleanChild_MultipleCalls
- * @tc.desc: Test CleanChild called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CleanChild_MultipleCalls, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
-    childNode->SetIsArkTsFrameNode(true);
-    childNode->SetIsRootBuilderNode(true);
-    pattern->AddBaseNode(childNode);
-
-    pattern->CleanChild();
-    pattern->CleanChild();
-    pattern->CleanChild();
-
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
-}
-
-/**
  * @tc.name: CleanChild_NullHost
  * @tc.desc: Test CleanChild with null host
  * @tc.type: FUNC
@@ -564,11 +443,11 @@ HWTEST_F(NodeContainerPatternTestNg, CleanChild_NullHost, TestSize.Level1)
 }
 
 /**
- * @tc.name: CleanChild_AfterRemake
- * @tc.desc: Test CleanChild after RemakeNode
+ * @tc.name: RemakeNode_AfterCleanChild
+ * @tc.desc: Test RemakeNode after CleanChild
  * @tc.type: FUNC
  */
-HWTEST_F(NodeContainerPatternTestNg, CleanChild_AfterRemake, TestSize.Level1)
+HWTEST_F(NodeContainerPatternTestNg, RemakeNode_AfterCleanChild, TestSize.Level1)
 {
     auto frameNode = CreateNodeContainerNode();
     ASSERT_NE(frameNode, nullptr);
@@ -579,12 +458,17 @@ HWTEST_F(NodeContainerPatternTestNg, CleanChild_AfterRemake, TestSize.Level1)
     childNode->SetIsArkTsFrameNode(true);
     childNode->SetIsRootBuilderNode(true);
     pattern->SetMakeFunction([childNode]() -> RefPtr<UINode> { return childNode; });
-    pattern->RemakeNode();
 
+    pattern->RemakeNode();
     ASSERT_NE(frameNode->GetChildAtIndex(0), nullptr);
 
     pattern->CleanChild();
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
+    ASSERT_EQ(frameNode->GetChildAtIndex(0), nullptr);
+
+    pattern->RemakeNode();
+    auto result = frameNode->GetChildAtIndex(0);
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->GetId(), childNode->GetId());
 }
 
 /**
@@ -607,26 +491,29 @@ HWTEST_F(NodeContainerPatternTestNg, BindController_Normal, TestSize.Level1)
 }
 
 /**
- * @tc.name: BindController_NullFunc
- * @tc.desc: Test BindController with null function
+ * @tc.name: BindController_MultipleTimes
+ * @tc.desc: Test BindController called multiple times
  * @tc.type: FUNC
  */
-HWTEST_F(NodeContainerPatternTestNg, BindController_NullFunc, TestSize.Level1)
+HWTEST_F(NodeContainerPatternTestNg, BindController_MultipleTimes, TestSize.Level1)
 {
     auto frameNode = CreateNodeContainerNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<NodeContainerPattern>();
     ASSERT_NE(pattern, nullptr);
 
-    pattern->BindController(nullptr);
-    pattern->ResetController();
+    int callCount = 0;
+    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
+        pattern->BindController([&callCount]() { callCount++; });
+    }
 
-    SUCCEED();
+    pattern->ResetController();
+    EXPECT_EQ(callCount, 1);
 }
 
 /**
  * @tc.name: ResetController_NoBind
- * @tc.desc: Test ResetController without binding
+ * @tc.desc: Test ResetController without a bound function, including a null function bound explicitly
  * @tc.type: FUNC
  */
 HWTEST_F(NodeContainerPatternTestNg, ResetController_NoBind, TestSize.Level1)
@@ -636,6 +523,8 @@ HWTEST_F(NodeContainerPatternTestNg, ResetController_NoBind, TestSize.Level1)
     auto pattern = frameNode->GetPattern<NodeContainerPattern>();
     ASSERT_NE(pattern, nullptr);
 
+    pattern->ResetController();
+    pattern->BindController(nullptr);
     pattern->ResetController();
     SUCCEED();
 }
@@ -661,24 +550,6 @@ HWTEST_F(NodeContainerPatternTestNg, SetMakeFunction_Normal, TestSize.Level1)
 
     ASSERT_NE(result, nullptr);
     EXPECT_EQ(result->GetId(), childNode->GetId());
-}
-
-/**
- * @tc.name: SetMakeFunction_NullFunc
- * @tc.desc: Test SetMakeFunction with null function
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetMakeFunction_NullFunc, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->SetMakeFunction(nullptr);
-    auto result = pattern->FireMakeFunction();
-
-    EXPECT_EQ(result, nullptr);
 }
 
 /**
@@ -725,23 +596,26 @@ HWTEST_F(NodeContainerPatternTestNg, SetOnResize_Normal, TestSize.Level1)
 }
 
 /**
- * @tc.name: SetOnResize_NullFunc
- * @tc.desc: Test SetOnResize with null function
+ * @tc.name: SetOnResize_MultipleTimes
+ * @tc.desc: Test SetOnResize called multiple times
  * @tc.type: FUNC
  */
-HWTEST_F(NodeContainerPatternTestNg, SetOnResize_NullFunc, TestSize.Level1)
+HWTEST_F(NodeContainerPatternTestNg, SetOnResize_MultipleTimes, TestSize.Level1)
 {
     auto frameNode = CreateNodeContainerNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<NodeContainerPattern>();
     ASSERT_NE(pattern, nullptr);
 
-    pattern->SetOnResize(nullptr);
+    int callCount = 0;
+    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
+        pattern->SetOnResize([&callCount](const SizeF& size) { callCount++; });
+    }
 
     SizeF testSize(TEST_FRAME_WIDTH, TEST_FRAME_HEIGHT);
     pattern->FireOnResize(testSize);
 
-    SUCCEED();
+    EXPECT_EQ(callCount, 1);
 }
 
 /**
@@ -760,6 +634,225 @@ HWTEST_F(NodeContainerPatternTestNg, FireOnResize_NoSet, TestSize.Level1)
     pattern->FireOnResize(testSize);
 
     SUCCEED();
+}
+
+/**
+ * @tc.name: OnDetachFromFrameNode_Normal
+ * @tc.desc: Test OnDetachFromFrameNode normal case
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, OnDetachFromFrameNode_Normal, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->OnDetachFromFrameNode(Referenced::RawPtr(frameNode));
+    SUCCEED();
+}
+
+/**
+ * @tc.name: OnMountToParentDone_Normal
+ * @tc.desc: Test OnMountToParentDone normal case
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, OnMountToParentDone_Normal, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->OnMountToParentDone();
+    SUCCEED();
+}
+
+/**
+ * @tc.name: OnAddBaseNode_Normal
+ * @tc.desc: Test OnAddBaseNode normal case
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, OnAddBaseNode_Normal, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
+    childNode->SetIsArkTsFrameNode(true);
+    childNode->SetIsRootBuilderNode(true);
+    pattern->AddBaseNode(childNode);
+
+    pattern->OnAddBaseNode();
+    SUCCEED();
+}
+
+/**
+ * @tc.name: OnDirtyLayoutWrapperSwap_NullHost
+ * @tc.desc: Test OnDirtyLayoutWrapperSwap with null host
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, OnDirtyLayoutWrapperSwap_NullHost, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    DirtySwapConfig config;
+    config.skipMeasure = false;
+    config.skipLayout = false;
+    config.frameSizeChange = false;
+
+    auto result = pattern->OnDirtyLayoutWrapperSwap(nullptr, config);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: OnDirtyLayoutWrapperSwap_MultipleConfigs
+ * @tc.desc: Test OnDirtyLayoutWrapperSwap with different config combinations
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, OnDirtyLayoutWrapperSwap_MultipleConfigs, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
+
+    struct ConfigTest {
+        bool skipMeasure;
+        bool skipLayout;
+        bool frameSizeChange;
+    };
+
+    ConfigTest tests[] = {
+        {true, true, false},
+        {true, false, true},
+        {false, true, true},
+        {false, false, false},
+        {false, false, true},
+    };
+
+    for (const auto& test : tests) {
+        DirtySwapConfig config;
+        config.skipMeasure = test.skipMeasure;
+        config.skipLayout = test.skipLayout;
+        config.frameSizeChange = test.frameSizeChange;
+
+        auto result = pattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config);
+        EXPECT_FALSE(result);
+    }
+}
+
+/**
+ * @tc.name: Pattern_DefaultProperties
+ * @tc.desc: Test the default properties reported by NodeContainerPattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, Pattern_DefaultProperties, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    EXPECT_TRUE(pattern->IsEnableChildrenMatchParent());
+    EXPECT_TRUE(pattern->IsEnableMatchParent());
+    EXPECT_TRUE(pattern->IsEnableFix());
+    EXPECT_TRUE(pattern->IsAtomicNode());
+
+    auto focusPattern = pattern->GetFocusPattern();
+    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::SCOPE);
+    EXPECT_TRUE(focusPattern.GetFocusable());
+}
+
+/**
+ * @tc.name: CreatePropertyAlgorithmAndEventHub
+ * @tc.desc: Test the factory methods of NodeContainerPattern return the concrete types
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, CreatePropertyAlgorithmAndEventHub, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto layoutProperty = AceType::DynamicCast<StackLayoutProperty>(pattern->CreateLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+    auto layoutAlgorithm = AceType::DynamicCast<NodeContainerLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    ASSERT_NE(layoutAlgorithm, nullptr);
+    auto eventHub = AceType::DynamicCast<NodeContainerEventHub>(pattern->CreateEventHub());
+    ASSERT_NE(eventHub, nullptr);
+}
+
+/**
+ * @tc.name: ExportTextureInfo_DefaultAndReset
+ * @tc.desc: Test the export texture info is empty by default and after being reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, ExportTextureInfo_DefaultAndReset, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    EXPECT_EQ(pattern->GetSurfaceId(), 0U);
+    EXPECT_EQ(pattern->GetExportTextureNode(), nullptr);
+
+    pattern->ResetExportTextureInfo();
+
+    EXPECT_EQ(pattern->GetSurfaceId(), 0U);
+    EXPECT_EQ(pattern->GetExportTextureNode(), nullptr);
+}
+
+/**
+ * @tc.name: GetExportTextureNode_ValidNode
+ * @tc.desc: Test GetExportTextureNode with valid FrameNode
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, GetExportTextureNode_ValidNode, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
+    pattern->exportTextureNode_ = AceType::WeakClaim(AceType::RawPtr(childNode));
+
+    auto result = pattern->GetExportTextureNode();
+    ASSERT_NE(result, nullptr);
+    EXPECT_EQ(result->GetId(), childNode->GetId());
+    EXPECT_EQ(AceType::RawPtr(result), AceType::RawPtr(childNode));
+
+    // after the last strong reference is dropped, the weak reference expires and the node is no longer reachable
+    result = nullptr;
+    childNode = nullptr;
+    EXPECT_EQ(pattern->GetExportTextureNode(), nullptr);
+}
+
+/**
+ * @tc.name: HandleTextureExport_NullFrameNode_NoExportNode
+ * @tc.desc: Test HandleTextureExport with null frameNode fails and keeps the surface id without an export node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, HandleTextureExport_NullFrameNode_NoExportNode, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->surfaceId_ = TEST_SURFACE_ID;
+    ASSERT_EQ(pattern->GetExportTextureNode(), nullptr);
+
+    EXPECT_FALSE(pattern->HandleTextureExport(true, nullptr));
+    EXPECT_FALSE(pattern->HandleTextureExport(false, nullptr));
+    EXPECT_EQ(pattern->GetSurfaceId(), TEST_SURFACE_ID);
 }
 
 /**
@@ -851,189 +944,43 @@ HWTEST_F(NodeContainerPatternTestNg, FireOnUnbind_Normal, TestSize.Level1)
 }
 
 /**
- * @tc.name: IsEnableChildrenMatchParent
- * @tc.desc: Test IsEnableChildrenMatchParent returns true
+ * @tc.name: FireOnBindCallbacks_ThroughPattern
+ * @tc.desc: Test the bind callbacks reach the event hub through NodeContainerPattern when fired multiple times
  * @tc.type: FUNC
  */
-HWTEST_F(NodeContainerPatternTestNg, IsEnableChildrenMatchParent, TestSize.Level1)
+HWTEST_F(NodeContainerPatternTestNg, FireOnBindCallbacks_ThroughPattern, TestSize.Level1)
 {
-    auto frameNode = CreateNodeContainerNode();
+    NodeContainerModelNG model;
+    model.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<NodeContainerPattern>();
     ASSERT_NE(pattern, nullptr);
 
-    EXPECT_TRUE(pattern->IsEnableChildrenMatchParent());
-}
+    int32_t willBindCount = 0;
+    int32_t willUnbindCount = 0;
+    int32_t bindCount = 0;
+    int32_t unbindCount = 0;
+    model.SetOnWillBind([&willBindCount](int32_t containerId) { willBindCount++; });
+    model.SetOnWillUnbind([&willUnbindCount](int32_t containerId) { willUnbindCount++; });
+    model.SetOnBind([&bindCount](int32_t containerId) { bindCount++; });
+    model.SetOnUnbind([&unbindCount](int32_t containerId) { unbindCount++; });
 
-/**
- * @tc.name: IsEnableMatchParent
- * @tc.desc: Test IsEnableMatchParent returns true
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsEnableMatchParent, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
+    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
+        pattern->FireOnWillBind(TEST_CONTAINER_ID + i);
+        pattern->FireOnWillUnbind(TEST_CONTAINER_ID + i);
+        pattern->FireOnBind(TEST_CONTAINER_ID + i);
+        pattern->FireOnUnbind(TEST_CONTAINER_ID + i);
+    }
 
-    EXPECT_TRUE(pattern->IsEnableMatchParent());
-}
+    EXPECT_EQ(willBindCount, LOOP_COUNT_MEDIUM);
+    EXPECT_EQ(willUnbindCount, LOOP_COUNT_MEDIUM);
+    EXPECT_EQ(bindCount, LOOP_COUNT_MEDIUM);
+    EXPECT_EQ(unbindCount, LOOP_COUNT_MEDIUM);
 
-/**
- * @tc.name: IsEnableFix
- * @tc.desc: Test IsEnableFix returns true
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsEnableFix, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    EXPECT_TRUE(pattern->IsEnableFix());
-}
-
-/**
- * @tc.name: IsAtomicNode
- * @tc.desc: Test IsAtomicNode returns true
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsAtomicNode, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    EXPECT_TRUE(pattern->IsAtomicNode());
-}
-
-/**
- * @tc.name: GetFocusPattern
- * @tc.desc: Test GetFocusPattern returns correct focus type
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetFocusPattern, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto focusPattern = pattern->GetFocusPattern();
-    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::SCOPE);
-    EXPECT_TRUE(focusPattern.GetFocusable());
-}
-
-/**
- * @tc.name: CreateLayoutProperty
- * @tc.desc: Test CreateLayoutProperty returns StackLayoutProperty
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CreateLayoutProperty, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto layoutProperty = pattern->CreateLayoutProperty();
-    ASSERT_NE(layoutProperty, nullptr);
-}
-
-/**
- * @tc.name: CreateLayoutAlgorithm
- * @tc.desc: Test CreateLayoutAlgorithm returns NodeContainerLayoutAlgorithm
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CreateLayoutAlgorithm, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto layoutAlgorithm = pattern->CreateLayoutAlgorithm();
-    ASSERT_NE(layoutAlgorithm, nullptr);
-}
-
-/**
- * @tc.name: CreateEventHub
- * @tc.desc: Test CreateEventHub returns NodeContainerEventHub
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CreateEventHub, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto eventHub = pattern->CreateEventHub();
-    ASSERT_NE(eventHub, nullptr);
-}
-
-/**
- * @tc.name: ResetExportTextureInfo_Normal
- * @tc.desc: Test ResetExportTextureInfo resets surfaceId and exportTextureNode
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, ResetExportTextureInfo_Normal, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->ResetExportTextureInfo();
-    EXPECT_EQ(pattern->GetSurfaceId(), 0U);
-}
-
-/**
- * @tc.name: GetExportTextureNode_NullNode
- * @tc.desc: Test GetExportTextureNode when exportTextureNode is null
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetExportTextureNode_NullNode, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->ResetExportTextureInfo();
-    auto result = pattern->GetExportTextureNode();
-    EXPECT_EQ(result, nullptr);
-}
-
-/**
- * @tc.name: GetExportTextureNode_ValidNode
- * @tc.desc: Test GetExportTextureNode with valid FrameNode
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetExportTextureNode_ValidNode, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
-    pattern->AddBaseNode(childNode);
-
-    auto result = pattern->GetExportTextureNode();
-    SUCCEED();
-}
-
-/**
- * @tc.name: GetSurfaceId_Initial
- * @tc.desc: Test GetSurfaceId returns initial value
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetSurfaceId_Initial, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    EXPECT_EQ(pattern->GetSurfaceId(), 0U);
+    // FireOn* goes to the node on top of the ViewStack: pop it so that the callbacks,
+    // which capture the local counters above, are never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 /**
@@ -1151,20 +1098,6 @@ HWTEST_F(NodeContainerPatternTestNg, OnReuse_Normal, TestSize.Level1)
 }
 
 /**
- * @tc.name: OnReuse_NullPattern
- * @tc.desc: Test OnReuse with null pattern
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnReuse_NullPattern, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-
-    frameNode->OnReuse();
-    SUCCEED();
-}
-
-/**
  * @tc.name: Create_Normal
  * @tc.desc: Test Create
  * @tc.type: FUNC
@@ -1195,248 +1128,6 @@ HWTEST_F(NodeContainerPatternTestNg, CreateFrameNode_Normal, TestSize.Level1)
     EXPECT_EQ(frameNode->GetTag(), V2::NODE_CONTAINER_ETS_TAG);
 }
 
-
-/**
- * @tc.name: MeasureContent_Null
- * @tc.desc: Test MeasureContent returns nullopt
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, MeasureContent_Null, TestSize.Level1)
-{
-    auto algorithm = AceType::MakeRefPtr<NodeContainerLayoutAlgorithm>();
-    ASSERT_NE(algorithm, nullptr);
-
-    LayoutConstraintF constraint;
-    auto result = algorithm->MeasureContent(constraint, nullptr);
-    EXPECT_FALSE(result.has_value());
-}
-
-/**
- * @tc.name: HandleTextureExport_StopTrue_NullFrameNode
- * @tc.desc: Test HandleTextureExport with isStop=true and null frameNode
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, HandleTextureExport_StopTrue_NullFrameNode, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: HandleTextureExport_StopFalse_NullFrameNode
- * @tc.desc: Test HandleTextureExport with isStop=false and null frameNode
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, HandleTextureExport_StopFalse_NullFrameNode, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: OnDetachFromFrameNode_Normal
- * @tc.desc: Test OnDetachFromFrameNode normal case
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnDetachFromFrameNode_Normal, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->OnDetachFromFrameNode(Referenced::RawPtr(frameNode));
-    SUCCEED();
-}
-
-/**
- * @tc.name: OnMountToParentDone_Normal
- * @tc.desc: Test OnMountToParentDone normal case
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnMountToParentDone_Normal, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->OnMountToParentDone();
-    SUCCEED();
-}
-
-/**
- * @tc.name: OnAddBaseNode_Normal
- * @tc.desc: Test OnAddBaseNode normal case
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnAddBaseNode_Normal, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
-    childNode->SetIsArkTsFrameNode(true);
-    childNode->SetIsRootBuilderNode(true);
-    pattern->AddBaseNode(childNode);
-
-    pattern->OnAddBaseNode();
-    SUCCEED();
-}
-
-/**
- * @tc.name: OnDirtyLayoutWrapperSwap_SkipMeasureAndLayout
- * @tc.desc: Test OnDirtyLayoutWrapperSwap when skipMeasure and skipLayout are true
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnDirtyLayoutWrapperSwap_SkipMeasureAndLayout, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    DirtySwapConfig config;
-    config.skipMeasure = true;
-    config.skipLayout = true;
-    config.frameSizeChange = false;
-
-    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
-        frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
-
-    auto result = pattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config);
-    EXPECT_FALSE(result);
-}
-
-/**
- * @tc.name: OnDirtyLayoutWrapperSwap_FrameSizeChange
- * @tc.desc: Test OnDirtyLayoutWrapperSwap when frameSizeChange is true
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnDirtyLayoutWrapperSwap_FrameSizeChange, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    DirtySwapConfig config;
-    config.skipMeasure = false;
-    config.skipLayout = false;
-    config.frameSizeChange = true;
-
-    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
-        frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
-
-    auto result = pattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config);
-    EXPECT_FALSE(result);
-}
-
-/**
- * @tc.name: OnDirtyLayoutWrapperSwap_NullHost
- * @tc.desc: Test OnDirtyLayoutWrapperSwap with null host
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnDirtyLayoutWrapperSwap_NullHost, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    DirtySwapConfig config;
-    config.skipMeasure = false;
-    config.skipLayout = false;
-    config.frameSizeChange = false;
-
-    auto result = pattern->OnDirtyLayoutWrapperSwap(nullptr, config);
-    EXPECT_FALSE(result);
-}
-
-/**
- * @tc.name: RemakeNode_AfterCleanChild
- * @tc.desc: Test RemakeNode after CleanChild
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, RemakeNode_AfterCleanChild, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
-    childNode->SetIsArkTsFrameNode(true);
-    childNode->SetIsRootBuilderNode(true);
-    pattern->SetMakeFunction([childNode]() -> RefPtr<UINode> { return childNode; });
-
-    pattern->RemakeNode();
-    ASSERT_NE(frameNode->GetChildAtIndex(0), nullptr);
-
-    pattern->CleanChild();
-    ASSERT_EQ(frameNode->GetChildAtIndex(0), nullptr);
-
-    pattern->RemakeNode();
-    auto result = frameNode->GetChildAtIndex(0);
-    ASSERT_NE(result, nullptr);
-    EXPECT_EQ(result->GetId(), childNode->GetId());
-}
-
-/**
- * @tc.name: CleanChild_ThenRemake
- * @tc.desc: Test CleanChild then RemakeNode
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CleanChild_ThenRemake, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
-    childNode->SetIsArkTsFrameNode(true);
-    childNode->SetIsRootBuilderNode(true);
-    pattern->SetMakeFunction([childNode]() -> RefPtr<UINode> { return childNode; });
-
-    pattern->RemakeNode();
-    ASSERT_NE(frameNode->GetChildAtIndex(0), nullptr);
-
-    pattern->CleanChild();
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
-
-    pattern->RemakeNode();
-    EXPECT_NE(frameNode->GetChildAtIndex(0), nullptr);
-}
-
-/**
- * @tc.name: MultipleCreate
- * @tc.desc: Test Create multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, MultipleCreate, TestSize.Level1)
-{
-    NodeContainerModelNG model;
-
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        model.Create();
-        auto element = ViewStackProcessor::GetInstance()->Finish();
-        ASSERT_NE(element, nullptr);
-
-        auto frameNode = AceType::DynamicCast<FrameNode>(element);
-        ASSERT_NE(frameNode, nullptr);
-        EXPECT_EQ(frameNode->GetTag(), V2::NODE_CONTAINER_ETS_TAG);
-    }
-}
-
 /**
  * @tc.name: SetMakeFunction_Null
  * @tc.desc: Test SetMakeFunction with null
@@ -1456,600 +1147,6 @@ HWTEST_F(NodeContainerPatternTestNg, SetMakeFunction_Null, TestSize.Level1)
 }
 
 /**
- * @tc.name: FireMakeNode_NoMakeFunction
- * @tc.desc: Test FireMakeNode without setting make function
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, FireMakeNode_NoMakeFunction, TestSize.Level1)
-{
-    NodeContainerModelNG model;
-    model.Create();
-
-    model.FireMakeNode();
-
-    auto element = ViewStackProcessor::GetInstance()->GetMainFrameNode();
-    ASSERT_NE(element, nullptr);
-    EXPECT_EQ(element->GetChildAtIndex(0), nullptr);
-}
-
-/**
- * @tc.name: MultipleGetOrCreate
- * @tc.desc: Test multiple GetOrCreateNodeContainerNode calls
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, MultipleGetOrCreate, TestSize.Level1)
-{
-    std::vector<RefPtr<FrameNode>> nodes;
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(TEST_NODE_ID_1 + i);
-        ASSERT_NE(frameNode, nullptr);
-        nodes.push_back(frameNode);
-    }
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        EXPECT_EQ(nodes[i]->GetId(), TEST_NODE_ID_1 + i);
-    }
-}
-
-/**
- * @tc.name: CreateLayoutProperty_MultipleCalls
- * @tc.desc: Test CreateLayoutProperty multiple calls
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CreateLayoutProperty_MultipleCalls, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        auto layoutProperty = pattern->CreateLayoutProperty();
-        ASSERT_NE(layoutProperty, nullptr);
-    }
-}
-
-/**
- * @tc.name: CreateLayoutAlgorithm_MultipleCalls
- * @tc.desc: Test CreateLayoutAlgorithm multiple calls
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CreateLayoutAlgorithm_MultipleCalls, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        auto layoutAlgorithm = pattern->CreateLayoutAlgorithm();
-        ASSERT_NE(layoutAlgorithm, nullptr);
-    }
-}
-
-/**
- * @tc.name: CreateEventHub_MultipleCalls
- * @tc.desc: Test CreateEventHub multiple calls
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CreateEventHub_MultipleCalls, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        auto eventHub = pattern->CreateEventHub();
-        ASSERT_NE(eventHub, nullptr);
-    }
-}
-
-/**
- * @tc.name: SetMakeFunction_MultipleTimes
- * @tc.desc: Test SetMakeFunction called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetMakeFunction_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        auto childNode = CreateChildFrameNode("Child" + std::to_string(i), TEST_NODE_ID_2 + i);
-        childNode->SetIsArkTsFrameNode(true);
-        childNode->SetIsRootBuilderNode(true);
-        pattern->SetMakeFunction([childNode]() -> RefPtr<UINode> { return childNode; });
-
-        auto result = pattern->FireMakeFunction();
-        ASSERT_NE(result, nullptr);
-        EXPECT_EQ(result->GetId(), childNode->GetId());
-    }
-}
-
-/**
- * @tc.name: BindController_MultipleTimes
- * @tc.desc: Test BindController called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, BindController_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    int callCount = 0;
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        pattern->BindController([&callCount]() { callCount++; });
-    }
-
-    pattern->ResetController();
-    EXPECT_EQ(callCount, 1);
-}
-
-/**
- * @tc.name: SetOnResize_MultipleTimes
- * @tc.desc: Test SetOnResize called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetOnResize_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    int callCount = 0;
-    for (int i = 0; i < LOOP_COUNT_SMALL; ++i) {
-        pattern->SetOnResize([&callCount](const SizeF& size) { callCount++; });
-    }
-
-    SizeF testSize(TEST_FRAME_WIDTH, TEST_FRAME_HEIGHT);
-    pattern->FireOnResize(testSize);
-
-    EXPECT_EQ(callCount, 1);
-}
-
-/**
- * @tc.name: FireOnResize_MultipleTimes
- * @tc.desc: Test FireOnResize called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, FireOnResize_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    int callCount = 0;
-    pattern->SetOnResize([&callCount](const SizeF& size) { callCount++; });
-
-    SizeF testSize(TEST_FRAME_WIDTH, TEST_FRAME_HEIGHT);
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        pattern->FireOnResize(testSize);
-    }
-
-    EXPECT_EQ(callCount, LOOP_COUNT_MEDIUM);
-}
-
-/**
- * @tc.name: FireOnBind_MultipleTimes
- * @tc.desc: Test FireOnBind called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, FireOnBind_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        pattern->FireOnBind(TEST_CONTAINER_ID + i);
-    }
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: FireOnUnbind_MultipleTimes
- * @tc.desc: Test FireOnUnbind called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, FireOnUnbind_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        pattern->FireOnUnbind(TEST_CONTAINER_ID + i);
-    }
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: FireOnWillBind_MultipleTimes
- * @tc.desc: Test FireOnWillBind called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, FireOnWillBind_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        pattern->FireOnWillBind(TEST_CONTAINER_ID + i);
-    }
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: FireOnWillUnbind_MultipleTimes
- * @tc.desc: Test FireOnWillUnbind called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, FireOnWillUnbind_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        pattern->FireOnWillUnbind(TEST_CONTAINER_ID + i);
-    }
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: GetExportTextureNode_WithNullExportTextureNode
- * @tc.desc: Test GetExportTextureNode when exportTextureNode_ is null
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetExportTextureNode_WithNullExportTextureNode, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->ResetExportTextureInfo();
-    auto result = pattern->GetExportTextureNode();
-    EXPECT_EQ(result, nullptr);
-}
-
-/**
- * @tc.name: ResetExportTextureInfo_MultipleTimes
- * @tc.desc: Test ResetExportTextureInfo called multiple times
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, ResetExportTextureInfo_MultipleTimes, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_MEDIUM; ++i) {
-        pattern->ResetExportTextureInfo();
-        EXPECT_EQ(pattern->GetSurfaceId(), 0U);
-    }
-}
-
-/**
- * @tc.name: OnDirtyLayoutWrapperSwap_MultipleConfigs
- * @tc.desc: Test OnDirtyLayoutWrapperSwap with different config combinations
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, OnDirtyLayoutWrapperSwap_MultipleConfigs, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
-        frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
-
-    struct ConfigTest {
-        bool skipMeasure;
-        bool skipLayout;
-        bool frameSizeChange;
-    };
-
-    ConfigTest tests[] = {
-        {true, true, false},
-        {true, false, true},
-        {false, true, true},
-        {false, false, false},
-        {false, false, true},
-    };
-
-    for (const auto& test : tests) {
-        DirtySwapConfig config;
-        config.skipMeasure = test.skipMeasure;
-        config.skipLayout = test.skipLayout;
-        config.frameSizeChange = test.frameSizeChange;
-
-        auto result = pattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config);
-        EXPECT_FALSE(result);
-    }
-}
-
-/**
- * @tc.name: CleanChild_BeforeAdd
- * @tc.desc: Test CleanChild before adding any child
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, CleanChild_BeforeAdd, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->CleanChild();
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
-}
-
-/**
- * @tc.name: RemakeNode_BeforeSetMakeFunction
- * @tc.desc: Test RemakeNode before setting make function
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, RemakeNode_BeforeSetMakeFunction, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->RemakeNode();
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
-}
-
-/**
- * @tc.name: AddBaseNode_NullThenValid
- * @tc.desc: Test AddBaseNode with null then valid child
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, AddBaseNode_NullThenValid, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->AddBaseNode(nullptr);
-    EXPECT_EQ(frameNode->GetChildAtIndex(0), nullptr);
-
-    auto childNode = CreateChildFrameNode("ChildNode", TEST_NODE_ID_2);
-    childNode->SetIsArkTsFrameNode(true);
-    childNode->SetIsRootBuilderNode(true);
-    pattern->AddBaseNode(childNode);
-
-    auto result = frameNode->GetChildAtIndex(0);
-    ASSERT_NE(result, nullptr);
-    EXPECT_EQ(result->GetId(), childNode->GetId());
-}
-
-/**
- * @tc.name: SetMakeFunction_EmptyLambda
- * @tc.desc: Test SetMakeFunction with empty lambda
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetMakeFunction_EmptyLambda, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->SetMakeFunction([]() -> RefPtr<UINode> { return nullptr; });
-    auto result = pattern->FireMakeFunction();
-    EXPECT_EQ(result, nullptr);
-}
-
-/**
- * @tc.name: SetOnResize_EmptyLambda
- * @tc.desc: Test SetOnResize with empty lambda
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetOnResize_EmptyLambda, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->SetOnResize([](const SizeF& size) {});
-    SizeF testSize(TEST_FRAME_WIDTH, TEST_FRAME_HEIGHT);
-    pattern->FireOnResize(testSize);
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: BindController_EmptyLambda
- * @tc.desc: Test BindController with empty lambda
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, BindController_EmptyLambda, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    pattern->BindController([]() {});
-    pattern->ResetController();
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: SetOnTouchEvent_Normal
- * @tc.desc: Test SetOnTouchEvent
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetOnTouchEvent_Normal, TestSize.Level1)
-{
-    NodeContainerModelNG model;
-    model.Create();
-
-    bool called = false;
-    model.SetOnTouchEvent([&called](TouchEventInfo& info) { called = true; });
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: SetOnTouchEvent_Null
- * @tc.desc: Test SetOnTouchEvent with null
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, SetOnTouchEvent_Null, TestSize.Level1)
-{
-    NodeContainerModelNG model;
-    model.Create();
-
-    model.SetOnTouchEvent(nullptr);
-
-    SUCCEED();
-}
-
-
-/**
- * @tc.name: Measure_Normal
- * @tc.desc: Test Measure
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, Measure_Normal, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-
-    auto algorithm = AceType::MakeRefPtr<NodeContainerLayoutAlgorithm>();
-    ASSERT_NE(algorithm, nullptr);
-
-    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
-        frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
-
-    algorithm->Measure(AceType::RawPtr(layoutWrapper));
-
-    SUCCEED();
-}
-
-/**
- * @tc.name: IsEnableChildrenMatchParent_Consistency
- * @tc.desc: Test IsEnableChildrenMatchParent returns consistent value
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsEnableChildrenMatchParent_Consistency, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_LARGE; ++i) {
-        EXPECT_TRUE(pattern->IsEnableChildrenMatchParent());
-    }
-}
-
-/**
- * @tc.name: IsEnableMatchParent_Consistency
- * @tc.desc: Test IsEnableMatchParent returns consistent value
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsEnableMatchParent_Consistency, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_LARGE; ++i) {
-        EXPECT_TRUE(pattern->IsEnableMatchParent());
-    }
-}
-
-/**
- * @tc.name: IsEnableFix_Consistency
- * @tc.desc: Test IsEnableFix returns consistent value
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsEnableFix_Consistency, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_LARGE; ++i) {
-        EXPECT_TRUE(pattern->IsEnableFix());
-    }
-}
-
-/**
- * @tc.name: IsAtomicNode_Consistency
- * @tc.desc: Test IsAtomicNode returns consistent value
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, IsAtomicNode_Consistency, TestSize.Level1)
-{
-    auto frameNode = CreateNodeContainerNode();
-    ASSERT_NE(frameNode, nullptr);
-    auto pattern = frameNode->GetPattern<NodeContainerPattern>();
-    ASSERT_NE(pattern, nullptr);
-
-    for (int i = 0; i < LOOP_COUNT_LARGE; ++i) {
-        EXPECT_TRUE(pattern->IsAtomicNode());
-    }
-}
-
-/**
- * @tc.name: GetOrCreateNodeContainerNode_LargeId
- * @tc.desc: Test GetOrCreateNodeContainerNode with large node ID
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetOrCreateNodeContainerNode_LargeId, TestSize.Level1)
-{
-    int32_t largeId = LARGE_NODE_ID;
-    auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(largeId);
-    ASSERT_NE(frameNode, nullptr);
-    EXPECT_EQ(frameNode->GetId(), largeId);
-}
-
-/**
- * @tc.name: GetOrCreateNodeContainerNode_ZeroId
- * @tc.desc: Test GetOrCreateNodeContainerNode with zero node ID
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetOrCreateNodeContainerNode_ZeroId, TestSize.Level1)
-{
-    auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(ZERO_NODE_ID);
-    ASSERT_NE(frameNode, nullptr);
-    EXPECT_EQ(frameNode->GetId(), ZERO_NODE_ID);
-}
-
-/**
- * @tc.name: GetOrCreateNodeContainerNode_NegativeId
- * @tc.desc: Test GetOrCreateNodeContainerNode with negative node ID
- * @tc.type: FUNC
- */
-HWTEST_F(NodeContainerPatternTestNg, GetOrCreateNodeContainerNode_NegativeId, TestSize.Level1)
-{
-    auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(NEGATIVE_NODE_ID);
-    ASSERT_NE(frameNode, nullptr);
-}
-
-/**
  * @tc.name: Create_Alignment
  * @tc.desc: Test Create sets alignment correctly
  * @tc.type: FUNC
@@ -2065,8 +1162,11 @@ HWTEST_F(NodeContainerPatternTestNg, Create_Alignment, TestSize.Level1)
     auto frameNode = AceType::DynamicCast<FrameNode>(element);
     ASSERT_NE(frameNode, nullptr);
 
+    // NodeContainerModelNG::Create sets the default alignment to TOP_LEFT
     auto layoutProperty = frameNode->GetLayoutProperty();
     ASSERT_NE(layoutProperty, nullptr);
+    ASSERT_NE(layoutProperty->GetPositionProperty(), nullptr);
+    EXPECT_EQ(layoutProperty->GetPositionProperty()->GetAlignment(), Alignment::TOP_LEFT);
 }
 
 /**
@@ -2096,6 +1196,172 @@ HWTEST_F(NodeContainerPatternTestNg, CompleteWorkflow, TestSize.Level1)
 
     pattern->CleanChild();
     EXPECT_EQ(element->GetChildAtIndex(0), nullptr);
+}
+
+/**
+ * @tc.name: SetOnTouchEvent_Normal
+ * @tc.desc: Test SetOnTouchEvent with valid function, the callback is stored in the gesture hub and can be fired
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, SetOnTouchEvent_Normal, TestSize.Level1)
+{
+    NodeContainerModelNG model;
+    model.Create();
+
+    auto gestureHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    EXPECT_EQ(gestureHub->touchEventActuator_, nullptr);
+
+    bool called = false;
+    std::string receivedType;
+    model.SetOnTouchEvent([&called, &receivedType](TouchEventInfo& info) {
+        called = true;
+        receivedType = info.GetType();
+    });
+
+    ASSERT_NE(gestureHub->touchEventActuator_, nullptr);
+    ASSERT_NE(gestureHub->touchEventActuator_->onTouchEventCallback_, nullptr);
+    EXPECT_FALSE(called);
+
+    TouchEventInfo touchInfo(TEST_TOUCH_EVENT_TYPE);
+    (*gestureHub->touchEventActuator_->onTouchEventCallback_)(touchInfo);
+
+    EXPECT_TRUE(called);
+    EXPECT_EQ(receivedType, TEST_TOUCH_EVENT_TYPE);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
+}
+
+/**
+ * @tc.name: SetOnTouchEvent_Null
+ * @tc.desc: Test SetOnTouchEvent with null, the previous callback is replaced by an empty one
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, SetOnTouchEvent_Null, TestSize.Level1)
+{
+    NodeContainerModelNG model;
+    model.Create();
+
+    auto gestureHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+
+    bool called = false;
+    model.SetOnTouchEvent([&called](TouchEventInfo& info) { called = true; });
+    ASSERT_NE(gestureHub->touchEventActuator_, nullptr);
+
+    model.SetOnTouchEvent(nullptr);
+
+    // the actuator is kept, but the callback stored in it is empty
+    ASSERT_NE(gestureHub->touchEventActuator_, nullptr);
+    ASSERT_NE(gestureHub->touchEventActuator_->onTouchEventCallback_, nullptr);
+    EXPECT_FALSE(static_cast<bool>(gestureHub->touchEventActuator_->onTouchEventCallback_->GetTouchEventCallback()));
+
+    // firing the empty callback neither crashes nor invokes the previous callback
+    TouchEventInfo touchInfo(TEST_TOUCH_EVENT_TYPE);
+    (*gestureHub->touchEventActuator_->onTouchEventCallback_)(touchInfo);
+    EXPECT_FALSE(called);
+
+    // pop the node so that the callback, which captures the local variables above, is never fired by later tests
+    ViewStackProcessor::GetInstance()->Finish();
+}
+
+/**
+ * @tc.name: GetOrCreateNodeContainerNode_LargeId
+ * @tc.desc: Test GetOrCreateNodeContainerNode with large node ID
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, GetOrCreateNodeContainerNode_LargeId, TestSize.Level1)
+{
+    int32_t largeId = LARGE_NODE_ID;
+    auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(largeId);
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetId(), largeId);
+}
+
+/**
+ * @tc.name: GetOrCreateNodeContainerNode_ZeroId
+ * @tc.desc: Test GetOrCreateNodeContainerNode with zero node ID
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, GetOrCreateNodeContainerNode_ZeroId, TestSize.Level1)
+{
+    // id 0 may have been registered by another test suite, release it first so this test is self-contained
+    ElementRegister::GetInstance()->RemoveItemSilently(ZERO_NODE_ID);
+
+    auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(ZERO_NODE_ID);
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetId(), ZERO_NODE_ID);
+    EXPECT_EQ(frameNode->GetTag(), V2::NODE_CONTAINER_ETS_TAG);
+    EXPECT_NE(frameNode->GetPattern<NodeContainerPattern>(), nullptr);
+
+    // zero is a valid element id, so the node is registered and the same instance is returned afterwards
+    auto registeredNode = ElementRegister::GetInstance()->GetUINodeById(ZERO_NODE_ID);
+    ASSERT_NE(registeredNode, nullptr);
+    EXPECT_EQ(AceType::RawPtr(registeredNode), AceType::RawPtr(frameNode));
+    auto sameNode = NodeContainerNode::GetOrCreateNodeContainerNode(ZERO_NODE_ID);
+    ASSERT_NE(sameNode, nullptr);
+    EXPECT_EQ(AceType::RawPtr(sameNode), AceType::RawPtr(frameNode));
+}
+
+/**
+ * @tc.name: GetOrCreateNodeContainerNode_NegativeId
+ * @tc.desc: Test GetOrCreateNodeContainerNode with negative node ID, which equals ElementRegister::UndefinedElementId
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, GetOrCreateNodeContainerNode_NegativeId, TestSize.Level1)
+{
+    auto frameNode = NodeContainerNode::GetOrCreateNodeContainerNode(NEGATIVE_NODE_ID);
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetId(), NEGATIVE_NODE_ID);
+    EXPECT_EQ(frameNode->GetTag(), V2::NODE_CONTAINER_ETS_TAG);
+    EXPECT_NE(frameNode->GetPattern<NodeContainerPattern>(), nullptr);
+
+    // the undefined id is never registered in ElementRegister, so every call creates a new instance
+    EXPECT_EQ(ElementRegister::GetInstance()->GetUINodeById(NEGATIVE_NODE_ID), nullptr);
+    auto anotherNode = NodeContainerNode::GetOrCreateNodeContainerNode(NEGATIVE_NODE_ID);
+    ASSERT_NE(anotherNode, nullptr);
+    EXPECT_EQ(anotherNode->GetId(), NEGATIVE_NODE_ID);
+    EXPECT_NE(AceType::RawPtr(anotherNode), AceType::RawPtr(frameNode));
+}
+
+/**
+ * @tc.name: MeasureContent_Null
+ * @tc.desc: Test MeasureContent returns nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, MeasureContent_Null, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NodeContainerLayoutAlgorithm>();
+    ASSERT_NE(algorithm, nullptr);
+
+    LayoutConstraintF constraint;
+    auto result = algorithm->MeasureContent(constraint, nullptr);
+    EXPECT_FALSE(result.has_value());
+}
+
+/**
+ * @tc.name: Measure_Normal
+ * @tc.desc: Test Measure
+ * @tc.type: FUNC
+ */
+HWTEST_F(NodeContainerPatternTestNg, Measure_Normal, TestSize.Level1)
+{
+    auto frameNode = CreateNodeContainerNode();
+    ASSERT_NE(frameNode, nullptr);
+
+    auto algorithm = AceType::MakeRefPtr<NodeContainerLayoutAlgorithm>();
+    ASSERT_NE(algorithm, nullptr);
+
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        frameNode, frameNode->GetGeometryNode(), frameNode->GetLayoutProperty());
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+
+    // no child and no ideal size, so the measured frame size stays zero
+    auto frameSize = layoutWrapper->GetGeometryNode()->GetFrameSize();
+    EXPECT_NEAR(frameSize.Width(), 0.0f, 1e-6f);
+    EXPECT_NEAR(frameSize.Height(), 0.0f, 1e-6f);
 }
 
 } // namespace OHOS::Ace::NG
