@@ -625,7 +625,12 @@ void SheetPresentationPattern::SetSheetBorderWidth(bool isPartialUpdate)
     auto sheetStyle = layoutProperty->GetSheetStyleValue();
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    renderContext->SetClipToBounds(true);
+    if (sheetStyle.colorFilterEffect.has_value() &&
+        sheetStyle.colorFilterEffect.value().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        renderContext->SetClipToFrame(true);
+    } else {
+        renderContext->SetClipToBounds(true);
+    }
     if (sheetStyle.systemMaterial) {
         return;
     }
