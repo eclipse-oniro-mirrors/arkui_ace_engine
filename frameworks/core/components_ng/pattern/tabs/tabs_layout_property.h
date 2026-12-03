@@ -235,6 +235,7 @@ public:
         auto maskHeight = propBarFloatingStyle_.value().maskHeight;
         root->Put("maskHeight", maskHeight.has_value() ? maskHeight.value().ToString().c_str() : "");
         root->Put("adaptToHandedness",  propBarFloatingStyle_.value().adaptToHandedness.value_or(false));
+        root->Put("adaptiveTabItemLayout", propBarFloatingStyle_.value().adaptiveTabItemLayout.value_or(false));
         auto offsetX = propBarFloatingStyle_.value().offsetX;
         auto offsetY = propBarFloatingStyle_.value().offsetY;
         if (offsetX.has_value() || offsetY.has_value()) {

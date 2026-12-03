@@ -4727,6 +4727,17 @@ ACE_FORCE_EXPORT void AssignCast(std::optional<TabBarDisplayMode>& dst, const Ar
     }
 }
 template<>
+ACE_FORCE_EXPORT void AssignCast(std::optional<TabsSidebarStatus>& dst, const Ark_TabsSidebarStatus& src)
+{
+    switch (src) {
+        case ARK_TABS_SIDEBAR_STATUS_HIDDEN: dst = TabsSidebarStatus::HIDDEN; break;
+        case ARK_TABS_SIDEBAR_STATUS_COLLAPSED: dst = TabsSidebarStatus::COLLAPSED; break;
+        case ARK_TABS_SIDEBAR_STATUS_EXPANDED: dst = TabsSidebarStatus::EXPANDED; break;
+        default: LOGE("Unexpected enum value in Ark_TabsSidebarStatus: %{public}d", src);
+    }
+}
+
+template<>
 ACE_FORCE_EXPORT void AssignCast(std::optional<SidebarDisplayStyle>& dst, const Ark_TabsSidebarDisplayStyle& src)
 {
     switch (src) {

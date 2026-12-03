@@ -1116,6 +1116,30 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._TabsAttribute_setSidebarTitleBar(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setSidebarResizableAttribute(value: boolean | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.writeBoolean(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setSidebarResizable(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setOnSidebarStatusChangeAttribute(value: arkui_component_common_Callback<TabsSidebarStatus, void> | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.holdAndWriteCallback(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setOnSidebarStatusChange(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
     setBarModeAttribute(value: BarMode | undefined, options?: ScrollableBarModeOptions): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
@@ -1276,6 +1300,7 @@ export interface FloatingTabBarStyle {
     maxWidth?: Length;
     offset?: Position | Edges | LocalizedEdges;
     vibrancyMode?: VibrancyMode;
+    adaptiveTabItemLayout?: boolean;
 }
 export interface TopFloatingTabBarStyle {
     barWidth?: Length;
@@ -1313,6 +1338,11 @@ export enum TabBarDisplayMode {
     BOTTOM_TABBAR = 0,
     SIDEBAR = 1,
     TOP_TABBAR = 2
+}
+export enum TabsSidebarStatus {
+    HIDDEN = 0,
+    COLLAPSED = 1,
+    EXPANDED = 2
 }
 export interface TabsBreakpointType<T> {
     sm?: T;
@@ -1505,6 +1535,12 @@ export interface TabsAttribute extends CommonMethod {
     }
     sidebarTitleBar(value: TabsSidebarTitleBarOptions | undefined): this {
         throw new Error('Unimplemented method sidebarTitleBar')
+    }
+    sidebarResizable(value: boolean | undefined): this {
+        throw new Error('Unimplemented method sidebarResizable')
+    }
+    onSidebarStatusChange(value: arkui_component_common_Callback<TabsSidebarStatus, void> | undefined): this {
+        throw new Error('Unimplemented method onSidebarStatusChange')
     }
     barMode(value: BarMode | undefined, options?: ScrollableBarModeOptions): this {
         throw new Error('Unimplemented method barMode')
@@ -1825,6 +1861,16 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
     public sidebarTitleBar(value: TabsSidebarTitleBarOptions | undefined): this {
         const value_casted = value as (TabsSidebarTitleBarOptions | undefined)
         this.getPeer()?.setSidebarTitleBarAttribute(value_casted)
+        return this
+    }
+    public sidebarResizable(value: boolean | undefined): this {
+        const value_casted = value as (boolean | undefined)
+        this.getPeer()?.setSidebarResizableAttribute(value_casted)
+        return this
+    }
+    public onSidebarStatusChange(value: arkui_component_common_Callback<TabsSidebarStatus, void> | undefined): this {
+        const value_casted = value as (arkui_component_common_Callback<TabsSidebarStatus, void> | undefined)
+        this.getPeer()?.setOnSidebarStatusChangeAttribute(value_casted)
         return this
     }
     public barMode(value: BarMode | undefined, options?: ScrollableBarModeOptions): this {
@@ -2884,6 +2930,14 @@ export class FloatingTabBarStyle_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForAdaptiveTabItemLayout = value.adaptiveTabItemLayout
+        if (valueHolderForAdaptiveTabItemLayout !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForAdaptiveTabItemLayoutTmpValue = valueHolderForAdaptiveTabItemLayout!
+            valueSerializer.writeBoolean(valueHolderForAdaptiveTabItemLayoutTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): FloatingTabBarStyle {
         let valueDeserializer: DeserializerBase = buffer
@@ -3015,7 +3069,13 @@ export class FloatingTabBarStyle_serializer {
             vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
         }
         const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
-        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult, vibrancyMode: vibrancyModeTmpResult} as FloatingTabBarStyle)
+        const adaptiveTabItemLayoutTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let adaptiveTabItemLayoutTmpBuf: boolean | undefined = undefined
+        if ((adaptiveTabItemLayoutTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            adaptiveTabItemLayoutTmpBuf = valueDeserializer.readBoolean()
+        }
+        const adaptiveTabItemLayoutTmpResult: boolean | undefined = adaptiveTabItemLayoutTmpBuf
+        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult, vibrancyMode: vibrancyModeTmpResult, adaptiveTabItemLayout: adaptiveTabItemLayoutTmpResult} as FloatingTabBarStyle)
         return value
     }
 }
