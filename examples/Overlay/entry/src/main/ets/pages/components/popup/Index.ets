@@ -69,6 +69,13 @@ export struct PopupIndex {
     { name: 'PopupTouchTest', path: 'PopupTouchTest' },
     { name: 'PopupTabsTest', path: 'PopupTabsTest' },
     { name: 'PopupWaterFlowTest', path: 'PopupWaterFlowTest' },
+    { name: 'PopupAvoidTest', path: 'PopupAvoidTest' },
+    { name: 'PopupAttrTest', path: 'PopupAttrTest' },
+    { name: 'PopupCustomTest', path: 'PopupCustomTest' },
+    { name: 'PopupV2AdvancedTest', path: 'PopupV2AdvancedTest' },
+    { name: 'PopupOpenUpdateTest', path: 'PopupOpenUpdateTest' },
+    { name: 'PopupInteractiveTest', path: 'PopupInteractiveTest' },
+    { name: 'PopupArrowStyleTest', path: 'PopupArrowStyleTest' },
   ]
 
   build() {
