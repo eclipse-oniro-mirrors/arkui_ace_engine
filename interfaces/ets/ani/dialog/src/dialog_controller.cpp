@@ -195,7 +195,7 @@ void DialogDismissalAction::Dismiss()
     if (instanceId_ != INSTANCE_ID_UNDEFINED) {
         instanceId = instanceId_;
     }
-    NG::DialogManagerStatic::RemoveCustomDialog(instanceId_);
+    NG::DialogManagerStatic::RemoveCustomDialog(instanceId);
 }
 
 void ANIDismissDialogAction(ani_env* env, ani_object object)
