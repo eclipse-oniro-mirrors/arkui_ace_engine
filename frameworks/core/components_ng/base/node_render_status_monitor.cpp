@@ -159,12 +159,17 @@ void NodeRenderStatusMonitor::NotifyFrameNodeRelease(FrameNode* frameNode)
     if (it != nodeRenderStatusListeners_.end()) {
         auto& sourceListener = it->second;
         CHECK_NULL_VOID(sourceListener);
+        std::vector<std::pair<FrameNode*, NodeRenderStatusHandleFunc>> callbacks;
         for (const auto& listener : sourceListener->nodeRenderStatusListeners) {
             if (listener && listener->func) {
-                listener->func(frameNode, NodeRenderState::ABOUT_TO_RENDER_OUT, RenderMonitorReason::NODE_RELEASE);
+                callbacks.emplace_back(frameNode, listener->func);
             }
         }
         nodeRenderStatusListeners_.erase(it);
+        for (const auto& [node, func] : callbacks) {
+            CHECK_NULL_VOID(func);
+            func(node, NodeRenderState::ABOUT_TO_RENDER_OUT, RenderMonitorReason::NODE_RELEASE);
+        }
     }
 }
 
