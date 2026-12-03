@@ -184,6 +184,7 @@ ohos_unittest("web_pattern_unit_test_ohos") {
     "web_pattern_select_test_ng.cpp",
     "web_pattern_test.cpp",
     "web_pattern_test_handle_ng.cpp",
+    "web_pattern_host_window_info_test.cpp",
     "web_pattern_test_ng.cpp",
     "web_pattern_test_ng_supplement.cpp",
     "web_pattern_touch_test_ng.cpp",

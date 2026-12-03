@@ -4984,6 +4984,82 @@ void WebPattern::OnAttachContext(PipelineContext *context)
     InitSurfaceDensityCallback(pipelineContext);
     pipeline_ = WeakClaim(context);
     InitEventAfterUpdate();
+    RegisterHostWindowInfoChangedCallback(pipelineContext);
+}
+
+void WebPattern::RegisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback");
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ != -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback already registered");
+        return; // already registered
+    }
+    auto container = Container::GetContainer(pipelineContext->GetInstanceId());
+    CHECK_NULL_VOID(container);
+    if (!container->IsUIExtensionWindow()) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback normal apps keep zero overhead");
+        return; // normal apps keep zero overhead
+    }
+    auto weak = WeakClaim(this);
+    hostWindowInfoCallbackId_ = pipelineContext->AddHostWindowInfoChangedCallback(
+        [weak](uint32_t hostWindowId, uint32_t focusWindowId) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->OnHostWindowInfoChanged(hostWindowId, focusWindowId);
+        });
+    TAG_LOGI(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback id: %{public}d, instanceId: %{public}d",
+        hostWindowInfoCallbackId_, pipelineContext->GetInstanceId());
+}
+
+void WebPattern::UnregisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ == -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback already unregistered");
+        return;
+    }
+    pipelineContext->RemoveHostWindowInfoChangedCallback(hostWindowInfoCallbackId_);
+    hostWindowInfoCallbackId_ = -1;
+    // Forget the synced ids as well: the pattern instance may outlive the NWeb across component
+    // reuse (RecycleNode) / detach-re-attach. Stale ids would make the dedup in
+    // OnHostWindowInfoChanged swallow the first notification for a rebuilt NWeb.
+    lastSyncedHostWindowId_ = 0;
+    lastSyncedFocusWindowId_ = 0;
+    TAG_LOGI(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback");
+}
+
+void WebPattern::OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t focusWindowId)
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged, hostWindowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    CHECK_NULL_VOID(delegate_);
+    if (hostWindowId == 0) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged invalid windowId: %{public}u", hostWindowId);
+        return;
+    }
+    // focusWindowId == 0 means "no focus window" upstream: UIContentImpl guards 0 before
+    // SetFocusWindowId, so 0 is passed through as-is instead of falling back to the host id.
+    if (hostWindowId == lastSyncedHostWindowId_ && focusWindowId == lastSyncedFocusWindowId_) {
+        TAG_LOGW(AceLogTag::ACE_WEB,
+            "OnHostWindowInfoChanged already synced, windowId: %{public}u, focusWindowId: %{public}u",
+            hostWindowId, focusWindowId);
+        return;
+    }
+    auto nweb = delegate_->GetNweb();
+    if (nweb == nullptr) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged nweb is null, windowId: %{public}u not synced",
+            hostWindowId);
+        return;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged set windowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    nweb->SetWindowId(hostWindowId);
+    if (focusWindowId != 0) {
+        nweb->SetFocusWindowId(focusWindowId);
+    }
+    lastSyncedHostWindowId_ = hostWindowId;
+    lastSyncedFocusWindowId_ = focusWindowId;
 }
 
 void WebPattern::OnDetachContext(PipelineContext *contextPtr)
@@ -4996,6 +5072,7 @@ void WebPattern::OnDetachContext(PipelineContext *contextPtr)
     int32_t nodeId = host->GetId();
     UninitializeAccessibility();
     UnInitSurfaceDensityCallback(context);
+    UnregisterHostWindowInfoChangedCallback(context);
     if (!offlineWebInited_) {
         context->RemoveWindowStateChangedCallback(nodeId);
     }
