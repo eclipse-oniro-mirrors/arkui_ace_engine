@@ -161,7 +161,7 @@ public:
 
             auto jsElmtIds = itemGenFunc_->Call(JSRef<JSObject>(), paramType::MAX_PARAMS_SIZE, params);
             std::string lastKey = UpdateDependElmtIds(info.second, jsElmtIds, key);
-            changedLazyForEachNodes_.erase(nodeIter);
+            EraseChangedNodeByIdentity(lazyForEachNode);
             cachedItems.erase(lastKey);
             return info;
         }
@@ -274,6 +274,21 @@ public:
     ACE_DISALLOW_COPY_AND_MOVE(JSLazyForEachBuilder);
 
 private:
+    // Erase by node identity: the re-entrant JS calls in OnGetChildByIndex may remap
+    // changedLazyForEachNodes_ (add/delete shift keys, change overwrites entries), so this
+    // node's registration may no longer live at `index`; erasing by index could drop
+    // another item's registration.
+    void EraseChangedNodeByIdentity(const RefPtr<NG::UINode>& lazyForEachNode)
+    {
+        for (auto changedIter = changedLazyForEachNodes_.begin();
+            changedIter != changedLazyForEachNodes_.end(); ++changedIter) {
+            if (changedIter->second == lazyForEachNode) {
+                changedLazyForEachNodes_.erase(changedIter);
+                break;
+            }
+        }
+    }
+
     std::map<int32_t, RefPtr<NG::UINode>> changedLazyForEachNodes_;
     std::map<RefPtr<NG::UINode>, std::pair<std::set<uint32_t>, std::string>> dependElementIds_;
     enum paramType {Data = 0, Index, Initialize, ElmtIds, MIN_PARAMS_SIZE = ElmtIds, MAX_PARAMS_SIZE};

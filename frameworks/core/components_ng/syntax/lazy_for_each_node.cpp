@@ -43,14 +43,18 @@ RefPtr<LazyForEachNode> LazyForEachNode::GetOrCreateLazyForEachNode(
             TAG_LOGI(AceLogTag::ACE_LAZY_FOREACH, "replace old lazy for each builder");
             node->builder_ = forEachBuilder;
         }
-        forEachBuilder->SetLazyForEachNode(node);
+        if (forEachBuilder) {
+            forEachBuilder->SetLazyForEachNode(node);
+        }
         return node;
     }
     ACE_UINODE_TRACE(nodeId);
     node = MakeRefPtr<LazyForEachNode>(nodeId, forEachBuilder);
     ElementRegister::GetInstance()->AddUINode(node);
     node->RegisterBuilderListener();
-    forEachBuilder->SetLazyForEachNode(node);
+    if (forEachBuilder) {
+        forEachBuilder->SetLazyForEachNode(node);
+    }
     if (node->GetMemOptStrategy() == LazyForEachMemOptStrategy::ENABLE_AUTO_CACHE_OPTIMIZATION) {
         node->RegisterWindowStateChangedCallback();
         node->RegisterMemoryLevelChangedCallback();
@@ -118,6 +122,7 @@ void LazyForEachNode::AdjustLayoutWrapperTree(
 
 void LazyForEachNode::BuildAllChildren()
 {
+    CHECK_NULL_VOID(builder_);
     for (int i = 0; i < FrameCount(); i++) {
         GetFrameChildByIndex(i, true);
     }
@@ -175,7 +180,7 @@ void LazyForEachNode::PostIdleTask(uint32_t taskSource)
 
 void LazyForEachNode::OnDataReloaded(bool reuseImmediately)
 {
-    ACE_SCOPED_TRACE("LazyForEach OnDataReloaded parendId[%d]", GetParentId());
+    ACE_SCOPED_TRACE("LazyForEach OnDataReloaded parentId[%d] reuseImmediately[%d]", GetParentId(), reuseImmediately);
     if (!children_.empty()) {
         tempChildren_.clear();
         tempChildren_.swap(children_);
@@ -613,6 +618,7 @@ void LazyForEachNode::UpdateChildrenFreezeState(bool isFreeze, bool isForceUpdat
 
 void LazyForEachNode::LoadChildren(bool notDetach) const
 {
+    CHECK_NULL_VOID(builder_);
     ACE_SYNTAX_SCOPED_TRACE("LazyForEach.LoadChildren parentId[%d] notDetach[%d]",
         GetParentId(), static_cast<int32_t>(notDetach));
     std::list<std::pair<std::string, RefPtr<UINode>>> childList;
@@ -1111,7 +1117,7 @@ void LazyForEachNode::DisableParentCustomNodeReleaseExpiringNode()
 
 bool LazyForEachNode::ReleaseExpiringNode(std::string reuseId)
 {
-    return builder_->ReleaseExpiringNode(reuseId);
+    return builder_ ? builder_->ReleaseExpiringNode(reuseId) : false;
 }
 
 } // namespace OHOS::Ace::NG
