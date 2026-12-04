@@ -413,7 +413,8 @@ void WindowScene::OnBoundsChanged(const Rosen::Vector4f& bounds)
 void WindowScene::ReportStartingWindowAnimationEnd()
 {
     CHECK_NULL_VOID(session_);
-    // 启动页消失动效仅在冷启动场景下执行，此处即为冷启动上报入口；原子置位保证并发回调只上报一次
+    // The starting window exit animation only runs in cold-start scenarios, and this is the cold-start report
+    // entry point; the atomic flag ensures concurrent callbacks report only once.
     if (startingWindowAnimationReported_.exchange(true)) {
         return;
     }
@@ -425,7 +426,7 @@ void WindowScene::ReportStartingWindowAnimationEnd()
         return;
     }
 
-    // 使用system_clock(CLOCK_REALTIME) 毫秒时间戳，类型为int64_t
+    // Use a system_clock (CLOCK_REALTIME) millisecond timestamp, with type int64_t.
     int64_t splashExitTime = std::chrono::duration_cast<
         std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     PerfInterfaces::NotifySplashExitTime(bundleName, splashExitTime);
@@ -451,14 +452,15 @@ bool WindowScene::StartWindowExitAnimation(bool isAbilityHook)
     effect->SetAnimationOption(std::make_shared<AnimationOption>(curve, config.duration_));
     context->UpdateChainedTransition(effect);
     AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
-    // 每次启动页消失动效开始时重置上报标记
+    // Reset the report flag each time the starting window exit animation begins.
     startingWindowAnimationReported_ = false;
     context->SetTransitionUserCallback(
         [weakThis = WeakClaim(this), weakSession = wptr(session_)](bool) {
             AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
             auto session = weakSession.promote();
             CHECK_NULL_VOID(session);
-            // 启动页动效消失结束，上报动效完成时间，必须放在IsPcWindow提前return之前，否则手机等非PC窗口不会上报
+            // Report the animation completion time when the starting window exit animation ends; this must be placed
+            // before the IsPcWindow early return, otherwise non-PC windows such as phones will not report.
             auto windowScene = weakThis.Upgrade();
             if (windowScene) {
                 windowScene->ReportStartingWindowAnimationEnd();
