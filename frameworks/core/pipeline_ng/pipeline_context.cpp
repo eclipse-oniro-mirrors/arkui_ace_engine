@@ -5869,6 +5869,7 @@ void PipelineContext::OnMouseMoveEventForAxisEvent(const MouseEvent& event, cons
     }
     CHECK_RUN_ON(UI);
     UpdateLastMoveEvent(event);
+    lastMouseEvent_->node = node;
     auto manager = GetDragDropManager();
     if (manager) {
         manager->SetIsDragCancel(false);
