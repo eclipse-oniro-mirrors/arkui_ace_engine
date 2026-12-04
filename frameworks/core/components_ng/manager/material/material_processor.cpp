@@ -134,9 +134,9 @@ void FlushPageContextStats(PageContextStatBatch batch, int64_t deadline, const W
             });
         return;
     }
-    int32_t navCount = batch.navNodes.size();
-    int32_t tabsCount = batch.tabsNodes.size();
-    int32_t pageCount = batch.pageNodes.size();
+    int32_t navCount = static_cast<int32_t>(batch.navNodes.size());
+    int32_t tabsCount = static_cast<int32_t>(batch.tabsNodes.size());
+    int32_t pageCount = static_cast<int32_t>(batch.pageNodes.size());
     std::vector<MaterialNodeInfo> totalNodes;
     totalNodes.insert(totalNodes.end(), batch.navNodes.begin(), batch.navNodes.end());
     totalNodes.insert(totalNodes.end(), batch.tabsNodes.begin(), batch.tabsNodes.end());

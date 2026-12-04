@@ -2549,9 +2549,10 @@ void SetTabSidebarBackgroundBlurStyle(ArkUINodeHandle node, ArkUI_Uint32 blurSty
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
     CHECK_NULL_VOID(frameNode);
     std::optional<BlurStyle> blurStyleValue;
-    if (blurStyle >= static_cast<int32_t>(BlurStyle::NO_MATERIAL) &&
-        blurStyle <= static_cast<int32_t>(BlurStyle::COMPONENT_ULTRA_THICK)) {
-        blurStyleValue = static_cast<BlurStyle>(blurStyle);
+    int32_t blurStyleValueInt = static_cast<int32_t>(blurStyle);
+    if (blurStyleValueInt >= static_cast<int32_t>(BlurStyle::NO_MATERIAL) &&
+        blurStyleValueInt <= static_cast<int32_t>(BlurStyle::COMPONENT_ULTRA_THICK)) {
+        blurStyleValue = static_cast<BlurStyle>(blurStyleValueInt);
     }
     TabsModelNG::SetSidebarBackgroundBlurStyle(frameNode, blurStyleValue);
 }
