@@ -23,6 +23,7 @@
 #include "base/input_manager/input_manager.h"
 #include "base/log/dump_log.h"
 #include "base/thread/frame_trace_adapter.h"
+#include "core/common/ace_application_info.h"
 #include "core/common/container.h"
 #include "core/common/reporter/reporter.h"
 #include "core/common/xcollie/xcollieInterface.h"
@@ -159,6 +160,7 @@ void ReportAgentDeny(const NG::AgentGestureState& state)
     result.nodeId = state.denyNodeId;
     result.compId = state.denyCompId;
     result.tag = state.denyTag;
+    result.bundleName = AceApplicationInfo::GetInstance().GetPackageName();
     result.allowed = false;
     InputManager::ReportAgentInputDecision(result);
 }

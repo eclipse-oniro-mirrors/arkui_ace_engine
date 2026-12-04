@@ -50,6 +50,7 @@ void UiCommandSecurityGate::ReportDeniedCommand(
     }
     AgentInputResult result;
     result.sessionId = security.agentTokenId;
+    result.callingUid = security.callingUid;
     result.nodeId = node->GetId();
     auto compId = node->GetInspectorId().value_or("");
     if (compId.empty()) {
