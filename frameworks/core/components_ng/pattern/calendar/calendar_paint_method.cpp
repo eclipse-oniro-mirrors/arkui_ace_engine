@@ -734,7 +734,9 @@ void CalendarPaintMethod::SetCalendarTheme(const RefPtr<CalendarPaintProperty>& 
     auto pipelineContext = PipelineContext::GetCurrentContextSafelyWithCheck();
     CHECK_NULL_VOID(pipelineContext);
     RefPtr<CalendarTheme> theme =
-        themeNode_ ? themeNode_->GetTheme<CalendarTheme>(true) : pipelineContext->GetTheme<CalendarTheme>();
+        frozenTheme_ ? frozenTheme_
+                     : (themeNode_ ? themeNode_->GetTheme<CalendarTheme>(true)
+                                   : pipelineContext->GetTheme<CalendarTheme>());
     CHECK_NULL_VOID(theme);
 
     InitAppFontFamilies(pipelineContext);
