@@ -22,7 +22,7 @@
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
-
+#include "core/components_ng/manager/force_split/force_split_manager.h"
 #include "core/components_ng/pattern/navigation/navigation_model_static.h"
 #include "core/components_ng/pattern/navigation/navigation_model_ng.h"
 #include "core/components_ng/pattern/navigation/nav_bar_pattern.h"
@@ -45,6 +45,21 @@ void RunNavigationStackSync(const RefPtr<NavigationPattern>& navigationPattern)
     navigationPattern->MarkNeedSyncWithJsStack();
     navigationPattern->SyncWithJsStackIfNeeded();
 }
+
+// test stack that can create a related NavDestination on demand
+class RelatedPageTestStack : public MockNavigationStack {
+public:
+    RefPtr<NavDestinationGroupNode> createdDest_;
+    bool CreateRelatedDestination(
+        const std::string& name, const WeakPtr<UINode>& customNode, RefPtr<UINode>& node) override
+    {
+        createdDest_ = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(),
+            []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+        node = createdDest_;
+        return true;
+    }
+};
 } // namespace
 class NavigationGroupNodeTestNg : public testing::Test {
 public:
@@ -1987,21 +2002,54 @@ HWTEST_F(NavigationGroupNodeTestNg, OnDetachFromMainTreeTest001, TestSize.Level1
 
 /*
  * @tc.name: LoadRelatedPageIfNeededTest001
- * @tc.desc: Test LoadRelatedPageIfNeeded loads related page
+ * @tc.desc: Test LoadRelatedPageIfNeeded skips loading when force split is not enabled,
+ *           and loads the related page after force split is enabled.
+ *           New precondition: !IsForceSplitEnable(false) => early return.
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationGroupNodeTestNg, LoadRelatedPageIfNeededTest001, TestSize.Level1)
 {
     NavigationGroupNodeTestNg::SetUpTestCase();
-    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto mockNavPathStack = AceType::MakeRefPtr<RelatedPageTestStack>();
     NavigationModelNG navigationModel;
     navigationModel.Create();
     navigationModel.SetNavigationStack(mockNavPathStack);
     auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
     ASSERT_NE(navigation, nullptr);
+    auto pattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    // parent custom node is required by NavigationPattern::CreateRelatedDestination
+    auto parentNode = FrameNode::CreateFrameNode(
+        "parentNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(parentNode, nullptr);
+    pattern->SetParentCustomNode(parentNode);
 
+    auto context = navigation->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto forceSplitMgr = context->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+
+    // all other conditions met (supported / related name / target nav), but not enabled yet
+    forceSplitMgr->SetForceSplitSupported(true);
+    forceSplitMgr->SetRelatedPageName("RelatedPage");
+    pattern->SetIsTargetForceSplitNav(true);
+
+    auto childrenCountBefore = navigation->TotalChildCount();
     navigation->LoadRelatedPageIfNeeded();
-    ASSERT_NE(navigation, nullptr);
+    // IsForceSplitEnable(false) is false => loading is skipped
+    EXPECT_EQ(navigation->GetRelatedPageDestNode(), nullptr);
+    EXPECT_EQ(navigation->TotalChildCount(), childrenCountBefore);
+
+    // enable force split => related page is loaded and attached
+    forceSplitMgr->SetForceSplitEnable(true, ForceSplitMode::WIDE_SPLIT);
+    navigation->LoadRelatedPageIfNeeded();
+    EXPECT_EQ(navigation->GetRelatedPageDestNode(), mockNavPathStack->createdDest_);
+    EXPECT_EQ(navigation->TotalChildCount(), childrenCountBefore + 1);
+
+    // reset force split config to avoid affecting other cases
+    forceSplitMgr->SetForceSplitEnable(false, ForceSplitMode::NOT_SPLIT);
+    forceSplitMgr->SetForceSplitSupported(false);
+    forceSplitMgr->SetRelatedPageName("");
     NavigationGroupNodeTestNg::TearDownTestCase();
 }
 

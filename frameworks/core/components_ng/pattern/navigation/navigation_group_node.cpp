@@ -2215,6 +2215,7 @@ void NavigationGroupNode::LoadRelatedPageIfNeeded()
     auto forceSplitMgr = context->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
     if (!forceSplitMgr->IsForceSplitSupported(false) ||
+        !forceSplitMgr->IsForceSplitEnable(false) ||
         !forceSplitMgr->HasRelatedPage() ||
         !pattern->GetIsTargetForceSplitNav() ||
         relatedPageDestinationNode_) {
