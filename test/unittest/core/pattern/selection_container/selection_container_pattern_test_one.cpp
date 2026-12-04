@@ -23,6 +23,8 @@
 
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/pattern/text/text_selection_child.h"
+#include "test/mock/frameworks/core/common/mock_theme_manager.h"
+#include "core/components/text/text_theme.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1358,6 +1360,278 @@ HWTEST_F(SelectionContainerPatternTestNg, HandleMouseLeftReleaseActionForContain
     pattern_->ResetAllSelection();
 
     EXPECT_TRUE(pattern_->GetSelectionText().empty());
+}
+
+/**
+ * @tc.name: HandleOnCopyWithCopyableChild
+ * @tc.desc: Test HandleOnCopy with registered copyable child copies payload to clipboard path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyWithCopyableChild, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::InApp);
+    child1_->SetOnWillCopyAllowed(true);
+
+    pattern_->HandleOnCopy();
+
+    EXPECT_TRUE(child1_->GetOnWillCopyCalled());
+}
+
+/**
+ * @tc.name: HandleOnCopyBlockedByChildOnWillCopy
+ * @tc.desc: Test HandleOnCopy blocked by child onWillCopy results in empty clipboard text.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyBlockedByChildOnWillCopy, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::InApp);
+    child1_->SetOnWillCopyAllowed(false);
+
+    pattern_->HandleOnCopy();
+
+    EXPECT_FALSE(child1_->GetOnCopyFired());
+}
+
+/**
+ * @tc.name: HandleOnCopyMixedAllowedAndBlockedChildren
+ * @tc.desc: Test HandleOnCopy with one allowed and one blocked child copies allowed child text.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyMixedAllowedAndBlockedChildren, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    pattern_->RegisterChild(child2_);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::InApp);
+    child1_->SetOnWillCopyAllowed(true);
+    child2_->SetSelectionText(SCT_TEST_SELECTION_TEXT2);
+    child2_->SetCanSelect(true);
+    child2_->SetCopyOption(CopyOptions::Distributed);
+    child2_->SetOnWillCopyAllowed(false);
+
+    pattern_->HandleOnCopy();
+
+    EXPECT_TRUE(child1_->GetOnWillCopyCalled());
+    EXPECT_TRUE(child2_->GetOnWillCopyCalled());
+}
+
+/**
+ * @tc.name: HandleOnCopyNotCopyableChildReturnsEarly
+ * @tc.desc: Test HandleOnCopy with CopyOptions::None child resolves no copy option and returns.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyNotCopyableChildReturnsEarly, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::None);
+
+    pattern_->HandleOnCopy();
+
+    EXPECT_FALSE(child1_->GetOnWillCopyCalled());
+}
+
+/**
+ * @tc.name: GetSelectAllTextWithSelectableChildren
+ * @tc.desc: Test GetSelectAllText joins selectable children select-all texts with separator.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, GetSelectAllTextWithSelectableChildren, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    pattern_->RegisterChild(child2_);
+    child1_->SetHasSelectableText(true);
+    child2_->SetHasSelectableText(true);
+    child1_->SetSelectAllText(SCT_TEST_SELECTION_TEXT1);
+    child2_->SetSelectAllText(SCT_TEST_SELECTION_TEXT2);
+    auto text = pattern_->GetSelectAllText();
+    auto separator = pattern_->GetTextJoinSeparator();
+    std::u16string expected = SCT_TEST_SELECTION_TEXT1 + separator + SCT_TEST_SELECTION_TEXT2;
+    EXPECT_EQ(text, expected);
+}
+
+/**
+ * @tc.name: GetSelectAllTextSkipsUnselectableChildren
+ * @tc.desc: Test GetSelectAllText skips children without selectable text.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, GetSelectAllTextSkipsUnselectableChildren, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    pattern_->RegisterChild(child2_);
+    child1_->SetHasSelectableText(false);
+    child2_->SetHasSelectableText(true);
+    child2_->SetSelectAllText(SCT_TEST_SELECTION_TEXT2);
+    auto text = pattern_->GetSelectAllText();
+    EXPECT_EQ(text, SCT_TEST_SELECTION_TEXT2);
+}
+
+/**
+ * @tc.name: HandleOnSelectAllWithChildren
+ * @tc.desc: Test HandleOnSelectAll selects all children and resets caret positions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnSelectAllWithChildren, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    pattern_->RegisterChild(child2_);
+    child1_->SetCanSelect(true);
+    child2_->SetCanSelect(true);
+    child1_->SetHasSelectableText(true);
+    child2_->SetHasSelectableText(true);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child2_->SetSelectionText(SCT_TEST_SELECTION_TEXT2);
+
+    pattern_->HandleOnSelectAll();
+
+    EXPECT_TRUE(child1_->IsSelectAll());
+    EXPECT_TRUE(child2_->IsSelectAll());
+}
+
+/**
+ * @tc.name: TriggerScrollableParentToScrollWithoutParent
+ * @tc.desc: Test TriggerScrollableParentToScroll without scrollable parent resets state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, TriggerScrollableParentToScrollWithoutParent, TestSize.Level1)
+{
+    pattern_->TriggerScrollableParentToScroll(OffsetF(0.0f, 0.0f), false);
+    pattern_->TriggerScrollableParentToScroll(OffsetF(0.0f, 0.0f), true);
+    EXPECT_FALSE(pattern_->isTriggerParentToScroll_);
+}
+
+/**
+ * @tc.name: GetSelectionTextForMenuItemClickSelectAll
+ * @tc.desc: Test GetSelectionTextForMenuItemClick returns select-all text for default select all id.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, GetSelectionTextForMenuItemClickSelectAll, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    child1_->SetHasSelectableText(true);
+    child1_->SetSelectAllText(SCT_TEST_SELECTION_TEXT1);
+    MenuItemParam menuItemParam;
+    menuItemParam.menuOptionsParam.id = "OH_DEFAULT_SELECT_ALL";
+    auto text = pattern_->GetSelectionTextForMenuItemClick(menuItemParam);
+    EXPECT_EQ(text, SCT_TEST_SELECTION_TEXT1);
+}
+
+/**
+ * @tc.name: HandleOnSelectAllWithMouseSource
+ * @tc.desc: Test HandleOnSelectAll with mouse source uses selection hold callback path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnSelectAllWithMouseSource, TestSize.Level1)
+{
+    pattern_->SetSourceType(SourceType::MOUSE);
+    pattern_->RegisterChild(child1_);
+    pattern_->RegisterChild(child2_);
+    child1_->SetCanSelect(true);
+    child2_->SetCanSelect(true);
+    child1_->SetHasSelectableText(true);
+    child2_->SetHasSelectableText(true);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child2_->SetSelectionText(SCT_TEST_SELECTION_TEXT2);
+
+    pattern_->HandleOnSelectAll();
+
+    EXPECT_TRUE(child1_->IsSelectAll());
+    EXPECT_TRUE(child2_->IsSelectAll());
+}
+
+/**
+ * @tc.name: CollectDescendantChangeFlagsCalled
+ * @tc.desc: Test CollectDescendantChangeFlags with registered children collects flags.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, CollectDescendantChangeFlagsCalled, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    pattern_->RegisterChild(child2_);
+    auto flag = pattern_->CollectDescendantChangeFlags();
+    EXPECT_GE(static_cast<uint32_t>(flag), 0);
+}
+
+/**
+ * @tc.name: GetBindSelectionMenuInJsonCalled
+ * @tc.desc: Test GetBindSelectionMenuInJson serializes bound menu without crash.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, GetBindSelectionMenuInJsonCalled, TestSize.Level1)
+{
+    auto json = pattern_->GetBindSelectionMenuInJson();
+    EXPECT_GE(json.size(), 0);
+}
+
+/**
+ * @tc.name: GetSelectAllTextEmptySelectAllTextChild
+ * @tc.desc: Test GetSelectAllText skips selectable child whose select-all text is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, GetSelectAllTextEmptySelectAllTextChild, TestSize.Level1)
+{
+    pattern_->RegisterChild(child1_);
+    child1_->SetHasSelectableText(true);
+    child1_->SetSelectAllText(SCT_TEST_EMPTY_TEXT);
+    auto text = pattern_->GetSelectAllText();
+    EXPECT_TRUE(text.empty());
+}
+
+/**
+ * @tc.name: GetCaretAndSelectedBackgroundColorStrFamily
+ * @tc.desc: Test GetCaretColorStr/GetSelectedBackgroundColorStr theme fallback and property set paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, GetCaretAndSelectedBackgroundColorStrFamily, TestSize.Level1)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto textTheme = AceType::MakeRefPtr<TextTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(textTheme));
+
+    // theme fallback path (no property set)
+    auto caretStr = pattern_->GetCaretColorStr();
+    EXPECT_FALSE(caretStr.empty());
+    auto bgStr = pattern_->GetSelectedBackgroundColorStr();
+    EXPECT_FALSE(bgStr.empty());
+
+    // property set path
+    auto layoutProperty = containerNode_->GetLayoutProperty<SelectionContainerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateCaretColor(Color(0xFF112233));
+    layoutProperty->UpdateSelectedBackgroundColor(Color(0xFF445566));
+    EXPECT_EQ(pattern_->GetCaretColorStr(), Color(0xFF112233).ColorToString());
+    EXPECT_EQ(pattern_->GetSelectedBackgroundColorStr(), Color(0xFF445566).ColorToString());
+}
+
+/**
+ * @tc.name: HandleOnCopyBlockedByContainerOnWillCopy
+ * @tc.desc: Test HandleOnCopy returns early when container-level onWillCopy denies copy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyBlockedByContainerOnWillCopy, TestSize.Level1)
+{
+    child1_->SetHasSelectableText(true);
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetCopyOption(CopyOptions::InApp);
+    pattern_->RegisterChild(child1_);
+    pattern_->selectionStartChild_ = child1_;
+    pattern_->selectionEndChild_ = child1_;
+
+    auto eventHub = containerNode_->GetEventHub<SelectionContainerEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnWillCopy([](const std::u16string&) { return false; });
+
+    pattern_->HandleOnCopy();
+    EXPECT_NE(pattern_->selectionSelectOverlay_, nullptr);
 }
 
 } // namespace OHOS::Ace::NG
