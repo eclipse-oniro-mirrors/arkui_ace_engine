@@ -1144,6 +1144,28 @@ void ScrollablePattern::QueueScrollBarSnapFling(const SnapAnimationOptions& snap
     });
 }
 
+// A provider release already resting on a range boundary and aiming out of it has nothing
+// to decide: any approach distance crosses on its first frame, so the two-stage chain would
+// run exactly one frame and cancel.
+bool ScrollablePattern::IsProviderBoundaryOutwardRelease(const ScrollSnapStrategy& strategy,
+    const SnapAnimationOptions& options, float motionVelocity) const
+{
+    return strategy.hasProvider && !options.fromItemSnapFlingStop &&
+        options.snapDirection == SnapDirection::NONE &&
+        ((Negative(motionVelocity) && IsAtTop()) || (Positive(motionVelocity) && IsAtBottom()));
+}
+
+// A friction-stop settle re-entry that lands outside the scroll range must not park a
+// fresh provider chain: the release velocity lives in the friction pipeline by then, and
+// the stop must fall through to it (and the edge spring) instead of being adopted by a
+// new two-stage chain. The align path declines this case inside its candidate selection;
+// the provider path parks unconditionally, so the guard refuses it here.
+bool ScrollablePattern::IsProviderSettleReentryOutOfBoundary(const ScrollSnapStrategy& strategy,
+    const SnapAnimationOptions& options)
+{
+    return strategy.hasProvider && options.fromItemSnapFlingStop && IsOutOfBoundary();
+}
+
 bool ScrollablePattern::StartItemSnapAnimation(const SnapAnimationOptions& snapAnimationOptions)
 {
     auto strategy = GetScrollSnapStrategy();
@@ -1164,6 +1186,19 @@ bool ScrollablePattern::StartItemSnapAnimation(const SnapAnimationOptions& snapA
     if (innerScrollBarRelease && !snapAnimationOptions.fromItemSnapFlingStop && !NearZero(motionVelocity)) {
         QueueScrollBarSnapFling(snapAnimationOptions);
         return true;
+    }
+    // A provider release already resting on a range boundary and aiming out of it has
+    // nothing to decide: any approach distance crosses on its first frame, so the
+    // two-stage chain would run exactly one frame and cancel. Defer to the default
+    // friction pipeline exactly like built-in alignment: the first friction frame
+    // crosses, the standard pause-to-edge-spring handoff owns the release along with
+    // its own stop bookkeeping. Nothing is parked and no provider callback runs.
+    if (IsProviderBoundaryOutwardRelease(strategy, snapAnimationOptions, motionVelocity)) {
+        PrepareItemSnapFling(motionVelocity, motionDelta);
+        return false;
+    }
+    if (IsProviderSettleReentryOutOfBoundary(strategy, snapAnimationOptions)) {
+        return false;
     }
     // Built-in alignment starts with normal friction. Components with measured anchors
     // refine the handoff each frame; other components settle at the natural stop.
