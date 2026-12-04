@@ -76,6 +76,8 @@ class NativeXComponentImpl : public AceType {
     using VisibilityLifecycleEvent_Callback = std::function<void()>;
     using OnFrame_Callback = void (*)(OH_NativeXComponent*, uint64_t, uint64_t);
     using NativeNode_Callback = void (*)(void*, void*);
+    using ReportNodePathCallback = std::function<void(const std::string&)>;
+    using ReportNodePathEnableCallback = std::function<bool()>;
 
 public:
     NativeXComponentImpl()
@@ -401,11 +403,35 @@ public:
         setUnregisterOnFrameEventCallback_ = callback;
     }
 
+    void SetReportNodePathCallback(ReportNodePathCallback callback)
+    {
+        reportNodePathCallback_ = std::move(callback);
+    }
+
+    const ReportNodePathCallback& GetReportNodePathCallback() const
+    {
+        return reportNodePathCallback_;
+    }
+
+    void SetIsReportNodePathEnableCallback(ReportNodePathEnableCallback callback)
+    {
+        reportNodePathEnableCallback_ = std::move(callback);
+    }
+
+    const ReportNodePathEnableCallback& GetIsReportNodePathEnableCallback() const
+    {
+        return reportNodePathEnableCallback_;
+    }
+
     SetExpectedRateRangeEvent_Callback setExpectedRateRangeCallback_;
 
     SetOnFrameEvent_Callback setOnFrameEventCallback_;
 
     SetUnregisterOnFrameEvent_Callback setUnregisterOnFrameEventCallback_;
+
+    ReportNodePathCallback reportNodePathCallback_;
+
+    ReportNodePathEnableCallback reportNodePathEnableCallback_;
 
     void registerNativeNodeCallbacks(NativeNode_Callback attach, NativeNode_Callback detach)
     {
@@ -530,6 +556,7 @@ struct OH_NativeXComponent {
     int32_t GetMouseEvent(const void* window, OH_NativeXComponent_MouseEvent* mouseEvent);
     int32_t GetHistoryPoints(const void* window, int32_t* size, OH_NativeXComponent_HistoricalPoint** historicalPoints);
     int32_t RegisterCallback(OH_NativeXComponent_Callback* callback);
+    int32_t ReportNodePath(const char* path);
     int32_t RegisterMouseEventCallback(OH_NativeXComponent_MouseEvent_Callback* callback);
     int32_t RegisterSurfaceShowCallback(NativeXComponent_Surface_Callback callback);
     int32_t RegisterSurfaceHideCallback(NativeXComponent_Surface_Callback callback);

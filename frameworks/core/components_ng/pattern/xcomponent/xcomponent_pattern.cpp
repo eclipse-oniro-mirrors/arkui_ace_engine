@@ -284,6 +284,20 @@ void XComponentPattern::InitSurface()
 #endif
     UpdateTransformHint();
     RegisterNode();
+
+    CHECK_NULL_VOID(nativeXComponentImpl_);
+    nativeXComponentImpl_->SetReportNodePathCallback(
+        [weak = AceType::WeakClaim(this)](const std::string& path) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->ReportNodePath(path);
+        });
+    nativeXComponentImpl_->SetIsReportNodePathEnableCallback(
+        [weak = AceType::WeakClaim(this)]() -> bool {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_RETURN(pattern, false);
+            return pattern->IsReportNodePathEnable();
+        });
 }
 
 #ifdef RENDER_EXTRACT_SUPPORTED
@@ -2004,6 +2018,25 @@ void XComponentPattern::HandleUnregisterOnFrameEvent()
         displaySync_->GetId());
     displaySync_->DelFromPipelineOnContainer();
     needRecoverDisplaySync_ = false;
+}
+
+void XComponentPattern::ReportNodePath(const std::string& path)
+{
+    ACE_SCOPED_TRACE("XComponent ReportNodePath:%s", path.c_str());
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->ReportXComponentNodePath(WeakPtr<NG::FrameNode>(host), path);
+}
+
+bool XComponentPattern::IsReportNodePathEnable()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_RETURN(pipeline, false);
+    return pipeline->IsXComponentNodePathEnable();
 }
 
 bool XComponentPattern::DoTextureExport()

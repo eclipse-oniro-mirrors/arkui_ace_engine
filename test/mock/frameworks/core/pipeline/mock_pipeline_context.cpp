@@ -243,6 +243,15 @@ const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() 
     return taihangOptimizer_;
 }
 
+void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
+    const std::string& innerPath) const
+{}
+
+bool PipelineContext::IsXComponentNodePathEnable() const
+{
+    return false;
+}
+
 bool PipelineContext::GetIsRequestFrame() const
 {
     CHECK_NULL_RETURN(window_, false);

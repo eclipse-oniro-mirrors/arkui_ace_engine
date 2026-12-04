@@ -544,6 +544,8 @@ private:
     void HandleSetExpectedRateRangeEvent();
     void HandleOnFrameEvent();
     void HandleUnregisterOnFrameEvent();
+    void ReportNodePath(const std::string& path);
+    bool IsReportNodePathEnable();
     bool ExportTextureAvailable();
     bool DoTextureExport();
     bool StopTextureExport();

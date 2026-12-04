@@ -181,6 +181,29 @@ HWTEST_F(ResSchedClickOptimizerTest, ReportClickWithExtDataTest001, TestSize.Lev
 }
 
 /**
+ * @tc.name: ReportNodePathTest001
+ * @tc.desc: test ReportNodePath with different ext-enabled states and innerPath
+ * @tc.type: FUNC
+ */
+HWTEST_F(ResSchedClickOptimizerTest, ReportNodePathTest001, TestSize.Level1)
+{
+    auto node = NG::FrameNode::CreateFrameNode("myButton", 101, AceType::MakeRefPtr<NG::Pattern>());
+    WeakPtr<NG::FrameNode> host = AceType::WeakClaim(AceType::RawPtr(node));
+
+    optimizer_->SetClickExtEnabled(false);
+    optimizer_->ReportNodePath(host, "test/path");
+    EXPECT_FALSE(optimizer_->GetClickExtEnabled());
+
+    optimizer_->SetClickExtEnabled(true);
+    optimizer_->ReportNodePath(host, "test/inner/path");
+    EXPECT_TRUE(optimizer_->GetClickExtEnabled());
+
+    optimizer_->ReportNodePath(host, "");
+
+    optimizer_->SetClickExtEnabled(false);
+}
+
+/**
  * @tc.name: GetComponentTextRecursiveTest001
  * @tc.desc: test GetComponentTextRecursive method
  * @tc.type: FUNC

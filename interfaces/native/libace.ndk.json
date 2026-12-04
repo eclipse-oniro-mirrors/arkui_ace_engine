@@ -7718,6 +7718,10 @@
     },
     {
         "first_introduced": "26.1.0",
+        "name": "OH_ArkUI_XComponent_ReportNodePath"
+    },
+    {
+        "first_introduced": "26.1.0",
         "name": "OH_ArkUI_PickerComponentTextStyle_SetMaxFontSize"
     },
     {
