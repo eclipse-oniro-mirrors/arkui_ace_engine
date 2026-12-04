@@ -590,8 +590,11 @@ const std::list<RefPtr<UINode>>& LazyForEachNode::GetChildren(bool notDetach) co
 void LazyForEachNode::TryTriggleAdditionalLayout()
 {
     CHECK_EQUAL_VOID(hasSetActiveChildRangeInGetChildren_ && childrenDepth_ == 1, false);
-    TAG_LOGI(AceLogTag::ACE_LAZY_FOREACH, "LazyForEach.TryTriggleAdditionalLayout id[%{public}d]", GetId());
+    auto enableLazyForEachAdditionalLayout = LazyForEachUtils::GetEnableLazyForEachAdditionalLayout();
+    TAG_LOGI(AceLogTag::ACE_LAZY_FOREACH, "LazyForEach.TryTriggleAdditionalLayout id[%{public}d] enable[%{public}d]",
+        GetId(), static_cast<int32_t>(enableLazyForEachAdditionalLayout));
     ACE_SCOPED_TRACE("LazyForEach.TryTriggleAdditionalLayout id[%d]", GetId());
+    CHECK_EQUAL_VOID(enableLazyForEachAdditionalLayout, false);
     hasSetActiveChildRangeInGetChildren_ = false;
     NotifyChangeWithCount(0, 0, NotificationType::START_CHANGE_POSITION);
     if (builder_) {
