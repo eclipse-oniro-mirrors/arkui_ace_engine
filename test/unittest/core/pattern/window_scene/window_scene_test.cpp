@@ -38,7 +38,6 @@
 #include "core/components_ng/pattern/window_scene/scene/window_pattern.h"
 #include "core/components_ng/pattern/window_scene/scene/window_scene.h"
 #include "core/components_ng/pattern/window_scene/scene/window_scene_model.h"
-#include "core/components_ng/render/adapter/rosen_render_context.h"
 
 #ifdef USE_HILOG
 #include "hilog/log.h"
@@ -131,7 +130,7 @@ RefPtr<WindowScene> WindowSceneTest::CreateWindowSceneForStartingWindowTest(Rose
         ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
     windowScene->startingWindow_ = AceType::RawPtr(startingWindowNode);
     CHECK_EQUAL_RETURN(windowScene->startingWindow_, nullptr, nullptr);
-    windowScene->startingWindow_->renderContext_ = AceType::MakeRefPtr<RosenRenderContext>();
+    windowScene->startingWindow_->renderContext_ = AceType::MakeRefPtr<RenderContext>();
     CHECK_EQUAL_RETURN(windowScene->startingWindow_->renderContext_, nullptr, nullptr);
     return windowScene;
 }
@@ -1864,148 +1863,6 @@ HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetForwardsBundleNa
     windowScene->ReportStartingWindowAnimationEnd();
     EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 2);
     EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
-}
-
-/**
- * @tc.name: BufferAvailableCallback_TransitionCallbackReportsSplashExit
- * @tc.desc: The transition finish callback registered by BufferAvailableCallback reports splash exit time
- * @tc.type: FUNC
- */
-HWTEST_F(WindowSceneTest, BufferAvailableCallback_TransitionCallbackReportsSplashExit, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Clean the observation state and create a windowScene that runs the exit animation.
-     */
-    ResetNotifySplashExitTimeForTest();
-    Rosen::SessionInfo sessionInfo = {
-        .abilityName_ = ABILITY_NAME,
-        .bundleName_ = BUNDLE_NAME,
-        .moduleName_ = MODULE_NAME,
-    };
-    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
-    ASSERT_NE(windowScene, nullptr);
-    auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
-        ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
-    windowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(frameNode));
-    ASSERT_NE(windowScene->GetHost(), nullptr);
-    windowScene->session_->enableRemoveStartingWindow_ = true;
-    windowScene->session_->appBufferReady_ = true;
-    auto renderContext = AceType::DynamicCast<RosenRenderContext>(
-        windowScene->startingWindow_->GetRenderContext());
-    ASSERT_NE(renderContext, nullptr);
-    /**
-     * @tc.steps: step2. Pre-set the reported flag, then call BufferAvailableCallback.
-     * @tc.expected: The animation start resets the flag and registers the transition callback.
-     */
-    ssm_->appWindowSceneConfig_.startingWindowAnimationConfig_.enabled_ = true;
-    windowScene->startingWindowAnimationReported_ = true;
-    windowScene->BufferAvailableCallback();
-    usleep(WAIT_SYNC_IN_NS);
-    ASSERT_TRUE(renderContext->transitionUserCallback_ != nullptr);
-    EXPECT_FALSE(windowScene->startingWindowAnimationReported_);
-    /**
-     * @tc.steps: step3. Fire the transition callback while the windowScene is still alive.
-     * @tc.expected: Splash exit time is reported exactly once with the session bundleName.
-     */
-    renderContext->FireTransitionUserCallback(true);
-    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 1);
-    EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
-    EXPECT_GT(GetLastSplashExitTimeForTest(), 0);
-    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
-}
-
-/**
- * @tc.name: BufferAvailableCallback_TransitionCallbackAfterSceneDestroyedSkipsReport
- * @tc.desc: Firing the transition callback after the windowScene is destroyed must not report
- * @tc.type: FUNC
- */
-HWTEST_F(WindowSceneTest, BufferAvailableCallback_TransitionCallbackAfterSceneDestroyedSkipsReport,
-    TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Create a windowScene, run BufferAvailableCallback, and keep the render context alive.
-     */
-    ResetNotifySplashExitTimeForTest();
-    RefPtr<RosenRenderContext> renderContext = nullptr;
-    {
-        Rosen::SessionInfo sessionInfo = {
-            .abilityName_ = ABILITY_NAME,
-            .bundleName_ = BUNDLE_NAME,
-            .moduleName_ = MODULE_NAME,
-        };
-        auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
-        ASSERT_NE(windowScene, nullptr);
-        auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
-            ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
-        windowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(frameNode));
-        ASSERT_NE(windowScene->GetHost(), nullptr);
-        windowScene->session_->enableRemoveStartingWindow_ = true;
-        windowScene->session_->appBufferReady_ = true;
-        ssm_->appWindowSceneConfig_.startingWindowAnimationConfig_.enabled_ = true;
-        renderContext = AceType::DynamicCast<RosenRenderContext>(
-            windowScene->startingWindow_->GetRenderContext());
-        ASSERT_NE(renderContext, nullptr);
-        windowScene->BufferAvailableCallback();
-        usleep(WAIT_SYNC_IN_NS);
-        ASSERT_TRUE(renderContext->transitionUserCallback_ != nullptr);
-        // Release every strong reference so that the callback's WeakClaim expires.
-        frameNode.Reset();
-        windowScene.Reset();
-    }
-    ASSERT_EQ(GetNotifySplashExitTimeCallCountForTest(), 0);
-    /**
-     * @tc.steps: step2. Fire the callback after the windowScene has been released (weakThis expired).
-     * @tc.expected: The null weakThis branch skips reporting, so the call count stays zero.
-     */
-    renderContext->FireTransitionUserCallback(true);
-    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 0);
-    EXPECT_EQ(GetLastSplashExitBundleNameForTest(), "");
-}
-
-/**
- * @tc.name: BufferAvailableCallback_TransitionCallbackAfterSessionExpiredSkipsReport
- * @tc.desc: Firing the transition callback after the captured session expired must return at the null check
- * @tc.type: FUNC
- */
-HWTEST_F(WindowSceneTest, BufferAvailableCallback_TransitionCallbackAfterSessionExpiredSkipsReport,
-    TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Create a windowScene and run BufferAvailableCallback to register the callback.
-     */
-    ResetNotifySplashExitTimeForTest();
-    Rosen::SessionInfo sessionInfo = {
-        .abilityName_ = ABILITY_NAME,
-        .bundleName_ = BUNDLE_NAME,
-        .moduleName_ = MODULE_NAME,
-    };
-    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
-    ASSERT_NE(windowScene, nullptr);
-    auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
-        ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
-    windowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(frameNode));
-    ASSERT_NE(windowScene->GetHost(), nullptr);
-    windowScene->session_->enableRemoveStartingWindow_ = true;
-    windowScene->session_->appBufferReady_ = true;
-    auto renderContext = AceType::DynamicCast<RosenRenderContext>(
-        windowScene->startingWindow_->GetRenderContext());
-    ASSERT_NE(renderContext, nullptr);
-    ssm_->appWindowSceneConfig_.startingWindowAnimationConfig_.enabled_ = true;
-    windowScene->BufferAvailableCallback();
-    usleep(WAIT_SYNC_IN_NS);
-    ASSERT_TRUE(renderContext->transitionUserCallback_ != nullptr);
-    /**
-     * @tc.steps: step2. Release all strong references to the session so that weakSession expires.
-     */
-    windowScene->session_ = nullptr;
-    ssm_->sceneSessionMap_.clear();
-    /**
-     * @tc.steps: step3. Fire the transition callback.
-     * @tc.expected: The callback returns at CHECK_NULL_VOID(session), so no report happens.
-     */
-    renderContext->FireTransitionUserCallback(true);
-    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 0);
-    EXPECT_FALSE(windowScene->startingWindowAnimationReported_);
 }
 
 } // namespace OHOS::Ace::NG

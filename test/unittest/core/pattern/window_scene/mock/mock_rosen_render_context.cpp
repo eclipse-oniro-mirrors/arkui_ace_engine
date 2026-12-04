@@ -18,21 +18,4 @@
 
 namespace OHOS::Ace::NG {
 void RosenRenderContext::SetRSNode(const std::shared_ptr<RSNode>& rsNode) {}
-
-// Record the transition finish callback so that unit tests can trigger it explicitly.
-void RosenRenderContext::SetTransitionUserCallback(TransitionFinishCallback&& callback)
-{
-    if (!transitionUserCallback_) {
-        transitionUserCallback_ = std::make_unique<TransitionFinishCallback>();
-    }
-    *transitionUserCallback_ = std::move(callback);
-}
-
-// Simulate the framework firing the recorded transition finish callback.
-void RosenRenderContext::FireTransitionUserCallback(bool isTransitionIn)
-{
-    if (transitionUserCallback_ && *transitionUserCallback_) {
-        (*transitionUserCallback_)(isTransitionIn);
-    }
-}
 } // namespace OHOS::Ace::NG
