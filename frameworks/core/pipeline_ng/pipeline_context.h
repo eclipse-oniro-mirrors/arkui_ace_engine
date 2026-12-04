@@ -1307,10 +1307,10 @@ public:
 #ifndef CROSS_PLATFORM
     const std::unique_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
     const std::shared_ptr<ResSchedClickOptimizer>& GetClickOptimizer() const;
-    const std::shared_ptr<TaihangOptimizer>& GetTaihangOptimizer() const;
-#endif
     void ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode, const std::string& innerPath) const;
     bool IsXComponentNodePathEnable() const;
+    const std::shared_ptr<TaihangOptimizer>& GetTaihangOptimizer() const;
+#endif
 
     void SetMagnifierController(const RefPtr<MagnifierController>& magnifierController);
     RefPtr<MagnifierController> GetMagnifierController() const;

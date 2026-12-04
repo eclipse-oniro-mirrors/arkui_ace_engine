@@ -2022,21 +2022,27 @@ void XComponentPattern::HandleUnregisterOnFrameEvent()
 
 void XComponentPattern::ReportNodePath(const std::string& path)
 {
+#ifndef CROSS_PLATFORM
     ACE_SCOPED_TRACE("XComponent ReportNodePath:%s", path.c_str());
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto pipeline = host->GetContext();
     CHECK_NULL_VOID(pipeline);
     pipeline->ReportXComponentNodePath(WeakPtr<NG::FrameNode>(host), path);
+#endif
 }
 
 bool XComponentPattern::IsReportNodePathEnable()
 {
+    bool ret = false;
+#ifndef CROSS_PLATFORM
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     auto pipeline = host->GetContext();
     CHECK_NULL_RETURN(pipeline, false);
-    return pipeline->IsXComponentNodePathEnable();
+    ret = pipeline->IsXComponentNodePathEnable();
+#endif
+    return ret;
 }
 
 bool XComponentPattern::DoTextureExport()
