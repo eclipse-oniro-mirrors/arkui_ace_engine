@@ -145,6 +145,11 @@ const std::unordered_map<AceLogTag, const char*> g_DOMAIN_CONTENTS_MAP = {
     { AceLogTag::ACE_LAZY_WATER_FLOW, "AceLazyWaterFlow" },
 };
 
+const char* __attribute__((noinline)) GetDomainContents(AceLogTag tag)
+{
+    return g_DOMAIN_CONTENTS_MAP.at(tag);
+}
+
 char LogWrapper::GetSeparatorCharacter()
 {
     return '/';
