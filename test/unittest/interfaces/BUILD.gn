@@ -1089,6 +1089,7 @@ ohos_unittest("xcomponent_controller_test") {
 
 ohos_unittest("native_render_node_test") {
   module_out_path = interface_test_output_path
+  defines = [ "RS_MODIFIERS_DRAW_ENABLE" ]
 
   sources = [
     "$ace_root/interfaces/native/node/animate_impl.cpp",
