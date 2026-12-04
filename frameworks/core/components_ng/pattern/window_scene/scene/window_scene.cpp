@@ -412,16 +412,63 @@ void WindowScene::OnBoundsChanged(const Rosen::Vector4f& bounds)
 
 void WindowScene::ReportStartingWindowAnimationEnd()
 {
-    if (startingWindowAnimationReported_) {
+    CHECK_NULL_VOID(session_);
+    // 启动页消失动效仅在冷启动场景下执行，此处即为冷启动上报入口；原子置位保证并发回调只上报一次
+    if (startingWindowAnimationReported_.exchange(true)) {
         return;
     }
-    // 启动页消失动效仅在冷启动场景下执行，此处即为冷启动上报入口
-    startingWindowAnimationReported_ = true;
+    auto bundleName = session_->GetSessionInfo().bundleName_;
+    if (bundleName.empty()) {
+        TAG_LOGW(AceLogTag::ACE_WINDOW_SCENE,
+            "NotifySplashExitTime skipped, bundleName is empty, sessionId:%{public}d",
+            session_->GetPersistentId());
+        return;
+    }
 
     // 使用system_clock(CLOCK_REALTIME) 毫秒时间戳，类型为int64_t
     int64_t splashExitTime = std::chrono::duration_cast<
         std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    PerfInterfaces::NotifySplashExitTime(splashExitTime);
+    PerfInterfaces::NotifySplashExitTime(bundleName, splashExitTime);
+}
+
+bool WindowScene::StartWindowExitAnimation(bool isAbilityHook)
+{
+    const auto& config =
+        Rosen::SceneSessionManager::GetInstance().GetWindowSceneConfig().startingWindowAnimationConfig_;
+    if (!config.enabled_ || !session_->NeedStartingWindowExitAnimation()) {
+        return true;
+    }
+    auto context = GetContextByDisableDelegator(isAbilityHook, true);
+    CHECK_NULL_RETURN(context, false);
+    context->SetMarkNodeGroup(true);
+    context->SetOpacity(config.opacityStart_);
+    RefPtr<Curve> curve = Curves::LINEAR;
+    auto iter = curveMap.find(config.curve_);
+    if (iter != curveMap.end()) {
+        curve = iter->second;
+    }
+    auto effect = AceType::MakeRefPtr<ChainedOpacityEffect>(config.opacityEnd_);
+    effect->SetAnimationOption(std::make_shared<AnimationOption>(curve, config.duration_));
+    context->UpdateChainedTransition(effect);
+    AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
+    // 每次启动页消失动效开始时重置上报标记
+    startingWindowAnimationReported_ = false;
+    context->SetTransitionUserCallback(
+        [weakThis = WeakClaim(this), weakSession = wptr(session_)](bool) {
+            AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
+            auto session = weakSession.promote();
+            CHECK_NULL_VOID(session);
+            // 启动页动效消失结束，上报动效完成时间，必须放在IsPcWindow提前return之前，否则手机等非PC窗口不会上报
+            auto windowScene = weakThis.Upgrade();
+            if (windowScene) {
+                windowScene->ReportStartingWindowAnimationEnd();
+            }
+            CHECK_EQUAL_VOID(session->GetSystemConfig().IsPcWindow(), false);
+            auto leashSurfaceNode = session->GetLeashWinSurfaceNode();
+            CHECK_NULL_VOID(leashSurfaceNode);
+            leashSurfaceNode->SetUIFirstSwitch(Rosen::RSUIFirstSwitch::NONE);
+        });
+    return true;
 }
 
 void WindowScene::BufferAvailableCallback()
@@ -465,38 +512,8 @@ void WindowScene::BufferAvailableCallback()
                 leashSurfaceNode->SetUIFirstSwitch(Rosen::RSUIFirstSwitch::FORCE_DISABLE);
             }
         }
-        const auto& config =
-            Rosen::SceneSessionManager::GetInstance().GetWindowSceneConfig().startingWindowAnimationConfig_;
-        if (config.enabled_ && self->session_->NeedStartingWindowExitAnimation()) {
-            auto context = self->GetContextByDisableDelegator(isAbilityHook, true);
-            CHECK_NULL_VOID(context);
-            context->SetMarkNodeGroup(true);
-            context->SetOpacity(config.opacityStart_);
-            RefPtr<Curve> curve = Curves::LINEAR;
-            auto iter = curveMap.find(config.curve_);
-            if (iter != curveMap.end()) {
-                curve = iter->second;
-            }
-            auto effect = AceType::MakeRefPtr<ChainedOpacityEffect>(config.opacityEnd_);
-            effect->SetAnimationOption(std::make_shared<AnimationOption>(curve, config.duration_));
-            context->UpdateChainedTransition(effect);
-            AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
-            // 每次启动页消失动效开始时重置上报标记，避免同一次冷启动重复上报
-            self->startingWindowAnimationReported_ = false;
-            context->SetTransitionUserCallback([weakThis = WeakClaim(self.GetRawPtr()), weakSession = wptr(self->session_)](bool) {
-                AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
-                auto session = weakSession.promote();
-                CHECK_NULL_VOID(session);
-                // 启动页动效消失结束，上报动效完成时间，必须放在IsPcWindow提前return之前，否则手机等非PC窗口不会上报
-                auto windowScene = weakThis.Upgrade();
-                if (windowScene) {
-                    windowScene->ReportStartingWindowAnimationEnd();
-                }
-                CHECK_EQUAL_VOID(session->GetSystemConfig().IsPcWindow(), false);
-                auto leashSurfaceNode = session->GetLeashWinSurfaceNode();
-                CHECK_NULL_VOID(leashSurfaceNode);
-                leashSurfaceNode->SetUIFirstSwitch(Rosen::RSUIFirstSwitch::NONE);
-            });
+        if (!self->StartWindowExitAnimation(isAbilityHook)) {
+            return;
         }
 
         auto host = self->GetHost();

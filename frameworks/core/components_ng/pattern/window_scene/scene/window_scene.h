@@ -16,6 +16,8 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_WINDOW_SCENE_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_WINDOW_SCENE_H
 
+#include <atomic>
+
 #include "core/components_ng/pattern/window_scene/scene/window_pattern.h"
 
 namespace OHOS::Ace::NG {
@@ -85,9 +87,10 @@ private:
     bool CheckPrelaunchForBufferAvailableCallback(CancelableCallback<void()>& task,
         const std::function<void()>& uiTask);
     void ReportStartingWindowAnimationEnd();
+    bool StartWindowExitAnimation(bool isAbilityHook);
 
     bool destroyed_ = false;
-    bool startingWindowAnimationReported_ = false;
+    std::atomic<bool> startingWindowAnimationReported_ = false;
     OHOS::Rosen::WindowMode initWindowMode_ = OHOS::Rosen::WindowMode::WINDOW_MODE_UNDEFINED;
     CancelableCallback<void()> deleteWindowTask_;
     CancelableCallback<void()> removeStartingWindowTask_;

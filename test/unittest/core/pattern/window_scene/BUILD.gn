@@ -25,6 +25,7 @@ ace_unittest("window_scene_test") {
     "$ace_root/test/mock/adapter/ohos/entrance/mock_ace_container.cpp",
     "$ace_root/test/mock/adapter/ohos/entrance/mock_ace_extra_input_data.cpp",
     "$ace_root/test/unittest/core/pattern/window_scene/mock/mock_mmi_event_convertor.cpp",
+    "$ace_root/test/unittest/core/pattern/window_scene/mock/mock_perf_interfaces.cpp",
     "$ace_root/test/unittest/core/pattern/window_scene/mock/mock_rosen_render_context.cpp",
 
     # self
@@ -44,7 +45,6 @@ ace_unittest("window_scene_test") {
     "$ace_root/frameworks/core/components_ng/pattern/window_scene/scene/window_scene_model.cpp",
     # test
     "$ace_root/adapter/preview/osal/device_config.cpp",
-    "$ace_root/adapter/preview/osal/perf_interfaces.cpp",
     "$ace_root/test/unittest/core/pattern/window_scene/window_pattern_test.cpp",
     "$ace_root/test/unittest/core/pattern/window_scene/window_scene_test.cpp",
   ]

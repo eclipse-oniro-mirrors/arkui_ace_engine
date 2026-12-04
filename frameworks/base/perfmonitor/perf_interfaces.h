@@ -32,7 +32,7 @@ public:
 
     static void NotifyAppJankStatsBegin();
     static void NotifyAppJankStatsEnd();
-    static void NotifySplashExitTime(int64_t splashExitTime);
+    static void NotifySplashExitTime(const std::string& bundleName, int64_t splashExitTime);
     static void SetPageUrl(const std::string& pageUrl);
     static std::string GetPageUrl();
     static void SetPageName(const std::string& pageName);

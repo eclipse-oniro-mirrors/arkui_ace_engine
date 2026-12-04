@@ -43,7 +43,7 @@ void PerfInterfaces::NotifyAppJankStatsEnd()
 {
 }
 
-void PerfInterfaces::NotifySplashExitTime(int64_t splashExitTime)
+void PerfInterfaces::NotifySplashExitTime(const std::string& bundleName, int64_t splashExitTime)
 {
 }
 
