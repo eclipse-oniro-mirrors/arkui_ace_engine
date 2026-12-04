@@ -57,6 +57,9 @@
     "pages/Examples/MenuBindContextMenuByIsShow",
     "pages/Examples/MenuBindContextMenuByResponseType",
     "pages/Examples/MenuBindContextMenuWithResponse",
+    "pages/Examples/MenuSystemMaterialDemo",
+    "pages/Examples/MenuDistortionModeDemo",
+    "pages/Examples/MenuEdgeLightModeDemo",
 
     "pages/Examples/MenuAdvancedIndex",
     "pages/Examples/MenuAdvancedOptions",
