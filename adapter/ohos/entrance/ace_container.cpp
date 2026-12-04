@@ -3960,6 +3960,12 @@ void AceContainer::ReloadThemeCache()
     NG::TokenThemeStorage::GetInstance()->CacheResetColor();
 }
 
+void AceContainer::ReloadThemeCacheForSkin()
+{
+    ContainerScope scope(instanceId_);
+    NG::TokenThemeStorage::GetInstance()->CacheResetColorForSkin();
+}
+
 void AceContainer::UpdateConfiguration(
     const ParsedConfig& parsedConfig, const std::string& configuration, bool abilityLevel)
 {
@@ -3989,6 +3995,9 @@ void AceContainer::UpdateConfiguration(
             GetBundleName(), GetModuleName(), instanceId_, resConfig, !parsedConfig.themeTag.empty());
     }
     themeManager->LoadResourceThemes();
+    if (parsedConfig.hasBrandColorChanged) {
+        ReloadThemeCacheForSkin();
+    }
     if (SystemProperties::ConfigChangePerform() && configurationChange.OnlyColorModeChange()) {
         ReloadThemeCache();
         OnFrontUpdated(configurationChange, configuration);

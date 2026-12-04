@@ -3833,6 +3833,8 @@ void BuildParsedConfig(Platform::ParsedConfig& parsedConfig,
     parsedConfig.densitydpi = config->GetItem(OHOS::AppExecFwk::ConfigurationInner::APPLICATION_DENSITYDPI);
     parsedConfig.fontFamily = config->GetItem(OHOS::AppExecFwk::ConfigurationInner::APPLICATION_FONT);
     parsedConfig.themeTag = config->GetItem("ohos.application.theme");
+    parsedConfig.hasBrandColorChanged =
+        config->GetItem(OHOS::AAFwk::GlobalConfigurationKey::BRAND_COLOR_CHANGED) == "true";
     parsedConfig.colorModeIsSetByApp = config->GetItem(OHOS::AAFwk::GlobalConfigurationKey::COLORMODE_IS_SET_BY_APP);
     parsedConfig.mcc = config->GetItem(OHOS::AAFwk::GlobalConfigurationKey::SYSTEM_MCC);
     parsedConfig.mnc = config->GetItem(OHOS::AAFwk::GlobalConfigurationKey::SYSTEM_MNC);
