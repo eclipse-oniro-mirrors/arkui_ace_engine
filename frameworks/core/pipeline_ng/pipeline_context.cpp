@@ -8988,6 +8988,12 @@ const std::shared_ptr<ResSchedClickOptimizer>& PipelineContext::GetClickOptimize
     return clickOptimizer_;
 }
 
+const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() const
+{
+    return taihangOptimizer_;
+}
+#endif
+
 void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
     const std::string& innerPath) const
 {
@@ -9000,12 +9006,6 @@ bool PipelineContext::IsXComponentNodePathEnable() const
     CHECK_NULL_RETURN(clickOptimizer_, false);
     return clickOptimizer_->GetClickExtEnabled();
 }
-
-const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() const
-{
-    return taihangOptimizer_;
-}
-#endif
 
 void PipelineContext::SetParentPipeline(const WeakPtr<PipelineBase>& weakPipeline)
 {
