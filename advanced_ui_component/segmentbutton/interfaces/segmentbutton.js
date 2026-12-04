@@ -3750,6 +3750,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     super(...arguments);
     this.selectedIndex = -1;
     this.componentPadding = 0;
+    this.floorPadding = 0;
     this.multiply = false;
     this.refHeight = 0;
     this.selHeight = 0;
@@ -3760,7 +3761,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   }
   getButtonX(index) {
     const effectiveIndex = this.shouldMirror ? this.buttonCount - 1 - index : index;
-    return this.componentPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex;
+    return this.floorPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex;
   }
   onMeasure(self, constraint) {
     const childCount = self.getChildrenCount();
@@ -3777,7 +3778,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     if (buttonLayer) {
       this.buttonCount = buttonLayer.getChildrenCount();
       if (this.buttonCount > 0) {
-        const contentWidth = refSize.width - 2 * this.componentPadding;
+        const contentWidth = refSize.width - 2 * this.floorPadding;
         buttonWidth = (contentWidth - (this.buttonCount - 1) * this.rowSpace) / this.buttonCount;
         if (buttonWidth < 0) {
           buttonWidth = 0;
@@ -3785,7 +3786,9 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
       }
     }
     this.refHeight = refSize.height;
-    this.selHeight = Math.max(0, refSize.height - 2 * this.componentPadding);
+    // Floor padding to align with framework behavior (measure_utils.cpp uses floor for px conversion)
+    this.floorPadding = Math.floor(this.componentPadding);
+    this.selHeight = Math.max(0, refSize.height - 2 * this.floorPadding);
     this.buttonWidth = buttonWidth;
     const fullSizeConstraint = { width: refSize.width, height: refSize.height };
     const bgChild = self.getChild(0);
@@ -3831,7 +3834,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
         if (this.multiply) {
           selChild.layout({ x: 0, y: 0 });
         } else {
-          selChild.layout({ x: this.getButtonX(Math.max(0, this.selectedIndex)), y: this.componentPadding });
+          selChild.layout({ x: this.getButtonX(Math.max(0, this.selectedIndex)), y: this.floorPadding });
         }
       }
     }
