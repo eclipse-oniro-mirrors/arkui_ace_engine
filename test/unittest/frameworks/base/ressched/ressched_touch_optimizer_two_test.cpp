@@ -48,13 +48,13 @@ namespace {
     };
 } // namespace
 
-static std::unique_ptr<ResSchedTouchOptimizer> optimizer_;
+static std::shared_ptr<ResSchedTouchOptimizer> optimizer_;
 
 class ResSchedTouchOptimizerTwoTest : public testing::Test {
 public:
     static void SetUpTestSuite()
     {
-        optimizer_ = std::make_unique<ResSchedTouchOptimizer>();
+        optimizer_ = std::make_shared<ResSchedTouchOptimizer>();
     }
     static void TearDownTestSuite()
     {

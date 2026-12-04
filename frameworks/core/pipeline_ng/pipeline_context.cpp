@@ -498,7 +498,7 @@ PipelineContext::PipelineContext(std::shared_ptr<Window> window, RefPtr<TaskExec
 #endif
     recycleManager_ = std::make_unique<RecycleManager>();
 #ifndef CROSS_PLATFORM
-    touchOptimizer_ = std::make_unique<ResSchedTouchOptimizer>();
+    touchOptimizer_ = std::make_shared<ResSchedTouchOptimizer>();
     clickOptimizer_ = std::make_shared<ResSchedClickOptimizer>();
     clickOptimizer_->Init();
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
@@ -541,7 +541,7 @@ PipelineContext::PipelineContext(std::shared_ptr<Window> window, RefPtr<TaskExec
 
     recycleManager_ = std::make_unique<RecycleManager>();
 #ifndef CROSS_PLATFORM
-    touchOptimizer_ = std::make_unique<ResSchedTouchOptimizer>();
+    touchOptimizer_ = std::make_shared<ResSchedTouchOptimizer>();
     clickOptimizer_ = std::make_shared<ResSchedClickOptimizer>();
     clickOptimizer_->Init();
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
@@ -577,7 +577,7 @@ PipelineContext::PipelineContext()
 #endif
     recycleManager_ = std::make_unique<RecycleManager>();
 #ifndef CROSS_PLATFORM
-    touchOptimizer_ = std::make_unique<ResSchedTouchOptimizer>();
+    touchOptimizer_ = std::make_shared<ResSchedTouchOptimizer>();
     clickOptimizer_ = std::make_shared<ResSchedClickOptimizer>();
     clickOptimizer_->Init();
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
@@ -8977,7 +8977,7 @@ void PipelineContext::ResSchedReportAxisEvent(const AxisEvent& event) const
 }
 
 #ifndef CROSS_PLATFORM
-const std::unique_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimizer() const
+const std::shared_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimizer() const
 {
     return touchOptimizer_;
 }

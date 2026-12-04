@@ -17,10 +17,11 @@
 
 #include "core/event/touch_event.h"
 #include <deque>
+#include <memory>
 #include <mutex>
 
 namespace OHOS::Ace {
-class ACE_EXPORT ResSchedTouchOptimizer final {
+class ACE_EXPORT ResSchedTouchOptimizer final : public std::enable_shared_from_this<ResSchedTouchOptimizer> {
 public:
     ResSchedTouchOptimizer();
     ~ResSchedTouchOptimizer();

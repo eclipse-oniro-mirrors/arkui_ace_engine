@@ -394,7 +394,7 @@ HWTEST_F(ClickEventTestNg, TouchDownNotifiedToClickTest001, TestSize.Level1)
     auto pipeline = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
     if (!pipeline->touchOptimizer_) {
-        pipeline->touchOptimizer_ = std::make_unique<ResSchedTouchOptimizer>();
+        pipeline->touchOptimizer_ = std::make_shared<ResSchedTouchOptimizer>();
     }
     const auto& touchOptimizer = pipeline->GetTouchOptimizer();
     CHECK_NULL_VOID(touchOptimizer);
