@@ -26,6 +26,7 @@
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/pattern/root/root_pattern.h"
+#include "core/components_ng/syntax/for_each_node.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -284,4 +285,270 @@ HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg007, TestSize.Level1)
     }
     EXPECT_TRUE(ViewStackProcessor::GetInstance()->GetPrebuildComponentCmds().empty());
 }
+
+/**
+ * @tc.name: ViewStackProcessorTestNg008
+ * @tc.desc: Test GetOrCreateMainFrameNodeFocusHub and GetMainFrameNodeFocusHub
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg008, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    auto focusHub = instance->GetOrCreateMainFrameNodeFocusHub();
+    EXPECT_EQ(focusHub, nullptr);
+    auto focusHub2 = instance->GetMainFrameNodeFocusHub();
+    EXPECT_EQ(focusHub2, nullptr);
+    instance->Push(FRAME_NODE_ROOT);
+    auto focusHub3 = instance->GetMainFrameNodeFocusHub();
+    EXPECT_EQ(focusHub3, nullptr);
+    instance->Finish();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg009
+ * @tc.desc: Test Push with null element and PushPtr
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg009, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    size_t stackSize = instance->elementsStack_.size();
+    instance->Push(nullptr);
+    EXPECT_EQ(instance->elementsStack_.size(), stackSize);
+    instance->PushPtr(0);
+    EXPECT_EQ(instance->elementsStack_.size(), stackSize);
+    auto pipe = MockPipelineContext::GetCurrent();
+    auto node = FrameNode::CreateFrameNode("pushptr", 10, AceType::MakeRefPtr<Pattern>(), true);
+    node->context_ = AceType::RawPtr(pipe);
+    instance->PushPtr(reinterpret_cast<int64_t>(AceType::RawPtr(node)));
+    EXPECT_EQ(instance->elementsStack_.size(), stackSize + 1);
+    instance->Finish();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg010
+ * @tc.desc: Test FlushImplicitAnimation with empty stack
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg010, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    instance->FlushImplicitAnimation();
+    SUCCEED();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg011
+ * @tc.desc: Test SetVisualState SELECTED and with non-null eventHub
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg011, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    instance->SetVisualState(VisualState::SELECTED);
+    instance->Push(FRAME_NODE_ROOT);
+    instance->SetVisualState(VisualState::NORMAL);
+    SUCCEED();
+    instance->ClearVisualState();
+    instance->Finish();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg012
+ * @tc.desc: Test IsCurrentVisualStateProcess with non-null eventHub
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg012, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    instance->Push(FRAME_NODE_ROOT);
+    instance->SetVisualState(VisualState::NORMAL);
+    instance->IsCurrentVisualStateProcess();
+    SUCCEED();
+    instance->ClearVisualState();
+    instance->Finish();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg013
+ * @tc.desc: Test StartGetAccessRecordingFor and StopGetAccessRecording with containerId set
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg013, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    instance->SetRebuildContainerId(100);
+    instance->StartGetAccessRecordingFor(200);
+    EXPECT_EQ(instance->accountGetAccessToNodeId_, 200);
+    instance->StopGetAccessRecording();
+    EXPECT_EQ(instance->accountGetAccessToNodeId_, ElementRegister::UndefinedElementId);
+    EXPECT_EQ(instance->restoreInstanceId_, OHOS::Ace::INSTANCE_ID_UNDEFINED);
+    instance->SetRebuildContainerId(OHOS::Ace::INSTANCE_ID_UNDEFINED);
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg014
+ * @tc.desc: Test ProcessViewId with non-empty viewKey_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg014, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    instance->PushKey("prefix");
+    auto result = instance->ProcessViewId("viewId");
+    EXPECT_EQ(result, "prefix_viewId");
+    instance->PopKey();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg015
+ * @tc.desc: Test ApplyParentThemeScopeId and ApplyParentSelectionContainerId with different IDs
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg015, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    auto pipe = MockPipelineContext::GetCurrent();
+    auto parent = FrameNode::CreateFrameNode("parent", 20, AceType::MakeRefPtr<Pattern>(), true);
+    parent->themeScopeId_ = 5;
+    parent->selectionContainerId_ = 7;
+    parent->context_ = AceType::RawPtr(pipe);
+    instance->Push(parent);
+
+    auto child = FrameNode::CreateFrameNode("child", 21, AceType::MakeRefPtr<Pattern>(), true);
+    child->context_ = AceType::RawPtr(pipe);
+    instance->Push(child);
+    EXPECT_EQ(child->GetThemeScopeId(), 5);
+    EXPECT_EQ(child->GetSelectionContainerId(), 7);
+    instance->Finish();
+    instance->Finish();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg016
+ * @tc.desc: Test ResetGestureProcessor, SetImplicitAnimationOption, GetNewUINode
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg016, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    instance->GetOrCreateGestureProcessor();
+    EXPECT_NE(instance->gestureStack_, nullptr);
+    instance->ResetGestureProcessor();
+    EXPECT_EQ(instance->gestureStack_, nullptr);
+
+    AnimationOption option;
+    option.SetDuration(500);
+    instance->SetImplicitAnimationOption(option);
+    EXPECT_EQ(instance->GetImplicitAnimationOption().GetDuration(), 500);
+
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    instance->Push(FRAME_NODE_ROOT);
+    auto node = instance->GetNewUINode();
+    EXPECT_NE(node, nullptr);
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg017
+ * @tc.desc: Test ScopedViewStackProcessor with instance parameter and SwapViewStackProcessor
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg017, TestSize.Level1)
+{
+    auto customInstance = std::make_unique<ViewStackProcessor>();
+    customInstance->PushKey("custom");
+    std::string originalKey = ViewStackProcessor::GetInstance()->GetKey();
+    {
+        ScopedViewStackProcessor scoped(customInstance, INSTANCE_ID_UNDEFINED);
+        auto instance = ViewStackProcessor::GetInstance();
+        EXPECT_EQ(instance->GetKey(), "custom");
+    }
+    auto restoredInstance = ViewStackProcessor::GetInstance();
+    EXPECT_EQ(restoredInstance->GetKey(), originalKey);
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg018
+ * @tc.desc: Test Finish with ForEachNode
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg018, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    auto pipe = MockPipelineContext::GetCurrent();
+    auto forEachNode = ForEachNode::GetOrCreateForEachNode(300);
+    forEachNode->context_ = AceType::RawPtr(pipe);
+    instance->Push(forEachNode);
+    auto node = instance->Finish();
+    EXPECT_NE(node, nullptr);
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg019
+ * @tc.desc: Test Pop with GroupNode parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg019, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    auto pipe = MockPipelineContext::GetCurrent();
+    auto groupNode = AceType::MakeRefPtr<GroupNode>("group", 400, AceType::MakeRefPtr<Pattern>(), true);
+    groupNode->context_ = AceType::RawPtr(pipe);
+    instance->Push(groupNode);
+
+    auto child = FrameNode::CreateFrameNode("child", 401, AceType::MakeRefPtr<Pattern>(), true);
+    child->context_ = AceType::RawPtr(pipe);
+    instance->Push(child);
+    instance->Pop();
+    EXPECT_EQ(instance->elementsStack_.size(), 1);
+    instance->Finish();
+}
+
+/**
+ * @tc.name: ViewStackProcessorTestNg020
+ * @tc.desc: Test Pop with non-FrameNode current node
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg020, TestSize.Level1)
+{
+    auto instance = ViewStackProcessor::GetInstance();
+    while (!instance->elementsStack_.empty()) {
+        instance->elementsStack_.pop();
+    }
+    auto pipe = MockPipelineContext::GetCurrent();
+    auto parent = FrameNode::CreateFrameNode("parent", 500, AceType::MakeRefPtr<Pattern>(), true);
+    parent->context_ = AceType::RawPtr(pipe);
+    instance->Push(parent);
+
+    auto forEachNode = ForEachNode::GetOrCreateForEachNode(501);
+    forEachNode->context_ = AceType::RawPtr(pipe);
+    instance->Push(forEachNode);
+    instance->Pop();
+    EXPECT_EQ(instance->elementsStack_.size(), 1);
+    instance->Finish();
+}
+
 } // namespace OHOS::Ace::NG

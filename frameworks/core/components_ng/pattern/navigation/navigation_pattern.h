@@ -1139,6 +1139,7 @@ private:
     void OnForceSplitIsDraggableChange(bool isDraggable);
     void ClearForceSplitDragBarEvent();
     void AbortForceSplitDragging();
+    void LoadRelatedPageIfNeeded(bool immediately);
     //-------for force split------- end  ------
 
     NavigationMode navigationMode_ = NavigationMode::AUTO;
