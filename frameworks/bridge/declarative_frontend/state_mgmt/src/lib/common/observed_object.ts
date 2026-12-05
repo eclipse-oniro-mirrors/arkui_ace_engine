@@ -70,6 +70,19 @@ function Observed<T extends Constructor>(BaseClass: T): T {
     throw new Error(error);
   }
 
+  // Mark the decorated class itself (an own, non-enumerable flag, no name in it). The wrapper
+  // returned below is an anonymous subclass, so its 'name' is '': code which only holds the
+  // wrapper (e.g. RecoverableStorage.connect) recognises it as 'a nameless class whose direct
+  // base class is @Observed decorated' and takes the name from that base class.
+  // The flag is optional: a class that cannot take it (frozen, non-extensible, a proxy that
+  // rejects the definition) is decorated as before, only connect without a key cannot resolve
+  // its class name.
+  try {
+    Object.defineProperty(BaseClass, ObservedObject.__IS_OBSERVED_CLASS, { value: true, enumerable: false });
+  } catch (err) {
+    stateMgmtConsole.warn('@Observed class decorator: failed to mark the decorated class,', err);
+  }
+
   return class extends BaseClass {
     constructor(...args: any) {
       super(...args);
@@ -1226,4 +1239,7 @@ class ObservedObject<T extends Object> extends ExtendableProxy {
 
   public static readonly __IS_OBSERVED_OBJECT = Symbol('_____is_observed_object__');
   public static readonly __OBSERVED_OBJECT_RAW_OBJECT = Symbol('_____raw_object__');
+  // Set (own, value true) by the '@Observed' decorator on the class it decorates: marks the class
+  // as '@Observed decorated'. The wrapper the decorator returns is a nameless subclass of it.
+  public static readonly __IS_OBSERVED_CLASS = Symbol('_____is_observed_class__');
 }
