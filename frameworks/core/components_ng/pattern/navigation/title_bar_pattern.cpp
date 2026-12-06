@@ -2782,10 +2782,7 @@ bool TitleBarPattern::GetTextTitleColor(bool isMainText, Color& color)
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     bool isColorInvertEnabled = IsColorInvertEnabled();
-    auto material = GetCurrentMaterial();
-    auto options = material ? material->GetImmersiveOptions() : nullptr;
-    bool hasUserColorMode = options && options->userColorMode != ThemeColorMode::SYSTEM;
-    if (!isColorInvertEnabled && !hasUserColorMode) {
+    if (!isColorInvertEnabled) {
         auto theme = NavigationGetTheme(host->GetThemeScopeId());
         CHECK_NULL_RETURN(theme, false);
         if (isMainText) {
@@ -2801,12 +2798,7 @@ bool TitleBarPattern::GetTextTitleColor(bool isMainText, Color& color)
         }
         return true;
     }
-    ColorMode colorMode = ColorMode::COLOR_MODE_UNDEFINED;
-    if (hasUserColorMode) {
-        colorMode = options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT;
-    } else {
-        colorMode = GetCurrentColorMode(isColorInvertEnabled, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
-    }
+    auto colorMode = GetCurrentColorMode(isColorInvertEnabled, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, false);
     const auto colors = GetOrCreateTitleBarTokenColors(context, colorMode);
