@@ -209,6 +209,7 @@ void DatePickerColumnPattern::UpdateSelectorButtonProps(bool haveFocus, bool nee
     }
 
     layoutProperty->UpdateBorderWidth(borderWidth);
+    layoutProperty->UpdateIsUserSetBackgroundColor(true);
     renderContext->UpdateBorderColor(borderColor);
     renderContext->UpdateBackgroundColor(buttonBgColor_);
 
