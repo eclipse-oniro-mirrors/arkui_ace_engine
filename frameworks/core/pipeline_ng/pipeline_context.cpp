@@ -8977,6 +8977,25 @@ void PipelineContext::ResSchedReportAxisEvent(const AxisEvent& event) const
 #endif
 }
 
+void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
+    const std::string& innerPath) const
+{
+#ifndef CROSS_PLATFORM
+    CHECK_NULL_VOID(clickOptimizer_);
+    clickOptimizer_->ReportNodePath(frameNode, innerPath);
+#endif
+}
+
+bool PipelineContext::IsXComponentNodePathEnable() const
+{
+    bool ret = false;
+#ifndef CROSS_PLATFORM
+    CHECK_NULL_RETURN(clickOptimizer_, false);
+    ret = clickOptimizer_->GetClickExtEnabled();
+#endif
+    return ret;
+}
+
 #ifndef CROSS_PLATFORM
 const std::unique_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimizer() const
 {
@@ -8986,19 +9005,6 @@ const std::unique_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimize
 const std::shared_ptr<ResSchedClickOptimizer>& PipelineContext::GetClickOptimizer() const
 {
     return clickOptimizer_;
-}
-
-void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
-    const std::string& innerPath) const
-{
-    CHECK_NULL_VOID(clickOptimizer_);
-    clickOptimizer_->ReportNodePath(frameNode, innerPath);
-}
-
-bool PipelineContext::IsXComponentNodePathEnable() const
-{
-    CHECK_NULL_RETURN(clickOptimizer_, false);
-    return clickOptimizer_->GetClickExtEnabled();
 }
 
 const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() const

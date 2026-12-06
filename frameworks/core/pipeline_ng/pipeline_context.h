@@ -1303,12 +1303,12 @@ public:
         const sptr<IRemoteObject>& remoteObj, int32_t nodeId = -1);
     void OnDumpBindAICaller(const std::vector<std::string>& params) const;
     bool GetIsRequestFrame() const;
+    void ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode, const std::string& innerPath) const;
+    bool IsXComponentNodePathEnable() const;
 
 #ifndef CROSS_PLATFORM
     const std::unique_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
     const std::shared_ptr<ResSchedClickOptimizer>& GetClickOptimizer() const;
-    void ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode, const std::string& innerPath) const;
-    bool IsXComponentNodePathEnable() const;
     const std::shared_ptr<TaihangOptimizer>& GetTaihangOptimizer() const;
 #endif
 
