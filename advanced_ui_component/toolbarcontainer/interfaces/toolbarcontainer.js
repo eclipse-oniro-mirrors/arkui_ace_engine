@@ -36,6 +36,7 @@ const ToolBarV2ItemState = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2Item
 const ToolBarV2SymbolGlyph = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2SymbolGlyph;
 const ToolBarV2ItemPlacement = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2ItemPlacement;
 const curves = requireNativeModule('ohos.curves');
+const i18n = requireNativeModule('ohos.i18n');
 
 const DEFAULT_DOCK_OFFSET = 16;
 const DEFAULT_BUOY_SIZE = 48;
@@ -587,8 +588,6 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.isTopVertical = false;
         this.buoyMinimized = false;
         this.buoyDragging = false;
-        this.buoyVisible = false;
-        this.buoyDraggable = true;
         this.buoySizeVp = undefined;
         this.buoyIconSize = undefined;
         this.buoyIcon = undefined;
@@ -685,12 +684,6 @@ __decorate([
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'buoyDragging', void 0);
-__decorate([
-    Trace
-], ToolBarContainerBridge.prototype, 'buoyVisible', void 0);
-__decorate([
-    Trace
-], ToolBarContainerBridge.prototype, 'buoyDraggable', void 0);
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'buoySizeVp', void 0);
@@ -943,15 +936,15 @@ class DockAreaUtils {
         }
     }
 
-    static getDockAreaAdvAlign(area, dir) {
+    static getDockAreaAdvAlign(area, dir, isRtl = false) {
         if (dir === Axis.Horizontal) {
             switch (area) {
                 case DockArea.TOP_LEFT:
                 case DockArea.BOTTOM_LEFT:
-                    return ToolBarV2ItemPlacement.LEADING;
+                    return isRtl ? ToolBarV2ItemPlacement.TRAILING : ToolBarV2ItemPlacement.LEADING;
                 case DockArea.TOP_RIGHT:
                 case DockArea.BOTTOM_RIGHT:
-                    return ToolBarV2ItemPlacement.TRAILING;
+                    return isRtl ? ToolBarV2ItemPlacement.LEADING : ToolBarV2ItemPlacement.TRAILING;
                 default:
                     return ToolBarV2ItemPlacement.MAIN;
             }
@@ -1396,6 +1389,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
             Stack.height('100%');
             Stack.alignContent(Alignment.TopStart);
             Stack.hitTestBehavior(HitTestMode.None);
+            Stack.direction(Direction.Ltr);
         }, Stack);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             ForEach.create();
@@ -1691,6 +1685,13 @@ export class ToolBarContainer extends ViewV2 {
         this.toolBarSyncScheduled = false;
         this.layoutOrder = [];
         this.mirrorSafeArea = new MirrorSafeAreaState();
+        this.layoutDirectionRtl = false;
+        this.sysConfigUpdatedCallback = {
+            onLanguageUpdated: (language) => {
+                this.layoutDirectionRtl = i18n.isRTL(language);
+                this.syncAllToolBarLayouts();
+            }
+        };
         this.handRecognizer = new HandednessAdaptationRecognizer({
             onChange: (hand) => {
                 if (this.isHandednessAdaptionEnabled()) {
@@ -1711,6 +1712,7 @@ export class ToolBarContainer extends ViewV2 {
         this.runtimeStates = [];
         this.activeToolBarIndex = undefined;
         this.mirrorSafeArea = new MirrorSafeAreaState();
+        this.layoutDirectionRtl = false;
         this.resetComputed('toolBarConfigFingerprint');
         this.resetComputed('draggableConfigFingerprint');
         this.resetComputed('minimizeConfigFingerprint');
@@ -1746,6 +1748,9 @@ export class ToolBarContainer extends ViewV2 {
     }
 
     aboutToAppear() {
+        this.layoutDirectionRtl = i18n.isRTL(i18n.System.getSystemLocale());
+        this.getUIContext()
+            .getHostContext()?.getApplicationContext()?.onSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
         const count = Math.min(this.toolbars.length, getMaxToolBars());
         this.runtimeStates = [];
         this.bridges = [];
@@ -1777,9 +1782,14 @@ export class ToolBarContainer extends ViewV2 {
         const rs = this.runtimeStates[index];
         const dockArea = config.initialParams.dockArea;
         rs.dockArea = DockAreaUtils.ALL_DOCKAREAS.includes(dockArea) ? dockArea : DockArea.BOTTOM;
-        rs.state = config.initialParams.state ? config.initialParams.state : ToolBarState.FLOATING;
+        rs.state = config.initialParams.state === ToolBarState.FIXED ? ToolBarState.FIXED :
+            (config.initialParams.state === ToolBarState.MINIMIZED ? ToolBarState.MINIMIZED : ToolBarState.FLOATING);
         const direction = DockAreaUtils.getDirectionFromDockArea(dockArea, config.initialParams.direction);
         rs.direction = direction === Axis.Horizontal || direction === Axis.Vertical ? direction : Axis.Horizontal;
+        this.bridges[index].directionValue = rs.direction;
+        this.bridges[index].isFixedState = rs.state === ToolBarState.FIXED;
+        this.bridges[index].isTopVertical =
+            DockAreaUtils.getBelongingEdgeDockArea(rs.dockArea, rs.direction) === DockArea.TOP;
     }
 
     attachBridgeReady(index) {
@@ -1961,6 +1971,8 @@ export class ToolBarContainer extends ViewV2 {
             rs.dragOffsetY = 0;
         }
         this.activeToolBarIndex = undefined;
+        this.getUIContext()
+            .getHostContext()?.getApplicationContext()?.offSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
     }
 
     ensureHideControllerVisibility(index, dir) {
@@ -2496,8 +2508,6 @@ export class ToolBarContainer extends ViewV2 {
         const icon = minimizeConfigs?.icon;
         bridge.buoyMinimized = rs.state === ToolBarState.MINIMIZED;
         bridge.buoyDragging = rs.dragVisualMinimized;
-        bridge.buoyVisible = bridge.buoyMinimized || bridge.buoyDragging;
-        bridge.buoyDraggable = this.isDraggable(index);
         bridge.buoySizeVp = this.getBuoySize(index);
         bridge.buoyIconSize = minimizeConfigs?.iconSize;
         bridge.buoyIcon = icon !== undefined && !(icon instanceof SymbolGlyphModifier) ? icon : undefined;
@@ -2507,7 +2517,7 @@ export class ToolBarContainer extends ViewV2 {
         bridge.buoyTextColor = minimizeConfigs?.textColor;
         bridge.buoyHasBuilder = minimizeConfigs?.builder !== undefined;
         bridge.buoyBuilder = minimizeConfigs?.builder;
-        bridge.setGroupFade?.(bridge.buoyVisible);
+        bridge.setGroupFade?.(bridge.buoyMinimized || bridge.buoyDragging);
     }
 
     syncToolBarSizeForDirection(index, dir) {
@@ -2553,7 +2563,8 @@ export class ToolBarContainer extends ViewV2 {
             const dir = this.getEffectiveDirection(i);
             this.bridges[i]?.setDirection?.(dir);
             this.ensureHideControllerVisibility(i, dir);
-            this.bridges[i]?.setAdvAreaAlign?.(DockAreaUtils.getDockAreaAdvAlign(rs.dockArea, dir));
+            this.bridges[i]?.setAdvAreaAlign?.(
+                DockAreaUtils.getDockAreaAdvAlign(rs.dockArea, dir, this.layoutDirectionRtl));
             if (rs.state !== ToolBarState.MINIMIZED) {
                 const tw = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, baseLimit.w);
                 const th = Math.min(dir === Axis.Horizontal ? rs.expectedCross : rs.expectedMain, baseLimit.h);
@@ -3071,9 +3082,6 @@ export class ToolBarContainer extends ViewV2 {
                 if (this.hasOtherDragging(index)) {
                     return;
                 }
-                if (index !== this.activeToolBarIndex) {
-                    this.activeToolBarIndex = index;
-                }
                 if (event.type === TouchType.Down || event.type === TouchType.Move || event.type === TouchType.Up) {
                     const finger = event.touches[0];
                     if (finger) {
@@ -3098,7 +3106,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2876, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2893, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3127,6 +3135,7 @@ export class ToolBarContainer extends ViewV2 {
             Stack.height('100%');
             Stack.alignContent(Alignment.TopStart);
             Stack.hitTestBehavior(HitTestMode.Transparent);
+            Stack.direction(Direction.Ltr);
             Stack.onTouch((event) => {
                 if (!this.isHandednessAdaptionEnabled()) {
                     return;
@@ -3197,7 +3206,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 2935,
+                                    line: 2949,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);
@@ -3272,6 +3281,9 @@ __decorate([
 __decorate([
     Local
 ], ToolBarContainer.prototype, 'mirrorSafeArea', void 0);
+__decorate([
+    Local
+], ToolBarContainer.prototype, 'layoutDirectionRtl', void 0);
 __decorate([
     Monitor('containerConfigs.adaptToHandedness')
 ], ToolBarContainer.prototype, 'onAdaptToHandednessChange', null);

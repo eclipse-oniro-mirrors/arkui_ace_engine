@@ -26,6 +26,8 @@ import {
   ToolBarV2ItemPlacement
 } from '@ohos.arkui.advanced.ToolBarV2'
 import { curves } from '@kit.ArkUI'
+import { systemConfiguration } from '@kit.AbilityKit';
+import { i18n } from '@kit.LocalizationKit';
 
 //=====常量=====
 //尺寸类常量
@@ -673,8 +675,6 @@ class ToolBarContainerBridge {
   //悬浮球相关:
   @Trace public buoyMinimized: boolean = false;
   @Trace public buoyDragging: boolean = false;
-  @Trace public buoyVisible: boolean = false;
-  @Trace public buoyDraggable: boolean = true;
   @Trace public buoySizeVp: number | undefined = undefined;
   @Trace public buoyIconSize: LengthMetrics | undefined = undefined;
   @Trace public buoyIcon: ResourceStr | undefined = undefined;
@@ -938,15 +938,15 @@ class DockAreaUtils {
     }
   }
 
-  static getDockAreaAdvAlign(area: DockArea, dir: Axis): ToolBarV2ItemPlacement {
+  static getDockAreaAdvAlign(area: DockArea, dir: Axis, isRtl: boolean = false): ToolBarV2ItemPlacement {
     if (dir === Axis.Horizontal) {
       switch (area) {
         case DockArea.TOP_LEFT:
         case DockArea.BOTTOM_LEFT:
-          return ToolBarV2ItemPlacement.LEADING;
+          return isRtl ? ToolBarV2ItemPlacement.TRAILING : ToolBarV2ItemPlacement.LEADING;
         case DockArea.TOP_RIGHT:
         case DockArea.BOTTOM_RIGHT:
-          return ToolBarV2ItemPlacement.TRAILING;
+          return isRtl ? ToolBarV2ItemPlacement.LEADING : ToolBarV2ItemPlacement.TRAILING;
         default:
           return ToolBarV2ItemPlacement.MAIN;
       }
@@ -1347,6 +1347,7 @@ struct ToolBarContainerDebugOverlay {
     .height('100%')
     .alignContent(Alignment.TopStart)
     .hitTestBehavior(HitTestMode.None)
+    .direction(Direction.Ltr)
   }
 }
 
@@ -1485,6 +1486,13 @@ export struct ToolBarContainer {
   private toolBarSyncScheduled: boolean = false;
   private layoutOrder: number[] = []; //处理优先级数组，用于多工具栏避让
   @Local mirrorSafeArea: MirrorSafeAreaState = new MirrorSafeAreaState();
+  @Local private layoutDirectionRtl: boolean = false;
+  private sysConfigUpdatedCallback: systemConfiguration.UpdatedCallback = {
+    onLanguageUpdated: (language: string) => {
+      this.layoutDirectionRtl = i18n.isRTL(language);
+      this.syncAllToolBarLayouts();
+    }
+  };
 
   private getToolBarZIndex(index: number): number {
     return index === this.activeToolBarIndex ? 2 : 1;
@@ -1525,6 +1533,10 @@ export struct ToolBarContainer {
   }
 
   aboutToAppear(): void {
+    this.layoutDirectionRtl = i18n.isRTL(i18n.System.getSystemLocale());
+    this.getUIContext()
+      .getHostContext()?.getApplicationContext()?.onSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
+
     const count = Math.min(this.toolbars.length, getMaxToolBars());
     this.runtimeStates = [];
     this.bridges = [];
@@ -1556,9 +1568,15 @@ export struct ToolBarContainer {
     const rs = this.runtimeStates[index];
     const dockArea = config.initialParams.dockArea;
     rs.dockArea = DockAreaUtils.ALL_DOCKAREAS.includes(dockArea) ? dockArea : DockArea.BOTTOM;
-    rs.state = config.initialParams.state ? config.initialParams.state : ToolBarState.FLOATING;
+    rs.state = config.initialParams.state === ToolBarState.FIXED ? ToolBarState.FIXED :
+      (config.initialParams.state === ToolBarState.MINIMIZED ? ToolBarState.MINIMIZED : ToolBarState.FLOATING);
     const direction = DockAreaUtils.getDirectionFromDockArea(dockArea, config.initialParams.direction);
     rs.direction = direction === Axis.Horizontal || direction === Axis.Vertical ? direction : Axis.Horizontal;
+
+    this.bridges[index].directionValue = rs.direction;
+    this.bridges[index].isFixedState = rs.state === ToolBarState.FIXED;
+    this.bridges[index].isTopVertical =
+      DockAreaUtils.getBelongingEdgeDockArea(rs.dockArea, rs.direction) === DockArea.TOP;
   }
 
   private attachBridgeReady(index: number): void {
@@ -1753,6 +1771,8 @@ export struct ToolBarContainer {
       rs.dragOffsetY = 0;
     }
     this.activeToolBarIndex = undefined;
+    this.getUIContext()
+      .getHostContext()?.getApplicationContext()?.offSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
   }
 
   private ensureHideControllerVisibility(index: number, dir: Axis): void {
@@ -2302,8 +2322,6 @@ export struct ToolBarContainer {
     const icon = minimizeConfigs?.icon;
     bridge.buoyMinimized = rs.state === ToolBarState.MINIMIZED;
     bridge.buoyDragging = rs.dragVisualMinimized;
-    bridge.buoyVisible = bridge.buoyMinimized || bridge.buoyDragging;
-    bridge.buoyDraggable = this.isDraggable(index);
     bridge.buoySizeVp = this.getBuoySize(index);
     bridge.buoyIconSize = minimizeConfigs?.iconSize;
     bridge.buoyIcon = icon !== undefined && !(icon instanceof SymbolGlyphModifier) ? icon as ResourceStr : undefined;
@@ -2313,7 +2331,7 @@ export struct ToolBarContainer {
     bridge.buoyTextColor = minimizeConfigs?.textColor;
     bridge.buoyHasBuilder = minimizeConfigs?.builder !== undefined;
     bridge.buoyBuilder = minimizeConfigs?.builder as (() => void) | undefined;
-    bridge.setGroupFade?.(bridge.buoyVisible);
+    bridge.setGroupFade?.(bridge.buoyMinimized || bridge.buoyDragging);
   }
 
   private syncToolBarSizeForDirection(index: number, dir: Axis): void {
@@ -2357,7 +2375,7 @@ export struct ToolBarContainer {
       const dir = this.getEffectiveDirection(i);
       this.bridges[i]?.setDirection?.(dir);
       this.ensureHideControllerVisibility(i, dir);
-      this.bridges[i]?.setAdvAreaAlign?.(DockAreaUtils.getDockAreaAdvAlign(rs.dockArea, dir));
+      this.bridges[i]?.setAdvAreaAlign?.(DockAreaUtils.getDockAreaAdvAlign(rs.dockArea, dir, this.layoutDirectionRtl));
       if (rs.state !== ToolBarState.MINIMIZED) {
         const tw = Math.min(dir === Axis.Horizontal ? rs.expectedMain : rs.expectedCross, baseLimit.w);
         const th = Math.min(dir === Axis.Horizontal ? rs.expectedCross : rs.expectedMain, baseLimit.h);
@@ -2605,7 +2623,6 @@ export struct ToolBarContainer {
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
-      // this.syncToolBarSizeForDirection(index, direction);
     }
 
     setTimeout(() => {
@@ -2896,9 +2913,6 @@ export struct ToolBarContainer {
       if (this.hasOtherDragging(index)) {
         return;
       }
-      if (index !== this.activeToolBarIndex) {
-        this.activeToolBarIndex = index;
-      }
       if (event.type === TouchType.Down || event.type === TouchType.Move || event.type === TouchType.Up) {
         const finger = event.touches[0];
         if (finger) {
@@ -2950,6 +2964,7 @@ export struct ToolBarContainer {
     .height('100%')
     .alignContent(Alignment.TopStart)
     .hitTestBehavior(HitTestMode.Transparent)
+    .direction(Direction.Ltr)
     .onTouch((event: TouchEvent) => {
       if (!this.isHandednessAdaptionEnabled()) {
         return;

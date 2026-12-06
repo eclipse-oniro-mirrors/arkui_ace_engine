@@ -38,6 +38,7 @@ const ColumnLayoutAlgorithm = requireNapi('arkui.layoutAlgorithm').ColumnLayoutA
 const DynamicLayout = requireNapi('arkui.components.ArkDynamicLayout').DynamicLayout;
 const RowLayoutAlgorithm = requireNapi('arkui.layoutAlgorithm').RowLayoutAlgorithm;
 const curves = requireNativeModule('ohos.curves');
+const i18n = requireNativeModule('ohos.i18n');
 
 export var ToolBarV2ItemState;
 (function (ToolBarV2ItemState) {
@@ -926,56 +927,6 @@ class ToolBarBuoyUtils {
         }
         return 72 / h;
     }
-
-    static buildBuoyIconInfo(item, activated) {
-        const icon = item.icon;
-        if (icon === undefined) {
-            return undefined;
-        }
-        if (icon instanceof ToolBarV2SymbolGlyph) {
-            return {
-                kind: 'symbol',
-                modifier: activated && icon.activated !== undefined ? icon.activated : icon.normal,
-                color: activated ? {
-                    'id': 125830995,
-                    'type': 10001,
-                    params: ['sys.color.icon_emphasize'],
-                    'bundleName': '__harDefaultBundleName__',
-                    'moduleName': '__harDefaultModuleName__'
-                } : {
-                    'id': 125830991,
-                    'type': 10001,
-                    params: ['sys.color.icon_primary'],
-                    'bundleName': '__harDefaultBundleName__',
-                    'moduleName': '__harDefaultModuleName__'
-                }
-            };
-        }
-        const image = icon;
-        if (image.src === undefined) {
-            return undefined;
-        }
-        const color = activated
-            ? (image.activatedColor?.color ?? image.color?.color ?? {
-                'id': 125830995,
-                'type': 10001,
-                params: ['sys.color.icon_emphasize'],
-                'bundleName': '__harDefaultBundleName__',
-                'moduleName': '__harDefaultModuleName__'
-            })
-            : (image.color?.color ?? {
-                'id': 125830991,
-                'type': 10001,
-                params: ['sys.color.icon_primary'],
-                'bundleName': '__harDefaultBundleName__',
-                'moduleName': '__harDefaultModuleName__'
-            });
-        return {
-            kind: Util.isSymbolResource(image.src) ? 'symbol' : 'resource',
-            resource: image.src,
-            color: color
-        };
-    }
 }
 
 let ToolBarBuoyContext = class ToolBarBuoyContext {
@@ -1150,14 +1101,12 @@ export class ToolBarV2 extends ViewV2 {
             (params && 'advancedToolBarModifier' in params) ? params.advancedToolBarModifier : undefined);
         this.bridge = undefined;
         this.advAreaOverallAlign = ToolBarV2ItemPlacement.MAIN;
-        this.lastAdvZoneMetrics = undefined;
         this.localActivatedIndex = -1;
         this.menuContent = [];
         this.fontSize = 1;
         this.theme = new ToolBarV2Theme();
         this.isAdvancedMode = false;
         this.advMainAxisSize = 0;
-        this.advIsMeasuring = false;
         this.advHoveredItems = new Set();
         this.advTitleConfigs = undefined;
         this.itemContentBuilder = 'itemContentBuilder' in params ? params.itemContentBuilder : undefined;
@@ -1182,7 +1131,13 @@ export class ToolBarV2 extends ViewV2 {
         this.advTitleOpacity = 1;
         this.advTitleVisibleApplied = false;
         this.advTitleVisibleValue = true;
-        this.isAdvOverflowMenuShow = false;
+        this.advOverflowMenuShowItem = undefined;
+        this.layoutDirectionRtl = false;
+        this.sysConfigUpdatedCallback = {
+            onLanguageUpdated: (language) => {
+                this.layoutDirectionRtl = i18n.isRTL(language);
+            }
+        };
         this.buoyContext = new ToolBarBuoyContext((item) => {
             if (item.isAdvOverflowTrigger() && this.advHiddenItems.length === 0) {
                 return true;
@@ -1254,14 +1209,12 @@ export class ToolBarV2 extends ViewV2 {
             (params && 'advancedToolBarModifier' in params) ? params.advancedToolBarModifier : undefined);
         this.resetConsumer('bridge', undefined);
         this.advAreaOverallAlign = ToolBarV2ItemPlacement.MAIN;
-        this.lastAdvZoneMetrics = undefined;
         this.localActivatedIndex = -1;
         this.menuContent = [];
         this.fontSize = 1;
         this.theme = new ToolBarV2Theme();
         this.isAdvancedMode = false;
         this.advMainAxisSize = 0;
-        this.advIsMeasuring = false;
         this.advHoveredItems = new Set();
         this.advTitleConfigs = undefined;
         this.itemContentBuilder = 'itemContentBuilder' in params ? params.itemContentBuilder : undefined;
@@ -1280,7 +1233,8 @@ export class ToolBarV2 extends ViewV2 {
         this.advTitleGone = false;
         this.advTitleBlur = 0;
         this.advTitleOpacity = 1;
-        this.isAdvOverflowMenuShow = false;
+        this.advOverflowMenuShowItem = undefined;
+        this.layoutDirectionRtl = false;
         this.resetComputed('advTitleVisible');
         this.advGroupFadeProgress = 1;
         this.advBuoyItemFadeProgress = 1;
@@ -1373,6 +1327,9 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     aboutToAppear() {
+        this.layoutDirectionRtl = i18n.isRTL(i18n.System.getSystemLocale());
+        this.getUIContext()
+            .getHostContext()?.getApplicationContext()?.onSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
         this.localActivatedIndex = this.activatedIndex ?? -1;
         this.isAdvancedMode = this.advancedToolBarModifier !== undefined;
         this.seedAdvVisibilityFromCache();
@@ -1383,7 +1340,6 @@ export class ToolBarV2 extends ViewV2 {
                         this.bridge.directionValue = dir;
                     }
                     this.advAreaResizePlacement = undefined;
-                    this.advAreaResizeIsStart = false;
                     this.advAreaResizeLimitedByToolbar = false;
                 }
             };
@@ -2143,7 +2099,7 @@ export class ToolBarV2 extends ViewV2 {
                             Stack.borderRadius(this.getEffectiveItemBorderRadius(inGroup));
                             Stack.backgroundColor(this.getEffectiveItemDisplayBg(item, inGroup));
                             Stack.onHover((isHover) => {
-                                if (this.isBuoyMode()) {
+                                if (this.isBuoyMode() && isHover) {
                                     return;
                                 }
                                 this.setItemHovered(item, isHover);
@@ -2184,7 +2140,7 @@ export class ToolBarV2 extends ViewV2 {
                             Button.borderRadius(this.getEffectiveItemBorderRadius(false, item));
                             Button.backgroundColor(this.getEffectiveItemDisplayBg(item, inGroup));
                             Button.onHover((isHover) => {
-                                if (this.isBuoyMode()) {
+                                if (this.isBuoyMode() && isHover) {
                                     return;
                                 }
                                 this.setItemHovered(item, isHover);
@@ -2440,12 +2396,16 @@ export class ToolBarV2 extends ViewV2 {
         }, DynamicLayout);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
-            if (this.shouldRenderAdvItem(item)) {
+            if (this.isAdvOverflowTriggerActive(item)) {
                 this.ifElseBranchUpdateFunction(0, () => {
+                    this.renderOverflowButtonItem.bind(this)(item, true);
+                });
+            } else if (this.shouldRenderAdvItem(item)) {
+                this.ifElseBranchUpdateFunction(1, () => {
                     this.renderAdvItem.bind(this)(item, true);
                 });
             } else {
-                this.ifElseBranchUpdateFunction(1, () => {
+                this.ifElseBranchUpdateFunction(2, () => {
                 });
             }
         }, If);
@@ -2481,7 +2441,7 @@ export class ToolBarV2 extends ViewV2 {
             Button.borderRadius(this.getEffectiveItemBorderRadius(false, item));
             Button.backgroundColor(this.getEffectiveItemDisplayBg(item, inGroup));
             Button.onHover((isHover) => {
-                if (this.isBuoyMode()) {
+                if (this.isBuoyMode() && isHover) {
                     return;
                 }
                 this.setItemHovered(item, isHover);
@@ -2489,11 +2449,11 @@ export class ToolBarV2 extends ViewV2 {
             ViewStackProcessor.visualState('pressed');
             Button.backgroundColor(this.getEffectiveItemPressedBg(item, inGroup));
             ViewStackProcessor.visualState();
-            Button.bindMenu(this.isAdvOverflowMenuShow, { builder: this.overflowMenuBuilder.bind(this) }, {
+            Button.bindMenu(this.advOverflowMenuShowItem === item, { builder: this.overflowMenuBuilder.bind(this) }, {
                 placement: this.isVertical() ? Placement.Right : Placement.Bottom,
                 scrollBar: BarState.Off,
                 onWillDisappear: () => {
-                    this.isAdvOverflowMenuShow = false;
+                    this.advOverflowMenuShowItem = undefined;
                 }
             });
             Button.onClick(() => {
@@ -2501,7 +2461,7 @@ export class ToolBarV2 extends ViewV2 {
                     this.bridge?.onBuoyTap?.();
                     return;
                 }
-                this.isAdvOverflowMenuShow = true;
+                this.advOverflowMenuShowItem = item;
             });
             Button.accessibilityGroup(true);
             Button.accessibilityText(this.getAdvAccessibilityText(item));
@@ -2584,35 +2544,6 @@ export class ToolBarV2 extends ViewV2 {
         Button.pop();
     }
 
-    renderAdvOverflowItem(item, parent = null) {
-        this.observeComponentCreation2((elmtId, isInitialRender) => {
-            DynamicLayout.create(this.isVertical() ?
-                new ColumnLayoutAlgorithm({ alignItems: HorizontalAlign.Center }) :
-                new RowLayoutAlgorithm({ alignItems: VerticalAlign.Center }));
-            DynamicLayout.width(
-                this.isVertical() ? this.toLengthString(this.getEffectiveCrossAxisLength()) : undefined);
-            DynamicLayout.height(
-                this.isVertical() ? undefined : this.toLengthString(this.getEffectiveCrossAxisLength()));
-            DynamicLayout.backgroundColor(this.getDefaultItemBg());
-            DynamicLayout.backgroundBlurStyle(this.getEffectiveBackgroundBlurStyle());
-            DynamicLayout.borderRadius(this.getEffectiveBorderRadius());
-            DynamicLayout.borderWidth(this.getEffectiveBorderWidth());
-            DynamicLayout.borderColor(this.getEffectiveBorderColor());
-            DynamicLayout.systemMaterial(this.resolveItemMaterial());
-            DynamicLayout.padding(this.getEffectivePadding());
-            DynamicLayout.zIndex(this.isBuoySingleItem(item) ? 2 : 0);
-            DynamicLayout.clip(true);
-            DynamicLayout.scale({ x: this.getMainAnimScaleX(), y: this.getMainAnimScaleY() });
-            DynamicLayout.onTouch((event) => {
-                if (event.type === TouchType.Down && !this.isBuoyMode()) {
-                    this.buoyContext.updateOnTouchEntry(item);
-                }
-            });
-        }, DynamicLayout);
-        this.renderOverflowButtonItem.bind(this)(item, true);
-        DynamicLayout.pop();
-    }
-
     renderAdvEntry(item, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
@@ -2639,7 +2570,7 @@ export class ToolBarV2 extends ViewV2 {
                         If.create();
                         if (this.hasAdvOverflowItems()) {
                             this.ifElseBranchUpdateFunction(0, () => {
-                                this.renderAdvOverflowItem.bind(this)(item);
+                                this.renderAdvSingleItem.bind(this)(item);
                             });
                         } else {
                             this.ifElseBranchUpdateFunction(1, () => {
@@ -2773,19 +2704,8 @@ export class ToolBarV2 extends ViewV2 {
                     }, Column);
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         If.create();
-                        if (this.isVertical()) {
+                        if (this.hasAdvSubtitle()) {
                             this.ifElseBranchUpdateFunction(0, () => {
-                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Text.create(this.advTitleConfigs?.content);
-                                    Text.fontSize(this.getEffectiveTitleFontSize());
-                                    Text.fontColor(this.getAdvTitleFontColor());
-                                    Text.fontWeight(this.getEffectiveTitleFontWeight());
-                                    Text.constraintSize({ minWidth: this.getEffectiveTitleMinLength() });
-                                }, Text);
-                                Text.pop();
-                            });
-                        } else if (this.hasAdvSubtitle()) {
-                            this.ifElseBranchUpdateFunction(1, () => {
                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                     Column.create();
                                     Column.alignItems(HorizontalAlign.Start);
@@ -2825,7 +2745,7 @@ export class ToolBarV2 extends ViewV2 {
                                 Column.pop();
                             });
                         } else {
-                            this.ifElseBranchUpdateFunction(2, () => {
+                            this.ifElseBranchUpdateFunction(1, () => {
                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                     Text.create(this.advTitleConfigs?.content);
                                     Text.fontSize(this.getEffectiveTitleFontSize());
@@ -2984,7 +2904,7 @@ export class ToolBarV2 extends ViewV2 {
         DynamicLayout.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
-            if (this.shouldRenderAdvAreaResizeHandle(placement, true)) {
+            if (this.shouldRenderAdvAreaResizeHandle(placement)) {
                 this.ifElseBranchUpdateFunction(0, () => {
                     this.renderAdvAreaResizeHandle.bind(this)(placement, true);
                 });
@@ -2996,7 +2916,7 @@ export class ToolBarV2 extends ViewV2 {
         If.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
-            if (this.shouldRenderAdvAreaResizeHandle(placement, false)) {
+            if (this.shouldRenderAdvAreaResizeHandle(placement)) {
                 this.ifElseBranchUpdateFunction(0, () => {
                     this.renderAdvAreaResizeHandle.bind(this)(placement, false);
                 });
@@ -3028,9 +2948,11 @@ export class ToolBarV2 extends ViewV2 {
             Stack.width(this.isVertical() ? '100%' : GROUP_RESIZE_HANDLE_SIZE);
             Stack.height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : '100%');
             Stack.backgroundColor(Color.Transparent);
-            Stack.opacity(this.isBuoyMode() ? this.advGroupFadeProgress : 1);
-            Stack.enabled(!this.isBuoyMode());
-            Stack.visibility(this.isBuoyMode() && this.advGroupFadeProgress <= 0.01 ?
+            Stack.opacity(this.isBuoyMode() ? this.advGroupFadeProgress :
+                (this.isAdvAreaResizeHandleVisible(placement, isStart) ? 1 : 0));
+            Stack.enabled(!this.isBuoyMode() && this.isAdvAreaResizeHandleVisible(placement, isStart));
+            Stack.visibility(this.isBuoyMode() && this.advGroupFadeProgress <= 0.01 ||
+                !this.isAdvAreaResizeHandleVisible(placement, isStart) ?
                 Visibility.Hidden : Visibility.Visible);
             globalThis.Gesture.create(GesturePriority.Low);
             PanGesture.create({ fingers: 1, distance: 1 });
@@ -3058,11 +2980,22 @@ export class ToolBarV2 extends ViewV2 {
             Path.width(this.isVertical() ? this.getAdvAreaResizeHandleLength() : GROUP_RESIZE_HANDLE_SIZE);
             Path.height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : this.getAdvAreaResizeHandleLength());
             Path.commands(this.getAdvAreaResizeHandleArcCommands(placement, isStart));
-            Path.stroke('#66000000');
+            Path.stroke(this.advAreaResizePlacement === placement && this.advAreaResizeIsStart === isStart ? {
+                'id': 125831020,
+                'type': 10001,
+                params: ['sys.color.interactive_pressed'],
+                'bundleName': '__harDefaultBundleName__',
+                'moduleName': '__harDefaultModuleName__'
+            } : {
+                'id': 125831007,
+                'type': 10001,
+                params: ['sys.color.comp_background_secondary'],
+                'bundleName': '__harDefaultBundleName__',
+                'moduleName': '__harDefaultModuleName__'
+            });
             Path.strokeWidth(2);
             Path.strokeLineCap(LineCapStyle.Round);
             Path.fill(Color.Transparent);
-            Path.hitTestBehavior(HitTestMode.None);
         }, Path);
         Stack.pop();
     }
@@ -3557,6 +3490,7 @@ export class ToolBarV2 extends ViewV2 {
         const entries = [];
         const groupMap = new Map();
         this.advTitleConfigs = undefined;
+        let overflowItem = undefined;
         for (let i = 0; i < list.length; i++) {
             const item = list[i];
             if (!(item instanceof AdvancedToolBarV2Item)) {
@@ -3574,6 +3508,13 @@ export class ToolBarV2 extends ViewV2 {
                     };
                 }
                 continue;
+            }
+            if (item.isShowOverflowMenu === true) {
+                if (overflowItem === undefined) {
+                    overflowItem = item;
+                } else {
+                    continue;
+                }
             }
             if (item.groupID) {
                 const existing = groupMap.get(item.groupID);
@@ -3647,6 +3588,8 @@ export class ToolBarV2 extends ViewV2 {
     aboutToDisappear() {
         this.cancelAdvTitleShowTimer();
         this.cancelAdvTitleHideTimer();
+        this.getUIContext()
+            .getHostContext()?.getApplicationContext()?.offSystemConfigurationUpdated(this.sysConfigUpdatedCallback);
     }
 
     cancelAdvTitleShowTimer() {
@@ -4655,14 +4598,23 @@ export class ToolBarV2 extends ViewV2 {
         return remapped;
     }
 
-    getAdvItemVisibleKey(entry) {
-        let visible;
+    isAdvEntryVisible(entry) {
         if (this.isToolBarItemGroup(entry)) {
-            visible = this.hasVisibleGroupChild(entry);
-        } else {
-            visible = this.shouldRenderAdvItem(entry);
+            return this.hasVisibleGroupChild(entry);
         }
-        return visible ? '1' : '0';
+        return this.shouldRenderAdvItem(entry);
+    }
+
+    getAdvItemVisibleKey(entry) {
+        return this.isAdvEntryVisible(entry) ? '1' : '0';
+    }
+
+    isAdvEntryInBuoyLayout(entry) {
+        if (this.isToolBarItemGroup(entry)) {
+            const group = entry;
+            return this.isBuoyGroup(group) || this.hasVisibleGroupChild(group);
+        }
+        return this.shouldRenderAdvItem(entry);
     }
 
     shouldRenderAdvItem(item) {
@@ -5091,7 +5043,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     applyAdvVisibilityState(hiddenItems, titleWidth, mainOffset, mainClamped, animateVisible = true) {
-        const animate = animateVisible && this.advAreaResizePlacement === undefined && this.advIsMeasuring === false;
+        const animate = animateVisible && this.advAreaResizePlacement === undefined;
         const commit = () => {
             let hiddenChanged = false;
             if (this.advMainClamped !== mainClamped) {
@@ -5149,7 +5101,6 @@ export class ToolBarV2 extends ViewV2 {
             }
         }
         this.applyAdvVisibilityState(effectiveHidden, titleWidth, mainOffset, mainClamped, animateVisible);
-        this.lastAdvZoneMetrics = metrics;
         this.storeAdvVisibilityCache(effectiveHidden, budget);
     }
 
@@ -5274,12 +5225,15 @@ export class ToolBarV2 extends ViewV2 {
         }
         if (this.advAreaResizePlacement === placement) {
             this.advAreaResizePlacement = undefined;
-            this.advAreaResizeIsStart = false;
             this.advAreaResizeLimitedByToolbar = false;
         }
     }
 
-    shouldRenderAdvAreaResizeHandle(placement, isStart) {
+    isAdvAreaLayoutRtl() {
+        return !this.isVertical() && this.layoutDirectionRtl;
+    }
+
+    shouldRenderAdvAreaResizeHandle(placement) {
         const mode = this.getAdvAreaResizeMode(placement);
         if (mode === ToolBarV2ResizeMode.NONE) {
             return false;
@@ -5287,9 +5241,18 @@ export class ToolBarV2 extends ViewV2 {
         if (!this.isAdvAreaResizable(placement)) {
             return false;
         }
+        return true;
+    }
+
+    isAdvAreaResizeHandleVisible(placement, rawIsStart) {
+        const mode = this.getAdvAreaResizeMode(placement);
+        if (mode === ToolBarV2ResizeMode.NONE) {
+            return false;
+        }
         if (this.bridge?.isFixedState) {
             return false;
         }
+        const isStart = this.isAdvAreaLayoutRtl() ? !rawIsStart : rawIsStart;
         if (this.advAreaOverallAlign === ToolBarV2ItemPlacement.LEADING) {
             return !isStart;
         }
@@ -5395,18 +5358,31 @@ export class ToolBarV2 extends ViewV2 {
         return count;
     }
 
+    getAdvOtherZoneHidden(placement) {
+        const own = new Set(this.getAdvAreaItems(placement));
+        const result = new Set();
+        for (let i = 0; i < this.advHiddenItems.length; i++) {
+            const item = this.advHiddenItems[i];
+            if (!own.has(item) || this.normalizeDisplayPriority(item) <= DISPLAY_PRIORITY_MIN) {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
     getAdvAreaResizeBounds(placement) {
         const titleNatural = this.getAdvAreaNaturalTitleWidth();
-        const maxSize = this.computeAdvAreaNaturalWidth(placement, new Set(), titleNatural);
+        const otherHidden = this.getAdvOtherZoneHidden(placement);
+        const maxSize = this.computeAdvAreaNaturalWidth(placement, otherHidden, titleNatural);
         const foldables = this.getAdvAreaFoldableEntries(placement);
         const minTitle = this.hasAdvTitle() && this.getEffectiveTitlePlacement() === placement
             ? this.getEffectiveTitleMinLength() : 0;
         if (foldables.length === 0) {
-            const minSize = this.computeAdvAreaNaturalWidth(placement, new Set(), minTitle);
+            const minSize = this.computeAdvAreaNaturalWidth(placement, otherHidden, minTitle);
             return [Math.min(minSize, maxSize), maxSize];
         }
         const maxHide = this.countAdvAreaFixedItems(placement) > 0 ? foldables.length : foldables.length - 1;
-        const hidden = new Set();
+        const hidden = new Set(otherHidden);
         for (let i = 0; i < maxHide; i++) {
             hidden.add(foldables[i].item);
         }
@@ -5426,7 +5402,8 @@ export class ToolBarV2 extends ViewV2 {
         const minLength = this.getEffectiveTitleMinLength();
         const naturalWidth = this.getAdvAreaNaturalTitleWidth();
         const otherWidth = this.computeAdvAreaNaturalWidth(placement, hidden, 0, false);
-        const available = Math.max(0, manual - otherWidth - 2 * ITEM_PADDING);
+        const gap = otherWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;
+        const available = Math.max(0, manual - otherWidth - 2 * ITEM_PADDING - gap);
         return Math.max(minLength, Math.min(naturalWidth, available));
     }
 
@@ -5445,7 +5422,8 @@ export class ToolBarV2 extends ViewV2 {
             if (placement === titlePlacement) {
                 const itemWidth = this.computeAdvAreaNaturalWidth(placement, hidden, 0, false);
                 const minTitleWidth = this.getEffectiveTitleMinLength() + 2 * ITEM_PADDING;
-                if (manual >= itemWidth + minTitleWidth - ADV_FIT_EPSILON) {
+                if (manual >= itemWidth + minTitleWidth +
+                    (itemWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0) - ADV_FIT_EPSILON) {
                     continue;
                 }
             }
@@ -5513,7 +5491,6 @@ export class ToolBarV2 extends ViewV2 {
         }, () => {
             this.snapAdvAreaWidthOnResizeEnd(placement);
             this.advAreaResizePlacement = undefined;
-            this.advAreaResizeIsStart = false;
             this.advAreaResizeLimitedByToolbar = false;
             this.bridge?.onGroupResizeEnd?.();
         });
@@ -5570,8 +5547,16 @@ export class ToolBarV2 extends ViewV2 {
         this.setAdvAreaManualSize(placement, Math.min(Math.max(natural, bounds[0]), maxSize));
     }
 
+    isItemInResizingZone(item) {
+        const resizePlacement = this.advAreaResizePlacement;
+        if (resizePlacement === undefined) {
+            return false;
+        }
+        return this.getAdvAreaItems(resizePlacement).includes(item);
+    }
+
     computeAdvVisibility(budgetOverride, animateVisible = true, forceFresh = false) {
-        if (!forceFresh && (this.advIsMeasuring || this.advIsComputingVisibility)) {
+        if (!forceFresh && this.advIsComputingVisibility) {
             this.scheduleAdvVisibilityRecompute();
             return;
         }
@@ -5606,15 +5591,16 @@ export class ToolBarV2 extends ViewV2 {
                 const areaManual = this.advAreaManualMainSizes.get(titlePlacement);
                 if (areaManual !== undefined) {
                     const otherAreaWidth = this.computeAdvAreaNaturalWidth(titlePlacement, hidden, 0, false);
-                    const areaTitleMax = Math.max(minLength, areaManual - otherAreaWidth - 2 * ITEM_PADDING);
+                    const titleGap = otherAreaWidth > 0 ? Util.lengthMetricsToVp(this.getEffectiveSpacing()) : 0;
+                    const areaTitleMax = Math.max(minLength, areaManual - otherAreaWidth - 2 * ITEM_PADDING - titleGap);
                     titleTextWidth = Math.min(titleTextWidth, areaTitleMax, manualTitleWidth);
                 }
                 metrics = this.computeAdvZoneWidths(hidden, titleTextWidth);
             }
             let cursor = 0;
             while (!this.computeAdvIsFeasible(metrics, budget)) {
-                while (cursor < ordered.length &&
-                    (ordered[cursor].priority <= DISPLAY_PRIORITY_MIN || hidden.has(ordered[cursor].item))) {
+                while (cursor < ordered.length && (ordered[cursor].priority <= DISPLAY_PRIORITY_MIN ||
+                    hidden.has(ordered[cursor].item) || this.isItemInResizingZone(ordered[cursor].item))) {
                     cursor++;
                 }
                 if (cursor >= ordered.length) {
@@ -6036,18 +6022,19 @@ export class ToolBarV2 extends ViewV2 {
         if (!this.isBuoyMode()) {
             return 0;
         }
-        const entries = this.getItemsByPlacement(placement);
+        const zone = this.getEffectivePlacement(placement);
+        const entries = this.getItemsByPlacement(zone);
         let index = -1;
         for (let i = 0; i < entries.length; i++) {
+            if (!this.isAdvEntryInBuoyLayout(entries[i])) {
+                continue;
+            }
+            index++;
             if (entries[i] === entry) {
-                index = i;
-                break;
+                return -index * this.getBuoySizeVp();
             }
         }
-        if (index < 0) {
-            return 0;
-        }
-        return -index * this.getBuoySizeVp();
+        return 0;
     }
 
     getBuoySizeVp() {
@@ -6095,24 +6082,6 @@ export class ToolBarV2 extends ViewV2 {
                 }
             };
         }
-        for (let i = 0; i < this.toolBarList.length; i++) {
-            const item = this.toolBarList[i];
-            if (item.state === ToolBarV2ItemState.ACTIVATE && item.icon !== undefined) {
-                const info = ToolBarBuoyUtils.buildBuoyIconInfo(item, true);
-                if (info !== undefined) {
-                    return info;
-                }
-            }
-        }
-        for (let i = 0; i < this.toolBarList.length; i++) {
-            const item = this.toolBarList[i];
-            if (item.icon !== undefined && item.state !== ToolBarV2ItemState.ACTIVATE) {
-                const info = ToolBarBuoyUtils.buildBuoyIconInfo(item, false);
-                if (info !== undefined) {
-                    return info;
-                }
-            }
-        }
         return undefined;
     }
 
@@ -6145,45 +6114,12 @@ export class ToolBarV2 extends ViewV2 {
         };
     }
 
-    getBuoySourceItem() {
-        if (this.buoyContext.hasCustomBuoyContent()) {
-            return undefined;
-        }
-        for (let i = 0; i < this.toolBarList.length; i++) {
-            const item = this.toolBarList[i];
-            if (item.state === ToolBarV2ItemState.ACTIVATE && item.icon !== undefined) {
-                return item;
-            }
-        }
-        for (let i = 0; i < this.toolBarList.length; i++) {
-            const item = this.toolBarList[i];
-            if (item.icon !== undefined && item.state !== ToolBarV2ItemState.ACTIVATE) {
-                return item;
-            }
-        }
-        return undefined;
-    }
-
-    getBuoyItemText() {
-        const text = this.getBuoySourceItem()?.content?.text;
-        if (text === undefined) {
-            return undefined;
-        }
+    getBuoyText() {
+        const text = this.bridge?.buoyText;
         if (typeof text === 'string' && text.length === 0) {
             return undefined;
         }
         return text;
-    }
-
-    getBuoyText() {
-        const text = this.bridge?.buoyText;
-        if (text !== undefined) {
-            if (typeof text === 'string' && text.length === 0) {
-                return undefined;
-            }
-            return text;
-        }
-        return this.getBuoyItemText();
     }
 
     getBuoyTextColor() {
@@ -6231,7 +6167,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5523, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5478, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
@@ -6497,9 +6433,6 @@ __decorate([
 ], ToolBarV2.prototype, 'advAreaOverallAlign', void 0);
 __decorate([
     Local
-], ToolBarV2.prototype, 'lastAdvZoneMetrics', void 0);
-__decorate([
-    Local
 ], ToolBarV2.prototype, 'localActivatedIndex', void 0);
 __decorate([
     Local
@@ -6516,9 +6449,6 @@ __decorate([
 __decorate([
     Local
 ], ToolBarV2.prototype, 'advMainAxisSize', void 0);
-__decorate([
-    Local
-], ToolBarV2.prototype, 'advIsMeasuring', void 0);
 __decorate([
     Local
 ], ToolBarV2.prototype, 'advHoveredItems', void 0);
@@ -6572,7 +6502,10 @@ __decorate([
 ], ToolBarV2.prototype, 'advTitleOpacity', void 0);
 __decorate([
     Local
-], ToolBarV2.prototype, 'isAdvOverflowMenuShow', void 0);
+], ToolBarV2.prototype, 'advOverflowMenuShowItem', void 0);
+__decorate([
+    Local
+], ToolBarV2.prototype, 'layoutDirectionRtl', void 0);
 __decorate([
     Computed
 ], ToolBarV2.prototype, 'advTitleVisible', null);
