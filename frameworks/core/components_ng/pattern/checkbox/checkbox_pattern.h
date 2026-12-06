@@ -150,6 +150,8 @@ public:
     std::string ProvideRestoreInfo() override;
     void OnRestoreInfo(const std::string& restoreInfo) override;
     void OnColorConfigurationUpdate() override;
+    bool RefreshFocusPaintColorFromTheme(bool needRepaint = true);
+    void OnSkinConfigurationUpdate() override;
     void OnAttachToMainTree() override;
     void OnAttachToMainTreeMultiThread(const RefPtr<FrameNode>& frameNode);
     void StartCustomNodeAnimation(bool select);

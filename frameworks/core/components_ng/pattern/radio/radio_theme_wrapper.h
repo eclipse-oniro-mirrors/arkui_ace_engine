@@ -57,6 +57,7 @@ public:
             pointColor_ = colors->IconOnPrimary();
             // UncheckedBorderColor (Radio-specific)
             uncheckBorderColor_ = colors->IconFourth();
+            focusColor_ = colors->InteractiveFocus();
         }
     }
 

@@ -917,6 +917,7 @@ void RadioPattern::InitOnKeyEvent(const RefPtr<FocusHub>& focusHub)
 
 void RadioPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 {
+    RefreshFocusPaintColorFromTheme(false);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto radioTheme = host->GetTheme<RadioTheme>(true);
@@ -936,7 +937,19 @@ void RadioPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 
 FocusPattern RadioPattern::GetFocusPattern() const
 {
-    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION };
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, FocusPattern());
+    auto radioTheme = host->GetTheme<RadioTheme>(true);
+    CHECK_NULL_RETURN(radioTheme, FocusPattern());
+    FocusPaintParam focusPaintParam;
+    if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWELVE)) {
+        auto focusColor = radioTheme->GetFocusColor();
+        focusPaintParam.SetPaintColor(focusColor);
+    } else {
+        auto activeColor = radioTheme->GetActiveColor();
+        focusPaintParam.SetPaintColor(activeColor);
+    }
+    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParam };
 }
 
 bool RadioPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, const DirtySwapConfig& /*config*/)
@@ -1214,6 +1227,7 @@ void RadioPattern::OnColorConfigurationUpdate()
     if (!SystemProperties::ConfigChangePerform()) {
         return;
     }
+    RefreshFocusPaintColorFromTheme();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     if (Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
@@ -1252,6 +1266,32 @@ void RadioPattern::OnColorConfigurationUpdate()
     }
     host->MarkModifyDone();
     host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+}
+
+bool RadioPattern::RefreshFocusPaintColorFromTheme(bool needRepaint)
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_RETURN(focusHub, false);
+    auto radioTheme = host->GetTheme<RadioTheme>(true);
+    CHECK_NULL_RETURN(radioTheme, false);
+    Color newColor = host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWELVE) ?
+        radioTheme->GetFocusColor() : radioTheme->GetActiveColor();
+    if (focusHub->HasPaintColor() && focusHub->GetPaintColor() == newColor) {
+        return false;
+    }
+    focusHub->SetPaintColor(newColor);
+    if (needRepaint && focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState(false);
+    }
+    return true;
+}
+
+void RadioPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    RefreshFocusPaintColorFromTheme();
 }
 
 void RadioPattern::OnColorModeChange(uint32_t colorMode)

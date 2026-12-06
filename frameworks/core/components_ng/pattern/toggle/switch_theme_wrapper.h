@@ -49,6 +49,7 @@ public:
         if (auto colors = theme.Colors(); colors) {
             pointColor_ = colors->CompBackgroundPrimaryContrary();
             activeColor_ = colors->CompBackgroundEmphasize();
+            focusLineColor_ = colors->InteractiveFocus();
         }
     }
 

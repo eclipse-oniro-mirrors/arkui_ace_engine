@@ -1057,13 +1057,11 @@ HWTEST_F(RadioPatternTwoTestNg, RadioNodeTest_OnClick_Report, TestSize.Level1)
 }
 
 /**
- * @tc.name: RadioPattern_GetFocusPattern001
- * @tc.desc: GetFocusPattern returns NODE focus type, focusable, CUSTOM_REGION style and does not
- *           manually set a paint color regardless of API version; the focus framework resolves the
- *           color from the token theme.
+ * @tc.name: RadioPattern_RefreshFocusPaintColor_AboveVersionTwelve
+ * @tc.desc: RefreshFocusPaintColorFromTheme uses GetFocusColor when API version is at least VERSION_TWELVE.
  * @tc.type: FUNC
  */
-HWTEST_F(RadioPatternTwoTestNg, RadioPattern_GetFocusPattern001, TestSize.Level1)
+HWTEST_F(RadioPatternTwoTestNg, RadioPattern_RefreshFocusPaintColor_AboveVersionTwelve, TestSize.Level1)
 {
     MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     RadioModelNG radioModelNG;
@@ -1073,12 +1071,96 @@ HWTEST_F(RadioPatternTwoTestNg, RadioPattern_GetFocusPattern001, TestSize.Level1
     auto pattern = frameNode->GetPattern<RadioPattern>();
     ASSERT_NE(pattern, nullptr);
 
-    auto focusPattern = pattern->GetFocusPattern();
-    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::NODE);
-    EXPECT_TRUE(focusPattern.GetFocusable());
-    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
-    // No FocusPaintParam is constructed; the focus framework owns color resolution.
-    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+    // Install a shared RadioTheme with distinct focus and active colors.
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto radioTheme = AceType::MakeRefPtr<RadioTheme>();
+    radioTheme->focusColor_ = Color::RED;
+    radioTheme->activeColor_ = Color::GREEN;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(radioTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(radioTheme));
+
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Node creation may have already populated the focus paint color, so reset it
+    // to deterministically exercise the no-paint-color branch.
+    focusHub->focusPaintParamsPtr_ = nullptr;
+    EXPECT_FALSE(focusHub->HasPaintColor());
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme();
+    EXPECT_TRUE(result);
+    // From VERSION_TWELVE onward the focus color is taken from GetFocusColor().
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+}
+
+/**
+ * @tc.name: RadioPattern_RefreshFocusPaintColor_BelowVersionTwelve
+ * @tc.desc: RefreshFocusPaintColorFromTheme uses GetActiveColor when API version is below VERSION_TWELVE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RadioPatternTwoTestNg, RadioPattern_RefreshFocusPaintColor_BelowVersionTwelve, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    RadioModelNG radioModelNG;
+    radioModelNG.Create(NAME, GROUP_NAME, INDICATOR_TYPE_TICK);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<RadioPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto radioTheme = AceType::MakeRefPtr<RadioTheme>();
+    radioTheme->focusColor_ = Color::RED;
+    radioTheme->activeColor_ = Color::GREEN;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(radioTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(radioTheme));
+
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Node creation may have already populated the focus paint color, so reset it
+    // to deterministically exercise the no-paint-color branch.
+    focusHub->focusPaintParamsPtr_ = nullptr;
+    EXPECT_FALSE(focusHub->HasPaintColor());
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme();
+    EXPECT_TRUE(result);
+    // Below VERSION_TWELVE the focus color is taken from GetActiveColor().
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::GREEN);
+}
+
+/**
+ * @tc.name: RadioPattern_RefreshFocusPaintColor_NoChangeWhenColorEquals
+ * @tc.desc: RefreshFocusPaintColorFromTheme returns false when the focus paint color already matches the theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RadioPatternTwoTestNg, RadioPattern_RefreshFocusPaintColor_NoChangeWhenColorEquals, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    RadioModelNG radioModelNG;
+    radioModelNG.Create(NAME, GROUP_NAME, INDICATOR_TYPE_TICK);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<RadioPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto radioTheme = AceType::MakeRefPtr<RadioTheme>();
+    radioTheme->focusColor_ = Color::BLUE;
+    radioTheme->activeColor_ = Color::GREEN;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(radioTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(radioTheme));
+
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Pre-set the paint color to the same value GetFocusColor() will return.
+    focusHub->SetPaintColor(Color::BLUE);
+    EXPECT_TRUE(focusHub->HasPaintColor());
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme(false);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::BLUE);
 }
 
 } // namespace OHOS::Ace::NG
