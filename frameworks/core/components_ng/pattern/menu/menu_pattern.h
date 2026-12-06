@@ -897,6 +897,10 @@ protected:
     // Whether the default menu shadow should be applied, decided by the system material
     bool ShouldUpdateShadow() const;
 
+    // Refresh option font colors / layout font color on color configuration update.
+    // Shared by both OnColorConfigurationUpdate implementations (outer and inner).
+    void UpdateChildrenColorConfiguration(const RefPtr<SelectTheme>& menuTheme);
+
 private:
     void UpdateMenuDividerWithMode(const RefPtr<UINode>& previousNode, const RefPtr<UINode>& currentNode,
         const RefPtr<MenuLayoutProperty>& property, int32_t& index);
@@ -1069,6 +1073,8 @@ public:
     ~InnerMenuPattern() override = default;
     void OnModifyDone() override;
     void BeforeCreateLayoutWrapper() override;
+    void OnAttachToFrameNode() override;
+    void OnColorConfigurationUpdate() override;
     bool isHalfFoldStatus_ = false;
 
     void RecordItemsAndGroups();
