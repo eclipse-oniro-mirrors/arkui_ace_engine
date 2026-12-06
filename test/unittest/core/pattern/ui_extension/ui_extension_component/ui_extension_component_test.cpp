@@ -2459,7 +2459,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentEmbeddedInitOptionsTest
 /**
  * @tc.name: UIExtensionPatternDpiWhitelist001
  * @tc.desc: Test pattern GetEffectiveDpiFollowStrategy: developer-configured strategy takes
- *           precedence, otherwise the host saved strategy (UIContent::SetUIExtensionDensityFollowHost) applies.
+ *           precedence, otherwise the host saved strategy applies only when it is FOLLOW_HOST_DPI_ALL.
  * @tc.type: FUNC
  */
 HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize.Level1)
@@ -2501,11 +2501,11 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize
 
     /**
      * @tc.steps: step5. developer strategy not set, host strategy replaced with FOLLOW_HOST_DPI
-     * @tc.expected: saved value is replaced by the passed one and becomes the effective strategy
+     * @tc.expected: non-FOLLOW_HOST_DPI_ALL host strategy is ignored and the default applies
      */
     pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
     pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
-    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
 
     /**
      * @tc.steps: step6. developer explicitly configured the default strategy (opt-out), host FOLLOW_HOST_DPI_ALL
