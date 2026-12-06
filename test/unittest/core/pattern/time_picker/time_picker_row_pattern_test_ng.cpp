@@ -2204,4 +2204,208 @@ HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern055, TestSize.Level1)
     pattern->UpdateDialogButtons();
 }
 
+/**
+ * @tc.name: TimePickerRowPattern056
+ * @tc.desc: Test GetHourFromAmPm with amPmhour=0 for both AM and PM (uncovered branches).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern056, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetHourFromAmPm(true, 0), 0);
+    EXPECT_EQ(pattern->GetHourFromAmPm(false, 0), 12);
+}
+
+/**
+ * @tc.name: TimePickerRowPattern057
+ * @tc.desc: Test IsCircle returns false when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern057, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_FALSE(pattern->IsCircle());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern058
+ * @tc.desc: Test NeedAdaptForAging returns false when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern058, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_FALSE(pattern->NeedAdaptForAging());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern059
+ * @tc.desc: Test ConvertFontScaleValue returns original value when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern059, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    Dimension fontSize(20.0, DimensionUnit::FP);
+    auto result = pattern->ConvertFontScaleValue(fontSize);
+    EXPECT_FLOAT_EQ(result.Value(), 20.0);
+}
+
+/**
+ * @tc.name: TimePickerRowPattern060
+ * @tc.desc: Test ConvertFontScaleValue returns original value for VP unit.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern060, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    Dimension fontSizeVp(20.0, DimensionUnit::VP);
+    auto result = pattern->ConvertFontScaleValue(fontSizeVp);
+    EXPECT_FLOAT_EQ(result.Value(), 20.0);
+    EXPECT_EQ(result.Unit(), DimensionUnit::VP);
+}
+
+/**
+ * @tc.name: TimePickerRowPattern061
+ * @tc.desc: Test GetTranslatedTimeString returns non-empty string for valid input.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern061, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto result = pattern->GetTranslatedTimeString(5, true);
+    EXPECT_FALSE(result.empty());
+    auto result2 = pattern->GetTranslatedTimeString(5, false);
+    EXPECT_FALSE(result2.empty());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern062
+ * @tc.desc: Test IsAtStartHour and IsAtEndHour with selected time matching start/end.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern062, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme, true);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetStartTime(PickerTime(8, 0, 0));
+    pattern->SetEndTime(PickerTime(18, 0, 0));
+    pattern->SetSelectedTime(PickerTime(8, 0, 0));
+    frameNode->MarkModifyDone();
+    EXPECT_TRUE(pattern->IsAtStartHour());
+    EXPECT_FALSE(pattern->IsAtEndHour());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern063
+ * @tc.desc: Test IsAtStartHour and IsAtEndHour with selected time matching end.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern063, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme, true);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetStartTime(PickerTime(8, 0, 0));
+    pattern->SetEndTime(PickerTime(18, 0, 0));
+    pattern->SetSelectedTime(PickerTime(18, 0, 0));
+    frameNode->MarkModifyDone();
+    EXPECT_FALSE(pattern->IsAtStartHour());
+    EXPECT_TRUE(pattern->IsAtEndHour());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern064
+ * @tc.desc: Test IsAtStartMinute and IsAtEndMinute at boundary conditions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern064, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme, true);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetStartTime(PickerTime(8, 30, 0));
+    pattern->SetEndTime(PickerTime(18, 45, 0));
+    pattern->SetSelectedTime(PickerTime(8, 30, 0));
+    frameNode->MarkModifyDone();
+    EXPECT_TRUE(pattern->IsAtStartMinute());
+    EXPECT_FALSE(pattern->IsAtEndMinute());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern065
+ * @tc.desc: Test IsAtEndMinute when at end hour and minute.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern065, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme, true);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetStartTime(PickerTime(8, 30, 0));
+    pattern->SetEndTime(PickerTime(18, 45, 0));
+    pattern->SetSelectedTime(PickerTime(18, 45, 0));
+    frameNode->MarkModifyDone();
+    EXPECT_FALSE(pattern->IsAtStartMinute());
+    EXPECT_TRUE(pattern->IsAtEndMinute());
+}
+
+/**
+ * @tc.name: TimePickerRowPattern066
+ * @tc.desc: Test IsStartEndTimeDefined when start is default but end is not.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerRowPatternTestNg, TimePickerRowPattern066, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme, true);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetStartTime(PickerTime(0, 0, 0));
+    pattern->SetEndTime(PickerTime(20, 0, 0));
+    EXPECT_TRUE(pattern->IsStartEndTimeDefined());
+    pattern->SetEndTime(PickerTime(23, 59, 59));
+    EXPECT_FALSE(pattern->IsStartEndTimeDefined());
+}
 } // namespace OHOS::Ace::NG
