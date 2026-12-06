@@ -72,7 +72,7 @@ void GestureScope::OnAcceptGesture(const RefPtr<NGGestureRecognizer>& recognizer
         if (gesture == recognizer) {
             continue;
         }
-        if (!gesture || gesture->IsBridgeMode()) {
+        if (!gesture || gesture->IsBridgeMode() || gesture->IsEscapedToManager()) {
             continue;
         }
         gesture->OnRejected();
@@ -498,7 +498,7 @@ void GestureReferee::RecallOnAcceptGesture()
 
 bool GestureReferee::CheckRecognizerInInnerContainer(const RefPtr<NGGestureRecognizer>& recognizer)
 {
-    constexpr size_t MIN_POSTINPUTEVENT_MOUSE_ID = 100000;
+    constexpr int32_t MIN_POSTINPUTEVENT_MOUSE_ID = 100000;
     for (auto iter = gestureScopes_.begin(); iter != gestureScopes_.end(); iter++) {
         if (iter->second->Existed(recognizer) && iter->first < MIN_POSTINPUTEVENT_MOUSE_ID) {
             return true;

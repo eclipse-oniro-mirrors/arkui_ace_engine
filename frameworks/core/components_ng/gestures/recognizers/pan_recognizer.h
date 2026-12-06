@@ -75,6 +75,7 @@ public:
     virtual RefPtr<GestureSnapshot> Dump() const override;
     RefPtr<Gesture> CreateGestureFromRecognizer() const override;
     void ForceCleanRecognizer() override;
+
     void DumpVelocityInfo(int32_t fingerId);
 
     double GetDistance() const;
@@ -97,12 +98,12 @@ public:
         return distanceMap_;
     }
 
-    void HandlePanGestureAccept(const GestureEvent& info, PanGestureState panGestureState, GestureCallbackType type);
-
     void SetPanEndCallback(const GestureEventFunc& panEndCallback)
     {
         panEndOnDisableState_ = std::make_unique<GestureEventFunc>(panEndCallback);
     }
+
+    void HandlePanGestureAccept(const GestureEvent& info, PanGestureState panGestureState, GestureCallbackType type);
 
     const RefPtr<PanGestureOption>& GetPanGestureOption() const
     {
@@ -114,7 +115,7 @@ public:
         angle_ = angle;
     }
 
-    double GetAngle() const
+    double GetAngle()
     {
         return angle_;
     }
@@ -189,6 +190,7 @@ private:
     void HandleTouchUpEvent(const AxisEvent& event) override;
     void HandleTouchMoveEvent(const AxisEvent& event) override;
     void HandleTouchCancelEvent(const AxisEvent& event) override;
+    void UpdateTouchEventInfo(const TouchEvent& event);
 
     bool ReconcileFrom(const RefPtr<NGGestureRecognizer>& recognizer) override;
     GestureAcceptResult IsPanGestureAccept() const;
@@ -199,7 +201,7 @@ private:
     bool CalculateTruthFingers(bool isDirectionUp) const;
     void UpdateTouchPointInVelocityTracker(const TouchEvent& touchEvent);
     void UpdateAxisPointInVelocityTracker(const AxisEvent& event, bool end = false);
-    void UpdateTouchEventInfo(const TouchEvent& event);
+
     Offset GetRawGlobalLocation(int32_t postEventNodeId);
 
     void SendCallbackMsg(const std::unique_ptr<GestureEventFunc>& callback, GestureCallbackType type);
@@ -236,15 +238,11 @@ private:
 
     void UpdateAxisDeltaTransform(const AxisEvent& event);
 
+    bool CheckNeedAddCurrentFingerInfo(const TouchEvent& event) override;
+
     PanDirection direction_;
     double distance_ = 0.0;
     double mouseDistance_ = 0.0;
-    int32_t newFingers_ = 1;
-    double newDistance_ = 0.0;
-    PanDirection newDirection_;
-    PanDistanceMapDimension distanceMap_;
-    PanDistanceMapDimension newDistanceMap_;
-
     AxisEvent lastAxisEvent_;
     Offset averageDistance_;
     std::map<int32_t, Offset> touchPointsDistance_;
@@ -252,19 +250,27 @@ private:
     double mainDelta_ = 0.0;
     PanVelocity panVelocity_;
     TimeStamp time_;
+
+    Point globalPoint_;
+    TouchEvent lastTouchEvent_;
+    RefPtr<PanGestureOption> panGestureOption_;
+    OnPanFingersFunc onChangeFingers_;
+    OnPanDirectionFunc onChangeDirection_;
+    OnPanDistanceFunc onChangeDistance_;
+
+    int32_t newFingers_ = 1;
+    double newDistance_ = 0.0;
+    PanDirection newDirection_;
     bool isFlushTouchEventsEnd_ = false;
     bool isForDrag_ = false;
     bool isAllowMouse_ = true;
     bool isStartTriggered_ = false;
-    Point globalPoint_;
-    TouchEvent lastTouchEvent_;
-    RefPtr<PanGestureOption> panGestureOption_;
 
-    OnPanFingersFunc onChangeFingers_;
-    OnPanDirectionFunc onChangeDirection_;
-    OnPanDistanceFunc onChangeDistance_;
     // this callback will be triggered when pan end, but the enable state is false
     std::unique_ptr<GestureEventFunc> panEndOnDisableState_;
+    PanDistanceMapDimension distanceMap_;
+    PanDistanceMapDimension newDistanceMap_;
+    int32_t lastAction_ = 0;
     double angle_ = 45.0;
 
     // Pan-gesture-escape opt-in: when true, this recognizer will push its
@@ -275,7 +281,6 @@ private:
     // Set to true once we issued the escape request, so we do it exactly
     // once per gesture cycle. Re-armed in OnResetStatus().
     bool escapeRequested_ = false;
-    bool isLocked_ = false;
 };
 
 } // namespace OHOS::Ace::NG
