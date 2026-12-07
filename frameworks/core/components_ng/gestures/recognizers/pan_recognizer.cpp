@@ -23,7 +23,6 @@
 #include "base/ressched/ressched_report.h"
 #include "base/ressched/ressched_touch_optimizer.h"
 #endif
-#include "core/common/container.h"
 #include "core/common/event_manager.h"
 #include "core/components_ng/gestures/gesture_referee.h"
 #include "core/pipeline_ng/pipeline_context.h"
@@ -49,7 +48,6 @@ constexpr float DEFAULT_RECYCLE_ANGLE = 180.0f;
 void PanRecognizer::ForceCleanRecognizer()
 {
     MultiFingersRecognizer::ForceCleanRecognizer();
-    ReleaseTouchEventPayload(lastTouchEvent_);
     averageDistance_.Reset();
     touchPointsDistance_.clear();
     localMatrix_.clear();
@@ -94,9 +92,6 @@ PanRecognizer::PanRecognizer(int32_t fingers, const PanDirection& direction,
       newDirection_(direction_), distanceMap_(distanceMap), newDistanceMap_(distanceMap)
 {
     panVelocity_.SetDirection(direction_.type);
-    if (fingers_ > MAX_PAN_FINGERS || fingers_ < DEFAULT_PAN_FINGERS) {
-        fingers_ = DEFAULT_PAN_FINGERS;
-    }
 }
 
 RefPtr<Gesture> PanRecognizer::CreateGestureFromRecognizer() const
@@ -273,6 +268,16 @@ void PanRecognizer::UpdateAxisPointInVelocityTracker(const AxisEvent& event, boo
     }
 }
 
+bool PanRecognizer::CheckNeedAddCurrentFingerInfo(const TouchEvent& event)
+{
+    if (event.sourceType == sourceType::MOUSE && !isAllowMouse_) {
+        Adjudicate(Claim(this), GestureDisposal::REJECT);
+        extraInfo_ += "mouse event is not allowed.";
+        return false;
+    }
+    return true;
+}
+
 void PanRecognizer::HandleTouchDownEvent(const TouchEvent& event)
 {
     extraInfo_ = "";
@@ -390,7 +395,7 @@ void PanRecognizer::HandleTouchUpEvent(const TouchEvent& event)
     // escape is gone, the request itself is stale and must be re-armed
     // next time a multi-select Pan starts on a fresh finger.
     if (fingersId_.empty()) {
-        isLocked_ = false;
+        SetLocked(false);
     }
     if (currentFingers_ < fingers_) {
         if (isNeedResetVoluntarily_ && currentFingers_ == 1) {
@@ -816,7 +821,6 @@ Offset PanRecognizer::GetRawGlobalLocation(int32_t postEventNodeId)
 void PanRecognizer::OnResetStatus()
 {
     MultiFingersRecognizer::OnResetStatus();
-    ReleaseTouchEventPayload(lastTouchEvent_);
     touchPoints_.clear();
     averageDistance_.Reset();
     touchPointsDistance_.clear();
@@ -829,7 +833,7 @@ void PanRecognizer::OnResetStatus()
     isFlushTouchEventsEnd_ = false;
     isForDrag_ = false;
     isStartTriggered_ = false;
-    isLocked_ = false;
+    SetLocked(false);
 #ifndef CROSS_PLATFORM
     auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
     if (pipeline && pipeline->GetTouchOptimizer()) {
@@ -852,7 +856,6 @@ void PanRecognizer::GetGestureEventHalfInfo(GestureEvent* info)
     info->SetOffsetY((direction_.type & PanDirection::VERTICAL) == 0 ? 0.0 : averageDistance_.GetY());
     info->SetDelta(delta_);
     info->SetVelocity(panVelocity_.GetVelocity());
-    info->SetGestureTypeName(GestureTypeName::PAN_GESTURE);
     info->SetMainVelocity(panVelocity_.GetMainAxisVelocity());
 }
 
@@ -927,6 +930,7 @@ GestureEvent PanRecognizer::GetGestureEventInfo()
         info.CopyConvertInfoFrom(lastTouchEvent_.convertInfo);
         info.SetPassThrough(lastTouchEvent_.passThrough);
         info.SetPostEventNodeId(lastTouchEvent_.postEventNodeId);
+        info.SetIsScreenLocked(lastTouchEvent_.isScreenLocked);
     }
     info.SetGlobalPoint(globalPoint_).SetLocalLocation(localOffset);
     info.SetTarget(GetEventTarget().value_or(EventTarget()));
@@ -1526,7 +1530,7 @@ void PanRecognizer::SetScrollEscapeForPan()
         return;
     }
     SetTriggeredIds(fingers);
-    isLocked_ = true;
+    SetLocked(true);
     auto frameNode = GetAttachedNode().Upgrade();
     CHECK_NULL_VOID(frameNode);
     auto scrollablePattern = frameNode->GetPattern<ScrollablePattern>();
@@ -1538,7 +1542,7 @@ void PanRecognizer::SetScrollEscapeForPan()
 
 bool PanRecognizer::IsFingerEscaped(int32_t fingerId) const
 {
-    if (isLocked_) {
+    if (IsLocked()) {
         return !IsTriggeredIds(fingerId);
     }
     return NGGestureRecognizer::IsFingerEscaped(fingerId);
