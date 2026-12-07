@@ -52,6 +52,10 @@ public:
 
     void OnModifyDone() override;
 
+    void DumpInfo() override;
+
+    void DumpInfo(std::unique_ptr<JsonValue>& json) override;
+
     void SetBuilderFunc(DataPanelMakeCallback&& makeFunc)
     {
         if (makeFunc == nullptr) {

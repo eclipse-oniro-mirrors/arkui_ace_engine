@@ -326,26 +326,14 @@ void TextClockPattern::UpdateTimeText(bool isTimeChange)
     LogCurrentTime(currentTime, isTimeChange);
     if (currentTime != prevTime_ || isTimeChange) {
         auto host = GetHost();
-        if (!host) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textClockNode is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(host);
         auto textNode = GetTextNode();
-        if (!textNode) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textNode is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(textNode);
         auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
-        if (!textLayoutProperty) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textLayoutProperty is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(textLayoutProperty);
         textLayoutProperty->UpdateContent(currentTime); // update time text.
         auto textContext = textNode->GetRenderContext();
-        if (!textContext) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textContext is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(textContext);
         textContext->SetClipToFrame(false);
         textContext->UpdateClipEdge(false);
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF_AND_PARENT);
@@ -361,7 +349,16 @@ void TextClockPattern::LogCurrentTime(const std::string& currentTime, bool isTim
     auto now = std::chrono::system_clock::now();
     auto duration_cast_to_millis = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
     auto timeValue = duration_cast_to_millis.count();
-    if (timeValue - timeValue_ > LOG_INTERVAL_TIME) {
+    // When the format's lowest granularity is minutes (no seconds/centiseconds), the displayed time
+    // only changes once per minute. In that case, always log when currentTime differs from prevTime_,
+    // bypassing the interval throttle — this covers restart / visibility recovery / system-time-change
+    // scenarios where the change happens within the throttle window.
+    auto format = GetFormat();
+    bool isMinuteGranularity =
+        format.find('s') == std::string::npos && format.find('S') == std::string::npos;
+    bool shouldLog = (timeValue - timeValue_ > LOG_INTERVAL_TIME) ||
+        (isMinuteGranularity && currentTime != prevTime_);
+    if (shouldLog) {
         timeValue_ = timeValue;
         auto textNode = GetTextNode();
         TAG_LOGI(AceLogTag::ACE_TEXT_CLOCK, "PT:%{public}s CT:%{public}s TC:%{public}d ID:%{public}d",
