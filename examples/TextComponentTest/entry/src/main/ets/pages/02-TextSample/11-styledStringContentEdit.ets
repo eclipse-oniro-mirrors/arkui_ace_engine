@@ -16,7 +16,7 @@ struct struct_02_TextSample_11_styledStringContentEdit {
   @State lengthInfo: string = '';
   @State rangeStyleInfo: string = '暂未查询';
   controller: TextController = new TextController();
-  mutableStyledString: MutableStyledString = new MutableStyledString('鸿蒙应用开发指南', [{
+  mutableStyledString: MutableStyledString = new MutableStyledString('开源应用开发指南', [{
     start: 0,
     length: 8,
     styledKey: StyledStringKey.FONT,

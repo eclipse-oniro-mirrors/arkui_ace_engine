@@ -63,7 +63,7 @@ struct struct_02_TextSample_19_styledStringCustomSpanBadge {
     let limitBadge = new BadgeSpan('限量', { alpha: 255, red: 212, green: 160, blue: 23 },
       { alpha: 255, red: 255, green: 255, blue: 255 });
     // 将徽章与商品文案拼接为图文混排的属性字符串
-    let leadText = new MutableStyledString('鸿蒙智能手表');
+    let leadText = new MutableStyledString('智能运动手表');
     leadText.insertStyledString(leadText.length, new StyledString(hotBadge));
     let tailText = new MutableStyledString('支持多设备协同，续航可达14天');
     tailText.insertStyledString(tailText.length, new StyledString(newBadge));

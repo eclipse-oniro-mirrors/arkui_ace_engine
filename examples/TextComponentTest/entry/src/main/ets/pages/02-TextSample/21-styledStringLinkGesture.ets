@@ -13,7 +13,7 @@ struct struct_02_TextSample_21_styledStringLinkGesture {
   @State tagColor: ResourceColor = Color.Orange;
   controller: TextController = new TextController();
   // 富文本内容：“了解详情”为链接，“#分布式技术#”为话题标签
-  richString: MutableStyledString = new MutableStyledString(' HarmonyOS NEXT已发布， 了解详情 或参与 #分布式技术# 话题讨论。');
+  richString: MutableStyledString = new MutableStyledString(' 新版本系统已发布， 了解详情 或参与 #分布式技术# 话题讨论。');
 
   // 为链接区间绑定点击/长按手势
   private applyLinkGesture(): void {

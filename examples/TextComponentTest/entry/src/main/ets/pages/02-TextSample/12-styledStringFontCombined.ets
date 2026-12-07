@@ -121,12 +121,12 @@ struct struct_02_TextSample_12_styledStringFontCombined {
         Button('设置字体族')
           .margin(5)
           .onClick(() => {
-            // 设置系统字体族HarmonyOS Sans
+            // 设置系统内置字体族sans-serif
             this.mutableStyledString.setStyle({
               start: 0,
               length: this.mutableStyledString.length,
               styledKey: StyledStringKey.FONT,
-              styledValue: new TextStyle({ fontFamily: 'HarmonyOS Sans' })
+              styledValue: new TextStyle({ fontFamily: 'sans-serif' })
             });
             this.controller.setStyledString(this.mutableStyledString);
           })
