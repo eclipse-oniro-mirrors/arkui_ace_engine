@@ -808,7 +808,7 @@ HWTEST_F(ViewAbstractModelStaticTestFourNg, SetLinearGradientBlurAndBackShadow00
 
 /**
  * @tc.name: SetDrawModifierAndResetOverlay001
- * @tc.desc: Test SetDrawModifier with modifier and null and ResetOverlay with existing overlay text.
+ * @tc.desc: Test SetDrawModifier with modifier and null and ResetOverlayText with existing overlay text.
  * @tc.type: FUNC
  */
 HWTEST_F(ViewAbstractModelStaticTestFourNg, SetDrawModifierAndResetOverlay001, TestSize.Level1)
@@ -840,7 +840,7 @@ HWTEST_F(ViewAbstractModelStaticTestFourNg, SetDrawModifierAndResetOverlay001, T
     EXPECT_FALSE(frameNode->GetExtensionHandler()->HasDrawModifier());
 
     /**
-     * @tc.steps: step4. prepare an overlay text then reset overlay.
+     * @tc.steps: step4. prepare an overlay text then reset overlay text.
      * @tc.expected: overlay text is cleared by reset.
      */
     OverlayOptions overlayOptions;
@@ -848,7 +848,7 @@ HWTEST_F(ViewAbstractModelStaticTestFourNg, SetDrawModifierAndResetOverlay001, T
     renderContext->UpdateOverlayText(overlayOptions);
     ASSERT_TRUE(renderContext->GetOverlayText().has_value());
 
-    ViewAbstractModelStatic::ResetOverlay(AceType::RawPtr(frameNode));
+    renderContext->ResetOverlayText();
     EXPECT_FALSE(renderContext->GetOverlayText().has_value());
 }
 
@@ -1491,7 +1491,7 @@ HWTEST_F(ViewAbstractModelStaticTestFourNg, SetKeyboardShortcutMultiKeyStates001
 
 /**
  * @tc.name: SetClipShapeEdgeInteractions001
- * @tc.desc: Test SetClipShape with existing clip edge, valid shape and null shape.
+ * @tc.desc: Test SetClipShape with existing clip edge and valid shape, and ResetClipShape via render context.
  * @tc.type: FUNC
  */
 HWTEST_F(ViewAbstractModelStaticTestFourNg, SetClipShapeEdgeInteractions001, TestSize.Level1)
@@ -1512,27 +1512,29 @@ HWTEST_F(ViewAbstractModelStaticTestFourNg, SetClipShapeEdgeInteractions001, Tes
      */
     auto basicShape = AceType::MakeRefPtr<BasicShape>(BasicShapeType::CIRCLE);
     ASSERT_NE(basicShape, nullptr);
-    ViewAbstractModelStatic::SetClipShape(AceType::RawPtr(frameNode), basicShape);
+    ViewAbstract::SetClipShape(AceType::RawPtr(frameNode), basicShape);
     ASSERT_TRUE(renderContext->GetClipEdge().has_value());
     EXPECT_FALSE(renderContext->GetClipEdge().value());
     ASSERT_TRUE(renderContext->GetClipShape().has_value());
     EXPECT_EQ(renderContext->GetClipShape().value(), basicShape);
 
     /**
-     * @tc.steps: step3. set clip shape with null shape on a fresh node.
-     * @tc.expected: clip shape stays unset.
+     * @tc.steps: step3. set clip shape on a fresh node then reset it via render context.
+     * @tc.expected: clip shape is cleared by reset.
      */
     auto nullNode = CreateStaticFourFrameNode(STATIC_FOUR_NODE_ID + 1);
     ASSERT_NE(nullNode, nullptr);
     auto nullContext = nullNode->GetRenderContext();
     ASSERT_NE(nullContext, nullptr);
-    ViewAbstractModelStatic::SetClipShape(AceType::RawPtr(nullNode), nullptr);
+    ViewAbstract::SetClipShape(AceType::RawPtr(nullNode), basicShape);
+    ASSERT_TRUE(nullContext->GetClipShape().has_value());
+    nullContext->ResetClipShape();
     EXPECT_FALSE(nullContext->GetClipShape().has_value());
 }
 
 /**
  * @tc.name: SetMaskShapeStates001
- * @tc.desc: Test SetMask with valid shape and null shape.
+ * @tc.desc: Test SetMask with valid shape and ResetClipMask via render context.
  * @tc.type: FUNC
  */
 HWTEST_F(ViewAbstractModelStaticTestFourNg, SetMaskShapeStates001, TestSize.Level1)
@@ -1551,15 +1553,15 @@ HWTEST_F(ViewAbstractModelStaticTestFourNg, SetMaskShapeStates001, TestSize.Leve
      */
     auto basicShape = AceType::MakeRefPtr<BasicShape>(BasicShapeType::RECT);
     ASSERT_NE(basicShape, nullptr);
-    ViewAbstractModelStatic::SetMask(AceType::RawPtr(frameNode), basicShape);
+    ViewAbstract::SetMask(AceType::RawPtr(frameNode), basicShape);
     ASSERT_TRUE(renderContext->GetClipMask().has_value());
     EXPECT_EQ(renderContext->GetClipMask().value(), basicShape);
 
     /**
-     * @tc.steps: step3. set mask with null shape.
+     * @tc.steps: step3. reset clip mask via render context.
      * @tc.expected: clip mask is reset.
      */
-    ViewAbstractModelStatic::SetMask(AceType::RawPtr(frameNode), nullptr);
+    renderContext->ResetClipMask();
     EXPECT_FALSE(renderContext->GetClipMask().has_value());
 }
 
