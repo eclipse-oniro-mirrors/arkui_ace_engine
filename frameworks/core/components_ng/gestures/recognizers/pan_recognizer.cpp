@@ -270,7 +270,7 @@ void PanRecognizer::UpdateAxisPointInVelocityTracker(const AxisEvent& event, boo
 
 bool PanRecognizer::CheckNeedAddCurrentFingerInfo(const TouchEvent& event)
 {
-    if (event.sourceType == sourceType::MOUSE && !isAllowMouse_) {
+    if (event.sourceType == SourceType::MOUSE && !isAllowMouse_) {
         Adjudicate(Claim(this), GestureDisposal::REJECT);
         extraInfo_ += "mouse event is not allowed.";
         return false;
