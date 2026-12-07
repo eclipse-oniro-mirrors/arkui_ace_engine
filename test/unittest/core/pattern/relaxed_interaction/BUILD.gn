@@ -49,7 +49,6 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "$ace_root/test/mock/adapter/ohos/osal/mock_input_manager.cpp",
     "$ace_root/frameworks/core/interfaces/native/node/relaxed_command_processor.cpp",
     "$ace_root/frameworks/core/interfaces/native/utility/error_message_manager.cpp",
-    "$ace_root/test/mock/adapter/ohos/osal/mock_input_manager.cpp",
     "relaxed_interaction_manager_test_ng.cpp",
   ]
 
