@@ -71,9 +71,22 @@ public:
         auto progressTheme = host->GetTheme<ProgressTheme>(true);
         CHECK_NULL_VOID(progressTheme);
 
-        json->PutExtAttr("color",
-            propColor_.value_or(progressTheme->GetLoadingColor()).ColorToString().c_str(), filter);
+        auto colorValue = propColor_.value_or(progressTheme->GetLoadingColor());
+        json->PutExtAttr("color", colorValue.ColorToString().c_str(), filter);
         json->PutExtAttr("enableLoading", GetEnableLoading().value_or(true) ? "true" : "false", filter);
+        // RenderContext::ToJsonValue (runs before PaintProperty::ToJsonValue) reports
+        // propForegroundColor_.value_or(Color::FOREGROUND), i.e. #00000001 when foregroundColor
+        // is not set. For LoadingProgress the expected value in that case is the theme loading
+        // color (color and foregroundColor share the same property). PutExtAttr appends instead
+        // of replacing, so overwrite the existing field via Replace when present.
+        auto renderContext = host->GetRenderContext();
+        bool hasStrategy = renderContext && renderContext->HasForegroundColorStrategy();
+        auto foregroundStr = hasStrategy ? Color::FOREGROUND.ColorToString() : colorValue.ColorToString();
+        if (json->Contains("foregroundColor")) {
+            json->Replace("foregroundColor", foregroundStr.c_str());
+        } else {
+            json->PutExtAttr("foregroundColor", foregroundStr.c_str(), filter);
+        }
     }
 
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(Color, Color, PROPERTY_UPDATE_RENDER);
