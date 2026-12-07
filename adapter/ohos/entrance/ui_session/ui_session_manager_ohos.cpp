@@ -530,10 +530,48 @@ UiSessionManager* UiSessionManager::GetInstance()
     return &instance;
 }
 
-void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::GetReportObjects()
 {
     std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    return ReportObjects(reportObjectMap_.begin(), reportObjectMap_.end());
+}
+
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::CollectReportObjectsLocked(const std::set<int32_t>& pids)
+{
+    ReportObjects reportObjects;
+    reportObjects.reserve(pids.size());
+    for (const auto pid : pids) {
+        auto report = reportObjectMap_.find(pid);
+        reportObjects.emplace_back(pid, report != reportObjectMap_.end() ? report->second : nullptr);
+    }
+    return reportObjects;
+}
+
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::GetSubscribedReportObjects(const std::string& key)
+{
+    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
+    std::shared_lock<std::shared_mutex> processLock(processMapMutex_);
+    auto process = processMap_.find(key);
+    return process == processMap_.end() ? ReportObjects {} : CollectReportObjectsLocked(process->second);
+}
+
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::TakePendingReportObjects(const std::string& key)
+{
+    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
+    std::unique_lock<std::shared_mutex> processLock(processMapMutex_);
+    auto process = processMap_.find(key);
+    if (process == processMap_.end()) {
+        return {};
+    }
+    auto reportObjects = CollectReportObjectsLocked(process->second);
+    // Consume this batch before sending so new requests stay pending.
+    process->second.clear();
+    return reportObjects;
+}
+
+void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
+{
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportClickEvent(data);
@@ -545,8 +583,7 @@ void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
 
 void UiSessionManagerOhos::ReportSearchEvent(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportSearchEvent(data);
@@ -558,8 +595,7 @@ void UiSessionManagerOhos::ReportSearchEvent(const std::string& data)
 
 void UiSessionManagerOhos::ReportTextChangeEvent(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportTextChangeEvent(data);
@@ -571,8 +607,7 @@ void UiSessionManagerOhos::ReportTextChangeEvent(const std::string& data)
 
 void UiSessionManagerOhos::ReportRouterChangeEvent(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportRouterChangeEvent(data);
@@ -588,8 +623,7 @@ void UiSessionManagerOhos::ReportComponentChangeEvent(
     if (!GetComponentChangeEventRegistered() || !NeedComponentChangeTypeReporting(eventType)) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             auto data = InspectorJsonUtil::Create();
@@ -614,8 +648,7 @@ void UiSessionManagerOhos::ReportComponentChangeEvent(
         isClickGestureEvent = eventValue != nullptr && eventValue->IsObject() &&
                               eventValue->GetString(GESTURE_TYPE_KEY) == CLICK_GESTURE_TYPE;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             auto data = InspectorJsonUtil::Create();
@@ -641,8 +674,7 @@ void UiSessionManagerOhos::ReportWebInputEvent(
     jsonValue->Put("$type", "web");
     jsonValue->Put("text", data.c_str());
     jsonValue->Put("eventType", type.c_str());
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportWebUnfocusEvent(accessibilityId, jsonValue->ToString());
@@ -657,8 +689,7 @@ void UiSessionManagerOhos::ReportScrollEvent(const std::string& data)
     if (!GetScrollEventRegistered()) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportScrollEvent(data);
@@ -673,8 +704,7 @@ void UiSessionManagerOhos::ReportLifeCycleEvent(const std::string& data)
     if (!GetLifeCycleEventRegistered()) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportLifeCycleEvent(data);
@@ -689,8 +719,7 @@ void UiSessionManagerOhos::ReportSelectTextEvent(const std::string& data)
     if (!GetSelectTextEventRegistered()) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportSelectTextEvent(data);
@@ -2020,17 +2049,13 @@ void UiSessionManagerOhos::SaveInspectorTreeFunction(InspectorFunction&& functio
 void UiSessionManagerOhos::ReportInspectorTreeValue(const std::string& data)
 {
     UI_SESSION_SCOPED_TRACE("[UiSessionManagerOhos] ReportInspectorTreeValue");
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("getInspectorTree");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("getInspectorTree");
+    if (reportObjects.empty()) {
         LOGW("ReportInspectorTreeValue no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             int32_t index = 1;
             reportService->ReportInspectorTreeValue(data, index, true);
@@ -2038,7 +2063,6 @@ void UiSessionManagerOhos::ReportInspectorTreeValue(const std::string& data)
             LOGW("report inspector tree value failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::NotifyAllWebPattern(bool isRegister)
@@ -2128,8 +2152,7 @@ void UiSessionManagerOhos::GetLatestHitTestNodeInfosForTouch(InteractionParamCon
 
 void UiSessionManagerOhos::ReportHitTestNodeInfos(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService == nullptr) {
             LOGW("report hitTestNodeInfos failed, process id:%{public}d", pair.first);
@@ -2334,8 +2357,7 @@ void UiSessionManagerOhos::GetCurrentPageName()
 
 void UiSessionManagerOhos::SendCurrentPageName(const std::string& result)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->SendCurrentPageName(result);
@@ -2406,8 +2428,7 @@ void UiSessionManagerOhos::ReportSelectText()
 
 void UiSessionManagerOhos::SendSpecifiedContentOffsets(const std::vector<std::pair<float, float>>& offsets)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->SendSpecifiedContentOffsets(offsets);
@@ -2656,17 +2677,13 @@ void UiSessionManagerOhos::SaveGetCurrentAbilityLanguageInfoFunction(GetAbilityL
 
 void UiSessionManagerOhos::SendWebTextToAI(int32_t nodeId, std::string res)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::shared_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find(TRANSLATE_PROCESS_KEY);
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = GetSubscribedReportObjects(TRANSLATE_PROCESS_KEY);
+    if (reportObjects.empty()) {
         LOGW("SendWebTextToAI no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendWebText(nodeId, res);
         } else {
@@ -2733,66 +2750,52 @@ void UiSessionManagerOhos::SendArkUIImagesById(int32_t windowId,
     const std::unordered_map<int32_t, std::shared_ptr<Media::PixelMap>>& componentImages,
     MultiImageQueryErrorCode arkUIErrorCode)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("getArkUIImages");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("getArkUIImages");
+    if (reportObjects.empty()) {
         LOGW("SendArkUIImagesById no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendArkUIImagesById(windowId, componentImages, arkUIErrorCode);
         } else {
             LOGW("Send ArkUI Images By Id failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SendArkWebImagesById(int32_t windowId, const std::map<int32_t, std::map<int32_t,
     std::shared_ptr<Media::PixelMap>>>& webImages, MultiImageQueryErrorCode arkWebErrorCode)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("getArkWebImages");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("getArkWebImages");
+    if (reportObjects.empty()) {
         LOGW("SendArkWebImagesById no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendArkWebImagesById(windowId, webImages, arkWebErrorCode);
         } else {
             LOGW("Send ArkWeb Images By Id failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SendPixelMap(const std::vector<std::pair<int32_t, std::shared_ptr<Media::PixelMap>>>& maps)
 {
     auto currentTranslateManager = GetCurrentTranslateManager();
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
     if (!currentTranslateManager) {
         LOGW("send pixelMap failed, translateManager is nullptr");
     }
-    auto processIter = processMap_.find("pixel");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("pixel");
+    if (reportObjects.empty()) {
         LOGW("SendPixelMap no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendShowingImage(maps);
         } else {
@@ -2804,7 +2807,6 @@ void UiSessionManagerOhos::SendPixelMap(const std::vector<std::pair<int32_t, std
             currentTranslateManager->ClearMap();
         });
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth)
@@ -2946,24 +2948,19 @@ void UiSessionManagerOhos::ExeAppAIFunction(const std::string& funcName, const s
 
 void UiSessionManagerOhos::SendExeAppAIFunctionResult(uint32_t result, const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("ExeAppAIFunction");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("ExeAppAIFunction");
+    if (reportObjects.empty()) {
         LOGW("SendExeAppAIFunctionResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendExeAppAIFunctionResult(result, data);
         } else {
             LOGW("report send execute application AI function result failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::RegisterContentChangeCallback(const ContentChangeConfig& config)
@@ -2992,17 +2989,13 @@ void UiSessionManagerOhos::UnregisterContentChangeCallback()
 
 void UiSessionManagerOhos::ReportContentChangeEvent(ChangeType type, const std::string& simpleTree)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::shared_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("contentChange");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = GetSubscribedReportObjects("contentChange");
+    if (reportObjects.empty()) {
         LOGW("ReportContentChangeEvent no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendContentChange(type, simpleTree);
         } else {
@@ -3050,24 +3043,19 @@ void UiSessionManagerOhos::SaveGetStateMgmtInfoFunction(GetStateMgmtInfoFunction
 
 void UiSessionManagerOhos::ReportGetStateMgmtInfo(std::vector<std::string> results)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("GetStateMgmtInfo");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("GetStateMgmtInfo");
+    if (reportObjects.empty()) {
         LOGW("ReportGetStateMgmtInfo no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->ReportGetStateMgmtInfo(results);
         } else {
             LOGW("Report GetStateMgmtInfo failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SaveGetWebInfoByRequestFunction(GetWebInfoByRequestFunction&& callback)
@@ -3091,24 +3079,19 @@ void UiSessionManagerOhos::GetWebInfoByRequest(int32_t webId, const std::string&
 void UiSessionManagerOhos::SendWebInfoByRequest(uint32_t windowId, int32_t webId, const std::string& request,
         const std::string& result, WebRequestErrorCode errorCode)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("GetWebInfoByRequest");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("GetWebInfoByRequest");
+    if (reportObjects.empty()) {
         LOGW("SendWebInfoByRequest no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendWebInfoRequestResult(windowId, webId, request, result, errorCode);
         } else {
             LOGW("Send WebInfo By Request failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SaveComponentTreeQueryFunction(ComponentTreeQueryFunction&& function)
@@ -3133,68 +3116,53 @@ void UiSessionManagerOhos::ComponentTreeQuery(const ComponentTreeQueryRequest& r
 
 void UiSessionManagerOhos::ReportNavigationQueryResult(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("componentTreeQuery");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("componentTreeQuery");
+    if (reportObjects.empty()) {
         LOGW("ReportNavigationQueryResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService == nullptr) {
             LOGW("Report NavigationQueryResult failed, process id:%{public}d", pid);
             continue;
         }
         reportService->ReportNavigationQueryResult(data);
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::ReportLazyForEachQueryResult(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("lazyForEachQuery");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("lazyForEachQuery");
+    if (reportObjects.empty()) {
         LOGW("ReportLazyForEachQueryResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService == nullptr) {
             LOGW("Report LazyForEachQueryResult failed, process id:%{public}d", pid);
             continue;
         }
         reportService->ReportLazyForEachQueryResult(data);
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::ReportNodesInRectQueryResult(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("nodesInRectQuery");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("nodesInRectQuery");
+    if (reportObjects.empty()) {
         LOGW("ReportNodesInRectQueryResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService == nullptr) {
             LOGW("Report NodesInRectQueryResult failed, process id:%{public}d", pid);
             continue;
         }
         reportService->ReportNodesInRectQueryResult(data);
     }
-    processIter->second.clear();
 }
 
 std::vector<std::string> UiSessionManagerOhos::GetSplitPageSceneRulesForDetection(int32_t processId)

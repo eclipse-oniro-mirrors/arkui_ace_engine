@@ -7212,8 +7212,7 @@ void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& t
     auto reportCollectionError = [](const char* reason, const char* phase) {
         std::string result = R"({"result":1,"error":"COLLECTION_FAILED","reason":")";
         result += reason;
-        result += ',';
-        result += R"("phase":")";
+        result += R"(","phase":")";
         result += phase;
         result += R"(","visitedNodes":0})";
         UiSessionManager::GetInstance()->ReportInspectorTreeValue(result);
