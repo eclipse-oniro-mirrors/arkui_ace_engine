@@ -49,7 +49,8 @@ void ParseModeObject(ArkUIRuntimeCallInfo* runtimeCallInfo, const Local<JSValueR
     FrameNode* frameNode = reinterpret_cast<FrameNode*>(nativeNode);
     CHECK_NULL_VOID(frameNode);
     Local<panda::FunctionRef> jsfunc = changeEventVal->ToObject(vm);
-    auto onMode = [func = panda::CopyableGlobal(vm, jsfunc), node = AceType::WeakClaim(frameNode)](
+    std::function<void(const BaseEventInfo*)> onMode =
+        [func = panda::CopyableGlobal(vm, jsfunc), node = AceType::WeakClaim(frameNode)](
                       const BaseEventInfo* baseEventInfo) {
         auto vm = func.GetEcmaVM();
         CHECK_EQUAL_VOID(ArkTSUtils::CheckJavaScriptScope(vm), false);
