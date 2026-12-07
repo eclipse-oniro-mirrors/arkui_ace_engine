@@ -18,9 +18,10 @@
 #ifdef _GNU_SOURCE
 #include <dlfcn.h>
 #endif
+#include <charconv>
 #include <cstddef>
 #include <mutex>
-#include <sstream>
+#include <utility>
 
 #ifdef ACE_INSTANCE_LOG
 #include "core/common/container_scope.h"
@@ -199,12 +200,14 @@ bool LogBacktrace(size_t maxFrameNums)
 
 static uintptr_t SetCrashObj(const char* msg)
 {
-    static uintptr_t (*pfnSetCrashObj)(uint8_t, uintptr_t);
+    // Function-local static initialization resolves the symbol once and is thread-safe.
+    static const auto pfnSetCrashObj = []() {
 #ifdef _GNU_SOURCE
-    if (!pfnSetCrashObj) {
-        pfnSetCrashObj = (decltype(pfnSetCrashObj))dlsym(RTLD_DEFAULT, "DFX_SetCrashObj");
-    }
+        return reinterpret_cast<uintptr_t (*)(uint8_t, uintptr_t)>(dlsym(RTLD_DEFAULT, "DFX_SetCrashObj"));
+#else
+        return static_cast<uintptr_t (*)(uint8_t, uintptr_t)>(nullptr);
 #endif
+    }();
     if (!pfnSetCrashObj) {
         return 0;
     }
@@ -213,12 +216,14 @@ static uintptr_t SetCrashObj(const char* msg)
 
 static void ResetCrashObj(uintptr_t crashObj)
 {
-    static void (*pfnResetCrashObj)(uintptr_t);
+    // Function-local static initialization resolves the symbol once and is thread-safe.
+    static const auto pfnResetCrashObj = []() {
 #ifdef _GNU_SOURCE
-    if (!pfnResetCrashObj) {
-        pfnResetCrashObj = (decltype(pfnResetCrashObj))dlsym(RTLD_DEFAULT, "DFX_ResetCrashObj");
-    }
+        return reinterpret_cast<void (*)(uintptr_t)>(dlsym(RTLD_DEFAULT, "DFX_ResetCrashObj"));
+#else
+        return static_cast<void (*)(uintptr_t)>(nullptr);
 #endif
+    }();
     if (!pfnResetCrashObj) {
         return;
     }
@@ -245,7 +250,7 @@ std::string ResolveCallbackSymbol(uintptr_t address)
     return result;
 }
 
-std::string GetCallbackSymbolInfo(uintptr_t address)
+std::string_view GetCallbackSymbolInfo(uintptr_t address)
 {
     // Cached addresses assume that the callback modules remain loaded.
     thread_local std::unordered_map<uintptr_t, std::string> symbols;
@@ -254,25 +259,52 @@ std::string GetCallbackSymbolInfo(uintptr_t address)
         return iter->second;
     }
     auto result = ResolveCallbackSymbol(address);
-    if (!result.empty()) {
-        if (symbols.size() >= CALLBACK_SYMBOL_CACHE_LIMIT) {
-            symbols.clear();
-        }
-        symbols.emplace(address, result);
+    if (result.empty()) {
+        return {};
     }
-    return result;
+    if (symbols.size() >= CALLBACK_SYMBOL_CACHE_LIMIT) {
+        symbols.clear();
+    }
+    auto inserted = symbols.emplace(address, std::move(result));
+    return inserted.first->second;
 }
 } // namespace
 #endif
 
 CallbackLogger::CallbackLogger(const std::string& funcName, uintptr_t callback)
 {
-    std::ostringstream oss;
-    oss << "[" << funcName << "] crash occured on callback: " << std::showbase << std::hex << callback;
+    Initialize(funcName, callback);
+}
+
+CallbackLogger::CallbackLogger(const char* funcName, uintptr_t callback)
+{
+    Initialize(funcName ? std::string_view(funcName) : std::string_view {}, callback);
+}
+
+void CallbackLogger::Initialize(std::string_view funcName, uintptr_t callback)
+{
+    constexpr size_t CALLBACK_HEX_DIGITS = sizeof(uintptr_t) * 2;
+    constexpr std::string_view CALLBACK_MESSAGE_SUFFIX = "] crash occured on callback: ";
+    constexpr size_t MESSAGE_OVERHEAD = 1 + CALLBACK_MESSAGE_SUFFIX.size() + CALLBACK_HEX_DIGITS + 2;
 #ifdef _GNU_SOURCE
-    oss << GetCallbackSymbolInfo(callback);
+    const auto symbol = GetCallbackSymbolInfo(callback);
+    msg_.reserve(funcName.size() + MESSAGE_OVERHEAD + symbol.size());
+#else
+    msg_.reserve(funcName.size() + MESSAGE_OVERHEAD);
 #endif
-    msg_ = oss.str();
+
+    msg_.append("[").append(funcName).append(CALLBACK_MESSAGE_SUFFIX);
+    char callbackBuffer[CALLBACK_HEX_DIGITS];
+    auto [end, error] = std::to_chars(callbackBuffer, callbackBuffer + sizeof(callbackBuffer), callback, 16);
+    if (error == std::errc()) {
+        if (callback != 0) {
+            msg_.append("0x");
+        }
+        msg_.append(callbackBuffer, end);
+    }
+#ifdef _GNU_SOURCE
+    msg_.append(symbol);
+#endif
     lastObjAddr_ = SetCrashObj(msg_.c_str());
 }
 
