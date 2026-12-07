@@ -3051,6 +3051,14 @@ void WebModelNG::SetOnMediaCastEnter(std::function<void()>&& jsCallback)
     webPattern->SetOnMediaCastEnterCallback(std::move(jsCallback));
 }
 
+void WebModelNG::SetOnCloseMediaCastPicker(std::function<void()>&& jsCallback)
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebModelNG::SetOnCloseMediaCastPicker");
+    auto webPattern = ViewStackProcessor::GetInstance()->GetMainFrameNodePattern<WebPattern>();
+    CHECK_NULL_VOID(webPattern);
+    webPattern->SetOnCloseMediaCastPickerCallback(std::move(jsCallback));
+}
+
 void WebModelNG::SetOnVerifyPinRequest(std::function<bool(const BaseEventInfo* info)>&& jsCallback)
 {
     auto func = jsCallback;
