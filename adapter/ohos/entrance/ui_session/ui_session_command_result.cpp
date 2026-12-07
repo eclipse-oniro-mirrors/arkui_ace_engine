@@ -74,10 +74,17 @@ std::string SerializeCommandResult(const NG::RelaxedCommandResult& result)
     if (result.specialComponentFailed) {
         // Dedicated special-component failure contract (UIExtension/DynamicComponent hit):
         // offset is the component-local coordinate converted via NGGestureRecognizer::Transform.
+        // Drag-class failures (press_and_move) add offsetTo (move destination) in the same
+        // component-local space; single-point commands keep the established shape unchanged.
+        auto extraInfo = "\"nodeId\":" + std::to_string(result.specialNodeId) + ",\"offset\":{\"x\":" +
+            std::to_string(result.specialOffsetX) + ",\"y\":" + std::to_string(result.specialOffsetY) + "}";
+        if (result.specialHasTo) {
+            extraInfo += ",\"offsetTo\":{\"x\":" + std::to_string(result.specialToX) + ",\"y\":" +
+                std::to_string(result.specialToY) + "}";
+        }
         return std::string(
             "{\"resultCode\":\"SEC_UEC_FAILED\",\"message\":\"target is special component\",\"extraInfo\":{") +
-            "\"nodeId\":" + std::to_string(result.specialNodeId) + ",\"offset\":{\"x\":" +
-            std::to_string(result.specialOffsetX) + ",\"y\":" + std::to_string(result.specialOffsetY) + "}}}";
+            extraInfo + "}}";
     }
     const char* type = "EXECUTE_FAIL";
     switch (result.errorType) {

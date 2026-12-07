@@ -56,6 +56,8 @@ bool ParseDirection(const JsonValue* options, WheelInput& input)
     return name == "vertical";
 }
 
+// Coordinates are optional (spec AC-3.1: absent means the window center); when present
+// they are validated strictly - a non-object value or a non-numeric x1/y1 fails.
 bool ParseCoordinates(const JsonValue* options, WheelInput& input)
 {
     if (!options->Contains("coordinates")) {

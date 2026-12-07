@@ -4611,7 +4611,8 @@ NG::RelaxedCommandResult CommandExecutionResult(NG::ExecutionState state, bool p
     auto result = pcCommand ? PcCommandError(type) : NG::RelaxedCommandResult::Error(type);
     if (pcCommand && state == NG::ExecutionState::TARGET_NOT_FOUND) {
         // Special-component failure contract: attach the placeholder hit payload
-        // (nodeId + component-local offset) for the SEC_UEC_FAILED result shape.
+        // (nodeId + component-local offset, plus the move destination for drag-class
+        // commands) for the SEC_UEC_FAILED result shape.
         NG::SpecialComponentHitInfo info;
         NG::BaseExecutor::ConsumeSpecialComponentHit(info);
         if (info.hit) {
@@ -4619,6 +4620,9 @@ NG::RelaxedCommandResult CommandExecutionResult(NG::ExecutionState state, bool p
             result.specialNodeId = info.nodeId;
             result.specialOffsetX = info.offsetX;
             result.specialOffsetY = info.offsetY;
+            result.specialHasTo = info.hasTo;
+            result.specialToX = info.toX;
+            result.specialToY = info.toY;
         }
     }
     return result;

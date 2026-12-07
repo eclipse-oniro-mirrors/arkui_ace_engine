@@ -25,6 +25,7 @@
 #include "core/components_ng/relaxed_interaction/executor_generator.h"
 #include "core/components_ng/relaxed_interaction/executors/backpress_executor.h"
 #include "core/components_ng/relaxed_interaction/frame_node_finder.h"
+#include "core/components_ng/relaxed_interaction/utils/focused_target_security_gate.h"
 #include "core/components_ng/relaxed_interaction/utils/workflow_dumper.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -99,9 +100,9 @@ void RelaxedInteractionManager::WireDenySeam()
     // Caller policy first (tests / MSDP integration), production security-gate policy as
     // the fallback: an active security context plus a DENY-marked node at the injection
     // point refuses the injection, audited via ReportDeniedCommand. Keyboard-class
-    // commands carry no injection point (std::nullopt) and skip the spatial probe, so no
-    // coordinate value doubles as a "no point" sentinel and the origin is probed like
-    // any other point.
+    // commands carry no injection point (std::nullopt) and probe the focused node
+    // instead of a spatial point, so no coordinate value doubles as a "no point"
+    // sentinel and the origin is probed like any other point.
     executorGenerator_->SetDenyCallback(
         [weak = WeakClaim(this)](
             const std::optional<PointF>& point, const RelaxedCommandIdentity& identity) {
@@ -118,9 +119,17 @@ void RelaxedInteractionManager::WireDenySeam()
                 return verdict;
             }
         }
-        // No injection point (keyboard-class commands): the production gate probes nothing.
+        // No injection point (keyboard-class commands): the focused node - the
+        // destination of the key dispatch - takes the place of the spatial probe. Reuse
+        // the shared focused-target gate (GetFocusManager, never the creating variant):
+        // a single-sourced probe keeps the keyboard deny logic in lockstep with the
+        // legacy key executor and free of lazy-creation side effects. Single-node
+        // contract: the agentControlMode marking is per-node (no subtree propagation),
+        // so applications mark the focusable node itself; no ancestor walk, consistent
+        // with every other DENY probe.
         if (!point.has_value()) {
-            return RelaxedDenyVerdict::ALLOW;
+            return IsFocusedTargetDenied(manager->context_, "relaxed_interaction_manager")
+                ? RelaxedDenyVerdict::SECURITY_DENIED : RelaxedDenyVerdict::ALLOW;
         }
         // Production security-gate policy: an active security context plus a DENY-marked
         // node at the injection point refuses the injection, audited via
@@ -457,6 +466,11 @@ void RelaxedInteractionManager::InterruptForUserInput(UserInput input, bool inte
         if (workflow.interruptionPolicy == InterruptionPolicy::IGNORE_USER_INPUT) {
             continue;
         }
+        // PC commands follow the class-based conflict matrix: key-class commands
+        // (press_key) are only interrupted by real key input, so real pointer input
+        // cannot cancel an injected key sequence; pointer-class commands by real
+        // pointer input. Legacy (non-PC) workflows keep the legacy interruption
+        // semantics untouched.
         const bool conflicts = workflow.isPcCommand
             ? ((input == UserInput::KEY && IsKeyClassCommand(workflow.commandType)) ||
                 (input == UserInput::POINTER && IsPointerClassCommand(workflow.commandType)))

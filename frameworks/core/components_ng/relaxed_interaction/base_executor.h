@@ -104,8 +104,10 @@ protected:
     // the security gate precedes any hit information (DENY nodes are audited and reported as
     // SECURITY_DENIED without a payload); otherwise stashes nodeId + component-local offset
     // (converted with the same NGGestureRecognizer::Transform used by real-input forwarding),
-    // records TARGET_NOT_FOUND failure state and returns true.
-    bool HandleSpecialComponentHit(const RefPtr<FrameNode>& node, double x, double y);
+    // records TARGET_NOT_FOUND failure state and returns true. The optional destination point
+    // (drag-class commands) is converted with the same transform and stashed alongside.
+    bool HandleSpecialComponentHit(const RefPtr<FrameNode>& node, double x, double y,
+        const std::optional<PointF>& to = std::nullopt);
 
     WeakPtr<PipelineContext> context_;
     ExecutionState failureState_ = ExecutionState::FAILED;
@@ -115,8 +117,9 @@ protected:
 public:
     // Detects a hit on a special-component placeholder node (UIExtension/DynamicComponent)
     // at the injection point; returns true when the caller should fail with the
-    // SEC_UEC_FAILED contract.
-    bool DetectSpecialComponentHit(double x, double y);
+    // SEC_UEC_FAILED contract. The optional destination point (drag-class commands) is
+    // reported in the hit payload when a placeholder is hit.
+    bool DetectSpecialComponentHit(double x, double y, const std::optional<PointF>& to = std::nullopt);
 
     // Special-component hit payload consumed by the result serialization (SEC_UEC_FAILED).
     static void ConsumeSpecialComponentHit(SpecialComponentHitInfo& info);
