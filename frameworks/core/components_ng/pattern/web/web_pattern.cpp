@@ -877,7 +877,7 @@ WebPattern::WebPattern()
     renderMode_ = RenderMode::ASYNC_RENDER;
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -889,7 +889,7 @@ WebPattern::WebPattern(const std::string& webSrc, const RefPtr<WebController>& w
     InitMagnifier();
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -902,7 +902,7 @@ WebPattern::WebPattern(const std::string& webSrc, const SetWebIdCallback& setWeb
     InitMagnifier();
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -5678,35 +5678,32 @@ void WebPattern::RegisterWebDomNativeInterface()
         WEB_NATIVE_OBJ_DOM,
         {WEB_NATIVE_FUNC_INIT, WEB_NATIVE_FUNC_INCR, WEB_NATIVE_FUNC_SCROLL},
         {
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom init");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom init");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom init parmas size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom init parmas size error");
                     return;
                 }
-                pattern->webDomDocument_->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom update");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom update");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom update size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom update size error");
                     return;
                 }
-                pattern->webDomDocument_->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom scroll");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom scroll");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom scroll size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom scroll size error");
                     return;
                 }
-                pattern->webDomDocument_->UpdateScrollInfoFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->UpdateScrollInfoFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
         },
         true, "", false);

@@ -2033,7 +2033,7 @@ private:
     std::mutex pipNativeWindowMutex_;
     int showMagnifierFingerId_ = -1;
 
-    std::unique_ptr<WebDomDocument> webDomDocument_;
+    RefPtr<WebDomDocument> webDomDocument_;
     bool useSemiSamePage_ {false};  // is true mean SemiSamePage has been used
     // Directional lock properties
     bool isDirectionalLockEnabled_ = true;
