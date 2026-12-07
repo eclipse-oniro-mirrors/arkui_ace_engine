@@ -604,6 +604,21 @@
       "name": "PopupArrowStyleTest",
       "pageSourceFile": "src/main/ets/pages/components/popup/popupArrowStyleTest.ets",
       "buildFunction": "PopupArrowStyleBuilder"
+    },
+    {
+      "name": "PopupStyleConsoleTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupStyleConsoleTest.ets",
+      "buildFunction": "PopupStyleConsoleBuilder"
+    },
+    {
+      "name": "PopupSceneTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupSceneTest.ets",
+      "buildFunction": "PopupSceneBuilder"
+    },
+    {
+      "name": "PopupBehaviorTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupBehaviorTest.ets",
+      "buildFunction": "PopupBehaviorBuilder"
     }
   ]
 }
