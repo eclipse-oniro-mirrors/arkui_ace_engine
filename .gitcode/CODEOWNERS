@@ -322,6 +322,7 @@ examples/Picker/ @arkui001
 examples/Reusable/ @arkui001
 examples/ScrollableComponentStatic/ @arkuiscroll
 examples/ScrollableComponentTest/ @arkuiscroll
+examples/Select/ @arkuipopupwindow_all
 examples/Tabs/ @arkui_navigation
 examples/TextComponentTest/entry/src/main/ets/pages/ @huawei_g_five
 examples/TextComponentTest/entry/src/main/ets/pages/05-RichEditorSample/ @arkui_rich_editor
