@@ -49,6 +49,9 @@ struct NodeSensitiveInputInfo {
     const KeyEvent* keyEvent = nullptr;
 };
 
+// Deny-reason keyword reported to the security fence.
+constexpr char AGENT_DENY_REASON_COMPONENT_MODE[] = "DENY_BY_COMPONENT_MODE";
+
 struct AgentInputResult {
     uint64_t sessionId = 0;
     int32_t callingUid = -1;
@@ -60,6 +63,7 @@ struct AgentInputResult {
     // Bundle name of the app hosting the target (target app), empty when unavailable.
     std::string bundleName;
     int32_t index = 0;
+    std::string reason;
 };
 
 struct NodeSnapshot {

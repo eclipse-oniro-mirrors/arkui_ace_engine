@@ -30,8 +30,8 @@ void InputManager::ReportAgentInputDecision(const NG::AgentInputResult& decision
     OHOS::Security::SAF::ComponentClickResult result;
     result.allowed = decision.allowed;
     // SAF-aligned compId: the component metadata is carried as a JSON string
-    // of {bundleName, index, nodeId, tag, compId}; the same JSON is also kept
-    // in reason so the fence notification still receives the metadata.
+    // of {bundleName, index, nodeId, tag, compId}; reason carries the
+    // deny-reason keyword from the decision.
     // SAF routes the fence notification per app-clone; 0 when not in a clone.
     auto context = OHOS::AbilityRuntime::ApplicationContext::GetInstance();
     const int32_t appCloneIndex = context ? context->GetCurrentAppCloneIndex() : 0;
@@ -41,9 +41,8 @@ void InputManager::ReportAgentInputDecision(const NG::AgentInputResult& decision
     compInfo->Put("nodeId", decision.nodeId);
     compInfo->Put("tag", decision.tag.c_str());
     compInfo->Put("compId", decision.compId.c_str());
-    const std::string compInfoJson = compInfo->ToString();
-    result.compId = compInfoJson;
-    result.reason = compInfoJson;
+    result.compId = compInfo->ToString();
+    result.reason = decision.reason;
     auto container = Container::Current();
     if (!container) {
         // Off-UI-thread callers (e.g. batch dispatch on the IPC thread) have no
