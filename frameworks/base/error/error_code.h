@@ -27,6 +27,10 @@ constexpr int32_t ERROR_CODE_VERIFICATION_FAILED = 202;
 constexpr int32_t ERROR_CODE_PARAM_INVALID = 401;     // Invalid input parameter.
 constexpr int32_t ERROR_CODE_CAPI_INIT_ERROR = 500;     // C-API impl not initialized yet.
 constexpr int32_t ERROR_CODE_SYSTEMCAP_ERROR = 801;   // The specified SystemCapability names was not found.
+// The capability is not supported on the emulator at this time.
+constexpr int32_t ERROR_CODE_EMULATOR_NOT_SUPPORTED = 804;
+constexpr char ERROR_MSG_EMULATOR_NOT_SUPPORTED[] =
+    "The capability is not supported on the emulator at this time.";
 
 // Notification error code
 constexpr int32_t ERROR_CODE_INTERNAL_ERROR = 100001;    // Internal error.
