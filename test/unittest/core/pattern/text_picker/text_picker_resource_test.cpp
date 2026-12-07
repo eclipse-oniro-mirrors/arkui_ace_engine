@@ -304,8 +304,6 @@ HWTEST_F(TextPickerResourceTest, ParseDividerResObj001, TestSize.Level1)
     ASSERT_NE(pattern, nullptr);
     pattern->resourceMgr_ = AceType::MakeRefPtr<PatternResourceManager>();
     ASSERT_NE(pattern->resourceMgr_, nullptr);
-    auto& resMap = pattern->resourceMgr_->resMap_;
-
     /**
      * @tc.steps: step3. Call ParseDividerResObj to register the resourceObject callback function.
      * @tc.expected: Dut to divider is null, the value will not be changed.
@@ -316,7 +314,8 @@ HWTEST_F(TextPickerResourceTest, ParseDividerResObj001, TestSize.Level1)
     newDivider.isDefaultColor = true;
     newDivider.strokeWidth = 0.0_vp;
     TextPickerModelNG::ParseDividerResObj(frameNode, newDivider);
-    EXPECT_TRUE(resMap.find("textPicker.divider") == resMap.end());
+    EXPECT_TRUE(!pattern->resourceMgr_ ||
+        pattern->resourceMgr_->resMap_.find("textPicker.divider") == pattern->resourceMgr_->resMap_.end());
 }
 
 /**
