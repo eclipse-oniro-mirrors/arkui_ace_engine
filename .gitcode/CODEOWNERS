@@ -3660,6 +3660,8 @@ test/unittest/base/measure_util_test.cpp @huawei_g_five
 test/unittest/core/accessibility/ @arkui_framework_xnode
 test/unittest/core/animation/ @arkui_navigation
 test/unittest/core/base/ @arkui_framework_xnode
+test/unittest/core/base/view_partial_update_model_test_ng.cpp @arkui_statemgmt
+test/unittest/core/base/view_stack_processor_test_ng.cpp @arkui_statemgmt
 test/unittest/core/base/frame_node_test_ng.cpp @arkui_framework_xnode
 test/unittest/core/base/frame_node_test_ng_coverage.cpp @arkui_architecture
 test/unittest/core/base/frame_node_test_ng_v3.cpp @arkui_framework_xnode
