@@ -15,6 +15,7 @@
 
 #include "core/components_ng/pattern/dialog/dialog_layout_algorithm.h"
 
+#include "base/image/image_color_filter.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "base/utils/feature_param.h"
 #include "core/common/ace_engine.h"
@@ -1154,7 +1155,11 @@ void DialogLayoutAlgorithm::AdjustHeightForKeyboard(LayoutWrapper* layoutWrapper
     auto renderContext = child->GetHostNode()->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
     renderContext->SetClipToFrame(true);
-    renderContext->UpdateClipEdge(true);
+    auto dialogPattern = hostNode->GetPattern<DialogPattern>();
+    if (!(dialogPattern && dialogPattern->GetDialogProperties().colorFilterEffect.size() ==
+        Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE)) {
+        renderContext->UpdateClipEdge(true);
+    }
 }
 
 void DialogLayoutAlgorithm::SetSubWindowHotarea(
