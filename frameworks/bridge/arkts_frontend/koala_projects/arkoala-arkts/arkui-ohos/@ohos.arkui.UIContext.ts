@@ -27,7 +27,7 @@ import { UIAbilityContext, ExtensionContext } from "#external"
 import { UIObserverGestureEventOps, DetachedRootEntryManager, FocusControllerImpl, ComponentUtilsImpl,
     ComponentSnapshotImpl, DragControllerImpl, AtomicServiceBarInternal, UIInspectorImpl, ContextMenuControllerImpl,
     CursorControllerImpl, OverlayManagerImpl, PromptActionImpl, FontImpl, MeasureUtilsImpl, MagnifierImpl,
-    TextMenuControllerImpl, RouterImpl, MediaQueryImpl, SmartGestureControllerImpl } from "arkui/base/UIContextImpl"
+    TextMenuControllerImpl, RouterImpl, MediaQueryImpl, SmartGestureControllerImpl, DialogPresenterImpl } from 'arkui/base/UIContextImpl';
 import { componentUtils } from '@ohos/arkui/componentUtils';
 import { componentSnapshot } from '@ohos/arkui/componentSnapshot';
 import { dragController } from '@ohos/arkui/dragController';
@@ -56,6 +56,7 @@ import { TerminationInfo, TransitionEffect } from 'arkui/component/common';
 import { VoidCallback } from 'arkui/component/units';
 import overlayManager from '@ohos/overlayManager';
 import promptAction, { LevelOrder, LevelMode } from '@ohos/promptAction';
+import dialog, { DialogResult } from '@ohos/arkui/dialog';
 import { LocalStorage } from 'arkui/stateManagement/storage/localStorage';
 import { CustomBuilder, CustomBuilderT, DragItemInfo, Callback } from 'arkui/framework';
 import { Router as RouterExt, AsyncCallback } from 'arkui/base';
@@ -576,6 +577,29 @@ export class PromptAction {
     }
 }
 
+export class DialogPresenter {
+    //@ts-ignore
+    present(options?: dialog.DialogStyleOptions): Promise<DialogResult> {
+        throw Error('present not implemented in DialogPresenter!');
+    }
+
+    //@ts-ignore
+    present(content: CustomBuilder | CustomBuilderWithId | ComponentContent<Object>, options?: dialog.DialogCustomOptions):
+        Promise<DialogResult> {
+        throw Error('present1 not implemented in DialogPresenter!');
+    }
+
+    //@ts-ignore
+    update(content: ComponentContent<Object>, options?: dialog.DialogBaseOptions): Promise<void> {
+        throw Error('update not implemented in DialogPresenter!');
+    }
+
+    //@ts-ignore
+    dismiss(target: int32 | ComponentContent<Object>): Promise<void> {
+        throw Error('dismiss not implemented in DialogPresenter!');
+    }
+}
+
 export class CursorController {
     public restoreDefault(): void {
         throw Error("restoreDefault not implemented in CursorController!")
@@ -851,6 +875,7 @@ export class UIContext {
     smartGestureController_: SmartGestureControllerImpl | null = null;
     overlayManager_: OverlayManagerImpl | null = null;
     promptAction_: PromptActionImpl | null = null;
+    dialog_: DialogPresenterImpl | null = null;
     keyboardAvoidMode_: KeyboardAvoidMode = KeyboardAvoidMode.OFFSET;
     cursorController_: CursorControllerImpl;
     font_: FontImpl;
@@ -1311,6 +1336,13 @@ export class UIContext {
             this.promptAction_ = new PromptActionImpl(this.instanceId_);
         }
         return this.promptAction_ as PromptAction;
+    }
+
+    public getDialogPresenter(): DialogPresenter {
+        if (!this.dialog_) {
+            this.dialog_ = new DialogPresenterImpl(this.instanceId_);
+        }
+        return this.dialog_ as DialogPresenter;
     }
 
     public showAlertDialog(options: AlertDialogParamWithConfirm | AlertDialogParamWithButtons |

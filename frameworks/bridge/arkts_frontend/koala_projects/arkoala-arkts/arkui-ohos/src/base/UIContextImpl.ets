@@ -33,7 +33,7 @@ import { UIContext, MeasureUtils, TextMenuController, Font, FocusController, Con
     PageInfo, CustomKeyboardContinueFeature, Magnifier, BaseGestureHandlingProposal, ClickActionProposal,
     SelectActionProposal, NoneActionProposal, BackPressActionProposal, PageSwitchActionProposal,
     ScrollActionProposal, GestureHandlingResolution, SmartGestureMonitorCallback, SmartGestureController,
-    getProposalKind } from '@ohos/arkui/UIContext';
+    getProposalKind, DialogPresenter } from '@ohos/arkui/UIContext';
 import { ComputableState, GlobalStateManager, memoEntry, memoEntry1,
     IncrementalNode, GlobalUIStateManager } from '@koalaui/runtime';
 import { StateContext } from 'arkui.incremental.runtime.state';
@@ -53,6 +53,7 @@ import inspector from '@ohos/arkui/inspector';
 import { ComponentContent, ComponentContentBase } from 'arkui/ComponentContent';
 import overlayManager from '@ohos/overlayManager';
 import promptAction, { LevelOrder } from '@ohos/promptAction';
+import dialog, { DialogResult } from '@ohos/arkui/dialog';
 import { ArkUIAniModule } from 'arkui.ani';
 import { default as font } from '@ohos/font';
 import { MeasureOptions } from '@ohos/measure';
@@ -1338,6 +1339,117 @@ export class PromptActionImpl extends PromptAction {
             ptr = content.getNodePtr() as KPointer;
         }
         return PromptActionExtender.closeMenu(ptr);
+    }
+}
+
+export class DialogPresenterImpl extends DialogPresenter {
+    instanceId_: int32 = -1;
+    peer?: Finalizable | undefined = undefined;
+    public getPeer(): Finalizable | undefined {
+        return this.peer;
+    }
+    constructor(instanceId: int32) {
+        super();
+        this.instanceId_ = instanceId;
+    }
+
+    private makeOptionsInternal(options?: dialog.DialogBaseOptions): dialog.DialogBaseOptionsInternal {
+        let optionsInternal: dialog.DialogBaseOptionsInternal = {};
+        const dialogTransition = options?.dialogTransition?.getPeer?.();
+        if (dialogTransition !== undefined) {
+            optionsInternal.dialogTransition = dialogTransition.ptr;
+        }
+        const maskTransition = options?.maskTransition?.getPeer?.();
+        if (maskTransition !== undefined) {
+            optionsInternal.maskTransition = maskTransition.ptr;
+        }
+        const levelOrder = options?.levelOrder?.getOrder?.();
+        if (levelOrder !== undefined) {
+            optionsInternal.levelOrder = levelOrder as number;
+        }
+        const materialPtr = options?.systemMaterial?.getNativeObject();
+        if (materialPtr !== undefined) {
+            optionsInternal.systemMaterial = materialPtr as KPointer;
+        }
+        return optionsInternal;
+    }
+
+    //@ts-ignore
+    present(options?: dialog.DialogStyleOptions): Promise<DialogResult> {
+        ArkUIAniModule._Common_Sync_InstanceId(this.instanceId_);
+        const optionsInternal = this.makeOptionsInternal(options);
+        const retval = dialog.presentDialog(options, optionsInternal);
+        ArkUIAniModule._Common_Restore_InstanceId();
+        return retval;
+    }
+
+    //@ts-ignore
+    present(content: CustomBuilder | CustomBuilderWithId | ComponentContent<Object>,
+        options?: dialog.DialogCustomOptions): Promise<DialogResult> {
+        ArkUIAniModule._Common_Sync_InstanceId(this.instanceId_);
+        const optionsInternal = this.makeOptionsInternal(options);
+        if (content instanceof ComponentContent) {
+            const componentContent = content as ComponentContent<Object>;
+            let contentPtr: KPointer = 0;
+            if (componentContent.getNodePtr() !== undefined) {
+                contentPtr = componentContent.getNodePtr() as (KPointer);
+            }
+            const retval = dialog.presentCustomDialog1(contentPtr, options, optionsInternal);
+            ArkUIAniModule._Common_Restore_InstanceId();
+            return retval;
+        }
+
+        let builderOptions: dialog.DialogBuilderOptions = {};
+        if (content instanceof ((memoContext: Any, memoId: Any) => never)) {
+            const peerNode = createUiDetachedRoot((): PeerNode => {
+                return ArkComponentRootPeer.create(undefined);
+            }, content as CustomBuilder, this.instanceId_);
+            builderOptions.builder = peerNode.peer.ptr;
+        } else {
+            builderOptions.builderWithId = (dialogId: int32): KPointer => {
+                const peerNode = createUiDetachedRootT<int32>((): PeerNode => {
+                    return ArkComponentRootPeer.create(undefined);
+                }, content as CustomBuilderT<int32>, dialogId, this.instanceId_);
+                return peerNode.peer.ptr;
+            };
+        }
+        builderOptions.destroyFunc = (ptr: KPointer): void => {
+            destroyUiDetachedRoot(ptr, this.instanceId_);
+        };
+
+        const retval = dialog.presentCustomDialog(builderOptions, options, optionsInternal);
+        ArkUIAniModule._Common_Restore_InstanceId();
+        return retval;
+    }
+
+    //@ts-ignore
+    update(content: ComponentContent<Object>, options?: dialog.DialogBaseOptions): Promise<void> {
+        ArkUIAniModule._Common_Sync_InstanceId(this.instanceId_);
+        let contentPtr: KPointer = 0;
+        if (content.getNodePtr() !== undefined) {
+            contentPtr = content.getNodePtr() as (KPointer);
+        }
+        const retval = dialog.updateCustomDialog(contentPtr, options);
+        ArkUIAniModule._Common_Restore_InstanceId();
+        return retval;
+    }
+
+    //@ts-ignore
+    dismiss(target: int32 | ComponentContent<Object>): Promise<void> {
+        ArkUIAniModule._Common_Sync_InstanceId(this.instanceId_);
+        let retval: Promise<void>;
+        if (target instanceof ComponentContent) {
+            const componentContent = target as ComponentContent<Object>;
+            let contentPtr: KPointer = 0;
+            if (componentContent.getNodePtr() !== undefined) {
+                contentPtr = componentContent.getNodePtr() as (KPointer);
+            }
+            retval = dialog.dismissDialog1(contentPtr);
+        } else {
+            retval = dialog.dismissDialog(target as int32);
+        }
+        ArkUIAniModule._Common_Restore_InstanceId();
+        return retval;
     }
 }
 

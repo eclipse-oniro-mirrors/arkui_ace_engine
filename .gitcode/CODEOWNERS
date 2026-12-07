@@ -3306,6 +3306,7 @@ frameworks/bridge/arkts_frontend/entry/ @arkui_framework_xnode
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.ArcList.ets @arkuiscroll
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.ArcScrollBar.ets @arkuiscroll
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.components.ArkLazyColumnLayout.ets @arkuiscroll
+frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.dialog.ts @arkuipopupwindow_all
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.dragController.ts @ArkUI_Event
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.placeholderRegister.ts @arkuiscroll
 frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.promptAction.ts @arkuipopupwindow_all
@@ -5174,6 +5175,7 @@ frameworks/core/interfaces/native/runtime/runtime_init.h @huawei_g_five
 interfaces/ets/ani/animator/ets/@ohos.animator.ets @arkui_navigation
 interfaces/ets/ani/animator/src/animator.cpp @arkui_navigation
 interfaces/ets/ani/componentUtils/src/componentUtils.cpp @ArkUI_Event
+interfaces/ets/ani/dialog/ @arkuipopupwindow_all
 interfaces/ets/ani/curves/ets/@ohos.curves.ets @arkui_navigation
 interfaces/ets/ani/curves/src/curves.cpp @arkui_navigation
 interfaces/ets/ani/focuscontroller/src/focusController.cpp @ArkUI_Event
