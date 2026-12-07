@@ -513,6 +513,7 @@ void GestureReferee::HandleAcceptDisposal(const RefPtr<NGGestureRecognizer>& rec
         delayRecognizer_ = recognizer;
         return;
     }
+
     CHECK_NULL_VOID(recognizer);
 
     if (recognizer->GetRefereeState() == RefereeState::SUCCEED) {

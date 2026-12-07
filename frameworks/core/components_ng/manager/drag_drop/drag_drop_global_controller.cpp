@@ -20,7 +20,6 @@
 
 #include "base/log/log_wrapper.h"
 #include "core/components_ng/base/frame_node.h"
-#include "core/components_ng/event/gesture_event_hub.h"
 
 namespace OHOS::Ace::NG {
 
@@ -40,7 +39,6 @@ void DragDropGlobalController::UpdateMenuShowingStatus(bool isShowing)
 
 void DragDropGlobalController::PublishMenuStatusWithNode(bool isShowing, const RefPtr<FrameNode>& targetNode)
 {
-    UpdateMenuShowingStatus(isShowing);
     if (isShowing) {
         menuLiftingTargetNode_ = targetNode;
     }
@@ -205,6 +203,7 @@ bool DragDropGlobalController::RequestDragEndCallback(int32_t requestId, DragRet
         }
         stopDragCallback_ = stopDragCallback;
         if (prePendingDone_) {
+            requestFunc = stopDragCallback_;
             stopDragCallback_ = nullptr;
             isOnOnDropPhase_ = false;
             requestId_ = -1;
@@ -215,7 +214,7 @@ bool DragDropGlobalController::RequestDragEndCallback(int32_t requestId, DragRet
         }
     }
     if (requestFunc) {
-        stopDragCallback_(dragResult_, suggestedDropOperation_, disableDropAnimation_);
+        requestFunc(dragResult_, suggestedDropOperation_, disableDropAnimation_);
         ResetPrePendingStatus();
     }
     return true;

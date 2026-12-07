@@ -220,6 +220,7 @@ void RotationRecognizer::HandleTouchMoveEvent(const TouchEvent& event)
     lastAngle_ = currentAngle_;
     currentAngle_ = ComputeAngle();
     time_ = event.time;
+
     if (static_cast<int32_t>(activeFingers_.size()) < DEFAULT_ROTATION_FINGERS) {
         lastAngle_ = 0.0;
         cumulativeAngle_ = 0.0;
