@@ -271,16 +271,6 @@
       "buildFunction": "OverlayManagerHitBuilder"
     },
     {
-      "name": "OverlayManagerScene",
-      "pageSourceFile": "src/main/ets/pages/components/overlay/overlayManagerDemo.ets",
-      "buildFunction": "OverlayManagerSceneBuilder"
-    },
-    {
-      "name": "OverlayManagerBasicApi",
-      "pageSourceFile": "src/main/ets/pages/components/overlay/overlayManagerDemo.ets",
-      "buildFunction": "OverlayManagerBasicApiBuilder"
-    },
-    {
       "name": "PopupIndex",
       "pageSourceFile": "src/main/ets/pages/components/popup/Index.ets",
       "buildFunction": "PopupIndexBuilder"
@@ -534,6 +524,16 @@
       "name": "ToastScene",
       "pageSourceFile": "src/main/ets/pages/components/toast/toastScene.ets",
       "buildFunction": "ToastSceneBuilder"
+    },
+    {
+      "name": "AdaptToHandedness",
+      "pageSourceFile": "src/main/ets/pages/components/dialog/adaptToHandedness.ets",
+      "buildFunction": "AdaptToHandednessBuilder"
+    },
+    {
+      "name": "DialogPresenter",
+      "pageSourceFile": "src/main/ets/pages/components/dialog/dialogPresenter.ets",
+      "buildFunction": "DialogPresenterBuilder"
     },
     {
       "name": "ActionSheetAdvanced",
