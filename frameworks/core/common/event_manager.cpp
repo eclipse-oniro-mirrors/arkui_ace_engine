@@ -162,6 +162,7 @@ void ReportAgentDeny(const NG::AgentGestureState& state)
     result.tag = state.denyTag;
     result.bundleName = AceApplicationInfo::GetInstance().GetPackageName();
     result.allowed = false;
+    result.reason = NG::AGENT_DENY_REASON_COMPONENT_MODE;
     InputManager::ReportAgentInputDecision(result);
 }
 

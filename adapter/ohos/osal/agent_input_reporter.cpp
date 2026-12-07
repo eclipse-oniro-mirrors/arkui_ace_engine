@@ -28,19 +28,21 @@ namespace OHOS::Ace {
 void InputManager::ReportAgentInputDecision(const NG::AgentInputResult& decision)
 {
     OHOS::Security::SAF::ComponentClickResult result;
-    result.compId = decision.compId;
     result.allowed = decision.allowed;
+    // SAF-aligned compId: the component metadata is carried as a JSON string
+    // of {bundleName, index, nodeId, tag, compId}; reason carries the
+    // deny-reason keyword from the decision.
     // SAF routes the fence notification per app-clone; 0 when not in a clone.
     auto context = OHOS::AbilityRuntime::ApplicationContext::GetInstance();
     const int32_t appCloneIndex = context ? context->GetCurrentAppCloneIndex() : 0;
-    // SAF forwards reason unchanged; carry the component metadata as JSON.
-    auto metadata = JsonUtil::Create(true);
-    metadata->Put("sessionId", std::to_string(decision.sessionId).c_str());
-    metadata->Put("nodeId", std::to_string(decision.nodeId).c_str());
-    metadata->Put("tag", decision.tag.c_str());
-    metadata->Put("bundleName", decision.bundleName.c_str());
-    metadata->Put("index", std::to_string(appCloneIndex).c_str());
-    result.reason = metadata->ToString();
+    auto compInfo = JsonUtil::Create(true);
+    compInfo->Put("bundleName", decision.bundleName.c_str());
+    compInfo->Put("index", appCloneIndex);
+    compInfo->Put("nodeId", decision.nodeId);
+    compInfo->Put("tag", decision.tag.c_str());
+    compInfo->Put("compId", decision.compId.c_str());
+    result.compId = compInfo->ToString();
+    result.reason = decision.reason;
     auto container = Container::Current();
     if (!container) {
         // Off-UI-thread callers (e.g. batch dispatch on the IPC thread) have no

@@ -59,6 +59,7 @@ void UiCommandSecurityGate::ReportDeniedCommand(
     result.compId = std::move(compId);
     result.tag = node->GetTag();
     result.allowed = false;
+    result.reason = AGENT_DENY_REASON_COMPONENT_MODE;
     result.bundleName = AceApplicationInfo::GetInstance().GetPackageName();
     InputManager::ReportAgentInputDecision(result);
 }
