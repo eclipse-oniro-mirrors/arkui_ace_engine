@@ -114,6 +114,7 @@ public:
     static void OnKeyEvent(const JSCallbackInfo& args);
     static void EnableFullscreenVideoOverlay(bool enable);
     static void JsOnDragStart(const JSCallbackInfo& info);
+    static void JsOnWebDragStart(const JSCallbackInfo& info);
     static void JsOnDragEnter(const JSCallbackInfo& info);
     static void JsOnDragMove(const JSCallbackInfo& info);
     static void JsOnDragLeave(const JSCallbackInfo& info);

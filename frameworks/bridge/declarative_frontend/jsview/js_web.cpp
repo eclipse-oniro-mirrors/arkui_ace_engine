@@ -2626,6 +2626,7 @@ void JSWeb::JSBind(BindingTarget globalObj)
     JSClass<JSWeb>::StaticMethod("mediaPlayGestureAccess", &JSWeb::MediaPlayGestureAccess);
     JSClass<JSWeb>::StaticMethod("enableFullscreenVideoOverlay", &JSWeb::EnableFullscreenVideoOverlay);
     JSClass<JSWeb>::StaticMethod("onDragStart", &JSWeb::JsOnDragStart);
+    JSClass<JSWeb>::StaticMethod("onWebDragStart", &JSWeb::JsOnWebDragStart);
     JSClass<JSWeb>::StaticMethod("onDragEnter", &JSWeb::JsOnDragEnter);
     JSClass<JSWeb>::StaticMethod("onDragMove", &JSWeb::JsOnDragMove);
     JSClass<JSWeb>::StaticMethod("onDragLeave", &JSWeb::JsOnDragLeave);
@@ -5782,6 +5783,56 @@ void JSWeb::JsOnDragStart(const JSCallbackInfo& info)
     };
 
     WebModel::GetInstance()->SetOnDragStart(std::move(onDragStartId));
+}
+
+void JSWeb::JsOnWebDragStart(const JSCallbackInfo& info)
+{
+    if (info.Length() < 1 || !info[0]->IsFunction()) {
+        return;
+    }
+
+    WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    RefPtr<JsDragFunction> jsOnWebDragStartFunc = AceType::MakeRefPtr<JsDragFunction>(JSRef<JSFunc>::Cast(info[0]));
+    auto onWebDragStartId = [execCtx = info.GetExecutionContext(), func = std::move(jsOnWebDragStartFunc),
+                                node = frameNode](const RefPtr<DragEvent>& info,
+                                const std::string& extraParams) -> NG::DragDropBaseInfo {
+        NG::DragDropBaseInfo itemInfo;
+        auto webNode = node.Upgrade();
+        CHECK_NULL_RETURN(webNode, itemInfo);
+        ContainerScope scope(webNode->GetInstanceId());
+        JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(execCtx, itemInfo);
+        auto pipelineContext = PipelineContext::GetCurrentContext();
+        if (pipelineContext) {
+            pipelineContext->UpdateCurrentActiveNode(node);
+        }
+        auto ret = func->Execute(info, extraParams);
+        if (!ret->IsObject()) {
+            return itemInfo;
+        }
+        auto component = ParseDragNode(ret);
+        if (component) {
+            itemInfo.node = component;
+            return itemInfo;
+        }
+
+        auto builderObj = JSRef<JSObject>::Cast(ret);
+#if !defined(WINDOWS_PLATFORM) and !defined(MAC_PLATFORM)
+        auto pixmap_impl = builderObj->GetProperty("pixelMap");
+        itemInfo.pixelMap = CreatePixelMapFromNapiValue(pixmap_impl);
+#endif
+
+#if defined(PIXEL_MAP_SUPPORTED)
+        auto pixmap_ng = builderObj->GetProperty("pixelMap");
+        itemInfo.pixelMap = CreatePixelMapFromNapiValue(pixmap_ng);
+#endif
+        auto extraInfo = builderObj->GetProperty("extraInfo");
+        ParseJsString(extraInfo, itemInfo.extraInfo);
+        component = ParseDragNode(builderObj->GetProperty("builder"));
+        itemInfo.node = component;
+        return itemInfo;
+    };
+
+    WebModel::GetInstance()->SetOnWebDragStart(std::move(onWebDragStartId));
 }
 
 void JSWeb::JsOnDragEnter(const JSCallbackInfo& info)

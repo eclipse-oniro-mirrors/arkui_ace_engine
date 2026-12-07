@@ -3152,6 +3152,10 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
             UdmfClient::GetInstance()->SetTagProperty(aceUnifiedData, "records_to_entries_data_format");
         }
         info->SetData(aceUnifiedData);
+        // Keep the data and its readiness flag paired, as DragDropManager::DoDropAction does: ArkTS
+        // DragEvent.getData() only reads the local data when this flag is set (the udKey does not
+        // exist yet at drag start), so a missing flag would make onWebDragStart observe undefined.
+        info->SetIsGetDataSuccess(true);
         HandleOnDragEnter(info);
         return dragDropInfo;
     }
@@ -3451,9 +3455,56 @@ bool WebPattern::NotifyStartDragTask(bool isDelayed)
     return true;
 }
 
+void WebPattern::InitDragEventWithUserOnDragStart(const RefPtr<GestureEventHub>& gestureHub,
+    const RefPtr<WebEventHub>& eventHub, EventHub::OnDragStartFunc&& userWebDragStartFunc)
+{
+    // Private protocol path (onWebDragStart): do not disable the inner drag, allow
+    // Chromium drag data to pass through. Force the component non-draggable here
+    // (clears the app's .draggable(true) customerSet too), otherwise the generic
+    // drag actuator would drag the whole Web component up before the kernel pushes
+    // drag data. NotifyStartDragTask re-arms draggable on the kernel callback.
+    isDisableDrag_ = false;
+    auto frameNode = GetHost();
+    CHECK_NULL_VOID(frameNode);
+    frameNode->SetDraggable(false);
+    gestureHub->InitDragDropEvent();
+    InitWebEventHubDragDropEnd(eventHub);   // keep the drag end handling
+    InitWebEventHubDragMove(eventHub);      // keep the drag move handling
+    // Register the inner onDragStart/onDragEnter (establish the kernel-side enter session,
+    // set isDragging_/isW3cDragEvent_ and send DRAG_ENTER to the kernel).
+    InitWebEventHubDragDropStart(eventHub);
+    // Wrap the user's onWebDragStart around the inner callback: run the inner one first (generate
+    // the pixelMap, write the UDMF data, send DRAG_ENTER), then run the user callback (returning
+    // its customNode/extraInfo), and let the user's result take precedence.
+    auto innerOnDragStartFunc = eventHub->GetOnDragStart();
+    auto chainedOnDragStart =
+        [userFunc = std::move(userWebDragStartFunc), innerFunc = std::move(innerOnDragStartFunc)](
+            const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams) -> NG::DragDropInfo {
+        NG::DragDropInfo result;
+        if (innerFunc) {
+            result = innerFunc(info, extraParams);
+        }
+        if (!userFunc) {
+            return result;
+        }
+        auto userResult = userFunc(info, extraParams);
+        if (!userResult.customNode && !userResult.pixelMap && userResult.extraInfo.empty()) {
+            return result;
+        }
+        result.extraInfo = userResult.extraInfo;
+        result.pixelMap = userResult.pixelMap ? userResult.pixelMap : result.pixelMap;
+        result.customNode = userResult.customNode;
+        return result;
+    };
+    eventHub->SetOnDragStart(std::move(chainedOnDragStart));
+    CHECK_NULL_VOID(delegate_);
+    delegate_->SetEnableDrag(GetEnableDrag().value_or(true));  // enable Chromium drag
+    isWebDragStartInited_ = true;
+}
+
 void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
 {
-    if (dragEvent_) {
+    if (dragEvent_ || isWebDragStartInited_) {
         return;
     }
 
@@ -3462,6 +3513,24 @@ void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
     auto eventHub = host->GetEventHub<WebEventHub>();
     CHECK_NULL_VOID(eventHub);
 
+    // The private protocol callback onWebDragStart opts into the new delivery:
+    // chain it after the framework-internal HandleOnDragStart so kernel-initiated
+    // and short drags both reach the app. It lives in a WebEventHub-dedicated
+    // slot; when the public .onDragStart is also registered, the inner registration
+    // below replaces it, so onWebDragStart takes precedence (warned here).
+    auto userWebDragStartFunc = eventHub->GetOnWebDragStart();
+    if (userWebDragStartFunc) {
+        if (eventHub->GetOnDragStart()) {
+            TAG_LOGW(AceLogTag::ACE_WEB,
+                "DragDrop both onDragStart and onWebDragStart are registered, onWebDragStart takes precedence");
+        }
+        InitDragEventWithUserOnDragStart(gestureHub, eventHub, std::move(userWebDragStartFunc));
+        return;
+    }
+
+    // Legacy public .onDragStart keeps its original semantics: registering it
+    // disables the web drag entirely (no drag recognizer installed, kernel drag
+    // cancelled in NotifyStartDragTask).
     auto userOnDragStartFunc = eventHub->GetOnDragStart();
     if (userOnDragStartFunc) {
         isDisableDrag_ = true;
