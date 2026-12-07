@@ -28,6 +28,8 @@ ace_unittest("event_manager_test_ng") {
     "event_manager_dispatch_mouse_hover_event_ng.cpp",
     "event_manager_pen_test_ng.cpp",
     "event_manager_test_ng.cpp",
+    "event_manager_test_ng_for_agent_mouse.cpp",
+    "event_manager_test_ng_for_branch_coverage.cpp",
     "event_manager_test_ng_issuse.cpp",
     "event_manager_test_ng_new.cpp",
     "event_manager_test_ng_three.cpp",
