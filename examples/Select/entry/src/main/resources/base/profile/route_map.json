@@ -146,6 +146,11 @@
       "buildFunction": "SelectLevel8Builder"
     },
     {
+      "name": "SelectMenuMaterialIndex",
+      "pageSourceFile": "src/main/ets/pages/components/menuMaterial/Index.ets",
+      "buildFunction": "SelectMenuMaterialIndexBuilder"
+    },
+    {
       "name": "ButtonIndex",
       "pageSourceFile": "src/main/ets/pages/components/button/Index.ets",
       "buildFunction": "ButtonIndexBuilder"
