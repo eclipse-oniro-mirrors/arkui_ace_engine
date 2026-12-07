@@ -1029,6 +1029,9 @@ public:
     }
     void OnAttachContext(PipelineContext *context) override;
     void OnDetachContext(PipelineContext *context) override;
+    void RegisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext);
+    void UnregisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext);
+    void OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t focusWindowId);
     void SetUpdateInstanceIdCallback(std::function<void(int32_t)> &&callback);
     Rosen::NodeId GetWebSurfaceNodeId() const
     {
@@ -1770,6 +1773,9 @@ private:
     bool selectTemporarilyHidden_ = false;
     bool selectTemporarilyHiddenByScroll_ = false;
     bool nodeAttach_ = false;
+    int32_t hostWindowInfoCallbackId_ = -1;
+    uint32_t lastSyncedHostWindowId_ = 0;
+    uint32_t lastSyncedFocusWindowId_ = 0;
     RefPtr<SelectOverlayProxy> selectOverlayProxy_ = nullptr;
     RefPtr<WebSelectOverlay> webSelectOverlay_ = nullptr;
     RefPtr<WebPaintProperty> webPaintProperty_ = nullptr;
