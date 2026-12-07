@@ -191,6 +191,41 @@
       "buildFunction": "ButtonModifierBuilder"
     },
     {
+      "name": "VibrancyModeIndex",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/Index.ets",
+      "buildFunction": "VibrancyModeIndexBuilder"
+    },
+    {
+      "name": "ButtonVibrancyDemo",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/buttonVibrancyDemo.ets",
+      "buildFunction": "ButtonVibrancyDemoBuilder"
+    },
+    {
+      "name": "ButtonVibrancyTestAllModes",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/buttonVibrancyTestAllModes.ets",
+      "buildFunction": "ButtonVibrancyTestAllModesBuilder"
+    },
+    {
+      "name": "NavigationVibrancyDemo",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/navigationVibrancyDemo.ets",
+      "buildFunction": "NavigationVibrancyDemoBuilder"
+    },
+    {
+      "name": "NavigationVibrancyTestAllModes",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/navigationVibrancyTestAllModes.ets",
+      "buildFunction": "NavigationVibrancyTestAllModesBuilder"
+    },
+    {
+      "name": "TabsVibrancyDemo",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/tabsVibrancyDemo.ets",
+      "buildFunction": "TabsVibrancyDemoBuilder"
+    },
+    {
+      "name": "TabsVibrancyTestAllModes",
+      "pageSourceFile": "src/main/ets/pages/components/button/vibrancyMode/tabsVibrancyTestAllModes.ets",
+      "buildFunction": "TabsVibrancyTestAllModesBuilder"
+    },
+    {
       "name": "ButtonLevel1",
       "pageSourceFile": "src/main/ets/pages/components/button/buttonLevel1.ets",
       "buildFunction": "ButtonLevel1Builder"
