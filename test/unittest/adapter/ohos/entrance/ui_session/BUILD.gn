@@ -39,8 +39,11 @@ config("ui_session_test_config") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 }
 
 # Both suites use the existing IPC test dependencies. The PageScene suite links
