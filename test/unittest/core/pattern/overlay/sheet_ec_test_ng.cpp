@@ -1698,10 +1698,11 @@ HWTEST_F(SheetECTestNg, SheetECSheetTypeEnum001, TestSize.Level1)
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_POPUP), 2);
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_SIDE), 3);
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_CONTENT_COVER), 4);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOMLANDSPACE), 5);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_FREE_WINDOW), 6);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_OFFSET), 7);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_MINIMIZE), 8);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_CENTER_LARGE), 5);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOMLANDSPACE), 6);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_FREE_WINDOW), 7);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_OFFSET), 8);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_MINIMIZE), 9);
 }
 
 /**

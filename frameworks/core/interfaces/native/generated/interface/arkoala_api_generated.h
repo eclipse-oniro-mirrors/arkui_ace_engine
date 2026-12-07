@@ -7317,6 +7317,7 @@ typedef enum Ark_SheetType {
     ARK_SHEET_TYPE_POPUP = 2,
     ARK_SHEET_TYPE_SIDE = 3,
     ARK_SHEET_TYPE_CONTENT_COVER = 4,
+    ARK_SHEET_TYPE_CENTER_LARGE = 5,
 } Ark_SheetType;
 typedef struct Opt_SheetType {
     Ark_Tag tag;

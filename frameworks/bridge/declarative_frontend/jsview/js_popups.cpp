@@ -2854,7 +2854,7 @@ void JSViewAbstract::ParseSheetStyle(
         if (type->IsNumber()) {
             auto sheetType = type->ToNumber<int32_t>();
             if (sheetType >= static_cast<int>(NG::SheetType::SHEET_BOTTOM) &&
-                sheetType <= static_cast<int>(NG::SheetType::SHEET_CONTENT_COVER)) {
+                sheetType <= static_cast<int>(NG::SheetType::SHEET_CENTER_LARGE)) {
                 sheetStyle.sheetType = static_cast<NG::SheetType>(sheetType);
             }
         }

@@ -419,7 +419,7 @@ float SheetPresentationLayoutAlgorithm::ComputeHandednessOffsetX(LayoutWrapper* 
 {
     CHECK_NULL_RETURN(layoutWrapper, defaultCenterX);
     auto mode = sheetStyle_.adaptToHandedness.value_or(HandednessFollowMode::NONE);
-    if (mode == HandednessFollowMode::NONE) {
+    if (mode == HandednessFollowMode::NONE || IsCenterLargeStyle()) {
         return defaultCenterX;
     }
     auto host = layoutWrapper->GetHostNode();
@@ -832,7 +832,11 @@ float SheetPresentationLayoutAlgorithm::GetWidthByScreenSizeType(const float par
         case SheetType::SHEET_BOTTOMLANDSPACE:
             [[fallthrough]];
         case SheetType::SHEET_CENTER:
-            sheetWidth = GetCenterDefaultWidth(host);
+            // When the requested sheetStyle type is SHEET_CENTER_LARGE, the default width is 85% of
+            // sheetMaxWidth_ for both the center style and the landscape-bottom style,
+            // otherwise the theme center default width.
+            sheetWidth = IsCenterLargeStyle() ? sheetMaxWidth_ * SHEET_CENTER_LARGE_RATIO
+                                              : GetCenterDefaultWidth(host);
             break;
         case SheetType::SHEET_POPUP:
             sheetWidth = SHEET_POPUP_WIDTH.ConvertToPx();
@@ -854,6 +858,12 @@ float SheetPresentationLayoutAlgorithm::GetWidthByScreenSizeType(const float par
         width = sheetWidth;
     }
     return width;
+}
+
+bool SheetPresentationLayoutAlgorithm::IsCenterLargeStyle() const
+{
+    return sheetStyle_.sheetType.has_value() &&
+        sheetStyle_.sheetType.value() == SheetType::SHEET_CENTER_LARGE;
 }
 
 float SheetPresentationLayoutAlgorithm::GetCenterDefaultWidth(const RefPtr<FrameNode>& host) const
@@ -923,7 +933,9 @@ float SheetPresentationLayoutAlgorithm::GetHeightBySheetStyle(const float parent
         if (sheetStyle_.sheetHeight.height->Unit() == DimensionUnit::PERCENT) {
             height = sheetStyle_.sheetHeight.height->ConvertToPxWithSize(maxHeight);
         } else if (isMediumOrLargeMode) {
-            height = SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
+            // When the requested sheetStyle type is SHEET_CENTER_LARGE, the default height is 85% of sheetMaxHeight_.
+            height = IsCenterLargeStyle() ? sheetMaxHeight_ * SHEET_CENTER_LARGE_RATIO
+                                          : SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
         } else {
             height = sheetStyle_.sheetHeight.height->ConvertToPx();
         }
@@ -945,7 +957,8 @@ float SheetPresentationLayoutAlgorithm::GetHeightBySheetStyle(const float parent
             height = maxHeight;
         }
     } else {
-        height = SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
+        height = IsCenterLargeStyle() ? sheetMaxHeight_ * SHEET_CENTER_LARGE_RATIO
+                                          : SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
     }
     return height;
 }
