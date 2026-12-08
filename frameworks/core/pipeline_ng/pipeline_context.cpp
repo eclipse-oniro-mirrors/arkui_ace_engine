@@ -18,6 +18,7 @@
 
 #include "core/components_ng/base/scroll_viewport_coordinator.h"
 #include "core/pipeline_ng/async_load_scheduler.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 
 #include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
 #include "core/components_ng/base/ui_tree_collector.h"
@@ -3189,6 +3190,7 @@ void PipelineContext::SetIsLayoutFullScreen(bool value)
     if (safeAreaManager_->SetIsFullScreen(value)) {
         SyncSafeArea(SafeAreaSyncType::SYNC_TYPE_WINDOW_IGNORE);
     }
+    GetArkWebTransformManager()->SetIsLayoutFullScreen(value);
 }
 
 void PipelineContext::SetIsNeedAvoidWindow(bool value)
@@ -9502,6 +9504,14 @@ int32_t PipelineContext::RegisterTransformHintChangeCallback(std::function<void(
 void PipelineContext::UnregisterTransformHintChangedCallback(int32_t callbackId)
 {
     transformHintChangedCallbackMap_.erase(callbackId);
+}
+
+const RefPtr<ArkWebTransformManager>& PipelineContext::GetArkWebTransformManager()
+{
+    if (!arkWebTransformManager_) {
+        arkWebTransformManager_ = MakeRefPtr<ArkWebTransformManager>();
+    }
+    return arkWebTransformManager_;
 }
 
 void PipelineContext::RemoveGestureTask(const DelayedTask& task)

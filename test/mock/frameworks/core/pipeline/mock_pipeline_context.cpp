@@ -73,6 +73,7 @@
 #include "base/resource/data_provider_manager.h"
 #include "core/pipeline/pipeline_base.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "core/image/image_cache.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -680,6 +681,14 @@ int32_t PipelineContext::RegisterTransformHintChangeCallback(std::function<void(
 }
 
 void PipelineContext::UnregisterTransformHintChangedCallback(int32_t callbackId) {}
+
+const RefPtr<ArkWebTransformManager>& PipelineContext::GetArkWebTransformManager()
+{
+    if (!arkWebTransformManager_) {
+        arkWebTransformManager_ = MakeRefPtr<ArkWebTransformManager>();
+    }
+    return arkWebTransformManager_;
+}
 
 void PipelineContext::SetRootRect(double width, double height, double offset)
 {
