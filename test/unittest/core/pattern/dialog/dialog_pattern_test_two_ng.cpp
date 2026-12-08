@@ -871,6 +871,10 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, OnInjectionEvent_ActionSheet_001, Tes
  */
 HWTEST_F(DialogPatternAdditionalTwoTestNg, OnInjectionEvent_ActionSheet_002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create dialogTheme and dialogPattern instance.
+     * @tc.expected: The dialogTheme and frameNode created successfully.
+     */
     auto dialogTheme = AceType::MakeRefPtr<DialogTheme>();
     ASSERT_NE(dialogTheme, nullptr);
     RefPtr<FrameNode> frameNode = FrameNode::CreateFrameNode(
@@ -879,6 +883,13 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, OnInjectionEvent_ActionSheet_002, Tes
     auto pattern = frameNode->GetPattern<DialogPattern>();
     ASSERT_NE(pattern, nullptr);
 
+    /**
+     * @tc.steps: step2. Invoke OnInjectionEvent with an empty command and well-formed
+     *     "button" click commands.
+     * @tc.expected: The empty command fails at JSON parsing; the "button" commands fail
+     *     on the dialog type check because dialogProperties_.type keeps the default
+     *     DialogType::COMMON. All return RET_FAILED.
+     */
     std::string testCommand = "";
     auto ret = pattern->OnInjectionEvent(testCommand);
     EXPECT_EQ(ret, RET_FAILED);
@@ -887,10 +898,25 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, OnInjectionEvent_ActionSheet_002, Tes
     EXPECT_EQ(ret, RET_FAILED);
     ret = pattern->OnInjectionEvent(R"({"cmd":"actionSheetClick","params": {"clickType": "button", "index": -1}})");
     EXPECT_EQ(ret, RET_FAILED);
+
+    /**
+     * @tc.steps: step3. Invoke OnInjectionEvent with a non-object params and a wrong
+     *     params key.
+     * @tc.expected: Both commands are rejected by the params format check and return
+     *     RET_FAILED.
+     */
     ret = pattern->OnInjectionEvent(R"({"cmd":"actionSheetClick","params": 1})");
     EXPECT_EQ(ret, RET_FAILED);
     ret = pattern->OnInjectionEvent(R"({"cmd":"actionSheetClick","paramsAbc": {"clickType": "button", "index": 1}})");
     EXPECT_EQ(ret, RET_FAILED);
+
+    /**
+     * @tc.steps: step4. Invoke OnInjectionEvent with an out-of-range button index, an
+     *     unknown cmd, a missing index field and a non-number index field.
+     * @tc.expected: The out-of-range index still fails on the dialog type check first;
+     *     the unknown cmd, missing index and non-number index are rejected. All return
+     *     RET_FAILED.
+     */
     ret = pattern->OnInjectionEvent(R"({"cmd":"actionSheetClick","params": {"clickType": "button", "index": 4444}})");
     EXPECT_EQ(ret, RET_FAILED);
     ret = pattern->OnInjectionEvent(R"({"cmd":"actionSheet","params": {"clickType": "button", "index": 1}})");
@@ -899,6 +925,12 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, OnInjectionEvent_ActionSheet_002, Tes
     EXPECT_EQ(ret, RET_FAILED);
     ret = pattern->OnInjectionEvent(R"({"cmd":"actionSheetClick","params": {"clickType": "button", "index": "abc"}})");
     EXPECT_EQ(ret, RET_FAILED);
+
+    /**
+     * @tc.steps: step5. Invoke HandleActionSheetClickCmd with a null JsonValue.
+     * @tc.expected: The null json is rejected as incorrect JSON format and returns
+     *     RET_FAILED.
+     */
     std::unique_ptr<JsonValue> obj = nullptr;
     ret = pattern->HandleActionSheetClickCmd(obj);
     EXPECT_EQ(ret, RET_FAILED);
