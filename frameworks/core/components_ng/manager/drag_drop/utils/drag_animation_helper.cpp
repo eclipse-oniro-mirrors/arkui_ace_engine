@@ -1127,7 +1127,7 @@ void DragAnimationHelper::MountPixelMap(const RefPtr<OverlayManager>& manager,
     columnNode->SetActive(true);
     auto imageContext = data.imageNode->GetRenderContext();
     if (imageContext) {
-        renderContext->MarkUiFirstNode(false);
+        imageContext->MarkUiFirstNode(false);
     }
     auto renderContext = columnNode->GetRenderContext();
     if (renderContext) {
