@@ -95,7 +95,8 @@ napi_value DialogControllerImpl::Constructor(napi_env env, napi_callback_info in
     }
 
     auto* controller = new DialogControllerImpl();
-    napi_status status = napi_wrap(env, argv[0], controller, Destructor, nullptr, nullptr);
+    napi_status status = napi_wrap_s(env, argv[0], controller, Destructor, nullptr,
+        &DIALOG_CONTROLLER_IMPL_TYPE_TAG, nullptr);
     if (status != napi_ok) {
         TAG_LOGE(AceLogTag::ACE_DIALOG, "Failed to wrap DialogControllerImpl.");
         delete controller;
@@ -116,7 +117,8 @@ napi_value DialogControllerImpl::Close(napi_env env, napi_callback_info info)
     }
 
     DialogControllerImpl* controller = nullptr;
-    napi_status status = napi_unwrap(env, argv[0], reinterpret_cast<void**>(&controller));
+    napi_status status =
+        napi_unwrap_s(env, argv[0], &DIALOG_CONTROLLER_IMPL_TYPE_TAG, reinterpret_cast<void**>(&controller));
     if (status != napi_ok || !controller) {
         TAG_LOGE(AceLogTag::ACE_DIALOG, "Failed to unwrap DialogControllerImpl.");
         return nullptr;
@@ -137,7 +139,8 @@ napi_value DialogControllerImpl::GetState(napi_env env, napi_callback_info info)
     }
 
     DialogControllerImpl* controller = nullptr;
-    napi_status status = napi_unwrap(env, argv[0], reinterpret_cast<void**>(&controller));
+    napi_status status =
+        napi_unwrap_s(env, argv[0], &DIALOG_CONTROLLER_IMPL_TYPE_TAG, reinterpret_cast<void**>(&controller));
     if (status != napi_ok || !controller) {
         return nullptr;
     }

@@ -22,6 +22,13 @@
 #include "napi/native_node_api.h"
 
 namespace OHOS::Ace {
+
+// Type tag for napi_wrap_s/napi_unwrap_s type safety
+constexpr napi_type_tag DIALOG_CONTROLLER_IMPL_TYPE_TAG = {
+    .lower = 0x5C8E2B7A4D1F9E63,
+    .upper = 0x9A4F6D2C8B173E50,
+};
+
 class DialogControllerImpl {
 public:
     DialogControllerImpl() = default;

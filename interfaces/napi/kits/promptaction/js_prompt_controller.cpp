@@ -37,7 +37,8 @@ napi_value JSPromptController::CloseDialog(napi_env env, napi_callback_info info
     }
 
     PromptDialogController* controller = nullptr;
-    napi_status status = napi_unwrap(env, argv[0], reinterpret_cast<void**>(&controller));
+    napi_status status =
+        napi_unwrap_s(env, argv[0], &PROMPT_DIALOG_CONTROLLER_TYPE_TAG, reinterpret_cast<void**>(&controller));
     if (status != napi_ok || !controller) {
         LOGE("Failed to unwrap PromptDialogController.");
         return nullptr;
@@ -58,7 +59,8 @@ napi_value JSPromptController::GetState(napi_env env, napi_callback_info info)
     }
 
     PromptDialogController* controller = nullptr;
-    napi_status status = napi_unwrap(env, argv[0], reinterpret_cast<void**>(&controller));
+    napi_status status =
+        napi_unwrap_s(env, argv[0], &PROMPT_DIALOG_CONTROLLER_TYPE_TAG, reinterpret_cast<void**>(&controller));
     if (status != napi_ok || !controller) {
         return nullptr;
     }
@@ -91,7 +93,9 @@ napi_value JSPromptController::DialogControllerConstructor(napi_env env, napi_ca
     }
 
     PromptDialogController* controller = new (std::nothrow) PromptDialogController();
-    napi_status status = napi_wrap(env, argv[0], controller, DialogControllerDestructor, nullptr, nullptr);
+    CHECK_NULL_RETURN(controller, nullptr);
+    napi_status status = napi_wrap_s(env, argv[0], controller, DialogControllerDestructor, nullptr,
+        &PROMPT_DIALOG_CONTROLLER_TYPE_TAG, nullptr);
     if (status != napi_ok) {
         LOGE("Failed to wrap PromptDialogController.");
         return nullptr;

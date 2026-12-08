@@ -19,8 +19,15 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components/dialog/dialog_properties.h"
 #include "core/interfaces/native/node/dialog_modifier.h"
+#include "napi/native_api.h"
 
 namespace OHOS::Ace::Napi {
+
+// Type tag for napi_wrap_s/napi_unwrap_s type safety
+constexpr napi_type_tag PROMPT_DIALOG_CONTROLLER_TYPE_TAG = {
+    .lower = 0x7D5A3C8E1F6B4A92,
+    .upper = 0x2B9E7D1C45A83F60,
+};
 
 class PromptController {
 public:

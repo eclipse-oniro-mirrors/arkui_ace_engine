@@ -22,6 +22,13 @@
 #include "napi/native_node_api.h"
 
 namespace OHOS::Ace::Napi {
+
+// Type tag for napi_wrap_s/napi_unwrap_s type safety
+constexpr napi_type_tag LEVEL_ORDER_TYPE_TAG = {
+    .lower = 0x6F3A9E1C5B8D2F4A,
+    .upper = 0x4E7C1D9B36A0F582,
+};
+
 class JSLevelOrder final {
 public:
     JSLevelOrder() = default;
