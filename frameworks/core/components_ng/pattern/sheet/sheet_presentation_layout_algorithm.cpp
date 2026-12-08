@@ -180,10 +180,12 @@ float SheetPresentationLayoutAlgorithm::CalculateSheetHeightInOtherScenes(
     CHECK_NULL_RETURN(host, height);
     auto sheetPattern = host->GetPattern<SheetPresentationPattern>();
     CHECK_NULL_RETURN(sheetPattern, height);
-    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     if (sheetType_ != SheetType::SHEET_CENTER || !isHoverMode_) {
         return height;
     }
+    // Query the crease region only for hover-mode center sheets: on non-foldable
+    // displays the region is always empty and the query would warn per layout.
+    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     float maxUpSheetHeight = foldCreaseRect.Top() - SHEET_HOVERMODE_UP_HEIGHT.ConvertToPx();
     float maxDownSheetHeight = sheetMaxHeight_ - SHEET_HOVERMODE_DOWN_HEIGHT.ConvertToPx() - foldCreaseRect.Bottom();
     NG::RectF floatButtons;
@@ -214,11 +216,13 @@ void SheetPresentationLayoutAlgorithm::CalculateSheetOffsetInOtherScenes(LayoutW
     CHECK_NULL_VOID(sheetPattern);
     auto geometryNode = layoutWrapper->GetGeometryNode();
     CHECK_NULL_VOID(geometryNode);
-    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     auto frameSizeHeight = geometryNode->GetFrameSize().Height();
     if (sheetType_ != SheetType::SHEET_CENTER || !isHoverMode_) {
         return;
     }
+    // Query the crease region only for hover-mode center sheets: on non-foldable
+    // displays the region is always empty and the query would warn per layout.
+    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     float upScreenHeight = foldCreaseRect.Top() - SHEET_HOVERMODE_UP_HEIGHT.ConvertToPx();
     float downScreenHeight = sheetMaxHeight_ - SHEET_HOVERMODE_DOWN_HEIGHT.ConvertToPx() - foldCreaseRect.Bottom();
     float topStartOffsetY = SHEET_HOVERMODE_UP_HEIGHT.ConvertToPx();

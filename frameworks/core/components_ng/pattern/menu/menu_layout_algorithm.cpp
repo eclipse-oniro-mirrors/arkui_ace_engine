@@ -663,7 +663,7 @@ void MenuLayoutAlgorithm::InitWrapperRect(
     CalculateSafeAreaIntersection(safeAreaInsets, safeAreaManager, props, menuPattern);
     wrapperSize_ = SizeF(wrapperRect_.Width(), wrapperRect_.Height());
     dumpInfo_.wrapperRect = wrapperRect_;
-    TAG_LOGI(AceLogTag::ACE_MENU, "InitWrapperRect with safeAreaInsets : %{public}s",
+    TAG_LOGD(AceLogTag::ACE_MENU, "InitWrapperRect with safeAreaInsets : %{public}s",
         wrapperRect_.ToString().c_str());
 }
 
