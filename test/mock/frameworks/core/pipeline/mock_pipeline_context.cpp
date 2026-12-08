@@ -2058,6 +2058,11 @@ std::shared_ptr<Rosen::RSUIDirector> NG::PipelineContext::GetRSUIDirector()
     return nullptr;
 }
 
+bool NG::PipelineContext::GetMaxGpuBufferSize(uint32_t& maxWidth, uint32_t& maxHeight)
+{
+    return false;
+}
+
 std::string NG::PipelineContext::GetCurrentPageNameCallback()
 {
     return "";

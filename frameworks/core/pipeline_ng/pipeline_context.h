@@ -1257,6 +1257,7 @@ public:
     void GetAllPixelMap();
     std::shared_ptr<UiTranslateManagerImpl> GetUiTranslateManagerImpl();
     std::shared_ptr<Rosen::RSUIDirector> GetRSUIDirector();
+    bool GetMaxGpuBufferSize(uint32_t& maxWidth, uint32_t& maxHeight);
     void AddPixelMap(int32_t nodeId, RefPtr<PixelMap> pixelMap)
     {
 #ifndef CROSS_PLATFORM

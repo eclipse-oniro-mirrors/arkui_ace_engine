@@ -42,6 +42,21 @@ void CapToPixelLimit(SizeF& targetSize)
     targetSize.SetWidth(std::floor(targetSize.Width() * scale));
     targetSize.SetHeight(std::floor(targetSize.Height() * scale));
 }
+
+bool ExceedsGpuBufferLimit(const SizeF& size)
+{
+    if (!size.IsPositive()) {
+        return false;
+    }
+    auto pipeline = PipelineContext::GetCurrentContext();
+    CHECK_NULL_RETURN(pipeline, false);
+    uint32_t maxWidth = 0;
+    uint32_t maxHeight = 0;
+    if (!pipeline->GetMaxGpuBufferSize(maxWidth, maxHeight) || maxWidth == 0 || maxHeight == 0) {
+        return false;
+    }
+    return size.Width() > static_cast<float>(maxWidth) || size.Height() > static_cast<float>(maxHeight);
+}
 } // namespace
 
 ImageLoadingContext::ImageLoadingContext(const ImageSourceInfo& src, LoadNotifier&& loadNotifier, bool syncLoad,
@@ -229,6 +244,16 @@ void ImageLoadingContext::OnMakeCanvasImage()
         // upscale targetSize if size level is mapped
         if (!forcePixelCap_ && targetSize.IsPositive() && sizeLevel_ > targetSize.Width()) {
             targetSize.ApplyScale(sizeLevel_ / targetSize.Width());
+        }
+    }
+
+    // Disable YUV decode when the final decode size exceeds the GPU buffer limit.
+    if (imageObj_->GetIsYUVDecode()) {
+        auto decodeSize = targetSize.IsPositive() ? targetSize : GetImageSize();
+        if (ExceedsGpuBufferLimit(decodeSize)) {
+            imageObj_->SetIsYUVDecode(false);
+            TAG_LOGI(AceLogTag::ACE_IMAGE, "YUV decode disabled, decode size exceeds GPU buffer limit. %{public}s",
+                GetImageDfxConfig().ToStringWithoutSrc().c_str());
         }
     }
 
