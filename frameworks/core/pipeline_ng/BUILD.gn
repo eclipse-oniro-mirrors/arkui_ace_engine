@@ -38,6 +38,7 @@ template("ace_core_pipeline_ng_source_set") {
       "$ace_root/frameworks/core/components_ng/dump_utils/dump_util.cpp",
 
       # context
+      "arkweb_transform_manager.cpp",
       "async_load_scheduler.cpp",
       "environment_manager.cpp",
       "pipeline_context.cpp",

@@ -45,6 +45,7 @@
 #include "core/common/statistic_event_reporter.h"
 #include "core/common/back_press_handler_manager.h"
 #include "core/components_ng/manager/focus/focus_manager.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1766,6 +1767,194 @@ HWTEST_F(PipelineContextFourTestNg, PipelineContextFourTestNg194, TestSize.Level
 
     auto result = context_->GetStoredNodeInfo();
     ASSERT_NE(result, nullptr);
+}
+
+/**
+ * @tc.name: PipelineContextFourTestNg195
+ * @tc.desc: Test ArkWebTransformManager Register/Unregister with null and valid callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextFourTestNg195, TestSize.Level1)
+{
+    AssertValidContext();
+    const auto& manager = context_->GetArkWebTransformManager();
+    ASSERT_NE(manager, nullptr);
+    manager->callbackMap_.clear();
+    manager->callbackId_ = 0;
+    manager->transformHint_ = 90;
+
+    // null callback: nothing is registered and 0 is returned
+    std::function<void(uint32_t, const std::shared_ptr<Rosen::RSTransaction>&)> nullCallback;
+    auto nullCallbackId = manager->RegisterTransformHintChangedCallback(std::move(nullCallback));
+    EXPECT_EQ(nullCallbackId, 0);
+    EXPECT_TRUE(manager->callbackMap_.empty());
+
+    // valid callback: invoked immediately with the cached transform and a null transaction
+    int32_t invokeCount = 0;
+    uint32_t receivedTransform = 0;
+    ArkWebTransformManager::TransformHintChangedCallback callback =
+        [&invokeCount, &receivedTransform](uint32_t transform,
+            const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            ++invokeCount;
+            receivedTransform = transform;
+            EXPECT_FALSE(rsTransaction);
+        };
+    auto callbackId = manager->RegisterTransformHintChangedCallback(std::move(callback));
+    EXPECT_EQ(callbackId, 1);
+    EXPECT_EQ(invokeCount, 1);
+    EXPECT_EQ(receivedTransform, 90u);
+    EXPECT_EQ(manager->callbackMap_.size(), DEFAULT_SIZE1);
+
+    // unregister existing id removes the callback, unregister unknown id is a no-op
+    manager->UnregisterTransformHintChangedCallback(callbackId);
+    EXPECT_TRUE(manager->callbackMap_.empty());
+    manager->UnregisterTransformHintChangedCallback(callbackId);
+    EXPECT_TRUE(manager->callbackMap_.empty());
+
+    manager->transformHint_ = 0;
+}
+
+/**
+ * @tc.name: PipelineContextFourTestNg196
+ * @tc.desc: Test ArkWebTransformManager::OnTransformHintChanged invokes valid callbacks
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextFourTestNg196, TestSize.Level1)
+{
+    AssertValidContext();
+    const auto& manager = context_->GetArkWebTransformManager();
+    ASSERT_NE(manager, nullptr);
+    manager->callbackMap_.clear();
+    manager->transformHint_ = 0;
+    uint32_t firstReceived = 0;
+    uint32_t secondReceived = 0;
+
+    // empty map: no callback runs, the transform is still cached
+    context_->GetArkWebTransformManager()->OnTransformHintChanged(45, nullptr);
+    EXPECT_EQ(manager->transformHint_, 45u);
+
+    // null callback is skipped
+    manager->callbackMap_[1] = nullptr;
+    context_->GetArkWebTransformManager()->OnTransformHintChanged(90, nullptr);
+    EXPECT_EQ(firstReceived, 0u);
+    EXPECT_EQ(manager->transformHint_, 90u);
+
+    manager->callbackMap_[2] =
+        [&firstReceived](uint32_t transform, const std::shared_ptr<Rosen::RSTransaction>&) {
+            firstReceived = transform;
+        };
+    manager->callbackMap_[3] =
+        [&secondReceived](uint32_t transform, const std::shared_ptr<Rosen::RSTransaction>&) {
+            secondReceived = transform + 1;
+        };
+    context_->GetArkWebTransformManager()->OnTransformHintChanged(180, nullptr);
+    EXPECT_EQ(firstReceived, 180u);
+    EXPECT_EQ(secondReceived, 181u);
+    EXPECT_EQ(manager->transformHint_, 180u);
+
+    manager->callbackMap_.clear();
+    manager->transformHint_ = 0;
+}
+
+/**
+ * @tc.name: PipelineContextFourTestNg197
+ * @tc.desc: Test ArkWebTransformManager IsFullScreen reflects the value set by
+ *           PipelineContext::SetIsLayoutFullScreen.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextFourTestNg197, TestSize.Level1)
+{
+    AssertValidContext();
+    const auto& manager = context_->GetArkWebTransformManager();
+    ASSERT_NE(manager, nullptr);
+
+    context_->SetIsLayoutFullScreen(false);
+    EXPECT_FALSE(manager->IsFullScreen());
+
+    context_->SetIsLayoutFullScreen(true);
+    EXPECT_TRUE(manager->IsFullScreen());
+
+    context_->SetIsLayoutFullScreen(false);
+    EXPECT_FALSE(manager->IsFullScreen());
+}
+
+namespace {
+// This target mocks the ipc_single headers, so the full rs_transaction.h cannot be
+// included here (its deep graphic_2d includes require the real ipc interfaces). The
+// callbacks under test only copy and compare the transaction pointer, so a dummy
+// address with a no-op deleter is enough to verify the non-null forwarding.
+std::shared_ptr<Rosen::RSTransaction> MakeDummyRSTransaction()
+{
+    static uint8_t dummyStorage = 0;
+    return std::shared_ptr<Rosen::RSTransaction>(
+        reinterpret_cast<Rosen::RSTransaction*>(&dummyStorage), [](Rosen::RSTransaction*) {});
+}
+} // namespace
+
+/**
+ * @tc.name: PipelineContextFourTestNg198
+ * @tc.desc: Test ArkWebTransformManager::OnTransformHintChanged forwards the rsTransaction to every registered
+ *           callback and caches the latest transform.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextFourTestNg198, TestSize.Level1)
+{
+    AssertValidContext();
+    const auto& manager = context_->GetArkWebTransformManager();
+    ASSERT_NE(manager, nullptr);
+    manager->callbackMap_.clear();
+    manager->callbackId_ = 0;
+    manager->transformHint_ = 0;
+
+    auto rsTransaction = MakeDummyRSTransaction();
+    ASSERT_NE(rsTransaction, nullptr);
+    std::shared_ptr<Rosen::RSTransaction> firstReceived;
+    std::shared_ptr<Rosen::RSTransaction> secondReceived;
+    manager->callbackMap_[1] =
+        [&firstReceived](uint32_t, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            firstReceived = rsTransaction;
+        };
+    manager->callbackMap_[2] =
+        [&secondReceived](uint32_t, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            secondReceived = rsTransaction;
+        };
+
+    context_->GetArkWebTransformManager()->OnTransformHintChanged(270, rsTransaction);
+    EXPECT_EQ(firstReceived, rsTransaction);
+    EXPECT_EQ(secondReceived, rsTransaction);
+    EXPECT_EQ(manager->transformHint_, 270u);
+
+    // A null transaction is also forwarded as-is.
+    context_->GetArkWebTransformManager()->OnTransformHintChanged(90, nullptr);
+    EXPECT_EQ(firstReceived, nullptr);
+    EXPECT_EQ(secondReceived, nullptr);
+    EXPECT_EQ(manager->transformHint_, 90u);
+
+    manager->callbackMap_.clear();
+}
+
+/**
+ * @tc.name: PipelineContextFourTestNg199
+ * @tc.desc: Test GetArkWebTransformManager lazily creates the manager and always reuses the same instance.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextFourTestNg, PipelineContextFourTestNg199, TestSize.Level1)
+{
+    AssertValidContext();
+
+    // A fresh pipeline does not create the manager eagerly in the constructor.
+    auto pipeline = AceType::MakeRefPtr<PipelineContext>();
+    ASSERT_NE(pipeline, nullptr);
+    EXPECT_FALSE(pipeline->arkWebTransformManager_);
+
+    // The first call creates the manager lazily, later calls reuse the same instance.
+    const auto& manager = pipeline->GetArkWebTransformManager();
+    ASSERT_NE(manager, nullptr);
+    EXPECT_EQ(pipeline->GetArkWebTransformManager(), manager);
+    EXPECT_EQ(pipeline->arkWebTransformManager_, manager);
+
+    // The shared fixture context follows the same rule.
+    EXPECT_EQ(context_->GetArkWebTransformManager(), context_->GetArkWebTransformManager());
 }
 
 } // namespace OHOS::Ace::NG

@@ -81,6 +81,7 @@ using VsyncCallbackFun = std::function<void()>;
 using FrameCallbackFunc = std::function<void(uint64_t nanoTimestamp)>;
 using FrameCallbackFuncFromCAPI = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
 using IdleCallbackFunc = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
+class ArkWebTransformManager;
 class NodeRenderStatusMonitor;
 class MagnifierController;
 class PageInfo;
@@ -749,6 +750,8 @@ public:
     int32_t RegisterTransformHintChangeCallback(std::function<void(uint32_t)>&& callback);
 
     void UnregisterTransformHintChangedCallback(int32_t callbackId);
+
+    const RefPtr<ArkWebTransformManager>& GetArkWebTransformManager();
 
     bool SetMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode(int32_t id);
@@ -1791,6 +1794,7 @@ private:
     std::list<IdleCallbackFunc> idleCallbackFuncs_;
     std::list<FrameCallbackFunc> frameCallbackFuncs_;
     uint32_t transform_ = 0;
+    RefPtr<ArkWebTransformManager> arkWebTransformManager_;
     std::list<WeakPtr<FrameNode>> changeInfoListeners_;
     std::list<WeakPtr<FrameNode>> changedNodes_;
     bool isHalfFoldHoverStatus_ = false;

@@ -185,6 +185,7 @@
 #include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/components_ng/render/adapter/rosen_render_context.h"
 #include "core/image/image_file_cache.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #ifdef FORM_SUPPORTED
 #include "core/common/form_manager.h"
@@ -868,6 +869,38 @@ void AvoidAreasUpdateOnDynamicComponent(const RefPtr<NG::PipelineContext>& conte
         return;
     }
     dynamicComponentManager->SetAvoidArea(avoidAreas);
+}
+
+void NotifyArkWebTransformHint(RefPtr<Platform::AceContainer> container, const ViewportConfig& config,
+    OHOS::Rosen::WindowSizeChangeReason reason, const std::shared_ptr<OHOS::Rosen::RSTransaction>& transaction)
+{
+    if (reason != OHOS::Rosen::WindowSizeChangeReason::ROTATION) {
+        return;
+    }
+    CHECK_NULL_VOID(container);
+    auto pipelineContext = container->GetPipelineContext();
+    CHECK_NULL_VOID(pipelineContext);
+    auto context = AceType::DynamicCast<NG::PipelineContext>(pipelineContext);
+    CHECK_NULL_VOID(context);
+    auto taskExecutor = pipelineContext->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+
+    auto instanceId = container->GetInstanceId();
+    auto transform = config.TransformHint();
+
+    auto callback = [weakContext = WeakPtr(context), instanceId, transform, transaction]() {
+        auto context = weakContext.Upgrade();
+        CHECK_NULL_VOID(context);
+        ContainerScope scope(instanceId);
+        ACE_SCOPED_TRACE("ArkWebTransformHintChangeCallback(%d)", transform);
+        context->GetArkWebTransformManager()->OnTransformHintChanged(transform, transaction);
+    };
+
+    if (taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
+        callback();
+    } else {
+        taskExecutor->PostTask(std::move(callback), TaskExecutor::TaskType::UI, "NotifyArkWebTransformHint");
+    }
 }
 
 std::map<NG::SafeAreaAvoidType, NG::SafeAreaInsets> UpdateSafeArea(const RefPtr<PipelineBase>& pipelineContext,
@@ -4443,6 +4476,7 @@ void UIContentImpl::UpdateViewportConfigWithAnimation(const ViewportConfig& conf
     ContainerScope scope(instanceId_);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
+    NotifyArkWebTransformHint(container, config, reason, rsTransaction);
     container->SetCurrentDisplayOrientation(static_cast<DisplayOrientation>(config.Orientation()));
     auto pipelineContext = container->GetPipelineContext();
     auto context = AceType::DynamicCast<NG::PipelineContext>(pipelineContext);
