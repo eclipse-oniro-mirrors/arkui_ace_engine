@@ -17,6 +17,7 @@
 
 namespace OHOS::Ace {
 RsProfilerNodeMountCallback LayoutInspector::rsProfilerNodeMountCallback_ = nullptr;
+std::atomic<bool> LayoutInspector::rsProfilerNodeMountEnabled_ { false };
 void LayoutInspector::SupportInspector() {}
 
 RsProfilerNodeMountCallback LayoutInspector::GetRsProfilerNodeMountCallback()
