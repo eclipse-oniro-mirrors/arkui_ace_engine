@@ -27,6 +27,7 @@
 #include "base/memory/referenced.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/counter/counter_model_ng.h"
+#include "core/components_ng/pattern/counter/counter_pattern.h"
 #include "core/components_ng/pattern/counter/counter_theme_wrapper.h"
 
 using namespace testing;
@@ -139,7 +140,14 @@ HWTEST_F(CounterTestNgColorBattery, CounterModelNgCreateWithoutProperties, TestS
 {
     Create([](CounterModelNG model) {});
     ASSERT_NE(frameNode_, nullptr);
+    EXPECT_NE(frameNode_->GetPattern<CounterPattern>(), nullptr);
+    auto renderContext = frameNode_->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->GetBackgroundColor().has_value(), false);
+    const auto& calcConstraint = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcConstraint, nullptr);
+    // Create() always applies the counter theme default size via UpdateUserDefinedIdealSize
+    EXPECT_TRUE(calcConstraint->selfIdealSize.has_value());
     FlushUITasks(frameNode_);
-    SUCCEED();
 }
 } // namespace OHOS::Ace::NG

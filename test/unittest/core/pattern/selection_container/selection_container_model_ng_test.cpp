@@ -535,6 +535,7 @@ HWTEST_F(SelectionContainerModelNGTest, NullFrameNodeTest003, TestSize.Level1)
  */
 HWTEST_F(SelectionContainerModelNGTest, StaticSetterNullNodeArms, TestSize.Level1)
 {
+    auto hapticBefore = pattern_->GetEnableHapticFeedback();
     SelectionContainerModelNG::CloseSelectionMenu(nullptr);
     SelectionContainerModelNG::ClearTextSelection(nullptr);
     SelectionContainerModelNG::SetCopyOption(nullptr, CopyOptions::Distributed);
@@ -556,6 +557,8 @@ HWTEST_F(SelectionContainerModelNGTest, StaticSetterNullNodeArms, TestSize.Level
     SelectMenuParam menuParam;
     SelectionContainerModelNG::BindSelectionMenu(
         nullptr, TextSpanType::TEXT, TextResponseType::LONG_PRESS, nullBuilder, menuParam);
+    // null-node guards leave fixture pattern untouched
+    EXPECT_EQ(pattern_->GetEnableHapticFeedback(), hapticBefore);
 }
 
 /**
@@ -567,6 +570,8 @@ HWTEST_F(SelectionContainerModelNGTest, StaticSetterPlainNodeArms, TestSize.Leve
 {
     auto plainNode = FrameNode::CreateFrameNode("PlainNode", TEST_NODE_ID + 1, AceType::MakeRefPtr<Pattern>());
     ASSERT_NE(plainNode, nullptr);
+    // plain node holds a base pattern, never a SelectionContainerPattern
+    EXPECT_EQ(plainNode->GetPattern<SelectionContainerPattern>(), nullptr);
     // null layout property: ACE_UPDATE/RESET null-cast guard arms (safe: no static-cast OOB)
     plainNode->layoutProperty_ = nullptr;
     SelectionContainerModelNG::SetCopyOption(AceType::RawPtr(plainNode), CopyOptions::Distributed);
@@ -593,6 +598,8 @@ HWTEST_F(SelectionContainerModelNGTest, StaticSetterPlainNodeArms, TestSize.Leve
     SelectMenuParam menuParam;
     SelectionContainerModelNG::BindSelectionMenu(
         AceType::RawPtr(plainNode), TextSpanType::TEXT, TextResponseType::LONG_PRESS, nullBuilder, menuParam);
+    // guard arms do not crash and leave the plain node pattern-less
+    EXPECT_EQ(plainNode->GetPattern<SelectionContainerPattern>(), nullptr);
 }
 
 /**
@@ -605,6 +612,8 @@ HWTEST_F(SelectionContainerModelNGTest, StaticSetterFixtureNullCallbackArms, Tes
     SelectionContainerModelNG::SetOnWillCopy(AceType::RawPtr(frameNode_), nullptr);
     SelectionContainerModelNG::SetOnCopy(AceType::RawPtr(frameNode_), nullptr);
     SelectionContainerModelNG::SetOnTextSelectionChange(AceType::RawPtr(frameNode_), nullptr);
+    // null onWillCopy callback keeps copy allowed by default
+    EXPECT_TRUE(pattern_->FireOnWillCopy(u"test"));
     EXPECT_NE(frameNode_, nullptr);
 }
 

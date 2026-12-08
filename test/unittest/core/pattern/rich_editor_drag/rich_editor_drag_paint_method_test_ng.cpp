@@ -29,10 +29,12 @@
 #include "core/components/select/select_theme.h"
 #include "core/components/theme/icon_theme.h"
 #include "core/components/text_overlay/text_overlay_theme.h"
+#include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/pattern/rich_editor_drag/preview_menu_controller.h"
 #include "core/components_ng/pattern/rich_editor_drag/rich_editor_drag_overlay_modifier.h"
 #include "core/components_ng/pattern/rich_editor_drag/rich_editor_drag_pattern.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
+#include "core/gestures/gesture_event.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -314,6 +316,15 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuUpdateImageAndTitleIconThem
         imageLayoutProperty, textLayoutProperty, TextDataDetectType::URL, SPAN_URL);
     PreviewMenuController::UpdateImageAndTitleNodeProperty(
         imageLayoutProperty, textLayoutProperty, TextDataDetectType::ASK_CELIA, SPAN_PHONE);
+
+    // icon-theme path: image size/source set before TextOverlayTheme cast fails and exits early
+    const auto& calcConstraint = imageLayoutProperty->GetCalcLayoutConstraint();
+    ASSERT_NE(calcConstraint, nullptr);
+    EXPECT_TRUE(calcConstraint->selfIdealSize.has_value());
+    auto imageSourceInfo = imageLayoutProperty->GetImageSourceInfo();
+    ASSERT_TRUE(imageSourceInfo.has_value());
+    EXPECT_EQ(imageSourceInfo->GetSrc(), "");
+    EXPECT_FALSE(textLayoutProperty->GetContent().has_value());
 }
 
 /**
@@ -331,6 +342,14 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuUpdateImageAndTitleOverlayT
     auto textLayoutProperty = AceType::MakeRefPtr<TextLayoutProperty>();
     PreviewMenuController::UpdateImageAndTitleNodeProperty(
         imageLayoutProperty, textLayoutProperty, TextDataDetectType::PHONE_NUMBER, SPAN_PHONE);
+
+    // overlay-theme path: text content/maxLines/overflow/weight updated, then SelectTheme cast fails
+    auto content = textLayoutProperty->GetContent();
+    ASSERT_TRUE(content.has_value());
+    EXPECT_EQ(content.value(), u"13900000000");
+    EXPECT_EQ(textLayoutProperty->GetMaxLines(), 1);
+    EXPECT_EQ(textLayoutProperty->GetTextOverflow(), TextOverflow::ELLIPSIS);
+    EXPECT_EQ(textLayoutProperty->GetFontWeight(), FontWeight::MEDIUM);
 }
 
 /**
@@ -357,6 +376,11 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreateLinkingErro
         previewNode, TextDataDetectType::ADDRESS, []() {});
     PreviewMenuController::CreateLinkingErrorNode(
         previewNode, TextDataDetectType::EMAIL, []() {});
+
+    // every type wires a user click callback on the preview node
+    auto eventHub = previewNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(eventHub, nullptr);
+    EXPECT_TRUE(eventHub->GetClickEvent());
 }
 
 /**
@@ -445,11 +469,15 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreateWantParamsA
 {
     std::map<std::string, std::string> AIparams = { { "key", "value" } };
     PreviewMenuController::CreateWantParams(TextDataDetectType::PHONE_NUMBER, SPAN_PHONE, AIparams);
+    EXPECT_EQ(AIparams["phoneNumber"], SPAN_PHONE);
     PreviewMenuController::CreateWantParams(TextDataDetectType::URL, SPAN_URL, AIparams);
-    PreviewMenuController::CreateWantParams(TextDataDetectType::EMAIL, SPAN_PHONE, AIparams);
+    EXPECT_EQ(AIparams.size(), 2); // URL does not add params
+    PreviewMenuController::CreateWantParams(TextDataDetectType::EMAIL, SPAN_EMAIL, AIparams);
+    EXPECT_EQ(AIparams["email"], SPAN_EMAIL);
     PreviewMenuController::CreateWantParams(TextDataDetectType::ADDRESS, SPAN_ADDRESS, AIparams);
+    EXPECT_EQ(AIparams.size(), 3); // ADDRESS does not add params
     PreviewMenuController::CreateWantParams(TextDataDetectType::DATE_TIME, SPAN_URL, AIparams);
-    SUCCEED();
+    EXPECT_EQ(AIparams.size(), 3); // DATE_TIME does not add params
 }
 
 /**
@@ -459,18 +487,30 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreateWantParamsA
  */
 HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreateWantConfigAllTypes, TestSize.Level1)
 {
+    const std::map<std::string, std::string> AIparams = { { "key", "value" } };
+
     std::string bundleName;
     std::string abilityName;
     std::map<std::string, std::string> params;
-    const std::map<std::string, std::string> AIparams = { { "key", "value" } };
     PreviewMenuController::CreateWantConfig(
         TextDataDetectType::PHONE_NUMBER, bundleName, abilityName, params, AIparams);
-    PreviewMenuController::CreateWantConfig(TextDataDetectType::URL, bundleName, abilityName, params, AIparams);
+    EXPECT_EQ(params["ability.want.params.uiExtensionType"], "sys/commonUI");
+    EXPECT_EQ(params["key"], "value"); // AIparams merged
+    EXPECT_EQ(abilityName, "DataDetectorUIExtensionAbility");
+
     PreviewMenuController::CreateWantConfig(TextDataDetectType::EMAIL, bundleName, abilityName, params, AIparams);
+    EXPECT_EQ(abilityName, "DataDetectorUIExtensionAbility");
+
+    PreviewMenuController::CreateWantConfig(TextDataDetectType::DATE_TIME, bundleName, abilityName, params, AIparams);
+    EXPECT_EQ(abilityName, "AgendaPreviewUIExtensionAbility");
+
+    abilityName.clear();
+    PreviewMenuController::CreateWantConfig(TextDataDetectType::URL, bundleName, abilityName, params, AIparams);
+    EXPECT_TRUE(abilityName.empty()); // URL keeps ability name unchanged
+
+    abilityName.clear();
     PreviewMenuController::CreateWantConfig(TextDataDetectType::ADDRESS, bundleName, abilityName, params, AIparams);
-    PreviewMenuController::CreateWantConfig(
-        TextDataDetectType::DATE_TIME, bundleName, abilityName, params, AIparams);
-    SUCCEED();
+    EXPECT_TRUE(abilityName.empty()); // ADDRESS keeps ability name unchanged
 }
 
 /**
@@ -480,20 +520,29 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreateWantConfigA
  */
 HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerPreviewNodeClickCallbackBuild, TestSize.Level1)
 {
-    auto previewNode = FrameNode::CreateFrameNode(
-        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
-    ASSERT_NE(previewNode, nullptr);
     const std::map<std::string, std::string> AIparams = { { "key", "value" } };
+    for (auto type : { TextDataDetectType::DATE_TIME, TextDataDetectType::ADDRESS, TextDataDetectType::URL }) {
+        auto previewNode = FrameNode::CreateFrameNode(
+            V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+        ASSERT_NE(previewNode, nullptr);
+        PreviewMenuController::PreviewNodeClickCallback(type, previewNode, AIparams, []() {});
+        auto eventHub = previewNode->GetOrCreateGestureEventHub();
+        ASSERT_NE(eventHub, nullptr);
+        EXPECT_TRUE(eventHub->GetClickEvent());
+    }
+
+    // PHONE_NUMBER wires disappearCallback through the user click
+    bool disappeared = false;
+    auto phoneNode = FrameNode::CreateFrameNode(
+        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(phoneNode, nullptr);
     PreviewMenuController::PreviewNodeClickCallback(
-        TextDataDetectType::DATE_TIME, previewNode, AIparams, []() {});
-    PreviewMenuController::PreviewNodeClickCallback(
-        TextDataDetectType::PHONE_NUMBER, previewNode, AIparams, []() {});
-    PreviewMenuController::PreviewNodeClickCallback(
-        TextDataDetectType::EMAIL, previewNode, AIparams, []() {});
-    PreviewMenuController::PreviewNodeClickCallback(
-        TextDataDetectType::ADDRESS, previewNode, AIparams, []() {});
-    PreviewMenuController::PreviewNodeClickCallback(
-        TextDataDetectType::URL, previewNode, AIparams, []() {});
+        TextDataDetectType::PHONE_NUMBER, phoneNode, AIparams, [&disappeared]() { disappeared = true; });
+    auto phoneClick = phoneNode->GetOrCreateGestureEventHub()->GetClickEvent();
+    ASSERT_TRUE(phoneClick);
+    GestureEvent event;
+    phoneClick(event);
+    EXPECT_TRUE(disappeared);
 }
 
 /**
@@ -518,10 +567,11 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, RichEditorDragOverlayModifierPaintImag
     ASSERT_NE(dragOverlayModifier, nullptr);
 
     Testing::MockCanvas rsCanvas;
-    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
-    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
-    EXPECT_CALL(rsCanvas, AttachPen(_)).WillRepeatedly(ReturnRef(rsCanvas));
-    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    // early exit must happen before any canvas drawing/saving
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).Times(0);
+    EXPECT_CALL(rsCanvas, AttachPen(_)).Times(0);
+    EXPECT_CALL(rsCanvas, Save()).Times(0);
+    EXPECT_CALL(rsCanvas, DrawRect(_)).Times(0);
 
     DrawingContext context { rsCanvas, 50.0f, 50.0f };
     OffsetF offset = { 1.0f, 1.0f };
@@ -534,11 +584,12 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, RichEditorDragOverlayModifierPaintImag
 }
 
 /**
- * @tc.name: PreviewMenuControllerCreatePreviewMenuFamily
- * @tc.desc: CreatePreviewMenu for all detect types including unsupported type early exit.
+ * @tc.name: PreviewMenuControllerCreatePreviewMenuDateTimeAndUnsupported
+ * @tc.desc: CreatePreviewMenu DATE_TIME linking path and unsupported type early exit.
+ *           PHONE/URL/EMAIL/ADDRESS arms are covered by PreviewMenuControllerCreatePreviewMenu*Type above.
  * @tc.type: FUNC
  */
-HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreatePreviewMenuFamily, TestSize.Level1)
+HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreatePreviewMenuDateTimeAndUnsupported, TestSize.Level1)
 {
     auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
     MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
@@ -546,16 +597,10 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCreatePreviewMenu
 
     bool disappeared = false;
     auto disappearCallback = [&disappeared]() { disappeared = true; };
-    // ADDRESS/URL: CreateContactAndAddressPreviewNode + MountErrorNode path
-    PreviewMenuController::CreatePreviewMenu(TextDataDetectType::ADDRESS, "test address", disappearCallback);
-    PreviewMenuController::CreatePreviewMenu(TextDataDetectType::URL, "http://example.com", disappearCallback);
     // DATE_TIME: CreateLinkingPreviewNode + no-op MountUIExtensionNode in UT
     PreviewMenuController::CreatePreviewMenu(TextDataDetectType::DATE_TIME, "2026-01-01 10:00", disappearCallback);
-    // PHONE/EMAIL: CreateWantParams arms + no-op mount
-    std::map<std::string, std::string> params;
-    PreviewMenuController::CreatePreviewMenu(TextDataDetectType::PHONE_NUMBER, "13800000000", nullptr, params);
-    PreviewMenuController::CreatePreviewMenu(TextDataDetectType::EMAIL, "a@example.com", nullptr, params);
     // unsupported type: CreatePreview returns null -> early exit
+    std::map<std::string, std::string> params;
     PreviewMenuController::CreatePreviewMenu(
         static_cast<TextDataDetectType>(99), "unknown", nullptr, params, nullptr);
     EXPECT_FALSE(disappeared);
@@ -594,9 +639,16 @@ HWTEST_F(RichEditorDragPaintMethodTestNG, PreviewMenuControllerCtorAndCallbacksF
     EXPECT_TRUE(linking != nullptr);
     linking();
 
-    // UpdateLinkNodeProperty with DATE_TIME and other types
+    // UpdateLinkNodeProperty needs a TextOverlayTheme; re-mock before exercising it
+    auto overlayThemeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(overlayThemeManager);
+    EXPECT_CALL(*overlayThemeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<TextOverlayTheme>()));
     auto textLayoutProperty = AceType::MakeRefPtr<TextLayoutProperty>();
     PreviewMenuController::UpdateLinkNodeProperty(textLayoutProperty, TextDataDetectType::DATE_TIME);
+    EXPECT_EQ(textLayoutProperty->GetFontWeight(), FontWeight::REGULAR);
+    EXPECT_EQ(textLayoutProperty->GetTextAlign(), TextAlign::CENTER);
     PreviewMenuController::UpdateLinkNodeProperty(textLayoutProperty, TextDataDetectType::URL);
+    EXPECT_EQ(textLayoutProperty->GetFontWeight(), FontWeight::REGULAR);
+    EXPECT_EQ(textLayoutProperty->GetTextAlign(), TextAlign::CENTER);
 }
 } // namespace OHOS::Ace::NG

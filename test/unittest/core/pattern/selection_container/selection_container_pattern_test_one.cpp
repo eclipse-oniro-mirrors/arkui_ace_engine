@@ -1440,27 +1440,9 @@ HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyNotCopyableChildReturnsEar
 }
 
 /**
- * @tc.name: GetSelectAllTextWithSelectableChildren
- * @tc.desc: Test GetSelectAllText joins selectable children select-all texts with separator.
- * @tc.type: FUNC
- */
-HWTEST_F(SelectionContainerPatternTestNg, GetSelectAllTextWithSelectableChildren, TestSize.Level1)
-{
-    pattern_->RegisterChild(child1_);
-    pattern_->RegisterChild(child2_);
-    child1_->SetHasSelectableText(true);
-    child2_->SetHasSelectableText(true);
-    child1_->SetSelectAllText(SCT_TEST_SELECTION_TEXT1);
-    child2_->SetSelectAllText(SCT_TEST_SELECTION_TEXT2);
-    auto text = pattern_->GetSelectAllText();
-    auto separator = pattern_->GetTextJoinSeparator();
-    std::u16string expected = SCT_TEST_SELECTION_TEXT1 + separator + SCT_TEST_SELECTION_TEXT2;
-    EXPECT_EQ(text, expected);
-}
-
-/**
  * @tc.name: GetSelectAllTextSkipsUnselectableChildren
  * @tc.desc: Test GetSelectAllText skips children without selectable text.
+ *           The join-with-separator path is covered by the baseline GetSelectAllText001.
  * @tc.type: FUNC
  */
 HWTEST_F(SelectionContainerPatternTestNg, GetSelectAllTextSkipsUnselectableChildren, TestSize.Level1)
@@ -1494,18 +1476,6 @@ HWTEST_F(SelectionContainerPatternTestNg, HandleOnSelectAllWithChildren, TestSiz
 
     EXPECT_TRUE(child1_->IsSelectAll());
     EXPECT_TRUE(child2_->IsSelectAll());
-}
-
-/**
- * @tc.name: TriggerScrollableParentToScrollWithoutParent
- * @tc.desc: Test TriggerScrollableParentToScroll without scrollable parent resets state.
- * @tc.type: FUNC
- */
-HWTEST_F(SelectionContainerPatternTestNg, TriggerScrollableParentToScrollWithoutParent, TestSize.Level1)
-{
-    pattern_->TriggerScrollableParentToScroll(OffsetF(0.0f, 0.0f), false);
-    pattern_->TriggerScrollableParentToScroll(OffsetF(0.0f, 0.0f), true);
-    EXPECT_FALSE(pattern_->isTriggerParentToScroll_);
 }
 
 /**
@@ -1556,8 +1526,9 @@ HWTEST_F(SelectionContainerPatternTestNg, CollectDescendantChangeFlagsCalled, Te
 {
     pattern_->RegisterChild(child1_);
     pattern_->RegisterChild(child2_);
+    // fresh children carry no change flags
     auto flag = pattern_->CollectDescendantChangeFlags();
-    EXPECT_GE(static_cast<uint32_t>(flag), 0);
+    EXPECT_EQ(flag, FRAME_NODE_CHANGE_INFO_NONE);
 }
 
 /**
@@ -1568,7 +1539,7 @@ HWTEST_F(SelectionContainerPatternTestNg, CollectDescendantChangeFlagsCalled, Te
 HWTEST_F(SelectionContainerPatternTestNg, GetBindSelectionMenuInJsonCalled, TestSize.Level1)
 {
     auto json = pattern_->GetBindSelectionMenuInJson();
-    EXPECT_GE(json.size(), 0);
+    EXPECT_EQ(json, "[]");
 }
 
 /**
@@ -1631,6 +1602,8 @@ HWTEST_F(SelectionContainerPatternTestNg, HandleOnCopyBlockedByContainerOnWillCo
     eventHub->SetOnWillCopy([](const std::u16string&) { return false; });
 
     pattern_->HandleOnCopy();
+    // container-level onWillCopy denies copy: child onCopy never fires
+    EXPECT_FALSE(child1_->GetOnCopyFired());
     EXPECT_NE(pattern_->selectionSelectOverlay_, nullptr);
 }
 

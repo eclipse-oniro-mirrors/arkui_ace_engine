@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -730,7 +730,15 @@ HWTEST_F(SelectionSelectOverlayTest, GetSelectedTextTest002, TestSize.Level1)
  */
 HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest001, TestSize.Level1)
 {
+    child1_->SetSelectionText(TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::InApp);
+    pattern_->RegisterChild(child1_);
+
     overlay_->OnMenuItemAction(OptionMenuActionId::COPY, OptionMenuType::MOUSE_MENU);
+
+    // COPY menu action routes to HandleOnCopy and fires the child's onCopy callback
+    EXPECT_TRUE(child1_->onCopyFired_);
 }
 
 /**
@@ -745,6 +753,9 @@ HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest002, TestSize.Level1)
     pattern_->RegisterChild(child1_);
     
     overlay_->OnMenuItemAction(OptionMenuActionId::SELECT_ALL, OptionMenuType::MOUSE_MENU);
+
+    // SELECT_ALL menu action routes to HandleOnSelectAll and selects all on the child
+    EXPECT_TRUE(child1_->IsSelectAll());
 }
 
 /**
@@ -754,7 +765,16 @@ HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest002, TestSize.Level1)
  */
 HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest003, TestSize.Level1)
 {
+    child1_->SetSelectionText(TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::Distributed);
+    pattern_->RegisterChild(child1_);
+
     overlay_->OnMenuItemAction(OptionMenuActionId::TRANSLATE, OptionMenuType::MOUSE_MENU);
+
+    // translate with null callbacks: no child copy/select-all side effects
+    EXPECT_FALSE(child1_->onCopyFired_);
+    EXPECT_FALSE(child1_->IsSelectAll());
 }
 
 /**
@@ -764,7 +784,16 @@ HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest003, TestSize.Level1)
  */
 HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest004, TestSize.Level1)
 {
+    child1_->SetSelectionText(TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::Distributed);
+    pattern_->RegisterChild(child1_);
+
     overlay_->OnMenuItemAction(OptionMenuActionId::SEARCH, OptionMenuType::MOUSE_MENU);
+
+    // search with null callbacks: no child copy/select-all side effects
+    EXPECT_FALSE(child1_->onCopyFired_);
+    EXPECT_FALSE(child1_->IsSelectAll());
 }
 
 /**
@@ -774,7 +803,16 @@ HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest004, TestSize.Level1)
  */
 HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest005, TestSize.Level1)
 {
+    child1_->SetSelectionText(TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::Distributed);
+    pattern_->RegisterChild(child1_);
+
     overlay_->OnMenuItemAction(OptionMenuActionId::SHARE, OptionMenuType::MOUSE_MENU);
+
+    // share with null callbacks: no child copy/select-all side effects
+    EXPECT_FALSE(child1_->onCopyFired_);
+    EXPECT_FALSE(child1_->IsSelectAll());
 }
 
 /**
@@ -784,7 +822,15 @@ HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionTest005, TestSize.Level1)
  */
 HWTEST_F(SelectionSelectOverlayTest, OnMenuItemActionWithLabelTest001, TestSize.Level1)
 {
+    child1_->SetSelectionText(TEST_SELECTION_TEXT1);
+    child1_->SetCanSelect(true);
+    child1_->SetCopyOption(CopyOptions::InApp);
+    pattern_->RegisterChild(child1_);
+
     overlay_->OnMenuItemAction(OptionMenuActionId::COPY, OptionMenuType::MOUSE_MENU, "label");
+
+    // label overload delegates to the plain action: child onCopy fires
+    EXPECT_TRUE(child1_->onCopyFired_);
 }
 
 /**
@@ -1208,6 +1254,8 @@ HWTEST_F(SelectionSelectOverlayTest, OnAncestorNodeChangedTransformStartChildOnl
     pattern_->selectionEndChild_ = nullptr;
     overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_TRANSFORM_CHANGE);
     EXPECT_TRUE(child1_->handleUpdated_);
+    // only the set start child is refreshed; the unset end child is untouched
+    EXPECT_FALSE(child2_->handleUpdated_);
 }
 
 /**
@@ -1220,7 +1268,9 @@ HWTEST_F(SelectionSelectOverlayTest, OnAncestorNodeChangedNoChangeFlag, TestSize
     pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
     overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_INFO_NONE);
+    // none flag: no boundary child update
     EXPECT_FALSE(child1_->handleUpdated_);
+    EXPECT_FALSE(child2_->handleUpdated_);
 }
 
 /**
@@ -1235,6 +1285,9 @@ HWTEST_F(SelectionSelectOverlayTest, OnAncestorNodeChangedDraggingFirstHandle, T
     overlay_->isHandleDragging_ = true;
     overlay_->isDraggingFirstHandle_ = true;
     overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_GEOMETRY_CHANGE);
+    // dragging branch still refreshes both boundary children before UpdateSecondHandleOffset
+    EXPECT_TRUE(child1_->handleUpdated_);
+    EXPECT_TRUE(child2_->handleUpdated_);
     overlay_->isHandleDragging_ = false;
     overlay_->isDraggingFirstHandle_ = true;
 }
@@ -1251,6 +1304,9 @@ HWTEST_F(SelectionSelectOverlayTest, OnAncestorNodeChangedDraggingSecondHandle, 
     overlay_->isHandleDragging_ = true;
     overlay_->isDraggingFirstHandle_ = false;
     overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_GEOMETRY_CHANGE);
+    // dragging second handle still refreshes both boundary children before UpdateFirstHandleOffset
+    EXPECT_TRUE(child1_->handleUpdated_);
+    EXPECT_TRUE(child2_->handleUpdated_);
     overlay_->isHandleDragging_ = false;
     overlay_->isDraggingFirstHandle_ = true;
 }
@@ -1266,6 +1322,9 @@ HWTEST_F(SelectionSelectOverlayTest, OnAncestorNodeChangedDraggingWithoutChangeF
     pattern_->selectionEndChild_ = child2_;
     overlay_->isHandleDragging_ = true;
     overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_INFO_NONE);
+    // dragging + none flag: return before any boundary child update
+    EXPECT_FALSE(child1_->handleUpdated_);
+    EXPECT_FALSE(child2_->handleUpdated_);
     overlay_->isHandleDragging_ = false;
 }
 
@@ -1278,8 +1337,14 @@ HWTEST_F(SelectionSelectOverlayTest, OnAncestorNodeChangedEmbedTriggerFlags, Tes
 {
     pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
-    overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_GEOMETRY_CHANGE, false, false);
+    // press-triggered delegation with none flag: no boundary child update
     overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_INFO_NONE, false, true);
+    EXPECT_FALSE(child1_->handleUpdated_);
+    EXPECT_FALSE(child2_->handleUpdated_);
+    // geometry flag: both boundary children updated
+    overlay_->OnAncestorNodeChanged(FRAME_NODE_CHANGE_GEOMETRY_CHANGE, false, false);
+    EXPECT_TRUE(child1_->handleUpdated_);
+    EXPECT_TRUE(child2_->handleUpdated_);
 }
 
 /**
@@ -1292,6 +1357,9 @@ HWTEST_F(SelectionSelectOverlayTest, OnHandleLevelModeChangedEmbedThenOverlay, T
     pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
     overlay_->OnHandleLevelModeChanged(HandleLevelMode::EMBED);
+    // EMBED switch does not refresh boundary children
+    EXPECT_FALSE(child1_->handleUpdated_);
+    EXPECT_FALSE(child2_->handleUpdated_);
     overlay_->OnHandleLevelModeChanged(HandleLevelMode::OVERLAY);
     EXPECT_TRUE(child1_->handleUpdated_);
     EXPECT_TRUE(child2_->handleUpdated_);
@@ -1309,6 +1377,8 @@ HWTEST_F(SelectionSelectOverlayTest, OnHandleMoveFirstAndSecond, TestSize.Level1
     RectF handleRect(TEST_RECT_X, TEST_RECT_Y, TEST_RECT_WIDTH, TEST_RECT_HEIGHT);
     overlay_->OnHandleMove(handleRect, true);
     overlay_->OnHandleMove(handleRect, false);
+    // no manager in UT: early exit leaves viewport-update-on-done state untouched
+    EXPECT_FALSE(overlay_->needUpdateViewPortOnMoveDone_);
 }
 
 /**
@@ -1323,6 +1393,8 @@ HWTEST_F(SelectionSelectOverlayTest, OnHandleMoveDoneFirstAndSecond, TestSize.Le
     RectF handleRect(TEST_RECT_X, TEST_RECT_Y, TEST_RECT_WIDTH, TEST_RECT_HEIGHT);
     overlay_->OnHandleMoveDone(handleRect, true);
     overlay_->OnHandleMoveDone(handleRect, false);
+    // move done consumes the viewport-update flag
+    EXPECT_FALSE(overlay_->needUpdateViewPortOnMoveDone_);
 }
 
 /**
@@ -1382,10 +1454,16 @@ HWTEST_F(SelectionSelectOverlayTest, CheckTouchInHostNodeOutsideHost, TestSize.L
  */
 HWTEST_F(SelectionSelectOverlayTest, GetAncestorNodeViewPortStartChildOnly, TestSize.Level1)
 {
+    // baseline: no children selected -> base fallback result
+    auto baseResult = overlay_->GetAncestorNodeViewPort();
     pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = nullptr;
-    overlay_->GetAncestorNodeViewPort();
-    // Base fallback path executed; base result depends on mock tree state.
+    auto result = overlay_->GetAncestorNodeViewPort();
+    // missing end child falls back to the same base result
+    EXPECT_EQ(result.has_value(), baseResult.has_value());
+    if (result.has_value() && baseResult.has_value()) {
+        EXPECT_EQ(result.value(), baseResult.value());
+    }
 }
 
 /**
@@ -1411,10 +1489,17 @@ HWTEST_F(SelectionSelectOverlayTest, GetAncestorNodeViewPortEmptyInfos, TestSize
 {
     std::vector<AncestorNodeViewPortInfo> emptyInfos;
     child1_->SetAncestorNodeViewPortInfos(emptyInfos);
+    child2_->SetAncestorNodeViewPortInfos(emptyInfos);
+    // baseline: no children selected -> base fallback result
+    auto baseResult = overlay_->GetAncestorNodeViewPort();
     pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
-    overlay_->GetAncestorNodeViewPort();
-    // Base fallback path executed; base result depends on mock tree state.
+    auto result = overlay_->GetAncestorNodeViewPort();
+    // empty ancestor infos fall back to the same base result
+    EXPECT_EQ(result.has_value(), baseResult.has_value());
+    if (result.has_value() && baseResult.has_value()) {
+        EXPECT_EQ(result.value(), baseResult.value());
+    }
 }
 
 /**
@@ -1431,10 +1516,16 @@ HWTEST_F(SelectionSelectOverlayTest, GetAncestorNodeViewPortNoCommonAncestor, Te
     std::vector<AncestorNodeViewPortInfo> secondInfos = { { secondAncestor, viewPort } };
     child1_->SetAncestorNodeViewPortInfos(firstInfos);
     child2_->SetAncestorNodeViewPortInfos(secondInfos);
+    // baseline: no children selected -> base fallback result
+    auto baseResult = overlay_->GetAncestorNodeViewPort();
     pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
-    overlay_->GetAncestorNodeViewPort();
-    // No common ancestor: base fallback path executed.
+    auto result = overlay_->GetAncestorNodeViewPort();
+    // no common ancestor falls back to the same base result
+    EXPECT_EQ(result.has_value(), baseResult.has_value());
+    if (result.has_value() && baseResult.has_value()) {
+        EXPECT_EQ(result.value(), baseResult.value());
+    }
 }
 
 /**
@@ -1444,12 +1535,23 @@ HWTEST_F(SelectionSelectOverlayTest, GetAncestorNodeViewPortNoCommonAncestor, Te
  */
 HWTEST_F(SelectionSelectOverlayTest, OnHandleGlobalTouchEventCombos, TestSize.Level1)
 {
-    pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
+    // mouse down outside: reset clears the start child
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnHandleGlobalTouchEvent(SourceType::MOUSE, TouchType::DOWN, false);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() == nullptr);
+    // mouse down inside: selection kept
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnHandleGlobalTouchEvent(SourceType::MOUSE, TouchType::DOWN, true);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() != nullptr);
+    // touch up outside with default KEEP policy: selection kept
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnHandleGlobalTouchEvent(SourceType::TOUCH, TouchType::UP, false);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() != nullptr);
+    // mouse up inside: selection kept
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnHandleGlobalTouchEvent(SourceType::MOUSE, TouchType::UP, true);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() != nullptr);
 }
 
 /**
@@ -1473,12 +1575,23 @@ HWTEST_F(SelectionSelectOverlayTest, OnHandleMoveStartFirstAndSecond, TestSize.L
  */
 HWTEST_F(SelectionSelectOverlayTest, OnCloseOverlayReasonCombos, TestSize.Level1)
 {
-    pattern_->selectionStartChild_ = child1_;
     pattern_->selectionEndChild_ = child2_;
+    // HOLD_BY_OTHER: reset clears the start child
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnCloseOverlay(OptionMenuType::NO_MENU, CloseReason::CLOSE_REASON_HOLD_BY_OTHER);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() == nullptr);
+    // TOOL_BAR: reset clears the start child
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnCloseOverlay(OptionMenuType::NO_MENU, CloseReason::CLOSE_REASON_TOOL_BAR);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() == nullptr);
+    // BACK_PRESSED: reset clears the start child
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnCloseOverlay(OptionMenuType::NO_MENU, CloseReason::CLOSE_REASON_BACK_PRESSED);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() == nullptr);
+    // NORMAL: selection kept
+    pattern_->selectionStartChild_ = child1_;
     overlay_->OnCloseOverlay(OptionMenuType::NO_MENU, CloseReason::CLOSE_REASON_NORMAL);
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() != nullptr);
 }
 
 /**
@@ -1493,6 +1606,10 @@ HWTEST_F(SelectionSelectOverlayTest, OnCloseOverlayWhileDragging, TestSize.Level
     overlay_->isHandleDragging_ = true;
     overlay_->OnCloseOverlay(OptionMenuType::NO_MENU, CloseReason::CLOSE_REASON_NORMAL);
     overlay_->isHandleDragging_ = false;
+    // dragging close attempts parent scroll; no scrollable parent resets the trigger flag
+    EXPECT_FALSE(pattern_->isTriggerParentToScroll_);
+    // NORMAL reason keeps selection
+    EXPECT_TRUE(pattern_->selectionStartChild_.Upgrade() != nullptr);
 }
 
 /**
@@ -1509,9 +1626,11 @@ HWTEST_F(SelectionSelectOverlayTest, GetSelectAreaFromRectsPositions, TestSize.L
     child1_->SetSelectionArea(RectF(TEST_RECT_X, TEST_RECT_Y, TEST_RECT_WIDTH, TEST_RECT_HEIGHT));
     child2_->SetSelectionArea(RectF(TEST_RECT_X, TEST_RECT_Y, TEST_RECT_WIDTH, TEST_RECT_HEIGHT));
     auto areaLeftTop = overlay_->GetSelectAreaFromRects(SelectRectsType::LEFT_TOP_POINT);
-    overlay_->GetSelectAreaFromRects(SelectRectsType::ALL_LINES);
-    overlay_->GetSelectAreaFromRects(SelectRectsType::RIGHT_BOTTOM_POINT);
+    auto areaAllLines = overlay_->GetSelectAreaFromRects(SelectRectsType::ALL_LINES);
+    auto areaRightBottom = overlay_->GetSelectAreaFromRects(SelectRectsType::RIGHT_BOTTOM_POINT);
     EXPECT_FALSE(areaLeftTop.IsEmpty());
+    EXPECT_FALSE(areaAllLines.IsEmpty());
+    EXPECT_FALSE(areaRightBottom.IsEmpty());
 }
 
 /**

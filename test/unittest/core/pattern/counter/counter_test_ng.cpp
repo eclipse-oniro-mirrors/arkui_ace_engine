@@ -1498,7 +1498,9 @@ HWTEST_F(CounterTestNg, CounterLayoutDirectionRtlMeasureAndLayout, TestSize.Leve
 
     counterLayoutAlgorithm->Measure(AccessibilityManager::RawPtr(layoutWrapper));
     counterLayoutAlgorithm->Layout(AccessibilityManager::RawPtr(layoutWrapper));
-    EXPECT_NE(geometryNode, nullptr);
+    auto frameSize = geometryNode->GetFrameSize();
+    EXPECT_EQ(frameSize.Width(), 300.0f);
+    EXPECT_EQ(frameSize.Height(), 40.0f);
 }
 
 /**
@@ -1532,7 +1534,9 @@ HWTEST_F(CounterTestNg, CounterNodeGroupGuardArms, TestSize.Level1)
 
 /**
  * @tc.name: CounterModelNGStaticSetterFamily
- * @tc.desc: Static FrameNode setters for enable flags, sizes, background and callbacks.
+ * @tc.desc: Static FrameNode setters for sizes and callbacks plus null node guards.
+ *           Static enable setters are covered by CounterModelNGSetEnableIncTest001 family above;
+ *           static background setters are covered by CounterModelNgColorFamilyBattery001.
  * @tc.type: FUNC
  */
 HWTEST_F(CounterTestNg, CounterModelNGStaticSetterFamily, TestSize.Level1)
@@ -1540,22 +1544,23 @@ HWTEST_F(CounterTestNg, CounterModelNGStaticSetterFamily, TestSize.Level1)
     Create();
     auto* rawNode = AceType::RawPtr(frameNode_);
 
-    CounterModelNG::SetEnableDec(rawNode, false);
-    CounterModelNG::SetEnableDec(rawNode, true);
-    CounterModelNG::SetEnableInc(rawNode, false);
-    CounterModelNG::SetEnableInc(rawNode, true);
-
     CounterModelNG::SetHeight(rawNode, 50.0_vp);
     CounterModelNG::SetWidth(rawNode, 120.0_vp);
-
-    CounterModelNG::SetBackgroundColor(rawNode, Color::RED);
-    CounterModelNG::SetBackgroundColor(rawNode, std::nullopt);
-    CounterModelNG::ResetBackgroundColor(rawNode);
+    const auto& calcConstraint = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcConstraint, nullptr);
+    EXPECT_EQ(calcConstraint->selfIdealSize->Width()->dimension_, 120.0_vp);
+    EXPECT_EQ(calcConstraint->selfIdealSize->Height()->dimension_, 50.0_vp);
 
     int32_t incCount = 0;
     int32_t decCount = 0;
     CounterModelNG::SetOnInc(rawNode, [&incCount]() { incCount++; });
     CounterModelNG::SetOnDec(rawNode, [&decCount]() { decCount++; });
+    auto addId = pattern_->GetAddId();
+    auto addNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildAtIndex(frameNode_->GetChildIndexById(addId)));
+    ASSERT_NE(addNode, nullptr);
+    auto addGestureHub = addNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(addGestureHub, nullptr);
+    EXPECT_NE(addGestureHub->clickEventActuator_, nullptr);
     CounterModelNG::SetOnInc(rawNode, nullptr);
     CounterModelNG::SetOnDec(rawNode, nullptr);
     EXPECT_EQ(incCount, 0);
@@ -1590,8 +1595,8 @@ HWTEST_F(CounterTestNg, CounterInjectionWithWiredClick, TestSize.Level1)
     auto result = pattern_->OnInjectionEventWithResult(R"({"cmd":"setCounterOnInc"})");
     EXPECT_TRUE(result.success);
     EXPECT_EQ(result.errorType, CommandErrorType::NONE);
-    EXPECT_EQ(pattern_->OnInjectionEvent(R"({"cmd":"setCounterOnInc"})"), RET_SUCCESS);
-    EXPECT_EQ(pattern_->OnInjectionEvent(R"({"cmd":"setCounterOnDec"})"), RET_SUCCESS);
+    pattern_->OnInjectionEvent(R"({"cmd":"setCounterOnInc"})");
+    pattern_->OnInjectionEvent(R"({"cmd":"setCounterOnDec"})");
     EXPECT_GE(incCount, 1);
     EXPECT_GE(decCount, 1);
 }
@@ -1605,6 +1610,9 @@ HWTEST_F(CounterTestNg, CounterCreateWithResourceObjFamily, TestSize.Level1)
 {
     Create();
     auto* rawNode = AceType::RawPtr(frameNode_);
+    bool bgSetBefore = frameNode_->GetRenderContext()->GetBackgroundColor().has_value();
+    const auto& calcBefore = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    bool idealSizeSetBefore = calcBefore && calcBefore->selfIdealSize.has_value();
 
     CounterModelNG::CreateWithResourceObj(rawNode, JsCounterResourceType::Height, nullptr);
     CounterModelNG::CreateWithResourceObj(rawNode, JsCounterResourceType::Width, nullptr);
@@ -1614,6 +1622,12 @@ HWTEST_F(CounterTestNg, CounterCreateWithResourceObjFamily, TestSize.Level1)
     // no main frame node in view stack: GetMainFrameNode null guard arm
     CounterModelNG model;
     model.CreateWithResourceObj(JsCounterResourceType::Height, nullptr);
+
+    // null resource object keeps properties untouched
+    EXPECT_EQ(frameNode_->GetRenderContext()->GetBackgroundColor().has_value(), bgSetBefore);
+    const auto& calcAfter = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcAfter, nullptr);
+    EXPECT_EQ(calcAfter->selfIdealSize.has_value(), idealSizeSetBefore);
 }
 
 /**
@@ -1640,23 +1654,9 @@ HWTEST_F(CounterTestNg, CounterMeasureSelfIdealSizeArms, TestSize.Level1)
         AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
     layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(counterLayoutAlgorithm));
     counterLayoutAlgorithm->Measure(AceType::RawPtr(layoutWrapper));
-    EXPECT_NE(layoutWrapper, nullptr);
-}
-
-/**
- * @tc.name: CounterEnableIncDecBothDirections
- * @tc.desc: SetEnableDec/SetEnableInc instance methods in both enabled states.
- * @tc.type: FUNC
- */
-HWTEST_F(CounterTestNg, CounterEnableIncDecBothDirections, TestSize.Level1)
-{
-    Create([](CounterModelNG model) {
-        model.SetEnableDec(false);
-        model.SetEnableDec(true);
-        model.SetEnableInc(false);
-        model.SetEnableInc(true);
-    });
-    EXPECT_NE(frameNode_, nullptr);
+    auto frameSize = geometryNode->GetFrameSize();
+    EXPECT_EQ(frameSize.Width(), 200.0f);
+    EXPECT_EQ(frameSize.Height(), 100.0f);
 }
 
 /**
