@@ -22,6 +22,11 @@ build_component_ng("counter_pattern_ng") {
     "counter_model_static.cpp",
     "counter_node.cpp",
     "counter_pattern.cpp",
+    # ThinLTO keeps InspectorIdHelper STB_LOCAL in libace_compatible, so component
+    # SOs with -z defs cannot import it via deps alone (ACE_FORCE_EXPORT insufficient).
+    # Compile this TU into the component SO only; ace_compatible symbols stay local
+    # (no force-link / no dynamic export required) → no ODR at runtime.
+    "../../base/inspector_id_helper.cpp",
   ]
 
   ark_sources = [

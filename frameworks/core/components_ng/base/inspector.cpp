@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/base/inspector.h"
+#include "core/components_ng/base/inspector_id_helper.h"
 
 #include <unistd.h>
 #include <vector>
@@ -902,33 +903,58 @@ std::string Inspector::GetInspectorOfNodeSubtree(RefPtr<NG::UINode> node)
 RefPtr<UINode> Inspector::GetInspectorByKey(const RefPtr<FrameNode>& root, const std::string& key, bool notDetach)
 {
     bool keyIsNull = key == "";
-    const auto& id = root->GetInspectorId();
-    if (id ? key == *id : keyIsNull) {
-        return root;
-    }
+    // Normalize pure two-digit keys (e.g. "01" -> "01__") so lookup matches auto-numbered host ids.
+    const std::string lookupKey = keyIsNull ? key : InspectorIdHelper::NormalizeInspectorKey(key);
+    auto idMatches = [&](const auto& id, const std::string& want, const std::string& wantNorm) -> bool {
+        if (!id) {
+            return keyIsNull;
+        }
+        return want == *id || wantNorm == *id;
+    };
+    auto findByKeys = [&](const std::string& want, const std::string& wantNorm) -> RefPtr<UINode> {
+        if (idMatches(root->GetInspectorId(), want, wantNorm)) {
+            return root;
+        }
+        std::vector<RefPtr<UINode>> elements;
+        std::vector<RefPtr<UINode>> elementsNext;
+        elements.reserve(root->GetChildren(notDetach).size());
+        ForEachInspectorChild(root, [&](const RefPtr<UINode>& child) {
+            elements.emplace_back(child);
+        }, notDetach);
+        while (!elements.empty()) {
+            for (auto& current : elements) {
+                if (idMatches(current->GetInspectorId(), want, wantNorm)) {
+                    return current;
+                }
+            }
+            elementsNext.reserve(elements.size() * 2); // double size
+            for (auto& current : elements) {
+                ForEachInspectorChild(current, [&](const RefPtr<UINode>& child) {
+                    elementsNext.emplace_back(child);
+                }, notDetach);
+            }
+            elements = std::move(elementsNext);
+            elementsNext.clear();
+        }
+        return nullptr;
+    };
 
-    std::vector<RefPtr<UINode>> elements;
-    std::vector<RefPtr<UINode>> elementsNext;
-    elements.reserve(root->GetChildren(notDetach).size());
-    ForEachInspectorChild(root, [&](const RefPtr<UINode>& child) {
-        elements.emplace_back(child);
-    }, notDetach);
-    while (!elements.empty()) {
-        for (auto& current: elements) {
-            const auto& id = current->GetInspectorId();
-            if (id ? key == *id : keyIsNull) {
-                return current;
+    if (auto hit = findByKeys(key, lookupKey)) {
+        return hit;
+    }
+    // Host keeps bare user id/key; suites may still query __XxxField__userKey.
+    // Map that form to the bare host id when there is no Role__ segment after Field__.
+    {
+        static constexpr char kFieldMark[] = "Field__";
+        size_t fieldPos = key.find(kFieldMark);
+        if (fieldPos != std::string::npos) {
+            std::string after = key.substr(fieldPos + sizeof(kFieldMark) - 1);
+            if (!after.empty() && after.find("__") == std::string::npos) {
+                if (auto hit = findByKeys(after, after)) {
+                    return hit;
+                }
             }
         }
-
-        elementsNext.reserve(elements.size() * 2); // double size
-        for (auto& current: elements) {
-            ForEachInspectorChild(current, [&](const RefPtr<UINode>& child) {
-                elementsNext.emplace_back(child);
-            }, notDetach);
-        }
-        elements.swap(elementsNext);
-        elementsNext.clear();
     }
     return nullptr;
 }

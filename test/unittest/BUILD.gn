@@ -301,6 +301,8 @@ ohos_static_library("ace_components_base") {
     "$ace_root/frameworks/core/components_ng/base/inspector_tree_provider_registry.cpp",
     "$ace_root/frameworks/core/components_ng/base/inspector_tree_request_context.cpp",
     "$ace_root/frameworks/core/components_ng/base/mixed_mount_registry.cpp",
+    # CounterPattern calls InspectorIdHelper; unittest static libs must list the TU.
+    "$ace_root/frameworks/core/components_ng/base/inspector_id_helper.cpp",
     "$ace_root/frameworks/core/components_ng/base/modifier.cpp",
     "$ace_root/frameworks/core/components_ng/base/native_node_tree_scope.cpp",
     "$ace_root/frameworks/core/components_ng/base/navigation_register.cpp",
