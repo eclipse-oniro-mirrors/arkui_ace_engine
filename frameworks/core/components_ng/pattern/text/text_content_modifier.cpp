@@ -651,7 +651,6 @@ void TextContentModifier::SetTextContentAlingOffsetY(float& paintOffsetY)
 
 void TextContentModifier::ContentChangeReport()
 {
-#ifndef CROSS_PLATFORM
     auto textPattern = DynamicCast<TextPattern>(pattern_.Upgrade());
     CHECK_NULL_VOID(textPattern);
     auto host = textPattern->GetHost();
@@ -661,6 +660,7 @@ void TextContentModifier::ContentChangeReport()
     }
     // This marks the text once, including when no content-change manager is installed.
     textPattern->ReportPageTranslateTextDrawn();
+#ifndef CROSS_PLATFORM
     auto pipeline = host->GetContext();
     CHECK_NULL_VOID(pipeline);
     auto mgr = pipeline->GetContentChangeManager();

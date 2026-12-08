@@ -17389,10 +17389,10 @@ void RichEditorPattern::ResetPageTranslate()
 
 void RichEditorPattern::ReportPageTranslatePlaceholderDrawn()
 {
-#ifndef CROSS_PLATFORM
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     lastDrawnPageTranslateContent_ = GetCurrentPlaceholderText();
+#ifndef CROSS_PLATFORM
     auto text = GetPageTranslateTextForReport();
     CHECK_NULL_VOID(!text.empty());
     auto pipeline = host->GetContext();
@@ -17407,7 +17407,9 @@ void RichEditorPattern::OnPlaceholderSourceTextChanged()
 {
 #ifndef CROSS_PLATFORM
     bool hasTranslateState = pageTranslatedContent_.has_value() || isShowPlaceholder_;
+#endif
     lastDrawnPageTranslateContent_.clear();
+#ifndef CROSS_PLATFORM
     ResetPageTranslate();
     CHECK_NULL_VOID(hasTranslateState);
     auto host = GetHost();
