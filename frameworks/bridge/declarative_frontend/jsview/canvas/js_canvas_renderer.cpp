@@ -173,6 +173,18 @@ void CreateZeroImageData(JSRef<JSObject> retObj)
     retObj->SetProperty("height", 0);
     retObj->SetPropertyObject("data", zeroColorArray);
 }
+
+bool CalcBufferLengthWithOverflowCheck(uint32_t finalWidth, uint32_t finalHeight, uint64_t& bufferLength)
+{
+    // Height or Width is ZERO or Overflow.
+    bufferLength = 0;
+    if (finalWidth == 0 || finalHeight == 0 ||
+        static_cast<uint64_t>(finalWidth) > static_cast<uint64_t>(INT32_MAX) / PIXEL_SIZE / finalHeight) {
+        return false;
+    }
+    bufferLength = static_cast<uint64_t>(finalWidth) * finalHeight * PIXEL_SIZE;
+    return true;
+}
 } // namespace
 
 JSCanvasRenderer::JSCanvasRenderer()
@@ -732,11 +744,15 @@ void JSCanvasRenderer::JsCreateImageData(const JSCallbackInfo& info)
     }
     uint32_t finalWidth = static_cast<uint32_t>(std::abs(fWidth + DIFF));
     uint32_t finalHeight = static_cast<uint32_t>(std::abs(fHeight + DIFF));
-    JSRef<JSArrayBuffer> arrayBuffer = JSRef<JSArrayBuffer>::New(finalWidth * finalHeight * PIXEL_SIZE);
+    uint64_t bufferLength = 0;
+    if (!CalcBufferLengthWithOverflowCheck(finalWidth, finalHeight, bufferLength)) {
+        CreateZeroImageData(retObj);
+        return;
+    }
+    JSRef<JSArrayBuffer> arrayBuffer = JSRef<JSArrayBuffer>::New(bufferLength);
     // return the black image
     auto* buffer = static_cast<uint32_t*>(arrayBuffer->GetBuffer());
-    // Height or Width is ZERO or Overflow.
-    if (!buffer || (finalHeight > 0 && finalWidth > (UINT32_MAX / finalHeight))) {
+    if (!buffer) {
         CreateZeroImageData(retObj);
         return;
     }
@@ -869,8 +885,8 @@ void JSCanvasRenderer::JsGetImageData(const JSCallbackInfo& info)
 
     uint32_t finalWidth = static_cast<uint32_t>(std::abs(imageSize.width));
     uint32_t finalHeight = static_cast<uint32_t>(std::abs(imageSize.height));
-    // Height or Width is ZERO or Overflow.
-    if (finalWidth == 0 || finalHeight == 0 || finalWidth > (UINT32_MAX / finalHeight)) {
+    uint64_t bufferLength = 0;
+    if (!CalcBufferLengthWithOverflowCheck(finalWidth, finalHeight, bufferLength)) {
         CreateZeroImageData(retObj);
         return;
     }
@@ -889,9 +905,9 @@ void JSCanvasRenderer::JsGetImageData(const JSCallbackInfo& info)
             }
         };
         arrayBuffer = JSRef<JSArrayBuffer>::New(
-            pixelmap->GetWritablePixels(), finalWidth * finalHeight * PIXEL_SIZE, deleter, AceType::RawPtr(pixelmap));
+            pixelmap->GetWritablePixels(), bufferLength, deleter, AceType::RawPtr(pixelmap));
     } else {
-        arrayBuffer = JSRef<JSArrayBuffer>::New(finalWidth * finalHeight * PIXEL_SIZE);
+        arrayBuffer = JSRef<JSArrayBuffer>::New(bufferLength);
         auto* buffer = static_cast<uint8_t*>(arrayBuffer->GetBuffer());
         if (!buffer) {
             CreateZeroImageData(retObj);
