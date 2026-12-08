@@ -752,7 +752,7 @@ void TabContentModelNG::AddBottomStyleTabBarItem(const RefPtr<UINode>& tabConten
     }
 
     if (tabBarStyle == TabBarStyle::SUBTABBATSTYLE || tabBarStyle == TabBarStyle::BOTTOMTABBATSTYLE) {
-        layoutProperty->UpdatePadding(padding);
+        // Keep the uniform 18vp top-floating padding set above; only accessibility remains here.
         auto accessibilityProperty = columnNode->GetAccessibilityProperty<AccessibilityProperty>();
         accessibilityProperty->SetAccessibilityGroup(true);
         auto id = tabContentPattern->GetId();

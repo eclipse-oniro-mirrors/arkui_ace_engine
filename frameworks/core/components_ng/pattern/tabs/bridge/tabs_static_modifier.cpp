@@ -79,6 +79,15 @@ RefPtr<ResourceObject> GetResourceObjectFromOptLength(const Opt_Length& opt)
     return GetResourceObject(opt.value.value2);
 }
 
+// Ark_Dimension union: selector 0 = String, 1 = Number, 2 = Resource.
+RefPtr<ResourceObject> GetResourceObjectFromOptDimension(const Opt_Dimension& opt)
+{
+    if (opt.tag == InteropTag::INTEROP_TAG_UNDEFINED || opt.value.selector != SELECTOR_ID_2) {
+        return nullptr;
+    }
+    return GetResourceObject(opt.value.value2);
+}
+
 RefPtr<ResourceObject> GetResourceObjectFromOptResourceColor(const Opt_ResourceColor& opt)
 {
     if (opt.tag == InteropTag::INTEROP_TAG_UNDEFINED || opt.value.selector != SELECTOR_ID_3) {
@@ -406,6 +415,56 @@ void AssignCast(std::optional<TabsCacheMode>& dst, const Ark_TabsCacheMode& src)
     }
 }
 
+// Convert FloatingTabBarStyle/TopFloatingTabBarStyle offset (Position | Edges | LocalizedEdges
+// union) into offsetX/offsetY parameters, mirroring TabsBridge::ParseBarFloatingOffset:
+// - Position { x, y }: x -> offsetX, y -> offsetY;
+// - LocalizedEdges { top, start, bottom, end }: start/end -> offsetX (localized), top/bottom -> offsetY;
+// - Edges { top, bottom, left, right }: left/right -> offsetX, top/bottom -> offsetY.
+// LocalizedEdges fields are LengthMetricsProxy (value + unit) and carry no ResourceObject.
+template <typename ParametersType>
+void ConvertBarFloatingOffset(ParametersType& dst, const Opt_Union_Position_Edges_LocalizedEdges& offset)
+{
+    if (offset.tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        return;
+    }
+    const auto& offsetValue = offset.value;
+    if (offsetValue.selector == SELECTOR_ID_0) {
+        dst.offsetX = Converter::OptConvert<Dimension>(offsetValue.value0.x);
+        dst.offsetY = Converter::OptConvert<Dimension>(offsetValue.value0.y);
+        dst.offsetXObject = GetResourceObjectFromOptLength(offsetValue.value0.x);
+        dst.offsetYObject = GetResourceObjectFromOptLength(offsetValue.value0.y);
+    } else if (offsetValue.selector == SELECTOR_ID_1) {
+        const auto& edges = offsetValue.value1;
+        if (edges.left.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetX = Converter::OptConvert<Dimension>(edges.left);
+            dst.offsetXObject = GetResourceObjectFromOptDimension(edges.left);
+        } else if (edges.right.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetX = Converter::OptConvert<Dimension>(edges.right);
+            dst.offsetXObject = GetResourceObjectFromOptDimension(edges.right);
+        }
+        if (edges.top.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetY = Converter::OptConvert<Dimension>(edges.top);
+            dst.offsetYObject = GetResourceObjectFromOptDimension(edges.top);
+        } else if (edges.bottom.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetY = Converter::OptConvert<Dimension>(edges.bottom);
+            dst.offsetYObject = GetResourceObjectFromOptDimension(edges.bottom);
+        }
+    } else if (offsetValue.selector == SELECTOR_ID_2) {
+        const auto& localizedEdges = offsetValue.value2;
+        dst.isLocalizedOffsetX = true;
+        if (localizedEdges.start.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetX = Converter::OptConvert<Dimension>(localizedEdges.start);
+        } else if (localizedEdges.end.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetX = Converter::OptConvert<Dimension>(localizedEdges.end);
+        }
+        if (localizedEdges.top.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetY = Converter::OptConvert<Dimension>(localizedEdges.top);
+        } else if (localizedEdges.bottom.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
+            dst.offsetY = Converter::OptConvert<Dimension>(localizedEdges.bottom);
+        }
+    }
+}
+
 template<>
 BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
 {
@@ -430,6 +489,9 @@ BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
     dst.barBottomMarginObject = GetResourceObjectFromOptLength(src.barBottomMargin);
     dst.maskColorObject = GetResourceObjectFromOptResourceColor(src.maskColor);
     dst.maskHeightObject = GetResourceObjectFromOptLength(src.maskHeight);
+    dst.maxWidth = Converter::OptConvert<Dimension>(src.maxWidth);
+    dst.maxWidthObject = GetResourceObjectFromOptLength(src.maxWidth);
+    ConvertBarFloatingOffset(dst, src.offset);
     return dst;
 }
 
@@ -449,15 +511,7 @@ BarTopFloatingStyleParameters Convert(const Ark_TopFloatingTabBarStyle& src)
     dst.maskColorObject = GetResourceObjectFromOptResourceColor(src.maskColor);
     dst.maskHeightObject = GetResourceObjectFromOptLength(src.maskHeight);
     dst.maxWidthObject = GetResourceObjectFromOptLength(src.maxWidth);
-    if (src.offset.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
-        const auto& offsetValue = src.offset.value;
-        if (offsetValue.selector == SELECTOR_ID_0) {
-            dst.offsetX = Converter::OptConvert<Dimension>(offsetValue.value0.x);
-            dst.offsetY = Converter::OptConvert<Dimension>(offsetValue.value0.y);
-            dst.offsetXObject = GetResourceObjectFromOptLength(offsetValue.value0.x);
-            dst.offsetYObject = GetResourceObjectFromOptLength(offsetValue.value0.y);
-        }
-    }
+    ConvertBarFloatingOffset(dst, src.offset);
     return dst;
 }
 
