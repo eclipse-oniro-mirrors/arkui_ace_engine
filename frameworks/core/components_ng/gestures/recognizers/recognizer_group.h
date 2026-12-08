@@ -84,7 +84,7 @@ public:
     {
         TouchEventTarget::AttachFrameNode(node);
         auto recognizers = GetGroupRecognizer();
-        for (const auto& recognizer: recognizers) {
+        for (const auto& recognizer : recognizers) {
             recognizer->AttachFrameNode(node);
         }
     }

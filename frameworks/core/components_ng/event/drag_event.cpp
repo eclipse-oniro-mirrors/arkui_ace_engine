@@ -249,7 +249,6 @@ void DragEventActuator::CaptureDownScreenLocked(const TouchEvent& touchEvent)
     if (touchEvent.type == TouchType::DOWN) {
         isDownScreenLocked_ = touchEvent.isScreenLocked;
     }
-    isTriggerScreenLocked_ = touchEvent.isScreenLocked;
 }
 
 const TouchEvent& DragEventActuator::GetTouchDownPoint()
@@ -1693,7 +1692,9 @@ void DragEventActuator::ExecutePreDragFunc(const RefPtr<FrameNode>& node,
 void DragEventActuator::SetThumbnailCallback(std::function<void(Offset)>&& callback)
 {
     textDragCallback_ = callback;
-    longPressRecognizer_->SetThumbnailCallback(std::move(callback));
+    if (longPressRecognizer_) {
+        longPressRecognizer_->SetThumbnailCallback(std::move(callback));
+    }
 }
 
 void DragEventActuator::SetTextPixelMap(const RefPtr<GestureEventHub>& gestureHub)
@@ -2627,7 +2628,6 @@ void DragEventActuator::HandleTextDragCallback(Offset offset)
 
 bool DragEventActuator::IsDragStartedAcrossScreenLock(const GestureEvent& info) const
 {
-    (void)info;
-    return !isDownScreenLocked_ && isTriggerScreenLocked_;
+    return !isDownScreenLocked_ && info.GetIsScreenLocked();
 }
 } // namespace OHOS::Ace::NG

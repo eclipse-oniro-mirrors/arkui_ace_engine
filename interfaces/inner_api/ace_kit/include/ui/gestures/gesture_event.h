@@ -372,7 +372,7 @@ public:
     {
         isScreenLocked_ = isScreenLocked;
     }
-    bool IsScreenLocked() const
+    bool GetIsScreenLocked() const
     {
         return isScreenLocked_;
     }
