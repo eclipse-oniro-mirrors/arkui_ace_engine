@@ -2529,9 +2529,11 @@ HWTEST_F(SliderPatternMaterialTestNg, SliderPattern_DumpInfo_Json_FullProperties
     paintProperty->UpdateSelectColor(TEST_COLOR);
     paintProperty->UpdateShowSteps(true);
     paintProperty->UpdateShowTips(true);
+    auto gradient = SliderModelNG::CreateSolidGradient(TEST_COLOR);
+    paintProperty->UpdateSelectGradientColor(gradient);
     auto layoutProperty = frameNode->GetLayoutProperty<SliderLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
-    std::unique_ptr<JsonValue> json = std::make_unique<JsonValue>();
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
     ASSERT_NE(json, nullptr);
     pattern->DumpInfo(json);
     SUCCEED();
@@ -2552,6 +2554,27 @@ HWTEST_F(SliderPatternMaterialTestNg, SliderPattern_DumpInfo_Json_MinimalPropert
     ASSERT_NE(json, nullptr);
     pattern->DumpInfo(json);
     SUCCEED();
+}
+
+/**
+ * @tc.name: SliderPattern_DumpInfo_Json_SelectGradientColor_001
+ * @tc.desc: Test DumpInfo(json) outputs SelectGradientColor
+ * @tc.type: FUNC
+ */
+HWTEST_F(SliderPatternMaterialTestNg, SliderPattern_DumpInfo_Json_SelectGradientColor_001, TestSize.Level1)
+{
+    auto frameNode = CreateSliderNodeWithMaterial();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<SliderPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<SliderPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto gradient = SliderModelNG::CreateSolidGradient(TEST_COLOR);
+    paintProperty->UpdateSelectGradientColor(gradient);
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_TRUE(json->Contains("SelectGradientColor"));
 }
 
 /**

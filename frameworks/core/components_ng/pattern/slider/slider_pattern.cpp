@@ -3098,6 +3098,33 @@ void SliderPattern::ToJsonValue(std::unique_ptr<JsonValue>& json, const Inspecto
     json->PutExtAttr("hasSystemMaterial", HasSystemMaterial() ? "true" : "false", filter);
 }
 
+void SliderPattern::DumpGradientColor(const std::string& key, const std::optional<Gradient>& gradient)
+{
+    if (!gradient.has_value()) {
+        return;
+    }
+    std::vector<GradientColor> gradientColors = gradient.value().GetColors();
+    std::ostringstream oss;
+    for (const auto& gradientColor : gradientColors) {
+        oss << gradientColor.GetLinearColor().ToColor().ToString() << " ";
+    }
+    DumpLog::GetInstance().AddDesc(key + ": " + oss.str());
+}
+
+void SliderPattern::DumpGradientColorJson(const std::string& key, const std::optional<Gradient>& gradient,
+    std::unique_ptr<JsonValue>& json)
+{
+    if (!gradient.has_value()) {
+        return;
+    }
+    std::vector<GradientColor> gradientColors = gradient.value().GetColors();
+    std::ostringstream oss;
+    for (const auto& gradientColor : gradientColors) {
+        oss << gradientColor.GetLinearColor().ToColor().ToString() << " ";
+    }
+    json->Put(key.c_str(), oss.str().c_str());
+}
+
 void SliderPattern::DumpInfo()
 {
     auto paintProperty = GetPaintProperty<SliderPaintProperty>();
@@ -3127,25 +3154,15 @@ void SliderPattern::DumpInfo()
     if (paintProperty->HasBlockColor()) {
         DumpLog::GetInstance().AddDesc("BlockColor: " + paintProperty->GetBlockColor().value().ToString());
     }
-    if (paintProperty->HasBlockGradientColor()) {
-        std::vector<GradientColor> gradientColors = paintProperty->GetBlockGradientColor().value().GetColors();
-        std::ostringstream oss;
-        for (const auto& gradientColor : gradientColors) {
-            oss << gradientColor.GetLinearColor().ToColor().ToString() << " ";
-        }
-        DumpLog::GetInstance().AddDesc("BlockLinearGradientColor: " + oss.str());
-    }
-    if (paintProperty->HasTrackBackgroundColor()) {
-        std::vector<GradientColor> gradientColors = paintProperty->GetTrackBackgroundColor().value().GetColors();
-        std::ostringstream oss;
-        for (const auto& gradientColor : gradientColors) {
-            oss << gradientColor.GetLinearColor().ToColor().ToString() << " ";
-        }
-        DumpLog::GetInstance().AddDesc("TrackBackgroundColor: " + oss.str());
-    }
+    DumpGradientColor("BlockLinearGradientColor", paintProperty->HasBlockGradientColor()
+        ? std::make_optional(paintProperty->GetBlockGradientColor().value()) : std::nullopt);
+    DumpGradientColor("TrackBackgroundColor", paintProperty->HasTrackBackgroundColor()
+        ? std::make_optional(paintProperty->GetTrackBackgroundColor().value()) : std::nullopt);
     if (paintProperty->HasSelectColor()) {
         DumpLog::GetInstance().AddDesc("SelectColor: " + paintProperty->GetSelectColor().value().ToString());
     }
+    DumpGradientColor("SelectGradientColor", paintProperty->HasSelectGradientColor()
+        ? std::make_optional(paintProperty->GetSelectGradientColor().value()) : std::nullopt);
     if (paintProperty->HasMinResponsiveDistance()) {
         DumpLog::GetInstance().AddDesc(
             "MinResponsiveDistance: " + std::to_string(paintProperty->GetMinResponsiveDistance().value()));
@@ -3203,25 +3220,15 @@ void SliderPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     if (paintProperty->HasBlockColor()) {
         json->Put("BlockColor", paintProperty->GetBlockColor().value().ToString().c_str());
     }
-    if (paintProperty->HasBlockGradientColor()) {
-        std::vector<GradientColor> gradientColors = paintProperty->GetBlockGradientColor().value().GetColors();
-        std::ostringstream oss;
-        for (const auto& gradientColor : gradientColors) {
-            oss << gradientColor.GetLinearColor().ToColor().ToString() << " ";
-        }
-        json->Put("BlockLinearGradientColor", oss.str().c_str());
-    }
-    if (paintProperty->HasTrackBackgroundColor()) {
-        std::vector<GradientColor> gradientColors = paintProperty->GetTrackBackgroundColor().value().GetColors();
-        std::ostringstream oss;
-        for (const auto& gradientColor : gradientColors) {
-            oss << gradientColor.GetLinearColor().ToColor().ToString() << " ";
-        }
-        json->Put("TrackBackgroundColor", oss.str().c_str());
-    }
+    DumpGradientColorJson("BlockLinearGradientColor", paintProperty->HasBlockGradientColor()
+        ? std::make_optional(paintProperty->GetBlockGradientColor().value()) : std::nullopt, json);
+    DumpGradientColorJson("TrackBackgroundColor", paintProperty->HasTrackBackgroundColor()
+        ? std::make_optional(paintProperty->GetTrackBackgroundColor().value()) : std::nullopt, json);
     if (paintProperty->HasSelectColor()) {
         json->Put("SelectColor", paintProperty->GetSelectColor().value().ToString().c_str());
     }
+    DumpGradientColorJson("SelectGradientColor", paintProperty->HasSelectGradientColor()
+        ? std::make_optional(paintProperty->GetSelectGradientColor().value()) : std::nullopt, json);
     if (paintProperty->HasMinResponsiveDistance()) {
         json->Put("MinResponsiveDistance",
             std::to_string(paintProperty->GetMinResponsiveDistance().value()).c_str());
