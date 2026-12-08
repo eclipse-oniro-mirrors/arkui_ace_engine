@@ -666,6 +666,15 @@ public:
     void SetMaterialShaderECSub(const std::shared_ptr<Rosen::RSNGShaderBase>& materialFilter) override;
     void SetMaterialShaderECSubOverlay(const std::shared_ptr<Rosen::RSNGShaderBase>& materialFilterOverlay) override;
 
+    void SetBackgroundLightPosition(const TranslateOptions& position) override;
+    void SetBackgroundLightIntensity(float intensity) override;
+    void SetBackgroundLightColor(const Color& color) override;
+    void SetBackgroundLightIlluminated(uint32_t illuminatedType) override;
+    void SetBackgroundLightBorderWidth(const Dimension& borderWidth) override;
+    void SetBackgroundLightBloom(float bloom) override;
+    void SubmitBackgroundPointLight() override;
+    void ClearBackgroundPointLight() override;
+
     void SetMaterialWithQualityLevel(
         const std::shared_ptr<Rosen::RSNGFilterBase>& materialFilter, UiMaterialFilterQuality quality) override;
 
@@ -1103,6 +1112,7 @@ private:
     CancelableCallback<void()> pendingUITask_;
     std::shared_ptr<OHOS::Rosen::RSNGShapeBase> sdfShape_;
     std::shared_ptr<Rosen::RSNGShaderBase> appendOverlayShader_[APPEND_OVERLAY_SHADER_COUNT] = { nullptr };
+    std::shared_ptr<Rosen::RSNGShaderBase> backgroundPointLightShader_;
 
     struct VibrancyBlenderCache;
     std::shared_ptr<VibrancyBlenderCache> vibrancyBlenderCache_;
