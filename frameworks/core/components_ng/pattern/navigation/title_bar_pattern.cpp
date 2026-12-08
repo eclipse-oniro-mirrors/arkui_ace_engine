@@ -1169,7 +1169,10 @@ void TitleBarPattern::UpdateMenuUIEffect(const RefPtr<UINode>& menuNode, bool fo
     UpdateMenuMaterial(menuNode, forceUpdate);
     UpdateMenuIconEffect(menuNode, forceUpdate);
     UpdateMenuBrightnessEffect(menuNode, forceUpdate);
-    UpdateMenuVibrancyMode(menuNode);
+    auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
+    if (mode == VibrancyMode::AUTO) {
+        UpdateMenuVibrancyMode(menuNode, ResolveVibrancyMode(mode, TitleBarAreaType::MENU));
+    }
 }
 
 void TitleBarPattern::UpdateMenuIconEffect(const RefPtr<UINode>& menuNode, bool forceUpdate)
@@ -1416,29 +1419,39 @@ void TitleBarPattern::UpdateVibrancyMode()
     auto host = AceType::DynamicCast<TitleBarNode>(GetHost());
     CHECK_NULL_VOID(host);
     auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
+    auto backBtnAndTextMode = ResolveVibrancyMode(mode, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
     auto titleNode = AceType::DynamicCast<FrameNode>(host->GetTitle());
     if (titleNode) {
-        ViewAbstract::SetVibrancyMode(AceType::RawPtr(titleNode), mode);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(titleNode), backBtnAndTextMode);
     }
     auto subTitleNode = AceType::DynamicCast<FrameNode>(host->GetSubtitle());
     if (subTitleNode) {
-        ViewAbstract::SetVibrancyMode(AceType::RawPtr(subTitleNode), mode);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(subTitleNode), backBtnAndTextMode);
     }
     auto backButtonNode = AceType::DynamicCast<FrameNode>(host->GetBackButton());
     if (backButtonNode) {
-        ViewAbstract::SetVibrancyMode(AceType::RawPtr(backButtonNode), mode);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(backButtonNode), backBtnAndTextMode);
     }
     auto menuNode = host->GetMenu();
     if (menuNode) {
-        UpdateMenuVibrancyMode(menuNode);
+        auto menuMode = ResolveVibrancyMode(mode, TitleBarAreaType::MENU);
+        UpdateMenuVibrancyMode(menuNode, menuMode);
     }
     needUpdateVibrancyMode_ = false;
 }
 
-void TitleBarPattern::UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode)
+VibrancyMode TitleBarPattern::ResolveVibrancyMode(VibrancyMode mode, TitleBarAreaType areaType)
+{
+    if (mode != VibrancyMode::AUTO || !IsColorInvertEnabled()) {
+        return mode;
+    }
+    auto colorMode = GetCurrentColorMode(true, areaType);
+    return colorMode == ColorMode::DARK ? VibrancyMode::BRIGHTEN : VibrancyMode::DARKEN;
+}
+
+void TitleBarPattern::UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode, VibrancyMode mode)
 {
     CHECK_NULL_VOID(menuNode);
-    auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
     for (const auto& child : menuNode->GetChildren()) {
         auto menuItemNode = AceType::DynamicCast<FrameNode>(child);
         CHECK_NULL_CONTINUE(menuItemNode);
@@ -2674,17 +2687,36 @@ void TitleBarPattern::HandleColorInvert(TitleBarAreaType type)
 {
     auto host = AceType::DynamicCast<TitleBarNode>(GetHost());
     CHECK_NULL_VOID(host);
+    auto vibrancyMode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
     if (type == TitleBarAreaType::MENU) {
         auto menuNode = AceType::DynamicCast<FrameNode>(host->GetMenu());
         CHECK_NULL_VOID(menuNode);
         UpdateMenuMaterialColorModeForColorInvert();
         UpdateMenuIconEffect(menuNode, true);
         UpdateMenuBrightnessEffect(menuNode, true);
+        if (vibrancyMode == VibrancyMode::AUTO) {
+            UpdateMenuVibrancyMode(menuNode, ResolveVibrancyMode(vibrancyMode, TitleBarAreaType::MENU));
+        }
     } else if (type == TitleBarAreaType::BACK_BUTTON_AND_TEXT) {
         UpdateBackButtonMaterialColorModeForColorInvert();
         UpdateBackButtonIconEffect(true);
         UpdateBackButtonBrightnessEffect(true);
         UpdateTextColorByColorInvert();
+        if (vibrancyMode == VibrancyMode::AUTO) {
+            auto resolvedMode = ResolveVibrancyMode(vibrancyMode, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+            auto titleNode = AceType::DynamicCast<FrameNode>(host->GetTitle());
+            if (titleNode) {
+                ViewAbstract::SetVibrancyMode(AceType::RawPtr(titleNode), resolvedMode);
+            }
+            auto subTitleNode = AceType::DynamicCast<FrameNode>(host->GetSubtitle());
+            if (subTitleNode) {
+                ViewAbstract::SetVibrancyMode(AceType::RawPtr(subTitleNode), resolvedMode);
+            }
+            auto backButtonNode = AceType::DynamicCast<FrameNode>(host->GetBackButton());
+            if (backButtonNode) {
+                ViewAbstract::SetVibrancyMode(AceType::RawPtr(backButtonNode), resolvedMode);
+            }
+        }
     }
 }
 
