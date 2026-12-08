@@ -95,6 +95,11 @@ constexpr uint32_t APP_DOMAIN = 0xC0D0;
 
 #define LOG_FUNCTION() LOGD("function track: %{public}s", __FUNCTION__)
 #define LOG_CALLBACK(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback))
+#ifdef ACE_DEBUG
+#define LOG_CALLBACK_DEBUG(funcName, callback) LOG_CALLBACK(funcName, callback)
+#else
+#define LOG_CALLBACK_DEBUG(funcName, callback) ((void)0)
+#endif
 
 #define LOGF_ABORT(fmt, ...)      \
     do {                          \

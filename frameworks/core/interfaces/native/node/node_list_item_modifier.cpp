@@ -50,7 +50,7 @@ void SetOptionBuilder(FrameNode* frameNode, ArkUIListItemSwipeActionItemHandle i
             if (item->onAction) {
                 using FuncType = void (*)(void*);
                 FuncType func = reinterpret_cast<FuncType>(item->onAction);
-                LOG_CALLBACK(item->onActionUserData ? ON_ACTION_WITH_USER_DATA_SOURCE : ON_ACTION_SOURCE, func);
+                LOG_CALLBACK_DEBUG(item->onActionUserData ? ON_ACTION_WITH_USER_DATA_SOURCE : ON_ACTION_SOURCE, func);
                 func(item->onActionUserData);
             }
         };
@@ -58,7 +58,7 @@ void SetOptionBuilder(FrameNode* frameNode, ArkUIListItemSwipeActionItemHandle i
             if (item->onEnterActionArea) {
                 using FuncType = void (*)(void*);
                 FuncType func = reinterpret_cast<FuncType>(item->onEnterActionArea);
-                LOG_CALLBACK(item->onEnterActionAreaUserData ? ON_ENTER_ACTION_AREA_WITH_USER_DATA_SOURCE :
+                LOG_CALLBACK_DEBUG(item->onEnterActionAreaUserData ? ON_ENTER_ACTION_AREA_WITH_USER_DATA_SOURCE :
                     ON_ENTER_ACTION_AREA_SOURCE, func);
                 func(item->onEnterActionAreaUserData);
             }
@@ -67,7 +67,7 @@ void SetOptionBuilder(FrameNode* frameNode, ArkUIListItemSwipeActionItemHandle i
             if (item->onExitActionArea) {
                 using FuncType = void (*)(void*);
                 FuncType func = reinterpret_cast<FuncType>(item->onExitActionArea);
-                LOG_CALLBACK(item->onExitActionAreaUserData ? ON_EXIT_ACTION_AREA_WITH_USER_DATA_SOURCE :
+                LOG_CALLBACK_DEBUG(item->onExitActionAreaUserData ? ON_EXIT_ACTION_AREA_WITH_USER_DATA_SOURCE :
                     ON_EXIT_ACTION_AREA_SOURCE, func);
                 func(item->onExitActionAreaUserData);
             }
@@ -76,7 +76,7 @@ void SetOptionBuilder(FrameNode* frameNode, ArkUIListItemSwipeActionItemHandle i
             if (item->onStateChange) {
                 using FuncType = float (*)(int32_t, void*);
                 FuncType func = reinterpret_cast<FuncType>(item->onStateChange);
-                LOG_CALLBACK(item->onStateChangeUserData ? ON_STATE_CHANGE_WITH_USER_DATA_SOURCE :
+                LOG_CALLBACK_DEBUG(item->onStateChangeUserData ? ON_STATE_CHANGE_WITH_USER_DATA_SOURCE :
                     ON_STATE_CHANGE_SOURCE, func);
                 func(static_cast<int32_t>(swipeActionState), item->onStateChangeUserData);
             }
@@ -101,7 +101,7 @@ void SetListItemSwiperAction(ArkUINodeHandle node, ArkUIListItemSwipeActionOptio
         if (option->onOffsetChange) {
             using FuncType = float (*)(float, void*);
             FuncType func = reinterpret_cast<FuncType>(option->onOffsetChange);
-            LOG_CALLBACK(option->userData ? ON_OFFSET_CHANGE_WITH_USER_DATA_SOURCE : ON_OFFSET_CHANGE_SOURCE, func);
+            LOG_CALLBACK_DEBUG(option->userData ? ON_OFFSET_CHANGE_WITH_USER_DATA_SOURCE : ON_OFFSET_CHANGE_SOURCE, func);
             func(static_cast<float>(offset), option->userData);
         }
     };

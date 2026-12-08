@@ -640,7 +640,7 @@ void SetWaterFlowSectionOptions(ArkUINodeHandle node, ArkUI_Int32 start, ArkUIWa
                 // onGetItemMainSizeByIndex是一个返回float的函数指针
                 using FuncType = float (*)(int32_t, void*);
                 FuncType func = reinterpret_cast<FuncType>(sectionData.onGetItemMainSizeByIndex);
-                LOG_CALLBACK(sectionData.userData ?
+                LOG_CALLBACK_DEBUG(sectionData.userData ?
                     "OH_ArkUI_WaterFlowSectionOption_RegisterGetItemMainSizeCallbackByIndexWithUserData" :
                     "OH_ArkUI_WaterFlowSectionOption_RegisterGetItemMainSizeCallbackByIndex",
                     func);

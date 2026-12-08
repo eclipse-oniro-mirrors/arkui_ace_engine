@@ -1009,7 +1009,7 @@ void setGestureInterrupterToNodeWithUserData(
         auto touchRecognizers = CreateTouchRecognizers(AceType::RawPtr(node), info, interruptInfo);
         ArkUI_Int32 result {};
         {
-            LOG_CALLBACK(userData ?
+            LOG_CALLBACK_DEBUG(userData ?
                 "ArkUI_NativeGestureAPI_2.setGestureInterrupterToNode" :
                 "ArkUI_NativeGestureAPI_1.setGestureInterrupterToNode",
                 interrupter);
@@ -1055,7 +1055,7 @@ ArkUI_Int32 setInnerGestureParallelTo(ArkUINodeHandle node, void* userData,
             return nullptr;
         }
         {
-            LOG_CALLBACK("ArkUI_NativeGestureAPI_1.setInnerGestureParallelTo", parallelInnerGesture);
+            LOG_CALLBACK_DEBUG("ArkUI_NativeGestureAPI_1.setInnerGestureParallelTo", parallelInnerGesture);
             result = parallelInnerGesture(&parallelInnerGestureEvent);
         }
         if (!result || !result->recognizer) {
@@ -1097,7 +1097,7 @@ ArkUI_Int32 setGestureParallelTo(ArkUINodeHandle node, void* userData,
         parallelGestureEvent.count = count;
         ArkUIGestureRecognizer* result {};
         {
-            LOG_CALLBACK("ArkUI_NativeGestureAPI_3.setGestureParallelTo", parallelGesture);
+            LOG_CALLBACK_DEBUG("ArkUI_NativeGestureAPI_3.setGestureParallelTo", parallelGesture);
             result = parallelGesture(&parallelGestureEvent);
         }
         if (!result || !result->recognizer) {

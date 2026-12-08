@@ -1145,7 +1145,7 @@ void XComponentPattern::NativeXComponentDispatchTouchEvent(
     const auto* callback = nativeXComponentImpl_->GetCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchTouchEvent);
-    LOG_CALLBACK("OH_NativeXComponent_RegisterCallback:DispatchTouchEvent", callback->DispatchTouchEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterCallback:DispatchTouchEvent", callback->DispatchTouchEvent);
     callback->DispatchTouchEvent(nativeXComponent_.get(), surface);
 }
 
@@ -1730,7 +1730,7 @@ void XComponentPattern::HandleMouseHoverEvent(bool isHover)
     const auto* callback = nativeXComponentImpl_->GetMouseEventCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchHoverEvent);
-    LOG_CALLBACK("OH_NativeXComponent_RegisterMouseEventCallback:DispatchHoverEvent", callback->DispatchHoverEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchHoverEvent", callback->DispatchHoverEvent);
     callback->DispatchHoverEvent(nativeXComponent_.get(), isHover);
 }
 
@@ -1746,7 +1746,7 @@ void XComponentPattern::NativeXComponentDispatchMouseEvent(const OH_NativeXCompo
     const auto* callback = nativeXComponentImpl_->GetMouseEventCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchMouseEvent);
-    LOG_CALLBACK("OH_NativeXComponent_RegisterMouseEventCallback:DispatchMouseEvent", callback->DispatchMouseEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchMouseEvent", callback->DispatchMouseEvent);
     callback->DispatchMouseEvent(nativeXComponent_.get(), surface);
 }
 
@@ -1759,7 +1759,7 @@ void XComponentPattern::NativeXComponentDispatchAxisEvent(AxisEvent* axisEvent)
     CHECK_NULL_VOID(callback);
     ArkUI_UIInputEvent uiEvent { ARKUI_UIINPUTEVENT_TYPE_AXIS, AXIS_EVENT_ID, axisEvent, false,
         Container::GetCurrentApiTargetVersion(), GetHost()->GetId(), .usePXUnit = true };
-    LOG_CALLBACK("OH_NativeXComponent_RegisterUIInputEventCallback", callback);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterUIInputEventCallback", callback);
     callback(nativeXComponent_.get(), &uiEvent, ArkUI_UIInputEvent_Type::ARKUI_UIINPUTEVENT_TYPE_AXIS);
 }
 
