@@ -226,6 +226,11 @@ common_bin = [
     part_name = "ace_engine"
   },
   {
+    label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_picker"
+    subsystem_name = "arkui"
+    part_name = "ace_engine"
+  },
+  {
     label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_calendarpicker"
     subsystem_name = "arkui"
     part_name = "ace_engine"
@@ -326,11 +331,6 @@ common_bin = [
     part_name = "ace_engine"
   },
   {
-    label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_timepicker"
-    subsystem_name = "arkui"
-    part_name = "ace_engine"
-  },
-  {
     label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_toolbaritem"
     subsystem_name = "arkui"
     part_name = "ace_engine"
@@ -341,17 +341,7 @@ common_bin = [
     part_name = "ace_engine"
   },
   {
-    label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_datepicker"
-    subsystem_name = "arkui"
-    part_name = "ace_engine"
-  },
-  {
     label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_refresh"
-    subsystem_name = "arkui"
-    part_name = "ace_engine"
-  },
-  {
-    label = "//foundation/arkui/ace_engine/adapter/ohos/build:arkui_textpicker"
     subsystem_name = "arkui"
     part_name = "ace_engine"
   },

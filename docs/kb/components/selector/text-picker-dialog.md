@@ -8,7 +8,7 @@
 
 TextPickerDialog 是 ArkUI 文本选择弹窗，承载单列、多列、级联数据、选中项、循环、文本样式、按钮和弹窗事件等配置。它复用 TextPicker 的列、数据模型和触觉反馈能力，通过 TextPickerDialogView 构建弹窗内容。
 
-TextPickerDialog 已完成组件化改造，动态模块名为 `TextPickerDialog`，由 `libarkui_textpicker.z.so` 承载。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
+TextPickerDialog 已完成组件化改造，动态模块名为 `TextPickerDialog`，由 `libarkui_picker.z.so` 承载（与 TimePicker/DatePicker 合并）。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
 
 ## 快速路由
 

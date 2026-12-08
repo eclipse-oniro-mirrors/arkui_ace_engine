@@ -8,7 +8,7 @@
 
 TimePickerDialog 是 ArkUI 时间选择弹窗，承载选中时间、时间范围、小时制、文本样式、按钮和弹窗事件等配置。它复用 TimePicker 的列、格式化、本地化和触觉反馈能力，通过 TimePickerDialogView 构建弹窗内容。
 
-TimePickerDialog 已完成组件化改造，动态模块名为 `TimePickerDialog`，由 `libarkui_timepicker.z.so` 承载。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
+TimePickerDialog 已完成组件化改造，动态模块名为 `TimePickerDialog`，由 `libarkui_picker.z.so` 承载（与 DatePicker/TextPicker 合并）。具体参数、事件和版本差异以 SDK、源码、测试与 Spec 为准。
 
 ## 快速路由
 
