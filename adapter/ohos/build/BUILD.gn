@@ -117,16 +117,19 @@ foreach(module, component_modules) {
   }
 
   # Pattern deps of group members merged into this module's SO via
-  # component_module_groups: every group whose primary member (the first
-  # entry) is this module contributes the other members' pattern deps.
+  # component_module_groups: every group containing this module
+  # contributes the other members' pattern deps (when others exist).
   # E.g. rich_editor is linked into libarkui_textfield.z.so instead of a
   # separate libarkui_richeditor.z.so.
   merged_pattern_deps = []
   foreach(group, component_module_groups) {
     group_members = group[1]
-    if (module == group_members[0]) {
+    merged_members = []
+    if (filter_include(group_members, [ module ]) != []) {
       merged_members = group_members
       merged_members -= [ module ]
+    }
+    if (merged_members != []) {
       foreach(merged, merged_members) {
         if (is_ohos) {
           merged_pattern_deps += [ "$ace_root/frameworks/core/components_ng/pattern/${merged}:ace_core_components_${merged}_pattern_ng_ohos" ]
