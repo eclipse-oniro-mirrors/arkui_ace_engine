@@ -521,6 +521,8 @@ public:
     float GetRootHeight() const;
     float GetRootWidth() const;
 
+    void DeleteSheetHotAreasInSubwindow(const RefPtr<FrameNode>& maskNode, const RefPtr<FrameNode>& sheetNode);
+
     void PlaySheetMaskTransition(RefPtr<FrameNode> maskNode, RefPtr<FrameNode> sheetNode, bool isTransitionIn);
 
     void PlaySheetTransition(RefPtr<FrameNode> sheetNode, bool isTransitionIn, bool isFirstTransition = true);
