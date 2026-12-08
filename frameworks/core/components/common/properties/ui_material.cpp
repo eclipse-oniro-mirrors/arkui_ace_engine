@@ -118,6 +118,18 @@ bool IsTintedGlassSupported(const RefPtr<NG::FrameNode>& node)
 }
 } // namespace
 
+std::string VibrancyModeToString(VibrancyMode mode)
+{
+    static const std::string modes[] = { "VibrancyMode.DISABLED", "VibrancyMode.AUTO",
+        "VibrancyMode.BRIGHTEN", "VibrancyMode.DARKEN" };
+    auto index = static_cast<int32_t>(mode);
+    if (index >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+        index <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+        return modes[index];
+    }
+    return modes[static_cast<int32_t>(VibrancyMode::DISABLED)];
+}
+
 std::optional<MaterialType> MaterialUtils::GetTypeFromMaterial(const UiMaterial* material)
 {
     CHECK_NULL_RETURN(material, std::nullopt);

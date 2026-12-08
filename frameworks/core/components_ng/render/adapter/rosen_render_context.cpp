@@ -59,6 +59,7 @@
 #include "base/utils/utils.h"
 #include "core/components_ng/base/mount_policy.h"
 #include "core/components/common/properties/border_image.h"
+#include "core/components/common/properties/ui_material.h"
 #include "core/animation/animation_pub.h"
 #include "core/animation/native_curve_helper.h"
 #include "core/components/theme/app_theme.h"
@@ -115,7 +116,6 @@
 #include "core/components_ng/property/edgelight_property.h"
 #include "core/pipeline/pipeline_base.h"
 #include "base/utils/multi_thread.h"
-#include "ui/properties/ui_material.h"
 #include "ui/view/draw/modifier.h"
 
 namespace OHOS::Ace::NG {
@@ -440,22 +440,6 @@ OHOS::Rosen::RectF CalcMaterialSnapshotRect(
         }
         default:
             return bound;
-    }
-}
-
-std::string VibrancyModeToString(VibrancyMode mode)
-{
-    switch (mode) {
-        case VibrancyMode::DISABLED:
-            return "DISABLED";
-        case VibrancyMode::AUTO:
-            return "AUTO";
-        case VibrancyMode::BRIGHTEN:
-            return "BRIGHTEN";
-        case VibrancyMode::DARKEN:
-            return "DARKEN";
-        default:
-            return "UNKNOWN";
     }
 }
 

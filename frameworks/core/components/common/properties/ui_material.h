@@ -81,6 +81,9 @@ inline std::string EdgeLightModeToString(EdgeLightMode mode)
     return modes[static_cast<int32_t>(EdgeLightMode::EDGELIGHT_AUTO)];
 }
 
+// Convert VibrancyMode values to inspector-friendly strings.
+std::string VibrancyModeToString(VibrancyMode mode);
+
 struct UiMaterialParam {
     Shadow shadow;
     Color backgroundColor;

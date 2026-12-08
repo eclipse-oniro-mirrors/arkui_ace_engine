@@ -622,6 +622,74 @@ HWTEST_F(RenderContextTestNg, EdgeLightModeToString001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: VibrancyModeToString001
+ * @tc.desc: Test VibrancyModeToString converts VibrancyMode values to expected strings
+ * @tc.type: FUNC
+ */
+HWTEST_F(RenderContextTestNg, VibrancyModeToString001, TestSize.Level1)
+{
+    EXPECT_EQ(VibrancyModeToString(VibrancyMode::DISABLED), "VibrancyMode.DISABLED");
+    EXPECT_EQ(VibrancyModeToString(VibrancyMode::AUTO), "VibrancyMode.AUTO");
+    EXPECT_EQ(VibrancyModeToString(VibrancyMode::BRIGHTEN), "VibrancyMode.BRIGHTEN");
+    EXPECT_EQ(VibrancyModeToString(VibrancyMode::DARKEN), "VibrancyMode.DARKEN");
+    // Out-of-range value falls back to DISABLED.
+    EXPECT_EQ(VibrancyModeToString(static_cast<VibrancyMode>(99)), "VibrancyMode.DISABLED");
+}
+
+/**
+ * @tc.name: RenderContextVibrancyModeToJson001
+ * @tc.desc: Test ToJsonValue omits vibrancyMode when unset and serializes it when set
+ * @tc.type: FUNC
+ */
+HWTEST_F(RenderContextTestNg, RenderContextVibrancyModeToJson001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. callback ToJsonValue while propVibrancyMode_ is not set.
+     * @tc.expected: step1. vibrancyMode is absent.
+     */
+    NG::RenderContext renderContext;
+    auto json = JsonUtil::Create(true);
+    renderContext.ToJsonValue(json, filter);
+    EXPECT_FALSE(json->Contains("vibrancyMode"));
+
+    /**
+     * @tc.steps: step2. Update vibrancyMode to DISABLED and serialize.
+     * @tc.expected: step2. vibrancyMode equals VibrancyMode.DISABLED.
+     */
+    renderContext.UpdateVibrancyMode(VibrancyMode::DISABLED);
+    auto disabledJson = JsonUtil::Create(true);
+    renderContext.ToJsonValue(disabledJson, filter);
+    EXPECT_EQ(disabledJson->GetString("vibrancyMode"), "VibrancyMode.DISABLED");
+
+    /**
+     * @tc.steps: step3. Update vibrancyMode to AUTO and serialize.
+     * @tc.expected: step3. vibrancyMode equals VibrancyMode.AUTO.
+     */
+    renderContext.UpdateVibrancyMode(VibrancyMode::AUTO);
+    auto autoJson = JsonUtil::Create(true);
+    renderContext.ToJsonValue(autoJson, filter);
+    EXPECT_EQ(autoJson->GetString("vibrancyMode"), "VibrancyMode.AUTO");
+
+    /**
+     * @tc.steps: step4. Update vibrancyMode to BRIGHTEN and serialize.
+     * @tc.expected: step4. vibrancyMode equals VibrancyMode.BRIGHTEN.
+     */
+    renderContext.UpdateVibrancyMode(VibrancyMode::BRIGHTEN);
+    auto brightenJson = JsonUtil::Create(true);
+    renderContext.ToJsonValue(brightenJson, filter);
+    EXPECT_EQ(brightenJson->GetString("vibrancyMode"), "VibrancyMode.BRIGHTEN");
+
+    /**
+     * @tc.steps: step5. Update vibrancyMode to DARKEN and serialize.
+     * @tc.expected: step5. vibrancyMode equals VibrancyMode.DARKEN.
+     */
+    renderContext.UpdateVibrancyMode(VibrancyMode::DARKEN);
+    auto darkenJson = JsonUtil::Create(true);
+    renderContext.ToJsonValue(darkenJson, filter);
+    EXPECT_EQ(darkenJson->GetString("vibrancyMode"), "VibrancyMode.DARKEN");
+}
+
+/**
  * @tc.name: RequestNextFrameMultiThread001
  * @tc.desc: Test cast to RequestNextFrameMultiThread
  * @tc.type: FUNC
