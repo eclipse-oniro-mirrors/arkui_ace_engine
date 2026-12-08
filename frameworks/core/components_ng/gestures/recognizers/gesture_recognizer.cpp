@@ -395,7 +395,7 @@ void NGGestureRecognizer::ResetTriggeredIds()
     triggeredFingerIds_.clear();
 }
 
-void NGGestureRecognizer::ProcessEscapeTouchEvent(const TouchEvent& point)
+bool NGGestureRecognizer::ProcessEscapeTouchEvent(const TouchEvent& point)
 {
     return ProcessTouchEvent(point);
 }
@@ -752,7 +752,7 @@ bool NGGestureRecognizer::AboutToAddCurrentFingers(const TouchEvent& event)
     }
     if (!CheckNeedAddCurrentFingerInfo(event)) {
         TAG_LOGI(AceLogTag::ACE_GESTURE,
-            "Recognizer don't add cid:%{public}d for %{public}s", event.id, extraInfo.c_str());
+            "Recognizer don't add cid:%{public}d for %{public}s", event.id, extraInfo_.c_str());
         return false;
     }
     if (fingersId_.find(event.id) != fingersId_.end()) {
@@ -1086,7 +1086,6 @@ void NGGestureRecognizer::OnPending()
     lastRefereeState_ = refereeState_;
     refereeState_ = RefereeState::PENDING;
     NotifyManagerStateChange(RefereeState::PENDING);
-    SendPendingMsg();
 }
 
 void NGGestureRecognizer::OnBlocked()
@@ -1103,5 +1102,6 @@ void NGGestureRecognizer::OnBlocked()
         refereeState_ = RefereeState::PENDING_BLOCKED;
         NotifyManagerStateChange(RefereeState::PENDING_BLOCKED);
     }
+    SendPendingMsg();
 }
 } // namespace OHOS::Ace::NG

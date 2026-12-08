@@ -24,6 +24,7 @@
 #include "base/ressched/ressched_touch_optimizer.h"
 #endif
 #include "core/common/event_manager.h"
+#include "core/common/container.h"
 #include "core/components_ng/gestures/gesture_referee.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/manager/event/json_child_report.h"

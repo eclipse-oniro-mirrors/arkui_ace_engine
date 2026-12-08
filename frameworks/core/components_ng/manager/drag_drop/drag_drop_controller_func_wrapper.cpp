@@ -353,7 +353,7 @@ RefPtr<FrameNode> DragControllerFuncWrapper::CreateGatherNode(std::vector<Gather
     gatherNodeChildrenInfo.clear();
     int iterationCount = GATHER_COUNT;
     auto frameOffset = GetOriginNodeOffset(data, asyncCtxData);
-    // ignore first pixmap
+    // ingnore first pixmap
     if (asyncCtxData.pixelMapList.size() < MIN_EFFECTIVE_PIXELMAP_COUNT) {
         TAG_LOGI(AceLogTag::ACE_DRAG, "Create empty gather node success");
         return stackNode;
