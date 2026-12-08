@@ -79,19 +79,22 @@ class DialogResultInner implements DialogResult {
 }
 
 export interface DialogDismissal {
-    dismiss(): void;
+    dismiss: (() => void);
     reason: DismissReason;
 }
 
 class DialogDismissalInner implements DialogDismissal {
     nativePtr: long = 0;
+    dismiss: (() => void) = (): void => {
+        this.dismissInternal();
+    };
     constructor(nativePtr: long) {
         if (this.nativePtr == 0) {
             this.nativePtr = nativePtr;
         }
     }
 
-    native dismiss(): void;
+    native dismissInternal(): void;
     reason: DismissReason = DismissReason.PRESS_BACK;
 }
 

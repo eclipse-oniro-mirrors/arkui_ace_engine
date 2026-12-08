@@ -222,7 +222,7 @@ ani_status BindDialogDismissalAction(ani_env* env)
     }
 
     std::array methods = {
-        ani_native_function {"dismiss", nullptr, reinterpret_cast<void *>(ANIDismissDialogAction)},
+        ani_native_function {"dismissInternal", nullptr, reinterpret_cast<void *>(ANIDismissDialogAction)},
     };
     status = env->Class_BindNativeMethods(cls, methods.data(), methods.size());
     if (status != ANI_OK) {
