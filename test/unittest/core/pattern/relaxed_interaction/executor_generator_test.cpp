@@ -20,8 +20,14 @@
 #include "core/components_ng/relaxed_interaction/base_command_parser.h"
 #include "core/components_ng/relaxed_interaction/base_executor.h"
 #include "core/components_ng/relaxed_interaction/executor_generator.h"
+#include "core/components_ng/relaxed_interaction/executors/scroll_simulating_executor.h"
+#include "core/components_ng/relaxed_interaction/parsers/scroll_command_parser.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 #include "core/pipeline_ng/pipeline_context.h"
+
+#include <string>
+#include "core/components_ng/relaxed_interaction/parsers/key_command_parser.h"
+#include "core/event/key_event.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -191,6 +197,102 @@ class ExecutorGeneratorConstructorTest : public ExecutorGeneratorTest {};
 class ExecutorGeneratorParseCommandTest : public ExecutorGeneratorTest {};
 class ExecutorGeneratorParseFallbackCmdTest : public ExecutorGeneratorTest {};
 class ExecutorGeneratorParseRegularCmdTest : public ExecutorGeneratorTest {};
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, ValidateCommand_MatchesExecutionParameterRules, TestSize.Level1)
+{
+    ExecutorGenerator generator(mockPipelineContext_);
+    for (const auto& command : { VALID_BACKPRESS_JSON, VALID_CLICK_JSON, VALID_CONTENT_SWITCH_JSON,
+             VALID_SCROLL_JSON, VALID_KEY_JSON }) {
+        auto json = JsonUtil::ParseJsonString(command);
+        EXPECT_TRUE(ExecutorGenerator::ValidateCommand(json)) << command;
+        EXPECT_FALSE(generator.ParseInjectionCommand(json).empty()) << command;
+    }
+    for (const auto* command : {
+             "[]", "{}", R"({"cmd":[]})",
+             R"({"cmd":{"type":"content_switch"}})",
+             R"({"cmd":{"type":"content_switch","mode":"target","action_info":)"
+             R"({"count":0,"coordinates":{"pos":{"x":1,"y":2}}}}})",
+             R"({"cmd":{"type":"click","action_info":{"coordinates":{"x1":1}}}})",
+             R"({"cmd":{"type":"scroll","action_info":{"distance":-1,"coordinates":{"x1":1,"y1":2}}}})",
+             R"({"cmd":{"type":"key","action_info":{"code":999}}})" }) {
+        auto json = JsonUtil::ParseJsonString(command);
+        EXPECT_FALSE(ExecutorGenerator::ValidateCommand(json)) << command;
+        EXPECT_TRUE(generator.ParseInjectionCommand(json).empty()) << command;
+    }
+    auto missingMode = JsonUtil::ParseJsonString(
+        R"({"cmd":{"type":"content_switch","action_info":{"coordinates":{"pos":{"x":1,"y":2}}}}})");
+    EXPECT_FALSE(ExecutorGenerator::ValidateCommand(missingMode));
+    EXPECT_FALSE(generator.ParseCommand(missingMode).empty());
+    std::unique_ptr<JsonValue> missing;
+    EXPECT_FALSE(ExecutorGenerator::ValidateCommand(missing));
+    EXPECT_TRUE(generator.ParseInjectionCommand(missing).empty());
+}
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_CompletesEndPointForEveryDirection, TestSize.Level1)
+{
+    struct DirectionCase {
+        const char* direction;
+        float x2;
+        float y2;
+    };
+    ScrollCommandParser parser(mockPipelineContext_);
+    for (const auto& item : { DirectionCase { "left", 130.0f, 20.0f },
+             DirectionCase { "right", -110.0f, 20.0f }, DirectionCase { "up", 10.0f, 140.0f },
+             DirectionCase { "backward", 10.0f, 140.0f }, DirectionCase { "down", 10.0f, -100.0f },
+             DirectionCase { "forward", 10.0f, -100.0f } }) {
+        auto json = JsonUtil::ParseJsonString(std::string(R"({"mode":"simulating","action_info":{)"
+            R"("coordinates":{"x1":10,"y1":20},"distance":120,"direction":")") + item.direction + "\"}}");
+        auto executors = parser.ParseInjectionCommand(json);
+        ASSERT_EQ(executors.size(), 1u);
+        auto executor = static_cast<ScrollSimulatingExecutor*>(executors[0].get());
+        EXPECT_TRUE(executor->cmd_.isY2Set);
+        EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.coordinates.x2, item.x2);
+        EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.coordinates.y2, item.y2);
+    }
+    std::unique_ptr<JsonValue> missing;
+    EXPECT_TRUE(parser.ParseInjectionCommand(missing).empty());
+    for (const auto* invalid : { "[]", "{}" }) {
+        auto json = JsonUtil::ParseJsonString(invalid);
+        EXPECT_TRUE(parser.ParseInjectionCommand(json).empty());
+    }
+}
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_ValidatesOptionalEndPoints, TestSize.Level1)
+{
+    for (const auto* endPoint : { R"(,"x2":"invalid")", R"(,"y2":"invalid")" }) {
+        auto json = JsonUtil::ParseJsonString(std::string(R"({"mode":"simulating","action_info":{)"
+            R"("coordinates":{"x1":10,"y1":20)") + endPoint + R"(},"distance":120}})");
+        EXPECT_FALSE(ScrollCommandParser::Validate(json));
+    }
+    std::unique_ptr<JsonValue> missing;
+    EXPECT_FALSE(ScrollCommandParser::Validate(missing));
+    auto array = JsonUtil::ParseJsonString("[]");
+    EXPECT_FALSE(ScrollCommandParser::Validate(array));
+}
+
+HWTEST_F(ExecutorGeneratorParseCommandTest, InjectionScroll_DefaultDistanceUsesTargetContext, TestSize.Level1)
+{
+    auto json = JsonUtil::ParseJsonString(
+        R"({"mode":"simulating","action_info":{"coordinates":{"x1":10,"y1":20}}})");
+    auto context = AceType::MakeRefPtr<MockPipelineContext>();
+    for (const auto height : { 0.0f, 900.0f }) {
+        context->rootHeight_ = height;
+        ScrollCommandParser parser(context);
+        auto executors = parser.ParseInjectionCommand(json);
+        ASSERT_EQ(executors.size(), 1u);
+        auto* executor = static_cast<ScrollSimulatingExecutor*>(executors[0].get());
+        if (height > 0.0f) {
+            EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.distance, height / 3.0f);
+        } else {
+            EXPECT_FLOAT_EQ(executor->cmd_.actionInfo.distance, parser.GetDefaultScrollDistance());
+        }
+    }
+    ScrollCommandParser parser { WeakPtr<PipelineContext>() };
+    auto executors = parser.ParseInjectionCommand(json);
+    ASSERT_EQ(executors.size(), 1u);
+    EXPECT_FLOAT_EQ(static_cast<ScrollSimulatingExecutor*>(executors[0].get())->cmd_.actionInfo.distance,
+        parser.GetDefaultScrollDistance());
+}
 
 // ============ Constructor Tests ============
 
@@ -535,4 +637,139 @@ HWTEST_F(ExecutorGeneratorParseRegularCmdTest, ParseRegularCmd_AllTypes_Coverage
     EXPECT_EQ(fallbackResult[0]->GetType(), FALLBACK);
 }
 
+} // namespace OHOS::Ace::NG
+
+namespace OHOS::Ace::NG {
+
+namespace {
+const std::string KEY_PARSER_VALID_JSON = R"({
+    "type": "key",
+    "action_info": {
+        "code": 2049
+    }
+})";
+
+const std::string KEY_PARSER_MISSING_ACTION_INFO_JSON = R"({
+    "type": "key"
+})";
+
+const std::string KEY_PARSER_MISSING_CODE_JSON = R"({
+    "type": "key",
+    "action_info": {}
+})";
+
+const std::string KEY_PARSER_INVALID_CODE_JSON = R"({
+    "type": "key",
+    "action_info": {
+        "code": "not_a_number"
+    }
+})";
+
+const std::string KEY_PARSER_EMPTY_JSON = R"({})";
+
+class JsonWithoutValue final : public JsonValue {
+public:
+    explicit JsonWithoutValue(bool nested = false)
+        : JsonValue(JsonUtil::ParseJsonString("{}")->ReleaseJsonObject(), true), nested_(nested)
+    {}
+
+    std::unique_ptr<JsonValue> GetValue(const std::string&) const override
+    {
+        return nested_ ? std::make_unique<JsonWithoutValue>() : nullptr;
+    }
+
+private:
+    bool nested_;
+};
+}
+
+class KeyCommandParserParseTest : public testing::Test {};
+
+HWTEST_F(KeyCommandParserParseTest, Parse_ValidJson_ReturnsOneExecutor, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto json = JsonUtil::ParseJsonString(KEY_PARSER_VALID_JSON);
+    ASSERT_NE(json, nullptr);
+    auto executors = parser.Parse(json);
+    ASSERT_EQ(executors.size(), 1UL);
+    ASSERT_NE(executors[0], nullptr);
+    EXPECT_EQ(executors[0]->GetType(), KEY);
+    EXPECT_TRUE(executors[0]->IsSingleStep());
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_NullJson_ReturnsEmpty, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    std::unique_ptr<JsonValue> json = nullptr;
+    auto executors = parser.Parse(json);
+    EXPECT_TRUE(executors.empty());
+}
+
+HWTEST_F(KeyCommandParserParseTest, ValidationRejectsNullMemberValues, TestSize.Level1)
+{
+    std::unique_ptr<JsonValue> missingValue = std::make_unique<JsonWithoutValue>();
+    EXPECT_FALSE(ExecutorGenerator::ValidateCommand(missingValue));
+    EXPECT_FALSE(KeyCommandParser::Validate(missingValue));
+    std::unique_ptr<JsonValue> missingCode = std::make_unique<JsonWithoutValue>(true);
+    EXPECT_FALSE(KeyCommandParser::Validate(missingCode));
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_EmptyJson_ReturnsEmpty, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto json = JsonUtil::ParseJsonString(KEY_PARSER_EMPTY_JSON);
+    ASSERT_NE(json, nullptr);
+    auto executors = parser.Parse(json);
+    EXPECT_TRUE(executors.empty());
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_MissingActionInfo_ReturnsEmpty, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto json = JsonUtil::ParseJsonString(KEY_PARSER_MISSING_ACTION_INFO_JSON);
+    ASSERT_NE(json, nullptr);
+    auto executors = parser.Parse(json);
+    EXPECT_TRUE(executors.empty());
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_MissingKeyCode_ReturnsEmpty, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto json = JsonUtil::ParseJsonString(KEY_PARSER_MISSING_CODE_JSON);
+    ASSERT_NE(json, nullptr);
+    auto executors = parser.Parse(json);
+    EXPECT_TRUE(executors.empty());
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_InvalidKeyCode_ReturnsEmpty, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto json = JsonUtil::ParseJsonString(KEY_PARSER_INVALID_CODE_JSON);
+    ASSERT_NE(json, nullptr);
+    auto executors = parser.Parse(json);
+    EXPECT_TRUE(executors.empty());
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_NonIntegralOrOutOfRangeKeyCode_ReturnsEmpty, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    for (const auto* value : { "2049.5", "2147483648", "-2147483649", "-1", "1e309" }) {
+        auto json = JsonUtil::ParseJsonString(
+            std::string(R"({"type":"key","action_info":{"code":)") + value + "}}");
+        ASSERT_NE(json, nullptr);
+        EXPECT_TRUE(parser.Parse(json).empty()) << value;
+    }
+}
+
+HWTEST_F(KeyCommandParserParseTest, Parse_RejectsNonObjectAndAcceptsWristTurn, TestSize.Level1)
+{
+    KeyCommandParser parser { WeakPtr<PipelineContext>() };
+    auto array = JsonUtil::ParseJsonString("[]");
+    EXPECT_TRUE(parser.Parse(array).empty());
+    const auto code = static_cast<int32_t>(KeyCode::KEY_WRIST_TURN);
+    auto command = JsonUtil::ParseJsonString(
+        std::string(R"({"type":"key","action_info":{"code":)") + std::to_string(code) + "}}");
+    EXPECT_TRUE(KeyCommandParser::Validate(command));
+    EXPECT_EQ(parser.Parse(command).size(), 1u);
+}
 } // namespace OHOS::Ace::NG
