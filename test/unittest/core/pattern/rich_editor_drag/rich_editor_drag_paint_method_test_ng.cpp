@@ -20,10 +20,6 @@
 #include "test/mock/frameworks/core/components_ng/render/mock_canvas_image.h"
 #include "core/components_ng/base/view_stack_processor.h"
 
-// NOLINTBEGIN
-#define private public
-#define protected public
-// NOLINTEND
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 #include "core/components/select/select_theme.h"
