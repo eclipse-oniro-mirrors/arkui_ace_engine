@@ -2619,6 +2619,71 @@ HWTEST_F(SmartGestureManagerTestNg, HandleTrigger_ConcurrentSetMonitor, TestSize
     EXPECT_FALSE(manager_->GetMonitorHandle());
 }
 
+/**
+ * @tc.name: SmartAutoInActive_DefaultFalse
+ * @tc.desc: GetSmartAutoInActive returns false by default for a freshly created manager.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SmartGestureManagerTestNg, SmartAutoInActive_DefaultFalse, TestSize.Level1)
+{
+    EXPECT_FALSE(manager_->GetSmartAutoInActive());
+}
+
+/**
+ * @tc.name: SmartAutoInActive_SetTrue
+ * @tc.desc: SetSmartAutoInActive(true) makes GetSmartAutoInActive return true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SmartGestureManagerTestNg, SmartAutoInActive_SetTrue, TestSize.Level1)
+{
+    manager_->SetSmartAutoInActive(true);
+
+    EXPECT_TRUE(manager_->GetSmartAutoInActive());
+}
+
+/**
+ * @tc.name: SmartAutoInActive_SetFalse
+ * @tc.desc: SetSmartAutoInActive(false) makes GetSmartAutoInActive return false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SmartGestureManagerTestNg, SmartAutoInActive_SetFalse, TestSize.Level1)
+{
+    manager_->SetSmartAutoInActive(true);
+    ASSERT_TRUE(manager_->GetSmartAutoInActive());
+
+    manager_->SetSmartAutoInActive(false);
+
+    EXPECT_FALSE(manager_->GetSmartAutoInActive());
+}
+
+/**
+ * @tc.name: SmartAutoInActive_ToggleRoundTrip
+ * @tc.desc: Repeatedly toggling SetSmartAutoInActive keeps GetSmartAutoInActive in sync.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SmartGestureManagerTestNg, SmartAutoInActive_ToggleRoundTrip, TestSize.Level1)
+{
+    for (int32_t i = 0; i < 4; ++i) {
+        bool expected = (i % 2) == 0;
+        manager_->SetSmartAutoInActive(expected);
+
+        EXPECT_EQ(manager_->GetSmartAutoInActive(), expected);
+    }
+}
+
+/**
+ * @tc.name: SmartAutoInActive_GetConstCallable
+ * @tc.desc: GetSmartAutoInActive is callable on a const reference of SmartGestureManager.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SmartGestureManagerTestNg, SmartAutoInActive_GetConstCallable, TestSize.Level1)
+{
+    manager_->SetSmartAutoInActive(true);
+
+    const SmartGestureManager& constManager = *manager_;
+    EXPECT_TRUE(constManager.GetSmartAutoInActive());
+}
+
 class InvokeScopeMockMonitorState final {
 public:
     explicit InvokeScopeMockMonitorState(
