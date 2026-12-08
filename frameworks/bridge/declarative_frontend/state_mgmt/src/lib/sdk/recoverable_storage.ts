@@ -46,7 +46,8 @@ interface RecoverableConnectOptions<T extends object, S extends object> {
   component: RecoverableComponent;
   // (Mandatory) Object type constructor (T extends object; simple types are rejected).
   type: TypeConstructorWithArgs<T>;
-  // (Optional) Storage key; defaults to the type constructor name.
+  // (Optional) Storage key; defaults to the type constructor name (for a V1 '@Observed' class:
+  // the decorated class name, see resolveTypeName).
   key?: string;
   // (Mandatory) Default creator, used on first connect and as restore fallback.
   defaultCreator: StorageDefaultCreator<T>;
@@ -85,6 +86,8 @@ class RecoverableStorageImpl extends StorageHelper {
     'The parameter must be a function when provided.';
   private static readonly INVALID_KEY_MESSAGE_: string =
     'The key is invalid: it cannot be an empty string and its length must be shorter than 1024.';
+  // The one valid key that a plain assignment cannot store on a plain object (see buildPartitionValues).
+  private static readonly PROTO_KEY_: string = '__proto__';
   // DEFAULT_RECOVERY_MAX_RESTORE_SIZE (spec F-E5): ability_recovery.cpp:44 enforces this on
   // the whole serialized payload; the TS side pre-checks per instance to avoid whole-payload
   // rejection (ADR-7).
@@ -162,7 +165,8 @@ class RecoverableStorageImpl extends StorageHelper {
   private getValidatedConnectKey<T extends object>(
     type: TypeConstructorWithArgs<T>, key: string | undefined): string
   {
-    const resolved: string | undefined = this.getConnectedKey(type, key);
+    const resolved: string | undefined =
+      typeof key === 'string' ? key : this.resolveTypeName(type);
     if (resolved === undefined || !this.isKeyValid(resolved)) {
       throw new BusinessError(RECOVERABLE_STORAGE_UNSUPPORTED_TYPE,
         RecoverableStorageImpl.INVALID_KEY_MESSAGE_);
@@ -180,7 +184,7 @@ class RecoverableStorageImpl extends StorageHelper {
     if (existing === undefined) {
       return undefined;
     }
-    if (this.getTypeName(type) !== existing.typeName) {
+    if (this.resolveTypeName(type) !== existing.typeName) {
       throw new BusinessError(RECOVERABLE_STORAGE_UNSUPPORTED_TYPE,
         `The type mismatches when use the key '${key}' in storage`);
     }
@@ -221,7 +225,7 @@ class RecoverableStorageImpl extends StorageHelper {
           `The type mismatches when use the key '${key}' in storage`);
       }
     }
-    partition.set(key, { value, typeName: this.getTypeName(type), notifyOnError: notifyOnError });
+    partition.set(key, { value, typeName: this.resolveTypeName(type), notifyOnError: notifyOnError });
     return value;
   }
 
@@ -249,7 +253,8 @@ class RecoverableStorageImpl extends StorageHelper {
       stateMgmtConsole.applicationError(RecoverableStorageImpl.MISSING_COMPONENT_MESSAGE_);
       return;
     }
-    const key: string | undefined = this.getKeyOrTypeName(keyOrType);
+    const key: string | undefined = typeof keyOrType === 'function' ?
+      this.resolveTypeName(keyOrType) : keyOrType;
     if (key === undefined || !this.isKeyValid(key)) {
       return;
     }
@@ -311,7 +316,15 @@ class RecoverableStorageImpl extends StorageHelper {
         return;
       }
       budget -= rsUtf8ByteLength(serialized);
-      values[key] = serialized;
+      // A plain assignment cannot store the key '__proto__' on a '{}' object: it calls the setter
+      // inherited from Object.prototype and silently drops the entry. Only that key is defined as
+      // an own property (same attributes an assignment would create); other keys are unchanged.
+      if (key === RecoverableStorageImpl.PROTO_KEY_) {
+        Reflect.defineProperty(values, key,
+          { value: serialized, enumerable: true, writable: true, configurable: true });
+      } else {
+        values[key] = serialized;
+      }
     });
     if (overLimitKeys.length > 0) {
       this.notifyErrorFor(partition, overLimitKeys[0], 'serialization',
@@ -401,6 +414,30 @@ class RecoverableStorageImpl extends StorageHelper {
       return;
     }
     this.safeNotify(entry.notifyOnError, reason, allKeys ? allKeys.slice() : [key], message, key);
+  }
+
+  // Type constructor name of the connected type: the default key of connect/remove (key
+  // omitted / type passed to remove) and the type identity stored and compared by connect
+  // (INV-1 mismatch check). Resolves 'type.name' like StorageHelper.getTypeName. When that is
+  // empty, the class is only followed up when its direct base class carries the own flag the V1
+  // '@Observed' decorator puts on the class it decorates (ObservedObject.__IS_OBSERVED_CLASS):
+  // the wrapper the decorator returns is exactly such a nameless subclass of the decorated
+  // class, so the name is taken from that base class. The flag holds no name itself. Any other
+  // nameless class (e.g. an anonymous subclass of the wrapper or of a plain class) has no
+  // flagged direct base and keeps the plain 'type.name' result, i.e. an invalid key.
+  private resolveTypeName<T>(type: TypeConstructorWithArgs<T>): string | undefined {
+    const name: string | undefined = this.getTypeName(type);
+    if (name !== undefined && name !== '') {
+      return name;
+    }
+    // the direct base of a class is its parent constructor (a function) or null
+    const base: Function | null | undefined = Object.getPrototypeOf(type);
+    if (base === null || base === undefined ||
+      !Object.prototype.hasOwnProperty.call(base, ObservedObject.__IS_OBSERVED_CLASS)) {
+      return name;
+    }
+    const baseName: string = base.name;
+    return baseName !== '' ? baseName : name;
   }
 
   private getOrCreatePartition(instanceId: number): Map<string, RecoverableEntry> {
