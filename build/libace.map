@@ -698,6 +698,7 @@
       "OHOS::Ace::Framework::ViewStackProcessor::Pop()";
       "OHOS::Ace::Framework::ViewStackProcessor::Push(OHOS::Ace::RefPtr<OHOS::Ace::Component> const&, bool)";
       "OHOS::Ace::g_DOMAIN_CONTENTS_MAP";
+      "OHOS::Ace::GetDomainContents(OHOS::Ace::AceLogTag)";
       "OHOS::Ace::GestureRecognizer::AddToReferee(unsigned int, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&)";
       "OHOS::Ace::GestureRecognizer::AddToReferee(unsigned long, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&)";
       "OHOS::Ace::GestureRecognizer::BatchAdjudicate(std::__h::set<unsigned int, std::__h::less<unsigned int>, std::__h::allocator<unsigned int>> const&, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&, OHOS::Ace::GestureDisposal)";
