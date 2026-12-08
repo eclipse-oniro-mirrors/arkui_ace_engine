@@ -47,6 +47,10 @@ public:
 
     static bool IsIdInRepeatAnimationAllowReuseSet(const std::string& id);
 
+    static void SetEnableLazyForEachAdditionalLayout(bool enableLazyForEachAdditonalLayout);
+
+    static bool GetEnableLazyForEachAdditionalLayout();
+
     static void SetLazyForEachMemOptStrategy(std::string strategy);
 
     static LazyForEachMemOptStrategy GetLazyForEachMemOptStrategy();
@@ -86,6 +90,8 @@ private:
     static bool enableCustomComponentFreeze_;
 
     static std::vector<std::string> idsForRepeatAnimationAllowReuse_;
+
+    static bool enableLazyForEachAdditionalLayout_;
 
     static LazyForEachMemOptStrategy lazyForEachMemOptStrategy_;
 

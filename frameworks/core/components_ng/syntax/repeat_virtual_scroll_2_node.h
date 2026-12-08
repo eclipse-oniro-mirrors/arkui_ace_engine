@@ -419,6 +419,9 @@ private:
     // pending rids to be removed
     std::vector<uint32_t> pendingRemoveRids_;
     std::vector<int32_t> cleanedCacheIndexes_;
+    // bumped on every cleanedCacheIndexes_ re-assignment, lets an in-flight
+    // RestoreCache loop detect re-entrancy from AddPendingRemoveNodes
+    uint64_t cleanedCacheIndexesVersion_ = 0;
 
     // run next DoSetActiveChild range even if range unchanged
     bool forceRunDoSetActiveRange_ = false;

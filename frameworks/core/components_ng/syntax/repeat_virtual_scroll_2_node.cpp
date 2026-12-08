@@ -758,6 +758,9 @@ void RepeatVirtualScroll2Node::AddPendingRemoveNodes(
     // Store rids in pending list for later processing
     pendingRemoveRids_.insert(pendingRemoveRids_.end(), rids.begin(), rids.end());
     cleanedCacheIndexes_ = indexes;
+    // bumped whenever cleanedCacheIndexes_ is re-assigned so an in-flight
+    // RestoreCache loop can detect the re-entrancy and stop using stale state
+    ++cleanedCacheIndexesVersion_;
 }
 
 bool RepeatVirtualScroll2Node::RemovingExpiringItem(int64_t deadline)
@@ -1305,12 +1308,27 @@ void RepeatVirtualScroll2Node::RestoreCache(int64_t deadline, bool canUseLongPre
         return;
     }
     while (!cleanedCacheIndexes_.empty()) {
-        auto it = cleanedCacheIndexes_.begin();
-        if (!caches_.RestoreL2CacheByIndex(*it, deadline)) {
+        // Consume the front index by value, keep no iterator across RestoreL2CacheByIndex:
+        // it runs app JS (onGetRid4Index item builder, node Build, SetJSViewActive) during
+        // which AddPendingRemoveNodes may be re-entered (CleanCache -> PurgeAll -> onPurgeAll
+        // -> removeNodes) and re-assign cleanedCacheIndexes_, invalidating any iterator held
+        // across the call. Keep the index at the queue head on failure so the next idle task
+        // resumes the interrupted build via caches_.restoringRid_.
+        auto version = cleanedCacheIndexesVersion_;
+        auto index = cleanedCacheIndexes_.front();
+        if (!caches_.RestoreL2CacheByIndex(index, deadline)) {
             PostIdleTask();
             return;
         }
-        cleanedCacheIndexes_.erase(it);
+        if (version != cleanedCacheIndexesVersion_) {
+            // cleanedCacheIndexes_ was re-assigned while restoring: the new list belongs to
+            // the re-entering clean/restore cycle, stop consuming it here. The re-entering
+            // CleanCache already reset restoringCache_; reset again in case the re-entrant
+            // caller did not, so a later StartRestoreCache round is not blocked.
+            restoringCache_ = false;
+            return;
+        }
+        cleanedCacheIndexes_.erase(cleanedCacheIndexes_.begin());
     }
     restoringCache_ = false;
 }
