@@ -142,6 +142,7 @@ ace_unittest("pipeline_context_test_ng") {
     "$ace_root/test/mock/interfaces/mock_ace_forward_compatibility.cpp",
     "$ace_root/test/mock/interfaces/mock_content_modifier.cpp",
     "$ace_root/test/mock/interfaces/mock_uicontent_getter.cpp",
+    "async_load_scheduler_test_ng.cpp",
     "environment_manager_test_ng.cpp",
     "mock_input_method_manager.cpp",
     "pipeline_context_isolated_thread_test.cpp",
