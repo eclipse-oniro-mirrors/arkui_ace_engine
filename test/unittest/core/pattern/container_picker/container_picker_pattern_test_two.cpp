@@ -698,6 +698,7 @@ HWTEST_F(ContainerPickerPatternTestTwo, GetRealTotalItemCountTest, TestSize.Leve
     lazyBuilder->cachedItems_[0] = LazyForEachChild("mock_id", textNode2);
     auto lazyForEachNode = AceType::MakeRefPtr<LazyForEachNode>(20, lazyBuilder);
     lazyForEachNode->MountToParent(pickerNode);
+    lazyBuilder->cachedItems_[0] = LazyForEachChild("mock_id", textNode2);
 
     /**
      * @tc.expected: Get RealTotalItem Count is 1.
@@ -1035,6 +1036,7 @@ HWTEST_F(ContainerPickerPatternTestTwo, OnModifyDoneTest, TestSize.Level1)
     lazyBuilder->cachedItems_[0] = LazyForEachChild("mock_id", textNode2);
     auto lazyForEachNode = AceType::MakeRefPtr<LazyForEachNode>(20, lazyBuilder);
     lazyForEachNode->MountToParent(pickerNode);
+    lazyBuilder->cachedItems_[0] = LazyForEachChild("mock_id", textNode2);
 
     /**
      * @tc.expected: Get totalItemCount_ is 1.
