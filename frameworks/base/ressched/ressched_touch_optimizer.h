@@ -21,7 +21,7 @@
 #include <mutex>
 
 namespace OHOS::Ace {
-class ACE_EXPORT ResSchedTouchOptimizer final : public std::enable_shared_from_this<ResSchedTouchOptimizer> {
+class ACE_EXPORT ResSchedTouchOptimizer final {
 public:
     ResSchedTouchOptimizer();
     ~ResSchedTouchOptimizer();
@@ -91,7 +91,7 @@ private:
     // record timestamp of last move event
     int64_t lastRVSPointTimeStamp_ = 0;
     std::once_flag rvsOnceFlag_;
-    std::atomic_bool rvsEnable_ = false;
+    std::shared_ptr<std::atomic_bool> rvsEnable_ = std::make_shared<std::atomic_bool>(false);
 
     // Default value is false, set to true when pan recognizer accept, reset to false after use
     std::atomic_bool slideAccept_ = false;

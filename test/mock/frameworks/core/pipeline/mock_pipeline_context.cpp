@@ -228,7 +228,7 @@ void MockPipelineContext::TearDown()
     predictTasks_.clear();
 }
 
-const std::shared_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimizer() const
+const std::unique_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimizer() const
 {
     return touchOptimizer_;
 }

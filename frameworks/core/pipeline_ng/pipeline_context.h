@@ -1305,7 +1305,7 @@ public:
     bool GetIsRequestFrame() const;
 
 #ifndef CROSS_PLATFORM
-    const std::shared_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
+    const std::unique_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
     const std::shared_ptr<ResSchedClickOptimizer>& GetClickOptimizer() const;
     const std::shared_ptr<TaihangOptimizer>& GetTaihangOptimizer() const;
 #endif
@@ -1818,7 +1818,7 @@ private:
     std::list<WeakPtr<UINode>> needReloadNodes_;
     RefPtr<MagnifierController> magnifierController_;
 #ifndef CROSS_PLATFORM
-    std::shared_ptr<ResSchedTouchOptimizer> touchOptimizer_;
+    std::unique_ptr<ResSchedTouchOptimizer> touchOptimizer_;
     std::shared_ptr<ResSchedClickOptimizer> clickOptimizer_;
     std::shared_ptr<TaihangOptimizer> taihangOptimizer_;
 #endif

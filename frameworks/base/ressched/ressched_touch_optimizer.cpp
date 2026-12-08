@@ -435,20 +435,18 @@ void ResSchedTouchOptimizer::DispatchPointSelect(bool resampleEnable, TouchEvent
 bool ResSchedTouchOptimizer::RVSEnableCheck()
 {
     std::call_once(rvsOnceFlag_, [this]() {
-        std::weak_ptr<ResSchedTouchOptimizer> weakThis = shared_from_this();
-        auto task = [weakThis]() {
-            auto optimizerRef = weakThis.lock();
-            CHECK_NULL_VOID(optimizerRef);
+        std::shared_ptr<std::atomic_bool> rvsEnableRef = rvsEnable_;
+        auto task = [rvsEnableRef]() {
             std::unordered_map<std::string, std::string> payload;
             std::unordered_map<std::string, std::string> reply;
             payload["bundleName"] = AceApplicationInfo::GetInstance().GetPackageName();
-            optimizerRef->rvsEnable_ = ResSchedReport::GetInstance().AppRVSEnableCheck(payload, reply);
+            *rvsEnableRef = ResSchedReport::GetInstance().AppRVSEnableCheck(payload, reply);
             TAG_LOGD(AceLogTag::ACE_OVERLAY, "RVS_ENABLE_CHECK Result: %{public}d",
-                static_cast<int32_t>(optimizerRef->rvsEnable_));
+                static_cast<int32_t>(*rvsEnableRef));
         };
         BackgroundTaskExecutor::GetInstance().PostTask(task);
     });
-    return rvsEnable_ && vsyncPeriod_  <= THRESHOLD_FOR_TPFLUSH_VSYNC_PERIOD;
+    return *rvsEnable_ && vsyncPeriod_  <= THRESHOLD_FOR_TPFLUSH_VSYNC_PERIOD;
 }
 
 /*
