@@ -14,6 +14,8 @@
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
+  "symbol_coverage_test_ng.cpp",
+  "symbol_model_polarity_battery_test.cpp",
   "symbol_test_core.cpp",
   "symbol_test_min.cpp",
   "symbol_test_ng.cpp",
