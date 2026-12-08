@@ -893,6 +893,7 @@ RefPtr<FrameNode> CalendarMonthPattern::AddButtonNodeIntoVirtual(const CalendarD
     auto buttonHandle = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
     auto buttonNode = AceType::Claim(reinterpret_cast<FrameNode*>(buttonHandle));
     CHECK_NULL_RETURN(buttonNode, nullptr);
+    buttonNode->DecRefCount();
     auto buttonAccessibilityProperty = buttonNode->GetAccessibilityProperty<AccessibilityProperty>();
     CHECK_NULL_RETURN(buttonAccessibilityProperty, nullptr);
     auto host = GetHost();
