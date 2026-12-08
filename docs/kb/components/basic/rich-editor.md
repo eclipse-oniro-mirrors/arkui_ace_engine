@@ -62,7 +62,7 @@ API 检索建议：
 
 ### API 解析实现路径
 
-RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern 目录下。同时旧 JSView 文件仍保留（过渡状态）。编译产物与 text_field 合并为同一个 so：`adapter/ohos/build/BUILD.gn` 中 rich_editor pattern 源集作为 text_field 共享库的附加依赖，链接进 `libarkui_textfield.z.so`；运行时 soMap 将 `Richeditor` 映射到该 so。
+RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern 目录下。同时旧 JSView 文件仍保留（过渡状态）。编译产物与 text_field 合并为同一个 so（同 tabswiper 聚合模式）：`frameworks/core/components_ng/pattern/textfield/BUILD.gn` 定义薄聚合目标 `build_component_ng("textfield_pattern_ng")`（`component_ng_deps = ["text_field", "rich_editor"]`），`adapter/ohos/build/BUILD.gn` 以 `"textfield"` 模块名链接该目标，产出 `libarkui_textfield.z.so`；运行时 soMap 将 `Richeditor` 映射到该 so。
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
