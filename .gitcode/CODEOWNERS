@@ -4680,6 +4680,7 @@ frameworks/compatible/components/list_v2/ @arkuiscroll
 frameworks/compatible/components/marquee/ @huawei_g_five
 frameworks/compatible/components/navigation_menu/ @arkui_navigation
 frameworks/compatible/components/piece/ @huawei_g_five
+frameworks/compatible/components/popup/ @arkuipopupwindow_all
 frameworks/compatible/components/qrcode/ @huawei_g_five
 frameworks/compatible/components/rating/ @arkuipopupwindow_all
 frameworks/compatible/components/refresh/ @arkuiscroll

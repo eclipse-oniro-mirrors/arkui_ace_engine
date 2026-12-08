@@ -527,6 +527,18 @@ branch_protector_ret = "pac_ret"
       "components/js_command.cpp",
     ]
 
+    if (!is_wearable_product) {
+      sources += [
+        "components/popup/dom_popup.cpp",
+        "components/popup/popup_component.cpp",
+        "components/popup/popup_component_v2.cpp",
+        "components/popup/popup_element.cpp",
+        "components/popup/popup_element_v2.cpp",
+        "components/popup/popup_loader.cpp",
+        "components/popup/popup_modifier.cpp",
+      ]
+    }
+
     if (qrcodegen_support) {
       sources += [
         "components/qrcode/dom_qrcode.cpp",

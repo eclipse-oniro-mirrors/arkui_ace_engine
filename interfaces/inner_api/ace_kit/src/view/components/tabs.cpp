@@ -21,6 +21,7 @@
 #include "ui/base/utils/utils.h"
 #include "ui/view_stack/view_stack_processor.h"
 
+#include "core/common/container.h"
 #include "core/interfaces/native/node/tabs_modifier.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_model.h"

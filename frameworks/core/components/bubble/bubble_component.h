@@ -18,13 +18,13 @@
 
 #include "core/components/common/properties/color.h"
 #include "core/components/common/properties/edge.h"
-#include "core/components/popup/popup_component.h"
+#include "core/components/common/properties/popup_param.h"
 #include "core/pipeline/base/component.h"
 #include "core/pipeline/base/sole_child_component.h"
 
 namespace OHOS::Ace {
 
-class BubbleComponent : public SoleChildComponent {
+class ACE_FORCE_EXPORT BubbleComponent : public SoleChildComponent {
     DECLARE_ACE_TYPE(BubbleComponent, SoleChildComponent);
 
 public:

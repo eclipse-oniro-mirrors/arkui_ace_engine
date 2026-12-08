@@ -21,7 +21,7 @@
 namespace OHOS::Ace {
 
 // A component can show text in declarative.
-class ACE_EXPORT TextComponentV2 : public TextComponent {
+class ACE_FORCE_EXPORT TextComponentV2 : public TextComponent {
     DECLARE_ACE_TYPE(TextComponentV2, TextComponent);
 
 public:

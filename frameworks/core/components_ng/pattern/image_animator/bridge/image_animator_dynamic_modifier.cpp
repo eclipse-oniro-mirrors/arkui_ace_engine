@@ -14,6 +14,7 @@
  */
 #include "bridge/declarative_frontend/view_stack_processor.h"
 #include "core/animation/animator.h"
+#include "core/common/container.h"
 #include "core/common/dynamic_module_helper.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components_ng/base/view_stack_model.h"

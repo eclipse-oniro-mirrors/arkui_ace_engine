@@ -55,7 +55,7 @@
 #include "core/common/hdc_register.h"
 #include "core/common/text_field_manager.h"
 #include "core/components/bubble/bubble_component.h"
-#include "core/components/popup/popup_component.h"
+#include "core/components/common/properties/popup_param.h"
 #include "core/components_ng/pattern/dialog/dialog_pattern.h"
 #include "core/components_ng/pattern/menu/wrapper/menu_wrapper_pattern.h"
 #include "core/components_ng/pattern/menu/bridge/inner_modifier/menu_view_inner_modifier.h"

@@ -37,6 +37,11 @@
         }                           \
     } while (0)
 
+#define CHECK_NULL_BREAK(ptr) \
+    if (!(ptr)) {             \
+        break;                \
+    }
+
 #define CHECK_ERROR_CODE_RETURN(code) \
     do {                              \
         if ((code) > 0) {             \

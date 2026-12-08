@@ -19,6 +19,7 @@
 #include "compatible/components/toggle/toggle_component.h"
 
 #include "bridge/declarative_frontend/view_stack_processor.h"
+#include "core/common/container.h"
 #include "core/components/checkable/checkable_theme.h"
 #include "core/components/theme/theme_manager.h"
 #include "core/components/toggle/toggle_theme.h"

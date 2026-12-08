@@ -19,9 +19,9 @@
 #include <tuple>
 
 #include "base/geometry/matrix4.h"
+#include "core/common/container.h"
 #include "core/components/box/render_box.h"
 #include "core/components/display/display_component.h"
-#include "core/components/popup/popup_element_v2.h"
 #include "core/components_v2/inspector/inspector_node.h"
 #include "core/pipeline/base/composed_element.h"
 
@@ -286,7 +286,6 @@ protected:
     RefPtr<AccessibilityNode> GetAccessibilityNode() const;
 
 private:
-    RefPtr<PopupElementV2> GetPopupElement() const;
     void ProcessAllVisibleCallback(std::list<VisibleCallbackInfo>& callbackInfoList, double currentVisibleRatio);
     void OnVisibleAreaChangeCallback(
         VisibleCallbackInfo& callbackInfo, bool visibleType, double currentVisibleRatio);

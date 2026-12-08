@@ -58,19 +58,23 @@ DynamicModuleHelper& DynamicModuleHelper::GetInstance()
 
 std::unique_ptr<ComponentLoader> DynamicModuleHelper::GetLoaderByName(const char* name)
 {
-    if (compatibleLoaderFunc_) {
-        return std::unique_ptr<ComponentLoader>(compatibleLoaderFunc_(name));
-    }
-    LIBHANDLE handle = LOADLIB(COMPATIABLE_LIB.c_str());
+    ComponentLoaderFunc createLoader = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(compatibleLoaderFuncMutex_);
+        if (!compatibleLoaderFunc_) {
+            LIBHANDLE handle = LOADLIB(COMPATIABLE_LIB.c_str());
 #if defined(WINDOWS_PLATFORM) && defined(UNICODE)
-    LOGI("Load compatible lib %{public}ls", COMPATIABLE_LIB.c_str());
+            LOGI("Load compatible lib %{public}ls", COMPATIABLE_LIB.c_str());
 #else
-    LOGI("Load compatible lib %{public}s", COMPATIABLE_LIB.c_str());
+            LOGI("Load compatible lib %{public}s", COMPATIABLE_LIB.c_str());
 #endif
-    auto* createSym = reinterpret_cast<ComponentLoaderFunc>(LOADSYM(handle, COMPATIABLE_COMPONENT_LOADER));
-    CHECK_NULL_RETURN(createSym, nullptr);
-    compatibleLoaderFunc_ = createSym;
-    return std::unique_ptr<ComponentLoader>(compatibleLoaderFunc_(name));
+            auto* createSym = reinterpret_cast<ComponentLoaderFunc>(LOADSYM(handle, COMPATIABLE_COMPONENT_LOADER));
+            CHECK_NULL_RETURN(createSym, nullptr);
+            compatibleLoaderFunc_ = createSym;
+        }
+        createLoader = compatibleLoaderFunc_;
+    }
+    return std::unique_ptr<ComponentLoader>(createLoader(name));
 }
 
 DynamicModule* DynamicModuleHelper::GetDynamicModule(const std::string& name)

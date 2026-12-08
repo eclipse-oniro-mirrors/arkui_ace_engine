@@ -74,7 +74,6 @@ template("bridge_common") {
       sources += [
         "dom/dom_menu.cpp",
         "dom/dom_option.cpp",
-        "dom/dom_popup.cpp",
         "dom/dom_select.cpp",
       ]
     }

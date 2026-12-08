@@ -15,6 +15,7 @@
 
 #include "core/components_ng/pattern/divider/bridge/divider_model_impl.h"
 
+#include "core/common/container.h"
 #include "core/components/box/box_component.h"
 #include "core/components/divider/divider_component.h"
 #include "core/components/divider/divider_theme.h"

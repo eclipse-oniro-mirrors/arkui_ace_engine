@@ -29,7 +29,7 @@
 
 namespace OHOS::Ace {
 
-using ComponentLoaderFunc = ComponentLoader* (*)(const char* name);
+using ComponentLoaderFunc = decltype(&OHOS_ACE_Compatible_GetLoader);
 using DynamicModuleCreateFunc = DynamicModule* (*)();
 
 constexpr const char* COMPATIABLE_COMPONENT_LOADER = "OHOS_ACE_Compatible_GetLoader";
@@ -102,6 +102,7 @@ private:
     ~DynamicModuleHelper() = default;
 
     ComponentLoaderFunc compatibleLoaderFunc_ = nullptr;
+    std::mutex compatibleLoaderFuncMutex_;
     std::unordered_map<std::string, std::unique_ptr<DynamicModule>> moduleMap_;
     std::mutex moduleMapMutex_;
 #ifdef ENABLE_PRELOAD_DYNAMIC_MODULE

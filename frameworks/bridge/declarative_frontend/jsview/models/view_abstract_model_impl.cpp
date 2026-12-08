@@ -20,6 +20,7 @@
 #include "bridge/declarative_frontend/view_stack_processor.h"
 #include "core/common/dynamic_module_helper.h"
 #include "core/components/box/box_component_helper.h"
+#include "core/components/popup/popup_compatible_modifier_helper.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components/common/properties/blur_style_option.h"
 #include "core/components/common/properties/decoration.h"
@@ -1467,9 +1468,9 @@ void ViewAbstractModelImpl::SetAgentControlMode(const std::optional<NG::AgentCon
 
 void ViewAbstractModelImpl::BindPopup(const RefPtr<PopupParam>& param, const RefPtr<AceType>& customNode)
 {
-    ViewStackProcessor::GetInstance()->GetCoverageComponent();
     auto popupComponent = ViewStackProcessor::GetInstance()->GetPopupComponent(true);
     CHECK_NULL_VOID(popupComponent);
+    ViewStackProcessor::GetInstance()->GetCoverageComponent();
 
     auto boxComponent = ViewStackProcessor::GetInstance()->GetBoxComponent();
     param->SetTargetMargin(boxComponent->GetMargin());
@@ -1477,43 +1478,18 @@ void ViewAbstractModelImpl::BindPopup(const RefPtr<PopupParam>& param, const Ref
     CHECK_NULL_VOID(inspector);
     param->SetTargetId(inspector->GetId());
 
-    popupComponent->SetPopupParam(param);
-    if (param->GetOnStateChange()) {
-        auto changeEvent = EventMarker(param->GetOnStateChange());
-        popupComponent->SetOnStateChange(changeEvent);
-    }
-    popupComponent->SetMessage(param->GetMessage());
-    popupComponent->SetPlacementOnTop(param->GetPlacement() == Placement::TOP);
-
-    auto btnPropFirst = param->GetPrimaryButtonProperties();
-    if (btnPropFirst.touchFunc) {
-        btnPropFirst.actionId = EventMarker([onTouch = btnPropFirst.touchFunc]() {
-            TouchEventInfo info("unknown");
-            onTouch(info);
-        });
-    }
-    popupComponent->SetPrimaryButtonProperties(btnPropFirst);
-
-    auto btnPropSecond = param->GetSecondaryButtonProperties();
-    if (btnPropSecond.touchFunc) {
-        btnPropSecond.actionId = EventMarker([onTouch = btnPropSecond.touchFunc]() {
-            TouchEventInfo info("unknown");
-            onTouch(info);
-        });
-    }
-    popupComponent->SetSecondaryButtonProperties(btnPropSecond);
-
     auto customComponent = AceType::DynamicCast<Component>(customNode);
-    if (customComponent) {
-        popupComponent->SetCustomComponent(customComponent);
+    auto* modifier = PopupCompatibleModifierHelper::GetPopupCompatibleModifier();
+    if (modifier && modifier->bindPopup) {
+        modifier->bindPopup(popupComponent, param, customComponent);
     }
 }
 
 void ViewAbstractModelImpl::BindTips(const RefPtr<PopupParam>& param, const RefPtr<SpanString>& spanString)
 {
-    ViewStackProcessor::GetInstance()->GetCoverageComponent();
     auto tipsComponent = ViewStackProcessor::GetInstance()->GetPopupComponent(true);
     CHECK_NULL_VOID(tipsComponent);
+    ViewStackProcessor::GetInstance()->GetCoverageComponent();
 
     auto boxComponent = ViewStackProcessor::GetInstance()->GetBoxComponent();
     param->SetTargetMargin(boxComponent->GetMargin());
@@ -1521,9 +1497,10 @@ void ViewAbstractModelImpl::BindTips(const RefPtr<PopupParam>& param, const RefP
     CHECK_NULL_VOID(inspector);
     param->SetTargetId(inspector->GetId());
 
-    tipsComponent->SetPopupParam(param);
-    tipsComponent->SetMessage(param->GetMessage());
-    tipsComponent->SetPlacementOnTop(param->GetPlacement() == Placement::TOP);
+    auto* modifier = PopupCompatibleModifierHelper::GetPopupCompatibleModifier();
+    if (modifier && modifier->bindTips) {
+        modifier->bindTips(tipsComponent, param);
+    }
 }
 
 RefPtr<SelectTheme> GetSelectTheme()

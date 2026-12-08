@@ -17,6 +17,7 @@
 
 #include "bridge/declarative_frontend/view_stack_processor.h"
 #include "compatible/components/stepper/stepper_item_component_v2.h"
+#include "core/common/container.h"
 #include "core/components/focus_animation/focus_animation_theme.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "frameworks/compatible/components/stepper/stepper_item_component.h"

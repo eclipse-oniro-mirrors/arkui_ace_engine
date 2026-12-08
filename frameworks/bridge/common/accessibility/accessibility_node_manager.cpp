@@ -19,6 +19,7 @@
 
 #include "base/log/dump_log.h"
 #include "base/log/event_report.h"
+#include "core/common/container.h"
 #include "core/accessibility/js_inspector/inspect_badge.h"
 #include "core/accessibility/js_inspector/inspect_button.h"
 #include "core/accessibility/js_inspector/inspect_camera.h"

@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
-#include "core/components/popup/popup_component.h"
+#include "compatible/components/popup/popup_component.h"
 
-#include "core/components/popup/popup_element.h"
+#include "compatible/components/popup/popup_element.h"
 
 namespace OHOS::Ace {
 

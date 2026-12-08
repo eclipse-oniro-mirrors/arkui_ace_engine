@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#include "core/components/popup/popup_element.h"
+#include "compatible/components/popup/popup_element.h"
 
 #include "base/subwindow/subwindow_manager.h"
 #include "core/accessibility/accessibility_manager.h"

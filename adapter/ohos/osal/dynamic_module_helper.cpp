@@ -42,14 +42,18 @@ DynamicModuleHelper& DynamicModuleHelper::GetInstance()
 
 std::unique_ptr<ComponentLoader> DynamicModuleHelper::GetLoaderByName(const char* name)
 {
-    if (compatibleLoaderFunc_) {
-        return std::unique_ptr<ComponentLoader>(compatibleLoaderFunc_(name));
+    ComponentLoaderFunc createLoader = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(compatibleLoaderFuncMutex_);
+        if (!compatibleLoaderFunc_) {
+            void* handle = LOADLIB(COMPATIABLE_LIB.c_str());
+            auto* createSym = reinterpret_cast<ComponentLoaderFunc>(LOADSYM(handle, COMPATIABLE_COMPONENT_LOADER));
+            CHECK_NULL_RETURN(createSym, nullptr);
+            compatibleLoaderFunc_ = createSym;
+        }
+        createLoader = compatibleLoaderFunc_;
     }
-    void* handle = LOADLIB(COMPATIABLE_LIB.c_str());
-    auto* createSym = reinterpret_cast<ComponentLoaderFunc>(LOADSYM(handle, COMPATIABLE_COMPONENT_LOADER));
-    CHECK_NULL_RETURN(createSym, nullptr);
-    compatibleLoaderFunc_ = createSym;
-    return std::unique_ptr<ComponentLoader>(compatibleLoaderFunc_(name));
+    return std::unique_ptr<ComponentLoader>(createLoader(name));
 }
 
 DynamicModule* DynamicModuleHelper::GetDynamicModule(const std::string& name)

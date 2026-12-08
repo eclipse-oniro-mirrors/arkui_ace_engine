@@ -18,6 +18,7 @@
 #include "base/memory/ace_type.h"
 #include "base/utils/utils.h"
 #include "bridge/declarative_frontend/view_stack_processor.h"
+#include "core/common/container.h"
 #include "core/components_ng/base/view_abstract_model.h"
 
 namespace OHOS::Ace::Framework {

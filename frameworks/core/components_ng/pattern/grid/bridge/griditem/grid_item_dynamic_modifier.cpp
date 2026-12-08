@@ -14,6 +14,7 @@
  */
 
 #include "bridge/declarative_frontend/view_stack_processor.h"
+#include "core/common/container.h"
 #include "core/components/grid_layout/grid_layout_item_component.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/grid/bridge/griditem/grid_item_model_impl.h"
