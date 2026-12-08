@@ -84,8 +84,8 @@ void MultiFingersRecognizer::UpdateFingerListInfo()
             latestTimeStamps[originalId] = static_cast<uint64_t>(currentTimeStamp);
             auto frameNodeWeak = GetAttachedNode();
             auto localOffset = Offset(localPoint.GetX(), localPoint.GetY());
-            auto computeCurrentLocal = [frameNodeWeak, isPost = isPostEventResult_, postId = point.second.postEventNodeId,
-                                       globalOffset = point.second.GetOffset(), localOffset]() -> Offset {
+            auto computeCurrentLocal = [frameNodeWeak, isPost = isPostEventResult_, postId =
+                point.second.postEventNodeId, globalOffset = point.second.GetOffset(), localOffset]() -> Offset {
                 if (frameNodeWeak.Upgrade() == nullptr) {
                     return localOffset;
                 }
@@ -96,7 +96,8 @@ void MultiFingersRecognizer::UpdateFingerListInfo()
 
             FingerInfo fingerInfo = { originalId, point.second.operatingHand,
                 point.second.GetOffset(), Offset(localPoint.GetX(), localPoint.GetY()), point.second.GetScreenOffset(),
-                point.second.GetGlobalDisplayOffset(), point.second.sourceType, point.second.sourceTool, computeCurrentLocal };
+                point.second.GetGlobalDisplayOffset(), point.second.sourceType,
+                point.second.sourceTool, computeCurrentLocal };
             latestTouchPoints[originalId] = fingerInfo;
         }
         if (maxTimeStamp <= currentTimeStamp && point.second.pointers.size() >= touchPoints_.size()) {
