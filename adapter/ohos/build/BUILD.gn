@@ -72,6 +72,10 @@ component_modules = [
   "xcomponent",
 ]
 
+component_module_groups = [
+    ["textfield", [ "text_field", "rich_editor" ]],
+]
+
 if (!ace_engine_feature_wearable) {
     component_modules += [ "folder_stack", ]
 }
@@ -112,6 +116,31 @@ foreach(module, component_modules) {
     module_path = "text/span"
   }
 
+  # Pattern deps of group members merged into this module's SO via
+  # component_module_groups: every group whose primary member (the first
+  # entry) is this module contributes the other members' pattern deps.
+  # E.g. rich_editor is linked into libarkui_textfield.z.so instead of a
+  # separate libarkui_richeditor.z.so.
+  merged_pattern_deps = []
+  foreach(group, component_module_groups) {
+    group_members = group[1]
+    if (module == group_members[0]) {
+      merged_members = group_members
+      merged_members -= [ module ]
+      foreach(merged, merged_members) {
+        if (is_ohos) {
+          merged_pattern_deps += [ "$ace_root/frameworks/core/components_ng/pattern/${merged}:ace_core_components_${merged}_pattern_ng_ohos" ]
+        } else if (use_mingw_win) {
+          merged_pattern_deps += [ "$ace_root/frameworks/core/components_ng/pattern/${merged}:ace_core_components_${merged}_pattern_ng_windows" ]
+        } else if (use_mac) {
+          merged_pattern_deps += [ "$ace_root/frameworks/core/components_ng/pattern/${merged}:ace_core_components_${merged}_pattern_ng_mac" ]
+        } else if (use_linux) {
+          merged_pattern_deps += [ "$ace_root/frameworks/core/components_ng/pattern/${merged}:ace_core_components_${merged}_pattern_ng_linux" ]
+        }
+      }
+    }
+  }
+
   ohos_shared_library(module_name) {
     branch_protector_ret = "pac_ret"
     configs = [ "$ace_root:ace_coverage_config" ]
@@ -135,18 +164,10 @@ foreach(module, component_modules) {
       deps += [ "$ace_root/frameworks/core/components_ng/pattern/${module_path}:ace_core_components_${module}_pattern_ng_linux" ]
     }
 
-    if (module == "text_field") {
-      # RichEditor is linked into the textfield SO (libarkui_textfield.z.so)
-      # instead of a separate libarkui_richeditor.z.so.
-      if (is_ohos) {
-        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_ohos" ]
-      } else if (use_mingw_win) {
-        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_windows" ]
-      } else if (use_mac) {
-        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_mac" ]
-      } else if (use_linux) {
-        deps += [ "$ace_root/frameworks/core/components_ng/pattern/rich_editor:ace_core_components_rich_editor_pattern_ng_linux" ]
-      }
+    # Merged group members from component_module_groups (e.g. rich_editor
+    # is linked into this SO instead of its own libarkui_richeditor.z.so).
+    if (merged_pattern_deps != []) {
+      deps += merged_pattern_deps
     }
 
     deps += [
