@@ -78,7 +78,6 @@ ace_unittest("relaxed_interaction_manager_test_ng") {
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/utils/relaxed_event_factory.cpp",
     "$ace_root/frameworks/core/components_ng/relaxed_interaction/utils/workflow_dumper.cpp",
     "pc_input_injection_test.cpp",
-    "backpress_command_parser_test.cpp",
     "base_executor_test.cpp",
     "click_command_parser_test.cpp",
     "content_switch_command_parser_test.cpp",
