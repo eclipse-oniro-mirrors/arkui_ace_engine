@@ -750,22 +750,23 @@ int32_t UiContentStub::GetHitTestNodeInfoForTouchInner(
 
 int32_t UiContentStub::ExeAppAIFunctionInner(MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
+    constexpr uint32_t AI_CALL_ENV_INVALID = 4;
     std::string funcName = data.ReadString();
     std::string params = data.ReadString();
     sptr<IRemoteObject> remoteObj = nullptr;
     bool hasRemoteObj = data.ReadBool();
     if (hasRemoteObj) {
         remoteObj = data.ReadRemoteObject();
-        if (remoteObj == nullptr) {
-            LOGW("ExeAppAIFunction read remoteObj failed");
-            reply.WriteInt32(FAILED);
-            return FAILED;
-        }
     }
     int32_t nodeId = data.ReadInt32();
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManager::GetInstance()->SaveProcessId("ExeAppAIFunction", processId);
-    reply.WriteInt32(ExeAppAIFunction(funcName, params, remoteObj, nodeId, nullptr));
+    if (hasRemoteObj && remoteObj == nullptr) {
+        LOGW("ExeAppAIFunction read remoteObj failed");
+        UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+        return FAILED;
+    }
+    ExeAppAIFunction(funcName, params, remoteObj, nodeId, nullptr);
     return NO_ERROR;
 }
 

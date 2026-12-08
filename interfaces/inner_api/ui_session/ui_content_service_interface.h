@@ -47,6 +47,7 @@ using SendCommandFinishCallback = std::function<void(const std::string&)>;
 constexpr int32_t DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS = 1500;
 constexpr int32_t DEFAULT_PAGE_TRANSLATE_CALLBACK_TIMEOUT_MS = 5000;
 constexpr int32_t DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS = 5000;
+constexpr int32_t DEFAULT_EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT_MS = 5000;
 
 class ACE_FORCE_EXPORT IUiContentService : public OHOS::IRemoteBroker {
 public:

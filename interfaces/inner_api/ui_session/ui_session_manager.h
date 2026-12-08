@@ -65,7 +65,7 @@ public:
             const SecurityAuthInfo& securityAuth)>;
     using RelaxedCommandFunction =
         std::function<void(const std::string& command, const SecurityAuthInfo& securityAuth)>;
-    using ExeAppAIFunctionFunction = std::function<std::pair<uint32_t, std::string>(
+    using ExeAppAIFunctionFunction = std::function<void(
         const std::string&, const std::string&, const sptr<IRemoteObject>&, int32_t)>;
     using GetHitTestInfoFunction = std::function<void(InteractionParamConfig config)>;
     using GetStateMgmtInfoFunction = std::function<void(const std::string& componentName,
