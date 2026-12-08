@@ -33,7 +33,8 @@ const Rosen::Vector2f EMPTY_ROSEN_VECTOR2F { 0.0f, 0.0f };
 constexpr FrostedGlassParam Gentle_Regular_Transparency3_Light {
     .blurParams = { 12.0f, 6.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.7f },
+    .weightsEdl = { -2.5f, -1.76f },
+    .weightPow = { 4.4f, 0.65f },
     .bgRates = { 0.2526f, -0.663f },
     .bgKBS = { 0.9099f, 0.498f, 1.5f },
     .bgPos = { 0.1f, 1.0f, 0.5f },
@@ -58,7 +59,8 @@ constexpr FrostedGlassParam Gentle_Regular_Transparency3_Light {
 constexpr FrostedGlassParam Gentle_Regular_Transparency3_Dark {
     .blurParams = { 12.0f, 6.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.6f },
+    .weightsEdl = { -1.4f, -0.9f },
+    .weightPow = { 4.4f, 0.65f },
     .bgRates = {},
     .bgKBS = { 0.5259f, 0.07f, 1.5f },
     .bgPos = { 1.5f, 3.0f, 1.0f },
@@ -147,7 +149,8 @@ constexpr FrostedGlassParam Gentle_Regular_Transparency5_Dark {
 constexpr FrostedGlassParam Gentle_UltraThin_Transparency3_Light {
     .blurParams = { 5.0f, 20.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.7f },
+    .weightsEdl = { -2.5f, -1.76f },
+    .weightPow = { 4.4f, 0.65f },
     .bgRates = { 0.1789f, -0.6972f },
     .bgKBS = { 1.4384f, 0.0718f, 1.2f },
     .bgPos = { 0.3f, 0.5f, 1.0f },
@@ -172,7 +175,8 @@ constexpr FrostedGlassParam Gentle_UltraThin_Transparency3_Light {
 constexpr FrostedGlassParam Gentle_UltraThin_Transparency3_Dark {
     .blurParams = { 5.0f, 20.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.6f },
+    .weightsEdl = { -1.4f, -0.9f },
+    .weightPow = { 4.4f, 0.65f },
     .bgRates = { 0.0023f, -0.0176f },
     .bgKBS = { 0.8414f, 0.0765f, 1.2f },
     .bgPos = { 0.3f, 1.0f, 1.0f },
@@ -261,7 +265,8 @@ constexpr FrostedGlassParam Gentle_UltraThin_Transparency5_Dark {
 constexpr FrostedGlassParam Gentle_Thin_Transparency3_Light {
     .blurParams = { 12.0f, 6.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.7f },
+    .weightsEdl = { -2.5f, -1.76f },
+    .weightPow = { 4.4f, 0.65f },
     .bgRates = { 0.1789f, -0.6972f },
     .bgKBS = { 1.4384f, 0.0718f, 1.2f },
     .bgPos = { 0.3f, 0.5f, 1.0f },
@@ -286,7 +291,8 @@ constexpr FrostedGlassParam Gentle_Thin_Transparency3_Light {
 constexpr FrostedGlassParam Gentle_Thin_Transparency3_Dark {
     .blurParams = { 12.0f, 6.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.6f },
+    .weightsEdl = { -1.4f, -0.9f },
+    .weightPow = { 4.4f, 0.65f },
     .bgRates = { 0.0023f, -0.0176f },
     .bgKBS = { 0.8414f, 0.0765f, 1.2f },
     .bgPos = { 0.3f, 1.0f, 1.0f },
@@ -375,7 +381,8 @@ constexpr FrostedGlassParam Gentle_Thin_Transparency5_Dark {
 constexpr FrostedGlassParam Gentle_UltraThick_Transparency3_Light {
     .blurParams = { 12.0f, 1.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.4f },
+    .weightsEdl = { -2.8f, -2.0f },
+    .weightPow = { 4.4f, 0.6f },
     .bgRates = {},
     .bgKBS = { 0.1f, 0.88f, 2.3f },
     .bgPos = { 0.8f, 0.7f, 1.0f },
@@ -408,7 +415,8 @@ constexpr FrostedGlassParam Gentle_UltraThick_Transparency3_Light {
 constexpr FrostedGlassParam Gentle_UltraThick_Transparency3_Dark {
     .blurParams = { 12.0f, 1.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.7f },
+    .weightsEdl = { -1.3f, -0.8f },
+    .weightPow = { 4.0f, 0.6f },
     .bgRates = {},
     .bgKBS = { 0.1f, 0.12f, 1.7f },
     .bgPos = { 0.5f, 0.7f, 2.0f },
@@ -505,7 +513,8 @@ constexpr FrostedGlassParam Gentle_UltraThick_Transparency5_Dark {
 constexpr FrostedGlassParam Gentle_Thick_Transparency3_Light {
     .blurParams = { 12.0f, 1.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.4f },
+    .weightsEdl = { -2.8f, -2.0f },
+    .weightPow = { 4.4f, 0.6f },
     .bgRates = {},
     .bgKBS = { 0.2988f, 0.7059f, 1.5f },
     .bgPos = { 2.0f, 1.5f, 1.0f },
@@ -538,7 +547,8 @@ constexpr FrostedGlassParam Gentle_Thick_Transparency3_Light {
 constexpr FrostedGlassParam Gentle_Thick_Transparency3_Dark {
     .blurParams = { 12.0f, 1.0f },
     .weightsEmboss = {},
-    .weightsEdl = { 1.0f, 0.7f },
+    .weightsEdl = { -1.3f, -0.8f },
+    .weightPow = { 4.0f, 0.6f },
     .bgRates = {},
     .bgKBS = { 0.3230f, 0.07054f, 1.8f },
     .bgPos = { 1.7f, 1.5f, 1.5f },

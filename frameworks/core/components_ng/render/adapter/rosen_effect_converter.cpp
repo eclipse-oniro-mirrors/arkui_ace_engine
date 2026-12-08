@@ -64,6 +64,7 @@ std::shared_ptr<Rosen::RSNGFilterBase> RosenEffectConverter::ConvertToFrostedGla
     filter->Setter<Rosen::FrostedGlassBlurParamsTag>(ConvertToVector2f(param.blurParams, oneVpValue, maskBlurParams));
     filter->Setter<Rosen::FrostedGlassWeightsEmbossTag>(ConvertToVector2f(param.weightsEmboss));
     filter->Setter<Rosen::FrostedGlassWeightsEdlTag>(ConvertToVector2f(param.weightsEdl));
+    filter->Setter<Rosen::FrostedGlassWeightPowTag>(ConvertToVector2f(param.weightPow));
     filter->Setter<Rosen::FrostedGlassBgAlphaTag>(param.bgAlpha);
     filter->Setter<Rosen::FrostedGlassRefractParamsTag>(
         ConvertToVector3f(param.refractParams, oneVpValue, maskRefactorParams));
@@ -154,10 +155,12 @@ std::shared_ptr<Rosen::RSNGShaderBase> RosenEffectConverter::ConvertToRSNGFroste
         filter->Setter<Rosen::FrostedGlassEffectWeightsEmbossTag>(EMPTY_ROSEN_VECTOR2F);
         filter->Setter<Rosen::FrostedGlassEffectWeightsEdlTag>(EMPTY_ROSEN_VECTOR2F);
         // no FrostedGlassEffectDarkModeWeightsEmbossTag in env.
+        filter->Setter<Rosen::FrostedGlassEffectWeightPowTag>(EMPTY_ROSEN_VECTOR2F);
     } else {
         filter->Setter<Rosen::FrostedGlassEffectWeightsEmbossTag>(ConvertToVector2f(param.weightsEmboss));
         filter->Setter<Rosen::FrostedGlassEffectWeightsEdlTag>(ConvertToVector2f(param.weightsEdl));
         // no FrostedGlassEffectDarkModeWeightsEmbossTag in env.
+        filter->Setter<Rosen::FrostedGlassEffectWeightPowTag>(ConvertToVector2f(param.weightPow));
     }
     filter->Setter<Rosen::FrostedGlassEffectBgAlphaTag>(param.bgAlpha);
     filter->Setter<Rosen::FrostedGlassEffectRefractParamsTag>(
@@ -224,6 +227,7 @@ std::shared_ptr<Rosen::RSNGShaderBase> RosenEffectConverter::ConvertToRSNGFroste
     auto envLightParams = ConvertToVector3f(param.envLightParams, oneVpValue, maskEnvLightParams);
     filter->Setter<Rosen::FrostedGlassEffectWeightsEmbossTag>(ConvertToVector2f(param.weightsEmboss));
     filter->Setter<Rosen::FrostedGlassEffectWeightsEdlTag>(ConvertToVector2f(param.weightsEdl));
+    filter->Setter<Rosen::FrostedGlassEffectWeightPowTag>(ConvertToVector2f(param.weightPow));
     filter->Setter<Rosen::FrostedGlassEffectBgAlphaTag>(0.0f);
     filter->Setter<Rosen::FrostedGlassEffectRefractParamsTag>(
         ConvertToVector3f(param.refractParams, oneVpValue, maskRefactorParams));
