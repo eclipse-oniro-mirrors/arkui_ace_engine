@@ -41,7 +41,7 @@ TextInput 是单行文本编辑组件，与 TextArea **共享** `TextFieldPatter
 
 ### API 解析实现路径
 
-TextInput 已完成组件化改造（在 `adapter/ohos/osal/dynamic_module_helper.cpp` 动态模块列表中，键 `"TextInput"`→模块 `"textfield"`，独立 so `libarkui_textfield.z.so`）。`js_textinput.cpp` 仅保留 `JSTextInputController`（Controller binding），无 `JSTextInput::Create`。
+TextInput 已完成组件化改造（在 `adapter/ohos/osal/dynamic_module_helper.cpp` 动态模块列表中，键 `"TextInput"`→模块 `"textfield"`，so `libarkui_textfield.z.so` 由 `pattern/textfield` 薄聚合目标产出，同 so 内还合并了 rich_editor）。`js_textinput.cpp` 仅保留 `JSTextInputController`（Controller binding），无 `JSTextInput::Create`。
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
