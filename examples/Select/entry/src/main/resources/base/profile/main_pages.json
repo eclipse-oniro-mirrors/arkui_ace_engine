@@ -1,5 +1,8 @@
 {
   "src": [
-    "pages/Index"
+    "pages/Index",
+    "pages/components/menuMaterial/SelectMenuSystemMaterialDemo",
+    "pages/components/menuMaterial/SelectMenuDistortionModeDemo",
+    "pages/components/menuMaterial/SelectMenuEdgeLightModeDemo"
   ]
 }
