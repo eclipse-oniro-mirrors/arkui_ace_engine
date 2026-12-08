@@ -37,6 +37,7 @@ test_sources = [
   "menu_origin_test_two_ng.cpp",
   "menu_paint_test_ng.cpp",
   "menu_patternEx_test_ng.cpp",
+  "menu_preview_pattern_test_ng.cpp",
   "menu_patternEx_test_two_ng.cpp",
   "menu_patternMore_test_ng.cpp",
   "menu_patternMore_test_two_ng.cpp",
