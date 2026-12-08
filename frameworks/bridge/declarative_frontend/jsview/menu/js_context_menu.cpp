@@ -25,7 +25,7 @@ namespace OHOS::Ace::Framework {
 
 void JSContextMenu::Close(const JSCallbackInfo& args)
 {
-    TAG_LOGI(AceLogTag::ACE_MENU, "contextMenu close enter");
+    TAG_LOGI(AceLogTag::ACE_MENU, "ctx close");
     auto scopedDelegate = EngineHelper::GetCurrentDelegateSafely();
     if (!scopedDelegate) {
         // this case usually means there is no foreground container, need to figure out the reason.

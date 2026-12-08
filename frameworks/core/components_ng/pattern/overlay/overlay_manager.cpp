@@ -214,7 +214,7 @@ OverlayManager::OverlayManager(const RefPtr<FrameNode>& rootNode) : rootNodeWeak
 
 OverlayManager::~OverlayManager()
 {
-    TAG_LOGI(AceLogTag::ACE_OVERLAY, "OverlayManager destroyed");
+    TAG_LOGD(AceLogTag::ACE_OVERLAY, "OverlayManager destroyed");
     popupMap_.clear();
     tipsInfoList_.clear();
     tipsEnterAndLeaveInfoMap_.clear();

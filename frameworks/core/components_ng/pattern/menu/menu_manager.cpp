@@ -586,7 +586,7 @@ MenuManager::MenuManager(const RefPtr<UINode>& rootNode) : rootNodeWeak_(rootNod
 
 MenuManager::~MenuManager()
 {
-    TAG_LOGI(AceLogTag::ACE_OVERLAY, "MenuManager destroyed");
+    TAG_LOGD(AceLogTag::ACE_OVERLAY, "MenuManager destroyed");
     menuMap_.clear();
 }
 
@@ -1462,7 +1462,7 @@ void MenuManager::HideMenu(
 
 void MenuManager::HideAllMenus(const RefPtr<OverlayManager>& overlayManager)
 {
-    TAG_LOGI(AceLogTag::ACE_OVERLAY, "hide all menus enter");
+    TAG_LOGD(AceLogTag::ACE_OVERLAY, "hide all menus enter");
     CHECK_NULL_VOID(overlayManager);
     auto container = Container::Current();
 #ifndef CROSS_PLATFORM

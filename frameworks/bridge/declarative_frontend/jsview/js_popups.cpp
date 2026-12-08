@@ -3976,6 +3976,11 @@ void JSViewPopups::ParseMenuOutlineColorWithResourceObj(const RefPtr<ResourceObj
 
 void JSViewPopups::ParseMenuPreviewBorderRadius(const JSRef<JSVal>& args, NG::BorderRadiusProperty& props)
 {
+    // An unset optional property arrives as undefined/null; keep the default
+    // radius silently instead of reporting a type error.
+    if (args->IsUndefined() || args->IsNull()) {
+        return;
+    }
     if (!args->IsObject() && !args->IsNumber() && !args->IsString()) {
         TAG_LOGE(AceLogTag::ACE_MENU, "radius is not correct type");
         return;

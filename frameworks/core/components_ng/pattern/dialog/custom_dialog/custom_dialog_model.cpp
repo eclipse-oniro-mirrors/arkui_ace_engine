@@ -647,7 +647,7 @@ int32_t ConvertBlurStyle(int32_t originBlurStyle)
 
 void openCustomDialogWithNewPipeline(std::function<void(int32_t)>&& callback, const DialogProperties& dialogProperties)
 {
-    TAG_LOGI(AceLogTag::ACE_OVERLAY, "Dialog IsCurrentUseNewPipeline.");
+    TAG_LOGD(AceLogTag::ACE_OVERLAY, "Dialog IsCurrentUseNewPipeline.");
     auto task = [callback = std::move(callback), dialogProperties](
         const RefPtr<NG::OverlayManager>& overlayManager) mutable {
         CHECK_NULL_VOID(overlayManager);

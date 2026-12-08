@@ -9900,6 +9900,11 @@ void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args, NG::Sh
 void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args,
     NG::SheetStyle& sheetStyle, RefPtr<ResourceObject>& resourceObj)
 {
+    // An unset optional property arrives as undefined/null; keep the default
+    // radius silently instead of reporting a type error.
+    if (args->IsUndefined() || args->IsNull()) {
+        return;
+    }
     if (!args->IsObject() && !args->IsNumber() && !args->IsString()) {
         TAG_LOGE(AceLogTag::ACE_SHEET, "radius is not correct type");
         return;
