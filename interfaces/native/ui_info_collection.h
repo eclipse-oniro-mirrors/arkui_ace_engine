@@ -130,9 +130,9 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_UIAgentGetTreeJsonAsync(ArkUI_ContextHandl
 
 /**
  * @brief Collects texts from the current ArkUI page synchronously as JSON.
- * The returned JSON contains a "schemaVersion" field fixed at 1 and a "texts" array, for example:
+ * The returned JSON contains a "schemaVersion" field and a "texts" array, for example:
  * @code{.json}
- * {"schemaVersion":1,"texts":[
+ * {"schemaVersion":"<schema version>","texts":[
  *     {"id":101,"rect":[0,0,120,32],"content":"hello"},
  *     {"id":102,"rect":[0,40,160,32],"content":"world"}
  * ]}
@@ -171,7 +171,7 @@ ArkUI_ErrorCode OH_ArkUI_NativeModule_UIAgentGetTreeJsonAsync(ArkUI_ContextHandl
  * their entered body text is not collected.
  * Independently eligible child text components are evaluated separately.
  * Different components have distinct IDs within a snapshot, even if their
- * text is identical. With no eligible text, the result is {"schemaVersion":1,"texts":[]}.
+ * text is identical. With no eligible text, the result is {"schemaVersion":"<schema version>","texts":[]}.
  * A missing page alone is not an error.
  * Use OH_ArkUI_NativeModule_UIJsonWrapperGetData and
  * OH_ArkUI_NativeModule_UIJsonWrapperGetSize to read the JSON. The size is the
@@ -372,7 +372,7 @@ typedef enum {
  * retain or destroy it. All positional coordinates in the payload are relative to the screen
  * (display), in physical pixels (px). The payload's top-level structure is:
  *
- * { "schemaVersion": 1, "type": "<event type>", ... }
+ * { "schemaVersion": "<schema version>", "type": "<event type>", ... }
  *
  * The event-specific fields are as follows:
  * - Tap or click: id, point, count, fingers.

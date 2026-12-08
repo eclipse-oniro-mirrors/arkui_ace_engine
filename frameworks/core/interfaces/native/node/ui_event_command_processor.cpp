@@ -32,6 +32,7 @@
 #include "core/interfaces/native/utility/error_message_macros.h"
 #include "core/pipeline/base/element_register.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "ui_schema_version.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -434,15 +435,16 @@ ArkUI_Int32 ParseCommandPayload(const ArkUI_CharPtr json, ArkUI_Uint32 jsonSize,
         SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ARKUI_ERROR_CODE_PARAM_INVALID, "invalid json payload");
         return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
     }
-    if (!parsedJson->Contains("schemaVersion")) {
-        SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ARKUI_ERROR_CODE_PARAM_INVALID, "missing schemaVersion");
-        return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
-    }
-    auto schemaVersion = parsedJson->GetValue("schemaVersion");
-    if (!schemaVersion || !schemaVersion->IsNumber() || schemaVersion->GetDouble() != 1.0) {
-        SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ARKUI_ERROR_CODE_PARAM_INVALID,
-            "schemaVersion must be the number 1");
-        return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
+    switch (GetSchemaVersionState(parsedJson)) {
+        case SchemaVersionState::MISSING:
+            SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ARKUI_ERROR_CODE_PARAM_INVALID, "missing schemaVersion");
+            return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
+        case SchemaVersionState::INVALID:
+            SET_ERROR_CODE_AND_MESSAGE_IN_BACKEND(ARKUI_ERROR_CODE_PARAM_INVALID,
+                "schemaVersion must be the string 26.1.0.1");
+            return static_cast<ArkUI_Int32>(ARKUI_ERROR_CODE_PARAM_INVALID);
+        default:
+            break;
     }
     auto cmdObj = parsedJson->GetValue("cmd");
     if (!cmdObj || !cmdObj->IsObject()) {

@@ -97,7 +97,7 @@ void SetInspectorNodeRect(const RefPtr<FrameNode>& node, const RectF& rect)
 
 void CheckCompactTreeBudget(const TreeCollectionState& state, const std::shared_ptr<JsonValue>& root)
 {
-    constexpr int32_t SCHEMA_VERSION = 1;
+    constexpr const char* SCHEMA_VERSION = "26.1.0.1";
     auto envelope = JsonUtil::Create();
     ASSERT_TRUE(envelope->Put("schemaVersion", SCHEMA_VERSION));
     ASSERT_TRUE(envelope->Put("treeInfo", root));

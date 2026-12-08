@@ -407,7 +407,7 @@ HWTEST_F(UIEventInjectionTest, InjectTableNull001, TestSize.Level1)
 HWTEST_F(UIEventInjectionTest, InjectInitializesOnDemand001, TestSize.Level1)
 {
     g_implInitialized = false;
-    auto* cmd = MakeCommand("{\"schemaVersion\":1,\"cmd\":{\"type\":\"copy\",\"action_info\":{}}}");
+    auto* cmd = MakeCommand("{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"copy\",\"action_info\":{}}}");
     ASSERT_NE(cmd, nullptr);
     EXPECT_EQ(OH_ArkUI_NativeModule_UIEventInjectCompositeCommand(
         uiContext_, 1, cmd, Callback, nullptr), ARKUI_ERROR_CODE_NO_ERROR);
@@ -449,7 +449,7 @@ HWTEST_F(UIEventInjectionTest, InjectInitFailureChain001, TestSize.Level1)
 
 HWTEST_F(UIEventInjectionTest, InjectDelegatesToSlot001, TestSize.Level1)
 {
-    const char* json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
+    const char* json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
     auto* cmd = MakeCommand(json);
     ASSERT_NE(cmd, nullptr);
     g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;
@@ -685,7 +685,7 @@ HWTEST_F(UIEventInjectionTest, GetErrorMessageAfterSlotNull001, TestSize.Level1)
 
 HWTEST_F(UIEventInjectionTest, GetErrorMessageNoErrorAfterSuccess001, TestSize.Level1)
 {
-    const char* json = "{\"schemaVersion\":1,\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
+    const char* json = "{\"schemaVersion\":\"26.1.0.1\",\"cmd\":{\"type\":\"setText\",\"action_info\":{\"value\":\"hi\"}}}";
     auto* cmd = MakeCommand(json);
     ASSERT_NE(cmd, nullptr);
     g_mockResult = ARKUI_ERROR_CODE_NO_ERROR;

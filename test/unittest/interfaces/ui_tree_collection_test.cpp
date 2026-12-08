@@ -33,7 +33,7 @@ ArkUITreeOptions captured;
 ArkUITreeCompletion accepted;
 uint64_t acceptedId = 0;
 int32_t collectionResult = ARKUI_ERROR_CODE_NO_ERROR;
-constexpr char PAYLOAD[] = R"({"schemaVersion":1,"treeInfo":null})";
+constexpr char PAYLOAD[] = R"({"schemaVersion":"26.1.0.1","treeInfo":null})";
 constexpr int32_t TEST_CONTEXT_ID = 1;
 constexpr uintptr_t OUTPUT_POINTER_SENTINEL = 1;
 constexpr uint64_t UNCHANGED_REQUEST_ID = 99;

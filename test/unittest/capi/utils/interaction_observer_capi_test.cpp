@@ -284,7 +284,7 @@ TEST_F(InteractionObserverCapiTest, dispatchDeliversBorrowedWrapperAndStopsAfter
     ASSERT_EQ(OH_ArkUI_NativeModule_UIInfoCollectionRegisterInteractionObserver(
         &context, OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_CLICK, &clickObserver, callback,
         nullptr), 0);
-    const std::string tapJson = "{\"schemaVersion\":1,\"type\":\"Tap\",\"id\":5}";
+    const std::string tapJson = "{\"schemaVersion\":\"26.1.0.1\",\"type\":\"Tap\",\"id\":5}";
     FakeFireEvent(21, OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_TAP, tapJson);
     // Only the observer subscribed to the event bit receives the payload.
     EXPECT_EQ(captured.calls, 1);
@@ -299,7 +299,7 @@ TEST_F(InteractionObserverCapiTest, dispatchDeliversBorrowedWrapperAndStopsAfter
     EXPECT_EQ(copied, tapJson);
     // Events of an unrelated instance are not delivered.
     FakeFireEvent(99, OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_CLICK,
-        "{\"schemaVersion\":1,\"type\":\"Click\"}");
+        "{\"schemaVersion\":\"26.1.0.1\",\"type\":\"Click\"}");
     ASSERT_EQ(OH_ArkUI_NativeModule_UIInfoCollectionUnregisterInteractionObserver(clickObserver), 0);
 }
 
@@ -326,7 +326,7 @@ TEST_F(InteractionObserverCapiTest, dispatchSharesImmutableWrapperAcrossObserver
     ASSERT_EQ(OH_ArkUI_NativeModule_UIInfoCollectionRegisterInteractionObserver(
         &context, OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_DRAG |
             OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_TOUCH, &secondId, callback, &second), 0);
-    const std::string dragJson = "{\"schemaVersion\":1,\"type\":\"Drag\",\"action\":\"start\"}";
+    const std::string dragJson = "{\"schemaVersion\":\"26.1.0.1\",\"type\":\"Drag\",\"action\":\"start\"}";
     FakeFireEvent(4, OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_DRAG, dragJson);
     EXPECT_EQ(firstCalls, 1);
     EXPECT_EQ(secondCalls, 1);
@@ -334,7 +334,7 @@ TEST_F(InteractionObserverCapiTest, dispatchSharesImmutableWrapperAcrossObserver
     EXPECT_EQ(secondPayload, dragJson);
     // The touch bit only reaches the second observer.
     FakeFireEvent(4, OH_ARKUI_NATIVEMODULE_UIINFOCOLLECTION_INTERACTION_EVENT_TOUCH,
-        "{\"schemaVersion\":1,\"type\":\"Touch\",\"action\":\"down\"}");
+        "{\"schemaVersion\":\"26.1.0.1\",\"type\":\"Touch\",\"action\":\"down\"}");
     EXPECT_EQ(firstCalls, 1);
     EXPECT_EQ(secondCalls, 2);
     ASSERT_EQ(OH_ArkUI_NativeModule_UIInfoCollectionUnregisterInteractionObserver(firstId), 0);

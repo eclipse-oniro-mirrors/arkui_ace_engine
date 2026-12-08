@@ -3475,7 +3475,7 @@ RefPtr<UINode> UINode::GetFirstChild() const
 namespace {
 constexpr uint32_t MAX_TREE_BYTES = 5 * 1024 * 1024;
 constexpr uint32_t MAX_TREE_NODES = 5000;
-constexpr int32_t TREE_SCHEMA_VERSION = 1;
+constexpr const char* TREE_SCHEMA_VERSION = "26.1.0.1";
 std::atomic<uint64_t> nextRequestId { 0 };
 
 bool ValidOptions(const ArkUITreeOptions& options)
@@ -3722,8 +3722,7 @@ namespace {
 size_t RemainingTreeBytes(TreeCollectionState& state)
 {
     // The envelope's treeInfo value is counted separately. Keep this literal in sync with its version.
-    static_assert(TREE_SCHEMA_VERSION == 1);
-    constexpr size_t ENVELOPE_BYTES = sizeof("{\"schemaVersion\":1,\"treeInfo\":}") - 1;
+    constexpr size_t ENVELOPE_BYTES = sizeof("{\"schemaVersion\":\"26.1.0.1\",\"treeInfo\":}") - 1;
     if (state.compactBytes == 0) {
         state.compactBytes = ENVELOPE_BYTES;
     }

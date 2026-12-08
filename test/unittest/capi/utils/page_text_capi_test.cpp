@@ -67,7 +67,7 @@ int32_t Collect(int32_t id, char** data, uint32_t* size, const char** reason)
     if (collectCode) {
         return collectCode;
     }
-    const char payload[] = "{\"schemaVersion\":1,\"texts\":[]}";
+    const char payload[] = "{\"schemaVersion\":\"26.1.0.1\",\"texts\":[]}";
     *size = sizeof(payload) - 1;
     *data = static_cast<char*>(std::malloc(sizeof(payload)));
     if (!*data) {
@@ -475,7 +475,7 @@ TEST_F(PageTextCapiTest, failureRecoveryAndIndependentSnapshots)
     collectCode = 0;
     ASSERT_EQ(OH_ArkUI_NativeModule_UIAgentGetPageText(&context, &result), 0);
     EXPECT_EQ(OH_ArkUI_NativeModule_GetErrorMessage(), error);
-    EXPECT_STREQ(OH_ArkUI_NativeModule_UIJsonWrapperGetData(old), "{\"schemaVersion\":1,\"texts\":[]}");
+    EXPECT_STREQ(OH_ArkUI_NativeModule_UIJsonWrapperGetData(old), "{\"schemaVersion\":\"26.1.0.1\",\"texts\":[]}");
     EXPECT_NE(old, result);
     OH_ArkUI_NativeModule_UIJsonWrapperDestroy(result);
     OH_ArkUI_NativeModule_UIJsonWrapperDestroy(old);
