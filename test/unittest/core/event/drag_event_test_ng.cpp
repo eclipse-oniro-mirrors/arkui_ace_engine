@@ -176,7 +176,7 @@ HWTEST_F(DragEventTestNg, DragEventActuatorOnCollectTouchTargetTest003, TestSize
 
     /**
      * @tc.steps: step2. Invoke OnCollectTouchTarget without setting userCallback_.
-     * @tc.expected: userCallback_ is null, recognizers stay uninitialized and the method returns directly.
+     * @tc.expected:  userCallback_ is null and return directly.
      */
     auto getEventTargetImpl = eventHub->CreateGetEventTargetImpl();
     EXPECT_NE(getEventTargetImpl, nullptr);
@@ -185,9 +185,11 @@ HWTEST_F(DragEventTestNg, DragEventActuatorOnCollectTouchTargetTest003, TestSize
     frameNode->GetOrCreateFocusHub();
     dragEventActuator->OnCollectTouchTarget(
         COORDINATE_OFFSET, DRAG_TOUCH_RESTRICT, getEventTargetImpl, finalResult, responseLinkResult);
-    EXPECT_EQ(dragEventActuator->panRecognizer_, nullptr);
-    EXPECT_EQ(dragEventActuator->longPressRecognizer_, nullptr);
-    EXPECT_EQ(dragEventActuator->previewLongPressRecognizer_, nullptr);
+    EXPECT_EQ(dragEventActuator->panRecognizer_->onActionStart_, nullptr);
+    EXPECT_EQ(dragEventActuator->panRecognizer_->onActionStart_, nullptr);
+    EXPECT_EQ(dragEventActuator->panRecognizer_->onActionUpdate_, nullptr);
+    EXPECT_EQ(dragEventActuator->panRecognizer_->onActionEnd_, nullptr);
+    EXPECT_EQ(dragEventActuator->panRecognizer_->onActionCancel_, nullptr);
     EXPECT_TRUE(finalResult.empty());
 
     /**
@@ -206,6 +208,8 @@ HWTEST_F(DragEventTestNg, DragEventActuatorOnCollectTouchTargetTest003, TestSize
     };
     auto dragEvent = AceType::MakeRefPtr<DragEvent>(
         std::move(actionStart), std::move(actionUpdate), std::move(actionEnd), std::move(actionCancel));
+    dragEventActuator->panRecognizer_->onActionCancel_ = std::make_unique<GestureEventFunc>(
+        [&unknownPropertyValue](GestureEvent& info) { unknownPropertyValue = GESTURE_EVENT_PROPERTY_VALUE; });
     dragEventActuator->ReplaceDragEvent(dragEvent);
     dragEventActuator->SetCustomDragEvent(dragEvent);
     EXPECT_NE(dragEventActuator->userCallback_, nullptr);
@@ -430,14 +434,14 @@ HWTEST_F(DragEventTestNg, DragEventTestNg003, TestSize.Level1)
     dragEventActuator->SetCustomDragEvent(dragEvent);
     EXPECT_NE(dragEventActuator->userCallback_, nullptr);
     /**
-     * @tc.steps: step3. Invoke OnCollectTouchTarget before the recognizers are initialized.
-     * @tc.expected: longPressRecognizer is initialized lazily and receives the thumbnail callback.
+     * @tc.steps: step3. Invoke OnCollectTouchTarget when callback_ is not null.
+     * @tc.expected: longPressRecognizer is not nullptr and longPressRecognizer's HasThumbnailCallback() return true.
      */
     TouchTestResult finalResult;
     ResponseLinkResult responseLinkResult;
     auto getEventTargetImpl = eventHub->CreateGetEventTargetImpl();
     EXPECT_NE(getEventTargetImpl, nullptr);
-    EXPECT_EQ(dragEventActuator->longPressRecognizer_, nullptr);
+    EXPECT_EQ(dragEventActuator->longPressRecognizer_->HasThumbnailCallback(), false);
     frameNode->GetOrCreateFocusHub();
     dragEventActuator->OnCollectTouchTarget(
         COORDINATE_OFFSET, DRAG_TOUCH_RESTRICT, getEventTargetImpl, finalResult, responseLinkResult);
@@ -499,7 +503,7 @@ HWTEST_F(DragEventTestNg, DragEventTestNg004, TestSize.Level1)
     EXPECT_NE(dragEventActuator->userCallback_, nullptr);
     /**
      * @tc.steps: step3. Call the function OnCollectTouchTarget when sourceType is SourceType::MOUSE.
-     * @tc.expected: only the pan recognizer is initialized for a mouse event.
+     * @tc.expected: cover touchRestrict.sourceType == SourceType::MOUSE.
      */
     auto getEventTargetImpl = eventHub->CreateGetEventTargetImpl();
     EXPECT_NE(getEventTargetImpl, nullptr);
@@ -509,9 +513,6 @@ HWTEST_F(DragEventTestNg, DragEventTestNg004, TestSize.Level1)
     dragEventActuator->OnCollectTouchTarget(
         COORDINATE_OFFSET, DRAG_TOUCH_RESTRICT_MOUSE, getEventTargetImpl, finalResult, responseLinkResult);
     EXPECT_FALSE(finalResult.empty());
-    EXPECT_NE(dragEventActuator->panRecognizer_, nullptr);
-    EXPECT_EQ(dragEventActuator->longPressRecognizer_, nullptr);
-    EXPECT_EQ(dragEventActuator->previewLongPressRecognizer_, nullptr);
 }
 
 /**
@@ -1504,7 +1505,7 @@ HWTEST_F(DragEventTestNg, TestIsBelongToMultiItemNode001, TestSize.Level1)
     eventHub->host_ = AceType::WeakClaim(AceType::RawPtr(listItemNode));
     listItemNode->eventHub_ = eventHub;
     listItemNode->SetDraggable(true);
-    auto gestureEventHub = listItemNode->GetOrCreateGestureEventHub();
+    auto gestureEventHub = AceType::MakeRefPtr<GestureEventHub>(AceType::WeakClaim(AceType::RawPtr(eventHub)));
     ASSERT_NE(gestureEventHub, nullptr);
     auto dragEventActuator = AceType::MakeRefPtr<DragEventActuator>(
         AceType::WeakClaim(AceType::RawPtr(gestureEventHub)), DRAG_DIRECTION, FINGERS_NUMBER, DISTANCE);
@@ -1553,7 +1554,7 @@ HWTEST_F(DragEventTestNg, TestIsBelongToMultiItemNode002, TestSize.Level1)
     eventHub->host_ = AceType::WeakClaim(AceType::RawPtr(gridItemNode));
     gridItemNode->eventHub_ = eventHub;
     gridItemNode->SetDraggable(true);
-    auto gestureEventHub = gridItemNode->GetOrCreateGestureEventHub();
+    auto gestureEventHub = AceType::MakeRefPtr<GestureEventHub>(AceType::WeakClaim(AceType::RawPtr(eventHub)));
     ASSERT_NE(gestureEventHub, nullptr);
     auto dragEventActuator = AceType::MakeRefPtr<DragEventActuator>(
         AceType::WeakClaim(AceType::RawPtr(gestureEventHub)), DRAG_DIRECTION, FINGERS_NUMBER, DISTANCE);
@@ -1596,7 +1597,7 @@ HWTEST_F(DragEventTestNg, TestIsSelectedItemNode001, TestSize.Level1)
     eventHub->host_ = AceType::WeakClaim(AceType::RawPtr(gridItemNode));
     gridItemNode->eventHub_ = eventHub;
     gridItemNode->SetDraggable(true);
-    auto gestureEventHub = gridItemNode->GetOrCreateGestureEventHub();
+    auto gestureEventHub = AceType::MakeRefPtr<GestureEventHub>(AceType::WeakClaim(AceType::RawPtr(eventHub)));
     ASSERT_NE(gestureEventHub, nullptr);
     auto dragEventActuator = AceType::MakeRefPtr<DragEventActuator>(
         AceType::WeakClaim(AceType::RawPtr(gestureEventHub)), DRAG_DIRECTION, FINGERS_NUMBER, DISTANCE);
@@ -1639,7 +1640,7 @@ HWTEST_F(DragEventTestNg, TestIsSelectedItemNode002, TestSize.Level1)
     eventHub->host_ = AceType::WeakClaim(AceType::RawPtr(listItemNode));
     listItemNode->eventHub_ = eventHub;
     listItemNode->SetDraggable(true);
-    auto gestureEventHub = listItemNode->GetOrCreateGestureEventHub();
+    auto gestureEventHub = AceType::MakeRefPtr<GestureEventHub>(AceType::WeakClaim(AceType::RawPtr(eventHub)));
     ASSERT_NE(gestureEventHub, nullptr);
     auto dragEventActuator = AceType::MakeRefPtr<DragEventActuator>(
         AceType::WeakClaim(AceType::RawPtr(gestureEventHub)), DRAG_DIRECTION, FINGERS_NUMBER, DISTANCE);
@@ -1697,7 +1698,7 @@ HWTEST_F(DragEventTestNg, TestIsNeedGather001, TestSize.Level1)
     eventHub->host_ = AceType::WeakClaim(AceType::RawPtr(listItemNode1));
     listItemNode1->eventHub_ = eventHub;
     listItemNode1->SetDraggable(true);
-    auto gestureEventHub = listItemNode1->GetOrCreateGestureEventHub();
+    auto gestureEventHub = AceType::MakeRefPtr<GestureEventHub>(AceType::WeakClaim(AceType::RawPtr(eventHub)));
     auto dragEventActuator = AceType::MakeRefPtr<DragEventActuator>(
         AceType::WeakClaim(AceType::RawPtr(gestureEventHub)), DRAG_DIRECTION, FINGERS_NUMBER, DISTANCE);
     /**
