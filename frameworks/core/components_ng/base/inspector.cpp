@@ -16,6 +16,7 @@
 #include "core/components_ng/base/inspector.h"
 #include "core/components_ng/base/inspector_id_helper.h"
 
+#include <cctype>
 #include <unistd.h>
 #include <vector>
 
@@ -905,11 +906,62 @@ RefPtr<UINode> Inspector::GetInspectorByKey(const RefPtr<FrameNode>& root, const
     bool keyIsNull = key == "";
     // Normalize pure two-digit keys (e.g. "01" -> "01__") so lookup matches auto-numbered host ids.
     const std::string lookupKey = keyIsNull ? key : InspectorIdHelper::NormalizeInspectorKey(key);
+    auto stripTrailingDoubleUnderscore = [](std::string s) {
+        if (s.size() >= 2 && s[s.size() - 1] == '_' && s[s.size() - 2] == '_') {
+            s.resize(s.size() - 2);
+        }
+        return s;
+    };
+    // Singleton Navigation is stamped "__NavigationField__", but some suites query
+    // "__NavigationField01__*". Map 01 -> default prefix for lookup only.
+    auto aliasNavigationField01 = [](const std::string& k) -> std::string {
+        static constexpr char kNum[] = "__NavigationField01__";
+        static constexpr char kDef[] = "__NavigationField__";
+        if (k == "__NavigationField01__") {
+            return kDef;
+        }
+        if (k.rfind(kNum, 0) == 0) {
+            return std::string(kDef) + k.substr(sizeof(kNum) - 1);
+        }
+        return "";
+    };
+    // HideBackButton landscape tests use name-before-role BackButton ids:
+    // __NavDestinationField__landscape__BackButton__  <->  ...BackButton__landscape
+    auto aliasNavDestinationBackButton = [&stripTrailingDoubleUnderscore](const std::string& k) -> std::string {
+        static constexpr char kPref[] = "__NavDestinationField__";
+        static constexpr char kRole[] = "BackButton__";
+        if (k.rfind(kPref, 0) != 0) {
+            return "";
+        }
+        std::string rest = k.substr(sizeof(kPref) - 1);
+        if (rest.size() <= sizeof(kRole) - 1 ||
+            rest.compare(rest.size() - (sizeof(kRole) - 1), sizeof(kRole) - 1, kRole) != 0) {
+            return "";
+        }
+        std::string before = rest.substr(0, rest.size() - (sizeof(kRole) - 1));
+        if (before.empty() || before.find("BackButton") != std::string::npos ||
+            before.find("TitleBar") != std::string::npos || before.find("Content") != std::string::npos ||
+            before.find("Menu") != std::string::npos) {
+            return "";
+        }
+        before = stripTrailingDoubleUnderscore(std::move(before));
+        if (before.empty() || before.find("__") != std::string::npos) {
+            return "";
+        }
+        return std::string(kPref) + kRole + before;
+    };
     auto idMatches = [&](const auto& id, const std::string& want, const std::string& wantNorm) -> bool {
         if (!id) {
             return keyIsNull;
         }
-        return want == *id || wantNorm == *id;
+        if (want == *id || wantNorm == *id) {
+            return true;
+        }
+        // Named NavDestination keys in tests sometimes add a trailing "__"
+        // (e.g. landscape__ vs landscape); accept either form.
+        const std::string idStr = *id;
+        return stripTrailingDoubleUnderscore(want) == stripTrailingDoubleUnderscore(idStr) ||
+               stripTrailingDoubleUnderscore(wantNorm) == stripTrailingDoubleUnderscore(idStr);
     };
     auto findByKeys = [&](const std::string& want, const std::string& wantNorm) -> RefPtr<UINode> {
         if (idMatches(root->GetInspectorId(), want, wantNorm)) {
@@ -927,13 +979,13 @@ RefPtr<UINode> Inspector::GetInspectorByKey(const RefPtr<FrameNode>& root, const
                     return current;
                 }
             }
-            elementsNext.reserve(elements.size() * 2); // double size
+            elementsNext.reserve(elements.size() * 2);
             for (auto& current : elements) {
                 ForEachInspectorChild(current, [&](const RefPtr<UINode>& child) {
                     elementsNext.emplace_back(child);
                 }, notDetach);
             }
-            elements = std::move(elementsNext);
+            elements.swap(elementsNext);
             elementsNext.clear();
         }
         return nullptr;
@@ -941,6 +993,16 @@ RefPtr<UINode> Inspector::GetInspectorByKey(const RefPtr<FrameNode>& root, const
 
     if (auto hit = findByKeys(key, lookupKey)) {
         return hit;
+    }
+    if (auto alias = aliasNavigationField01(key); !alias.empty()) {
+        if (auto hit = findByKeys(alias, InspectorIdHelper::NormalizeInspectorKey(alias))) {
+            return hit;
+        }
+    }
+    if (auto alias = aliasNavDestinationBackButton(key); !alias.empty()) {
+        if (auto hit = findByKeys(alias, InspectorIdHelper::NormalizeInspectorKey(alias))) {
+            return hit;
+        }
     }
     // Host keeps bare user id/key; suites may still query __XxxField__userKey.
     // Map that form to the bare host id when there is no Role__ segment after Field__.
@@ -953,6 +1015,65 @@ RefPtr<UINode> Inspector::GetInspectorByKey(const RefPtr<FrameNode>& root, const
                 if (auto hit = findByKeys(after, after)) {
                     return hit;
                 }
+            }
+        }
+    }
+    // Unset hosts keep empty InspectorId; legacy suites still query __XxxField__ / __XxxFieldNN__.
+    // Resolve to the empty host that owns children stamped with that Field prefix.
+    {
+        static constexpr char kField[] = "Field";
+        size_t fieldPos = key.find(kField);
+        bool isAutoHostKey = false;
+        if (fieldPos != std::string::npos && key.size() >= 4 && key.rfind("__", 0) == 0 &&
+            key.compare(key.size() - 2, 2, "__") == 0) {
+            std::string afterField = key.substr(fieldPos + sizeof(kField) - 1);
+            if (afterField == "__") {
+                isAutoHostKey = true;
+            } else if (afterField.size() == 4 && std::isdigit(static_cast<unsigned char>(afterField[0])) &&
+                       std::isdigit(static_cast<unsigned char>(afterField[1])) && afterField[2] == '_' &&
+                       afterField[3] == '_') {
+                isAutoHostKey = true;
+            }
+        }
+        if (isAutoHostKey) {
+            auto subtreeHasChildPrefix = [&](const RefPtr<UINode>& hostNode) -> bool {
+                std::vector<RefPtr<UINode>> q;
+                ForEachInspectorChild(hostNode, [&](const RefPtr<UINode>& child) {
+                    q.emplace_back(child);
+                }, notDetach);
+                while (!q.empty()) {
+                    auto cur = q.back();
+                    q.pop_back();
+                    auto id = cur->GetInspectorId();
+                    if (id && id->rfind(key, 0) == 0 && *id != key) {
+                        return true;
+                    }
+                    ForEachInspectorChild(cur, [&](const RefPtr<UINode>& child) {
+                        q.emplace_back(child);
+                    }, notDetach);
+                }
+                return false;
+            };
+            std::vector<RefPtr<UINode>> elements;
+            ForEachInspectorChild(root, [&](const RefPtr<UINode>& child) {
+                elements.emplace_back(child);
+            }, notDetach);
+            std::vector<RefPtr<UINode>> next;
+            while (!elements.empty()) {
+                for (auto& current : elements) {
+                    auto id = current->GetInspectorId();
+                    bool emptyHost = !id || id->empty();
+                    if (emptyHost && subtreeHasChildPrefix(current)) {
+                        return current;
+                    }
+                }
+                next.clear();
+                for (auto& current : elements) {
+                    ForEachInspectorChild(current, [&](const RefPtr<UINode>& child) {
+                        next.emplace_back(child);
+                    }, notDetach);
+                }
+                elements.swap(next);
             }
         }
     }

@@ -371,13 +371,19 @@ public:
             return;
         }
         if (componentNodes.size() == 1) {
-            auto currentId = componentNodes[0]->GetInspectorId();
-            if (!currentId.has_value() || currentId.value().empty() || currentId.value() == inspectorPrefix) {
-                componentNodes[0]->UpdateInspectorId(inspectorPrefix);
-                auto pattern = componentNodes[0]->GetPattern<PatternType>();
+            // Host stays empty when unset (compatibility); only stamp children.
+            auto pattern = componentNodes[0]->GetPattern<PatternType>();
+            auto currentId = componentNodes[0]->GetInspectorIdValue("");
+            if (IsAutoManagedInspectorId(currentId, inspectorPrefix, numberedPrefix)) {
+                if (!currentId.empty()) {
+                    componentNodes[0]->UpdateInspectorId("");
+                }
                 if (pattern && updateChildNodesCallback) {
                     updateChildNodesCallback(pattern, componentNodes[0], "");
                 }
+            } else if (pattern && updateChildNodesCallback) {
+                updateChildNodesCallback(pattern, componentNodes[0],
+                    ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
             }
             return;
         }
@@ -389,18 +395,31 @@ public:
             [](const std::pair<int32_t, RefPtr<FrameNode>>& a, const std::pair<int32_t, RefPtr<FrameNode>>& b) {
                 return a.first < b.first;
             });
+        int32_t autoIndex = 0;
         for (size_t i = 0; i < nodePairs.size(); ++i) {
-            int32_t index = static_cast<int32_t>(i) + 1;
-            std::string inspectorId = GenerateNumberedInspectorId(index, numberedPrefix);
+            auto host = nodePairs[i].second;
+            auto currentId = host->GetInspectorIdValue("");
+            auto pattern = host->GetPattern<PatternType>();
+            if (!IsAutoManagedInspectorId(currentId, inspectorPrefix, numberedPrefix)) {
+                if (pattern && updateChildNodesCallback) {
+                    updateChildNodesCallback(pattern, host,
+                        ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
+                }
+                continue;
+            }
+            if (!currentId.empty()) {
+                host->UpdateInspectorId("");
+            }
+            ++autoIndex;
+            std::string inspectorId = GenerateNumberedInspectorId(autoIndex, numberedPrefix);
             if (inspectorId.empty()) {
                 continue;
             }
-            nodePairs[i].second->UpdateInspectorId(inspectorId);
-            std::string key = inspectorId.substr(numberedPrefix.length(), InspectorIdConstants::EXPECTED_FORMAT_LENGTH);
+            std::string key =
+                inspectorId.substr(numberedPrefix.length(), InspectorIdConstants::EXPECTED_FORMAT_LENGTH);
             key += "__";
-            auto pattern = nodePairs[i].second->GetPattern<PatternType>();
             if (pattern && updateChildNodesCallback) {
-                updateChildNodesCallback(pattern, nodePairs[i].second, key);
+                updateChildNodesCallback(pattern, host, key);
             }
         }
     }
@@ -434,17 +453,20 @@ private:
             return;
         }
         if (componentNodes.size() == 1) {
-            auto currentId = componentNodes[0]->GetInspectorId();
             auto pattern = componentNodes[0]->GetPattern<PatternType>();
-            if (!currentId.has_value() || currentId.value().empty() || currentId.value() == inspectorPrefix) {
-                componentNodes[0]->UpdateInspectorId(inspectorPrefix);
+            auto currentId = componentNodes[0]->GetInspectorIdValue("");
+            if (IsAutoManagedInspectorId(currentId, inspectorPrefix, numberedPrefix)) {
+                // Unset / legacy auto host: keep host InspectorId empty (no incompatible prefix).
+                if (!currentId.empty()) {
+                    componentNodes[0]->UpdateInspectorId("");
+                }
                 if (pattern && updateChildNodesCallback) {
                     updateChildNodesCallback(pattern, "");
                 }
             } else if (pattern && updateChildNodesCallback) {
-                // Host already has user/auto id from OnModifyDone; still refresh child role ids.
+                // User id/key on host: refresh child role ids only.
                 updateChildNodesCallback(pattern,
-                    ExtractKeyFromInspectorIdValue(currentId.value(), inspectorPrefix, numberedPrefix));
+                    ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
             }
             return;
         }
@@ -456,18 +478,30 @@ private:
             [](const std::pair<int32_t, RefPtr<FrameNode>>& a, const std::pair<int32_t, RefPtr<FrameNode>>& b) {
                 return a.first < b.first;
             });
+        int32_t autoIndex = 0;
         for (size_t i = 0; i < nodePairs.size(); ++i) {
-            int32_t index = static_cast<int32_t>(i) + 1;
-            std::string inspectorId = GenerateNumberedInspectorId(index, numberedPrefix);
+            auto host = nodePairs[i].second;
+            auto currentId = host->GetInspectorIdValue("");
+            auto pattern = host->GetPattern<PatternType>();
+            if (!IsAutoManagedInspectorId(currentId, inspectorPrefix, numberedPrefix)) {
+                if (pattern && updateChildNodesCallback) {
+                    updateChildNodesCallback(pattern,
+                        ExtractKeyFromInspectorIdValue(currentId, inspectorPrefix, numberedPrefix));
+                }
+                continue;
+            }
+            // Auto-managed host stays empty; ordinal key only drives child Field ids.
+            if (!currentId.empty()) {
+                host->UpdateInspectorId("");
+            }
+            ++autoIndex;
+            std::string inspectorId = GenerateNumberedInspectorId(autoIndex, numberedPrefix);
             if (inspectorId.empty()) {
                 continue;
             }
-            nodePairs[i].second->UpdateInspectorId(inspectorId);
-            // Auto-number callback key must be "NN__" (same as WithFilter / IsAutoNumberKey).
             std::string key =
                 inspectorId.substr(numberedPrefix.length(), InspectorIdConstants::EXPECTED_FORMAT_LENGTH);
             key += "__";
-            auto pattern = nodePairs[i].second->GetPattern<PatternType>();
             if (pattern && updateChildNodesCallback) {
                 updateChildNodesCallback(pattern, key);
             }
