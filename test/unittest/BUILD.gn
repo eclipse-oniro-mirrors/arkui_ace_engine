@@ -133,8 +133,11 @@ config("ace_unittest_config") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 
   ldflags = [ "-Wl,--gc-sections,--as-needed" ]
 
@@ -196,8 +199,11 @@ config("ace_unittest_config_ext") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 
   ldflags = [ "-Wl,--gc-sections,--as-needed" ]
 
