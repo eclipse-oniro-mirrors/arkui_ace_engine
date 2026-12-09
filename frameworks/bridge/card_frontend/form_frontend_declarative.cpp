@@ -18,6 +18,7 @@
 namespace OHOS::Ace {
 namespace {
 const char FILE_TYPE_BIN[] = ".abc";
+const char NORMALIZED_OHM_URL_PREFIX[] = "@normalized:N";
 } // namespace
 
 std::string FormFrontendDeclarative::GetFormSrcPath(const std::string& uri, const std::string& suffix) const
@@ -25,8 +26,11 @@ std::string FormFrontendDeclarative::GetFormSrcPath(const std::string& uri, cons
     // the case uri is starts with "/" and "/" is the mainPage
     if (uri.size() != 0) {
         auto result = uri;
-        if (result.compare(result.size()-4, 4, ".ets") == 0) { // 4: length of '.ets'
-            result = result.substr(0, result.size()-4); // 4: length of '.ets'
+        if (result.compare(0, sizeof(NORMALIZED_OHM_URL_PREFIX) - 1, NORMALIZED_OHM_URL_PREFIX) == 0) {
+            return result;
+        }
+        if (result.size() >= 4 && result.compare(result.size() - 4, 4, ".ets") == 0) { // 4: length of '.ets'
+            result = result.substr(0, result.size() - 4);                              // 4: length of '.ets'
         }
         if (result.compare(0, 1, "/") == 0) { // 1: length of '/'
             return result.substr(1) + ".abc"; // 1: length of '/'
@@ -72,6 +76,7 @@ UIContentErrorCode FormFrontendDeclarative::InnerRunCardPage(
     TAG_LOGI(AceLogTag::ACE_FORM, "InnerRunCardPage");
     std::string urlPath = GetFormSrcPath(url, FILE_TYPE_BIN);
     if (urlPath.empty()) {
+        TAG_LOGE(AceLogTag::ACE_FORM, "InnerRunCardPage GetFormSrcPath failed, src: %{public}s", url.c_str());
         return UIContentErrorCode::NULL_URL;
     }
     if (delegate_) {
