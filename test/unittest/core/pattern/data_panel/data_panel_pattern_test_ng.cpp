@@ -894,3 +894,274 @@ HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoJsonTest005, TestSize.Level0)
     EXPECT_NE(colorsJson->ToString(), "[]");
 }
 } // namespace OHOS::Ace::NG
+namespace OHOS::Ace::NG {
+
+/**
+ * @tc.name: DataPanelStaticAndModifierBattery001
+ * @tc.desc: static setters with empty optional and paint method with shadow option
+ * @tc.target: data_panel_model_static.cpp:28:1
+ * @tc.target: data_panel_model_static.cpp:61:1
+ * @tc.target: data_panel_model_static.cpp:71:1
+ * @tc.target: data_panel_model_static.cpp:80:1
+ * @tc.target: data_panel_model_static.cpp:89:1
+ * @tc.target: data_panel_model_static.cpp:98:1
+ * @tc.target: data_panel_model_static.cpp:100:0
+ * @tc.target: data_panel_pattern.cpp:37:0
+ * @tc.target: data_panel_pattern.cpp:52:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelStaticAndModifierBattery001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create data panel and get pattern.
+     */
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto* rawNode = AceType::RawPtr(frameNode);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    /**
+     * @tc.steps: step2. Static setters with empty optional values.
+     */
+    DataPanelModelStatic::SetTrackBackground(rawNode, std::nullopt);
+    DataPanelModelStatic::SetStrokeWidth(rawNode, std::nullopt);
+    DataPanelModelStatic::SetValueColors(rawNode, std::nullopt);
+    DataPanelModelStatic::SetValues(rawNode, std::nullopt);
+    DataPanelModelStatic::SetMax(rawNode, std::nullopt);
+    DataPanelModelStatic::SetType(rawNode, std::nullopt);
+
+    /**
+     * @tc.steps: step3. Non circle type with target api version.
+     */
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    DataPanelModelStatic::SetType(rawNode, static_cast<int32_t>(DataPanelType::LINE));
+
+    /**
+     * @tc.steps: step4. Paint method with null modifier and shadow option.
+     */
+    pattern->dataPanelModifier_ = nullptr;
+    paintProperty->UpdateShadowOption(DataPanelShadow());
+    pattern->CreateNodePaintMethod();
+}
+
+/**
+ * @tc.name: DataPanelBuilderUpdateBattery003
+ * @tc.desc: build content modifier node, update properties with not first load and modifier states
+ * @tc.target: data_panel_pattern.cpp:120:0
+ * @tc.target: data_panel_pattern.cpp:120:3
+ * @tc.target: data_panel_pattern.cpp:144:2
+ * @tc.target: data_panel_pattern.cpp:160:2
+ * @tc.target: data_panel_modifier.cpp:114:0
+ * @tc.target: data_panel_modifier.cpp:129:0
+ * @tc.target: data_panel_modifier.cpp:139:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelBuilderUpdateBattery003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create data panel and get pattern.
+     */
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto* rawNode = AceType::RawPtr(frameNode);
+
+    /**
+     * @tc.steps: step2. Build content modifier node with values and builder func.
+     */
+    DataPanelModelStatic::SetValues(rawNode, std::vector<double> { 1.0, 2.0 });
+    pattern->SetBuilderFunc([](const DataPanelConfiguration& config) -> RefPtr<FrameNode> { return nullptr; });
+    auto builtNode = pattern->BuildContentModifierNode();
+    EXPECT_EQ(builtNode, nullptr);
+
+    /**
+     * @tc.steps: step3. Update track background and stroke width with not first load.
+     */
+    pattern->UpdateTrackBackground(Color::RED, false);
+    pattern->UpdateStrokeWidth(CalcDimension(10.0), false);
+
+    /**
+     * @tc.steps: step4. Modifier draw and date update states.
+     */
+    auto modifier = AceType::MakeRefPtr<DataPanelModifier>(pattern);
+    Testing::MockCanvas rsCanvas;
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    modifier->SetUseContentModifier(true);
+    modifier->onDraw(context);
+    modifier->SetUseContentModifier(false);
+    modifier->UpdateDate();
+}
+} // namespace OHOS::Ace::NG
+
+namespace OHOS::Ace::NG {
+
+/**
+ * @tc.name: DataPanelEffectAndPaintBattery002
+ * @tc.desc: effect animation host chains, build content modifier node and update properties
+ * @tc.target: data_panel_modifier.cpp:129:0
+ * @tc.target: data_panel_modifier.cpp:139:0
+ * @tc.target: data_panel_pattern.cpp:120:3
+ * @tc.target: data_panel_pattern.cpp:144:2
+ * @tc.target: data_panel_pattern.cpp:160:2
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelEffectAndPaintBattery002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create data panel with real pattern.
+     */
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    int32_t backupApiVersion = Container::Current()->GetApiTargetVersion();
+    Container::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+
+    /**
+     * @tc.steps: step2. Effect animation date update with real host chain.
+     */
+    auto modifier = AceType::MakeRefPtr<DataPanelModifier>(pattern);
+    modifier->SetEffect(true);
+    modifier->UpdateDate();
+
+    /**
+     * @tc.steps: step3. Build content modifier node with values unset.
+     */
+    DataPanelModelStatic::SetValues(AceType::RawPtr(frameNode), std::nullopt);
+    pattern->SetBuilderFunc([](const DataPanelConfiguration& config) -> RefPtr<FrameNode> { return nullptr; });
+    EXPECT_EQ(pattern->BuildContentModifierNode(), nullptr);
+
+    /**
+     * @tc.steps: step4. Update track background and stroke width with first load.
+     */
+    pattern->UpdateTrackBackground(Color::RED, true);
+    pattern->UpdateStrokeWidth(CalcDimension(10.0), true);
+    Container::Current()->SetApiTargetVersion(backupApiVersion);
+}
+
+/**
+ * @tc.name: DataPanelPaintArcBattery004
+ * @tc.desc: paint progress arc combinations
+ * @tc.target: data_panel_modifier.cpp:270:1
+ * @tc.target: data_panel_modifier.cpp:323:2
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPaintArcBattery004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create data panel and modifier for paint.
+     */
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto modifier = AceType::MakeRefPtr<DataPanelModifier>(pattern);
+
+    /**
+     * @tc.steps: step2. Paint progress arc combinations.
+     */
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, Restore()).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, Save()).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, Rotate(_, _, _)).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, DrawPath(_)).Times(AnyNumber());
+    Gradient gradient;
+    GradientColor gradientColorStart;
+    gradientColorStart.SetColor(Color::RED);
+    gradientColorStart.SetDimension(Dimension(0.0));
+    gradient.AddColor(gradientColorStart);
+    GradientColor gradientColorEnd;
+    gradientColorEnd.SetColor(Color::BLUE);
+    gradientColorEnd.SetDimension(Dimension(1.0));
+    gradient.AddColor(gradientColorEnd);
+
+    ArcData arcData;
+    arcData.progressColors = gradient;
+    RSPath path;
+    RSPath endPath;
+    modifier->PaintProgress(rsCanvas, arcData, path, endPath, true);
+    modifier->PaintProgress(rsCanvas, arcData, path, endPath, false);
+}
+
+/**
+ * @tc.name: DataPanelPaintCircleArcBattery005
+ * @tc.desc: paint circle progress with last angle and sweep angle combinations
+ * @tc.target: data_panel_modifier.cpp:159:0
+ * @tc.target: data_panel_modifier.cpp:673:3
+ * @tc.target: data_panel_modifier.cpp:716:0
+ * @tc.target: data_panel_modifier.cpp:761:1
+ * @tc.target: data_panel_modifier.cpp:761:2
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPaintCircleArcBattery005, TestSize.Level1)
+{
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto modifier = AceType::MakeRefPtr<DataPanelModifier>(pattern);
+
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, Restore()).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, Save()).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, Rotate(_, _, _)).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, DrawPath(_)).Times(AnyNumber());
+    Gradient gradient;
+    GradientColor gradientColorStart;
+    gradientColorStart.SetColor(Color::RED);
+    gradientColorStart.SetDimension(Dimension(0.0));
+    gradient.AddColor(gradientColorStart);
+    GradientColor gradientColorEnd;
+    gradientColorEnd.SetColor(Color::BLUE);
+    gradientColorEnd.SetDimension(Dimension(1.0));
+    gradient.AddColor(gradientColorEnd);
+
+    ArcData fullArcData;
+    fullArcData.progressColors = gradient;
+    fullArcData.radius = 100.0f;
+    fullArcData.thickness = 2.0f;
+    fullArcData.maxValue = 100.0;
+    fullArcData.progressValue = 50.0f;
+    fullArcData.lastAngle = 30.0f;
+    fullArcData.drawAngle = 240.0f;
+    fullArcData.totalDrawAngle = 240.0f;
+    modifier->PaintCircleProgress(rsCanvas, fullArcData);
+    ArcData zeroLastArcData = fullArcData;
+    zeroLastArcData.lastAngle = 0.0f;
+    modifier->PaintCircleProgress(rsCanvas, zeroLastArcData);
+    ArcData sweepArcData = fullArcData;
+    sweepArcData.lastAngle = 0.0f;
+    sweepArcData.drawAngle = 360.0f;
+    modifier->PaintCircleProgress(rsCanvas, sweepArcData);
+}
+} // namespace OHOS::Ace::NG
