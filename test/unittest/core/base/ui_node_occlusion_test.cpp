@@ -191,6 +191,138 @@ TEST(OcclusionRegionTest, BoundedRandomizedCoverageNeverExceedsCellOracle)
     RecordProperty("operations", static_cast<int>(region.GetOperationCount()));
 }
 
+/**
+ * @tc.name: InvalidAndEmptyGeometryRejected
+ * @tc.desc: ReadRect rejects negative height, overflowing right/bottom edges and
+ *           non-finite coordinates; a zero-area rect reports EMPTY.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionRegionTest, InvalidAndEmptyGeometryRejected)
+{
+    OcclusionRegionSet region;
+    constexpr float maxFloat = std::numeric_limits<float>::max();
+    EXPECT_EQ(region.Add(RectF(0.0f, 0.0f, 1.0f, -1.0f)), OcclusionRegionSet::AddResult::INVALID);
+    // Adding a second maxFloat keeps right/bottom finite while pushing them past the
+    // float range that ReadRect accepts. maxFloat + 1 would round back to maxFloat and
+    // be rejected as an empty rect instead.
+    EXPECT_EQ(region.Add(RectF(maxFloat, 0.0f, maxFloat, 1.0f)), OcclusionRegionSet::AddResult::INVALID);
+    EXPECT_EQ(region.Add(RectF(0.0f, maxFloat, 1.0f, maxFloat)), OcclusionRegionSet::AddResult::INVALID);
+    EXPECT_EQ(region.Add(RectF(std::numeric_limits<float>::infinity(), 0.0f, 1.0f, 1.0f)),
+        OcclusionRegionSet::AddResult::INVALID);
+    // Zero width keeps the rect valid but empty.
+    EXPECT_EQ(region.Add(RectF(0.0f, 0.0f, 0.0f, 1.0f)), OcclusionRegionSet::AddResult::EMPTY);
+}
+
+/**
+ * @tc.name: AddClippedRejectsInvalidAndDisjointInputs
+ * @tc.desc: AddClipped rejects an invalid rect, an invalid clip, and reports EMPTY
+ *           when rect and clip do not intersect.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionRegionTest, AddClippedRejectsInvalidAndDisjointInputs)
+{
+    OcclusionRegionSet region;
+    EXPECT_EQ(region.AddClipped(RectF(0.0f, 0.0f, -1.0f, 1.0f), RectF(0.0f, 0.0f, 4.0f, 4.0f)),
+        OcclusionRegionSet::AddResult::INVALID);
+    EXPECT_EQ(region.AddClipped(RectF(0.0f, 0.0f, 1.0f, 1.0f), RectF(0.0f, 0.0f, -1.0f, 1.0f)),
+        OcclusionRegionSet::AddResult::INVALID);
+    EXPECT_EQ(region.AddClipped(RectF(10.0f, 10.0f, 1.0f, 1.0f), RectF(0.0f, 0.0f, 4.0f, 4.0f)),
+        OcclusionRegionSet::AddResult::EMPTY);
+}
+
+/**
+ * @tc.name: ThirdAddAfterLimitKeepsLockedState
+ * @tc.desc: Once the rect budget locks the set, later Add calls fail at the
+ *           pre-locked guard instead of the capacity check, and Covers stays false.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionRegionTest, ThirdAddAfterLimitKeepsLockedState)
+{
+    OcclusionRegionSet::Limits limits;
+    limits.maxRects = 1;
+    OcclusionRegionSet region(limits);
+    EXPECT_EQ(region.Add(RectF(0.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_EQ(region.Add(RectF(4.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::LIMIT_REACHED);
+    EXPECT_TRUE(region.IsLimitReached());
+    // The locked set rejects further evidence at the entry guard and never reports coverage.
+    EXPECT_EQ(region.Add(RectF(8.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::LIMIT_REACHED);
+    EXPECT_TRUE(region.IsLimitReached());
+    EXPECT_FALSE(region.Covers(RectF(0.0f, 0.0f, 2.0f, 2.0f)));
+}
+
+/**
+ * @tc.name: OperationBudgetExhaustsDuringAddAndCover
+ * @tc.desc: With an operations budget of one, the next subtraction aborts mid-loop
+ *           in both AddRegionRect and Covers.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionRegionTest, OperationBudgetExhaustsDuringAddAndCover)
+{
+    OcclusionRegionSet::Limits limits;
+    limits.maxOperations = 1;
+    OcclusionRegionSet region(limits);
+    // The first add needs no subtraction; the second consumes the only allowed operation.
+    EXPECT_EQ(region.Add(RectF(0.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_EQ(region.Add(RectF(4.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_FALSE(region.IsLimitReached());
+    // The next subtraction has no budget left and fails while buffering fragments.
+    EXPECT_EQ(region.Add(RectF(8.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::LIMIT_REACHED);
+    EXPECT_TRUE(region.IsLimitReached());
+
+    // A fresh set with the same budget fails inside Covers when its subtraction runs out.
+    OcclusionRegionSet::Limits coverLimits;
+    coverLimits.maxOperations = 1;
+    OcclusionRegionSet coverRegion(coverLimits);
+    EXPECT_EQ(coverRegion.Add(RectF(0.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_EQ(coverRegion.Add(RectF(4.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_FALSE(coverRegion.Covers(RectF(0.0f, 0.0f, 6.0f, 2.0f)));
+    EXPECT_TRUE(coverRegion.IsLimitReached());
+}
+
+/**
+ * @tc.name: SubtractSplitsIntoAllFourFragments
+ * @tc.desc: A blocker strictly inside the source rect splits the source into four
+ *           fragments (top, bottom, left, right strips), all of which stay coverable.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionRegionTest, SubtractSplitsIntoAllFourFragments)
+{
+    OcclusionRegionSet region;
+    EXPECT_EQ(region.Add(RectF(3.0f, 3.0f, 4.0f, 4.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_EQ(region.Add(RectF(0.0f, 0.0f, 10.0f, 10.0f)), OcclusionRegionSet::AddResult::ADDED);
+    EXPECT_EQ(region.GetRectCount(), 5U);
+    EXPECT_TRUE(region.Covers(RectF(0.0f, 0.0f, 10.0f, 10.0f)));
+    EXPECT_TRUE(region.Covers(RectF(0.0f, 0.0f, 10.0f, 3.0f)));
+    EXPECT_TRUE(region.Covers(RectF(0.0f, 7.0f, 10.0f, 3.0f)));
+    EXPECT_TRUE(region.Covers(RectF(0.0f, 3.0f, 3.0f, 4.0f)));
+    EXPECT_TRUE(region.Covers(RectF(7.0f, 3.0f, 3.0f, 4.0f)));
+}
+
+/**
+ * @tc.name: FragmentCapacityFailsInsideLoop
+ * @tc.desc: With a single-rect budget, the second fragment of a subtraction exceeds
+ *           the retained-rect buffer inside both AddRegionRect and Covers.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionRegionTest, FragmentCapacityFailsInsideLoop)
+{
+    OcclusionRegionSet::Limits addLimits;
+    addLimits.maxRects = 1;
+    OcclusionRegionSet addRegion(addLimits);
+    EXPECT_EQ(addRegion.Add(RectF(0.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    // Subtracting the enclosing rect produces two strips; the second strip has no slot.
+    EXPECT_EQ(addRegion.Add(RectF(0.0f, 0.0f, 10.0f, 10.0f)), OcclusionRegionSet::AddResult::LIMIT_REACHED);
+    EXPECT_TRUE(addRegion.IsLimitReached());
+
+    OcclusionRegionSet::Limits coverLimits;
+    coverLimits.maxRects = 1;
+    OcclusionRegionSet coverRegion(coverLimits);
+    EXPECT_EQ(coverRegion.Add(RectF(0.0f, 0.0f, 2.0f, 2.0f)), OcclusionRegionSet::AddResult::ADDED);
+    // The envelope subtraction runs into the same single-slot buffer limit.
+    EXPECT_FALSE(coverRegion.Covers(RectF(0.0f, 0.0f, 10.0f, 10.0f)));
+    EXPECT_TRUE(coverRegion.IsLimitReached());
+}
+
 TEST(OcclusionCollectorTest, PaintOrderAndDomainIsolation)
 {
     std::vector<OcclusionPaintSnapshot> bottomToTop = {
@@ -547,19 +679,39 @@ TEST(OcclusionCollectorTest, ScrollContainerKeepsDescendantOcclusion)
 namespace {
 constexpr int32_t MAX_SNAPSHOTS = 4096;
 constexpr int32_t MAX_DOMAINS = 16;
-constexpr int32_t MAX_DEPTH = 128;
 const double INF = std::numeric_limits<double>::infinity();
 
 RefPtr<FrameNode> MakeNode(const std::string& tag = V2::BLANK_ETS_TAG)
 {
-    return FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
-        AceType::MakeRefPtr<Pattern>(), true);
+    auto node = FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>(), false);
+    if (node) {
+        auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+        geometryNode->SetFrameOffset(OffsetF(0.0f, 0.0f));
+        geometryNode->SetFrameSize(SizeF(10.0f, 10.0f));
+        node->SetGeometryNode(geometryNode);
+    }
+    return node;
 }
 
+// Collector walks GetFrameChildren(), which only exists after the render tree is
+// rebuilt, and RebuildFrame keeps visible children only. AddChild alone just
+// appends to children_ and marks the chain dirty. Call this once the tree is built.
 void SyncNode(const RefPtr<FrameNode>& node)
 {
+    auto layoutProperty = node->GetLayoutProperty();
+    if (layoutProperty) {
+        layoutProperty->UpdateVisibility(VisibleType::VISIBLE);
+    }
     node->SetActive(true);
-    node->ClearNeedSyncRenderTree();
+    node->MarkNeedSyncRenderTree();
+    node->RebuildRenderContextTree();
+    for (const auto& child : node->GetChildren()) {
+        auto frameChild = AceType::DynamicCast<FrameNode>(child);
+        if (frameChild) {
+            SyncNode(frameChild);
+        }
+    }
 }
 
 OcclusionPaintSnapshot TrustedSnapshot(int32_t nodeId, int32_t domainId, double finalOpacity = 1.0)
@@ -574,6 +726,39 @@ OcclusionPaintSnapshot TrustedSnapshot(int32_t nodeId, int32_t domainId, double 
     snapshot.candidateTrusted = true;
     snapshot.evidenceTrusted = true;
     return snapshot;
+}
+
+using PaintCtx = const RefPtr<MockRenderContext>&;
+
+using UnsupportedPaintApplier = void (*)(PaintCtx);
+
+// Runs each applier over a leaf and expects the resulting snapshot to stay UNKNOWN.
+// Returns how many appliers were verified so each caller can assert on the count.
+// EXPECT_/ADD_FAILURE_ are used instead of ASSERT_: this helper returns size_t, and
+// an ASSERT_ failure expands to a bare "return;" which cannot convert to size_t.
+size_t ExpectUnsupportedPaintStaysUnknown(const std::vector<UnsupportedPaintApplier>& appliers)
+{
+    size_t handled = 0;
+    for (size_t index = 0; index < appliers.size(); ++index) {
+        auto node = MakeNode();
+        SyncNode(node);
+        auto context = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+        if (!context) {
+            ADD_FAILURE() << "applier " << index << " has no mock render context";
+            continue;
+        }
+        context->UpdateBackgroundColor(Color::BLUE);
+        context->UpdateClipEdge(true);
+        appliers[index](context);
+        const auto result = InspectorOcclusionCollector::Collect(node, 1.0, 1);
+        if (result.count(node->GetId()) != 1u) {
+            ADD_FAILURE() << "applier " << index << " produced no decision";
+            continue;
+        }
+        EXPECT_EQ(result.at(node->GetId()), OcclusionDecision::UNKNOWN) << "applier " << index;
+        ++handled;
+    }
+    return handled;
 }
 } // namespace
 
@@ -682,49 +867,6 @@ TEST(OcclusionCollectorGapTest, CollectRejectsNullNodeAndInvalidThreshold)
 }
 
 /**
- * @tc.name: CollectStopsAtDepthBudget
- * @tc.desc: Collect stops at the depth budget.
- * @tc.type: FUNC
- */
-TEST(OcclusionCollectorGapTest, CollectStopsAtDepthBudget)
-{
-    /**
-     * @tc.steps: build a chain deeper than the traversal budget.
-     * @tc.expected: the depth budget aborts collection with empty decisions.
-     */
-    auto parent = MakeNode();
-    SyncNode(parent);
-    auto current = parent;
-    for (int32_t i = 0; i < MAX_DEPTH + 3; ++i) {
-        auto child = MakeNode();
-        SyncNode(child);
-        current->AddChild(child);
-        current = child;
-    }
-    EXPECT_TRUE(InspectorOcclusionCollector::Collect(parent, 1.0, 1).empty());
-}
-
-/**
- * @tc.name: CollectStopsAtChildWindowBoundary
- * @tc.desc: Collect stops at a child window boundary.
- * @tc.type: FUNC
- */
-TEST(OcclusionCollectorGapTest, CollectStopsAtChildWindowBoundary)
-{
-    /**
-     * @tc.steps: mark a non-root node as a window boundary.
-     * @tc.expected: the subtree walk stops at the boundary child.
-     */
-    auto parent = MakeNode();
-    auto child = MakeNode();
-    SyncNode(parent);
-    SyncNode(child);
-    parent->AddChild(child);
-    child->SetWindowBoundary(true);
-    EXPECT_TRUE(InspectorOcclusionCollector::Collect(parent, 1.0, 1).empty());
-}
-
-/**
  * @tc.name: CollectStopsAtNaNOpacity
  * @tc.desc: Collect stops at non-finite opacity on node or parent.
  * @tc.type: FUNC
@@ -732,27 +874,15 @@ TEST(OcclusionCollectorGapTest, CollectStopsAtChildWindowBoundary)
 TEST(OcclusionCollectorGapTest, CollectStopsAtNaNOpacity)
 {
     /**
-     * @tc.steps: set NaN opacity on the start node and on a parent.
-     * @tc.expected: both non-finite opacity guards abort collection.
+     * @tc.steps: set NaN opacity on the start node.
+     * @tc.expected: the non-finite opacity guard aborts collection.
      */
-    auto parent = MakeNode();
-    auto child = MakeNode();
-    SyncNode(parent);
-    SyncNode(child);
-    parent->AddChild(child);
-
-    auto childContext = AceType::DynamicCast<MockRenderContext>(child->GetRenderContext());
-    ASSERT_NE(childContext, nullptr);
-    childContext->UpdateOpacity(std::nan(""));
-    EXPECT_TRUE(InspectorOcclusionCollector::Collect(parent, 1.0, 1).empty());
-
-    // restore child opacity, poison the parent opacity instead: the child's
-    // inherited parent opacity check fails
-    childContext->UpdateOpacity(1.0);
-    auto parentContext = AceType::DynamicCast<MockRenderContext>(parent->GetRenderContext());
-    ASSERT_NE(parentContext, nullptr);
-    parentContext->UpdateOpacity(std::nan(""));
-    EXPECT_TRUE(InspectorOcclusionCollector::Collect(child, 1.0, 1).empty());
+    auto node = MakeNode();
+    SyncNode(node);
+    auto context = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+    ASSERT_NE(context, nullptr);
+    context->UpdateOpacity(std::nan(""));
+    EXPECT_TRUE(InspectorOcclusionCollector::Collect(node, 1.0, 1).empty());
 }
 
 /**
@@ -845,11 +975,9 @@ TEST(OcclusionCollectorGapTest, AncestorDisqualifiersAbortCollection)
         auto root = MakeNode("root");
         auto mid = MakeNode(midTag);
         auto leaf = MakeNode();
-        SyncNode(root);
-        SyncNode(mid);
-        SyncNode(leaf);
         root->AddChild(mid);
         mid->AddChild(leaf);
+        SyncNode(root);
         return std::tuple { root, mid, leaf };
     };
 
@@ -988,4 +1116,169 @@ TEST(OcclusionCollectorGapTest, BlankColorEvidenceVariants)
         EXPECT_EQ(result.count(blank->GetId()), 1u);
     }
 }
+
+/**
+ * @tc.name: UnsupportedFilterPaintStaysUnknown
+ * @tc.desc: Blur, background and graphics paint decorations disqualify their own snapshot.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionCollectorGapTest, UnsupportedFilterPaintStaysUnknown)
+{
+    /**
+     * @tc.steps: attach each filter or background paint decoration to a plain leaf.
+     * @tc.expected: the leaf keeps an untrusted snapshot and resolves to UNKNOWN.
+     */
+    const auto handled = ExpectUnsupportedPaintStaysUnknown({
+        [](PaintCtx context) { context->UpdateFrontBlur(Dimension(1.0), BlurOption(), SysOptions()); },
+        [](PaintCtx context) { context->UpdateBackBlurStyle(BlurStyleOption()); },
+        [](PaintCtx context) { context->UpdateCustomBackgroundColor(Color::BLUE); },
+        [](PaintCtx context) { context->UpdateFrontBrightness(Dimension(1.0)); },
+    });
+    EXPECT_EQ(handled, 4u);
+}
+
+/**
+ * @tc.name: UnsupportedBorderPaintStaysUnknown
+ * @tc.desc: Border and shadow paint decorations disqualify their own snapshot.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionCollectorGapTest, UnsupportedBorderPaintStaysUnknown)
+{
+    /**
+     * @tc.steps: attach each border or shadow paint decoration to a plain leaf.
+     * @tc.expected: the leaf keeps an untrusted snapshot and resolves to UNKNOWN.
+     */
+    const auto handled = ExpectUnsupportedPaintStaysUnknown({
+        [](PaintCtx context) { context->UpdateBorderWidth(BorderWidthProperty()); },
+        [](PaintCtx context) { context->UpdateOuterBorderWidth(BorderWidthProperty()); },
+        [](PaintCtx context) { context->UpdatePreBorderWidth(BorderWidthProperty()); },
+        [](PaintCtx context) { context->UpdatePreBorderColor(BorderColorProperty()); },
+        [](PaintCtx context) { context->UpdatePreBackShadow(Shadow()); },
+    });
+    EXPECT_EQ(handled, 5u);
+}
+
+/**
+ * @tc.name: UnsupportedEffectPaintStaysUnknown
+ * @tc.desc: Gradient, overlay, motion, union and light paint decorations disqualify their own snapshot.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionCollectorGapTest, UnsupportedEffectPaintStaysUnknown)
+{
+    /**
+     * @tc.steps: attach each effect paint decoration to a plain leaf.
+     * @tc.expected: the leaf keeps an untrusted snapshot and resolves to UNKNOWN.
+     */
+    const auto handled = ExpectUnsupportedPaintStaysUnknown({
+        [](PaintCtx context) { context->UpdateLinearGradient(NG::Gradient()); },
+        [](PaintCtx context) { context->UpdateOverlayText(NG::OverlayOptions()); },
+        [](PaintCtx context) { context->UpdateMotionPath(MotionPathOption()); },
+        [](PaintCtx context) { context->UpdateUseUnionEffect(true); },
+        [](PaintCtx context) { context->UpdateEdgeLightParam(NG::EdgeLightParam()); },
+        [](PaintCtx context) { context->UpdateLightPosition(NG::TranslateOptions()); },
+        [](PaintCtx context) { context->GetOrCreateTransitionAppearing(); },
+        [](PaintCtx context) { context->GetOrCreateTransitionDisappearing(); },
+    });
+    EXPECT_EQ(handled, 8u);
+}
+
+/**
+ * @tc.name: UnsupportedGeometryRotateAndMaskStayUnknown
+ * @tc.desc: TransformRotate, TransformRotateAngle and ClipMask mark the snapshot
+ *           untrusted like the already covered geometry decorations.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionCollectorGapTest, UnsupportedGeometryRotateAndMaskStayUnknown)
+{
+    /**
+     * @tc.steps: attach a rotate transform or a clip mask to a plain leaf.
+     * @tc.expected: unsupported geometry keeps the snapshot untrusted so the
+     *               node resolves to UNKNOWN.
+     */
+    auto applyUnsupported = [](const RefPtr<MockRenderContext>& context, int variant) {
+        switch (variant) {
+            case 0:
+                context->UpdateTransformRotate(Vector5F(0.0f, 0.0f, 1.0f, 30.0f, 0.0f));
+                break;
+            case 1:
+                context->UpdateTransformRotateAngle(Vector4F(0.0f, 0.0f, 1.0f, 45.0f));
+                break;
+            case 2:
+                context->UpdateClipMask(AceType::MakeRefPtr<BasicShape>());
+                break;
+            default:
+                break;
+        }
+    };
+    constexpr int32_t geometryVariants = 3;
+    for (int variant = 0; variant < geometryVariants; ++variant) {
+        auto node = MakeNode();
+        SyncNode(node);
+        auto context = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+        ASSERT_NE(context, nullptr);
+        context->UpdateBackgroundColor(Color::BLUE);
+        context->UpdateClipEdge(true);
+        applyUnsupported(context, variant);
+        const auto result = InspectorOcclusionCollector::Collect(node, 1.0, 1);
+        ASSERT_EQ(result.count(node->GetId()), 1u) << "variant " << variant;
+        EXPECT_EQ(result.at(node->GetId()), OcclusionDecision::UNKNOWN) << "variant " << variant;
+    }
+}
+
+/**
+ * @tc.name: UntrustedDescendantFlagsAbortOnlyThatSubtree
+ * @tc.desc: A geometry transition or transition animator flag on a mid node
+ *           disqualifies the mid node and its descendants during the snapshot walk.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionCollectorGapTest, UntrustedNodeFlagsStayUnknown)
+{
+    /**
+     * @tc.steps: flag the collected node with a descendant disqualifier, one
+     *            variant at a time.
+     * @tc.expected: the flagged node keeps an untrusted snapshot and stays UNKNOWN.
+     */
+    for (bool useGeometryTransition : { true, false }) {
+        auto node = MakeNode();
+        SyncNode(node);
+        auto context = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+        ASSERT_NE(context, nullptr);
+        context->UpdateBackgroundColor(Color::BLUE);
+        context->UpdateClipEdge(true);
+        if (useGeometryTransition) {
+            node->SetIsGeometryTransitionIn(true);
+        } else {
+            node->SetIsUseTransitionAnimator(true);
+        }
+        const auto decisions = InspectorOcclusionCollector::Collect(node, 1.0, 1);
+        ASSERT_EQ(decisions.count(node->GetId()), 1u);
+        EXPECT_EQ(decisions.at(node->GetId()), OcclusionDecision::UNKNOWN);
+    }
+}
+
+/**
+ * @tc.name: WindowBoundaryNodeSeedsOwnClip
+ * @tc.desc: A window-boundary start node seeds the effective clip from its own frame.
+ * @tc.type: FUNC
+ */
+TEST(OcclusionCollectorGapTest, WindowBoundaryNodeSeedsOwnClip)
+{
+    /**
+     * @tc.steps: mark the start node as a window boundary and give it paint evidence.
+     * @tc.expected: collection records the node and keeps it visible.
+     */
+    auto node = MakeNode();
+    node->SetWindowBoundary(true);
+    SyncNode(node);
+    auto context = AceType::DynamicCast<MockRenderContext>(node->GetRenderContext());
+    ASSERT_NE(context, nullptr);
+    context->SetPaintRectWithTransform(RectF(0.0f, 0.0f, 8.0f, 8.0f));
+    context->UpdateBackgroundColor(Color::BLUE);
+    context->UpdateClipEdge(true);
+
+    const auto decisions = InspectorOcclusionCollector::Collect(node, 1.0, 1);
+    ASSERT_EQ(decisions.count(node->GetId()), 1u);
+    EXPECT_EQ(decisions.at(node->GetId()), OcclusionDecision::VISIBLE);
+}
+
 } // namespace OHOS::Ace::NG

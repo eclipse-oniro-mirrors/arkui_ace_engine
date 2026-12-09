@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 
@@ -52,6 +53,14 @@ using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
+// This target links MockPipelineContext instead of pipeline_context.cpp, so the real
+// PipelineContext::GetDumpStartNodes() is unavailable. PageSceneResponseObserver's
+// stable gate calls it, so an empty viewport keeps the test binary linkable.
+DumpStartNodeSet PipelineContext::GetDumpStartNodes() const
+{
+    return {};
+}
+
 namespace {
 constexpr int32_t PAGE_SCENE_NO_ERROR = 0;
 constexpr int32_t PAGE_SCENE_PARAM_INVALID = 4;
@@ -434,6 +443,105 @@ HWTEST_F(PageSceneRuleManagerTestNg, PageSceneRuleManager_RegisterRuleSet001, Te
         PAGE_SCENE_PARAM_INVALID);
 }
 
+namespace {
+constexpr int32_t SECOND_RESPONSE_NODE_ID = 2018;
+constexpr int32_t THIRD_RESPONSE_NODE_ID = 2019;
+constexpr int32_t FOURTH_RESPONSE_NODE_ID = 2022;
+constexpr int32_t OBSERVER_CUSTOM_NODE_ID = 11000;
+constexpr int32_t OBSERVER_SCENE_ROOT_ID = 10000;
+constexpr int32_t THIRD_PROCESS_ID = 1003;
+const std::string OBSERVER_RULE_SET_ID = "observer_response_rules";
+const std::string OBSERVER_SECOND_RULE_SET_ID = "observer_second_rules";
+const std::string OBSERVER_CUSTOM_CONTROL = "MyControl";
+const std::string OBSERVER_INSPECTOR_ID = "respButton";
+const std::string OBSERVER_INVALID_RULE_JSON = "not a json";
+constexpr int32_t OBSERVER_REGION_SIZE = 10;
+
+std::unique_ptr<JsonValue> BuildObserverResponseRule(const std::string& ruleId)
+{
+    auto ruleJson = JsonUtil::Create(true);
+    ruleJson->Put("ruleId", ruleId.c_str());
+    ruleJson->Put("sceneType", "RESPONSE");
+    ruleJson->Put("enabled", true);
+    auto customControlsJson = JsonUtil::CreateArray(true);
+    customControlsJson->Put("", OBSERVER_CUSTOM_CONTROL.c_str());
+    ruleJson->Put("customControls", customControlsJson);
+    auto inspectorIdsJson = JsonUtil::CreateArray(true);
+    inspectorIdsJson->Put("", OBSERVER_INSPECTOR_ID.c_str());
+    ruleJson->Put("inspectorIds", inspectorIdsJson);
+    auto regionJson = JsonUtil::Create(true);
+    regionJson->Put("x", static_cast<int32_t>(0));
+    regionJson->Put("y", static_cast<int32_t>(0));
+    regionJson->Put("width", OBSERVER_REGION_SIZE);
+    regionJson->Put("height", OBSERVER_REGION_SIZE);
+    auto regionsJson = JsonUtil::CreateArray(true);
+    regionsJson->Put(regionJson);
+    ruleJson->Put("regions", regionsJson);
+    return ruleJson;
+}
+
+// Builds a RESPONSE ruleSet with one region per rule; the page condition is
+// omitted so the custom-control ancestor and inspectorId drive the match.
+std::string BuildObserverResponseRuleSetJson(const std::string& ruleSetId,
+    const std::vector<std::string>& ruleIds)
+{
+    auto rulesJson = JsonUtil::CreateArray(true);
+    for (const auto& ruleId : ruleIds) {
+        rulesJson->Put(BuildObserverResponseRule(ruleId));
+    }
+    auto ruleSetJson = JsonUtil::Create(true);
+    ruleSetJson->Put("version", static_cast<int32_t>(1));
+    ruleSetJson->Put("ruleSetId", ruleSetId.c_str());
+    ruleSetJson->Put("rules", rulesJson);
+    return ruleSetJson->ToString();
+}
+
+// root (200x200) -> custom control -> response button (with inspectorId), all
+// attached to the mock pipeline so MatchSettledCandidates sees a live context.
+struct ObserverAttachedScene {
+    RefPtr<FrameNode> root;
+    RefPtr<CustomNode> customNode;
+    RefPtr<FrameNode> responseNode;
+};
+
+ObserverAttachedScene BuildObserverAttachedScene(int32_t nodeId, bool attachToPipeline = true)
+{
+    ObserverAttachedScene scene;
+    // Derive container ids from the response node id so two scenes never collide.
+    scene.root = CreateTestNode(
+        V2::COLUMN_ETS_TAG, OBSERVER_SCENE_ROOT_ID + nodeId, RectF(0.0f, 0.0f, 200.0f, 200.0f));
+    scene.customNode = CustomNode::CreateCustomNode(OBSERVER_CUSTOM_NODE_ID + nodeId, OBSERVER_CUSTOM_CONTROL);
+    scene.customNode->SetJSViewName(std::string(OBSERVER_CUSTOM_CONTROL));
+    scene.responseNode = CreateTestNode(
+        V2::BUTTON_ETS_TAG, nodeId, RectF(20.0f, 20.0f, 100.0f, 100.0f));
+    scene.responseNode->UpdateInspectorId(OBSERVER_INSPECTOR_ID);
+    scene.responseNode->MountToParent(scene.customNode);
+    scene.customNode->MountToParent(scene.root);
+    if (attachToPipeline) {
+        auto pipeline = MockPipelineContext::GetCurrent();
+        scene.root->AttachContext(AceType::RawPtr(pipeline), true);
+    }
+    return scene;
+}
+
+// Builds settled candidates in one batch. A null entry models a candidate whose
+// node was destroyed between settlement and the stable gate.
+std::vector<DeveloperResponseCandidate> BuildObserverSettledCandidates(
+    const std::vector<RefPtr<FrameNode>>& nodes)
+{
+    std::vector<DeveloperResponseCandidate> candidates;
+    DeveloperResponseCandidate base;
+    base.callbackType = DeveloperResponseCallbackType::TOUCH;
+    base.touchType = TouchType::UP;
+    for (size_t index = 0; index < nodes.size(); ++index) {
+        base.operationToken = "match_token_" + std::to_string(index);
+        base.node = nodes[index] ? AceType::WeakClaim(AceType::RawPtr(nodes[index])) : WeakPtr<FrameNode>();
+        candidates.emplace_back(base);
+    }
+    return candidates;
+}
+} // namespace
+
 /**
  * @tc.name: PageSceneResponseObserver_DeactivateClearsPendingOperations
  * @tc.desc: Verify disabling RESPONSE observation clears active touch operations and settled
@@ -468,6 +576,251 @@ HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_DeactivateClearsP
     EXPECT_TRUE(observer->ops_.empty());
     EXPECT_TRUE(observer->pendingOps_.empty());
     EXPECT_TRUE(observer->nodeOpIndex_.empty());
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_InactiveDropsCandidate
+ * @tc.desc: A candidate delivered while observation is inactive is dropped on the
+ *           fast path instead of entering the pending queues.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_InactiveDropsCandidate, TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    observer->SetActive(true);
+    observer->SetActive(false);
+
+    auto node = CreateTestNode(V2::BUTTON_ETS_TAG, TEST_RESPONSE_NODE_ID,
+        RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
+    ASSERT_NE(node, nullptr);
+
+    DeveloperResponseCandidate candidate;
+    candidate.node = AceType::WeakClaim(AceType::RawPtr(node));
+    candidate.operationToken = "inactive_token";
+    candidate.callbackType = DeveloperResponseCallbackType::TOUCH;
+    candidate.touchType = TouchType::DOWN;
+    observer->OnDeveloperResponse(candidate);
+    EXPECT_TRUE(observer->ops_.empty());
+    EXPECT_TRUE(observer->pendingOps_.empty());
+    EXPECT_TRUE(observer->nodeOpIndex_.empty());
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_SettledCandidateDeduplicates
+ * @tc.desc: Settled candidates are deduplicated by operation token and coalesced by
+ *           node id; dead nodes are dropped before indexing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_SettledCandidateDeduplicates, TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    observer->SetActive(false);
+    observer->SetActive(true);
+
+    auto node = CreateTestNode(V2::BUTTON_ETS_TAG, TEST_RESPONSE_NODE_ID,
+        RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
+    auto secondNode = CreateTestNode(V2::BUTTON_ETS_TAG, SECOND_RESPONSE_NODE_ID,
+        RectF(SECOND_NODE_X, SECOND_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
+    ASSERT_NE(node, nullptr);
+    ASSERT_NE(secondNode, nullptr);
+
+    DeveloperResponseCandidate candidate;
+    candidate.callbackType = DeveloperResponseCallbackType::TOUCH;
+    candidate.touchType = TouchType::UP;
+    candidate.node = AceType::WeakClaim(AceType::RawPtr(node));
+
+    // First settle indexes the node.
+    candidate.operationToken = "settle_token_a";
+    observer->OnDeveloperResponse(candidate);
+    ASSERT_EQ(observer->pendingOps_.size(), 1U);
+
+    // The same token is dropped by the pending scan.
+    observer->OnDeveloperResponse(candidate);
+    EXPECT_EQ(observer->pendingOps_.size(), 1U);
+
+    // A different token on a different node indexes the second node.
+    candidate.operationToken = "settle_token_b";
+    candidate.node = AceType::WeakClaim(AceType::RawPtr(secondNode));
+    observer->OnDeveloperResponse(candidate);
+    EXPECT_EQ(observer->pendingOps_.size(), 2U);
+
+    // A new token on the already-indexed node is coalesced away.
+    candidate.operationToken = "settle_token_c";
+    candidate.node = AceType::WeakClaim(AceType::RawPtr(node));
+    observer->OnDeveloperResponse(candidate);
+    EXPECT_EQ(observer->pendingOps_.size(), 2U);
+
+    // A click whose node is already gone settles nothing.
+    WeakPtr<FrameNode> deadNode;
+    {
+        auto tempNode = CreateTestNode(V2::BUTTON_ETS_TAG, THIRD_RESPONSE_NODE_ID,
+            RectF(THIRD_NODE_X, THIRD_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
+        deadNode = AceType::WeakClaim(AceType::RawPtr(tempNode));
+    }
+    DeveloperResponseCandidate deadCandidate;
+    deadCandidate.callbackType = DeveloperResponseCallbackType::CLICK;
+    deadCandidate.operationToken = "settle_token_dead";
+    deadCandidate.node = deadNode;
+    observer->OnDeveloperResponse(deadCandidate);
+    EXPECT_EQ(observer->pendingOps_.size(), 2U);
+    observer->SetActive(false);
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_OnContentStableGuards
+ * @tc.desc: The stable gate skips candidate dispatch when inactive or when nothing
+ *           settled, and the exit sweep returns early when there is nothing to exit.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_OnContentStableGuards, TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    observer->ClearProcess(TEST_PROCESS_ID);
+    observer->ClearProcess(SECOND_PROCESS_ID);
+    // Inactive: both the candidate collection and the exit sweep bail out.
+    observer->SetActive(false);
+    observer->OnContentStable();
+
+    // Active but nothing settled and no reported scene: no match, no exit.
+    observer->SetActive(true);
+    observer->OnContentStable();
+    EXPECT_TRUE(observer->pendingOps_.empty());
+    EXPECT_TRUE(observer->nodeOpIndex_.empty());
+    observer->SetActive(false);
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_MatchSettledCandidatesSkipsAndReports
+ * @tc.desc: Dead nodes and nodes without a pipeline are skipped; live candidates on
+ *           a pipeline are matched and their payloads dispatched per process.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_MatchSettledCandidatesSkipsAndReports,
+    TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    observer->SetActive(false);
+    observer->SetActive(true);
+
+    // The null entry is a destroyed node; the plain button has neither an inspectorId
+    // nor a custom-control ancestor, so the rule produces no hit for it either.
+    auto detachedNode = CreateTestNode(V2::BUTTON_ETS_TAG, FOURTH_RESPONSE_NODE_ID,
+        RectF(FIRST_NODE_X, FIRST_NODE_Y, INPUT_WIDTH, INPUT_HEIGHT));
+    auto firstScene = BuildObserverAttachedScene(SECOND_RESPONSE_NODE_ID);
+    auto secondScene = BuildObserverAttachedScene(TEST_RESPONSE_NODE_ID);
+    const auto candidates = BuildObserverSettledCandidates(
+        { nullptr, detachedNode, firstScene.responseNode, secondScene.responseNode });
+
+    const auto ruleJson = BuildObserverResponseRuleSetJson(OBSERVER_RULE_SET_ID, { "match_rule" });
+    std::vector<std::pair<int32_t, std::string>> ruleJsons = {
+        { TEST_PROCESS_ID, ruleJson },
+        { SECOND_PROCESS_ID, OBSERVER_INVALID_RULE_JSON },
+    };
+    std::map<int32_t, std::vector<std::pair<std::string, std::string>>> payloadsByPid;
+    std::map<int32_t, RefPtr<TaskExecutor>> executorByPid;
+    observer->MatchSettledCandidates(candidates, ruleJsons, payloadsByPid, executorByPid);
+
+    ASSERT_EQ(payloadsByPid.size(), 1U);
+    ASSERT_EQ(payloadsByPid.count(TEST_PROCESS_ID), 1U);
+    EXPECT_EQ(payloadsByPid.at(TEST_PROCESS_ID).size(), 2U);
+    EXPECT_EQ(payloadsByPid.count(SECOND_PROCESS_ID), 0U);
+    ASSERT_EQ(executorByPid.count(TEST_PROCESS_ID), 1U);
+    observer->DispatchResponseReports(payloadsByPid, executorByPid);
+    observer->SetActive(false);
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_DispatchResponseReportsSkipsMissingExecutors
+ * @tc.desc: Payloads of a process without a usable executor are skipped, whether the
+ *           executor entry is absent or holds a null reference.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_DispatchResponseReportsSkipsMissingExecutors,
+    TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    std::map<int32_t, std::vector<std::pair<std::string, std::string>>> orphanPayloads = {
+        { THIRD_PROCESS_ID, { { OBSERVER_RULE_SET_ID, "{}" } } },
+    };
+    // No executor entry for the reporting process.
+    std::map<int32_t, RefPtr<TaskExecutor>> noExecutors;
+    observer->DispatchResponseReports(orphanPayloads, noExecutors);
+    // An explicit null executor reference is skipped as well.
+    std::map<int32_t, RefPtr<TaskExecutor>> nullExecutors = { { THIRD_PROCESS_ID, nullptr } };
+    observer->DispatchResponseReports(orphanPayloads, nullExecutors);
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_DispatchResponseExitsVariants
+ * @tc.desc: The exit sweep returns early when inactive or when nothing left the
+ *           screen; reported hits that left produce one exit report per process,
+ *           with a shared executor reused across rules of the same process.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_DispatchResponseExitsVariants, TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    observer->ClearProcess(TEST_PROCESS_ID);
+    observer->ClearProcess(SECOND_PROCESS_ID);
+
+    // Inactive sweep returns before consulting the rule manager.
+    observer->SetActive(false);
+    observer->DispatchResponseExits();
+
+    // Active with no registered scene: the sweep has nothing to exit.
+    observer->SetActive(true);
+    observer->DispatchResponseExits();
+
+    // pid 1: two rules whose scenes left after being reported on the mock pipeline.
+    const auto firstRuleJson =
+        BuildObserverResponseRuleSetJson(OBSERVER_RULE_SET_ID, { "exit_rule_a", "exit_rule_b" });
+    EXPECT_EQ(observer->RegisterRuleSet(TEST_PROCESS_ID, firstRuleJson), PAGE_SCENE_NO_ERROR);
+    auto firstScene = BuildObserverAttachedScene(SECOND_RESPONSE_NODE_ID);
+    auto firstMatch = observer->ruleManager_.MatchPageSceneResponse(
+        TEST_PROCESS_ID, firstRuleJson, firstScene.responseNode, BuildStartNodes(firstScene.root), "", "");
+    ASSERT_TRUE(firstMatch.has_value());
+
+    // pid 2: one rule whose hit was recorded on the same mock pipeline; a second
+    // process dispatches its own exit report independently.
+    const auto secondRuleJson = BuildObserverResponseRuleSetJson(OBSERVER_SECOND_RULE_SET_ID, { "exit_rule_c" });
+    EXPECT_EQ(observer->RegisterRuleSet(SECOND_PROCESS_ID, secondRuleJson), PAGE_SCENE_NO_ERROR);
+    auto secondScene = BuildObserverAttachedScene(TEST_RESPONSE_NODE_ID, false);
+    auto secondMatch = observer->ruleManager_.MatchPageSceneResponse(SECOND_PROCESS_ID, secondRuleJson,
+        secondScene.responseNode, BuildStartNodes(secondScene.root), "", "");
+    ASSERT_TRUE(secondMatch.has_value());
+
+    // The scenes are no longer present: both processes exit once, pid 1 carrying
+    // both rule exits in one report.
+    observer->DispatchResponseExits();
+    EXPECT_TRUE(observer->ruleManager_.CollectResponseExits().empty());
+
+    observer->ClearProcess(TEST_PROCESS_ID);
+    observer->ClearProcess(SECOND_PROCESS_ID);
+    observer->SetActive(false);
+}
+
+/**
+ * @tc.name: PageSceneResponseObserver_RuleManagementWrappers
+ * @tc.desc: Register, query and unregister RESPONSE ruleSets through the observer's
+ *           public wrappers, with ClearProcess resetting the registration state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageSceneRuleManagerTestNg, PageSceneResponseObserver_RuleManagementWrappers, TestSize.Level1)
+{
+    auto observer = PageSceneResponseObserver::GetInstance();
+    observer->ClearProcess(TEST_PROCESS_ID);
+    EXPECT_FALSE(observer->HasRegisteredRules());
+
+    const auto ruleJson = BuildObserverResponseRuleSetJson(OBSERVER_RULE_SET_ID, { "wrap_rule" });
+    EXPECT_EQ(observer->RegisterRuleSet(TEST_PROCESS_ID, ruleJson), PAGE_SCENE_NO_ERROR);
+    EXPECT_TRUE(observer->HasRegisteredRules());
+    auto actives = observer->GetActiveRuleJsons();
+    ASSERT_EQ(actives.size(), 1U);
+    EXPECT_EQ(actives[0].first, TEST_PROCESS_ID);
+    EXPECT_EQ(actives[0].second, ruleJson);
+    EXPECT_EQ(observer->UnregisterRuleSet(TEST_PROCESS_ID, OBSERVER_RULE_SET_ID), PAGE_SCENE_NO_ERROR);
+    EXPECT_FALSE(observer->HasRegisteredRules());
+    observer->ClearProcess(TEST_PROCESS_ID);
 }
 
 /**
