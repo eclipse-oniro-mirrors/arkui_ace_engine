@@ -166,6 +166,24 @@ HWTEST_F(BadgeWithThemeTestNg, BadgeOnThemeScopeUpdate003, TestSize.Level1)
 }
 
 /**
+ * @tc.name: LanguageConfigurationRequestsBadgeMeasurement001
+ * @tc.desc: A language configuration change schedules measurement for the badge.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeWithThemeTestNg, LanguageConfigurationRequestsBadgeMeasurement001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<BadgePattern>();
+    auto host = CreateBadgeHost(pattern);
+    ASSERT_NE(host, nullptr);
+    host->ResetCapturedDirty();
+
+    pattern->OnLanguageConfigurationUpdate();
+
+    EXPECT_TRUE(host->IsMarkDirtyCalled());
+    EXPECT_EQ(host->GetLastDirtyFlag(), PROPERTY_UPDATE_MEASURE);
+}
+
+/**
  * @tc.name: BadgeThemeGetBadgeCircleSize001
  * @tc.desc: TDD: GetBadgeCircleSize returns badgeSize_ when fallbackLineSpacingStyleOptimizeFlag is false.
  * @tc.type: FUNC
