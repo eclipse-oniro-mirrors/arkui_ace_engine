@@ -185,6 +185,121 @@ protected:
         return textAreaAlgorithm_.GetRawPtr();
     }
 
+    TextAreaLayoutAlgorithm* PrepareMeasureAlgorithm(const std::string& text = "",
+        const std::string& placeHolder = "placeholder",
+        const std::function<void(TextFieldModelNG&)>& setup = nullptr, bool withParagraph = true)
+    {
+        SetupTextArea(text, placeHolder, setup);
+        CreateWrapper();
+        if (withParagraph) {
+            TextAreaAlgorithmAccessor::SetParagraph(GetTextAreaAlgorithm(), CreateMockParagraph());
+        }
+        return GetTextAreaAlgorithm();
+    }
+
+    SizeF MeasureFrameSize(bool withContentSize)
+    {
+        SetupTextArea(DEFAULT_TEXT);
+        CreateWrapper();
+        auto algorithm = GetTextAreaAlgorithm();
+        if (withContentSize) {
+            layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
+        }
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+        return layoutWrapper_->GetGeometryNode()->GetFrameSize();
+    }
+
+    SizeF MeasureStyledPlaceholderSize()
+    {
+        SetupTextArea("", "placeholder");
+        RefPtr<SpanString> spanString = AceType::MakeRefPtr<SpanString>(u"styled placeholder");
+        pattern_->SetPlaceholderStyledString(spanString);
+        CreateWrapper();
+        auto algorithm = GetTextAreaAlgorithm();
+        TextAreaAlgorithmAccessor::SetPreferredHeight(algorithm, PREFERRED_HEIGHT_P);
+        TextAreaAlgorithmAccessor::SetParagraph(algorithm, CreateMockParagraph());
+        layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+        return layoutWrapper_->GetGeometryNode()->GetFrameSize();
+    }
+
+    SizeF MeasureCounterSize()
+    {
+        SetupTextArea(DEFAULT_TEXT);
+        pattern_->AddCounterNode();
+        auto counterDecorator = AceType::DynamicCast<CounterDecorator>(pattern_->GetCounterDecorator());
+        if (counterDecorator == nullptr) {
+            return SizeF(0.0f, 0.0f);
+        }
+        auto counterTextNode = counterDecorator->textNode_.Upgrade();
+        if (counterTextNode == nullptr) {
+            return SizeF(0.0f, 0.0f);
+        }
+        counterTextNode->GetGeometryNode()->SetFrameSize(SizeF(CONTENT_WIDTH_P, COUNTER_NODE_HEIGHT_P));
+        CreateWrapper();
+        auto algorithm = GetTextAreaAlgorithm();
+        layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+        return layoutWrapper_->GetGeometryNode()->GetFrameSize();
+    }
+
+    void MeasureInlineFocused()
+    {
+        SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
+        CreateWrapper();
+        auto algorithm = GetTextAreaAlgorithm();
+        ASSERT_NE(algorithm, nullptr);
+        layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
+        pattern_->GetFocusHub()->currentFocus_ = true;
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+    }
+
+    float MeasureInlineRefocusWidthDiff()
+    {
+        SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
+        pattern_->AddCounterNode();
+        CreateWrapper();
+        auto algorithm = GetTextAreaAlgorithm();
+        layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
+        pattern_->GetFocusHub()->currentFocus_ = false;
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+        auto sizeInlineNoFocus = layoutWrapper_->GetGeometryNode()->GetFrameSize();
+        pattern_->GetFocusHub()->currentFocus_ = true;
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+        auto sizeInlineRefocused = layoutWrapper_->GetGeometryNode()->GetFrameSize();
+        return sizeInlineRefocused.Width() - sizeInlineNoFocus.Width();
+    }
+
+    SizeF MeasureVoiceSize()
+    {
+        SetupTextArea(DEFAULT_TEXT, "placeholder",
+            [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::DEFAULT); });
+        layoutProperty_->UpdateIsShowVoiceButton(true);
+        pattern_->ProcessVoiceButton();
+        if (pattern_->GetVoiceResponseArea() == nullptr) {
+            return SizeF(0.0f, 0.0f);
+        }
+        auto voiceFrameNode = pattern_->GetVoiceResponseArea()->GetFrameNode();
+        if (voiceFrameNode == nullptr) {
+            return SizeF(0.0f, 0.0f);
+        }
+        voiceFrameNode->GetGeometryNode()->SetFrameSize(SizeF(VOICE_FRAME_WIDTH_P, VOICE_FRAME_HEIGHT_P));
+        CreateWrapper();
+        auto algorithm = GetTextAreaAlgorithm();
+        layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
+        algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+        return layoutWrapper_->GetGeometryNode()->GetFrameSize();
+    }
+
+    void CallMinLinesMeasure(TextAreaLayoutAlgorithm* algorithm, const LayoutConstraintF& constraint,
+        float paragraphHeight, std::optional<SizeF>& size)
+    {
+        TextAreaAlgorithmAccessor::SetParagraph(algorithm,
+            CreateMockParagraph({ .height = paragraphHeight, .lineCount = LINE_COUNT_ONE_P }));
+        TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
+            algorithm, size, AceType::RawPtr(layoutWrapper_), constraint);
+    }
+
     RefPtr<Paragraph> CreateMockParagraph(const ParagraphConfigP& config = {})
     {
         auto mockParagraph = MockParagraph::GetOrCreateMockParagraph();
@@ -225,23 +340,10 @@ protected:
 /**
  * @tc.name: MeasureContentNormalTextBattery001
  * @tc.desc: MeasureContent normal-text polarity: non-inline focus flag, normal-max-view-lines guard, adapt-font skip
- * @tc.target: text_area_layout_algorithm.cpp:50:0
- * @tc.target: text_area_layout_algorithm.cpp:50:1
- * @tc.target: text_area_layout_algorithm.cpp:51:0
- * @tc.target: text_area_layout_algorithm.cpp:51:1
- * @tc.target: text_area_layout_algorithm.cpp:74:0
- * @tc.target: text_area_layout_algorithm.cpp:80:0
- * @tc.target: text_area_layout_algorithm.cpp:86:1
- * @tc.target: text_area_layout_algorithm.cpp:86:3
- * @tc.target: text_area_layout_algorithm.cpp:92:0
- * @tc.target: text_area_layout_algorithm.cpp:99:1
- * @tc.target: text_area_layout_algorithm.cpp:114:0
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentNormalTextBattery001, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:50 =====
-    // ===== 靶点 text_area_layout_algorithm.cpp:51 =====
     SetupTextArea(DEFAULT_TEXT);
     CreateWrapper();
     auto algorithm = GetTextAreaAlgorithm();
@@ -262,28 +364,13 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentNormalTextBattery001,
 /**
  * @tc.name: MeasureContentInlineStyleBattery002
  * @tc.desc: MeasureContent inline-style polarity: text-overflow/max-lines guards and inline focus flag
- * @tc.target: text_area_layout_algorithm.cpp:51:2
- * @tc.target: text_area_layout_algorithm.cpp:51:3
- * @tc.target: text_area_layout_algorithm.cpp:55:0
- * @tc.target: text_area_layout_algorithm.cpp:55:1
- * @tc.target: text_area_layout_algorithm.cpp:55:2
- * @tc.target: text_area_layout_algorithm.cpp:55:3
- * @tc.target: text_area_layout_algorithm.cpp:56:0
- * @tc.target: text_area_layout_algorithm.cpp:56:1
- * @tc.target: text_area_layout_algorithm.cpp:58:0
- * @tc.target: text_area_layout_algorithm.cpp:58:1
- * @tc.target: text_area_layout_algorithm.cpp:92:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentInlineStyleBattery002, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:55 =====
-    // ===== 靶点 text_area_layout_algorithm.cpp:56 =====
-    SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
-    CreateWrapper();
-    auto algorithm = GetTextAreaAlgorithm();
+    auto algorithm = PrepareMeasureAlgorithm(DEFAULT_TEXT, "",
+        [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
     ASSERT_NE(algorithm, nullptr);
-    TextAreaAlgorithmAccessor::SetParagraph(algorithm, CreateMockParagraph());
     layoutProperty_->UpdateTextOverflow(TextOverflow::ELLIPSIS);
     layoutProperty_->UpdateTextOverflowMaxLines(TEXT_OVERFLOW_MAX_LINES_P);
     pattern_->GetFocusHub()->currentFocus_ = true;
@@ -292,12 +379,9 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentInlineStyleBattery002
     EXPECT_TRUE(resultInlineOverflowMaxLines.has_value());
     EXPECT_TRUE(TextAreaAlgorithmAccessor::GetInlineFocus(algorithm));
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:58 =====
-    SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    algorithm = PrepareMeasureAlgorithm(DEFAULT_TEXT, "",
+        [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
     ASSERT_NE(algorithm, nullptr);
-    TextAreaAlgorithmAccessor::SetParagraph(algorithm, CreateMockParagraph());
     layoutProperty_->UpdateTextOverflow(TextOverflow::ELLIPSIS);
     layoutProperty_->UpdateNormalMaxViewLines(NORMAL_MAX_VIEW_LINES_P);
     pattern_->GetFocusHub()->currentFocus_ = false;
@@ -307,22 +391,16 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentInlineStyleBattery002
     EXPECT_FALSE(TextAreaAlgorithmAccessor::GetInlineFocus(algorithm));
 
     // inline style without text-overflow: 55 false side on inline node
-    SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    algorithm = PrepareMeasureAlgorithm(DEFAULT_TEXT, "",
+        [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
     ASSERT_NE(algorithm, nullptr);
-    TextAreaAlgorithmAccessor::SetParagraph(algorithm, CreateMockParagraph());
     auto resultInlineNoOverflow =
         algorithm->MeasureContent(CreateContentConstraintP(), AceType::RawPtr(layoutWrapper_));
     EXPECT_TRUE(resultInlineNoOverflow.has_value());
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:51 =====
     // non-inline node with text-overflow: 55 false side on non-inline node
-    SetupTextArea(DEFAULT_TEXT);
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    algorithm = PrepareMeasureAlgorithm(DEFAULT_TEXT);
     ASSERT_NE(algorithm, nullptr);
-    TextAreaAlgorithmAccessor::SetParagraph(algorithm, CreateMockParagraph());
     layoutProperty_->UpdateTextOverflow(TextOverflow::ELLIPSIS);
     auto resultNonInlineOverflow =
         algorithm->MeasureContent(CreateContentConstraintP(), AceType::RawPtr(layoutWrapper_));
@@ -332,18 +410,10 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentInlineStyleBattery002
 /**
  * @tc.name: MeasureContentStyledPlaceholderBattery003
  * @tc.desc: MeasureContent styled-placeholder polarity: max-lines update and skip of paragraph/min-lines helpers
- * @tc.target: text_area_layout_algorithm.cpp:64:0
- * @tc.target: text_area_layout_algorithm.cpp:64:1
- * @tc.target: text_area_layout_algorithm.cpp:80:1
- * @tc.target: text_area_layout_algorithm.cpp:86:2
- * @tc.target: text_area_layout_algorithm.cpp:100:0
- * @tc.target: text_area_layout_algorithm.cpp:114:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentStyledPlaceholderBattery003, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:64 =====
-    // ===== 靶点 text_area_layout_algorithm.cpp:100 =====
     SetupTextArea("", "placeholder");
     RefPtr<SpanString> spanString = AceType::MakeRefPtr<SpanString>(u"styled placeholder");
     pattern_->SetPlaceholderStyledString(spanString);
@@ -368,16 +438,10 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentStyledPlaceholderBatt
 /**
  * @tc.name: MeasureContentPlaceholderBattery004
  * @tc.desc: MeasureContent placeholder polarity: placeholder shown path and empty-content preferred height
- * @tc.target: text_area_layout_algorithm.cpp:86:0
- * @tc.target: text_area_layout_algorithm.cpp:99:0
- * @tc.target: text_area_layout_algorithm.cpp:100:1
- * @tc.target: text_area_layout_algorithm.cpp:104:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentPlaceholderBattery004, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:99 =====
-    // ===== 靶点 text_area_layout_algorithm.cpp:104 =====
     SetupTextArea("", "placeholder");
     CreateWrapper();
     auto algorithm = GetTextAreaAlgorithm();
@@ -387,7 +451,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentPlaceholderBattery004
     EXPECT_TRUE(resultPlaceholder.has_value());
     EXPECT_GT(resultPlaceholder->Height(), 0.0f);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:86 =====
     // empty text without placeholder: textContent stays empty
     SetupTextArea("", "");
     CreateWrapper();
@@ -402,14 +465,10 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentPlaceholderBattery004
 /**
  * @tc.name: MeasureContentAdaptFontBattery005
  * @tc.desc: MeasureContent adapt-font guard polarity with height adaptive policy and adapt font size properties
- * @tc.target: text_area_layout_algorithm.cpp:74:1
- * @tc.target: text_area_layout_algorithm.cpp:75:0
- * @tc.target: text_area_layout_algorithm.cpp:75:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentAdaptFontBattery005, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:74 =====
     SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) {
         model.SetHeightAdaptivePolicy(TextHeightAdaptivePolicy::MIN_FONT_SIZE_FIRST);
     });
@@ -427,12 +486,10 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentAdaptFontBattery005, 
 /**
  * @tc.name: MeasureContentReMeasurePlaceholderBattery006
  * @tc.desc: MeasureContent placeholder re-measure polarity with counter decorator and over-size placeholder
- * @tc.target: text_area_layout_algorithm.cpp:104:0
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentReMeasurePlaceholderBattery006, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:104 =====
     SetupTextArea("", "placeholder", [](TextFieldModelNG& model) {
         model.SetShowCounter(true);
         model.SetMaxLength(MAX_LENGTH_P);
@@ -456,21 +513,12 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureContentReMeasurePlaceholderB
 /**
  * @tc.name: StyledPlaceHolderMinLinesBattery007
  * @tc.desc: StyledPlaceHolderConstraintWithMinLines polarity: min-lines floor, inline focus clamp
- * @tc.target: text_area_layout_algorithm.cpp:184:1
- * @tc.target: text_area_layout_algorithm.cpp:184:2
- * @tc.target: text_area_layout_algorithm.cpp:192:0
- * @tc.target: text_area_layout_algorithm.cpp:192:2
- * @tc.target: text_area_layout_algorithm.cpp:192:3
- * @tc.target: text_area_layout_algorithm.cpp:202:0
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, StyledPlaceHolderMinLinesBattery007, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:184 =====
     // no min lines: contentHeight keeps its value
-    SetupTextArea("", "placeholder");
-    CreateWrapper();
-    auto algorithm = GetTextAreaAlgorithm();
+    auto algorithm = PrepareMeasureAlgorithm("", "placeholder", nullptr, false);
     ASSERT_NE(algorithm, nullptr);
     TextAreaAlgorithmAccessor::SetPreferredHeight(algorithm, PREFERRED_HEIGHT_P);
     float contentHeight = CONTENT_HEIGHT_SMALL_P;
@@ -479,9 +527,8 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, StyledPlaceHolderMinLinesBattery007
     EXPECT_EQ(contentHeight, CONTENT_HEIGHT_SMALL_P);
 
     // min lines raises contentHeight to preferred height times min lines
-    SetupTextArea("", "placeholder", [](TextFieldModelNG& model) { model.SetMinLines(MIN_LINES_P); });
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    algorithm = PrepareMeasureAlgorithm("", "placeholder",
+        [](TextFieldModelNG& model) { model.SetMinLines(MIN_LINES_P); }, false);
     ASSERT_NE(algorithm, nullptr);
     TextAreaAlgorithmAccessor::SetPreferredHeight(algorithm, PREFERRED_HEIGHT_P);
     contentHeight = CONTENT_HEIGHT_SMALL_P;
@@ -489,14 +536,12 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, StyledPlaceHolderMinLinesBattery007
         algorithm, AceType::RawPtr(layoutWrapper_), pattern_, contentHeight);
     EXPECT_EQ(contentHeight, PREFERRED_HEIGHT_P * MIN_LINES_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:192 =====
     // inline without focus: clamp branch not entered.
     // ClaimNodeId pins element id 1 so CreateNode reuses the same frame node inside one test:
     // the MinLines set by the previous sub-case persists on the node property (read via pattern),
     // reset it to keep the no-min-lines polarity (height stays CONTENT_HEIGHT_SMALL_P).
-    SetupTextArea("", "placeholder", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    algorithm = PrepareMeasureAlgorithm("", "placeholder",
+        [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); }, false);
     ASSERT_NE(algorithm, nullptr);
     layoutProperty_->ResetMinLines();
     TextAreaAlgorithmAccessor::SetPreferredHeight(algorithm, PREFERRED_HEIGHT_P);
@@ -506,12 +551,10 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, StyledPlaceHolderMinLinesBattery007
     EXPECT_EQ(contentHeight, CONTENT_HEIGHT_SMALL_P);
 
     // inline with focus: clamp branch entered, min lines value survives clamp
-    SetupTextArea("", "placeholder", [](TextFieldModelNG& model) {
+    algorithm = PrepareMeasureAlgorithm("", "placeholder", [](TextFieldModelNG& model) {
         model.SetInputStyle(InputStyle::INLINE);
         model.SetMinLines(MIN_LINES_P);
-    });
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    }, false);
     ASSERT_NE(algorithm, nullptr);
     TextAreaAlgorithmAccessor::SetPreferredHeight(algorithm, PREFERRED_HEIGHT_P);
     pattern_->GetFocusHub()->currentFocus_ = true;
@@ -524,140 +567,30 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, StyledPlaceHolderMinLinesBattery007
 /**
  * @tc.name: MeasureDirectBattery008
  * @tc.desc: Measure polarity: content geometry, styled placeholder, counter decorator, inline focus, voice area
- * @tc.target: text_area_layout_algorithm.cpp:214:0
- * @tc.target: text_area_layout_algorithm.cpp:214:1
- * @tc.target: text_area_layout_algorithm.cpp:220:0
- * @tc.target: text_area_layout_algorithm.cpp:220:1
- * @tc.target: text_area_layout_algorithm.cpp:225:0
- * @tc.target: text_area_layout_algorithm.cpp:225:1
- * @tc.target: text_area_layout_algorithm.cpp:225:2
- * @tc.target: text_area_layout_algorithm.cpp:225:3
- * @tc.target: text_area_layout_algorithm.cpp:230:0
- * @tc.target: text_area_layout_algorithm.cpp:230:1
- * @tc.target: text_area_layout_algorithm.cpp:230:2
- * @tc.target: text_area_layout_algorithm.cpp:230:3
- * @tc.target: text_area_layout_algorithm.cpp:236:0
- * @tc.target: text_area_layout_algorithm.cpp:236:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureDirectBattery008, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:214 =====
-    // no content on geometry node: 214 false side
-    SetupTextArea(DEFAULT_TEXT);
-    CreateWrapper();
-    auto algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeNoContent = layoutWrapper_->GetGeometryNode()->GetFrameSize();
-
-    // content set on geometry node: 214 true side
-    SetupTextArea(DEFAULT_TEXT);
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeWithContent = layoutWrapper_->GetGeometryNode()->GetFrameSize();
+    auto sizeNoContent = MeasureFrameSize(false);
+    auto sizeWithContent = MeasureFrameSize(true);
     EXPECT_GT(sizeWithContent.Height(), sizeNoContent.Height());
-
-    // ===== 靶点 text_area_layout_algorithm.cpp:220 =====
-    // styled placeholder measure: 220 true side
-    SetupTextArea("", "placeholder");
-    RefPtr<SpanString> spanString = AceType::MakeRefPtr<SpanString>(u"styled placeholder");
-    pattern_->SetPlaceholderStyledString(spanString);
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    TextAreaAlgorithmAccessor::SetPreferredHeight(algorithm, PREFERRED_HEIGHT_P);
-    TextAreaAlgorithmAccessor::SetParagraph(algorithm, CreateMockParagraph());
-    layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeStyled = layoutWrapper_->GetGeometryNode()->GetFrameSize();
-    EXPECT_GT(sizeStyled.Height(), 0.0f);
-
-    // ===== 靶点 text_area_layout_algorithm.cpp:225 =====
-    // counter decorator on non-inline node: 225 both-true side, decorator height is added
-    SetupTextArea(DEFAULT_TEXT);
-    pattern_->AddCounterNode();
-    auto counterDecorator = AceType::DynamicCast<CounterDecorator>(pattern_->GetCounterDecorator());
-    ASSERT_NE(counterDecorator, nullptr);
-    auto counterTextNode = counterDecorator->textNode_.Upgrade();
-    ASSERT_NE(counterTextNode, nullptr);
-    counterTextNode->GetGeometryNode()->SetFrameSize(SizeF(CONTENT_WIDTH_P, COUNTER_NODE_HEIGHT_P));
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeWithCounter = layoutWrapper_->GetGeometryNode()->GetFrameSize();
-    EXPECT_GT(sizeWithCounter.Height(), sizeWithContent.Height());
-
-    // ===== 靶点 text_area_layout_algorithm.cpp:230 =====
-    // inline with focus: 230 both-true side, paragraph save boundary is added
-    SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
-    pattern_->GetFocusHub()->currentFocus_ = true;
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-
-    // inline without focus: 230 second-false side, falls to voice response area branch
-    SetupTextArea(DEFAULT_TEXT, "", [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::INLINE); });
-    pattern_->AddCounterNode();
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
-    pattern_->GetFocusHub()->currentFocus_ = false;
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeInlineNoFocus = layoutWrapper_->GetGeometryNode()->GetFrameSize();
-    // finalWidth is int-truncated in both branches, so on the SAME wrapper the focus toggle
-    // changes the width by exactly PARAGRAPH_SAVE_BOUNDARY (voice area is null here);
-    // widths of different wrappers are not comparable (the reused frame is re-themed per setup)
-    pattern_->GetFocusHub()->currentFocus_ = true;
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeInlineRefocused = layoutWrapper_->GetGeometryNode()->GetFrameSize();
-    EXPECT_FLOAT_EQ(sizeInlineRefocused.Width() - sizeInlineNoFocus.Width(), PARAGRAPH_SAVE_BOUNDARY_P);
-
-    // ===== 靶点 text_area_layout_algorithm.cpp:236 =====
-    // voice response area set: 236 true side, response area width is added.
-    // The reused frame keeps the INLINE paint state of the previous sub-case and
-    // IsShowVoiceButtonMode rejects inline nodes, so reset the input style to DEFAULT
-    SetupTextArea(DEFAULT_TEXT, "placeholder",
-        [](TextFieldModelNG& model) { model.SetInputStyle(InputStyle::DEFAULT); });
-    layoutProperty_->UpdateIsShowVoiceButton(true);
-    pattern_->ProcessVoiceButton();
-    ASSERT_NE(pattern_->GetVoiceResponseArea(), nullptr);
-    auto voiceFrameNode = pattern_->GetVoiceResponseArea()->GetFrameNode();
-    ASSERT_NE(voiceFrameNode, nullptr);
-    voiceFrameNode->GetGeometryNode()->SetFrameSize(SizeF(VOICE_FRAME_WIDTH_P, VOICE_FRAME_HEIGHT_P));
-    CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
-    ASSERT_NE(algorithm, nullptr);
-    layoutWrapper_->GetGeometryNode()->SetContentSize(SizeF(CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
-    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
-    auto sizeWithVoice = layoutWrapper_->GetGeometryNode()->GetFrameSize();
-    EXPECT_GT(sizeWithVoice.Width(), sizeWithContent.Width());
+    EXPECT_GT(MeasureStyledPlaceholderSize().Height(), 0.0f);
+    EXPECT_GT(MeasureCounterSize().Height(), sizeWithContent.Height());
+    MeasureInlineFocused();
+    // finalWidth is int-truncated in both branches: on the SAME wrapper the focus toggle
+    // changes the width by exactly PARAGRAPH_SAVE_BOUNDARY (voice area is null there)
+    EXPECT_FLOAT_EQ(MeasureInlineRefocusWidthDiff(), PARAGRAPH_SAVE_BOUNDARY_P);
+    EXPECT_GT(MeasureVoiceSize().Width(), sizeWithContent.Width());
 }
+
 
 /**
  * @tc.name: ConstraintHeightDirectBattery009
  * @tc.desc: ConstraintHeight polarity: voice area min height, API version guard, layout rect guard
- * @tc.target: text_area_layout_algorithm.cpp:262:0
- * @tc.target: text_area_layout_algorithm.cpp:262:1
- * @tc.target: text_area_layout_algorithm.cpp:262:2
- * @tc.target: text_area_layout_algorithm.cpp:262:3
- * @tc.target: text_area_layout_algorithm.cpp:270:0
- * @tc.target: text_area_layout_algorithm.cpp:270:1
- * @tc.target: text_area_layout_algorithm.cpp:272:0
- * @tc.target: text_area_layout_algorithm.cpp:272:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:262 =====
     // no voice area: 262 first-false side.
     // Production prerequisite: the parent measure seeds layoutConstraint_ before Measure/ConstraintHeight;
     // seed it here so the API<10 Constrain branch clamps into a real range instead of an empty optional
@@ -673,7 +606,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, T
     EXPECT_TRUE(frameSizePlain.Height().has_value());
     EXPECT_GE(frameSizePlain.Height().value(), CONTENT_HEIGHT_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:270 =====
     // API version below ten: constrain branch
     MockPipelineContext::GetCurrent()->SetMinPlatformVersion(9);
     OptionalSizeF frameSizeLowApi;
@@ -684,7 +616,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, T
     EXPECT_TRUE(frameSizeLowApi.Height().has_value());
     EXPECT_GE(frameSizeLowApi.Height().value(), CONTENT_HEIGHT_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:272 =====
     // layout rect set: 272 false side skips calc layout constraint update
     layoutProperty_->SetLayoutRect(RectF(0.0f, 0.0f, CONTENT_WIDTH_P, CONTENT_HEIGHT_P));
     OptionalSizeF frameSizeWithRect;
@@ -694,7 +625,15 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, T
     EXPECT_TRUE(frameSizeWithRect.Height().has_value());
     EXPECT_GE(frameSizeWithRect.Height().value(), CONTENT_HEIGHT_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:262 =====
+}
+
+/**
+ * @tc.name: ConstraintHeightVoiceAreaBattery013
+ * @tc.desc: ConstraintHeight voice-area polarity: area present lifts frame height to voice min height
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightVoiceAreaBattery013, TestSize.Level1)
+{
     // voice area with frame height: 262 both-true side lifts frame height to voice min height
     SetupTextArea(DEFAULT_TEXT);
     layoutProperty_->UpdateIsShowVoiceButton(true);
@@ -704,7 +643,7 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, T
     ASSERT_NE(voiceFrameNode, nullptr);
     voiceFrameNode->GetGeometryNode()->SetFrameSize(SizeF(VOICE_FRAME_WIDTH_P, VOICE_FRAME_HEIGHT_P));
     CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    auto algorithm = GetTextAreaAlgorithm();
     ASSERT_NE(algorithm, nullptr);
     OptionalSizeF frameSizeVoice;
     frameSizeVoice.SetWidth(CONTENT_WIDTH_P);
@@ -717,13 +656,10 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, T
 /**
  * @tc.name: LayoutCounterVoiceButtonBattery010
  * @tc.desc: LayoutCounterAndVoiceButton voice-area polarity: area present and area absent under voice button mode
- * @tc.target: text_area_layout_algorithm.cpp:353:2
- * @tc.target: text_area_layout_algorithm.cpp:353:3
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, LayoutCounterVoiceButtonBattery010, TestSize.Level1)
 {
-    // ===== 靶点 text_area_layout_algorithm.cpp:353 =====
     // voice button mode with response area: layout area branch
     SetupTextArea(DEFAULT_TEXT);
     layoutProperty_->UpdateIsShowVoiceButton(true);
@@ -752,14 +688,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, LayoutCounterVoiceButtonBattery010,
 /**
  * @tc.name: CreateParagraphExBattery011
  * @tc.desc: CreateParagraphEx polarity: drag-contents path, placeholder and inline guards, null pattern guard
- * @tc.target: text_area_layout_algorithm.cpp:365:0
- * @tc.target: text_area_layout_algorithm.cpp:365:1
- * @tc.target: text_area_layout_algorithm.cpp:371:0
- * @tc.target: text_area_layout_algorithm.cpp:371:1
- * @tc.target: text_area_layout_algorithm.cpp:371:2
- * @tc.target: text_area_layout_algorithm.cpp:371:3
- * @tc.target: text_area_layout_algorithm.cpp:371:4
- * @tc.target: text_area_layout_algorithm.cpp:371:5
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExBattery011, TestSize.Level1)
@@ -768,7 +696,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExBattery011, TestSi
     auto constraint = CreateContentConstraintP();
     std::u16string content = StringUtils::Str8ToStr16(DEFAULT_TEXT);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:371 =====
     // not dragging: 371 first-false side, single content paragraph is created
     SetupTextArea(DEFAULT_TEXT);
     CreateWrapper();
@@ -800,10 +727,22 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExBattery011, TestSi
         algorithm, textStyle, content, constraint, AceType::RawPtr(layoutWrapper_));
     EXPECT_TRUE(resultDraggingInline);
 
+}
+
+/**
+ * @tc.name: CreateParagraphExDragGuardBattery014
+ * @tc.desc: CreateParagraphEx drag-contents path and null-pattern guard polarity
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExDragGuardBattery014, TestSize.Level1)
+{
+    TextStyle textStyle;
+    auto constraint = CreateContentConstraintP();
+    std::u16string content = StringUtils::Str8ToStr16(DEFAULT_TEXT);
     // dragging without placeholder on non-inline node: drag contents path
     SetupTextArea(DEFAULT_TEXT);
     CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    auto algorithm = GetTextAreaAlgorithm();
     ASSERT_NE(algorithm, nullptr);
     pattern_->dragStatus_ = DragStatus::DRAGGING;
     pattern_->dragContents_ = { u"aaa", u"bbb" };
@@ -812,7 +751,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExBattery011, TestSi
     EXPECT_TRUE(resultDraggingContents);
     EXPECT_NE(TextAreaAlgorithmAccessor::GetParagraph(algorithm), nullptr);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:365 =====
     // wrapper hosted by styled placeholder child node: null pattern guard returns false
     SetupTextArea("", "placeholder");
     RefPtr<SpanString> spanString = AceType::MakeRefPtr<SpanString>(u"styled placeholder");
@@ -834,31 +772,12 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExBattery011, TestSi
 /**
  * @tc.name: CalcMinLinesBattery012
  * @tc.desc: CalcMeasureContentWithMinLines polarity: size/property guards, paragraph height, min-lines floor
- * @tc.target: text_area_layout_algorithm.cpp:382:0
- * @tc.target: text_area_layout_algorithm.cpp:382:1
- * @tc.target: text_area_layout_algorithm.cpp:383:0
- * @tc.target: text_area_layout_algorithm.cpp:383:1
- * @tc.target: text_area_layout_algorithm.cpp:387:0
- * @tc.target: text_area_layout_algorithm.cpp:387:1
- * @tc.target: text_area_layout_algorithm.cpp:388:0
- * @tc.target: text_area_layout_algorithm.cpp:388:1
- * @tc.target: text_area_layout_algorithm.cpp:388:2
- * @tc.target: text_area_layout_algorithm.cpp:388:3
- * @tc.target: text_area_layout_algorithm.cpp:388:4
- * @tc.target: text_area_layout_algorithm.cpp:388:5
- * @tc.target: text_area_layout_algorithm.cpp:395:0
- * @tc.target: text_area_layout_algorithm.cpp:395:1
- * @tc.target: text_area_layout_algorithm.cpp:406:0
- * @tc.target: text_area_layout_algorithm.cpp:406:1
- * @tc.target: text_area_layout_algorithm.cpp:409:0
- * @tc.target: text_area_layout_algorithm.cpp:409:1
  * @tc.type: FUNC
  */
 HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CalcMinLinesBattery012, TestSize.Level1)
 {
     auto constraint = CreateContentConstraintP({ .minHeight = MIN_HEIGHT_CLAMP_P, .maxHeight = MAX_HEIGHT_CLAMP_P });
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:383 =====
     // size without value: early return keeps size empty
     SetupTextArea(DEFAULT_TEXT, "placeholder", [](TextFieldModelNG& model) { model.SetMinLines(MIN_LINES_SMALL_P); });
     CreateWrapper();
@@ -869,54 +788,48 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CalcMinLinesBattery012, TestSize.Le
     auto wrapperLayoutProperty = AceType::DynamicCast<TextFieldLayoutProperty>(layoutWrapper_->GetLayoutProperty());
     ASSERT_NE(wrapperLayoutProperty, nullptr);
     wrapperLayoutProperty->UpdateMinLines(MIN_LINES_SMALL_P);
-    TextAreaAlgorithmAccessor::SetParagraph(
-        algorithm, CreateMockParagraph({ .height = PARAGRAPH_HEIGHT_P, .lineCount = LINE_COUNT_ONE_P }));
     std::optional<SizeF> sizeEmpty;
-    TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
-        algorithm, sizeEmpty, AceType::RawPtr(layoutWrapper_), constraint);
+    CallMinLinesMeasure(algorithm, constraint, PARAGRAPH_HEIGHT_P, sizeEmpty);
     EXPECT_FALSE(sizeEmpty.has_value());
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:406 =====
     // min lines floor exceeds current height: height is lifted
     std::optional<SizeF> sizeSmall = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
-    TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
-        algorithm, sizeSmall, AceType::RawPtr(layoutWrapper_), constraint);
+    CallMinLinesMeasure(algorithm, constraint, PARAGRAPH_HEIGHT_P, sizeSmall);
     EXPECT_TRUE(sizeSmall.has_value());
     EXPECT_EQ(sizeSmall->Height(), SIZE_HEIGHT_LARGE_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:395 =====
     // paragraph height not greater than zero: early return keeps height
-    TextAreaAlgorithmAccessor::SetParagraph(
-        algorithm, CreateMockParagraph({ .height = 0.0f, .lineCount = LINE_COUNT_ONE_P }));
     std::optional<SizeF> sizeZeroHeight = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
-    TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
-        algorithm, sizeZeroHeight, AceType::RawPtr(layoutWrapper_), constraint);
+    CallMinLinesMeasure(algorithm, constraint, 0.0f, sizeZeroHeight);
     EXPECT_EQ(sizeZeroHeight->Height(), SIZE_HEIGHT_SMALL_P);
 
     // min lines floor not greater than current height: height is kept
-    TextAreaAlgorithmAccessor::SetParagraph(
-        algorithm, CreateMockParagraph({ .height = PARAGRAPH_HEIGHT_SMALL_P, .lineCount = LINE_COUNT_ONE_P }));
     std::optional<SizeF> sizeLarge = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
-    TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
-        algorithm, sizeLarge, AceType::RawPtr(layoutWrapper_), constraint);
+    CallMinLinesMeasure(algorithm, constraint, PARAGRAPH_HEIGHT_SMALL_P, sizeLarge);
     EXPECT_EQ(sizeLarge->Height(), SIZE_HEIGHT_SMALL_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:388 =====
+}
+
+/**
+ * @tc.name: CalcMinLinesGuardBattery015
+ * @tc.desc: CalcMeasureContentWithMinLines guard polarity: zero min lines, missing property, plain property
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CalcMinLinesGuardBattery015, TestSize.Level1)
+{
+    auto constraint = CreateContentConstraintP({ .minHeight = MIN_HEIGHT_CLAMP_P, .maxHeight = MAX_HEIGHT_CLAMP_P });
     // min lines below one: guard returns early
     SetupTextArea(DEFAULT_TEXT, "placeholder", [](TextFieldModelNG& model) { model.SetMinLines(0); });
     CreateWrapper();
-    algorithm = GetTextAreaAlgorithm();
+    auto algorithm = GetTextAreaAlgorithm();
     ASSERT_NE(algorithm, nullptr);
     // Same clone gap as above: arm HasMinLines on the clone so the value guard (>= 1),
     // not a dropped property, is the reason for the early return
-    wrapperLayoutProperty = AceType::DynamicCast<TextFieldLayoutProperty>(layoutWrapper_->GetLayoutProperty());
+    auto wrapperLayoutProperty = AceType::DynamicCast<TextFieldLayoutProperty>(layoutWrapper_->GetLayoutProperty());
     ASSERT_NE(wrapperLayoutProperty, nullptr);
     wrapperLayoutProperty->UpdateMinLines(0);
-    TextAreaAlgorithmAccessor::SetParagraph(
-        algorithm, CreateMockParagraph({ .height = PARAGRAPH_HEIGHT_P, .lineCount = LINE_COUNT_ONE_P }));
     std::optional<SizeF> sizeZeroMinLines = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
-    TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
-        algorithm, sizeZeroMinLines, AceType::RawPtr(layoutWrapper_), constraint);
+    CallMinLinesMeasure(algorithm, constraint, PARAGRAPH_HEIGHT_P, sizeZeroMinLines);
     EXPECT_EQ(sizeZeroMinLines->Height(), SIZE_HEIGHT_SMALL_P);
 
     // no min lines property: guard returns early
@@ -924,16 +837,13 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CalcMinLinesBattery012, TestSize.Le
     CreateWrapper();
     algorithm = GetTextAreaAlgorithm();
     ASSERT_NE(algorithm, nullptr);
-    TextAreaAlgorithmAccessor::SetParagraph(
-        algorithm, CreateMockParagraph({ .height = PARAGRAPH_HEIGHT_P, .lineCount = LINE_COUNT_ONE_P }));
     std::optional<SizeF> sizeNoMinLines = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
-    TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
-        algorithm, sizeNoMinLines, AceType::RawPtr(layoutWrapper_), constraint);
+    CallMinLinesMeasure(algorithm, constraint, PARAGRAPH_HEIGHT_P, sizeNoMinLines);
     EXPECT_EQ(sizeNoMinLines->Height(), SIZE_HEIGHT_SMALL_P);
 
-    // ===== 靶点 text_area_layout_algorithm.cpp:387 =====
     // wrapper with plain layout property: null text field layout property guard returns early
-    LayoutWrapperNode plainWrapper(frameNode_, AceType::MakeRefPtr<GeometryNode>(), AceType::MakeRefPtr<LayoutProperty>());
+    LayoutWrapperNode plainWrapper(
+        frameNode_, AceType::MakeRefPtr<GeometryNode>(), AceType::MakeRefPtr<LayoutProperty>());
     std::optional<SizeF> sizePlainProperty = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
     TextAreaAlgorithmAccessor::CallCalcMeasureContentWithMinLines(
         algorithm, sizePlainProperty, &plainWrapper, constraint);
