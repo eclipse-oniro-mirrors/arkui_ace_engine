@@ -366,10 +366,14 @@ std::optional<Color> MaterialUtils::GetColorByMode(
     const RefPtr<NG::FrameNode>& node, ColorMode colorMode, uint32_t resId)
 {
     CHECK_NULL_RETURN(node, std::nullopt);
-    auto container = Container::GetContainer(node->GetInstanceId());
+    auto instanceId = node->GetInstanceId();
+    if (instanceId == INSTANCE_ID_UNDEFINED) {
+        instanceId = Container::CurrentIdSafelyWithCheck();
+    }
+    auto container = Container::GetContainer(instanceId);
     CHECK_NULL_RETURN(container, std::nullopt);
     auto resourceObject = AceType::MakeRefPtr<ResourceObject>(
-        container->GetBundleName(), container->GetModuleName(), node->GetInstanceId());
+        container->GetBundleName(), container->GetModuleName(), instanceId);
     auto adapterInCache = ResourceManager::GetInstance().GetOrCreateResourceAdapter(resourceObject);
     CHECK_NULL_RETURN(adapterInCache, std::nullopt);
     ResourceConfiguration resConfig;

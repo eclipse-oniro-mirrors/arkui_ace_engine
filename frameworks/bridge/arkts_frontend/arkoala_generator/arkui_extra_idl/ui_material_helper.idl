@@ -40,6 +40,8 @@ interface ImmersiveOptionsInner {
   [Optional]
   attribute (LightEffectOptionsInner or idlize.stdlib.Null) lightEffect;
   [Optional]
+  attribute i32 colorMode;
+  [Optional]
   attribute i32 colorBlendMode;
 };
 

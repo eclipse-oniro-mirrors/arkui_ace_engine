@@ -4657,6 +4657,12 @@ void AssignCast(std::optional<ImmersiveOptions>& dst, const Ark_ImmersiveOptions
     if (lightEffectOptions.has_value()) {
         immersiveOptions.lightEffectOptions = lightEffectOptions;
     }
+    auto colorMode = Converter::OptConvert<int32_t>(src.colorMode);
+    if (colorMode.has_value() &&
+        colorMode.value() >= static_cast<int32_t>(ThemeColorMode::SYSTEM) &&
+        colorMode.value() <= static_cast<int32_t>(ThemeColorMode::DARK)) {
+        immersiveOptions.userColorMode = static_cast<ThemeColorMode>(colorMode.value());
+    }
     auto colorBlendMode = Converter::OptConvert<int32_t>(src.colorBlendMode);
     if (colorBlendMode.has_value() &&
         colorBlendMode.value() >= static_cast<int32_t>(MaterialColorBlendMode::LINEAR_MIX) &&
