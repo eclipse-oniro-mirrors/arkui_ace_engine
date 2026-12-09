@@ -959,7 +959,7 @@ HWTEST_F(SliderContentModifierTestNg, SliderContentModifier_DrawBackground_Mixed
 /**
  * @tc.name: SliderContentModifier_DrawBackground_ReverseWithHDR
  * @tc.desc: Test DrawBackground with reverse direction and HDR gradient color,
- *           verifying reversed start/end points are passed to CreateLinearGradientShader.
+ *           verifying reversed start/end points are passed to CreateLinearGradient.
  * @tc.type: FUNC
  */
 HWTEST_F(SliderContentModifierTestNg, SliderContentModifier_DrawBackground_ReverseWithHDR, TestSize.Level1)

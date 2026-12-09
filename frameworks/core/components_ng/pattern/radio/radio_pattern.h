@@ -17,30 +17,35 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERNS_RADIO_RADIO_PATTERN_H
 
 #include "base/memory/referenced.h"
+#include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "core/components_ng/pattern/radio/radio_accessibility_property.h"
 #include "core/components_ng/pattern/radio/radio_event_hub.h"
 #include "core/components_ng/pattern/radio/radio_layout_algorithm.h"
 #include "core/components_ng/pattern/radio/radio_model_ng.h"
-#include "core/components_ng/pattern/radio/radio_paint_method.h"
 #include "core/components_ng/pattern/radio/radio_paint_property.h"
+#include "core/components_ng/pattern/radio/radio_paint_method.h"
 
 namespace OHOS::Ace {
 class RadioTheme;
 }
 
 namespace OHOS::Ace::NG {
-class InspectorFilter;
+class GroupManager;
 class ClickEvent;
 class InputEvent;
 class TouchEventImpl;
-class GroupManager;
 constexpr float DEFAULT_RADIO_IMAGE_SCALE = 0.7F;
 
 class RadioPattern : public Pattern {
     DECLARE_ACE_TYPE(RadioPattern, Pattern);
 
 public:
+    enum class RadioIndicatorType {
+        TICK = 0,
+        DOT,
+        CUSTOM,
+    };
     RadioPattern() = default;
     ~RadioPattern() override = default;
 
@@ -224,7 +229,6 @@ public:
     {
         return indicatorColorByJSRadioTheme_;
     }
-
     int32_t OnInjectionEvent(const std::string& command) override;
     CommandResult OnInjectionEventWithResult(const std::string& command) override;
     bool ReportInitOnChangeEvent(int32_t nodeId, bool isChecked);

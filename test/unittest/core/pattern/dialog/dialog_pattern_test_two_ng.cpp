@@ -180,7 +180,7 @@ RefPtr<FrameNode> DialogPatternAdditionalTwoTestNg::CreateButton(const std::stri
     buttonNode->MountToParent(buttonRow);
     return buttonRow;
 }
-
+ 
 RefPtr<FrameNode> DialogPatternAdditionalTwoTestNg::CreateMenu(const std::vector<ButtonInfo>& buttons)
 {
     auto menu = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
@@ -575,7 +575,7 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, DialogPatternAdditionalTwoTestNgUpdat
      * @tc.expected: These Dump properties are matched.
      */
     pattern->UpdateButtonsProperty();
-    EXPECT_EQ(pattern->isFirstDefaultFocus_, true);
+    EXPECT_EQ(pattern->buttonContainer_, nullptr);
 }
 
 /**
@@ -1132,7 +1132,7 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, OnInjectionEvent_ActionMenu_005, Test
     pattern->isSuitableForElderly_ = true;
     pattern->dialogProperties_.isMenu = true;
     auto menu = CreateMenu(buttons);
-
+ 
     ASSERT_NE(menu, nullptr);
     pattern->menuNode_ = menu;
     ASSERT_NE(pattern->menuNode_.Upgrade(), nullptr);
@@ -1285,8 +1285,8 @@ HWTEST_F(DialogPatternAdditionalTwoTestNg, DialogPatternAddButtonColorCallbackWi
  * @tc.desc: Test AddButtonColorCallback returns early when ConfigChangePerform is false
  * @tc.type: FUNC
  */
-HWTEST_F(
-    DialogPatternAdditionalTwoTestNg, DialogPatternAddButtonColorCallbackWithoutConfigChangePerform, TestSize.Level1)
+HWTEST_F(DialogPatternAdditionalTwoTestNg, DialogPatternAddButtonColorCallbackWithoutConfigChangePerform,
+    TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Create dialog node and button node

@@ -22,12 +22,12 @@
 #include "frameworks/core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/navrouter/navdestination_pattern.h"
 #include "core/components_ng/pattern/overlay/dialog_manager_static.h"
+#include "core/components_ng/pattern/stage/stage_manager.h"
 #include "core/components/dialog/dialog_properties.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/components_ng/pattern/overlay/overlay_options.h"
 #include "core/components_ng/pattern/overlay/level_order.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
-#include "core/components_ng/pattern/stage/stage_manager.h"
 #include "core/interfaces/native/node/sheet_modifier.h"
 
 namespace OHOS::Ace {
@@ -38,6 +38,8 @@ namespace OHOS::Ace::NG {
 namespace {
 constexpr int32_t CALLBACK_ERRORCODE_CANCEL = 1;
 constexpr int32_t CALLBACK_DATACODE_ZERO = 0;
+constexpr int32_t TOAST_TIME_MAX = 10000;    // ms
+constexpr int32_t TOAST_TIME_DEFAULT = 1500; // ms
 } // namespace
 
 DialogManagerStatic::DialogManagerStatic() = default;
@@ -161,12 +163,15 @@ void DialogManagerStatic::ShowToastStatic(const NG::ToastInfo& toastInfo, std::f
     if (containerId < 0) {
         currentId = Container::CurrentId();
     }
-    auto task = [toastInfo, callbackParam = std::move(callback), currentId](
+    NG::ToastInfo updatedToastInfo = toastInfo;
+    updatedToastInfo.duration = std::clamp(toastInfo.duration, TOAST_TIME_DEFAULT, TOAST_TIME_MAX);
+    updatedToastInfo.isRightToLeft = AceApplicationInfo::GetInstance().IsRightToLeft();
+    auto task = [updatedToastInfo, callbackParam = std::move(callback), currentId](
         const RefPtr<NG::OverlayManager>& overlayManager) {
         CHECK_NULL_VOID(overlayManager);
         ContainerScope scope(currentId);
         overlayManager->ShowToast(
-            toastInfo, std::move(const_cast<std::function<void(int32_t)>&&>(callbackParam)));
+            updatedToastInfo, std::move(const_cast<std::function<void(int32_t)>&&>(callbackParam)));
     };
     MainWindowOverlayStatic(std::move(task), "ArkUIOverlayShowToast", nullptr, currentId);
 }

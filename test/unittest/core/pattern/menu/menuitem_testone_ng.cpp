@@ -1842,7 +1842,6 @@ HWTEST_F(MenuItemTestOneNg, MeasureRightRow003, TestSize.Level1)
     ASSERT_NE(menuItemNode, nullptr);
     auto menuItemPattern = menuItemNode->GetPattern<MenuItemPattern>();
     ASSERT_NE(menuItemPattern, nullptr);
-    menuItemPattern->leftRowMinWidth_ = 50.0f;
     auto layoutWrapper = menuItemNode->CreateLayoutWrapper(true, true);
     ASSERT_NE(layoutWrapper, nullptr);
     LayoutConstraintF childConstraint;

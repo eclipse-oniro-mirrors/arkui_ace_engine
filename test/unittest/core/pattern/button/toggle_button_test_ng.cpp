@@ -92,14 +92,8 @@ void ToggleButtonTestNg::TearDownTestCase()
 
 RefPtr<FrameNode> ToggleButtonTestNg::CreateToggleButtonFrameNode(const TestProperty& testProperty)
 {
-    /**
-     * @tc.steps: step1. create toggleButtonModel.
-     */
     ToggleButtonModelNG toggleButtonModelNG;
     toggleButtonModelNG.Create(TOGGLE_ETS_TAG);
-    /**
-     * @tc.steps: step2. set toggleButtonModel attribute.
-     */
     if (testProperty.isOn.has_value()) {
         toggleButtonModelNG.SetIsOn(testProperty.isOn.value());
     }
@@ -534,7 +528,7 @@ HWTEST_F(ToggleButtonTestNg, ToggleButtonPatternTest012, TestSize.Level1)
     togglebuttonPattern->clickedColor_ = std::nullopt;
     togglebuttonPattern->OnTouchDown();
     togglebuttonPattern->OnTouchUp();
-    
+
     togglebuttonEventHub->SetStateEffect(IS_ON);
     togglebuttonEventHub->SetEnabled(false);
     togglebuttonPattern->OnTouchUp();

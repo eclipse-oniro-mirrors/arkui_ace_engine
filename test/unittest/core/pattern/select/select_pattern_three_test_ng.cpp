@@ -1315,6 +1315,7 @@ HWTEST_F(SelectPatternTheTestNg, UpdateSelectedOptionFontFromPattern002, TestSiz
     ASSERT_NE(selectPattern->optionFont_.FontFamily, std::nullopt);
 }
 
+
 /**
  * @tc.name: SelectJsonUtilFromJsonWithValueTest
  * @tc.desc: Test SelectJsonUtil::FromJson method with value field
@@ -1567,7 +1568,6 @@ HWTEST_F(SelectPatternTheTestNg, FullInjectFlowWithValueAndIndexTest, TestSize.L
     EXPECT_EQ(selectPattern->OnInjectionEvent(cmdInvalidIndex), RET_FAILED);
     EXPECT_EQ(selectPattern->GetSelected(), 0);
 }
-
 /**
  * @tc.name: BindMenuTouch001
  * @tc.desc: Test SelectPattern BindMenuTouch with null parameters.
@@ -1980,9 +1980,6 @@ HWTEST_F(SelectPatternTheTestNg, SetOptionBgColorByUser001, TestSize.Level1)
  */
 HWTEST_F(SelectPatternTheTestNg, OnLanguageConfigurationUpdate001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Create SelectParam.
-     */
     SelectModelNG selectModelInstance;
     std::vector<SelectParam> params = { { OPTION_TEXT, FILE_SOURCE } };
     selectModelInstance.Create(params);
@@ -2001,9 +1998,6 @@ HWTEST_F(SelectPatternTheTestNg, OnLanguageConfigurationUpdate001, TestSize.Leve
  */
 HWTEST_F(SelectPatternTheTestNg, ShowOptions001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Create SelectParam.
-     */
     SelectModelNG selectModelInstance;
     std::vector<SelectParam> params = { { OPTION_TEXT, FILE_SOURCE } };
     selectModelInstance.Create(params);

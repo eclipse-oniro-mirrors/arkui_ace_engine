@@ -539,7 +539,7 @@ void RatingPattern::InitClickEvent(const RefPtr<GestureEventHub>& gestureHub)
     CHECK_NULL_VOID(!clickEvent_);
     clickEvent_ = MakeRefPtr<ClickEvent>([weak = WeakClaim(this)](const GestureEvent& info) {
         auto pattern = weak.Upgrade();
-        CHECK_NULL_VOID(pattern);
+        TAG_LOGD(AceLogTag::ACE_SELECT_COMPONENT, "rating handle click");
         pattern->HandleClick(info);
     });
     gestureHub->AddClickEvent(clickEvent_);
@@ -905,8 +905,8 @@ void RatingPattern::LoadForeground(const RefPtr<RatingLayoutProperty>& layoutPro
      * secondaryUri, backgroundUri is the same.
      */
     auto sourceInfo = ImageSourceInfo::CreateImageSourceInfoWithHost(GetHost());
-    if (!layoutProperty->HasForegroundImageSourceInfo()) {
-        isForegroundImageInfoFromTheme_ = true;
+    isForegroundImageInfoFromTheme_ = !layoutProperty->HasForegroundImageSourceInfo();
+    if (isForegroundImageInfoFromTheme_) {
         sourceInfo.SetResourceId(ratingTheme->GetForegroundResourceId());
         foregroundImageSourceInfo_ = sourceInfo;
     } else {
@@ -935,8 +935,8 @@ void RatingPattern::LoadSecondary(const RefPtr<RatingLayoutProperty>& layoutProp
 {
     secondaryConfig_.isSvg_ = false;
     auto sourceInfo = ImageSourceInfo::CreateImageSourceInfoWithHost(GetHost());
-    if (!layoutProperty->HasSecondaryImageSourceInfo()) {
-        isSecondaryImageInfoFromTheme_ = true;
+    isSecondaryImageInfoFromTheme_ = !layoutProperty->HasSecondaryImageSourceInfo();
+    if (isSecondaryImageInfoFromTheme_) {
         sourceInfo.SetResourceId(ratingTheme->GetSecondaryResourceId());
         secondaryImageSourceInfo_ = sourceInfo;
     } else {
@@ -963,8 +963,8 @@ void RatingPattern::LoadBackground(const RefPtr<RatingLayoutProperty>& layoutPro
 {
     backgroundConfig_.isSvg_ = false;
     auto sourceInfo = ImageSourceInfo::CreateImageSourceInfoWithHost(GetHost());
-    if (!layoutProperty->HasBackgroundImageSourceInfo()) {
-        isBackgroundImageInfoFromTheme_ = true;
+    isBackgroundImageInfoFromTheme_ = !layoutProperty->HasBackgroundImageSourceInfo();
+    if (isBackgroundImageInfoFromTheme_) {
         sourceInfo.SetResourceId(ratingTheme->GetBackgroundResourceId());
         backgroundImageSourceInfo_ = sourceInfo;
     } else {
@@ -992,7 +992,6 @@ void RatingPattern::LoadFocusBackground(const RefPtr<RatingLayoutProperty>& layo
     backgroundFocusConfig_.isSvg_ = false;
     ImageSourceInfo sourceInfo;
     if (!layoutProperty->HasBackgroundImageSourceInfo()) {
-        isBackgroundImageInfoFromTheme_ = true;
         sourceInfo.SetResourceId(ratingTheme->GetBackgroundResourceId());
         focusBackgroundImageSourceInfo_ = sourceInfo;
     } else {
@@ -1221,7 +1220,7 @@ void RatingPattern::FireBuilder()
         ratingModifier_->SetUseContentModifier(UseContentModifier());
     }
 }
-
+ 
 RefPtr<FrameNode> RatingPattern::BuildContentModifierNode()
 {
     if (!makeFunc_.has_value()) {
@@ -1263,7 +1262,6 @@ void RatingPattern::OnColorModeChange(uint32_t colorMode)
     auto layoutProperty = host->GetLayoutProperty<RatingLayoutProperty>();
     CHECK_NULL_VOID(layoutProperty);
 
-    // Move resetting the successful image loading status code from onModifyDone
     imageSuccessStateCode_ = 0;
     LoadForeground(layoutProperty, ratingTheme, iconTheme);
     LoadSecondary(layoutProperty, ratingTheme, iconTheme);

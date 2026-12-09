@@ -13,13 +13,13 @@
  * limitations under the License.
  */
 #include "core/components_ng/pattern/dialog/custom_dialog/custom_dialog_model.h"
+#include "base/subwindow/subwindow_manager.h"
 
 #include "base/log/log_wrapper.h"
 
 #include "interfaces/native/node/dialog_model.h"
 
 #include "base/error/error_code.h"
-#include "base/subwindow/subwindow_manager.h"
 #include "bridge/common/utils/engine_helper.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components_ng/pattern/dialog/custom_dialog/custom_dialog_controller_model_ng.h"
@@ -156,7 +156,7 @@ ArkUIDialogHandle CreateDialog()
         .effectOption = std::nullopt,
         .keyboardAvoidMode = OHOS::Ace::KeyboardAvoidMode::DEFAULT,
         .enableHoverMode = std::nullopt,
-        .hoverModeAreaType = std::nullopt,
+        .hoverModeAreaType = OHOS::Ace::HoverModeAreaType::TOP_SCREEN,
         .focusable = true,
         .dialogState = nullptr,
     });
@@ -606,7 +606,7 @@ PromptDialogAttr ParseDialogPropertiesFromProps(const DialogProperties& dialogPr
 void MainWindowOverlay(std::function<void(RefPtr<NG::OverlayManager>)>&& task, const std::string& name,
     const RefPtr<NG::OverlayManager>& overlay)
 {
-    auto currentId = Container::CurrentIdSafelyWithCheck();
+    auto currentId = Container::CurrentId();
     ContainerScope scope(currentId);
     auto context = NG::PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(context);
@@ -624,7 +624,7 @@ void MainWindowOverlay(std::function<void(RefPtr<NG::OverlayManager>)>&& task, c
 
 bool ContainerIsService()
 {
-    auto containerId = Container::CurrentIdSafelyWithCheck();
+    auto containerId = Container::CurrentIdSafely();
     if (containerId < 0) {
         auto container = Container::GetActive();
         if (container) {
@@ -950,13 +950,6 @@ ArkUI_Int32 RegisterOnDidDisappearDialog(
 ArkUI_Int32 OpenCustomDialog(ArkUIDialogHandle handle, void (*callback)(ArkUI_Int32 dialogId))
 {
     CHECK_NULL_RETURN_WITH_BACKEND_MESSAGE(handle, ERROR_CODE_PARAM_INVALID, "handle is null");
-    std::function<void(int32_t)> recordedCallback;
-    if (callback) {
-        recordedCallback = [callback](int32_t dialogId) {
-            LOG_CALLBACK("OH_ArkUI_CustomDialog_OpenDialog", callback);
-            callback(dialogId);
-        };
-    }
     DialogProperties dialogProperties;
     dialogProperties.maskRect = std::nullopt;
     dialogProperties.borderRadius = std::nullopt;
@@ -967,12 +960,13 @@ ArkUI_Int32 OpenCustomDialog(ArkUIDialogHandle handle, void (*callback)(ArkUI_In
     auto promptDialogAttr = ParseDialogPropertiesFromProps(dialogProperties);
     if (SystemProperties::GetExtSurfaceEnabled() || !ContainerIsService()) {
         if (Container::IsCurrentUseNewPipeline()) {
+            LOG_CALLBACK("OH_ArkUI_CustomDialog_OpenDialog", callback);
             openCustomDialogWithNewPipeline(std::move(callback), dialogProperties);
         } else {
             LOGW("not support old pipeline");
         }
     } else if (SubwindowManager::GetInstance() != nullptr) {
-        SubwindowManager::GetInstance()->OpenCustomDialog(promptDialogAttr, std::move(recordedCallback));
+        SubwindowManager::GetInstance()->OpenCustomDialog(promptDialogAttr, std::move(callback));
     }
     return ERROR_CODE_NO_ERROR;
 }
@@ -1023,13 +1017,6 @@ ArkUI_Int32 OpenCustomDialogWithErrorCallback(
 ArkUI_Int32 UpdateCustomDialog(ArkUIDialogHandle handle, void (*callback)(ArkUI_Int32 dialogId))
 {
     CHECK_NULL_RETURN_WITH_BACKEND_MESSAGE(handle, ERROR_CODE_PARAM_INVALID, "handle is null");
-    std::function<void(int32_t)> recordedCallback;
-    if (callback) {
-        recordedCallback = [callback](int32_t dialogId) {
-            LOG_CALLBACK("OH_ArkUI_CustomDialog_UpdateDialog", callback);
-            callback(dialogId);
-        };
-    }
     DialogProperties dialogProperties;
     ParseDialogProperties(dialogProperties, handle);
     auto promptDialogAttr = ParseDialogPropertiesFromProps(dialogProperties);
@@ -1056,10 +1043,12 @@ ArkUI_Int32 UpdateCustomDialog(ArkUIDialogHandle handle, void (*callback)(ArkUI_
                 auto overlayManager = weak.Upgrade();
                 CHECK_NULL_VOID(overlayManager);
                 TAG_LOGI(AceLogTag::ACE_OVERLAY, "begin to update custom dialog.");
+                LOG_CALLBACK("OH_ArkUI_CustomDialog_UpdateDialog", callback);
                 overlayManager->UpdateCustomDialogWithNode(node, dialogProperties, std::move(callback));
             },
             TaskExecutor::TaskType::UI, "ArkUIOverlayUpdateCustomDialog");
     } else if (SubwindowManager::GetInstance() != nullptr) {
+        LOG_CALLBACK("OH_ArkUI_CustomDialog_UpdateDialog", callback);
         SubwindowManager::GetInstance()->UpdateCustomDialogNGWithNode(
             dialogProperties.customCNode, promptDialogAttr, std::move(callback));
     }

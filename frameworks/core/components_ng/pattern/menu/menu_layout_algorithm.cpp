@@ -14,12 +14,12 @@
  */
 
 #include "core/components_ng/pattern/menu/menu_layout_algorithm.h"
+#include "core/pipeline/container_window_manager.h"
 
 #include <atomic>
 
 #include "core/components_ng/layout/overlay_safe_area_helper.h"
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
-#include "core/pipeline/container_window_manager.h"
 
 #include "base/subwindow/subwindow_manager.h"
 #include "core/common/ace_engine.h"
@@ -509,7 +509,7 @@ void MenuLayoutAlgorithm::InitializeSecurityPadding()
 void MenuLayoutAlgorithm::InitializeParam(const RefPtr<MenuPattern>& menuPattern)
 {
     CHECK_NULL_VOID(menuPattern);
-    auto host = menuPattern->GetHost();
+    auto host = menuPattern-> GetHost();
     CHECK_NULL_VOID(host);
     auto pipelineContext = DialogManager::GetMainPipelineContext(host);
     CHECK_NULL_VOID(pipelineContext);
@@ -1444,6 +1444,12 @@ void MenuLayoutAlgorithm::GetPreviewNodeTotalSize(const RefPtr<LayoutWrapper>& c
         geometryNode->SetFrameSize(SizeF(widthLeftSpace / previewScale_, unitSpace * frameSize.Height()));
         frameSize = geometryNode->GetMarginFrameSize() * previewScale_;
     }
+    auto heightLeftSpace = menuWindowRect.Height() - paddingTop_ - paddingBottom_;
+    if (GreatNotEqual(frameSize.Height(), heightLeftSpace)) {
+        auto unitSpace = heightLeftSpace / frameSize.Height() / previewScale_;
+        geometryNode->SetFrameSize(SizeF(unitSpace * frameSize.Width(), heightLeftSpace / previewScale_));
+        frameSize = geometryNode->GetMarginFrameSize() * previewScale_;
+    }
     previewLayoutWrapper = child;
     size += frameSize;
 }
@@ -2284,13 +2290,6 @@ void MenuLayoutAlgorithm::SetMenuPlacementForAnimation(LayoutWrapper* layoutWrap
         auto menuRenderContext = menu->GetRenderContext();
         if (menuRenderContext) {
             menuRenderContext->UpdateTransformCenter(DimensionOffset(menuPattern->GetTransformCenter()));
-        }
-        auto wrapperRenderContext = menuWrapper->GetRenderContext();
-        auto menuGeometryNode = menu->GetGeometryNode();
-        if (wrapperRenderContext && menuGeometryNode) {
-            auto menuOffset = menuGeometryNode->GetFrameOffset();
-            wrapperRenderContext->UpdateTransformCenter(
-                DimensionOffset(Dimension(menuOffset.GetX()), Dimension(menuOffset.GetY())));
         }
     }
 }
@@ -3228,7 +3227,7 @@ void MenuLayoutAlgorithm::InitTargetSizeAndPosition(
         return;
     }
 
-    if (isContainerModal_) {
+    if (isContainerModal_ && menuPattern->GetMenuType() != MenuType::SELECT_OVERLAY_EXTENSION_MENU) {
         auto newOffsetX = static_cast<float>(CONTAINER_BORDER_WIDTH.ConvertToPx());
         auto newOffsetY = static_cast<float>(pipelineContext->GetCustomTitleHeight().ConvertToPx()) +
                           static_cast<float>(CONTAINER_BORDER_WIDTH.ConvertToPx());
@@ -4151,6 +4150,7 @@ void MenuLayoutAlgorithm::ClipMenuPath(LayoutWrapper* layoutWrapper)
         CHECK_NULL_VOID(renderContext);
         renderContext->SetSDFShape(menuSDFShape);
         if (!menuPattern->IsUseDistortionAnimation() && !menuPattern->GetIsExtensionMenuEnableNewAnimation()) {
+            TAG_LOGD(AceLogTag::ACE_MENU, "UpdateSubmenuDistortionParam in ClipMenuPath.");
             renderContext->UpdateSubmenuDistortionParam();
         }
     }

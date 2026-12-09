@@ -631,7 +631,7 @@ HWTEST_F(OverlayManagerTestFourNg, OnThemeScopeUpdate001, TestSize.Level1)
     int32_t originApiVersion = MockContainer::Current()->GetApiTargetVersion();
     int32_t setApiVersion = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
     MockContainer::Current()->SetApiTargetVersion(setApiVersion);
-
+ 
     RefPtr<FrameNode> rootNode = AceType::MakeRefPtr<FrameNode>("STAGE", TARGET_ID, AceType::MakeRefPtr<Pattern>());
     ASSERT_NE(rootNode, nullptr);
     auto overlayManager = AceType::MakeRefPtr<OverlayManager>(rootNode);
@@ -649,12 +649,12 @@ HWTEST_F(OverlayManagerTestFourNg, OnThemeScopeUpdate001, TestSize.Level1)
     sheetStyle.sheetTitle = "Title";
     sheetStyle.sheetSubtitle = "SubTitle";
     layoutProperty->propSheetStyle_ = sheetStyle;
-
+ 
     auto ret = sheetPattern->OnThemeScopeUpdate(sheetNode->GetThemeScopeId());
     EXPECT_TRUE(ret);
     MockContainer::Current()->SetApiTargetVersion(originApiVersion);
 }
-
+ 
 /**
  * @tc.name: OnThemeScopeUpdate002
  * @tc.desc: Test OnThemeScopeUpdate.
@@ -683,7 +683,7 @@ HWTEST_F(OverlayManagerTestFourNg, OnThemeScopeUpdate002, TestSize.Level1)
     sheetStyle.sheetTitle = "Title";
     sheetStyle.sheetSubtitle = "SubTitle";
     layoutProperty->propSheetStyle_ = sheetStyle;
-
+ 
     auto ret = sheetPattern->OnThemeScopeUpdate(sheetNode->GetThemeScopeId());
     EXPECT_FALSE(ret);
     MockContainer::Current()->SetApiTargetVersion(originApiVersion);

@@ -140,7 +140,7 @@ private:
         const RefPtr<FrameNode>& wrapperNode, const RefPtr<FrameNode>& previewNode);
     static RefPtr<FrameNode> Create(int32_t index);
     static RefPtr<FrameNode> CreateMenuOption(const OptionValueInfo& value,
-        const std::function<void()>& onClickFunc, int32_t index,  int32_t themeScopeId, const std::string& icon = "");
+        const std::function<void()>& onClickFunc, int32_t index, int32_t themeScopeId, const std::string& icon = "");
     static RefPtr<FrameNode> CreateMenuOption(bool optionsHasIcon, std::vector<OptionParam>& params, int32_t index,
         int32_t themeScopeId);
     static void CreateOption(const OptionValueInfo& value, const std::string& icon,
@@ -149,7 +149,7 @@ private:
         const RefPtr<FrameNode>& row, const RefPtr<FrameNode>& option);
     static void MountOptionToColumn(std::vector<OptionParam>& params, const RefPtr<FrameNode>& menuNode,
         const MenuParam& menuParam, RefPtr<FrameNode> column, int32_t themeScopeId);
-    static void MountGridSection(std::vector<OptionParam>& params, const RefPtr<FrameNode>& menuNode,
+    static void MountGridSection(const std::vector<OptionParam>& params, const RefPtr<FrameNode>& menuNode,
         const MenuParam& menuParam, const RefPtr<FrameNode>& outerColumn,
         RefPtr<MenuPattern> customMenuPattern = nullptr,
         const std::vector<RefPtr<FrameNode>>& originalNodes = {});
@@ -185,8 +185,8 @@ private:
     static void UpdateMenuLayoutProperty(const RefPtr<FrameNode>& menuNode, const MenuParam& menuParam);
     static void UpdateMenuScrollBarAndMaxHeight(const RefPtr<FrameNode>& menuNode, const MenuParam& menuParam);
     static void UpdateMenuEffectOption(const RefPtr<FrameNode>& menuNode, const MenuParam& menuParam);
-    static int32_t UpdateNodeThemeScopeId(const RefPtr<FrameNode> &node, int32_t targetId,
-        const std::string& targetTag, bool isColorModeFollowTarget = true);
+    static int32_t UpdateNodeThemeScopeId(const RefPtr<FrameNode>& node, int32_t targetId, const std::string& targetTag,
+        bool isColorModeFollowTarget = true);
 };
 } // namespace OHOS::Ace::NG
 

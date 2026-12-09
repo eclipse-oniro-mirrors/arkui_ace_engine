@@ -14,6 +14,9 @@
  */
 
 #include "core/components_ng/pattern/dialog/dialog_layout_algorithm.h"
+#include "core/components_ng/manager/navigation/navigation_manager.h"
+#include "core/components_ng/property/measure_utils.h"
+#include "core/pipeline/container_window_manager.h"
 
 #include "base/image/image_color_filter.h"
 #include "base/subwindow/subwindow_manager.h"
@@ -23,7 +26,6 @@
 #include "core/components/container_modal/container_modal_constants.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/manager/force_split/force_split_manager.h"
-#include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
 #include "core/components_ng/layout/overlay_safe_area_helper.h"
 #include "core/components_ng/pattern/dialog/dialog_pattern.h"
@@ -35,11 +37,9 @@
 #include "core/components_ng/pattern/stage/force_split/parallel_stage_manager.h"
 #endif
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
+#include "core/components_ng/pattern/scroll/scroll_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_algorithm.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
-#include "core/components_ng/property/measure_utils.h"
-#include "core/pipeline/container_window_manager.h"
-#include "core/components_ng/pattern/scroll/scroll_pattern.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -81,7 +81,6 @@ constexpr int32_t TEXT_ALIGN_TITLE_CENTER = 1;
 constexpr int32_t ROW_CHILD_INDEX = 0;
 constexpr double ONE_PX = 1.0;
 constexpr char LIST_ETS_TAG[] = "List";
-constexpr char SCROLL_ETS_TAG[] = "Scroll";
 constexpr char NAVDESTINATION_VIEW_ETS_TAG[] = "NavDestination";
 
 RefPtr<DialogPattern> GetDialogPattern(const RefPtr<DialogLayoutProperty>& prop)
@@ -546,7 +545,7 @@ void DialogLayoutAlgorithm::AnalysisHeightOfChild(LayoutWrapper* layoutWrapper, 
     restWidth = child->GetLayoutProperty()->GetContentLayoutConstraint()->maxSize.Width();
     restHeight = child->GetLayoutProperty()->GetContentLayoutConstraint()->maxSize.Height();
     for (const auto& grandson : child->GetAllChildrenWithBuild()) {
-        if (grandson->GetHostTag() == SCROLL_ETS_TAG) {
+        if (grandson->GetHostTag() == V2::SCROLL_ETS_TAG) {
             scroll = grandson;
             scrollHeight = grandson->GetGeometryNode()->GetMarginFrameSize().Height();
         } else if (grandson->GetHostTag() == LIST_ETS_TAG) {
@@ -749,6 +748,7 @@ bool DialogLayoutAlgorithm::ComputeInnerLayoutSizeParam(LayoutConstraintF& inner
         maxSize.Width() - dialogTheme_->GetMarginLeft().ConvertToPx() - dialogTheme_->GetMarginRight().ConvertToPx();
     auto defaultMaxWidth = dialogTheme_->GetContainerMaxWidth().ConvertToPx();
     width = defaultMaxWidth < width ? defaultMaxWidth : width;
+    
     if (dialogProp->GetWidth().has_value()) {
         auto dialogWidth = dialogProp->GetWidth().value_or(Dimension(-1, DimensionUnit::VP));
         auto widthVal = dialogWidth.Unit() == DimensionUnit::PERCENT ? maxSize.Width() : dialogWidth.ConvertToPx();
@@ -979,7 +979,7 @@ std::optional<DimensionRect> DialogLayoutAlgorithm::GetMaskRect(const RefPtr<Fra
     if (!isUIExtensionSubWindow_) {
         return maskRect;
     }
- 
+
     if (expandDisplay_ && hostWindowRect_.GetSize().IsPositive()) {
         auto offset = DimensionOffset(Dimension(hostWindowRect_.GetX()), Dimension(hostWindowRect_.GetY()));
         maskRect = DimensionRect(Dimension(hostWindowRect_.Width()), Dimension(hostWindowRect_.Height()), offset);
@@ -1855,7 +1855,7 @@ float DialogLayoutAlgorithm::MeasureFixedContentHeight(const RefPtr<FrameNode>& 
     for (const auto& child : contentColumn->GetChildren()) {
         auto frameNode = AceType::DynamicCast<FrameNode>(child);
         CHECK_NULL_CONTINUE(frameNode);
-        if (frameNode->GetTag() != SCROLL_ETS_TAG && frameNode->GetTag() != LIST_ETS_TAG) {
+        if (frameNode->GetTag() != V2::SCROLL_ETS_TAG && frameNode->GetTag() != LIST_ETS_TAG) {
             frameNode->Measure(constraint);
             auto childGeometryNode = frameNode->GetGeometryNode();
             CHECK_NULL_CONTINUE(childGeometryNode);
@@ -1886,7 +1886,7 @@ void DialogLayoutAlgorithm::ResetConstraint(const RefPtr<FrameNode>& frameNode)
     // Reset max size constraint for scroll and list children
     for (const auto& child : frameNode->GetAllChildrenWithBuild()) {
         CHECK_NULL_CONTINUE(child);
-        if (child->GetHostTag() == SCROLL_ETS_TAG || child->GetHostTag() == LIST_ETS_TAG) {
+        if (child->GetHostTag() == V2::SCROLL_ETS_TAG || child->GetHostTag() == LIST_ETS_TAG) {
             auto childLayoutProperty = child->GetLayoutProperty();
             CHECK_NULL_CONTINUE(childLayoutProperty);
             childLayoutProperty->ResetCalcMaxSize();

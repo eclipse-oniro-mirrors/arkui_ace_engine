@@ -543,7 +543,7 @@ HWTEST_F(RatingThreeTestNg, RatingOnChangeEventStaticTest001, TestSize.Level1)
     RatingModelNG::CreateRating();
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     EXPECT_TRUE(frameNode != nullptr && frameNode->GetTag() == V2::RATING_ETS_TAG);
-    
+
     RatingModelNG::SetBackgroundSrc(frameNode, RATING_BACKGROUND_URL, false);
     RatingModelNG::SetForegroundSrc(frameNode, "", true);
     RatingModelNG::SetSecondarySrc(frameNode, RATING_SVG_URL, false);
