@@ -112,18 +112,10 @@ void SymbolModelPolarityBatteryTestNg::TearDown()
 /**
  * @tc.name: StackEntryPolarityBattery001
  * @tc.desc: SymbolModelNG Create and CreateSymbolGlyph stack entries write SymbolSourceInfo
- * @tc.target: symbol_model_ng.cpp:34:1
- * @tc.target: symbol_model_ng.cpp:34:4
- * @tc.target: symbol_model_ng.cpp:35:0
- * @tc.target: symbol_model_ng.cpp:47:1
- * @tc.target: symbol_model_ng.cpp:47:4
- * @tc.target: symbol_model_ng.cpp:48:0
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, StackEntryPolarityBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:34 =====
-    // ===== 靶点 symbol_model_ng.cpp:35 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG model;
@@ -135,8 +127,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackEntryPolarityBattery001, TestSiz
         EXPECT_TRUE(layout->GetSymbolSourceInfo().has_value());
         EXPECT_EQ(layout->GetSymbolSourceInfo().value().GetUnicode(), POLARITY_UNICODE);
     }
-    // ===== 靶点 symbol_model_ng.cpp:47 =====
-    // ===== 靶点 symbol_model_ng.cpp:48 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG::CreateSymbolGlyph(POLARITY_UNICODE_SECOND);
@@ -152,36 +142,12 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackEntryPolarityBattery001, TestSiz
 /**
  * @tc.name: StackFontStylePolarityBattery001
  * @tc.desc: FontStyle-group stack setter guard polarity on empty stack
- * @tc.target: symbol_model_ng.cpp:59:1
- * @tc.target: symbol_model_ng.cpp:59:3
- * @tc.target: symbol_model_ng.cpp:59:4
- * @tc.target: symbol_model_ng.cpp:64:1
- * @tc.target: symbol_model_ng.cpp:64:3
- * @tc.target: symbol_model_ng.cpp:64:4
- * @tc.target: symbol_model_ng.cpp:69:1
- * @tc.target: symbol_model_ng.cpp:69:3
- * @tc.target: symbol_model_ng.cpp:69:4
- * @tc.target: symbol_model_ng.cpp:74:1
- * @tc.target: symbol_model_ng.cpp:74:3
- * @tc.target: symbol_model_ng.cpp:74:4
- * @tc.target: symbol_model_ng.cpp:79:1
- * @tc.target: symbol_model_ng.cpp:79:3
- * @tc.target: symbol_model_ng.cpp:79:4
- * @tc.target: symbol_model_ng.cpp:109:1
- * @tc.target: symbol_model_ng.cpp:109:3
- * @tc.target: symbol_model_ng.cpp:109:4
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontStylePolarityBattery001, TestSize.Level1)
 {
     std::vector<std::string> familiesP = { FONT_FAMILY_P };
     // S4: empty-stack call flips frameNode-null guard polarity
-    // ===== 靶点 symbol_model_ng.cpp:59 =====
-    // ===== 靶点 symbol_model_ng.cpp:64 =====
-    // ===== 靶点 symbol_model_ng.cpp:69 =====
-    // ===== 靶点 symbol_model_ng.cpp:74 =====
-    // ===== 靶点 symbol_model_ng.cpp:79 =====
-    // ===== 靶点 symbol_model_ng.cpp:109 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG model;
@@ -198,34 +164,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontStylePolarityBattery001, Tes
 /**
  * @tc.name: StackFontStyleResetPolarityBattery001
  * @tc.desc: FontStyle-group stack reset and enable flag guard polarity on empty stack
- * @tc.target: symbol_model_ng.cpp:84:1
- * @tc.target: symbol_model_ng.cpp:84:3
- * @tc.target: symbol_model_ng.cpp:84:4
- * @tc.target: symbol_model_ng.cpp:84:7
- * @tc.target: symbol_model_ng.cpp:89:1
- * @tc.target: symbol_model_ng.cpp:89:3
- * @tc.target: symbol_model_ng.cpp:89:4
- * @tc.target: symbol_model_ng.cpp:94:1
- * @tc.target: symbol_model_ng.cpp:94:3
- * @tc.target: symbol_model_ng.cpp:94:4
- * @tc.target: symbol_model_ng.cpp:94:7
- * @tc.target: symbol_model_ng.cpp:99:1
- * @tc.target: symbol_model_ng.cpp:99:3
- * @tc.target: symbol_model_ng.cpp:99:4
- * @tc.target: symbol_model_ng.cpp:104:1
- * @tc.target: symbol_model_ng.cpp:104:3
- * @tc.target: symbol_model_ng.cpp:104:4
- * @tc.target: symbol_model_ng.cpp:104:7
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontStyleResetPolarityBattery001, TestSize.Level1)
 {
     // S4: empty-stack call flips frameNode-null guard polarity
-    // ===== 靶点 symbol_model_ng.cpp:84 =====
-    // ===== 靶点 symbol_model_ng.cpp:89 =====
-    // ===== 靶点 symbol_model_ng.cpp:94 =====
-    // ===== 靶点 symbol_model_ng.cpp:99 =====
-    // ===== 靶点 symbol_model_ng.cpp:104 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG model;
@@ -241,32 +184,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontStyleResetPolarityBattery001
 /**
  * @tc.name: StackScaleStrategyPolarityBattery001
  * @tc.desc: Scale and strategy stack setter guard polarity on empty stack
- * @tc.target: symbol_model_ng.cpp:114:1
- * @tc.target: symbol_model_ng.cpp:114:4
- * @tc.target: symbol_model_ng.cpp:115:1
- * @tc.target: symbol_model_ng.cpp:115:4
- * @tc.target: symbol_model_ng.cpp:120:1
- * @tc.target: symbol_model_ng.cpp:120:3
- * @tc.target: symbol_model_ng.cpp:120:4
- * @tc.target: symbol_model_ng.cpp:135:1
- * @tc.target: symbol_model_ng.cpp:135:3
- * @tc.target: symbol_model_ng.cpp:135:4
- * @tc.target: symbol_model_ng.cpp:171:1
- * @tc.target: symbol_model_ng.cpp:171:3
- * @tc.target: symbol_model_ng.cpp:171:4
- * @tc.target: symbol_model_ng.cpp:176:1
- * @tc.target: symbol_model_ng.cpp:176:3
- * @tc.target: symbol_model_ng.cpp:176:4
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, StackScaleStrategyPolarityBattery001, TestSize.Level1)
 {
     // S4: empty-stack call flips frameNode-null guard polarity (L115 unreachable: L114 guard returns)
-    // ===== 靶点 symbol_model_ng.cpp:114 =====
-    // ===== 靶点 symbol_model_ng.cpp:120 =====
-    // ===== 靶点 symbol_model_ng.cpp:135 =====
-    // ===== 靶点 symbol_model_ng.cpp:171 =====
-    // ===== 靶点 symbol_model_ng.cpp:176 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG model;
@@ -282,17 +204,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackScaleStrategyPolarityBattery001,
 /**
  * @tc.name: StackFontColorPolarityBattery001
  * @tc.desc: Font color, clip edge and effect options stack guard polarity on empty stack
- * @tc.target: symbol_model_ng.cpp:125:1
- * @tc.target: symbol_model_ng.cpp:125:4
- * @tc.target: symbol_model_ng.cpp:127:1
- * @tc.target: symbol_model_ng.cpp:127:4
- * @tc.target: symbol_model_ng.cpp:129:1
- * @tc.target: symbol_model_ng.cpp:129:3
- * @tc.target: symbol_model_ng.cpp:129:4
- * @tc.target: symbol_model_ng.cpp:143:0
- * @tc.target: symbol_model_ng.cpp:166:1
- * @tc.target: symbol_model_ng.cpp:166:4
- * @tc.target: symbol_model_ng.cpp:167:0
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontColorPolarityBattery001, TestSize.Level1)
@@ -300,18 +211,12 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontColorPolarityBattery001, Tes
     std::vector<Color> colorsP = { Color::FromRGB(90, 160, 220) };
     std::vector<Color> colorsEmpty;
     // S4: empty-stack call flips frameNode-null guard polarity (L127/L129 unreachable: L125 guard returns)
-    // ===== 靶点 symbol_model_ng.cpp:125 =====
-    // ===== 靶点 symbol_model_ng.cpp:127 =====
-    // ===== 靶点 symbol_model_ng.cpp:129 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG model;
         model.SetFontColor(colorsP);
         model.SetFontColor(colorsEmpty);
-        // ===== 靶点 symbol_model_ng.cpp:143 =====
         model.SetClipEdge();
-        // ===== 靶点 symbol_model_ng.cpp:166 =====
-        // ===== 靶点 symbol_model_ng.cpp:167 =====
         SymbolEffectOptions scaleP(SymbolEffectType::SCALE);
         model.SetSymbolEffectOptions(scaleP);
         EXPECT_TRUE(ViewStackProcessor::GetInstance()->IsEmpty());
@@ -321,13 +226,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackFontColorPolarityBattery001, Tes
 /**
  * @tc.name: StackShaderPolarityBattery001
  * @tc.desc: Shader style stack setter and reset guard polarity on empty stack
- * @tc.target: symbol_model_ng.cpp:400:1
- * @tc.target: symbol_model_ng.cpp:400:3
- * @tc.target: symbol_model_ng.cpp:400:4
- * @tc.target: symbol_model_ng.cpp:410:1
- * @tc.target: symbol_model_ng.cpp:410:3
- * @tc.target: symbol_model_ng.cpp:410:4
- * @tc.target: symbol_model_ng.cpp:410:7
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, StackShaderPolarityBattery001, TestSize.Level1)
@@ -337,8 +235,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackShaderPolarityBattery001, TestSi
     gradientP.symbolColor = { Color::FromRGB(200, 120, 90) };
     std::vector<SymbolGradient> shaderP = { gradientP };
     // S4: empty-stack call flips frameNode-null guard polarity
-    // ===== 靶点 symbol_model_ng.cpp:400 =====
-    // ===== 靶点 symbol_model_ng.cpp:410 =====
     {
         EXPECT_EQ(ViewStackProcessor::GetInstance()->GetMainFrameNode(), nullptr);
         SymbolModelNG model;
@@ -351,12 +247,10 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, StackShaderPolarityBattery001, TestSi
 /**
  * @tc.name: FnEntryPolarityBattery001
  * @tc.desc: SymbolModelNG CreateFrameNode returns symbol node and reuses registered node for same id
- * @tc.target: symbol_model_ng.cpp:55:1
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEntryPolarityBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:55 =====
     {
         auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
         auto nodeFirst = SymbolModelNG::CreateFrameNode(nodeId);
@@ -375,26 +269,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEntryPolarityBattery001, TestSize.L
 /**
  * @tc.name: FnFontColorFamilyPolarityBattery001
  * @tc.desc: FN-style font color family round trip with nullptr guard polarity
- * @tc.target: symbol_model_ng.cpp:221:1
- * @tc.target: symbol_model_ng.cpp:221:2
- * @tc.target: symbol_model_ng.cpp:222:0
- * @tc.target: symbol_model_ng.cpp:223:1
- * @tc.target: symbol_model_ng.cpp:223:2
- * @tc.target: symbol_model_ng.cpp:225:0
- * @tc.target: symbol_model_ng.cpp:225:1
- * @tc.target: symbol_model_ng.cpp:225:2
- * @tc.target: symbol_model_ng.cpp:225:3
- * @tc.target: symbol_model_ng.cpp:225:4
- * @tc.target: symbol_model_ng.cpp:225:5
- * @tc.target: symbol_model_ng.cpp:225:6
- * @tc.target: symbol_model_ng.cpp:420:0
- * @tc.target: symbol_model_ng.cpp:420:1
- * @tc.target: symbol_model_ng.cpp:420:2
- * @tc.target: symbol_model_ng.cpp:420:3
- * @tc.target: symbol_model_ng.cpp:441:0
- * @tc.target: symbol_model_ng.cpp:441:1
- * @tc.target: symbol_model_ng.cpp:441:2
- * @tc.target: symbol_model_ng.cpp:441:3
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnFontColorFamilyPolarityBattery001, TestSize.Level1)
@@ -403,10 +277,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnFontColorFamilyPolarityBattery001, 
     std::vector<Color> colorsEmpty;
     std::vector<RefPtr<ResourceObject>> resObjs;
     // S1: valid symbol node round trips
-    // ===== 靶点 symbol_model_ng.cpp:221 =====
-    // ===== 靶点 symbol_model_ng.cpp:222 =====
-    // ===== 靶点 symbol_model_ng.cpp:223 =====
-    // ===== 靶点 symbol_model_ng.cpp:225 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -421,11 +291,9 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnFontColorFamilyPolarityBattery001, 
         EXPECT_TRUE(layoutA->GetSymbolColorList().has_value());
         EXPECT_TRUE(layoutA->GetSymbolColorList().value().empty());
         EXPECT_FALSE(layoutA->GetTextColorFlagByUser().has_value());
-        // ===== 靶点 symbol_model_ng.cpp:420 =====
         SymbolModelNG::SetIsFontColorResource(AceType::RawPtr(nodeA), true);
         SymbolModelNG::SetIsFontColorResource(AceType::RawPtr(nodeA), true);
         EXPECT_TRUE(SymbolModelNG::GetIsFontColorResource(AceType::RawPtr(nodeA)));
-        // ===== 靶点 symbol_model_ng.cpp:441 =====
         SymbolModelNG::SetFontColorResource(AceType::RawPtr(nodeA), resObjs);
         EXPECT_TRUE(layoutA->GetFontColorResource().has_value());
     }
@@ -448,27 +316,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnFontColorFamilyPolarityBattery001, 
 /**
  * @tc.name: FnFontSizePolarityBattery001
  * @tc.desc: FN-style SetFontSize round trip with valid, LPX and invalid dimensions plus guard polarity
- * @tc.target: symbol_model_ng.cpp:231:1
- * @tc.target: symbol_model_ng.cpp:232:0
- * @tc.target: symbol_model_ng.cpp:232:1
- * @tc.target: symbol_model_ng.cpp:232:2
- * @tc.target: symbol_model_ng.cpp:232:3
- * @tc.target: symbol_model_ng.cpp:233:0
- * @tc.target: symbol_model_ng.cpp:233:1
- * @tc.target: symbol_model_ng.cpp:236:1
- * @tc.target: symbol_model_ng.cpp:236:2
- * @tc.target: symbol_model_ng.cpp:237:1
- * @tc.target: symbol_model_ng.cpp:237:2
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnFontSizePolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips (valid, LPX, invalid dimension paths)
-    // ===== 靶点 symbol_model_ng.cpp:231 =====
-    // ===== 靶点 symbol_model_ng.cpp:232 =====
-    // ===== 靶点 symbol_model_ng.cpp:233 =====
-    // ===== 靶点 symbol_model_ng.cpp:236 =====
-    // ===== 靶点 symbol_model_ng.cpp:237 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -505,27 +357,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnFontSizePolarityBattery001, TestSiz
 /**
  * @tc.name: FnWeightFamilyPolarityBattery001
  * @tc.desc: FN-style weight family round trip with nullptr guard polarity
- * @tc.target: symbol_model_ng.cpp:242:0
- * @tc.target: symbol_model_ng.cpp:242:2
- * @tc.target: symbol_model_ng.cpp:247:0
- * @tc.target: symbol_model_ng.cpp:247:1
- * @tc.target: symbol_model_ng.cpp:247:2
- * @tc.target: symbol_model_ng.cpp:247:3
- * @tc.target: symbol_model_ng.cpp:252:0
- * @tc.target: symbol_model_ng.cpp:252:1
- * @tc.target: symbol_model_ng.cpp:252:2
- * @tc.target: symbol_model_ng.cpp:252:3
- * @tc.target: symbol_model_ng.cpp:252:4
- * @tc.target: symbol_model_ng.cpp:252:5
- * @tc.target: symbol_model_ng.cpp:252:6
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnWeightFamilyPolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips
-    // ===== 靶点 symbol_model_ng.cpp:242 =====
-    // ===== 靶点 symbol_model_ng.cpp:247 =====
-    // ===== 靶点 symbol_model_ng.cpp:252 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -558,37 +394,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnWeightFamilyPolarityBattery001, Tes
 /**
  * @tc.name: FnEnableFlagFamilyPolarityBattery001
  * @tc.desc: FN-style enable flag family round trip with nullptr guard polarity
- * @tc.target: symbol_model_ng.cpp:257:0
- * @tc.target: symbol_model_ng.cpp:257:1
- * @tc.target: symbol_model_ng.cpp:257:2
- * @tc.target: symbol_model_ng.cpp:257:3
- * @tc.target: symbol_model_ng.cpp:262:0
- * @tc.target: symbol_model_ng.cpp:262:1
- * @tc.target: symbol_model_ng.cpp:262:2
- * @tc.target: symbol_model_ng.cpp:262:3
- * @tc.target: symbol_model_ng.cpp:262:4
- * @tc.target: symbol_model_ng.cpp:262:5
- * @tc.target: symbol_model_ng.cpp:262:6
- * @tc.target: symbol_model_ng.cpp:267:0
- * @tc.target: symbol_model_ng.cpp:267:1
- * @tc.target: symbol_model_ng.cpp:267:2
- * @tc.target: symbol_model_ng.cpp:267:3
- * @tc.target: symbol_model_ng.cpp:272:0
- * @tc.target: symbol_model_ng.cpp:272:1
- * @tc.target: symbol_model_ng.cpp:272:2
- * @tc.target: symbol_model_ng.cpp:272:3
- * @tc.target: symbol_model_ng.cpp:272:4
- * @tc.target: symbol_model_ng.cpp:272:5
- * @tc.target: symbol_model_ng.cpp:272:6
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEnableFlagFamilyPolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips
-    // ===== 靶点 symbol_model_ng.cpp:257 =====
-    // ===== 靶点 symbol_model_ng.cpp:262 =====
-    // ===== 靶点 symbol_model_ng.cpp:267 =====
-    // ===== 靶点 symbol_model_ng.cpp:272 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -622,38 +432,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEnableFlagFamilyPolarityBattery001,
 /**
  * @tc.name: FnStrategyFamilyPolarityBattery001
  * @tc.desc: FN-style strategy and glyph initialize family round trip with guard polarity
- * @tc.target: symbol_model_ng.cpp:277:0
- * @tc.target: symbol_model_ng.cpp:277:2
- * @tc.target: symbol_model_ng.cpp:282:0
- * @tc.target: symbol_model_ng.cpp:282:2
- * @tc.target: symbol_model_ng.cpp:287:0
- * @tc.target: symbol_model_ng.cpp:287:1
- * @tc.target: symbol_model_ng.cpp:287:2
- * @tc.target: symbol_model_ng.cpp:287:3
- * @tc.target: symbol_model_ng.cpp:288:0
- * @tc.target: symbol_model_ng.cpp:288:1
- * @tc.target: symbol_model_ng.cpp:288:2
- * @tc.target: symbol_model_ng.cpp:288:3
- * @tc.target: symbol_model_ng.cpp:293:1
- * @tc.target: symbol_model_ng.cpp:293:2
- * @tc.target: symbol_model_ng.cpp:294:1
- * @tc.target: symbol_model_ng.cpp:294:2
- * @tc.target: symbol_model_ng.cpp:297:0
- * @tc.target: symbol_model_ng.cpp:297:3
- * @tc.target: symbol_model_ng.cpp:298:0
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnStrategyFamilyPolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips
-    // ===== 靶点 symbol_model_ng.cpp:277 =====
-    // ===== 靶点 symbol_model_ng.cpp:282 =====
-    // ===== 靶点 symbol_model_ng.cpp:287 =====
-    // ===== 靶点 symbol_model_ng.cpp:288 =====
-    // ===== 靶点 symbol_model_ng.cpp:293 =====
-    // ===== 靶点 symbol_model_ng.cpp:294 =====
-    // ===== 靶点 symbol_model_ng.cpp:297 =====
-    // ===== 靶点 symbol_model_ng.cpp:298 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -698,27 +481,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnStrategyFamilyPolarityBattery001, T
 /**
  * @tc.name: FnEffectOptionsFamilyPolarityBattery001
  * @tc.desc: FN-style effect options family round trip with nullptr guard polarity
- * @tc.target: symbol_model_ng.cpp:308:0
- * @tc.target: symbol_model_ng.cpp:308:3
- * @tc.target: symbol_model_ng.cpp:309:1
- * @tc.target: symbol_model_ng.cpp:314:1
- * @tc.target: symbol_model_ng.cpp:314:2
- * @tc.target: symbol_model_ng.cpp:315:0
- * @tc.target: symbol_model_ng.cpp:324:0
- * @tc.target: symbol_model_ng.cpp:324:1
- * @tc.target: symbol_model_ng.cpp:324:2
- * @tc.target: symbol_model_ng.cpp:324:3
- * @tc.target: symbol_model_ng.cpp:325:0
- * @tc.target: symbol_model_ng.cpp:325:1
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEffectOptionsFamilyPolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips across PULSE, HIERARCHICAL fill styles and SCALE
-    // ===== 靶点 symbol_model_ng.cpp:308 =====
-    // ===== 靶点 symbol_model_ng.cpp:309 =====
-    // ===== 靶点 symbol_model_ng.cpp:314 =====
-    // ===== 靶点 symbol_model_ng.cpp:315 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -736,8 +503,6 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEffectOptionsFamilyPolarityBattery0
         SymbolEffectOptions scaleP(SymbolEffectType::SCALE);
         SymbolModelNG::SetSymbolEffectOptions(AceType::RawPtr(nodeA), scaleP);
         EXPECT_FALSE(layoutA->GetIsLoopAnimation());
-        // ===== 靶点 symbol_model_ng.cpp:324 =====
-        // ===== 靶点 symbol_model_ng.cpp:325 =====
         SymbolModelNG::SetSymbolEffect(AceType::RawPtr(nodeA), scaleP);
         EXPECT_TRUE(layoutA->GetSymbolEffectOptions().has_value());
         EXPECT_EQ(layoutA->GetSymbolEffectOptions().value().GetEffectType(), SymbolEffectType::SCALE);
@@ -759,24 +524,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnEffectOptionsFamilyPolarityBattery0
 /**
  * @tc.name: FnScaleShadowPolarityBattery001
  * @tc.desc: FN-style scale and shadow family round trip with nullptr guard polarity
- * @tc.target: symbol_model_ng.cpp:340:0
- * @tc.target: symbol_model_ng.cpp:340:1
- * @tc.target: symbol_model_ng.cpp:340:2
- * @tc.target: symbol_model_ng.cpp:340:3
- * @tc.target: symbol_model_ng.cpp:345:0
- * @tc.target: symbol_model_ng.cpp:345:1
- * @tc.target: symbol_model_ng.cpp:345:2
- * @tc.target: symbol_model_ng.cpp:345:3
- * @tc.target: symbol_model_ng.cpp:375:0
- * @tc.target: symbol_model_ng.cpp:375:2
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnScaleShadowPolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips
-    // ===== 靶点 symbol_model_ng.cpp:340 =====
-    // ===== 靶点 symbol_model_ng.cpp:345 =====
-    // ===== 靶点 symbol_model_ng.cpp:375 =====
     {
         auto nodeA = MakeSymbolNode();
         ASSERT_NE(nodeA, nullptr);
@@ -812,24 +564,11 @@ HWTEST_F(SymbolModelPolarityBatteryTestNg, FnScaleShadowPolarityBattery001, Test
 /**
  * @tc.name: FnShaderFamilyPolarityBattery001
  * @tc.desc: FN-style shader family round trip with nullptr guard polarity
- * @tc.target: symbol_model_ng.cpp:405:0
- * @tc.target: symbol_model_ng.cpp:405:1
- * @tc.target: symbol_model_ng.cpp:405:2
- * @tc.target: symbol_model_ng.cpp:405:3
- * @tc.target: symbol_model_ng.cpp:415:0
- * @tc.target: symbol_model_ng.cpp:415:1
- * @tc.target: symbol_model_ng.cpp:415:2
- * @tc.target: symbol_model_ng.cpp:415:3
- * @tc.target: symbol_model_ng.cpp:415:4
- * @tc.target: symbol_model_ng.cpp:415:5
- * @tc.target: symbol_model_ng.cpp:415:6
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelPolarityBatteryTestNg, FnShaderFamilyPolarityBattery001, TestSize.Level1)
 {
     // S1: valid symbol node round trips
-    // ===== 靶点 symbol_model_ng.cpp:405 =====
-    // ===== 靶点 symbol_model_ng.cpp:415 =====
     {
         SymbolGradient gradientA;
         gradientA.type = SymbolGradientType::COLOR_SHADER;

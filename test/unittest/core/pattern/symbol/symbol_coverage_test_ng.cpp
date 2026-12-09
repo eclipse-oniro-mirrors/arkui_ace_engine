@@ -69,6 +69,16 @@ RefPtr<TextLayoutProperty> ClaimStackTextLayout()
     }
     return rawNode->GetLayoutProperty<TextLayoutProperty>();
 }
+
+RefPtr<FrameNode> FinishAndCheckSymbolFrame()
+{
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    EXPECT_NE(frameNode, nullptr);
+    if (frameNode) {
+        EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
+    }
+    return frameNode;
+}
 } // namespace
 
 class SymbolModelStackBatteryTestNg : public testing::Test {
@@ -107,24 +117,10 @@ void SymbolModelStackBatteryTestNg::TearDown()
 /**
  * @tc.name: SymbolSourceInfoBattery001
  * @tc.desc: SymbolModelNG Create and CreateSymbolGlyph stack entries write SymbolSourceInfo unicode
- * @tc.target: symbol_model_ng.cpp:34:1
- * @tc.target: symbol_model_ng.cpp:34:2
- * @tc.target: symbol_model_ng.cpp:34:4
- * @tc.target: symbol_model_ng.cpp:35:0
- * @tc.target: symbol_model_ng.cpp:47:0
- * @tc.target: symbol_model_ng.cpp:47:1
- * @tc.target: symbol_model_ng.cpp:47:2
- * @tc.target: symbol_model_ng.cpp:47:3
- * @tc.target: symbol_model_ng.cpp:47:4
- * @tc.target: symbol_model_ng.cpp:47:5
- * @tc.target: symbol_model_ng.cpp:48:0
- * @tc.target: symbol_model_ng.cpp:48:1
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, SymbolSourceInfoBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:34 =====
-    // ===== 靶点 symbol_model_ng.cpp:35 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -137,8 +133,6 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolSourceInfoBattery001, TestSize.Lev
         EXPECT_TRUE(layout->GetSymbolSourceInfo().has_value());
         EXPECT_EQ(layout->GetSymbolSourceInfo().value().GetUnicode(), CREATE_VALUE);
     }
-    // ===== 靶点 symbol_model_ng.cpp:47 =====
-    // ===== 靶点 symbol_model_ng.cpp:48 =====
     {
         SymbolModelNG::CreateSymbolGlyph(CREATE_SYMBOL_GLYPH_VALUE);
         auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
@@ -155,40 +149,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolSourceInfoBattery001, TestSize.Lev
 /**
  * @tc.name: FontStyleWeightFamilyBattery001
  * @tc.desc: FontStyle-group stack setters round trip (weight, families, variable weight, enable flags)
- * @tc.target: symbol_model_ng.cpp:59:1
- * @tc.target: symbol_model_ng.cpp:59:3
- * @tc.target: symbol_model_ng.cpp:59:4
- * @tc.target: symbol_model_ng.cpp:59:5
- * @tc.target: symbol_model_ng.cpp:64:1
- * @tc.target: symbol_model_ng.cpp:64:3
- * @tc.target: symbol_model_ng.cpp:64:4
- * @tc.target: symbol_model_ng.cpp:64:5
- * @tc.target: symbol_model_ng.cpp:69:0
- * @tc.target: symbol_model_ng.cpp:69:1
- * @tc.target: symbol_model_ng.cpp:69:2
- * @tc.target: symbol_model_ng.cpp:69:3
- * @tc.target: symbol_model_ng.cpp:69:4
- * @tc.target: symbol_model_ng.cpp:69:5
- * @tc.target: symbol_model_ng.cpp:69:6
- * @tc.target: symbol_model_ng.cpp:79:0
- * @tc.target: symbol_model_ng.cpp:79:1
- * @tc.target: symbol_model_ng.cpp:79:2
- * @tc.target: symbol_model_ng.cpp:79:3
- * @tc.target: symbol_model_ng.cpp:79:4
- * @tc.target: symbol_model_ng.cpp:79:5
- * @tc.target: symbol_model_ng.cpp:79:6
- * @tc.target: symbol_model_ng.cpp:89:0
- * @tc.target: symbol_model_ng.cpp:89:1
- * @tc.target: symbol_model_ng.cpp:89:2
- * @tc.target: symbol_model_ng.cpp:89:3
- * @tc.target: symbol_model_ng.cpp:89:4
- * @tc.target: symbol_model_ng.cpp:89:5
- * @tc.target: symbol_model_ng.cpp:89:6
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:59 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -198,15 +162,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSiz
         model.SetFontWeight(FontWeight::W500);
         model.SetFontWeight(FontWeight::W900);
         auto after = layout ? layout->GetFontWeightValue(FontWeight::W100) : FontWeight::W100;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, FontWeight::W900);
     }
-    // ===== 靶点 symbol_model_ng.cpp:64 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -218,18 +177,22 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSiz
         model.SetFontFamilies(familiesFirst);
         model.SetFontFamilies(familiesSecond);
         auto after = layout ? layout->GetFontFamily() : std::optional<std::vector<std::string>>();
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_FALSE(before.has_value());
         EXPECT_TRUE(after.has_value());
         if (after.has_value()) {
             EXPECT_EQ(after.value(), familiesSecond);
         }
     }
-    // ===== 靶点 symbol_model_ng.cpp:69 =====
+}
+
+/**
+ * @tc.name: FontStyleWeightFamilyBattery002
+ * @tc.desc: FontStyle-group weight/family setters round trip part 2 (symbol families, variable weight)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery002, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -241,18 +204,13 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSiz
         SymbolModelNG::SetSymbolFontFamilies(symbolFamiliesFirst);
         SymbolModelNG::SetSymbolFontFamilies(symbolFamiliesSecond);
         auto after = layout ? layout->GetFontFamily() : std::optional<std::vector<std::string>>();
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_FALSE(before.has_value());
         EXPECT_TRUE(after.has_value());
         if (after.has_value()) {
             EXPECT_EQ(after.value(), symbolFamiliesSecond);
         }
     }
-    // ===== 靶点 symbol_model_ng.cpp:79 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -262,15 +220,19 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSiz
         model.SetVariableFontWeight(VARIABLE_FONT_WEIGHT_FIRST);
         model.SetVariableFontWeight(VARIABLE_FONT_WEIGHT_SECOND);
         auto after = layout ? layout->GetVariableFontWeightValue(-1) : -1;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, VARIABLE_FONT_WEIGHT_SECOND);
     }
-    // ===== 靶点 symbol_model_ng.cpp:89 =====
+}
+
+/**
+ * @tc.name: FontStyleWeightFamilyBattery003
+ * @tc.desc: FontStyle-group weight/family setters round trip part 3 (enable variable font weight)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery003, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -280,11 +242,7 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSiz
         model.SetEnableVariableFontWeight(true);
         model.SetEnableVariableFontWeight(false);
         auto after = layout ? layout->GetEnableVariableFontWeightValue(true) : true;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_FALSE(after);
     }
@@ -293,32 +251,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleWeightFamilyBattery001, TestSiz
 /**
  * @tc.name: FontStyleScaleFamilyBattery001
  * @tc.desc: FontStyle-group scale setters round trip (device weight category, font size with LPX, min/max scale)
- * @tc.target: symbol_model_ng.cpp:99:0
- * @tc.target: symbol_model_ng.cpp:99:1
- * @tc.target: symbol_model_ng.cpp:99:2
- * @tc.target: symbol_model_ng.cpp:99:3
- * @tc.target: symbol_model_ng.cpp:99:4
- * @tc.target: symbol_model_ng.cpp:99:5
- * @tc.target: symbol_model_ng.cpp:99:6
- * @tc.target: symbol_model_ng.cpp:114:1
- * @tc.target: symbol_model_ng.cpp:114:2
- * @tc.target: symbol_model_ng.cpp:114:4
- * @tc.target: symbol_model_ng.cpp:115:1
- * @tc.target: symbol_model_ng.cpp:115:2
- * @tc.target: symbol_model_ng.cpp:115:4
- * @tc.target: symbol_model_ng.cpp:171:1
- * @tc.target: symbol_model_ng.cpp:171:3
- * @tc.target: symbol_model_ng.cpp:171:4
- * @tc.target: symbol_model_ng.cpp:171:5
- * @tc.target: symbol_model_ng.cpp:176:1
- * @tc.target: symbol_model_ng.cpp:176:3
- * @tc.target: symbol_model_ng.cpp:176:4
- * @tc.target: symbol_model_ng.cpp:176:5
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:99 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -328,16 +264,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize
         model.SetEnableDeviceFontWeightCategory(true);
         model.SetEnableDeviceFontWeightCategory(false);
         auto after = layout ? layout->GetEnableDeviceFontWeightCategoryValue(true) : true;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_FALSE(after);
     }
-    // ===== 靶点 symbol_model_ng.cpp:114 =====
-    // ===== 靶点 symbol_model_ng.cpp:115 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -349,14 +279,19 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize
         model.SetFontSize(Dimension(35.0, DimensionUnit::PX));
         auto after = layout ? layout->GetFontSizeValue(Dimension(1.0, DimensionUnit::PX))
                              : Dimension(1.0, DimensionUnit::PX);
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, Dimension(35.0, DimensionUnit::PX));
     }
+}
+
+/**
+ * @tc.name: FontStyleScaleFamilyBattery002
+ * @tc.desc: FontStyle-group scale setters round trip part 2 (LPX size, min font scale)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery002, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -366,15 +301,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize
         model.SetFontSize(Dimension(10.0, DimensionUnit::LPX));
         auto after = layout ? layout->GetFontSizeValue(Dimension(1.0, DimensionUnit::PX))
                              : Dimension(1.0, DimensionUnit::PX);
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, Dimension(10.0, DimensionUnit::LPX));
     }
-    // ===== 靶点 symbol_model_ng.cpp:171 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -384,15 +314,19 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize
         model.SetMinFontScale(MIN_FONT_SCALE_FIRST);
         model.SetMinFontScale(MIN_FONT_SCALE_SECOND);
         auto after = layout ? layout->GetMinFontScaleValue(-1.0f) : -1.0f;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_FLOAT_EQ(after, MIN_FONT_SCALE_SECOND);
     }
-    // ===== 靶点 symbol_model_ng.cpp:176 =====
+}
+
+/**
+ * @tc.name: FontStyleScaleFamilyBattery003
+ * @tc.desc: FontStyle-group scale setters round trip part 3 (max font scale)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery003, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -402,11 +336,7 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize
         model.SetMaxFontScale(MAX_FONT_SCALE_FIRST);
         model.SetMaxFontScale(MAX_FONT_SCALE_SECOND);
         auto after = layout ? layout->GetMaxFontScaleValue(-1.0f) : -1.0f;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_FLOAT_EQ(after, MAX_FONT_SCALE_SECOND);
     }
@@ -415,38 +345,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleScaleFamilyBattery001, TestSize
 /**
  * @tc.name: FontStyleResetFamilyBattery001
  * @tc.desc: FontStyle-group stack resets clear previously set values (variable weight, enable flags)
- * @tc.target: symbol_model_ng.cpp:84:0
- * @tc.target: symbol_model_ng.cpp:84:1
- * @tc.target: symbol_model_ng.cpp:84:2
- * @tc.target: symbol_model_ng.cpp:84:3
- * @tc.target: symbol_model_ng.cpp:84:4
- * @tc.target: symbol_model_ng.cpp:84:5
- * @tc.target: symbol_model_ng.cpp:84:6
- * @tc.target: symbol_model_ng.cpp:84:7
- * @tc.target: symbol_model_ng.cpp:84:8
- * @tc.target: symbol_model_ng.cpp:94:0
- * @tc.target: symbol_model_ng.cpp:94:1
- * @tc.target: symbol_model_ng.cpp:94:2
- * @tc.target: symbol_model_ng.cpp:94:3
- * @tc.target: symbol_model_ng.cpp:94:4
- * @tc.target: symbol_model_ng.cpp:94:5
- * @tc.target: symbol_model_ng.cpp:94:6
- * @tc.target: symbol_model_ng.cpp:94:7
- * @tc.target: symbol_model_ng.cpp:94:8
- * @tc.target: symbol_model_ng.cpp:104:0
- * @tc.target: symbol_model_ng.cpp:104:1
- * @tc.target: symbol_model_ng.cpp:104:2
- * @tc.target: symbol_model_ng.cpp:104:3
- * @tc.target: symbol_model_ng.cpp:104:4
- * @tc.target: symbol_model_ng.cpp:104:5
- * @tc.target: symbol_model_ng.cpp:104:6
- * @tc.target: symbol_model_ng.cpp:104:7
- * @tc.target: symbol_model_ng.cpp:104:8
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleResetFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:84 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -462,7 +364,6 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleResetFamilyBattery001, TestSize
         EXPECT_TRUE(layout->GetFontStyle() != nullptr);
         EXPECT_FALSE(layout->GetVariableFontWeight().has_value());
     }
-    // ===== 靶点 symbol_model_ng.cpp:94 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -477,7 +378,6 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleResetFamilyBattery001, TestSize
         ASSERT_NE(layout, nullptr);
         EXPECT_FALSE(layout->GetEnableVariableFontWeight().has_value());
     }
-    // ===== 靶点 symbol_model_ng.cpp:104 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -497,28 +397,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, FontStyleResetFamilyBattery001, TestSize
 /**
  * @tc.name: SymbolColorListFamilyBattery001
  * @tc.desc: SetFontColor stack round trip with non-empty and empty color vectors including flag reset
- * @tc.target: symbol_model_ng.cpp:125:1
- * @tc.target: symbol_model_ng.cpp:125:2
- * @tc.target: symbol_model_ng.cpp:125:4
- * @tc.target: symbol_model_ng.cpp:126:0
- * @tc.target: symbol_model_ng.cpp:127:1
- * @tc.target: symbol_model_ng.cpp:127:2
- * @tc.target: symbol_model_ng.cpp:127:4
- * @tc.target: symbol_model_ng.cpp:129:0
- * @tc.target: symbol_model_ng.cpp:129:1
- * @tc.target: symbol_model_ng.cpp:129:2
- * @tc.target: symbol_model_ng.cpp:129:3
- * @tc.target: symbol_model_ng.cpp:129:4
- * @tc.target: symbol_model_ng.cpp:129:5
- * @tc.target: symbol_model_ng.cpp:129:6
- * @tc.target: symbol_model_ng.cpp:129:7
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, SymbolColorListFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:125 =====
-    // ===== 靶点 symbol_model_ng.cpp:126 =====
-    // ===== 靶点 symbol_model_ng.cpp:127 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -530,11 +412,7 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolColorListFamilyBattery001, TestSiz
         model.SetFontColor(colorsFirst);
         model.SetFontColor(colorsSecond);
         auto afterList = layout ? layout->GetSymbolColorList() : std::optional<std::vector<Color>>();
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        auto frameNode = FinishAndCheckSymbolFrame();
         EXPECT_FALSE(beforeFlag);
         EXPECT_TRUE(afterList.has_value());
         if (afterList.has_value()) {
@@ -545,7 +423,6 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolColorListFamilyBattery001, TestSiz
         EXPECT_TRUE(layoutCheck->GetTextColorFlagByUser().has_value());
         EXPECT_TRUE(layoutCheck->GetTextColorFlagByUser().value());
     }
-    // ===== 靶点 symbol_model_ng.cpp:129 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -572,30 +449,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolColorListFamilyBattery001, TestSiz
 /**
  * @tc.name: SymbolGlyphTypeFamilyBattery001
  * @tc.desc: SymbolStyle stack setters round trip (symbol type, glyph type, rendering strategy, effect strategy)
- * @tc.target: symbol_model_ng.cpp:74:1
- * @tc.target: symbol_model_ng.cpp:74:3
- * @tc.target: symbol_model_ng.cpp:74:4
- * @tc.target: symbol_model_ng.cpp:74:5
- * @tc.target: symbol_model_ng.cpp:109:0
- * @tc.target: symbol_model_ng.cpp:109:1
- * @tc.target: symbol_model_ng.cpp:109:2
- * @tc.target: symbol_model_ng.cpp:109:3
- * @tc.target: symbol_model_ng.cpp:109:4
- * @tc.target: symbol_model_ng.cpp:109:5
- * @tc.target: symbol_model_ng.cpp:109:6
- * @tc.target: symbol_model_ng.cpp:120:1
- * @tc.target: symbol_model_ng.cpp:120:3
- * @tc.target: symbol_model_ng.cpp:120:4
- * @tc.target: symbol_model_ng.cpp:120:5
- * @tc.target: symbol_model_ng.cpp:135:1
- * @tc.target: symbol_model_ng.cpp:135:3
- * @tc.target: symbol_model_ng.cpp:135:4
- * @tc.target: symbol_model_ng.cpp:135:5
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:74 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -605,15 +462,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery001, TestSiz
         model.SetSymbolType(SymbolType::SYSTEM);
         model.SetSymbolType(SymbolType::CUSTOM);
         auto after = layout ? layout->GetSymbolTypeValue(SymbolType::SYSTEM) : SymbolType::SYSTEM;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, SymbolType::CUSTOM);
     }
-    // ===== 靶点 symbol_model_ng.cpp:109 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -623,15 +475,19 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery001, TestSiz
         SymbolModelNG::SetSymbolGlyphType(SymbolType::SYSTEM);
         SymbolModelNG::SetSymbolGlyphType(SymbolType::CUSTOM);
         auto after = layout ? layout->GetSymbolTypeValue(SymbolType::SYSTEM) : SymbolType::SYSTEM;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, SymbolType::CUSTOM);
     }
-    // ===== 靶点 symbol_model_ng.cpp:120 =====
+}
+
+/**
+ * @tc.name: SymbolGlyphTypeFamilyBattery002
+ * @tc.desc: Symbol glyph/type family round trip part 2 (rendering strategy, effect strategy)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery002, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -641,15 +497,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery001, TestSiz
         model.SetSymbolRenderingStrategy(RENDER_STRATEGY_FIRST);
         model.SetSymbolRenderingStrategy(RENDER_STRATEGY_SECOND);
         auto after = layout ? layout->GetSymbolRenderingStrategyValue(99u) : 99u;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, RENDER_STRATEGY_SECOND);
     }
-    // ===== 靶点 symbol_model_ng.cpp:135 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -659,11 +510,7 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery001, TestSiz
         model.SetSymbolEffect(EFFECT_STRATEGY_FIRST);
         model.SetSymbolEffect(EFFECT_STRATEGY_SECOND);
         auto after = layout ? layout->GetSymbolEffectStrategyValue(99u) : 99u;
-        auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-        EXPECT_NE(frameNode, nullptr);
-        if (frameNode) {
-            EXPECT_NE(frameNode->GetPattern<TextPattern>(), nullptr);
-        }
+        FinishAndCheckSymbolFrame();
         EXPECT_NE(before, after);
         EXPECT_EQ(after, EFFECT_STRATEGY_SECOND);
     }
@@ -672,21 +519,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolGlyphTypeFamilyBattery001, TestSiz
 /**
  * @tc.name: SymbolEffectOptionsFamilyBattery001
  * @tc.desc: SetSymbolEffectOptions stack round trip across PULSE, HIERARCHICAL fill styles and other types
- * @tc.target: symbol_model_ng.cpp:160:0
- * @tc.target: symbol_model_ng.cpp:160:3
- * @tc.target: symbol_model_ng.cpp:161:1
- * @tc.target: symbol_model_ng.cpp:166:1
- * @tc.target: symbol_model_ng.cpp:166:2
- * @tc.target: symbol_model_ng.cpp:166:4
- * @tc.target: symbol_model_ng.cpp:167:0
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, SymbolEffectOptionsFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:160 =====
-    // ===== 靶点 symbol_model_ng.cpp:161 =====
-    // ===== 靶点 symbol_model_ng.cpp:166 =====
-    // ===== 靶点 symbol_model_ng.cpp:167 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -719,6 +555,15 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolEffectOptionsFamilyBattery001, Tes
         EXPECT_EQ(layout->GetSymbolEffectOptions().value().GetEffectType(), SymbolEffectType::HIERARCHICAL);
         EXPECT_TRUE(layout->GetIsLoopAnimation());
     }
+}
+
+/**
+ * @tc.name: SymbolEffectOptionsFamilyBattery002
+ * @tc.desc: Symbol effect options family round trip part 2 (cumulative fill, scale effect)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, SymbolEffectOptionsFamilyBattery002, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -749,6 +594,15 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolEffectOptionsFamilyBattery001, Tes
         EXPECT_EQ(layout->GetSymbolEffectOptions().value().GetEffectType(), SymbolEffectType::SCALE);
         EXPECT_FALSE(layout->GetIsLoopAnimation());
     }
+}
+
+/**
+ * @tc.name: SymbolEffectOptionsFamilyBattery003
+ * @tc.desc: Symbol effect options family round trip part 3 (same-value double set then scale)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolModelStackBatteryTestNg, SymbolEffectOptionsFamilyBattery003, TestSize.Level1)
+{
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -774,13 +628,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolEffectOptionsFamilyBattery001, Tes
 /**
  * @tc.name: SymbolClipEdgeFamilyBattery001
  * @tc.desc: SetClipEdge stack call marks the main frame node dirty
- * @tc.target: symbol_model_ng.cpp:143:0
- * @tc.target: symbol_model_ng.cpp:143:1
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, SymbolClipEdgeFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:143 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -801,20 +652,10 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolClipEdgeFamilyBattery001, TestSize
 /**
  * @tc.name: SymbolShaderStyleFamilyBattery001
  * @tc.desc: SetShaderStyle and ResetShaderStyle stack round trip of ShaderStyle property
- * @tc.target: symbol_model_ng.cpp:400:1
- * @tc.target: symbol_model_ng.cpp:400:3
- * @tc.target: symbol_model_ng.cpp:400:4
- * @tc.target: symbol_model_ng.cpp:400:5
- * @tc.target: symbol_model_ng.cpp:410:1
- * @tc.target: symbol_model_ng.cpp:410:3
- * @tc.target: symbol_model_ng.cpp:410:4
- * @tc.target: symbol_model_ng.cpp:410:6
- * @tc.target: symbol_model_ng.cpp:410:7
  * @tc.type: FUNC
  */
 HWTEST_F(SymbolModelStackBatteryTestNg, SymbolShaderStyleFamilyBattery001, TestSize.Level1)
 {
-    // ===== 靶点 symbol_model_ng.cpp:400 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
@@ -838,7 +679,6 @@ HWTEST_F(SymbolModelStackBatteryTestNg, SymbolShaderStyleFamilyBattery001, TestS
         EXPECT_TRUE(layout->GetShaderStyle().has_value());
         EXPECT_EQ(layout->GetShaderStyle().value(), shaderSecond);
     }
-    // ===== 靶点 symbol_model_ng.cpp:410 =====
     {
         SymbolModelNG model;
         model.Create(CREATE_VALUE);
