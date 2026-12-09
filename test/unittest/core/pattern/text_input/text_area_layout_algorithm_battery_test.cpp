@@ -583,7 +583,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, MeasureDirectBattery008, TestSize.L
     EXPECT_GT(MeasureVoiceSize().Width(), sizeWithContent.Width());
 }
 
-
 /**
  * @tc.name: ConstraintHeightDirectBattery009
  * @tc.desc: ConstraintHeight polarity: voice area min height, API version guard, layout rect guard
@@ -624,7 +623,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, ConstraintHeightDirectBattery009, T
     algorithm->ConstraintHeight(AceType::RawPtr(layoutWrapper_), frameSizeWithRect, CONTENT_HEIGHT_P);
     EXPECT_TRUE(frameSizeWithRect.Height().has_value());
     EXPECT_GE(frameSizeWithRect.Height().value(), CONTENT_HEIGHT_P);
-
 }
 
 /**
@@ -726,7 +724,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CreateParagraphExBattery011, TestSi
     auto resultDraggingInline = TextAreaAlgorithmAccessor::CallCreateParagraphEx(
         algorithm, textStyle, content, constraint, AceType::RawPtr(layoutWrapper_));
     EXPECT_TRUE(resultDraggingInline);
-
 }
 
 /**
@@ -807,7 +804,6 @@ HWTEST_F(TextAreaLayoutAlgorithmBatteryTest, CalcMinLinesBattery012, TestSize.Le
     std::optional<SizeF> sizeLarge = SizeF(CONTENT_WIDTH_P, SIZE_HEIGHT_SMALL_P);
     CallMinLinesMeasure(algorithm, constraint, PARAGRAPH_HEIGHT_SMALL_P, sizeLarge);
     EXPECT_EQ(sizeLarge->Height(), SIZE_HEIGHT_SMALL_P);
-
 }
 
 /**
