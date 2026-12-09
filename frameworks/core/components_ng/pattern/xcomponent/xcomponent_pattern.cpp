@@ -1730,7 +1730,8 @@ void XComponentPattern::HandleMouseHoverEvent(bool isHover)
     const auto* callback = nativeXComponentImpl_->GetMouseEventCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchHoverEvent);
-    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchHoverEvent", callback->DispatchHoverEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchHoverEvent",
+        callback->DispatchHoverEvent);
     callback->DispatchHoverEvent(nativeXComponent_.get(), isHover);
 }
 
@@ -1746,7 +1747,8 @@ void XComponentPattern::NativeXComponentDispatchMouseEvent(const OH_NativeXCompo
     const auto* callback = nativeXComponentImpl_->GetMouseEventCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchMouseEvent);
-    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchMouseEvent", callback->DispatchMouseEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchMouseEvent",
+        callback->DispatchMouseEvent);
     callback->DispatchMouseEvent(nativeXComponent_.get(), surface);
 }
 

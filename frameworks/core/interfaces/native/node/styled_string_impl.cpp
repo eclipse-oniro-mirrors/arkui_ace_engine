@@ -112,7 +112,8 @@ void ParseLeadingMargin(SpanParagraphStyle& spanParagraphStyle, const ArkUIParag
                 auto onDrawLeadingMargin =
                     reinterpret_cast<void (*)(ArkUIDrawingContext*, ArkUILeadingMarginSpanDrawInfo*)>(func);
                 if (onDrawLeadingMargin) {
-                    LOG_CALLBACK_DEBUG("OH_ArkUI_ParagraphStyle_RegisterOnDrawLeadingMarginCallback", onDrawLeadingMargin);
+                    LOG_CALLBACK_DEBUG("OH_ArkUI_ParagraphStyle_RegisterOnDrawLeadingMarginCallback",
+                        onDrawLeadingMargin);
                     onDrawLeadingMargin(&drawContext, &info);
                 }
         };

@@ -101,7 +101,8 @@ void SetListItemSwiperAction(ArkUINodeHandle node, ArkUIListItemSwipeActionOptio
         if (option->onOffsetChange) {
             using FuncType = float (*)(float, void*);
             FuncType func = reinterpret_cast<FuncType>(option->onOffsetChange);
-            LOG_CALLBACK_DEBUG(option->userData ? ON_OFFSET_CHANGE_WITH_USER_DATA_SOURCE : ON_OFFSET_CHANGE_SOURCE, func);
+            LOG_CALLBACK_DEBUG(option->userData ? ON_OFFSET_CHANGE_WITH_USER_DATA_SOURCE : ON_OFFSET_CHANGE_SOURCE,
+                func);
             func(static_cast<float>(offset), option->userData);
         }
     };

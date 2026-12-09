@@ -18,10 +18,13 @@
 #ifdef _GNU_SOURCE
 #include <dlfcn.h>
 #endif
-#include <charconv>
+#include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <mutex>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #ifdef ACE_INSTANCE_LOG
 #include "core/common/container_scope.h"
@@ -198,42 +201,8 @@ bool LogBacktrace(size_t maxFrameNums)
     return true;
 }
 
-static uintptr_t SetCrashObj(const char* msg)
-{
-    // Function-local static initialization resolves the symbol once and is thread-safe.
-    static const auto pfnSetCrashObj = []() {
-#ifdef _GNU_SOURCE
-        return reinterpret_cast<uintptr_t (*)(uint8_t, uintptr_t)>(dlsym(RTLD_DEFAULT, "DFX_SetCrashObj"));
-#else
-        return static_cast<uintptr_t (*)(uint8_t, uintptr_t)>(nullptr);
-#endif
-    }();
-    if (!pfnSetCrashObj) {
-        return 0;
-    }
-    return pfnSetCrashObj(0, reinterpret_cast<uintptr_t>(msg));
-}
-
-static void ResetCrashObj(uintptr_t crashObj)
-{
-    // Function-local static initialization resolves the symbol once and is thread-safe.
-    static const auto pfnResetCrashObj = []() {
-#ifdef _GNU_SOURCE
-        return reinterpret_cast<void (*)(uintptr_t)>(dlsym(RTLD_DEFAULT, "DFX_ResetCrashObj"));
-#else
-        return static_cast<void (*)(uintptr_t)>(nullptr);
-#endif
-    }();
-    if (!pfnResetCrashObj) {
-        return;
-    }
-    pfnResetCrashObj(crashObj);
-}
-
-#ifdef _GNU_SOURCE
 namespace {
-constexpr size_t CALLBACK_SYMBOL_CACHE_LIMIT = 256;
-
+#ifdef _GNU_SOURCE
 std::string ResolveCallbackSymbol(uintptr_t address)
 {
     Dl_info info {};
@@ -249,67 +218,167 @@ std::string ResolveCallbackSymbol(uintptr_t address)
     }
     return result;
 }
-
-std::string_view GetCallbackSymbolInfo(uintptr_t address)
-{
-    // Cached addresses assume that the callback modules remain loaded.
-    thread_local std::unordered_map<uintptr_t, std::string> symbols;
-    auto iter = symbols.find(address);
-    if (iter != symbols.end()) {
-        return iter->second;
-    }
-    auto result = ResolveCallbackSymbol(address);
-    if (result.empty()) {
-        return {};
-    }
-    if (symbols.size() >= CALLBACK_SYMBOL_CACHE_LIMIT) {
-        symbols.clear();
-    }
-    auto inserted = symbols.emplace(address, std::move(result));
-    return inserted.first->second;
-}
-} // namespace
 #endif
 
-CallbackLogger::CallbackLogger(const std::string& funcName, uintptr_t callback)
+constexpr size_t CALLBACK_CACHE_CAPACITY = 256;
+
+struct CallbackMessageEntry {
+    uintptr_t addr = 0;
+    std::string msg;
+    uint32_t lastUsed = 0;
+};
+
+std::vector<CallbackMessageEntry>& GetCallbackCache()
 {
-    Initialize(funcName, callback);
+    thread_local std::vector<CallbackMessageEntry> cache;
+    return cache;
 }
 
-CallbackLogger::CallbackLogger(const char* funcName, uintptr_t callback)
+uint32_t& GetCallbackCounter()
 {
-    Initialize(funcName ? std::string_view(funcName) : std::string_view {}, callback);
+    thread_local uint32_t counter = 0;
+    return counter;
 }
 
-void CallbackLogger::Initialize(std::string_view funcName, uintptr_t callback)
+const std::string* FindCachedCallbackMessage(uintptr_t addr)
+{
+    auto& cache = GetCallbackCache();
+    uint32_t current = ++GetCallbackCounter();
+    for (auto& entry : cache) {
+        if (entry.addr == addr) {
+            entry.lastUsed = current;
+            return &entry.msg;
+        }
+    }
+    return nullptr;
+}
+
+void InsertCachedCallbackMessage(uintptr_t addr, std::string msg)
+{
+    auto& cache = GetCallbackCache();
+    auto& counter = GetCallbackCounter();
+    if (cache.size() >= CALLBACK_CACHE_CAPACITY) {
+        auto lruIt = std::min_element(cache.begin(), cache.end(),
+            [](const CallbackMessageEntry& a, const CallbackMessageEntry& b) {
+                return a.lastUsed < b.lastUsed;
+            });
+        lruIt->addr = addr;
+        lruIt->msg = std::move(msg);
+        lruIt->lastUsed = ++counter;
+    } else {
+        cache.push_back({ addr, std::move(msg), ++counter });
+    }
+}
+
+void AppendHexAddress(std::string& msg, uintptr_t value)
+{
+    constexpr int bitsPerByte = 8;
+    constexpr int bitsPerHexDigit = 4;
+    static constexpr char hexChars[] = "0123456789abcdef";
+    char buffer[sizeof(uintptr_t) * (bitsPerByte / bitsPerHexDigit)];
+    int len = 0;
+    if (value == 0) {
+        buffer[len++] = '0';
+    } else {
+        msg.append("0x");
+        bool started = false;
+        for (int shift = sizeof(uintptr_t) * bitsPerByte - bitsPerHexDigit; shift >= 0; shift -= bitsPerHexDigit) {
+            char c = hexChars[(value >> shift) & 0xF];
+            if (c != '0' || started) {
+                buffer[len++] = c;
+                started = true;
+            }
+        }
+    }
+    msg.append(buffer, buffer + len);
+}
+
+std::string BuildCallbackMessage(const char* funcName, uintptr_t callback)
 {
     constexpr size_t CALLBACK_HEX_DIGITS = sizeof(uintptr_t) * 2;
     constexpr std::string_view CALLBACK_MESSAGE_SUFFIX = "] crash occured on callback: ";
     constexpr size_t MESSAGE_OVERHEAD = 1 + CALLBACK_MESSAGE_SUFFIX.size() + CALLBACK_HEX_DIGITS + 2;
+    std::string_view nameView(funcName ? funcName : "");
 #ifdef _GNU_SOURCE
-    const auto symbol = GetCallbackSymbolInfo(callback);
-    msg_.reserve(funcName.size() + MESSAGE_OVERHEAD + symbol.size());
+    std::string symbol = ResolveCallbackSymbol(callback);
+    std::string msg;
+    msg.reserve(nameView.size() + MESSAGE_OVERHEAD + symbol.size());
 #else
-    msg_.reserve(funcName.size() + MESSAGE_OVERHEAD);
+    std::string msg;
+    msg.reserve(nameView.size() + MESSAGE_OVERHEAD);
 #endif
-
-    msg_.append("[").append(funcName).append(CALLBACK_MESSAGE_SUFFIX);
-    char callbackBuffer[CALLBACK_HEX_DIGITS];
-    auto [end, error] = std::to_chars(callbackBuffer, callbackBuffer + sizeof(callbackBuffer), callback, 16);
-    if (error == std::errc()) {
-        if (callback != 0) {
-            msg_.append("0x");
-        }
-        msg_.append(callbackBuffer, end);
-    }
+    msg.append("[").append(nameView).append(CALLBACK_MESSAGE_SUFFIX);
+    AppendHexAddress(msg, callback);
 #ifdef _GNU_SOURCE
-    msg_.append(symbol);
+    msg.append(symbol);
 #endif
-    lastObjAddr_ = SetCrashObj(msg_.c_str());
+    return msg;
+}
+
+std::atomic<bool> g_debugEnabled{false};
+
+uintptr_t SetCrashObj(const char* msg)
+{
+    static const auto pfnSetCrashObj = []() {
+#ifdef _GNU_SOURCE
+        return reinterpret_cast<uintptr_t (*)(uint8_t, uintptr_t)>(dlsym(RTLD_DEFAULT, "DFX_SetCrashObj"));
+#else
+        return static_cast<uintptr_t (*)(uint8_t, uintptr_t)>(nullptr);
+#endif
+    }();
+    if (!pfnSetCrashObj) {
+        return 0;
+    }
+    return pfnSetCrashObj(0, reinterpret_cast<uintptr_t>(msg));
+}
+
+void ResetCrashObj(uintptr_t crashObj)
+{
+    static const auto pfnResetCrashObj = []() {
+#ifdef _GNU_SOURCE
+        return reinterpret_cast<void (*)(uintptr_t)>(dlsym(RTLD_DEFAULT, "DFX_ResetCrashObj"));
+#else
+        return static_cast<void (*)(uintptr_t)>(nullptr);
+#endif
+    }();
+    if (!pfnResetCrashObj) {
+        return;
+    }
+    pfnResetCrashObj(crashObj);
+}
+} // namespace
+
+void SetCallbackDebugEnabled(bool enabled)
+{
+    g_debugEnabled.store(enabled, std::memory_order_relaxed);
+}
+
+CallbackLogger::CallbackLogger(const char* funcName, uintptr_t callback, bool checkDebug)
+{
+    if (!checkDebug || g_debugEnabled.load(std::memory_order_relaxed)) {
+        Initialize(funcName, callback);
+    }
+}
+
+void CallbackLogger::Initialize(const char* funcName, uintptr_t callback)
+{
+    const std::string* cached = FindCachedCallbackMessage(callback);
+    if (cached) {
+        size_t len = cached->copy(msgBuf_, MAX_MSG_LEN - 1);
+        msgBuf_[len] = '\0';
+    } else {
+        std::string msg = BuildCallbackMessage(funcName, callback);
+        size_t len = msg.copy(msgBuf_, MAX_MSG_LEN - 1);
+        msgBuf_[len] = '\0';
+        InsertCachedCallbackMessage(callback, std::move(msg));
+    }
+    lastObjAddr_ = SetCrashObj(msgBuf_);
 }
 
 CallbackLogger::~CallbackLogger()
 {
-    ResetCrashObj(lastObjAddr_);
+    if (lastObjAddr_.has_value()) {
+        ResetCrashObj(*lastObjAddr_);
+    }
 }
 } // namespace OHOS::Ace

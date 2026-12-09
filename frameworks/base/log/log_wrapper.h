@@ -21,8 +21,8 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include <string_view>
 #include <unordered_map>
+#include <optional>
 
 #include "base/utils/macros.h"
 
@@ -95,11 +95,7 @@ constexpr uint32_t APP_DOMAIN = 0xC0D0;
 
 #define LOG_FUNCTION() LOGD("function track: %{public}s", __FUNCTION__)
 #define LOG_CALLBACK(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback))
-#ifdef ACE_DEBUG
-#define LOG_CALLBACK_DEBUG(funcName, callback) LOG_CALLBACK(funcName, callback)
-#else
-#define LOG_CALLBACK_DEBUG(funcName, callback) ((void)0)
-#endif
+#define LOG_CALLBACK_DEBUG(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback), true)
 
 #define LOGF_ABORT(fmt, ...)      \
     do {                          \
@@ -306,19 +302,22 @@ private:
 
 ACE_FORCE_EXPORT bool LogBacktrace(size_t maxFrameNums = 256);
 
+ACE_FORCE_EXPORT void SetCallbackDebugEnabled(bool enabled);
+
 class ACE_FORCE_EXPORT CallbackLogger final {
 public:
-    CallbackLogger(const std::string& funcName, uintptr_t callback);
-    // Avoid constructing a temporary std::string for LOG_CALLBACK string literals.
-    CallbackLogger(const char* funcName, uintptr_t callback);
+    CallbackLogger(const std::string& funcName, uintptr_t callback, bool checkDebug = false)
+        : CallbackLogger(funcName.c_str(), callback, checkDebug) {}
+    CallbackLogger(const char* funcName, uintptr_t callback, bool checkDebug = false);
     ~CallbackLogger();
     CallbackLogger(const CallbackLogger&) = delete;
     CallbackLogger& operator=(const CallbackLogger&) = delete;
 private:
-    void Initialize(std::string_view funcName, uintptr_t callback);
+    void Initialize(const char* funcName, uintptr_t callback);
 
-    std::string msg_;
-    uintptr_t lastObjAddr_ = 0;
+    std::optional<uintptr_t> lastObjAddr_;
+    static constexpr size_t MAX_MSG_LEN = 256;
+    char msgBuf_[MAX_MSG_LEN] {};
 };
 } // namespace OHOS::Ace
 

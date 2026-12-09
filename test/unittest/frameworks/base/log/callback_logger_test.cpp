@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#define private public
+
 #include <string>
 
 #include "base/log/log_wrapper.h"
@@ -26,11 +28,6 @@ using namespace testing::ext;
 
 class CallbackLoggerTest : public testing::Test {};
 
-const std::string& GetMessage(const CallbackLogger& logger)
-{
-    return *reinterpret_cast<const std::string*>(&logger);
-}
-
 /**
  * @tc.name: ConstCharConstructorFormatsMessage
  * @tc.desc: Verify the literal fast path formats the crash message.
@@ -38,8 +35,8 @@ const std::string& GetMessage(const CallbackLogger& logger)
  */
 HWTEST_F(CallbackLoggerTest, ConstCharConstructorFormatsMessage, TestSize.Level1)
 {
-    CallbackLogger logger("TestCallback", 0);
-    EXPECT_EQ(GetMessage(logger), "[TestCallback] crash occured on callback: 0");
+    CallbackLogger logger("TestCallback", 1);
+    EXPECT_STREQ(logger.msgBuf_, "[TestCallback] crash occured on callback: 0x1");
 }
 
 /**
@@ -50,8 +47,8 @@ HWTEST_F(CallbackLoggerTest, ConstCharConstructorFormatsMessage, TestSize.Level1
 HWTEST_F(CallbackLoggerTest, StringConstructorKeepsCompatibleMessage, TestSize.Level1)
 {
     const std::string functionName = "TestCallback";
-    CallbackLogger logger(functionName, 0);
-    EXPECT_EQ(GetMessage(logger), "[TestCallback] crash occured on callback: 0");
+    CallbackLogger logger(functionName, 2);
+    EXPECT_STREQ(logger.msgBuf_, "[TestCallback] crash occured on callback: 0x2");
 }
 
 /**
@@ -61,8 +58,33 @@ HWTEST_F(CallbackLoggerTest, StringConstructorKeepsCompatibleMessage, TestSize.L
  */
 HWTEST_F(CallbackLoggerTest, NullFunctionNameDoesNotCrash, TestSize.Level1)
 {
-    CallbackLogger logger(static_cast<const char*>(nullptr), 0);
-    EXPECT_EQ(GetMessage(logger), "[] crash occured on callback: 0");
+    CallbackLogger logger(static_cast<const char*>(nullptr), 3);
+    EXPECT_STREQ(logger.msgBuf_, "[] crash occured on callback: 0x3");
+}
+
+/**
+ * @tc.name: ZeroAddressOmitsHexPrefix
+ * @tc.desc: Verify that address 0 is rendered without the 0x prefix.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CallbackLoggerTest, ZeroAddressOmitsHexPrefix, TestSize.Level1)
+{
+    CallbackLogger logger("ZeroCallback", 0);
+    EXPECT_STREQ(logger.msgBuf_, "[ZeroCallback] crash occured on callback: 0");
+}
+
+/**
+ * @tc.name: MessageIsCachedByAddress
+ * @tc.desc: Verify repeated calls with the same address return the cached message.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CallbackLoggerTest, MessageIsCachedByAddress, TestSize.Level1)
+{
+    constexpr uintptr_t addr = 0x1000;
+    CallbackLogger first("CachedCallback", addr);
+    std::string firstMsg = first.msgBuf_;
+    CallbackLogger second("CachedCallback", addr);
+    EXPECT_EQ(firstMsg, second.msgBuf_);
 }
 
 } // namespace
