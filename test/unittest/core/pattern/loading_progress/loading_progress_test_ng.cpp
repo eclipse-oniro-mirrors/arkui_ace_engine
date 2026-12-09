@@ -25,6 +25,7 @@
 #include "core/components_ng/pattern/loading_progress/loading_progress_layout_algorithm.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_layout_property.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_model_ng.h"
+#include "core/components_ng/pattern/loading_progress/loading_progress_model_static.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_paint_property.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_pattern.h"
 #include "core/components_ng/pattern/progress/progress_theme_wrapper.h"
@@ -128,6 +129,103 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressModel002, TestSize.Level0)
     EXPECT_EQ(paintProperty->GetColorValue(), COLOR_DEFAULT);
     modelNg.ResetColor(frameNode);
     EXPECT_EQ(paintProperty->HasColor(), false);
+}
+
+/**
+ * @tc.name: SetStaticColorExplicitValue001
+ * @tc.desc: Setting a static color updates paint and foreground and clears the foreground strategy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, SetStaticColorExplicitValue001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->UpdateForegroundColorStrategy(ForegroundColorStrategy::INVERT);
+    renderContext->UpdateForegroundColorFlag(false);
+
+    LoadingProgressModelStatic::SetColor(AceType::RawPtr(frameNode), Color::BLUE);
+
+    EXPECT_EQ(paintProperty->GetColor(), Color::BLUE);
+    EXPECT_EQ(renderContext->GetForegroundColor(), Color::BLUE);
+    EXPECT_FALSE(renderContext->GetForegroundColorStrategy().has_value());
+    EXPECT_EQ(renderContext->GetForegroundColorFlag(), true);
+}
+
+/**
+ * @tc.name: SetStaticColorMissingValue001
+ * @tc.desc: Removing the static color clears the paint and foreground overrides.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, SetStaticColorMissingValue001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    ASSERT_EQ(paintProperty->GetColor(), COLOR_DEFAULT);
+    ASSERT_EQ(renderContext->GetForegroundColor(), COLOR_DEFAULT);
+    renderContext->UpdateForegroundColorStrategy(ForegroundColorStrategy::INVERT);
+    renderContext->UpdateForegroundColorFlag(false);
+
+    LoadingProgressModelStatic::SetColor(AceType::RawPtr(frameNode), std::nullopt);
+
+    EXPECT_FALSE(paintProperty->HasColor());
+    EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
+    EXPECT_FALSE(renderContext->GetForegroundColorStrategy().has_value());
+    EXPECT_EQ(renderContext->GetForegroundColorFlag(), true);
+}
+
+/**
+ * @tc.name: ResetColorJsView001
+ * @tc.desc: Resetting the JS view color clears the user override and lets theme colors apply.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, ResetColorJsView001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    ASSERT_EQ(paintProperty->GetColorSetByUser(), true);
+
+    LoadingProgressModelNG::ResetColor(AceType::RawPtr(frameNode), true);
+
+    EXPECT_FALSE(paintProperty->HasColor());
+    EXPECT_EQ(paintProperty->GetColorSetByUser(), false);
+    EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
+    EXPECT_FALSE(renderContext->GetForegroundColorFlag().has_value());
+}
+
+/**
+ * @tc.name: ResetColorNonJsView001
+ * @tc.desc: Resetting the non-JS view color clears explicit color data and records the user reset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, ResetColorNonJsView001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    LoadingProgressModelNG::SetColorByUser(AceType::RawPtr(frameNode), false);
+    ASSERT_EQ(paintProperty->GetColorSetByUser(), false);
+
+    LoadingProgressModelNG::ResetColor(AceType::RawPtr(frameNode), false);
+
+    EXPECT_FALSE(paintProperty->HasColor());
+    EXPECT_EQ(paintProperty->GetColorSetByUser(), true);
+    EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
+    EXPECT_FALSE(renderContext->GetForegroundColorFlag().has_value());
 }
 
 /**
@@ -950,6 +1048,35 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressModifierTest012, TestSize.Level0)
     float ratio = 10.0f;
     auto res = loadingProgressModifier->CorrectNormalize(ratio);
     EXPECT_EQ(res, 1.0f);
+}
+
+/**
+ * @tc.name: FollowHandUpdatesIdleModifierWithoutResettingRingOffset
+ * @tc.desc: Following the refresh gesture updates an idle spinner without resetting its ring offset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, FollowHandUpdatesIdleModifierWithoutResettingRingOffset, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<LoadingProgressPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(pattern->CreateNodePaintMethod(), nullptr);
+    auto modifier = pattern->loadingProgressModifier_;
+    ASSERT_NE(modifier, nullptr);
+    ASSERT_FALSE(modifier->isLoading_);
+    constexpr float previousCenterDeviation = 0.25f;
+    modifier->centerDeviation_->Set(previousCenterDeviation);
+    ASSERT_FLOAT_EQ(modifier->sizeScale_->Get(), 1.0f);
+    ASSERT_FLOAT_EQ(modifier->date_->Get(), 0.0f);
+    ASSERT_GT(modifier->cometTailLen_->Get(), 3.0f);
+
+    modifier->ChangeRefreshFollowData(0.5f);
+
+    EXPECT_FLOAT_EQ(modifier->sizeScale_->Get(), 0.8535f);
+    EXPECT_FLOAT_EQ(modifier->date_->Get(), 77.0f);
+    EXPECT_FLOAT_EQ(modifier->cometTailLen_->Get(), 3.0f);
+    EXPECT_FLOAT_EQ(modifier->centerDeviation_->Get(), previousCenterDeviation);
 }
 
 /**
