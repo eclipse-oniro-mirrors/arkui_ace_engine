@@ -66,6 +66,32 @@ TEST(InspectorTreeTask06, SharedMemoryRejectsOversize)
     EXPECT_FALSE(memory->WriteToAshmem("inspector-test", "", 100 * 1024 * 1024 + 1));
 }
 
+TEST(InspectorTreeTask06, SharedMemoryRejectsDeclaredOversize)
+{
+    MessageParcel parcel;
+    parcel.EnablePayloadStorage();
+    parcel.WriteInt32(100 * 1024 * 1024 + 1);
+    EXPECT_EQ(LargeStringAshmem::Unmarshalling(parcel), nullptr);
+}
+
+TEST(InspectorTreeTask06, SharedMemoryRejectsDeclaredNegative)
+{
+    MessageParcel parcel;
+    parcel.EnablePayloadStorage();
+    parcel.WriteInt32(-1);
+    EXPECT_EQ(LargeStringAshmem::Unmarshalling(parcel), nullptr);
+}
+
+TEST(InspectorTreeTask06, SharedMemoryRejectsDeclaredActualMismatch)
+{
+    sptr<LargeStringAshmem> memory = new LargeStringAshmem();
+    memory->stringSize_ = 10;
+    memory->ashmem_ = Ashmem::CreateAshmem("mismatch-test", 20);
+    std::string content;
+    EXPECT_FALSE(memory->ReadFromAshmem(content));
+    EXPECT_TRUE(content.empty());
+}
+
 TEST(InspectorTreeTask06, FullAndVisibleForwardConfigToExistingManager)
 {
     UIContentServiceStubImpl service;
