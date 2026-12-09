@@ -50,10 +50,11 @@ public:
         : obtainedMonth_(obtainedMonth), calendarDay_(calendarDay), startDate_(startDate), endDate_(endDate),
           isCalendarDialog_(isCalendarDialog) {};
     CalendarPaintMethod(ObtainedMonth& obtainedMonth, CalendarDay& calendarDay, const CalendarPaintParams& params,
-        bool isCalendarDialog = false, RefPtr<FrameNode> themeNode = nullptr)
+        bool isCalendarDialog = false, RefPtr<FrameNode> themeNode = nullptr,
+        const RefPtr<CalendarTheme>& frozenTheme = nullptr)
         : obtainedMonth_(obtainedMonth), calendarDay_(calendarDay), startDate_(params.startDate),
           endDate_(params.endDate), markToday_(params.markToday), disabledDateRange_(params.disabledDateRange),
-          isCalendarDialog_(isCalendarDialog), themeNode_(themeNode) {};
+          isCalendarDialog_(isCalendarDialog), themeNode_(themeNode), frozenTheme_(frozenTheme) {};
     ~CalendarPaintMethod() override = default;
 
     CanvasDrawFunction GetContentDrawFunction(PaintWrapper* paintWrapper) override;
@@ -192,6 +193,7 @@ private:
 
     std::vector<std::string> appFontFamilies_;
     RefPtr<FrameNode> themeNode_ = nullptr;
+    RefPtr<CalendarTheme> frozenTheme_ = nullptr;
 
     ACE_DISALLOW_COPY_AND_MOVE(CalendarPaintMethod);
 };
