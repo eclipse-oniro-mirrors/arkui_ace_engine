@@ -18,6 +18,8 @@
 #include "core/components/calendar/calendar_theme.h"
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_i18n.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
+#include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
+#include "core/components_ng/event/focus_hub.h"
 #include "base/i18n/localization.h"
 #include "base/log/log_wrapper.h"
 #include "base/utils/date_util.h"
@@ -1701,11 +1703,20 @@ void CalendarDialogPattern::OnColorConfigurationUpdate()
 
     textLayoutProperty->UpdateTextColor(theme->GetCalendarTitleFontColor());
 
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(GetHost());
+
     if (SystemProperties::ConfigChangePerform()) {
         titleNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
         MarkMonthNodeDirty();
         OnModifyDone();
     }
+}
+
+void CalendarDialogPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    UpdateOptionsButtonColor();
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(GetHost());
 }
 
 void CalendarDialogPattern::ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const

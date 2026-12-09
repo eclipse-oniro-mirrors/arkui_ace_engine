@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,6 +33,7 @@
 #include "core/components_ng/pattern/picker_utils/toss_animation_controller.h"
 #include "core/components_ng/pattern/stack/stack_pattern.h"
 #include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
+#include "core/components_ng/pattern/picker_utils/picker_dialog_button_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/time_picker/bridge/timepicker_util.h"
 #include "core/components_ng/pattern/time_picker/timepicker_column_pattern.h"
@@ -2349,26 +2350,37 @@ void TimePickerRowPattern::OnColorConfigurationUpdate()
     auto pickerProperty = host->GetLayoutProperty<TimePickerLayoutProperty>();
     CHECK_NULL_VOID(pickerProperty);
 
+    UpdatePickerTextColor(pickerProperty, pickerTheme);
+
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(host);
+
+    CHECK_EQUAL_VOID(isPicker_, true);
+    UpdateDialogDecorationColor(context, pickerTheme);
+    host->MarkModifyDone();
+}
+
+void TimePickerRowPattern::UpdatePickerTextColor(
+    const RefPtr<TimePickerLayoutProperty>& pickerProperty, const RefPtr<PickerTheme>& pickerTheme)
+{
     if (!pickerProperty->GetNormalTextColorSetByUser().value_or(false)) {
         const auto normalStyle = pickerTheme->GetOptionStyle(false, false);
         pickerProperty->UpdateColor(
             GetTextProperties().normalTextStyle_.textColor.value_or(normalStyle.GetTextColor()));
     }
-
     if (!pickerProperty->GetDisappearTextColorSetByUser().value_or(false)) {
         const auto disappearStyle = pickerTheme->GetDisappearOptionStyle();
         pickerProperty->UpdateDisappearColor(
             GetTextProperties().disappearTextStyle_.textColor.value_or(disappearStyle.GetTextColor()));
     }
-
     if (!pickerProperty->GetSelectedTextColorSetByUser().value_or(false)) {
         const auto selectedStyle = pickerTheme->GetOptionStyle(true, false);
         pickerProperty->UpdateSelectedColor(
             GetTextProperties().selectedTextStyle_.textColor.value_or(selectedStyle.GetTextColor()));
     }
-    
-    CHECK_EQUAL_VOID(isPicker_, true);
+}
 
+void TimePickerRowPattern::UpdateDialogDecorationColor(PipelineContext* context, const RefPtr<PickerTheme>& pickerTheme)
+{
     auto dialogTheme = context->GetTheme<DialogTheme>();
     CHECK_NULL_VOID(dialogTheme);
     SetBackgroundColor(dialogTheme->GetBackgroundColor());
@@ -2396,7 +2408,6 @@ void TimePickerRowPattern::OnColorConfigurationUpdate()
     if (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_ELEVEN) || !isSupportBlurStyle) {
         layoutRenderContext->UpdateBackgroundColor(dialogTheme->GetButtonBackgroundColor());
     }
-    host->MarkModifyDone();
 }
 
 bool TimePickerRowPattern::OnThemeScopeUpdate(int32_t themeScopeId)
@@ -2439,21 +2450,20 @@ void TimePickerRowPattern::OnSkinConfigurationUpdate()
     Pattern::OnSkinConfigurationUpdate();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto context = host->GetContext();
-    CHECK_NULL_VOID(context);
-    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
-    if (focusColor == Color()) {
-        return;
-    }
-    auto focusHub = host->GetFocusHub();
-    CHECK_NULL_VOID(focusHub);
-    if (focusHub->GetPaintColor() == focusColor) {
-        return;
-    }
-    focusHub->SetPaintColor(focusColor);
-    if (focusHub->IsCurrentFocus()) {
-        focusHub->PaintFocusState();
-    }
+    host->SetNeedCallChildrenUpdate(false);
+    auto pickerTheme = host->GetTheme<PickerTheme>(true);
+    CHECK_NULL_VOID(pickerTheme);
+    auto pickerProperty = host->GetLayoutProperty<TimePickerLayoutProperty>();
+    CHECK_NULL_VOID(pickerProperty);
+    UpdatePickerTextColor(pickerProperty, pickerTheme);
+    DialogButtonColorContext ctx;
+    ctx.weakButtonConfirm = weakButtonConfirm_;
+    ctx.weakButtonCancel = weakButtonCancel_;
+    ctx.useButtonFocusArea = useButtonFocusArea_;
+    ctx.confirmButtonFontColorByUser = confirmButtonFontColorByUser_;
+    ctx.cancelButtonFontColorByUser = cancelButtonFontColorByUser_;
+    PickerDialogButtonUtils::UpdateDialogButtonTextColor(ctx, pickerTheme);
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(host);
 }
 
 void TimePickerRowPattern::OnWindowSizeChanged(int32_t width, int32_t height, WindowSizeChangeReason type)

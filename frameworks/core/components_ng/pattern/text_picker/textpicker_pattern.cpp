@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
+#include "core/components_ng/pattern/picker_utils/picker_dialog_button_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/text_picker/textpicker_column_pattern.h"
 #include "core/components_ng/pattern/text_picker/textpicker_event_hub.h"
@@ -1754,36 +1755,50 @@ void TextPickerPattern::OnColorConfigurationUpdate()
     CHECK_NULL_VOID(context);
     auto pickerTheme = context->GetTheme<PickerTheme>(host->GetThemeScopeId());
     CHECK_NULL_VOID(pickerTheme);
+    auto pickerProperty = host->GetLayoutProperty<TextPickerLayoutProperty>();
+    CHECK_NULL_VOID(pickerProperty);
+
+    UpdatePickerTextColor(pickerProperty, pickerTheme, context, host->GetThemeScopeId());
+
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(host);
+
+    CHECK_EQUAL_VOID(isPicker_, true);
+    UpdateDialogDecorationColor(context);
+    auto frameNode = host;
+    CHECK_NULL_VOID(frameNode);
+    FrameNode::ProcessOffscreenNode(frameNode);
+    host->MarkModifyDone();
+}
+
+void TextPickerPattern::UpdatePickerTextColor(const RefPtr<TextPickerLayoutProperty>& pickerProperty,
+    const RefPtr<PickerTheme>& pickerTheme, PipelineContext* context, int32_t themeScopeId)
+{
     auto disappearStyle = pickerTheme->GetDisappearOptionStyle();
     auto normalStyle = pickerTheme->GetOptionStyle(false, false);
     auto selectedStyle = pickerTheme->GetOptionStyle(true, false);
-    auto pickerProperty = host->GetLayoutProperty<TextPickerLayoutProperty>();
-    CHECK_NULL_VOID(pickerProperty);
     if (!pickerProperty->GetNormalTextColorSetByUser().value_or(false)) {
         pickerProperty->UpdateColor(
             GetTextProperties().normalTextStyle_.textColor.value_or(normalStyle.GetTextColor()));
     }
-
     if (!pickerProperty->GetDisappearTextColorSetByUser().value_or(false)) {
         pickerProperty->UpdateDisappearColor(
             GetTextProperties().disappearTextStyle_.textColor.value_or(disappearStyle.GetTextColor()));
     }
-
     if (!pickerProperty->GetSelectedTextColorSetByUser().value_or(false)) {
         pickerProperty->UpdateSelectedColor(
             GetTextProperties().selectedTextStyle_.textColor.value_or(selectedStyle.GetTextColor()));
     }
-
     if (pickerProperty->GetDisableTextStyleAnimation().value_or(false) &&
         !pickerProperty->GetDefaultTextColorSetByUser().value_or(false)) {
-        auto textTheme = context->GetTheme<TextTheme>(host->GetThemeScopeId());
+        auto textTheme = context->GetTheme<TextTheme>(themeScopeId);
         CHECK_NULL_VOID(textTheme);
         pickerProperty->UpdateDefaultColor(
             GetTextProperties().defaultTextStyle_.textColor.value_or(textTheme->GetTextStyle().GetTextColor()));
     }
-    if (isPicker_) {
-        return;
-    }
+}
+
+void TextPickerPattern::UpdateDialogDecorationColor(PipelineContext* context)
+{
     auto dialogTheme = context->GetTheme<DialogTheme>();
     CHECK_NULL_VOID(dialogTheme);
     SetBackgroundColor(dialogTheme->GetBackgroundColor());
@@ -1798,10 +1813,6 @@ void TextPickerPattern::OnColorConfigurationUpdate()
             layoutRenderContext->UpdateBackgroundColor(dialogTheme->GetButtonBackgroundColor());
         }
     }
-    auto frameNode = host;
-    CHECK_NULL_VOID(frameNode);
-    FrameNode::ProcessOffscreenNode(frameNode);
-    host->MarkModifyDone();
 }
 
 bool TextPickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
@@ -1845,21 +1856,22 @@ void TextPickerPattern::OnSkinConfigurationUpdate()
     Pattern::OnSkinConfigurationUpdate();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    host->SetNeedCallChildrenUpdate(false);
+    auto pickerTheme = host->GetTheme<PickerTheme>(true);
+    CHECK_NULL_VOID(pickerTheme);
+    auto pickerProperty = host->GetLayoutProperty<TextPickerLayoutProperty>();
+    CHECK_NULL_VOID(pickerProperty);
     auto context = host->GetContext();
     CHECK_NULL_VOID(context);
-    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
-    if (focusColor == Color()) {
-        return;
-    }
-    auto focusHub = host->GetFocusHub();
-    CHECK_NULL_VOID(focusHub);
-    if (focusHub->GetPaintColor() == focusColor) {
-        return;
-    }
-    focusHub->SetPaintColor(focusColor);
-    if (focusHub->IsCurrentFocus()) {
-        focusHub->PaintFocusState();
-    }
+    UpdatePickerTextColor(pickerProperty, pickerTheme, context, host->GetThemeScopeId());
+    DialogButtonColorContext ctx;
+    ctx.weakButtonConfirm = weakButtonConfirm_;
+    ctx.weakButtonCancel = weakButtonCancel_;
+    ctx.useButtonFocusArea = useButtonFocusArea_;
+    ctx.confirmButtonFontColorByUser = confirmButtonFontColorByUser_;
+    ctx.cancelButtonFontColorByUser = cancelButtonFontColorByUser_;
+    PickerDialogButtonUtils::UpdateDialogButtonTextColor(ctx, pickerTheme);
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(host);
 }
 
 void TextPickerPattern::OnDirectionConfigurationUpdate()

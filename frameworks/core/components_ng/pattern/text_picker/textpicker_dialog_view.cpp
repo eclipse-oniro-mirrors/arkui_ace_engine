@@ -585,6 +585,9 @@ RefPtr<FrameNode> TextPickerDialogView::CreateConfirmNode(const RefPtr<FrameNode
     UpdateConfirmButtonTextLayoutProperty(textConfirmNode, pickerTheme, buttonConfirmNode);
     auto textPattern = textPickerNode->GetPattern<TextPickerPattern>();
     textPattern->SetConfirmNode(buttonConfirmNode);
+    if (buttonInfos.size() > ACCEPT_BUTTON_INDEX) {
+        textPattern->SetConfirmButtonFontColorByUser(buttonInfos[ACCEPT_BUTTON_INDEX].fontColor);
+    }
     auto* confirmBtnModifier = NodeModifier::GetButtonCustomModifier();
     CHECK_NULL_RETURN(confirmBtnModifier, nullptr);
     auto nodeHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(buttonConfirmNode));
@@ -923,6 +926,9 @@ RefPtr<FrameNode> TextPickerDialogView::CreateCancelNode(NG::DialogGestureEvent&
     UpdateCancelButtonTextLayoutProperty(textCancelNode, pickerTheme, buttonCancelNode);
     auto textPattern = textPickerNode->GetPattern<TextPickerPattern>();
     textPattern->SetCancelNode(buttonCancelNode);
+    if (buttonInfos.size() > CANCEL_BUTTON_INDEX) {
+        textPattern->SetCancelButtonFontColorByUser(buttonInfos[CANCEL_BUTTON_INDEX].fontColor);
+    }
     textCancelNode->MountToParent(buttonCancelNode);
     auto eventCancelHub = buttonCancelNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(eventCancelHub, nullptr);

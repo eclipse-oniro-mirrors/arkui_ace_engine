@@ -18,6 +18,8 @@
 
 #include <optional>
 
+#include "base/memory/referenced.h"
+#include "core/common/resource/resource_object.h"
 #include "core/components/common/properties/color.h"
 
 namespace OHOS::Ace::NG {
@@ -26,6 +28,9 @@ struct CheckboxSettingData {
     std::optional<Color> selectedColor;
     std::optional<Color> unselectedColor;
     std::optional<Color> strokeColor;
+    RefPtr<ResourceObject> selectedColorResObj;
+    RefPtr<ResourceObject> unselectedColorResObj;
+    RefPtr<ResourceObject> strokeColorResObj;
 };
 
 } // namespace OHOS::Ace::NG

@@ -812,16 +812,19 @@ void UpdateLunarSwitchSettingData(
     RefPtr<ResourceObject> selectedColorObj;
     if (ArkTSUtils::ParseJsColor(vm, selectedColorValue, selectedColor, selectedColorObj)) {
         settingData.checkboxSettingData.selectedColor = selectedColor;
+        settingData.checkboxSettingData.selectedColorResObj = selectedColorObj;
     }
     Color unselectedColor;
     RefPtr<ResourceObject> unselectedColorObj;
     if (ArkTSUtils::ParseJsColor(vm, unselectedColorValue, unselectedColor, unselectedColorObj)) {
         settingData.checkboxSettingData.unselectedColor = unselectedColor;
+        settingData.checkboxSettingData.unselectedColorResObj = unselectedColorObj;
     }
     Color strokeColor;
     RefPtr<ResourceObject> strokeColorObj;
     if (ArkTSUtils::ParseJsColor(vm, strokeColorValue, strokeColor, strokeColorObj)) {
         settingData.checkboxSettingData.strokeColor = strokeColor;
+        settingData.checkboxSettingData.strokeColorResObj = strokeColorObj;
     }
 }
 

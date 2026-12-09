@@ -32,11 +32,13 @@
 #include "base/utils/multi_thread.h"
 #include "base/utils/utils.h"
 #include "core/common/dynamic_module_helper.h"
+#include "core/common/resource/resource_parse_utils.h"
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components/theme/icon_theme.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/button/button_layout_property.h"
+#include "core/components_ng/pattern/checkbox/checkbox_pattern.h"
 #include "core/components_ng/pattern/date_picker/bridge/datepicker_util.h"
 #include "core/components_ng/pattern/date_picker/datepicker_column_pattern.h"
 #include "core/components_ng/pattern/date_picker/datepicker_event_hub.h"
@@ -44,6 +46,7 @@
 #include "core/components_ng/pattern/date_picker/picker_data.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
+#include "core/components_ng/pattern/picker_utils/picker_dialog_button_utils.h"
 #include "core/components_ng/pattern/picker_utils/picker_layout_property.h"
 #include "core/components_ng/pattern/picker_utils/picker_layout_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
@@ -51,6 +54,7 @@
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/interfaces/native/node/dialog_modifier.h"
 #include "core/interfaces/native/node/node_button_modifier.h"
+#include "core/interfaces/native/node/node_checkbox_modifier.h"
 #include "core/interfaces/native/node/node_timepicker_modifier.h"
 #include "core/interfaces/native/node/view_model.h"
 #include "core/pipeline/container_window_manager.h"
@@ -773,23 +777,9 @@ void DatePickerPattern::OnColorConfigurationUpdate()
     auto pickerProperty = host->GetLayoutProperty<DataPickerRowLayoutProperty>();
     CHECK_NULL_VOID(pickerProperty);
 
-    if (!pickerProperty->GetNormalTextColorSetByUser().value_or(false)) {
-        const auto normalStyle = pickerTheme->GetOptionStyle(false, false);
-        pickerProperty->UpdateColor(
-            GetTextProperties().normalTextStyle_.textColor.value_or(normalStyle.GetTextColor()));
-    }
+    UpdatePickerTextColor(pickerProperty, pickerTheme);
 
-    if (!pickerProperty->GetDisappearTextColorSetByUser().value_or(false)) {
-        const auto disappearStyle = pickerTheme->GetDisappearOptionStyle();
-        pickerProperty->UpdateDisappearColor(
-            GetTextProperties().disappearTextStyle_.textColor.value_or(disappearStyle.GetTextColor()));
-    }
-
-    if (!pickerProperty->GetSelectedTextColorSetByUser().value_or(false)) {
-        const auto selectedStyle = pickerTheme->GetOptionStyle(true, false);
-        pickerProperty->UpdateSelectedColor(
-            GetTextProperties().selectedTextStyle_.textColor.value_or(selectedStyle.GetTextColor()));
-    }
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(host);
 
     if (isPicker_) {
         if (!SystemProperties::ConfigChangePerform()) {
@@ -798,6 +788,33 @@ void DatePickerPattern::OnColorConfigurationUpdate()
         return;
     }
 
+    UpdateDialogDecorationColor(context, pickerTheme);
+    OnModifyDone();
+}
+
+void DatePickerPattern::UpdatePickerTextColor(
+    const RefPtr<DataPickerRowLayoutProperty>& pickerProperty, const RefPtr<PickerTheme>& pickerTheme)
+{
+    if (!pickerProperty->GetNormalTextColorSetByUser().value_or(false)) {
+        const auto normalStyle = pickerTheme->GetOptionStyle(false, false);
+        pickerProperty->UpdateColor(
+            GetTextProperties().normalTextStyle_.textColor.value_or(normalStyle.GetTextColor()));
+    }
+    if (!pickerProperty->GetDisappearTextColorSetByUser().value_or(false)) {
+        const auto disappearStyle = pickerTheme->GetDisappearOptionStyle();
+        pickerProperty->UpdateDisappearColor(
+            GetTextProperties().disappearTextStyle_.textColor.value_or(disappearStyle.GetTextColor()));
+    }
+    if (!pickerProperty->GetSelectedTextColorSetByUser().value_or(false)) {
+        const auto selectedStyle = pickerTheme->GetOptionStyle(true, false);
+        pickerProperty->UpdateSelectedColor(
+            GetTextProperties().selectedTextStyle_.textColor.value_or(selectedStyle.GetTextColor()));
+    }
+}
+
+void DatePickerPattern::UpdateDialogDecorationColor(
+    PipelineContext* context, const RefPtr<PickerTheme>& pickerTheme)
+{
     auto dialogTheme = context->GetTheme<DialogTheme>();
     CHECK_NULL_VOID(dialogTheme);
     SetBackgroundColor(dialogTheme->GetBackgroundColor());
@@ -813,7 +830,7 @@ void DatePickerPattern::OnColorConfigurationUpdate()
     }
     UpdateTitleTextColor(buttonTitleNode, pickerTheme);
     UpdateLunarSwitch();
-    OnModifyDone();
+    UpdateLunarSwitchCheckboxColor();
 }
 
 bool DatePickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
@@ -856,21 +873,70 @@ void DatePickerPattern::OnSkinConfigurationUpdate()
     Pattern::OnSkinConfigurationUpdate();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto context = host->GetContext();
-    CHECK_NULL_VOID(context);
-    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
-    if (focusColor == Color()) {
-        return;
+    host->SetNeedCallChildrenUpdate(false);
+    auto pickerTheme = host->GetTheme<PickerTheme>(true);
+    CHECK_NULL_VOID(pickerTheme);
+    auto pickerProperty = host->GetLayoutProperty<DataPickerRowLayoutProperty>();
+    CHECK_NULL_VOID(pickerProperty);
+
+    UpdatePickerTextColor(pickerProperty, pickerTheme);
+
+    DialogButtonColorContext ctx;
+    ctx.weakButtonConfirm = weakButtonConfirm_;
+    ctx.weakButtonCancel = weakButtonCancel_;
+    ctx.useButtonFocusArea = useButtonFocusArea_;
+    ctx.confirmButtonFontColorByUser = confirmButtonFontColorByUser_;
+    ctx.cancelButtonFontColorByUser = cancelButtonFontColorByUser_;
+    PickerDialogButtonUtils::UpdateDialogButtonTextColor(ctx, pickerTheme);
+    UpdateLunarSwitch();
+    UpdateLunarSwitchCheckboxColor();
+
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(host);
+}
+
+void DatePickerPattern::UpdateLunarSwitchCheckboxColor()
+{
+    auto lunarSwitchCheckbox = weakLunarSwitchCheckbox_.Upgrade();
+    CHECK_NULL_VOID(lunarSwitchCheckbox);
+    auto lunarSwitchSettingData = lunarSwitchSettingData_;
+    Color selectedColor;
+    if (lunarSwitchSettingData.selectedColorResObj &&
+        ResourceParseUtils::ParseResColor(lunarSwitchSettingData.selectedColorResObj, selectedColor)) {
+        lunarSwitchSettingData.selectedColor = selectedColor;
     }
-    auto focusHub = host->GetFocusHub();
-    CHECK_NULL_VOID(focusHub);
-    if (focusHub->GetPaintColor() == focusColor) {
-        return;
+    Color unselectedColor;
+    if (lunarSwitchSettingData.unselectedColorResObj &&
+        ResourceParseUtils::ParseResColor(lunarSwitchSettingData.unselectedColorResObj, unselectedColor)) {
+        lunarSwitchSettingData.unselectedColor = unselectedColor;
     }
-    focusHub->SetPaintColor(focusColor);
-    if (focusHub->IsCurrentFocus()) {
-        focusHub->PaintFocusState();
+    Color strokeColor;
+    if (lunarSwitchSettingData.strokeColorResObj &&
+        ResourceParseUtils::ParseResColor(lunarSwitchSettingData.strokeColorResObj, strokeColor)) {
+        lunarSwitchSettingData.strokeColor = strokeColor;
     }
+    auto* checkboxModifier = NodeModifier::GetCheckboxCustomModifier();
+    CHECK_NULL_VOID(checkboxModifier);
+    ArkUICheckboxSettingData checkboxSettingData;
+    if (lunarSwitchSettingData.selectedColor.has_value()) {
+        checkboxSettingData.selectColor.value = lunarSwitchSettingData.selectedColor->GetValue();
+        checkboxSettingData.selectColor.isSet = true;
+    }
+    if (lunarSwitchSettingData.unselectedColor.has_value()) {
+        checkboxSettingData.unselectedColor.value = lunarSwitchSettingData.unselectedColor->GetValue();
+        checkboxSettingData.unselectedColor.isSet = true;
+    }
+    if (lunarSwitchSettingData.strokeColor.has_value()) {
+        checkboxSettingData.strokeColor.value = lunarSwitchSettingData.strokeColor->GetValue();
+        checkboxSettingData.strokeColor.isSet = true;
+    }
+    checkboxModifier->updatePaintPropertyBySettingData(
+        reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(lunarSwitchCheckbox)), &checkboxSettingData,
+        IsShowLunar());
+    lunarSwitchSettingData_ = lunarSwitchSettingData;
+    auto checkboxPattern = lunarSwitchCheckbox->GetPattern<CheckBoxPattern>();
+    CHECK_NULL_VOID(checkboxPattern);
+    checkboxPattern->OnColorConfigurationUpdate();
+    PickerFocusColorUtils::RefreshFocusColorIfNeeded(lunarSwitchCheckbox);
 }
 
 void DatePickerPattern::UpdateTitleTextColor(

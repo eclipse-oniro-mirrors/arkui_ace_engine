@@ -22,6 +22,8 @@
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 #include "core/components/button/button_theme.h"
+#include "core/components_ng/pattern/button/button_pattern.h"
+#include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/date_picker/datepicker_model_ng.h"
@@ -96,12 +98,15 @@ public:
     }
     void SetUp() override
     {
+        auto pickerTheme = MockThemeDefault::GetPickerTheme();
         auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
         EXPECT_CALL(*themeManager, GetTheme(_))
-            .WillRepeatedly([](ThemeType type) -> RefPtr<Theme> { return GetPickerTheme(type); });
+            .WillRepeatedly([pickerTheme](ThemeType type) -> RefPtr<Theme> {
+                return (type == PickerTheme::TypeId()) ? RefPtr<Theme>(pickerTheme) : GetPickerTheme(type);
+            });
         EXPECT_CALL(*themeManager, GetTheme(_, _))
-            .WillRepeatedly([](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> {
-                return GetPickerTheme(type);
+            .WillRepeatedly([pickerTheme](ThemeType type, int32_t) -> RefPtr<Theme> {
+                return (type == PickerTheme::TypeId()) ? RefPtr<Theme>(pickerTheme) : GetPickerTheme(type);
             });
         MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
     }
@@ -486,6 +491,820 @@ HWTEST_F(PickerFocusColorTestNg, PickerThemeSetFocusColor002, TestSize.Level1)
     EXPECT_EQ(theme->GetFocusColor(), Color::BLUE);
     theme->SetFocusColor(Color::GREEN);
     EXPECT_EQ(theme->GetFocusColor(), Color::GREEN);
+}
+
+// ==================== SkinUpdate TextColor ====================
+
+/**
+ * @tc.name: DatePickerSkinUpdateTextColor001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes text colors from theme when not set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerSkinUpdateTextColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pickerProperty = frameNode->GetLayoutProperty<DataPickerRowLayoutProperty>();
+    ASSERT_NE(pickerProperty, nullptr);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    theme->normalOptionStyle_.SetTextColor(Color::GREEN);
+    theme->disappearOptionStyle_.SetTextColor(Color::BLUE);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_EQ(pickerProperty->GetSelectedColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetColor().value_or(Color()), Color::GREEN);
+    EXPECT_EQ(pickerProperty->GetDisappearColor().value_or(Color()), Color::BLUE);
+}
+
+/**
+ * @tc.name: DatePickerSkinUpdateTextColor002
+ * @tc.desc: OnSkinConfigurationUpdate preserves text colors when set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerSkinUpdateTextColor002, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pickerProperty = frameNode->GetLayoutProperty<DataPickerRowLayoutProperty>();
+    ASSERT_NE(pickerProperty, nullptr);
+    PickerTextStyle textStyle;
+    textStyle.textColor = Color::RED;
+    textStyle.textColorSetByUser = true;
+    DatePickerModelNG::SetSelectedTextStyle(frameNode, theme, textStyle);
+    DatePickerModelNG::SetNormalTextStyle(frameNode, theme, textStyle);
+    DatePickerModelNG::SetDisappearTextStyle(frameNode, theme, textStyle);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    theme->normalOptionStyle_.SetTextColor(Color::GREEN);
+    theme->disappearOptionStyle_.SetTextColor(Color::BLUE);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_EQ(pickerProperty->GetSelectedColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetDisappearColor().value_or(Color()), Color::RED);
+}
+
+/**
+ * @tc.name: TimePickerSkinUpdateTextColor001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes text colors from theme when not set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerSkinUpdateTextColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pickerProperty = frameNode->GetLayoutProperty<TimePickerLayoutProperty>();
+    ASSERT_NE(pickerProperty, nullptr);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    theme->normalOptionStyle_.SetTextColor(Color::GREEN);
+    theme->disappearOptionStyle_.SetTextColor(Color::BLUE);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_EQ(pickerProperty->GetSelectedColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetColor().value_or(Color()), Color::GREEN);
+    EXPECT_EQ(pickerProperty->GetDisappearColor().value_or(Color()), Color::BLUE);
+}
+
+/**
+ * @tc.name: TimePickerSkinUpdateTextColor002
+ * @tc.desc: OnSkinConfigurationUpdate preserves text colors when set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerSkinUpdateTextColor002, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pickerProperty = frameNode->GetLayoutProperty<TimePickerLayoutProperty>();
+    ASSERT_NE(pickerProperty, nullptr);
+    PickerTextStyle textStyle;
+    textStyle.textColor = Color::RED;
+    textStyle.textColorSetByUser = true;
+    TimePickerModelNG::SetSelectedTextStyle(frameNode, theme, textStyle);
+    TimePickerModelNG::SetNormalTextStyle(frameNode, theme, textStyle);
+    TimePickerModelNG::SetDisappearTextStyle(frameNode, theme, textStyle);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    theme->normalOptionStyle_.SetTextColor(Color::GREEN);
+    theme->disappearOptionStyle_.SetTextColor(Color::BLUE);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_EQ(pickerProperty->GetSelectedColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetDisappearColor().value_or(Color()), Color::RED);
+}
+
+/**
+ * @tc.name: TextPickerSkinUpdateTextColor001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes text colors from theme when not set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerSkinUpdateTextColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pickerProperty = frameNode->GetLayoutProperty<TextPickerLayoutProperty>();
+    ASSERT_NE(pickerProperty, nullptr);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    theme->normalOptionStyle_.SetTextColor(Color::GREEN);
+    theme->disappearOptionStyle_.SetTextColor(Color::BLUE);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_EQ(pickerProperty->GetSelectedColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetColor().value_or(Color()), Color::GREEN);
+    EXPECT_EQ(pickerProperty->GetDisappearColor().value_or(Color()), Color::BLUE);
+}
+
+/**
+ * @tc.name: TextPickerSkinUpdateTextColor002
+ * @tc.desc: OnSkinConfigurationUpdate preserves text colors when set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerSkinUpdateTextColor002, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pickerProperty = frameNode->GetLayoutProperty<TextPickerLayoutProperty>();
+    ASSERT_NE(pickerProperty, nullptr);
+    PickerTextStyle textStyle;
+    textStyle.textColor = Color::RED;
+    textStyle.textColorSetByUser = true;
+    TextPickerModelNG::SetSelectedTextStyle(frameNode, theme, textStyle);
+    TextPickerModelNG::SetNormalTextStyle(frameNode, theme, textStyle);
+    TextPickerModelNG::SetDisappearTextStyle(frameNode, theme, textStyle);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    theme->normalOptionStyle_.SetTextColor(Color::GREEN);
+    theme->disappearOptionStyle_.SetTextColor(Color::BLUE);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_EQ(pickerProperty->GetSelectedColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(pickerProperty->GetDisappearColor().value_or(Color()), Color::RED);
+}
+
+// ==================== SkinUpdate FocusState ====================
+
+/**
+ * @tc.name: DatePickerSkinUpdateFocusState001
+ * @tc.desc: OnSkinConfigurationUpdate — IsCurrentFocus true, PaintFocusState triggered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerSkinUpdateFocusState001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetCurrentFocus(true);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: TimePickerSkinUpdateFocusState001
+ * @tc.desc: OnSkinConfigurationUpdate — IsCurrentFocus true, PaintFocusState triggered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerSkinUpdateFocusState001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetCurrentFocus(true);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: TextPickerSkinUpdateFocusState001
+ * @tc.desc: OnSkinConfigurationUpdate — IsCurrentFocus true, PaintFocusState triggered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerSkinUpdateFocusState001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetCurrentFocus(true);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnSkinConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+// ==================== OnColorConfigurationUpdate FocusColor ====================
+
+/**
+ * @tc.name: DatePickerColorUpdateFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate refreshes focus color when changed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerColorUpdateFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: TimePickerColorUpdateFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate refreshes focus color when changed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerColorUpdateFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: TextPickerColorUpdateFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate refreshes focus color when changed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerColorUpdateFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+// ==================== Dialog Button TextColor ====================
+
+/**
+ * @tc.name: DatePickerDialogButtonTextColor001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes dialog button text color from theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerDialogButtonTextColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    auto buttonCancelNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textCancelNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textCancelNode->MountToParent(buttonCancelNode);
+    buttonCancelNode->MarkModifyDone();
+    pattern->SetCancelNode(buttonCancelNode);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_NE(confirmTextProp->GetTextColor().value_or(Color()), Color::BLACK);
+    auto cancelTextProp = textCancelNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(cancelTextProp, nullptr);
+    EXPECT_NE(cancelTextProp->GetTextColor().value_or(Color()), Color::BLACK);
+}
+
+/**
+ * @tc.name: DatePickerDialogButtonTextColor002
+ * @tc.desc: OnSkinConfigurationUpdate preserves dialog button text color when set by user.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerDialogButtonTextColor002, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetConfirmButtonFontColorByUser(Color::RED);
+    pattern->SetCancelButtonFontColorByUser(Color::GREEN);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    auto buttonCancelNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textCancelNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textCancelNode->MountToParent(buttonCancelNode);
+    buttonCancelNode->MarkModifyDone();
+    pattern->SetCancelNode(buttonCancelNode);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_EQ(confirmTextProp->GetTextColor().value_or(Color()), Color::RED);
+    auto cancelTextProp = textCancelNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(cancelTextProp, nullptr);
+    EXPECT_EQ(cancelTextProp->GetTextColor().value_or(Color()), Color::GREEN);
+}
+
+/**
+ * @tc.name: TimePickerDialogButtonTextColor001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes dialog button text color from theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerDialogButtonTextColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    auto buttonCancelNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textCancelNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textCancelNode->MountToParent(buttonCancelNode);
+    buttonCancelNode->MarkModifyDone();
+    pattern->SetCancelNode(buttonCancelNode);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_NE(confirmTextProp->GetTextColor().value_or(Color()), Color::BLACK);
+    auto cancelTextProp = textCancelNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(cancelTextProp, nullptr);
+    EXPECT_NE(cancelTextProp->GetTextColor().value_or(Color()), Color::BLACK);
+}
+
+/**
+ * @tc.name: TextPickerDialogButtonTextColor001
+ * @tc.desc: OnSkinConfigurationUpdate refreshes dialog button text color from theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerDialogButtonTextColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    auto buttonCancelNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textCancelNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textCancelNode->MountToParent(buttonCancelNode);
+    buttonCancelNode->MarkModifyDone();
+    pattern->SetCancelNode(buttonCancelNode);
+    theme->selectedOptionStyle_.SetTextColor(Color::RED);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_NE(confirmTextProp->GetTextColor().value_or(Color()), Color::BLACK);
+    auto cancelTextProp = textCancelNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(cancelTextProp, nullptr);
+    EXPECT_NE(cancelTextProp->GetTextColor().value_or(Color()), Color::BLACK);
+}
+
+// ==================== OnColorConfigurationUpdate FocusState ====================
+
+/**
+ * @tc.name: DatePickerColorUpdateFocusState001
+ * @tc.desc: OnColorConfigurationUpdate — IsCurrentFocus true, PaintFocusState triggered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerColorUpdateFocusState001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetCurrentFocus(true);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: TimePickerColorUpdateFocusState001
+ * @tc.desc: OnColorConfigurationUpdate — IsCurrentFocus true, PaintFocusState triggered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerColorUpdateFocusState001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetCurrentFocus(true);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+/**
+ * @tc.name: TextPickerColorUpdateFocusState001
+ * @tc.desc: OnColorConfigurationUpdate — IsCurrentFocus true, PaintFocusState triggered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerColorUpdateFocusState001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetCurrentFocus(true);
+    focusHub->SetPaintColor(Color::BLACK);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_NE(focusHub->GetPaintColor(), Color::BLACK);
+}
+
+// ==================== ButtonFocusArea ====================
+
+/**
+ * @tc.name: DatePickerButtonFocusArea001
+ * @tc.desc: OnSkinConfigurationUpdate — useButtonFocusArea_ true, button text color from titleStyle.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerButtonFocusArea001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->useButtonFocusArea_ = true;
+    theme->titleStyle_.SetTextColor(Color::RED);
+    theme->selectedOptionStyle_.SetTextColor(Color::GREEN);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_EQ(confirmTextProp->GetTextColor().value_or(Color()), Color::RED);
+}
+
+/**
+ * @tc.name: TimePickerButtonFocusArea001
+ * @tc.desc: OnSkinConfigurationUpdate — useButtonFocusArea_ true, button text color from titleStyle.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerButtonFocusArea001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->useButtonFocusArea_ = true;
+    theme->titleStyle_.SetTextColor(Color::RED);
+    theme->selectedOptionStyle_.SetTextColor(Color::GREEN);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_EQ(confirmTextProp->GetTextColor().value_or(Color()), Color::RED);
+}
+
+/**
+ * @tc.name: TextPickerButtonFocusArea001
+ * @tc.desc: OnSkinConfigurationUpdate — useButtonFocusArea_ true, button text color from titleStyle.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerButtonFocusArea001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->useButtonFocusArea_ = true;
+    theme->titleStyle_.SetTextColor(Color::RED);
+    theme->selectedOptionStyle_.SetTextColor(Color::GREEN);
+    auto buttonConfirmNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ButtonPattern>());
+    auto textConfirmNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    textConfirmNode->MountToParent(buttonConfirmNode);
+    buttonConfirmNode->MarkModifyDone();
+    pattern->SetConfirmNode(buttonConfirmNode);
+    pattern->OnSkinConfigurationUpdate();
+    auto confirmTextProp = textConfirmNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(confirmTextProp, nullptr);
+    EXPECT_EQ(confirmTextProp->GetTextColor().value_or(Color()), Color::RED);
+}
+
+// ==================== ColorUpdate EmptyFocusColor ====================
+
+/**
+ * @tc.name: DatePickerColorUpdateEmptyFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate — focusColor is Color(), skip focus refresh.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerColorUpdateEmptyFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::RED);
+    SetThemeManagerWithEmptyFocusColor();
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+}
+
+/**
+ * @tc.name: TimePickerColorUpdateEmptyFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate — focusColor is Color(), skip focus refresh.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerColorUpdateEmptyFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::RED);
+    SetThemeManagerWithEmptyFocusColor();
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+}
+
+/**
+ * @tc.name: TextPickerColorUpdateEmptyFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate — focusColor is Color(), skip focus refresh.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerColorUpdateEmptyFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    focusHub->SetPaintColor(Color::RED);
+    SetThemeManagerWithEmptyFocusColor();
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+}
+
+// ==================== ColorUpdate SameFocusColor ====================
+
+/**
+ * @tc.name: DatePickerColorUpdateSameFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate — GetPaintColor() == focusColor, skip SetPaintColor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, DatePickerColorUpdateSameFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<DatePickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    pattern->OnColorConfigurationUpdate();
+    auto colorAfterFirst = focusHub->GetPaintColor();
+    ASSERT_NE(colorAfterFirst, Color());
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(focusHub->GetPaintColor(), colorAfterFirst);
+}
+
+/**
+ * @tc.name: TimePickerColorUpdateSameFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate — GetPaintColor() == focusColor, skip SetPaintColor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TimePickerColorUpdateSameFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TimePickerModel::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    pattern->OnColorConfigurationUpdate();
+    auto colorAfterFirst = focusHub->GetPaintColor();
+    ASSERT_NE(colorAfterFirst, Color());
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(focusHub->GetPaintColor(), colorAfterFirst);
+}
+
+/**
+ * @tc.name: TextPickerColorUpdateSameFocusColor001
+ * @tc.desc: OnColorConfigurationUpdate — GetPaintColor() == focusColor, skip SetPaintColor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PickerFocusColorTestNg, TextPickerColorUpdateSameFocusColor001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    auto theme = pipelineContext->GetTheme<PickerTheme>();
+    TextPickerModel::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto pattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    pattern->OnColorConfigurationUpdate();
+    auto colorAfterFirst = focusHub->GetPaintColor();
+    ASSERT_NE(colorAfterFirst, Color());
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(focusHub->GetPaintColor(), colorAfterFirst);
 }
 
 } // namespace OHOS::Ace::NG
