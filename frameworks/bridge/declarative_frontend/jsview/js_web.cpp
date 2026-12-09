@@ -347,6 +347,10 @@ public:
 
     void Close(const JSCallbackInfo& args)
     {
+        if (!webKeyboardController_) {
+            return;
+        }
+
         webKeyboardController_->Close();
     }
 
