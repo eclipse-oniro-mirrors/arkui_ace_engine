@@ -16,6 +16,7 @@
 #include "core/components/calendar/calendar_element.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/common/ace_application_info.h"
 #include "core/event/key_event.h"
 #include "core/components/calendar/calendar_component_v2.h"
@@ -135,7 +136,7 @@ void CalendarElement::RegisterChangeEndListener(
         DateTime dateTime;
         dateTime.year = currentDate.year < 0 ? 0 : static_cast<uint32_t>(currentDate.year);
         dateTime.month = currentDate.month < 0 ? 0 : static_cast<uint32_t>(currentDate.month);
-        auto date = Localization::GetInstance()->FormatDateTime(dateTime, "yyyyMMM");
+        auto date = DateTimeLocalization::FormatDateTime(dateTime, "yyyyMMM");
         auto textComponent = AceType::MakeRefPtr<TextComponent>(date);
         auto cardTheme = renderText->GetTheme<CalendarTheme>();
         CHECK_NULL_VOID(cardTheme);

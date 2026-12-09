@@ -17,12 +17,16 @@ test_sources = [
   "custom_dialog_controller_model_test_ng.cpp",
   "dialog_layout_test_ng.cpp",
   "dialog_layout_test_two_ng.cpp",
+  "dialog_layout_test_three_ng.cpp",
+  "dialog_layout_test_four_ng.cpp",
+  "dialog_layout_safe_area_test_ng.cpp",
   "dialog_model_test_ng.cpp",
   "dialog_model_test_two_ng.cpp",
   "dialog_pattern_test_ng.cpp",
   "dialog_pattern_test_two_ng.cpp",
   "dialog_pattern_test_three_ng.cpp",
   "dialog_pattern_test_four_ng.cpp",
+  "dialog_color_filter_effect_test_ng.cpp",
   "dialog_test_ng.cpp",
   "dialog_test_two_ng.cpp",
   "dialog_test_core.cpp",
@@ -35,7 +39,9 @@ if (is_host_product) {
     type = "host_components"
     module_name = "DialogSet-bindContentCover"
     sources = test_sources
+    sources += [ "$ace_root/adapter/ohos/osal/display_info_utils.cpp" ]
     cflags = [ "-fno-access-control" ]
+    extra_deps = [ "$ace_root/test/mock/ohos_mock/dm:mock_dm" ]
   }
 } else {
   ace_unittest("dialog_test_ng") {
@@ -47,5 +53,7 @@ if (is_host_product) {
     if (!ace_enable_full_test_suite) {
       sources -= [ "dialog_test_core.cpp" ]
     }
+    sources += [ "$ace_root/adapter/ohos/osal/display_info_utils.cpp" ]
+    extra_deps = [ "$ace_root/test/mock/ohos_mock/dm:mock_dm" ]
   }
 }

@@ -29,8 +29,8 @@ constexpr int32_t ARRAY_SIZE = 3;
 
 class CapiTextPickerOptionTest : public testing::Test {
 public:
-    static void SetUpTestCase() {}
-    static void TearDownTestCase() {}
+    static void SetUpTestSuite() {}
+    static void TearDownTestSuite() {}
 };
 
 /**
@@ -177,6 +177,7 @@ HWTEST_F(CapiTextPickerOptionTest, TextPickerRangeContentArraySetTestInvalidPara
     OH_ArkUI_TextPickerRangeContentArray_SetIconAtIndex(handle, nullptr, 0);
     OH_ArkUI_TextPickerRangeContentArray_SetTextAtIndex(handle, nullptr, 0);
     OH_ArkUI_TextPickerRangeContentArray_SetIconAtIndex(handle, icon, -1);
+    OH_ArkUI_TextPickerRangeContentArray_SetTextAtIndex(handle, text, -1);
     OH_ArkUI_TextPickerRangeContentArray_SetTextAtIndex(handle, text, ARRAY_SIZE);
     OH_ArkUI_TextPickerRangeContentArray_SetIconAtIndex(handle, icon, ARRAY_SIZE);
 
@@ -378,6 +379,140 @@ HWTEST_F(CapiTextPickerOptionTest, TextCascadePickerRangeContentArrayDestroyTest
     EXPECT_STREQ(parent[1].children[0].text, childText);
     EXPECT_EQ(parent[2].text, nullptr);
     EXPECT_EQ(parent[2].children, nullptr);
+    OH_ArkUI_TextCascadePickerRangeContentArray_Destroy(parent);
+}
+
+/**
+ * @tc.name: TextPickerRangeContentArraySetIconOverwriteTest
+ * @tc.desc: Test SetIconAtIndex overwrites existing icon at same index
+ * @tc.type: FUNC
+ */
+HWTEST_F(CapiTextPickerOptionTest, TextPickerRangeContentArraySetIconOverwriteTest, TestSize.Level1)
+{
+    auto* handle = OH_ArkUI_TextPickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(handle, nullptr);
+
+    char icon1[] = "icon1";
+    char icon2[] = "icon2";
+    OH_ArkUI_TextPickerRangeContentArray_SetIconAtIndex(handle, icon1, 0);
+    EXPECT_STREQ(handle->rangeContent[0].icon, icon1);
+
+    OH_ArkUI_TextPickerRangeContentArray_SetIconAtIndex(handle, icon2, 0);
+    EXPECT_STREQ(handle->rangeContent[0].icon, icon2);
+
+    OH_ArkUI_TextPickerRangeContentArray_Destroy(handle);
+}
+
+/**
+ * @tc.name: TextPickerRangeContentArraySetTextOverwriteTest
+ * @tc.desc: Test SetTextAtIndex overwrites existing text at same index
+ * @tc.type: FUNC
+ */
+HWTEST_F(CapiTextPickerOptionTest, TextPickerRangeContentArraySetTextOverwriteTest, TestSize.Level1)
+{
+    auto* handle = OH_ArkUI_TextPickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(handle, nullptr);
+
+    char text1[] = "text1";
+    char text2[] = "text2";
+    OH_ArkUI_TextPickerRangeContentArray_SetTextAtIndex(handle, text1, 0);
+    EXPECT_STREQ(handle->rangeContent[0].text, text1);
+
+    OH_ArkUI_TextPickerRangeContentArray_SetTextAtIndex(handle, text2, 0);
+    EXPECT_STREQ(handle->rangeContent[0].text, text2);
+
+    OH_ArkUI_TextPickerRangeContentArray_Destroy(handle);
+}
+
+/**
+ * @tc.name: TextCascadePickerRangeContentArrayCreateTestInvalidLength
+ * @tc.desc: Test OH_ArkUI_TextCascadePickerRangeContentArray_Create with invalid length
+ * @tc.type: FUNC
+ */
+HWTEST_F(CapiTextPickerOptionTest, TextCascadePickerRangeContentArrayCreateTestInvalidLength, TestSize.Level1)
+{
+    EXPECT_EQ(OH_ArkUI_TextCascadePickerRangeContentArray_Create(0), nullptr);
+    EXPECT_EQ(OH_ArkUI_TextCascadePickerRangeContentArray_Create(-1), nullptr);
+}
+
+/**
+ * @tc.name: TextCascadePickerRangeContentArraySetInvalidParamsTest
+ * @tc.desc: Test SetTextAtIndex and SetChildAtIndex with invalid parameters
+ * @tc.type: FUNC
+ */
+HWTEST_F(CapiTextPickerOptionTest, TextCascadePickerRangeContentArraySetInvalidParamsTest, TestSize.Level1)
+{
+    auto* parent = OH_ArkUI_TextCascadePickerRangeContentArray_Create(ARRAY_SIZE);
+    ASSERT_NE(parent, nullptr);
+    auto* child = OH_ArkUI_TextCascadePickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(child, nullptr);
+
+    char text[] = "text";
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(nullptr, text, 0);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(parent, nullptr, 0);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(parent, text, -1);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(parent, text, ARRAY_SIZE);
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetChildAtIndex(nullptr, child, 0);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetChildAtIndex(parent, nullptr, 0);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetChildAtIndex(parent, child, -1);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetChildAtIndex(parent, child, ARRAY_SIZE);
+
+    EXPECT_EQ(parent[0].text, nullptr);
+    EXPECT_EQ(parent[0].children, nullptr);
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_Destroy(parent);
+    OH_ArkUI_TextCascadePickerRangeContentArray_Destroy(child);
+}
+
+/**
+ * @tc.name: TextCascadePickerRangeContentArraySetTextOverwriteTest
+ * @tc.desc: Test SetTextAtIndex overwrites existing text at same index
+ * @tc.type: FUNC
+ */
+HWTEST_F(CapiTextPickerOptionTest, TextCascadePickerRangeContentArraySetTextOverwriteTest, TestSize.Level1)
+{
+    auto* handle = OH_ArkUI_TextCascadePickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(handle, nullptr);
+
+    char text1[] = "text1";
+    char text2[] = "text2";
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(handle, text1, 0);
+    EXPECT_STREQ(handle[0].text, text1);
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(handle, text2, 0);
+    EXPECT_STREQ(handle[0].text, text2);
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_Destroy(handle);
+}
+
+/**
+ * @tc.name: TextCascadePickerRangeContentArraySetChildOverwriteTest
+ * @tc.desc: Test SetChildAtIndex overwrites existing child at same index
+ * @tc.type: FUNC
+ */
+HWTEST_F(CapiTextPickerOptionTest, TextCascadePickerRangeContentArraySetChildOverwriteTest, TestSize.Level1)
+{
+    auto* parent = OH_ArkUI_TextCascadePickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(parent, nullptr);
+
+    auto* child1 = OH_ArkUI_TextCascadePickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(child1, nullptr);
+    auto* child2 = OH_ArkUI_TextCascadePickerRangeContentArray_Create(SINGLE_ELEMENT_SIZE);
+    ASSERT_NE(child2, nullptr);
+
+    char childText1[] = "child1";
+    char childText2[] = "child2";
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(child1, childText1, 0);
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetTextAtIndex(child2, childText2, 0);
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetChildAtIndex(parent, child1, 0);
+    EXPECT_STREQ(parent[0].children[0].text, childText1);
+
+    OH_ArkUI_TextCascadePickerRangeContentArray_SetChildAtIndex(parent, child2, 0);
+    EXPECT_STREQ(parent[0].children[0].text, childText2);
+
     OH_ArkUI_TextCascadePickerRangeContentArray_Destroy(parent);
 }
 } // namespace OHOS::Ace

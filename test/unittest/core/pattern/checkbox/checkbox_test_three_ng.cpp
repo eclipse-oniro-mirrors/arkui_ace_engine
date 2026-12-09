@@ -67,6 +67,20 @@ const SizeF TEST_SIZE_100 = SizeF(100.0f, 100.0f);
 const SizeF TEST_SIZE_200 = SizeF(200.0f, 200.0f);
 const SizeF TEST_SIZE_50 = SizeF(50.0f, 50.0f);
 const SizeF TEST_SIZE_60 = SizeF(60.0f, 60.0f);
+
+// Constants for CheckBoxModelNG setter/getter branch coverage.
+constexpr Dimension MARK_SIZE_DIM = Dimension(12.0, DimensionUnit::VP);
+constexpr Dimension MARK_WIDTH_DIM = Dimension(2.0, DimensionUnit::VP);
+constexpr Dimension WIDTH_DIM = Dimension(80.0, DimensionUnit::VP);
+constexpr Dimension HEIGHT_DIM = Dimension(60.0, DimensionUnit::VP);
+constexpr float REGION_W = 100.0f;
+constexpr float REGION_H = 50.0f;
+const Color USER_SELECTED_COLOR = Color::GREEN;
+const Color USER_UNSELECTED_COLOR = Color::RED;
+const Color USER_MARK_COLOR = Color::BLUE;
+constexpr int32_t CONTENT_MOD_NODE_ID = 601;
+constexpr int32_t OTHER_NODE_ID = 602;
+constexpr Dimension CHECK_MARK_SIZE_INVALID = Dimension(-1.0);
 } // namespace
 
 class CheckBoxThreeTestNG : public testing::Test {
@@ -1154,5 +1168,303 @@ HWTEST_F(CheckBoxThreeTestNG, CreateCheckbox, TestSize.Level1)
     groupName = CheckBoxModelNG::GetCheckboxGroup(AceType::RawPtr(frameNode));
     EXPECT_EQ(name, "");
     EXPECT_EQ(groupName, "");
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetResponseRegion001
+ * @tc.desc: Test SetResponseRegion (stack form) marks the user-set response-region flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetResponseRegion001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    DimensionRect region{Dimension(REGION_W), Dimension(REGION_H)};
+    std::vector<DimensionRect> responseRegion { region };
+    checkBoxModelNG.SetResponseRegion(responseRegion);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_TRUE(pattern->isUserSetResponseRegion_);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetCheckMarkSize001
+ * @tc.desc: Test SetCheckMarkSize (stack form) writes the mark size into the paint property.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetCheckMarkSize001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    checkBoxModelNG.SetCheckMarkSize(MARK_SIZE_DIM);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    EXPECT_EQ(paintProperty->GetCheckBoxCheckMarkSizeValue(), MARK_SIZE_DIM);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetCheckMarkWidth001
+ * @tc.desc: Test SetCheckMarkWidth (stack form) writes the mark stroke width.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetCheckMarkWidth001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    checkBoxModelNG.SetCheckMarkWidth(MARK_WIDTH_DIM);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    EXPECT_EQ(paintProperty->GetCheckBoxCheckMarkWidthValue(), MARK_WIDTH_DIM);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetWidth001
+ * @tc.desc: Test SetWidth (stack form) updates the user-defined ideal width.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetWidth001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    checkBoxModelNG.SetWidth(WIDTH_DIM);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    const auto& calcConstraint = layoutProperty->GetCalcLayoutConstraint();
+    ASSERT_TRUE(calcConstraint);
+    ASSERT_TRUE(calcConstraint->selfIdealSize.has_value());
+    // SetWidth arms only the width; the height stays unset.
+    EXPECT_TRUE(calcConstraint->selfIdealSize->Width().has_value());
+    EXPECT_FALSE(calcConstraint->selfIdealSize->Height().has_value());
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetHeight001
+ * @tc.desc: Test SetHeight (stack form) updates the user-defined ideal height.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetHeight001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    checkBoxModelNG.SetHeight(HEIGHT_DIM);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    const auto& calcConstraint = layoutProperty->GetCalcLayoutConstraint();
+    ASSERT_TRUE(calcConstraint);
+    ASSERT_TRUE(calcConstraint->selfIdealSize.has_value());
+    // SetHeight arms only the height; the width stays unset.
+    EXPECT_FALSE(calcConstraint->selfIdealSize->Width().has_value());
+    EXPECT_TRUE(calcConstraint->selfIdealSize->Height().has_value());
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetResponseRegionFrameNode001
+ * @tc.desc: Test SetResponseRegion (FrameNode form) marks the user-set flag on the given node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetResponseRegionFrameNode001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    DimensionRect region{Dimension(REGION_W), Dimension(REGION_H)};
+    std::vector<DimensionRect> responseRegion { region };
+    CheckBoxModelNG::SetResponseRegion(AceType::RawPtr(frameNode), responseRegion);
+    auto pattern = frameNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_TRUE(pattern->isUserSetResponseRegion_);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGSetCheckboxStyleFrameNode001
+ * @tc.desc: Test SetCheckboxStyle (FrameNode form) writes the selected style.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGSetCheckboxStyleFrameNode001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    CheckBoxModelNG::SetCheckboxStyle(AceType::RawPtr(frameNode), CheckBoxStyle::SQUARE_STYLE);
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    EXPECT_EQ(paintProperty->GetCheckBoxSelectedStyleValue(), CheckBoxStyle::SQUARE_STYLE);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGGetSelectedColor001
+ * @tc.desc: Test GetSelectedColor returns the user-set color when present, else the theme default.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGGetSelectedColor001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+    // Default path: no user color -> returns the theme active color.
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<CheckboxTheme>(frameNode->GetThemeScopeId());
+    ASSERT_NE(theme, nullptr);
+    EXPECT_EQ(CheckBoxModelNG::GetSelectedColor(rawPtr), theme->GetActiveColor());
+    // User-override path: user color takes precedence over the theme default.
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxSelectedColor(USER_SELECTED_COLOR);
+    EXPECT_EQ(CheckBoxModelNG::GetSelectedColor(rawPtr), USER_SELECTED_COLOR);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGGetUnSelectedColor001
+ * @tc.desc: Test GetUnSelectedColor returns the user-set color when present, else the theme default.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGGetUnSelectedColor001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<CheckboxTheme>(frameNode->GetThemeScopeId());
+    ASSERT_NE(theme, nullptr);
+    EXPECT_EQ(CheckBoxModelNG::GetUnSelectedColor(rawPtr), theme->GetInactiveColor());
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxUnSelectedColor(USER_UNSELECTED_COLOR);
+    EXPECT_EQ(CheckBoxModelNG::GetUnSelectedColor(rawPtr), USER_UNSELECTED_COLOR);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGGetCheckMarkColor001
+ * @tc.desc: Test GetCheckMarkColor returns the user-set color when present, else the theme default.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGGetCheckMarkColor001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<CheckboxTheme>(frameNode->GetThemeScopeId());
+    ASSERT_NE(theme, nullptr);
+    EXPECT_EQ(CheckBoxModelNG::GetCheckMarkColor(rawPtr), theme->GetPointColor());
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxCheckMarkColor(USER_MARK_COLOR);
+    EXPECT_EQ(CheckBoxModelNG::GetCheckMarkColor(rawPtr), USER_MARK_COLOR);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGGetCheckMarkSize001
+ * @tc.desc: Test GetCheckMarkSize returns the user-set size when present, else the invalid sentinel.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGGetCheckMarkSize001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+    // Default path: no user size -> invalid sentinel.
+    EXPECT_EQ(CheckBoxModelNG::GetCheckMarkSize(rawPtr), CHECK_MARK_SIZE_INVALID);
+    // User-override path.
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxCheckMarkSize(MARK_SIZE_DIM);
+    EXPECT_EQ(CheckBoxModelNG::GetCheckMarkSize(rawPtr), MARK_SIZE_DIM);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGGetCheckMarkWidth001
+ * @tc.desc: Test GetCheckMarkWidth returns the user-set width when present, else the theme default.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGGetCheckMarkWidth001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<CheckboxTheme>();
+    ASSERT_NE(theme, nullptr);
+    EXPECT_EQ(CheckBoxModelNG::GetCheckMarkWidth(rawPtr), theme->GetCheckStroke());
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxCheckMarkWidth(MARK_WIDTH_DIM);
+    EXPECT_EQ(CheckBoxModelNG::GetCheckMarkWidth(rawPtr), MARK_WIDTH_DIM);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGGetCheckboxStyle001
+ * @tc.desc: Test GetCheckboxStyle returns the user-set style when present, else CIRCULAR default.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGGetCheckboxStyle001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+    // Default path: no user style -> CIRCULAR_STYLE.
+    EXPECT_EQ(CheckBoxModelNG::GetCheckboxStyle(rawPtr), CheckBoxStyle::CIRCULAR_STYLE);
+    // User-override path.
+    auto paintProperty = frameNode->GetPaintProperty<CheckBoxPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    paintProperty->UpdateCheckBoxSelectedStyle(CheckBoxStyle::SQUARE_STYLE);
+    EXPECT_EQ(CheckBoxModelNG::GetCheckboxStyle(rawPtr), CheckBoxStyle::SQUARE_STYLE);
+}
+
+/**
+ * @tc.name: CheckBoxModelNGIsCheckboxContentModifierNodeId001
+ * @tc.desc: Test IsCheckboxContentModifierNodeId matches, mismatches, and null-modifier cases.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxThreeTestNG, CheckBoxModelNGIsCheckboxContentModifierNodeId001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto rawPtr = AceType::RawPtr(frameNode);
+
+    auto modifierNode =
+        FrameNode::CreateFrameNode("Modifier", CONTENT_MOD_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(modifierNode, nullptr);
+    pattern->contentModifierNode_ = modifierNode;
+
+    // Matching id -> true; non-matching id -> false.
+    EXPECT_TRUE(CheckBoxModelNG::IsCheckboxContentModifierNodeId(rawPtr, CONTENT_MOD_NODE_ID));
+    EXPECT_FALSE(CheckBoxModelNG::IsCheckboxContentModifierNodeId(rawPtr, OTHER_NODE_ID));
+
+    // No content modifier node -> false.
+    pattern->contentModifierNode_ = nullptr;
+    EXPECT_FALSE(CheckBoxModelNG::IsCheckboxContentModifierNodeId(rawPtr, CONTENT_MOD_NODE_ID));
 }
 } // namespace OHOS::Ace::NG

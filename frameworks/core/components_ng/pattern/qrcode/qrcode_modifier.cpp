@@ -37,24 +37,27 @@ void QRCodeModifier::onDraw(DrawingContext& context)
     auto& canvas = context.canvas;
     auto opacity = opacity_->Get();
     auto qrCodeSize = qrCodeSize_->Get();
+    if (LessOrEqual(qrCodeSize, 0)) {
+        return;
+    }
     auto value = value_->Get();
     auto paintOffset = paintOffset_->Get();
     auto color = color_->Get();
     auto backgroundColor = backgroundColor_->Get();
     QrcodeImage* qrCode = QrcodeImageEncodeString(value.c_str(), QRCODE_ECC::QRCODE_ECC_MEDIUM);
     if (qrCode == nullptr) {
-        TAG_LOGE(AceLogTag::ACE_QRCODE, "QRCodeModifier::onDraw qrCode is null");
+        LOGE("qrCode is null");
         return;
     }
     if ((qrCode->width == 0) || (qrCode->data == nullptr)) {
-        LOGE("QRCodeModifier::onDraw qrcode width is 0 or data is null");
+        LOGE("qrcode width is 0 or data is null");
         QrcodeImageFree(qrCode);
         return;
     }
     int32_t qrWidth = static_cast<int32_t>(qrCode->width);
-    if (LessOrEqual(qrCodeSize, 0) || LessNotEqual(qrCodeSize, qrWidth)) {
+    if (LessNotEqual(qrCodeSize, qrWidth)) {
         QrcodeImageFree(qrCode);
-        TAG_LOGE(AceLogTag::ACE_QRCODE, "QRCodeSize is too small. QRCodeSize: %{public}f", qrCodeSize);
+        LOGE("currentSize: %{public}f, minRequiredSize: %{public}d", qrCodeSize, qrWidth);
         return;
     }
     color = color.BlendOpacity(opacity);

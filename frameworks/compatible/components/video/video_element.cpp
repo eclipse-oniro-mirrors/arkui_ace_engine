@@ -28,6 +28,7 @@
 #include <fcntl.h>
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/resource/data_provider_manager.h"
 #include "base/image/file_uri_helper.h"
 #include "base/json/json_util.h"
@@ -566,8 +567,8 @@ void VideoElement::ResetStatus()
     videoHeight_ = 0.0;
     isLoop_ = false;
     startTime_ = 0;
-    durationText_ = Localization::GetInstance()->FormatDuration(0);
-    currentPosText_ = Localization::GetInstance()->FormatDuration(0);
+    durationText_ = DateTimeLocalization::FormatDuration(0);
+    currentPosText_ = DateTimeLocalization::FormatDuration(0);
 }
 
 void VideoElement::Prepare(const WeakPtr<Element>& parent)
@@ -1736,7 +1737,7 @@ void VideoElement::IntTimeToText(uint32_t time, std::string& timeText)
 {
     // Whether the duration is longer than 1 hour.
     bool needShowHour = duration_ > 3600;
-    timeText = Localization::GetInstance()->FormatDuration(time, needShowHour);
+    timeText = DateTimeLocalization::FormatDuration(time, needShowHour);
 }
 
 void VideoElement::Start()

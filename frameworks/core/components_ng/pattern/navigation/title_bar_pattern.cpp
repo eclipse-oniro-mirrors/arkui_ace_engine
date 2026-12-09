@@ -29,11 +29,13 @@
 #include "core/components/theme/resource_adapter.h"
 #include "core/components/button/button_theme.h"
 #include "core/components/common/layout/constants.h"
+#include "core/components/common/properties/blur_style_option.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/divider/divider_pattern.h"
 #include "core/components_ng/pattern/effect_component/effect_component_pattern.h"
 #include "core/components_ng/pattern/navigation/bar_item_node.h"
+#include "core/components_ng/pattern/navigation/bar_item_pattern.h"
 #include "core/components_ng/pattern/navigation/nav_bar_layout_property.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
 #include "core/components_ng/pattern/navigation/navdestination_node_base.h"
@@ -588,7 +590,7 @@ void MountBackButton(const RefPtr<TitleBarNode>& hostNode)
         auto navBarLayoutProperty = navBarNode->GetLayoutProperty<NavBarLayoutProperty>();
         CHECK_NULL_VOID(navBarLayoutProperty);
         auto hideBackButton = navBarLayoutProperty->GetHideBackButtonValue(false);
-        auto backButtonLayoutProperty = AceType::DynamicCast<FrameNode>(backButtonNode)->GetLayoutProperty();
+        auto backButtonLayoutProperty = backButtonNode->GetLayoutProperty();
         CHECK_NULL_VOID(backButtonLayoutProperty);
         backButtonLayoutProperty->UpdateVisibility(hideBackButton ? VisibleType::GONE : VisibleType::VISIBLE);
         backButtonNode->SetJSViewActive(hideBackButton ? false : true);
@@ -937,7 +939,7 @@ bool TitleBarPattern::GetColorParamWithColorInvertSupported(IconColorParam& para
     CHECK_NULL_RETURN(host, false);
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, false);
-    auto theme = context->GetTheme<NavigationBarTheme>();
+    auto theme = NavigationGetTheme(host->GetThemeScopeId());
     CHECK_NULL_RETURN(theme, false);
     ColorMode colorMode = ColorMode::DARK;
     bool isColorInvertEnabled = IsColorInvertEnabled();
@@ -972,7 +974,7 @@ std::optional<TitleBarPattern::IconColorParam> TitleBarPattern::GetCurrentIconCo
     CHECK_NULL_RETURN(host, std::nullopt);
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, std::nullopt);
-    auto theme = context->GetTheme<NavigationBarTheme>();
+    auto theme = NavigationGetTheme(host->GetThemeScopeId());
     CHECK_NULL_RETURN(theme, std::nullopt);
     ColorMode colorMode = GetCurrentColorMode(false);
     const auto& options = options_.bgOptions.scrollEffectOptions;
@@ -1099,6 +1101,9 @@ void TitleBarPattern::UpdateBackButtonMaterialInner(const RefPtr<UiMaterial>& ma
         if (IsColorInvertEnabled()) {
             options->colorMode = GetCurrentColorMode(true, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
         }
+        if (HasUserSystemMaterial() && backButtonMaterialColor_.has_value()) {
+            options->materialColor = backButtonMaterialColor_;
+        }
         innerMaterial->SetImmersiveOptions(*options);
     } while (false);
     UpdateTitleBarClipForMask(ShouldEnableTitleBarClip(innerMaterial));
@@ -1164,6 +1169,7 @@ void TitleBarPattern::UpdateMenuUIEffect(const RefPtr<UINode>& menuNode, bool fo
     UpdateMenuMaterial(menuNode, forceUpdate);
     UpdateMenuIconEffect(menuNode, forceUpdate);
     UpdateMenuBrightnessEffect(menuNode, forceUpdate);
+    UpdateMenuVibrancyMode(menuNode);
 }
 
 void TitleBarPattern::UpdateMenuIconEffect(const RefPtr<UINode>& menuNode, bool forceUpdate)
@@ -1274,7 +1280,36 @@ void TitleBarPattern::UpdateMenuMaterialInner(const RefPtr<UINode>& menuNode, co
         if (menuItemNode->GetTag() != V2::MENU_ITEM_ETS_TAG) {
             continue;
         }
-        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(subMaterial));
+        RefPtr<UiMaterial> itemMaterial = subMaterial;
+        if (HasUserSystemMaterial() && !menuItemNode->GetChildren().empty()) {
+            auto barItemNode = AceType::DynamicCast<BarItemNode>(menuItemNode->GetChildren().front());
+            if (barItemNode) {
+                auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+                if (barItemPattern && barItemPattern->GetMaterialColor().has_value()) {
+                    itemMaterial = subMaterial ? subMaterial->Copy() : nullptr;
+                    if (itemMaterial) {
+                        auto itemOptions = itemMaterial->GetImmersiveOptions();
+                        if (itemOptions) {
+                            itemOptions->materialColor = barItemPattern->GetMaterialColor();
+                            itemMaterial->SetImmersiveOptions(*itemOptions);
+                        }
+                    }
+                }
+            }
+        }
+        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(itemMaterial));
+    }
+
+    if (innerMaterial) {
+        auto options = innerMaterial->GetImmersiveOptions();
+        if (options && options->userColorMode != ThemeColorMode::SYSTEM) {
+            auto titleBarNode = AceType::DynamicCast<TitleBarNode>(host);
+            CHECK_NULL_VOID(titleBarNode);
+            auto parentNode = AceType::DynamicCast<NavDestinationNodeBase>(titleBarNode->GetParent());
+            CHECK_NULL_VOID(parentNode);
+            parentNode->SetExpectMoreMenuViewColorMode(
+                options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT);
+        }
     }
 }
 
@@ -1358,6 +1393,7 @@ void TitleBarPattern::OnModifyDone()
     }
     UpdateBackButtonUIEffect();
     UpdateTitleTextUIEffect();
+    UpdateVibrancyMode();
     auto titleBarLayoutProperty = hostNode->GetLayoutProperty<TitleBarLayoutProperty>();
     CHECK_NULL_VOID(titleBarLayoutProperty);
     if (titleBarLayoutProperty->GetTitleModeValue(NavigationTitleMode::FREE) != NavigationTitleMode::FREE ||
@@ -1369,6 +1405,44 @@ void TitleBarPattern::OnModifyDone()
         NearEqual(GetTempTitleBarHeight(), static_cast<float>(FULL_SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()))) {
         tempTitleBarHeight_.SetValue(hostNode->GetSubtitle() ? FULL_DOUBLE_LINE_TITLEBAR_HEIGHT.Value()
                                                              : FULL_SINGLE_LINE_TITLEBAR_HEIGHT.Value());
+    }
+}
+
+void TitleBarPattern::UpdateVibrancyMode()
+{
+    if (!needUpdateVibrancyMode_) {
+        return;
+    }
+    auto host = AceType::DynamicCast<TitleBarNode>(GetHost());
+    CHECK_NULL_VOID(host);
+    auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
+    auto titleNode = AceType::DynamicCast<FrameNode>(host->GetTitle());
+    if (titleNode) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(titleNode), mode);
+    }
+    auto subTitleNode = AceType::DynamicCast<FrameNode>(host->GetSubtitle());
+    if (subTitleNode) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(subTitleNode), mode);
+    }
+    auto backButtonNode = AceType::DynamicCast<FrameNode>(host->GetBackButton());
+    if (backButtonNode) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(backButtonNode), mode);
+    }
+    auto menuNode = host->GetMenu();
+    if (menuNode) {
+        UpdateMenuVibrancyMode(menuNode);
+    }
+    needUpdateVibrancyMode_ = false;
+}
+
+void TitleBarPattern::UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode)
+{
+    CHECK_NULL_VOID(menuNode);
+    auto mode = options_.vibrancyMode.value_or(VibrancyMode::DISABLED);
+    for (const auto& child : menuNode->GetChildren()) {
+        auto menuItemNode = AceType::DynamicCast<FrameNode>(child);
+        CHECK_NULL_CONTINUE(menuItemNode);
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(menuItemNode), mode);
     }
 }
 
@@ -1765,7 +1839,7 @@ bool TitleBarPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirt
     if (config.skipMeasure && config.skipLayout) {
         return false;
     }
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto titleBarLayoutAlgorithm = DynamicCast<TitleBarLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(titleBarLayoutAlgorithm, false);
@@ -2045,6 +2119,35 @@ bool TitleBarPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     shouldResetMainTitleProperty_ = true;
     shouldResetSubTitleProperty_ = true;
     host->MarkModifyDone();
+    // Only refresh the menu items' focus border color so the focus outline follows
+    // the updated token theme. Avoid the heavier UpdateMenuIconEffect here, which
+    // also re-applies icon/hover/pressed colors not affected by theme scope changes.
+    auto menuNode = host->GetMenu();
+    CHECK_NULL_RETURN(menuNode, false);
+    if (menuNode->GetTag() != V2::NAVIGATION_MENU_ETS_TAG) {
+        return false;
+    }
+    auto theme = NavigationGetTheme(host->GetThemeScopeId());
+    CHECK_NULL_RETURN(theme, false);
+    auto focusColor = theme->GetBackgroundFocusOutlineColor();
+    auto* buttonModifier = NodeModifier::GetButtonCustomModifier();
+    CHECK_NULL_RETURN(buttonModifier, false);
+    for (const auto& child : menuNode->GetChildren()) {
+        auto menuItemNode = AceType::DynamicCast<FrameNode>(child);
+        CHECK_NULL_CONTINUE(menuItemNode);
+        if (menuItemNode->GetTag() != V2::MENU_ITEM_ETS_TAG) {
+            continue;
+        }
+        auto nodeHandle = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(menuItemNode));
+        if (!buttonModifier->isButtonPattern(nodeHandle)) {
+            continue;
+        }
+        buttonModifier->setFocusBorderColor(nodeHandle, focusColor);
+        auto focusHub = menuItemNode->GetFocusHub();
+        if (focusHub) {
+            focusHub->SetPaintColor(focusColor);
+        }
+    }
     return false;
 }
 
@@ -2219,6 +2322,9 @@ bool TitleBarPattern::IsColorInvertEnabled()
     }
     const auto& options = material->GetImmersiveOptions();
     if (!options || !options->colorInvert) {
+        return false;
+    }
+    if (options->userColorMode != ThemeColorMode::SYSTEM) {
         return false;
     }
     auto transparencyLevel = static_cast<UiMaterialTransparency>(
@@ -2523,7 +2629,7 @@ void TitleBarPattern::UnregisterColorPicker(TitleBarAreaType type, const RefPtr<
         return;
     }
     colorPickerCtx->hasRegisterColorPicker = false;
-    auto host = AceType::DynamicCast<FrameNode>(GetHost());
+    auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto context = host->GetContext();
     CHECK_NULL_VOID(context);
@@ -2600,6 +2706,9 @@ void TitleBarPattern::UpdateBackButtonMaterialColorModeForColorInvert()
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "TitleBar backBtn material change to colorMode:%{public}d",
             static_cast<int32_t>(options->colorMode));
     }
+    if (HasUserSystemMaterial() && backButtonMaterialColor_.has_value()) {
+        options->materialColor = backButtonMaterialColor_;
+    }
     innerMaterial->SetImmersiveOptions(*options);
     ViewAbstract::SetSystemMaterial(AceType::RawPtr(backButtonNode), AceType::RawPtr(innerMaterial));
 }
@@ -2648,7 +2757,24 @@ void TitleBarPattern::UpdateMenuMaterialColorModeForColorInvert()
         if (menuItemNode->GetTag() != V2::MENU_ITEM_ETS_TAG) {
             continue;
         }
-        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(subMaterial));
+        RefPtr<UiMaterial> itemMaterial = subMaterial;
+        if (HasUserSystemMaterial() && !menuItemNode->GetChildren().empty()) {
+            auto barItemNode = AceType::DynamicCast<BarItemNode>(menuItemNode->GetChildren().front());
+            if (barItemNode) {
+                auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+                if (barItemPattern && barItemPattern->GetMaterialColor().has_value()) {
+                    itemMaterial = subMaterial ? subMaterial->Copy() : nullptr;
+                    if (itemMaterial) {
+                        auto itemOptions = itemMaterial->GetImmersiveOptions();
+                        if (itemOptions) {
+                            itemOptions->materialColor = barItemPattern->GetMaterialColor();
+                            itemMaterial->SetImmersiveOptions(*itemOptions);
+                        }
+                    }
+                }
+            }
+        }
+        ViewAbstract::SetSystemMaterial(AceType::RawPtr(menuItemNode), AceType::RawPtr(itemMaterial));
     }
     auto parentNode = AceType::DynamicCast<NavDestinationNodeBase>(host->GetParent());
     CHECK_NULL_VOID(parentNode);
@@ -2660,7 +2786,10 @@ bool TitleBarPattern::GetTextTitleColor(bool isMainText, Color& color)
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     bool isColorInvertEnabled = IsColorInvertEnabled();
-    if (!isColorInvertEnabled) {
+    auto material = GetCurrentMaterial();
+    auto options = material ? material->GetImmersiveOptions() : nullptr;
+    bool hasUserColorMode = options && options->userColorMode != ThemeColorMode::SYSTEM;
+    if (!isColorInvertEnabled && !hasUserColorMode) {
         auto theme = NavigationGetTheme(host->GetThemeScopeId());
         CHECK_NULL_RETURN(theme, false);
         if (isMainText) {
@@ -2676,7 +2805,12 @@ bool TitleBarPattern::GetTextTitleColor(bool isMainText, Color& color)
         }
         return true;
     }
-    auto colorMode = GetCurrentColorMode(isColorInvertEnabled, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+    ColorMode colorMode = ColorMode::COLOR_MODE_UNDEFINED;
+    if (hasUserColorMode) {
+        colorMode = options->userColorMode == ThemeColorMode::DARK ? ColorMode::DARK : ColorMode::LIGHT;
+    } else {
+        colorMode = GetCurrentColorMode(isColorInvertEnabled, TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+    }
     auto context = host->GetContextRefPtr();
     CHECK_NULL_RETURN(context, false);
     const auto colors = GetOrCreateTitleBarTokenColors(context, colorMode);
@@ -3193,6 +3327,9 @@ void TitleBarPattern::SetTitlebarOptions(NavigationTitlebarOptions& opt)
             needUpdateMenuMaterial_ = true;
             needUpdateMenuBrightness_ = true;
         }
+    }
+    if (options_.vibrancyMode != opt.vibrancyMode) {
+        needUpdateVibrancyMode_ = true;
     }
     options_ = opt;
     // Material state may have changed (options_.material / scrollEffectOptions); reconcile

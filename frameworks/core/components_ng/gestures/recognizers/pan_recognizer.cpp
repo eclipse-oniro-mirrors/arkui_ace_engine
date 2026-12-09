@@ -17,13 +17,14 @@
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/gestures/recognizers/pan_recognizer.h"
 
+#include "base/log/log_wrapper_without_instance.h"
 #include "base/perfmonitor/perf_monitor.h"
 #ifndef CROSS_PLATFORM
 #include "base/ressched/ressched_report.h"
 #include "base/ressched/ressched_touch_optimizer.h"
 #endif
-#include "core/common/container.h"
 #include "core/common/event_manager.h"
+#include "core/common/container.h"
 #include "core/components_ng/gestures/gesture_referee.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/manager/event/json_child_report.h"
@@ -92,9 +93,6 @@ PanRecognizer::PanRecognizer(int32_t fingers, const PanDirection& direction,
       newDirection_(direction_), distanceMap_(distanceMap), newDistanceMap_(distanceMap)
 {
     panVelocity_.SetDirection(direction_.type);
-    if (fingers_ > MAX_PAN_FINGERS || fingers_ < DEFAULT_PAN_FINGERS) {
-        fingers_ = DEFAULT_PAN_FINGERS;
-    }
 }
 
 RefPtr<Gesture> PanRecognizer::CreateGestureFromRecognizer() const
@@ -172,7 +170,7 @@ void PanRecognizer::OnAccepted()
     }
 
     auto node = GetAttachedNode().Upgrade();
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+    TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
         "PAN RACC, T: %{public}s, DIS x %{public}f, y %{public}f",
         node ? node->GetTag().c_str() : "null", averageDistance_.GetX(), averageDistance_.GetY());
     
@@ -269,6 +267,16 @@ void PanRecognizer::UpdateAxisPointInVelocityTracker(const AxisEvent& event, boo
         lastAxisEvent_.horizontalAxis = pesudoTouchEvent.x;
         lastAxisEvent_.verticalAxis = pesudoTouchEvent.y;
     }
+}
+
+bool PanRecognizer::CheckNeedAddCurrentFingerInfo(const TouchEvent& event)
+{
+    if (event.sourceType == SourceType::MOUSE && !isAllowMouse_) {
+        Adjudicate(Claim(this), GestureDisposal::REJECT);
+        extraInfo_ += "mouse event is not allowed.";
+        return false;
+    }
+    return true;
 }
 
 void PanRecognizer::HandleTouchDownEvent(const TouchEvent& event)
@@ -388,7 +396,7 @@ void PanRecognizer::HandleTouchUpEvent(const TouchEvent& event)
     // escape is gone, the request itself is stale and must be re-armed
     // next time a multi-select Pan starts on a fresh finger.
     if (fingersId_.empty()) {
-        isLocked_ = false;
+        SetLocked(false);
     }
     if (currentFingers_ < fingers_) {
         if (isNeedResetVoluntarily_ && currentFingers_ == 1) {
@@ -471,7 +479,7 @@ void PanRecognizer::HandleTouchUpEvent(const AxisEvent& event)
     time_ = event.time;
 
     DumpVelocityInfo(event.id);
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+    TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
         "PanVelocity main axis velocity is %{public}f", panVelocity_.GetMainAxisVelocity());
 
     if ((refereeState_ != RefereeState::SUCCEED) && (refereeState_ != RefereeState::FAIL)) {
@@ -672,7 +680,7 @@ void PanRecognizer::HandleTouchCancelEvent(const TouchEvent& event)
         lastRefereeState_ = RefereeState::READY;
         refereeState_ = RefereeState::READY;
     } else if (refereeState_ == RefereeState::SUCCEED) {
-        TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "PanRecognizer touchPoints size not equal fingers_, not send cancel callback.");
     }
 }
@@ -826,7 +834,7 @@ void PanRecognizer::OnResetStatus()
     isFlushTouchEventsEnd_ = false;
     isForDrag_ = false;
     isStartTriggered_ = false;
-    isLocked_ = false;
+    SetLocked(false);
 #ifndef CROSS_PLATFORM
     auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
     if (pipeline && pipeline->GetTouchOptimizer()) {
@@ -849,7 +857,6 @@ void PanRecognizer::GetGestureEventHalfInfo(GestureEvent* info)
     info->SetOffsetY((direction_.type & PanDirection::VERTICAL) == 0 ? 0.0 : averageDistance_.GetY());
     info->SetDelta(delta_);
     info->SetVelocity(panVelocity_.GetVelocity());
-    info->SetGestureTypeName(GestureTypeName::PAN_GESTURE);
     info->SetMainVelocity(panVelocity_.GetMainAxisVelocity());
 }
 
@@ -924,6 +931,7 @@ GestureEvent PanRecognizer::GetGestureEventInfo()
         info.CopyConvertInfoFrom(lastTouchEvent_.convertInfo);
         info.SetPassThrough(lastTouchEvent_.passThrough);
         info.SetPostEventNodeId(lastTouchEvent_.postEventNodeId);
+        info.SetIsScreenLocked(lastTouchEvent_.isScreenLocked);
     }
     info.SetGlobalPoint(globalPoint_).SetLocalLocation(localOffset);
     info.SetTarget(GetEventTarget().value_or(EventTarget()));
@@ -1260,9 +1268,7 @@ RefPtr<GestureSnapshot> PanRecognizer::Dump() const
 
 RefPtr<DragEventActuator> PanRecognizer::GetDragEventActuator()
 {
-    auto uiNode = GetAttachedNode().Upgrade();
-    CHECK_NULL_RETURN(uiNode, nullptr);
-    auto frameNode = AceType::DynamicCast<FrameNode>(uiNode);
+    auto frameNode = GetAttachedNode().Upgrade();
     CHECK_NULL_RETURN(frameNode, nullptr);
     auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(gestureEventHub, nullptr);
@@ -1525,7 +1531,7 @@ void PanRecognizer::SetScrollEscapeForPan()
         return;
     }
     SetTriggeredIds(fingers);
-    isLocked_ = true;
+    SetLocked(true);
     auto frameNode = GetAttachedNode().Upgrade();
     CHECK_NULL_VOID(frameNode);
     auto scrollablePattern = frameNode->GetPattern<ScrollablePattern>();
@@ -1537,7 +1543,7 @@ void PanRecognizer::SetScrollEscapeForPan()
 
 bool PanRecognizer::IsFingerEscaped(int32_t fingerId) const
 {
-    if (isLocked_) {
+    if (IsLocked()) {
         return !IsTriggeredIds(fingerId);
     }
     return NGGestureRecognizer::IsFingerEscaped(fingerId);

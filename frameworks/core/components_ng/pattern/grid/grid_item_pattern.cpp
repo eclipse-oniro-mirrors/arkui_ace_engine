@@ -69,6 +69,9 @@ FocusPattern GridItemPattern::GetFocusPattern() const
 {
     auto host = GetHost();
     CHECK_NULL_RETURN(host, FocusPattern());
+    if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
+        return { FocusType::SCOPE, true, FocusStyleType::CUSTOM_REGION };
+    }
     auto theme = host->GetTheme<GridItemTheme>(true);
     CHECK_NULL_RETURN(theme, FocusPattern());
     auto focusColor = theme->GetGridItemFocusColor();
@@ -128,14 +131,6 @@ void GridItemPattern::OnModifyDone()
         InitHoverEvent();
         InitPressEvent();
     }
-    if (!isFocusBorderColorInitialized_) {
-        auto gridItemTheme = host->GetTheme<GridItemTheme>(true);
-        CHECK_NULL_VOID(gridItemTheme);
-        std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-        paintParams->SetPaintColor(gridItemTheme->GetGridItemFocusColor());
-        focusHub->SetFocusPaintParamsPtr(paintParams);
-        isFocusBorderColorInitialized_ = true;
-    }
 }
 
 bool GridItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
@@ -145,14 +140,11 @@ bool GridItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     if (!host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
         return false;
     }
-    auto gridItemTheme = host->GetTheme<GridItemTheme>(true);
-    CHECK_NULL_RETURN(gridItemTheme, false);
-
     auto focusHub = host->GetFocusHub();
     CHECK_NULL_RETURN(focusHub, false);
-    std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-    paintParams->SetPaintColor(gridItemTheme->GetGridItemFocusColor());
-    focusHub->SetFocusPaintParamsPtr(paintParams);
+    if (focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState(false);
+    }
 
     host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
     return false;
@@ -560,7 +552,7 @@ void GridItemPattern::HandleFocusEvent()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto uiNode = DynamicCast<UINode>(host);
+    RefPtr<UINode> uiNode = host;
     while (uiNode->GetTag() != GRID_ETS_TAG) {
         uiNode = uiNode->GetParent();
         CHECK_NULL_VOID(uiNode);

@@ -99,6 +99,7 @@ enum class StatisticEventType {
     NAVIGATION_HOME_DESTINATION = 11100,
     // Sheet events (11300-11399)
     SHEETPAGE_ATTACH_ERR = 11300,
+    SHEETPAGE_MATERIALCOLOR = 11301,
 };
 
 struct StatisticAppInfo {
@@ -154,7 +155,6 @@ private:
     std::map<StatisticEventType, StatisticEventInfo> concurrentEventMap_;
     std::vector<MaterialStatisticEventInfo> pendingMaterialEvents_;
     std::mutex concurrentMutex_;
-    std::mutex materialMutex_;
 };
 } // namespace OHOS::Ace
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMMON_STATISTIC_EVENT_REPORTRE_H

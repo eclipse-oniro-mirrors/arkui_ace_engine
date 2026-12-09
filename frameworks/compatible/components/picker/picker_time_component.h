@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_COMPATIBLE_COMPONENTS_PICKER_PICKER_TIME_COMPONENT_H
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "compatible/components/picker/picker_base_component.h"
 #include "core/components_ng/pattern/date_picker/picker_time.h"
 
@@ -111,7 +112,7 @@ private:
     PickerTime selectedTime_ = PickerTime::Current();
     bool hasSecond_ = false;
     // true, use 24 hours style; false, use 12 hours style.
-    bool hour24_ = !Localization::GetInstance()->IsAmPmHour();
+    bool hour24_ = !DateTimeLocalization::IsAmPmHour();
     bool isEnableCascade_ = false;
     std::vector<std::string> vecAmPm_;
 };

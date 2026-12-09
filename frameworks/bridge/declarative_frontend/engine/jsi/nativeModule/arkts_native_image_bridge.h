@@ -91,6 +91,8 @@ public:
     static ArkUINativeModuleValue SetAntiAlias(ArkUIRuntimeCallInfo *runtimeCallInfo);
     static ArkUINativeModuleValue ResetAntiAlias(ArkUIRuntimeCallInfo *runtimeCallInfo);
     static ArkUINativeModuleValue SetReloadKey(ArkUIRuntimeCallInfo *runtimeCallInfo);
+    static ArkUINativeModuleValue SetVibrancyMode(ArkUIRuntimeCallInfo *runtimeCallInfo);
+    static ArkUINativeModuleValue ResetVibrancyMode(ArkUIRuntimeCallInfo *runtimeCallInfo);
 };
 }
 

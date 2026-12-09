@@ -25,9 +25,122 @@
 #include "core/components/common/properties/placement.h"
 #include "core/components_ng/pattern/scrollable/scrollable_paint_property.h"
 
+#include "core/components_ng/manager/handedness/handedness_manager.h"
+#include "core/common/window_size_breakpoint.h"
+#include "core/pipeline_ng/pipeline_context.h"
+
 namespace OHOS::Ace::NG {
 namespace {
 constexpr int32_t DOUBLE_SIZE = 2;
+
+float GetHostWindowWidth(const RefPtr<FrameNode>& host)
+{
+    float windowWidth = 0.0f;
+    auto parent = host->GetParent();
+    if (parent) {
+        auto parentFrameNode = AceType::DynamicCast<FrameNode>(parent);
+        if (parentFrameNode && parentFrameNode->GetGeometryNode()) {
+            windowWidth = parentFrameNode->GetGeometryNode()->GetFrameSize().Width();
+        }
+    }
+    return windowWidth;
+}
+
+bool TryResolveSubwindowHandedness(const RefPtr<FrameNode>& host, bool showInSubWindow,
+    RefPtr<HandednessManager>& handednessMgr, RefPtr<WindowManager>& windowManager, float& windowWidth)
+{
+    if (!showInSubWindow) {
+        return true;
+    }
+    auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
+    CHECK_NULL_RETURN(sheetWrapper, false);
+    auto sheetWrapperPattern = sheetWrapper->GetPattern<SheetWrapperPattern>();
+    CHECK_NULL_RETURN(sheetWrapperPattern, false);
+    if (sheetWrapperPattern->ShowInUEC()) {
+        return true;
+    }
+    auto parentContainerId =
+        SubwindowManager::GetInstance()->GetParentContainerId(sheetWrapperPattern->GetSubWindowId());
+    ContainerScope scope(parentContainerId);
+    auto container = AceEngine::Get().GetContainer(parentContainerId);
+    CHECK_NULL_RETURN(container, false);
+    auto mainWindowContext = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+    CHECK_NULL_RETURN(mainWindowContext, false);
+    handednessMgr = mainWindowContext->GetHandednessManager();
+    CHECK_NULL_RETURN(handednessMgr, false);
+    windowManager = mainWindowContext->GetWindowManager();
+    CHECK_NULL_RETURN(windowManager, false);
+    windowWidth = sheetWrapperPattern->GetMainWindowRect().Width();
+    return true;
+}
+
+std::optional<PopupSide> ResolveHandednessSide(const RefPtr<FrameNode>& host, HandednessFollowMode mode,
+    const RefPtr<HandednessManager>& handednessMgr, const RefPtr<WindowManager>& windowManager,
+    float windowWidth)
+{
+    auto sheetPattern = host->GetPattern<SheetPresentationPattern>();
+    CHECK_NULL_RETURN(sheetPattern, std::nullopt);
+    if (mode == HandednessFollowMode::FOLLOW_ANCHOR) {
+        // On first layout, query HandednessManager for the anchor node and cache the
+        // returned nodeId on the pattern. On subsequent re-layouts, re-query using the
+        // cached nodeId so the sheet keeps following the same anchor component captured
+        // when the sheet was opened, instead of whatever lastFocusNodeId_ points to now.
+        int32_t queryNodeId = sheetPattern->GetHandednessAnchorNodeId();
+        auto [nodeId, anchorCenter] = handednessMgr->QueryAnchorPosition(queryNodeId);
+        if (nodeId < 0) {
+            return std::nullopt;
+        }
+        sheetPattern->SetHandednessAnchorNodeId(nodeId);
+        auto widthBp = windowManager->GetWidthBreakpointCallback();
+        if (widthBp == WidthBreakpoint::WIDTH_MD) {
+            return anchorCenter.GetX() < windowWidth / DOUBLE_SIZE ? PopupSide::LEFT : PopupSide::RIGHT;
+        }
+        if (widthBp != WidthBreakpoint::WIDTH_LG && widthBp != WidthBreakpoint::WIDTH_XL &&
+            widthBp != WidthBreakpoint::WIDTH_XXL) {
+            return std::nullopt;
+        }
+        float oneThird = windowWidth / 3.0f;
+        if (anchorCenter.GetX() < oneThird) {
+            return PopupSide::LEFT;
+        }
+        if (anchorCenter.GetX() < oneThird * DOUBLE_SIZE) {
+            return PopupSide::CENTER;
+        }
+        return PopupSide::RIGHT;
+    }
+    if (mode == HandednessFollowMode::FOLLOW_GRIP_HAND) {
+        // On first layout, query HandednessManager for the popup side and cache it on
+        // the pattern. On subsequent re-layouts, reuse the cached side so the sheet
+        // position stays stable instead of re-querying the holding-hand posture.
+        if (sheetPattern->IsHandednessPopupSideCaptured()) {
+            return sheetPattern->GetHandednessPopupSide();
+        }
+        auto side = handednessMgr->QueryPopupSideByHoldingHand();
+        sheetPattern->SetHandednessPopupSide(side);
+        sheetPattern->MarkHandednessPopupSideCaptured();
+        return side;
+    }
+    return std::nullopt;
+}
+
+std::optional<float> ResolveOffsetBySide(const RefPtr<FrameNode>& host, PopupSide side,
+    float windowWidth, float sheetWidth)
+{
+    if (side == PopupSide::CENTER) {
+        return std::nullopt;
+    }
+    auto sheetPattern = host->GetPattern<SheetPresentationPattern>();
+    CHECK_NULL_RETURN(sheetPattern, std::nullopt);
+    auto marginOpt = sheetPattern->GetSheetMiniDeviceMarginWidth();
+    if (!marginOpt.has_value()) {
+        return std::nullopt;
+    }
+    float marginPx = marginOpt.value().ConvertToPx();
+    if (side == PopupSide::LEFT) {
+        return marginPx;
+    }
+    return windowWidth - sheetWidth - marginPx;
+}
 } // namespace
 
 void SheetPresentationLayoutAlgorithm::InitParameter(LayoutWrapper* layoutWrapper)
@@ -67,17 +180,19 @@ float SheetPresentationLayoutAlgorithm::CalculateSheetHeightInOtherScenes(
     CHECK_NULL_RETURN(host, height);
     auto sheetPattern = host->GetPattern<SheetPresentationPattern>();
     CHECK_NULL_RETURN(sheetPattern, height);
-    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     if (sheetType_ != SheetType::SHEET_CENTER || !isHoverMode_) {
         return height;
     }
+    // Query the crease region only for hover-mode center sheets: on non-foldable
+    // displays the region is always empty and the query would warn per layout.
+    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     float maxUpSheetHeight = foldCreaseRect.Top() - SHEET_HOVERMODE_UP_HEIGHT.ConvertToPx();
     float maxDownSheetHeight = sheetMaxHeight_ - SHEET_HOVERMODE_DOWN_HEIGHT.ConvertToPx() - foldCreaseRect.Bottom();
     NG::RectF floatButtons;
     if (isWaterfallWindowMode_) {
         auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
         CHECK_NULL_RETURN(sheetWrapper, height);
-        auto sheetWrapperNode = AceType::DynamicCast<FrameNode>(sheetWrapper);
+        auto sheetWrapperNode = sheetWrapper;
         CHECK_NULL_RETURN(sheetWrapperNode, height);
         maxUpSheetHeight = foldCreaseRect.Top() - sheetWrapperNode->GetPositionToScreen().GetY() -
                            DOUBLE_SIZE * (SHEET_BLANK_MINI_HEIGHT.ConvertToPx());
@@ -101,11 +216,13 @@ void SheetPresentationLayoutAlgorithm::CalculateSheetOffsetInOtherScenes(LayoutW
     CHECK_NULL_VOID(sheetPattern);
     auto geometryNode = layoutWrapper->GetGeometryNode();
     CHECK_NULL_VOID(geometryNode);
-    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     auto frameSizeHeight = geometryNode->GetFrameSize().Height();
     if (sheetType_ != SheetType::SHEET_CENTER || !isHoverMode_) {
         return;
     }
+    // Query the crease region only for hover-mode center sheets: on non-foldable
+    // displays the region is always empty and the query would warn per layout.
+    auto foldCreaseRect = sheetPattern->GetFoldScreenRect(); // relative window
     float upScreenHeight = foldCreaseRect.Top() - SHEET_HOVERMODE_UP_HEIGHT.ConvertToPx();
     float downScreenHeight = sheetMaxHeight_ - SHEET_HOVERMODE_DOWN_HEIGHT.ConvertToPx() - foldCreaseRect.Bottom();
     float topStartOffsetY = SHEET_HOVERMODE_UP_HEIGHT.ConvertToPx();
@@ -113,7 +230,7 @@ void SheetPresentationLayoutAlgorithm::CalculateSheetOffsetInOtherScenes(LayoutW
     if (isWaterfallWindowMode_) {
         auto sheetWrapper = SheetPresentationPattern::GetParentSkipEffectComponent(host);
         CHECK_NULL_VOID(sheetWrapper);
-        auto sheetWrapperNode = AceType::DynamicCast<FrameNode>(sheetWrapper);
+        auto sheetWrapperNode = sheetWrapper;
         CHECK_NULL_VOID(sheetWrapperNode);
         upScreenHeight = foldCreaseRect.Top() - sheetWrapperNode->GetPositionToScreen().GetY();
         topStartOffsetY = 0.0f;
@@ -247,14 +364,15 @@ void SheetPresentationLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
         if ((sheetType_ == SheetType::SHEET_CENTER || sheetType_ == SheetType::SHEET_POPUP ||
             (sheetType_ == SheetType::SHEET_BOTTOM_OFFSET))
             && (sheetStyle_.sheetHeight.sheetMode.value_or(SheetMode::LARGE) == SheetMode::AUTO)) {
-            auto secondChild = AceType::DynamicCast<LayoutWrapper>(scrollNode);
+            RefPtr<LayoutWrapper> secondChild = scrollNode;
             CHECK_NULL_VOID(secondChild);
             auto&& scrollChild = secondChild->GetAllChildrenWithBuild();
             auto builder = scrollChild.front();
             CHECK_NULL_VOID(builder);
             auto builderGeometryNode = builder->GetGeometryNode();
             CHECK_NULL_VOID(builderGeometryNode);
-            sheetHeight_ = sheetPattern->GetTitleBuilderHeight() + builderGeometryNode->GetFrameSize().Height();
+            sheetHeight_ =
+                sheetPattern->GetTitleBuilderHeightStackMode() + builderGeometryNode->GetFrameSize().Height();
             float sheetMaxHeight = sheetMaxHeight_;
             if (SheetInSplitWindow()) {
                 auto pipelineContext = PipelineContext::GetCurrentContext();
@@ -301,11 +419,44 @@ void SheetPresentationLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     }
 }
 
+float SheetPresentationLayoutAlgorithm::ComputeHandednessOffsetX(LayoutWrapper* layoutWrapper, float defaultCenterX)
+{
+    CHECK_NULL_RETURN(layoutWrapper, defaultCenterX);
+    auto mode = sheetStyle_.adaptToHandedness.value_or(HandednessFollowMode::NONE);
+    if (mode == HandednessFollowMode::NONE || IsCenterLargeStyle()) {
+        return defaultCenterX;
+    }
+    auto host = layoutWrapper->GetHostNode();
+    CHECK_NULL_RETURN(host, defaultCenterX);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_RETURN(pipeline, defaultCenterX);
+    auto handednessMgr = pipeline->GetHandednessManager();
+    CHECK_NULL_RETURN(handednessMgr, defaultCenterX);
+    auto windowManager = pipeline->GetWindowManager();
+    CHECK_NULL_RETURN(windowManager, defaultCenterX);
+
+    float windowWidth = GetHostWindowWidth(host);
+    if (LessOrEqual(windowWidth, 0.0f)) {
+        windowWidth = sheetMaxWidth_;
+    }
+    bool showInSubWindow = sheetStyle_.showInSubWindow.value_or(false);
+    if (!TryResolveSubwindowHandedness(host, showInSubWindow, handednessMgr, windowManager, windowWidth)) {
+        return defaultCenterX;
+    }
+
+    auto side = ResolveHandednessSide(host, mode, handednessMgr, windowManager, windowWidth);
+    if (!side.has_value() || LessOrEqual(windowWidth, sheetWidth_)) {
+        return defaultCenterX;
+    }
+    return ResolveOffsetBySide(host, side.value(), windowWidth, sheetWidth_).value_or(defaultCenterX);
+}
+
 void SheetPresentationLayoutAlgorithm::ComputeCenterStyleOffset(LayoutWrapper* layoutWrapper)
 {
     auto showInSubWindow = sheetStyle_.showInSubWindow.value_or(false);
     if (!showInSubWindow) {
         sheetOffsetX_ = (sheetMaxWidth_ - sheetWidth_) / DOUBLE_SIZE;
+        sheetOffsetX_ = ComputeHandednessOffsetX(layoutWrapper, sheetOffsetX_);
         return;
     }
     auto host = layoutWrapper->GetHostNode();
@@ -339,6 +490,7 @@ void SheetPresentationLayoutAlgorithm::ComputeCenterOffsetForUECSubwindow(
     auto host = layoutWrapper->GetHostNode();
     CHECK_NULL_VOID(host);
     sheetOffsetX_ = (sheetMaxWidth_ - sheetWidth_) / DOUBLE_SIZE;
+    sheetOffsetX_ = ComputeHandednessOffsetX(layoutWrapper, sheetOffsetX_);
     sheetOffsetY_ = (sheetMaxHeight_ - sheetHeight_) / DOUBLE_SIZE;
 }
 
@@ -371,6 +523,7 @@ void SheetPresentationLayoutAlgorithm::ComputeCenterOffsetForNotUECSubwindow(Lay
     auto subwindowRootRect = subWindowContext->GetRootRect();
     sheetOffsetY_ = (subwindowRootRect.Height() - sheetFrameSize.Height()) / DOUBLE_SIZE;
     sheetOffsetX_ = (subwindowRootRect.Width()  - sheetFrameSize.Width()) / DOUBLE_SIZE;
+    sheetOffsetX_ = ComputeHandednessOffsetX(layoutWrapper, sheetOffsetX_);
 
     OffsetF windowAnchoroffset;
     auto sheetTheme = mainWindowContext->GetTheme<SheetTheme>();
@@ -530,42 +683,9 @@ void SheetPresentationLayoutAlgorithm::LayoutScrollNode(const NG::OffsetF& trans
     auto geometryNode = scrollWrapper->GetGeometryNode();
     CHECK_NULL_VOID(geometryNode);
     geometryNode->SetMarginFrameOffset(offset);
+    sheetPattern->UpdateSafeAreaPaddingClip(
+        scrollNode->GetPaintProperty<ScrollablePaintProperty>(), titleBarHoverMode, offset.GetY() - translate.GetY());
     scrollWrapper->Layout();
-    UpdateSafeAreaPaddingClip(host, scrollNode->GetPaintProperty<ScrollablePaintProperty>(), titleBarHoverMode,
-        offset.GetY() - translate.GetY());
-}
-
-void SheetPresentationLayoutAlgorithm::UpdateSafeAreaPaddingClip(const RefPtr<FrameNode>& host,
-    const RefPtr<ScrollablePaintProperty>& scrollPaintProps, SheetTitleBarHoverMode hoverMode, float top)
-{
-    CHECK_NULL_VOID(host);
-    CHECK_NULL_VOID(scrollPaintProps);
-    auto hostLayoutProperty = host->GetLayoutProperty();
-    CHECK_NULL_VOID(hostLayoutProperty);
-    if (hoverMode == SheetTitleBarHoverMode::SAFE_AREA_PADDING) {
-        const auto& existing = hostLayoutProperty->GetSafeAreaPaddingProperty();
-        bool needUpdate =
-            !existing || !existing->top.has_value() || !NearEqual(existing->top->GetDimension().Value(), top);
-        if (needUpdate) {
-            PaddingProperty safeAreaPadding;
-            safeAreaPadding.left = CalcLength(0.0);
-            safeAreaPadding.right = CalcLength(0.0);
-            safeAreaPadding.top = CalcLength(top);
-            safeAreaPadding.bottom = std::nullopt;
-            hostLayoutProperty->UpdateSafeAreaPadding(safeAreaPadding);
-            host->ResetSafeAreaPadding();
-        }
-        const auto& clip = scrollPaintProps->GetContentClip();
-        if (!clip.has_value() || clip->first != ContentClipMode::SAFE_AREA) {
-            scrollPaintProps->UpdateContentClip(ContentClip(ContentClipMode::SAFE_AREA, nullptr));
-        }
-    } else if (hostLayoutProperty->GetSafeAreaPaddingProperty()) {
-        hostLayoutProperty->ResetSafeAreaPadding();
-        host->ResetSafeAreaPadding();
-        if (scrollPaintProps->GetContentClip().has_value()) {
-            scrollPaintProps->UpdateContentClip(ContentClip(ContentClipMode::BOUNDARY, nullptr));
-        }
-    }
 }
 
 void SheetPresentationLayoutAlgorithm::LayoutDragBar(const NG::OffsetF& translate, LayoutWrapper* layoutWrapper)
@@ -716,7 +836,11 @@ float SheetPresentationLayoutAlgorithm::GetWidthByScreenSizeType(const float par
         case SheetType::SHEET_BOTTOMLANDSPACE:
             [[fallthrough]];
         case SheetType::SHEET_CENTER:
-            sheetWidth = GetCenterDefaultWidth(host);
+            // When the requested sheetStyle type is SHEET_CENTER_LARGE, the default width is 85% of
+            // sheetMaxWidth_ for both the center style and the landscape-bottom style,
+            // otherwise the theme center default width.
+            sheetWidth = IsCenterLargeStyle() ? sheetMaxWidth_ * SHEET_CENTER_LARGE_RATIO
+                                              : GetCenterDefaultWidth(host);
             break;
         case SheetType::SHEET_POPUP:
             sheetWidth = SHEET_POPUP_WIDTH.ConvertToPx();
@@ -738,6 +862,12 @@ float SheetPresentationLayoutAlgorithm::GetWidthByScreenSizeType(const float par
         width = sheetWidth;
     }
     return width;
+}
+
+bool SheetPresentationLayoutAlgorithm::IsCenterLargeStyle() const
+{
+    return sheetStyle_.sheetType.has_value() &&
+        sheetStyle_.sheetType.value() == SheetType::SHEET_CENTER_LARGE;
 }
 
 float SheetPresentationLayoutAlgorithm::GetCenterDefaultWidth(const RefPtr<FrameNode>& host) const
@@ -807,7 +937,9 @@ float SheetPresentationLayoutAlgorithm::GetHeightBySheetStyle(const float parent
         if (sheetStyle_.sheetHeight.height->Unit() == DimensionUnit::PERCENT) {
             height = sheetStyle_.sheetHeight.height->ConvertToPxWithSize(maxHeight);
         } else if (isMediumOrLargeMode) {
-            height = SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
+            // When the requested sheetStyle type is SHEET_CENTER_LARGE, the default height is 85% of sheetMaxHeight_.
+            height = IsCenterLargeStyle() ? sheetMaxHeight_ * SHEET_CENTER_LARGE_RATIO
+                                          : SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
         } else {
             height = sheetStyle_.sheetHeight.height->ConvertToPx();
         }
@@ -829,7 +961,8 @@ float SheetPresentationLayoutAlgorithm::GetHeightBySheetStyle(const float parent
             height = maxHeight;
         }
     } else {
-        height = SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
+        height = IsCenterLargeStyle() ? sheetMaxHeight_ * SHEET_CENTER_LARGE_RATIO
+                                          : SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
     }
     return height;
 }

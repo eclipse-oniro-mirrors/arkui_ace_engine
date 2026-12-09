@@ -33,7 +33,7 @@ NavDestination 是 Navigation 导航体系中的目标页组件，负责承载�
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/nav_destination.d.ts` | 声明式 API |
-| Static | `<OH_ROOT>/interface/sdk-js/api/arkui/component/nav_destination.static.d.ets` | 静态编译 API |
+| Static | `<OH_ROOT>/interface/sdk-js/api/arkui/component/navDestination.static.d.ets` | 静态编译 API |
 | Modifier Dynamic | `<OH_ROOT>/interface/sdk-js/api/arkui/NavDestinationModifier.d.ts` | 动态属性 Modifier |
 | Modifier Static | `<OH_ROOT>/interface/sdk-js/api/arkui/NavDestinationModifier.static.d.ets` | 静态属性 Modifier |
 

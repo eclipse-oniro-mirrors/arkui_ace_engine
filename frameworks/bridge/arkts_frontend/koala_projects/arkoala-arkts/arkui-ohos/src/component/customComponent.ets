@@ -38,7 +38,8 @@ import { ArkThemeScopeManager } from '../theme/ArkThemeScopeManager';
 import { transferTypeName } from '../stateManagement/storage/persistenceV2';
 import { ArkCustomComponentRootPeer } from './staticComponents';
 import { ArkUIObjectFinalizationRegisterProxy } from '../base/ArkUIObjectFinalizationRegisterProxy';
-import { ActiveAndInactiveCallbackType, CustomComponentContext, IDefaultReusePool, IReusePool } from '../stateManagement/utils';
+import { ActiveAndInactiveCallbackType, CustomComponentAsyncLoadOptions, CustomComponentContext,
+    IDefaultReusePool, IReusePool } from '../stateManagement/utils';
 import { IVariableOwner } from '../stateManagement/decorator';
 import { GlobalReusePool } from '../stateManagement/tools/globalReusePool';
 import { ReusablePool } from '../ReusablePool';
@@ -645,6 +646,11 @@ export class CustomDelegate<T extends ExtendableComponent, T_Options> extends
         if (this.instance instanceof OptionsCallback) {
             const optionsCallback = this.instance as OptionsCallback<T_Options>;
             optionsCallback.__initializeStruct(initializers, content);
+            // The component's first structural initialization (which carries the
+            // @ComponentInit method) is done: the enableAsyncLoad construction
+            // window closes here. Runs once per instance creation — reuse takes
+            // instances from the pool without re-initializing.
+            this.instance.__closeAsyncLoadWindow__Internal();
         } else {
             throw new Error('not an options callback');
         }
@@ -1121,6 +1127,16 @@ export class CustomComponentContextImpl implements CustomComponentContext {
 
     registerActiveAndInactiveCallback(active?: ActiveAndInactiveCallbackType, inactive?: ActiveAndInactiveCallbackType): void {
         this.customComponent.__registerActiveAndInactiveCallback__Internal(active, inactive);
+    }
+
+    /**
+     * Enables asynchronous loading of the wrapped component. Window, idempotency
+     * and option resolution rules are enforced on the component itself
+     * so the rules hold regardless of how many context objects are created for it.
+     */
+    enableAsyncLoad(options?: CustomComponentAsyncLoadOptions): void {
+        const comp = this.customComponent as Object as ExtendableComponent;
+        comp.__enableAsyncLoad__Internal(options);
     }
 
     /**

@@ -18,6 +18,10 @@
 
 #include "core/interfaces/native/node/node_api.h"
 
+namespace OHOS::Ace {
+class GestureEvent;
+}
+
 namespace OHOS::Ace::NG::NodeModifier {
 const ArkUICommonModifier* GetCommonModifier();
 const CJUICommonModifier* GetCJUICommonModifier();
@@ -32,6 +36,10 @@ void SetOnAreaChange(ArkUINodeHandle node, void* extraParam);
 void SetOnSizeChange(ArkUINodeHandle node, void* extraParam);
 void SetOnClick(ArkUINodeHandle node, void* extraParam);
 void SetOnTextSpanLongPress(ArkUINodeHandle node, void* extraParam);
+void SetOnTouchPadEvent(ArkUINodeHandle node, void* extraParam);
+void SetOnTouchPadEventIntercept(ArkUINodeHandle node, void* extraParam);
+void ResetOnTouchPadEvent(ArkUINodeHandle node);
+void ResetOnTouchPadEventIntercept(ArkUINodeHandle node);
 void SetOnTouch(ArkUINodeHandle node, void* extraParam);
 void SetOnTouchIntercept(ArkUINodeHandle node, void* extraParam);
 void SetOnHover(ArkUINodeHandle node, void* extraParam);
@@ -52,6 +60,8 @@ void SetOnDigitalCrownEvent(ArkUINodeHandle node, void* extraParam);
 void SetOnCustomOverflowScroll(ArkUINodeHandle node, void* extraParam);
 void SetOnStackOverflowScroll(ArkUINodeHandle node, void* extraParam);
 void SetOnNeedSoftkeyboard(ArkUINodeHandle node, void* extraParam);
+
+ArkUINodeEvent CreateNodeEventOnClick(void* extraParam, int32_t nodeId, bool usePx, GestureEvent& info);
 
 void ResetOnAppear(ArkUINodeHandle node);
 void ResetOnDisappear(ArkUINodeHandle node);

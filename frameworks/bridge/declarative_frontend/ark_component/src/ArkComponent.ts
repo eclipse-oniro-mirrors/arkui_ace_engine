@@ -649,6 +649,16 @@ class HitTestBehaviorModifier extends ModifierWithKey<number> {
   }
 }
 
+class AgentControlModeModifier extends ModifierWithKey<number> {
+  constructor(value: number) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('agentControlMode');
+  applyPeer(node: KNode, reset: boolean): void {
+    getUINativeModule().common.setAgentControlMode(node, reset ? undefined : this.value);
+  }
+}
+
 class ZIndexModifier extends ModifierWithKey<number> {
   constructor(value: number) {
     super(value);
@@ -825,6 +835,20 @@ class GrayscaleModifier extends ModifierWithKey<number> {
       getUINativeModule().common.resetGrayscale(node);
     } else {
       getUINativeModule().common.setGrayscale(node, this.value);
+    }
+  }
+}
+
+class ColorFilterEffectModifier extends ModifierWithKey<ColorFilter | undefined> {
+  constructor(value: ColorFilter | undefined) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('colorFilterEffect');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset || this.value === undefined) {
+      getUINativeModule().common.resetColorFilterEffect(node);
+    } else {
+      getUINativeModule().common.setColorFilterEffect(node, this.value);
     }
   }
 }
@@ -2103,6 +2127,28 @@ class DragEndModifier extends ModifierWithKey<DragEndCallback> {
 }
 
 declare type TouchCallback = (event: TouchEvent) => void;
+class OnTouchPadEventModifier extends ModifierWithKey<(event: TouchPadEvent) => void> {
+  static identity: Symbol = Symbol('onTouchPadEvent');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().common.resetOnTouchPadEvent(node);
+    } else {
+      getUINativeModule().common.setOnTouchPadEvent(node, this.value);
+    }
+  }
+}
+
+class OnTouchPadEventInterceptModifier extends ModifierWithKey<(event: TouchPadEvent) => HitTestMode> {
+  static identity: Symbol = Symbol('onTouchPadEventIntercept');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().common.resetOnTouchPadEventIntercept(node);
+    } else {
+      getUINativeModule().common.setOnTouchPadEventIntercept(node, this.value);
+    }
+  }
+}
+
 class OnTouchModifier extends ModifierWithKey<TouchCallback> {
   constructor(value: TouchCallback) {
     super(value);
@@ -2716,6 +2762,43 @@ class SafeAreaPaddingModifier extends ModifierWithKey<ArkPadding> {
       !isBaseOrResourceEqual(this.stageValue.right, this.value.right) ||
       !isBaseOrResourceEqual(this.stageValue.bottom, this.value.bottom) ||
       !isBaseOrResourceEqual(this.stageValue.left, this.value.left);
+  }
+}
+
+function isSafeAreaInsetEdgeEqual(
+  stage: SafeAreaInsetEdgeConfig | undefined, value: SafeAreaInsetEdgeConfig | undefined): boolean {
+  if (stage === value) {
+    return true;
+  }
+  if (stage === undefined || value === undefined) {
+    return false;
+  }
+  return isBaseOrResourceEqual(stage.content, value.content) &&
+    isBaseOrResourceEqual(stage.spacing, value.spacing) &&
+    isBaseOrResourceEqual(stage.alignment, value.alignment);
+}
+
+class SafeAreaInsetModifier extends ModifierWithKey<SafeAreaInsetOptions | undefined> {
+  constructor(value: SafeAreaInsetOptions | undefined) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('safeAreaInset');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().common.resetSafeAreaInset(node);
+    } else {
+      getUINativeModule().common.setSafeAreaInset(node, this.value);
+    }
+  }
+
+  checkObjectDiff(): boolean {
+    if (this.stageValue === undefined || this.value === undefined) {
+      return this.stageValue !== this.value;
+    }
+    return !isSafeAreaInsetEdgeEqual(this.stageValue.top, this.value.top) ||
+      !isSafeAreaInsetEdgeEqual(this.stageValue.end, this.value.end) ||
+      !isSafeAreaInsetEdgeEqual(this.stageValue.bottom, this.value.bottom) ||
+      !isSafeAreaInsetEdgeEqual(this.stageValue.start, this.value.start);
   }
 }
 
@@ -4343,6 +4426,8 @@ class ArkComponent {
   private _onChildTouchTestEvent: ChildTouchTestCallback;
   private _clickEvent: ClickCallback;
   private _touchEvent: TouchCallback;
+  private _touchPadEvent: (event: TouchPadEvent) => void;
+  private _touchPadEventIntercept: (event: TouchPadEvent) => HitTestMode;
   private _onAppearEvent: VoidCallback;
   private _onDisappearEvent: VoidCallback;
   private _onAttach: VoidCallback;
@@ -4683,6 +4768,16 @@ class ArkComponent {
     return this;
   }
 
+
+  agentControlMode(value: number | undefined): this {
+    if (typeof value === 'number') {
+      modifierWithKey(this._modifiersWithKeys, AgentControlModeModifier.identity, AgentControlModeModifier, value);
+    } else {
+      modifierWithKey(this._modifiersWithKeys, AgentControlModeModifier.identity, AgentControlModeModifier, undefined);
+    }
+    return this;
+  }
+
   layoutWeight(value: number | string): this {
     if (isNumber(value)) {
       modifierWithKey(this._modifiersWithKeys, LayoutWeightModifier.identity, LayoutWeightModifier, value);
@@ -4754,6 +4849,15 @@ class ArkComponent {
       modifierWithKey(this._modifiersWithKeys, SafeAreaPaddingModifier.identity, SafeAreaPaddingModifier, arkValue);
     } else {
       modifierWithKey(this._modifiersWithKeys, SafeAreaPaddingModifier.identity, SafeAreaPaddingModifier, undefined);
+    }
+    return this;
+  }
+
+  safeAreaInset(options?: SafeAreaInsetOptions): this {
+    if (options === null || options === undefined || !isObject(options)) {
+      modifierWithKey(this._modifiersWithKeys, SafeAreaInsetModifier.identity, SafeAreaInsetModifier, undefined);
+    } else {
+      modifierWithKey(this._modifiersWithKeys, SafeAreaInsetModifier.identity, SafeAreaInsetModifier, options);
     }
     return this;
   }
@@ -5108,6 +5212,19 @@ class ArkComponent {
     return this;
   }
   
+  onTouchPadEvent(event: (event: TouchPadEvent) => void): this {
+    this._touchPadEvent = event;
+    modifierWithKey(this._modifiersWithKeys, OnTouchPadEventModifier.identity, OnTouchPadEventModifier, event);
+    return this;
+  }
+
+  onTouchPadEventIntercept(event: (event: TouchPadEvent) => HitTestMode): this {
+    this._touchPadEventIntercept = event;
+    modifierWithKey(this._modifiersWithKeys, OnTouchPadEventInterceptModifier.identity,
+      OnTouchPadEventInterceptModifier, event);
+    return this;
+  }
+
   onTouch(event: (event?: TouchEvent) => void): this {
     this._touchEvent = event;
     modifierWithKey(this._modifiersWithKeys, OnTouchModifier.identity, OnTouchModifier, event);
@@ -5291,6 +5408,11 @@ class ArkComponent {
     } else {
       modifierWithKey(this._modifiersWithKeys, GrayscaleModifier.identity, GrayscaleModifier, value);
     }
+    return this;
+  }
+
+  colorFilterEffect(filter: ColorFilter | undefined): this {
+    modifierWithKey(this._modifiersWithKeys, ColorFilterEffectModifier.identity, ColorFilterEffectModifier, filter);
     return this;
   }
 

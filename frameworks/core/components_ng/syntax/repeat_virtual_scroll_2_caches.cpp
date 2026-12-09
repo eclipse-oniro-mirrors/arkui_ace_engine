@@ -18,6 +18,7 @@
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "base/log/ace_trace.h"
 #include "base/log/log_wrapper.h"
@@ -154,6 +155,15 @@ void RepeatVirtualScroll2Caches::RemoveNode(RIDType rid)
 {
     TAG_LOGD(AceLogTag::ACE_REPEAT, "RemoveNode(rid : %{public}d)", static_cast<int32_t>(rid));
 
+    // A removed rid must never be resumed by the deadline time-slicing restore
+    // (RestoreL2CacheByIndex resume path): dropping the resume point here prevents the
+    // next restore round from discharging a stale resume onto the queue head index and
+    // silently skipping its restore (reachable when a re-entrant CleanCache purges the
+    // node currently being built, or any clearCache lands between two restore rounds).
+    if (restoringRid_ == rid) {
+        restoringRid_ = 0;
+    }
+
     DropFromL1ByRid(rid);
 
     const auto iter = cacheItem4Rid_.find(rid);
@@ -224,6 +234,20 @@ std::optional<IndexType> RepeatVirtualScroll2Caches::GetL1Index4Rid(RIDType rid)
     return std::nullopt;
 }
 
+void RepeatVirtualScroll2Caches::RecordPrevL1Rid4Index()
+{
+    TAG_LOGD(AceLogTag::ACE_REPEAT, "RecordPrevL1Rid4Index");
+
+    // record the old index -> RID mapping before it gets replaced, so the
+    // pre-rerender L1 index of a node remains look-up-able
+    prevL1Rid4Index_ = l1Rid4Index_;
+    // keep the rid -> index reverse in sync for the O(log n) lookup in GetPrevL1Index4RID
+    prevL1Index4Rid_.clear();
+    for (const auto& [index, rid] : prevL1Rid4Index_) {
+        prevL1Index4Rid_[rid] = index;
+    }
+}
+
 void RepeatVirtualScroll2Caches::UpdateL1Rid4Index(std::map<int32_t, uint32_t> l1Rd4Index)
 {
     TAG_LOGD(AceLogTag::ACE_REPEAT, "UpdateL1Rid4Index");
@@ -235,6 +259,35 @@ void RepeatVirtualScroll2Caches::UpdateL1Rid4Index(std::map<int32_t, uint32_t> l
         UpdateIsL1(cacheItem, GetL1Index4RID(rid) != std::nullopt);
         TAG_LOGD(AceLogTag::ACE_REPEAT, "DumpCacheItem: %{public}s", DumpCacheItem(cacheItem).c_str());
     });
+}
+
+std::optional<IndexType> RepeatVirtualScroll2Caches::GetPrevL1Index4RID(RIDType rid) const
+{
+    const auto iter = prevL1Index4Rid_.find(rid);
+    if (iter != prevL1Index4Rid_.end()) {
+        return iter->second;
+    }
+    return std::nullopt;
+}
+
+std::optional<IndexType> RepeatVirtualScroll2Caches::GetPrevL1Index4Node(const RefPtr<UINode>& node) const
+{
+    if (node == nullptr) {
+        return std::nullopt;
+    }
+    for (const auto iter : prevL1Rid4Index_) {
+        const auto cacheIter = cacheItem4Rid_.find(iter.second);
+        if (cacheIter != cacheItem4Rid_.end() && cacheIter->second->node_ == node) {
+            return iter.first;
+        }
+    }
+    return std::nullopt;
+}
+
+void RepeatVirtualScroll2Caches::ClearPrevL1Rid4Index()
+{
+    prevL1Rid4Index_.clear();
+    prevL1Index4Rid_.clear();
 }
 
 std::optional<IndexType> RepeatVirtualScroll2Caches::GetL1Index4RID(RIDType rid) const
@@ -257,7 +310,9 @@ std::optional<IndexType> RepeatVirtualScroll2Caches::GetL1Index4Node(const RefPt
         return std::nullopt;
     }
 
-    for (const auto iter : l1Rid4Index_) {
+    // Snapshot iteration: defensive against re-entrant l1Rid4Index_ mutation during lookups.
+    std::vector<std::pair<IndexType, RIDType>> l1Snapshot(l1Rid4Index_.begin(), l1Rid4Index_.end());
+    for (const auto& iter : l1Snapshot) {
         const IndexType index = iter.first;
         const RIDType rid = iter.second;
 
@@ -462,8 +517,20 @@ void RepeatVirtualScroll2Caches::ForEachL1NodeWithOnMove(const std::function<voi
 void RepeatVirtualScroll2Caches::ForEachCacheItem(
     const std::function<void(RIDType rid, const CacheItem& cacheItem)>& cbFunc)
 {
-    for (auto cacheItemIter : cacheItem4Rid_) {
-        cbFunc(cacheItemIter.first, cacheItemIter.second);
+    // Snapshot + re-check: some callbacks (OnReuse/OnRecycle, configuration / color-mode / active
+    // updates) run app code that may re-entrantly add or remove cache items; never iterate the
+    // live map across them and skip entries removed meanwhile.
+    std::vector<RIDType> rids;
+    rids.reserve(cacheItem4Rid_.size());
+    for (const auto& [rid, cacheItem] : cacheItem4Rid_) {
+        rids.emplace_back(rid);
+    }
+    for (const auto& rid : rids) {
+        auto cacheItemIter = cacheItem4Rid_.find(rid);
+        if (cacheItemIter == cacheItem4Rid_.end()) {
+            continue;
+        }
+        cbFunc(cacheItemIter->first, cacheItemIter->second);
     }
 }
 
@@ -579,11 +646,24 @@ void RepeatVirtualScroll2Caches::ProcessSyncLoadTempChildren(std::list<RefPtr<UI
     if (enableSyncLoad_ || isSyncLoad_) {
         return;
     }
+    // Deduplicate: syncLoadCache_ may resolve adjacent indexes to the same node after a
+    // data change; appending it twice would corrupt the child list, so stop instead.
+    std::unordered_set<UINode*> existingNodes;
+    for (const auto& child : children) {
+        if (child) {
+            existingNodes.emplace(AceType::RawPtr(child));
+        }
+    }
     for (auto index = start + static_cast<int32_t>(children.size()); index <= end; index++) {
         auto it = syncLoadCache_.find(index);
         if (it != syncLoadCache_.end()) {
             auto node = it->second.Upgrade();
             CHECK_NULL_VOID(node);
+            if (!existingNodes.emplace(AceType::RawPtr(node)).second) {
+                TAG_LOGD(AceLogTag::ACE_REPEAT,
+                    "Skip duplicated sync load child, index: %{public}d, id: %{public}d", index, node->GetId());
+                return;
+            }
             children.push_back(node);
         } else {
             return;

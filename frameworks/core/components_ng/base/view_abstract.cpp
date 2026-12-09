@@ -14,8 +14,13 @@
  */
 
 #include "core/components_ng/base/view_abstract.h"
+#include "core/components_ng/property/safe_area_inset_property.h"
+#include "core/event/touch_pad_event.h"
+#include "core/components_ng/event/touch_pad_event.h"
 
 #include <cstdint>
+
+#include "core/components_ng/base/safe_area_inset_view.h"
 #include <functional>
 #include <unordered_map>
 
@@ -26,6 +31,7 @@
 #include "base/geometry/calc_dimension_rect.h"
 #include "base/geometry/response_region.h"
 #include "base/hiviewdfx/histogram_wrapper.h"
+#include "base/image/image_color_filter.h"
 #include "base/log/log_wrapper.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "base/utils/feature_param.h"
@@ -1555,7 +1561,9 @@ void ViewAbstract::ResetSafeAreaPadding()
     ACE_RESET_LAYOUT_PROPERTY(LayoutProperty, SafeAreaPadding);
 }
 
-void ViewAbstract::SetSafeAreaInset(
+namespace SafeAreaInsetView {
+
+void SetSafeAreaInset(
     FrameNode* frameNode, const SafeAreaInsetOptions& options, const SafeAreaInsetContentArray& contents)
 {
     CHECK_NULL_VOID(frameNode);
@@ -1622,8 +1630,8 @@ void ViewAbstract::SetSafeAreaInset(
         return;
     }
 
-    const bool optionsChanged = !layoutProperty->GetSafeAreaInset().has_value() ||
-        layoutProperty->GetSafeAreaInset().value() != effectiveOptions;
+    const auto* currentOptions = layoutProperty->GetSafeAreaInsetState().GetSafeAreaInset();
+    const bool optionsChanged = !currentOptions || *currentOptions != effectiveOptions;
     layoutProperty->UpdateSafeAreaInset(effectiveOptions);
     if (frameNode->GetSafeAreaInsetNode() != insetContainer) {
         frameNode->SetSafeAreaInsetNode(insetContainer);
@@ -1636,13 +1644,13 @@ void ViewAbstract::SetSafeAreaInset(
     }
 }
 
-void ViewAbstract::ResetSafeAreaInset(FrameNode* frameNode)
+void ResetSafeAreaInset(FrameNode* frameNode)
 {
     CHECK_NULL_VOID(frameNode);
     auto layoutProperty = frameNode->GetLayoutProperty();
     CHECK_NULL_VOID(layoutProperty);
-    if (!frameNode->GetSafeAreaInsetNode() && !layoutProperty->GetSafeAreaInset().has_value() &&
-        !layoutProperty->GetSafeAreaInsetContribution().HasValue()) {
+    if (!frameNode->GetSafeAreaInsetNode() && !layoutProperty->GetSafeAreaInsetState().GetSafeAreaInset() &&
+        !layoutProperty->GetSafeAreaInsetState().GetSafeAreaInsetContribution().HasValue()) {
         return;
     }
     frameNode->UnRegisterLpxAttribute(LpxAttribute::LPX_SAFE_AREA_INSET_SPACING);
@@ -1651,6 +1659,8 @@ void ViewAbstract::ResetSafeAreaInset(FrameNode* frameNode)
     frameNode->ResetSafeAreaPadding();
     frameNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
+
+} // namespace SafeAreaInsetView
 
 void ViewAbstract::SetSafeAreaPadding(FrameNode* frameNode, const CalcLength& value)
 {
@@ -2869,6 +2879,32 @@ void ViewAbstract::DisableOnTouch()
     gestureHub->ClearUserOnTouch();
 }
 
+void ViewAbstract::DisableOnTouchPadEvent()
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearUserCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
+}
+
+void ViewAbstract::DisableOnTouchPadEventIntercept()
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearInterceptCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
+}
+
 void ViewAbstract::DisableOnKeyEvent()
 {
     auto focusHub = ViewStackProcessor::GetInstance()->GetOrCreateMainFrameNodeFocusHub();
@@ -3309,6 +3345,20 @@ void ViewAbstract::SetOnTouch(TouchEventFunc&& touchEventFunc)
     gestureHub->SetTouchEvent(std::move(touchEventFunc));
 }
 
+void ViewAbstract::SetOnTouchPadEvent(TouchPadEventFunc&& touchPadEventFunc)
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEvent(std::move(touchPadEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEventIntercept(TouchPadEventInterceptFunc&& touchPadEventInterceptFunc)
+{
+    auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEventIntercept(std::move(touchPadEventInterceptFunc));
+}
+
 void ViewAbstract::SetOnMouse(OnMouseEventFunc&& onMouseEventFunc)
 {
     auto eventHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeInputEventHub();
@@ -3694,6 +3744,13 @@ void ViewAbstract::SetHitTestMode(HitTestMode hitTestMode)
     auto gestureHub = ViewStackProcessor::GetInstance()->GetMainFrameNodeGestureEventHub();
     CHECK_NULL_VOID(gestureHub);
     gestureHub->SetHitTestMode(hitTestMode);
+}
+
+void ViewAbstract::SetAgentControlMode(const std::optional<AgentControlMode>& mode)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    frameNode->SetAgentControlMode(mode);
 }
 
 void ViewAbstract::SetOnTouchTestFunc(NG::OnChildTouchTestFunc&& onChildTouchTest)
@@ -6546,6 +6603,45 @@ void ViewAbstract::SetGrayScale(const Dimension& grayScale)
     ACE_UPDATE_RENDER_CONTEXT(FrontGrayScale, grayScale);
 }
 
+void ViewAbstract::SetColorFilterEffect(const std::vector<float>& matrix)
+{
+    if (!ViewStackProcessor::GetInstance()->IsCurrentVisualStateProcess()) {
+        return;
+    }
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    SetColorFilterEffect(frameNode, matrix);
+}
+
+void ViewAbstract::SetColorFilterEffect(FrameNode* frameNode, const std::vector<float>& matrix)
+{
+    if (matrix.size() != Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        ResetColorFilterEffect(frameNode);
+        return;
+    }
+    ACE_UPDATE_NODE_RENDER_CONTEXT(FrontColorFilterEffect, matrix, frameNode);
+}
+
+void ViewAbstract::ResetColorFilterEffect()
+{
+    if (!ViewStackProcessor::GetInstance()->IsCurrentVisualStateProcess()) {
+        return;
+    }
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ResetColorFilterEffect(frameNode);
+}
+
+void ViewAbstract::ResetColorFilterEffect(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    if (!renderContext->HasFrontColorFilterEffect()) {
+        return;
+    }
+    renderContext->OnFrontColorFilterEffectUpdate(std::vector<float>{});
+    renderContext->ResetFrontColorFilterEffect();
+}
+
 void ViewAbstract::SetGrayScale(FrameNode* frameNode, const Dimension& grayScale)
 {
     ACE_UPDATE_NODE_RENDER_CONTEXT(FrontGrayScale, grayScale, frameNode);
@@ -7480,7 +7576,7 @@ void ViewAbstract::SetOverlayBuilder(FrameNode* frameNode, const RefPtr<NG::UINo
     overlayNode->SetParent(AceType::WeakClaim(frameNode));
     overlayNode->SetActive(true);
     overlayNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-    auto layoutProperty = AceType::DynamicCast<LayoutProperty>(overlayNode->GetLayoutProperty());
+    auto layoutProperty = overlayNode->GetLayoutProperty();
     CHECK_NULL_VOID(layoutProperty);
     layoutProperty->SetIsOverlayNode(true);
     layoutProperty->UpdateMeasureType(MeasureType::MATCH_PARENT);
@@ -7518,7 +7614,7 @@ void ViewAbstract::AddOverlayToFrameNode(const RefPtr<NG::FrameNode>& overlayNod
     overlayNode->SetParent(AceType::WeakClaim(frameNode));
     overlayNode->SetActive(true);
     overlayNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-    auto layoutProperty = AceType::DynamicCast<LayoutProperty>(overlayNode->GetLayoutProperty());
+    auto layoutProperty = overlayNode->GetLayoutProperty();
     CHECK_NULL_VOID(layoutProperty);
     layoutProperty->SetIsOverlayNode(true);
     layoutProperty->UpdateMeasureType(MeasureType::MATCH_PARENT);
@@ -8479,6 +8575,12 @@ void ViewAbstract::SetHitTestMode(FrameNode* frameNode, HitTestMode hitTestMode)
     gestureHub->SetHitTestMode(hitTestMode);
 }
 
+void ViewAbstract::SetAgentControlMode(FrameNode* frameNode, const std::optional<AgentControlMode>& mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    frameNode->SetAgentControlMode(mode);
+}
+
 void ViewAbstract::SetOpacity(FrameNode* frameNode, double opacity)
 {
     CHECK_NULL_VOID(frameNode);
@@ -8670,7 +8772,7 @@ void ViewAbstract::SetOverlayNode(FrameNode* frameNode, FrameNode* node, const N
     overlayNode->SetParent(AceType::WeakClaim(frameNode));
     overlayNode->SetActive(true);
     overlayNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-    auto layoutProperty = AceType::DynamicCast<LayoutProperty>(overlayNode->GetLayoutProperty());
+    auto layoutProperty = overlayNode->GetLayoutProperty();
     CHECK_NULL_VOID(layoutProperty);
     layoutProperty->SetIsOverlayNode(true);
     layoutProperty->UpdateMeasureType(MeasureType::MATCH_PARENT);
@@ -10141,6 +10243,28 @@ void ViewAbstract::ResetBlender(FrameNode* frameNode)
     renderContext->ResetBlender();
 }
 
+void ViewAbstract::SetVibrancyMode(VibrancyMode mode)
+{
+    if (!ViewStackProcessor::GetInstance()->IsCurrentVisualStateProcess()) {
+        return;
+    }
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    SetVibrancyMode(frameNode, mode);
+}
+
+void ViewAbstract::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto renderContext = frameNode->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    // SMOOTH level devices do not take effect
+    if (SystemProperties::GetUiMaterialLevel() == UiMaterialLevel::SMOOTH) {
+        return;
+    }
+    renderContext->UpdateVibrancyMode(mode);
+}
+
 void ViewAbstract::SetDragPreviewOptions(FrameNode* frameNode, const DragPreviewOption& previewOption)
 {
     CHECK_NULL_VOID(frameNode);
@@ -10410,6 +10534,20 @@ void ViewAbstract::SetKeyboardShortcut(FrameNode* frameNode, const std::string& 
     eventManager->AddKeyboardShortcutNode(WeakPtr<NG::FrameNode>(frameNodeRef));
 }
 
+void ViewAbstract::RemoveKeyboardShortcut(FrameNode* frameNode, const std::string& value,
+    const std::vector<ModifierKey>& keys)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pipeline = frameNode->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    auto eventManager = pipeline->GetEventManager();
+    CHECK_NULL_VOID(eventManager);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    CHECK_NULL_VOID(eventHub);
+    auto key = eventManager->GetKeyboardShortcutKeys(keys);
+    eventHub->RemoveKeyboardShortcut(value, key);
+}
+
 void ViewAbstract::SetOnAppear(FrameNode* frameNode, std::function<void()> &&onAppear)
 {
     CHECK_NULL_VOID(frameNode);
@@ -10520,6 +10658,51 @@ void ViewAbstract::SetOnTouch(FrameNode* frameNode, TouchEventFunc &&touchEventF
     auto gestureHub = frameNode->GetOrCreateGestureEventHub();
     CHECK_NULL_VOID(gestureHub);
     gestureHub->SetTouchEvent(std::move(touchEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEvent(FrameNode* frameNode, TouchPadEventFunc &&touchPadEventFunc)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEvent(std::move(touchPadEventFunc));
+}
+
+void ViewAbstract::SetOnTouchPadEventIntercept(FrameNode* frameNode,
+    TouchPadEventInterceptFunc &&touchPadEventInterceptFunc)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    eventHub->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEventIntercept(std::move(touchPadEventInterceptFunc));
+}
+
+void ViewAbstract::DisableOnTouchPadEvent(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearUserCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
+}
+
+void ViewAbstract::DisableOnTouchPadEventIntercept(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto eventHub = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(eventHub);
+    auto& actuator = eventHub->GetTouchPadEventActuator();
+    if (actuator) {
+        actuator->ClearInterceptCallback();
+        if (!actuator->HasCallback()) {
+            actuator.Reset();
+        }
+    }
 }
 
 void ViewAbstract::AddOnTouch(FrameNode* frameNode, const RefPtr<TouchEventImpl>& touchEventImpl)

@@ -538,6 +538,9 @@ void NavigationTitleUtil::UpdateBarItemNodeWithItem(const RefPtr<BarItemNode>& b
         eventHub->SetItemAction(barItem.action);
     }
     auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+    if (barItemPattern) {
+        barItemPattern->SetMaterialColor(barItem.materialColor);
+    }
     barItemNode->MarkModifyDone();
 }
 
@@ -778,9 +781,6 @@ void NavigationTitleUtil::CreateOrUpdateSubtitle(const RefPtr<TitleBarNode>& tit
         auto textLayoutProperty = subTitle->GetLayoutProperty<TextLayoutProperty>();
         CHECK_NULL_VOID(textLayoutProperty);
         textLayoutProperty->UpdateContent(titleInfo.subtitle);
-        auto renderContext = subTitle->GetRenderContext();
-        CHECK_NULL_VOID(renderContext);
-        renderContext->UpdateOpacity(1.0);
         return;
     }
     // create and init subtitle

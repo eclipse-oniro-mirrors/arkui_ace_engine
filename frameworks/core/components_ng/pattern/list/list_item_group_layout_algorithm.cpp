@@ -2172,6 +2172,79 @@ void ListItemGroupLayoutAlgorithm::ResetLayoutItem(LayoutWrapper* layoutWrapper)
     }
 }
 
+int32_t ListItemGroupLayoutAlgorithm::UpdateGroupDecodeCacheWindow(LayoutWrapper* groupWrapper, bool groupActive,
+    int32_t decodeForward, int32_t decodeBackward)
+{
+    CHECK_NULL_RETURN(groupWrapper, 0);
+    auto groupFrameNode = groupWrapper->GetHostNode();
+    CHECK_NULL_RETURN(groupFrameNode, 0);
+    if (!ScrollableUtils::IsLowMemoryDeviceRuntime()) {
+        return 0;
+    }
+    if (listLayoutProperty_ && listLayoutProperty_->GetShowCachedItemsValue(false)) {
+        return 0;
+    }
+    if (itemPosition_.empty() && cachedItemPosition_.empty()) {
+        return 0;
+    }
+    auto pattern = groupFrameNode->GetPattern<ListItemGroupPattern>();
+    const int32_t totalCount = pattern ? pattern->GetTotalItemCount() : 0;
+    if (totalCount <= 0) {
+        return 0;
+    }
+    const int32_t startIdx = GetStartIndex();
+    const int32_t endIdx = GetEndIndex();
+    bool hasVisible = !itemPosition_.empty();
+    int32_t decodeStart;
+    int32_t decodeEnd;
+    int32_t forwardBeyond;
+    int32_t backwardBeyond;
+    if (hasVisible) {
+        decodeStart = std::max(0, startIdx - decodeBackward);
+        decodeEnd = std::min(totalCount - 1, endIdx + decodeForward);
+        forwardBeyond = std::max(0, totalCount - 1 - endIdx);
+        backwardBeyond = std::max(0, startIdx);
+    } else {
+        if (decodeForward > 0) {
+            decodeStart = 0;
+            decodeEnd = std::min(totalCount - 1, decodeForward - 1);
+        } else {
+            decodeStart = std::max(0, totalCount - decodeBackward);
+            decodeEnd = totalCount - 1;
+        }
+        forwardBeyond = totalCount;
+        backwardBeyond = totalCount;
+    }
+    NotifyGroupDecodeState(groupWrapper, groupActive, decodeStart, decodeEnd);
+    return std::min(forwardBeyond, decodeForward) + std::min(backwardBeyond, decodeBackward);
+}
+
+void ListItemGroupLayoutAlgorithm::NotifyGroupDecodeState(LayoutWrapper* groupWrapper, bool groupActive,
+    int32_t decodeStart, int32_t decodeEnd)
+{
+    auto notifyItem = [&](int32_t idx, bool active) {
+        auto wrapper = GetListItem(groupWrapper, idx, false, true);
+        if (!wrapper) {
+            return;
+        }
+        auto itemFrameNode = wrapper->GetHostNode();
+        if (!itemFrameNode) {
+            return;
+        }
+        ScrollableUtils::UpdateCachedItemDecodeState(itemFrameNode, active);
+    };
+    for (const auto& [idx, pos] : itemPosition_) {
+        notifyItem(idx, groupActive);
+    }
+    for (const auto& [idx, pos] : cachedItemPosition_) {
+        if (itemPosition_.count(idx) > 0) {
+            continue;
+        }
+        bool active = groupActive && (idx >= decodeStart && idx <= decodeEnd);
+        notifyItem(idx, active);
+    }
+}
+
 RefPtr<LayoutWrapper> ListItemGroupLayoutAlgorithm::GetListItem(
     LayoutWrapper* layoutWrapper, int32_t index, bool addToRenderTree, bool isCache) const
 {

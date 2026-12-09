@@ -24,6 +24,7 @@
 #include "core/common/clipboard/clipboard_proxy.h"
 #include "core/common/task_executor_impl.h"
 #include "test/mock/frameworks/core/common/mock_font_manager.h"
+#include "core/common/font_loader.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
@@ -663,8 +664,7 @@ HWTEST_F(TextFieldPatternTestNine, OnKeyEvent001, TestSize.Level0)
     event.code = KeyCode::KEY_ENTER;
     pattern_->independentControlKeyboard_ = true;
     pattern_->showKeyBoardOnFocus_ = true;
-    pattern_->customKeyboard_ = AceType::DynamicCast<NG::UINode>(
-        AceType::MakeRefPtr<FrameNode>("node", -1, AceType::MakeRefPtr<Pattern>()));
+    pattern_->customKeyboard_ = AceType::MakeRefPtr<FrameNode>("node", -1, AceType::MakeRefPtr<Pattern>());
     pattern_->isCustomKeyboardAttached_ = true;
     auto ret = pattern_->OnKeyEvent(event);
     EXPECT_TRUE(ret);
@@ -1138,8 +1138,7 @@ HWTEST_F(TextFieldPatternTestNine, RequestKeyboardByFocusSwitch001, TestSize.Lev
     GetFocus();
 
     pattern_->showKeyBoardOnFocus_ = true;
-    pattern_->customKeyboard_ =  AceType::DynamicCast<NG::UINode>(
-        AceType::MakeRefPtr<FrameNode>("node", -1, AceType::MakeRefPtr<Pattern>()));
+    pattern_->customKeyboard_ =  AceType::MakeRefPtr<FrameNode>("node", -1, AceType::MakeRefPtr<Pattern>());
     pattern_->customKeyboardBuilder_ = []() {
         RowModelNG rowModel;
         rowModel.Create(std::nullopt, nullptr, "");

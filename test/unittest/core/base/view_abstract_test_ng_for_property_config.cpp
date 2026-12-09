@@ -19,7 +19,6 @@
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 
-
 #include "core/common/resource/resource_manager.h"
 #include "core/components/theme/resource_adapter.h"
 #include "core/common/resource/resource_parse_utils.h"
@@ -339,7 +338,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractDisableOnAttachTest, TestSize.Level1)
     EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     std::function<void()> onAttachCallback = []() {};
     ViewAbstract::SetOnAttach(AceType::RawPtr(node), std::move(onAttachCallback));
@@ -373,7 +372,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractDisableOnDetachTest, TestSize.Level1)
     EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     std::function<void()> onDetachCallback = []() {};
     ViewAbstract::SetOnDetach(AceType::RawPtr(node), std::move(onDetachCallback));
@@ -407,7 +406,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractDisableOnAttachByFrameNodeTest, TestSiz
     EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     std::function<void()> onAttachCallback = []() {};
     ViewAbstract::SetOnAttach(AceType::RawPtr(node), std::move(onAttachCallback));
@@ -441,7 +440,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractDisableOnDetachByFrameNodeTest, TestSiz
     EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     std::function<void()> onDetachCallback = []() {};
     ViewAbstract::SetOnDetach(AceType::RawPtr(node), std::move(onDetachCallback));
@@ -495,7 +494,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractTouchIntercept002, TestSize.Level1)
     auto topFrameNodeOne = ViewStackProcessor::GetInstance()->GetMainElementNode();
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     TouchInterceptFunc touchInterceptFunc;
     ViewAbstract::SetOnTouchIntercept(AceType::RawPtr(node), std::move(touchInterceptFunc));
@@ -600,7 +599,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractFocusBoxStyle001, TestSize.Level1)
     auto topFrameNodeOne = ViewStackProcessor::GetInstance()->GetMainElementNode();
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     
     NG::FocusBoxStyle style;
@@ -752,7 +751,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractOnAttach001, TestSize.Level1)
     EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     std::function<void()> onAttachCallback = []() {};
     ViewAbstract::SetOnAttach(AceType::RawPtr(node), std::move(onAttachCallback));
@@ -767,45 +766,6 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractOnAttach001, TestSize.Level1)
     ViewAbstract::DisableOnAttach(AceType::RawPtr(node));
     EXPECT_EQ(callback, nullptr);
     
-    /**
-     * @tc.steps: step3. Finish view stack.
-     */
-    ViewStackProcessor::GetInstance()->Finish();
-}
-
-/**
- * @tc.name: ViewAbstractOnDetach001
- * @tc.desc: Test setting onDetach function
- * @tc.type: FUNC
- */
-HWTEST_F(ViewAbstractTestNg, ViewAbstractOnDetach001, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. create framenode and check callback;
-     * @tc.expected: callback is not null.
-     */
-    ViewStackProcessor::GetInstance()->Push(FRAME_NODE_ROOT);
-    ViewStackProcessor::GetInstance()->Push(FRAME_NODE_CHILD);
-
-    auto topFrameNodeOne = ViewStackProcessor::GetInstance()->GetMainElementNode();
-    EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
-    auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
-    ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
-    ASSERT_NE(node, nullptr);
-    std::function<void()> onDetachCallback = []() {};
-    ViewAbstract::SetOnDetach(std::move(onDetachCallback));
-    auto eventHub = node->GetEventHub<EventHub>();
-    auto& callback = eventHub->GetOrCreateAttachDetachCallbackSet()->onDetach;
-    EXPECT_NE(callback, nullptr);
-
-    /**
-     * @tc.steps: step2. Disable callback.
-     * @tc.expected: callback is null.
-     */
-    ViewAbstract::DisableOnDetach(AceType::RawPtr(node));
-    EXPECT_EQ(callback, nullptr);
-
     /**
      * @tc.steps: step3. Finish view stack.
      */
@@ -830,7 +790,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractOnAttach002, TestSize.Level1)
     EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
     auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
     ASSERT_NE(frameNode, nullptr);
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     std::function<void()> onAttachCallback = []() {};
     ViewAbstract::SetOnAttach(std::move(onAttachCallback));
@@ -843,6 +803,44 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractOnAttach002, TestSize.Level1)
      * @tc.expected: callback is null.
      */
     ViewAbstract::DisableOnAttach(AceType::RawPtr(node));
+    EXPECT_EQ(callback, nullptr);
+
+    /**
+     * @tc.steps: step3. Finish view stack.
+     */
+    ViewStackProcessor::GetInstance()->Finish();
+}
+/**
+ * @tc.name: ViewAbstractOnDetach001
+ * @tc.desc: Test setting onDetach function
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, ViewAbstractOnDetach001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create framenode and check callback;
+     * @tc.expected: callback is not null.
+     */
+    ViewStackProcessor::GetInstance()->Push(FRAME_NODE_ROOT);
+    ViewStackProcessor::GetInstance()->Push(FRAME_NODE_CHILD);
+
+    auto topFrameNodeOne = ViewStackProcessor::GetInstance()->GetMainElementNode();
+    EXPECT_EQ(strcmp(topFrameNodeOne->GetTag().c_str(), TAG_CHILD), 0);
+    auto frameNode = AceType::DynamicCast<FrameNode>(topFrameNodeOne);
+    ASSERT_NE(frameNode, nullptr);
+    auto node = frameNode;
+    ASSERT_NE(node, nullptr);
+    std::function<void()> onDetachCallback = []() {};
+    ViewAbstract::SetOnDetach(std::move(onDetachCallback));
+    auto eventHub = node->GetEventHub<EventHub>();
+    auto& callback = eventHub->GetOrCreateAttachDetachCallbackSet()->onDetach;
+    EXPECT_NE(callback, nullptr);
+
+    /**
+     * @tc.steps: step2. Disable callback.
+     * @tc.expected: callback is null.
+     */
+    ViewAbstract::DisableOnDetach(AceType::RawPtr(node));
     EXPECT_EQ(callback, nullptr);
 
     /**
@@ -887,6 +885,40 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractBgDynamicBrightness001, TestSize.Level1
 }
 
 /**
+ * @tc.name: ViewAbstractBgDynamicBrightness002
+ * @tc.desc: Test setting background dynamic brightness option
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, ViewAbstractBgDynamicBrightness002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a new frame node and set the background dynamic brightness option.
+     */
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ViewStackProcessor viewStackProcessor;
+    int32_t index = 1;
+    auto state = static_cast<VisualState>(index);
+    viewStackProcessor.GetInstance()->SetVisualState(state);
+    auto topFrameNodeOne = ViewStackProcessor::GetInstance()->GetMainElementNode();
+
+    /**
+     * @tc.steps: Build a object viewAbstract and set visual state.
+     * @tc.expected: The foreground effect is not changed.
+     */
+    BrightnessOption brightnessOption;
+    auto node = frameNode;
+    ASSERT_NE(node, nullptr);
+    ViewAbstract::SetBgDynamicBrightness(AceType::RawPtr(node), brightnessOption);
+
+    /**
+     * @tc.steps: Set visual state to null and check the current visual state process
+     * @tc.expected: The foreground effect is changed as expected.
+     */
+    ViewStackProcessor::GetInstance()->visualState_ = std::nullopt;
+    ViewAbstract::SetBgDynamicBrightness(AceType::RawPtr(node), brightnessOption);
+    ASSERT_TRUE(frameNode->GetRenderContext()->GetBgDynamicBrightnessOption().has_value());
+}
+/**
  * @tc.name: ViewAbstractFgDynamicBrightness001
  * @tc.desc: Test setting foreground dynamic brightness option
  * @tc.type: FUNC
@@ -922,41 +954,6 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractFgDynamicBrightness001, TestSize.Level1
 }
 
 /**
- * @tc.name: ViewAbstractBgDynamicBrightness002
- * @tc.desc: Test setting background dynamic brightness option
- * @tc.type: FUNC
- */
-HWTEST_F(ViewAbstractTestNg, ViewAbstractBgDynamicBrightness002, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Create a new frame node and set the background dynamic brightness option.
-     */
-    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
-    ViewStackProcessor viewStackProcessor;
-    int32_t index = 1;
-    auto state = static_cast<VisualState>(index);
-    viewStackProcessor.GetInstance()->SetVisualState(state);
-    auto topFrameNodeOne = ViewStackProcessor::GetInstance()->GetMainElementNode();
-
-    /**
-     * @tc.steps: Build a object viewAbstract and set visual state.
-     * @tc.expected: The foreground effect is not changed.
-     */
-    BrightnessOption brightnessOption;
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
-    ASSERT_NE(node, nullptr);
-    ViewAbstract::SetBgDynamicBrightness(AceType::RawPtr(node), brightnessOption);
-
-    /**
-     * @tc.steps: Set visual state to null and check the current visual state process
-     * @tc.expected: The foreground effect is changed as expected.
-     */
-    ViewStackProcessor::GetInstance()->visualState_ = std::nullopt;
-    ViewAbstract::SetBgDynamicBrightness(AceType::RawPtr(node), brightnessOption);
-    ASSERT_TRUE(frameNode->GetRenderContext()->GetBgDynamicBrightnessOption().has_value());
-}
-
-/**
  * @tc.name: ViewAbstractFgDynamicBrightness002
  * @tc.desc: Test setting foreground dynamic brightness option
  * @tc.type: FUNC
@@ -978,7 +975,7 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractFgDynamicBrightness002, TestSize.Level1
      * @tc.expected: The foreground effect is not changed.
      */
     BrightnessOption brightnessOption;
-    auto node = AceType::DynamicCast<NG::FrameNode>(frameNode);
+    auto node = frameNode;
     ASSERT_NE(node, nullptr);
     ViewAbstract::SetFgDynamicBrightness(AceType::RawPtr(node), brightnessOption);
 
@@ -1269,7 +1266,6 @@ HWTEST_F(ViewAbstractTestNg, ViewAbstractRequestFocus001, TestSize.Level1)
     retCode = ViewAbstract::RequestFocus(AceType::RawPtr(child));
     ASSERT_EQ(retCode, ERROR_CODE_NON_FOCUSABLE_ANCESTOR);
 
-
     /**
     * @tc.steps: Set both frameNode and child focusable true
     * @tc.expected: retCode is ERROR_CODE_NO_ERROR.
@@ -1463,7 +1459,7 @@ HWTEST_F(ViewAbstractTestNg, SetOverlayNodeTest001, TestSize.Level1)
     ViewAbstract::SetOverlayNode(AceType::RawPtr(frameNode), AceType::RawPtr(overlayNode), options);
     auto overlayNodeWithFrameNode = frameNode->GetOverlayNode();
     EXPECT_EQ(overlayNode, overlayNodeWithFrameNode);
-    auto layoutProperty = AceType::DynamicCast<LayoutProperty>(overlayNodeWithFrameNode->GetLayoutProperty());
+    auto layoutProperty = overlayNodeWithFrameNode->GetLayoutProperty();
     ASSERT_NE(layoutProperty, nullptr);
     Dimension x;
     Dimension y;

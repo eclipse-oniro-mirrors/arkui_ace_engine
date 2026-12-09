@@ -86,7 +86,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage001, TestSi
     childNodeNull->SetGeometryNode(geometryNode);
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(childNodeNull));
@@ -103,7 +103,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage001, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     auto result = dragDropManager->FindTargetInChildNodes(parentNode, hitFrameNodes, true);
     EXPECT_TRUE(result);
@@ -236,7 +236,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage006, TestSi
     childNodeNull->SetGeometryNode(geometryNode);
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(childNodeNull));
@@ -253,7 +253,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage006, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     auto result = dragDropManager->FindTargetInChildNodes(parentNode, hitFrameNodes, true);
     EXPECT_TRUE(result);
@@ -331,7 +331,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage010, TestSi
     childNodeNull->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
@@ -345,7 +345,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage010, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     auto result = dragDropManager->FindTargetDropNode(parentNode, point);
     EXPECT_TRUE(result);
@@ -455,7 +455,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage012, TestSi
     childNodeNull->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
@@ -469,7 +469,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage012, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     auto resultNode = dragDropManager->FindDragFrameNodeByPosition(point.GetX(), point.GetY());
     EXPECT_TRUE(resultNode);
@@ -752,7 +752,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage026, TestSi
     childNodeNull->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
@@ -766,7 +766,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage026, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     DragPointerEvent pointEvent(100, 100, 100, 100);
     auto draggedNode = dragDropManager->draggedFrameNode_;
@@ -810,7 +810,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage027, TestSi
     childNodeNull->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
@@ -824,7 +824,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage027, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     DragPointerEvent pointEvent(100, 100, 100, 100);
     auto draggedNode = dragDropManager->draggedFrameNode_;
@@ -1463,7 +1463,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage054, TestSi
     ASSERT_NE(pipelineTmp, nullptr);
     auto parentNodeTmp = pipelineTmp->GetRootElement();
     ASSERT_NE(parentNodeTmp, nullptr);
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
@@ -1477,7 +1477,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage054, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     auto result = true;
     dragDropManager->OnItemDragMove(100.0, 100.0, 1, DragType::GRID);
@@ -1521,7 +1521,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage055, TestSi
     auto pipelineTmp = NG::PipelineContext::GetCurrentContext();
     ASSERT_NE(pipelineTmp, nullptr);
     auto parentNodeTmp = pipelineTmp->GetRootElement();
-    auto parentFrameNodeTmp = AceType::DynamicCast<FrameNode>(parentNodeTmp);
+    auto parentFrameNodeTmp = parentNodeTmp;
     parentFrameNodeTmp->SetGeometryNode(geometryNode);
     parentFrameNodeTmp->GetRenderContext()->UpdatePaintRect({ 0.0, 0.0, 200.0, 200.0 });
     parentFrameNodeTmp->frameChildren_.insert(WeakPtr<NG::FrameNode>(frameNodeNull));
@@ -1535,7 +1535,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage055, TestSi
     auto pipeline = NG::PipelineContext::GetCurrentContext();
     auto manager = pipeline->GetOverlayManager();
     auto parentNode = pipeline->GetRootElement();
-    auto parentFrameNode = AceType::DynamicCast<FrameNode>(parentNode);
+    auto parentFrameNode = parentNode;
     auto children = parentFrameNode->GetFrameChildren();
     auto result = true;
     dragDropManager->OnItemDragEnd(100.0, 100.0, 1, DragType::GRID);
@@ -1836,6 +1836,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage065A, TestS
     auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
     ASSERT_NE(pipeline, nullptr);
     pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    MockContainer::Current()->SetTaskExecutor(pipeline->GetTaskExecutor());
     auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
     ASSERT_NE(dragDropManager, nullptr);
     auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
@@ -1881,6 +1882,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage065B, TestS
     auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
     ASSERT_NE(pipeline, nullptr);
     pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    MockContainer::Current()->SetTaskExecutor(pipeline->GetTaskExecutor());
     auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
     ASSERT_NE(dragDropManager, nullptr);
     auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
@@ -1924,6 +1926,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage065C, TestS
     auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
     ASSERT_NE(pipeline, nullptr);
     pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    MockContainer::Current()->SetTaskExecutor(pipeline->GetTaskExecutor());
     auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
     ASSERT_NE(dragDropManager, nullptr);
     auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
@@ -2035,6 +2038,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage065F, TestS
     auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
     ASSERT_NE(pipeline, nullptr);
     pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    MockContainer::Current()->SetTaskExecutor(pipeline->GetTaskExecutor());
     auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
     ASSERT_NE(dragDropManager, nullptr);
     auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
@@ -2645,26 +2649,26 @@ HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage078, TestSi
         if (imageNode->GetTag() == V2::WEB_ETS_TAG) {
             frameNode1->children_.push_back(imageNode);
             frameNode2->children_.push_back(frameNode1);
-            overlayManager = AceType::MakeRefPtr<OverlayManager>(AceType::DynamicCast<FrameNode>(frameNode2));
+            overlayManager = AceType::MakeRefPtr<OverlayManager>(frameNode2);
         } else if (imageNode->GetTag() == V2::TEXT_ETS_TAG) {
             auto previewOption = frameNode1->GetDragPreviewOption();
             previewOption.isScaleEnabled = false;
             imageNode->SetDragPreviewOptions(previewOption, false);
             frameNode1->children_.push_back(imageNode);
             frameNode2->children_.push_back(frameNode1);
-            overlayManager = AceType::MakeRefPtr<OverlayManager>(AceType::DynamicCast<FrameNode>(frameNode2));
+            overlayManager = AceType::MakeRefPtr<OverlayManager>(frameNode2);
         } else {
             frameNode1->children_.push_back(imageNode);
             frameNode1->children_.push_back(imageNode);
-            overlayManager = AceType::MakeRefPtr<OverlayManager>(AceType::DynamicCast<FrameNode>(frameNode1));
+            overlayManager = AceType::MakeRefPtr<OverlayManager>(frameNode1);
         }
         
         overlayManager->hasDragPixelMap_ = true;
         frameNode1->isActive_ = true;
         if (imageNode->GetTag() == V2::WEB_ETS_TAG || imageNode->GetTag() == V2::TEXT_ETS_TAG) {
-            overlayManager->dragPixmapColumnNodeWeak_ = WeakPtr<FrameNode>(AceType::DynamicCast<FrameNode>(frameNode2));
+            overlayManager->dragPixmapColumnNodeWeak_ = WeakPtr<FrameNode>(frameNode2);
         } else {
-            overlayManager->dragPixmapColumnNodeWeak_ = WeakPtr<FrameNode>(AceType::DynamicCast<FrameNode>(frameNode1));
+            overlayManager->dragPixmapColumnNodeWeak_ = WeakPtr<FrameNode>(frameNode1);
         }
         NG::DragControllerFuncWrapper::GetDragPreviewInfo(overlayManager, containerId);
         EXPECT_EQ(dragDropManager->GetDragPreviewInfo().width, testCase.width);
@@ -3316,5 +3320,464 @@ HWTEST_F(DragDropManagerTestNgCoverage, CalcContentTrationOffset002, TestSize.Le
     ASSERT_EQ(newOffset.GetX(), 50.0f);
 
     AceApplicationInfo::GetInstance().isRightToLeft_ = backupValue;
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage090
+ * @tc.desc: Test developer drag window hide survives the first framework-synthesized move.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage090, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+
+    /**
+     * @tc.steps: step1. record a hide at drag start, then move outside the hide node bounds.
+     * @tc.expected: step1. the first move keeps hidden, the second move restores visibility.
+     */
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    Point farPoint(1000.0f, 1000.0f);
+    dragDropManager->UpdateDragWindowVisibleByDeveloper(farPoint);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    EXPECT_CALL(*mock, SetDragWindowVisible(true, _)).Times(1).WillOnce(Return(0)).RetiresOnSaturation();
+    dragDropManager->UpdateDragWindowVisibleByDeveloper(farPoint);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+
+    /**
+     * @tc.steps: step2. reset clears the first-move suppression together with the hide state.
+     * @tc.expected: step2. a later hide without suppression restores on the first move already.
+     */
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    dragDropManager->ResetDragWindowHiddenByDeveloper();
+    dragDropManager->isDragWindowHiddenByDeveloper_ = true;
+    EXPECT_CALL(*mock, SetDragWindowVisible(true, _)).Times(1).WillOnce(Return(0)).RetiresOnSaturation();
+    dragDropManager->UpdateDragWindowVisibleByDeveloper(farPoint);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage091
+ * @tc.desc: Test developer hide skips the drag start animation and the transfer showing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage091, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+
+    /**
+     * @tc.steps: step1. record a hide at drag start and run the drag start animation.
+     * @tc.expected: step1. no animation runs, the window is transferred hidden: no
+     *               SetDragWindowVisible call is issued at all, isDragFwkShow_ becomes true.
+     */
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    GestureEvent event;
+    event.SetDeviceId(0);
+    PreparedInfoForDrag drag;
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(0);
+    dragDropManager->DoDragStartAnimation(nullptr, event, nullptr, drag);
+    EXPECT_TRUE(dragDropManager->isDragFwkShow_);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage092
+ * @tc.desc: Test drop inside the hide node keeps the window hidden and clears the hide state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage092, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
+    ASSERT_NE(dragEvent, nullptr);
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+
+    /**
+     * @tc.steps: step1. hide the window, then stop the drag without a custom animation.
+     * @tc.expected: step1. the developer hide forces the custom animation branch, the window
+     *               stays invisible on stop, and the hide state is cleared afterwards.
+     */
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    DragDropRet dragDropRet;
+    EXPECT_CALL(*mock, StopDrag(_, _))
+        .WillOnce(DoAll(SaveArg<0>(&dragDropRet), Return(0)))
+        .RetiresOnSaturation();
+    DragPointerEvent pointerEvent;
+    dragDropManager->ExecuteStopDrag(
+        dragEvent, DragRet::DRAG_SUCCESS, false, WINDOW_ID, DragBehavior::MOVE, pointerEvent);
+    pipeline->FlushMessages();
+    EXPECT_TRUE(dragDropRet.hasCustomAnimation);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage093
+ * @tc.desc: Test drag-enter-window clears the previous session residue unless dragging as source.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage093, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, GetDragSummary(_)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, GetDragBundleInfo(_)).Times(AnyNumber()).WillRepeatedly(Return(0));
+
+    /**
+     * @tc.steps: step1. a pure drag target window (not the drag source) receives a new drag.
+     * @tc.expected: step1. the hide state left by the previous drag session is cleared.
+     */
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    DragPointerEvent pointerEvent;
+    dragDropManager->OnDragStartForDragEvent(pointerEvent, frameNode);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+
+    /**
+     * @tc.steps: step2. the drag source process receives drag events while already dragging.
+     * @tc.expected: step2. the entry cleanup is skipped so a fresh hide is preserved.
+     */
+    dragDropManager->OnDragStart({ GLOBAL_X, GLOBAL_Y }, frameNode);
+    EXPECT_TRUE(dragDropManager->IsDragging());
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    dragDropManager->OnDragStartForDragEvent(pointerEvent, frameNode);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage094
+ * @tc.desc: Test the second drag session issues the hide IPC again after a stopped session.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage094, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, StopDrag(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+
+    /**
+     * @tc.steps: step1. first session: hide at drag start, then stop the drag.
+     * @tc.expected: step1. the hide state is cleared when the session ends.
+     */
+    dragDropManager->NotifyDragWindowVisibleByDeveloper(frameNode, false);
+    auto dragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
+    ASSERT_NE(dragEvent, nullptr);
+    DragPointerEvent pointerEvent;
+    dragDropManager->ExecuteStopDrag(
+        dragEvent, DragRet::DRAG_SUCCESS, false, WINDOW_ID, DragBehavior::MOVE, pointerEvent);
+    pipeline->FlushMessages();
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+
+    /**
+     * @tc.steps: step2. second session: request hiding again from an enter/move callback.
+     * @tc.expected: step2. the hide IPC is issued again; a residue would have swallowed it.
+     */
+    auto secondDragEvent = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
+    ASSERT_NE(secondDragEvent, nullptr);
+    secondDragEvent->SetDragWindowVisible(false);
+    EXPECT_CALL(*mock, SetDragWindowVisible(false, _)).Times(1).WillOnce(Return(0)).RetiresOnSaturation();
+    dragDropManager->HandleDragWindowVisibleByDeveloper(secondDragEvent, frameNode);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage095
+ * @tc.desc: Test setDragWindowVisible(false) in onDragMove issues exactly one hide call.
+ *           Manual case counterpart: case_id_temp_002, onDragEnter does not set hiding.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage095, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnDrop([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    eventHub->SetOnDragMove([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {
+        event->SetDragWindowVisible(false);
+    });
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    DragPointerEvent pointerEvent;
+    pointerEvent.x = 1;
+    pointerEvent.y = 1;
+
+    /**
+     * @tc.steps: step1. drag point enters the component, onDragEnter is not bound with hiding.
+     * @tc.expected: step1. no SetDragWindowVisible call is issued, the drag window stays visible.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(0);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::ENTER, EXTRA_INFO);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+
+    /**
+     * @tc.steps: step2. the pointer moves inside the component, onDragMove calls
+     *            setDragWindowVisible(false).
+     * @tc.expected: step2. the hide call is issued exactly once with visible=false, the hide
+     *               ownership is recorded on the current component.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(false, _)).Times(1).WillOnce(Return(0));
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    EXPECT_EQ(dragDropManager->dragWindowHideNode_.Upgrade(), frameNode);
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage096
+ * @tc.desc: Test setDragWindowVisible(false) in onDragEnter issues exactly one hide call
+ *           and no extra call on following onDragMove without setting.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage096, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnDrop([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    eventHub->SetOnDragEnter([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {
+        event->SetDragWindowVisible(false);
+    });
+    eventHub->SetOnDragMove([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    DragPointerEvent pointerEvent;
+    pointerEvent.x = 1;
+    pointerEvent.y = 1;
+
+    /**
+     * @tc.steps: step1. the pointer enters the component, onDragEnter calls
+     *            setDragWindowVisible(false).
+     * @tc.expected: step1. the hide call is issued exactly once with visible=false, the hide
+     *               ownership is recorded on the current component.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(false, _)).Times(1).WillOnce(Return(0));
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::ENTER, EXTRA_INFO);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    EXPECT_EQ(dragDropManager->dragWindowHideNode_.Upgrade(), frameNode);
+    testing::Mock::VerifyAndClearExpectations(mock);
+
+    /**
+     * @tc.steps: step2. the pointer keeps moving inside the component, onDragMove does not
+     *            call setDragWindowVisible again.
+     * @tc.expected: step2. no extra hide call is issued, the window keeps hidden.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(0);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage097
+ * @tc.desc: Test repeated setDragWindowVisible(false) in every onDragMove issues only one
+ *           hide call in total.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage097, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnDrop([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    eventHub->SetOnDragMove([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {
+        event->SetDragWindowVisible(false);
+    });
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    DragPointerEvent pointerEvent;
+    pointerEvent.x = 1;
+    pointerEvent.y = 1;
+
+    /**
+     * @tc.steps: step1. the pointer moves inside the component three times, every onDragMove
+     *            callback calls setDragWindowVisible(false).
+     * @tc.expected: step1. only the first request issues the hide call, the total call count
+     *               is exactly one and the window keeps hidden.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(false, _)).Times(1).WillOnce(Return(0));
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    EXPECT_EQ(dragDropManager->dragWindowHideNode_.Upgrade(), frameNode);
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage098
+ * @tc.desc: Test setDragWindowVisible(false) in onDragLeave does not take effect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage098, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnDrop([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    eventHub->SetOnDragLeave([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {
+        event->SetDragWindowVisible(false);
+    });
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    DragPointerEvent pointerEvent;
+    pointerEvent.x = 1;
+    pointerEvent.y = 1;
+
+    /**
+     * @tc.steps: step1. the pointer leaves the component, onDragLeave calls
+     *            setDragWindowVisible(false).
+     * @tc.expected: step1. the request is not handled, no SetDragWindowVisible call is issued
+     *               and the drag window stays in its default visible state.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(0);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::ENTER, EXTRA_INFO);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::LEAVE, EXTRA_INFO);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage099
+ * @tc.desc: Test setDragWindowVisible(true) in onDragMove restores the hidden drag window
+ *           with exactly one show call.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage099, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnDrop([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    bool hideRequest = true;
+    eventHub->SetOnDragMove([&hideRequest](const RefPtr<OHOS::Ace::DragEvent>& event,
+        const std::string& extraInfo) { event->SetDragWindowVisible(!hideRequest); });
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    DragPointerEvent pointerEvent;
+    pointerEvent.x = 1;
+    pointerEvent.y = 1;
+
+    /**
+     * @tc.steps: step1. the pointer moves inside the component, onDragMove calls
+     *            setDragWindowVisible(false) to hide the window.
+     * @tc.expected: step1. the hide call is issued exactly once with visible=false.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(false, _)).Times(1).WillOnce(Return(0));
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    EXPECT_TRUE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
+
+    /**
+     * @tc.steps: step2. the pointer keeps moving inside the component, onDragMove calls
+     *            setDragWindowVisible(true) to restore the window.
+     * @tc.expected: step2. the show call is issued exactly once with visible=true, the hide
+     *               state is cleared and no hide owner is left.
+     */
+    hideRequest = false;
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(true, _)).Times(1).WillOnce(Return(0));
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    EXPECT_EQ(dragDropManager->dragWindowHideNode_.Upgrade(), nullptr);
+    testing::Mock::VerifyAndClearExpectations(mock);
+}
+
+/**
+ * @tc.name: DragDropManagerTestNgCoverage100
+ * @tc.desc: Test setDragWindowVisible(true) in onDragMove without a previous hide issues
+ *           no call at all.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DragDropManagerTestNgCoverage, DragDropManagerTestNgCoverage100, TestSize.Level1)
+{
+    auto dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+    ASSERT_NE(dragDropManager, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnDrop([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {});
+    eventHub->SetOnDragMove([](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraInfo) {
+        event->SetDragWindowVisible(true);
+    });
+    auto mock = AceType::DynamicCast<MockInteractionInterface>(MockInteractionInterface::GetInstance());
+    ASSERT_NE(mock, nullptr);
+    DragPointerEvent pointerEvent;
+    pointerEvent.x = 1;
+    pointerEvent.y = 1;
+
+    /**
+     * @tc.steps: step1. the window was never hidden, onDragMove calls
+     *            setDragWindowVisible(true) repeatedly.
+     * @tc.expected: step1. the restore request is a no-op, no SetDragWindowVisible call is
+     *               issued and the window keeps its default visible state.
+     */
+    EXPECT_CALL(*mock, UpdateDragStyle(_, _)).Times(AnyNumber()).WillRepeatedly(Return(0));
+    EXPECT_CALL(*mock, SetDragWindowVisible(_, _)).Times(0);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    dragDropManager->FireOnDragEvent(frameNode, pointerEvent, DragEventType::MOVE, EXTRA_INFO);
+    EXPECT_FALSE(dragDropManager->IsDragWindowHiddenByDeveloper());
+    testing::Mock::VerifyAndClearExpectations(mock);
 }
 } // namespace OHOS::Ace::NG

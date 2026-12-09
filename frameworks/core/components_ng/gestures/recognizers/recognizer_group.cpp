@@ -70,15 +70,6 @@ void RecognizerGroup::OnFinishGestureReferee(int32_t touchId, bool isBlocked)
     MultiFingersRecognizer::OnFinishGestureReferee(touchId, isBlocked);
 }
 
-void RecognizerGroup::AttachFrameNode(const WeakPtr<NG::FrameNode>& node)
-{
-    TouchEventTarget::AttachFrameNode(node);
-    auto recognizers = GetGroupRecognizer();
-    for (const auto& recognizer : recognizers) {
-        recognizer->AttachFrameNode(node);
-    }
-}
-
 const std::list<RefPtr<NGGestureRecognizer>>& RecognizerGroup::GetGroupRecognizer()
 {
     return recognizers_;
@@ -140,6 +131,9 @@ void RecognizerGroup::ForceReject()
     for (auto& recognizer : recognizers_) {
         if (!AceType::InstanceOf<RecognizerGroup>(recognizer)) {
             if (recognizer->IsBridgeMode()) {
+                continue;
+            }
+            if (recognizer->IsEscapedToManager()) {
                 continue;
             }
             if (recognizer->GetRefereeState() != RefereeState::SUCCEED_BLOCKED &&
@@ -243,7 +237,7 @@ void RecognizerGroup::AddHittedRecognizerType(
                 hittedRecognizerInfo.emplace(AceType::TypeName(item), std::list<NG::TouchTestResultInfo>());
                 continue;
             }
-            auto frameNode = AceType::DynamicCast<NG::FrameNode>(node);
+            auto frameNode = node;
             if (!frameNode) {
                 hittedRecognizerInfo.emplace(AceType::TypeName(item), std::list<NG::TouchTestResultInfo>());
                 continue;

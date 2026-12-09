@@ -45,6 +45,17 @@ constexpr int32_t TEST_RATE_MAX = 120;
 constexpr int32_t TEST_RATE_EXPECTED = 60;
 constexpr int32_t BAD_PARAMETER_RESULT = OH_NATIVEXCOMPONENT_RESULT_BAD_PARAMETER;
 constexpr int32_t SUCCESS_RESULT = OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
+constexpr int32_t NOT_SUPPORTED_RESULT = ERROR_CODE_XCOMPONENT_NOT_SUPPORTED;
+
+void OnSurfaceCreated(OH_ArkUI_SurfaceHolder*) {}
+
+void OnSurfaceChanged(OH_ArkUI_SurfaceHolder*, uint64_t, uint64_t) {}
+
+void OnSurfaceDestroyed(OH_ArkUI_SurfaceHolder*) {}
+
+void OnSurfaceShow(OH_ArkUI_SurfaceHolder*) {}
+
+void OnSurfaceHide(OH_ArkUI_SurfaceHolder*) {}
 } // namespace
 
 class NativeInterfaceXComponentTestNg : public testing::Test {
@@ -1556,5 +1567,83 @@ HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_GetNativeWindow_NullI
     void* window = nullptr;
     EXPECT_EQ(comp->GetNativeWindow(&window), BAD_PARAMETER_RESULT);
     delete comp;
+}
+
+/**
+ * @tc.name: NativeXComponent_SetReportNodePathCallback
+ * @tc.desc: Test SetReportNodePathCallback/SetIsReportNodePathEnableCallback round-trip
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_SetReportNodePathCallback, TestSize.Level1)
+{
+    EXPECT_FALSE(static_cast<bool>(impl_->GetIsReportNodePathEnableCallback()));
+    EXPECT_FALSE(static_cast<bool>(impl_->GetReportNodePathCallback()));
+
+    int32_t callCount = 0;
+    impl_->SetIsReportNodePathEnableCallback([&callCount]() {
+        callCount++;
+        return true;
+    });
+    const auto& enableCallback = impl_->GetIsReportNodePathEnableCallback();
+    EXPECT_TRUE(static_cast<bool>(enableCallback));
+    EXPECT_TRUE(enableCallback());
+    EXPECT_EQ(callCount, 1);
+
+    std::string captured;
+    impl_->SetReportNodePathCallback([&captured](const std::string& path) {
+        captured = path;
+    });
+    const auto& reportCallback = impl_->GetReportNodePathCallback();
+    EXPECT_TRUE(static_cast<bool>(reportCallback));
+    reportCallback("dummy/path");
+    EXPECT_EQ(captured, "dummy/path");
+}
+
+/**
+ * @tc.name: NativeXComponent_ReportNodePathImpl
+ * @tc.desc: Test ReportNodePath(impl) with param-null and callback states
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePathImpl, TestSize.Level1)
+{
+    EXPECT_EQ(component_->ReportNodePath(nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(component_->ReportNodePath(""), ARKUI_ERROR_CODE_PARAM_INVALID);
+    auto* comp = new OH_NativeXComponent(nullptr);
+    EXPECT_EQ(comp->ReportNodePath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    delete comp;
+    EXPECT_EQ(component_->ReportNodePath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    impl_->SetIsReportNodePathEnableCallback([]() { return false; });
+    EXPECT_EQ(component_->ReportNodePath("test/path"), NOT_SUPPORTED_RESULT);
+    impl_->SetIsReportNodePathEnableCallback([]() { return true; });
+    EXPECT_EQ(component_->ReportNodePath("test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    std::string captured;
+    impl_->SetReportNodePathCallback([&captured](const std::string& path) {
+        captured = path;
+    });
+    EXPECT_EQ(component_->ReportNodePath("test/inner/path"), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(captured, "test/inner/path");
+}
+
+/**
+ * @tc.name: NativeXComponent_ReportNodePath
+ * @tc.desc: Test OH_ArkUI_XComponent_ReportNodePath with param-null and callback states
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentTestNg, NativeXComponent_ReportNodePath, TestSize.Level1)
+{
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(nullptr, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, ""), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    impl_->SetIsReportNodePathEnableCallback([]() { return false; });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), NOT_SUPPORTED_RESULT);
+    impl_->SetIsReportNodePathEnableCallback([]() { return true; });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/path"), ARKUI_ERROR_CODE_PARAM_INVALID);
+    std::string captured;
+    impl_->SetReportNodePathCallback([&captured](const std::string& path) {
+        captured = path;
+    });
+    EXPECT_EQ(OH_ArkUI_XComponent_ReportNodePath(component_, "test/inner/path"), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(captured, "test/inner/path");
 }
 } // namespace OHOS::Ace::NG

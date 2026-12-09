@@ -1001,7 +1001,7 @@ HWTEST_F(RotationRecognizerTestNg, RotationRecognizerHandleAxisEventTest002, Tes
     recognizer->HandleTouchUpEvent(event);
     EXPECT_EQ(recognizer->refereeState_, RefereeState::SUCCEED);
 }
- /**
+/**
  * @tc.name: RotationRecognizerHandleTouchDownEventTest003
  * @tc.desc: Test RotationRecognizer function with axis event input: Move
  * @tc.type: FUNC
@@ -1295,7 +1295,7 @@ HWTEST_F(RotationRecognizerTestNg, RotationGestureLimitFingerTest002, TestSize.L
     EXPECT_EQ(rotationRecognizer->isLimitFingerCount_, IS_NOT_LIMIT_FINGER_COUNT);
 }
 
- /**
+/**
  * @tc.name: OnAcceptedTest001
  * @tc.desc: Test OnAccepted function
  */
@@ -1572,7 +1572,7 @@ HWTEST_F(RotationRecognizerTestNg, RotationRecognizerPtrHandleTouchUpEventTest00
     EXPECT_NE(rotationRecognizerPtr, nullptr);
 }
 
- /**
+/**
  * @tc.name: RotationRecognizerPtrHandleTouchUpEventTest005
  * @tc.desc: Test RotationRecognizer function: HandleTouchUpEvent
  * @tc.type: FUNC
@@ -1708,7 +1708,7 @@ HWTEST_F(RotationRecognizerTestNg, SendCallbackMsg001, TestSize.Level1)
     EXPECT_TRUE(gestureInfo->disposeTag_);
 }
 
- /**
+/**
  * @tc.name: RotationRecognizerBasicInfoTest001
  * @tc.desc: Test case basic input info check.
  * @tc.type: FUNC
@@ -1773,7 +1773,7 @@ HWTEST_F(RotationRecognizerTestNg, RotationRecognizerInjectEventsTest001, TestSi
     }
 }
 
- /**
+/**
   * @tc.name: RotationRecognizerInjectEventsTest002
   * @tc.desc: Test case inject events.
   * @tc.type: FUNC

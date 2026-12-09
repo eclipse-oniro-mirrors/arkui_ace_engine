@@ -17,8 +17,10 @@
 
 #include <gmock/gmock.h>
 
+#include "core/components_ng/base/scroll_viewport_coordinator.h"
 #include "core/common/thp_extra_manager.h"
 #include "mock_pipeline_context.h"
+#include "core/pipeline_ng/async_load_scheduler.h"
 
 #include "base/memory/ace_type.h"
 #include "core/common/ai/ai_write_adapter.h"
@@ -71,6 +73,7 @@
 #include "base/resource/data_provider_manager.h"
 #include "core/pipeline/pipeline_base.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "core/image/image_cache.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -241,6 +244,15 @@ const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() 
     return taihangOptimizer_;
 }
 
+void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
+    const std::string& innerPath) const
+{}
+
+bool PipelineContext::IsXComponentNodePathEnable() const
+{
+    return false;
+}
+
 bool PipelineContext::GetIsRequestFrame() const
 {
     CHECK_NULL_RETURN(window_, false);
@@ -304,13 +316,12 @@ void MockPipelineContext::SetContainerCustomTitleVisible(bool visible)
     g_isContainerCustomTitleVisible = visible;
 }
 
-void PipelineContext::GetComponentOverlayInspector(
-    std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
-    ParamConfig config, bool isInSubWindow, double parentFinalOpacity) const {}
-
-void PipelineContext::GetOverlayInspector(
-    std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, ParamConfig config,
+void PipelineContext::GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root,
+    RefPtr<NG::FrameNode> startNode, const ParamConfig& config, bool isInSubWindow,
     double parentFinalOpacity) const {}
+
+void PipelineContext::GetOverlayInspector(std::shared_ptr<JsonValue>& root,
+    RefPtr<NG::FrameNode> startNode, const ParamConfig& config, double parentFinalOpacity) const {}
 
 void MockPipelineContext::SetContainerControlButtonVisible(bool visible)
 {
@@ -369,6 +380,36 @@ const RefPtr<ScrollPlaceholderManager>& PipelineContext::GetOrCreateScrollPlaceh
         scrollPlaceholderManager_->SetPipelineContext(WeakClaim(this));
     }
     return scrollPlaceholderManager_;
+}
+
+void PipelineContext::RegisterAsyncLoadIdleEntry(const WeakPtr<UINode>& node)
+{
+    // Test mock: the scheduler's idle set is driven by timestamps and OnIdle/
+    // FlushAsyncLoadTask callbacks that the mock harness does not pump; entries
+    // only need to register without crashing so CustomNode paths stay testable.
+}
+
+void PipelineContext::RemoveAsyncLoadIdleEntry(const WeakPtr<UINode>& node) {}
+
+// Unit-test link units include the pattern archive (custom_node_base.o calls
+// InBuildScope) without the pipeline target, so the real definitions in
+// async_load_scheduler.cpp are absent. Provide storage and functional
+// definitions here — identical semantics, so the suppression UTs stay green.
+thread_local int32_t AsyncLoadScheduler::buildScopeDepth_ = 0;
+
+void AsyncLoadScheduler::EnterBuildScope()
+{
+    ++buildScopeDepth_;
+}
+
+void AsyncLoadScheduler::ExitBuildScope()
+{
+    --buildScopeDepth_;
+}
+
+bool AsyncLoadScheduler::InBuildScope()
+{
+    return buildScopeDepth_ > 0;
 }
 
 float PipelineContext::GetCurrentRootWidth()
@@ -445,7 +486,8 @@ UITreeRequestState& PipelineContext::GetUITreeRequestState()
 
 // TreeJson unit fixtures exercise real per-node traversal and the request lifecycle.
 // Page/navigation/overlay start selection remains a production integration test.
-void PipelineContext::CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool visible, ParamConfig config)
+void PipelineContext::CollectInspectorTreeInto(
+    std::shared_ptr<JsonValue>& root, bool visible, const ParamConfig& config)
 {
 #ifndef CROSS_PLATFORM
     if (rootNode_) {
@@ -578,6 +620,25 @@ void PipelineContext::RemoveWindowStateChangedCallback(int32_t nodeId)
     onWindowStateChangedCallbacks_.erase(nodeId);
 }
 
+void PipelineContext::AddWindowVisibilityChangedCallback(int32_t nodeId, const std::function<void(bool)>& callback)
+{
+    onWindowVisibilityChangedCallbacks_.emplace(nodeId, callback);
+}
+
+void PipelineContext::RemoveWindowVisibilityChangedCallback(int32_t nodeId)
+{
+    onWindowVisibilityChangedCallbacks_.erase(nodeId);
+}
+
+void PipelineContext::OnWindowVisibilityChanged(bool isVisible)
+{
+    for (const auto& entry : onWindowVisibilityChangedCallbacks_) {
+        if (entry.second) {
+            entry.second(isVisible);
+        }
+    }
+}
+
 void PipelineContext::AddNodesToNotifyMemoryLevel(int32_t nodeId) {}
 
 void PipelineContext::RemoveNodesToNotifyMemoryLevel(int32_t nodeId) {}
@@ -629,6 +690,14 @@ int32_t PipelineContext::RegisterTransformHintChangeCallback(std::function<void(
 }
 
 void PipelineContext::UnregisterTransformHintChangedCallback(int32_t callbackId) {}
+
+const RefPtr<ArkWebTransformManager>& PipelineContext::GetArkWebTransformManager()
+{
+    if (!arkWebTransformManager_) {
+        arkWebTransformManager_ = MakeRefPtr<ArkWebTransformManager>();
+    }
+    return arkWebTransformManager_;
+}
 
 void PipelineContext::SetRootRect(double width, double height, double offset)
 {
@@ -987,6 +1056,14 @@ void PipelineContext::AddBuildFinishCallBack(std::function<void()>&& callback)
 void PipelineContext::AddPredictTask(PredictTask&& task)
 {
     predictTasks_.emplace_back(task);
+}
+
+RefPtr<ScrollViewportCoordinator> PipelineContext::GetScrollViewportCoordinator()
+{
+    if (!scrollViewportCoordinator_) {
+        scrollViewportCoordinator_ = MakeRefPtr<ScrollViewportCoordinator>();
+    }
+    return scrollViewportCoordinator_;
 }
 
 void PipelineContext::AddAfterLayoutTask(std::function<void()>&& task, bool isFlushInImplicitAnimationTask)
@@ -1562,6 +1639,13 @@ void PipelineContext::InitManagers()
     frameRateManager_ = MakeRefPtr<FrameRateManager>();
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
 }
+
+int32_t PipelineContext::AddHostWindowInfoChangedCallback(HostWindowInfoChangedCallback&& callback)
+{
+    return -1;
+}
+
+void PipelineContext::RemoveHostWindowInfoChangedCallback(int32_t callbackId) {}
 } // namespace OHOS::Ace::NG
 // pipeline_context ============================================================
 
@@ -2284,4 +2368,8 @@ std::shared_ptr<UiTranslateManagerImpl> PipelineContext::GetUiTranslateManagerIm
 {
     return uiTranslateManager_;
 }
+void PipelineContext::FlushHostWindowInfoChangedCallback(uint32_t realHostWindowId, uint32_t focusWindowId) {}
+
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event) {}
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<FrameNode>& node) {}
 } // namespace OHOS::Ace::NG

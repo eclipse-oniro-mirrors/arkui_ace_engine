@@ -22,9 +22,9 @@
 #include "base/geometry/ng/size_t.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
-#include "core/components_ng/manager/avoid_info/avoid_info_manager.h"
 #include "core/components_ng/pattern/overlay/popup_base_pattern.h"
 #include "core/components_ng/pattern/pattern.h"
+#include "core/components_ng/manager/avoid_info/avoid_info_manager.h"
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
 #include "core/components_ng/pattern/toast/toast_accessibility_property.h"
 #include "core/components_ng/pattern/toast/toast_layout_algorithm.h"
@@ -250,6 +250,11 @@ private:
     ToastInfo toastInfo_;
     ACE_DISALLOW_COPY_AND_MOVE(ToastPattern);
     Rect wrapperRect_;
+    // Full (unshrunk) window dimensions, preserved alongside the safe-area-
+    // shrunk wrapperRect_ so that center-alignment can re-center against the
+    // full window and then clamp into the safe region.
+    float wrapperFullWidth_ = 0.0f;
+    float wrapperFullHeight_ = 0.0f;
     bool isHoverMode_ = false;
     Dimension defaultBottom_;
     bool expandDisplay_ = false;

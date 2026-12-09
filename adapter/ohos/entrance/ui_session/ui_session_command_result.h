@@ -20,9 +20,14 @@
 
 namespace OHOS::Ace::NG {
 struct CommandResult;
+struct RelaxedCommandResult;
 }
 
 namespace OHOS::Ace {
 std::string SerializeCommandResult(const NG::CommandResult& result);
+std::string SerializeCommandResult(const NG::RelaxedCommandResult& result);
+std::string SerializeCommandResult(const NG::CommandResult& result, const std::string& detailsJson);
+std::string SerializeWebCommandErrorJson(const NG::CommandResult& result);
+std::string SerializeWebCommandSuccessJson(const std::string& command);
 } // namespace OHOS::Ace
 #endif // FOUNDATION_ACE_ADAPTER_OHOS_UI_SESSION_COMMAND_RESULT_H

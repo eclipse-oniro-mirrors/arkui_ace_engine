@@ -83,7 +83,8 @@ import {
   PanDirection,
   ScaleOptions,
   LongPressGesture,
-  Visibility
+  Visibility,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 import {
   Observed,
@@ -224,6 +225,7 @@ export interface CommonSegmentButtonOptions {
   backgroundBlurStyle?: BlurStyle,
   direction?: Direction,
   backgroundSystemMaterial?: uiMaterial.Material,
+  selectedVibrancyMode?: VibrancyMode,
   borderRadiusMode?: BorderRadiusMode,
   backgroundBorderRadius?: LengthMetrics,
   itemBorderRadius?: LengthMetrics,
@@ -579,6 +581,7 @@ export class SegmentButtonOptions {
   private _buttons: SegmentButtonItemOptionsArray | undefined = undefined;
   public interactionMode?: SegmentButtonInteractionMode;
   public backgroundSystemMaterial?: uiMaterial.Material;
+  public selectedVibrancyMode?: VibrancyMode;
   public borderRadiusMode?: BorderRadiusMode;
   public backgroundBorderRadius?: LengthMetrics;
   public itemBorderRadius?: LengthMetrics;
@@ -635,6 +638,7 @@ export class SegmentButtonOptions {
     let themePadding: double = LengthMetrics.resource($r('sys.float.padding_level1')).value;
     this.componentPadding = this.multiply ? 0.0 : themePadding;
     this.backgroundSystemMaterial = options.backgroundSystemMaterial;
+    this.selectedVibrancyMode = options.selectedVibrancyMode;
     if (options instanceof TabSegmentButtonOptions) {
       this.borderRadiusMode = options.borderRadiusMode ?? BorderRadiusMode.DEFAULT;
       this.backgroundBorderRadius = options.backgroundBorderRadius;
@@ -679,6 +683,7 @@ export class SegmentButtonOptions {
       direction: options.direction,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
       borderRadiusMode: options.borderRadiusMode,
       backgroundBorderRadius: options.backgroundBorderRadius,
       itemBorderRadius: options.itemBorderRadius,
@@ -707,6 +712,7 @@ export class SegmentButtonOptions {
       direction: options.direction,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
       borderRadiusMode: options.borderRadiusMode,
       backgroundBorderRadius: options.backgroundBorderRadius,
       itemBorderRadius: options.itemBorderRadius,
@@ -785,7 +791,7 @@ struct SelectItem {
 
   build() {
     if (this.selectedIndexes !== undefined && this.selectedIndexes.length > 0) {
-      Stack()
+      Text('')
         .id("SelectItem")
         .direction(this.options.direction)
         .borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]])
@@ -794,6 +800,7 @@ struct SelectItem {
         .backgroundColor(this.getBackgroundColor())
         .scale(this.getScale())
         .opacity(this.getOpacity())
+        .vibrancyMode(this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
     }
   }
 }
@@ -990,6 +997,9 @@ struct SegmentButtonItem {
           .draggable(false)
           .fillColor(this.getFontColor())
           .accessibilityText(this.getAccessibilityText())
+          .vibrancyMode(this.property.isSelected
+            ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+            : VibrancyMode.DISABLED)
       }
       if (this.options.showText) {
         Text(this.itemOptions.text)
@@ -1013,6 +1023,9 @@ struct SegmentButtonItem {
           .padding(this.getTextPadding())
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
+          .vibrancyMode(this.property.isSelected
+            ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+            : VibrancyMode.DISABLED)
       }
     }
     .id("SegmentButtonItem")
@@ -2512,6 +2525,7 @@ function numberToShadowStyle(num: int): ShadowStyle {
 export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   selectedIndex: int = -1
   componentPadding: double = 0
+  floorPadding: double = 0
   multiply: boolean = false
   refHeight: double = 0
   selHeight: double = 0
@@ -2522,7 +2536,7 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
 
   getButtonX(index: int): double {
     const effectiveIndex = this.shouldMirror ? this.buttonCount - 1 - index : index
-    return this.componentPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex
+    return this.floorPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex
   }
 
   onMeasure(self: FrameNode, constraint: LayoutConstraint): void {
@@ -2541,7 +2555,7 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     if (buttonLayer) {
       this.buttonCount = buttonLayer.getChildrenCount()
       if (this.buttonCount > 0) {
-        const contentWidth = refSize.width - 2 * this.componentPadding
+        const contentWidth = refSize.width - 2 * this.floorPadding
         buttonWidth = (contentWidth - (this.buttonCount - 1) * this.rowSpace) / this.buttonCount
         if (buttonWidth < 0) {
           buttonWidth = 0
@@ -2550,7 +2564,9 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     }
 
     this.refHeight = refSize.height
-    this.selHeight = Math.max(0, refSize.height - 2 * this.componentPadding)
+    // Floor padding to align with framework behavior (measure_utils.cpp uses floor for px conversion)
+    this.floorPadding = Math.floor(this.componentPadding)
+    this.selHeight = Math.max(0, refSize.height - 2 * this.floorPadding)
     this.buttonWidth = buttonWidth
 
     const fullSizeConstraint: Size = { width: refSize.width, height: refSize.height } as Size
@@ -2604,7 +2620,7 @@ export class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
           selChild.layout({ x: 0.0, y: 0.0 } as NodePosition)
         } else {
           const selIdx: int = this.selectedIndex > 0 ? this.selectedIndex : 0
-          selChild.layout({ x: this.getButtonX(selIdx), y: this.componentPadding } as NodePosition)
+          selChild.layout({ x: this.getButtonX(selIdx), y: this.floorPadding } as NodePosition)
         }
       }
     }

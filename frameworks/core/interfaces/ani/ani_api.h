@@ -34,7 +34,7 @@
 extern "C" {
 #endif
 
-#define ARKUI_ANI_API_VERSION 102
+#define ARKUI_ANI_API_VERSION 103
 #define EXTRA_INFO_MAX_LENGTH 1024
 #define ARKUI_ANI_MODIFIER_FUNCTION_NAME "GetArkUIAniModifiers"
 const float DEFAULT_SNAPSHOT_SCALE = 1.f;
@@ -94,7 +94,7 @@ typedef struct webview_WebviewControllerPeer {
     std::function<void(int32_t)> setWebIdFunc = nullptr;
     std::function<void(const std::string&)> setHapPathFunc = nullptr;
     std::function<void(int32_t)> setWebDetachFunc = nullptr;
-    std::function<void(void*, void*, std::function<void(void*)>)> defaultOnShowFileSelectorFunc = nullptr;
+    std::function<void(void*, void*, int32_t, std::function<void(void*)>)> defaultOnShowFileSelectorFunc = nullptr;
     std::function<void(void*, std::function<void()>)> defaultPermissionClipboardFunc = nullptr;
     std::function<void(void*, void*, std::function<void(void*)>)> defaultOnFullScreenVideoOverlayEnterFunc = nullptr;
 } WebviewControllerPeer;
@@ -712,6 +712,7 @@ struct ArkUIAniCommonModifier {
     ani_long (*getPageRootNode)();
     ani_boolean(*isEasySplit)(ArkUI_Int32 instanceId);
     ani_boolean(*isTransPageEnabled)(ArkUI_Int32 instanceId);
+    void(*setDynamicDimming)(const std::string& key, double dimming, ArkUI_Int32 instanceId);
     void(*dumpLogPrint)(int32_t depth, const char* content);
     int32_t (*getBuilderNodeParentViewId)(ani_long nodePtr);
     void (*setOnNodeDestroyEvent)(ArkUINodeHandle node, std::function<void(int32_t)>&& event);
@@ -725,6 +726,9 @@ struct ArkUIAniCommonModifier {
         std::shared_ptr<OHOS::Ace::ModalUIExtensionProxy>& proxy, const OHOS::AAFwk::WantParams& params);
     ani_long (*interopProxyNodeConstruct)(ArkUI_Int32 id);
     void (*setSafeAreaInset)(ArkUINodeHandle node, const ArkUIAniSafeAreaInsetEdge* edges, int32_t count);
+    int32_t (*registerApplicationShortcut)(const std::string& value, uint8_t modifiers,
+        std::function<void(int32_t)>&& callback);
+    void (*unregisterApplicationShortcut)(int32_t registrationId);
 };
 struct  ArkUICustomNodeInfo {
     std::function<void()> onPageShowFunc;
@@ -773,6 +777,8 @@ struct ArkUIAniLazyForEachNodeModifier {
     ani_boolean (*isChildOnMainTree)(ani_long, ani_int);
     ani_boolean (*isAllowAnimation)(ani_long);
     ani_boolean (*isImplicitAnimationOpen)(ani_long);
+    void (*setAllowReuseInAnimation)(ani_long, ani_boolean);
+    ani_boolean (*hasCustomComponent)(ani_long);
 };
 struct ArkUIAniWaterFlowModifier {
     void (*setWaterFlowSection)(

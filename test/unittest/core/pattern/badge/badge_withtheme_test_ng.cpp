@@ -19,6 +19,7 @@
 #define protected public
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_font_manager.h"
+#include "core/common/font_loader.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/unittest/core/pattern/test_ng.h"
 #undef private
@@ -162,6 +163,24 @@ HWTEST_F(BadgeWithThemeTestNg, BadgeOnThemeScopeUpdate003, TestSize.Level1)
     EXPECT_TRUE(ret);
 
     MockContainer::Current()->SetApiTargetVersion(backupApiVersion);
+}
+
+/**
+ * @tc.name: LanguageConfigurationRequestsBadgeMeasurement001
+ * @tc.desc: A language configuration change schedules measurement for the badge.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeWithThemeTestNg, LanguageConfigurationRequestsBadgeMeasurement001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<BadgePattern>();
+    auto host = CreateBadgeHost(pattern);
+    ASSERT_NE(host, nullptr);
+    host->ResetCapturedDirty();
+
+    pattern->OnLanguageConfigurationUpdate();
+
+    EXPECT_TRUE(host->IsMarkDirtyCalled());
+    EXPECT_EQ(host->GetLastDirtyFlag(), PROPERTY_UPDATE_MEASURE);
 }
 
 /**

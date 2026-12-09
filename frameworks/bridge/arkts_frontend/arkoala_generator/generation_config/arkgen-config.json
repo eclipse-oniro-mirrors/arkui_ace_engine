@@ -195,6 +195,7 @@
         "ohos.graphics.drawing.Matrix",
         "ohos.graphics.drawing.Region",
         "ohos.graphics.uiEffect.uiEffect.Blender",
+        "ohos.graphics.uiEffect.uiEffect.BlenderBase",
         "ohos.graphics.uiEffect.uiEffect.BrightnessBlender",
         "ohos.graphics.uiEffect.uiEffect.HdrBrightnessBlender",
         "ohos.inputMethod.ExtraConfig.InputMethodExtraConfig",
@@ -1098,6 +1099,10 @@
                 "hookName": "hookGetImageData",
                 "replaceImplementation": true
             },
+            "getPixelMap": {
+                "hookName": "hookGetPixelMap",
+                "replaceImplementation": true
+            },
             "putImageData": {
                 "hookName": "hookPutImageData",
                 "replaceImplementation": true
@@ -1251,6 +1256,7 @@
         "arkui.component.idlize.AnimationExtender.KeyframeAnimationImpl",
         "arkui.component.idlize.AnimationExtender.OpenImplicitAnimationForAnimation",
         "arkui.component.idlize.AnimationExtender.CloseImplicitAnimationForAnimation",
+        "arkui.component.idlize.FrameNodeExtender.dispatchInputEvent",
         "idlize.internal.interop.NativeModuleNode.ApplyModifierFinish",
         "idlize.internal.interop.NativeModuleNode.AddChild",
         "arkui.component.idlize.RouterExtender.back",

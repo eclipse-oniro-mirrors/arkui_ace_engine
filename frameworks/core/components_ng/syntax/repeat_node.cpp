@@ -70,7 +70,9 @@ void RepeatNode::FinishRepeatRender(std::list<int32_t>& removedElmtId)
         newNodeSet(children.begin(), children.end());
 
     // remove "unused" children
-    for (const auto& oldNode: tempChildrenOfRepeat_) {
+    // Snapshot: AddChild/RemoveChild below fire detach callbacks that may mutate tempChildrenOfRepeat_.
+    std::vector<RefPtr<UINode>> oldChildrenSnapshot(tempChildrenOfRepeat_.begin(), tempChildrenOfRepeat_.end());
+    for (const auto& oldNode : oldChildrenSnapshot) {
         if (newNodeSet.find(oldNode) == newNodeSet.end()) {
             // Adding silently, so that upon removal node is a part the tree.
             AddChild(oldNode, DEFAULT_NODE_SLOT, true);
@@ -262,6 +264,11 @@ void RepeatNode::InitAllChildrenDragManager(bool init)
 
 bool RepeatNode::IsAllowAnimation()
 {
+    // RepeatOptions.allowReuseInAnimation explicitly set (highest priority):
+    // animation is allowed iff reuse during animation is disallowed
+    if (isAllowReuseInAnimation_.has_value()) {
+        return !isAllowReuseInAnimation_.value();
+    }
     auto parent = GetParentFrameNode();
     if (!parent) {
         TAG_LOGI(AceLogTag::ACE_REPEAT,
@@ -270,6 +277,38 @@ bool RepeatNode::IsAllowAnimation()
     }
     return parent->GetTag() == V2::LIST_ETS_TAG &&
         !LazyForEachUtils::IsIdInRepeatAnimationAllowReuseSet(parent->GetInspectorIdValue(""));
+}
+
+void RepeatNode::OnAttachToMainTree(bool recursive)
+{
+    ForEachBaseNode::OnAttachToMainTree(recursive);
+    LazyForEachUtils::ToggleParentSyncCacheLayout(
+        Claim(this), true, isAllowReuseInAnimation_, true, syncCacheHost_);
+}
+
+void RepeatNode::OnDetachFromMainTree(bool recursive, PipelineContext* context)
+{
+    LazyForEachUtils::ToggleParentSyncCacheLayout(
+        Claim(this), false, isAllowReuseInAnimation_, true, syncCacheHost_);
+    ForEachBaseNode::OnDetachFromMainTree(recursive, context);
+}
+
+void RepeatNode::SetAllowReuseInAnimation(std::optional<bool> allow)
+{
+    if (isAllowReuseInAnimation_ == allow) {
+        return;
+    }
+    // The option can arrive after the node is already attached: native create()
+    // pushes and mounts the node synchronously, TS sets the option right afterwards,
+    // so the attach-time toggle above may have run with the previous value (unset).
+    // Re-run the toggle for the transition while attached: release the reference
+    // held for the old value, register for the new one when it now qualifies.
+    if (IsOnMainTree()) {
+        LazyForEachUtils::ToggleParentSyncCacheLayout(
+            Claim(this), false, isAllowReuseInAnimation_, true, syncCacheHost_);
+        LazyForEachUtils::ToggleParentSyncCacheLayout(Claim(this), true, allow, true, syncCacheHost_);
+    }
+    isAllowReuseInAnimation_ = allow;
 }
 
 bool RepeatNode::IsChildInAnimation(uint32_t fromIndex)
@@ -282,7 +321,7 @@ bool RepeatNode::IsChildInAnimation(uint32_t fromIndex)
     auto node = AceType::DynamicCast<FrameNode>(child->GetFrameChildByIndex(0, false, true));
     CHECK_NULL_RETURN(node, false);
     auto renderContext = AceType::DynamicCast<RosenRenderContext>(
-        AceType::DynamicCast<FrameNode>(node)->GetRenderContext());
+        node->GetRenderContext());
     CHECK_NULL_RETURN(renderContext, false);
     auto rsNode = renderContext->GetRSNode();
     CHECK_NULL_RETURN(rsNode, false);

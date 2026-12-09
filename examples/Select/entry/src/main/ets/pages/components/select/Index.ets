@@ -52,7 +52,8 @@ export struct SelectIndex {
     { name: 'selectOptionTextModifier', path: 'selectOptionTextModifier' },
     { name: 'selectSelectedOptionTextModifier', path: 'selectSelectedOptionTextModifier' },
     { name: 'selectTextModifier', path: 'selectTextModifier' },
-    { name: 'Select组合场景8', path: 'SelectLevel8' }
+    { name: 'Select组合场景8', path: 'SelectLevel8' },
+    { name: 'Select菜单材质(menuSystemMaterial/Distortion/EdgeLight)', path: 'SelectMenuMaterialIndex' }
   ]
 
   build() {

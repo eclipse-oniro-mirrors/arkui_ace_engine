@@ -302,6 +302,7 @@ type IndicatorStyle = object;
 type ContentDidScrollCallback = (selectedIndex: number, index: number, position: number, mainAxisLength: number) => void;
 type ContentWillScrollCallback = (result: SwiperContentWillScrollResult) => boolean;
 type OnTabsContentDidScrollCallback = (selectedIndex: number, index: number, position: number, mainAxisLength: number) => void;
+type ShouldBuiltInRecognizerParallelWithCallback = (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer;
 type ResponsiveFillType = object;
 type ComponentContentBase = object;
 type ComponentContent = object;
@@ -318,10 +319,25 @@ type topBarFloatingStyleOptions = object;
 type TabBarStyle = 'bottom' | 'sidebar' | 'sidebarAdaptable' | 'top';
 type TabsSidebarDisplayStyle = 'embed' | 'displace';
 type TabsSidebarSearchableOptions = object;
+type TabsSidebarTitleBarOptions = object;
 type TabBarDisplayMode = 'bottomTabbar' | 'sidebar' | 'topTabbar';
+type TabsSidebarStatus = 'hidden' | 'collapsed' | 'expanded';
 type TabsBreakpointType<T> = object;
 type TabVisibility = 'visible' | 'hidden';
-
+enum SidebarSectionTitleStyle {
+    STANDARD = 0,
+    EMPHASIZED = 1
+}
+interface SidebarSection {
+    title: ResourceStr;
+    order?: number;
+    titleStyle?: SidebarSectionTitleStyle;
+}
+interface TabViewCustomization {
+    visibilityMap?: Map<number, TabVisibility>;
+    sectionMap?: Map<number, SidebarSection>;
+    orderMap?: Map<number, number>
+};
 declare class Indicator {
     left(value: LengthMetrics | undefined): this;
     top(value: LengthMetrics | undefined): this;
@@ -408,6 +424,14 @@ interface TabsAnimationEvent {
     currentOffset: number;
     targetOffset: number;
     velocity: number;
+}
+
+declare class GestureRecognizer {
+    getTag(): string;
+    getType(): any;
+    isBuiltIn(): boolean;
+    setEnabled(isEnabled: boolean): void;
+    isEnabled(): boolean;
 }
 
 interface BarGridColumnOptions {
@@ -577,6 +601,7 @@ type LayoutStyle = 'alwaysCenter' | 'alwaysAverageSplit' | 'spaceAroundAverage' 
 type TabsAnimationMode = 'none' | 'content' | 'actionSheet';
 type ScrollableBarModeOptions = object;
 type BarOverlapOptions = object;
+type BarOverlapMode = 'STANDARD' | 'STACK' | 'SAFE_AREA_PADDING';
 type TabBarOptions = object | CustomBuilder;
 type FlexDirection = 'row' | 'rowReverse' | 'column' | 'columnReverse';
 type ScrollState = 'idle' | 'scroll' | 'fling';

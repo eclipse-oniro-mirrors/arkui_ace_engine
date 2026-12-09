@@ -176,10 +176,10 @@ bool PatternLockPattern::InitVirtualNode()
     }
     auto accessibilityProperty = host->GetAccessibilityProperty<AccessibilityProperty>();
     accessibilityProperty->SetAccessibilityText(" ");
-    auto virtualFrameNode = AceType::DynamicCast<NG::FrameNode>(lineNode);
+    auto virtualFrameNode = lineNode;
     CHECK_NULL_RETURN(virtualFrameNode, false);
     virtualFrameNode->SetAccessibilityNodeVirtual();
-    virtualFrameNode->SetAccessibilityVirtualNodeParent(AceType::DynamicCast<NG::UINode>(host));
+    virtualFrameNode->SetAccessibilityVirtualNodeParent(host);
     virtualFrameNode->SetFirstAccessibilityVirtualNode();
     FrameNode::ProcessOffscreenNode(virtualFrameNode);
     accessibilityProperty->SaveAccessibilityVirtualNode(lineNode);
@@ -212,6 +212,7 @@ void PatternLockPattern::HandleTextOnAccessibilityFocusCallback(int32_t x, int32
         AddPassPoint(x, y);
         choosePoint_.emplace_back(x, y);
         StartModifierConnectedAnimate(x, y);
+        UpdateDotConnectEvent();
         auto host = GetHost();
         auto accessibilityProperty = host->GetAccessibilityProperty<AccessibilityProperty>();
         accessibilityProperty->SetAccessibilityLevel(AccessibilityProperty::Level::NO_STR);

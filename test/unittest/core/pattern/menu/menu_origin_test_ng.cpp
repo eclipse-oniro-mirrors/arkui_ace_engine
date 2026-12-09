@@ -714,7 +714,8 @@ HWTEST_F(MenuTestNg, MenuPaintMethodTestNg001, TestSize.Level1)
 
 /**
  * @tc.name: OnColorConfigurationUpdate001
- * @tc.desc: Test on color configuration update.
+ * @tc.desc: Test on color configuration update. InnerMenuPattern::OnColorConfigurationUpdate
+ *           only refreshes children colors and does NOT set background color.
  * @tc.type: FUNC
  */
 HWTEST_F(MenuTestNg, OnColorConfigurationUpdate001, TestSize.Level1)
@@ -733,7 +734,7 @@ HWTEST_F(MenuTestNg, OnColorConfigurationUpdate001, TestSize.Level1)
     menuTheme->backgroundColor_ = Color::BLACK;
     menuPattern->OnColorConfigurationUpdate();
     auto renderContext = menuNode->GetRenderContext();
-    EXPECT_EQ(renderContext->GetBackgroundColor(), Color::BLACK);
+    EXPECT_FALSE(renderContext->HasBackgroundColor());
 }
 
 /**

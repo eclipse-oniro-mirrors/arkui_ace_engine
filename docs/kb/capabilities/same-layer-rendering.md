@@ -73,9 +73,9 @@ ace_engine 边界止于 `RosenRenderContext::DoTextureExport` → 交付 `Rosen:
 
 | 跨仓模块 | 职责 | 参考路径（graphic_2d） |
 |----------|------|------------------------|
-| `RSTextureExport` | 专用 `RSUIDirector` + 虚拟 `RSSurfaceNode`（携 surfaceId）；逐帧合成 | `foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/ui/rs_texture_export.cpp` |
-| `RSSurfaceNode::CreateNodeAndSurface` | surfaceId≠0 时不新建 surface，经 `SurfaceUtils::GetSurface(surfaceId)` 取消费者已注册 surface 包成生产者 | `.../render_service_client/core/ui/rs_surface_node.cpp` |
-| `RSUIDirector` | 渲染线程生产/合成 | `.../render_service_client/core/ui/rs_ui_director.cpp` |
+| `RSTextureExport` | 专用 `RSUIDirector` + 虚拟 `RSSurfaceNode`（携 surfaceId）；逐帧合成 | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/ui/rs_texture_export.cpp` |
+| `RSSurfaceNode::CreateNodeAndSurface` | surfaceId≠0 时不新建 surface，经 `SurfaceUtils::GetSurface(surfaceId)` 取消费者已注册 surface 包成生产者 | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/ui/rs_surface_node.cpp` |
+| `RSUIDirector` | 渲染线程生产/合成 | `<OH_ROOT>/foundation/graphic/graphic_2d/rosen/modules/render_service_client/core/ui/rs_ui_director.cpp` |
 
 ## 常见问题定位
 

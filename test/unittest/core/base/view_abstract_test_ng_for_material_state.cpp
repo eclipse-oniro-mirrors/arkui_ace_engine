@@ -29,6 +29,26 @@ using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
 
+namespace {
+
+class UiMaterialLevelGuard final {
+public:
+    explicit UiMaterialLevelGuard(UiMaterialLevel level) : backupLevel_(g_uiMaterialLevel)
+    {
+        g_uiMaterialLevel = level;
+    }
+
+    ~UiMaterialLevelGuard()
+    {
+        g_uiMaterialLevel = backupLevel_;
+    }
+
+private:
+    UiMaterialLevel backupLevel_;
+};
+
+} // namespace
+
 // ============================================================================
 // MaterialUtils::ParseMaterialState 测试
 // ============================================================================
@@ -1023,14 +1043,12 @@ HWTEST_F(ViewAbstractTestNg, SetImmersiveOptionsLightEffectDisable001, TestSize.
     /**
      * @tc.steps: step1. Set g_uiMaterialLevel to EXQUISITE (fixed, same level throughout).
      * @tc.steps: step2. Create node with immersive options having lightEffect enabled.
-     * @tc.steps: step3. Call SetImmersiveOptions and verify light properties are set.
+     * @tc.steps: step3. Call SetImmersiveOptions and verify light effect config is enabled.
      * @tc.steps: step4. Create new options with disableLightEffect=true, same level.
-     * @tc.steps: step5. Call SetImmersiveOptions again and verify UninitLightEffect was called.
-     * @tc.expected: step5. LightIlluminated is reset (no value) after lightEffect disabled.
+     * @tc.steps: step5. Call SetImmersiveOptions again and verify light effect config is disabled.
+     * @tc.expected: step5. Light effect cleanup path is triggered and config reflects disabled.
      */
-    auto backupLevel = g_uiMaterialLevel;
-
-    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    UiMaterialLevelGuard guard(UiMaterialLevel::EXQUISITE);
     auto node = AceType::MakeRefPtr<FrameNode>("test", -1, AceType::MakeRefPtr<Pattern>());
     auto renderContext = node->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
@@ -1041,14 +1059,17 @@ HWTEST_F(ViewAbstractTestNg, SetImmersiveOptionsLightEffectDisable001, TestSize.
     optionsWithLight->lightEffectOptions = *lightOpts;
     optionsWithLight->disableLightEffect = false;
     ViewAbstract::SetImmersiveOptions(node, optionsWithLight);
-    EXPECT_TRUE(renderContext->GetLightIlluminated().has_value());
+    auto enabledConfig = renderContext->GetImmersiveMaterialConfig();
+    ASSERT_TRUE(enabledConfig.has_value());
+    EXPECT_TRUE(enabledConfig->HasLightEffect());
 
     auto optionsNoLight = std::make_shared<ImmersiveOptions>();
     optionsNoLight->interactive = true;
     optionsNoLight->disableLightEffect = true;
     ViewAbstract::SetImmersiveOptions(node, optionsNoLight);
-    EXPECT_FALSE(renderContext->GetLightIlluminated().has_value());
-
-    g_uiMaterialLevel = backupLevel;
+    auto disabledConfig = renderContext->GetImmersiveMaterialConfig();
+    ASSERT_TRUE(disabledConfig.has_value());
+    EXPECT_FALSE(disabledConfig->HasLightEffect());
 }
+
 } // namespace OHOS::Ace::NG

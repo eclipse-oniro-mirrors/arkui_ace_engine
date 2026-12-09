@@ -415,36 +415,6 @@ HWTEST_F(UINodeTestNg, UINodeTestNg010, TestSize.Level1)
 }
 
 /**
- * @tc.name: UINodeTestGetHostPageId
- * @tc.desc: Test ui node method
- * @tc.type: FUNC
- */
-HWTEST_F(UINodeTestNg, UINodeTestGetHostPageId, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call the MountToParent and set hostPageId_ is 0
-     * @tc.expected: step2. mount failure
-     */
-    ZERO->hostPageId_ = 0;
-    ONE->MountToParent(ZERO, 1, false);
-    int retPageId = ONE->GetHostPageId();
-    EXPECT_EQ(retPageId, 0);
-    ONE->Clean();
-    /**
-     * @tc.steps: step2. call the MountToParent and set hostPageId_ is 0
-     * @tc.expected: mount sucess and pageid is 1
-     */
-    ZERO->hostPageId_ = 1;
-    ZERO->SetInDestroying();
-    ONE->MountToParent(ZERO, 1, false);
-    retPageId = ONE->GetHostPageId();
-    EXPECT_EQ(retPageId, 1);
-    ZERO->SetDestroying(false);
-    ONE->Clean();
-    ZERO->Clean();
-}
-
-/**
  * @tc.name: UINodeTestNg011
  * @tc.desc: Test ui node method
  * @tc.type: FUNC
@@ -619,6 +589,36 @@ HWTEST_F(UINodeTestNg, UINodeTestNg015, TestSize.Level1)
     ZERO->MovePosition(1);
     RefPtr<UINode> retParent = ZERO->GetParent();
     EXPECT_EQ(retParent, nullptr);
+}
+
+/**
+ * @tc.name: GetParentCrossAdoptBoundary
+ * @tc.desc: Parent traversal crosses adoption only when explicitly requested.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UINodeTestNg, GetParentCrossAdoptBoundary, TestSize.Level1)
+{
+    auto parent = FrameNode::CreateFrameNode(
+        "parent", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto child = FrameNode::CreateFrameNode(
+        "child", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(parent, nullptr);
+    ASSERT_NE(child, nullptr);
+
+    EXPECT_EQ(child->GetParent(true), nullptr);
+    parent->AddChild(child);
+    EXPECT_EQ(child->GetParent(), parent);
+    EXPECT_EQ(child->GetParent(false), parent);
+    EXPECT_EQ(child->GetParent(true), parent);
+
+    parent->RemoveChild(child);
+    parent->AdoptChild(child);
+    EXPECT_EQ(child->GetParent(), nullptr);
+    EXPECT_EQ(child->GetParent(false), nullptr);
+    EXPECT_EQ(child->GetParent(true), parent);
+
+    parent->RemoveAdoptedChild(child);
+    EXPECT_EQ(child->GetParent(true), nullptr);
 }
 
 /**
@@ -1288,6 +1288,35 @@ HWTEST_F(UINodeTestNg, UINodeTestNg044, TestSize.Level1)
      */
     testNode->DetachContext(true);
     EXPECT_EQ(testNode->context_, nullptr);
+}
+/**
+ * @tc.name: UINodeTestGetHostPageId
+ * @tc.desc: Test ui node method
+ * @tc.type: FUNC
+ */
+HWTEST_F(UINodeTestNg, UINodeTestGetHostPageId, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call the MountToParent and set hostPageId_ is 0
+     * @tc.expected: step2. mount failure
+     */
+    ZERO->hostPageId_ = 0;
+    ONE->MountToParent(ZERO, 1, false);
+    int retPageId = ONE->GetHostPageId();
+    EXPECT_EQ(retPageId, 0);
+    ONE->Clean();
+    /**
+     * @tc.steps: step2. call the MountToParent and set hostPageId_ is 0
+     * @tc.expected: mount sucess and pageid is 1
+     */
+    ZERO->hostPageId_ = 1;
+    ZERO->SetInDestroying();
+    ONE->MountToParent(ZERO, 1, false);
+    retPageId = ONE->GetHostPageId();
+    EXPECT_EQ(retPageId, 1);
+    ZERO->SetDestroying(false);
+    ONE->Clean();
+    ZERO->Clean();
 }
 
 /**
@@ -2179,7 +2208,6 @@ HWTEST_F(UINodeTestNg, UINodeTestRemoveChildSilentlyWithNull, TestSize.Level1)
      */
     EXPECT_FALSE(result);
 }
-
 
 /**
  * @tc.name: UINodeTestGetParentFrameNode

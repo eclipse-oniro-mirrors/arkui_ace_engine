@@ -17,6 +17,7 @@
 
 #include "core/common/event_manager.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/node_sensitive_input.h"
 #include "core/components_ng/event/event_constants.h"
 #include "core/components/theme/app_theme.h"
 #include "core/components_ng/manager/focus/focus_manager.h"
@@ -25,6 +26,106 @@
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/event/crown_event.h"
 namespace OHOS::Ace::NG {
+namespace {
+bool IsAgentEnterCode(const KeyEvent& key)
+{
+    return !key.isRedispatch &&
+        (key.code == KeyCode::KEY_ENTER || key.code == KeyCode::KEY_NUMPAD_ENTER);
+}
+
+bool IsAgentEnter(const KeyEvent& key)
+{
+    return key.isAgent && IsAgentEnterCode(key);
+}
+
+} // namespace
+
+struct NodeSensitiveKeyDispatch {
+    WeakPtr<FrameNode> initialNode;
+    RefPtr<EventManager> eventManager;
+    bool notified = false;
+    int32_t depth = 0;
+};
+
+std::vector<RefPtr<FrameNode>> FocusEventHandler::CollectSensitiveKeyNodes(const FocusEvent& event)
+{
+    std::vector<RefPtr<FrameNode>> nodes;
+    auto current = Claim(this);
+    while (current) {
+        auto node = current->GetFrameNode();
+        if (node) {
+            nodes.emplace_back(node);
+        }
+        if (current->focusType_ != FocusType::SCOPE || current->HasCustomKeyEventDispatch(event)) {
+            break;
+        }
+        current = current->lastWeakFocusNode_.Upgrade();
+        if (current && !current->IsCurrentFocus()) {
+            break;
+        }
+    }
+    return nodes;
+}
+
+void FocusEventHandler::PrepareSensitiveKeyDispatch(const FocusEvent& event)
+{
+    if (event.sensitiveInput || event.event.eventType != UIInputEventType::KEY) {
+        return;
+    }
+    auto dispatch = event.sensitiveInput = std::make_shared<NodeSensitiveKeyDispatch>();
+    auto nodes = CollectSensitiveKeyNodes(event);
+    if (!nodes.empty()) {
+        dispatch->initialNode = nodes.back();
+    }
+    auto node = GetFrameNode();
+    auto pipeline = node ? node->GetContext() : nullptr;
+    dispatch->eventManager = pipeline ? pipeline->GetEventManager() : nullptr;
+    const auto& key = static_cast<const KeyEvent&>(event.event);
+    if (!IsAgentEnter(key)) {
+        return;
+    }
+    if (dispatch->eventManager) {
+        dispatch->eventManager->PrepareAgentKeyEvent(key, nodes);
+    }
+}
+
+bool FocusEventHandler::RejectAgentKeyEvent(const FocusEvent& event)
+{
+    auto dispatch = event.sensitiveInput;
+    CHECK_NULL_RETURN(dispatch, false);
+    const auto& key = static_cast<const KeyEvent&>(event.event);
+    auto node = GetFrameNode();
+    CHECK_NULL_RETURN(node, false);
+    const bool controlled = IsAgentEnter(key);
+    bool allowed = true;
+    if (controlled) {
+        allowed = dispatch->eventManager && dispatch->eventManager->IsAgentKeyAllowed(key, node);
+    }
+    auto hit = dispatch->initialNode.Upgrade();
+    if (!dispatch->notified && hit && !key.isRedispatch) {
+        dispatch->notified = true;
+        NodeSensitiveInputInfo info;
+        info.isAgent = key.isAgent;
+        info.type = NodeSensitiveInputEventType::KEY;
+        info.keyEvent = &key;
+        NotifyNodeSensitiveInput(hit, info);
+    }
+    return controlled && !allowed;
+}
+
+void FinishAgentKeyDispatch(const FocusEvent& event)
+{
+    auto dispatch = event.sensitiveInput;
+    CHECK_NULL_VOID(dispatch);
+    const auto& key = static_cast<const KeyEvent&>(event.event);
+    if (!IsAgentEnterCode(key) || (key.action != KeyAction::UP && key.action != KeyAction::CANCEL)) {
+        return;
+    }
+    if (dispatch->eventManager) {
+        dispatch->eventManager->FinishAgentKeyEvent(key);
+    }
+}
+
 FocusIntension FocusEvent::GetFocusIntension(const NonPointerEvent& event)
 {
     if (event.eventType != UIInputEventType::KEY) {
@@ -106,32 +207,49 @@ bool FocusEventHandler::HandleCustomEventDispatch(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEvent(const FocusEvent& event)
 {
-    if (!IsCurrentFocus()) {
+    // Injected events act on the window's retained focus chain regardless of the
+    // window activation state: PC injection targets this window directly (never
+    // routed through the window focus), so the current-focus prerequisite does not
+    // apply to them. The guard keeps protecting real input.
+    if (!event.event.isInjected && !IsCurrentFocus()) {
         TAG_LOGI(AceLogTag::ACE_FOCUS,
             "node: %{public}s/%{public}d not current focus, cannot handle key event",
             GetFrameName().c_str(), GetFrameId());
         return false;
     }
 
-    if (HasCustomKeyEventDispatch(event)) {
+    const bool customDispatch = HasCustomKeyEventDispatch(event);
+    PrepareSensitiveKeyDispatch(event);
+    auto dispatch = event.sensitiveInput;
+    const bool isRootDispatch = dispatch && dispatch->depth == 0;
+    if (dispatch) {
+        ++dispatch->depth;
+    }
+    // A scope without a custom dispatcher visits its focused child before checking its own policy.
+    bool result = false;
+    if (customDispatch) {
         TAG_LOGI(AceLogTag::ACE_FOCUS, "node: %{public}s/%{public}d hasCustomKeyEventDispatch",
             GetFrameName().c_str(), GetFrameId());
-        return HandleCustomEventDispatch(event);
+        result = RejectAgentKeyEvent(event) || HandleCustomEventDispatch(event);
+    } else if (focusType_ == FocusType::SCOPE) {
+        result = OnFocusEventScope(event);
+    } else if (focusType_ == FocusType::NODE) {
+        result = OnFocusEventNode(event);
+    } else {
+        TAG_LOGW(AceLogTag::ACE_FOCUS, "Current node focus type: %{public}d is invalid.", focusType_);
     }
-
-    if (focusType_ == FocusType::SCOPE) {
-        return OnFocusEventScope(event);
+    if (dispatch) {
+        --dispatch->depth;
     }
-    if (focusType_ == FocusType::NODE) {
-        return OnFocusEventNode(event);
+    if (isRootDispatch) {
+        FinishAgentKeyDispatch(event);
     }
-    TAG_LOGW(AceLogTag::ACE_FOCUS, "Current node focus type: %{public}d is invalid.", focusType_);
-    return false;
+    return result;
 }
 
 bool FocusEventHandler::OnFocusEventScope(const FocusEvent& event)
 {
-    ACE_DCHECK(IsCurrentFocus());
+    ACE_DCHECK(IsCurrentFocus() || event.event.isInjected);
     auto lastFocusNode = lastWeakFocusNode_.Upgrade();
     if (lastFocusNode && lastFocusNode->OnFocusEvent(event)) {
         TAG_LOGD(AceLogTag::ACE_FOCUS,
@@ -146,12 +264,15 @@ bool FocusEventHandler::OnFocusEventScope(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEventNode(const FocusEvent& focusEvent)
 {
-    ACE_DCHECK(IsCurrentFocus());
+    ACE_DCHECK(IsCurrentFocus() || focusEvent.event.isInjected);
 
     bool ret = false;
     if (focusEvent.event.eventType == UIInputEventType::KEY) {
         const KeyEvent& keyEvent = static_cast<const KeyEvent&>(focusEvent.event);
-        ret = HandleKeyEvent(keyEvent, focusEvent.intension);
+        if (RejectAgentKeyEvent(focusEvent)) {
+            return true;
+        }
+        ret = HandleKeyEventInternal(keyEvent, focusEvent.intension);
     }
     if (focusEvent.event.eventType == UIInputEventType::FOCUS_AXIS) {
         const FocusAxisEvent& focusAxisEvent = static_cast<const FocusAxisEvent&>(focusEvent.event);
@@ -181,6 +302,15 @@ int32_t FocusEventHandler::GetKeyProcessingMode()
 }
 
 bool FocusEventHandler::HandleKeyEvent(const KeyEvent& event, FocusIntension intension)
+{
+    FocusEvent focusEvent(event);
+    PrepareSensitiveKeyDispatch(focusEvent);
+    const bool result = RejectAgentKeyEvent(focusEvent) || HandleKeyEventInternal(event, intension);
+    FinishAgentKeyDispatch(focusEvent);
+    return result;
+}
+
+bool FocusEventHandler::HandleKeyEventInternal(const KeyEvent& event, FocusIntension intension)
 {
     // ReDispatch event will not be consumed again.
     if (event.isRedispatch) {
@@ -309,18 +439,16 @@ bool FocusEventHandler::OnClick(const KeyEvent& event)
     if (onClickCallback) {
         auto info = GestureEvent();
         info.SetTimeStamp(event.timeStamp);
-        auto geometryNode = GetGeometryNode();
-        CHECK_NULL_RETURN(geometryNode, false);
-        auto rect = geometryNode->GetFrameRect();
-        auto centerToWindow = Offset((rect.Left() + rect.Right()) / 2, (rect.Top() + rect.Bottom()) / 2);
-        auto centerToNode = Offset((rect.Right() - rect.Left()) / 2, (rect.Bottom() - rect.Top()) / 2);
+        auto node = GetFrameNode();
+        CHECK_NULL_RETURN(node, false);
+        auto rectToWindow = node->GetTransformRectRelativeToWindow();
+        auto centerToNode = Offset(rectToWindow.Width() / 2, rectToWindow.Height() / 2);
+        auto centerToWindow = Offset(rectToWindow.Center().GetX(), rectToWindow.Center().GetY());
         info.SetGlobalLocation(centerToWindow);
         info.SetLocalLocation(centerToNode);
         info.SetSourceDevice(event.sourceType);
         info.SetDeviceId(event.deviceId);
         info.SetInputEventType(InputEventType::KEYBOARD);
-        auto node = GetFrameNode();
-        CHECK_NULL_RETURN(node, false);
         auto pipelineContext = node->GetContextRefPtr();
         if (pipelineContext) {
             auto windowOffset = pipelineContext->GetCurrentWindowRect().GetOffset() + centerToWindow;

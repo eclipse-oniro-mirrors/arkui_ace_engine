@@ -16,14 +16,21 @@
 #include "core/components_ng/pattern/web/web_pattern.h"
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
 
+#include "napi/native_api.h"
+
 #include <securec.h>
 #include <algorithm>
 #include <cctype>
+#include <cinttypes>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 
+#include <atomic>
+#include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <sstream>
@@ -36,6 +43,9 @@
 #include "image_source.h"
 #include "input_method_controller.h"
 #include "parameters.h"
+#include "wm/window.h"
+
+#include "adapter/ohos/entrance/ace_container.h"
 
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 #include "auto_fill_type.h"
@@ -50,15 +60,17 @@
 #include "base/log/dump_log.h"
 #include "base/log/event_report.h"
 #include "base/mousestyle/mouse_style.h"
-#include "base/ressched/ressched_click_optimizer.h"
 #include "base/utils/date_util.h"
 #include "base/utils/linear_map.h"
+#include "base/utils/string_utils.h"
 #include "base/utils/time_util.h"
 #include "base/utils/utils.h"
 #include "base/view_data/ace_auto_fill_error.h"
 #include "arkweb_utils.h"
 #include "bridge/common/utils/engine_helper.h"
 #include "core/accessibility/accessibility_manager.h"
+#include "base/input_manager/input_manager.h"                                        
+#include "core/components_ng/base/node_sensitive_input.h"
 #include "core/components_ng/base/cmp_accessibility_registry.h"
 #include "core/common/ace_engine_ext.h"
 #include "core/common/ai/image_analyzer_manager.h"
@@ -82,6 +94,8 @@
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
 #include "core/components_ng/manager/focus/focus_manager.h"
+#include "core/components_ng/manager/handedness/handedness_manager.h"
+#include "core/components_ng/manager/handedness/handedness_types.h"
 #include "core/components_ng/pattern/date_picker/picker_setting_data.h"
 #include "core/components_ng/pattern/text_picker/textpicker_event_types.h"
 #include "core/components_ng/pattern/text_picker/textpicker_types.h"
@@ -112,6 +126,7 @@
 #include "core/components_ng/pattern/web/web_command_wrapper.h"
 #include "core/components_ng/pattern/web/web_dom_document.h"
 #include "core/components_ng/pattern/web/web_event_hub.h"
+#include "core/components_ng/pattern/web/web_handedness_anchor.h"
 #include "core/components_ng/pattern/web/view_data_common.h"
 #include "core/components_ng/pattern/web/transitional_node_info.h"
 #include "core/event/key_event.h"
@@ -122,15 +137,19 @@
 #include "core/interfaces/native/node/menu_modifier.h"
 #include "core/pipeline/container_window_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "common_event_manager.h"
 #include "frameworks/base/utils/system_properties.h"
 #include "frameworks/core/components_ng/base/ui_node.h"
 #include "oh_window_pip.h"
 #include "oh_window_comm.h"
+#include "pointer_event.h"
 #include "web_accessibility_session_adapter.h"
 #include "web_statusbar_click.h"
 #include "web_pattern.h"
 #include "nweb_handler.h"
+#include "nweb_helper.h"
+#include "nweb_color_chooser.h"
 #include "web_util.h"
 #include "nweb_hisysevent.h"
 #include "core/interfaces/native/node/menu_item_modifier.h"
@@ -139,6 +158,90 @@
 #endif
 
 namespace OHOS::Ace::NG {
+// Session state shared between the HDS ColorPicker TS callbacks and the
+// WebPattern that opened the picker.
+//
+// Lifetime design — aligned with the existing Web choosers (date/time
+// picker, file chooser, select menu): the callback is STRONGLY owned by the
+// session (their lambdas / result wrappers), the pattern is only WEAKLY
+// referenced, and WebPattern keeps NO member copy:
+// - The TS callbacks (napi_create_function data) carry an OPAQUE SESSION ID,
+//   never a raw pointer, so a callback fired after the session is gone can
+//   never dereference freed memory.
+// - Sessions live in a process-wide registry (map id -> shared_ptr), guarded
+//   by a mutex. A callback looks up its id while holding the lock and copies
+//   the shared_ptr, keeping the session alive for its whole body even if
+//   another thread concurrently erases the entry. A lookup miss means the
+//   session is stale (closed/pattern destroyed) — the callback returns.
+// - Ids are monotonically increasing and never reused (no ABA).
+// - Removal follows one invariant: ERASE = CANCEL. Every created id is
+//   erased exactly once — by the onClose callback, by the open-failure
+//   path, by the next OpenHdsColorPicker (purges leftovers of the previous
+//   picker), or by ~WebPattern — and each erase Cancels the session's
+//   NWeb callback first so the chooser can never hang. No path leaks.
+struct HdsColorPickerSession {
+    WeakPtr<WebPattern> weakPattern;
+    std::shared_ptr<OHOS::NWeb::NWebColorChooserCallback> callback;
+};
+
+namespace {
+std::mutex g_hdsColorPickerSessionMutex;
+std::atomic<uint64_t> g_hdsColorPickerNextSessionId { 1 };
+std::unordered_map<uint64_t, std::shared_ptr<HdsColorPickerSession>>& HdsColorPickerSessionMap()
+{
+    static std::unordered_map<uint64_t, std::shared_ptr<HdsColorPickerSession>> map;
+    return map;
+}
+
+uint64_t CreateHdsColorPickerSession(const WeakPtr<WebPattern>& weakPattern,
+    const std::shared_ptr<OHOS::NWeb::NWebColorChooserCallback>& callback)
+{
+    auto session = std::make_shared<HdsColorPickerSession>();
+    session->weakPattern = weakPattern;
+    session->callback = callback;
+    uint64_t id = g_hdsColorPickerNextSessionId.fetch_add(1);
+    std::lock_guard<std::mutex> lock(g_hdsColorPickerSessionMutex);
+    HdsColorPickerSessionMap()[id] = session;
+    return id;
+}
+
+// Returns a copy of the shared_ptr (keeps the session alive for the caller's
+// whole callback body) or nullptr when the id is stale.
+std::shared_ptr<HdsColorPickerSession> FindHdsColorPickerSession(uint64_t id)
+{
+    std::lock_guard<std::mutex> lock(g_hdsColorPickerSessionMutex);
+    auto& map = HdsColorPickerSessionMap();
+    auto it = map.find(id);
+    return it == map.end() ? nullptr : it->second;
+}
+
+// ERASE = CANCEL: Cancels the session's NWeb callback (so a discarded
+// chooser never hangs) and removes the session from the registry.
+void EraseHdsColorPickerSession(uint64_t id)
+{
+    std::shared_ptr<HdsColorPickerSession> session;
+    {
+        std::lock_guard<std::mutex> lock(g_hdsColorPickerSessionMutex);
+        auto& map = HdsColorPickerSessionMap();
+        auto it = map.find(id);
+        if (it == map.end()) {
+            return;
+        }
+        session = it->second;
+        map.erase(it);
+    }
+    if (session->callback) {
+        session->callback->Cancel();
+    }
+}
+
+void EraseHdsColorPickerSessions(const std::set<uint64_t>& ids)
+{
+    for (uint64_t id : ids) {
+        EraseHdsColorPickerSession(id);
+    }
+}
+} // namespace
 namespace {
 constexpr std::string_view IMAGE_POINTER_CONTEXT_MENU_PATH = "etc/webview/ohos_nweb/context-menu.svg";
 constexpr std::string_view IMAGE_POINTER_ALIAS_PATH = "etc/webview/ohos_nweb/alias.svg";
@@ -172,13 +275,10 @@ constexpr int32_t MAXIMUM_ROTATION_DELAY_TIME = 800;
 // SerializeWebState serializes the web back-forward navigation history (access stack).
 // The official @ohos.web.webview API documentation recommends not restoring state > 512KB.
 constexpr size_t MAX_WEB_STATE_SIZE = 512 * 1024; // 512KB, per SDK restoreWebState recommendation
-constexpr size_t MAX_DATA_URI_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 constexpr int32_t RESERVED_DEVICEID1 = 0xAAAAAAFF;
 constexpr int32_t RESERVED_DEVICEID2 = 0xAAAAAAFE;
 constexpr int32_t LONG_PRESS_DURATION_MS = 650;
 constexpr int32_t LONG_PRESS_DURATION_STEP_UNIT = 8;
-constexpr int32_t MIN_REPORT_TIME = 100;
-constexpr float TEXT_CONTENT_RATIO = 0.15f;
 const LinearEnumMapNode<OHOS::NWeb::CursorType, MouseFormat> g_cursorTypeMap[] = {
     { OHOS::NWeb::CursorType::CT_CROSS, MouseFormat::CROSS },
     { OHOS::NWeb::CursorType::CT_HAND, MouseFormat::HAND_POINTING },
@@ -483,6 +583,57 @@ std::vector<std::string> SplitAllByString(const std::string &src, const std::str
     return result;
 }
 
+const std::string NWEB_SECURITY_LABEL_DENY = "agentDeny";
+void ConvertAgentIdentity(OHOS::MMI::InputEvent& source, int32_t& callingUid, uint64_t& sessionId)
+{
+    const auto injectorInfo = source.GetInjectorInfo();
+    callingUid = injectorInfo.has_value() ? injectorInfo->uid : -1;
+    // Controller injection carries the opaque SAF sessionin optionalData; zero is also valid.
+    sessionId = injectorInfo.has_value() ? injectorInfo->optionalData : 0;
+}
+
+// Validate ByRect params: x, y, width, height must all be present as numbers
+// and width > 0, height > 0.
+bool IsValidRectParams(const std::string& json)
+{
+    if (json.empty()) {
+        return false;
+    }
+    auto root = JsonUtil::ParseJsonString(json);
+    if (!root || !root->IsValid()) {
+        return false;
+    }
+    auto xVal = root->GetValue("x");
+    auto yVal = root->GetValue("y");
+    auto wVal = root->GetValue("width");
+    auto hVal = root->GetValue("height");
+    if (!xVal || !yVal || !wVal || !hVal) {
+        return false;
+    }
+    if (!xVal->IsNumber() || !yVal->IsNumber() ||
+        !wVal->IsNumber() || !hVal->IsNumber()) {
+        return false;
+    }
+    return wVal->GetDouble() > 0 && hVal->GetDouble() > 0;
+}
+ 
+// Validate ByPoint params: pointX, pointY must both be present as numbers.
+bool IsValidPointParams(const std::string& json)
+{
+    if (json.empty()) {
+        return false;
+    }
+    auto root = JsonUtil::ParseJsonString(json);
+    if (!root || !root->IsValid()) {
+        return false;
+    }
+    auto pxVal = root->GetValue("pointX");
+    auto pyVal = root->GetValue("pointY");
+    if (!pxVal || !pyVal) {
+        return false;
+    }
+    return pxVal->IsNumber() && pyVal->IsNumber();
+}
 } // namespace
 
 namespace SameLayerSurface {
@@ -761,6 +912,15 @@ WebPattern::~WebPattern()
 {
     TAG_LOGI(AceLogTag::ACE_WEB, "NWEB ~WebPattern start");
     ACE_SCOPED_TRACE("WebPattern::~WebPattern, web id = %d", GetWebId());
+    // Purge any remaining HDS picker sessions created by this pattern.
+    // Normally onClose or the next open already erased them; leftovers (HDS
+    // close never delivered, pattern destroyed mid-picker) go here. A late
+    // TS callback afterwards fails the registry lookup and returns safely —
+    // its data is an id, not a pointer. No leak on any path.
+    if (!hdsColorPickerSessionIds_.empty()) {
+        EraseHdsColorPickerSessions(hdsColorPickerSessionIds_);
+        hdsColorPickerSessionIds_.clear();
+    }
     CleanupWebPatternResource();
     UninitTouchEventListener();
     if (setWebDetachCallback_) {
@@ -959,19 +1119,19 @@ void WebPattern::GetPreviewImageOffsetAndSize(bool isImage, Offset& previewOffse
     int32_t height = 0;
     contextMenuParam_->GetImageRect(x, y, width, height);
     if (isImage) {
-        previewOffset.SetX((float)x);
-        previewOffset.SetY((float)y);
-        previewSize.SetWidth((float)width);
-        previewSize.SetHeight((float)height);
+        previewOffset.SetX(static_cast<float>(x));
+        previewOffset.SetY(static_cast<float>(y));
+        previewSize.SetWidth(static_cast<float>(width));
+        previewSize.SetHeight(static_cast<float>(height));
     } else {
-        previewOffset.SetX((float)x);
-        previewOffset.SetY((float)y);
+        previewOffset.SetX(static_cast<float>(x));
+        previewOffset.SetY(static_cast<float>(y));
         if (width == 0 && height == 0) {
             previewSize.SetWidth(drawSize_.Width());
             previewSize.SetHeight(drawSize_.Height());
         } else {
-            previewSize.SetWidth((float)width);
-            previewSize.SetHeight((float)height);
+            previewSize.SetWidth(static_cast<float>(width));
+            previewSize.SetHeight(static_cast<float>(height));
         }
     }
     auto host = GetHost();
@@ -1559,6 +1719,7 @@ void WebPattern::OnAttachToMainTree()
     }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
     auto pipeline = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
     auto frontend = pipeline->GetFrontend();
@@ -1593,6 +1754,33 @@ void WebPattern::OnDetachFromMainTree()
     if (!accessibilityProperty->HasAccessibilitySamePage()) {
         accessibilityManager->ReleasePageEvent(host, true, false);
     }
+}
+
+void WebPattern::ReregisterArkWebTransformHintCallback(const RefPtr<PipelineContext>& pipeline)
+{
+    if (!delegateCompositingEnabled_) {
+        return;
+    }
+    CHECK_NULL_VOID(pipeline);
+    auto oldPipeline = transformHintPipeline_.Upgrade();
+    if (oldPipeline == pipeline) {
+        return;
+    }
+    if (oldPipeline && HasArkWebTransformHintChangedCallbackId()) {
+        auto callbackId = arkWebTransformHintChangedCallbackId_.value_or(-1);
+        TAG_LOGI(AceLogTag::ACE_WEB, "Moved across pipelines old callbackId = %{public}d", callbackId);
+        oldPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(callbackId);
+    }
+    auto callbackId = pipeline->GetArkWebTransformManager()->RegisterTransformHintChangedCallback(
+        [weak = WeakClaim(this)](uint32_t transform, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            auto pattern = weak.Upgrade();
+            if (pattern) {
+                pattern->SendRotationToGpuProcess(transform, rsTransaction);
+            }
+        });
+    transformHintPipeline_ = pipeline;
+    UpdateArkWebTransformHintChangedCallbackId(callbackId);
+    TAG_LOGI(AceLogTag::ACE_WEB, "ReregisterArkWebTransformHintCallback callbackId = %{public}d", callbackId);
 }
 
 void WebPattern::OnAttachToFrameNode()
@@ -1637,6 +1825,7 @@ void WebPattern::OnAttachToFrameNode()
         }
     });
     UpdateTransformHintChangedCallbackId(callbackId);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     pipeline->RegisterListenerForTranslate(WeakClaim(RawPtr(host)));
     EventRecorder::Get().OnAttachWeb(host);
@@ -1645,6 +1834,7 @@ void WebPattern::OnAttachToFrameNode()
 
 void WebPattern::OnDetachFromFrameNode(FrameNode* frameNode)
 {
+    ResetFocusedElementRect();
     CHECK_NULL_VOID(delegate_);
     isFocus_ = false;
     delegate_->OnBlur();
@@ -1659,6 +1849,15 @@ void WebPattern::OnDetachFromFrameNode(FrameNode* frameNode)
 
     if (HasTransformHintChangedCallbackId()) {
         pipeline->UnregisterTransformHintChangedCallback(transformHintChangedCallbackId_.value_or(-1));
+    }
+    if (delegateCompositingEnabled_ && HasArkWebTransformHintChangedCallbackId()) {
+        auto regPipeline = transformHintPipeline_.Upgrade();
+        if (regPipeline) {
+            regPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(
+                arkWebTransformHintChangedCallbackId_.value_or(-1));
+        }
+        transformHintPipeline_ = nullptr;
+        UpdateArkWebTransformHintChangedCallbackId(std::nullopt);
     }
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     if (UiSessionManager::GetInstance()->GetWebFocusRegistered()) {
@@ -1682,6 +1881,46 @@ void WebPattern::SetRotation(uint32_t rotation)
     renderSurface_->SetTransformHint(rotation);
     CHECK_NULL_VOID(delegate_);
     delegate_->SetTransformHint(rotation);
+}
+
+void WebPattern::SendRotationToGpuProcess(uint32_t rotation, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction)
+{
+    ACE_SCOPED_TRACE("SendRotationToGpuProcess, id: %d, info: [ %d, %d, %d, %d ]",
+        static_cast<int32_t>(GetWebSurfaceNodeId()), rotation_, rotation, rsTransaction != nullptr, isVisible_);
+    if (arkWebRotation_.has_value() && arkWebRotation_.value() == rotation) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rotation: %{public}d", rotation);
+        return;
+    }
+    arkWebRotation_ = rotation;
+
+    if (rsTransaction == nullptr) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rsTransaction is nullptr");
+        return;
+    }
+
+    if (!isVisible_) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess invisible");
+        return;
+    }
+
+    if (delegate_ == nullptr) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess failed delegate_ is empty");
+        return;
+    }
+
+    static const bool isEnabled = delegate_->IsNWebEx();
+    if (!isEnabled) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess nwebEx is false");
+        return;
+    }
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    bool isFullScreen = (pipeline != nullptr) && pipeline->GetArkWebTransformManager()->IsFullScreen();
+    TAG_LOGI(AceLogTag::ACE_WEB, "DelegateTag rotation: %{public}d, isFullScreen: %{public}d, nodeId: %{public}" PRIu64,
+        rotation, isFullScreen, GetWebSurfaceNodeId());
+    if (isFullScreen) {
+        OHOS::NWeb::NWebHelper::Instance().SendRotationToGpuProcess(GetWebSurfaceNodeId(), rsTransaction);
+    }
 }
 
 void WebPattern::RegisterRecoverable()
@@ -2011,8 +2250,8 @@ void WebPattern::InitPinchEvent(const RefPtr<GestureEventHub>& gestureHub)
 
 bool WebPattern::CheckZoomStatus(const double& curScale)
 {
-    int32_t curScaleNew = (int32_t)(curScale * 100);
-    int32_t preScaleNew = (int32_t)(preScale_ * 100);
+    int32_t curScaleNew = static_cast<int32_t>(curScale * 100);
+    int32_t preScaleNew = static_cast<int32_t>(preScale_ * 100);
 
     // check zoom status
     if ((zoomStatus_ == STATUS_ZOOMOUT && curScaleNew - preScaleNew < 0) && zoomErrorCount_ < ZOOM_ERROR_COUNT_MAX) {
@@ -2034,8 +2273,8 @@ bool WebPattern::CheckZoomStatus(const double& curScale)
 
 bool WebPattern::ZoomOutAndIn(const double& curScale, double& scale)
 {
-    int32_t curScaleNew = (int32_t)(curScale * 100);
-    int32_t preScaleNew = (int32_t)(preScale_ * 100);
+    int32_t curScaleNew = static_cast<int32_t>(curScale * 100);
+    int32_t preScaleNew = static_cast<int32_t>(preScale_ * 100);
 
     // zoom out
     if (GreatOrEqual(curScale, preScale_)) {
@@ -2322,15 +2561,9 @@ void WebPattern::InitMouseEvent(const RefPtr<InputEventHub>& inputHub)
 
         TouchEventInfo touchEventInfo("touchEvent");
 
-        if (pattern->ConvertMouseToTouchByWhiteList(info, touchEventInfo)) {
-            pattern->isMouseEvent_ = false;
-            pattern->HandleTouchEvent(touchEventInfo);
-            return;
-        }
-
         if (EventInfoConvertor::ConvertMouseToTouchIfNeeded(info, touchEventInfo)) {
             TAG_LOGI(AceLogTag::ACE_WEB, "Convert mouse event to touch event: button %{public}d, action %{public}d.",
-                (int)info.GetButton(), (int)info.GetAction());
+                static_cast<int>(info.GetButton()), static_cast<int>(info.GetAction()));
             touchEventInfo.SetTouchEventsEnd(true);
             pattern->HandleTouchEvent(touchEventInfo);
             return;
@@ -2712,6 +2945,74 @@ void WebPattern::SupplementMouseEventsIfNeeded(
     }
 }
 
+void WebPattern::JudgeSecurityHitTestForValidation(const int32_t& id, const double& x, const double& y,
+    bool fromOverlay, const TouchEventInfo& eventInfo)
+{
+    CHECK_NULL_VOID(delegate_);
+    int32_t callingUid = -1;
+    uint64_t sessionId = 0;
+    const auto pointerEvent = eventInfo.GetPointerEvent();
+    if (pointerEvent != nullptr) {
+        ConvertAgentIdentity(*pointerEvent, callingUid, sessionId);
+    }
+    SecurityHitTestInfo secInfo;
+    secInfo.id = id;
+    secInfo.x = x;
+    secInfo.y = y;
+    secInfo.from_overlay = fromOverlay;
+    secInfo.callingUid = callingUid;
+    secInfo.sessionId = sessionId;
+    delegate_->GetElementInfoForSecurityHitTest(secInfo);
+}
+
+bool WebPattern::ReportDecsionForSecurityHitTest(
+    int32_t callingUid, uint64_t sessionId, std::string& response)
+{
+    auto host = GetHost();
+    WebSecurityHitTestElementInfo resultInfo = ParseSecurityHitTestElementInfo(response);
+
+    NG::AgentInputResult result;
+    result.sessionId   = sessionId;
+    result.callingUid  = callingUid;
+    result.instanceId  = Container::CurrentId();
+    result.nodeId      = resultInfo.domNodeId;
+    result.compId      = resultInfo.elementId;
+    result.tag         = host ? host->GetTag() : "Web";
+    result.allowed     = (resultInfo.securityLabel != NWEB_SECURITY_LABEL_DENY);
+    TAG_LOGI(AceLogTag::ACE_WEB,
+        "WebPattern::WebSecurityReportDecision report agent compId=%{public}s, decision=%{public}d",
+        result.compId.c_str(), result.allowed);
+    InputManager::ReportAgentInputDecision(result);
+    return result.allowed;
+}
+
+WebSecurityHitTestElementInfo WebPattern::ParseSecurityHitTestElementInfo(const std::string& responseJson)
+{
+    WebSecurityHitTestElementInfo result;
+    auto response = JsonUtil::ParseJsonString(responseJson);
+    if (!response || !response->IsObject()) {
+        TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::ParseSecurityHitTestElementInfo response not object");
+        return result;
+    }
+
+    auto domNodeId = response->GetValue("domNodeId");
+    auto securityLabel = response->GetValue("securityLabel");
+    auto pageUuid = response->GetValue("pageUuid");
+    auto xpath = response->GetValue("xpath");
+    auto elementId = response->GetValue("elementId");
+    if (!domNodeId || !domNodeId->IsNumber() || !securityLabel || !securityLabel->IsString() || !pageUuid ||
+        !pageUuid->IsString() || !xpath || !xpath->IsString() || !elementId || !elementId->IsString()) {
+        TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::ParseSecurityHitTestElementInfo securityLabel not object");
+        return result;
+    }
+    result.domNodeId = domNodeId->GetInt();
+    result.securityLabel = securityLabel->GetString();
+    result.pageUuid = pageUuid->GetString();
+    result.xpath = xpath->GetString();
+    result.elementId = elementId->GetString();
+    return result;
+}
+
 void WebPattern::ResetDragAction()
 {
     auto frameNode = GetHost();
@@ -2889,9 +3190,9 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
         std::string fileUri;
         std::string fullName;
         if (!fileName.empty()) {
-            // Only build a data: URI when we know the exact dir Blink wrote to. When tempDir_ is
-            // empty the hardcoded fallback path may not match Blink's actual write location, so
-            // skip BuildImageDataUri (fullName stays empty) and rely on the file:// fallback below.
+            // Only build the file:// URI when we know the exact dir Blink wrote to. When tempDir_
+            // is empty the hardcoded fallback path may not match Blink's actual write location,
+            // so leave fullName empty and skip the HTML src rewrite below.
             if (!delegate_->tempDir_.empty()) {
                 fullName = delegate_->tempDir_ + "/dragdrop/" + fileName;
             }
@@ -2899,23 +3200,9 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
         } else {
             TAG_LOGW(AceLogTag::ACE_WEB, "DragDrop event start, dragdata has no image file uri, just pass");
         }
-        // Embed the image as a data: URI in the HTML so the <img src> is self-contained.
-        // A file:// URI baked into HTML is not portable: it points into the source app's sandbox
-        // and is unreachable on a cross-device drop target (UDMF cannot transform URIs inside HTML
-        // text). The data: URI is decoded the same way on both same-device and cross-device targets.
-        // When fullName is unknown (tempDir_ empty) or BuildImageDataUri fails (file missing / too
-        // large), fall back to the file:// URI so the same-device behavior of the prior fix is
-        // preserved rather than silently dropping the rewrite.
-        if (!htmlContent.empty()) {
-            std::string dataUri;
-            if (!fullName.empty()) {
-                dataUri = BuildImageDataUri(fullName, fileName);
-            }
-            if (!dataUri.empty()) {
-                RewriteHtmlImgSrc(htmlContent, dataUri);
-            } else if (!fileUri.empty()) {
-                RewriteHtmlImgSrc(htmlContent, fileUri);
-            }
+        if (!fileUri.empty() && !fullName.empty() && !htmlContent.empty()) {
+            std::string htmlImgSrc = "file://" + fullName;
+            RewriteHtmlImgSrc(htmlContent, htmlImgSrc);
         }
         if (!plainContent.empty()) {
             isDragEndMenuShow_ = true;
@@ -2930,8 +3217,25 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
             UdmfClient::GetInstance()->AddLinkRecord(aceUnifiedData, linkUrl, linkTitle);
             TAG_LOGI(AceLogTag::ACE_WEB, "web DragDrop event Start, linkUrl size:%{public}zu", linkUrl.size());
         }
-        UdmfClient::GetInstance()->SetTagProperty(aceUnifiedData, "records_to_entries_data_format");
+        // The records_to_entries_data_format tag has two UDMF effects:
+        //  (1) Set-side: PreProcessUtils skips HTML <img src> URI authorization for tagged data
+        //      (URI_AUTHORIZATION_POLICIES forced to 0).
+        //  (2) Get-side: UdmfServiceImpl::TransferToEntriesIfNeed collapses N records into
+        //      1 record-with-entries when UnifiedData::IsNeedTransferToEntries (tag set AND
+        //      records > 1) and IsNeedTransferDeviceType (local device PC/PAD/2IN1 and the
+        //      receiver hap declares only the 2in1 device type) both hold.
+        // For image-file drags we NEED the HTML URI transform (effect 1 must be OFF), and the image
+        // is carried as a self-contained <img src>+file-uri pair that receivers handle per-record,
+        // so the records->entries merge (effect 2) is not required. Drop the tag only for image-file
+        // drags; keep it for text/link drags where the merge still matters.
+        if (fileName.empty()) {
+            UdmfClient::GetInstance()->SetTagProperty(aceUnifiedData, "records_to_entries_data_format");
+        }
         info->SetData(aceUnifiedData);
+        // Keep the data and its readiness flag paired, as DragDropManager::DoDropAction does: ArkTS
+        // DragEvent.getData() only reads the local data when this flag is set (the udKey does not
+        // exist yet at drag start), so a missing flag would make onWebDragStart observe undefined.
+        info->SetIsGetDataSuccess(true);
         HandleOnDragEnter(info);
         return dragDropInfo;
     }
@@ -2979,79 +3283,6 @@ std::string WebPattern::OnDragFileNameStart(const RefPtr<UnifiedData>& aceUnifie
         return "";
     }
     return udmfUri;
-}
-
-std::string WebPattern::BuildImageDataUri(const std::string& fullName, const std::string& fileName)
-{
-    // Read back the temp file Blink wrote and embed it as a base64 data: URI so the HTML <img src>
-    // is self-contained and portable across devices. UDMF cannot transform URIs baked into HTML
-    // text, so a file:// URI here would be unreachable on a cross-device drop target.
-    std::ifstream file(fullName, std::ifstream::binary);
-    if (!file.is_open()) {
-        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri open failed, path:%{public}s", fullName.c_str());
-        return "";
-    }
-    file.seekg(0, std::ios::end);
-    auto endPos = file.tellg();
-    // tellg() returns -1 on failure; casting that to size_t yields SIZE_MAX and the subsequent
-    // vector allocation would abort (OpenHarmony disables exceptions). Bail out and let the
-    // caller fall back to the file:// path.
-    if (endPos < 0 || file.fail()) {
-        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri tellg failed, path:%{public}s", fullName.c_str());
-        return "";
-    }
-    auto size = static_cast<size_t>(endPos);
-    file.seekg(0, std::ios::beg);
-    if (size == 0) {
-        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri empty file, path:%{public}s", fullName.c_str());
-        return "";
-    }
-    // Cap the inlined image to avoid OOM and UI-thread jank: the raw bytes, the base64 string
-    // (~1.33x) and the final HTML all live in memory at once. Beyond the threshold, fall back
-    // to file:// (same-device still works; cross-device stays at the prior behavior).
-    if (size > MAX_DATA_URI_FILE_SIZE) {
-        TAG_LOGW(AceLogTag::ACE_WEB,
-            "BuildImageDataUri skip, file too large:%{public}zu, max:%{public}zu, path:%{public}s",
-            size, MAX_DATA_URI_FILE_SIZE, fullName.c_str());
-        return "";
-    }
-    std::vector<uint8_t> buffer(size);
-    if (!file.read(reinterpret_cast<char*>(buffer.data()), size)) {
-        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri read failed, path:%{public}s", fullName.c_str());
-        return "";
-    }
-    // Map the file extension to a mime type. Blink's GetSafeFilenameForImageFileContents
-    // produces extensions matching the source image format (bmp/png/webp/jpeg/etc.).
-    std::string ext;
-    auto dotPos = fileName.rfind('.');
-    if (dotPos != std::string::npos) {
-        ext = fileName.substr(dotPos + 1);
-        // Cast through unsigned char before calling ::tolower — passing a negative char value
-        // (non-ASCII byte) directly to std::tolower is undefined behavior.
-        std::transform(ext.begin(), ext.end(), ext.begin(),
-            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    }
-    std::string mime = "image/png"; // fallback; PNG is a safe default for unknown extensions
-    if (ext == "bmp") {
-        mime = "image/bmp";
-    } else if (ext == "webp") {
-        mime = "image/webp";
-    } else if (ext == "jpg" || ext == "jpeg") {
-        mime = "image/jpeg";
-    } else if (ext == "gif") {
-        mime = "image/gif";
-    } else if (ext == "png") {
-        mime = "image/png";
-    }
-    std::string encoded = Base64Util::Encode(buffer.data(), size);
-    if (encoded.empty()) {
-        TAG_LOGW(AceLogTag::ACE_WEB, "BuildImageDataUri base64 encode failed, path:%{public}s", fullName.c_str());
-        return "";
-    }
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "BuildImageDataUri mime:%{public}s, file size:%{public}zu, data uri size:%{public}zu",
-        mime.c_str(), size, encoded.size() + mime.size() + sizeof("data:;base64,") - 1);
-    return "data:" + mime + ";base64," + encoded;
 }
 
 void WebPattern::HandleOnDropMove(const RefPtr<OHOS::Ace::DragEvent>& info)
@@ -3304,9 +3535,56 @@ bool WebPattern::NotifyStartDragTask(bool isDelayed)
     return true;
 }
 
+void WebPattern::InitDragEventWithUserOnDragStart(const RefPtr<GestureEventHub>& gestureHub,
+    const RefPtr<WebEventHub>& eventHub, EventHub::OnDragStartFunc&& userWebDragStartFunc)
+{
+    // Private protocol path (onWebDragStart): do not disable the inner drag, allow
+    // Chromium drag data to pass through. Force the component non-draggable here
+    // (clears the app's .draggable(true) customerSet too), otherwise the generic
+    // drag actuator would drag the whole Web component up before the kernel pushes
+    // drag data. NotifyStartDragTask re-arms draggable on the kernel callback.
+    isDisableDrag_ = false;
+    auto frameNode = GetHost();
+    CHECK_NULL_VOID(frameNode);
+    frameNode->SetDraggable(false);
+    gestureHub->InitDragDropEvent();
+    InitWebEventHubDragDropEnd(eventHub);   // keep the drag end handling
+    InitWebEventHubDragMove(eventHub);      // keep the drag move handling
+    // Register the inner onDragStart/onDragEnter (establish the kernel-side enter session,
+    // set isDragging_/isW3cDragEvent_ and send DRAG_ENTER to the kernel).
+    InitWebEventHubDragDropStart(eventHub);
+    // Wrap the user's onWebDragStart around the inner callback: run the inner one first (generate
+    // the pixelMap, write the UDMF data, send DRAG_ENTER), then run the user callback (returning
+    // its customNode/extraInfo), and let the user's result take precedence.
+    auto innerOnDragStartFunc = eventHub->GetOnDragStart();
+    auto chainedOnDragStart =
+        [userFunc = std::move(userWebDragStartFunc), innerFunc = std::move(innerOnDragStartFunc)](
+            const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams) -> NG::DragDropInfo {
+        NG::DragDropInfo result;
+        if (innerFunc) {
+            result = innerFunc(info, extraParams);
+        }
+        if (!userFunc) {
+            return result;
+        }
+        auto userResult = userFunc(info, extraParams);
+        if (!userResult.customNode && !userResult.pixelMap && userResult.extraInfo.empty()) {
+            return result;
+        }
+        result.extraInfo = userResult.extraInfo;
+        result.pixelMap = userResult.pixelMap ? userResult.pixelMap : result.pixelMap;
+        result.customNode = userResult.customNode;
+        return result;
+    };
+    eventHub->SetOnDragStart(std::move(chainedOnDragStart));
+    CHECK_NULL_VOID(delegate_);
+    delegate_->SetEnableDrag(GetEnableDrag().value_or(true));  // enable Chromium drag
+    isWebDragStartInited_ = true;
+}
+
 void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
 {
-    if (dragEvent_) {
+    if (dragEvent_ || isWebDragStartInited_) {
         return;
     }
 
@@ -3315,6 +3593,24 @@ void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
     auto eventHub = host->GetEventHub<WebEventHub>();
     CHECK_NULL_VOID(eventHub);
 
+    // The private protocol callback onWebDragStart opts into the new delivery:
+    // chain it after the framework-internal HandleOnDragStart so kernel-initiated
+    // and short drags both reach the app. It lives in a WebEventHub-dedicated
+    // slot; when the public .onDragStart is also registered, the inner registration
+    // below replaces it, so onWebDragStart takes precedence (warned here).
+    auto userWebDragStartFunc = eventHub->GetOnWebDragStart();
+    if (userWebDragStartFunc) {
+        if (eventHub->GetOnDragStart()) {
+            TAG_LOGW(AceLogTag::ACE_WEB,
+                "DragDrop both onDragStart and onWebDragStart are registered, onWebDragStart takes precedence");
+        }
+        InitDragEventWithUserOnDragStart(gestureHub, eventHub, std::move(userWebDragStartFunc));
+        return;
+    }
+
+    // Legacy public .onDragStart keeps its original semantics: registering it
+    // disables the web drag entirely (no drag recognizer installed, kernel drag
+    // cancelled in NotifyStartDragTask).
     auto userOnDragStartFunc = eventHub->GetOnDragStart();
     if (userOnDragStartFunc) {
         isDisableDrag_ = true;
@@ -3362,7 +3658,7 @@ void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
     gestureHub->SetCustomDragEvent(dragEvent_, { PanDirection::ALL }, DEFAULT_PAN_FINGER, DEFAULT_PAN_DISTANCE);
     gestureHub->SetRecognizerDelayStatus(RecognizerDelayStatus::NONE);
     TAG_LOGI(AceLogTag::ACE_WEB, "DragDrop, init drag event done, isReceivedArkDrag_ is %{public}d",
-        (int)isReceivedArkDrag_);
+        static_cast<int>(isReceivedArkDrag_));
 }
 
 void WebPattern::HandleDragStart(int32_t x, int32_t y)
@@ -3373,7 +3669,7 @@ void WebPattern::HandleDragStart(int32_t x, int32_t y)
     }
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleDragStart DragDrop event actionStart, isDragStartFromWeb_:%{public}d, isMouseEvent_:%{public}d",
-        (int)isDragStartFromWeb_, (int)isMouseEvent_);
+        static_cast<int>(isDragStartFromWeb_), static_cast<int>(isMouseEvent_));
     if (!isDragStartFromWeb_ && !isMouseEvent_) {
         auto frameNode = GetHost();
         CHECK_NULL_VOID(frameNode);
@@ -3609,7 +3905,7 @@ void WebPattern::HandleOnDragLeave(int32_t x, int32_t y)
     CHECK_NULL_VOID(delegate_);
     TAG_LOGI(AceLogTag::ACE_WEB,
         "DragDrop, HandleOnDragLeave, isDragStartFromWeb_ %{public}d, isReceivedArkDrag_ %{public}d",
-        (int)isDragStartFromWeb_, (int)isReceivedArkDrag_);
+        static_cast<int>(isDragStartFromWeb_), static_cast<int>(isReceivedArkDrag_));
     isDragging_ = false;
     isW3cDragEvent_ = false;
     isReceivedArkDrag_ = isDragStartFromWeb_ ? isReceivedArkDrag_ : false;
@@ -3801,17 +4097,15 @@ bool WebPattern::IsContextMenuShow()
 
 bool WebPattern::IsShouldTriggerBack(const KeyEvent& event, bool isUsed)
 {
-    bool isEscKey = event.code == KeyCode::KEY_ESCAPE;
     bool isKeyDown = event.action == KeyAction::DOWN;
     bool isKeyUp = event.action == KeyAction::UP;
-    if (isEscKey && isKeyDown) {
+    if (isKeyDown && isUsed) {
         isEscKeyDownConsumed_ = isUsed;
+        return false;
     }
     bool shouldTriggerBack = false;
-    if (isEscKey && isKeyUp) {
-        if (!isEscKeyDownConsumed_ && !isUsed) {
-            shouldTriggerBack = true;
-        }
+    if (isKeyUp) {
+        shouldTriggerBack = !isEscKeyDownConsumed_ && !isUsed;
         isEscKeyDownConsumed_ = true;
     }
     return shouldTriggerBack;
@@ -4319,6 +4613,13 @@ void WebPattern::OnDomStorageAccessEnabledUpdate(bool value)
     }
 }
 
+void WebPattern::OnVisitedLinkPersistEnabledUpdate(bool value)
+{
+    if (delegate_) {
+        delegate_->UpdateVisitedLinkPersistEnabled(value);
+    }
+}
+
 void WebPattern::OnImageAccessEnabledUpdate(bool value)
 {
     if (delegate_) {
@@ -4381,24 +4682,81 @@ void WebPattern::OnDarkModeUpdate(WebDarkMode mode)
     }
 }
 
-void WebPattern::OnOverScrollModeUpdate(int mode)
+void WebPattern::OnOverScrollModeUpdate(const int32_t value)
 {
     if (delegate_) {
-        delegate_->UpdateOverScrollMode(mode);
+        delegate_->UpdateOverScrollMode(value);
     }
 }
 
-void WebPattern::OnBlurOnKeyboardHideModeUpdate(int mode)
+void WebPattern::OnAdaptToHandednessUpdate(const int32_t& value) {}
+
+void WebPattern::ResetFocusedElementRect()
 {
-    if (delegate_) {
-        delegate_->UpdateBlurOnKeyboardHideMode(mode);
+    focusedElementRect_.reset();
+}
+
+std::pair<int32_t, NG::OffsetF> WebPattern::QueryHandednessAnchor(int32_t nodeId)
+{
+    constexpr int32_t invalidNodeId = -1;
+    if (!focusedElementRect_.has_value() || focusedElementRect_->Width() <= 0 ||
+        focusedElementRect_->Height() <= 0) {
+        return { invalidNodeId, NG::OffsetF(0, 0) };
+    }
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, std::make_pair(invalidNodeId, NG::OffsetF(0, 0)));
+    auto context = GetContext();
+    CHECK_NULL_RETURN(context, std::make_pair(invalidNodeId, NG::OffsetF(0, 0)));
+    auto webOffset = host->GetOffsetRelativeToWindow();
+    float density = static_cast<float>(context->GetDensity());
+    float anchorX = webOffset.GetX() +
+        (focusedElementRect_->GetX() + focusedElementRect_->Width() / 2.0f) * density;
+    float anchorY = webOffset.GetY() +
+        (focusedElementRect_->GetY() + focusedElementRect_->Height() / 2.0f) * density;
+    return { nodeId, NG::OffsetF(anchorX, anchorY) };
+}
+
+void WebPattern::UpdateFocusedElementRect(bool hasFocusedRect, int32_t x, int32_t y, int32_t width, int32_t height)
+{
+    if (hasFocusedRect && width > 0 && height > 0) {
+        focusedElementRect_ = NG::RectF(static_cast<float>(x), static_cast<float>(y),
+            static_cast<float>(width), static_cast<float>(height));
+    } else {
+        focusedElementRect_.reset();
+    }
+    auto mainContext = PipelineContext::GetMainPipelineContext();
+    if (mainContext) {
+        auto mainManager = mainContext->GetHandednessManager();
+        if (mainManager) {
+            mainManager->SetWebHandednessAnchorQueryFunc(&QueryWebHandednessAnchor);
+        }
+    }
+    auto context = GetContext();
+    if (context) {
+        auto handednessManager = context->GetHandednessManager();
+        if (handednessManager) {
+            handednessManager->SetWebHandednessAnchorQueryFunc(&QueryWebHandednessAnchor);
+        }
     }
 }
 
-void WebPattern::OnCopyOptionModeUpdate(int32_t mode)
+int32_t WebPattern::GetAdaptToHandednessMode()
+{
+    const auto& adaptToHandedness = GetAdaptToHandedness();
+    return adaptToHandedness.value_or(static_cast<int32_t>(NG::HandednessFollowMode::NONE));
+}
+
+void WebPattern::OnBlurOnKeyboardHideModeUpdate(const int32_t value)
 {
     if (delegate_) {
-        delegate_->UpdateCopyOptionMode(mode);
+        delegate_->UpdateBlurOnKeyboardHideMode(value);
+    }
+}
+
+void WebPattern::OnCopyOptionModeUpdate(const int32_t value)
+{
+    if (delegate_) {
+        delegate_->UpdateCopyOptionMode(value);
     }
 }
 
@@ -4775,6 +5133,82 @@ void WebPattern::OnAttachContext(PipelineContext *context)
     InitSurfaceDensityCallback(pipelineContext);
     pipeline_ = WeakClaim(context);
     InitEventAfterUpdate();
+    RegisterHostWindowInfoChangedCallback(pipelineContext);
+}
+
+void WebPattern::RegisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback");
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ != -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback already registered");
+        return; // already registered
+    }
+    auto container = Container::GetContainer(pipelineContext->GetInstanceId());
+    CHECK_NULL_VOID(container);
+    if (!container->IsUIExtensionWindow()) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback normal apps keep zero overhead");
+        return; // normal apps keep zero overhead
+    }
+    auto weak = WeakClaim(this);
+    hostWindowInfoCallbackId_ = pipelineContext->AddHostWindowInfoChangedCallback(
+        [weak](uint32_t hostWindowId, uint32_t focusWindowId) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->OnHostWindowInfoChanged(hostWindowId, focusWindowId);
+        });
+    TAG_LOGI(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback id: %{public}d, instanceId: %{public}d",
+        hostWindowInfoCallbackId_, pipelineContext->GetInstanceId());
+}
+
+void WebPattern::UnregisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ == -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback already unregistered");
+        return;
+    }
+    pipelineContext->RemoveHostWindowInfoChangedCallback(hostWindowInfoCallbackId_);
+    hostWindowInfoCallbackId_ = -1;
+    // Forget the synced ids as well: the pattern instance may outlive the NWeb across component
+    // reuse (RecycleNode) / detach-re-attach. Stale ids would make the dedup in
+    // OnHostWindowInfoChanged swallow the first notification for a rebuilt NWeb.
+    lastSyncedHostWindowId_ = 0;
+    lastSyncedFocusWindowId_ = 0;
+    TAG_LOGI(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback");
+}
+
+void WebPattern::OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t focusWindowId)
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged, hostWindowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    CHECK_NULL_VOID(delegate_);
+    if (hostWindowId == 0) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged invalid windowId: %{public}u", hostWindowId);
+        return;
+    }
+    // focusWindowId == 0 means "no focus window" upstream: UIContentImpl guards 0 before
+    // SetFocusWindowId, so 0 is passed through as-is instead of falling back to the host id.
+    if (hostWindowId == lastSyncedHostWindowId_ && focusWindowId == lastSyncedFocusWindowId_) {
+        TAG_LOGW(AceLogTag::ACE_WEB,
+            "OnHostWindowInfoChanged already synced, windowId: %{public}u, focusWindowId: %{public}u",
+            hostWindowId, focusWindowId);
+        return;
+    }
+    auto nweb = delegate_->GetNweb();
+    if (nweb == nullptr) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged nweb is null, windowId: %{public}u not synced",
+            hostWindowId);
+        return;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged set windowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    nweb->SetWindowId(hostWindowId);
+    if (focusWindowId != 0) {
+        nweb->SetFocusWindowId(focusWindowId);
+    }
+    lastSyncedHostWindowId_ = hostWindowId;
+    lastSyncedFocusWindowId_ = focusWindowId;
 }
 
 void WebPattern::OnDetachContext(PipelineContext *contextPtr)
@@ -4787,6 +5221,7 @@ void WebPattern::OnDetachContext(PipelineContext *contextPtr)
     int32_t nodeId = host->GetId();
     UninitializeAccessibility();
     UnInitSurfaceDensityCallback(context);
+    UnregisterHostWindowInfoChangedCallback(context);
     if (!offlineWebInited_) {
         context->RemoveWindowStateChangedCallback(nodeId);
     }
@@ -4861,23 +5296,23 @@ void WebPattern::OnNativeVideoPlayerConfigUpdate(const std::tuple<bool, bool>& c
     }
 }
 
-void WebPattern::OnForceEnableZoomUpdate(bool isEnabled)
+void WebPattern::OnForceEnableZoomUpdate(bool value)
 {
     RETURN_IF_CALLING_FROM_M114();
     if (delegate_) {
-        TAG_LOGI(AceLogTag::ACE_WEB, "SetForceEnableZoom :%{public}d", isEnabled);
-        delegate_->SetForceEnableZoom(isEnabled);
+        TAG_LOGI(AceLogTag::ACE_WEB, "SetForceEnableZoom :%{public}d", value);
+        delegate_->SetForceEnableZoom(value);
     }
 }
 
-void WebPattern::OnFlingSpeedLimitUpdate(float speedLimit)
+void WebPattern::OnFlingSpeedLimitUpdate(float value)
 {
     // M114 engine version does not support FlingSpeedLimit; skip is expected.
     RETURN_IF_CALLING_FROM_M114();
-    TAG_LOGD(AceLogTag::ACE_WEB, "OnFlingSpeedLimitUpdate speedLimit=%{public}f", speedLimit);
+    TAG_LOGD(AceLogTag::ACE_WEB, "OnFlingSpeedLimitUpdate speedLimit=%{public}f", value);
     if (delegate_) {
-        TAG_LOGD(AceLogTag::ACE_WEB, "SetFlingSpeedLimit :%{public}f", speedLimit);
-        delegate_->SetFlingSpeedLimit(speedLimit);
+        TAG_LOGD(AceLogTag::ACE_WEB, "SetFlingSpeedLimit :%{public}f", value);
+        delegate_->SetFlingSpeedLimit(value);
     }
 }
 
@@ -5031,6 +5466,7 @@ void WebPattern::OnModifyDone()
         }
         delegate_->UpdateZoomControlAccess(GetZoomControlAccessValue(true));
         delegate_->UpdateDomStorageEnabled(GetDomStorageAccessEnabledValue(false));
+        delegate_->UpdateVisitedLinkPersistEnabled(GetVisitedLinkPersistEnabledValue(false));
         delegate_->UpdateGeolocationEnabled(GetGeolocationAccessEnabledValue(true));
         delegate_->UpdateCacheMode(GetCacheModeValue(WebCacheMode::DEFAULT));
         if (webData_) {
@@ -5445,7 +5881,7 @@ void WebPattern::InitInOfflineMode()
     Size drawSize = Size(width, height);
     Offset offset = Offset(0, 0);
     TAG_LOGD(AceLogTag::ACE_WEB, "InitInOfflineMode displayId : %{public}u, drawsize_ : %{public}s",
-        (uint32_t)displayId, drawSize_.ToString().c_str());
+        static_cast<uint32_t>(displayId), drawSize_.ToString().c_str());
     delegate_->SetBoundsOrResize(drawSize, offset);
 
     LoadUrlInOfflineMode();
@@ -5743,7 +6179,11 @@ void WebPattern::HandleTouchDown(const TouchEventInfo& info, bool fromOverlay)
                     touchPoint.height, static_cast<OHOS::NWeb::SourceTool>(touchPoint.sourceTool));
             delegate_->HandleStylusTouchDown(stylus_touch_point_info, fromOverlay);
         } else {
-            delegate_->HandleTouchDown(touchPoint.id, touchPoint.x, touchPoint.y, fromOverlay);
+            if (info.IsAgent()) {
+                JudgeSecurityHitTestForValidation(touchPoint.id, touchPoint.x, touchPoint.y, fromOverlay, info);
+            } else {
+                delegate_->HandleTouchDown(touchPoint.id, touchPoint.x, touchPoint.y, fromOverlay);
+            }
         }
         UpdateImageOverlayStatus(ImageOverlayEvent::TOUCH_PRESS);
         if (overlayCreating_) {
@@ -7063,13 +7503,13 @@ void WebPattern::OnTouchSelectionChanged(std::shared_ptr<OHOS::NWeb::NWebTouchHa
 }
 
 bool WebPattern::OnCursorChange(
-    const OHOS::NWeb::CursorType& cursorType, std::shared_ptr<OHOS::NWeb::NWebCursorInfo> cursorInfo,
+    const OHOS::NWeb::CursorType& type, std::shared_ptr<OHOS::NWeb::NWebCursorInfo> info,
     bool useWebWindowID)
 {
-    if (ShouldBlockCursorChangeWhenInvisible(cursorType)) {
+    if (ShouldBlockCursorChangeWhenInvisible(type)) {
         return true;
     }
-    auto [type, info] = GetAndUpdateCursorStyleInfo(cursorType, cursorInfo);
+    auto [cursorType, cursorInfo] = GetAndUpdateCursorStyleInfo(type, info);
     if (mouseEventDeviceId_ == RESERVED_DEVICEID1 || mouseEventDeviceId_ == RESERVED_DEVICEID2) {
         TAG_LOGD(AceLogTag::ACE_WEB, "OnCursorChange this device id is reserved.");
         return false;
@@ -7096,13 +7536,13 @@ bool WebPattern::OnCursorChange(
         return false;
     }
 
-    if ((type == OHOS::NWeb::CursorType::CT_CONTEXTMENU) || (type == OHOS::NWeb::CursorType::CT_ALIAS)) {
-        UpdateLocalCursorStyle(windowId, type);
-    } else if (type == OHOS::NWeb::CursorType::CT_CUSTOM) {
-        UpdateCustomCursor(windowId, info);
+    if ((cursorType == OHOS::NWeb::CursorType::CT_CONTEXTMENU) || (cursorType == OHOS::NWeb::CursorType::CT_ALIAS)) {
+        UpdateLocalCursorStyle(windowId, cursorType);
+    } else if (cursorType == OHOS::NWeb::CursorType::CT_CUSTOM) {
+        UpdateCustomCursor(windowId, cursorInfo);
     } else {
         MouseFormat pointStyle = MouseFormat::DEFAULT;
-        int64_t idx = BinarySearchFindIndex(g_cursorTypeMap, ArraySize(g_cursorTypeMap), type);
+        int64_t idx = BinarySearchFindIndex(g_cursorTypeMap, ArraySize(g_cursorTypeMap), cursorType);
         if (idx >= 0) {
             pointStyle = g_cursorTypeMap[idx].value;
         }
@@ -7114,19 +7554,19 @@ bool WebPattern::OnCursorChange(
     return true;
 }
 
-bool WebPattern::ShouldBlockCursorChangeWhenInvisible(const OHOS::NWeb::CursorType& cursorType)
+bool WebPattern::ShouldBlockCursorChangeWhenInvisible(const OHOS::NWeb::CursorType& type)
 {
-    if (isVisible_ || cursorType == OHOS::NWeb::CursorType::CT_POINTER) {
+    if (isVisible_ || type == OHOS::NWeb::CursorType::CT_POINTER) {
         return false;
     }
-    if (cursorType == OHOS::NWeb::CursorType::CT_LOCK) {
+    if (type == OHOS::NWeb::CursorType::CT_LOCK) {
         isMouseLocked_ = true;
-    } else if (cursorType == OHOS::NWeb::CursorType::CT_UNLOCK) {
+    } else if (type == OHOS::NWeb::CursorType::CT_UNLOCK) {
         isMouseLocked_ = false;
     }
     TAG_LOGI(AceLogTag::ACE_WEB,
         "Block cursor change when web invisible, webId: %{public}d, type: %{public}d, currentType: %{public}d, "
-        "isMouseLocked: %{public}d", GetWebId(), cursorType, cursorType_, isMouseLocked_);
+        "isMouseLocked: %{public}d", GetWebId(), type, cursorType_, isMouseLocked_);
 
     return true;
 }
@@ -7715,6 +8155,30 @@ void WebPattern::UninitTouchEventListener()
     context->UnregisterTouchEventListener(AceType::WeakClaim(this));
 }
 
+class DateTimeChooserDismissGuard : public NWeb::NWebDateTimeChooserCallback {
+public:
+    DateTimeChooserDismissGuard(std::shared_ptr<NWeb::NWebDateTimeChooserCallback> callback,
+        const WeakPtr<WebPattern>& webPattern)
+        : callback_(callback), webPattern_(webPattern)
+    {}
+    ~DateTimeChooserDismissGuard() override = default;
+
+    void Continue(bool success, const NWeb::DateTime& value) override
+    {
+        if (callback_) {
+            callback_->Continue(success, value);
+        }
+        auto webPattern = webPattern_.Upgrade();
+        if (webPattern) {
+            webPattern->ResetFocusedElementRect();
+        }
+    }
+
+private:
+    std::shared_ptr<NWeb::NWebDateTimeChooserCallback> callback_;
+    WeakPtr<WebPattern> webPattern_;
+};
+
 void WebPattern::OnDateTimeChooserPopup(std::shared_ptr<OHOS::NWeb::NWebDateTimeChooser> chooser,
     const std::vector<std::shared_ptr<OHOS::NWeb::NWebDateTimeSuggestion>>& suggestions,
     std::shared_ptr<NWeb::NWebDateTimeChooserCallback> callback)
@@ -7722,17 +8186,25 @@ void WebPattern::OnDateTimeChooserPopup(std::shared_ptr<OHOS::NWeb::NWebDateTime
     if (!chooser) {
         return;
     }
+    auto focusedElementRect = chooser->GetFocusedElementRect();
+    if (focusedElementRect) {
+        UpdateFocusedElementRect(true, focusedElementRect->GetX(), focusedElementRect->GetY(),
+            focusedElementRect->GetWidth(), focusedElementRect->GetHeight());
+    } else {
+        UpdateFocusedElementRect(false, 0, 0, 0, 0);
+    }
 
+    auto guardedCallback = std::make_shared<DateTimeChooserDismissGuard>(callback, WeakClaim(this));
     bool result = false;
     if (suggestions.size() != 0) {
-        result = ShowDateTimeSuggestionDialog(chooser, suggestions, callback);
+        result = ShowDateTimeSuggestionDialog(chooser, suggestions, guardedCallback);
     } else if (chooser->GetType() == NWeb::DTC_TIME) {
-        result = ShowTimeDialog(chooser, suggestions, callback);
+        result = ShowTimeDialog(chooser, suggestions, guardedCallback);
     } else {
-        result = ShowDateTimeDialog(chooser, suggestions, callback);
+        result = ShowDateTimeDialog(chooser, suggestions, guardedCallback);
     }
     if (!result) {
-        callback->Continue(false, OHOS::NWeb::DateTime());
+        guardedCallback->Continue(false, OHOS::NWeb::DateTime());
     }
 }
 
@@ -7746,7 +8218,19 @@ DialogProperties WebPattern::GetDialogProperties(const RefPtr<DialogTheme>& them
     }
     properties.customStyle = false;
     properties.offset = DimensionOffset(Offset(0, -theme->GetMarginBottom().ConvertToPx()));
-    return properties;
+    bool followAnchor = GetAdaptToHandedness() == static_cast<int32_t>(NG::HandednessFollowMode::FOLLOW_ANCHOR);
+    bool hasRect = focusedElementRect_.has_value() && focusedElementRect_->Width() > 0 &&
+        focusedElementRect_->Height() > 0;
+    auto mainContext = PipelineContext::GetMainPipelineContext();
+    auto handednessManager = mainContext ? mainContext->GetHandednessManager() : nullptr;
+    bool breakpointMet = handednessManager && handednessManager->IsBreakpointMet();
+    if (!followAnchor || !hasRect || !breakpointMet) {
+        return properties;
+    }
+    DialogProperties handednessProperties;
+    handednessProperties.customStyle = false;
+    handednessProperties.adaptToHandedness = NG::HandednessFollowMode::FOLLOW_ANCHOR;
+    return handednessProperties;
 }
 
 bool WebPattern::ShowDateTimeDialog(std::shared_ptr<OHOS::NWeb::NWebDateTimeChooser> chooser,
@@ -7759,7 +8243,7 @@ bool WebPattern::ShowDateTimeDialog(std::shared_ptr<OHOS::NWeb::NWebDateTimeChoo
     CHECK_NULL_RETURN(pipelineContext, false);
     auto executor = pipelineContext->GetTaskExecutor();
     CHECK_NULL_RETURN(executor, false);
-    auto context = AccessibilityManager::DynamicCast<NG::PipelineContext>(pipelineContext);
+    auto context = pipelineContext;
     auto overlayManager = context ? context->GetOverlayManager() : nullptr;
     CHECK_NULL_RETURN(overlayManager, false);
     auto theme = pipelineContext->GetTheme<DialogTheme>();
@@ -7812,7 +8296,7 @@ bool WebPattern::ShowTimeDialog(std::shared_ptr<OHOS::NWeb::NWebDateTimeChooser>
     CHECK_NULL_RETURN(executor, false);
     auto theme = pipelineContext->GetTheme<DialogTheme>();
     CHECK_NULL_RETURN(theme, false);
-    auto context = AccessibilityManager::DynamicCast<NG::PipelineContext>(pipelineContext);
+    auto context = pipelineContext;
     auto overlayManager = context ? context->GetOverlayManager() : nullptr;
     CHECK_NULL_RETURN(overlayManager, false);
     NG::TimePickerSettingData settingData;
@@ -7865,7 +8349,7 @@ bool WebPattern::ShowDateTimeSuggestionDialog(std::shared_ptr<OHOS::NWeb::NWebDa
     CHECK_NULL_RETURN(executor, false);
     auto theme = pipelineContext->GetTheme<DialogTheme>();
     CHECK_NULL_RETURN(theme, false);
-    auto context = AccessibilityManager::DynamicCast<NG::PipelineContext>(pipelineContext);
+    auto context = pipelineContext;
     auto overlayManager = context ? context->GetOverlayManager() : nullptr;
     CHECK_NULL_RETURN(overlayManager, false);
     NG::TextPickerSettingData settingData;
@@ -9211,8 +9695,20 @@ void WebPattern::JavaScriptOnDocumentEnd(const ScriptItems& scriptItems)
 void WebPattern::UpdateJavaScriptOnDocumentStart()
 {
     if (delegate_ && onDocumentStartScriptItems_.has_value() && !onDocumentStartScriptItemsByOrder_.has_value()) {
-        delegate_->SetJavaScriptItems(onDocumentStartScriptItems_.value(), ScriptItemType::DOCUMENT_START);
+        // Save a persistent copy of public scripts for later re-merge.
+        publicOnDocumentStartScriptItems_ = onDocumentStartScriptItems_.value();
+        publicOnDocumentStartScriptRegexItems_.clear();
+        publicOnDocumentStartScriptItemsByOrder_.clear();
+        // When inner scripts exist, MergeAndInject writes the merged batch, so
+        // skip the redundant public-only write here.
+        if (!hasInnerOnDocumentStartScripts_) {
+            delegate_->SetJavaScriptItems(onDocumentStartScriptItems_.value(), ScriptItemType::DOCUMENT_START);
+        }
         onDocumentStartScriptItems_ = std::nullopt;
+        // If inner scripts exist, re-inject the merged batch.
+        if (hasInnerOnDocumentStartScripts_) {
+            MergeAndInjectJavaScriptOnDocumentStart();
+        }
     }
 }
 
@@ -9220,12 +9716,159 @@ void WebPattern::UpdateJavaScriptOnDocumentStartByOrder()
 {
     if (delegate_ && onDocumentStartScriptItems_.has_value() && onDocumentStartScriptRegexItems_.has_value() &&
         onDocumentStartScriptItemsByOrder_.has_value()) {
-        delegate_->SetJavaScriptItemsByOrder(onDocumentStartScriptItems_.value(),
-            onDocumentStartScriptRegexItems_.value(), ScriptItemType::DOCUMENT_START,
-            onDocumentStartScriptItemsByOrder_.value());
+        // Save a persistent copy of public scripts before injection so that
+        // inner-only changes can re-merge later without losing public scripts.
+        publicOnDocumentStartScriptItems_ = onDocumentStartScriptItems_.value();
+        publicOnDocumentStartScriptRegexItems_ = onDocumentStartScriptRegexItems_.value();
+        publicOnDocumentStartScriptItemsByOrder_ = onDocumentStartScriptItemsByOrder_.value();
+        // When inner scripts exist, MergeAndInject writes the merged batch, so
+        // skip the redundant public-only write here.
+        if (!hasInnerOnDocumentStartScripts_) {
+            delegate_->SetJavaScriptItemsByOrder(onDocumentStartScriptItems_.value(),
+                onDocumentStartScriptRegexItems_.value(), ScriptItemType::DOCUMENT_START,
+                onDocumentStartScriptItemsByOrder_.value());
+        }
         onDocumentStartScriptItems_ = std::nullopt;
         onDocumentStartScriptRegexItems_ = std::nullopt;
         onDocumentStartScriptItemsByOrder_ = std::nullopt;
+        // If inner scripts exist, re-inject the merged batch to ensure both
+        // sets survive NWeb's replace semantics.
+        if (hasInnerOnDocumentStartScripts_) {
+            MergeAndInjectJavaScriptOnDocumentStart();
+        }
+    }
+}
+
+void WebPattern::RegisterSystemDocumentStartJS(const ScriptItems& scriptItems,
+    const ScriptRegexItems& scriptRegexItems, const ScriptItemsByOrder& scriptItemsByOrder)
+{
+    // EX-3: empty scriptItems is rejected, no registration occurs.
+    if (scriptItems.empty()) {
+        return;
+    }
+    // EX-4: full replace — system stores are cleared before writing.
+    systemDocumentStartScripts_ = scriptItems;
+    systemDocumentStartScriptRegexItems_ = scriptRegexItems;
+    systemDocumentStartScriptItemsByOrder_ = scriptItemsByOrder;
+    hasInnerOnDocumentStartScripts_ = true;
+    if (delegate_) {
+        MergeAndInjectJavaScriptOnDocumentStart();
+    }
+}
+
+void WebPattern::RemoveSystemDocumentStartJS()
+{
+    // NWeb keeps the last submitted DocumentStart registration until a new batch
+    // replaces it. Remember whether system scripts had been submitted so that an
+    // empty batch can be forced to clear them even when no public scripts exist.
+    bool hadSystemScripts = !systemDocumentStartScripts_.empty();
+    systemDocumentStartScripts_.clear();
+    systemDocumentStartScriptRegexItems_.clear();
+    systemDocumentStartScriptItemsByOrder_.clear();
+    hasInnerOnDocumentStartScripts_ = false;
+    if (delegate_) {
+        MergeAndInjectJavaScriptOnDocumentStart(hadSystemScripts);
+    }
+}
+
+void WebPattern::MergeAndInjectJavaScriptOnDocumentStart(bool forceInject)
+{
+    if (!delegate_) {
+        return;
+    }
+    // Early return only when there is nothing to inject and no previously
+    // submitted system scripts need to be cleared from NWeb.
+    if (!forceInject && systemDocumentStartScripts_.empty() && publicOnDocumentStartScriptItems_.empty()) {
+        return;
+    }
+    // Use ByOrder path when app registered via ByOrder API OR when only system
+    // JS exists with ByOrder information (no public scripts at all).
+    bool appUsesByOrder = !publicOnDocumentStartScriptItemsByOrder_.empty();
+    bool onlySystemWithByOrder = publicOnDocumentStartScriptItems_.empty() &&
+        publicOnDocumentStartScriptItemsByOrder_.empty() &&
+        !systemDocumentStartScriptItemsByOrder_.empty();
+    bool useByOrderPath = appUsesByOrder || onlySystemWithByOrder;
+
+    if (useByOrderPath) {
+        ScriptItems mergedItems;
+        ScriptRegexItems mergedRegexItems;
+        ScriptItemsByOrder mergedByOrder;
+        MergeByOrderPath(mergedItems, mergedRegexItems, mergedByOrder);
+        delegate_->SetJavaScriptItemsByOrder(mergedItems, mergedRegexItems,
+            ScriptItemType::DOCUMENT_START, mergedByOrder);
+        delegate_->JavaScriptOnDocumentStartByOrder();
+    } else {
+        ScriptItems mergedItems = publicOnDocumentStartScriptItems_;
+        MergeNonByOrderPath(mergedItems);
+        delegate_->SetJavaScriptItems(mergedItems, ScriptItemType::DOCUMENT_START);
+        delegate_->JavaScriptOnDocumentStart();
+    }
+}
+
+void WebPattern::MergeByOrderPath(ScriptItems& mergedItems, ScriptRegexItems& mergedRegexItems,
+    ScriptItemsByOrder& mergedByOrder)
+{
+    // Append each script at most once: NWeb derives the batch's final flag from
+    // count == scriptItems.size(), so duplicate entries would break it.
+    auto appendByOrder = [&mergedByOrder](const std::string& script) {
+        if (std::find(mergedByOrder.begin(), mergedByOrder.end(), script) == mergedByOrder.end()) {
+            mergedByOrder.emplace_back(script);
+        }
+    };
+    // App JS inserted at the front, preserving original order. Insert-or-append
+    // to avoid overwriting when script keys collide.
+    for (const auto& [script, urlRules] : publicOnDocumentStartScriptItems_) {
+        auto it = mergedItems.find(script);
+        if (it == mergedItems.end()) {
+            mergedItems[script] = urlRules;
+        } else {
+            it->second.insert(it->second.end(), urlRules.begin(), urlRules.end());
+        }
+    }
+    for (const auto& [script, regexList] : publicOnDocumentStartScriptRegexItems_) {
+        auto it = mergedRegexItems.find(script);
+        if (it == mergedRegexItems.end()) {
+            mergedRegexItems[script] = regexList;
+        } else {
+            it->second.insert(it->second.end(), regexList.begin(), regexList.end());
+        }
+    }
+    for (const auto& script : publicOnDocumentStartScriptItemsByOrder_) {
+        appendByOrder(script);
+    }
+    // System JS appended after app JS.
+    for (const auto& [script, urlRules] : systemDocumentStartScripts_) {
+        auto it = mergedItems.find(script);
+        if (it == mergedItems.end()) {
+            mergedItems[script] = urlRules;
+        } else {
+            it->second.insert(it->second.end(), urlRules.begin(), urlRules.end());
+        }
+    }
+    for (const auto& [script, regexList] : systemDocumentStartScriptRegexItems_) {
+        auto it = mergedRegexItems.find(script);
+        if (it == mergedRegexItems.end()) {
+            mergedRegexItems[script] = regexList;
+        } else {
+            it->second.insert(it->second.end(), regexList.begin(), regexList.end());
+        }
+    }
+    for (const auto& script : systemDocumentStartScriptItemsByOrder_) {
+        appendByOrder(script);
+    }
+}
+
+void WebPattern::MergeNonByOrderPath(ScriptItems& mergedItems)
+{
+    // Non-ByOrder fallback (DD-3): merge system JS into ScriptItems.
+    // Regex rules and execution order are not preserved in this path (BR-4).
+    for (const auto& [script, urlRules] : systemDocumentStartScripts_) {
+        auto it = mergedItems.find(script);
+        if (it == mergedItems.end()) {
+            mergedItems[script] = urlRules;
+        } else {
+            it->second.insert(it->second.end(), urlRules.begin(), urlRules.end());
+        }
     }
 }
 
@@ -9663,7 +10306,7 @@ void WebPattern::OnShowAutofillPopup(
             CHECK_NULL_VOID(webPattern);
             webPattern->SuggestionSelected(index);
         };
-        auto optionNode = AceType::DynamicCast<FrameNode>(option);
+        auto optionNode = option;
         if (optionNode) {
             CHECK_NULL_CONTINUE(menuItemModifier);
             if (!menuItemModifier->hasMenuItemEventHub(optionNode) ||
@@ -9720,7 +10363,7 @@ void WebPattern::OnShowAutofillPopupV2(
             CHECK_NULL_VOID(webPattern);
             webPattern->SuggestionSelected(index);
         };
-        auto optionNode = AceType::DynamicCast<FrameNode>(option);
+        auto optionNode = option;
         if (optionNode) {
             CHECK_NULL_CONTINUE(menuItemModifier);
             if (!menuItemModifier->hasMenuItemEventHub(optionNode) ||
@@ -10341,6 +10984,7 @@ void WebPattern::InitMagnifier()
     if (!magnifierController_) {
         magnifierController_ = MakeRefPtr<MagnifierController>(WeakClaim(this));
     }
+    delegateCompositingEnabled_ = OHOS::system::GetBoolParameter("web.delegatedCompositing.enable", false);
 }
 
 void WebPattern::InitializeAccessibility()
@@ -10619,6 +11263,112 @@ int32_t WebPattern::OnInjectionEvent(const std::string &command)
 }
 
 namespace {
+std::string WebCommandResultMessage(int32_t result)
+{
+    switch (static_cast<WebCommandResult>(result)) {
+        case WebCommandResult::FAILED:
+            return "Web command execution failed.";
+        case WebCommandResult::DELEGATE_NULL:
+            return "Web delegate is unavailable.";
+        case WebCommandResult::CONTEXT_NULL:
+            return "Pipeline context is unavailable.";
+        case WebCommandResult::TASK_EXECUTOR_NULL:
+            return "Task executor is unavailable.";
+        case WebCommandResult::JSON_IS_INVALID:
+            return "Invalid command JSON.";
+        case WebCommandResult::JSON_MISSING_EVENT_TYPE:
+            // The async path returns this same code for missing, wrong-type and
+            // unsupported event_type, so the message must cover all three cases.
+            return "json event message is error";
+        case WebCommandResult::JSON_INVALID_EVENT_TYPE:
+            return "Unsupported event_type.";
+        case WebCommandResult::JSON_VALUE_ERROR_EVENT_TYPE:
+            return "event_type is not a string.";
+        case WebCommandResult::JSON_MISSING_XPATH:
+            return "XPath is missing.";
+        case WebCommandResult::JSON_INVALID_XPATH:
+            return "XPath is invalid or missing.";
+        case WebCommandResult::JSON_MISSING_DURATION:
+            return "duration is missing.";
+        case WebCommandResult::JSON_INVALID_DURATION:
+            return "duration is invalid or missing.";
+        case WebCommandResult::JSON_MISSING_ALIGN:
+            return "align is missing.";
+        case WebCommandResult::JSON_INVALID_ALIGN:
+            return "align is invalid or missing.";
+        case WebCommandResult::JSON_VALUE_ERROR_ALIGN:
+            return "align value is invalid.";
+        case WebCommandResult::JSON_MISSING_OFFSET:
+            return "offset is missing.";
+        case WebCommandResult::JSON_INVALID_OFFSET:
+            return "offset is invalid or missing.";
+        case WebCommandResult::JSON_INVALID_PARAM:
+            return "Command params are invalid.";
+        case WebCommandResult::WEB_EXECUTE_TIMEOUT:
+            return "Command execution timed out.";
+        case WebCommandResult::ELEMENT_NOT_FOUND:
+            return "Element not found by XPath.";
+        case WebCommandResult::WEB_NWEB_NULL:
+            return "NWeb instance is unavailable.";
+        case WebCommandResult::PAGE_NOT_READY:
+            return "Page is not ready.";
+        case WebCommandResult::ELEMENT_TYPE_MISMATCH:
+            return "XPath element does not match the event.";
+        case WebCommandResult::JSON_INVALID_INPUT_XPATH:
+            return "Input XPath is missing or invalid.";
+        case WebCommandResult::JSON_INVALID_INPUT_VALUE:
+            return "Input value is missing or invalid.";
+        case WebCommandResult::INPUT_TYPE_INVALID:
+            return "Input type is invalid.";
+        case WebCommandResult::INPUT_VALUE_FORMAT_INVALID:
+            return "Input value format is invalid.";
+        case WebCommandResult::INPUT_EVENT_TYPE_MISMATCH:
+            return "Input type and event type mismatch.";
+        case WebCommandResult::JSON_INVALID_CONTENT:
+            return "content param is invalid.";
+        case WebCommandResult::JSON_INVALID_INDEX:
+            return "index param is invalid.";
+        case WebCommandResult::JSON_INVALID_INDEX_DURATION:
+            return "Invalid index parameter range.";
+        case WebCommandResult::JSON_INVALID_NO_NEED_KEYBOARD:
+            return "no_need_keyboard param is invalid.";
+        case WebCommandResult::JSON_INVALID_SELECT_XPATH:
+            return "Select XPath is missing or invalid.";
+        case WebCommandResult::JSON_INVALID_SELECT_OPTIONS:
+            return "Select value/index params are invalid,missing or empty.";
+        case WebCommandResult::SELECT_INDEX_OUT_OF_RANGE:
+            return "Select index is out of range.";
+        case WebCommandResult::SELECT_VALUE_NOT_FOUND:
+            return "Select value is not found.";
+        case WebCommandResult::SELECT_NOT_MULTIPLE:
+            return "Select target is not multiple-choice.";
+        case WebCommandResult::SELECT_OPTION_DISABLED:
+            return "Select option is disabled.";
+        case WebCommandResult::SELECT_EMPTY_OPTIONS:
+            return "Select value/index params are missing or empty.";
+        case WebCommandResult::JSON_INVALID_GESTURE_X:
+            return "Gesture x param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_Y:
+            return "Gesture y param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_DISTANCE:
+            return "Gesture distance param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_SCALE:
+            return "Gesture scale param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_DURATION:
+            return "Gesture duration param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_TAP_COUNT:
+            return "Gesture tapCount param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_SPEED:
+            return "Gesture speed param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_COORDINATES:
+            return "Coordinates are not within web bounds.";
+        case WebCommandResult::SUCCESS:
+        default:
+            break;
+    }
+    return "Web command failed, code: " + std::to_string(result);
+}
+
 CommandResult ConvertWebCommandResult(int32_t result)
 {
     if (result == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
@@ -10626,39 +11376,100 @@ CommandResult ConvertWebCommandResult(int32_t result)
     }
     if (result == static_cast<int32_t>(WebCommandResult::JSON_INVALID_EVENT_TYPE) ||
         result == static_cast<int32_t>(WebCommandResult::JSON_VALUE_ERROR_EVENT_TYPE)) {
-        return CommandResult::Error(CommandErrorType::INVALID_COMMAND);
+        return CommandResult::Error(CommandErrorType::INVALID_COMMAND, WebCommandResultMessage(result));
     }
     if (result == static_cast<int32_t>(WebCommandResult::INPUT_TYPE_INVALID) ||
         result == static_cast<int32_t>(WebCommandResult::INPUT_EVENT_TYPE_MISMATCH) ||
         result == static_cast<int32_t>(WebCommandResult::SELECT_NOT_MULTIPLE) ||
         result == static_cast<int32_t>(WebCommandResult::SELECT_OPTION_DISABLED)) {
-        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, WebCommandResultMessage(result));
     }
     if ((result >= static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID) &&
         result <= static_cast<int32_t>(WebCommandResult::JSON_INVALID_PARAM)) ||
         result >= static_cast<int32_t>(WebCommandResult::JSON_INVALID_INPUT_XPATH)) {
-        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM, WebCommandResultMessage(result));
     }
-    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, WebCommandResultMessage(result));
 }
+
+CommandResult ConvertNWebCommandResult(const std::string& result)
+{
+    auto json = JsonUtil::ParseJsonString(result);
+    if (!json || !json->IsValid() || !json->IsObject()) {
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, "Invalid NWeb command result.");
+    }
+    auto code = json->GetValue("code");
+    auto message = json->GetValue("message");
+    auto data = json->GetValue("data");
+    if (!code || !code->IsNumber() || !message || !message->IsString() || !data || !data->IsObject()) {
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, "Incomplete NWeb command result.");
+    }
+    const int32_t value = code->GetInt();
+    if (value == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+        return CommandResult::Success();
+    }
+    if (value == static_cast<int32_t>(WebCommandResult::ELEMENT_NOT_FOUND)) {
+        return CommandResult::Error(CommandErrorType::NODE_NOT_FOUND, message->GetString());
+    }
+    if (value == static_cast<int32_t>(WebCommandResult::FAILED)) {
+        return CommandResult::Error(CommandErrorType::INVALID_COMMAND, message->GetString());
+    }
+    if (value >= static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID) &&
+        value <= static_cast<int32_t>(WebCommandResult::JSON_INVALID_PARAM)) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM, message->GetString());
+    }
+    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, message->GetString());
+}
+
+std::string MakeWebCommandDetails(int32_t code, const std::string& message)
+{
+    auto details = JsonUtil::Create(true);
+    details->Put("code", code);
+    details->Put("message", message.c_str());
+    details->Put("data", JsonUtil::Create(true));
+    return details->ToString();
+}
+
+std::string BuildWebCommandSuccessMessage(const std::unique_ptr<JsonValue>& command)
+{
+    auto eventType = command->GetValue("event_type");
+    if (eventType && eventType->IsString() && !eventType->GetString().empty()) {
+        return eventType->GetString() + " completed";
+    }
+    return "command completed";
+}
+
 } // namespace
 
 CommandResult WebPattern::OnInjectionEventWithResult(const std::string& command)
 {
+    std::string details;
+    return ExecuteInjectionEventWithDetails(command, details);
+}
+
+CommandResult WebPattern::ExecuteInjectionEventWithDetails(const std::string& command, std::string& details)
+{
+    details.clear();
     auto json = JsonUtil::ParseJsonString(command);
     if (!json || !json->IsValid() || (!json->IsObject() && !json->IsArray())) {
-        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+        details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+            "Invalid command JSON.");
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM, "Invalid command JSON.");
     }
     if (json->IsArray()) {
         if (json->GetArraySize() == 0) {
-            return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+            details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+                "Empty command array.");
+            return CommandResult::Error(CommandErrorType::INVALID_PARAM, "Empty command array.");
         }
         for (int32_t index = 0; index < json->GetArraySize(); ++index) {
             auto item = json->GetArrayItem(index);
             if (!item || !item->IsObject()) {
-                return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+                details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+                    "Invalid command item in array.");
+                return CommandResult::Error(CommandErrorType::INVALID_PARAM, "Invalid command item in array.");
             }
-            auto result = OnInjectionEventWithResult(item->ToString());
+            auto result = ExecuteInjectionEventWithDetails(item->ToString(), details);
             if (!result.success) {
                 return result;
             }
@@ -10669,11 +11480,102 @@ CommandResult WebPattern::OnInjectionEventWithResult(const std::string& command)
     if (!batchCommand || !batchCommand->IsString() || batchCommand->GetString() != "inputAutoFill") {
         auto type = json->GetValue("event_type");
         if (!type || !type->IsString()) {
-            return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+            details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_MISSING_EVENT_TYPE),
+                "json event message is error");
+            return CommandResult::Error(CommandErrorType::INVALID_PARAM, "json event message is error");
         }
     }
     const int32_t result = OnInjectionEvent(command);
+    if (result == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+        details = MakeWebCommandDetails(result, BuildWebCommandSuccessMessage(json));
+    } else {
+        details = MakeWebCommandDetails(result, WebCommandResultMessage(result));
+    }
     return ConvertWebCommandResult(result);
+}
+
+bool WebPattern::OnRecvCommandWithResultAsync(
+    const std::string& command, const AsyncCommandCallback& callback)
+{
+    if (!callback) {
+        return false;
+    }
+    // The dispatch below runs on the caller's thread and needs the current container,
+    // so the scope is established here instead of in the command dispatch layer.
+    auto host = GetHost();
+    ContainerScope scope(host ? host->GetInstanceId() : INSTANCE_ID_UNDEFINED);
+    auto json = JsonUtil::ParseJsonString(command);
+    if (!json || !json->IsValid() || (!json->IsObject() && !json->IsArray())) {
+        callback(CommandResult::Error(CommandErrorType::INVALID_PARAM, "Invalid command JSON."),
+            MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID), "Invalid command JSON."));
+        return true;
+    }
+    if (json->IsArray()) {
+        std::string details;
+        callback(ExecuteInjectionEventWithDetails(command, details), details);
+        return true;
+    }
+
+    const auto commandType = json->GetString("cmd");
+    if (commandType == "click" || commandType == "ShowCornerMark") {
+        callback(Pattern::OnRecvCommandWithResult(command), "");
+        return true;
+    }
+    if (WebUtil::HasJSONDuplicateKeys(command)) {
+        callback(CommandResult::Error(CommandErrorType::INVALID_PARAM, "Duplicate command fields."),
+            MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+                "Duplicate command fields."));
+        return true;
+    }
+    auto eventType = json->GetValue("event_type");
+    if (!eventType || !eventType->IsString()) {
+        std::string details;
+        callback(ExecuteInjectionEventWithDetails(command, details), details);
+        return true;
+    }
+    const std::string type = eventType->GetString();
+    const auto kind = WebCommandWrapper::ParseEventType(type);
+    const bool clickOrScroll = kind == WebCommandEventType::CLICK || kind == WebCommandEventType::SCROLL;
+    const bool inputMethod = kind == WebCommandEventType::INPUT_INSERT ||
+        kind == WebCommandEventType::INPUT_MODIFY || kind == WebCommandEventType::INPUT_SELECT ||
+        kind == WebCommandEventType::INPUT_CUT || kind == WebCommandEventType::INPUT_COPY ||
+        kind == WebCommandEventType::INPUT_FOCUS || kind == WebCommandEventType::INPUT_SET_CURSOR;
+    if (kind == WebCommandEventType::UNKNOWN) {
+        callback(CommandResult::Error(CommandErrorType::INVALID_COMMAND, "Unsupported event type."),
+            MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::FAILED), "Unsupported event type."));
+        return true;
+    }
+    if (!clickOrScroll && !inputMethod) {
+        std::string details;
+        callback(ExecuteInjectionEventWithDetails(command, details), details);
+        return true;
+    }
+
+    ExecuteNWebCommandWithResultAsync(json, type, clickOrScroll, callback);
+    return true;
+}
+
+void WebPattern::ExecuteNWebCommandWithResultAsync(const std::unique_ptr<JsonValue>& command,
+    const std::string& eventType, bool clickOrScroll, const AsyncCommandCallback& callback)
+{
+    auto completed = std::make_shared<std::atomic_bool>(false);
+    auto onResult = [callback, completed, weak = WeakClaim(this)](const std::string& result) {
+        if (completed->exchange(true)) {
+            return;
+        }
+        if (!weak.Upgrade()) {
+            callback(CommandResult::Error(CommandErrorType::EXECUTE_FAIL, "Web component unavailable."),
+                MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::DELEGATE_NULL),
+                    "Web component unavailable."));
+            return;
+        }
+        callback(ConvertNWebCommandResult(result), result);
+    };
+    const int32_t result = clickOrScroll ? ExecuteClickScrollCommand(command, eventType, onResult)
+                                         : ExecuteInputMethodCommand(command, eventType, onResult);
+    if (result != static_cast<int32_t>(WebCommandResult::SUCCESS) && !completed->exchange(true)) {
+        callback(ConvertWebCommandResult(result), MakeWebCommandDetails(result, WebCommandResultMessage(result)));
+    }
 }
 
 int WebPattern::SendCommandToNWeb(std::unique_ptr<JsonValue> comJson)
@@ -10904,17 +11806,17 @@ bool WebPattern::ConvertScreenToWebCoordinates(double screenX, double screenY, d
     return true;
 }
 
-int WebPattern::HandleTapCommand(double screenX, double screenY, int32_t duration, int32_t tapCount)
+int WebPattern::HandleTapCommand(double x, double y, int32_t duration, int32_t tapCount)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleTapCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, duration=%{public}d, tapCount=%{public}d",
-        screenX, screenY, webX, webY, duration, tapCount);
+        x, y, webX, webY, duration, tapCount);
 
     CHECK_NULL_RETURN(delegate_, static_cast<int>(WebCommandResult::DELEGATE_NULL));
     auto commandActionManager = delegate_->GetNWebCommandActionManager();
@@ -10925,17 +11827,17 @@ int WebPattern::HandleTapCommand(double screenX, double screenY, int32_t duratio
 }
 
 int WebPattern::HandleScrollGestureCommand(
-    double screenX, double screenY, double xDistance, double yDistance, int32_t speed)
+    double x, double y, double xDistance, double yDistance, int32_t speed)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleScrollGestureCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, xDistance=%{public}f, yDistance=%{public}f, speed=%{public}d",
-        screenX, screenY, webX, webY, xDistance, yDistance, speed);
+        x, y, webX, webY, xDistance, yDistance, speed);
 
     CHECK_NULL_RETURN(delegate_, static_cast<int>(WebCommandResult::DELEGATE_NULL));
     auto commandActionManager = delegate_->GetNWebCommandActionManager();
@@ -10945,17 +11847,17 @@ int WebPattern::HandleScrollGestureCommand(
     return commandActionManager->HandleGestureCommand(action);
 }
 
-int WebPattern::HandlePinchGestureCommand(double screenX, double screenY, double scaleFactor, int32_t speed)
+int WebPattern::HandlePinchGestureCommand(double x, double y, double scaleFactor, int32_t speed)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandlePinchGestureCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, scaleFactor=%{public}f, speed=%{public}d",
-        screenX, screenY, webX, webY, scaleFactor, speed);
+        x, y, webX, webY, scaleFactor, speed);
 
     CHECK_NULL_RETURN(delegate_, static_cast<int>(WebCommandResult::DELEGATE_NULL));
     auto commandActionManager = delegate_->GetNWebCommandActionManager();
@@ -10965,17 +11867,17 @@ int WebPattern::HandlePinchGestureCommand(double screenX, double screenY, double
     return commandActionManager->HandleGestureCommand(action);
 }
 
-int WebPattern::HandleLongPressCommand(double screenX, double screenY)
+int WebPattern::HandleLongPressCommand(double x, double y)
 {
     double webX, webY;
-    if (!ConvertScreenToWebCoordinates(screenX, screenY, webX, webY)) {
+    if (!ConvertScreenToWebCoordinates(x, y, webX, webY)) {
         return static_cast<int>(WebCommandResult::JSON_INVALID_GESTURE_COORDINATES);
     }
 
     TAG_LOGI(AceLogTag::ACE_WEB,
         "HandleLongPressCommand: screenX=%{public}f, screenY=%{public}f, "
         "webX=%{public}f, webY=%{public}f, duration=%{public}d",
-        screenX, screenY, webX, webY, LONG_PRESS_DURATION_MS);
+        x, y, webX, webY, LONG_PRESS_DURATION_MS);
 
     auto context = PipelineContext::GetCurrentContext();
     CHECK_NULL_RETURN(context, static_cast<int>(WebCommandResult::FAILED));
@@ -10989,7 +11891,7 @@ int WebPattern::HandleLongPressCommand(double screenX, double screenY)
         int32_t delayMs = step * LONG_PRESS_DURATION_STEP_UNIT;
         auto touchType = (step == 0) ? TouchType::DOWN : ((step >= totalSteps) ? TouchType::UP : TouchType::MOVE);
         taskExecutor->PostDelayedTask(
-            [weak = AceType::WeakClaim(this), webX, webY, screenX, screenY, touchType, step, totalSteps]() {
+            [weak = AceType::WeakClaim(this), webX, webY, x, y, touchType, step, totalSteps]() {
                 if (touchType == TouchType::DOWN || touchType == TouchType::UP) {
                     TAG_LOGI(AceLogTag::ACE_WEB,
                         "HandleLongPressCommand: step=%{public}d/%{public}d, touchType=%{public}d", step, totalSteps,
@@ -11000,14 +11902,14 @@ int WebPattern::HandleLongPressCommand(double screenX, double screenY)
 
                 TouchLocationInfo changedInfo(0);
                 changedInfo.SetLocalLocation(Offset(webX, webY));
-                changedInfo.SetGlobalLocation(Offset(screenX, screenY));
-                changedInfo.SetScreenLocation(Offset(screenX, screenY));
+                changedInfo.SetGlobalLocation(Offset(x, y));
+                changedInfo.SetScreenLocation(Offset(x, y));
                 changedInfo.SetTouchType(touchType);
 
                 TouchLocationInfo changedTouchInfo(0);
                 changedTouchInfo.SetLocalLocation(Offset(webX, webY));
-                changedTouchInfo.SetGlobalLocation(Offset(screenX, screenY));
-                changedTouchInfo.SetScreenLocation(Offset(screenX, screenY));
+                changedTouchInfo.SetGlobalLocation(Offset(x, y));
+                changedTouchInfo.SetScreenLocation(Offset(x, y));
                 changedTouchInfo.SetTouchType(touchType);
 
                 TouchEventInfo eventInfo("touchEvent");
@@ -11023,7 +11925,8 @@ int WebPattern::HandleLongPressCommand(double screenX, double screenY)
     return static_cast<int>(WebCommandResult::SUCCESS);
 }
 
-int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr)
+int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr,
+    const std::function<void(const std::string&)>& callback)
 {
     std::shared_ptr<NWebCommandActionImpl> commandAction;
     int result = WebCommandWrapper::BuildClickScrollAction(comJson, eventTypeStr, commandAction);
@@ -11035,6 +11938,13 @@ int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJ
         NWeb::EventReport::ReportMSDPError(INJECTION_SEND_COMMAND_ERROR, INJECTION_TYPE_SEND_COMMAND_ERROR,
             std::to_string(static_cast<int32_t>(WebCommandResult::DELEGATE_NULL)));
         return static_cast<int>(WebCommandResult::DELEGATE_NULL);
+    }
+    if (callback) {
+        commandAction->SetCallback([callback](const std::string& result) { callback(result); });
+    } else {
+        commandAction->SetCallback([](const std::string& result) {
+            TAG_LOGI(AceLogTag::ACE_WEB, "[WebCommandAction] result: %{public}s", result.c_str());
+        });
     }
     result = delegate_->SendCommandActionToNWeb(std::move(commandAction));
     if (result == static_cast<int>(WebCommandResult::ELEMENT_NOT_FOUND)) {
@@ -11049,7 +11959,8 @@ int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJ
     return result;
 }
 
-int WebPattern::ExecuteInputMethodCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr)
+int WebPattern::ExecuteInputMethodCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr,
+    const std::function<void(const std::string&)>& callback)
 {
     std::shared_ptr<NWebCommandActionImpl> commandAction;
     int result = WebCommandWrapper::BuildInputMethodAction(comJson, eventTypeStr, commandAction);
@@ -11059,6 +11970,13 @@ int WebPattern::ExecuteInputMethodCommand(const std::unique_ptr<JsonValue>& comJ
     if (!delegate_) {
         TAG_LOGE(AceLogTag::ACE_WEB, "[WebCommandAction] ExecuteInputMethodCommand: delegate_ is nullptr");
         return static_cast<int>(WebCommandResult::DELEGATE_NULL);
+    }
+    if (callback) {
+        commandAction->SetCallback([callback](const std::string& result) { callback(result); });
+    } else {
+        commandAction->SetCallback([](const std::string& result) {
+            TAG_LOGI(AceLogTag::ACE_WEB, "[WebCommandAction] result: %{public}s", result.c_str());
+        });
     }
     result = delegate_->SendCommandActionToNWeb(std::move(commandAction));
     return result;
@@ -11118,10 +12036,10 @@ void WebPattern::PushOverlayInfo(float x, float y, int32_t id)
     touchOverlayInfo_.push_back(touchPoint);
 }
 
-void WebPattern::UpdateImageOverlayTouchInfo(int touchPointX, int touchPointY, TouchType touchType)
+void WebPattern::UpdateImageOverlayTouchInfo(int x, int y, TouchType touchType)
 {
     if (overlayCreating_) {
-        imageAnalyzerManager_->UpdateOverlayTouchInfo(touchPointX, touchPointY, TouchType::DOWN);
+        imageAnalyzerManager_->UpdateOverlayTouchInfo(x, y, TouchType::DOWN);
     }
 }
 
@@ -11193,14 +12111,35 @@ void WebPattern::RunJsInit()
         return;
     }
     if (!isRegisterJsObject_) {
+        // The delegate is required to submit system scripts and register the JS
+        // bridge. If it is not ready yet, leave the flag unset so a later
+        // RunJsInit (e.g. from OnPageStarted) retries instead of silently skipping.
+        CHECK_NULL_VOID(delegate_);
         isRegisterJsObject_ = true;
+        TAG_LOGI(AceLogTag::ACE_WEB, "run java TranslateScript and InitScript. WebId: %{public}d", GetWebId());
+        // Register translate script as system DocumentStart JS so it executes
+        // at DocumentStart stage (before page load). The rule "*" matches all pages.
+        // ScriptItems: key = script content, value = URL match rules.
+        // ScriptItemsByOrder: script contents in execution order.
+        // Empty scripts are skipped so they cannot bypass the EX-3 empty check.
+        ScriptItems sysScriptItems;
+        ScriptRegexItems sysRegexItems;
+        ScriptItemsByOrder sysByOrder;
+        if (!g_translateTextData.translateScript.empty()) {
+            sysScriptItems.insert(
+                std::make_pair(g_translateTextData.translateScript, std::vector<std::string>{ "*" }));
+            sysByOrder.emplace_back(g_translateTextData.translateScript);
+        }
+        if (!g_translateTextData.initScript.empty()) {
+            sysScriptItems.insert(
+                std::make_pair(g_translateTextData.initScript, std::vector<std::string>{ "*" }));
+            sysByOrder.emplace_back(g_translateTextData.initScript);
+        }
+        RegisterSystemDocumentStartJS(sysScriptItems, sysRegexItems, sysByOrder);
+        // Registers the JS Bridge with isNeedRefresh=true, which internally calls
+        // nweb->Reload() so the reloaded page picks up the system DocumentStart JS.
         RegisterTranslateTextJavaScript();
-        return;
     }
-    TAG_LOGI(AceLogTag::ACE_WEB, "run java TranslateScript and InitScript. WebId:%{public}d", GetWebId());
-    CHECK_NULL_VOID(delegate_);
-    delegate_->ExecuteTypeScript(g_translateTextData.translateScript, [](std::string result) {});
-    delegate_->ExecuteTypeScript(g_translateTextData.initScript, [](std::string result) {});
 }
 
 void WebPattern::GetTranslateText(std::string extraData, std::function<void(std::string)> callback, bool isContinued)
@@ -11271,7 +12210,51 @@ void WebPattern::GetWebInfoByRequest(uint32_t windowId, int32_t webId, const std
             }, static_cast<int32_t>(OHOS::NWeb::NWebDomExtractionMode::VIEWPORT_ONLY));
         return;
     }
-    return;
+    if (HandleNativeDomTreeRequest(windowId, webId, request, finishCallback)) {
+        return;
+    }
+    TAG_LOGE(AceLogTag::ACE_WEB, "WebPattern GetWebInfoByRequest unknown request:%{public}s WebId:%{public}d",
+        request.c_str(), webId);
+    finishCallback(windowId, webId, request, "", WebRequestErrorCode::INVALID_REQUEST);
+}
+
+bool WebPattern::HandleNativeDomTreeRequest(uint32_t windowId, int32_t webId, const std::string& request,
+    const std::function<void(int32_t, int32_t, const std::string&, const std::string&, WebRequestErrorCode)>& finishCallback)
+{
+    std::string rectJson;
+    auto colonPos = request.find(':');
+    if (colonPos != std::string::npos) {
+        rectJson = request.substr(colonPos + 1);
+    }
+    bool isByNative = request == WEB_INTERFACE_REQUEST_DOM_TREE_BY_NATIVE;
+    bool isByRect = request.rfind(WEB_INTERFACE_REQUEST_DOM_TREE_BY_RECT, 0) == 0;
+    bool isByPoint = request.rfind(WEB_INTERFACE_REQUEST_DOM_TREE_BY_POINT, 0) == 0;
+    if (!isByNative && !isByRect && !isByPoint) {
+        return false;
+    }
+    if ((isByRect && !IsValidRectParams(rectJson)) || (isByPoint && !IsValidPointParams(rectJson))) {
+        TAG_LOGE(AceLogTag::ACE_WEB,
+            "WebPattern NativeDomTree invalid params, request:%{public}s returning empty", request.c_str());
+        finishCallback(windowId, webId, request, "[]", WebRequestErrorCode::INVALID_REQUEST);
+        return true;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern NativeDomTree dispatch WebId:%{public}d request:%{public}s",
+        webId, request.c_str());
+    auto offset = GetCoordinatePoint().value_or(OffsetF());
+    auto startTime = GetCurrentTimestamp();
+    auto nativeCallback = [weak = AceType::WeakClaim(this), windowId, webId, request, finishCallback, startTime](
+        const std::string& result) {
+        auto pattern = weak.Upgrade();
+        auto code = result.empty() ? WebRequestErrorCode::INVALID_REQUEST : WebRequestErrorCode::OK;
+        auto elapsedMs = GetCurrentTimestamp() - startTime;
+        TAG_LOGI(AceLogTag::ACE_WEB,
+            "WebPattern NativeDomTree callback WebId:%{public}d request:%{public}s elapsed:%{public}lldms "
+            "resultSize:%{public}zu code:%{public}d",
+            webId, request.c_str(), static_cast<long long>(elapsedMs), result.size(), static_cast<int32_t>(code));
+        finishCallback(windowId, webId, request, result, code);
+    };
+    delegate_->RequestNativeDomTree(nativeCallback, offset, rectJson);
+    return true;
 }
 
 void WebPattern::SendTranslateResult(std::vector<std::string> results, std::vector<int32_t> ids)
@@ -11279,12 +12262,12 @@ void WebPattern::SendTranslateResult(std::vector<std::string> results, std::vect
     return;
 }
 
-void WebPattern::SendTranslateResult(std::string jscode)
+void WebPattern::SendTranslateResult(std::string results)
 {
     TAG_LOGI(AceLogTag::ACE_WEB, "SendTranslateResult WebId:%{public}d; Text.length:%{public}d",
-        GetWebId(), static_cast<int32_t>(jscode.size()));
+        GetWebId(), static_cast<int32_t>(results.size()));
     CHECK_NULL_VOID(delegate_);
-    delegate_->ExecuteTypeScript(jscode, [](std::string result) {});
+    delegate_->ExecuteTypeScript(results, [](std::string result) {});
 }
 
 void WebPattern::EndTranslate()
@@ -11303,6 +12286,9 @@ void WebPattern::EndTranslate()
         CHECK_NULL_VOID(webPattern);
         if (webPattern->isRegisterJsObject_) {
             CHECK_NULL_VOID(webPattern->delegate_);
+            // Remove system DocumentStart JS before reload so the reloaded
+            // page does not re-inject the translate script at DocumentStart.
+            webPattern->RemoveSystemDocumentStartJS();
             std::string p = g_translateTextData.registerObjectName;
             TAG_LOGI(AceLogTag::ACE_WEB, "UnRegister TranslateText JsObject %{public}s", p.c_str());
             webPattern->delegate_->UnRegisterNativeArkJSFunction(std::move(p));
@@ -11321,7 +12307,14 @@ void WebPattern::ExecuteReportOnRegisterMatch(int32_t processId)
 
 void WebPattern::GetPageSceneForWeb(int32_t processId, const std::string& ruleJson)
 {
-    CHECK_NULL_VOID(delegate_);
+    // The caller (TraverseAndMatchAllWeb) has already accounted for this listener in
+    // InitGetRemaining's count. If the delegate is null we cannot run the query, so we
+    // must decrement here to keep the listener/decrement contract balanced, otherwise
+    // the global remaining counter would never reach zero and the round would leak.
+    if (!delegate_) {
+        WebPageSceneManager::GetInstance().DecrementGetRemaining(processId);
+        return;
+    }
     delegate_->GetPageSceneForWeb(processId, ruleJson);
 }
 
@@ -12148,63 +13141,29 @@ void SnapshotTouchReporter::OnPan()
     infos_->Put(item);
 }
 
-void WebPattern::EnableAgentManager()
-{
-    CHECK_NULL_VOID(delegate_);
-    auto agentManager = delegate_->GetNWebAgentManager();
-    if (!agentManager) {
-        TAG_LOGE(AceLogTag::ACE_WEB, "EnableAgentManager GetNWebAgentManager failed, WebId: %{public}d", GetWebId());
-        return;
-    }
-    agentManager->SetContentChangeDetectionConfig(MIN_REPORT_TIME, TEXT_CONTENT_RATIO);
-    agentManager->SetDomExtractionConfig(true);
-    agentManager->SetAgentEnabled(true);
-}
-
-bool WebPattern::ShouldEnableAgentManager()
-{
-    auto host = GetHost();
-    CHECK_NULL_RETURN(host, false);
-    auto pipelineContext = host->GetContext();
-    CHECK_NULL_RETURN(pipelineContext, false);
-    auto clickOptimizer = pipelineContext->GetClickOptimizer();
-    if (clickOptimizer && clickOptimizer->GetClickExtEnabled()) {
-        return true;
-    }
-    return false;
-}
-
 namespace {
-std::string EncodeURIComponent(const std::string &value)
-{
-    std::ostringstream escaped;
-    escaped.fill('0');
-    escaped << std::hex;
-
-    for (auto i = value.begin(), n = value.end(); i != n; ++i) {
-        std::string::value_type c = (*i);
-
-        // 检查是否为 RFC 3986 定义的未保留字符
-        if (std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.' || c == '~') {
-            escaped << c;
-            continue;
-        }
-
-        // 其他字符转换为 %XY 格式
-        escaped << std::uppercase;
-        escaped << '%' << std::setw(2) << static_cast<int>(static_cast<unsigned char>(c));
-        escaped << std::nouppercase;
+class HighlightSpecifiedContentCallback final : public NWeb::NWebStringValueCallback {
+public:
+    explicit HighlightSpecifiedContentCallback(std::vector<std::string> xpaths) : xpaths_(std::move(xpaths)) {}
+    void OnReceiveValue(const std::string& result) override
+    {
+        TAG_LOGD(AceLogTag::ACE_WEB, "HighlightSpecifiedContent callback result = %{public}s", result.c_str());
+        WebAgentUtils::ParseHighlightResult(result, xpaths_);
     }
-
-    return escaped.str();
-}
+private:
+    std::vector<std::string> xpaths_;
+};
 } // namespace
 
 void WebPattern::HighlightSpecifiedContent(
     const std::string &content, const std::vector<std::string> &nodeIds, const std::string &configs)
 {
-    CHECK_NULL_VOID(delegate_);
-    CHECK_NULL_VOID(webDomDocument_);
+    if (!delegate_) {
+        return;
+    }
+    if (!webDomDocument_) {
+        return;
+    }
     if (IS_CALLING_FROM_M114()) {
         TAG_LOGI(AceLogTag::ACE_WEB, "HighlightSpecifiedContent not available.");
         return;
@@ -12221,77 +13180,23 @@ void WebPattern::HighlightSpecifiedContent(
     std::unique_ptr<JsonValue> jsonArray = JsonUtil::CreateArray(true);
     std::vector<std::string> Xpaths = {};
     for (const std::string& nodeId : nodeIds) {
-        std::unique_ptr<JsonValue> jsonNode = JsonUtil::Create(true);
-        if (WebAgentUtils::IsNumber(nodeId)) {
-            std::string Xpath = webDomDocument_->GetXpathById(std::atoi(nodeId.c_str()));
-            Xpaths.push_back(Xpath);
-            jsonNode->Put("value", Xpath.c_str());
-        } else {
-            Xpaths.push_back(nodeId);
-            jsonNode->Put("value", nodeId.c_str());
+        std::string xpath = WebAgentUtils::IsNumber(nodeId) ?
+            webDomDocument_->GetXpathById(std::atoi(nodeId.c_str())) : nodeId;
+        auto xpathJson = JsonUtil::ParseJsonString(StringUtils::EscapeJsonString(xpath));
+        if (!xpathJson || !xpathJson->IsString() || !jsonArray->PutRef(std::move(xpathJson))) {
+            TAG_LOGE(AceLogTag::ACE_WEB, "HighlightSpecifiedContent failed to append XPath");
+            return;
         }
-        jsonArray->PutRef(std::move(jsonNode));
+        Xpaths.push_back(xpath);
     }
-    std::string jsonString = jsonArray->ToString();
-    RunJavascriptAsync("window.AgentHighlightUtils.HighlightTargetContent(\"" + EncodeURIComponent(jsonString) +
-                           "\",\"" + EncodeURIComponent(content) + "\")",
-        [XpathList = std::move(Xpaths)](const std::string& result) {
-            TAG_LOGD(AceLogTag::ACE_WEB, "HighlightSpecifiedContent result = %{public}s", result.c_str());
-            WebAgentUtils::ParseHighlightResult(result, XpathList);
-        });
-}
-
-bool WebPattern::ConvertMouseToTouchByWhiteList(MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo)
-{
-    if (mouseInfo.GetButton() != MouseButton::LEFT_BUTTON) {
-        return false;
-    }
-
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "WebPattern::ConvertMouseToTouchByWhiteList: IsConvertByWhiteList %{public}d.",
-        IsConvertByWhiteList());
-
-    if (!IsConvertByWhiteList()) {
-        return false;
-    }
-
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "WebPattern::ConvertMouseToTouchByWhiteList: Action %{public}d, Button %{public}d",
-        static_cast<int32_t>(mouseInfo.GetAction()), static_cast<int32_t>(mouseInfo.GetButton()));
-
-    // Only process PRESS/MOVE/RELEASE/CANCEL event
-    TouchLocationInfo touchLocationInfo(0);
-    switch (mouseInfo.GetAction()) {
-        case MouseAction::PRESS:
-            touchLocationInfo.SetTouchType(TouchType::DOWN);
-            break;
-        case MouseAction::RELEASE:
-            touchLocationInfo.SetTouchType(TouchType::UP);
-            break;
-        case MouseAction::MOVE:
-            touchLocationInfo.SetTouchType(TouchType::MOVE);
-            break;
-        case MouseAction::CANCEL:
-            touchLocationInfo.SetTouchType(TouchType::CANCEL);
-            break;
-        default:
-            TAG_LOGW(AceLogTag::ACE_WEB, "Mouse action is not match, skip convert.");
-            return false;
-    }
-    touchLocationInfo.SetLocalLocation(mouseInfo.GetLocalLocation());
-    touchLocationInfo.SetScreenLocation(mouseInfo.GetScreenLocation());
-    touchLocationInfo.SetTimeStamp(mouseInfo.GetTimeStamp());
-
-    touchEventInfo.AddChangedTouchLocationInfo(std::move(touchLocationInfo));
-    touchEventInfo.AddTouchLocationInfo(std::move(touchLocationInfo));
-    touchEventInfo.SetSourceDevice(SourceType::TOUCH);
-    touchEventInfo.SetTouchEventsEnd(true);
-    return true;
-}
-
-bool WebPattern::IsConvertByWhiteList()
-{
-    return EventInfoConvertor::IfNeedMouseTransform();
+    auto params = JsonUtil::Create(true);
+    params->PutRef("xpaths", std::move(jsonArray));
+    params->Put("content", content.c_str());
+    auto command = JsonUtil::Create(true);
+    command->Put("method", "highlightSpecifiedContent");
+    command->PutRef("params", std::move(params));
+    delegate_->ExecuteAIPageCommand(command->ToString(),
+        std::make_shared<HighlightSpecifiedContentCallback>(std::move(Xpaths)));
 }
 
 void WebPattern::RemoveOfflineWebWindowStateChangedCallbackIfNeed(const RefPtr<PipelineContext>& context, int32_t nodeId)
@@ -12308,6 +13213,432 @@ void WebPattern::RemoveOfflineWebWindowStateChangedCallbackIfNeed(const RefPtr<P
         pipeline->RemoveWindowStateChangedCallback(nodeId);
         offlineWebPipelineContext_ = AceType::WeakClaim(AceType::RawPtr(context));
     }
+}
+
+void WebPattern::OnColorChooserPopup(const std::string& color,
+    const std::vector<OHOS::NWeb::NWebColorSuggestion>& suggestions,
+    std::shared_ptr<OHOS::NWeb::NWebColorChooserCallback> callback)
+{
+    // Single-popup enforcement: purging the previous session CANCELS its
+    // callback (erase = cancel invariant), so a second popup cannot leave
+    // the first chooser hanging.
+    if (!hdsColorPickerSessionIds_.empty()) {
+        EraseHdsColorPickerSessions(hdsColorPickerSessionIds_);
+        hdsColorPickerSessionIds_.clear();
+    }
+    // Call the HDS ColorPicker directly via NAPI on the app's own ArkTS
+    // runtime. If HDS is unavailable (no HSP / no wrapper abc), this fails
+    // gracefully and cancels the callback below — no popup, no hang.
+    bool callbackHandled = false;
+    if (!OpenHdsColorPicker(color, callback, callbackHandled)) {
+        // No path available — cancel so the chooser doesn't hang.
+        if (!callbackHandled && callback) {
+            callback->Cancel();
+        }
+    }
+}
+
+void WebPattern::OnColorChooserClose()
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::OnColorChooserClose");
+    // Erase = cancel: ends any live session and Cancels its NWeb callback.
+    if (!hdsColorPickerSessionIds_.empty()) {
+        EraseHdsColorPickerSessions(hdsColorPickerSessionIds_);
+        hdsColorPickerSessionIds_.clear();
+    }
+    CloseHdsColorPicker();
+}
+
+bool WebPattern::OpenHdsColorPicker(const std::string& color,
+    std::shared_ptr<OHOS::NWeb::NWebColorChooserCallback> callback, bool& callbackHandled)
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::OpenHdsColorPicker color:%{public}s", color.c_str());
+    // Close any previously open HDS picker UI. NOTE: do NOT call
+    // CancelHdsColorPicker here — the caller (OnColorChooserPopup) has
+    // purged the previous sessions; CancelHdsColorPicker would only close
+    // the UI, which we do right below anyway.
+    CloseHdsColorPicker();
+    // Purge any leftover sessions from a PREVIOUS picker of this pattern.
+    // Normally onClose already erased them; leftovers (open-failure, HDS
+    // close never delivered) are removed here so nothing accumulates.
+    if (!hdsColorPickerSessionIds_.empty()) {
+        EraseHdsColorPickerSessions(hdsColorPickerSessionIds_);
+        hdsColorPickerSessionIds_.clear();
+    }
+
+    auto env = CreateEnv();
+    if (!env) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: no ark runtime");
+        return false;
+    }
+
+    // The real UIContext from the app's frontend — HdsColorPicker's
+    // openColorPicker(uiContext, ...) requires it to attach its UI.
+    auto engine = EngineHelper::GetCurrentEngine();
+    napi_value uiContext = engine ? engine->GetContextValue() : nullptr;
+    if (!uiContext) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: no UIContext");
+        return false;
+    }
+
+    napi_handle_scope scope = nullptr;
+    if (napi_open_handle_scope(env, &scope) != napi_ok || !scope) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: open scope failed");
+        return false;
+    }
+    // Session created lazily; its registry id is erased by the open-failure
+    // path so every created id is removed exactly once.
+    uint64_t sessionId = 0;
+    auto failGracefully = [this, env, scope, &sessionId, &callbackHandled]() {
+        if (sessionId != 0) {
+            EraseHdsColorPickerSession(sessionId);
+            hdsColorPickerSessionIds_.erase(sessionId);
+            sessionId = 0;
+            callbackHandled = true;
+        }
+        napi_close_handle_scope(env, scope);
+    };
+
+    // 1. Load the TS wrapper (hds_color_picker_wrapper.ets, compiled to abc)
+    //    into the app VM, then call its global entry. The wrapper owns the
+    //    HDS ColorPickerController — C++ only sees __openHdsColorPicker__ /
+    //    __closeHdsColorPicker__, never the HDS module itself.
+    constexpr char HDS_WRAPPER_ABC_PATH[] = "/system/etc/abc/arkui/hds_color_picker_wrapper.abc";
+    napi_status status = napi_generic_failure;
+    {
+        napi_value global = nullptr;
+        napi_get_global(env, &global);
+        napi_value openFn = nullptr;
+        if (global) {
+            napi_get_named_property(env, global, "__openHdsColorPicker__", &openFn);
+        }
+        napi_valuetype openFnType = napi_undefined;
+        if (openFn) {
+            napi_typeof(env, openFn, &openFnType);
+        }
+        if (openFnType != napi_function) {
+            // Wrapper not loaded yet — execute its abc once (idempotent:
+            // globalThis assignment), then re-fetch the entry.
+            auto engine = EngineHelper::GetCurrentEngine();
+            if (!engine) {
+                TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: no engine for wrapper load");
+                failGracefully();
+                return false;
+            }
+            std::ifstream readFile(HDS_WRAPPER_ABC_PATH, std::ifstream::binary);
+            if (!readFile.is_open()) {
+                TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: wrapper abc not found: %{public}s",
+                    HDS_WRAPPER_ABC_PATH);
+                failGracefully();
+                return false;
+            }
+            readFile.seekg(0, std::ios::end);
+            auto fileSize = readFile.tellg();
+            if (fileSize <= 0 || fileSize > INT32_MAX) {
+                TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: invalid wrapper abc size");
+                failGracefully();
+                return false;
+            }
+            int32_t binarySize = static_cast<int32_t>(fileSize);
+            readFile.seekg(0, std::ios::beg);
+            std::vector<uint8_t> buffer(binarySize);
+            if (!readFile.read(reinterpret_cast<char*>(buffer.data()), binarySize)) {
+                TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: read wrapper abc failed");
+                failGracefully();
+                return false;
+            }
+            if (!engine->ExecuteJs(buffer.data(), binarySize)) {
+                TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: execute wrapper abc failed");
+                failGracefully();
+                return false;
+            }
+            TAG_LOGI(AceLogTag::ACE_WEB, "OpenHdsColorPicker: wrapper abc loaded");
+            if (global) {
+                napi_get_named_property(env, global, "__openHdsColorPicker__", &openFn);
+                openFnType = napi_undefined;
+                if (openFn) {
+                    napi_typeof(env, openFn, &openFnType);
+                }
+            }
+        }
+        if (openFnType != napi_function) {
+            TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: __openHdsColorPicker__ unavailable");
+            failGracefully();
+            return false;
+        }
+
+    // 2. Session-bound callbacks bridging back to NWeb: onSelected ->
+    //    session->callback->Continue("#rrggbb"); onClose -> erase (which
+    //    Cancels the callback) and end the session. The functions' data is the OPAQUE session id
+    //    (not a pointer), so a late callback can never touch freed memory;
+    //    it just fails the registry lookup and returns.
+    sessionId = CreateHdsColorPickerSession(WeakClaim(this), callback);
+    hdsColorPickerSessionIds_.insert(sessionId);
+
+    napi_value onSelectedFn = nullptr;
+    napi_create_function(env, "onSelected", NAPI_AUTO_LENGTH,
+        &WebPattern::OnHdsColorSelected,
+        reinterpret_cast<void*>(static_cast<uintptr_t>(sessionId)), &onSelectedFn);
+    napi_value onCloseFn = nullptr;
+    napi_create_function(env, "onClose", NAPI_AUTO_LENGTH,
+        &WebPattern::OnHdsColorPickerClose,
+        reinterpret_cast<void*>(static_cast<uintptr_t>(sessionId)), &onCloseFn);
+
+    // 3. Call __openHdsColorPicker__(uiContext, initialColor, onSelected, onClose).
+    // HDS expects "#AARRGGBB" ('#000000' → '#FF000000'); NWeb delivers
+    // "#rrggbb" here. Promote to "#FF" + rrgbb so openColorPicker accepts
+    // the initial color.
+    napi_value jsColor = nullptr;
+    std::string colorHex;
+    if (color.size() == 7 && color[0] == '#') {
+        colorHex = "#FF" + color.substr(1);
+    } else if (color.size() == 9 && color[0] == '#') {
+        colorHex = color;
+    } else {
+        colorHex = "#FF000000";
+    }
+    napi_create_string_utf8(env, colorHex.c_str(), colorHex.size(), &jsColor);
+    napi_value args[4] = { uiContext, jsColor, onSelectedFn, onCloseFn };
+    napi_value result = nullptr;
+    status = napi_call_function(env, global, openFn, 4, args, &result);
+    if (status != napi_ok) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OpenHdsColorPicker: call __openHdsColorPicker__ failed, status:%{public}d",
+            static_cast<int>(status));
+        failGracefully();
+        return false;
+    }
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "OpenHdsColorPicker: __openHdsColorPicker__ called");
+    hdsColorPickerOpen_.store(true);
+    napi_close_handle_scope(env, scope);
+    return true;
+}
+
+void WebPattern::CloseHdsColorPicker()
+{
+    if (!hdsColorPickerOpen_.load()) {
+        return;
+    }
+    auto env = CreateEnv();
+    if (!env) {
+        return;
+    }
+    napi_handle_scope scope = nullptr;
+    if (napi_open_handle_scope(env, &scope) != napi_ok || !scope) {
+        return;
+    }
+    napi_value global = nullptr;
+    napi_get_global(env, &global);
+    napi_value closeFn = nullptr;
+    if (global) {
+        napi_get_named_property(env, global, "__closeHdsColorPicker__", &closeFn);
+    }
+    napi_valuetype closeFnType = napi_undefined;
+    if (closeFn) {
+        napi_typeof(env, closeFn, &closeFnType);
+    }
+    if (closeFnType == napi_function) {
+        napi_value closeResult = nullptr;
+        napi_call_function(env, global, closeFn, 0, nullptr, &closeResult);
+        TAG_LOGI(AceLogTag::ACE_WEB, "CloseHdsColorPicker: __closeHdsColorPicker__ called");
+    } else {
+        TAG_LOGW(AceLogTag::ACE_WEB, "CloseHdsColorPicker: __closeHdsColorPicker__ unavailable");
+    }
+    hdsColorPickerOpen_.store(false);
+    napi_close_handle_scope(env, scope);
+}
+
+void WebPattern::CancelHdsColorPicker()
+{
+    CloseHdsColorPicker();
+    // Erase = cancel: ends any live session and Cancels its NWeb callback.
+    if (!hdsColorPickerSessionIds_.empty()) {
+        EraseHdsColorPickerSessions(hdsColorPickerSessionIds_);
+        hdsColorPickerSessionIds_.clear();
+    }
+}
+
+napi_value WebPattern::OnHdsColorSelected(napi_env env, napi_callback_info info)
+{
+    void* data = nullptr;
+    napi_get_cb_info(env, info, nullptr, nullptr, nullptr, &data);
+    // |data| is an opaque session id, never a pointer — a session that was
+    // closed/removed simply fails the lookup below and returns safely.
+    uint64_t sessionId = reinterpret_cast<uintptr_t>(data);
+    if (sessionId == 0) {
+        return nullptr;
+    }
+    // Copy of the shared_ptr keeps the session alive for this whole callback
+    // body, even if onClose/concurrent removal erases the registry entry.
+    auto session = FindHdsColorPickerSession(sessionId);
+    if (!session) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHdsColorSelected: stale session %{public}" PRIu64 ", drop late color",
+            sessionId);
+        return nullptr;
+    }
+    auto pattern = session->weakPattern.Upgrade();
+    if (!pattern) {
+        // Session outlived its pattern (should not happen — dtor erases the
+        // ids); clean up so the id is not left in the registry.
+        EraseHdsColorPickerSession(sessionId);
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHdsColorSelected: pattern gone");
+        return nullptr;
+    }
+    size_t argc = 1;
+    napi_value argv[1] = { nullptr };
+    napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+    if (argc < 1 || !argv[0]) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHdsColorSelected: no color argument");
+        return nullptr;
+    }
+    size_t len = 0;
+    napi_get_value_string_utf8(env, argv[0], nullptr, 0, &len);
+    if (len == 0 || len > 16) { // "#AARRGGBB" at most
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHdsColorSelected: invalid color length %{public}zu", len);
+        return nullptr;
+    }
+    std::string chosen(len, '\0');
+    napi_get_value_string_utf8(env, argv[0], chosen.data(), len + 1, &len);
+    // HDS returns "#AARRGGBB"; the NWeb callback expects "#rrggbb" with
+    // the leading '#'. Strip the alpha channel and keep/re-add the '#'.
+    std::string rgb = chosen;
+    if (rgb.size() == 9 && rgb[0] == '#') {
+        rgb = "#" + rgb.substr(3);
+    } else if (rgb.size() == 8) { // "AARRGGBB" without '#'
+        rgb = "#" + rgb.substr(2);
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHdsColorSelected: chosen=%{public}s rgb=%{public}s hasCallback=%{public}d",
+        chosen.c_str(), rgb.c_str(), session->callback ? 1 : 0);
+    if (session->callback) {
+        // Continue is an intermediate update (real-time write-back for each
+        // selection) and may fire multiple times per session — do NOT end
+        // the session here. It ends in OnHdsColorPickerClose (onClose from
+        // HDS), whose erase cancels this callback.
+        session->callback->Continue(rgb);
+    } else {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHdsColorSelected: no callback, color dropped");
+    }
+    return nullptr;
+}
+
+napi_value WebPattern::OnHdsColorPickerClose(napi_env env, napi_callback_info info)
+{
+    void* data = nullptr;
+    napi_get_cb_info(env, info, nullptr, nullptr, nullptr, &data);
+    uint64_t sessionId = reinterpret_cast<uintptr_t>(data);
+    if (sessionId == 0) {
+        return nullptr;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::OnHdsColorPickerClose session:%{public}" PRIu64, sessionId);
+    auto session = FindHdsColorPickerSession(sessionId);
+    if (!session) {
+        // Stale close (session already removed by open-failure/next-open
+        // purge/dtor). Nothing to cancel — safe to return.
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHdsColorPickerClose: stale session, ignore");
+        return nullptr;
+    }
+    auto pattern = session->weakPattern.Upgrade();
+    // End the session: erase CANCELS the NWeb callback (erase = cancel),
+    // and a late onColorSelected (close-during-choose) then fails the
+    // lookup and returns harmlessly. Any in-flight onColorSelected that
+    // already holds a shared_ptr copy is unaffected (shared ownership).
+    EraseHdsColorPickerSession(sessionId);
+    if (pattern) {
+        // HDS closed itself; clear the open flag so a later
+        // CloseHdsColorPicker does not call __closeHdsColorPicker__ again.
+        pattern->hdsColorPickerOpen_.store(false);
+    }
+    return nullptr;
+}
+
+bool WebPattern::HandleWindowRectGet(int32_t& x, int32_t& y, uint32_t& w, uint32_t& h)
+{
+    auto window = Platform::AceContainer::GetUIWindow(instanceId_);
+    if (!window) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[getWindowBounds] window is null");
+        return false;
+    }
+    OHOS::Rosen::Rect rect = window->GetRect();
+    x = rect.posX_;
+    y = rect.posY_;
+    w = rect.width_;
+    h = rect.height_;
+    return true;
+}
+
+bool WebPattern::HandleWindowRectSet(int32_t x, int32_t y, uint32_t w, uint32_t h)
+{
+    auto window = Platform::AceContainer::GetUIWindow(instanceId_);
+    if (!window) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] window is null");
+        return false;
+    }
+    if (window->GetWindowMode() != Rosen::WindowMode::WINDOW_MODE_FLOATING) {
+        window->Recover();
+        windowState_ = "normal";
+    }
+    OHOS::Rosen::WMError moveRet = window->MoveTo(x, y);
+    if (moveRet != OHOS::Rosen::WMError::WM_OK) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] MoveTo failed, ret:%{public}d", static_cast<int>(moveRet));
+        return false;
+    }
+    std::string errMsg;
+    auto ret = window->Resize(w, h, errMsg);
+    if (ret != OHOS::Rosen::WMError::WM_OK) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] Resize failed, ret:%{public}d, msg:%{public}s, mode:%{public}d",
+            static_cast<int>(ret), errMsg.c_str(), static_cast<int>(window->GetWindowMode()));
+    }
+    return ret == OHOS::Rosen::WMError::WM_OK;
+}
+
+bool WebPattern::HandleWindowStateGet(std::string& state)
+{
+    auto window = Platform::AceContainer::GetUIWindow(instanceId_);
+    if (!window) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[getWindowBounds] state get failed, window is null");
+        return false;
+    }
+    if (window->IsFullScreen()) {
+        state = "fullscreen";
+        return true;
+    }
+    // Rosen::Window 仅暴露 IsFullScreen()，不暴露 minimized/maximized 状态，
+    // 回读以最近一次设置意图为准；若此前设置的 fullscreen 已被系统退出则回落 normal。
+    state = (windowState_ == "fullscreen") ? std::string("normal") : windowState_;
+    return true;
+}
+
+bool WebPattern::HandleWindowStateSet(const std::string& state)
+{
+    auto window = Platform::AceContainer::GetUIWindow(instanceId_);
+    if (!window) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] window is null");
+        return false;
+    }
+    OHOS::Rosen::WMError ret = OHOS::Rosen::WMError::WM_DO_NOTHING;
+    if (state == "normal") {
+        if (windowState_ == "minimized") {
+            ret = window->Restore();
+        } else {
+            ret = window->IsFullScreen() ? window->SetFullScreen(false) : window->Recover();
+        }
+    } else if (state == "minimized") {
+        ret = window->Minimize();
+    } else if (state == "maximized") {
+        ret = window->Maximize();
+    } else if (state == "fullscreen") {
+        ret = window->SetFullScreen(true);
+    } else {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] invalid state:%{public}s", state.c_str());
+        return false;
+    }
+    if (ret == OHOS::Rosen::WMError::WM_OK || ret == OHOS::Rosen::WMError::WM_ERROR_REPEAT_OPERATION) {
+        windowState_ = state;
+        return true;
+    }
+    TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] state:%{public}s failed, ret:%{public}d",
+        state.c_str(), static_cast<int>(ret));
+    return false;
 }
 
 } // namespace OHOS::Ace::NG

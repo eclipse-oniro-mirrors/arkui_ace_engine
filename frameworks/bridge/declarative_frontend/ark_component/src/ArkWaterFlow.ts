@@ -259,6 +259,20 @@ class WaterFlowSyncLoadModifier extends ModifierWithKey<boolean> {
   }
 }
 
+class WaterFlowScrollPlaceholderModifier extends ModifierWithKey<PlaceholderProvider | undefined> {
+  constructor(value: PlaceholderProvider | undefined) {
+    super(value);
+  }
+  static identity: Symbol = Symbol('waterFlowScrollPlaceholder');
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().waterFlow.resetScrollPlaceholder(node);
+    } else {
+      getUINativeModule().waterFlow.setScrollPlaceholder(node, this.value);
+    }
+  }
+}
+
 class WaterFlowFlingSpeedLimitModifier extends ModifierWithKey<number> {
   constructor(value: number) {
     super(value);
@@ -424,10 +438,74 @@ interface WaterFlowParam {
   footer?: CustomBuilder;
 }
 
+class WaterFlowHeaderModifier extends ModifierWithKey<CustomBuilder | ComponentContent | undefined> {
+  static identity: Symbol = Symbol('waterFlowHeader');
+  constructor(value: CustomBuilder | ComponentContent | undefined) {
+    super(value);
+  }
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().waterFlow.resetHeader(node);
+    } else {
+      getUINativeModule().waterFlow.setHeader(node, this.value);
+    }
+  }
+  checkObjectDiff(): boolean {
+    return this.stageValue !== this.value;
+  }
+}
+
+class WaterFlowFooterModifier extends ModifierWithKey<CustomBuilder | ComponentContent | undefined> {
+  static identity: Symbol = Symbol('waterFlowFooter');
+  constructor(value: CustomBuilder | ComponentContent | undefined) {
+    super(value);
+  }
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().waterFlow.resetFooter(node);
+    } else {
+      getUINativeModule().waterFlow.setFooter(node, this.value);
+    }
+  }
+  checkObjectDiff(): boolean {
+    return this.stageValue !== this.value;
+  }
+}
+
+class WaterFlowStickyModifier extends ModifierWithKey<StickyStyle | undefined> {
+  static identity: Symbol = Symbol('waterFlowSticky');
+  constructor(value: StickyStyle | undefined) {
+    super(value);
+  }
+  applyPeer(node: KNode, reset: boolean): void {
+    if (reset) {
+      getUINativeModule().waterFlow.resetSticky(node);
+    } else {
+      getUINativeModule().waterFlow.setSticky(node, this.value);
+    }
+  }
+  checkObjectDiff(): boolean {
+    return this.stageValue !== this.value;
+  }
+}
+
 class ArkWaterFlowComponent extends ArkScrollable<WaterFlowAttribute> implements WaterFlowAttribute {
   constructor(nativePtr: KNode, classType?: ModifierType) {
     super(nativePtr, classType);
   }
+  header(value: CustomBuilder | ComponentContent | undefined): this {
+    modifierWithKey(this._modifiersWithKeys, WaterFlowHeaderModifier.identity, WaterFlowHeaderModifier, value);
+    return this;
+  }
+  footer(value: CustomBuilder | ComponentContent | undefined): this {
+    modifierWithKey(this._modifiersWithKeys, WaterFlowFooterModifier.identity, WaterFlowFooterModifier, value);
+    return this;
+  }
+  sticky(value: StickyStyle | undefined): this {
+    modifierWithKey(this._modifiersWithKeys, WaterFlowStickyModifier.identity, WaterFlowStickyModifier, value);
+    return this;
+  }
+
   columnsTemplate(value: string | ItemFillPolicy): this {
     modifierWithKey(this._modifiersWithKeys, ColumnsTemplateModifier.identity, ColumnsTemplateModifier, value);
     return this;
@@ -491,6 +569,11 @@ class ArkWaterFlowComponent extends ArkScrollable<WaterFlowAttribute> implements
   }
   syncLoad(value: boolean): this {
     modifierWithKey(this._modifiersWithKeys, WaterFlowSyncLoadModifier.identity, WaterFlowSyncLoadModifier, value);
+    return this;
+  }
+  scrollPlaceholder(provider: PlaceholderProvider | undefined): this {
+    modifierWithKey(this._modifiersWithKeys, WaterFlowScrollPlaceholderModifier.identity,
+      WaterFlowScrollPlaceholderModifier, provider);
     return this;
   }
   scrollSnapStrategy(strategy?: ScrollSnapAlign | ScrollSnapOffsetProvider): this {

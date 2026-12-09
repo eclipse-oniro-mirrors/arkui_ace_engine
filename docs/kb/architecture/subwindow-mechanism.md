@@ -6,7 +6,7 @@
 
 ## 定位
 
-ArkUI 子窗机制通过 SubwindowManager 单例管理七种子窗类型（基于 SubwindowKey: instanceId/displayId/foldStatus/windowType/nodeId）。Subwindow 抽象基类定义接口，SubwindowOhos 适配层持有 Rosen::Window。
+ArkUI 子窗机制通过 SubwindowManager 单例管理八种子窗类型（基于 SubwindowKey: instanceId/displayId/foldStatus/windowType/nodeId）。Subwindow 抽象基类定义接口，SubwindowOhos 适配层持有 Rosen::Window。
 
 本文档用于快速定位 Subwindow Mechanism 相关源码、SDK 声明、测试和规格文档。具体行为、默认值、边界条件和兼容性说明以对应 SDK 声明、源码实现、测试用例和 Spec 为准。
 
@@ -42,7 +42,7 @@ ArkUI 子窗机制通过 SubwindowManager 单例管理七种子窗类型（基�
 
 | Spec | 路径 | 说明 |
 |------|------|------|
-| 功能域 | `specs/03-engine-framework/05-window-mechanism/02-subwindow-mechanism/` | 子窗机制，SubwindowManager 单例管理七种子窗类型，基于 SubwindowKey 路由。 |
+| 功能域 | `specs/03-engine-framework/05-window-mechanism/02-subwindow-mechanism/` | 子窗机制，SubwindowManager 单例管理八种子窗类型，基于 SubwindowKey 路由。 |
 
 ## 常见问题定位
 
@@ -58,7 +58,7 @@ ArkUI 子窗机制通过 SubwindowManager 单例管理七种子窗类型（基�
 
 ## 相关主题
 
-- [[弹窗类组件](../capabilities/overlay-capability.md)
+- [弹窗类组件](../capabilities/overlay-capability.md)
 - [半模态弹窗](../components/overlay/sheet.md)
 - [布局框架](layout-framework.md)
 - [UISession](uisession-service.md)（跨进程 UI 会话通道）

@@ -70,6 +70,10 @@ public:
     JSLazyForEachActuator() = default;
     ~JSLazyForEachActuator() override
     {
+        auto listenerProxy = listenerProxy_.Upgrade();
+        if (listenerProxy) {
+            listenerProxy->MarkDisposed();
+        }
         JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(executionContext_);
         JSRef<JSObject> listenerObj = listenerProxyObj_.Lock();
         if (listenerObj.IsEmpty() || unregisterListenerFunc_.IsEmpty()) {

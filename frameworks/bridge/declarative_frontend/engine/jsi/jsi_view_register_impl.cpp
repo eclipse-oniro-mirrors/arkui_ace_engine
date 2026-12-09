@@ -97,6 +97,7 @@
 #include "bridge/declarative_frontend/jsview/js_persistent.h"
 #include "bridge/declarative_frontend/jsview/js_rect.h"
 #include "bridge/declarative_frontend/jsview/js_rect_shape.h"
+#include "bridge/declarative_frontend/jsview/js_animatable_rect_shape.h"
 #include "bridge/declarative_frontend/jsview/js_recycle_view.h"
 #include "bridge/declarative_frontend/jsview/js_with_env.h"
 #include "bridge/declarative_frontend/jsview/js_repeat.h"
@@ -649,6 +650,7 @@ static const std::unordered_map<std::string, std::function<void(BindingTarget)>>
     { "__CircleShape__", JSCircleShape::JSBind },
     { "__EllipseShape__", JSEllipseShape::JSBind },
     { "__PathShape__", JSPathShape::JSBind },
+    { "__AnimatableRectShape__", JSAnimatableRectShape::JSBind },
     { "ContentSlot", JSContentSlot::JSBind },
     { "ArkUINativeNodeContent", JSNodeContent::JSBind },
     { "GestureRecognizer", JSGestureRecognizer::JSBind },
@@ -743,6 +745,7 @@ void RegisterAllModule(BindingTarget globalObj, void* nativeEngine, bool isCusto
     JSCircleShape::JSBind(globalObj);
     JSEllipseShape::JSBind(globalObj);
     JSPathShape::JSBind(globalObj);
+    JSAnimatableRectShape::JSBind(globalObj);
     JSWithEnv::JSBind(globalObj);
 
     RegisterBindFuncs(globalObj, isCustomEnvSupported);
@@ -955,6 +958,7 @@ void JsBindFormViews(
         JSCircleShape::JSBind(globalObj);
         JSEllipseShape::JSBind(globalObj);
         JSPathShape::JSBind(globalObj);
+        JSAnimatableRectShape::JSBind(globalObj);
         JSWithEnv::JSBind(globalObj);
         JSRect::JSBind(globalObj);
         JSCircle::JSBind(globalObj);

@@ -52,6 +52,7 @@ public:
     static void ParseMenuOutlineColor(const JSRef<JSVal>& outlineColorValue, NG::MenuParam& menuParam);
     static void ParseMenuMaskType(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam);
     static void ParseMenuSystemMaterial(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam);
+    static void ParseMenuColorFilterEffect(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam);
     static void ParseMenuDistortionMode(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam);
     static void ParseMenuEdgeLightMode(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam);
     static void ParseMenuModalMode(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam);
@@ -69,8 +70,10 @@ public:
         const JSRef<JSObject>& object, NG::SheetTitleBarBackgroundBlurOptions& options, NG::SheetStyle& sheetStyle);
     static void ParseSheetTitleBarBackgroundBlur(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle);
     static void ParseSheetTitleBarHoverMode(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle);
+    static void ParseAdaptToHandedness(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle);
     static void ParseSheetScrollBarState(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle);
     static void ParseSheetCloseButtonMaterial(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle);
+    static void ParseSheetTitleBarVibrancyMode(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle);
 
 private:
     static void ParseMenuOutlineColorObject(const JSRef<JSVal>& outlineColorValue, NG::MenuParam& menuParam,

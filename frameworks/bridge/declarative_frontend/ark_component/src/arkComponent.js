@@ -1792,6 +1792,24 @@ class ImageAntiAliasModifier extends ModifierWithKey {
   }
 }
 ImageAntiAliasModifier.identity = Symbol('antialiased');
+class ImageVibrancyModeModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().image.resetVibrancyMode(node);
+    } else if (typeof this.value !== 'number') {
+      getUINativeModule().image.resetVibrancyMode(node);
+    } else {
+      getUINativeModule().image.setVibrancyMode(node, this.value);
+    }
+  }
+  checkObjectDiff() {
+    return !isBaseOrResourceEqual(this.stageValue, this.value);
+  }
+}
+ImageVibrancyModeModifier.identity = Symbol('imageVibrancyMode');
 class ArkImageComponent extends ArkComponent {
   constructor(nativePtr, classType) {
     super(nativePtr, classType);
@@ -1969,6 +1987,10 @@ class ArkImageComponent extends ArkComponent {
   }
   antialiased(value) {
     modifierWithKey(this._modifiersWithKeys, ImageAntiAliasModifier.identity, ImageAntiAliasModifier, value);
+    return this;
+  }
+  vibrancyMode(value) {
+    modifierWithKey(this._modifiersWithKeys, ImageVibrancyModeModifier.identity, ImageVibrancyModeModifier, value);
     return this;
   }
 }
@@ -3276,6 +3298,22 @@ class TextEnableDataDetectorModifier extends ModifierWithKey {
   }
 }
 TextEnableDataDetectorModifier.identity = Symbol('textEnableDataDetector');
+class TextVibrancyModeModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().text.resetVibrancyMode(node);
+    } else {
+      getUINativeModule().text.setVibrancyMode(node, this.value);
+    }
+  }
+  checkObjectDiff() {
+    return !isBaseOrResourceEqual(this.stageValue, this.value);
+  }
+}
+TextVibrancyModeModifier.identity = Symbol('textVibrancyMode');
 class FontColorModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -4945,6 +4983,10 @@ class ArkTextComponent extends ArkComponent {
     modifierWithKey(this._modifiersWithKeys, TextStrokeJoinStyleModifier.identity, TextStrokeJoinStyleModifier, value);
     return this;
   }
+  vibrancyMode(value) {
+    modifierWithKey(this._modifiersWithKeys, TextVibrancyModeModifier.identity, TextVibrancyModeModifier, value);
+    return this;
+  }
 }
 // @ts-ignore
 if (globalThis.Text !== undefined) {
@@ -5593,6 +5635,16 @@ class ArkEnableStatusBar {
   }
   isEqual(another) {
     return (this.enable === another.enable) && (this.animated === another.animated);
+  }
+}
+class ArkNavigationRecoverable {
+  constructor() {
+    this.recoverable = undefined;
+    this.navDestinationRecoverable = undefined;
+  }
+  isEqual(another) {
+    return (this.recoverable === another.recoverable) &&
+      (this.navDestinationRecoverable === another.navDestinationRecoverable);
   }
 }
 class ArkButtonStyle {
@@ -8328,8 +8380,12 @@ class ArkNavigationComponent extends ArkComponent {
     }
     return this;
   }
-  recoverable(value) {
-    modifierWithKey(this._modifiersWithKeys, NavigationRecoverableModifier.identity, NavigationRecoverableModifier, value);
+  recoverable(value, navDestinationRecoverable) {
+    let recoverable = new ArkNavigationRecoverable();
+    recoverable.recoverable = value;
+    recoverable.navDestinationRecoverable = navDestinationRecoverable;
+    modifierWithKey(this._modifiersWithKeys, NavigationRecoverableModifier.identity, NavigationRecoverableModifier,
+      value === undefined && navDestinationRecoverable === undefined ? undefined : recoverable);
     return this;
   }
 
@@ -8755,8 +8811,14 @@ class NavigationRecoverableModifier extends ModifierWithKey {
     if (reset) {
       getUINativeModule().navigation.resetRecoverable(node);
     } else {
-      getUINativeModule().navigation.setRecoverable(node, this.value);
+      getUINativeModule().navigation.setRecoverable(
+        node, this.value?.recoverable, this.value?.navDestinationRecoverable);
     }
+  }
+
+  checkObjectDiff() {
+    return !isBaseOrResourceEqual(this.stageValue?.recoverable, this.value?.recoverable) ||
+      !isBaseOrResourceEqual(this.stageValue?.navDestinationRecoverable, this.value?.navDestinationRecoverable);
   }
 }
 NavigationRecoverableModifier.identity = Symbol('recoverable');
@@ -9457,6 +9519,10 @@ class ArkWebComponent extends ArkComponent {
     modifierWithKey(this._modifiersWithKeys, WebOverScrollModeModifier.identity, WebOverScrollModeModifier, mode);
     return this;
   }
+  adaptToHandedness(mode) {
+    modifierWithKey(this._modifiersWithKeys, WebAdaptToHandednessModifier.identity, WebAdaptToHandednessModifier, mode);
+    return this;
+  }
   textZoomAtio(textZoomAtio) {
     throw new Error('Method not implemented.');
   }
@@ -9969,6 +10035,10 @@ class ArkWebComponent extends ArkComponent {
     modifierWithKey(this._modifiersWithKeys, WebFlingSpeedLimitModifier.identity, WebFlingSpeedLimitModifier, value);
     return this;
   }
+  visitedLinkPersistEnabled(enabled) {
+    modifierWithKey(this._modifiersWithKeys, VisitedLinkPersistEnabledModifier.identity, VisitedLinkPersistEnabledModifier, enabled);
+    return this;
+  }
   rotateRenderEffect(effect) {
     modifierWithKey(this._modifiersWithKeys, WebRotateRenderEffectModifier.identity, WebRotateRenderEffectModifier, effect);
     return this;
@@ -10308,6 +10378,7 @@ class WebOnZoomChangeModifier extends ModifierWithKey {
     }
 }
 WebOnZoomChangeModifier.identity = Symbol('webOnZoomChangeModifier');
+
 
 class WebOnRequestSelectedModifier extends ModifierWithKey {
     constructor(value) {
@@ -11122,6 +11193,21 @@ class WebOverScrollModeModifier extends ModifierWithKey {
 }
 WebOverScrollModeModifier.identity = Symbol('webOverScrollModeModifier');
 
+class WebAdaptToHandednessModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().web.resetAdaptToHandedness(node);
+    }
+    else {
+      getUINativeModule().web.setAdaptToHandedness(node, this.value);
+    }
+}
+}
+WebAdaptToHandednessModifier.identity = Symbol('webAdaptToHandednessModifier');
+
 class WebOnRenderProcessRespondingModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -11794,6 +11880,22 @@ class WebFlingSpeedLimitModifier extends ModifierWithKey {
 }
 WebFlingSpeedLimitModifier.identity = Symbol('webFlingSpeedLimit');
 
+class VisitedLinkPersistEnabledModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  static identity = undefined;
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().web.resetVisitedLinkPersistEnabled(node);
+    } else {
+      getUINativeModule().web.setVisitedLinkPersistEnabled(node, this.value);
+    }
+  }
+}
+VisitedLinkPersistEnabledModifier.identity = Symbol('visitedLinkPersistEnabled');
+
+
 class WebBackToTopModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -12091,6 +12193,20 @@ class ListScrollSnapAlignModifier extends ModifierWithKey {
   }
 }
 ListScrollSnapAlignModifier.identity = Symbol('listScrollSnapAlign');
+class ListScrollSnapStrategyModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().list.resetScrollSnapStrategy(node);
+    }
+    else {
+      getUINativeModule().list.setScrollSnapStrategy(node, this.value);
+    }
+  }
+}
+ListScrollSnapStrategyModifier.identity = Symbol('listScrollSnapStrategy');
 class ListDividerModifier extends ModifierWithKey {
   constructor(value) {
     super(value);
@@ -12821,6 +12937,10 @@ class ArkListComponent extends ArkScrollable {
   }
   scrollSnapAlign(value) {
     modifierWithKey(this._modifiersWithKeys, ListScrollSnapAlignModifier.identity, ListScrollSnapAlignModifier, value);
+    return this;
+  }
+  scrollSnapStrategy(value) {
+    modifierWithKey(this._modifiersWithKeys, ListScrollSnapStrategyModifier.identity, ListScrollSnapStrategyModifier, value);
     return this;
   }
   nestedScroll(value) {
@@ -14057,6 +14177,10 @@ class ArkContainerPickerComponent extends ArkComponent {
     modifierWithKey(this._modifiersWithKeys, ContainerPickerItemHeightModifier.identity, ContainerPickerItemHeightModifier, height);
     return this;
   }
+  selectedTextStyle(style) {
+    modifierWithKey(this._modifiersWithKeys, ContainerPickerSelectedTextStyleModifier.identity, ContainerPickerSelectedTextStyleModifier, style);
+    return this;
+  }
 
 }
 
@@ -14190,6 +14314,27 @@ class ContainerPickerItemHeightModifier extends ModifierWithKey {
   }
 }
 ContainerPickerItemHeightModifier.identity = Symbol('containerPickerItemHeight');
+
+class ContainerPickerSelectedTextStyleModifier extends ModifierWithKey {
+  constructor(value) {
+    super(value);
+  }
+  applyPeer(node, reset) {
+    if (reset) {
+      getUINativeModule().containerPicker.resetContainerPickerSelectedTextStyle(node);
+    } else {
+      const style = this.value;
+      const color = style === null || style === void 0 ? void 0 : style.color;
+      const fontSize = style === null || style === void 0 ? void 0 : (style.font === null || style.font === void 0 ? void 0 : style.font.size);
+      const fontWeight = style === null || style === void 0 ? void 0 : (style.font === null || style.font === void 0 ? void 0 : style.font.weight);
+      const minFontSize = style === null || style === void 0 ? void 0 : style.minFontSize;
+      const maxFontSize = style === null || style === void 0 ? void 0 : style.maxFontSize;
+      const overflow = style === null || style === void 0 ? void 0 : style.overflow;
+      getUINativeModule().containerPicker.setContainerPickerSelectedTextStyle(node, color, fontSize, fontWeight, minFontSize, maxFontSize, overflow);
+    }
+  }
+}
+ContainerPickerSelectedTextStyleModifier.identity = Symbol('containerPickerSelectedTextStyle');
 // @ts-ignore
 if (globalThis.UIPickerComponent !== undefined) {
   globalThis.UIPickerComponent.attributeModifier = function (modifier) {

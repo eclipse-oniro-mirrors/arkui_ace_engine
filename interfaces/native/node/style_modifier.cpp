@@ -5322,6 +5322,7 @@ const ArkUI_AttributeItem* GetRichEditorInputType(ArkUI_NodeHandle node)
     auto resultValue = GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->getRichEditorInputType(
         node->uiNodeHandle);
     g_numberValues[0].i32 = resultValue;
+    g_attributeItem.size = NUM_1;
     return &g_attributeItem;
 }
 
@@ -5329,6 +5330,133 @@ void ResetRichEditorInputType(ArkUI_NodeHandle node)
 {
     auto* fullImpl = GetFullImpl();
     fullImpl->getNodeModifiers()->getRichEditorModifier()->resetRichEditorInputType(node->uiNodeHandle);
+}
+
+// —— EnableAutoFill ——
+int32_t SetRichEditorEnableAutoFill(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto actualSize = CheckAttributeItemArray(item, REQUIRED_ONE_PARAM);
+    if (actualSize < 0) {
+        return ERROR_CODE_PARAM_INVALID;
+    }
+    auto* fullImpl = GetFullImpl();
+    CHECK_NULL_RETURN(fullImpl, ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED);
+    fullImpl->getNodeModifiers()->getRichEditorModifier()->setRichEditorEnableAutoFill(
+        node->uiNodeHandle, static_cast<ArkUI_Uint32>(item->value[NUM_0].i32));
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetRichEditorEnableAutoFill(ArkUI_NodeHandle node)
+{
+    auto resultValue = GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        getRichEditorEnableAutoFill(node->uiNodeHandle);
+    g_numberValues[0].i32 = resultValue;
+    g_attributeItem.size = NUM_1;
+    return &g_attributeItem;
+}
+
+void ResetRichEditorEnableAutoFill(ArkUI_NodeHandle node)
+{
+    GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        resetRichEditorEnableAutoFill(node->uiNodeHandle);
+}
+
+// ContentType (with CONVERT_CONTENT_TYPE=5 offset, aligned with SetTextInputContentType)
+int32_t SetRichEditorContentType(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto actualSize = CheckAttributeItemArray(item, REQUIRED_ONE_PARAM);
+    if (actualSize < 0) {
+        return ERROR_CODE_PARAM_INVALID;
+    }
+    auto* fullImpl = GetFullImpl();
+    CHECK_NULL_RETURN(fullImpl, ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED);
+    auto value = static_cast<ArkUI_Uint32>(item->value[NUM_0].i32);
+    if (value >= static_cast<ArkUI_Uint32>(ARKUI_TEXTINPUT_CONTENT_TYPE_NICKNAME) &&
+        value <= static_cast<ArkUI_Uint32>(ARKUI_TEXTINPUT_CONTENT_TYPE_LICENSE_CHASSIS_NUMBER)) {
+        value += CONVERT_CONTENT_TYPE;
+    }
+    fullImpl->getNodeModifiers()->getRichEditorModifier()->
+        setRichEditorContentType(node->uiNodeHandle, value);
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetRichEditorContentType(ArkUI_NodeHandle node)
+{
+    auto value = GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        getRichEditorContentType(node->uiNodeHandle);
+    if (value >= static_cast<int32_t>(
+            static_cast<ArkUI_Uint32>(ARKUI_TEXTINPUT_CONTENT_TYPE_NICKNAME) + CONVERT_CONTENT_TYPE) &&
+        value <= static_cast<int32_t>(
+            static_cast<ArkUI_Uint32>(ARKUI_TEXTINPUT_CONTENT_TYPE_LICENSE_CHASSIS_NUMBER) + CONVERT_CONTENT_TYPE)) {
+        value -= CONVERT_CONTENT_TYPE; // get path -5
+    }
+    g_numberValues[0].i32 = value;
+    g_attributeItem.size = NUM_1;
+    return &g_attributeItem;
+}
+
+void ResetRichEditorContentType(ArkUI_NodeHandle node)
+{
+    GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        resetRichEditorContentType(node->uiNodeHandle);
+}
+
+// —— PasswordRules ——
+int32_t SetRichEditorPasswordRules(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto* fullImpl = GetFullImpl();
+    CHECK_NULL_RETURN(fullImpl, ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED);
+    ArkUI_CharPtr itemString = item->string;
+    if (!itemString) {
+        itemString = "";
+    }
+    fullImpl->getNodeModifiers()->getRichEditorModifier()->
+        setRichEditorPasswordRules(node->uiNodeHandle, itemString);
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetRichEditorPasswordRules(ArkUI_NodeHandle node)
+{
+    auto* value = GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        getRichEditorPasswordRules(node->uiNodeHandle);
+    g_attributeItem.string = value;
+    return &g_attributeItem;
+}
+
+void ResetRichEditorPasswordRules(ArkUI_NodeHandle node)
+{
+    GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        resetRichEditorPasswordRules(node->uiNodeHandle);
+}
+
+// —— EnableFillAnimation ——
+int32_t SetRichEditorEnableFillAnimation(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto actualSize = CheckAttributeItemArray(item, REQUIRED_ONE_PARAM);
+    if (actualSize < 0) {
+        return ERROR_CODE_PARAM_INVALID;
+    }
+    auto* fullImpl = GetFullImpl();
+    CHECK_NULL_RETURN(fullImpl, ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED);
+    fullImpl->getNodeModifiers()->getRichEditorModifier()->
+        setRichEditorEnableFillAnimation(node->uiNodeHandle,
+            static_cast<ArkUI_Uint32>(item->value[NUM_0].i32));
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetRichEditorEnableFillAnimation(ArkUI_NodeHandle node)
+{
+    auto resultValue = GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        getRichEditorEnableFillAnimation(node->uiNodeHandle);
+    g_numberValues[0].i32 = resultValue;
+    g_attributeItem.size = NUM_1;
+    return &g_attributeItem;
+}
+
+void ResetRichEditorEnableFillAnimation(ArkUI_NodeHandle node)
+{
+    GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        resetRichEditorEnableFillAnimation(node->uiNodeHandle);
 }
 
 int32_t SetRichEditorShowPasswordIcon(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
@@ -8454,11 +8582,8 @@ const ArkUI_AttributeItem* GetScrollContentSize(ArkUI_NodeHandle node)
 
 const ArkUI_AttributeItem* GetScrollStateAttribute(ArkUI_NodeHandle node)
 {
-    auto scrollerHandle = GetFullImpl()->getNodeModifiers()->getScrollerModifier()->
-        getScroller(node->uiNodeHandle, 0);
-    CHECK_NULL_RETURN(scrollerHandle, &g_attributeItem);
-    g_numberValues[NUM_0].i32 = GetFullImpl()->getNodeModifiers()->getScrollerModifier()->
-        getScrollState(scrollerHandle);
+    g_numberValues[NUM_0].i32 = GetFullImpl()->getNodeModifiers()->getScrollableModifier()->
+        getScrollState(node->uiNodeHandle);
     return &g_attributeItem;
 }
 
@@ -16256,6 +16381,12 @@ const ArkUI_AttributeItem* GetImageSpanResizable(ArkUI_NodeHandle node)
     CHECK_NULL_RETURN(node, nullptr);
     auto* fullImpl = GetFullImpl();
     CHECK_NULL_RETURN(fullImpl, nullptr);
+    g_attributeItem.object =
+        fullImpl->getNodeModifiers()->getImageModifier()->getResizableLattice(node->uiNodeHandle);
+    if (g_attributeItem.object) {
+        g_attributeItem.size = 0;
+        return &g_attributeItem;
+    }
     ArkUI_Float32 values[NUM_4] = { 0 };
     ArkUI_Int32 units[NUM_4] = { 0 };
     fullImpl->getNodeModifiers()->getImageSpanModifier()->getImageSpanResizableSlice(
@@ -16714,12 +16845,6 @@ void ResetResizable(ArkUI_NodeHandle node)
 const ArkUI_AttributeItem* GetResizable(ArkUI_NodeHandle node)
 {
     auto fullImpl = GetFullImpl();
-    g_attributeItem.object =
-        fullImpl->getNodeModifiers()->getImageModifier()->getResizableLattice(node->uiNodeHandle);
-    if (g_attributeItem.object) {
-        g_attributeItem.size = 0;
-        return &g_attributeItem;
-    }
     std::array<float, NUM_4> resizableArray;
     fullImpl->getNodeModifiers()->getImageModifier()->getImageResizable(
         node->uiNodeHandle, &resizableArray[0], NUM_4);
@@ -20840,8 +20965,17 @@ int32_t SetGridScrollToIndex(ArkUI_NodeHandle node, const ArkUI_AttributeItem* i
         extraOffset = item->value[NUM_3].f32;
     }
     auto* fullImpl = GetFullImpl();
-    fullImpl->getNodeModifiers()->getGridModifier()->setScrollToIndex(
-        node->uiNodeHandle, values[NUM_0], values[NUM_1], values[NUM_2], extraOffset);
+    if (item->size > NUM_4 && InRegion(NUM_1, NUM_2, item->value[NUM_4].i32)) {
+        // extraOffset stays in px for every mode, as in the legacy slot below; the node unit does not apply.
+        ArkUIScrollToIndexOptions options {
+            values[NUM_1] != DEFAULT_FALSE, values[NUM_2], extraOffset, item->value[NUM_4].i32
+        };
+        fullImpl->getNodeModifiers()->getGridModifier()->setScrollToIndexWithOptions(
+            node->uiNodeHandle, values[NUM_0], &options);
+    } else {
+        fullImpl->getNodeModifiers()->getGridModifier()->setScrollToIndex(
+            node->uiNodeHandle, values[NUM_0], values[NUM_1], values[NUM_2], extraOffset);
+    }
     return ERROR_CODE_NO_ERROR;
 }
 
@@ -20949,6 +21083,8 @@ bool IsNodeAttributeSupported(int32_t nodeType, int32_t attribute, int32_t attri
         case NODE_TEXT_MAX_LINES:
         case NODE_TEXT_OPTIMIZE_TRAILING_SPACE:
         case NODE_SCROLL_BY:
+        case NODE_SCROLL_PAGE:
+        case NODE_SCROLL_FLING:
         case NODE_SCROLL_EDGE_EFFECT:
         case NODE_SCROLL_ENABLE_SCROLL_INTERACTION:
         case NODE_SCROLL_FRICTION:
@@ -20979,6 +21115,12 @@ bool IsNodeAttributeSupported(int32_t nodeType, int32_t attribute, int32_t attri
         case NODE_TEXT_MAX_FONT_SIZE:
         case NODE_TEXT_MIN_FONT_SIZE:
         case NODE_TEXT_TEXT_SHADOW:
+        case NODE_XCOMPONENT_ID:
+        case NODE_XCOMPONENT_TYPE:
+        case NODE_XCOMPONENT_SURFACE_SIZE:
+        case NODE_XCOMPONENT_SURFACE_RECT:
+        case NODE_XCOMPONENT_ENABLE_ANALYZER:
+        case NODE_XCOMPONENT_BUFFER_QUEUE_SIZE:
             return true;
         default:
             return false;
@@ -24231,12 +24373,109 @@ void ResetRefreshAttribute(ArkUI_NodeHandle node, int32_t subTypeId)
     }
 }
 
+int32_t SetWaterFlowEdgeNode(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item, bool isHeader)
+{
+    CHECK_NULL_RETURN(item, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(item->object, ERROR_CODE_PARAM_INVALID);
+    auto edgeNode = reinterpret_cast<ArkUI_NodeHandle>(item->object);
+    CHECK_NULL_RETURN(edgeNode, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(edgeNode->uiNodeHandle, ERROR_CODE_PARAM_INVALID);
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    auto setter = modifier ? (isHeader ? modifier->setWaterFlowHeader : modifier->setWaterFlowEdgeFooter) : nullptr;
+    if (!setter) {
+        return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
+    }
+    setter(node->uiNodeHandle, edgeNode->uiNodeHandle);
+    return ERROR_CODE_NO_ERROR;
+}
+
+int32_t SetWaterFlowEdgeHeader(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    return SetWaterFlowEdgeNode(node, item, true);
+}
+
+int32_t SetWaterFlowEdgeFooter(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    return SetWaterFlowEdgeNode(node, item, false);
+}
+
+const ArkUI_AttributeItem* GetWaterFlowEdgeNode(ArkUI_NodeHandle node, bool isHeader)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    auto getter = modifier ? (isHeader ? modifier->getWaterFlowHeader : modifier->getWaterFlowEdgeFooter) : nullptr;
+    if (!getter) {
+        return nullptr;
+    }
+    g_attributeItem.object = GetArkUINode(getter(node->uiNodeHandle));
+    return &g_attributeItem;
+}
+
+const ArkUI_AttributeItem* GetWaterFlowEdgeHeader(ArkUI_NodeHandle node)
+{
+    return GetWaterFlowEdgeNode(node, true);
+}
+
+const ArkUI_AttributeItem* GetWaterFlowEdgeFooter(ArkUI_NodeHandle node)
+{
+    return GetWaterFlowEdgeNode(node, false);
+}
+
+void ResetWaterFlowEdgeHeader(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (modifier && modifier->resetWaterFlowHeader) {
+        modifier->resetWaterFlowHeader(node->uiNodeHandle);
+    }
+}
+
+void ResetWaterFlowEdgeFooter(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (modifier && modifier->resetWaterFlowEdgeFooter) {
+        modifier->resetWaterFlowEdgeFooter(node->uiNodeHandle);
+    }
+}
+
+int32_t SetWaterFlowSticky(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto actualSize = CheckAttributeItemArray(item, REQUIRED_ONE_PARAM);
+    if (actualSize < 0 || !InRegion(NUM_0, NUM_3, item->value[NUM_0].i32)) {
+        return ERROR_CODE_PARAM_INVALID;
+    }
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (!modifier || !modifier->setWaterFlowSticky) {
+        return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
+    }
+    modifier->setWaterFlowSticky(node->uiNodeHandle, item->value[NUM_0].i32);
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetWaterFlowSticky(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (!modifier || !modifier->getWaterFlowSticky) {
+        return nullptr;
+    }
+    g_numberValues[NUM_0].i32 = modifier->getWaterFlowSticky(node->uiNodeHandle);
+    g_attributeItem.size = REQUIRED_ONE_PARAM;
+    return &g_attributeItem;
+}
+
+void ResetWaterFlowSticky(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (modifier && modifier->resetWaterFlowSticky) {
+        modifier->resetWaterFlowSticky(node->uiNodeHandle);
+    }
+}
+
 int32_t SetWaterFlowAttribute(ArkUI_NodeHandle node, int32_t subTypeId, const ArkUI_AttributeItem* item)
 {
     static Setter* setters[] = { SetLayoutDirection, SetColumnsTemplate, SetRowsTemplate, SetWaterFlowColumnsGap,
         SetWaterFlowRowsGap, SetWaterFlowSectionOption, SetWaterFlowNodeAdapter, SetWaterFlowCachedCount,
         SetWaterFlowFooter, SetWaterFlowScrollToIndex, SetItemConstraintSize, SetWaterFlowLayoutMode,
-        SetWaterFlowSyncLoad, SetColumnsTemplateItemFillPolicy, SetWaterFlowSupportLazyLoadingEmptyBranch };
+        SetWaterFlowSyncLoad, SetColumnsTemplateItemFillPolicy, SetWaterFlowSupportLazyLoadingEmptyBranch,
+        SetWaterFlowEdgeHeader, SetWaterFlowEdgeFooter, SetWaterFlowSticky };
     if (static_cast<uint32_t>(subTypeId) >= sizeof(setters) / sizeof(Setter*)) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "waterFlow node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
@@ -24249,7 +24488,8 @@ void ResetWaterFlowAttribute(ArkUI_NodeHandle node, int32_t subTypeId)
     static Resetter* resetters[] = { ResetLayoutDirection, ResetColumnsTemplate, ResetRowsTemplate,
         ResetWaterFlowColumnsGap, ResetWaterFlowRowsGap, ResetWaterFlowSectionOption, ResetWaterFlowNodeAdapter,
         ResetWaterFlowCachedCount, ResetWaterFlowFooter, nullptr, ResetItemConstraintSize, ResetWaterFlowLayoutMode,
-        ResetWaterFlowSyncLoad, ResetColumnsTemplateItemFillPolicy, ResetWaterFlowSupportLazyLoadingEmptyBranch };
+        ResetWaterFlowSyncLoad, ResetColumnsTemplateItemFillPolicy, ResetWaterFlowSupportLazyLoadingEmptyBranch,
+        ResetWaterFlowEdgeHeader, ResetWaterFlowEdgeFooter, ResetWaterFlowSticky };
     if (static_cast<uint32_t>(subTypeId) >= sizeof(resetters) / sizeof(Resetter*)) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "waterFlow node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return;
@@ -24262,7 +24502,8 @@ const ArkUI_AttributeItem* GetWaterFlowAttribute(ArkUI_NodeHandle node, int32_t 
     static Getter* getters[] = { GetLayoutDirection, GetColumnsTemplate, GetRowsTemplate, GetWaterFlowColumnsGap,
         GetWaterFlowRowsGap, GetWaterFlowSectionOption, GetWaterFlowNodeAdapter, GetWaterFlowCachedCount, nullptr,
         nullptr, GetItemConstraintSize, GetWaterFlowLayoutMode, GetWaterFlowSyncLoad, GetColumnsTemplateItemFillPolicy,
-        GetWaterFlowSupportLazyLoadingEmptyBranch };
+        GetWaterFlowSupportLazyLoadingEmptyBranch, GetWaterFlowEdgeHeader, GetWaterFlowEdgeFooter,
+        GetWaterFlowSticky };
     if (static_cast<uint32_t>(subTypeId) >= sizeof(getters) / sizeof(Getter*)) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "waterFlow node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return nullptr;
@@ -24543,12 +24784,44 @@ void ResetContainerPickerItemHeight(ArkUI_NodeHandle node)
     fullImpl->getNodeModifiers()->getContainerPickerModifier()->resetContainerPickerItemHeight(node->uiNodeHandle);
 }
 
+int32_t SetContainerPickerSelectedTextStyle(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto* fullImpl = GetFullImpl();
+    if (!item || !item->object) {
+        return ERROR_CODE_PARAM_INVALID;
+    }
+    const ArkUI_PickerComponentTextStyle* textStyle =
+        reinterpret_cast<ArkUI_PickerComponentTextStyle*>(item->object);
+    CHECK_NULL_RETURN(textStyle, ERROR_CODE_PARAM_INVALID);
+    fullImpl->getNodeModifiers()->getContainerPickerModifier()->setContainerPickerSelectedTextStyle(
+        node->uiNodeHandle, textStyle);
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetContainerPickerSelectedTextStyle(ArkUI_NodeHandle node)
+{
+    auto fullImpl = GetFullImpl();
+    static ArkUI_PickerComponentTextStyle textStyle;
+    textStyle =
+        fullImpl->getNodeModifiers()->getContainerPickerModifier()->getContainerPickerSelectedTextStyle(
+            node->uiNodeHandle);
+    g_attributeItem.object = &textStyle;
+    return &g_attributeItem;
+}
+
+void ResetContainerPickerSelectedTextStyle(ArkUI_NodeHandle node)
+{
+    auto* fullImpl = GetFullImpl();
+    fullImpl->getNodeModifiers()->getContainerPickerModifier()->resetContainerPickerSelectedTextStyle(
+        node->uiNodeHandle);
+}
+
 int32_t SetContainerPickerAttribute(ArkUI_NodeHandle node, int32_t subTypeId, const ArkUI_AttributeItem* item)
 {
     static Setter* setters[] = { SetContainerPickerSelectedIndex, SetContainerPickerEnableHapticFeedback,
         SetContainerPickerCanLoop, SetContainerPickerIndicatorStyle, SetContainerPickerDisplayedItemCount,
-        SetContainerPickerItemHeight };
-    if (static_cast<uint32_t>(subTypeId) >= sizeof(setters) / sizeof(Setter*)) {
+        SetContainerPickerItemHeight, nullptr, SetContainerPickerSelectedTextStyle };
+    if (static_cast<uint32_t>(subTypeId) >= sizeof(setters) / sizeof(Setter*) || !setters[subTypeId]) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "containerPicker node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
     }
@@ -24559,8 +24832,8 @@ const ArkUI_AttributeItem* GetContainerPickerAttribute(ArkUI_NodeHandle node, in
 {
     static Getter* getters[] = { GetContainerPickerSelectedIndex, GetContainerPickerEnableHapticFeedback,
         GetContainerPickerCanLoop, GetContainerPickerIndicatorStyle, GetContainerPickerDisplayedItemCount,
-        GetContainerPickerItemHeight };
-    if (static_cast<uint32_t>(subTypeId) >= sizeof(getters) / sizeof(Getter*)) {
+        GetContainerPickerItemHeight, nullptr, GetContainerPickerSelectedTextStyle };
+    if (static_cast<uint32_t>(subTypeId) >= sizeof(getters) / sizeof(Getter*) || !getters[subTypeId]) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "containerPicker node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return nullptr;
     }
@@ -24572,8 +24845,8 @@ void ResetContainerPickerAttribute(ArkUI_NodeHandle node, int32_t subTypeId)
 {
     static Resetter* resetters[] = { ResetContainerPickerSelectedIndex, ResetContainerPickerEnableHapticFeedback,
         ResetContainerPickerCanLoop, ResetContainerPickerIndicatorStyle, ResetContainerPickerDisplayedItemCount,
-        ResetContainerPickerItemHeight };
-    if (static_cast<uint32_t>(subTypeId) >= sizeof(resetters) / sizeof(Resetter*)) {
+        ResetContainerPickerItemHeight, nullptr, ResetContainerPickerSelectedTextStyle };
+    if (static_cast<uint32_t>(subTypeId) >= sizeof(resetters) / sizeof(Resetter*) || !resetters[subTypeId]) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "containerPicker node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return;
     }

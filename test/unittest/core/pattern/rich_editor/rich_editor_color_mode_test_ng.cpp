@@ -23,6 +23,8 @@
 #include "core/components_ng/pattern/rich_editor/rich_editor_theme.h"
 #include "core/components_ng/pattern/rich_editor/color_mode_processor.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_base_controller.h"
+#include "core/components_ng/pattern/rich_editor/rich_editor_layout_property.h"
+#include "core/components_ng/pattern/text/span/mutable_span_string.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -453,5 +455,109 @@ HWTEST_F(RichEditorColorModeTestNg, UpdateStyledStringByColorMode001, TestSize.L
     pattern->isSpanStringMode_ = false;
     pattern->UpdateStyledStringByColorMode();
     EXPECT_FALSE(pattern->isSpanStringMode_);
+}
+
+/**
+ * @tc.name: OnSkinConfigurationUpdate001
+ * @tc.desc: Test OnSkinConfigurationUpdate refreshes already-rendered URL span color on skin/theme change.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RichEditorColorModeTestNg, OnSkinConfigurationUpdate001, TestSize.Level0)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = richEditorNode_->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    // Theme manager returning a RichEditorTheme so GetUrlSpanColor resolves to the theme URL color.
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    ASSERT_NE(themeManager, nullptr);
+    EXPECT_CALL(*themeManager, GetTheme(::testing::_))
+        .WillRepeatedly(::testing::Return(AceType::MakeRefPtr<RichEditorTheme>()));
+    EXPECT_CALL(*themeManager, GetTheme(::testing::_, ::testing::_))
+        .WillRepeatedly(::testing::Return(AceType::MakeRefPtr<RichEditorTheme>()));
+    pipeline->SetThemeManager(themeManager);
+
+    // Add a span and mark it as a URL span whose color follows the theme.
+    AddSpan(u"abc");
+    pattern->isSpanStringMode_ = false;
+    auto contentNode = richEditorNode_->GetChildAtIndex(0);
+    ASSERT_NE(contentNode, nullptr);
+    auto spanNode = AceType::DynamicCast<SpanNode>(contentNode->GetChildAtIndex(0));
+    ASSERT_NE(spanNode, nullptr);
+    auto spanItem = spanNode->GetSpanItem();
+    ASSERT_NE(spanItem, nullptr);
+    spanItem->urlOnRelease = []() {};
+    spanItem->useThemeFontColor = true;
+
+    // Simulate a stale URL color already rendered on screen (differs from the theme URL color).
+    const Color staleColor = Color::RED;
+    spanNode->UpdateTextColor(staleColor);
+    const Color expectedUrlColor = pattern->GetUrlSpanColor();
+    ASSERT_NE(expectedUrlColor.GetValue(), staleColor.GetValue());
+    ASSERT_TRUE(spanNode->GetTextColor().has_value());
+    EXPECT_EQ(spanNode->GetTextColor().value().GetValue(), staleColor.GetValue());
+
+    // Skin/theme change: OnSkinConfigurationUpdate must refresh the URL span color.
+    pattern->OnSkinConfigurationUpdate();
+
+    // The URL span color is now refreshed to the theme URL color.
+    ASSERT_TRUE(spanNode->GetTextColor().has_value());
+    EXPECT_EQ(spanNode->GetTextColor().value().GetValue(), expectedUrlColor.GetValue());
+}
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorColorModeTestNg, UpdateStyledStringByColorMode002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->isSpanStringMode_ = true;
+    pattern->styledString_ = AceType::MakeRefPtr<MutableSpanString>(u"txt");
+    pattern->UpdateStyledStringByColorMode();
+    EXPECT_NE(pattern->styledString_, nullptr);
+}
+
+HWTEST_F(RichEditorColorModeTestNg, HandleColorConfigurationUpdate001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->showCountBorderStyle_ = true;
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(
+        RichEditorLayoutProperty, CounterTextOverflowColor, Color(0xFF112233), AceType::RawPtr(richEditorNode_));
+    richEditorNode_->GetOrCreateFocusHub()->SetCurrentFocus(false);
+    pattern->HandleColorConfigurationUpdate();
+    auto renderContext = richEditorNode_->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    auto borderColor = renderContext->GetBorderColor();
+    EXPECT_FALSE(borderColor.has_value() && borderColor->leftColor.has_value());
+}
+
+HWTEST_F(RichEditorColorModeTestNg, HandleColorConfigurationUpdate002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->showCountBorderStyle_ = true;
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(
+        RichEditorLayoutProperty, CounterTextOverflowColor, Color(0xFF112233), AceType::RawPtr(richEditorNode_));
+    richEditorNode_->GetOrCreateFocusHub()->SetCurrentFocus(true);
+    pattern->HandleColorConfigurationUpdate();
+    auto renderContext = richEditorNode_->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    auto borderColor = renderContext->GetBorderColor();
+    ASSERT_TRUE(borderColor.has_value());
+    ASSERT_TRUE(borderColor->leftColor.has_value());
+    EXPECT_EQ(borderColor->leftColor.value(), Color(0xFF112233));
+    // without counter color and without theme: default color
+    ACE_RESET_NODE_LAYOUT_PROPERTY(RichEditorLayoutProperty, CounterTextOverflowColor, richEditorNode_);
+    pattern->showCountBorderStyle_ = true;
+    richEditorNode_->GetOrCreateFocusHub()->SetCurrentFocus(true);
+    pattern->HandleColorConfigurationUpdate();
+    auto defaultBorder = richEditorNode_->GetRenderContext()->GetBorderColor();
+    ASSERT_TRUE(defaultBorder.has_value());
+    ASSERT_TRUE(defaultBorder->leftColor.has_value());
+    EXPECT_EQ(defaultBorder->leftColor.value(), Color());
 }
 } // namespace OHOS::Ace::NG

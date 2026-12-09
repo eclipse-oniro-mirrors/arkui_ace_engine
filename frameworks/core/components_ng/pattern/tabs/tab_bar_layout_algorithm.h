@@ -114,6 +114,12 @@ public:
 private:
     void MeasureFixedMode(LayoutWrapper* layoutWrapper, SizeF frameSize);
     void MeasureScrollableMode(LayoutWrapper* layoutWrapper, SizeF frameSize);
+    // Adaptive bottom floating bar: measure items at natural width (no selfIdealSize width),
+    // then collapse the bar width to the sum of item widths (capped by maxWidthPx); updates frameSize.
+    void MeasureAdaptiveNaturalWidth(LayoutWrapper* layoutWrapper, SizeF& frameSize, float maxWidthPx);
+    // Shrink the adaptive item's icon/text horizontal margins to marginPx (16vp→8vp on overflow).
+    void ShrinkAdaptiveItemPadding(const RefPtr<FrameNode>& columnNode, float marginPx);
+    void EnableAdaptiveTextEllipsis(const RefPtr<FrameNode>& columnNode);
     LayoutConstraintF GetChildConstraint(LayoutWrapper* layoutWrapper, SizeF& frameSize);
     void LayoutChildren(LayoutWrapper* layoutWrapper, const SizeF& contentSize, OffsetF& childOffset);
     void LayoutMask(LayoutWrapper* layoutWrapper, const std::map<int32_t, OffsetF>& childOffsetDelta);

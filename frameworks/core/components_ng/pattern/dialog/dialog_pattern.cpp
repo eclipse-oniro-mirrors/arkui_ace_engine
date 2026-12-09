@@ -22,6 +22,7 @@
 
 #include "base/log/dump_log.h"
 #include "base/log/log.h"
+#include "base/image/image_color_filter.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
 #include "base/perfmonitor/perf_constants.h"
@@ -551,12 +552,22 @@ void DialogPattern::UpdateContentRenderContext(const RefPtr<FrameNode>& contentN
     auto contentRenderContext = contentNode->GetRenderContext();
     CHECK_NULL_VOID(contentRenderContext);
     contentRenderContext_ = contentRenderContext;
+    if (props.colorFilterEffect.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        contentRenderContext->UpdateFrontColorFilterEffect(props.colorFilterEffect);
+    } else if (contentRenderContext->HasFrontColorFilterEffect()) {
+        contentRenderContext->UpdateFrontColorFilterEffect(std::vector<float> {});
+        contentRenderContext->ResetFrontColorFilterEffect();
+    }
     auto pipeLineContext = contentNode->GetContextWithCheck();
     CHECK_NULL_VOID(pipeLineContext);
     if (SetDialogSystemMaterial(contentNode)) {
         UpdateContentBorderRadius(contentNode, props);
         if (!DialogManager::ShouldApplySystemMaterialShadow(dialogProperties_.systemMaterial)) {
             UpdateDialogShadow(contentRenderContext, props);
+        }
+        if (props.colorFilterEffect.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+            contentRenderContext->SetClipToFrame(true);
+            return;
         }
         contentRenderContext->SetClipToBounds(true);
         return;
@@ -1183,6 +1194,7 @@ RefPtr<FrameNode> DialogPattern::CreateButton(
     CHECK_NULL_RETURN(buttonHandle, nullptr);
     auto buttonNode = AceType::Claim(reinterpret_cast<FrameNode*>(buttonHandle));
     CHECK_NULL_RETURN(buttonNode, nullptr);
+    buttonNode->DecRefCount();
     ACE_UINODE_TRACE(buttonNode);
     UpdateDialogButtonProperty(buttonNode, index, isVertical, length);
     // parse button text color and background color
@@ -1607,7 +1619,7 @@ RefPtr<FrameNode> DialogPattern::BuildMenu(const std::vector<ButtonInfo>& button
             button = CreateButton(buttons[i], i, true, true, size);
         }
         CHECK_NULL_RETURN(button, nullptr);
-        auto buttonFrameNode = DynamicCast<FrameNode>(button);
+        auto buttonFrameNode = button;
         CHECK_NULL_RETURN(buttonFrameNode, nullptr);
         auto props = buttonFrameNode->GetLayoutProperty();
         CHECK_NULL_RETURN(props, nullptr);
@@ -3079,7 +3091,7 @@ void DialogPattern::AddForceSplitRatioListener()
     CHECK_NULL_VOID(host);
     auto pipeline = host->GetContextRefPtr();
     CHECK_NULL_VOID(pipeline);
-    auto forceSplitMgr = AceType::DynamicCast<ForceSplitManager>(pipeline->GetForceSplitManager());
+    auto forceSplitMgr = pipeline->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
     forceSplitMgr->AddForceSplitRatioListener(
         host->GetId(), [weakHost = AceType::WeakClaim(AceType::RawPtr(host))](float splitRatio) {
@@ -3095,7 +3107,7 @@ void DialogPattern::RemoveForceSplitRatioListener()
     CHECK_NULL_VOID(host);
     auto pipeline = host->GetContextRefPtr();
     CHECK_NULL_VOID(pipeline);
-    auto forceSplitMgr = AceType::DynamicCast<ForceSplitManager>(pipeline->GetForceSplitManager());
+    auto forceSplitMgr = pipeline->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
     forceSplitMgr->RemoveForceSplitRatioListener(host->GetId());
 }
@@ -3253,7 +3265,7 @@ bool DialogPattern::HandleAlertDialogButtonClickCmd(const std::unique_ptr<JsonVa
             "The index value exceeds the actual total number of buttons!", btnIndex);
         return false;
     }
-    auto buttonFrameNode = DynamicCast<FrameNode>(btnNodes.at(btnIndex));
+    auto buttonFrameNode = btnNodes.at(btnIndex);
     CHECK_NULL_RETURN(buttonFrameNode, false);
     RefPtr<GestureEventHub> gestureHub = buttonFrameNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(gestureHub, false);
@@ -3499,7 +3511,7 @@ int32_t DialogPattern::HandleActionButtonClick(int32_t index)
         ReportActionSheetOnInjectionEvent(false, "button index out of range", -1, index);
         return RET_FAILED;
     }
-    auto buttonFrameNode = DynamicCast<FrameNode>(btnNodes.at(index));
+    auto buttonFrameNode = btnNodes.at(index);
     CHECK_NULL_RETURN(buttonFrameNode, RET_FAILED);
     RefPtr<GestureEventHub> gestureHub = buttonFrameNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(gestureHub, RET_FAILED);

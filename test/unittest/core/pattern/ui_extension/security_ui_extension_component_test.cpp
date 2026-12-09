@@ -42,6 +42,7 @@
 #include "adapter/ohos/osal/want_wrap_ohos.h"
 #include "base/error/error_code.h"
 #include "base/geometry/offset.h"
+#include "base/log/dump_log.h"
 #include "base/utils/utils.h"
 
 #include "core/common/window.h"
@@ -1132,6 +1133,90 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, DumpInfoTest001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: DumpInfoPersistentId001
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, DumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent node and get pattern
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
+ * @tc.name: DumpInfoPersistentId002
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output persistentId 0 when sessionWrapper_ is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, DumpInfoPersistentId002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent node and get pattern
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    InvalidSessionWrapper(pattern);
+    ASSERT_EQ(pattern->sessionWrapper_, nullptr);
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    bool hasUecType = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: 0\n") {
+            hasPersistentId = true;
+        }
+        if (desc == "UecType: SecurityUIExtensionComponent\n") {
+            hasUecType = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+    EXPECT_TRUE(hasUecType);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), "0");
+    EXPECT_EQ(json->GetString("UecType: "), "SecurityUIExtensionComponent");
+#endif
+}
+
+/**
  * @tc.name: SecurityUIExtensionEventTest
  * @tc.desc: Test pattern Test OnExtensionEvent, OnUeaAccessibilityEventAsync
  * @tc.type: FUNC
@@ -1237,6 +1322,151 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionChildTreeTest, T
     EXPECT_EQ(params.size(), 0);
     pattern->accessibilityChildTreeCallback_ = std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, 1);
     pattern->InitializeAccessibility();
+#endif
+}
+
+/**
+ * @tc.name: SecurityOnAttachContext001
+ * @tc.desc: Test OnAttachContext releases the accessibility child tree callback bound to the
+ *           old instance and re-initializes it when the component migrates to a new instance
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityOnAttachContext001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node holding an accessibility
+     *           child tree callback, simulating the registered state on the old window
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId,
+        []() { return AceType::MakeRefPtr<SecurityUIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<SecurityUIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->instanceId_ = 999; // instance id of the old window
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* oldCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step2. attach to a new pipeline context, simulating cross-instance migration
+     */
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto newInstanceId = pipelineContext->GetInstanceId();
+    ASSERT_NE(newInstanceId, pattern->instanceId_);
+    pattern->OnAttachContext(AceType::RawPtr(pipelineContext));
+
+    /**
+     * @tc.expected: instanceId is updated to the new instance, and the stale callback bound to
+     * the old instance is released during migration re-initialization
+     */
+    EXPECT_EQ(pattern->instanceId_, newInstanceId);
+    EXPECT_NE(pattern->accessibilityChildTreeCallback_.get(), oldCallback);
+#endif
+}
+
+/**
+ * @tc.name: SecurityOnAttachContext002
+ * @tc.desc: Test OnAttachContext keeps the accessibility child tree callback unchanged when
+ *           the instance id is not changed (no window migration)
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityOnAttachContext002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node holding an accessibility
+     *           child tree callback, and align the pattern instance id with the pipeline context
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId,
+        []() { return AceType::MakeRefPtr<SecurityUIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<SecurityUIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    pattern->instanceId_ = pipelineContext->GetInstanceId();
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* oldCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step2. attach to the same pipeline context (no window migration)
+     */
+    pattern->OnAttachContext(AceType::RawPtr(pipelineContext));
+
+    /**
+     * @tc.expected: the accessibility child tree callback is kept unchanged
+     */
+    EXPECT_EQ(pattern->accessibilityChildTreeCallback_.get(), oldCallback);
+#endif
+}
+
+/**
+ * @tc.name: SecurityOnConnectAccessibilityRebuildTest
+ * @tc.desc: Test the accessibility child tree callback left by a previous session or
+ *           cross-instance migration is always released for rebuild and not re-created while
+ *           the manager is unresolvable: the rebuild sequence OnConnect performs on a stale
+ *           callback. OnConnect itself cannot be driven end-to-end in host UT because its
+ *           RosenRenderContext gate exits early (RenderContext::Create returns nullptr
+ *           without ENABLE_ROSEN_BACKEND), so the sequence is invoked directly here
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityOnConnectAccessibilityRebuildTest, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node with a valid session
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId,
+        []() { return AceType::MakeRefPtr<SecurityUIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<SecurityUIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->AttachToFrameNode(uiExtensionNode);
+    ContainerScope scope(pattern->instanceId_);
+    NG::UIExtensionConfig config;
+    config.sessionType = SessionType::SECURITY_UI_EXTENSION_ABILITY;
+    pattern->Initialize(config);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+
+    /**
+     * @tc.steps: step2. inject a callback left by a previous session/migration
+     */
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<PlatformAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* staleCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step3. run the rebuild sequence OnConnect performs on a stale callback
+     *           (reset releases unconditionally, then InitializeAccessibility re-creates it
+     *           when the manager is resolvable); the full OnConnect entry is gated by the
+     *           render context in host UT and returns before this sequence
+     */
+    pattern->ResetAccessibilityChildTreeCallback();
+    pattern->InitializeAccessibility();
+
+    /**
+     * @tc.expected: the stale callback is always released for rebuild even when the accessibility
+     * manager is unresolvable in the mock environment (reset releases first, deregisters
+     * best-effort); the callback is re-created when the manager is resolvable, otherwise it
+     * stays released until the next initialization
+     */
+    EXPECT_NE(pattern->accessibilityChildTreeCallback_.get(), staleCallback);
+    EXPECT_EQ(pattern->accessibilityChildTreeCallback_, nullptr);
 #endif
 }
 
@@ -2004,4 +2234,311 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest00
 #endif
 }
 
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest010
+ * @tc.desc: Test NotifyForeground re-sends brandColorStr_ when entering foreground
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest010, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    ValidSessionWrapper(pattern);
+    pattern->isUeaConnecting_ = true;
+    pattern->brandColorStr_ = "#FF00FF00";
+    pattern->NotifyForeground();
+    EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::FOREGROUND);
+    EXPECT_EQ(pattern->lastSentBrandColorStr_, "#FF00FF00");
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest011
+ * @tc.desc: Test NotifyForeground does not re-send when already FOREGROUND
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest011, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    ValidSessionWrapper(pattern);
+    pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->isUeaConnecting_ = true;
+    pattern->brandColorStr_ = "#FF00FF00";
+    pattern->lastSentBrandColorStr_ = "#FF00FF00";
+    pattern->NotifyForeground();
+    EXPECT_EQ(pattern->lastSentBrandColorStr_, "#FF00FF00");
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest012
+ * @tc.desc: Test RegisterBrandColorChangeListener registers per-node callback in storage
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest012, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern->instanceId_, host->GetId());
+
+    pattern->RegisterBrandColorChangeListener();
+    EXPECT_FALSE(storage->brandColorChangeListeners_[pattern->instanceId_].empty());
+
+    pattern->UnRegisterBrandColorChangeListener();
+    EXPECT_TRUE(storage->brandColorChangeListeners_.find(pattern->instanceId_) ==
+                storage->brandColorChangeListeners_.end());
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest013
+ * @tc.desc: Test RegisterBrandColorChangeListener is idempotent when called multiple times
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest013, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern->instanceId_, host->GetId());
+
+    pattern->RegisterBrandColorChangeListener();
+    pattern->RegisterBrandColorChangeListener();
+    EXPECT_EQ(storage->brandColorChangeListeners_[pattern->instanceId_].size(), 1u);
+
+    pattern->UnRegisterBrandColorChangeListener();
+    EXPECT_TRUE(storage->brandColorChangeListeners_.find(pattern->instanceId_) ==
+                storage->brandColorChangeListeners_.end());
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest014
+ * @tc.desc: Test UnRegisterBrandColorChangeListener no-op when not registered
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest014, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+
+    pattern->UnRegisterBrandColorChangeListener();
+    EXPECT_TRUE(storage->brandColorChangeListeners_.find(pattern->instanceId_) ==
+                storage->brandColorChangeListeners_.end());
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest015
+ * @tc.desc: Test NotifyBrandColorChange triggers the registered SUEC listener
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest015, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    ValidSessionWrapper(pattern);
+    pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->isUeaConnecting_ = true;
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern->instanceId_, host->GetId());
+    pattern->RegisterBrandColorChangeListener();
+
+    pattern->lastSentBrandColorStr_ = "#FFAABBCC";
+    storage->NotifyBrandColorChange(pattern->instanceId_, std::make_optional<Color>(0xFF00FF00),
+        std::nullopt);
+    EXPECT_NE(pattern->lastSentBrandColorStr_, "#FFAABBCC");
+
+    pattern->UnRegisterBrandColorChangeListener();
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest016
+ * @tc.desc: Test NotifyBrandColorChange does not fire after Unregister
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest016, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    ValidSessionWrapper(pattern);
+    pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->isUeaConnecting_ = true;
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern->instanceId_, host->GetId());
+    pattern->RegisterBrandColorChangeListener();
+    pattern->UnRegisterBrandColorChangeListener();
+
+    pattern->lastSentBrandColorStr_ = "#FFAABBCC";
+    storage->NotifyBrandColorChange(pattern->instanceId_, std::make_optional<Color>(0xFF00FF00),
+        std::nullopt);
+    EXPECT_EQ(pattern->lastSentBrandColorStr_, "#FFAABBCC");
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest017
+ * @tc.desc: Test ResolveBrandColor returns DEFAULT_BRAND_COLOR_STR when storage returns nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest017, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto result = pattern->ResolveBrandColor(7777);
+    EXPECT_EQ(result, DEFAULT_BRAND_COLOR_STR);
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest018
+ * @tc.desc: Test OnThemeScopeUpdate invokes ResolveBrandColor and updates brandColorStr_
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest018, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto result = pattern->OnThemeScopeUpdate(7777);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(pattern->brandColorStr_, DEFAULT_BRAND_COLOR_STR);
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest019
+ * @tc.desc: Test OnDetachContext unregisters brand color listener
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest019, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern->instanceId_, host->GetId());
+    pattern->RegisterBrandColorChangeListener();
+    ASSERT_FALSE(storage->brandColorChangeListeners_.empty());
+
+    auto pipeline = NG::PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pattern->hasAttachContext_ = true;
+    pattern->OnDetachContext(AceType::RawPtr(pipeline));
+    EXPECT_FALSE(pattern->hasAttachContext_);
+    EXPECT_TRUE(storage->brandColorChangeListeners_.find(pattern->instanceId_) ==
+                storage->brandColorChangeListeners_.end());
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest020
+ * @tc.desc: Test OnDetachContext with null context still unregisters listener
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest020, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern->instanceId_, host->GetId());
+    pattern->RegisterBrandColorChangeListener();
+    ASSERT_FALSE(storage->brandColorChangeListeners_.empty());
+
+    pattern->hasAttachContext_ = true;
+    pattern->OnDetachContext(nullptr);
+    EXPECT_FALSE(pattern->hasAttachContext_);
+    EXPECT_FALSE(storage->brandColorChangeListeners_.empty());
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest021
+ * @tc.desc: Test two SUEC patterns on same instance register distinct nodeId callbacks
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest021, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern1 = CreateSecurityUEC();
+    ASSERT_NE(pattern1, nullptr);
+    auto host1 = pattern1->GetHost();
+    ASSERT_NE(host1, nullptr);
+
+    auto pattern2 = CreateSecurityUEC();
+    ASSERT_NE(pattern2, nullptr);
+    auto host2 = pattern2->GetHost();
+    ASSERT_NE(host2, nullptr);
+    pattern2->instanceId_ = pattern1->instanceId_;
+
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    ASSERT_NE(storage, nullptr);
+    storage->UnregisterBrandColorChangeListener(pattern1->instanceId_, host1->GetId());
+    storage->UnregisterBrandColorChangeListener(pattern1->instanceId_, host2->GetId());
+
+    pattern1->RegisterBrandColorChangeListener();
+    pattern2->RegisterBrandColorChangeListener();
+    EXPECT_EQ(storage->brandColorChangeListeners_[pattern1->instanceId_].size(), 1u);
+
+    pattern1->UnRegisterBrandColorChangeListener();
+    EXPECT_EQ(storage->brandColorChangeListeners_[pattern1->instanceId_].size(), 0u);
+
+    pattern2->UnRegisterBrandColorChangeListener();
+    EXPECT_TRUE(storage->brandColorChangeListeners_.find(pattern1->instanceId_) ==
+                storage->brandColorChangeListeners_.end());
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionBrandColorTest022
+ * @tc.desc: Test GetBrandColorStr uses themeScopeId 0 when host is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionBrandColorTest022, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto brandColorStr = pattern->GetBrandColorStr();
+    EXPECT_TRUE(brandColorStr.empty());
+#endif
+}
 } //namespace OHOS::Ace::NG

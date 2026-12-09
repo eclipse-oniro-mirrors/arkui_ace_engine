@@ -62,7 +62,7 @@ FrameNode* GetFrameNode(ArkUINodeHandle nativeNode)
                       : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
 
-void ParseColumns(ArkUIRuntimeCallInfo* runtimeCallInfo, EcmaVM* vm, int32_t* containerSizeArray)
+void ParseColumns(ArkUIRuntimeCallInfo* runtimeCallInfo, EcmaVM* vm, int32_t* containerSizeArray, int32_t arraySize)
 {
     Local<JSValueRef> xs = runtimeCallInfo->GetCallArgRef(XS + 1);
     Local<JSValueRef> sm = runtimeCallInfo->GetCallArgRef(SM + 1);
@@ -70,12 +70,12 @@ void ParseColumns(ArkUIRuntimeCallInfo* runtimeCallInfo, EcmaVM* vm, int32_t* co
     Local<JSValueRef> lg = runtimeCallInfo->GetCallArgRef(LG + 1);
     Local<JSValueRef> xl = runtimeCallInfo->GetCallArgRef(XL + 1);
     Local<JSValueRef> xxl = runtimeCallInfo->GetCallArgRef(XXL + 1);
-    containerSizeArray[XS] = xs->IsNumber() && xs->Int32Value(vm) >= 0 ? xs->Int32Value(vm) : -1;
-    containerSizeArray[SM] = sm->IsNumber() && sm->Int32Value(vm) >= 0 ? sm->Int32Value(vm) : -1;
-    containerSizeArray[MD] = md->IsNumber() && md->Int32Value(vm) >= 0 ? md->Int32Value(vm) : -1;
-    containerSizeArray[LG] = lg->IsNumber() && lg->Int32Value(vm) >= 0 ? lg->Int32Value(vm) : -1;
-    containerSizeArray[XL] = xl->IsNumber() && xl->Int32Value(vm) >= 0 ? xl->Int32Value(vm) : -1;
-    containerSizeArray[XXL] = xxl->IsNumber() && xxl->Int32Value(vm) >= 0 ? xxl->Int32Value(vm) : -1;
+    containerSizeArray[XS] = !xs.IsEmpty() && xs->IsNumber() && xs->Int32Value(vm) >= 0 ? xs->Int32Value(vm) : -1;
+    containerSizeArray[SM] = !sm.IsEmpty() && sm->IsNumber() && sm->Int32Value(vm) >= 0 ? sm->Int32Value(vm) : -1;
+    containerSizeArray[MD] = !md.IsEmpty() && md->IsNumber() && md->Int32Value(vm) >= 0 ? md->Int32Value(vm) : -1;
+    containerSizeArray[LG] = !lg.IsEmpty() && lg->IsNumber() && lg->Int32Value(vm) >= 0 ? lg->Int32Value(vm) : -1;
+    containerSizeArray[XL] = !xl.IsEmpty() && xl->IsNumber() && xl->Int32Value(vm) >= 0 ? xl->Int32Value(vm) : -1;
+    containerSizeArray[XXL] = !xxl.IsEmpty() && xxl->IsNumber() && xxl->Int32Value(vm) >= 0 ? xxl->Int32Value(vm) : -1;
 }
 
 int32_t GetIntValue(EcmaVM* vm, const Local<JSValueRef>& value, int32_t defaultValue)
@@ -554,7 +554,7 @@ ArkUINativeModuleValue GridRowBridge::SetColumns(ArkUIRuntimeCallInfo* runtimeCa
         return panda::JSValueRef::Undefined(vm);
     }
     int32_t containerSizeArray[MAX_NUMBER_BREAKPOINT];
-    ParseColumns(runtimeCallInfo, vm, containerSizeArray);
+    ParseColumns(runtimeCallInfo, vm, containerSizeArray, MAX_NUMBER_BREAKPOINT);
     GetArkUINodeModifiers()->getGridRowModifier()->setColumns(nativeNode, containerSizeArray, MAX_NUMBER_BREAKPOINT);
     return panda::JSValueRef::Undefined(vm);
 }
@@ -643,7 +643,6 @@ ArkUINativeModuleValue GridRowBridge::SetOnBreakpointChange(ArkUIRuntimeCallInfo
     }
     panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
     std::function<void(const std::string&)> callback = [frameNode = AceType::WeakClaim(frameNode), isJsView,
-        execCtx = Framework::JsiExecutionContext(vm),
         func = panda::CopyableGlobal(vm, func)](const std::string& changeStr) {
         auto vm = func.GetEcmaVM();
         CHECK_EQUAL_VOID(ArkTSUtils::CheckJavaScriptScope(vm), false);
@@ -657,7 +656,7 @@ ArkUINativeModuleValue GridRowBridge::SetOnBreakpointChange(ArkUIRuntimeCallInfo
             }
         };
         if (isJsView) {
-            JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(execCtx);
+            panda::LocalScope pandaScope(vm);
             ACE_SCORING_EVENT("GridRow.onBreakpointChange");
             invokeCallback();
             return;

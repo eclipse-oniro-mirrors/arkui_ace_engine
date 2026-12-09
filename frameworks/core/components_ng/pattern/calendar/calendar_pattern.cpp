@@ -22,6 +22,7 @@
 
 #include "base/geometry/offset.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/memory/ace_type.h"
 #include "base/utils/utils.h"
 #include "core/components_ng/base/frame_node.h"
@@ -69,7 +70,7 @@ void CalendarPattern::OnModifyDone()
     Pattern::OnModifyDone();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     CHECK_NULL_VOID(hostNode);
     auto hostLayoutProperty = hostNode->GetLayoutProperty();
     CHECK_NULL_VOID(hostLayoutProperty);
@@ -203,7 +204,7 @@ void CalendarPattern::InitSwiperChangeDoneEvent()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     CHECK_NULL_VOID(hostNode);
     auto hostLayoutProperty = hostNode->GetLayoutProperty();
     CHECK_NULL_VOID(hostLayoutProperty);
@@ -477,7 +478,7 @@ void CalendarPattern::UpdateTitleNode()
     date.month = currentMonth_.month - 1 < 0
                      ? 0
                      : static_cast<uint32_t>(currentMonth_.month - 1); // W3C's month start from 0 to 11
-    auto titleDate = Localization::GetInstance()->FormatDateTime(date, "YYYYMM");
+    auto titleDate = DateTimeLocalization::FormatDateTime(date, "YYYYMM");
     textLayoutProperty->UpdateContent(titleDate);
     selectedMonth_ = titleDate;
     auto host = GetHost();

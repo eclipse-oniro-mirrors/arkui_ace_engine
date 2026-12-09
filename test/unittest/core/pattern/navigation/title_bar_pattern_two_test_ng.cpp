@@ -25,6 +25,9 @@
 #include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
 #include "core/components_ng/pattern/navigation/nav_bar_pattern.h"
+#include "core/components_ng/pattern/navigation/bar_item_node.h"
+#include "core/components_ng/pattern/navigation/bar_item_pattern.h"
+#include "core/components_ng/pattern/navigation/navigation_title_util.h"
 #include "core/components_ng/pattern/navigation/navdestination_layout_property_base.h"
 #include "core/components_ng/pattern/navigation/title_bar_node.h"
 #include "core/components_ng/pattern/navigation/title_bar_pattern.h"
@@ -1785,5 +1788,110 @@ HWTEST_F(TitleBarPatternTestTwoNg, GetOrCreateMenuColorPickerNode_ZIndex, TestSi
     ASSERT_NE(renderContext, nullptr);
     ASSERT_TRUE(renderContext->HasZIndex());
     EXPECT_EQ(renderContext->GetZIndex(), -3);
+}
+
+/**
+ * @tc.name: SetBackButtonMaterialColor001
+ * @tc.desc: Verify SetBackButtonMaterialColor stores the color and sets needUpdateBackButtonMaterial_ flag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestTwoNg, SetBackButtonMaterialColor001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+
+    EXPECT_FALSE(titleBarPattern->needUpdateBackButtonMaterial_);
+    EXPECT_FALSE(titleBarPattern->GetBackButtonMaterialColor().has_value());
+
+    Color color(0xFF112233);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), color);
+    EXPECT_TRUE(titleBarPattern->needUpdateBackButtonMaterial_);
+}
+
+/**
+ * @tc.name: SetBackButtonMaterialColor002
+ * @tc.desc: Verify SetBackButtonMaterialColor does not set needUpdateBackButtonMaterial_ when value is unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestTwoNg, SetBackButtonMaterialColor002, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+
+    // Setting nullopt when already nullopt must not trigger update.
+    EXPECT_FALSE(titleBarPattern->needUpdateBackButtonMaterial_);
+    titleBarPattern->SetBackButtonMaterialColor(std::nullopt);
+    EXPECT_FALSE(titleBarPattern->needUpdateBackButtonMaterial_);
+
+    // Setting a concrete color triggers the update flag once.
+    Color color(0xFFAABBCC);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    ASSERT_TRUE(titleBarPattern->needUpdateBackButtonMaterial_);
+    ASSERT_EQ(titleBarPattern->GetBackButtonMaterialColor(), color);
+
+    // Reset the flag, then set the same color again — must not re-trigger.
+    titleBarPattern->needUpdateBackButtonMaterial_ = false;
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    EXPECT_FALSE(titleBarPattern->needUpdateBackButtonMaterial_);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), color);
+}
+
+/**
+ * @tc.name: HasUserSystemMaterial001
+ * @tc.desc: Verify HasUserSystemMaterial returns false without material and true after material is set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestTwoNg, HasUserSystemMaterial001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+
+    // No material set initially.
+    EXPECT_FALSE(titleBarPattern->HasUserSystemMaterial());
+
+    // Assign a user system material.
+    titleBarPattern->options_.material = AceType::MakeRefPtr<UiMaterial>();
+    EXPECT_TRUE(titleBarPattern->HasUserSystemMaterial());
+
+    // Clearing the material restores the false state.
+    titleBarPattern->options_.material = nullptr;
+    EXPECT_FALSE(titleBarPattern->HasUserSystemMaterial());
+}
+
+/**
+ * @tc.name: BarItemMaterialColorPropagation001
+ * @tc.desc: Verify BarItem.materialColor propagates to BarItemPattern via NavigationTitleUtil::UpdateBarItemNodeWithItem.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestTwoNg, BarItemMaterialColorPropagation001, TestSize.Level1)
+{
+    auto barItemNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto barItemNode = BarItemNode::GetOrCreateBarItemNode(
+        V2::BAR_ITEM_ETS_TAG, barItemNodeId, []() { return AceType::MakeRefPtr<BarItemPattern>(); });
+    ASSERT_NE(barItemNode, nullptr);
+    barItemNode->InitializePatternAndContext();
+    auto barItemPattern = barItemNode->GetPattern<BarItemPattern>();
+    ASSERT_NE(barItemPattern, nullptr);
+
+    // Before update, material color is nullopt.
+    EXPECT_FALSE(barItemPattern->GetMaterialColor().has_value());
+
+    // Build a BarItem carrying only materialColor (no text/icon/action), so theme is not dereferenced.
+    BarItem barItem;
+    Color materialColor(0xFF123456);
+    barItem.materialColor = materialColor;
+
+    NavigationTitleUtil::UpdateBarItemNodeWithItem(barItemNode, barItem, true, nullptr);
+
+    EXPECT_TRUE(barItemPattern->GetMaterialColor().has_value());
+    EXPECT_EQ(barItemPattern->GetMaterialColor().value(), materialColor);
 }
 } // namespace OHOS::Ace::NG

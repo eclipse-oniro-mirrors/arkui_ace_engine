@@ -20,6 +20,8 @@
 #include "core/event/touch_event.h"
 #include "interfaces/native/node/event_converter.h"
 #include "interfaces/native/node/node_model.h"
+#include "core/interfaces/arkoala/ark_touch_pad_event_types.h"
+#include "interfaces/native/native_touch_pad_event.h"
 #include "interfaces/native/node/config_manager.h"
 #include "base/error/error_code.h"
 #include "base/log/log_wrapper.h"
@@ -75,6 +77,17 @@ bool isHistoryCTouchEventParamValid(const ArkUITouchEvent* touchEvent, uint32_t 
     return true;
 }
 
+namespace {
+ArkUITouchPadEvent* GetTouchPadEvent(const ArkUI_UIInputEvent* event)
+{
+    if (!event || event->inputType != ARKUI_UIINPUTEVENT_TYPE_TOUCHPAD ||
+        event->eventTypeId != C_TOUCH_PAD_EVENT_ID) {
+        return nullptr;
+    }
+    return static_cast<ArkUITouchPadEvent*>(event->inputEvent);
+}
+
+
 int32_t OH_ArkUI_UIInputEvent_GetType(const ArkUI_UIInputEvent* event)
 {
     CHECK_UI_THREAD("OH_ArkUI_UIInputEvent_GetType");
@@ -82,8 +95,13 @@ int32_t OH_ArkUI_UIInputEvent_GetType(const ArkUI_UIInputEvent* event)
                                       S_NODE_ON_KEY_EVENT | S_NODE_ON_KEY_PRE_IME | S_NODE_ON_FOCUS_AXIS |
                                       S_NODE_DISPATCH_KEY_EVENT | S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_GESTURE_CLICK_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_GESTURE_CLICK_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return ARKUI_UIINPUTEVENT_TYPE_TOUCHPAD;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -199,8 +217,11 @@ int32_t OH_ArkUI_UIInputEvent_GetAction(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
                                       S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_GESTURE_CLICK_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->phase;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(-1, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -313,8 +334,13 @@ int32_t OH_ArkUI_UIInputEvent_GetSourceType(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_FOCUS_AXIS | S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT |
                                       S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NXC_DISPATCH_AXIS_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return UI_INPUT_EVENT_SOURCE_TYPE_TOUCHPAD_TOUCH;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(
             static_cast<int32_t>(UI_INPUT_EVENT_SOURCE_TYPE_UNKNOWN), ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -424,8 +450,13 @@ int32_t OH_ArkUI_UIInputEvent_GetToolType(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_FOCUS_AXIS | S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT |
                                       S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NXC_DISPATCH_AXIS_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return UI_INPUT_EVENT_TOOL_TYPE_TOUCHPAD;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(
             static_cast<int32_t>(UI_INPUT_EVENT_TOOL_TYPE_UNKNOWN), ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -540,6 +571,10 @@ int64_t OH_ArkUI_UIInputEvent_GetEventTime(const ArkUI_UIInputEvent* event)
         S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT |
         S_GESTURE_MOUSE_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return raw->timeStamp;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -677,6 +712,10 @@ int32_t OH_ArkUI_UIInputEvent_GetDeviceId(const ArkUI_UIInputEvent *event)
         S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT |
         S_GESTURE_MOUSE_EVENT | S_GESTURE_CLICK_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return raw->deviceId;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(-1, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -703,6 +742,22 @@ int32_t OH_ArkUI_UIInputEvent_GetPressedKeys(
     const ArkUI_UIInputEvent* event, int32_t* pressedKeyCodes, int32_t* length)
 {
     CHECK_UI_THREAD("OH_ArkUI_UIInputEvent_GetPressedKeys");
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (!pressedKeyCodes || !length || *length < 0 ||
+            (raw->pressedKeyCount && !raw->pressedKeyCodes)) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return ARKUI_ERROR_CODE_PARAM_INVALID;
+        }
+        if (static_cast<uint32_t>(*length) < raw->pressedKeyCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_BUFFER_SIZE_NOT_ENOUGH;
+            return ARKUI_ERROR_CODE_BUFFER_SIZE_NOT_ENOUGH;
+        }
+        *length = static_cast<int32_t>(raw->pressedKeyCount);
+        for (uint32_t i = 0; i < raw->pressedKeyCount; ++i) {
+            pressedKeyCodes[i] = raw->pressedKeyCodes[i];
+        }
+        return ARKUI_ERROR_CODE_NO_ERROR;
+    }
     CheckSupportedScenarioAndResetEventStatus(
         S_NODE_ON_KEY_EVENT | S_NODE_ON_KEY_PRE_IME | S_NODE_DISPATCH_KEY_EVENT, event);
     if (!event || !pressedKeyCodes || !length) {
@@ -727,14 +782,25 @@ int32_t OH_ArkUI_UIInputEvent_GetPressedKeys(
 uint32_t OH_ArkUI_PointerEvent_GetPointerCount(const ArkUI_UIInputEvent* event)
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetPointerCount");
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return raw->contactCount;
+    }
     CheckSupportedScenarioAndResetEventStatus(S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                                   S_NODE_ON_HOVER_MOVE | S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT |
-                                                  S_GESTURE_TOUCH_EVENT,
+                                                  S_GESTURE_TOUCH_EVENT | S_NXC_DISPATCH_AXIS_EVENT,
         event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
     switch (event->eventTypeId) {
+        case AXIS_EVENT_ID: {
+            const auto* axisEvent = reinterpret_cast<const OHOS::Ace::AxisEvent*>(event->inputEvent);
+            if (!axisEvent) {
+                RETURN_RET_WITH_STATUS_CHECK(0, ARKUI_ERROR_CODE_PARAM_INVALID);
+            }
+            RETURN_RET_WITH_STATUS_CHECK(1, ARKUI_ERROR_CODE_NO_ERROR);
+        }
         case C_TOUCH_EVENT_ID: {
             const auto* touchEvent = reinterpret_cast<ArkUITouchEvent*>(event->inputEvent);
             if (!touchEvent) {
@@ -777,8 +843,15 @@ int32_t OH_ArkUI_PointerEvent_GetPointerId(const ArkUI_UIInputEvent* event, uint
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetPointerId");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_HOVER_MOVE | S_NODE_ON_AXIS | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (!raw->contacts || pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return -1;
+        }
+        return raw->contacts[pointerIndex].id;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -876,8 +949,11 @@ float OH_ArkUI_PointerEvent_GetX(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->x * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -901,9 +977,16 @@ float OH_ArkUI_PointerEvent_GetXByIndex(const ArkUI_UIInputEvent* event, uint32_
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetXByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->x * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1001,8 +1084,11 @@ float OH_ArkUI_PointerEvent_GetY(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->y * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1027,9 +1113,16 @@ float OH_ArkUI_PointerEvent_GetYByIndex(const ArkUI_UIInputEvent* event, uint32_
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetYByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->y * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1183,7 +1276,7 @@ float OH_ArkUI_PointerEvent_GetCurrentLocalX(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_GESTURE_CLICK_EVENT |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -1209,7 +1302,7 @@ float OH_ArkUI_PointerEvent_GetCurrentLocalXByIndex(const ArkUI_UIInputEvent* ev
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetCurrentLocalXByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_GESTURE_CLICK_EVENT | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -1381,7 +1474,7 @@ float OH_ArkUI_PointerEvent_GetCurrentLocalY(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_GESTURE_CLICK_EVENT |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -1407,7 +1500,7 @@ float OH_ArkUI_PointerEvent_GetCurrentLocalYByIndex(const ArkUI_UIInputEvent* ev
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetCurrentLocalYByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_GESTURE_CLICK_EVENT | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -1514,8 +1607,11 @@ float OH_ArkUI_PointerEvent_GetWindowX(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->windowX * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1540,9 +1636,16 @@ float OH_ArkUI_PointerEvent_GetWindowXByIndex(const ArkUI_UIInputEvent* event, u
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetWindowXByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->windowX * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1640,8 +1743,11 @@ float OH_ArkUI_PointerEvent_GetWindowY(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->windowY * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1666,9 +1772,16 @@ float OH_ArkUI_PointerEvent_GetWindowYByIndex(const ArkUI_UIInputEvent* event, u
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetWindowYByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->windowY * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1766,8 +1879,11 @@ float OH_ArkUI_PointerEvent_GetDisplayX(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->displayX * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1792,9 +1908,16 @@ float OH_ArkUI_PointerEvent_GetDisplayXByIndex(const ArkUI_UIInputEvent* event, 
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetDisplayXByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->displayX * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1892,8 +2015,11 @@ float OH_ArkUI_PointerEvent_GetDisplayY(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->displayY * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -1918,9 +2044,16 @@ float OH_ArkUI_PointerEvent_GetDisplayYByIndex(const ArkUI_UIInputEvent* event, 
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetDisplayYByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->displayY * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -2030,8 +2163,12 @@ float OH_ArkUI_PointerEvent_GetGlobalDisplayX(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_HOVER_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_HOVER_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->globalDisplayX * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -2057,9 +2194,16 @@ float OH_ArkUI_PointerEvent_GetGlobalDisplayXByIndex(const ArkUI_UIInputEvent* e
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetGlobalDisplayXByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->globalDisplayX * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -2172,8 +2316,12 @@ float OH_ArkUI_PointerEvent_GetGlobalDisplayY(const ArkUI_UIInputEvent* event)
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
                                       S_NODE_ON_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_MOVE |
                                       S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT |
-                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_HOVER_EVENT;
+                                      S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT | S_NODE_ON_HOVER_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        return raw->globalDisplayY * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -2199,9 +2347,16 @@ float OH_ArkUI_PointerEvent_GetGlobalDisplayYByIndex(const ArkUI_UIInputEvent* e
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetGlobalDisplayYByIndex");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_MOUSE |
-                                      S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
-                                      S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT;
+        S_NODE_ON_AXIS | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+        S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (pointerIndex >= raw->contactCount) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return 0.0f;
+        }
+        return raw->globalDisplayY * (event->usePXUnit ? raw->density : 1.0);
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -2286,7 +2441,8 @@ float OH_ArkUI_PointerEvent_GetTiltX(const ArkUI_UIInputEvent* event, uint32_t p
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetTiltX");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_CLICK_EVENT |
-                                      S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT;
+                                      S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -2327,7 +2483,8 @@ float OH_ArkUI_PointerEvent_GetTiltY(const ArkUI_UIInputEvent* event, uint32_t p
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetTiltY");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_CLICK_EVENT |
-                                      S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT;
+                                      S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0.0f, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -2368,7 +2525,8 @@ int32_t OH_ArkUI_PointerEvent_GetRollAngle(const ArkUI_UIInputEvent* event, doub
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetRollAngle");
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_CLICK_EVENT |
-                                      S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT;
+                                      S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (rollAngle == nullptr || event == nullptr) {
         RETURN_RET_WITH_STATUS_CHECK(ARKUI_ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -2506,6 +2664,14 @@ float OH_ArkUI_PointerEvent_GetTouchAreaHeight(const ArkUI_UIInputEvent* event, 
 int32_t OH_ArkUI_PointerEvent_GetChangedPointerId(const ArkUI_UIInputEvent* event, uint32_t* pointerIndex)
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetChangedPointerId");
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (!pointerIndex) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return ARKUI_ERROR_CODE_PARAM_INVALID;
+        }
+        *pointerIndex = static_cast<uint32_t>(raw->changedContact.id);
+        return ARKUI_ERROR_CODE_NO_ERROR;
+    }
     CheckSupportedScenarioAndResetEventStatus(
         S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_GESTURE_TOUCH_EVENT, event);
     if (!event || !pointerIndex) {
@@ -2529,6 +2695,10 @@ int32_t OH_ArkUI_PointerEvent_GetChangedPointerId(const ArkUI_UIInputEvent* even
 uint32_t OH_ArkUI_PointerEvent_GetHistorySize(const ArkUI_UIInputEvent* event)
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_GetHistorySize");
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return 0;
+    }
     CheckSupportedScenarioAndResetEventStatus(
         S_NODE_TOUCH_EVENT | S_NODE_ON_TOUCH_INTERCEPT | S_NODE_ON_HOVER_MOVE | S_NODE_ON_MOUSE, event);
     if (!event) {
@@ -3169,6 +3339,14 @@ int32_t OH_ArkUI_AxisEvent_HasAxis(const ArkUI_UIInputEvent* event, int32_t axis
 int32_t OH_ArkUI_PointerEvent_SetInterceptHitTestMode(const ArkUI_UIInputEvent* event, HitTestMode mode)
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_SetInterceptHitTestMode");
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (raw->subKind != ON_TOUCH_PAD_EVENT_INTERCEPT || mode < HTM_DEFAULT || mode > HTM_BLOCK_DESCENDANTS) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return ARKUI_ERROR_CODE_PARAM_INVALID;
+        }
+        raw->interceptResult = static_cast<int32_t>(mode);
+        return ARKUI_ERROR_CODE_NO_ERROR;
+    }
     CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_INTERCEPT, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(OHOS::Ace::ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -3193,9 +3371,99 @@ int32_t OH_ArkUI_PointerEvent_SetInterceptHitTestMode(const ArkUI_UIInputEvent* 
     RETURN_RET_WITH_STATUS_CHECK(OHOS::Ace::ERROR_CODE_NO_ERROR, ARKUI_ERROR_CODE_NO_ERROR);
 }
 
+ArkUI_ErrorCode OH_ArkUI_EnableTouchPadEvent(bool enabled)
+{
+    CHECK_UI_THREAD("OH_ArkUI_EnableTouchPadEvent");
+    const auto* basicApi = OHOS::Ace::NodeModel::GetBasicAPI();
+    CHECK_NULL_RETURN(basicApi && basicApi->enableTouchPadEvent, ARKUI_ERROR_CODE_CAPI_INIT_ERROR);
+    return static_cast<ArkUI_ErrorCode>(basicApi->enableTouchPadEvent(enabled));
+}
+
+int32_t OH_ArkUI_TouchPadEvent_GetIdByIndex(const ArkUI_UIInputEvent* event, uint32_t index)
+{
+    CHECK_UI_THREAD("OH_ArkUI_TouchPadEvent_GetIdByIndex");
+    CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_PAD_EVENT, event);
+    auto* raw = GetTouchPadEvent(event);
+    if (!raw || !raw->contacts || index >= raw->contactCount) {
+        g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+        return -1;
+    }
+    g_latestEventStatus = ARKUI_ERROR_CODE_NO_ERROR;
+    return raw->contacts[index].id;
+}
+
+int32_t OH_ArkUI_TouchPadEvent_GetPhaseByIndex(const ArkUI_UIInputEvent* event, uint32_t index)
+{
+    CHECK_UI_THREAD("OH_ArkUI_TouchPadEvent_GetPhaseByIndex");
+    CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_PAD_EVENT, event);
+    auto* raw = GetTouchPadEvent(event);
+    if (!raw || !raw->contacts || index >= raw->contactCount) {
+        g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+        return -1;
+    }
+    g_latestEventStatus = ARKUI_ERROR_CODE_NO_ERROR;
+    return raw->contacts[index].phase;
+}
+
+double OH_ArkUI_TouchPadEvent_GetNormalizedPositionXByIndex(const ArkUI_UIInputEvent* event, uint32_t index)
+{
+    CHECK_UI_THREAD("OH_ArkUI_TouchPadEvent_GetNormalizedPositionXByIndex");
+    CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_PAD_EVENT, event);
+    auto* raw = GetTouchPadEvent(event);
+    if (!raw || !raw->contacts || index >= raw->contactCount) {
+        g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+        return 0.0;
+    }
+    g_latestEventStatus = ARKUI_ERROR_CODE_NO_ERROR;
+    return raw->contacts[index].positionX;
+}
+
+double OH_ArkUI_TouchPadEvent_GetNormalizedPositionYByIndex(const ArkUI_UIInputEvent* event, uint32_t index)
+{
+    CHECK_UI_THREAD("OH_ArkUI_TouchPadEvent_GetNormalizedPositionYByIndex");
+    CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_PAD_EVENT, event);
+    auto* raw = GetTouchPadEvent(event);
+    if (!raw || !raw->contacts || index >= raw->contactCount) {
+        g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+        return 0.0;
+    }
+    g_latestEventStatus = ARKUI_ERROR_CODE_NO_ERROR;
+    return raw->contacts[index].positionY;
+}
+
+double OH_ArkUI_TouchPadEvent_GetDeviceWidth(const ArkUI_UIInputEvent* event)
+{
+    CHECK_UI_THREAD("OH_ArkUI_TouchPadEvent_GetDeviceWidth");
+    CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_PAD_EVENT, event);
+    auto* raw = GetTouchPadEvent(event);
+    if (!raw) {
+        g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+        return 0.0;
+    }
+    g_latestEventStatus = ARKUI_ERROR_CODE_NO_ERROR;
+    return raw->deviceWidth;
+}
+
+double OH_ArkUI_TouchPadEvent_GetDeviceHeight(const ArkUI_UIInputEvent* event)
+{
+    CHECK_UI_THREAD("OH_ArkUI_TouchPadEvent_GetDeviceHeight");
+    CheckSupportedScenarioAndResetEventStatus(S_NODE_ON_TOUCH_PAD_EVENT, event);
+    auto* raw = GetTouchPadEvent(event);
+    if (!raw) {
+        g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+        return 0.0;
+    }
+    g_latestEventStatus = ARKUI_ERROR_CODE_NO_ERROR;
+    return raw->deviceHeight;
+}
+
 int32_t OH_ArkUI_PointerEvent_SetStopPropagation(const ArkUI_UIInputEvent* event, bool stopPropagation)
 {
     CHECK_UI_THREAD("OH_ArkUI_PointerEvent_SetStopPropagation");
+    if (auto* raw = GetTouchPadEvent(event)) {
+        raw->stopPropagation = stopPropagation;
+        return ARKUI_ERROR_CODE_NO_ERROR;
+    }
     CheckSupportedScenarioAndResetEventStatus(S_NODE_TOUCH_EVENT | S_NODE_ON_MOUSE | S_NODE_ON_HOVER_EVENT, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(OHOS::Ace::ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -3338,6 +3606,10 @@ int32_t OH_ArkUI_UIInputEvent_GetTargetDisplayId(const ArkUI_UIInputEvent* event
         S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_EVENT | S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT |
         S_GESTURE_AXIS_EVENT | S_GESTURE_MOUSE_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        (void)raw;
+        return raw->targetDisplayId;
+    }
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(0, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -4142,8 +4414,17 @@ int32_t OH_ArkUI_UIInputEvent_GetModifierKeyStates(const ArkUI_UIInputEvent* eve
     const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_MOUSE | S_NODE_ON_KEY_EVENT |
                                       S_NODE_ON_FOCUS_AXIS | S_NODE_ON_CLICK_EVENT | S_NODE_ON_HOVER_EVENT |
                                       S_NODE_ON_HOVER_MOVE | S_GESTURE_TOUCH_EVENT | S_GESTURE_AXIS_EVENT |
-                                      S_GESTURE_MOUSE_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT;
+                                      S_GESTURE_MOUSE_EVENT | S_NXC_ON_TOUCH_INTERCEPT | S_NXC_DISPATCH_AXIS_EVENT |
+                                      S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
+    if (auto* raw = GetTouchPadEvent(event)) {
+        if (!keys) {
+            g_latestEventStatus = ARKUI_ERROR_CODE_PARAM_INVALID;
+            return ARKUI_ERROR_CODE_PARAM_INVALID;
+        }
+        *keys = raw->modifierKeyState;
+        return ARKUI_ERROR_CODE_NO_ERROR;
+    }
     if (!event || !keys) {
         RETURN_RET_WITH_STATUS_CHECK(OHOS::Ace::ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
@@ -4246,7 +4527,7 @@ int32_t OH_ArkUI_AxisEvent_GetScrollStep(const ArkUI_UIInputEvent* event)
 ArkUI_ErrorCode OH_ArkUI_ClonedEvent_SetActionType(const ArkUI_UIInputEvent* event, int32_t type)
 {
     CHECK_UI_THREAD("OH_ArkUI_ClonedEvent_SetActionType");
-    const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_MOUSE | S_NODE_ON_AXIS;
+    const int32_t supportedScenario = S_NODE_TOUCH_EVENT | S_NODE_ON_MOUSE | S_NODE_ON_AXIS | S_NODE_ON_TOUCH_PAD_EVENT;
     CheckSupportedScenarioAndResetEventStatus(supportedScenario, event);
     if (!event) {
         RETURN_RET_WITH_STATUS_CHECK(ARKUI_ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -4442,7 +4723,6 @@ ArkUI_ErrorCode OH_ArkUI_ClonedEvent_SetPressureByIndex(const ArkUI_UIInputEvent
     if (pressure < 0.0f || pointerIndex < 0) {
         RETURN_RET_WITH_STATUS_CHECK(ARKUI_ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
     }
-
     switch (event->eventTypeId) {
         case C_TOUCH_EVENT_ID: {
             auto* touchEvent = reinterpret_cast<ArkUITouchEvent*>(event->inputEvent);
@@ -5957,6 +6237,10 @@ ArkUI_ErrorCode IsTouchEventSupportedScenario(uint32_t scenarioExpr, const ArkUI
     } else if (touchEvent->subKind == ON_HOVER_MOVE) {
         // key event registed by NODE_ON_HOVER_MOVE
         support = scenarioExpr & S_NODE_ON_HOVER_MOVE;
+    } else if (touchEvent->subKind == ON_TOUCH_PAD_EVENT ||
+               touchEvent->subKind == ON_TOUCH_PAD_EVENT_INTERCEPT) {
+        // touchpad raw event registed by NODE_ON_TOUCH_PAD_EVENT
+        support = scenarioExpr & S_NODE_ON_TOUCH_PAD_EVENT;
     } else {
         // gesture triggered by touch
         support = scenarioExpr & S_GESTURE_TOUCH_EVENT;
@@ -6460,6 +6744,7 @@ ArkUI_ErrorCode OH_ArkUI_DigitalCrownEvent_SetStopPropagation(const ArkUI_UIInpu
     }
     SET_ERROR_MESSAGE(ARKUI_ERROR_CODE_PARAM_INVALID, __FUNCTION__, "event is invalid");
     RETURN_RET_WITH_STATUS_CHECK(ARKUI_ERROR_CODE_PARAM_INVALID, ARKUI_ERROR_CODE_PARAM_INVALID);
+}
 }
 #ifdef __cplusplus
 };

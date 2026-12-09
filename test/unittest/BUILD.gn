@@ -28,6 +28,7 @@ group("unittest") {
     if (is_host_product) {
       deps += [
         "adapter/ohos/entrance/ui_session:ui_content_stub_unittest",
+        "adapter/ohos/entrance/ui_session:ui_session_accessibility_command_test",
         "base:base_unittest",
         "bridge/common/media_query:media_query_test_ng",
         "capi/utils/interaction_observer:capi_interaction_observer_test",
@@ -132,8 +133,11 @@ config("ace_unittest_config") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 
   ldflags = [ "-Wl,--gc-sections,--as-needed" ]
 
@@ -195,8 +199,11 @@ config("ace_unittest_config_ext") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 
   ldflags = [ "-Wl,--gc-sections,--as-needed" ]
 
@@ -325,9 +332,11 @@ ohos_static_library("ace_components_base") {
     "$ace_root/frameworks/core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.cpp",
     "$ace_root/frameworks/core/components_ng/syntax/with_env_node.cpp",
     "$ace_root/frameworks/core/components_ng/token_theme/token_theme_storage.cpp",
+    "$ace_root/frameworks/core/pipeline_ng/arkweb_transform_manager.cpp",
     "$ace_root/frameworks/core/pipeline_ng/environment_manager.cpp",
     "$ace_root/interfaces/inner_api/ace_kit/src/view/theme/token_colors.cpp",
     "$ace_root/interfaces/inner_api/ace_kit/src/view/theme/token_theme.cpp",
+    "$ace_root/test/mock/frameworks/core/components_ng/render/mock_frame_node_adopted_render_adapter.cpp",
   ]
 
   if (ace_engine_feature_enable_static_instructive_code) {
@@ -355,6 +364,7 @@ ohos_static_library("ace_components_event") {
   sources = [
     "$ace_root/frameworks/core/components/theme/blur_style_theme.cpp",
     "$ace_root/frameworks/core/components_ng/event/click_event.cpp",
+    "$ace_root/frameworks/core/components_ng/event/developer_response_publisher.cpp",
     "$ace_root/frameworks/core/components_ng/event/drag_drop_event.cpp",
     "$ace_root/frameworks/core/components_ng/event/drag_event.cpp",
     "$ace_root/frameworks/core/components_ng/event/error_reporter/general_interaction_error_reporter.cpp",
@@ -373,6 +383,7 @@ ohos_static_library("ace_components_event") {
     "$ace_root/frameworks/core/components_ng/event/scrollable_event.cpp",
     "$ace_root/frameworks/core/components_ng/event/state_style_manager.cpp",
     "$ace_root/frameworks/core/components_ng/event/touch_event.cpp",
+    "$ace_root/frameworks/core/components_ng/event/touch_pad_event.cpp",
     "$ace_root/frameworks/core/components_ng/manager/focus/focus_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/focus/focus_view.cpp",
     "$ace_root/frameworks/core/event/axis_event.cpp",
@@ -527,6 +538,7 @@ ohos_static_library("ace_components_manager") {
     "$ace_root/frameworks/core/components_ng/manager/interaction_observer/ui_interaction_json_builder.cpp",
     "$ace_root/frameworks/core/components_ng/manager/memory/memory_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/navigation/navigation_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/page_scene/page_scene_query_state.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/search_scene_click_matcher.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/search_scene_context_collector.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/search_scene_matcher.cpp",
@@ -538,6 +550,7 @@ ohos_static_library("ace_components_manager") {
     "$ace_root/frameworks/core/components_ng/manager/scroll_placeholder/scroll_placeholder_cost_model.cpp",
     "$ace_root/frameworks/core/components_ng/manager/scroll_placeholder/scroll_placeholder_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/scroll_placeholder/scroll_placeholder_restricted_scope.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/scroll_placeholder/scroll_placeholder_shell_mount.cpp",
     "$ace_root/frameworks/core/components_ng/manager/scroll_placeholder/scroll_placeholder_template_registry.cpp",
     "$ace_root/frameworks/core/components_ng/manager/select_content_overlay/select_content_overlay_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/select_content_overlay/selection_container.cpp",
@@ -624,9 +637,21 @@ ohos_static_library("ace_components_render") {
     "$ace_root/frameworks/core/components_ng/pattern/shape/circle_painter.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/shape/ellipse_painter.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/shape/line_painter.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/polygon_model_ng.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/polygon_paint_method.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/shape/polygon_painter.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/shape/rect_painter.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_abstract_model_ng.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_container_layout_algorithm.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_container_modifier.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_container_paint_method.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_container_pattern.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_layout_algorithm.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_overlay_modifier.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_paint_method.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_paint_property.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/shape/shape_painter.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/shape/shape_pattern.cpp",
     "$ace_root/frameworks/core/components_ng/render/border_image_painter.cpp",
     "$ace_root/frameworks/core/components_ng/render/debug_boundary_painter.cpp",
     "$ace_root/frameworks/core/components_ng/render/divider_painter.cpp",
@@ -638,6 +663,7 @@ ohos_static_library("ace_components_render") {
     "$ace_root/frameworks/core/components_ng/render/render_context.cpp",
     "$ace_root/frameworks/core/components_ng/render/render_context_multi_thread.cpp",
     "$ace_root/frameworks/core/components_ng/render/render_property.cpp",
+    "$ace_root/test/mock/frameworks/core/components_ng/render/adapter/mock_drawing_painter.cpp",
   ]
   deps = []
   configs = [ ":ace_unittest_config" ]
@@ -754,13 +780,13 @@ ohos_static_library("ace_core_extra") {
     "$ace_root/frameworks/core/accessibility/node_utils/cmp_accessibility_registry.cpp",
     "$ace_root/frameworks/core/accessibility/third_provider_tree_exporter.cpp",
     "$ace_root/frameworks/core/common/agingadapation/aging_adapation_dialog_util.cpp",
+    "$ace_root/frameworks/core/common/application_shortcut.cpp",
     "$ace_root/frameworks/core/common/back_press_handler_manager.cpp",
     "$ace_root/frameworks/core/common/container_scope.cpp",
     "$ace_root/frameworks/core/common/event_dump.cpp",
     "$ace_root/frameworks/core/common/event_manager.cpp",
     "$ace_root/frameworks/core/common/event_manager_pen.cpp",
     "$ace_root/frameworks/core/common/force_split/force_split_utils.cpp",
-    "$ace_root/frameworks/core/components_ng/manager/handedness/handedness_manager.cpp",
     "$ace_root/frameworks/core/common/ime/text_editing_value.cpp",
     "$ace_root/frameworks/core/common/ime/text_input_action.cpp",
     "$ace_root/frameworks/core/common/ime/text_input_client.cpp",
@@ -810,6 +836,7 @@ ohos_static_library("ace_core_extra") {
     "$ace_root/frameworks/core/components/theme/theme_attributes.cpp",
     "$ace_root/frameworks/core/components/theme/ui_material_theme.cpp",
     "$ace_root/frameworks/core/components_ng/image_provider/image_object.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/handedness/handedness_manager.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/gridlayout/grid_container_utils.cpp",
     "$ace_root/frameworks/core/components_v2/grid/grid_event.cpp",
     "$ace_root/frameworks/core/components_v2/inspector/inspector_constants.cpp",
@@ -840,8 +867,8 @@ ohos_static_library("ace_core_extra") {
   deps = []
   external_deps = [
     "bounds_checking_function:libsec_static",
-    "c_utils:utils",
     "cJSON:cjson_static",
+    "c_utils:utils",
     "googletest:gmock",
     "googletest:gtest_main",
     "icu:static_icui18n",
@@ -970,7 +997,6 @@ ohos_static_library("ace_components_mock") {
     "$ace_root/test/mock/frameworks/core/event/mock_statusbar_event_proxy.cpp",
     "$ace_root/test/mock/frameworks/core/event/mock_time_event_proxy.cpp",
     "$ace_root/test/mock/frameworks/core/event/mock_touch_event.cpp",
-    "$ace_root/test/mock/frameworks/core/event/package/mock_package_event_proxy.cpp",
     "$ace_root/test/mock/frameworks/core/image/mock_image_cache.cpp",
     "$ace_root/test/mock/frameworks/core/image/mock_image_source_info.cpp",
     "$ace_root/test/mock/frameworks/core/pipeline/mock_element_register.cpp",
@@ -1115,6 +1141,7 @@ ohos_static_library("ace_components_pattern") {
     "$ace_root/frameworks/core/components_ng/pattern/container_picker/container_picker_model.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/container_picker/container_picker_paint_method.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/container_picker/container_picker_pattern.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/container_picker/container_picker_text_style.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/container_reader/container_reader_layout_algorithm.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/container_reader/container_reader_model_ng.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/container_reader/container_reader_model_static.cpp",
@@ -1238,6 +1265,7 @@ ohos_static_library("ace_components_pattern") {
     "$ace_root/frameworks/core/components_ng/pattern/image/image_dfx.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/image/image_layout_algorithm.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/image/image_layout_property.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/image/image_memory_strategy.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/image/image_model_ng.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/image/image_model_static.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/image/image_overlay_modifier.cpp",
@@ -1261,7 +1289,8 @@ ohos_static_library("ace_components_pattern") {
     "$ace_root/frameworks/core/components_ng/pattern/lazy_grid_layout/lazy_grid_layout_info.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/lazy_grid_layout/lazy_grid_layout_model.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/lazy_grid_layout/lazy_grid_layout_pattern.cpp",
-    "$ace_root/frameworks/core/components_ng/pattern/lazy_layout/header_footer_utils.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/scrollable/header_footer_utils.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/sticky_header_pattern.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/lazy_layout/lazy_layout_pattern.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/lazy_layout/lazy_layout_utils.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/lazy_waterflow_layout/lazy_water_flow_layout_algorithm.cpp",
@@ -1773,6 +1802,7 @@ ohos_static_library("ace_components_pattern") {
     "$ace_root/frameworks/core/components_ng/pattern/text_field/text_field_paint_method.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/text_field/text_field_paint_property.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/text_field/text_field_pattern.cpp",
+    "$ace_root/frameworks/core/components_ng/pattern/text_field/text_content_type.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/text_field/text_field_pattern_multi_thread.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/text_field/text_field_select_overlay.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/text_field/text_field_type_utils.cpp",

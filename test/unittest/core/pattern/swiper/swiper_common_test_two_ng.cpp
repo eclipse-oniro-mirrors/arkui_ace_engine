@@ -591,8 +591,8 @@ HWTEST_F(SwiperCommonTestTwoNg, SidebarContentEmptyPreserveTargetIndex002, TestS
 
 /**
  * @tc.name: SidebarContentEmptySwipeToWithoutAnimation001
- * @tc.desc: In Tabs sidebar mode when contentMainSize_ is zero, SwipeToWithoutAnimation sets
- *           jumpIndex_ and BeforeCreateLayoutWrapper must preserve the pending targetIndex_.
+ * @tc.desc: In Tabs sidebar mode when contentMainSize_ is zero, SwipeToWithoutAnimation records
+ *           the pending switch in jumpIndex_ while targetIndex_ stays empty.
  * @tc.type: FUNC
  */
 HWTEST_F(SwiperCommonTestTwoNg, SidebarContentEmptySwipeToWithoutAnimation001, TestSize.Level1)
@@ -623,11 +623,145 @@ HWTEST_F(SwiperCommonTestTwoNg, SidebarContentEmptySwipeToWithoutAnimation001, T
     EXPECT_EQ(pattern_->jumpIndex_.value(), 4);
 
     /**
-     * @tc.steps: step4. When jumpIndex_ has a value, BeforeCreateLayoutWrapper consumes it and
-     *           resets targetIndex_. This is the expected flow for SwipeToWithoutAnimation —
-     *           the tab switch is recorded via jumpIndex_, not targetIndex_.
-     * @tc.expected: jumpIndex_ is consumed, targetIndex_ is not set (or reset).
+     * @tc.steps: step4. The no-animation switch is recorded via jumpIndex_, not targetIndex_.
+     *           The interaction of jumpIndex_ with BeforeCreateLayoutWrapper is covered by
+     *           SidebarContentEmptyPreserveJumpIndex001 (guard preserves jumpIndex_) and
+     *           SidebarContentEmptyRepinCurrentIndex001 (fallback re-pin after switch completes).
+     * @tc.expected: jumpIndex_ stays 4, targetIndex_ is not set.
      */
+    EXPECT_EQ(pattern_->jumpIndex_.value(), 4);
+    EXPECT_FALSE(pattern_->targetIndex_.has_value());
+}
+
+/**
+ * @tc.name: SidebarContentEmptyPreserveJumpIndex001
+ * @tc.desc: In Tabs sidebar mode when contentMainSize_ is zero, SwipeToWithoutAnimation sets
+ *           jumpIndex_ and BeforeCreateLayoutWrapper must NOT clobber jumpIndex_ back to
+ *           currentIndex_ (the old behavior lost the pending no-animation tab switch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperCommonTestTwoNg, SidebarContentEmptyPreserveJumpIndex001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create swiper with 6 items.
+     */
+    SwiperModelNG model = CreateSwiper();
+    CreateSwiperItems(6);
+    CreateSwiperDone();
+
+    /**
+     * @tc.steps: step2. Simulate Tabs sidebar mode where sidebar width >= container width.
+     *           contentMainSize_ is 0, itemPosition_ is empty, isTabsSidebarDisplayMode_ is true.
+     */
+    pattern_->isTabsSidebarDisplayMode_ = true;
+    pattern_->contentMainSize_ = 0.0f;
+    pattern_->itemPosition_.clear();
+    pattern_->isVoluntarilyClear_ = false;
+    ASSERT_TRUE(pattern_->itemPosition_.empty());
+
+    /**
+     * @tc.steps: step3. SwipeToWithoutAnimation sets jumpIndex_ to 4 (Tabs sidebar default switch).
+     * @tc.expected: jumpIndex_ is set to 4 and targetIndex_ stays empty.
+     */
+    pattern_->SwipeToWithoutAnimation(4);
+    ASSERT_TRUE(pattern_->jumpIndex_.has_value());
+    EXPECT_EQ(pattern_->jumpIndex_.value(), 4);
+    EXPECT_FALSE(pattern_->targetIndex_.has_value());
+
+    /**
+     * @tc.steps: step4. Trigger BeforeCreateLayoutWrapper. Before the sidebar guard also accepted
+     *           jumpIndex_, this would reset jumpIndex_ to GetLoopIndex(currentIndex_) (clobber)
+     *           and the switch request would be lost. This assertion would fail on the unfixed code.
+     * @tc.expected: jumpIndex_ is preserved as 4, nextIndex_ is 4, targetIndex_ stays empty.
+     */
+    pattern_->BeforeCreateLayoutWrapper();
+    ASSERT_TRUE(pattern_->jumpIndex_.has_value());
+    EXPECT_EQ(pattern_->jumpIndex_.value(), 4);
+    EXPECT_EQ(pattern_->nextIndex_, 4);
+    EXPECT_FALSE(pattern_->targetIndex_.has_value());
+}
+
+/**
+ * @tc.name: SidebarContentEmptyRepinCurrentIndex001
+ * @tc.desc: In Tabs sidebar mode when contentMainSize_ is zero and the switch already finished
+ *           (no pending jumpIndex_/targetIndex_, currentIndex_ equals target), the second layout
+ *           pass must still re-pin jumpIndex_ to currentIndex_ via the original fallback branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperCommonTestTwoNg, SidebarContentEmptyRepinCurrentIndex001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create swiper with 6 items.
+     */
+    SwiperModelNG model = CreateSwiper();
+    CreateSwiperItems(6);
+    CreateSwiperDone();
+
+    /**
+     * @tc.steps: step2. Simulate the layout pass AFTER a completed sidebar switch: no pending
+     *           jumpIndex_/targetIndex_, itemPosition_ empty, contentMainSize_ zero. In the real
+     *           Tabs change-event chain the layout property index and the pattern's internal
+     *           currentIndex_ are kept in sync, so update BOTH to 2 — otherwise the front section
+     *           of BeforeCreateLayoutWrapper (userSetCurrentIndex = CurrentIndex()) would converge
+     *           currentIndex_ back to the stale property index (0).
+     */
+    pattern_->isTabsSidebarDisplayMode_ = true;
+    pattern_->contentMainSize_ = 0.0f;
+    pattern_->itemPosition_.clear();
+    pattern_->isVoluntarilyClear_ = false;
+    pattern_->currentIndex_ = 2;
+    layoutProperty_->UpdateIndex(2);
+    ASSERT_TRUE(pattern_->itemPosition_.empty());
+    ASSERT_FALSE(pattern_->jumpIndex_.has_value());
+    ASSERT_FALSE(pattern_->targetIndex_.has_value());
+
+    /**
+     * @tc.steps: step3. Trigger BeforeCreateLayoutWrapper. The sidebar guard does not hit because
+     *           no pending target exists, so the original empty-itemPosition_ fallback applies.
+     * @tc.expected: jumpIndex_ is set to currentIndex_ (benign re-pin), targetIndex_ stays empty.
+     */
+    pattern_->BeforeCreateLayoutWrapper();
+    ASSERT_TRUE(pattern_->jumpIndex_.has_value());
+    EXPECT_EQ(pattern_->jumpIndex_.value(), 2);
+    EXPECT_FALSE(pattern_->targetIndex_.has_value());
+}
+
+/**
+ * @tc.name: SidebarContentEmptyNonZeroContentSize001
+ * @tc.desc: In Tabs sidebar mode when contentMainSize_ is NOT zero, the sidebar guard does not
+ *           apply: an empty itemPosition_ still goes through the original fallback branch, so a
+ *           stale jumpIndex_ is re-pinned to currentIndex_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperCommonTestTwoNg, SidebarContentEmptyNonZeroContentSize001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create swiper with 6 items.
+     */
+    SwiperModelNG model = CreateSwiper();
+    CreateSwiperItems(6);
+    CreateSwiperDone();
+
+    /**
+     * @tc.steps: step2. Simulate sidebar mode with non-zero contentMainSize_ and a stale
+     *           jumpIndex_ left from a previous request, itemPosition_ empty.
+     */
+    pattern_->isTabsSidebarDisplayMode_ = true;
+    pattern_->contentMainSize_ = 100.0f;
+    pattern_->itemPosition_.clear();
+    pattern_->isVoluntarilyClear_ = false;
+    pattern_->jumpIndex_ = std::make_optional<int>(5);
+    ASSERT_TRUE(pattern_->itemPosition_.empty());
+    ASSERT_TRUE(pattern_->jumpIndex_.has_value());
+
+    /**
+     * @tc.steps: step3. Trigger BeforeCreateLayoutWrapper. Guard requires NearZero(contentMainSize_)
+     *           so it does not hit.
+     * @tc.expected: jumpIndex_ is overwritten back to currentIndex_ (0), targetIndex_ stays empty.
+     */
+    pattern_->BeforeCreateLayoutWrapper();
+    ASSERT_TRUE(pattern_->jumpIndex_.has_value());
+    EXPECT_EQ(pattern_->jumpIndex_.value(), 0);
     EXPECT_FALSE(pattern_->targetIndex_.has_value());
 }
 } // namespace OHOS::Ace::NG

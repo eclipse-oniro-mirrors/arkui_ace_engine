@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "core/components_ng/pattern/date_picker/datepicker_model_ng.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/accessibility/accessibility_manager.h"
 
 #include <functional>
@@ -890,7 +891,7 @@ void DatePickerDialogModelNG::SetDatePickerDialogShow(PickerDialogInfo& pickerDi
         settingData.datePickerProperty["selected"] = pickerDialog.parseSelectedDate;
         settingData.timePickerProperty["selected"] = pickerDialog.pickerTime;
     }
-    auto context = AccessibilityManager::DynamicCast<NG::PipelineContext>(pipelineContext);
+    auto context = pipelineContext;
     auto overlayManager = context ? context->GetOverlayManager() : nullptr;
     executor->PostTask(
         [properties, settingData, dialogEvent, dialogCancelEvent, dialogLifeCycleEvent, buttonInfos,

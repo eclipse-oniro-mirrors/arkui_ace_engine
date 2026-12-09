@@ -38,6 +38,7 @@ class Animator;
 namespace OHOS::Ace::NG {
 class ForEachBaseNode;
 class InspectorFilter;
+class ListPattern;
 } // namespace OHOS::Ace::NG
 
 namespace OHOS::Ace::NG {
@@ -269,6 +270,9 @@ private:
     void DumpAdvanceVisualProperties(std::unique_ptr<JsonValue>& json, const ParamConfig& config);
 
     void InitSwiperAction(bool axisChanged);
+    void SetAccessibilitySelectAction(const RefPtr<AccessibilityProperty>& listItemAccessibilityProperty);
+    void SetAccessibilityClearSelectionAction(const RefPtr<AccessibilityProperty>& listItemAccessibilityProperty);
+    void SetAccessibilityScrollAction(const RefPtr<AccessibilityProperty>& listItemAccessibilityProperty);
     float GetFriction();
     void ChangeDeleteAreaStage();
     void StartSpringMotion(float start, float end, float velocity, bool isCloseAllSwipeActions = false);
@@ -281,6 +285,10 @@ private:
     void InitPressEvent();
     void DoDeleteAnimation(bool isRightDelete);
     void FireSwipeActionOffsetChange(float oldOffset, float newOffset);
+    const char* ResetSwipeOffset();
+    static void FinishSwipeGesture(
+        const WeakPtr<ListItemPattern>& weak, const GestureEvent& info, const char* action, int32_t nodeId);
+    void HandleDragEndImpl(const GestureEvent& info, ListPattern& listPattern);
     void FireSwipeActionStateChange(ListItemSwipeIndex newSwiperIndex);
     void UpdateClickJudgeCallback();
     bool ClickJudgeVertical(const SizeF& size, double xOffset, double yOffset);
@@ -322,6 +330,7 @@ private:
     RefPtr<SpringMotion> springMotion_;
 
     RefPtr<ListItemDragManager> dragManager_;
+    Color itemSelectedColor_ = Color::TRANSPARENT;
 
     OnFinishFunc onFinishEvent_;
     bool isLayouted_ = false;

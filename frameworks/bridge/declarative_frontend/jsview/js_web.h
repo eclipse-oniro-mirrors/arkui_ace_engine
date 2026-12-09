@@ -88,6 +88,7 @@ public:
     static void OnResourceLoad(const JSCallbackInfo& args);
     static void OnScaleChange(const JSCallbackInfo& args);
     static void OnZoomChange(const JSCallbackInfo& args);
+    static void VisitedLinkPersistEnabled(bool enabled);
     static void OnScroll(const JSCallbackInfo& args);
     static void WebRotate(const JSCallbackInfo& args);
     static void BackgroundColor(const JSCallbackInfo& info);
@@ -113,6 +114,7 @@ public:
     static void OnKeyEvent(const JSCallbackInfo& args);
     static void EnableFullscreenVideoOverlay(bool enable);
     static void JsOnDragStart(const JSCallbackInfo& info);
+    static void JsOnWebDragStart(const JSCallbackInfo& info);
     static void JsOnDragEnter(const JSCallbackInfo& info);
     static void JsOnDragMove(const JSCallbackInfo& info);
     static void JsOnDragLeave(const JSCallbackInfo& info);
@@ -159,6 +161,7 @@ public:
     static void SetNestedScroll(const JSCallbackInfo& info);
     static void SetMetaViewport(const JSCallbackInfo& args);
     static void OverScrollMode(int overScrollMode);
+    static void AdaptToHandedness(int adaptToHandedness);
     static void BlurOnKeyboardHideMode(int blurOnKeyboardHideMode);
     static void EnableNativeEmbedMode(bool isEmbedModeEnabled);
     static void NativeEmbedOptions(const JSCallbackInfo& args);
@@ -195,6 +198,7 @@ public:
     static JSRef<JSVal> CreateCommonDialogResultHandler(const WebDialogEvent& eventInfo);
     static JSRef<JSVal> CreateFileSelectorResultHandler(const FileSelectorEvent& eventInfo);
     static JSRef<JSVal> CreateFileSelectorParamHandler(const FileSelectorEvent& eventInfo);
+    static JSRef<JSVal> CreateFocusedElementRectHandler(const FileSelectorEvent& eventInfo);
     static JSRef<JSVal> CreateContextMenuParamHandler(const ContextMenuEvent& eventInfo);
     static JSRef<JSVal> CreateContextMenuResultHandler(const ContextMenuEvent& eventInfo);
     static JSRef<JSVal> CreateRequestErrorHandler(const ReceivedErrorEvent& eventInfo);

@@ -293,4 +293,11 @@ void ImageModelStatic::ResetDraggable(FrameNode* frameNode)
     }
     frameNode->SetCustomerDraggable(draggable);
 }
+
+void ImageModelStatic::SetVibrancyMode(FrameNode* frameNode, const std::optional<VibrancyMode>& mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    VibrancyMode vibrancyMode = mode.value_or(VibrancyMode::DISABLED);
+    ViewAbstract::SetVibrancyMode(frameNode, vibrancyMode);
+}
 } // namespace OHOS::Ace::NG

@@ -21,8 +21,18 @@
 #include "core/components_ng/pattern/waterflow/water_flow_model.h"
 
 namespace OHOS::Ace::NG {
+enum class StickyStyle : uint32_t;
 class ACE_EXPORT WaterFlowModelNG : public WaterFlowModel {
 public:
+    static uint64_t BeginEdgeUpdate(FrameNode* frameNode, bool header);
+    static void SetEdge(FrameNode* frameNode, bool header, const RefPtr<UINode>& content, uint64_t generation);
+    static void SetSticky(FrameNode* frameNode, StickyStyle style);
+    static void SetStickyValue(FrameNode* frameNode, int32_t style);
+    static void ResetSticky(FrameNode* frameNode);
+    static int32_t GetStickyValue(FrameNode* frameNode);
+    static void SetEdgeContentNode(FrameNode* frameNode, FrameNode* content, bool isHeader);
+    static void ResetEdgeContentNode(FrameNode* frameNode, bool isHeader);
+    static UINode* GetEdgeContentNode(FrameNode* frameNode, bool isHeader);
     void Create() override;
     void SetFooter(std::function<void()>&& footer) override;
     void SetFooterWithFrameNode(const RefPtr<NG::UINode>& footer) override;
@@ -68,6 +78,7 @@ public:
     void SetScrollBarColor(const std::optional<Color>& scrollBarColor) override;
     void SetScrollBarWidth(const std::string& value) override;
     void SetSyncLoad(bool syncLoad) override;
+    void SetScrollPlaceholder(ScrollPlaceholderProvider&& provider) override;
     void ParseResObjScrollBarColor(const RefPtr<ResourceObject>& resObj) override;
 
     RefPtr<WaterFlowSections> GetOrCreateWaterFlowSections() override;
@@ -143,6 +154,7 @@ public:
     static void SetFooter(FrameNode* frameNode, std::function<void()>&& footer);
     static void SetSyncLoad(FrameNode* frameNode, bool syncLoad);
     static bool GetSyncLoad(FrameNode* frameNode);
+    static void SetScrollPlaceholder(FrameNode* frameNode, ScrollPlaceholderProvider&& provider);
     void ParseResObjFriction(const RefPtr<ResourceObject>& resObj) override;
     void ParseResObjRowsGap(const RefPtr<ResourceObject>& resObj) override;
     void ParseResObjColumnsGap(const RefPtr<ResourceObject>& resObj) override;

@@ -149,6 +149,7 @@ public:
 
     void OnAnimateStop() override;
     bool UpdateCurrentOffset(float offset, int32_t source) override;
+    void UpdateAnimateOverScroll(int32_t source, bool isAtTop, bool isAtBottom) override;
     void ScrollToEdge(ScrollEdgeType scrollEdgeType, bool smooth) override;
 
     void CheckScrollToEdge();
@@ -220,7 +221,7 @@ public:
     {
         if (intervalSize_ != intervalSize) {
             intervalSize_ = intervalSize;
-            TAG_LOGI(AceLogTag::ACE_SCROLL, "scroll setIntervalSize:%{public}f", intervalSize.Value());
+            TAG_LOGD(AceLogTag::ACE_SCROLL, "scroll setIntervalSize:%{public}f", intervalSize.Value());
             scrollSnapUpdate_ = true;
         }
     }

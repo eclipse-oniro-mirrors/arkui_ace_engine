@@ -34,7 +34,7 @@ public:
     RefPtr<LayoutProperty> Clone() const override
     {
         auto value = MakeRefPtr<TabContentLayoutProperty>();
-        value->LayoutProperty::UpdateLayoutProperty(AceType::DynamicCast<LayoutProperty>(this));
+        value->LayoutProperty::UpdateLayoutProperty(this);
         value->propIcon_ = CloneIcon();
         value->propText_ = CloneText();
         return value;
@@ -62,6 +62,8 @@ public:
         jsonValue->Put("text", propText_.value_or("").c_str());
         BadgeToJsonValue(jsonValue, filter);
         json->PutExtAttr("tabBar", jsonValue->ToString().c_str(), filter);
+        SidebarSectionToJsonValue(json, filter);
+        KeepAliveToJsonValue(json, filter);
     }
 
     void FromJson(const std::unique_ptr<JsonValue>& json) override
@@ -81,6 +83,8 @@ public:
 
 private:
     void BadgeToJsonValue(std::unique_ptr<JsonValue>& jsonValue, const InspectorFilter& filter) const;
+    void SidebarSectionToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const;
+    void KeepAliveToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const;
 };
 
 } // namespace OHOS::Ace::NG

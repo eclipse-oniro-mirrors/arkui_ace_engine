@@ -589,6 +589,7 @@ bool JSNavigationStack::CreateNodeByIndex(int32_t index, const WeakPtr<NG::UINod
         return true;
     }
     node = targetNode;
+    CHECK_NULL_RETURN(desNode, true);
     auto pattern = AceType::DynamicCast<NG::NavDestinationPattern>(desNode->GetPattern());
     if (pattern) {
         pattern->SetName(name);
@@ -801,7 +802,7 @@ bool JSNavigationStack::GetNavDestinationNodeInUINode(
     while (node) {
         if (node->GetTag() == V2::JS_VIEW_ETS_TAG) {
             customNode = AceType::DynamicCast<NG::CustomNode>(node);
-            TAG_LOGI(AceLogTag::ACE_NAVIGATION, "render current custom node: %{public}s",
+            TAG_LOGI(AceLogTag::ACE_NAVIGATION, "render custom node: %{public}s",
                 customNode->GetCustomTag().c_str());
             // record parent navigationNode before customNode is rendered in case of navDestinationNode
             auto navigationNode = GetNavigationNode();
@@ -1010,7 +1011,7 @@ void JSNavigationStack::UpdateOnStateChangedCallback(JSRef<JSObject> obj, std::f
     CHECK_NULL_VOID(stack);
     stack->SetOnStateChangedCallback(callback);
     // When switching the navigation stack, it is necessary to immediately trigger a refresh
-    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "navigation necessary to immediately trigger a refresh");
+    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "stack changed, trigger refresh");
     stack->OnStateChanged();
     stack->SetOnPopCallback([weakStack = AceType::WeakClaim(this)](const JSRef<JSVal>& param) {
         auto navigationStack = weakStack.Upgrade();
@@ -1313,7 +1314,7 @@ void JSNavigationStack::FireNavigationInterceptionBeforeLifeCycle(const RefPtr<N
     }
     constexpr uint8_t argsNum = 5; // 5: number of parameters.
     JSRef<JSVal> params[argsNum];
-    auto fromDestination = AceType::DynamicCast<NG::NavDestinationContext>(from);
+    auto fromDestination = from;
     if (!fromDestination) {
         params[0] = JSRef<JSVal>::Make(ToJSValue("navBar"));
     } else if (fromDestination->GetIsEmpty()) {
@@ -1362,7 +1363,7 @@ void JSNavigationStack::FireNavigationInterception(bool isBefore, const RefPtr<N
     }
     const uint8_t argsNum = 4;
     JSRef<JSVal> params[argsNum];
-    auto preDestination = AceType::DynamicCast<NG::NavDestinationContext>(from);
+    auto preDestination = from;
     if (!preDestination) {
         params[0] = JSRef<JSVal>::Make(ToJSValue("navBar"));
     } else if (preDestination->GetIsEmpty()) {
@@ -1374,7 +1375,7 @@ void JSNavigationStack::FireNavigationInterception(bool isBefore, const RefPtr<N
         params[0] = preObj;
     }
 
-    auto topDestination = AceType::DynamicCast<NG::NavDestinationContext>(to);
+    auto topDestination = to;
     if (!topDestination) {
         params[1] = JSRef<JSVal>::Make(ToJSValue("navBar"));
     } else if (topDestination->GetIsEmpty()) {
@@ -1452,7 +1453,7 @@ int32_t JSNavigationStack::LoadDestination(const std::string& name, const JSRef<
     NG::ScopedViewStackProcessor scopedViewStackProcessor;
     // execute navdestination attribute builder
     if (LoadDestinationByBuilder(name, param, node, desNode)) {
-        TAG_LOGI(AceLogTag::ACE_NAVIGATION, "load destination by buildermap");
+        TAG_LOGI(AceLogTag::ACE_NAVIGATION, "loadByBuilderMap");
         return ERROR_CODE_NO_ERROR;
     }
     // deal route config and execute route config builder
@@ -1694,46 +1695,6 @@ JSRef<JSObject> JSNavigationStack::CreatePathInfoWithNecessaryProperty(
     return pathInfo;
 }
 
-std::string JSNavigationStack::GetStringifyParamByIndex(int32_t index) const
-{
-    auto env = GetNapiEnv();
-    if (!env) {
-        return JS_STRINGIFIED_UNDEFINED;
-    }
-    ScopeRAII scope(env);
-    if (!scope) {
-        return JS_STRINGIFIED_UNDEFINED;
-    }
-    if (dataSourceObj_->IsEmpty()) {
-        return JS_STRINGIFIED_UNDEFINED;
-    }
-    napi_value navPathStack = JsConverter::ConvertJsValToNapiValue(dataSourceObj_);
-    napi_value getParamByIndex;
-    napi_get_named_property(env, navPathStack, "getParamByIndex", &getParamByIndex);
-    napi_value napiIndex;
-    napi_create_int32(env, index, &napiIndex);
-    napi_value param;
-    napi_call_function(env, navPathStack, getParamByIndex, 1, &napiIndex, &param);
-
-    napi_value globalValue;
-    napi_get_global(env, &globalValue);
-    napi_value jsonClass;
-    napi_get_named_property(env, globalValue, "JSON", &jsonClass);
-    napi_value stringifyFunc;
-    napi_get_named_property(env, jsonClass, "stringify", &stringifyFunc);
-    napi_value stringifyParam;
-    if (napi_call_function(env, jsonClass, stringifyFunc, 1, &param, &stringifyParam) != napi_ok) {
-        TAG_LOGI(AceLogTag::ACE_NAVIGATION, "Can not stringify current param!");
-        napi_get_and_clear_last_exception(env, &stringifyParam);
-        return JS_STRINGIFIED_UNDEFINED;
-    }
-    size_t len = 0;
-    napi_get_value_string_utf8(env, stringifyParam, nullptr, 0, &len);
-    std::unique_ptr<char[]> paramChar = std::make_unique<char[]>(len + 1);
-    napi_get_value_string_utf8(env, stringifyParam, paramChar.get(), len + 1, &len);
-    return paramChar.get();
-}
-
 std::string JSNavigationStack::GetSerializedParamSafely(int32_t index) const
 {
     std::string serializedEmpty = "{}";
@@ -1745,10 +1706,9 @@ std::string JSNavigationStack::GetSerializedParamSafely(int32_t index) const
     JSRef<JSVal> arg[1] = { JSRef<JSVal>::Make(ToJSValue(index)) };
     auto serializedParam = JSRef<JSFunc>::Cast(getSerializedParamSafelyFunc)->Call(dataSourceObj_, 1, arg);
     if (!serializedParam->IsString() || serializedParam->ToString().empty()) {
-        TAG_LOGW(AceLogTag::ACE_NAVIGATION,
-            "current navDestination(index: %{public}d)'s param can't be serialized or is empty!", index);
+        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "param(index: %{public}d) can't be serialized or empty!", index);
     } else {
-        TAG_LOGI(AceLogTag::ACE_NAVIGATION, "serialize navDestination param success! its index: %{public}d", index);
+        TAG_LOGD(AceLogTag::ACE_NAVIGATION, "serialize navDestination param success! its index: %{public}d", index);
     }
     return serializedParam->ToString();
 }
@@ -1759,16 +1719,14 @@ std::string JSNavigationStack::GetSerializedParamForRecovery(int32_t index) cons
     JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(executionContext_, serializedEmpty);
     auto param = GetParamByIndex(index);
     if (param.IsEmpty() || param->IsUndefined() || param->IsNull()) {
-        TAG_LOGW(AceLogTag::ACE_NAVIGATION,
-            "current navDestination(index: %{public}d)'s param is undefined or null!", index);
+        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "param(index: %{public}d) is undefined or null!", index);
         return serializedEmpty;
     }
     auto serializedParam = JsNavParamFlatSerializer::Serialize(param);
     if (serializedParam == "undefined" || serializedParam.empty()) {
-        TAG_LOGW(AceLogTag::ACE_NAVIGATION,
-            "current navDestination(index: %{public}d)'s param can't be serialized or is empty!", index);
+        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "param(index: %{public}d) can't be serialized or empty!", index);
     } else {
-        TAG_LOGI(AceLogTag::ACE_NAVIGATION, "serialize navDestination param success! its index: %{public}d", index);
+        TAG_LOGD(AceLogTag::ACE_NAVIGATION, "serialize navDestination param success! its index: %{public}d", index);
     }
     return serializedParam;
 }

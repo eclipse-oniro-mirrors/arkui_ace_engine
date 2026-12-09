@@ -18,6 +18,7 @@
 #include "interfaces/napi/kits/ui_material/ui_material_napi.h"
 
 #include "base/hiviewdfx/histogram_wrapper.h"
+#include "base/image/image_color_filter.h"
 #include "base/log/ace_scoring_log.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "base/utils/system_properties.h"
@@ -74,7 +75,6 @@ const std::vector<NG::HandednessFollowMode> DIALOG_HANDEDNESS_FOLLOW_MODE = { NG
     NG::HandednessFollowMode::FOLLOW_ANCHOR, NG::HandednessFollowMode::FOLLOW_GRIP_HAND };
 constexpr int32_t DEFAULT_ANIMATION_DURATION = 200;
 constexpr float DEFAULT_AVOID_DISTANCE = 16.0f;
-
 } // namespace
 
 void ParseCustomDialogLevelOrder(DialogProperties& properties, JSRef<JSObject> obj)
@@ -158,6 +158,19 @@ void ParseCustomDialogAdaptToHandedness(DialogProperties& properties, JSRef<JSOb
             adaptToHandednessVal < static_cast<int32_t>(DIALOG_HANDEDNESS_FOLLOW_MODE.size())) {
             properties.adaptToHandedness = DIALOG_HANDEDNESS_FOLLOW_MODE[adaptToHandednessVal];
         }
+    }
+}
+
+void ParseCustomDialogColorFilterEffect(DialogProperties& properties, JSRef<JSObject> obj)
+{
+    auto colorFilterEffect = obj->GetProperty("colorFilterEffect");
+    if (!colorFilterEffect->IsObject()) {
+        return;
+    }
+    auto* imageColorFilter = JSRef<JSObject>::Cast(colorFilterEffect)->Unwrap<ImageColorFilter>();
+    if (imageColorFilter &&
+        imageColorFilter->GetColorFilterMatrix().size() == ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        properties.colorFilterEffect = imageColorFilter->GetColorFilterMatrix();
     }
 }
 
@@ -400,6 +413,7 @@ void JSCustomDialogController::ConstructorCallback(const JSCallbackInfo& info)
         ParseCustomDialogDistortionMode(instance->dialogProperties_, constructorArg);
         ParseCustomDialogEdgeLightMode(instance->dialogProperties_, constructorArg);
         ParseCustomDialogAdaptToHandedness(instance->dialogProperties_, constructorArg);
+        ParseCustomDialogColorFilterEffect(instance->dialogProperties_, constructorArg);
 
         // Parse displayMode.
         ParseCustomDialogDisplayModeInSubWindow(instance->dialogProperties_, constructorArg);

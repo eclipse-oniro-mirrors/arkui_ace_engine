@@ -16,6 +16,7 @@
 #include "core/components_ng/pattern/navrouter/navdestination_model_static.h"
 
 #include "base/i18n/localization.h"
+#include "core/common/resource/resource_parse_utils.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/view_abstract_model_static.h"
 #include "core/components/common/layout/constants.h"
@@ -131,6 +132,42 @@ void NavDestinationModelStatic::SetBackButtonIcon(FrameNode* frameNode,
     } else {
         std::string message = Localization::GetInstance()->GetEntryLetters("navigation.back");
         NavigationTitleUtil::SetAccessibility(backButtonNode, message);
+    }
+}
+
+void NavDestinationModelStatic::SetBackButtonMaterialColor(FrameNode* frameNode, const std::optional<Color>& color,
+    const RefPtr<ResourceObject>& resObj)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navDestinationNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navDestination.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
     }
 }
 
@@ -338,7 +375,7 @@ RefPtr<FrameNode> NavDestinationModelStatic::CreateFrameNode(
     ACE_UINODE_TRACE(nodeId);
     auto deepRender = [nodeId, deepRenderFunc = std::move(deepRenderFunc)]() -> RefPtr<UINode> {
         CHECK_NULL_RETURN(deepRenderFunc, nullptr);
-        auto parent = AceType::DynamicCast<UINode>(FrameNode::GetFrameNode(V2::NAVDESTINATION_VIEW_ETS_TAG, nodeId));
+        RefPtr<UINode> parent = FrameNode::GetFrameNode(V2::NAVDESTINATION_VIEW_ETS_TAG, nodeId);
         auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(parent);
         if (navDestinationNode && navDestinationNode->GetContentNode()) {
             parent = navDestinationNode->GetContentNode();
@@ -385,6 +422,10 @@ RefPtr<FrameNode> NavDestinationModelStatic::CreateFrameNode(
         navDestinationNode->SetContentNode(contentNode);
     }
     CreateToolBarNode(navDestinationNode);
+    auto pipelineContext = PipelineContext::GetCurrentContext();
+    if (pipelineContext) {
+        navDestinationNode->SetRecoverable(pipelineContext->GetNavDestinationRecoverableDefault());
+    }
     return navDestinationNode;
 }
 

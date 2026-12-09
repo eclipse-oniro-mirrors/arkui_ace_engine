@@ -94,6 +94,7 @@ static RefPtr<LayoutWrapper> GetListItemWithEmptyBranch(
     LayoutWrapper* layoutWrapper, int32_t index, bool addToRenderTree, bool isCache,
     bool allowPlaceholderSubstitution = false)
 {
+    CHECK_NULL_RETURN(layoutWrapper, nullptr);
     const auto& layoutProperty = AceType::DynamicCast<ListLayoutProperty>(layoutWrapper->GetLayoutProperty());
     // Scroll placeholder load observation at the List child build call point: predict before
     // the real builder runs on an unbuilt index and sample its duration afterwards. Observation
@@ -2529,6 +2530,28 @@ void ListLayoutAlgorithm::LayoutItem(RefPtr<LayoutWrapper>& wrapper, int32_t ind
     SetListItemIndex(wrapper, index);
 }
 
+void ListLayoutAlgorithm::LayoutDeferredCacheItem(const RefPtr<LayoutWrapper>& wrapper, int32_t index,
+    const ListItemInfo& pos, float crossSize, bool isDirty, bool show)
+{
+    CHECK_NULL_VOID(wrapper);
+    auto geometryNode = wrapper->GetGeometryNode();
+    CHECK_NULL_VOID(geometryNode);
+    const auto prevOffset = geometryNode->GetMarginFrameOffset();
+    RefPtr<LayoutWrapper> itemWrapper = wrapper;
+    auto startIndex = index;
+    LayoutItem(itemWrapper, index, pos, startIndex, crossSize);
+    ExpandWithSafeAreaPadding(wrapper);
+    auto offset = geometryNode->GetMarginFrameOffset();
+    if (axis_ == Axis::VERTICAL) {
+        offset.SetX(prevOffset.GetX());
+    } else {
+        offset.SetY(prevOffset.GetY());
+    }
+    geometryNode->SetMarginFrameOffset(offset);
+    wrapper->SetActive(show);
+    SyncGeometry(itemWrapper, isDirty);
+}
+
 void ListLayoutAlgorithm::ProcessCacheCount(LayoutWrapper* layoutWrapper, int32_t cacheCount, bool show)
 {
     if (!itemPosition_.empty() && cacheCount > 0) {
@@ -2553,6 +2576,80 @@ void ListLayoutAlgorithm::ProcessCacheCount(LayoutWrapper* layoutWrapper, int32_
     } else {
         ResetLayoutItem(layoutWrapper);
         SetActiveChildRange(layoutWrapper, cacheCount, cacheCount, show);
+    }
+}
+
+int32_t ListLayoutAlgorithm::UpdateItemDecodeState(LayoutWrapper* layoutWrapper, int32_t idx, bool active,
+    int32_t decodeForward, int32_t decodeBackward)
+{
+    auto wrapper = GetListItem(layoutWrapper, idx, false, true);
+    CHECK_NULL_RETURN(wrapper, 0);
+    auto itemFrameNode = wrapper->GetHostNode();
+    CHECK_NULL_RETURN(itemFrameNode, 0);
+    if (itemFrameNode->GetHostTag() == V2::LIST_ITEM_GROUP_ETS_TAG) {
+        const auto& algoWrapper = wrapper->GetLayoutAlgorithm();
+        if (algoWrapper) {
+            auto group = AceType::DynamicCast<ListItemGroupLayoutAlgorithm>(
+                algoWrapper->GetLayoutAlgorithm());
+            if (group) {
+                return group->UpdateGroupDecodeCacheWindow(RawPtr(wrapper), active,
+                    decodeForward, decodeBackward);
+            }
+        }
+        if (!active) {
+            ScrollableUtils::UpdateCachedItemDecodeState(itemFrameNode, false);
+        }
+        return 0;
+    }
+    ScrollableUtils::UpdateCachedItemDecodeState(itemFrameNode, active);
+    bool visible = (idx >= GetStartIndex() && idx <= GetEndIndex());
+    return (active && !visible) ? 1 : 0;
+}
+
+void ListLayoutAlgorithm::UpdateListDecodeCacheWindow(LayoutWrapper* layoutWrapper, int32_t cacheCount)
+{
+    CHECK_NULL_VOID(layoutWrapper);
+    if (!ScrollableUtils::IsLowMemoryDeviceRuntime()) {
+        return;
+    }
+    auto host = layoutWrapper->GetHostNode();
+    CHECK_NULL_VOID(host);
+    auto listProps = host->GetLayoutProperty<ListLayoutProperty>();
+    if (listProps && listProps->GetShowCachedItemsValue(false)) {
+        return;
+    }
+    if (cacheCount <= 0 || itemPosition_.empty()) {
+        return;
+    }
+    const int32_t decodeWindow = ScrollableUtils::CalcDecodeWindowCount(cacheCount);
+    if (decodeWindow <= 0) {
+        return;
+    }
+
+    const int32_t startIndex = GetStartIndex();
+    const int32_t endIndex = GetEndIndex();
+    const int32_t lanes = GetLanes();
+    const int32_t firstCacheIdx = std::max(0, startIndex - cacheCount * lanes);
+    const int32_t lastCacheIdx = std::min(totalItemCount_ - 1, endIndex + cacheCount * lanes);
+
+    TAG_LOGD(AceLogTag::ACE_LIST,
+        "decode window: cacheCount=%{public}d, window=%{public}d, visible=[%{public}d,%{public}d], "
+        "cache=[%{public}d,%{public}d], lanes=%{public}d",
+        cacheCount, decodeWindow, startIndex, endIndex, firstCacheIdx, lastCacheIdx, lanes);
+
+    int32_t forwardBudget = decodeWindow * lanes;
+    for (int32_t idx = startIndex; idx <= lastCacheIdx; ++idx) {
+        bool visible = (idx <= endIndex);
+        bool active = visible || forwardBudget > 0;
+        int32_t consumed = UpdateItemDecodeState(layoutWrapper, idx, active, forwardBudget, 0);
+        forwardBudget -= consumed;
+    }
+
+    int32_t backwardBudget = decodeWindow * lanes;
+    for (int32_t idx = startIndex - 1; idx >= firstCacheIdx; --idx) {
+        bool active = backwardBudget > 0;
+        int32_t consumed = UpdateItemDecodeState(layoutWrapper, idx, active, 0, backwardBudget);
+        backwardBudget -= consumed;
     }
 }
 
@@ -2688,6 +2785,7 @@ void ListLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
         listProps->SetDefaultCachedCount(newCacheCount);
     }
     ProcessCacheCount(layoutWrapper, cacheCount, listProps->GetShowCachedItemsValue(false));
+    UpdateListDecodeCacheWindow(layoutWrapper, cacheCount);
     FixItemLayoutOffset(layoutWrapper);
     LayoutHeader(layoutWrapper, paddingOffset_, crossSize);
     UpdateOverlay(layoutWrapper);
@@ -3265,7 +3363,12 @@ int32_t ListLayoutAlgorithm::LayoutCachedForward(LayoutWrapper* layoutWrapper,
             predictList.emplace_back(
                 PredictLayoutItem { curIndex, cachedCount, -1, forceCache, needParentLayout, currPos });
             if (needParentLayout) {
-                return curIndex - 1;
+                auto deferredMainLen = GetChildMainSize(wrapper, curIndex);
+                int32_t deferredId = childNode ? childNode->GetId() : -1;
+                ListItemInfo deferredPos = { deferredId, currPos, currPos + deferredMainLen, isGroup, isLazyChild };
+                // Not recorded in cachedItemPosition_: a zero-size entry would add a spurious divider.
+                LayoutDeferredCacheItem(wrapper, curIndex, deferredPos, crossSize, isDirty, show);
+                return curIndex;
             }
         }
         int32_t currCache = 1;
@@ -3329,7 +3432,12 @@ int32_t ListLayoutAlgorithm::LayoutCachedBackward(LayoutWrapper* layoutWrapper,
             predictList.emplace_back(
                 PredictLayoutItem { curIndex, -1, cachedCount, forceCache, needParentLayout, currPos });
             if (needParentLayout) {
-                return curIndex + 1;
+                auto deferredMainLen = GetChildMainSize(wrapper, curIndex);
+                int32_t deferredId = childNode ? childNode->GetId() : -1;
+                ListItemInfo deferredPos = { deferredId, currPos - deferredMainLen, currPos, isGroup, isLazyChild };
+                // Not recorded in cachedItemPosition_: a zero-size entry would add a spurious divider.
+                LayoutDeferredCacheItem(wrapper, curIndex, deferredPos, crossSize, isDirty, show);
+                return curIndex;
             }
         }
         int32_t currCache = 1;

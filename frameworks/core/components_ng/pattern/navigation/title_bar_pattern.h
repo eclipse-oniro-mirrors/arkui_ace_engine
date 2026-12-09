@@ -25,11 +25,9 @@
 #include "core/components_ng/pattern/navigation/title_bar_layout_property.h"
 #include "core/components_ng/pattern/pattern.h"
 
-#ifdef ENABLE_ROSEN_BACKEND
 namespace OHOS::Rosen {
 class BrightnessBlender;
 }
-#endif
 
 namespace OHOS::Ace::NG {
 
@@ -236,6 +234,24 @@ public:
     NavigationTitlebarOptions GetTitleBarOptions() const
     {
         return options_;
+    }
+
+    bool HasUserSystemMaterial() const
+    {
+        return options_.material != nullptr;
+    }
+
+    void SetBackButtonMaterialColor(const std::optional<Color>& color)
+    {
+        if (backButtonMaterialColor_ != color) {
+            backButtonMaterialColor_ = color;
+            needUpdateBackButtonMaterial_ = true;
+        }
+    }
+
+    std::optional<Color> GetBackButtonMaterialColor() const
+    {
+        return backButtonMaterialColor_;
     }
 
     RefPtr<FrameNode> GetLargeFontPopUpDialogNode() const
@@ -453,6 +469,7 @@ public:
     void UpdateMenuIconEffect(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
     void UpdateMenuMaterial(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
     void UpdateMenuBrightnessEffect(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
+    void UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode);
     void MarkMenuUIEffectNeedUpdate();
     RefPtr<UiMaterial> GetCurrentMaterial();
     enum class TitleBarAreaType {
@@ -584,6 +601,7 @@ private:
     void UpdateBackButtonBrightnessEffect(bool forceUpdate = false);
     void UpdateMenuMaterialInner(const RefPtr<UINode>& menuNode, const RefPtr<UiMaterial>& material);
     void UpdateTitleTextUIEffect();
+    void UpdateVibrancyMode();
     RefPtr<UiMaterial> GetOrCreateDefaultMaterial();
     void CreateBrightnessEffectIfNeeded();
     void UpdateTitleBarUIEffectForColorModeChange();
@@ -699,17 +717,17 @@ private:
     RefPtr<FrameNode> titleBarEffectNode_;
     bool isScrollEffectEnabled_ = false;
     bool isFlinging_ = false;
-#ifdef ENABLE_ROSEN_BACKEND
     std::shared_ptr<Rosen::BrightnessBlender> titleBarMaskBlender_;
-#endif
 
     RefPtr<UiMaterial> defaultMaterial_ = nullptr;
+    std::optional<Color> backButtonMaterialColor_;
     bool needUpdateBackButtonEffect_ = false;
     bool needUpdateBackButtonMaterial_ = false;
     bool needUpdateBackButtonBrightness_ = false;
     bool needUpdateMenuEffect_ = false;
     bool needUpdateMenuMaterial_ = false;
     bool needUpdateMenuBrightness_ = false;
+    bool needUpdateVibrancyMode_ = false;
     std::optional<int32_t> transparencyListenerId_;
     RefPtr<FrameNode> backBtnAndTextColorPickerNode_;
     RefPtr<FrameNode> menuColorPickerNode_;

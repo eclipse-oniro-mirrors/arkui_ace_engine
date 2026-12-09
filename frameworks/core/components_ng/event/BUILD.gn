@@ -17,6 +17,7 @@ import(
 build_component_ng("event_ng") {
   sources = [
     "click_event.cpp",
+    "developer_response_publisher.cpp",
     "drag_drop_event.cpp",
     "drag_event.cpp",
     "error_reporter/general_interaction_error_reporter.cpp",
@@ -35,6 +36,8 @@ build_component_ng("event_ng") {
     "scrollable_event.cpp",
     "state_style_manager.cpp",
     "touch_event.cpp",
+    "touch_pad_event.cpp",
+    "touch_pad_event_manager.cpp",
   ]
 
   standard_input_deps = [ "imf:inputmethod_client", "ability_base:want" ]

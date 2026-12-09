@@ -73,7 +73,7 @@ public:
             theme->passwordVaultSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.key_horizontal");
             theme->pasteSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.plus_square_dashed_on_square");
             theme->cameraInputSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.auto_camera");
-            theme->aiWriteSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.edit_badge_star");
+            theme->aiWriteSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.AI_pencil");
             theme->searchSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.magnifyingglass");
             theme->translateSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.translate_c2e");
             theme->shareSymbolId_ = themeConstants->GetSymbolByName("sys.symbol.share");
@@ -130,6 +130,7 @@ public:
             theme->alphaDisabled_ =
                 pattern->GetAttr<double>(PATTERN_BG_COLOR_DISABLED_ALPHA, defaultTertiaryColorAlpha);
             theme->cameraInput_ = pattern->GetAttr<std::string>("camera_input", "Camera input");
+            theme->translateInput_ = pattern->GetAttr<std::string>("translate_input", "Translate input");
             theme->aiWrite_ = pattern->GetAttr<std::string>("ai_write_menu_name", "Celia writer");
             theme->symbolSize_ = pattern->GetAttr<Dimension>("more_or_back_symbol_size", 24.0_vp);
             theme->symbolColor_ = pattern->GetAttr<Color>("more_or_back_symbol_color", Color());
@@ -363,6 +364,11 @@ public:
     const std::string& GetCameraInput() const
     {
         return cameraInput_;
+    }
+
+    const std::string& GetTranslateInput() const
+    {
+        return translateInput_;
     }
 
     const std::string& GetAIWrite() const
@@ -678,6 +684,7 @@ private:
     Dimension previewMenuPadding_;
     double alphaDisabled_ = 0.0;
     std::string cameraInput_;
+    std::string translateInput_ = "Translate input";
     std::string aiWrite_;
     std::string copyLabelInfo_;
     std::string pasteLabelInfo_;

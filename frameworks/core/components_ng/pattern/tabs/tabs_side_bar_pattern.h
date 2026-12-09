@@ -52,6 +52,11 @@ public:
         return MakeRefPtr<TabsSideBarLayoutAlgorithm>();
     }
 
+    FocusPattern GetFocusPattern() const override
+    {
+        return { FocusType::SCOPE, true };
+    }
+
     void SetHeaderNode(const RefPtr<UINode>& header)
     {
         headerNode_ = header;
@@ -112,6 +117,17 @@ public:
         return footerContainerNode_;
     }
 
+    RefPtr<FrameNode> GetTitleBarRowNode() const
+    {
+        return titleBarRowNode_;
+    }
+
+    // Thin divider shown between header and tab list when sidebar is narrow (<=96vp).
+    RefPtr<FrameNode> GetHeaderTabListDividerNode() const
+    {
+        return headerTabListDividerNode_;
+    }
+
     void SetSwiperController(const RefPtr<SwiperController>& controller)
     {
         swiperController_ = controller;
@@ -125,6 +141,16 @@ public:
     void SetShowSidebarControlButton(bool show)
     {
         showControlButton_ = show;
+    }
+
+    void SetSidebarTitleBarOptions(const TabsSidebarTitleBarOptions& options)
+    {
+        titleBarOptions_ = options;
+    }
+
+    const TabsSidebarTitleBarOptions& GetSidebarTitleBarOptions() const
+    {
+        return titleBarOptions_;
     }
 
     void CreateChildNodeIfNeeded(const RefPtr<FrameNode>& tabsNode);
@@ -144,20 +170,21 @@ public:
     void ClearCollapseButtonState();
 
     void UpdateCollapseButtonIcon();
+    // Re-apply the glyph fill color (hamburger bars + triangle) from the theme;
+    // used on color-configuration updates (dark/light mode switch) — the colors
+    // are baked into the Shape paint properties at creation time.
+    void UpdateCollapseButtonIconColor();
+    // Re-apply the (possibly mirrored) left/top offsets of the hamburger bars
+    // inside the collapse button icon (Stack children tagged CollapseIconButtonBar).
+    void UpdateCollapseButtonBarPositions();
+    void AnimateCollapseButtonIconRotation(bool isCollapse);
+    void UpdateCollapseTrianglePoints(const RefPtr<FrameNode>& triangleNode, float progress);
+    void UpdateTitleBarContent();
+    Dimension ComputeTitleBarRowHeight() const;
 
     bool IsCollapsed() const
     {
         return isCollapsed_;
-    }
-
-    bool IsCollapseAnimating() const
-    {
-        return isCollapseAnimating_;
-    }
-
-    void SetCollapseAnimating(bool animating)
-    {
-        isCollapseAnimating_ = animating;
     }
 
     bool IsBottomBarScrollEffectEnabled() const
@@ -165,9 +192,33 @@ public:
         return isBottomBarScrollEffectEnabled_;
     }
 
+    bool ShouldAlignWithControlButtons() const;
+
+    // Drag-triggered collapse toward HIDDEN (never toggles). Uses the same
+    // RequestSidebarCollapseSwitchAnimation path as OnCollapseButtonClick.
+    void CollapseSideBar();
+
+    // TabsPattern calls this during divider drag — OnModifyDone isn't called
+    // on drag layout updates, so the breakpoint check must run explicitly.
+    void NotifySideBarWidthChangedForBreakpoint()
+    {
+        UpdateLayoutModeByWidth();
+    }
+    // True when sidebar width is at/below the 96vp collapse breakpoint.
+    bool IsCollapsedLayoutMode() const { return isCollapsedLayoutMode_; }
+
+    void ApplySidebarSystemMaterial();
+
+    // Re-attach the header-tablist divider after ApplySectionLayout's Clean()
+    // detaches it. `visible` should match the live narrow-layout state.
+    void ReattachHeaderTabListDivider(bool visible);
+
 private:
     void OnModifyDone() override;
     void CreateTabListIfNeeded(const RefPtr<FrameNode>& tabsNode);
+    // Create/toggle the header-tablist divider visibility for the narrow layout.
+    void EnsureHeaderTabListDivider(bool visible);
+    RefPtr<FrameNode> CreateHeaderTabListDividerNode();
     void UpdateTabListIfNeeded();
     void UpdateHeaderNodeIfNeeded();
     void UpdateFooterNodeIfNeeded();
@@ -180,12 +231,22 @@ private:
     void CreateMaskNodeIfNeeded();
     RefPtr<FrameNode> CreateCollapseButtonNode();
     RefPtr<FrameNode> CreateCollapseButtonIcon();
+    RefPtr<FrameNode> CreateCollapseIconButtonBar(
+        const Color& color, float left, float top, float width, float height);
+    bool IsSidebarOnEndSide() const;
+    // Whether the collapse-button icon is mirrored horizontally (RTL layouts only;
+    // independent of sidebarPosition — the triangle side is decided by the reading
+    // direction, its pointing direction by the sidebar's on-screen side).
+    bool IsIconMirroredByRtl() const;
+    void UpdateCollapseTrianglePosition(const RefPtr<FrameNode>& triangleNode) const;
+    void CreateTitleBarRowIfNeeded();
+    RefPtr<FrameNode> CreateTitleBarIconNode();
+    RefPtr<FrameNode> CreateTitleBarTextNode();
     void InitCollapseButtonClickEvent(const RefPtr<GestureEventHub>& gestureHub);
     void OnCollapseButtonClick();
-    void CollapseSideBarContent();
-    void ExpandSideBarContent();
     void CreateBottomBarMaskNodeIfNeeded();
     void OnTabListScroll(float totalOffset, float scrollableDistance);
+    void ResetSidebarSystemMaterial();
 
     // Gradual blur effect
     void InitHeaderContainerScrollEffect(bool isScrollEffectEnabled);
@@ -205,6 +266,22 @@ private:
     Color GetGradientMaskBlendColor();
     void OnColorConfigurationUpdate() override;
 
+    // Sidebar width breakpoint response — only acts on isCollapsedLayoutMode_
+    // transitions to avoid redundant work each OnModifyDone frame.
+    void UpdateLayoutModeByWidth();
+    // Titlebar breakpoint: hide icon+text at ≤116vp; hide text-only at ≤96vp.
+    void UpdateTitleBarByWidth(float widthPx, bool isCollapsedLayout);
+    // Tab list breakpoint: switch Row(左右) ↔ Column(上下) at 96vp.
+    void UpdateTabListLayoutByWidth(bool isCollapsedLayout);
+    // Search breakpoint: constrain width to 40vp at ≤96vp; otherwise restore.
+    void UpdateSearchNodeByWidth(bool isCollapsedLayout);
+    // Spring-animate collapse button position (InterpolatingSpring 228/24).
+    void PlayCollapseButtonPositionAnimation();
+    // Spring-animate search container position; old offset captured pre-layout.
+    void PlaySearchNodePositionAnimation(bool isCollapsedLayout);
+    // Shared helper: hold at old position, then spring-slide to the new one.
+    static void PlayNodePositionSpringAnimation(const RefPtr<FrameNode>& node, const OffsetF& oldOffset);
+
     WeakPtr<FrameNode> tabsNode_ = nullptr;
     RefPtr<UINode> headerNode_ = nullptr;
     RefPtr<UINode> footerNode_ = nullptr;
@@ -215,6 +292,8 @@ private:
     RefPtr<UINode> curFooterNode_ = nullptr;
     RefPtr<UINode> curBottomBarNode_ = nullptr;
     RefPtr<FrameNode> searchContainerNode_ = nullptr;
+    // Saved search container width before the narrow (<=96vp) layout overrode it to 40vp.
+    std::optional<CalcLength> searchContainerOriginalWidth_;
     RefPtr<FrameNode> headerContainerNode_ = nullptr;
     RefPtr<FrameNode> bottomBarContainerNode_ = nullptr;
     RefPtr<FrameNode> footerContainerNode_ = nullptr;
@@ -229,10 +308,27 @@ private:
 
     RefPtr<FrameNode> collapseButtonNode_ = nullptr;
     RefPtr<FrameNode> collapseButtonIconNode_ = nullptr;
-    RefPtr<FrameNode> buttonPlaceholderNode_ = nullptr;
+    RefPtr<FrameNode> collapseButtonTriangleNode_ = nullptr;
+    RefPtr<FrameNode> titleBarRowNode_ = nullptr;
+    RefPtr<FrameNode> titleBarIconNode_ = nullptr;
+    RefPtr<FrameNode> titleBarTextNode_ = nullptr;
+    RefPtr<FrameNode> headerTabListDividerNode_ = nullptr;
+    TabsSidebarTitleBarOptions titleBarOptions_;
     bool isCollapsed_ = false;
-    bool isCollapseAnimating_ = false;
     bool showControlButton_ = false;
+
+    // True when sidebar width ≤ 96vp collapse breakpoint.
+    bool isCollapsedLayoutMode_ = false;
+    // True when sidebar width ≤ 116vp — icon+text titlebar hides at a wider
+    // breakpoint than the tab-item vertical switch.
+    bool isTitleBarContentHidden_ = false;
+
+    // Source position for the spring position animation on 96vp transitions.
+    std::optional<OffsetF> lastCollapseButtonOffset_;
+
+    // Tracks whether the sidebar immersive material is currently applied on the
+    // TabBar node, so reset only touches material applied by the sidebar path.
+    bool isSidebarSystemMaterialApplied_ = false;
 
     // BottomBar gradual blur effect nodes & state
     RefPtr<FrameNode> bottomBarMaskBlurNode_ = nullptr;

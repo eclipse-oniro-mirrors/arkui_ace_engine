@@ -16,6 +16,7 @@
 #include "frameworks/bridge/card_frontend/js_card_parser.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/resource/ace_res_config.h"
 
 namespace OHOS::Ace::Framework {
@@ -1355,6 +1356,11 @@ void JsCardParser::ParseVariable(
     std::string& value, const std::unique_ptr<JsonValue>& dataJson, const std::unique_ptr<JsonValue>& propsJson)
 {
     baseDepth_++;
+    // Guard at entry: ParseComplexExpression may short-circuit GetVariable.
+    if (baseDepth_ >= maxDepth_) {
+        baseDepth_ = 0;
+        return;
+    }
     // {{value}} --> value
     auto variable = value.substr(2, value.size() - 4);
     if (GetAndParseProps(variable, propsJson) || ParseComplexExpression(variable, dataJson) ||

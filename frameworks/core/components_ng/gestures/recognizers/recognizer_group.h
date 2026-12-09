@@ -66,7 +66,7 @@ public:
         remainChildOnResetStatus_ = true;
     }
 
-    bool IsRemainChildOnResetStatus() const
+    bool IsRemainChildOnResetStatus()
     {
         return remainChildOnResetStatus_;
     }
@@ -80,7 +80,14 @@ public:
         }
     }
 
-    void AttachFrameNode(const WeakPtr<NG::FrameNode>& node) override;
+    void AttachFrameNode(const WeakPtr<NG::FrameNode>& node) override
+    {
+        TouchEventTarget::AttachFrameNode(node);
+        auto recognizers = GetGroupRecognizer();
+        for (const auto& recognizer : recognizers) {
+            recognizer->AttachFrameNode(node);
+        }
+    }
 
     const std::list<RefPtr<NGGestureRecognizer>>& GetGroupRecognizer();
 
@@ -183,7 +190,7 @@ public:
                 group->CollectResponseLinkRecognizersRecursively(responseLinkResult);
                 continue;
             }
-            auto recognizer = AceType::DynamicCast<NG::NGGestureRecognizer>(item);
+            auto recognizer = item;
             if (recognizer) {
                 responseLinkResult.emplace_back(recognizer);
             }

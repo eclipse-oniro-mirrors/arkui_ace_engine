@@ -26,6 +26,7 @@
 #include "core/components/common/properties/decoration.h"
 #include "core/components/swiper/swiper_controller.h"
 #include "core/components_ng/base/group_node.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/divider/divider_layout_property.h"
 #include "core/components_ng/pattern/divider/divider_render_property.h"
@@ -424,7 +425,7 @@ void TabsModelNG::SetIndex(int32_t index)
     tabBarPattern->UpdateIndicator(index);
     tabBarPattern->UpdateTextColorAndFontWeight(index);
     swiperLayoutProperty->UpdateIndex(index);
-    auto tabsFrameNode = AceType::DynamicCast<FrameNode>(tabsNode);
+    FrameNode* tabsFrameNode = tabsNode;
     CHECK_NULL_VOID(tabsFrameNode);
     auto tabsLayoutProperty = tabsFrameNode->GetLayoutProperty<TabsLayoutProperty>();
     tabsLayoutProperty->UpdateIndex(index);
@@ -450,7 +451,7 @@ void TabsModelNG::SetIndex(FrameNode* frameNode, int32_t index)
     tabBarPattern->UpdateIndicator(index);
     tabBarPattern->UpdateTextColorAndFontWeight(index);
     swiperLayoutProperty->UpdateIndex(index);
-    auto tabsFrameNode = AceType::DynamicCast<FrameNode>(tabsNode);
+    FrameNode* tabsFrameNode = tabsNode;
     CHECK_NULL_VOID(tabsFrameNode);
     auto tabsLayoutProperty = tabsFrameNode->GetLayoutProperty<TabsLayoutProperty>();
     tabsLayoutProperty->UpdateIndex(index);
@@ -507,6 +508,22 @@ void TabsModelNG::SetBarOverlap(bool barOverlap)
         option.blurStyle = BlurStyle::COMPONENT_THICK;
     }
     SetBarBackgroundBlurStyle(option);
+}
+
+void TabsModelNG::SetBarOverlapMode(BarOverlapMode barOverlapMode)
+{
+    ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, BarOverlapMode, barOverlapMode);
+
+    BlurStyleOption option;
+    if (barOverlapMode == BarOverlapMode::STACK || barOverlapMode == BarOverlapMode::SAFE_AREA_PADDING) {
+        option.blurStyle = BlurStyle::COMPONENT_THICK;
+    }
+    SetBarBackgroundBlurStyle(option);
+}
+
+void TabsModelNG::SetEnableSidebarImmersiveMaterial(bool enable)
+{
+    ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, EnableSidebarImmersiveMaterial, enable);
 }
 
 void TabsModelNG::SetOnChange(std::function<void(const BaseEventInfo*)>&& onChange)
@@ -570,6 +587,15 @@ void TabsModelNG::SetOnGestureSwipe(GestureSwipeEvent&& onGestureSwipe)
     auto eventHub = swiperNode->GetEventHub<SwiperEventHub>();
     CHECK_NULL_VOID(eventHub);
     eventHub->SetGestureSwipeEvent(std::move(onGestureSwipe));
+}
+
+void TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func)
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(func));
 }
 
 void TabsModelNG::SetOnSelected(std::function<void(const BaseEventInfo* info)>&& onSelected)
@@ -975,6 +1001,38 @@ void TabsModelNG::SetDivider(FrameNode* frameNode, const TabsItemDivider& divide
     }
 }
 
+void TabsModelNG::SetTabBarActiveItemVibrancy(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, ActivedVibrancyMode, mode, frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    CHECK_NULL_VOID(tabBar);
+    auto tabBarPattern = tabBar->GetPattern<TabBarPattern>();
+    CHECK_NULL_VOID(tabBarPattern);
+
+    tabBarPattern->ClearVibrancyModeHDS();
+    if (mode != VibrancyMode::DISABLED) {
+        auto property = frameNode->GetLayoutProperty<TabsLayoutProperty>();
+        CHECK_NULL_VOID(property);
+        tabBarPattern->UpdateVibrancyModeForIndexHDS(property->GetIndex().value_or(0));
+    }
+}
+
+void TabsModelNG::SetDividerVibrancy(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto dividerNode = AceType::DynamicCast<FrameNode>(tabsNode->GetDivider());
+    CHECK_NULL_VOID(dividerNode);
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(dividerNode), VibrancyMode::DISABLED);
+    if (mode != VibrancyMode::DISABLED) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(dividerNode), mode);
+    }
+}
+
 void TabsModelNG::SetEffectNodeOption(FrameNode* frameNode, const TabsEffectNodeOption& option)
 {
     CHECK_NULL_VOID(frameNode);
@@ -1111,10 +1169,42 @@ void TabsModelNG::SetBarOverlap(FrameNode* frameNode, bool barOverlap)
     SetBarBackgroundBlurStyle(frameNode, option);
 }
 
+void TabsModelNG::SetBarOverlapMode(FrameNode* frameNode, BarOverlapMode barOverlapMode)
+{
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, BarOverlapMode, barOverlapMode, frameNode);
+
+    BlurStyleOption option;
+    if (barOverlapMode == BarOverlapMode::STACK || barOverlapMode == BarOverlapMode::SAFE_AREA_PADDING) {
+        option.blurStyle = BlurStyle::COMPONENT_THICK;
+    }
+    SetBarBackgroundBlurStyle(frameNode, option);
+}
+
+void TabsModelNG::SetEnableSidebarImmersiveMaterial(FrameNode* frameNode, bool enable)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, EnableSidebarImmersiveMaterial, enable, frameNode);
+}
+
+void TabsModelNG::ResetBarOverlapMode(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_RESET_NODE_LAYOUT_PROPERTY_WITH_FLAG(TabsLayoutProperty, BarOverlapMode,
+        PROPERTY_UPDATE_MEASURE, frameNode);
+    BlurStyleOption option;
+    SetBarBackgroundBlurStyle(frameNode, option);
+}
+
 void TabsModelNG::SetKeepTabBarInSideBar(FrameNode* frameNode, bool keepTabBarInSideBar)
 {
     CHECK_NULL_VOID(frameNode);
     ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, KeepTabBarInSideBar, keepTabBarInSideBar, frameNode);
+}
+
+void TabsModelNG::SetSidebarResizable(FrameNode* frameNode, bool sidebarResizable)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarResizable, sidebarResizable, frameNode);
 }
 
 void TabsModelNG::SetIsVertical(FrameNode* frameNode, bool isVertical)
@@ -1320,6 +1410,26 @@ void TabsModelNG::SetOnCustomAnimation(FrameNode* frameNode, TabsCustomAnimation
     auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
     CHECK_NULL_VOID(swiperPattern);
     swiperPattern->SetTabsCustomContentTransition(std::move(onCustomAnimation));
+}
+
+void TabsModelNG::SetTabViewCustomization(FrameNode* frameNode, const TabViewCustomization& customization)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(pattern);
+    // Store as incoming customization. The diff check and sidebar rebuild
+    // are deferred to TabsPattern::OnModifyDone, where all properties are
+    // fully resolved.
+    pattern->SetTabViewCustomization(customization);
+}
+
+void TabsModelNG::ResetTabViewCustomization(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(pattern);
+    // Store the reset as incoming. Diff and rebuild happen in OnModifyDone.
+    pattern->ResetTabViewCustomization();
 }
 
 void TabsModelNG::SetClipEdge(FrameNode* frameNode, bool clipEdge)
@@ -1556,6 +1666,11 @@ void TabsModelNG::SetKeepTabBarInSideBar(bool keepTabBarInSideBar)
     ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, KeepTabBarInSideBar, keepTabBarInSideBar);
 }
 
+void TabsModelNG::SetSidebarResizable(bool sidebarResizable)
+{
+    ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarResizable, sidebarResizable);
+}
+
 void TabsModelNG::SetOnChange(FrameNode* frameNode, std::function<void(const BaseEventInfo*)>&& onChange)
 {
     CHECK_NULL_VOID(frameNode);
@@ -1603,6 +1718,28 @@ void TabsModelNG::SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&& ge
     CHECK_NULL_VOID(eventHub);
     eventHub->SetGestureSwipeEvent(std::move(gestureSwipe));
 }
+
+void TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+    NG::ShouldBuiltInRecognizerParallelWithFunc&& func)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(func));
+}
+
+void TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(nullptr);
+}
+
 void TabsModelNG::SetIsCustomAnimation(FrameNode* frameNode, bool isCustom)
 {
     CHECK_NULL_VOID(frameNode);
@@ -1786,6 +1923,12 @@ void TabsModelNG::CreateWithResourceObj(
             break;
         case TabJsResType::BlurStyle_INACTIVE_COLOR:
             HandleBackgroundBlurStyleInactiveColor(frameNode, resObj);
+            break;
+        case TabJsResType::SIDEBAR_TITLE_BAR_ICON:
+            HandleSidebarTitleBarIcon(frameNode, resObj);
+            break;
+        case TabJsResType::SIDEBAR_TITLE_BAR_TEXT:
+            HandleSidebarTitleBarText(frameNode, resObj);
             break;
         default:
             break;
@@ -2478,6 +2621,50 @@ void TabsModelNG::HandleSidebarDividerEndMargin(FrameNode* frameNode, const RefP
     pattern->AddResObj(key, resObj, std::move(updateFunc));
 }
 
+void TabsModelNG::HandleSidebarTitleBarIcon(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj)
+{
+    CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(SystemProperties::ConfigChangePerform());
+    auto pattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(pattern);
+    const std::string key = "tabsSidebarTitleBarIcon";
+    pattern->RemoveResObj(key);
+    CHECK_NULL_VOID(resObj);
+    auto&& updateFunc = [weak = AceType::WeakClaim(frameNode)](const RefPtr<ResourceObject>& resObj) {
+        auto node = weak.Upgrade();
+        CHECK_NULL_VOID(node);
+        auto tabsPattern = node->GetPattern<TabsPattern>();
+        CHECK_NULL_VOID(tabsPattern);
+        std::string result;
+        if (ResourceParseUtils::ParseResMedia(resObj, result)) {
+            tabsPattern->UpdateSidebarTitleBarIcon(result);
+        }
+    };
+    pattern->AddResObj(key, resObj, std::move(updateFunc));
+}
+
+void TabsModelNG::HandleSidebarTitleBarText(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj)
+{
+    CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(SystemProperties::ConfigChangePerform());
+    auto pattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(pattern);
+    const std::string key = "tabsSidebarTitleBarText";
+    pattern->RemoveResObj(key);
+    CHECK_NULL_VOID(resObj);
+    auto&& updateFunc = [weak = AceType::WeakClaim(frameNode)](const RefPtr<ResourceObject>& resObj) {
+        auto node = weak.Upgrade();
+        CHECK_NULL_VOID(node);
+        auto tabsPattern = node->GetPattern<TabsPattern>();
+        CHECK_NULL_VOID(tabsPattern);
+        std::string result;
+        if (ResourceParseUtils::ParseResString(resObj, result)) {
+            tabsPattern->UpdateSidebarTitleBarText(result);
+        }
+    };
+    pattern->AddResObj(key, resObj, std::move(updateFunc));
+}
+
 void TabsModelNG::SetBarFloatingStyle(FrameNode* frameNode, const BarFloatingStyleParameters& parameters)
 {
     ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, BarFloatingStyle, parameters, frameNode);
@@ -2792,6 +2979,29 @@ void TabsModelNG::SetShowSidebarControlButton(FrameNode* frameNode, bool showCon
     pattern->SetShowSidebarControlButton(showControlButton);
 }
 
+void TabsModelNG::SetShowBottomBarOnSidebarCollapse(FrameNode* frameNode, bool show)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto layoutProperty = frameNode->GetLayoutProperty<TabsLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    layoutProperty->UpdateShowBottomBarOnSidebarCollapse(show);
+}
+
+void TabsModelNG::SetSidebarTitleBar(const TabsSidebarTitleBarOptions& options)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    SetSidebarTitleBar(frameNode, options);
+}
+
+void TabsModelNG::SetSidebarTitleBar(FrameNode* frameNode, const TabsSidebarTitleBarOptions& options)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(pattern);
+    pattern->SetSidebarTitleBar(options);
+}
+
 void TabsModelNG::SetBarDisplayModeBreakpoint(const TabBarDisplayModeBreakpoint& breakpoint)
 {
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
@@ -2820,6 +3030,24 @@ void TabsModelNG::SetOnBarDisplayModeChange(FrameNode* frameNode,
     auto tabsPattern = frameNode->GetPattern<TabsPattern>();
     CHECK_NULL_VOID(tabsPattern);
     tabsPattern->SetOnBarDisplayModeChangeEvent(std::move(onBarDisplayModeChange));
+}
+
+void TabsModelNG::SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    auto tabsPattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->SetOnSidebarStatusChangeEvent(std::move(onSidebarStatusChange));
+}
+
+void TabsModelNG::SetOnSidebarStatusChange(FrameNode* frameNode,
+    std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsPattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->SetOnSidebarStatusChangeEvent(std::move(onSidebarStatusChange));
 }
 
 void TabsModelNG::SetSidebarWidth(FrameNode* frameNode, const std::optional<Dimension>& width)
@@ -2907,5 +3135,15 @@ void TabsModelNG::SetSidebarDividerColorByUser(FrameNode* frameNode, bool isByUs
 {
     CHECK_NULL_VOID(frameNode);
     ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarDividerColorSetByUser, isByUser, frameNode);
+}
+
+void TabsModelNG::MarkUserSetSafeAreaOpts(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->MarkUserSetSafeAreaOpts();
 }
 } // namespace OHOS::Ace::NG

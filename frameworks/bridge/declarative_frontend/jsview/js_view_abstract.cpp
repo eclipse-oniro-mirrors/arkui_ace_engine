@@ -14,12 +14,16 @@
  */
 
 #include "bridge/declarative_frontend/jsview/js_view_abstract.h"
+#include "core/components_ng/event/event_constants.h"
+#include "core/event/function_key.h"
+#include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <regex>
@@ -37,6 +41,7 @@
 #include "base/geometry/shape.h"
 #include "base/hiviewdfx/histogram_wrapper.h"
 #include "base/i18n/localization.h"
+#include "base/image/image_color_filter.h"
 #include "base/json/json_util.h"
 #include "base/log/ace_scoring_log.h"
 #include "base/log/log.h"
@@ -91,6 +96,7 @@
 #include "core/common/dynamic_module_helper.h"
 #include "core/common/resource/resource_manager.h"
 #include "core/components_ng/base/view_abstract.h"
+#include "core/components_ng/property/safe_area_inset_property.h"
 #include "core/components/theme/resource_adapter.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/common/properties/depth_option.h"
@@ -105,6 +111,7 @@
 #include "core/components_ng/property/union_effect_container_options.h"
 #include "core/components_ng/property/edgelight_property.h"
 #include "core/event/key_event.h"
+#include "core/event/function_key_name.h"
 
 #include "interfaces/inner_api/ace_kit/include/ui/properties/safe_area_insets.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_related_configuration.h"
@@ -218,7 +225,7 @@ const char* DEBUG_LINE_INFO_LINE = "$line";
 const char* DEBUG_LINE_INFO_PACKAGE_NAME = "$packageName";
 
 enum class MenuItemType { COPY, PASTE, CUT, SELECT_ALL, AUTO_FILL, PASSWORD_VAULT, UNKNOWN, CAMERA_INPUT,
-    AI_WRITER, TRANSLATE, SHARE, SEARCH, ASK_CELIA, AI_MENU_OPTION };
+    AI_WRITER, TRANSLATE, SHARE, SEARCH, ASK_CELIA, AI_MENU_OPTION, TRANSLATE_INPUT };
 enum class BackgroundType { CUSTOM_BUILDER, COLOR };
 
 const int32_t NUM_0 = 0;
@@ -1956,6 +1963,7 @@ MenuItemType StringToMenuItemType(std::string_view id)
         { "OH_DEFAULT_AUTO_FILL", MenuItemType::AUTO_FILL },
         { "OH_DEFAULT_PASSWORD_VAULT", MenuItemType::PASSWORD_VAULT },
         { "OH_DEFAULT_CAMERA_INPUT", MenuItemType::CAMERA_INPUT },
+        { "OH_DEFAULT_TRANSLATE_INPUT", MenuItemType::TRANSLATE_INPUT },
         { "OH_DEFAULT_AI_WRITE", MenuItemType::AI_WRITER },
         { "OH_DEFAULT_TRANSLATE", MenuItemType::TRANSLATE },
         { "OH_DEFAULT_SHARE", MenuItemType::SHARE },
@@ -2027,6 +2035,7 @@ void UpdateInfoById(NG::MenuOptionsParam& menuOptionsParam, std::string_view id)
             menuOptionsParam.symbolId = theme->GetAIWriteSymbolId();
             break;
         case MenuItemType::TRANSLATE:
+        case MenuItemType::TRANSLATE_INPUT:
             menuOptionsParam.symbolId = theme->GetTranslateSymbolId();
             break;
         case MenuItemType::SHARE:
@@ -9287,6 +9296,21 @@ void JSViewAbstract::JsGrayScale(const JSCallbackInfo& info)
     ViewAbstractModel::GetInstance()->SetGrayScale(value);
 }
 
+void JSViewAbstract::JsColorFilterEffect(const JSCallbackInfo& info)
+{
+    if (info.Length() < 1 || !info[0]->IsObject()) {
+        ViewAbstractModel::GetInstance()->ResetColorFilterEffect();
+        return;
+    }
+    auto* imageColorFilter = JSRef<JSObject>::Cast(info[0])->Unwrap<ImageColorFilter>();
+    if (imageColorFilter &&
+        imageColorFilter->GetColorFilterMatrix().size() == ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        ViewAbstractModel::GetInstance()->SetColorFilterEffect(imageColorFilter->GetColorFilterMatrix());
+    } else {
+        ViewAbstractModel::GetInstance()->ResetColorFilterEffect();
+    }
+}
+
 void JSViewAbstract::JsBrightness(const JSCallbackInfo& info)
 {
     CalcDimension value;
@@ -9876,6 +9900,11 @@ void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args, NG::Sh
 void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args,
     NG::SheetStyle& sheetStyle, RefPtr<ResourceObject>& resourceObj)
 {
+    // An unset optional property arrives as undefined/null; keep the default
+    // radius silently instead of reporting a type error.
+    if (args->IsUndefined() || args->IsNull()) {
+        return;
+    }
     if (!args->IsObject() && !args->IsNumber() && !args->IsString()) {
         TAG_LOGE(AceLogTag::ACE_SHEET, "radius is not correct type");
         return;
@@ -9978,7 +10007,7 @@ void JSViewAbstract::JSCreateAnimatableProperty(const JSCallbackInfo& info)
         RefPtr<JSAnimatableArithmetic> animatableArithmeticImpl =
             AceType::MakeRefPtr<JSAnimatableArithmetic>(obj, info.GetExecutionContext());
         RefPtr<CustomAnimatableArithmetic> animatableArithmetic =
-            AceType::DynamicCast<CustomAnimatableArithmetic>(animatableArithmeticImpl);
+            animatableArithmeticImpl;
         std::function<void(const RefPtr<NG::CustomAnimatableArithmetic>&)> onCallbackEvent;
         RefPtr<JsFunction> jsFunc = AceType::MakeRefPtr<JsFunction>(JSRef<JSObject>(), JSRef<JSFunc>::Cast(callback));
         onCallbackEvent = [execCtx = info.GetExecutionContext(), func = std::move(jsFunc), id = Container::CurrentId(),
@@ -10014,7 +10043,7 @@ void JSViewAbstract::JSUpdateAnimatableProperty(const JSCallbackInfo& info)
         RefPtr<JSAnimatableArithmetic> animatableArithmeticImpl =
             AceType::MakeRefPtr<JSAnimatableArithmetic>(obj, info.GetExecutionContext());
         RefPtr<CustomAnimatableArithmetic> animatableArithmetic =
-            AceType::DynamicCast<CustomAnimatableArithmetic>(animatableArithmeticImpl);
+            animatableArithmeticImpl;
         ViewAbstractModel::GetInstance()->UpdateAnimatableArithmeticProperty(propertyName, animatableArithmetic);
     }
 }
@@ -10423,6 +10452,7 @@ void JSViewAbstract::JSBind(BindingTarget globalObj)
     JSClass<JSViewAbstract>::StaticMethod("blendMode", &JSViewAbstract::JsBlendMode);
     JSClass<JSViewAbstract>::StaticMethod("advancedBlendMode", &JSViewAbstract::JsAdvancedBlendMode);
     JSClass<JSViewAbstract>::StaticMethod("grayscale", &JSViewAbstract::JsGrayScale);
+    JSClass<JSViewAbstract>::StaticMethod("colorFilterEffect", &JSViewAbstract::JsColorFilterEffect);
     JSClass<JSViewAbstract>::StaticMethod("focusable", &JSViewAbstract::JsFocusable);
     JSClass<JSViewAbstract>::StaticMethod("tabStop", &JSViewAbstract::JsTabStop);
     JSClass<JSViewAbstract>::StaticMethod("nextFocus", &JSViewAbstract::JsNextFocus);
@@ -10453,6 +10483,8 @@ void JSViewAbstract::JSBind(BindingTarget globalObj)
     JSClass<JSViewAbstract>::StaticMethod("id", &JSViewAbstract::JsId);
     JSClass<JSViewAbstract>::StaticMethod("restoreId", &JSViewAbstract::JsRestoreId);
     JSClass<JSViewAbstract>::StaticMethod("hoverEffect", &JSViewAbstract::JsHoverEffect);
+    JSClass<JSViewAbstract>::StaticMethod("onTouchPadEvent", &JSViewAbstract::JsOnTouchPadEvent);
+    JSClass<JSViewAbstract>::StaticMethod("onTouchPadEventIntercept", &JSViewAbstract::JsOnTouchPadEventIntercept);
     JSClass<JSViewAbstract>::StaticMethod("onTouch", &JSInteractableView::JsOnTouch);
     JSClass<JSViewAbstract>::StaticMethod("onAttach", &JSInteractableView::JsOnAttach);
     JSClass<JSViewAbstract>::StaticMethod("onAppear", &JSInteractableView::JsOnAppear);
@@ -10519,6 +10551,7 @@ void JSViewAbstract::JSBind(BindingTarget globalObj)
         "onVisibleAreaApproximateChange", &JSViewAbstract::JsOnVisibleAreaApproximateChange);
     JSClass<JSViewAbstract>::StaticMethod("smartGestureShortcut", &JSViewAbstract::JsSmartGestureShortcut);
     JSClass<JSViewAbstract>::StaticMethod("hitTestBehavior", &JSViewAbstract::JsHitTestBehavior);
+    JSClass<JSViewAbstract>::StaticMethod("agentControlMode", &JSViewAbstract::JsAgentControlMode);
     JSClass<JSViewAbstract>::StaticMethod("onChildTouchTest", &JSViewAbstract::JsOnChildTouchTest);
     JSClass<JSViewAbstract>::StaticMethod("keyboardShortcut", &JSViewAbstract::JsKeyboardShortcut);
     JSClass<JSViewAbstract>::StaticMethod("obscured", &JSViewAbstract::JsObscured);
@@ -11964,6 +11997,22 @@ void JSViewAbstract::JsOnGestureJudgeBegin(const JSCallbackInfo& info)
     ViewAbstractModel::GetInstance()->SetOnGestureJudgeBegin(std::move(onGestureJudgefunc));
 }
 
+void JSViewAbstract::JsOnTouchPadEvent(const JSCallbackInfo& info)
+{
+    auto* vm = info.GetVm();
+    CHECK_NULL_VOID(vm);
+    auto* node = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    NG::CommonBridge::BindTouchPadEvent(vm, info[0]->GetLocalHandle(), node, false);
+}
+
+void JSViewAbstract::JsOnTouchPadEventIntercept(const JSCallbackInfo& info)
+{
+    auto* vm = info.GetVm();
+    CHECK_NULL_VOID(vm);
+    auto* node = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    NG::CommonBridge::BindTouchPadEvent(vm, info[0]->GetLocalHandle(), node, true);
+}
+
 void JSViewAbstract::JsOnTouchIntercept(const JSCallbackInfo& info)
 {
     if (info[0]->IsUndefined() || !info[0]->IsFunction()) {
@@ -12332,6 +12381,21 @@ void JSViewAbstract::JsHitTestBehavior(const JSCallbackInfo& info)
     ViewAbstractModel::GetInstance()->SetHitTestMode(hitTestModeNG);
 }
 
+void JSViewAbstract::JsAgentControlMode(const JSCallbackInfo& info)
+{
+    if (info.Length() != 1 || !info[0]->IsNumber()) {
+        ViewAbstractModel::GetInstance()->SetAgentControlMode(std::nullopt);
+        return;
+    }
+    const auto value = info[0]->ToNumber<int32_t>();
+    if (value < static_cast<int32_t>(NG::AgentControlMode::ALLOW) ||
+        value > static_cast<int32_t>(NG::AgentControlMode::DENY)) {
+        ViewAbstractModel::GetInstance()->SetAgentControlMode(std::nullopt);
+        return;
+    }
+    ViewAbstractModel::GetInstance()->SetAgentControlMode(static_cast<NG::AgentControlMode>(value));
+}
+
 void JSViewAbstract::JsOnChildTouchTest(const JSCallbackInfo& info)
 {
     static std::vector<JSCallbackInfoType> checkList { JSCallbackInfoType::FUNCTION };
@@ -12397,6 +12461,11 @@ void JSViewAbstract::JsForegroundColor(const JSCallbackInfo& info)
             ViewAbstractModel::GetInstance()->SetForegroundColor(foregroundColor);
         }
     }
+}
+
+std::string JSViewAbstract::GetFunctionKeyName(FunctionKey functionkey)
+{
+    return OHOS::Ace::GetFunctionKeyName(functionkey);
 }
 
 void JSViewAbstract::JsKeyboardShortcut(const JSCallbackInfo& info)

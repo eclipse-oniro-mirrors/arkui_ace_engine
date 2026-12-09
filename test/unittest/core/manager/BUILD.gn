@@ -36,7 +36,10 @@ if (is_host_product) {
 ace_unittest("drag_animation_helper_test_ng") {
   module_name = "Drag-CommonDrag"
   type = "new"
-  sources = [ "drag_animation_helper_test_ng.cpp" ]
+  sources = [
+    "drag_animation_helper_test_ng.cpp",
+    "drag_animation_helper_test_two_ng.cpp",
+  ]
 }
 
 ace_unittest("drag_drop_controller_func_wrapper_test_ng") {
@@ -77,6 +80,7 @@ ace_unittest("drag_drop_manager_test_ng") {
       "manager_test_min.cpp",
     ]
   }
+  sources += [ "drag_drop_lifetime_test_ng.cpp" ]
 }
 
 ace_unittest("drag_drop_initiating_state_test_ng") {
@@ -205,6 +209,14 @@ if (!is_host_product) {
 }
 
 if (!is_host_product) {
+  ace_unittest("ui_info_collection_manager_test_ng") {
+    module_name = "CommonProperties-InteractionProperties"
+    type = "new"
+    sources = [ "ui_info_collection_manager_test_ng.cpp" ]
+  }
+}
+
+if (!is_host_product) {
   ace_unittest("handedness_manager_test_ng") {
     module_name = "Component-Layout"
     type = "new"
@@ -305,6 +317,7 @@ if (is_host_product) {
       "$ace_root/frameworks/core/components/checkable/checkable_theme.cpp",
       "$ace_root/frameworks/core/components/dialog/dialog_theme.cpp",
       "$ace_root/frameworks/core/components/navigation_bar/navigation_bar_theme.cpp",
+      "$ace_root/frameworks/core/components/progress/progress_theme.cpp",
       "$ace_root/frameworks/core/components/swiper/swiper_indicator_theme.cpp",
       "$ace_root/frameworks/core/components/tab_bar/tab_theme.cpp",
       "$ace_root/frameworks/core/components/theme/app_theme.cpp",
@@ -323,6 +336,7 @@ if (is_host_product) {
       # "$ace_root/frameworks/core/components_ng/pattern/date_picker/picker_theme.cpp",
       "$ace_root/frameworks/core/components/checkable/checkable_theme.cpp",
       "$ace_root/frameworks/core/components/dialog/dialog_theme.cpp",
+      "$ace_root/frameworks/core/components/progress/progress_theme.cpp",
       "$ace_root/frameworks/core/components/navigation_bar/navigation_bar_theme.cpp",
       "$ace_root/frameworks/core/components/swiper/swiper_indicator_theme.cpp",
       "$ace_root/frameworks/core/components/tab_bar/tab_theme.cpp",
@@ -400,8 +414,11 @@ config("content_change_manager_translate_test_config") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 
   ldflags = [ "-Wl,--gc-sections,--as-needed" ]
 
@@ -442,12 +459,20 @@ ohos_unittest("content_change_manager_translate_test_ng") {
 }
 
 ace_unittest("page_scene_rule_manager_test_ng") {
+  external_deps = [ "cJSON:cjson_static" ]
   module_name = "TextSet-Text"
   type = "new"
+  if (defined(is_host_product) && is_host_product) {
+    type = "host_components"
+  }
   sources = [
     "$ace_root/frameworks/core/components_ng/dump_utils/dump_util.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/page_scene/developer_response_observer.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/page_scene_rule_manager.cpp",
     "page_scene_rule_manager_test_ng.cpp",
+    "page_scene_rule_response_test_ng.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/page_scene/split_scene_recognizer.cpp",
+    "split_scene_recognizer_test.cpp",
   ]
 }
 
@@ -493,6 +518,7 @@ group("core_manager_unittest") {
     deps += [
       ":force_split_manager_test_ng",
       ":handedness_manager_test_ng",
+      ":ui_info_collection_manager_test_ng",
     ]
   }
 }

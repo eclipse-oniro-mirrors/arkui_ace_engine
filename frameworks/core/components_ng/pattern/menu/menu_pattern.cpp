@@ -279,7 +279,15 @@ void MenuPattern::OnAttachToFrameNode()
     DisableTabInMenu();
     auto pipelineContext = host->GetContextWithCheck();
     CHECK_NULL_VOID(pipelineContext);
-    InitTheme(host, host->GetTheme<SelectTheme>(true));
+    auto selectTheme = host->GetTheme<SelectTheme>(true);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    InitTheme(host, selectTheme);
+    if (selectTheme && (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_ELEVEN) ||
+        !renderContext->IsUniRenderEnabled())) {
+        auto bgColor = selectTheme->GetBackgroundColor();
+        renderContext->UpdateBackgroundColor(bgColor);
+    }
     auto targetNode = FrameNode::GetFrameNode(targetTag_, targetId_);
     CHECK_NULL_VOID(targetNode);
     auto eventHub = targetNode->GetEventHub<EventHub>();
@@ -611,7 +619,7 @@ void MenuPattern::BuildDivider()
     if (!IsSelectOverlayExtensionMenuWithSubMenu()) {
         isNeedDivider_ = false;
     }
-    auto uiNode = AceType::DynamicCast<UINode>(host);
+    RefPtr<UINode> uiNode = host;
     RefPtr<UINode> previousNode = nullptr;
     UpdateMenuItemChildren(uiNode, previousNode);
     RemoveLastNodeDivider(previousNode);
@@ -628,6 +636,24 @@ void InnerMenuPattern::BeforeCreateLayoutWrapper()
         SetType(MenuType::MULTI_MENU);
         ApplyMultiMenuTheme();
     }
+}
+
+void InnerMenuPattern::OnAttachToFrameNode()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    MenuView::RegisterAccessibilityChildActionNotify(host);
+    InitTheme(host, host->GetTheme<SelectTheme>(true));
+}
+
+void InnerMenuPattern::OnColorConfigurationUpdate()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContextWithCheck();
+    CHECK_NULL_VOID(pipeline);
+    auto menuTheme = pipeline->GetTheme<SelectTheme>();
+    UpdateChildrenColorConfiguration(menuTheme);
 }
 
 void InnerMenuPattern::OnModifyDone()
@@ -990,13 +1016,13 @@ void MenuPattern::UpdateDividerProperty(
     }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    const auto& children = GetOptions();
+    auto children = GetOptions();
     auto childCount = children.size();
     auto paramCount = params.size();
     size_t updateCount = std::min(paramCount, childCount);
     auto childIt = children.begin();
     for (size_t i = 0; i < updateCount; i++, childIt++) {
-        const auto& childNode = AceType::DynamicCast<FrameNode>(*childIt);
+        const auto childNode = *childIt;
         CHECK_NULL_VOID(childNode);
         if (i == 0) {
             auto props = childNode->GetPaintProperty<MenuItemPaintProperty>();
@@ -1045,7 +1071,7 @@ void MenuPattern::UpdateSelectOptionTextByIndex(int32_t index, const std::string
         return;
     }
     auto childIt = children.at(index);
-    const auto& childNode = AceType::DynamicCast<FrameNode>(childIt);
+    const auto childNode = childIt;
     CHECK_NULL_VOID(childNode);
     auto optionPattern = childNode->GetPattern<MenuItemPattern>();
     CHECK_NULL_VOID(optionPattern);
@@ -1068,7 +1094,7 @@ void MenuPattern::UpdateSelectOptionIconByIndex(int32_t index, const std::string
         return;
     }
     auto childIt = children.at(index);
-    const auto& childNode = AceType::DynamicCast<FrameNode>(childIt);
+    const auto childNode = childIt;
     CHECK_NULL_VOID(childNode);
     auto optionPattern = childNode->GetPattern<MenuItemPattern>();
     CHECK_NULL_VOID(optionPattern);
@@ -1522,10 +1548,6 @@ void MenuPattern::InitTheme(const RefPtr<FrameNode>& host, const RefPtr<SelectTh
     CHECK_NULL_VOID(pipeline);
     auto expandDisplay = theme->GetExpandDisplay();
     expandDisplay_ = expandDisplay;
-    if (Container::LessThanAPIVersion(PlatformVersion::VERSION_ELEVEN) || !renderContext->IsUniRenderEnabled()) {
-        auto bgColor = theme->GetBackgroundColor();
-        renderContext->UpdateBackgroundColor(bgColor);
-    }
     Shadow shadow;
     auto defaultShadowStyle = GetMenuDefaultShadowStyle(pipeline);
     if (ShouldUpdateShadow() && GetShadowFromTheme(defaultShadowStyle, shadow, pipeline)) {
@@ -1648,6 +1670,7 @@ RefPtr<FrameNode> MenuPattern::DuplicateMenuNode(const RefPtr<FrameNode>& menuNo
     }
     SetMenuBackGroundStyle(duplicateMenuNode, menuParam);
     MenuView::SetMenuSystemMaterial(duplicateMenuNode, menuParam);
+    MenuView::SetMenuColorFilterEffect(duplicateMenuNode, menuParam);
     return duplicateMenuNode;
 }
 
@@ -3141,7 +3164,7 @@ void MenuPattern::ShowMenuDisappearAnimation()
 
 void MenuPattern::UpdateClipPath(const RefPtr<LayoutWrapper>& dirty)
 {
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_VOID(layoutAlgorithmWrapper);
     auto menuLayoutAlgorithm = DynamicCast<MenuLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_VOID(menuLayoutAlgorithm);
@@ -3364,9 +3387,6 @@ void MenuPattern::OnColorConfigurationUpdate()
     auto menuTheme = pipeline->GetTheme<SelectTheme>();
     CHECK_NULL_VOID(menuTheme);
 
-    auto menuPattern = host->GetPattern<MenuPattern>();
-    CHECK_NULL_VOID(menuPattern);
-
     auto renderContext = host->GetRenderContext();
     if (Container::LessThanAPIVersion(PlatformVersion::VERSION_ELEVEN) || !renderContext->IsUniRenderEnabled()
         || menuTheme->GetMenuBlendBgColor()) {
@@ -3376,6 +3396,16 @@ void MenuPattern::OnColorConfigurationUpdate()
     } else {
         renderContext->UpdateBackBlurStyle(renderContext->GetBackBlurStyle());
     }
+    UpdateChildrenColorConfiguration(menuTheme);
+}
+
+void MenuPattern::UpdateChildrenColorConfiguration(const RefPtr<SelectTheme>& menuTheme)
+{
+    CHECK_NULL_VOID(menuTheme);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto menuPattern = host->GetPattern<MenuPattern>();
+    CHECK_NULL_VOID(menuPattern);
 
     if (!isSelectMenu_) {
         auto optionNode = menuPattern->GetOptions();
@@ -3710,7 +3740,7 @@ RefPtr<UINode> MenuPattern::GetForEachMenuItem(const RefPtr<UINode>& parent, boo
     }
     auto node = GetSyntaxNode(parent);
     CHECK_NULL_RETURN(node, nullptr);
-    auto forEachNode = AceType::DynamicCast<UINode>(node->GetParent());
+    auto forEachNode = node->GetParent();
     if (node->GetTag() == JS_SYNTAX_ITEM_ETS_TAG) {
         CHECK_NULL_RETURN(forEachNode, nullptr);
         auto syntIndex = forEachNode->GetChildIndex(node);
@@ -3738,7 +3768,7 @@ RefPtr<UINode> MenuPattern::GetForEachMenuItem(const RefPtr<UINode>& parent, boo
 
 RefPtr<UINode> MenuPattern::GetOutsideForEachMenuItem(const RefPtr<UINode>& forEachNode, bool next)
 {
-    auto parentForEachNode = AceType::DynamicCast<UINode>(forEachNode->GetParent());
+    auto parentForEachNode = forEachNode->GetParent();
     CHECK_NULL_RETURN(parentForEachNode, nullptr);
     auto forEachIndex = parentForEachNode->GetChildIndex(forEachNode);
     int32_t shift = next ? 1 : -1;

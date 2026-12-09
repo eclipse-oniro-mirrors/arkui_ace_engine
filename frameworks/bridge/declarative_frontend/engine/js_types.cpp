@@ -112,20 +112,22 @@ Local<JSValueRef> JsGetHistoricalPoints(panda::JsiRuntimeCallInfo *info)
     const auto& history = eventInfo->GetHistory();
     Local<ArrayRef> valueArray = ArrayRef::New(info->GetVM(), history.size());
     auto index = 0;
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     for (auto const &point : history) {
         Local<ObjectRef> touchObject = ObjectRef::New(info->GetVM());
         const OHOS::Ace::Offset& globalLocation = point.GetGlobalLocation();
         const OHOS::Ace::Offset& localLocation = point.GetLocalLocation();
         const OHOS::Ace::Offset& screenLocation = point.GetScreenLocation();
         const OHOS::Ace::Offset& globalDisplayLocation = point.GetGlobalDisplayLocation();
-        auto x = PipelineBase::Px2VpWithCurrentDensity(localLocation.GetX());
-        auto y = PipelineBase::Px2VpWithCurrentDensity(localLocation.GetY());
-        auto globalX = PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX());
-        auto globalY = PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY());
-        auto displayX = PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetX());
-        auto displayY = PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetY());
-        auto globalDisplayX = PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX());
-        auto globalDisplayY = PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY());
+        auto x = localLocation.GetX() / density;
+        auto y = localLocation.GetY() / density;
+        auto globalX = globalLocation.GetX() / density;
+        auto globalY = globalLocation.GetY() / density;
+        auto displayX = screenLocation.GetX() / density;
+        auto displayY = screenLocation.GetY() / density;
+        auto globalDisplayX = globalDisplayLocation.GetX() / density;
+        auto globalDisplayY = globalDisplayLocation.GetY() / density;
         touchObject->Set(info->GetVM(), ToJSValue("id"), ToJSValue(point.GetFingerId()));
         touchObject->Set(info->GetVM(), ToJSValue("type"), ToJSValue(static_cast<int32_t>(point.GetTouchType())));
         touchObject->Set(info->GetVM(), ToJSValue("x"), ToJSValue(x));
@@ -142,9 +144,9 @@ Local<JSValueRef> JsGetHistoricalPoints(panda::JsiRuntimeCallInfo *info)
             ToJSValue(static_cast<double>(point.GetPressedTime().time_since_epoch().count())));
         touchObject->Set(info->GetVM(), ToJSValue("pressure"), ToJSValue(point.GetForce()));
         touchObject->Set(info->GetVM(),
-            ToJSValue("width"), ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.GetWidth())));
+            ToJSValue("width"), ToJSValue(point.GetWidth() / density));
         touchObject->Set(info->GetVM(),
-            ToJSValue("height"), ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.GetHeight())));
+            ToJSValue("height"), ToJSValue(point.GetHeight() / density));
         touchObject->Set(info->GetVM(), ToJSValue("hand"), ToJSValue(point.GetOperatingHand()));
         touchObject->Set(info->GetVM(), ToJSValue("getCurrentLocalPosition"),
             panda::FunctionRef::New(info->GetVM(), JsGetCurrentLocalPosition));
@@ -178,24 +180,26 @@ Local<JSValueRef> JsGetMouseHistoricalPoints(panda::JsiRuntimeCallInfo* info)
     const auto& history = eventInfo->GetHistory();
     Local<ArrayRef> valueArray = ArrayRef::New(info->GetVM(), history.size());
     uint32_t index = 0;
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     for (const auto& point : history) {
         Local<ObjectRef> historyObject = ObjectRef::New(info->GetVM());
         historyObject->Set(info->GetVM(), ToJSValue("x"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.localLocation.GetX())));
+            ToJSValue(point.localLocation.GetX() / density));
         historyObject->Set(info->GetVM(), ToJSValue("y"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.localLocation.GetY())));
+            ToJSValue(point.localLocation.GetY() / density));
         historyObject->Set(info->GetVM(), ToJSValue("displayX"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.screenLocation.GetX())));
+            ToJSValue(point.screenLocation.GetX() / density));
         historyObject->Set(info->GetVM(), ToJSValue("displayY"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.screenLocation.GetY())));
+            ToJSValue(point.screenLocation.GetY() / density));
         historyObject->Set(info->GetVM(), ToJSValue("windowX"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.globalLocation.GetX())));
+            ToJSValue(point.globalLocation.GetX() / density));
         historyObject->Set(info->GetVM(), ToJSValue("windowY"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.globalLocation.GetY())));
+            ToJSValue(point.globalLocation.GetY() / density));
         historyObject->Set(info->GetVM(), ToJSValue("globalDisplayX"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.globalDisplayLocation.GetX())));
+            ToJSValue(point.globalDisplayLocation.GetX() / density));
         historyObject->Set(info->GetVM(), ToJSValue("globalDisplayY"),
-            ToJSValue(PipelineBase::Px2VpWithCurrentDensity(point.globalDisplayLocation.GetY())));
+            ToJSValue(point.globalDisplayLocation.GetY() / density));
         historyObject->Set(info->GetVM(), ToJSValue("timestamp"),
             ToJSValue(static_cast<double>(point.time.time_since_epoch().count())));
         ArrayRef::SetValueAt(info->GetVM(), valueArray, index++, historyObject);

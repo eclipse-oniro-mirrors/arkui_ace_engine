@@ -19,6 +19,7 @@
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/memory/ace_type.h"
 #include "base/utils/utils.h"
 #include "core/common/container.h"
@@ -201,7 +202,7 @@ void CalendarDialogView::SetWeekTextDirection(const TextDirection& dialogDirecti
 {
     RefPtr<CalendarTheme> theme = weekNode->GetTheme<CalendarTheme>(true);
     CHECK_NULL_VOID(theme);
-    std::vector<std::string> weekNumbers = Localization::GetInstance()->GetWeekdays(true);
+    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdays(true);
     if (weekNumbers.size() < static_cast<size_t>(DAYS_OF_WEEK)) {
         return;
     }
@@ -635,6 +636,8 @@ RefPtr<FrameNode> CalendarDialogView::CreateCalendarSwiperNode()
     CHECK_NULL_RETURN(modifier, nullptr);
     auto swiperNode = AceType::Claim(reinterpret_cast<FrameNode*>(
         modifier->createCalendarSwiperNode(ElementRegister::GetInstance()->MakeUniqueId())));
+    CHECK_NULL_RETURN(swiperNode, nullptr);
+    swiperNode->DecRefCount();
     return swiperNode;
 }
 

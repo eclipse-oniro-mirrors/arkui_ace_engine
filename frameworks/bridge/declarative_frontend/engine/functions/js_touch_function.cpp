@@ -19,6 +19,7 @@
 #include "base/log/log.h"
 #include "bridge/declarative_frontend/engine/functions/js_common_utils.h"
 #include "bridge/declarative_frontend/engine/functions/js_function.h"
+#include "bridge/declarative_frontend/engine/jsi/jsi_native_event.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_frame_node_bridge.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_view_register.h"
 
@@ -36,23 +37,23 @@ JSRef<JSObject> JsTouchFunction::CreateTouchInfo(const TouchLocationInfo& touchI
     const OHOS::Ace::Offset& globalDisplayLocation = touchInfo.GetGlobalDisplayLocation();
     touchInfoObj->SetProperty<int32_t>("type", static_cast<int32_t>(touchInfo.GetTouchType()));
     touchInfoObj->SetProperty<int32_t>("id", touchInfo.GetFingerId());
-    touchInfoObj->SetProperty<double>("displayX", PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetX()));
-    touchInfoObj->SetProperty<double>("displayY", PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetY()));
-    touchInfoObj->SetProperty<double>("windowX", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX()));
-    touchInfoObj->SetProperty<double>("windowY", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY()));
-    touchInfoObj->SetProperty<double>("screenX", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX()));
-    touchInfoObj->SetProperty<double>("screenY", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY()));
-    touchInfoObj->SetProperty<double>("x", PipelineBase::Px2VpWithCurrentDensity(localLocation.GetX()));
-    touchInfoObj->SetProperty<double>("y", PipelineBase::Px2VpWithCurrentDensity(localLocation.GetY()));
-    touchInfoObj->SetProperty<double>(
-        "globalDisplayX", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX()));
-    touchInfoObj->SetProperty<double>(
-        "globalDisplayY", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    touchInfoObj->SetProperty<double>("displayX", screenLocation.GetX() / density);
+    touchInfoObj->SetProperty<double>("displayY", screenLocation.GetY() / density);
+    touchInfoObj->SetProperty<double>("windowX", globalLocation.GetX() / density);
+    touchInfoObj->SetProperty<double>("windowY", globalLocation.GetY() / density);
+    touchInfoObj->SetProperty<double>("screenX", globalLocation.GetX() / density);
+    touchInfoObj->SetProperty<double>("screenY", globalLocation.GetY() / density);
+    touchInfoObj->SetProperty<double>("x", localLocation.GetX() / density);
+    touchInfoObj->SetProperty<double>("y", localLocation.GetY() / density);
+    touchInfoObj->SetProperty<double>("globalDisplayX", globalDisplayLocation.GetX() / density);
+    touchInfoObj->SetProperty<double>("globalDisplayY", globalDisplayLocation.GetY() / density);
     touchInfoObj->SetProperty<double>(
         "pressedTime", static_cast<double>(touchInfo.GetPressedTime().time_since_epoch().count()));
-    touchInfoObj->SetProperty<double>("pressure", PipelineBase::Px2VpWithCurrentDensity(touchInfo.GetForce()));
-    touchInfoObj->SetProperty<double>("width", PipelineBase::Px2VpWithCurrentDensity(touchInfo.GetWidth()));
-    touchInfoObj->SetProperty<double>("height", PipelineBase::Px2VpWithCurrentDensity(touchInfo.GetHeight()));
+    touchInfoObj->SetProperty<double>("pressure", touchInfo.GetForce() / density);
+    touchInfoObj->SetProperty<double>("width", touchInfo.GetWidth() / density);
+    touchInfoObj->SetProperty<double>("height", touchInfo.GetHeight() / density);
     touchInfoObj->SetProperty<int32_t>("hand", touchInfo.GetOperatingHand());
     touchInfoObj->SetPropertyObject("getCurrentLocalPosition",
         JSRef<JSFunc>::New<FunctionCallback>(JsGetCurrentLocalPosition));
@@ -112,7 +113,8 @@ JSRef<JSObject> JsTouchFunction::CreateJSEventInfo(TouchEventInfo& info)
         "getModifierKeyState",
         JSRef<JSFunc>::New<FunctionCallback>(NG::ArkTSUtils::JsGetModifierKeyState));
     eventObj->SetPropertyObject("preventDefault", JSRef<JSFunc>::New<FunctionCallback>(JsPreventDefault));
-    eventObj->Wrap<TouchEventInfo>(&info);
+    JsiNativeEvent::Bind(
+        eventObj->GetEcmaVM(), eventObj->GetLocalHandle(), std::make_shared<TouchEventInfo>(info));
     return eventObj;
 }
 

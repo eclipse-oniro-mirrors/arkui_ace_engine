@@ -57,6 +57,7 @@ public:
             SetOptionStyle(false, false, normalOptionStyle);
             SetDividerColor(colors->CompDivider());
             SetSelectedBackgroundColor(colors->CompBackgroundTertiary());
+            SetFocusColor(colors->InteractiveFocus());
         }
     }
 protected:

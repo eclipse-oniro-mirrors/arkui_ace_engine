@@ -55,7 +55,9 @@ class RSSyncTransactionHandler;
 } // namespace OHOS::Rosen
 
 namespace OHOS::Ace::NG {
+class ForceSplitManager;
 class PageSceneRuleManager;
+struct ForceSplitParam;
 } // namespace OHOS::Ace::NG
 
 namespace OHOS::Ace {
@@ -108,6 +110,7 @@ public:
     void SetUIContentType(UIContentType uIContentType) override;
     void SetHostParams(const OHOS::AAFwk::WantParams& params) override;
     void SetUIExtensionDensityFollowHost(OHOS::Rosen::DpiFollowStrategy dpiFollowStrategy) override;
+    void UpdateHostWindowInfo(uint32_t hostWindowId) override;
     void UpdateFontScale(const std::shared_ptr<OHOS::AppExecFwk::Configuration>& config);
     static int32_t GetUIContentWindowID(int32_t instanceId);
     static bool IsBrandColorValid(const std::string& brandColorStr);
@@ -148,7 +151,11 @@ public:
     void UpdateTitleInTargetPos(bool isShow, int32_t height) override;
     void NotifyRotationAnimationEnd() override;
     void RegisterExeAppAIFunction(const WeakPtr<TaskExecutor>& taskExecutor);
-    void PostTraverseWebTask(const WeakPtr<TaskExecutor>& weakTaskExecutor, std::function<void()>&& task);
+    bool PostTraverseWebTask(const WeakPtr<TaskExecutor>& weakTaskExecutor, std::function<void()>&& task);
+    int32_t HandleWebPageSceneRegister(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t processId,
+        const std::string& ruleJson);
+    int32_t HandleWebPageSceneGet(const WeakPtr<TaskExecutor>& weakTaskExecutor, int32_t processId,
+        const std::string& ruleJson, bool isGetResult);
     void SaveTraverseWebForPageSceneCallback(const WeakPtr<TaskExecutor>& taskExecutor);
     void SaveGetStateMgmtInfoFunction(const WeakPtr<TaskExecutor>& taskExecutor);
     void SaveGetWebInfoByRequestFunction(const WeakPtr<TaskExecutor>& taskExecutor);
@@ -384,10 +391,7 @@ public:
 
     void PreLayout() override;
 
-    sptr<IRemoteObject> GetRemoteObj() override
-    {
-        return instance_;
-    }
+    sptr<IRemoteObject> GetRemoteObj() override;
 
     void SetStatusBarItemColor(uint32_t color) override;
 
@@ -441,6 +445,7 @@ public:
     void RegisterSelectTextCallback(const WeakPtr<TaskExecutor>& taskExecutor);
     void SetupGetImagesByIdCallback(const WeakPtr<TaskExecutor>& taskExecutor);
     void InitInspectorWindowSnapshotCallback();
+    void InitUIExtensionPersistentIdQuery();
     void InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& taskExecutor);
     void InitSendCommandFunctionsCallbacks(const WeakPtr<TaskExecutor>& taskExecutor);
     bool SendUIExtProprty(uint32_t code, const AAFwk::Want& data,
@@ -448,9 +453,6 @@ public:
     bool SendUIExtProprtyByPersistentId(uint32_t code, const AAFwk::Want& data,
         const std::unordered_set<int32_t>& persistentIds, uint8_t subSystemId) override;
     void EnableContainerModalCustomGesture(bool enable) override;
-
-    void RegisterBrandColorChangeListener(const BrandColorChangeCallback& callback) override;
-    void UnregisterBrandColorChangeListener() override;
 
     void AddKeyFrameAnimateEndCallback(const std::function<void()>& callback) override;
     void AddKeyFrameNodeCallback(const std::function<
@@ -605,7 +607,6 @@ protected:
     std::vector<std::string> registerComponents_;
 
     sptr<IRemoteObject> parentToken_ = nullptr;
-    sptr<IRemoteObject> instance_ = new (std::nothrow) UIContentServiceStubImpl();
     bool isUIExtensionSubWindow_ = false;
     bool isUIExtensionAbilityProcess_ = false;
     bool isUIExtensionAbilityHost_ = false;
@@ -635,6 +636,8 @@ protected:
     VMType vmType_ = VMType::NORMAL;
 
 private:
+    static void ApplyForceSplitParams(
+        const RefPtr<NG::ForceSplitManager>& forceSplitMgr, NG::ForceSplitParam& config, bool isRouter);
     void ProcessWindowSizeLayoutBreakPointChange(double density);
     void ApplyFloatNavigationAvoidArea(bool enable);
     void InitBrandColor();

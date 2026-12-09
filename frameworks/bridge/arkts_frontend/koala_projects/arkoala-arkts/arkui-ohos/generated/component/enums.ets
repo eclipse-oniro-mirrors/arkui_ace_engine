@@ -402,7 +402,19 @@ export enum FunctionKey {
     DPAD_UP = 14,
     DPAD_DOWN = 15,
     DPAD_LEFT = 16,
-    DPAD_RIGHT = 17
+    DPAD_RIGHT = 17,
+    CAPS_LOCK = 18,
+    SCROLL_LOCK = 19,
+    PAUSE_BREAK = 20,
+    NUM_LOCK = 21,
+    INSERT = 22,
+    DELETE = 23,
+    HOME = 24,
+    END = 25,
+    PAGE_UP = 26,
+    PAGE_DOWN = 27,
+    ENTER = 28,
+    BACKSPACE = 29
 }
 export enum ImageSpanAlignment {
     BASELINE = 4,
@@ -679,9 +691,9 @@ export enum InputEventInterceptAction {
     CONTINUE = 0,
     BLOCK = 1
 }
-export enum UIMaterialAnimationMode {
-    IMMERSIVE = 0,
-    NONE = 1
+export enum AgentControlMode {
+    ALLOW = 0,
+    DENY = 1
 }
 export enum GestureShortcut {
     PRIMARY = 0
@@ -708,4 +720,10 @@ export enum EdgeLightPosition {
     BOTTOM = 5,
     LEFT = 6,
     RIGHT = 7
+}
+export enum VibrancyMode {
+    DISABLED = 0,
+    AUTO = 1,
+    BRIGHTEN = 2,
+    DARKEN = 3
 }

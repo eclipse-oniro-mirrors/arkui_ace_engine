@@ -17,6 +17,7 @@
 #include "core/components/common/layout/grid_system_manager.h"
 #include "core/components_ng/pattern/scroll/scroll_pattern.h"
 
+#include "base/hiviewdfx/histogram_wrapper.h"
 #include "base/log/dump_log.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/vibrator/vibrator_utils.h"
@@ -32,6 +33,13 @@
 namespace OHOS::Ace::NG {
 
 namespace {
+#define SCROLLABLE_SCROLLER "Scrollable.Scroller."
+
+enum class ScrollToCallResult {
+    NORMAL = 0,
+    RESIDUAL_OVER_SCROLL = 1,
+};
+
 constexpr float SCROLL_BY_SPEED = 250.0f; // move 250 pixels per second
 constexpr float UNIT_CONVERT = 1000.0f;   // 1s convert to 1000ms
 constexpr Dimension SELECT_SCROLL_MIN_WIDTH = 64.0_vp;
@@ -243,7 +251,7 @@ bool ScrollPattern::IsScrollEdgeFinish() const
 
 bool ScrollPattern::SetScrollProperties(const RefPtr<LayoutWrapper>& dirty, const RefPtr<FrameNode>& host)
 {
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto layoutAlgorithm = DynamicCast<ScrollLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(layoutAlgorithm, false);
@@ -815,13 +823,13 @@ bool ScrollPattern::UpdateCurrentOffset(float delta, int32_t source)
     }
 #endif
     if (IsCrashTop()) {
-        TAG_LOGI(AceLogTag::ACE_SCROLLABLE, "UpdateCurrentOffset==>[HandleCrashTop();]");
+        TAG_LOGD(AceLogTag::ACE_SCROLLABLE, "UpdateCurrentOffset==>[HandleCrashTop();]");
 #ifdef SUPPORT_DIGITAL_CROWN
         SetReachBoundary(true);
 #endif
         HandleCrashTop();
     } else if (IsCrashBottom()) {
-        TAG_LOGI(AceLogTag::ACE_SCROLLABLE, "UpdateCurrentOffset==>[HandleCrashBottom();]");
+        TAG_LOGD(AceLogTag::ACE_SCROLLABLE, "UpdateCurrentOffset==>[HandleCrashBottom();]");
 #ifdef SUPPORT_DIGITAL_CROWN
         SetReachBoundary(true);
 #endif
@@ -833,6 +841,14 @@ bool ScrollPattern::UpdateCurrentOffset(float delta, int32_t source)
     }
 #endif
     return true;
+}
+
+void ScrollPattern::UpdateAnimateOverScroll(int32_t source, bool isAtTop, bool isAtBottom)
+{
+    animateOverScrollStart_ =
+        (source == SCROLL_FROM_ANIMATION_CONTROLLER) && isAtTop && !NearZero(currentOffset_);
+    animateOverScrollEnd_ = (source == SCROLL_FROM_ANIMATION_CONTROLLER) && isAtBottom &&
+                            !NearEqual(currentOffset_, -scrollableDistance_);
 }
 
 void ScrollPattern::OnAnimateStop()
@@ -854,8 +870,8 @@ void ScrollPattern::ScrollToEdge(ScrollEdgeType scrollEdgeType, bool smooth)
         return;
     }
     float distance = scrollEdgeType == ScrollEdgeType::SCROLL_TOP
-                         ? -currentOffset_ + contentStartOffset_
-                         : (-scrollableDistance_ - currentOffset_ - contentEndOffset_);
+                         ? -currentOffset_
+                         : (-scrollableDistance_ - currentOffset_);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     ACE_SCOPED_TRACE("Scroll ScrollToEdge scrollEdgeType:%zu, offset:%f, id:%d", scrollEdgeType, distance,
@@ -880,7 +896,8 @@ void ScrollPattern::ScrollBy(float pixelX, float pixelY, bool smooth, const std:
     float position = currentOffset_ + distance;
     SetIsOverScroll(false);
     if (smooth) {
-        AnimateTo(-position, fabs(distance) * UNIT_CONVERT / SCROLL_BY_SPEED, Curves::EASE_OUT, true, false, false);
+        AnimateTo(-position - contentStartOffset_, fabs(distance) * UNIT_CONVERT / SCROLL_BY_SPEED, Curves::EASE_OUT,
+            true, false, false);
         return;
     }
     ScheduleCapiScrollCommand(false);
@@ -900,7 +917,7 @@ void ScrollPattern::ScrollPage(bool reverse, bool smooth, AccessibilityScrollTyp
     if (smooth && scrollType == AccessibilityScrollType::SCROLL_HALF) {
         float position = currentOffset_ + distance;
         SetIsOverScroll(false);
-        AnimateTo(-position, HALF_PAGE_SCROLL_DURATION, Curves::LINEAR, false, false, false);
+        AnimateTo(-position - contentStartOffset_, HALF_PAGE_SCROLL_DURATION, Curves::LINEAR, false, false, false);
         return;
     }
     ScrollBy(distance, distance, smooth);
@@ -922,7 +939,22 @@ void ScrollPattern::ScrollTo(float position)
 {
     ScheduleCapiScrollCommand(true);
     SetAnimateCanOverScroll(GetCanStayOverScroll());
-    JumpToPosition(-position - contentStartOffset_, SCROLL_FROM_JUMP);
+    auto targetOffset = -position - contentStartOffset_;
+    bool targetOverStart = Positive(targetOffset);
+    bool targetOverEnd = LessNotEqual(scrollableDistance_, 0.0) ? LessNotEqual(targetOffset, 0.0)
+                                                               : LessNotEqual(targetOffset, -scrollableDistance_);
+    bool hasResidualOverScroll =
+        (targetOverStart && animateOverScrollStart_) || (targetOverEnd && animateOverScrollEnd_);
+    if (!GetCanStayOverScroll() && hasResidualOverScroll) {
+        ACE_ENGINE_HISTOGRAM_ENUMERATION(SCROLLABLE_SCROLLER "ScrollToResidualOverScroll",
+            static_cast<int32_t>(ScrollToCallResult::RESIDUAL_OVER_SCROLL),
+            static_cast<int32_t>(ScrollToCallResult::RESIDUAL_OVER_SCROLL));
+    } else {
+        ACE_ENGINE_HISTOGRAM_ENUMERATION(SCROLLABLE_SCROLLER "ScrollToResidualOverScroll",
+            static_cast<int32_t>(ScrollToCallResult::NORMAL),
+            static_cast<int32_t>(ScrollToCallResult::RESIDUAL_OVER_SCROLL));
+    }
+    JumpToPosition(targetOffset, SCROLL_FROM_JUMP);
     SetIsOverScroll(GetCanStayOverScroll());
     ContentChangeReport(GetHost(), ContentChangeManager::SCROLL_TO, false);
 }

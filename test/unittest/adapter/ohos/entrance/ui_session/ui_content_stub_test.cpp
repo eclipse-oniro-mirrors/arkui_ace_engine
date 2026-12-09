@@ -22,6 +22,7 @@
 
 #include "interfaces/inner_api/ui_session/ui_content_stub_impl.h"
 #include "interfaces/inner_api/ui_session/ui_content_proxy.h"
+#include "interfaces/inner_api/ui_session/ui_report_proxy.h"
 #include "interfaces/inner_api/ui_session/ui_report_stub.h"
 #include "interfaces/inner_api/ui_session/ui_session_json_util.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
@@ -31,6 +32,7 @@
 #include "test/mock/interfaces/inner_api/ui_session/mock_ui_session_manager.h"
 
 #include "accesstoken_kit.h"
+#include "ipc_skeleton.h"
 
 #include <functional>
 #include <memory>
@@ -70,6 +72,12 @@ constexpr int64_t TRANSLATE_SECOND_VERSION = 2;
 constexpr int64_t TRANSLATE_THIRD_VERSION = 3;
 constexpr int64_t TRANSLATE_LARGE_VERSION = 3000000000;
 
+constexpr uint32_t ROOT_UID = 0;
+constexpr uint32_t UI_SA_UID = 16666;
+constexpr uint32_t MSDP_UID = 6699;
+constexpr uint32_t APP_CONTROLLER_SERVICE_UID = 7101;
+constexpr uint32_t UNTRUSTED_CALLER_UID = 1000;
+
 struct TranslateScopeTestData {
     int32_t scope;
     bool expected;
@@ -103,7 +111,262 @@ void PrepareValidUiSessionParcel(MessageParcel& data)
 }
 } // namespace
 
-class UIContentStubTest : public testing::Test {};
+class UIContentStubTest : public testing::Test {
+public:
+    void SetUp() override
+    {
+        IPCSkeleton::mockCallingUid_ = UI_SA_UID;
+    }
+
+    void TearDown() override
+    {
+        IPCSkeleton::mockCallingUid_ = 0;
+        UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(nullptr);
+    }
+};
+
+namespace {
+class UIExtensionQueryRemote : public IRemoteObject {
+public:
+    std::function<int32_t(uint32_t, MessageParcel&, MessageParcel&, MessageOption&)> send;
+    int32_t SendRequest(uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) override
+    {
+        return send ? send(code, data, reply, option) : -1;
+    }
+};
+} // namespace
+
+/**
+ * @tc.name: UIExtensionPersistentIdProxyRoundTrip
+ * @tc.desc: Query works synchronously without Connect and returns the process resolver's session.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyRoundTrip, TestSize.Level1)
+{
+    auto stub = std::make_shared<UIContentServiceStubImpl>();
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([](int32_t nodeId, int32_t& id) {
+        id = 321;
+        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+    });
+    auto remote = std::make_shared<UIExtensionQueryRemote>();
+    remote->send = [stub](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
+        EXPECT_EQ(code, IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID);
+        EXPECT_EQ(option.GetFlags(), MessageOption::TF_SYNC);
+        return stub->OnRemoteRequest(code, data, reply, option);
+    };
+    MessageParcel::SetDefaultPayloadStorage(true);
+    Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+        Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+    UIContentServiceProxy proxy { sptr<IRemoteObject>(remote) };
+    int32_t id = 99;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), NO_ERROR);
+    EXPECT_EQ(id, 321);
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(20, id), PARAM_INVALID);
+    EXPECT_EQ(id, -1);
+    MessageParcel::SetDefaultPayloadStorage(false);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdProxyFailures
+ * @tc.desc: Invalid input, transport failures and malformed replies cannot leak stale IDs.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyFailures, TestSize.Level1)
+{
+    auto remote = std::make_shared<UIExtensionQueryRemote>();
+    UIContentServiceProxy proxy { sptr<IRemoteObject>(remote) };
+    int32_t id = 99;
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(-1, id), PARAM_INVALID);
+    EXPECT_EQ(id, -1);
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), REPLY_ERROR);
+    EXPECT_EQ(id, -1);
+    MessageParcel::SetDefaultPayloadStorage(true);
+    for (int32_t invalidId : { -1, 0 }) {
+        remote->send = [invalidId](uint32_t code, MessageParcel& data,
+                           MessageParcel& reply, MessageOption& option) {
+            reply.WriteInt32(NO_ERROR);
+            reply.WriteInt32(invalidId);
+            return 0;
+        };
+        EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), REPLY_ERROR);
+        EXPECT_EQ(id, -1);
+    }
+    remote->send = [](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
+        reply.WriteInt32(NO_ERROR);
+        return 0;
+    };
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), REPLY_ERROR);
+    EXPECT_EQ(id, -1);
+    remote->send = [](uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) {
+        reply.WriteInt32(FAILED);
+        reply.WriteInt32(321);
+        return 0;
+    };
+    EXPECT_EQ(proxy.GetUIExtensionPersistentId(10, id), FAILED);
+    EXPECT_EQ(id, -1);
+    MessageParcel::SetDefaultPayloadStorage(false);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdProcessQuery
+ * @tc.desc: Every stub uses the same resolver, which selects its target on each call.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProcessQuery, TestSize.Level1)
+{
+    UIContentServiceStubImpl first;
+    UIContentServiceStubImpl second;
+    auto selectedNode = std::make_shared<int32_t>(10);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([selectedNode](int32_t nodeId, int32_t& id) {
+        if (*selectedNode < 0) {
+            return FAILED;
+        }
+        id = *selectedNode == 10 ? 101 : 202;
+        return nodeId == *selectedNode ? NO_ERROR : PARAM_INVALID;
+    });
+    int32_t sessionId = 99;
+    // Both stubs query the first target without binding an instance ID.
+    EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 101);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(10, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 101);
+
+    // Changing the resolver's target also changes requests through the original stub.
+    *selectedNode = 20;
+    EXPECT_EQ(first.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 202);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 202);
+    EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), PARAM_INVALID);
+    EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(10, sessionId), PARAM_INVALID);
+    EXPECT_EQ(sessionId, -1);
+
+    // No target fails without publishing a stale session ID; restoring it needs no re-registration.
+    *selectedNode = -1;
+    EXPECT_EQ(first.GetUIExtensionPersistentId(20, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+    *selectedNode = 20;
+    EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 202);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdQueryReplacement
+ * @tc.desc: A query may unregister itself without holding the manager lock; re-registration replaces it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Level1)
+{
+    auto manager = UiSessionManager::GetInstance();
+    UIContentServiceStubImpl stub;
+    manager->SaveUIExtensionPersistentIdQuery([manager](int32_t nodeId, int32_t& id) {
+        manager->SaveUIExtensionPersistentIdQuery(nullptr);
+        id = 101;
+        return NO_ERROR;
+    });
+    int32_t id = -1;
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), NO_ERROR);
+    EXPECT_EQ(id, 101);
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), FAILED);
+    EXPECT_EQ(id, -1);
+    for (int32_t expected : { 202, 303 }) {
+        manager->SaveUIExtensionPersistentIdQuery([expected](int32_t nodeId, int32_t& id) {
+            id = expected;
+            return NO_ERROR;
+        });
+        EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), NO_ERROR);
+        EXPECT_EQ(id, expected);
+    }
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdUnavailable
+ * @tc.desc: Invalid input, unavailable sessions and failed resolvers never publish an ID.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
+{
+    UIContentServiceStubImpl stub;
+    int32_t sessionId = 99;
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+    auto called = std::make_shared<bool>(false);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([called](int32_t nodeId, int32_t& id) {
+        *called = true;
+        id = 101;
+        return FAILED;
+    });
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(-1, sessionId), PARAM_INVALID);
+    EXPECT_FALSE(*called);
+    EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_TRUE(*called);
+    EXPECT_EQ(sessionId, -1);
+    for (int32_t invalidId : { -1, 0 }) {
+        UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+            [invalidId](int32_t nodeId, int32_t& id) {
+                id = invalidId;
+                return NO_ERROR;
+            });
+        EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+        EXPECT_EQ(sessionId, -1);
+    }
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery({});
+    EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+}
+
+/**
+ * @tc.name: UIExtensionPersistentIdTransaction
+ * @tc.desc: Synchronous IPC returns status and persistentId, with permission and parcel checks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdTransaction, TestSize.Level1)
+{
+    UIContentServiceStubImpl stub;
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([](int32_t nodeId, int32_t& id) {
+        id = 101;
+        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
+    });
+    MessageOption option;
+    for (int32_t nodeId : { 10, 20, -1 }) {
+        MessageParcel data;
+        MessageParcel reply;
+        data.EnablePayloadStorage();
+        reply.EnablePayloadStorage();
+        Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+            Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+        data.WriteInterfaceToken(u"ohos.ace.UIContentService");
+        data.WriteInt32(nodeId);
+        EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+            data, reply, option), NO_ERROR);
+        int32_t status = FAILED;
+        int32_t id = 0;
+        ASSERT_TRUE(reply.ReadInt32(status));
+        ASSERT_TRUE(reply.ReadInt32(id));
+        EXPECT_EQ(status, nodeId == 10 ? NO_ERROR : PARAM_INVALID);
+        EXPECT_EQ(id, nodeId == 10 ? 101 : -1);
+    }
+    MessageParcel missingNode;
+    MessageParcel reply;
+    missingNode.EnablePayloadStorage();
+    reply.EnablePayloadStorage();
+    missingNode.WriteInterfaceToken(u"ohos.ace.UIContentService");
+    EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+        missingNode, reply, option), PARAM_INVALID);
+    MessageParcel invalidToken;
+    EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+        invalidToken, reply, option), -1);
+    Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+        Security::AccessToken::ATokenTypeEnum::TOKEN_HAP;
+    EXPECT_EQ(stub.OnRemoteRequest(IUiContentService::GET_UI_EXTENSION_PERSISTENT_ID,
+        missingNode, reply, option), -1);
+    Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+        Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+}
 
 /**
  * @tc.name: UIContentStubTest001
@@ -155,12 +418,13 @@ HWTEST_F(UIContentStubTest, UIContentStubTest002, TestSize.Level1)
 
     /**
      * @tc.steps: step2. simulate AccessToken check success.
-     * @tc.expected: step2. call UIContentServiceStubImpl OnRemoteRequest return success.
+     * @tc.expected: step2. a trusted caller without a report object receives FAILED.
      */
     Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ = Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
     data.WriteInterfaceToken(u"ohos.ace.UIContentService");
     res = ptr->OnRemoteRequest(IUiContentService::UI_CONTENT_CONNECT, data, reply, option);
-    EXPECT_EQ(res, 0);
+    // No report object was sent; the dispatch must preserve ConnectInner's failure.
+    EXPECT_EQ(res, FAILED);
 }
 
 /**
@@ -2193,8 +2457,9 @@ HWTEST_F(UIContentStubTest, SendCommandWithFinishCallback_002, TestSize.Level1)
     const std::string command = R"({"cmd":"setText","params":{"value":"test"}})";
     const std::string resultJson = R"({"result":"SUCCESS"})";
 
-    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _))
-        .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback) {
+    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _, _))
+        .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback,
+                             const SecurityAuthInfo&) {
             callback(resultJson);
         }));
     int reportCount = 0;
@@ -2208,11 +2473,14 @@ HWTEST_F(UIContentStubTest, SendCommandWithFinishCallback_002, TestSize.Level1)
     ASSERT_TRUE(data.WriteUint64(requestId));
     ASSERT_TRUE(data.WriteInt32(nodeId));
     ASSERT_TRUE(data.WriteString(command));
+    ASSERT_TRUE(data.WriteBool(false));
+    ASSERT_TRUE(data.WriteUint64(UINT64_MAX));
     EXPECT_EQ(stub->OnRemoteRequest(IUiContentService::SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, data, reply, option),
         NO_ERROR);
 
-    EXPECT_CALL(*manager, SendCommandWithResult(command, _))
-        .WillOnce(Invoke([&](const std::string&, const UiSessionManager::CommandResultCallback& callback) {
+    EXPECT_CALL(*manager, SendCommandWithResult(command, _, _))
+        .WillOnce(Invoke([&](const std::string&, const UiSessionManager::CommandResultCallback& callback,
+                             const SecurityAuthInfo&) {
             callback(resultJson);
         }));
     MessageParcel keyData;
@@ -2220,10 +2488,121 @@ HWTEST_F(UIContentStubTest, SendCommandWithFinishCallback_002, TestSize.Level1)
     PrepareValidUiSessionParcel(keyData);
     ASSERT_TRUE(keyData.WriteUint64(requestId));
     ASSERT_TRUE(keyData.WriteString(command));
+    ASSERT_TRUE(keyData.WriteBool(false));
+    ASSERT_TRUE(keyData.WriteUint64(UINT64_MAX));
     EXPECT_EQ(stub->OnRemoteRequest(IUiContentService::SEND_COMMAND_WITH_FINISH_CALLBACK, keyData, reply, option),
         NO_ERROR);
     Mock::VerifyAndClearExpectations(manager);
     EXPECT_EQ(reportCount, 2);
+}
+
+/**
+ * @tc.name: SendCommandSecurityAuthFlag001
+ * @tc.desc: The SendCommand finish-callback entry forwards the SecurityAuthInfo
+ *           request from the IPC parcel to the session manager.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, SendCommandSecurityAuthFlag001, TestSize.Level1)
+{
+    sptr<UIContentServiceStubImpl> stub = std::make_shared<UIContentServiceStubImpl>();
+    auto manager = static_cast<OHOS::Ace::MockUiSessionManager*>(UiSessionManager::GetInstance());
+    ASSERT_NE(manager, nullptr);
+    constexpr uint64_t requestId = 0x99887766ULL;
+    constexpr int32_t nodeId = 7;
+    constexpr uint64_t agentTokenId = 0x1234567890ABCDEFULL;
+    const std::string command = R"({"cmd":"setText","params":{"value":"x"}})";
+
+    EXPECT_CALL(*manager, MakeCommandResultCallback(_, requestId))
+        .WillOnce(Return([](const std::string&) {}));
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    data.EnablePayloadStorage();
+    PrepareValidUiSessionParcel(data);
+    ASSERT_TRUE(data.WriteUint64(requestId));
+    ASSERT_TRUE(data.WriteInt32(nodeId));
+    ASSERT_TRUE(data.WriteString(command));
+    ASSERT_TRUE(data.WriteBool(true));
+    ASSERT_TRUE(data.WriteUint64(agentTokenId));
+    EXPECT_EQ(stub->OnRemoteRequest(IUiContentService::SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, data, reply, option),
+        NO_ERROR);
+    Mock::VerifyAndClearExpectations(manager);
+}
+
+/**
+ * @tc.name: SendCommandAccessibilityEnvelopeForwarded
+ * @tc.desc: The SendCommand request carrying the protocol envelope is forwarded to the session manager.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, SendCommandAccessibilityEnvelopeForwarded, TestSize.Level1)
+{
+    sptr<UIContentServiceStubImpl> stub = std::make_shared<UIContentServiceStubImpl>();
+    auto manager = static_cast<OHOS::Ace::MockUiSessionManager*>(UiSessionManager::GetInstance());
+    ASSERT_NE(manager, nullptr);
+    constexpr uint64_t requestId = 0x123456789ABDULL;
+    constexpr int32_t hostId = 84;
+    const std::string command = R"({"protocol":"arkui.accessibility","version":1,"elementId":"77",)"
+        R"("action":"ACTION_CLICK","arguments":{}})";
+    const std::string resultJson = R"({"result":"SUCCESS"})";
+    int reportCount = 0;
+    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(hostId, command, _, _))
+        .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback,
+                             const SecurityAuthInfo&) {
+            callback(resultJson);
+        }));
+    EXPECT_CALL(*manager, MakeCommandResultCallback(_, requestId))
+        .WillOnce(Return([&](const std::string& json) { EXPECT_EQ(json, resultJson); ++reportCount; }));
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option;
+    data.EnablePayloadStorage();
+    PrepareValidUiSessionParcel(data);
+    ASSERT_TRUE(data.WriteUint64(requestId));
+    ASSERT_TRUE(data.WriteInt32(hostId));
+    ASSERT_TRUE(data.WriteString(command));
+    EXPECT_EQ(stub->OnRemoteRequest(IUiContentService::SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, data, reply, option),
+        NO_ERROR);
+    EXPECT_EQ(reportCount, 1);
+    Mock::VerifyAndClearExpectations(manager);
+}
+
+/**
+ * @tc.name: SendCommandLegacyParcelKeepsDefaults001
+ * @tc.desc: A legacy parcel without the SecurityAuthInfo fields keeps the defaults.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubTest, SendCommandLegacyParcelKeepsDefaults001, TestSize.Level1)
+{
+    sptr<UIContentServiceStubImpl> stub = std::make_shared<UIContentServiceStubImpl>();
+    auto manager = static_cast<OHOS::Ace::MockUiSessionManager*>(UiSessionManager::GetInstance());
+    ASSERT_NE(manager, nullptr);
+    constexpr uint64_t requestId = 0x99887766ULL;
+    constexpr int32_t nodeId = 7;
+    const std::string command = R"({"cmd":"setText","params":{"value":"x"}})";
+
+    SecurityAuthInfo legacy;
+    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _, _))
+        .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback,
+                             const SecurityAuthInfo& securityAuth) {
+            legacy = securityAuth;
+            callback(R"({"result":"SUCCESS"})");
+        }));
+    EXPECT_CALL(*manager, MakeCommandResultCallback(_, requestId))
+        .WillOnce(Return([](const std::string&) {}));
+    MessageParcel legacyData;
+    MessageParcel reply;
+    MessageOption option;
+    legacyData.EnablePayloadStorage();
+    PrepareValidUiSessionParcel(legacyData);
+    ASSERT_TRUE(legacyData.WriteUint64(requestId));
+    ASSERT_TRUE(legacyData.WriteInt32(nodeId));
+    ASSERT_TRUE(legacyData.WriteString(command));
+    EXPECT_EQ(
+        stub->OnRemoteRequest(IUiContentService::SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, legacyData, reply, option),
+        NO_ERROR);
+    EXPECT_FALSE(legacy.needSecurityAuth);
+    EXPECT_EQ(legacy.agentTokenId, UINT64_MAX);
+    Mock::VerifyAndClearExpectations(manager);
 }
 
 HWTEST_F(UIContentStubTest, SearchReview_ClickFlushDoesNotDetectPages, TestSize.Level1)
@@ -2543,6 +2922,566 @@ HWTEST_F(UIContentStubTest, UIContentStubTestQueryPostTimeout004, TestSize.Level
     EXPECT_FALSE(report->PostLazyForEachQueryCallbackRemoveTask(1000));
     EXPECT_EQ(received, R"({"errorCode":8})");
     EXPECT_FALSE(report->lazyForEachQueryCallback_);
+}
+
+HWTEST_F(UIContentStubTest, UIContentStubTestSplitEventsIsolation, TestSize.Level1)
+{
+    sptr<UiReportStub> report = std::make_shared<UiReportStub>();
+    std::vector<std::string> order;
+    std::string a;
+    std::string b;
+    ASSERT_TRUE(report->RegisterPageSceneEventCallback("a", [&](const std::string& json) {
+        order.emplace_back("a");
+        a = json;
+    }));
+    ASSERT_TRUE(report->RegisterPageSceneEventCallback("b", [&](const std::string& json) {
+        order.emplace_back("b");
+        b = json;
+    }));
+    report->ReportPageSceneEvent(R"({"events":[
+        {"ruleSetId":"b", "ruleId":"b1", "sceneType":"SPLIT", "eventName":"SPLIT", "matched":true},
+        {"ruleSetId":"a", "ruleId":"a1", "sceneType":"SPLIT", "eventName":"SPLIT_EXIT", "matched":false},
+        {"ruleSetId":"b", "ruleId":"b2", "sceneType":"SPLIT", "eventName":"SPLIT", "matched":true}]})",
+        false);
+    ASSERT_EQ(order, std::vector<std::string>({ "b", "a" }));
+    auto rootA = InspectorJsonUtil::ParseJsonString(a);
+    auto rootB = InspectorJsonUtil::ParseJsonString(b);
+    auto eventsA = rootA->GetValue("events");
+    auto eventsB = rootB->GetValue("events");
+    ASSERT_EQ(eventsA->GetArraySize(), 1);
+    ASSERT_EQ(eventsB->GetArraySize(), 2);
+    EXPECT_EQ(eventsA->GetArrayItem(0)->GetString("ruleId"), "a1");
+    EXPECT_EQ(eventsA->GetArrayItem(0)->GetValue("matched")->ToString(), "false");
+    EXPECT_EQ(eventsB->GetArrayItem(0)->GetString("ruleId"), "b1");
+    EXPECT_EQ(eventsB->GetArrayItem(1)->GetString("ruleId"), "b2");
+}
+
+HWTEST_F(UIContentStubTest, UIContentStubTestSplitCallbackReentrantUnregister, TestSize.Level1)
+{
+    sptr<UiReportStub> report = std::make_shared<UiReportStub>();
+    int calls = 0;
+    ASSERT_TRUE(report->RegisterPageSceneEventCallback("a", [&](const std::string&) {
+        ++calls;
+        report->UnregisterPageSceneEventCallback("a");
+    }));
+    const std::string json = R"({"events":[{"ruleSetId":"a", "eventName":"SPLIT", "matched":true}]})";
+    report->ReportPageSceneEvent(json, false);
+    report->ReportPageSceneEvent(json, false);
+    EXPECT_EQ(calls, 1);
+    EXPECT_TRUE(report->RegisterPageSceneEventCallback("a", [&](const std::string&) { ++calls; }));
+    EXPECT_FALSE(report->TryRegisterPageSceneEventCallback("a", [&](const std::string&) { calls += 100; }));
+    report->ReportPageSceneEvent(json, false);
+    EXPECT_EQ(calls, 2);
+}
+
+HWTEST_F(UIContentStubTest, UIContentStubTestSplitQueryIsIndependentFromSubscription, TestSize.Level1)
+{
+    sptr<UiReportStub> report = std::make_shared<UiReportStub>();
+    int queryCalls = 0;
+    int subscriptionCalls = 0;
+    std::string received;
+    ASSERT_TRUE(report->RegisterPageSceneEventCallback("mixed", [&](const std::string&) { ++subscriptionCalls; }));
+    report->RegisterGetPageSceneCallback([&](const std::string& json) {
+        ++queryCalls;
+        received = json;
+    });
+    const std::string json = R"({"events":[
+        {"ruleSetId":"mixed", "ruleId":"split", "sceneType":"SPLIT", "matched":false},
+        {"ruleSetId":"mixed", "ruleId":"text", "sceneType":"TEXT_EDITOR", "matched":true}]})";
+    report->ReportPageSceneEvent(json, true);
+    EXPECT_EQ(queryCalls, 1);
+    EXPECT_EQ(received, json);
+    EXPECT_EQ(subscriptionCalls, 0);
+    report->UnregisterGetPageSceneCallback();
+    report->ReportPageSceneEvent(json, true);
+    EXPECT_EQ(queryCalls, 1);
+    report->ReportPageSceneEvent(json, false);
+    EXPECT_EQ(subscriptionCalls, 1);
+}
+
+HWTEST_F(UIContentStubTest, UIContentStubTestSplitReportFailureDoesNotRetry, TestSize.Level1)
+{
+    class FailingRemote final : public IRemoteObject {
+    public:
+        int32_t SendRequest(uint32_t code, MessageParcel& data, MessageParcel&, MessageOption& option) override
+        {
+            ++calls;
+            token = data.ReadInterfaceToken();
+            payload = data.ReadString();
+            isGet = data.ReadBool();
+            flags = option.GetFlags();
+            return -1;
+        }
+        int calls = 0;
+        int flags = 0;
+        bool isGet = true;
+        std::u16string token;
+        std::string payload;
+    };
+    sptr<FailingRemote> remote = std::make_shared<FailingRemote>();
+    UiReportProxy proxy(remote);
+    const std::string payload = R"({"events":[{"ruleSetId":"a", "eventName":"SPLIT", "matched":true}]})";
+    MessageParcel::SetDefaultPayloadStorage(true);
+    proxy.ReportPageSceneEvent(payload, false);
+    MessageParcel::SetDefaultPayloadStorage(false);
+    EXPECT_EQ(remote->calls, 1);
+    EXPECT_EQ(remote->payload, payload);
+    EXPECT_FALSE(remote->isGet);
+    EXPECT_NE(remote->flags & MessageOption::TF_ASYNC, 0);
+    EXPECT_EQ(remote->token, ReportService::GetDescriptor());
+}
+
+namespace {
+constexpr size_t INVALID_PAGE_SCENE_ID_LENGTH = 129;
+constexpr char VALID_PROXY_SPLIT_RULE[] =
+    R"({"version":1, "ruleSetId":"split_rules", "rules":[{"ruleId":"split", "sceneType":"SPLIT"}]})";
+constexpr char VALID_PROXY_CUSTOM_RULE[] = R"({"version":1, "ruleSetId":"split_rules", "rules":[{
+    "ruleId":"split", "sceneType":"SPLIT", "navigation":false,
+    "custom":{"selectors":[{"compName":"Column"}], "geometry":{
+        "heightRatioGt":0.8, "widthRatioLte":0.5, "totalWidthRatioGt":0.8, "nonOverlapping":true}}}]})";
+
+class PageSceneValidationRemote final : public IRemoteObject {
+public:
+    int32_t SendRequest(uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption&) override
+    {
+        ++calls;
+        lastCode = code;
+        EXPECT_EQ(data.ReadInterfaceToken(), IUiContentService::GetDescriptor());
+        payload = data.ReadString();
+        reply.WriteInt32(result);
+        return 0;
+    }
+    int calls = 0;
+    int32_t result = NO_ERROR;
+    uint32_t lastCode = 0;
+    std::string payload;
+};
+
+class PageSceneProxyValidationTest : public testing::Test {
+public:
+    void SetUp() override
+    {
+        MessageParcel::SetDefaultPayloadStorage(true);
+        remote = std::make_shared<PageSceneValidationRemote>();
+        proxy = std::make_unique<UIContentServiceProxy>(sptr<IRemoteObject>(remote));
+        report = std::make_shared<UiReportStub>();
+        proxy->report_ = report;
+    }
+    void TearDown() override
+    {
+        proxy.reset();
+        report = nullptr;
+        remote = nullptr;
+        MessageParcel::SetDefaultPayloadStorage(false);
+    }
+    sptr<PageSceneValidationRemote> remote;
+    sptr<UiReportStub> report;
+    std::unique_ptr<UIContentServiceProxy> proxy;
+};
+} // namespace
+
+HWTEST_F(PageSceneProxyValidationTest, EmptyRequestsKeepOriginalCallback, TestSize.Level1)
+{
+    int calls = 0;
+    report->RegisterGetPageSceneCallback([&calls](const std::string&) { ++calls; });
+    EXPECT_EQ(proxy->RegisterPageSceneRules("", [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(proxy->GetPageScene("", [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(proxy->UnregisterPageSceneRules(""), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+    EXPECT_TRUE(report->pageSceneEventCallbacks_.empty());
+    report->ReportPageSceneEvent("{}", true);
+    EXPECT_EQ(calls, 1);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, InvalidSplitShapeNeverSends, TestSize.Level1)
+{
+    const std::vector<std::string> requests = {
+        R"({"version":2, "ruleSetId":"split_rules", "rules":[{"ruleId":"s", "sceneType":"SPLIT"}]})",
+        R"({"version":1, "ruleSetId":"bad id", "rules":[{"ruleId":"s", "sceneType":"SPLIT"}]})",
+        R"({"version":1, "ruleSetId":"split_rules", "rules":[{"ruleId":"s", "sceneType":"SPLIT", "enabled":1}]})",
+        R"({"version":1, "ruleSetId":"split_rules", "rules":[{"ruleId":"s", "sceneType":"SPLIT",
+            "navigation":false}]})",
+        R"({"version":1, "ruleSetId":"split_rules", "rules":[{"ruleId":"s", "sceneType":"SPLIT"},
+            {"ruleId":"other", "sceneType":123}]})",
+        R"({"version":1, "ruleSetId":"split_rules", "rules":[{"ruleId":"s", "sceneType":"SPLIT"},
+            {"ruleId":"s", "sceneType":"TEXT_EDITOR"}]})",
+        R"({"version":1, "ruleSetId":"split_rules", "rules":[{"ruleId":"s", "sceneType":"SPLIT",
+            "policy":{"minReportIntervalMs":-1}}]})"
+    };
+    for (const auto& request : requests) {
+        EXPECT_EQ(proxy->RegisterPageSceneRules(request, [](const std::string&) {}), PARAM_INVALID);
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), PARAM_INVALID);
+    }
+    EXPECT_EQ(remote->calls, 0);
+    EXPECT_TRUE(report->pageSceneEventCallbacks_.empty());
+    EXPECT_FALSE(report->getPageSceneCallback_);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, MixedFutureSceneKeepsPayloadAndReceiverResult, TestSize.Level1)
+{
+    const std::string request = R"({"version":1, "ruleSetId":"split_rules", "rules":[
+        {"ruleId":"future", "sceneType":"FUTURE_SCENE", "custom":null, "navigation":123},
+        {"ruleId":"split", "sceneType":"SPLIT"}]})";
+    EXPECT_EQ(proxy->RegisterPageSceneRules(request, [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(remote->lastCode, IUiContentService::REGISTER_PAGE_SCENE_RULES);
+    EXPECT_EQ(remote->payload, request);
+    remote->result = PARAM_INVALID;
+    EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->lastCode, IUiContentService::GET_PAGE_SCENE);
+    EXPECT_EQ(remote->payload, request);
+    EXPECT_EQ(remote->calls, 2);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, CustomGeometryIsValidatedBeforeSending, TestSize.Level1)
+{
+    std::string invalid = VALID_PROXY_CUSTOM_RULE;
+    auto position = invalid.find("0.8");
+    ASSERT_NE(position, std::string::npos);
+    invalid.replace(position, std::string("0.8").size(), "1.1");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(invalid, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(proxy->GetPageScene(invalid, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+    EXPECT_EQ(proxy->RegisterPageSceneRules(VALID_PROXY_CUSTOM_RULE, [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(remote->calls, 1);
+    EXPECT_EQ(remote->lastCode, IUiContentService::REGISTER_PAGE_SCENE_RULES);
+    EXPECT_EQ(remote->payload, VALID_PROXY_CUSTOM_RULE);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, CustomGeometryRatioLowerBoundIsRejected, TestSize.Level1)
+{
+    // heightRatioGt < 0.5 -> PARAM_INVALID
+    std::string invalidHeight = VALID_PROXY_CUSTOM_RULE;
+    auto pos = invalidHeight.find("heightRatioGt\":0.8");
+    ASSERT_NE(pos, std::string::npos);
+    invalidHeight.replace(pos, 17, "heightRatioGt\":0.4");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(invalidHeight, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+
+    // widthRatioLte < 0.2 -> PARAM_INVALID
+    std::string invalidWidth = VALID_PROXY_CUSTOM_RULE;
+    pos = invalidWidth.find("widthRatioLte\":0.5");
+    ASSERT_NE(pos, std::string::npos);
+    invalidWidth.replace(pos, 17, "widthRatioLte\":0.1");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(invalidWidth, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+
+    // totalWidthRatioGt < 0.5 -> PARAM_INVALID
+    std::string invalidTotal = VALID_PROXY_CUSTOM_RULE;
+    pos = invalidTotal.find("totalWidthRatioGt\":0.8");
+    ASSERT_NE(pos, std::string::npos);
+    invalidTotal.replace(pos, 22, "totalWidthRatioGt\":0.4");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(invalidTotal, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, CustomGeometryRatioLowerBoundEqualIsValid, TestSize.Level1)
+{
+    // Each sub-test uses a distinct ruleSetId to avoid the proxy single-registration gate.
+    // heightRatioGt = 0.8 (lower bound) -> NO_ERROR
+    std::string minHeight = VALID_PROXY_CUSTOM_RULE;
+    auto pos = minHeight.find("heightRatioGt\":0.8");
+    ASSERT_NE(pos, std::string::npos);
+    minHeight.replace(pos, 17, "heightRatioGt\":0.8");
+    minHeight.replace(minHeight.find("\"split_rules\""), 13, "\"lower_h\"");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(minHeight, [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(remote->calls, 1);
+    remote->calls = 0;
+
+    // widthRatioLte = 0.2 (lower bound) -> NO_ERROR
+    std::string minWidth = VALID_PROXY_CUSTOM_RULE;
+    pos = minWidth.find("widthRatioLte\":0.5");
+    ASSERT_NE(pos, std::string::npos);
+    minWidth.replace(pos, 17, "widthRatioLte\":0.2");
+    minWidth.replace(minWidth.find("\"split_rules\""), 13, "\"lower_w\"");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(minWidth, [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(remote->calls, 1);
+    remote->calls = 0;
+
+    // totalWidthRatioGt = 0.8 (lower bound) -> NO_ERROR
+    std::string minTotal = VALID_PROXY_CUSTOM_RULE;
+    pos = minTotal.find("totalWidthRatioGt\":0.8");
+    ASSERT_NE(pos, std::string::npos);
+    minTotal.replace(pos, 22, "totalWidthRatioGt\":0.8");
+    minTotal.replace(minTotal.find("\"split_rules\""), 13, "\"lower_t\"");
+    EXPECT_EQ(proxy->RegisterPageSceneRules(minTotal, [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(remote->calls, 1);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, LegacyIdsKeepReceiverValidation, TestSize.Level1)
+{
+    remote->result = PARAM_INVALID;
+    const std::vector<std::string> ids = { "bad id", "bad/id", std::string(INVALID_PAGE_SCENE_ID_LENGTH, 'a') };
+    for (const auto& id : ids) {
+        EXPECT_EQ(proxy->GetPageScene(id, [](const std::string&) {}), PARAM_INVALID);
+        EXPECT_EQ(remote->lastCode, IUiContentService::GET_PAGE_SCENE);
+        EXPECT_EQ(remote->payload, id);
+        EXPECT_EQ(proxy->UnregisterPageSceneRules(id), PARAM_INVALID);
+        EXPECT_EQ(remote->lastCode, IUiContentService::UNREGISTER_PAGE_SCENE_RULES);
+        EXPECT_EQ(remote->payload, id);
+    }
+    EXPECT_EQ(remote->calls, static_cast<int32_t>(ids.size() + ids.size()));
+    remote->result = NO_ERROR;
+    EXPECT_EQ(proxy->GetPageScene("split_rules-1", [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(proxy->UnregisterPageSceneRules("split_rules-1"), NO_ERROR);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, LegacyScenesKeepServerValidationAndOriginalPayload, TestSize.Level1)
+{
+    const std::vector<std::string> requests = {
+        R"({"version":1, "ruleSetId":"legacy", "rules":[{"sceneType":"TEXT_EDITOR", "condition":null}]})",
+        R"({"ruleSetId":"search", "rules":[{"sceneType":"SEARCH"}]})",
+        R"({"version":1, "ruleSetId":"web", "sourceConfig":{"web":true}, "webRules":[]})"
+    };
+    for (const auto& request : requests) {
+        EXPECT_EQ(proxy->RegisterPageSceneRules(request, [](const std::string&) {}), NO_ERROR);
+        EXPECT_EQ(remote->payload, request);
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), NO_ERROR);
+        EXPECT_EQ(remote->payload, request);
+    }
+}
+
+HWTEST_F(PageSceneProxyValidationTest, RegistrationCountAndRemoteFailureRemainIndependent, TestSize.Level1)
+{
+    const std::string multiple = R"({"version":1, "ruleSetId":"split_rules", "rules":[
+        {"ruleId":"a", "sceneType":"SPLIT"}, {"ruleId":"b", "sceneType":"SPLIT"}]})";
+    EXPECT_EQ(proxy->RegisterPageSceneRules(multiple, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+    EXPECT_EQ(proxy->GetPageScene(multiple, [](const std::string&) {}), NO_ERROR);
+    remote->result = PARAM_INVALID;
+    EXPECT_EQ(proxy->RegisterPageSceneRules(VALID_PROXY_SPLIT_RULE, [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_TRUE(report->pageSceneEventCallbacks_.empty());
+    remote->result = NO_ERROR;
+    EXPECT_EQ(proxy->RegisterPageSceneRules(VALID_PROXY_SPLIT_RULE, [](const std::string&) {}), NO_ERROR);
+    EXPECT_EQ(report->pageSceneEventCallbacks_.count("split_rules"), 1u);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, LegacyMalformedQueriesKeepOriginalForwarding, TestSize.Level1)
+{
+    remote->result = LAST_UNFINISH;
+    const std::vector<std::string> requests = { " ", "[]", "{}", "{} trailing", "{\"version\":1", "[1,2]",
+        "\"quoted-id\"" };
+    for (const auto& request : requests) {
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), LAST_UNFINISH);
+        EXPECT_EQ(remote->payload, request);
+        EXPECT_FALSE(report->getPageSceneCallback_);
+    }
+    EXPECT_EQ(remote->calls, static_cast<int32_t>(requests.size()));
+}
+
+HWTEST_F(PageSceneProxyValidationTest, LegacyRegistrationKeepsReceiverValidation, TestSize.Level1)
+{
+    remote->result = LAST_UNFINISH;
+    const std::vector<std::string> requests = {
+        R"({"version":1,"ruleSetId":"legacy.id","rules":[{"sceneType":"TEXT_EDITOR"}]})",
+        R"({"version":1,"ruleSetId":"unknown","rules":[{"sceneType":"SPILT"}]})",
+        R"({"version":1,"ruleSetId":"empty","rules":[]})",
+        R"({"version":1,"ruleSetId":"web","sourceConfig":{"web":true},"rules":[]})",
+        R"({"ruleSetId":"search.id","rules":[{"pageType":"Router"}]})" };
+    for (const auto& request : requests) {
+        EXPECT_EQ(proxy->RegisterPageSceneRules(request, [](const std::string&) {}), LAST_UNFINISH);
+        EXPECT_EQ(remote->payload, request);
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), LAST_UNFINISH);
+        EXPECT_EQ(remote->payload, request);
+    }
+    EXPECT_EQ(remote->calls, static_cast<int32_t>(requests.size() + requests.size()));
+    EXPECT_TRUE(report->pageSceneEventCallbacks_.empty());
+}
+
+HWTEST_F(PageSceneProxyValidationTest, LegacyConnectionFailureKeepsOriginalPriority, TestSize.Level1)
+{
+    proxy->report_ = nullptr;
+    for (const auto& request : { "invalid", "{}", "bad id" }) {
+        EXPECT_EQ(proxy->RegisterPageSceneRules(request, [](const std::string&) {}), FAILED);
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), FAILED);
+    }
+    EXPECT_EQ(proxy->RegisterPageSceneRules("", [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(proxy->GetPageScene("", [](const std::string&) {}), PARAM_INVALID);
+    EXPECT_EQ(remote->calls, 0);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, SplitTrailingDataIsStillRejectedBeforeSending, TestSize.Level1)
+{
+    const std::vector<std::string> tails = { " trailing", "}", " \t[]", "!", "\x80", "\xc2\xa0" };
+    for (const auto& tail : tails) {
+        const auto request = std::string(VALID_PROXY_SPLIT_RULE) + tail;
+        EXPECT_EQ(proxy->RegisterPageSceneRules(request, [](const std::string&) {}), PARAM_INVALID);
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), PARAM_INVALID);
+    }
+    EXPECT_EQ(remote->calls, 0);
+    EXPECT_TRUE(report->pageSceneEventCallbacks_.empty());
+    EXPECT_FALSE(report->getPageSceneCallback_);
+}
+
+HWTEST_F(PageSceneProxyValidationTest, SplitWhitespaceTailKeepsCJsonCompatibility, TestSize.Level1)
+{
+    const std::vector<std::string> tails = { "", " \t\r\n", "\x01", "\x1f" };
+    for (const auto& tail : tails) {
+        const auto request = std::string(VALID_PROXY_SPLIT_RULE) + tail;
+        EXPECT_EQ(proxy->GetPageScene(request, [](const std::string&) {}), NO_ERROR);
+        EXPECT_EQ(remote->payload, request);
+    }
+    EXPECT_EQ(remote->calls, static_cast<int32_t>(tails.size()));
+}
+
+HWTEST_F(PageSceneProxyValidationTest, InvalidSelectorTagsNeverSendOrRegisterCallbacks, TestSize.Level1)
+{
+    for (const auto* tag : { "column", "Column ", "width", "unknown", "ForEach", "Span", "MyColumn" }) {
+        std::string json = VALID_PROXY_CUSTOM_RULE;
+        const std::string original = "\"Column\"";
+        auto position = json.find(original);
+        ASSERT_NE(position, std::string::npos);
+        json.replace(position, original.size(), "\"" + std::string(tag) + "\"");
+        EXPECT_EQ(proxy->RegisterPageSceneRules(json, [](const std::string&) {}), PARAM_INVALID) << tag;
+        EXPECT_EQ(proxy->GetPageScene(json, [](const std::string&) {}), PARAM_INVALID) << tag;
+    }
+    EXPECT_EQ(remote->calls, 0);
+    EXPECT_TRUE(report->pageSceneEventCallbacks_.empty());
+    EXPECT_FALSE(report->getPageSceneCallback_);
+    EXPECT_EQ(proxy->RegisterPageSceneRules(VALID_PROXY_CUSTOM_RULE, [](const std::string&) {}), NO_ERROR);
+}
+
+class RemoteStubLifetimeTest : public testing::Test {};
+
+HWTEST_F(RemoteStubLifetimeTest, UnownedStubReturnsNoLocalInterface, TestSize.Level1)
+{
+    UiReportStub stackStub;
+    EXPECT_EQ(stackStub.QueryLocalInterface(ReportService::GetDescriptor()), nullptr);
+    auto uniqueStub = std::make_unique<UiReportStub>();
+    EXPECT_EQ(uniqueStub->QueryLocalInterface(ReportService::GetDescriptor()), nullptr);
+}
+
+HWTEST_F(RemoteStubLifetimeTest, LocalInterfaceRetainsSharedOwner, TestSize.Level1)
+{
+    std::weak_ptr<UiReportStub> weak;
+    sptr<IRemoteBroker> local;
+    {
+        auto stub = std::make_shared<UiReportStub>();
+        weak = stub;
+        local = stub->QueryLocalInterface(ReportService::GetDescriptor());
+        ASSERT_NE(local, nullptr);
+        EXPECT_EQ(local.GetRefPtr(), static_cast<ReportService*>(stub.get()));
+    }
+    EXPECT_FALSE(weak.expired());
+    local = {};
+    EXPECT_TRUE(weak.expired());
+}
+
+HWTEST_F(RemoteStubLifetimeTest, LocalInterfaceRetainsRawSptrOwner, TestSize.Level1)
+{
+    std::weak_ptr<UiReportStub> weak;
+    sptr<ReportService> service;
+    {
+        sptr<UiReportStub> stub = new UiReportStub();
+        weak = stub.GetStdSharedPtr();
+        service = iface_cast<ReportService>(stub);
+        ASSERT_NE(service, nullptr);
+        EXPECT_EQ(service.GetRefPtr(), static_cast<ReportService*>(stub.GetRefPtr()));
+    }
+    EXPECT_FALSE(weak.expired());
+    service = {};
+    EXPECT_TRUE(weak.expired());
+}
+
+HWTEST_F(RemoteStubLifetimeTest, DescriptorMismatchDoesNotRetainOwner, TestSize.Level1)
+{
+    auto stub = std::make_shared<UiReportStub>();
+    const auto owners = stub.use_count();
+    auto local = stub->QueryLocalInterface(u"unrelated.interface");
+    EXPECT_EQ(local, nullptr);
+    EXPECT_EQ(stub.use_count(), owners);
+}
+
+class UIContentStubCallerWhitelistTest : public testing::Test {
+public:
+    void SetUp() override
+    {
+        Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+            Security::AccessToken::ATokenTypeEnum::TOKEN_NATIVE;
+        IPCSkeleton::mockCallingUid_ = UI_SA_UID;
+    }
+
+    void TearDown() override
+    {
+        Security::AccessToken::AccessTokenKit::mockTokenTypeFlag_ =
+            Security::AccessToken::ATokenTypeEnum::TOKEN_INVALID;
+        IPCSkeleton::mockCallingUid_ = UI_SA_UID;
+    }
+
+    static int32_t Dispatch(const sptr<UIContentServiceStubImpl>& stub, uint32_t code)
+    {
+        MessageParcel data = MessageParcel();
+        MessageParcel reply = MessageParcel();
+        MessageOption option = MessageOption();
+        data.WriteInterfaceToken(u"ohos.ace.UIContentService");
+        return stub->OnRemoteRequest(code, data, reply, option);
+    }
+};
+
+/**
+ * @tc.name: UIContentStubCallerWhitelistTest001
+ * @tc.desc: The whitelisted SA uids and root are accepted.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest001, TestSize.Level1)
+{
+    EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(ROOT_UID));
+    EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(UI_SA_UID));
+    EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(MSDP_UID));
+    EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(APP_CONTROLLER_SERVICE_UID));
+}
+
+/**
+ * @tc.name: UIContentStubCallerWhitelistTest002
+ * @tc.desc: Uids outside the whitelist are rejected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest002, TestSize.Level1)
+{
+    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(ROOT_UID + 1));
+    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(UNTRUSTED_CALLER_UID));
+    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(5523));
+    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(UI_SA_UID + 1));
+}
+
+/**
+ * @tc.name: UIContentStubCallerWhitelistTest003
+ * @tc.desc: A whitelisted caller uid may query and connect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest003, TestSize.Level1)
+{
+    auto stub = std::make_shared<UIContentServiceStubImpl>();
+    EXPECT_EQ(Dispatch(stub, IUiContentService::UI_CONTENT_SERVICE_GET_TREE), NO_ERROR);
+    EXPECT_EQ(Dispatch(stub, IUiContentService::GET_VISIBLE_TREE), NO_ERROR);
+}
+
+/**
+ * @tc.name: UIContentStubCallerWhitelistTest004
+ * @tc.desc: A caller uid outside the whitelist cannot query or connect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest004, TestSize.Level1)
+{
+    IPCSkeleton::mockCallingUid_ = UNTRUSTED_CALLER_UID;
+    auto stub = std::make_shared<UIContentServiceStubImpl>();
+    EXPECT_EQ(Dispatch(stub, IUiContentService::UI_CONTENT_SERVICE_GET_TREE), -1);
+    EXPECT_EQ(Dispatch(stub, IUiContentService::UI_CONTENT_CONNECT), -1);
+    EXPECT_EQ(Dispatch(stub, IUiContentService::GET_VISIBLE_TREE), -1);
+}
+
+/**
+ * @tc.name: UIContentStubCallerWhitelistTest005
+ * @tc.desc: Only native SA tokens may pass, application and shell tokens are rejected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest005, TestSize.Level1)
+{
+    using namespace Security::AccessToken;
+    auto stub = std::make_shared<UIContentServiceStubImpl>();
+    for (auto token : { ATokenTypeEnum::TOKEN_HAP, ATokenTypeEnum::TOKEN_SHELL, ATokenTypeEnum::TOKEN_INVALID }) {
+        AccessTokenKit::mockTokenTypeFlag_ = token;
+        EXPECT_EQ(Dispatch(stub, IUiContentService::UI_CONTENT_SERVICE_GET_TREE), -1);
+    }
 }
 
 } // namespace OHOS::Ace::NG

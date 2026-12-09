@@ -168,6 +168,8 @@ StatisticEventInfo StatisticEventReporter::ConvertToEvent(StatisticEventType eve
             return { "NAVIGATION", "HOME_DESTINATION" };
         case StatisticEventType::SHEETPAGE_ATTACH_ERR:
             return { "SHEETPAGE", "ATTACH_ERR" };
+        case StatisticEventType::SHEETPAGE_MATERIALCOLOR:
+            return { "SHEETPAGE", "MATERIALCOLOR_NOT_EXQUISITE" };
         default:
             return { "", "" };
     }
@@ -266,7 +268,6 @@ std::vector<MaterialStatisticEventInfo> StatisticEventReporter::TryReportMateria
 {
     std::vector<MaterialStatisticEventInfo> materialEvents;
     {
-        std::lock_guard<std::mutex> lock(materialMutex_);
         if (pendingMaterialEvents_.size() < MAX_PENDING_MATERIAL_EVENT_COUNT) {
             return materialEvents;
         }
@@ -301,7 +302,6 @@ void StatisticEventReporter::ForceReportMaterialEvents()
 {
     std::vector<MaterialStatisticEventInfo> materialEvents;
     {
-        std::lock_guard<std::mutex> lock(materialMutex_);
         if (pendingMaterialEvents_.empty()) {
             return;
         }
@@ -312,7 +312,6 @@ void StatisticEventReporter::ForceReportMaterialEvents()
 
 void StatisticEventReporter::SendMaterialNodeStat(const RichMaterialNodeStatData& data)
 {
-    std::lock_guard<std::mutex> lock(materialMutex_);
     if (pendingMaterialEvents_.size() > MAX_PENDING_MATERIAL_EVENT_COUNT) {
         return;
     }
@@ -324,7 +323,6 @@ void StatisticEventReporter::SendMaterialNodeStat(const RichMaterialNodeStatData
 
 void StatisticEventReporter::SendOverlayMaterialArea(const RichOverlayMaterialAreaData& data)
 {
-    std::lock_guard<std::mutex> lock(materialMutex_);
     if (pendingMaterialEvents_.size() > MAX_PENDING_MATERIAL_EVENT_COUNT) {
         return;
     }

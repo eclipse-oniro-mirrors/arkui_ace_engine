@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_INTERFACE_UI_CONTENT_PROXY_H
 
 #include <atomic>
+#include <mutex>
 
 #include "iremote_proxy.h"
 #include "ui_content_errors.h"
@@ -30,6 +31,7 @@ public:
     using IUiContentService::ExeAppAIFunction;
 
     explicit UIContentServiceProxy(const sptr<IRemoteObject>& impl) : IRemoteProxy<IUiContentService>(impl) {};
+    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId) override;
     virtual int32_t GetInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
         ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) override;
     virtual int32_t Connect(const EventCallback& eventCallback,
@@ -49,9 +51,11 @@ public:
         const std::function<void(std::vector<std::pair<float, float>>)>& eventCallback) override;
     virtual int32_t HighlightSpecifiedContent(int32_t id, const std::string& content,
         const std::vector<std::string>& nodeIds, const std::string& configs) override;
-    virtual int32_t SendCommand(int32_t id, const std::string& command) override;
-    virtual int32_t SendCommandSync(int32_t id, const std::string& command) override;
-    virtual int32_t SendCommand(const std::string command) override;
+    virtual int32_t SendCommand(
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) override;
+    virtual int32_t SendCommandSync(
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) override;
+    virtual int32_t SendCommand(const std::string command, SecurityAuthInfo securityAuth = {}) override;
     virtual int32_t UnregisterClickEventCallback() override;
     virtual int32_t UnregisterSearchEventCallback() override;
     virtual int32_t UnregisterTextChangeEventCallback() override;
@@ -126,13 +130,19 @@ public:
         const std::function<void(const std::string&)>& eventCallback,
         int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) override;
     int32_t SendCommand(
-        int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback) override;
+        int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
+        SecurityAuthInfo securityAuth = {}) override;
     int32_t SendCommand(
-        const std::string command, const SendCommandFinishCallback& finishCallback) override;
+        const std::string command, const SendCommandFinishCallback& finishCallback,
+        SecurityAuthInfo securityAuth = {}) override;
+
+    // Effective callback-removal window for one PC command: the default window extended by a
+    // declared press_key hold_ms (invalid or missing input keeps the default). Exposed for tests.
+    static int32_t SendCommandCallbackTimeout(const std::string& command);
 
 private:
-    int32_t SendCommandWithFinishCallback(
-        uint32_t code, const int32_t* id, const std::string& command, const SendCommandFinishCallback& finishCallback);
+    int32_t SendCommandWithFinishCallback(uint32_t code, const int32_t* id, const std::string& command,
+        const SendCommandFinishCallback& finishCallback, const SecurityAuthInfo& securityAuth);
     int32_t SendPageTranslateRequest(uint32_t code, const char* caller, const std::string& request,
         const PageTranslateTextCallback* eventCallback, bool isContinuous);
     int32_t SendPageTranslateControlRequest(uint32_t code, const char* caller, int32_t nodeId = -1);
@@ -144,8 +154,9 @@ private:
     void UnregisterQueryCallback(uint32_t code);
     bool PostQueryTimeoutTask(uint32_t code, int32_t timeout);
     static inline BrokerDelegator<UIContentServiceProxy> delegator_;
+    std::mutex connectMutex_;
+    // Callers synchronize successful Connect completion before other APIs access report_.
     sptr<UiReportStub> report_ = nullptr;
-    bool isConnected_ = false;
     std::atomic_bool currentAbilityLanguageInfoPending_ = false;
 };
 

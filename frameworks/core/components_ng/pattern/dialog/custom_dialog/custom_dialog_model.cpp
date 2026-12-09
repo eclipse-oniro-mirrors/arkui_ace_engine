@@ -173,7 +173,6 @@ void DisposeDialog(ArkUIDialogHandle controllerHandler)
         UnregisterOnWillDialogDismiss(dialog);
         dialog->DecRefCount();
     }
-    ACE_UINODE_TRACE(dialog);
     // 关闭非最新一次创建的Dialog
     CloseHistoryDialog(controllerHandler);
     controllerHandler->dialogHandle = nullptr;
@@ -645,9 +644,9 @@ int32_t ConvertBlurStyle(int32_t originBlurStyle)
     return originBlurStyle;
 }
 
-void openCustomDialogWithNewPipeline(std::function<void(int32_t)>&& callback, DialogProperties dialogProperties)
+void openCustomDialogWithNewPipeline(std::function<void(int32_t)>&& callback, const DialogProperties& dialogProperties)
 {
-    TAG_LOGI(AceLogTag::ACE_OVERLAY, "Dialog IsCurrentUseNewPipeline.");
+    TAG_LOGD(AceLogTag::ACE_OVERLAY, "Dialog IsCurrentUseNewPipeline.");
     auto task = [callback = std::move(callback), dialogProperties](
         const RefPtr<NG::OverlayManager>& overlayManager) mutable {
         CHECK_NULL_VOID(overlayManager);
@@ -968,7 +967,7 @@ ArkUI_Int32 OpenCustomDialog(ArkUIDialogHandle handle, void (*callback)(ArkUI_In
     auto promptDialogAttr = ParseDialogPropertiesFromProps(dialogProperties);
     if (SystemProperties::GetExtSurfaceEnabled() || !ContainerIsService()) {
         if (Container::IsCurrentUseNewPipeline()) {
-            openCustomDialogWithNewPipeline(std::move(callback), std::move(dialogProperties));
+            openCustomDialogWithNewPipeline(std::move(callback), dialogProperties);
         } else {
             LOGW("not support old pipeline");
         }

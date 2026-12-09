@@ -225,6 +225,7 @@ export interface ChipOptions {
   activatedBackgroundColor?: ResourceColor;
   backgroundSystemMaterial?: uiMaterial.Material;
   activatedBackgroundSystemMaterial?: uiMaterial.Material;
+  activatedVibrancyMode?: VibrancyMode;
   borderRadius?: Dimension;
   size?: ChipSize | SizeOptions;
   direction?: Direction;
@@ -299,6 +300,7 @@ export function Chip(options: ChipOptions) {
     chipNodeActivatedBackgroundColor: options.activatedBackgroundColor,
     backgroundSystemMaterial: options.backgroundSystemMaterial,
     activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+    activatedVibrancyMode: options.activatedVibrancyMode,
     chipNodeRadius: options.borderRadius,
     chipDirection: options.direction,
     chipAccessibilitySelectedType: options.accessibilitySelectedType,
@@ -476,6 +478,7 @@ export struct ChipComponent {
   @Prop chipNodeActivatedBackgroundColor?: ResourceColor = undefined;
   @Prop backgroundSystemMaterial?: uiMaterial.Material = undefined;
   @Prop activatedBackgroundSystemMaterial?: uiMaterial.Material = undefined;
+  @Prop activatedVibrancyMode?: VibrancyMode = undefined;
   @Prop chipNodeRadius?: Dimension = undefined;
   @Prop chipEnabled?: boolean = true;
   @Prop chipActivated?: boolean = undefined;
@@ -559,8 +562,8 @@ export struct ChipComponent {
     this.smListener.off('change');
     this.mdListener.off('change');
     this.lgListener.off('change');
-    if (this.environmentCallbackID) {
-      this.getUIContext()?.getHostContext()?.getApplicationContext().off('environment', this.environmentCallbackID);
+    if (this.environmentCallbackID !== undefined) {
+      this.getUIContext()?.getHostContext()?.getApplicationContext()?.off('environment', this.environmentCallbackID);
       this.environmentCallbackID = void 0;
     }
   }
@@ -614,6 +617,7 @@ export struct ChipComponent {
             .effectStrategy(SymbolEffectStrategy.NONE)
             .symbolEffect(this.symbolEffect, false)
             .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
         } else if (this.prefixIcon?.src) {
           Image(this.prefixIcon.src)
             .direction(this.chipDirection)
@@ -623,6 +627,7 @@ export struct ChipComponent {
             .focusable(false)
             .flexShrink(0)
             .draggable(false)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
         }
 
         Text(this.getChipText())
@@ -642,6 +647,7 @@ export struct ChipComponent {
           .margin(this.getLabelMargin())
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
+          .vibrancyMode(this.getChipActivatedVibrancyMode())
 
         if (this.hasSuffixSymbol()) {
           Button({ type: ButtonType.Normal }) {
@@ -654,6 +660,7 @@ export struct ChipComponent {
               .effectStrategy(SymbolEffectStrategy.NONE)
               .symbolEffect(this.symbolEffect, false)
               .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .onClick(this.getSuffixSymbolAction())
           .accessibilityText(this.getSuffixSymbolAccessibilityText())
@@ -674,6 +681,7 @@ export struct ChipComponent {
               .fillColor(this.getSuffixIconFilledColor())
               .objectFit(ImageFit.Cover)
               .draggable(false)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -694,6 +702,7 @@ export struct ChipComponent {
               .maxFontScale(this.maxFontScale)
               .minFontScale(this.minFontScale)
               .fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL))
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -1399,6 +1408,11 @@ export struct ChipComponent {
 
   isChipActivated() {
     return this.chipActivated ?? false;
+  }
+
+  private getChipActivatedVibrancyMode(): VibrancyMode {
+    if (!this.isChipActivated()) { return VibrancyMode.DISABLED }
+    return this.activatedVibrancyMode ?? VibrancyMode.DISABLED
   }
 
   private getResourceNumber(resource: Resource): number | null {

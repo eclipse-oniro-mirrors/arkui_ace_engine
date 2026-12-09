@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/time_picker/timepicker_column_accessibility_property.h"
+#include "base/i18n/date_time_localization.h"
 
 #include "base/utils/utils.h"
 #include "core/components_ng/base/frame_node.h"

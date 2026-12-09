@@ -26,6 +26,7 @@
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_model_ng.h"
+#include "core/components_ng/pattern/tabs/tab_content_node.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_declaration.h"
@@ -50,7 +51,12 @@ RefPtr<Theme> GetSidebarTabListTddTheme(ThemeType type)
     return AceType::MakeRefPtr<DialogTheme>();
 }
 
-// Build a sidebar tab list tree: host > column > tabItem > row > (icon, text)
+// Build a sidebar tab list tree: host > column > tabItem > row > (icon, text).
+// Also wires a TabsNode > Swiper > TabContentNode association so that
+// FindTabItemNodeBySwiperIndex can resolve tabItemNode: the tabItemNode's
+// FrameNode id is set to the TabContentNode's sideBarTabBarItemId, and the
+// pattern's tabsNode_ is set. Callers needing a TabsLayoutProperty (e.g. to
+// set boardColor / barLayoutStyle) can use the exposed tabsLayoutProperty.
 struct SidebarTabListTree {
     RefPtr<FrameNode> hostNode;
     RefPtr<FrameNode> columnNode;
@@ -59,9 +65,33 @@ struct SidebarTabListTree {
     RefPtr<FrameNode> iconNode;
     RefPtr<FrameNode> textNode;
     RefPtr<TabsSideBarTabListPattern> pattern;
+    RefPtr tabsNode;
+    RefPtr swiperNode;
+    RefPtr tabContentNode;
+    RefPtr tabsLayoutProperty;
 
     void Build()
     {
+        // TabsNode + Swiper + one real TabContentNode (required by
+        // FindTabItemNodeBySwiperIndex's DynamicCast<TabContentNode>).
+        tabsNode = AceType::MakeRefPtr<TabsNode>(
+            V2::TABS_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            AceType::MakeRefPtr<TabsPattern>(), false);
+        tabsNode->InitializePatternAndContext();
+        ElementRegister::GetInstance()->AddUINode(tabsNode);
+        tabsLayoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+        swiperNode = FrameNode::GetOrCreateFrameNode(
+            V2::SWIPER_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            []() { return AceType::MakeRefPtr<SwiperPattern>(); });
+        swiperNode->MountToParent(tabsNode);
+        tabContentNode = TabContentNode::GetOrCreateTabContentNode(
+            V2::TAB_CONTENT_ITEM_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            []() -> RefPtr<Pattern> {
+                auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
+                return AceType::MakeRefPtr<TabContentPattern>(shallowBuilder);
+            });
+        tabContentNode->MountToParent(swiperNode);
+
         pattern = AceType::MakeRefPtr<TabsSideBarTabListPattern>();
         hostNode = FrameNode::CreateFrameNode(
             "SideBarTabList", ElementRegister::GetInstance()->MakeUniqueId(), pattern);
@@ -69,9 +99,11 @@ struct SidebarTabListTree {
             V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
             AceType::MakeRefPtr<LinearLayoutPattern>(false));
         columnNode->MountToParent(hostNode);
-        tabItemNode = FrameNode::CreateFrameNode(
-            "TabsSideBarTabItem", ElementRegister::GetInstance()->MakeUniqueId(),
-            AceType::MakeRefPtr<LinearLayoutPattern>(false));
+        // tabItemNode id MUST equal the TabContentNode's sideBarTabBarItemId so
+        // FindTabItemNodeBySwiperIndex's id match succeeds.
+        tabItemNode = FrameNode::GetOrCreateFrameNode(
+            "TabsSideBarTabItem", tabContentNode->GetSideBarTabBarItemId(),
+            []() { return AceType::MakeRefPtr<LinearLayoutPattern>(false); });
         tabItemNode->MountToParent(columnNode);
         rowNode = FrameNode::CreateFrameNode(
             V2::ROW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
@@ -86,6 +118,7 @@ struct SidebarTabListTree {
             AceType::MakeRefPtr<TextPattern>());
         textNode->MountToParent(rowNode);
         pattern->SetColumnNode(columnNode);
+        pattern->SetTabsNode(tabsNode);
     }
 };
 
@@ -386,7 +419,7 @@ HWTEST_F(TabsSidebarTabListTddTestNg, RemoveBuilderByContentId001, TestSize.Leve
 
 /**
  * @tc.name: SetCurrentIndexUpdates001
- * @tc.desc: SetCurrentIndex updates the current index value
+ * @tc.desc: SetCurrentIndex is page-switch only and does not update the display index
  * @tc.type: FUNC
  */
 HWTEST_F(TabsSidebarTabListTddTestNg, SetCurrentIndexUpdates001, TestSize.Level1)
@@ -395,12 +428,12 @@ HWTEST_F(TabsSidebarTabListTddTestNg, SetCurrentIndexUpdates001, TestSize.Level1
     ASSERT_NE(pattern, nullptr);
     pattern->InitCurrentIndex(0);
     pattern->SetCurrentIndex(3);
-    EXPECT_EQ(pattern->GetCurrentIndex(), 3);
+    EXPECT_EQ(pattern->GetCurrentIndex(), 0);
 }
 
 /**
  * @tc.name: SetCurrentIndexNegative001
- * @tc.desc: SetCurrentIndex with negative value still sets
+ * @tc.desc: SetCurrentIndex with negative value does not update the display index
  * @tc.type: FUNC
  */
 HWTEST_F(TabsSidebarTabListTddTestNg, SetCurrentIndexNegative001, TestSize.Level1)
@@ -409,12 +442,12 @@ HWTEST_F(TabsSidebarTabListTddTestNg, SetCurrentIndexNegative001, TestSize.Level
     ASSERT_NE(pattern, nullptr);
     pattern->InitCurrentIndex(0);
     pattern->SetCurrentIndex(-1);
-    EXPECT_EQ(pattern->GetCurrentIndex(), -1);
+    EXPECT_EQ(pattern->GetCurrentIndex(), 0);
 }
 
 /**
  * @tc.name: SetCurrentIndexSameValue001
- * @tc.desc: SetCurrentIndex with same value is a no-op
+ * @tc.desc: SetCurrentIndex never mutates currentIndex_ (page-switch only), even for a different value
  * @tc.type: FUNC
  */
 HWTEST_F(TabsSidebarTabListTddTestNg, SetCurrentIndexSameValue001, TestSize.Level1)
@@ -424,6 +457,52 @@ HWTEST_F(TabsSidebarTabListTddTestNg, SetCurrentIndexSameValue001, TestSize.Leve
     tree.pattern->currentIndex_ = 2;
     tree.pattern->SetCurrentIndex(2);
     EXPECT_EQ(tree.pattern->currentIndex_, 2);
+
+    tree.pattern->SetCurrentIndex(3);
+    EXPECT_EQ(tree.pattern->currentIndex_, 2);
+}
+
+// ===================== SyncTabItemStyle =====================
+
+/**
+ * @tc.name: SyncTabItemStyleUpdates001
+ * @tc.desc: SyncTabItemStyle updates currentIndex_ to the new index
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSidebarTabListTddTestNg, SyncTabItemStyleUpdates001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TabsSideBarTabListPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SyncTabItemStyle(3);
+    EXPECT_EQ(pattern->GetCurrentIndex(), 3);
+}
+
+/**
+ * @tc.name: SyncTabItemStyleSameValue001
+ * @tc.desc: SyncTabItemStyle with same value is a no-op (early return)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSidebarTabListTddTestNg, SyncTabItemStyleSameValue001, TestSize.Level1)
+{
+    SidebarTabListTree tree;
+    tree.Build();
+    tree.pattern->currentIndex_ = 2;
+    tree.pattern->SyncTabItemStyle(2);
+    EXPECT_EQ(tree.pattern->currentIndex_, 2);
+}
+
+/**
+ * @tc.name: SyncTabItemStyleNegative001
+ * @tc.desc: SyncTabItemStyle with negative value updates currentIndex_ (no clamp)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSidebarTabListTddTestNg, SyncTabItemStyleNegative001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TabsSideBarTabListPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->InitCurrentIndex(0);
+    pattern->SyncTabItemStyle(-1);
+    EXPECT_EQ(pattern->GetCurrentIndex(), -1);
 }
 
 /**
@@ -506,10 +585,7 @@ HWTEST_F(TabsSidebarTabListTddTestNg, UpdateTabItemStyleSelectedWithBoardColor00
 {
     SidebarTabListTree tree;
     tree.Build();
-    SidebarTabsTree tabsTree;
-    tabsTree.Build(1);
-    tree.pattern->SetTabsNode(tabsTree.tabsNode);
-    tabsTree.tabsLayoutProperty->UpdateSidebarSelectedBoardColor(Color::RED);
+    tree.tabsLayoutProperty->UpdateSidebarSelectedBoardColor(Color::RED);
     tree.pattern->InitCurrentIndex(0);
     tree.pattern->UpdateTabItemStyle(0, true);
     auto renderContext = tree.tabItemNode->GetRenderContext();
@@ -547,6 +623,7 @@ HWTEST_F(TabsSidebarTabListTddTestNg, UpdateTextColorAndIconColorSelectedNoTabsN
 {
     SidebarTabListTree tree;
     tree.Build();
+    tree.pattern->SetTabsNode(nullptr);
     auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
     auto tabContentPattern = AceType::MakeRefPtr<TabContentPattern>(shallowBuilder);
     tree.pattern->UpdateTextColorAndIconColor(
@@ -567,6 +644,7 @@ HWTEST_F(TabsSidebarTabListTddTestNg, UpdateTextColorAndIconColorUnselectedNoTab
 {
     SidebarTabListTree tree;
     tree.Build();
+    tree.pattern->SetTabsNode(nullptr);
     auto shallowBuilder = AceType::MakeRefPtr<ShallowBuilder>(nullptr);
     auto tabContentPattern = AceType::MakeRefPtr<TabContentPattern>(shallowBuilder);
     tree.pattern->UpdateTextColorAndIconColor(
@@ -700,14 +778,14 @@ HWTEST_F(TabsSidebarTabListTddTestNg, UpdateTextColorAndIconColorUnselectedSideb
     EXPECT_EQ(textLayoutProp->GetTextColor().value(), Color::FromRGB(0, 255, 255));
 }
 
-// ===================== ApplyDefaultVisibility =====================
+// ===================== RefreshSidebarTabVisibilityAndLayout (Level 1) =====================
 
 /**
- * @tc.name: ApplyDefaultVisibilitySidebarStyleHidden001
- * @tc.desc: ApplyDefaultVisibility with SIDEBAR style and HIDDEN visibility sets GONE
+ * @tc.name: RefreshSidebarTabVisibilityAndLayoutLevel1Hidden001
+ * @tc.desc: Level 1 path with SIDEBAR style and HIDDEN visibility sets GONE
  * @tc.type: FUNC
  */
-HWTEST_F(TabsSidebarTabListTddTestNg, ApplyDefaultVisibilitySidebarStyleHidden001, TestSize.Level1)
+HWTEST_F(TabsSidebarTabListTddTestNg, RefreshSidebarTabVisibilityAndLayoutLevel1Hidden001, TestSize.Level1)
 {
     SidebarTabListTree tree;
     tree.Build();
@@ -715,22 +793,20 @@ HWTEST_F(TabsSidebarTabListTddTestNg, ApplyDefaultVisibilitySidebarStyleHidden00
     vis.isNull = false;
     vis.visibility = TabVisibility::HIDDEN;
     vis.displayMode = TabBarDisplayMode::SIDEBAR;
-    SidebarTabsTree tabsTree;
-    tabsTree.Build(1, { vis });
-    tree.pattern->SetTabsNode(tabsTree.tabsNode);
-    tabsTree.tabsLayoutProperty->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
-    tree.pattern->ApplyDefaultVisibility();
+    tree.tabContentNode->GetPattern<TabContentPattern>()->SetDefaultVisibility(vis);
+    tree.tabsLayoutProperty->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+    tree.pattern->RefreshSidebarTabVisibilityAndLayout();
     auto property = tree.tabItemNode->GetLayoutProperty();
     ASSERT_NE(property, nullptr);
     EXPECT_EQ(property->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
 }
 
 /**
- * @tc.name: ApplyDefaultVisibilitySidebarStyleVisible001
- * @tc.desc: ApplyDefaultVisibility with SIDEBAR style and VISIBLE visibility sets VISIBLE
+ * @tc.name: RefreshSidebarTabVisibilityAndLayoutLevel1Visible001
+ * @tc.desc: Level 1 path with SIDEBAR style and VISIBLE visibility sets VISIBLE
  * @tc.type: FUNC
  */
-HWTEST_F(TabsSidebarTabListTddTestNg, ApplyDefaultVisibilitySidebarStyleVisible001, TestSize.Level1)
+HWTEST_F(TabsSidebarTabListTddTestNg, RefreshSidebarTabVisibilityAndLayoutLevel1Visible001, TestSize.Level1)
 {
     SidebarTabListTree tree;
     tree.Build();
@@ -738,35 +814,31 @@ HWTEST_F(TabsSidebarTabListTddTestNg, ApplyDefaultVisibilitySidebarStyleVisible0
     vis.isNull = false;
     vis.visibility = TabVisibility::VISIBLE;
     vis.displayMode = TabBarDisplayMode::SIDEBAR;
-    SidebarTabsTree tabsTree;
-    tabsTree.Build(1, { vis });
-    tree.pattern->SetTabsNode(tabsTree.tabsNode);
-    tabsTree.tabsLayoutProperty->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
-    tree.pattern->ApplyDefaultVisibility();
+    tree.tabContentNode->GetPattern<TabContentPattern>()->SetDefaultVisibility(vis);
+    tree.tabsLayoutProperty->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+    tree.pattern->RefreshSidebarTabVisibilityAndLayout();
     auto property = tree.tabItemNode->GetLayoutProperty();
     ASSERT_NE(property, nullptr);
     EXPECT_EQ(property->GetVisibilityValue(VisibleType::GONE), VisibleType::VISIBLE);
 }
 
 /**
- * @tc.name: ApplyDefaultVisibilityWithSearchFilter001
- * @tc.desc: ApplyDefaultVisibility with search filter set hides non-matching items
+ * @tc.name: RefreshSidebarTabVisibilityAndLayoutLevel1WithSearchFilter001
+ * @tc.desc: Level 1 path with search filter set hides non-matching items
  * @tc.type: FUNC
  */
-HWTEST_F(TabsSidebarTabListTddTestNg, ApplyDefaultVisibilityWithSearchFilter001, TestSize.Level1)
+HWTEST_F(TabsSidebarTabListTddTestNg, RefreshSidebarTabVisibilityAndLayoutLevel1WithSearchFilter001, TestSize.Level1)
 {
     SidebarTabListTree tree;
     tree.Build();
     TabContentDefaultVisibility vis;
     vis.isNull = true;
-    SidebarTabsTree tabsTree;
-    tabsTree.Build(1, { vis });
-    tree.pattern->SetTabsNode(tabsTree.tabsNode);
-    tabsTree.tabsLayoutProperty->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
+    tree.tabContentNode->GetPattern<TabContentPattern>()->SetDefaultVisibility(vis);
+    tree.tabsLayoutProperty->UpdateBarLayoutStyle(TabBarLayoutStyle::SIDEBAR);
     // Set a search filter that hides all items
     tree.pattern->activeSearchText_ = u"xyz";
     tree.pattern->activeSearchFilter_ = [](int32_t, const std::string&) { return false; };
-    tree.pattern->ApplyDefaultVisibility();
+    tree.pattern->RefreshSidebarTabVisibilityAndLayout();
     auto property = tree.tabItemNode->GetLayoutProperty();
     ASSERT_NE(property, nullptr);
     EXPECT_EQ(property->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);

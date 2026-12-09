@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_RELAXED_INTERACTION_BASE_EXECUTOR_H
 
 #include <string>
+#include <utility>
 
 #include "base/memory/referenced.h"
 #include "core/components_ng/relaxed_interaction/frame_node_finder.h"
@@ -40,6 +41,41 @@ public:
 
     virtual bool IsSingleStep() const = 0;
 
+    // Longest in-executor hold/wait (ms) that legitimately extends the workflow timeout window.
+    virtual int32_t GetHoldMs() const
+    {
+        return 0;
+    }
+
+    // Input already delivered by this executor (partial multi-click): used to stop AUTO
+    // fallback from replaying the full count after a partial success.
+    virtual bool HasProducedInput() const
+    {
+        return false;
+    }
+
+    // P2 security seam: stamp deny callback and identity before execution.
+    virtual void SetDenyCallback(RelaxedDenyCallback callback, const RelaxedCommandIdentity& identity)
+    {
+        denyCallback_ = std::move(callback);
+        identity_ = identity;
+    }
+
+    // Consults the composed deny seam (std::nullopt point = command carries no injection
+    // point); on refusal records the matching failure state - SECURITY_DENIED for the
+    // production security gate, CONTROL_DENIED for a caller policy - and returns true so
+    // the caller stops before injecting.
+    bool IsDenied(const std::optional<PointF>& point)
+    {
+        auto verdict = denyCallback_ ? denyCallback_(point, identity_) : RelaxedDenyVerdict::ALLOW;
+        if (verdict == RelaxedDenyVerdict::ALLOW) {
+            return false;
+        }
+        SetFailureState(verdict == RelaxedDenyVerdict::SECURITY_DENIED ? ExecutionState::SECURITY_DENIED
+                                                                      : ExecutionState::CONTROL_DENIED);
+        return true;
+    }
+
     virtual std::string GetDescription() const
     {
         return "{executorType='" + GetType() + "', isSingleStep=" + (IsSingleStep() ? "true" : "false") + "}";
@@ -53,13 +89,44 @@ public:
 protected:
     ExecutorResult SetFailureState(ExecutionState state = ExecutionState::FAILED)
     {
-        failureState_ = state;
+        // A security refusal is final for this executor; later "not found" style
+        // failures must not mask the security denied classification.
+        if (failureState_ != ExecutionState::SECURITY_DENIED) {
+            failureState_ = state;
+        }
         return ExecutorResult::FAILED;
     }
 
     FrameNodeMatch FindFrameNode(double x, double y, GestureRecognizerPred pred);
+    bool IsTargetDeniedAt(double x, double y);
+
+    // Handles a hit on a special-component placeholder node (UIExtension/DynamicComponent):
+    // the security gate precedes any hit information (DENY nodes are audited and reported as
+    // SECURITY_DENIED without a payload); otherwise stashes nodeId + component-local offset
+    // (converted with the same NGGestureRecognizer::Transform used by real-input forwarding),
+    // records TARGET_NOT_FOUND failure state and returns true. The optional destination point
+    // (drag-class commands) is converted with the same transform and stashed alongside.
+    bool HandleSpecialComponentHit(const RefPtr<FrameNode>& node, double x, double y,
+        const std::optional<PointF>& to = std::nullopt);
+
     WeakPtr<PipelineContext> context_;
     ExecutionState failureState_ = ExecutionState::FAILED;
+    RelaxedDenyCallback denyCallback_;
+    RelaxedCommandIdentity identity_;
+
+public:
+    // Detects a hit on a special-component placeholder node (UIExtension/DynamicComponent)
+    // at the injection point; returns true when the caller should fail with the
+    // SEC_UEC_FAILED contract. The optional destination point (drag-class commands) is
+    // reported in the hit payload when a placeholder is hit.
+    bool DetectSpecialComponentHit(double x, double y, const std::optional<PointF>& to = std::nullopt);
+
+    // Special-component hit payload consumed by the result serialization (SEC_UEC_FAILED).
+    static void ConsumeSpecialComponentHit(SpecialComponentHitInfo& info);
+    static void ClearSpecialComponentHit();
+
+private:
+    static thread_local SpecialComponentHitInfo specialComponentHit_;
 };
 
 } // namespace OHOS::Ace::NG

@@ -1430,4 +1430,27 @@ HWTEST_F(CheckBoxPatternTestNG, CheckBoxPatternTest041, TestSize.Level1)
     eventHub->getInnerFocusRectFunc_(paintRect);
     EXPECT_EQ(paintRect.GetRect().ToString(), "RectT (10.00, 20.00) - [120.00 x 170.00]");
 }
+
+/**
+ * @tc.name: CheckBoxPattern_GetFocusPattern001
+ * @tc.desc: GetFocusPattern returns NODE focus type, focusable, CUSTOM_REGION style and does not
+ *           manually set a paint color; the focus framework resolves the color from the token theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxPatternTestNG, CheckBoxPattern_GetFocusPattern001, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto focusPattern = pattern->GetFocusPattern();
+    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::NODE);
+    EXPECT_TRUE(focusPattern.GetFocusable());
+    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
+    // No FocusPaintParam is constructed; the focus framework owns color resolution.
+    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+}
 } // namespace OHOS::Ace::NG

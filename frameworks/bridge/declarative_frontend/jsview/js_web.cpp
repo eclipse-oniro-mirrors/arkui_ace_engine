@@ -52,6 +52,8 @@
 #include "core/common/container_scope.h"
 #include "core/components/web/web_event.h"
 #include "core/components_ng/pattern/text/text_model.h"
+#include "core/components/web/web_focused_element_rect.h"
+#include "core/components_ng/manager/handedness/handedness_types.h"
 #include "core/components_ng/pattern/web/web_model_ng.h"
 
 #include "bridge/js_frontend/engine/common/js_engine.h"
@@ -345,6 +347,10 @@ public:
 
     void Close(const JSCallbackInfo& args)
     {
+        if (!webKeyboardController_) {
+            return;
+        }
+
         webKeyboardController_->Close();
     }
 
@@ -2607,6 +2613,7 @@ void JSWeb::JSBind(BindingTarget globalObj)
     JSClass<JSWeb>::StaticMethod("onResourceLoad", &JSWeb::OnResourceLoad);
     JSClass<JSWeb>::StaticMethod("onScaleChange", &JSWeb::OnScaleChange);
     JSClass<JSWeb>::StaticMethod("onZoomChange", &JSWeb::OnZoomChange);
+    JSClass<JSWeb>::StaticMethod("visitedLinkPersistEnabled", &JSWeb::VisitedLinkPersistEnabled);
     JSClass<JSWeb>::StaticMethod("password", &JSWeb::Password);
     JSClass<JSWeb>::StaticMethod("tableData", &JSWeb::TableData);
     JSClass<JSWeb>::StaticMethod("onFileSelectorShow", &JSWeb::OnFileSelectorShowAbandoned);
@@ -2623,6 +2630,7 @@ void JSWeb::JSBind(BindingTarget globalObj)
     JSClass<JSWeb>::StaticMethod("mediaPlayGestureAccess", &JSWeb::MediaPlayGestureAccess);
     JSClass<JSWeb>::StaticMethod("enableFullscreenVideoOverlay", &JSWeb::EnableFullscreenVideoOverlay);
     JSClass<JSWeb>::StaticMethod("onDragStart", &JSWeb::JsOnDragStart);
+    JSClass<JSWeb>::StaticMethod("onWebDragStart", &JSWeb::JsOnWebDragStart);
     JSClass<JSWeb>::StaticMethod("onDragEnter", &JSWeb::JsOnDragEnter);
     JSClass<JSWeb>::StaticMethod("onDragMove", &JSWeb::JsOnDragMove);
     JSClass<JSWeb>::StaticMethod("onDragLeave", &JSWeb::JsOnDragLeave);
@@ -2660,6 +2668,7 @@ void JSWeb::JSBind(BindingTarget globalObj)
     JSClass<JSWeb>::StaticMethod("darkMode", &JSWeb::DarkMode);
     JSClass<JSWeb>::StaticMethod("forceDarkAccess", &JSWeb::ForceDarkAccess);
     JSClass<JSWeb>::StaticMethod("overScrollMode", &JSWeb::OverScrollMode);
+    JSClass<JSWeb>::StaticMethod("adaptToHandedness", &JSWeb::AdaptToHandedness);
     JSClass<JSWeb>::StaticMethod("blurOnKeyboardHideMode", &JSWeb::BlurOnKeyboardHideMode);
     JSClass<JSWeb>::StaticMethod("horizontalScrollBarAccess", &JSWeb::HorizontalScrollBarAccess);
     JSClass<JSWeb>::StaticMethod("verticalScrollBarAccess", &JSWeb::VerticalScrollBarAccess);
@@ -3485,6 +3494,11 @@ void JSWeb::SetCallbackFromController(const JSRef<JSObject> controller)
                 fileSelectorResult->SetResult(*eventInfo);
 
                 obj->SetPropertyObject("fileresult", resultObj);
+                obj->SetProperty("adaptToHandedness", eventInfo->GetAdaptToHandedness());
+                JSRef<JSVal> focusedElementRect = JSWeb::CreateFocusedElementRectHandler(*eventInfo);
+                if (focusedElementRect->IsObject()) {
+                    obj->SetPropertyObject("focusedElementRect", focusedElementRect);
+                }
                 JSRef<JSVal> argv[] = { JSRef<JSVal>::Cast(obj) };
                 auto result = func->Call(webviewController, 1, argv);
 
@@ -3497,6 +3511,15 @@ void JSWeb::SetCallbackFromController(const JSRef<JSObject> controller)
     if (onMediaCastEnterFunction->IsFunction()) {
         onMediaCastEnterrCallback = [webviewController = controller,
             func = JSRef<JSFunc>::Cast(onMediaCastEnterFunction)] () {
+                auto result = func->Call(webviewController);
+            };
+    }
+
+    auto onCloseMediaCastPickerFunction = controller->GetProperty("OnCloseMediaCastPicker");
+    std::function<void()> onCloseMediaCastPickerCallback = nullptr;
+    if (onCloseMediaCastPickerFunction->IsFunction()) {
+        onCloseMediaCastPickerCallback = [webviewController = controller,
+            func = JSRef<JSFunc>::Cast(onCloseMediaCastPickerFunction)]() {
                 auto result = func->Call(webviewController);
             };
     }
@@ -3595,6 +3618,7 @@ void JSWeb::SetCallbackFromController(const JSRef<JSObject> controller)
 
     WebModel::GetInstance()->SetOnFullScreenVideoOverlayEnterFunction(std::move(onFullScreenVideoOverlayEnterCallback));
     WebModel::GetInstance()->SetOnMediaCastEnter(std::move(onMediaCastEnterrCallback));
+    WebModel::GetInstance()->SetOnCloseMediaCastPicker(std::move(onCloseMediaCastPickerCallback));
     WebModel::GetInstance()->SetDefaultFileSelectorShow(std::move(fileSelectorShowFromUserCallback));
     WebModel::GetInstance()->SetPermissionClipboard(std::move(requestPermissionsFromUserCallback));
     WebModel::GetInstance()->SetOpenAppLinkFunction(std::move(openAppLinkCallback));
@@ -4650,6 +4674,27 @@ JSRef<JSVal> JSWeb::CreateFileSelectorParamHandler(const FileSelectorEvent& even
     return paramObj;
 }
 
+JSRef<JSVal> JSWeb::CreateFocusedElementRectHandler(const FileSelectorEvent& eventInfo)
+{
+    const auto& param = eventInfo.GetParam();
+    if (!param) {
+        return JSVal::Undefined();
+    }
+    auto focusedElementRect = param->GetFocusedElementRect();
+    if (!focusedElementRect) {
+        return JSVal::Undefined();
+    }
+    float density = static_cast<float>(PipelineBase::GetCurrentDensity());
+    float webOffsetX = eventInfo.GetWebOffsetX();
+    float webOffsetY = eventInfo.GetWebOffsetY();
+    JSRef<JSObject> focusedElementRectObj = JSRef<JSObject>::New();
+    focusedElementRectObj->SetProperty("x", focusedElementRect->x * density + webOffsetX);
+    focusedElementRectObj->SetProperty("y", focusedElementRect->y * density + webOffsetY);
+    focusedElementRectObj->SetProperty("width", focusedElementRect->width * density);
+    focusedElementRectObj->SetProperty("height", focusedElementRect->height * density);
+    return focusedElementRectObj;
+}
+
 void JSWeb::OnFileSelectorShow(const JSCallbackInfo& args)
 {
 #ifdef ACE_ENGINE_API_METRICS_EXT_ENABLE
@@ -5304,6 +5349,21 @@ void JSWeb::OverScrollMode(int overScrollMode)
     WebModel::GetInstance()->SetOverScrollMode(mode);
 }
 
+void JSWeb::AdaptToHandedness(int adaptToHandedness)
+{
+    auto mode = NG::HandednessFollowMode::NONE;
+    constexpr int32_t followAnchor = static_cast<int32_t>(NG::HandednessFollowMode::FOLLOW_ANCHOR);
+    switch (adaptToHandedness) {
+        case followAnchor:
+            mode = NG::HandednessFollowMode::FOLLOW_ANCHOR;
+            break;
+        default:
+            mode = NG::HandednessFollowMode::NONE;
+            break;
+    }
+    WebModel::GetInstance()->SetAdaptToHandedness(static_cast<int32_t>(mode));
+}
+
 void JSWeb::BlurOnKeyboardHideMode(int blurOnKeyboardHideMode)
 {
     auto mode = BlurOnKeyboardHideMode::SILENT;
@@ -5465,6 +5525,11 @@ void JSWeb::OnZoomChange(const JSCallbackInfo& args)
     };
     WebModel::GetInstance()->SetZoomChangeId(jsCallback);
 }
+void JSWeb::VisitedLinkPersistEnabled(bool enabled)
+{
+    WebModel::GetInstance()->SetVisitedLinkPersistEnabled(enabled);
+}
+
 
 JSRef<JSVal> ScrollEventToJSValue(const WebOnScrollEvent& eventInfo)
 {
@@ -5722,6 +5787,56 @@ void JSWeb::JsOnDragStart(const JSCallbackInfo& info)
     };
 
     WebModel::GetInstance()->SetOnDragStart(std::move(onDragStartId));
+}
+
+void JSWeb::JsOnWebDragStart(const JSCallbackInfo& info)
+{
+    if (info.Length() < 1 || !info[0]->IsFunction()) {
+        return;
+    }
+
+    WeakPtr<NG::FrameNode> frameNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    RefPtr<JsDragFunction> jsOnWebDragStartFunc = AceType::MakeRefPtr<JsDragFunction>(JSRef<JSFunc>::Cast(info[0]));
+    auto onWebDragStartId = [execCtx = info.GetExecutionContext(), func = std::move(jsOnWebDragStartFunc),
+                                node = frameNode](const RefPtr<DragEvent>& info,
+                                const std::string& extraParams) -> NG::DragDropBaseInfo {
+        NG::DragDropBaseInfo itemInfo;
+        auto webNode = node.Upgrade();
+        CHECK_NULL_RETURN(webNode, itemInfo);
+        ContainerScope scope(webNode->GetInstanceId());
+        JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(execCtx, itemInfo);
+        auto pipelineContext = PipelineContext::GetCurrentContext();
+        if (pipelineContext) {
+            pipelineContext->UpdateCurrentActiveNode(node);
+        }
+        auto ret = func->Execute(info, extraParams);
+        if (!ret->IsObject()) {
+            return itemInfo;
+        }
+        auto component = ParseDragNode(ret);
+        if (component) {
+            itemInfo.node = component;
+            return itemInfo;
+        }
+
+        auto builderObj = JSRef<JSObject>::Cast(ret);
+#if !defined(WINDOWS_PLATFORM) and !defined(MAC_PLATFORM)
+        auto pixmap_impl = builderObj->GetProperty("pixelMap");
+        itemInfo.pixelMap = CreatePixelMapFromNapiValue(pixmap_impl);
+#endif
+
+#if defined(PIXEL_MAP_SUPPORTED)
+        auto pixmap_ng = builderObj->GetProperty("pixelMap");
+        itemInfo.pixelMap = CreatePixelMapFromNapiValue(pixmap_ng);
+#endif
+        auto extraInfo = builderObj->GetProperty("extraInfo");
+        ParseJsString(extraInfo, itemInfo.extraInfo);
+        component = ParseDragNode(builderObj->GetProperty("builder"));
+        itemInfo.node = component;
+        return itemInfo;
+    };
+
+    WebModel::GetInstance()->SetOnWebDragStart(std::move(onWebDragStartId));
 }
 
 void JSWeb::JsOnDragEnter(const JSCallbackInfo& info)

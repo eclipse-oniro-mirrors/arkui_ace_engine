@@ -43,6 +43,7 @@
 #include "adapter/ohos/osal/want_wrap_ohos.h"
 #include "base/error/error_code.h"
 #include "base/geometry/offset.h"
+#include "base/log/dump_log.h"
 #include "base/utils/utils.h"
 
 #include "core/common/window.h"
@@ -491,7 +492,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionUpdateWantTest1, TestSize.Level1
     pattern->UpdateWant(nullptr);
     RefPtr<WantWrap> wantOhos = AceType::MakeRefPtr<WantWrapOhos>("123", "123");
     pattern->UpdateWant(wantOhos);
-    auto wantOhos2 = AceType::DynamicCast<WantWrap>(wantOhos);
+    auto wantOhos2 = wantOhos;
     pattern->UpdateWant(wantOhos2);
 #endif
 }
@@ -928,6 +929,61 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionOnConnectTest, TestSize.Level1)
 
     pattern->sessionWrapper_  = nullptr;
     pattern->OnConnect();
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionOnConnectAccessibilityRebuildTest
+ * @tc.desc: Test the accessibility child tree callback left by a previous session or
+ *           cross-window migration is always released for rebuild and not re-created while
+ *           the manager is unresolvable: the rebuild sequence OnConnect performs on a stale
+ *           callback. OnConnect itself cannot be driven end-to-end in host UT because its
+ *           RosenRenderContext gate exits early (RenderContext::Create returns nullptr
+ *           without ENABLE_ROSEN_BACKEND), so the sequence is invoked directly here
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionOnConnectAccessibilityRebuildTest, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a UIExtensionComponent Node with a valid session
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() { return AceType::MakeRefPtr<UIExtensionPattern>(); });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->AttachToFrameNode(uiExtensionNode);
+    ContainerScope scope(pattern->instanceId_);
+    ValidSession(pattern);
+
+    /**
+     * @tc.steps: step2. inject a callback left by a previous session/migration
+     */
+    int64_t accessibilityId = uiExtensionNode->GetAccessibilityId();
+    pattern->accessibilityChildTreeCallback_ =
+        std::make_shared<UIExtensionAccessibilityChildTreeCallback>(pattern, accessibilityId);
+    ASSERT_NE(pattern->accessibilityChildTreeCallback_, nullptr);
+    auto* staleCallback = pattern->accessibilityChildTreeCallback_.get();
+
+    /**
+     * @tc.steps: step3. run the rebuild sequence OnConnect performs on a stale callback
+     *           (reset releases unconditionally, then InitializeAccessibility re-creates it
+     *           when the manager is resolvable); the full OnConnect entry is gated by the
+     *           render context in host UT and returns before this sequence
+     */
+    pattern->ResetAccessibilityChildTreeCallback();
+    pattern->InitializeAccessibility();
+
+    /**
+     * @tc.expected: the stale callback is always released for rebuild even when the accessibility
+     * manager is unresolvable in the mock environment (reset releases first, deregisters
+     * best-effort); the callback is re-created when the manager is resolvable, otherwise it stays
+     * released until the next initialization
+     */
+    EXPECT_NE(pattern->accessibilityChildTreeCallback_.get(), staleCallback);
+    EXPECT_EQ(pattern->accessibilityChildTreeCallback_, nullptr);
 #endif
 }
 
@@ -1484,6 +1540,98 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentTest005, TestSize.Level
     pattern->DispatchOriginAvoidArea(avoidArea, 1, WindowSizeChangeReason::UNDEFINED);
     pattern->OnColorConfigurationUpdate();
     pattern->OnLanguageConfigurationUpdate();
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionComponentDumpInfoPersistentId001
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentDumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a UIExtensionComponent Node
+     */
+    auto uiExtNode = CreateUecNode();
+    ASSERT_NE(uiExtNode, nullptr);
+    auto pattern = uiExtNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->AttachToFrameNode(uiExtNode);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
+ * @tc.name: EmbeddedComponentDumpInfoPersistentId001
+ * @tc.desc: Test EmbeddedComponent pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, EmbeddedComponentDumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct an EmbeddedComponent Node
+     */
+    UIExtensionModelNG model;
+    auto wantWrap = AceType::MakeRefPtr<WantWrapOhos>("123", "123");
+    NG::EmbeddedUIExtensionConfig config;
+    config.wantWrap = wantWrap;
+    config.sessionType = SessionType::EMBEDDED_UI_EXTENSION;
+    model.Create(config);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetTag(), V2::EMBEDDED_COMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_EQ(pattern->sessionType_, SessionType::EMBEDDED_UI_EXTENSION);
+    pattern->Initialize();
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
 #endif
 }
 
@@ -2440,7 +2588,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentEmbeddedInitOptionsTest
     config.dpiFollowStrategy = DpiFollowStrategy::FOLLOW_HOST_DPI;
     config.isWindowModeFollowHost = true;
     model.Create(config);
-    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<UIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
@@ -2459,7 +2607,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentEmbeddedInitOptionsTest
 /**
  * @tc.name: UIExtensionPatternDpiWhitelist001
  * @tc.desc: Test pattern GetEffectiveDpiFollowStrategy: developer-configured strategy takes
- *           precedence, otherwise the host saved strategy (UIContent::SetUIExtensionDensityFollowHost) applies.
+ *           precedence, otherwise the host saved strategy applies only when it is FOLLOW_HOST_DPI_ALL.
  * @tc.type: FUNC
  */
 HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize.Level1)
@@ -2501,11 +2649,11 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize
 
     /**
      * @tc.steps: step5. developer strategy not set, host strategy replaced with FOLLOW_HOST_DPI
-     * @tc.expected: saved value is replaced by the passed one and becomes the effective strategy
+     * @tc.expected: non-FOLLOW_HOST_DPI_ALL host strategy is ignored and the default applies
      */
     pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
     pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
-    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
 
     /**
      * @tc.steps: step6. developer explicitly configured the default strategy (opt-out), host FOLLOW_HOST_DPI_ALL
@@ -2705,6 +2853,61 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionBrandColorTest012, TestSize.Leve
     pattern->brandColorStr_ = "#FF0000FF";
     pattern->FireOnRemoteReadyCallback();
     EXPECT_EQ(pattern->brandColorStr_, "#FF0000FF");
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionBrandColorTest013
+ * @tc.desc: Test NotifyForeground re-sends brandColorStr_ when entering foreground
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionBrandColorTest013, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ValidSessionWrapper(pattern);
+    pattern->isUeaConnecting_ = true;
+    pattern->brandColorStr_ = "#FF0000FF";
+    pattern->NotifyForeground();
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::FOREGROUND);
+    EXPECT_EQ(pattern->lastSentBrandColorStr_, "#FF0000FF");
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionBrandColorTest014
+ * @tc.desc: Test NotifyForeground does not re-send when already FOREGROUND
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionBrandColorTest014, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ValidSessionWrapper(pattern);
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->isUeaConnecting_ = true;
+    pattern->brandColorStr_ = "#FF0000FF";
+    pattern->lastSentBrandColorStr_ = "#FF0000FF";
+    pattern->NotifyForeground();
+    EXPECT_EQ(pattern->lastSentBrandColorStr_, "#FF0000FF");
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionBrandColorTest015
+ * @tc.desc: Test SetLastSentBrandColorStr updates both brandColorStr_ and lastSentBrandColorStr_
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionBrandColorTest015, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto pattern = AceType::MakeRefPtr<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetLastSentBrandColorStr("#FF0000FF");
+    EXPECT_EQ(pattern->brandColorStr_, "#FF0000FF");
+    EXPECT_EQ(pattern->lastSentBrandColorStr_, "#FF0000FF");
 #endif
 }
 } // namespace OHOS::Ace::NG

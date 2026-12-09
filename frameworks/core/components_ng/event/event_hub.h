@@ -74,6 +74,7 @@ enum class VisibleAreaChangeTriggerReason : int32_t {
     FRAMENODE_DESTROY = 5,
     IS_NOT_ON_MAINTREE = 6,
     ANCESTOR_INVISIBLE = 7,
+    NOT_ON_RENDER_TREE = 8,
 };
 
 struct DragDropCallbackInfo : public AceType {
@@ -273,6 +274,7 @@ public:
     bool IsCurrentStateOn(UIState state);
     void SetKeyboardShortcut(
         const std::string& value, uint8_t keys, const std::function<void()>& onKeyboardShortcutAction);
+    void RemoveKeyboardShortcut(const std::string& value, uint8_t keys);
     void ClearSingleKeyboardShortcut();
     void ClearSingleKeyboardShortcutAll();
     bool HasKeyboardShortcut() const;

@@ -1461,6 +1461,7 @@ void DatePickerDialogView::CreateLunarswitchNode(const RefPtr<FrameNode>& conten
     CHECK_NULL_VOID(rawFramNode);
     auto checkbox = AceType::Claim(rawFramNode);
     CHECK_NULL_VOID(checkbox);
+    checkbox->DecRefCount();
     checkboxModifier->setCheckboxOnChange(
         reinterpret_cast<ArkUINodeHandle>(rawFramNode), reinterpret_cast<void*>(&changeEvent));
     UpdateCheckboxPaintProperty(rawFramNode, isLunar, checkboxSettingData);
@@ -1695,7 +1696,7 @@ void DatePickerDialogView::PlayHoverAnimation(const RefPtr<FrameNode>& titleButt
     auto context = titleButton->GetContextRefPtr();
     AnimationUtils::Animate(option, [weak = WeakPtr<FrameNode>(titleButton), color]() {
         auto titleButton = weak.Upgrade();
-        auto buttonTitleNode = AceType::DynamicCast<FrameNode>(titleButton);
+        auto buttonTitleNode = titleButton;
         CHECK_NULL_VOID(buttonTitleNode);
         auto buttonTitleRenderContext = buttonTitleNode->GetRenderContext();
         buttonTitleRenderContext->UpdateBackgroundColor(color);

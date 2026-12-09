@@ -14,6 +14,7 @@
  */
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 #define private public
 #define protected public
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
@@ -500,7 +501,7 @@ HWTEST_F(DatePickerTestThree, DatePickerAccessibilityPropertyTestNg004, TestSize
     columnPattern->SetOptions(options);
     DateTime date;
     date.year = DEFAULT_VALUE.at(YEARINDEX);
-    EXPECT_EQ(accessibilityProperty->GetText(), Localization::GetInstance()->FormatDateTime(date, "y"));
+    EXPECT_EQ(accessibilityProperty->GetText(), DateTimeLocalization::FormatDateTime(date, "y"));
     options[yearColumnNode].clear();
     columnPattern->SetOptions(options);
     EXPECT_EQ(accessibilityProperty->GetText(), "");
@@ -1050,7 +1051,7 @@ HWTEST_F(DatePickerTestThree, DatePickerColumnPatternTest003, TestSize.Level1)
     ASSERT_NE(frameNode, nullptr);
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<DatePickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<DatePickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     auto pickerNodeLayout = columnNode->GetLayoutProperty<DataPickerLayoutProperty>();
     ASSERT_NE(pickerNodeLayout, nullptr);
@@ -1125,7 +1126,7 @@ HWTEST_F(DatePickerTestThree, DatePickerColumnPatternTest004, TestSize.Level1)
     ASSERT_NE(frameNode, nullptr);
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<DatePickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<DatePickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     auto pickerNodeLayout = columnNode->GetLayoutProperty<DataPickerLayoutProperty>();
     ASSERT_NE(pickerNodeLayout, nullptr);

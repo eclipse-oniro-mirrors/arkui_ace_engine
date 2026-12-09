@@ -16,12 +16,16 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_WEB_MOCK_WEB_DELEGATE_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_WEB_MOCK_WEB_DELEGATE_H
 
+#include <cstddef>
 #include <string>
 #include <memory>
 #include <vector>
+#include "core/components_ng/pattern/web/web_pattern.h"
+
 namespace OHOS::NWeb {
 class NWebAccessibilityNodeInfo;
 class NWebAgentManager;
+class NWeb;
 }
 namespace OHOS::Ace {
 void SetReturnStatus(const std::string& status);
@@ -34,6 +38,40 @@ void SetMockSerializeWebState(const std::vector<uint8_t>& result);
 void ResetMockSerializeWebState();
 void SetMockRestoreWebState(bool result);
 void ResetMockRestoreWebState();
+void SetMockCommandActionDeferred(bool deferred);
+void CompleteMockCommandAction(const std::string& result);
+// Test-only recording for WebDelegate::GetElementInfoForSecurityHitTest. GetRecordedSecurityHitTestInfo
+// copies the values captured from the last call and returns whether the delegate method was called;
+// ResetMockSecurityHitTestInfo clears the recording.
+void ResetMockSecurityHitTestInfo();
+bool GetRecordedSecurityHitTestInfo(int32_t& id, double& x, double& y, bool& fromOverlay,
+    int32_t& callingUid, uint64_t& sessionId, std::string& response);
+
+// Test-only knobs to capture WebDelegate::RequestNativeDomTree calls.
+// SetMockRequestNativeDomTreeCallback installs a callback invoked on every
+// RequestNativeDomTree call with (offset, rectJson); the captured values can
+// be read via GetMockRequestNativeDomTreeLastOffset/...LastRectJson. Reset
+// via ResetMockRequestNativeDomTree.
+struct MockRequestNativeDomTreeCall {
+    bool called = false;
+    NG::OffsetF offset;
+    std::string rectJson;
+};
+void SetMockRequestNativeDomTreeCallback(std::function<void(const NG::OffsetF&, const std::string&)> cb);
+const MockRequestNativeDomTreeCall& GetMockRequestNativeDomTreeLastCall();
+void ResetMockRequestNativeDomTree();
+void SetMockRequestNativeDomTreeResult(const std::string& result);
+// Test-only knobs to observe WebDelegate::SetJavaScriptItems calls. The test target
+// links a stub WebDelegate, so the real optional state is not retained.
+void ResetMockDocumentStartScriptItems();
+bool HasMockDocumentStartScriptItems();
+size_t GetMockDocumentStartScriptItemsSize();
+// Test-only knobs to observe WebDelegate::SetJavaScriptItemsByOrder calls.
+void ResetMockDocumentStartScriptItemsByOrder();
+bool HasMockDocumentStartScriptItemsByOrder();
+size_t GetMockDocumentStartScriptItemsByOrderSize();
+void SetMockNWeb(const std::shared_ptr<OHOS::NWeb::NWeb>& nweb);
+void ResetMockNWeb();
 } // namespace OHOS::Ace
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_WEB_MOCK_WEB_DELEGATE_H

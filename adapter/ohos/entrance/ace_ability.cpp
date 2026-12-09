@@ -231,7 +231,7 @@ void AceAbility::OnStart(const Want& want, sptr<AAFwk::SessionInfo> sessionInfo)
             LOGE("ability start set application info failed,it may cause exception");
             return;
         }
-        AceApplicationInfo::GetInstance().SetUid(IPCSkeleton::GetCallingUid());
+        AceApplicationInfo::GetInstance().SetUid(IPCSkeleton::GetCallingAppUid());
         AceApplicationInfo::GetInstance().SetPid(IPCSkeleton::GetCallingRealPid());
         ImageFileCache::GetInstance().SetImageCacheFilePath(cacheDir);
         ImageFileCache::GetInstance().SetCacheFileInfo();
@@ -916,7 +916,8 @@ void AceAbility::OnAvoidAreaChanged(const OHOS::Rosen::AvoidArea& avoidArea, OHO
     auto safeArea = ConvertAvoidArea(avoidArea);
     ContainerScope scope(abilityId_);
     taskExecutor->PostTask(
-        [pipeline, safeArea, type]() {
+        [pipeline, safeArea, type, instanceId = abilityId_]() {
+            ContainerScope scope(instanceId);
             if (type == OHOS::Rosen::AvoidAreaType::TYPE_SYSTEM) {
                 pipeline->UpdateSystemSafeArea(safeArea);
             } else if (type == OHOS::Rosen::AvoidAreaType::TYPE_CUTOUT) {

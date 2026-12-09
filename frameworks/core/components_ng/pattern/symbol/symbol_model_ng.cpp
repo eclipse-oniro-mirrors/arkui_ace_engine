@@ -16,6 +16,7 @@
 #include "core/components_ng/pattern/symbol/symbol_model_ng.h"
 
 #include "base/utils/utils.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/common/resource/resource_parse_utils.h"
 
@@ -342,6 +343,11 @@ void SymbolModelNG::SetMinFontScale(FrameNode* frameNode, const float value)
 void SymbolModelNG::SetMaxFontScale(FrameNode* frameNode, const float value)
 {
     ACE_UPDATE_NODE_LAYOUT_PROPERTY(TextLayoutProperty, MaxFontScale, value, frameNode);
+}
+
+void SymbolModelNG::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
+{
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
 }
 
 void SymbolModelNG::UpdateSymbolEffect(FrameNode* frameNode, const std::uint32_t symbolEffectType, const bool isActive,

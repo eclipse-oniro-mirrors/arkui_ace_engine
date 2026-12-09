@@ -14,6 +14,7 @@
  */
 
 #include "core/interfaces/native/node/node_date_picker_modifier.h"
+#include "base/i18n/date_time_localization.h"
 
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/common/container.h"
@@ -784,7 +785,9 @@ void SetJSDisappearTextStyle(void* theme, void* textStyle)
 {
     CHECK_NULL_VOID(theme);
     CHECK_NULL_VOID(textStyle);
-    DatePickerModelNG::GetInstance()->SetDisappearTextStyle(
+    auto* model = DatePickerModelNG::GetInstance();
+    CHECK_NULL_VOID(model);
+    model->SetDisappearTextStyle(
         AceType::Claim((reinterpret_cast<Ace::PickerTheme*>(theme))),
         (*reinterpret_cast<NG::PickerTextStyle*>(textStyle)));
 }

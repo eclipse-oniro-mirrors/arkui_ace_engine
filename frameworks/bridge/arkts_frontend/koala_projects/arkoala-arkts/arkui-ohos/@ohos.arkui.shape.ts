@@ -48,6 +48,19 @@ export declare class RectShape extends BaseShape {
     public position(position: Position): this;
 }
 
+export declare class AnimatableRectShape extends BaseShape {
+    public constructor(options?: RectShapeOptions | RoundRectShapeOptions);
+    public radiusWidth(rWidth: number | string): this;
+    public radiusHeight(rHeight: number | string): this;
+    public radius(radius: double | string | Array<double | string>): this;
+    public width(width: Length): this;
+    public height(width: Length): this;
+    public size(width: Length): this;
+    public offset(offset: Position): this;
+    public fill(color: ResourceColor): this;
+    public position(position: Position): this;
+}
+
 export declare class EllipseShape extends BaseShape {
 
     public constructor(options?: ShapeSize);

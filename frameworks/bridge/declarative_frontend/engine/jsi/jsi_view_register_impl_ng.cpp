@@ -80,6 +80,7 @@
 #include "frameworks/bridge/declarative_frontend/jsview/js_path.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_path_shape.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_persistent.h"
+#include "frameworks/bridge/declarative_frontend/jsview/js_animatable_rect_shape.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_rect.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_rect_shape.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_recycle_view.h"
@@ -398,6 +399,7 @@ void JsBindViews(BindingTarget globalObj, void* nativeEngine, bool isCustomEnvSu
     JSListScroller::JSBind(globalObj);
     JSScrollBar::JSBind(globalObj);
     JSRectShape::JSBind(globalObj);
+    JSAnimatableRectShape::JSBind(globalObj);
     JSEllipseShape::JSBind(globalObj);
     JSCircleShape::JSBind(globalObj);
     JSPathShape::JSBind(globalObj);

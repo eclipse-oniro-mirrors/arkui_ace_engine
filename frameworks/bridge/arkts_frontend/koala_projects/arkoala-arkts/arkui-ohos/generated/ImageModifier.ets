@@ -27,7 +27,7 @@ import { CommonMethod, PixelMap, PointLightStyle, ContentTransitionEffect } from
 import { Resource as global_resource_Resource } from 'global.resource'
 import { default as image } from '@ohos.multimedia.image'
 import { ResourceColor, Resource as arkui_component_units_Resource, ColorMetrics as arkui_component_units_ColorMetrics, ColorFilter, VoidCallback } from './component/units'
-import { Color as arkui_component_enums_Color, ImageFit, ImageRepeat, CopyOptions } from './component/enums'
+import { Color as arkui_component_enums_Color, ImageFit, ImageRepeat, CopyOptions, VibrancyMode } from './component/enums'
 import { ColorMetrics as arkui_Graphics_ColorMetrics } from 'arkui.Graphics'
 import { default as matrix4 } from '@ohos.matrix4'
 import { default as drawing } from '@ohos.graphics.drawing'
@@ -88,6 +88,7 @@ export class ImageModifier extends CommonMethodModifier implements ImageAttribut
     public _supportSvg2_0_0value?: boolean | undefined
     public _contentTransition_0_0value?: ContentTransitionEffect | undefined
     public _antialiased_0_0value?: boolean | undefined
+    public _vibrancyMode_0_0value?: VibrancyMode | undefined
     applyModifierPatch(node: object): void {
         super.applyModifierPatch(node)
         this._state.addRef()
@@ -626,6 +627,23 @@ export class ImageModifier extends CommonMethodModifier implements ImageAttribut
                 }
             }
         }
+        if (flagArray[31] != 0) {
+            switch (flagArray[31]) {
+                case 1: {
+                    peer.setVibrancyModeAttribute((this._vibrancyMode_0_0value as VibrancyMode | undefined));
+                    flagArray[31] = 2;
+                    break;
+                }
+                case 3: {
+                    flagArray[31] = 2;
+                    break;
+                }
+                default: {
+                    flagArray[31] = 0;
+                    peer.setVibrancyModeAttribute((undefined as VibrancyMode | undefined));
+                }
+            }
+        }
     }
     mergeModifier(modifier: ImageModifier): void {
         super.mergeModifier(modifier)
@@ -1009,6 +1027,18 @@ export class ImageModifier extends CommonMethodModifier implements ImageAttribut
                 }
             }
         }
+        if (flagArray[31] != 0) {
+            switch (flagArray[31]) {
+                case 1:
+                case 3: {
+                    this.vibrancyMode((modifier._vibrancyMode_0_0value as VibrancyMode | undefined));
+                    break;
+                }
+                default: {
+                    this.vibrancyMode((undefined as VibrancyMode | undefined));
+                }
+            }
+        }
     }
     alt(value: string | global_resource_Resource | PixelMap | ImageAlt | undefined): this {
         if (((this._flagArray[0]) == (0)) || (true)) {
@@ -1317,6 +1347,16 @@ export class ImageModifier extends CommonMethodModifier implements ImageAttribut
             this._state.fireChange()
         } else {
             this._flagArray[30] = 3
+        }
+        return this
+    }
+    vibrancyMode(value: VibrancyMode | undefined): this {
+        if (((this._flagArray[31]) == (0)) || (true)) {
+            this._flagArray[31] = 1
+            this._vibrancyMode_0_0value = value
+            this._state.fireChange()
+        } else {
+            this._flagArray[31] = 3
         }
         return this
     }

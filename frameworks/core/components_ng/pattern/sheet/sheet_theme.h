@@ -62,6 +62,7 @@ constexpr double SHEET_TITLE_FONT_WEIGHT = 9.0;
 constexpr int SHEET_CLOSE_ICON_BUTTON_STYLE = 1;
 // sheet height mode : LARGE(1) AUTO(2)
 constexpr int SHEET_HEIGHT_DEFAULT_MODE = 1;
+constexpr double SHEET_CENTER_LARGE_RATIO = 0.85;
 } // namespace
 class SheetTheme : public Theme {
     DECLARE_ACE_TYPE(SheetTheme, Theme);

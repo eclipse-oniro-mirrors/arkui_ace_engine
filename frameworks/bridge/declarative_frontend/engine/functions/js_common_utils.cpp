@@ -29,16 +29,16 @@ JSRef<JSObject> CreateFingerInfo(const FingerInfo& fingerInfo)
     const OHOS::Ace::Offset& globalDisplayLocation = fingerInfo.globalDisplayLocation_;
     fingerInfoObj->SetProperty<int32_t>("id", fingerInfo.fingerId_);
     fingerInfoObj->SetProperty<int32_t>("hand", fingerInfo.operatingHand_);
-    fingerInfoObj->SetProperty<double>("globalX", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX()));
-    fingerInfoObj->SetProperty<double>("globalY", PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY()));
-    fingerInfoObj->SetProperty<double>("localX", PipelineBase::Px2VpWithCurrentDensity(localLocation.GetX()));
-    fingerInfoObj->SetProperty<double>("localY", PipelineBase::Px2VpWithCurrentDensity(localLocation.GetY()));
-    fingerInfoObj->SetProperty<double>("displayX", PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetX()));
-    fingerInfoObj->SetProperty<double>("displayY", PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetY()));
-    fingerInfoObj->SetProperty<double>(
-        "globalDisplayX", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX()));
-    fingerInfoObj->SetProperty<double>(
-        "globalDisplayY", PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    fingerInfoObj->SetProperty<double>("globalX", globalLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("globalY", globalLocation.GetY() / density);
+    fingerInfoObj->SetProperty<double>("localX", localLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("localY", localLocation.GetY() / density);
+    fingerInfoObj->SetProperty<double>("displayX", screenLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("displayY", screenLocation.GetY() / density);
+    fingerInfoObj->SetProperty<double>("globalDisplayX", globalDisplayLocation.GetX() / density);
+    fingerInfoObj->SetProperty<double>("globalDisplayY", globalDisplayLocation.GetY() / density);
     fingerInfoObj->SetPropertyObject("getCurrentLocalPosition",
         JSRef<JSFunc>::New<FunctionCallback>(JsGetCurrentLocalPositionForFinger));
     auto* fingerInfoPtr = new FingerInfo(fingerInfo);

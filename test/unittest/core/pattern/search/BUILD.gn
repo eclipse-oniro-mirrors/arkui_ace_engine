@@ -20,6 +20,7 @@ test_sources = [
   "search_test_core.cpp",
   "search_test_ng.cpp",
   "search_test_update_ng.cpp",
+  "search_testfive_ng.cpp",
   "search_testfour_ng.cpp",
   "search_testthree_ng.cpp",
   "search_testtwo_ng.cpp",

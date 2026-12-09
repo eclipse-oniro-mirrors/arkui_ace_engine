@@ -32,6 +32,36 @@ namespace OHOS::Ace::NG {
 namespace {
 constexpr int DEFAULT_HEADER_VALUE = 2;
 constexpr int DEFAULT_FOOTER_VALUE = 3;
+
+class ScrollToListPatternProbe : public ListPattern {
+public:
+    bool UpdateCurrentOffset(float offset, int32_t source) override
+    {
+        updateOffset_ = offset;
+        updateSource_ = source;
+        return true;
+    }
+
+    float updateOffset_ = 0.0f;
+    int32_t updateSource_ = -1;
+};
+
+class ChildIndexTrackingFrameNode : public FrameNode {
+public:
+    explicit ChildIndexTrackingFrameNode(const RefPtr<Pattern>& pattern)
+        : FrameNode(V2::LIST_ETS_TAG, -1, pattern)
+    {}
+
+    RefPtr<LayoutWrapper> GetChildByIndex(uint32_t index, bool /*isCache*/) override
+    {
+        ++getChildByIndexCount_;
+        lastChildIndex_ = index;
+        return nullptr;
+    }
+
+    int32_t getChildByIndexCount_ = 0;
+    uint32_t lastChildIndex_ = 0;
+};
 } // namespace
 
 using namespace testing;
@@ -3632,6 +3662,276 @@ HWTEST_F(ListPatternTestNg, PublicDumpWaterFlowReverseIsUnique, TestSize.Level1)
             }
         }
     }
+}
+
+/**
+ * @tc.name: CreateNodePaintMethodWithoutRenderContext001
+ * @tc.desc: CreateNodePaintMethod returns the paint method when the render context is missing
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, CreateNodePaintMethodWithoutRenderContext001, TestSize.Level1)
+{
+    ListModelNG model = CreateList();
+    CreateListItems();
+    CreateDone();
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_->GetRenderContext(), nullptr);
+
+    /**
+     * @tc.steps: step1. Drop the render context and create the paint method again
+     * @tc.expected: the paint method is returned instead of dereferencing the null render context
+     */
+    const auto savedRenderContext = frameNode_->renderContext_;
+    frameNode_->renderContext_ = nullptr;
+    auto paint = pattern_->CreateNodePaintMethod();
+    frameNode_->renderContext_ = savedRenderContext;
+    EXPECT_NE(paint, nullptr);
+
+    /**
+     * @tc.steps: step2. Create the paint method with the render context restored
+     * @tc.expected: the paint method is created as usual
+     */
+    ASSERT_NE(frameNode_->GetRenderContext(), nullptr);
+    EXPECT_NE(pattern_->CreateNodePaintMethod(), nullptr);
+}
+
+/**
+ * @tc.name: FindChildFocusNodeByIndexWithoutListProperty001
+ * @tc.desc: FindChildFocusNodeByIndex returns null when the list layout property is missing
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, FindChildFocusNodeByIndexWithoutListProperty001, TestSize.Level1)
+{
+    ListModelNG model = CreateList();
+    CreateListItems();
+    CreateDone();
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_->GetLayoutProperty<ListLayoutProperty>(), nullptr);
+
+    /**
+     * @tc.steps: step1. Drop the layout property and find a child focus node
+     * @tc.expected: null is returned instead of dereferencing the null list layout property
+     */
+    const auto savedProperty = frameNode_->layoutProperty_;
+    frameNode_->layoutProperty_ = nullptr;
+    EXPECT_EQ(frameNode_->GetLayoutProperty<ListLayoutProperty>(), nullptr);
+    auto focusHub = pattern_->FindChildFocusNodeByIndex(0, FocusStep::DOWN, 0);
+    frameNode_->layoutProperty_ = savedProperty;
+    EXPECT_EQ(focusHub.Upgrade(), nullptr);
+
+    /**
+     * @tc.steps: step2. Find the child focus node with the layout property restored
+     * @tc.expected: the list layout property is available again and the lookup runs
+     */
+    ASSERT_NE(frameNode_->GetLayoutProperty<ListLayoutProperty>(), nullptr);
+    pattern_->FindChildFocusNodeByIndex(0, FocusStep::DOWN, 0);
+}
+
+/**
+ * @tc.name: ScrollTo_001
+ * @tc.desc: ScrollTo reports a position before the over-scroll start boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_001, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(-20.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 20.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_002
+ * @tc.desc: ScrollTo reports a position after the over-scroll end boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_002, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(120.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -120.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_003
+ * @tc.desc: ScrollTo reports a position inside the over-scroll range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_003, TestSize.Level1)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(50.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -50.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_004
+ * @tc.desc: ScrollTo reports the normal path when canStayOverScroll is disabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_004, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = false;
+
+    listPattern->ScrollTo(-20.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 20.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_FALSE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_005
+ * @tc.desc: ScrollTo classifies the exact over-scroll start boundary as out of range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_005, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(-10.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 10.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_006
+ * @tc.desc: ScrollTo classifies the exact over-scroll end boundary as out of range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_006, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 100.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(100.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -100.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_007
+ * @tc.desc: ScrollTo with no measurable content still performs the jump without changing over-scroll state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_007, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(50.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, -50.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: ScrollTo_008
+ * @tc.desc: ScrollTo skips out-of-range classification when the viewport has no measurable main size.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, ScrollTo_008, TestSize.Level2)
+{
+    auto listPattern = AceType::MakeRefPtr<ScrollToListPatternProbe>();
+    ASSERT_NE(listPattern, nullptr);
+    listPattern->contentMainSize_ = 0.0f;
+    listPattern->contentStartOffset_ = 10.0f;
+    listPattern->endIndex_ = 1;
+    listPattern->maxListItemIndex_ = 1;
+    listPattern->endMainPos_ = 200.0f;
+    listPattern->canStayOverScroll_ = true;
+
+    listPattern->ScrollTo(-20.0f);
+
+    EXPECT_NEAR(listPattern->updateOffset_, 20.0f, 0.001f);
+    EXPECT_EQ(listPattern->updateSource_, SCROLL_FROM_JUMP);
+    EXPECT_TRUE(listPattern->GetCanStayOverScroll());
+}
+
+/**
+ * @tc.name: GetListItemGroupAnimatePosRejectsNegativeIndex001
+ * @tc.desc: Negative group indexes return before any child lookup and leave target positions intact.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListPatternTestNg, GetListItemGroupAnimatePosRejectsNegativeIndex001, TestSize.Level1)
+{
+    RefPtr<ListPattern> listPattern = AceType::MakeRefPtr<ListPattern>();
+    ASSERT_NE(listPattern, nullptr);
+    auto host = AceType::MakeRefPtr<ChildIndexTrackingFrameNode>(listPattern);
+    ASSERT_NE(host, nullptr);
+    listPattern->frameNode_ = host;
+
+    float targetWithoutIndex = 123.0f;
+    float targetWithIndex = 456.0f;
+    EXPECT_FALSE(listPattern->GetListItemGroupAnimatePosWithoutIndexInGroup(
+        -1, 0.0f, 100.0f, ScrollAlign::START, targetWithoutIndex));
+    EXPECT_FALSE(listPattern->GetListItemGroupAnimatePosWithIndexInGroup(
+        -1, 0, 0.0f, ScrollAlign::START, targetWithIndex));
+    EXPECT_EQ(targetWithoutIndex, 123.0f);
+    EXPECT_EQ(targetWithIndex, 456.0f);
+    EXPECT_EQ(host->getChildByIndexCount_, 0);
+
+    // Positive control: the same host observes a lookup when the index is valid.
+    EXPECT_FALSE(listPattern->GetListItemGroupAnimatePosWithoutIndexInGroup(
+        0, 0.0f, 100.0f, ScrollAlign::START, targetWithoutIndex));
+    EXPECT_EQ(host->getChildByIndexCount_, 1);
+    EXPECT_EQ(host->lastChildIndex_, 0U);
 }
 
 } // namespace OHOS::Ace::NG

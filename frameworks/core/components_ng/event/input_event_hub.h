@@ -27,6 +27,7 @@
 namespace OHOS::Ace::NG {
 
 class EventHub;
+class TouchPadEventActuator;
 
 using TouchpadInteractionCallback = std::function<void(PointF)>;
 struct TouchpadInteractionListener {
@@ -39,7 +40,7 @@ class ACE_FORCE_EXPORT InputEventHub : public AceType {
     DECLARE_ACE_TYPE(InputEventHub, AceType);
 public:
     explicit InputEventHub(const WeakPtr<EventHub>& eventHub);
-    ~InputEventHub() override = default;
+    ~InputEventHub() override;
 
     // Set by user define, which will replace old one.
     void SetMouseEvent(OnMouseEventFunc&& onMouseEventFunc)
@@ -340,6 +341,10 @@ public:
     void CreateCoastingAxisEventActuator();
     void CreateAccessibilityHoverEventActuator();
 
+    const RefPtr<TouchPadEventActuator>& GetTouchPadEventActuator() const;
+    RefPtr<TouchPadEventActuator>& GetTouchPadEventActuator();
+    RefPtr<TouchPadEventActuator>& GetOrCreateTouchPadEventActuator();
+
     // Copy all user-registered input event callbacks (hover/mouse/axis/etc.) from source hub.
     // Used when transferring events from a builder-created MenuItem to a rebuilt grid item.
     ACE_FORCE_EXPORT void CopyEvent(const RefPtr<InputEventHub>& source);
@@ -374,6 +379,8 @@ private:
 
     OnAccessibilityHoverFunc userAccessibilityHoverFunc_;
     RefPtr<InputEventActuator> accessibilityHoverEventActuator_;
+
+    RefPtr<TouchPadEventActuator> touchPadEventActuator_;
 
     RefPtr<InputEvent> showMenu_;
 

@@ -19,6 +19,7 @@
 #include "base/geometry/axis.h"
 #include "base/geometry/dimension.h"
 #include "ui/properties/tabs_effect_node_option.h"
+#include "ui/properties/ui_material_enums.h"
 #include "base/utils/macros.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/layout/layout_property.h"
@@ -38,7 +39,7 @@ public:
     RefPtr<LayoutProperty> Clone() const override
     {
         auto value = MakeRefPtr<TabsLayoutProperty>();
-        value->LayoutProperty::UpdateLayoutProperty(AceType::DynamicCast<LayoutProperty>(this));
+        value->LayoutProperty::UpdateLayoutProperty(this);
         value->propTabBarPosition_ = CloneTabBarPosition();
         value->propAxis_ = CloneAxis();
         value->propTabBarMode_ = CloneTabBarMode();
@@ -51,6 +52,8 @@ public:
         value->propIndex_ = CloneIndex();
         value->propIndexSetByUser_ = CloneIndexSetByUser();
         value->propBarOverlap_ = CloneBarOverlap();
+        value->propBarOverlapMode_ = CloneBarOverlapMode();
+        value->propEnableSidebarImmersiveMaterial_ = CloneEnableSidebarImmersiveMaterial();
         value->propWidthAuto_ = CloneWidthAuto();
         value->propHeightAuto_ = CloneHeightAuto();
         value->propCachedMaxCount_ = CloneCachedMaxCount();
@@ -78,6 +81,9 @@ public:
         value->propDividerColorSetByUser_ = CloneDividerColorSetByUser();
         value->propBarBackgroundColorSetByUser_ = CloneBarBackgroundColorSetByUser();
         value->propKeepTabBarInSideBar_ = CloneKeepTabBarInSideBar();
+        value->propShowBottomBarOnSidebarCollapse_ = CloneShowBottomBarOnSidebarCollapse();
+        value->propActivedVibrancyMode_ = CloneActivedVibrancyMode();
+        value->propSidebarResizable_ = CloneSidebarResizable();
         return value;
     }
 
@@ -96,6 +102,8 @@ public:
         ResetIndex();
         ResetIndexSetByUser();
         ResetBarOverlap();
+        ResetBarOverlapMode();
+        ResetEnableSidebarImmersiveMaterial();
         ResetCachedMaxCount();
         ResetCacheMode();
         ResetSidebarDisplayStyle();
@@ -120,7 +128,10 @@ public:
         ResetDividerColorSetByUser();
         ResetBarBackgroundColorSetByUser();
         ResetKeepTabBarInSideBar();
+        ResetSidebarResizable();
         ResetBarTopFloatingStyle();
+        ResetShowBottomBarOnSidebarCollapse();
+        ResetActivedVibrancyMode();
     }
 
     void ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const override
@@ -162,7 +173,20 @@ public:
             json->PutExtAttr("divider", divider, filter);
         }
         json->PutExtAttr("barOverlap", propBarOverlap_.value_or(false) ? "true" : "false", filter);
+        auto effectiveMode = GetEffectiveBarOverlapMode();
+        std::string modeStr = "BarOverlapMode.STANDARD";
+        if (effectiveMode == BarOverlapMode::STACK) {
+            modeStr = "BarOverlapMode.STACK";
+        } else if (effectiveMode == BarOverlapMode::SAFE_AREA_PADDING) {
+            modeStr = "BarOverlapMode.SAFE_AREA_PADDING";
+        }
+        json->PutExtAttr("barOverlapMode", modeStr.c_str(), filter);
+        json->PutExtAttr("enableSidebarImmersiveMaterial",
+            propEnableSidebarImmersiveMaterial_.value_or(false) ? "true" : "false", filter);
         json->PutExtAttr("keepTabBarInSideBar", propKeepTabBarInSideBar_.value_or(false) ? "true" : "false", filter);
+        json->PutExtAttr("showBottomBarOnSidebarCollapse",
+            propShowBottomBarOnSidebarCollapse_.value_or(false) ? "true" : "false", filter);
+        json->PutExtAttr("sidebarResizable", propSidebarResizable_.value_or(false) ? "true" : "false", filter);
         if (propCachedMaxCount_.has_value()) {
             auto cacheInfo = JsonUtil::Create(true);
             cacheInfo->Put("count", propCachedMaxCount_.value());
@@ -175,6 +199,17 @@ public:
 
         ToJsonValueWithBarFloatingStyle(json, filter);
         ToJsonValueWithBarTopFloatingStyle(json, filter);
+    }
+
+    BarOverlapMode GetEffectiveBarOverlapMode() const
+    {
+        if (propBarOverlapMode_.has_value()) {
+            return propBarOverlapMode_.value();
+        }
+        if (propBarOverlap_.value_or(false)) {
+            return BarOverlapMode::STACK;
+        }
+        return BarOverlapMode::STANDARD;
     }
 
     void ToJsonValueWithBarFloatingStyle(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const
@@ -210,6 +245,7 @@ public:
         }
         auto maxWidth = propBarFloatingStyle_.value().maxWidth;
         root->Put("maxWidth", maxWidth.has_value() ? maxWidth.value().ToString().c_str() : "");
+        root->Put("adaptiveTabItemLayout", propBarFloatingStyle_.value().adaptiveTabItemLayout.value_or(false));
         json->PutExtAttr("barFloatingStyle", root, filter);
     }
 
@@ -277,6 +313,8 @@ public:
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(Index, int32_t, PROPERTY_UPDATE_NORMAL);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(IndexSetByUser, int32_t, PROPERTY_UPDATE_MEASURE_SELF_AND_PARENT);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(BarOverlap, bool, PROPERTY_UPDATE_MEASURE);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(BarOverlapMode, BarOverlapMode, PROPERTY_UPDATE_MEASURE);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(EnableSidebarImmersiveMaterial, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(WidthAuto, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(HeightAuto, bool, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(CachedMaxCount, int32_t, PROPERTY_UPDATE_MEASURE_SELF);
@@ -307,6 +345,9 @@ public:
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(SidebarDivider, TabsItemDivider, PROPERTY_UPDATE_MEASURE);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(SidebarDividerColorSetByUser, bool, PROPERTY_UPDATE_RENDER);
     ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(KeepTabBarInSideBar, bool, PROPERTY_UPDATE_MEASURE);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(ShowBottomBarOnSidebarCollapse, bool, PROPERTY_UPDATE_MEASURE);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(ActivedVibrancyMode, VibrancyMode, PROPERTY_UPDATE_NORMAL);
+    ACE_DEFINE_PROPERTY_ITEM_WITHOUT_GROUP(SidebarResizable, bool, PROPERTY_UPDATE_MEASURE);
 };
 
 } // namespace OHOS::Ace::NG

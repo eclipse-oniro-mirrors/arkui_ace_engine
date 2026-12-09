@@ -97,6 +97,7 @@ bool SystemProperties::debugOffsetLogEnabled_ = false;
 bool SystemProperties::downloadByNetworkEnabled_ = false;
 bool SystemProperties::recycleImageEnabled_ = false;
 bool SystemProperties::navigationImageRecycleEnabled_ = false;
+bool SystemProperties::tabsImageRecycleEnabled_ = false;
 bool SystemProperties::imageReleaseManageObjectEnabled_ = true;
 bool SystemProperties::svgCacheSkipEnabled_ = false;
 bool SystemProperties::gpuUploadEnabled_ = false;
@@ -187,6 +188,12 @@ void SystemProperties::InitDeviceType(DeviceType type)
 DeviceType SystemProperties::GetDeviceType()
 {
     return deviceType_;
+}
+
+std::string SystemProperties::GetImageMemStrategyParam(const std::string&)
+{
+    // preview has no product parameter service; strategy falls back to built-in defaults
+    return std::string();
 }
 
 bool SystemProperties::IsSyscapExist(const char* cap)

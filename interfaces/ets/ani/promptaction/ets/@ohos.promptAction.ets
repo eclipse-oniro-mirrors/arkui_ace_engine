@@ -14,7 +14,7 @@
  */
 
 import { ResourceColor, Offset, Dimension, EdgeStyles, EdgeColors, EdgeWidths,
-    BorderRadiuses } from 'arkui.component.units'
+    BorderRadiuses, ColorFilter } from 'arkui.component.units'
 import { AsyncCallback, Callback } from '@ohos.base'
 import { BlurStyle, ShadowOptions, ShadowStyle, HoverModeAreaType, Rectangle, TransitionEffect, KeyboardAvoidMode,
     DismissReason, BackgroundBlurStyleOptions, BackgroundEffectOptions, DistortionMode, EdgeLightMode } from 'arkui.component.common'
@@ -217,6 +217,7 @@ export default namespace promptAction {
         systemMaterial?: uiMaterial.Material;
         distortionMode?: DistortionMode;
         edgeLightMode?: EdgeLightMode;
+        colorFilterEffect?: ColorFilter;
     }
 
     export interface DialogOptionsInternal {
@@ -225,6 +226,7 @@ export default namespace promptAction {
         maskTransition?: long;
         levelOrder?: number;
         systemMaterial?: long;
+        colorFilterEffect?: long;
     }
 
     export interface CustomDialogOptions extends BaseDialogOptions {

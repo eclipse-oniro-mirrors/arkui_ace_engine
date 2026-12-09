@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
+
 #include "modifier_test_base.h"
 #include "modifiers_test_utils.h"
 #include "generated/test_fixtures.h"
@@ -23,6 +25,7 @@
 #include "core/interfaces/native/implementation/text_controller_peer_impl.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 #include "core/components/text/text_theme.h"
 #include "core/components_ng/pattern/blank/blank_model_ng.h"
@@ -30,6 +33,7 @@
 #include "core/components_ng/pattern/text/text_model_ng.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1091,7 +1095,7 @@ HWTEST_F(TextModifierTest, setTextOptionsTestValueValidValues, TestSize.Level1)
     auto pattern = frameNode->GetPattern<TextPattern>();
     ASSERT_NE(pattern, nullptr);
     auto baseController = pattern->GetTextController();
-    auto textController = AceType::DynamicCast<TextController>(baseController);
+    auto textController = baseController;
     ASSERT_NE(textController, nullptr);
 
     // check that controller in peer is properly set
@@ -1620,4 +1624,125 @@ HWTEST_F(TextModifierTest, setStrokeJoinStyleTest, TestSize.Level1)
     auto checkVal4 = GetAttrValue<std::string>(jsonValue, STROKE_JOIN_STYLE_ATTR);
     EXPECT_THAT(checkVal4, Eq("MITER_JOIN"));
 }
+/**
+ * @tc.name: SetVibrancyMode_001
+ * @tc.desc: Verify all four static vibrancy modes on EXQUISITE and GENTLE devices.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextModifierTest, SetVibrancyMode_001, TestSize.Level1)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    const std::vector<std::pair<Ark_VibrancyMode, VibrancyMode>> modes = {
+        { ARK_VIBRANCY_MODE_DISABLED, VibrancyMode::DISABLED },
+        { ARK_VIBRANCY_MODE_AUTO, VibrancyMode::AUTO },
+        { ARK_VIBRANCY_MODE_BRIGHTEN, VibrancyMode::BRIGHTEN },
+        { ARK_VIBRANCY_MODE_DARKEN, VibrancyMode::DARKEN },
+    };
+    for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
+        g_uiMaterialLevel = level;
+        for (const auto& [input, expected] : modes) {
+            auto value = Converter::ArkValue<Opt_VibrancyMode>(input);
+            modifier_->setVibrancyMode(node_, &value);
+            EXPECT_TRUE(renderContext->HasVibrancyMode());
+            EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), expected);
+        }
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode_002
+ * @tc.desc: Verify undefined and null reset a previously enabled effect; null nodes are safe.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextModifierTest, SetVibrancyMode_002, TestSize.Level2)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto enabled = Converter::ArkValue<Opt_VibrancyMode>(ARK_VIBRANCY_MODE_BRIGHTEN);
+    auto undefined = Converter::ArkValue<Opt_VibrancyMode>();
+    modifier_->setVibrancyMode(node_, &enabled);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+    modifier_->setVibrancyMode(node_, &undefined);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    modifier_->setVibrancyMode(node_, &enabled);
+    modifier_->setVibrancyMode(node_, nullptr);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    EXPECT_NO_FATAL_FAILURE(modifier_->setVibrancyMode(nullptr, &enabled));
+    EXPECT_NO_FATAL_FAILURE(modifier_->setVibrancyMode(nullptr, nullptr));
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode_003
+ * @tc.desc: Verify invalid enum values disable a previously enabled effect without narrowing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextModifierTest, SetVibrancyMode_003, TestSize.Level2)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto enabled = Converter::ArkValue<Opt_VibrancyMode>(ARK_VIBRANCY_MODE_DARKEN);
+    for (const auto invalid : { -1, 4, 256, 257, INT32_MIN, INT32_MAX }) {
+        modifier_->setVibrancyMode(node_, &enabled);
+        auto value = Converter::ArkValue<Opt_VibrancyMode>(static_cast<Ark_VibrancyMode>(invalid));
+        modifier_->setVibrancyMode(node_, &value);
+        EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode_004
+ * @tc.desc: Verify SMOOTH devices ignore setters and resets without changing render state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextModifierTest, SetVibrancyMode_004, TestSize.Level1)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::SMOOTH;
+    auto enabled = Converter::ArkValue<Opt_VibrancyMode>(ARK_VIBRANCY_MODE_BRIGHTEN);
+    auto undefined = Converter::ArkValue<Opt_VibrancyMode>();
+    renderContext->ResetVibrancyMode();
+    modifier_->setVibrancyMode(node_, &enabled);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+    modifier_->setVibrancyMode(node_, &undefined);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+    modifier_->setVibrancyMode(node_, nullptr);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+
+    renderContext->UpdateVibrancyMode(VibrancyMode::DARKEN);
+    modifier_->setVibrancyMode(node_, &enabled);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(), VibrancyMode::DARKEN);
+    modifier_->setVibrancyMode(node_, &undefined);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(), VibrancyMode::DARKEN);
+    modifier_->setVibrancyMode(node_, nullptr);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(), VibrancyMode::DARKEN);
+    g_uiMaterialLevel = backupLevel;
+}
+
 }

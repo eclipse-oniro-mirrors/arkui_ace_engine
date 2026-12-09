@@ -1436,6 +1436,184 @@ HWTEST_F(NavDestinationModelTestNg, SetRecoverableTest002, TestSize.Level1)
 }
 
 /**
+ * @tc.name: CreateRecoverableDefaultTest001
+ * @tc.desc: Create() writes PipelineContext navDestinationRecoverableDefault (true) into recoverable_
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, CreateRecoverableDefaultTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navdestinationNode, nullptr);
+    EXPECT_EQ(navdestinationNode->recoverable_, true);
+}
+
+/**
+ * @tc.name: CreateRecoverableDefaultTest002
+ * @tc.desc: Create() writes PipelineContext navDestinationRecoverableDefault (false) into recoverable_
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, CreateRecoverableDefaultTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(false);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navdestinationNode, nullptr);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+}
+
+/**
+ * @tc.name: CreateRecoverableDefaultTest003
+ * @tc.desc: Explicit SetRecoverable after Create() overrides the pipeline default
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, CreateRecoverableDefaultTest003, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(false);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    ASSERT_NE(navdestinationNode, nullptr);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+    navdestinationModel.SetRecoverable(true);
+    EXPECT_EQ(navdestinationNode->recoverable_, true);
+    navdestinationModel.SetRecoverable(false);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+}
+
+/**
+ * @tc.name: SetNavigationNodeNavDestinationRecoverable001
+ * @tc.desc: Navigation recoverable(navDestinationRecoverable) overrides default on claim
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetNavigationNodeNavDestinationRecoverable001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    ASSERT_NE(navdestinationNode, nullptr);
+    EXPECT_EQ(navdestinationNode->recoverable_, true);
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->SetNavDestinationRecoverable(false);
+    auto destPattern = AceType::DynamicCast<NavDestinationPattern>(navdestinationNode->GetPattern());
+    ASSERT_NE(destPattern, nullptr);
+    destPattern->SetNavigationNode(navigationNode);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+}
+
+/**
+ * @tc.name: SetNavigationNodeNavDestinationRecoverable002
+ * @tc.desc: Explicit NavDestination recoverable wins over Navigation override on claim
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetNavigationNodeNavDestinationRecoverable002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(false);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    ASSERT_NE(navdestinationNode, nullptr);
+    navdestinationModel.SetRecoverable(true);
+    EXPECT_EQ(navdestinationNode->recoverable_, true);
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->SetNavDestinationRecoverable(false);
+    auto destPattern = AceType::DynamicCast<NavDestinationPattern>(navdestinationNode->GetPattern());
+    ASSERT_NE(destPattern, nullptr);
+    destPattern->SetNavigationNode(navigationNode);
+    EXPECT_EQ(navdestinationNode->recoverable_, true);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+}
+
+/**
+ * @tc.name: SetNavigationNodeNavDestinationRecoverable003
+ * @tc.desc: Without Navigation override, claim keeps pipeline metadata default
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetNavigationNodeNavDestinationRecoverable003, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(false);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    ASSERT_NE(navdestinationNode, nullptr);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->SetNavDestinationRecoverable(std::nullopt);
+    auto destPattern = AceType::DynamicCast<NavDestinationPattern>(navdestinationNode->GetPattern());
+    ASSERT_NE(destPattern, nullptr);
+    destPattern->SetNavigationNode(navigationNode);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+}
+
+/**
+ * @tc.name: SetNavigationNodeNavDestinationRecoverable004
+ * @tc.desc: Claim applies latest override and Create default is not marked explicit
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetNavigationNodeNavDestinationRecoverable004, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetNavDestinationRecoverableDefault(true);
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto navdestinationNode =
+        AceType::DynamicCast<NavDestinationGroupNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    ASSERT_NE(navdestinationNode, nullptr);
+    EXPECT_FALSE(navdestinationNode->HasExplicitRecoverable());
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->SetNavDestinationRecoverable(false);
+    auto destPattern = AceType::DynamicCast<NavDestinationPattern>(navdestinationNode->GetPattern());
+    ASSERT_NE(destPattern, nullptr);
+    destPattern->SetNavigationNode(navigationNode);
+    EXPECT_EQ(navdestinationNode->recoverable_, false);
+    navigationNode->SetNavDestinationRecoverable(true);
+    destPattern->SetNavigationNode(navigationNode);
+    EXPECT_EQ(navdestinationNode->recoverable_, true);
+    EXPECT_FALSE(navdestinationNode->HasExplicitRecoverable());
+}
+
+/**
  * @tc.name: CanRecoveryTest001
  * @tc.desc: Branch: if recoverable_ == true
  * @tc.type: FUNC

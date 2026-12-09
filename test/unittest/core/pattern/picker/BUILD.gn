@@ -28,6 +28,8 @@ test_sources = [
   "date_picker_test_two.cpp",
   "date_picker_test_update.cpp",
   "date_picker_window_fullscreen_test.cpp",
+  "picker_focus_color_test_ng.cpp",
+  "picker_theme_wrapper_test_ng.cpp",
 ]
 
 if (is_host_product) {

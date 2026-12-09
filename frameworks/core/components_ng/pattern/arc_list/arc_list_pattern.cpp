@@ -62,6 +62,7 @@ ArcListPattern::ArcListPattern()
 
 void ArcListPattern::OnModifyDone()
 {
+    Pattern::OnModifyDone();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     if (!GetScrollableEvent()) {
@@ -106,7 +107,7 @@ bool ArcListPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty
     if (config.skipMeasure && config.skipLayout) {
         return false;
     }
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto listLayoutAlgorithm = DynamicCast<ArcListLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(listLayoutAlgorithm, false);
@@ -288,6 +289,9 @@ void ArcListPattern::HandleScrollBarOutBoundary()
         ScrollablePattern::HandleScrollBarOutBoundary(0);
         return;
     }
+    if (itemPosition_.find(centerIndex_) == itemPosition_.end()) {
+        return;
+    }
 
     float overScroll = 0.0f;
     float itemHeight = itemPosition_[centerIndex_].endPos - itemPosition_[centerIndex_].startPos;
@@ -305,6 +309,9 @@ void ArcListPattern::HandleScrollBarOutBoundary()
 float ArcListPattern::GetSnapCenterOverScrollPos(float startPos, float prevScroll)
 {
     float overScroll = prevScroll;
+    if (itemPosition_.find(centerIndex_) == itemPosition_.end()) {
+        return overScroll;
+    }
     float itemHeight = itemPosition_[centerIndex_].endPos - itemPosition_[centerIndex_].startPos;
     float snapSize = ArcListLayoutAlgorithm::GetItemSnapSize();
     float snapHeight = LessOrEqual(itemHeight, snapSize) ? itemHeight : snapSize;

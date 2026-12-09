@@ -44,6 +44,7 @@
 #include "core/common/container_scope.h"
 #include "core/common/clipboard/clipboard_proxy.h"
 #include "core/common/font_manager.h"
+#include "core/components_ng/base/frame_node.h"
 #ifndef CROSS_PLATFORM
 #include "core/common/recorder/node_data_cache.h"
 #endif
@@ -53,6 +54,8 @@
 #include "core/components/common/properties/text_style_parser.h"
 #include "core/components/common/properties/text_style_gradient.h"
 #include "core/components_ng/base/geometry_node.h"
+#include "core/components_ng/base/frame_node_adopted_compensation.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/gestures/recognizers/gesture_recognizer.h"
 #include "core/components_ng/manager/select_content_overlay/selection_container.h"
 #include "core/components_ng/manager/select_overlay/select_overlay_manager.h"
@@ -74,6 +77,7 @@
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 #include "core/components_ng/pattern/text/one_step_drag_controller.h"
 #include "core/components_ng/pattern/text/text_event_hub.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -1737,8 +1741,7 @@ bool TextPattern::ParseCommand(const std::string& command)
         }
         ReportCommandResult(host->GetId(), "Text.onCopyComplete");
     } else {
-        TAG_LOGE(AceLogTag::ACE_TEXT, "OnInjectionEvent unknown cmd : %{public}s, nodeId : %{public}d",
-            cmd.c_str(), host->GetId());
+        TAG_LOGE(AceLogTag::ACE_TEXT, "OnInjectionEvent unknown cmd nodeId : %{public}d", host->GetId());
         return false;
     }
     return true;
@@ -5374,7 +5377,7 @@ bool TextPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, c
         dataDetectorAdapter_->aiSpanRects_.clear();
     }
 
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto textLayoutAlgorithm = DynamicCast<TextLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(textLayoutAlgorithm, false);
@@ -5943,8 +5946,12 @@ void TextPattern::OnVisibleChange(bool isVisible)
             GetDataDetectorAdapter()->aiDetectDelayTask_.Cancel();
         }
     } else {
-        if (CanStartAITask()) {
-            GetDataDetectorAdapter()->StartAITask();
+        if (CanStartAITask() && !GetDataDetectorAdapter()->aiDetectInitialized_) {
+            ParseOriText(textForDisplay_);
+            if (!GetDataDetectorAdapter()->aiDetectInitialized_) {
+                GetDataDetectorAdapter()->textForAI_ = textForDisplay_;
+                GetDataDetectorAdapter()->StartAITask();
+            }
         }
     }
 }
@@ -6935,6 +6942,7 @@ void TextPattern::OnColorConfigurationUpdate()
     }
 
     UpdateStyledStringByColorMode();
+    UpdateVibrancyModeIfNeeded();
     ACE_TEXT_SCOPED_TRACE("OnColorConfigurationUpdate[Text][self:%d]", host->GetId());
 }
 
@@ -6949,12 +6957,24 @@ void TextPattern::OnColorModeChange(uint32_t colorMode)
     }
 }
 
+void TextPattern::UpdateVibrancyModeIfNeeded()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(host), VibrancyMode::AUTO);
+    }
+}
+
 bool TextPattern::OnThemeScopeUpdate(int32_t themeScopeId)
 {
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
     auto contex = host->GetRenderContext();
     CHECK_NULL_RETURN(contex, false);
+    UpdateVibrancyModeIfNeeded();
     auto textLayoutProperty = GetLayoutProperty<TextLayoutProperty>();
     CHECK_NULL_RETURN(textLayoutProperty, false);
 
@@ -8389,8 +8409,8 @@ const RefPtr<ScrollablePattern> TextPattern::FindScrollableParentWithRelativeOff
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_RETURN(renderContext, nullptr);
     offset = renderContext->GetPaintRectWithTransform().GetOffset();
-    if (parent && host->HasAdoptedCompensation()) {
-        offset += host->GetTransformedAdoptedCompensationOffset();
+    if (parent && FrameNodeAdoptedCompensation::HasAdoptedCompensation(host.GetRawPtr())) {
+        offset += FrameNodeAdoptedCompensation::GetTransformedAdoptedCompensationOffset(host.GetRawPtr());
     }
     while (parent) {
         auto scrollablePattern = parent->GetPattern<ScrollablePattern>();
@@ -8401,8 +8421,8 @@ const RefPtr<ScrollablePattern> TextPattern::FindScrollableParentWithRelativeOff
         CHECK_NULL_RETURN(parentRenderContext, nullptr);
         offset += parentRenderContext->GetPaintRectWithTransform().GetOffset();
         auto ancestor = parent->GetCoordinateAncestorNodeOfFrame(true);
-        if (ancestor && parent->HasAdoptedCompensation()) {
-            offset += parent->GetTransformedAdoptedCompensationOffset();
+        if (ancestor && FrameNodeAdoptedCompensation::HasAdoptedCompensation(parent.GetRawPtr())) {
+            offset += FrameNodeAdoptedCompensation::GetTransformedAdoptedCompensationOffset(parent.GetRawPtr());
         }
         parent = ancestor;
     }
@@ -9728,8 +9748,12 @@ const RefPtr<ParagraphManager>& TextPattern::GetParagraphManager() const
     return pManager_;
 }
 
-bool TextPattern::IsContentOverflowForSmartLayout(const SizeF& allocatedSize)
+bool TextPattern::IsContentOverflowForSmartLayout(LayoutWrapper* layoutWrapper)
 {
+    CHECK_NULL_RETURN(layoutWrapper, false);
+    auto geometryNode = layoutWrapper->GetGeometryNode();
+    CHECK_NULL_RETURN(geometryNode, false);
+    const auto& allocatedSize = geometryNode->GetContentSize();
     auto hostNode = GetHost();
     CHECK_NULL_RETURN(hostNode, false);
     auto textLayoutProperty = hostNode->GetLayoutProperty<TextLayoutProperty>();
@@ -9747,6 +9771,24 @@ bool TextPattern::IsContentOverflowForSmartLayout(const SizeF& allocatedSize)
     auto actualTextHeight = pManager_->GetHeight();
     bool widthOverflow = GreatNotEqual(actualLayoutWidth, allocatedSize.Width());
     bool heightOverflow = GreatNotEqual(actualTextHeight, allocatedSize.Height());
+    if (heightOverflow) {
+        float baselineOffset = baselineOffset_;
+        const auto& wrapper = layoutWrapper->GetLayoutAlgorithm();
+        auto textLayoutAlgorithm = DynamicCast<TextLayoutAlgorithm>(wrapper->GetLayoutAlgorithm());
+        if (!wrapper->SkipMeasure() && textLayoutAlgorithm) {
+            baselineOffset = textLayoutAlgorithm->GetBaselineOffset();
+        }
+        float paintOffsetY = -std::min(baselineOffset, 0.0f);
+        const float contentHeight = allocatedSize.Height() + std::fabs(baselineOffset);
+        if (contentHeight < pManager_->GetHeight() && textLayoutProperty->HasTextContentAlign()) {
+            paintOffsetY += static_cast<int32_t>(textLayoutProperty->GetTextContentAlign().value()) *
+                (contentHeight - pManager_->GetHeight()) / 2.0;
+        }
+        RectF paintRect;
+        pManager_->GetPaintRegion(paintRect, 0.0f, paintOffsetY);
+        heightOverflow = LessNotEqual(paintRect.Top(), 0.0f) ||
+            GreatNotEqual(paintRect.Bottom(), allocatedSize.Height());
+    }
     bool contentClipped = pManager_->DidExceedMaxLinesInner();
     auto ellipsisRange = pManager_->GetEllipsisTextRange();
     bool ellipsisApplied = ellipsisRange.first < ellipsisRange.second;

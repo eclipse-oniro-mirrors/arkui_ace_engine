@@ -14,6 +14,10 @@
  */
 
 #include "adapter/ohos/entrance/ui_session/ui_session_manager_ohos.h"
+
+#include <iterator>
+
+#include "interfaces/inner_api/ui_session/ui_session_split_rule.h"
 #include "adapter/ohos/entrance/ui_session/include/ui_session_log.h"
 #include "adapter/ohos/entrance/ui_session/include/ui_session_trace.h"
 #include "core/components/web/resource/web_page_scene_manager.h"
@@ -23,6 +27,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstring>
 
 #include "cJSON.h"
 
@@ -50,16 +55,40 @@ constexpr char PAGE_SCENE_INCLUDE_UNFOCUSABLE_TEXT_INPUT[] = "includeUnfocusable
 constexpr char PAGE_SCENE_CONDITION[] = "condition";
 constexpr char PAGE_SCENE_OPERATOR[] = "operator";
 constexpr char PAGE_SCENE_THRESHOLD[] = "threshold";
+constexpr char PAGE_SCENE_COUNT_GTE_OPERATOR[] = "COUNT_GTE";
 constexpr char PAGE_SCENE_POLICY[] = "policy";
 constexpr char PAGE_SCENE_REPORT_ON_REGISTER[] = "reportOnRegister";
 constexpr char PAGE_SCENE_TEXT_EDITOR_SCENE[] = "TEXT_EDITOR";
-constexpr char PAGE_SCENE_COUNT_GTE_OPERATOR[] = "COUNT_GTE";
+constexpr char PAGE_SCENE_RESPONSE_SCENE[] = "RESPONSE";
+constexpr char PAGE_SCENE_PAGE[] = "page";
+constexpr char PAGE_SCENE_PAGE_TYPE[] = "pageType";
+constexpr char PAGE_SCENE_PAGE_NAME[] = "pageName";
+constexpr char PAGE_SCENE_CUSTOM_CONTROLS[] = "customControls";
+constexpr char PAGE_SCENE_ROUTER_PAGE_TYPE[] = "Router";
+constexpr char PAGE_SCENE_NAVIGATION_PAGE_TYPE[] = "Navigation";
 constexpr char PAGE_SCENE_TEXT_INPUT_TAG[] = "TextInput";
 constexpr char PAGE_SCENE_TEXT_AREA_TAG[] = "TextArea";
 constexpr char PAGE_SCENE_SEARCH_TAG[] = "Search";
 constexpr char PAGE_SCENE_RICH_EDITOR_TAG[] = "RichEditor";
 constexpr char GESTURE_TYPE_KEY[] = "GestureType";
 constexpr char CLICK_GESTURE_TYPE[] = "Click";
+constexpr char SPLIT_CONFIG_CHANGED[] = R"({"_splitBatch":true})";
+
+std::string SelectPageSceneRules(const std::string& json, const std::string& sceneType);
+
+bool IsPcGlobalCommand(const std::string& command)
+{
+    auto json = InspectorJsonUtil::ParseJsonString(command);
+    if (!json || !json->IsObject() || json->Contains("fallback_cmd")) {
+        return false;
+    }
+    auto cmd = json->GetValue("cmd");
+    if (!cmd || !cmd->IsObject()) {
+        return false;
+    }
+    auto type = cmd->GetString("type");
+    return type == "click" || type == "press_key" || type == "wheel_scroll" || type == "press_and_move";
+}
 
 bool IsValidPageSceneId(const std::string& id)
 {
@@ -112,7 +141,34 @@ int32_t GetJsonInt(const JsonObject* object, const char* key, int32_t defaultVal
 
 bool IsSupportedArkuiPageScene(const std::string& sceneType)
 {
-    return sceneType == PAGE_SCENE_TEXT_EDITOR_SCENE;
+    return sceneType == PAGE_SCENE_TEXT_EDITOR_SCENE || sceneType == PAGE_SCENE_RESPONSE_SCENE;
+}
+
+bool HasResponsePageSceneCondition(const JsonObject* ruleJsonValue)
+{
+    if (ruleJsonValue == nullptr) {
+        return false;
+    }
+    auto page = cJSON_GetObjectItem(ruleJsonValue, PAGE_SCENE_PAGE);
+    if (cJSON_IsObject(page)) {
+        auto pageType = GetJsonString(page, PAGE_SCENE_PAGE_TYPE);
+        auto pageName = GetJsonString(page, PAGE_SCENE_PAGE_NAME);
+        if ((pageType == PAGE_SCENE_ROUTER_PAGE_TYPE || pageType == PAGE_SCENE_NAVIGATION_PAGE_TYPE) &&
+            !pageName.empty()) {
+            return true;
+        }
+    }
+    auto customControls = cJSON_GetObjectItem(ruleJsonValue, PAGE_SCENE_CUSTOM_CONTROLS);
+    if (cJSON_IsArray(customControls)) {
+        auto size = cJSON_GetArraySize(customControls);
+        for (int32_t index = 0; index < size; ++index) {
+            auto item = cJSON_GetArrayItem(customControls, index);
+            if (cJSON_IsString(item) && item->valuestring != nullptr && strlen(item->valuestring) > 0) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 std::set<std::string> ExtractTextInputNodeTypes(const JsonObject* ruleJsonValue)
@@ -153,8 +209,13 @@ bool HasCountGreaterThanOrEqualCondition(const JsonObject* ruleJsonValue)
 bool IsSupportedArkuiPageSceneRule(const std::string& ruleId, const std::string& sceneType,
     const std::set<std::string>& nodeTypes, const JsonObject* ruleJsonValue)
 {
-    return IsValidPageSceneId(ruleId) && IsSupportedArkuiPageScene(sceneType) &&
-           !nodeTypes.empty() && HasCountGreaterThanOrEqualCondition(ruleJsonValue);
+    if (!IsValidPageSceneId(ruleId) || !IsSupportedArkuiPageScene(sceneType)) {
+        return false;
+    }
+    if (sceneType == PAGE_SCENE_RESPONSE_SCENE) {
+        return HasResponsePageSceneCondition(ruleJsonValue);
+    }
+    return !nodeTypes.empty() && HasCountGreaterThanOrEqualCondition(ruleJsonValue);
 }
 
 std::string PrintJsonUnformatted(const JsonObject* object)
@@ -230,8 +291,6 @@ constexpr int32_t MAX_SEARCH_KEYWORDS_PER_RULE = 5;
 constexpr int32_t MAX_SEARCH_KEYWORD_UTF8_BYTES = 20;
 constexpr int32_t MAX_SEARCH_COMPONENT_TYPES = 5;
 constexpr int32_t MAX_SEARCH_INSPECTOR_IDS = 10;
-constexpr char PAGE_SCENE_PAGE_TYPE[] = "pageType";
-constexpr char PAGE_SCENE_PAGE_NAME[] = "pageName";
 constexpr char PAGE_SCENE_REGIONS[] = "regions";
 constexpr char PAGE_SCENE_KEYWORDS[] = "keywords";
 constexpr char PAGE_SCENE_COMPONENTS[] = "components";
@@ -436,7 +495,7 @@ struct PageTranslateRequestInfo {
 
 bool HasScope(int32_t scope, int32_t target)
 {
-    return (scope & target) != 0;
+    return (static_cast<uint32_t>(scope) & static_cast<uint32_t>(target)) != 0;
 }
 
 PageTranslateRequestInfo ParsePageTranslateRequest(const std::string& request)
@@ -471,10 +530,48 @@ UiSessionManager* UiSessionManager::GetInstance()
     return &instance;
 }
 
-void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::GetReportObjects()
 {
     std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    return ReportObjects(reportObjectMap_.begin(), reportObjectMap_.end());
+}
+
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::CollectReportObjectsLocked(const std::set<int32_t>& pids)
+{
+    ReportObjects reportObjects;
+    reportObjects.reserve(pids.size());
+    for (const auto pid : pids) {
+        auto report = reportObjectMap_.find(pid);
+        reportObjects.emplace_back(pid, report != reportObjectMap_.end() ? report->second : nullptr);
+    }
+    return reportObjects;
+}
+
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::GetSubscribedReportObjects(const std::string& key)
+{
+    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
+    std::shared_lock<std::shared_mutex> processLock(processMapMutex_);
+    auto process = processMap_.find(key);
+    return process == processMap_.end() ? ReportObjects {} : CollectReportObjectsLocked(process->second);
+}
+
+UiSessionManagerOhos::ReportObjects UiSessionManagerOhos::TakePendingReportObjects(const std::string& key)
+{
+    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
+    std::unique_lock<std::shared_mutex> processLock(processMapMutex_);
+    auto process = processMap_.find(key);
+    if (process == processMap_.end()) {
+        return {};
+    }
+    auto reportObjects = CollectReportObjectsLocked(process->second);
+    // Consume this batch before sending so new requests stay pending.
+    process->second.clear();
+    return reportObjects;
+}
+
+void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
+{
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportClickEvent(data);
@@ -486,8 +583,7 @@ void UiSessionManagerOhos::ReportClickEvent(const std::string& data)
 
 void UiSessionManagerOhos::ReportSearchEvent(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportSearchEvent(data);
@@ -499,8 +595,7 @@ void UiSessionManagerOhos::ReportSearchEvent(const std::string& data)
 
 void UiSessionManagerOhos::ReportTextChangeEvent(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportTextChangeEvent(data);
@@ -512,8 +607,7 @@ void UiSessionManagerOhos::ReportTextChangeEvent(const std::string& data)
 
 void UiSessionManagerOhos::ReportRouterChangeEvent(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportRouterChangeEvent(data);
@@ -529,8 +623,7 @@ void UiSessionManagerOhos::ReportComponentChangeEvent(
     if (!GetComponentChangeEventRegistered() || !NeedComponentChangeTypeReporting(eventType)) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             auto data = InspectorJsonUtil::Create();
@@ -555,8 +648,7 @@ void UiSessionManagerOhos::ReportComponentChangeEvent(
         isClickGestureEvent = eventValue != nullptr && eventValue->IsObject() &&
                               eventValue->GetString(GESTURE_TYPE_KEY) == CLICK_GESTURE_TYPE;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             auto data = InspectorJsonUtil::Create();
@@ -582,8 +674,7 @@ void UiSessionManagerOhos::ReportWebInputEvent(
     jsonValue->Put("$type", "web");
     jsonValue->Put("text", data.c_str());
     jsonValue->Put("eventType", type.c_str());
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportWebUnfocusEvent(accessibilityId, jsonValue->ToString());
@@ -598,8 +689,7 @@ void UiSessionManagerOhos::ReportScrollEvent(const std::string& data)
     if (!GetScrollEventRegistered()) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportScrollEvent(data);
@@ -614,8 +704,7 @@ void UiSessionManagerOhos::ReportLifeCycleEvent(const std::string& data)
     if (!GetLifeCycleEventRegistered()) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportLifeCycleEvent(data);
@@ -630,8 +719,7 @@ void UiSessionManagerOhos::ReportSelectTextEvent(const std::string& data)
     if (!GetSelectTextEventRegistered()) {
         return;
     }
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->ReportSelectTextEvent(data);
@@ -641,8 +729,37 @@ void UiSessionManagerOhos::ReportSelectTextEvent(const std::string& data)
     }
 }
 
-void UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, int32_t processId)
+bool UiSessionManagerOhos::OwnsSplitPageSceneRegistrationLocked(int32_t processId) const
 {
+    return splitPageSceneRegistration_ && splitPageSceneRegistration_->ownerPid == processId;
+}
+
+const UiSessionManagerOhos::SplitPageSceneRuleSetInfo* UiSessionManagerOhos::FindOwnedSplitRuleSetLocked(
+    int32_t processId) const
+{
+    if (!OwnsSplitPageSceneRegistrationLocked(processId)) {
+        return nullptr;
+    }
+    return &splitPageSceneRegistration_->ruleSet;
+}
+
+bool UiSessionManagerOhos::HasSplitPageSceneRuleSet(int32_t processId, const std::string& ruleSetId)
+{
+    std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    return ConflictsWithSplitRegistrationLocked(processId, ruleSetId);
+}
+
+int32_t UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, int32_t processId)
+{
+    if (reportProxy == nullptr) {
+        LOGW("SaveReportProxy rejected null reportProxy, processId:%{public}d", processId);
+        return FAILED;
+    }
+    std::unique_lock<std::shared_mutex> reportMapLock(reportObjectMutex_);
+    if (reportObjectMap_.find(processId) != reportObjectMap_.end()) {
+        LOGW("SaveReportProxy rejected duplicate connection, processId:%{public}d", processId);
+        return FAILED;
+    }
     // add death callback
     auto uiReportProxyRecipient = new UiReportProxyRecipient([processId, this]() {
         LOGW("agent process dead,processId:%{public}d", processId);
@@ -664,6 +781,12 @@ void UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, int3
                     pageTranslateScope_ = 0;
                     pageTranslateOwnerPid_ = -1;
                 }
+                if (shouldResetWebTranslate) {
+                    ResetTranslate(-1);
+                }
+                if (shouldResetPageTranslate) {
+                    ResetPageTranslate(-1);
+                }
             }
             // reportMap remove this processId
             this->reportObjectMap_.erase(processId);
@@ -671,30 +794,34 @@ void UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, int3
             for (auto& [_, processSet] : processMap_) {
                 processSet.erase(processId);
             }
-            if (shouldResetWebTranslate) {
-                ResetTranslate(-1);
-            }
-            if (shouldResetPageTranslate) {
-                ResetPageTranslate(-1);
-            }
         }
-        std::vector<std::string> searchRemovals;
+        std::vector<std::string> pageSceneRemovals;
         {
             std::lock_guard<std::mutex> lock(pageSceneMutex_);
             pageSceneRuleSets_.erase(processId);
+            if (OwnsSplitPageSceneRegistrationLocked(processId)) {
+                splitPageSceneRegistration_.reset();
+                pageSceneRemovals.emplace_back(SPLIT_CONFIG_CHANGED);
+            }
             auto searchIter = searchPageSceneRuleSets_.find(processId);
             if (searchIter != searchPageSceneRuleSets_.end()) {
                 for (const auto& [id, ruleSet] : searchIter->second) {
-                    searchRemovals.emplace_back(BuildPageSceneRuleRemoval(id, true, ruleSet.generation));
+                    pageSceneRemovals.emplace_back(BuildPageSceneRuleRemoval(id, true, ruleSet.generation));
                 }
             }
             searchPageSceneRuleSets_.erase(processId);
             ErasePendingPageSceneRulesLocked(processId);
-            pageSceneRuleRegistered_.store(!searchPageSceneRuleSets_.empty() ||
-                HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
-            pendingPageSceneGets_.erase(processId);
+            pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() ||
+                !searchPageSceneRuleSets_.empty() || HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
+            if (responseObserverFunction_.clearProcess) {
+                responseObserverFunction_.clearProcess(processId);
+            }
         }
-        for (const auto& removal : searchRemovals) {
+        // Refresh the global toggle from the surviving registrations after this process was cleaned.
+        if (responseObserverFunction_.setActive && responseObserverFunction_.hasRegisteredRules) {
+            responseObserverFunction_.setActive(responseObserverFunction_.hasRegisteredRules());
+        }
+        for (const auto& removal : pageSceneRemovals) {
             TriggerPageSceneDetect(processId, removal, false);
         }
         TriggerPageSceneDetect(processId, "", false);
@@ -710,9 +837,13 @@ void UiSessionManagerOhos::SaveReportProxy(sptr<IRemoteObject> reportProxy, int3
     });
     // In the application process, reportProxy refers to the SA-side UiReportStub.
     // Listen for remote SA death through this proxy and clean up local report registrations.
-    reportProxy->AddDeathRecipient(uiReportProxyRecipient);
-    std::unique_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    reportObjectMap_[processId] = reportProxy;
+    if (!reportProxy->AddDeathRecipient(uiReportProxyRecipient)) {
+        LOGW("SaveReportProxy AddDeathRecipient failed, processId:%{public}d", processId);
+        return FAILED;
+    }
+    reportObjectMap_.emplace(processId, reportProxy);
+    LOGI("SaveReportProxy saved reportProxy, processId:%{public}d", processId);
+    return NO_ERROR;
 }
 
 int32_t UiSessionManagerOhos::RegisterWebPageSceneRules(int32_t processId, const std::string& ruleJson)
@@ -722,6 +853,7 @@ int32_t UiSessionManagerOhos::RegisterWebPageSceneRules(int32_t processId, const
         std::lock_guard<std::mutex> lock(webPageSceneMutex_);
         webPageSceneFunc = webPageSceneFunction_;
     }
+    // Preserve legacy semantics: a missing callback returns FAILED without rolling back native text rules.
     if (!webPageSceneFunc) {
         return FAILED;
     }
@@ -729,15 +861,17 @@ int32_t UiSessionManagerOhos::RegisterWebPageSceneRules(int32_t processId, const
     if (webRet != NO_ERROR) {
         LOGW("RegisterPageSceneRules web-side failed ret=%{public}d, rollback processId=%{public}d",
             webRet, processId);
-        bool hasSearchRules = false;
+        bool hasRemainingRules = false;
         {
             std::lock_guard<std::mutex> lock(pageSceneMutex_);
             pageSceneRuleSets_.erase(processId);
-            pageSceneRuleRegistered_.store(
-                !searchPageSceneRuleSets_.empty() || HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
-            hasSearchRules = searchPageSceneRuleSets_.find(processId) != searchPageSceneRuleSets_.end();
+            // Web failure removes only the legacy text registration; a committed SPLIT remains active.
+            pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() ||
+                                           !searchPageSceneRuleSets_.empty() ||
+                                           HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
+            hasRemainingRules = HasProcessPageSceneRulesLocked(processId);
         }
-        if (!hasSearchRules) {
+        if (!hasRemainingRules) {
             EraseProcessId("pageScene", processId);
         }
     }
@@ -746,8 +880,7 @@ int32_t UiSessionManagerOhos::RegisterWebPageSceneRules(int32_t processId, const
 
 int32_t UiSessionManagerOhos::RegisterPageSceneRules(int32_t processId, const std::string& ruleJson)
 {
-    // Search scene ruleJson (frozen schema) carries no "version" field; the legacy
-    // TEXT_EDITOR ruleJson requires version == 1. Route by presence of "version".
+    // Search ruleJson (frozen schema) carries no "version"; legacy TEXT_EDITOR requires version == 1.
     if (IsSearchPageSceneRuleJson(ruleJson)) {
         return RegisterSearchPageSceneRules(processId, ruleJson);
     }
@@ -763,16 +896,38 @@ int32_t UiSessionManagerOhos::RegisterPageSceneRules(int32_t processId, const st
         LOGW("RegisterPageSceneRules report object is null, process id:%{public}d", processId);
         return NOT_CONNECTED;
     }
+    if (PageSceneSplit::ContainsSplitRule(ruleJson)) {
+        return RegisterSplitPageSceneRules(processId, ruleJson);
+    }
+    // RESPONSE scene (key region): register in the NG manager, report via the RESPONSE envelope.
     auto ruleSetInfo = ExtractPageSceneRuleSetInfo(ruleJson);
     if (ruleSetInfo.ruleSetId.empty()) {
         LOGW("RegisterPageSceneRules invalid rule json, process id:%{public}d", processId);
         return PARAM_INVALID;
     }
+    if (ruleSetInfo.invalidResponseRule) {
+        // AC-1.12: one schema-invalid RESPONSE rule rejects the whole ruleSet; never register
+        // a partial set and never fall through to the legacy TEXT_EDITOR branch.
+        LOGW("RegisterPageSceneRules invalid response rule, process id:%{public}d", processId);
+        return PARAM_INVALID;
+    }
+    if (HasPageSceneRule(ruleSetInfo, PAGE_SCENE_RESPONSE_SCENE, false, "")) {
+        return RegisterResponsePageSceneRules(processId, ruleJson);
+    }
+    return RegisterLegacyPageSceneRules(processId, ruleSetInfo, ruleJson);
+}
+
+int32_t UiSessionManagerOhos::RegisterLegacyPageSceneRules(
+    int32_t processId, const PageSceneRuleSetInfo& ruleSetInfo, const std::string& ruleJson)
+{
     {
         std::lock_guard<std::mutex> lock(pageSceneMutex_);
         if (pageSceneRuleSets_.find(processId) != pageSceneRuleSets_.end()) {
-            LOGW("RegisterPageSceneRules duplicated, process id:%{public}d", processId);
+            LOGW("RegisterPageSceneRules duplicated registration, process id:%{public}d", processId);
             return LAST_UNFINISH;
+        }
+        if (ConflictsWithSplitRegistrationLocked(processId, ruleSetInfo.ruleSetId)) {
+            return PARAM_INVALID;
         }
         pageSceneRuleSets_[processId] = ruleSetInfo;
         pageSceneRuleRegistered_.store(true);
@@ -787,6 +942,51 @@ int32_t UiSessionManagerOhos::RegisterPageSceneRules(int32_t processId, const st
         return RegisterWebPageSceneRules(processId, ruleJson);
     }
     return NO_ERROR;
+}
+
+int32_t UiSessionManagerOhos::RegisterResponsePageSceneRules(int32_t processId, const std::string& ruleJson)
+{
+    if (!responseObserverFunction_.registerRuleSet) {
+        LOGW("RegisterPageSceneRules response observer is null, process id:%{public}d", processId);
+        return NOT_CONNECTED;
+    }
+    int32_t observerRet = responseObserverFunction_.registerRuleSet(processId, ruleJson);
+    if (observerRet != NO_ERROR) {
+        LOGW("RegisterPageSceneRules invalid response rule json, process id:%{public}d", processId);
+        return observerRet;
+    }
+    SaveProcessId("pageScene", processId);
+    if (responseObserverFunction_.setActive) {
+        responseObserverFunction_.setActive(true);
+    }
+    return NO_ERROR;
+}
+
+int32_t UiSessionManagerOhos::RegisterSplitPageSceneRules(int32_t processId, const std::string& ruleJson)
+{
+    PageSceneRegistrationPlan plan;
+    PrepareConnectedRegistration(ruleJson, plan);
+    {
+        std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
+        auto connection = reportObjectMap_.find(processId);
+        if (connection == reportObjectMap_.end() || !connection->second) {
+            return NOT_CONNECTED;
+        }
+        std::lock_guard<std::mutex> lock(pageSceneMutex_);
+        if (splitPageSceneRegistration_ || !CanRegisterSplitRuleSetLocked(processId, plan.splitRules.ruleSetId)) {
+            return PARAM_INVALID;
+        }
+        if (plan.legacyRules && pageSceneRuleSets_.count(processId) != 0) {
+            return LAST_UNFINISH;
+        }
+        StampPageSceneRegistrationLocked(plan);
+        if (plan.legacyRules) {
+            pageSceneRuleSets_.emplace(processId, *plan.legacyRules);
+        }
+        splitPageSceneRegistration_ = SplitPageSceneRegistration { processId, plan.splitRules };
+        pageSceneRuleRegistered_.store(true);
+    }
+    return CompletePageSceneRegistration(processId, plan);
 }
 
 bool UiSessionManagerOhos::IsSearchPageSceneRuleJson(const std::string& ruleJson) const
@@ -959,10 +1159,12 @@ int32_t UiSessionManagerOhos::UnregisterSearchPageSceneRules(int32_t processId, 
         }
         if (removed) {
             ErasePendingSearchPageSceneRulesLocked(processId, ruleSetId);
-            pageSceneRuleRegistered_.store(!searchPageSceneRuleSets_.empty() ||
-                HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
-            hasRemainingRules = pageSceneRuleSets_.find(processId) != pageSceneRuleSets_.end() ||
-                searchPageSceneRuleSets_.find(processId) != searchPageSceneRuleSets_.end();
+            pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() ||
+                                           !searchPageSceneRuleSets_.empty() ||
+                                           HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
+            hasRemainingRules = OwnsSplitPageSceneRegistrationLocked(processId) ||
+                                pageSceneRuleSets_.find(processId) != pageSceneRuleSets_.end() ||
+                                searchPageSceneRuleSets_.find(processId) != searchPageSceneRuleSets_.end();
         }
     }
     if (!removed) {
@@ -982,38 +1184,35 @@ int32_t UiSessionManagerOhos::UnregisterPageSceneRules(int32_t processId, const 
     if (ruleSetId.empty()) {
         return PARAM_INVALID;
     }
+    if (HasSplitPageSceneRuleSet(processId, ruleSetId)) {
+        return UnregisterSplitPageSceneRules(processId, ruleSetId);
+    }
+    // RESPONSE ruleSets live in the NG manager; the adapter mirrors TEXT_EDITOR/search only.
+    int32_t responseRet = responseObserverFunction_.unregisterRuleSet
+        ? responseObserverFunction_.unregisterRuleSet(processId, ruleSetId) : NO_ERROR;
     bool isSearchRuleSet = false;
+    bool isLegacyRuleSet = false;
+    bool hasSearchRules = false;
     {
         std::lock_guard<std::mutex> lock(pageSceneMutex_);
         auto processIter = searchPageSceneRuleSets_.find(processId);
         isSearchRuleSet = processIter != searchPageSceneRuleSets_.end() &&
             processIter->second.find(ruleSetId) != processIter->second.end();
+        auto legacyIter = pageSceneRuleSets_.find(processId);
+        isLegacyRuleSet = legacyIter != pageSceneRuleSets_.end() && legacyIter->second.ruleSetId == ruleSetId;
+        hasSearchRules = processIter != searchPageSceneRuleSets_.end();
     }
     if (isSearchRuleSet) {
         return UnregisterSearchPageSceneRules(processId, ruleSetId);
     }
-    bool hasSearchRules = false;
-    {
-        std::lock_guard<std::mutex> lock(pageSceneMutex_);
-        auto iter = pageSceneRuleSets_.find(processId);
-        if (iter == pageSceneRuleSets_.end() || iter->second.ruleSetId != ruleSetId) {
-            return PARAM_INVALID;
-        }
-        pageSceneRuleSets_.erase(iter);
-        ErasePendingLegacyPageSceneRulesLocked(processId);
-        pageSceneRuleRegistered_.store(
-            !searchPageSceneRuleSets_.empty() || HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
-        if (!pageSceneRuleRegistered_.load()) {
-            pendingPageSceneDetectRules_.clear();
-        }
-        pendingPageSceneGets_.erase(processId);
-        hasSearchRules = searchPageSceneRuleSets_.find(processId) != searchPageSceneRuleSets_.end();
+    if (isLegacyRuleSet) {
+        UnregisterLegacyPageSceneRules(processId, ruleSetId, hasSearchRules);
+    } else if (responseRet != NO_ERROR) {
+        return PARAM_INVALID;
     }
-    if (hasSearchRules) {
-        TriggerPageSceneDetect(processId, BuildPageSceneRuleRemoval(ruleSetId, false), false);
-    } else {
-        EraseProcessId("pageScene", processId);
-        TriggerPageSceneDetect(processId, "", false);
+    // Refresh the toggle from surviving RESPONSE registrations after this unregister.
+    if (responseObserverFunction_.setActive && responseObserverFunction_.hasRegisteredRules) {
+        responseObserverFunction_.setActive(responseObserverFunction_.hasRegisteredRules());
     }
     // Web side: unregister rules via callback (decoupled from singleton)
     WebPageSceneFunction webPageSceneFunc;
@@ -1027,14 +1226,87 @@ int32_t UiSessionManagerOhos::UnregisterPageSceneRules(int32_t processId, const 
     return NO_ERROR;
 }
 
-int32_t UiSessionManagerOhos::ExtractRuleJsonAndWebEnabled(int32_t processId,
-    const std::string& ruleJsonOrRuleSetId, std::string& ruleJson, bool& webEnabled)
+void UiSessionManagerOhos::UnregisterLegacyPageSceneRules(int32_t processId, const std::string& ruleSetId,
+    bool hasSearchRules)
 {
-    std::lock_guard<std::mutex> lock(pageSceneMutex_);
-    if (pendingPageSceneGets_.find(processId) != pendingPageSceneGets_.end()) {
-        LOGW("GetPageScene duplicated, process id:%{public}d", processId);
-        return LAST_UNFINISH;
+    {
+        std::lock_guard<std::mutex> lock(pageSceneMutex_);
+        pageSceneRuleSets_.erase(processId);
+        ErasePendingLegacyPageSceneRulesLocked(processId);
+        pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() ||
+            !searchPageSceneRuleSets_.empty() || HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
+        if (!pageSceneRuleRegistered_.load()) {
+            pendingPageSceneDetectRules_.clear();
+        }
+        CompleteLegacyPageSceneQueryLocked(processId);
+        hasSearchRules = OwnsSplitPageSceneRegistrationLocked(processId) ||
+            searchPageSceneRuleSets_.find(processId) != searchPageSceneRuleSets_.end();
     }
+    if (hasSearchRules) {
+        TriggerPageSceneDetect(processId, BuildPageSceneRuleRemoval(ruleSetId, false), false);
+    } else {
+        EraseProcessId("pageScene", processId);
+        TriggerPageSceneDetect(processId, "", false);
+    }
+}
+
+void UiSessionManagerOhos::SetTextQueryRule(const PageSceneRuleSetInfo& rules, std::string& json, bool& webEnabled)
+{
+    webEnabled = rules.webEnabled;
+    auto candidates = GetPageSceneRuleJsons(rules, PAGE_SCENE_TEXT_EDITOR_SCENE, false, "");
+    if (!candidates.empty()) {
+        json = candidates.front();
+    }
+}
+
+bool UiSessionManagerOhos::ExtractRegisteredTextQueryLocked(
+    int32_t pid, const std::string& id, std::string& json, bool& webEnabled)
+{
+    auto found = pageSceneRuleSets_.find(pid);
+    if (found == pageSceneRuleSets_.end() || found->second.ruleSetId != id) {
+        return false;
+    }
+    SetTextQueryRule(found->second, json, webEnabled);
+    return true;
+}
+
+void UiSessionManagerOhos::PrepareSplitQueryLocked(int32_t processId, PageSceneQueryPlan& plan)
+{
+    plan.splitJson = SelectPageSceneRules(plan.splitJson, "SPLIT");
+    const bool legacyPending = !plan.legacyJson.empty() || plan.webEnabled;
+    auto root = PageSceneSplit::Parse(plan.splitJson);
+    auto generation = std::to_string(++nextSplitQueryGeneration_);
+    cJSON_DeleteItemFromObjectCaseSensitive(root.get(), "_splitQueryGeneration");
+    cJSON_AddStringToObject(root.get(), "_splitQueryGeneration", generation.c_str());
+    plan.splitJson = PrintJsonUnformatted(root.get());
+    pageSceneQueries_[processId] = { legacyPending, std::move(generation) };
+}
+
+bool UiSessionManagerOhos::TryExtractSplitQueryLocked(int32_t processId, const std::string& ruleJsonOrRuleSetId,
+    std::string& ruleJson, bool& webEnabled, std::string& splitRuleJson)
+{
+    PageSceneQueryPlan plan;
+    plan.splitJson = FindRegisteredSplitQueryLocked(processId, ruleJsonOrRuleSetId);
+    if (plan.splitJson.empty() && PageSceneSplit::ContainsSplitRule(ruleJsonOrRuleSetId)) {
+        plan.splitJson = ruleJsonOrRuleSetId;
+    }
+    if (plan.splitJson.empty()) {
+        return false;
+    }
+    if (!ExtractRegisteredTextQueryLocked(processId, ruleJsonOrRuleSetId, plan.legacyJson, plan.webEnabled)) {
+        const auto legacyJson = SelectPageSceneRules(ruleJsonOrRuleSetId, PAGE_SCENE_TEXT_EDITOR_SCENE);
+        SetTextQueryRule(ExtractPageSceneRuleSetInfo(legacyJson), plan.legacyJson, plan.webEnabled);
+    }
+    PrepareSplitQueryLocked(processId, plan);
+    ruleJson = std::move(plan.legacyJson);
+    webEnabled = plan.webEnabled;
+    splitRuleJson = std::move(plan.splitJson);
+    return true;
+}
+
+int32_t UiSessionManagerOhos::ResolveLegacyRuleLocked(
+    int32_t processId, const std::string& ruleJsonOrRuleSetId, std::string& ruleJson, bool& webEnabled)
+{
     auto iter = pageSceneRuleSets_.find(processId);
     if (iter != pageSceneRuleSets_.end() && iter->second.ruleSetId == ruleJsonOrRuleSetId) {
         webEnabled = iter->second.webEnabled;
@@ -1052,7 +1324,7 @@ int32_t UiSessionManagerOhos::ExtractRuleJsonAndWebEnabled(int32_t processId,
                 // Search rules use ArkUI detection and do not use the legacy Web rule schema.
                 webEnabled = false;
                 ruleJson = setIter->second.ruleJson;
-                pendingPageSceneGets_.insert(processId);
+                pageSceneQueries_[processId].legacyPending = true;
                 return NO_ERROR;
             }
         }
@@ -1066,8 +1338,52 @@ int32_t UiSessionManagerOhos::ExtractRuleJsonAndWebEnabled(int32_t processId,
     if (ruleJson.empty() && !webEnabled) {
         return PARAM_INVALID;
     }
-    pendingPageSceneGets_.insert(processId);
+    pageSceneQueries_[processId].legacyPending = true;
     return NO_ERROR;
+}
+
+int32_t UiSessionManagerOhos::ExtractRuleJsonAndWebEnabled(int32_t processId,
+    const std::string& ruleJsonOrRuleSetId, std::string& ruleJson, bool& webEnabled, std::string* splitRuleJson)
+{
+    std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    if (pageSceneQueries_.count(processId) != 0) {
+        LOGW("GetPageScene duplicated, process id:%{public}d", processId);
+        return LAST_UNFINISH;
+    }
+    if (splitRuleJson) {
+        if (TryExtractSplitQueryLocked(processId, ruleJsonOrRuleSetId, ruleJson, webEnabled, *splitRuleJson)) {
+            return NO_ERROR;
+        }
+        splitRuleJson->clear();
+    }
+    return ResolveLegacyRuleLocked(processId, ruleJsonOrRuleSetId, ruleJson, webEnabled);
+}
+
+bool UiSessionManagerOhos::IsSplitPageSceneQueryCurrent(int32_t processId, const std::string& generation)
+{
+    std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    auto current = pageSceneQueries_.find(processId);
+    return !generation.empty() && current != pageSceneQueries_.end() && current->second.splitGeneration == generation;
+}
+
+bool UiSessionManagerOhos::HasPendingSplitPageSceneQuery(int32_t processId)
+{
+    std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    auto current = pageSceneQueries_.find(processId);
+    return current != pageSceneQueries_.end() && !current->second.splitGeneration.empty();
+}
+
+void UiSessionManagerOhos::CancelSplitPageSceneQuery(int32_t processId, const std::string& generation)
+{
+    std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    auto current = pageSceneQueries_.find(processId);
+    if (current == pageSceneQueries_.end() || current->second.splitGeneration != generation) {
+        return;
+    }
+    current->second.splitGeneration.clear();
+    if (!current->second.legacyPending) {
+        pageSceneQueries_.erase(current);
+    }
 }
 
 int32_t UiSessionManagerOhos::GetPageScene(int32_t processId, const std::string& ruleJsonOrRuleSetId)
@@ -1077,13 +1393,19 @@ int32_t UiSessionManagerOhos::GetPageScene(int32_t processId, const std::string&
         return PARAM_INVALID;
     }
     std::string ruleJson;
+    std::string splitRuleJson;
     bool webEnabled = false;
-    int32_t ret = ExtractRuleJsonAndWebEnabled(processId, ruleJsonOrRuleSetId, ruleJson, webEnabled);
+    int32_t ret =
+        ExtractRuleJsonAndWebEnabled(processId, ruleJsonOrRuleSetId, ruleJson, webEnabled, &splitRuleJson);
     if (ret != NO_ERROR) {
         return ret;
     }
     if (!ruleJson.empty()) {
         TriggerPageSceneDetect(processId, ruleJson, true);
+    }
+    // Schedule SPLIT independently so Web failures cannot prevent its result.
+    if (!splitRuleJson.empty()) {
+        TriggerPageSceneDetect(processId, splitRuleJson, true);
     }
     // Web side: traverse via callback so WebDelegate can handle
     // temporary registration + cleanup (isTemporary) via GetPageSceneForWeb.
@@ -1099,7 +1421,7 @@ int32_t UiSessionManagerOhos::GetPageScene(int32_t processId, const std::string&
                 LOGW("GetPageScene web-side failed ret=%{public}d, processId=%{public}d", webRet, processId);
                 {
                     std::lock_guard<std::mutex> lock(pageSceneMutex_);
-                    pendingPageSceneGets_.erase(processId);
+                    CompleteLegacyPageSceneQueryLocked(processId);
                 }
                 return webRet;
             }
@@ -1110,7 +1432,17 @@ int32_t UiSessionManagerOhos::GetPageScene(int32_t processId, const std::string&
 
 bool UiSessionManagerOhos::GetPageSceneRulesRegistered()
 {
-    return pageSceneRuleRegistered_.load();
+    // RESPONSE rules live in the NG manager; keep the detect pipeline active for them too.
+    return pageSceneRuleRegistered_.load() ||
+        (responseObserverFunction_.hasRegisteredRules && responseObserverFunction_.hasRegisteredRules());
+}
+
+std::vector<std::pair<int32_t, std::string>> UiSessionManagerOhos::GetActivePageSceneRuleJsons()
+{
+    if (responseObserverFunction_.getActiveRuleJsons) {
+        return responseObserverFunction_.getActiveRuleJsons();
+    }
+    return {};
 }
 
 void UiSessionManagerOhos::ReportPageSceneEvent(int32_t processId, const std::string& sceneJson, bool isGetResult)
@@ -1137,15 +1469,59 @@ void UiSessionManagerOhos::ReportPageSceneEvent(int32_t processId, const std::st
     }
 }
 
+void UiSessionManagerOhos::ReportSplitPageSceneQueryResult(
+    int32_t processId, const std::string& sceneJson, const std::string& generation)
+{
+    if (generation.empty()) {
+        return;
+    }
+    sptr<IRemoteObject> reportObject;
+    {
+        // Capture the recipient with the query request's ownership under the existing lock order.
+        std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
+        std::lock_guard<std::mutex> sceneLock(pageSceneMutex_);
+        auto query = pageSceneQueries_.find(processId);
+        if (query == pageSceneQueries_.end() || query->second.splitGeneration != generation) {
+            return;
+        }
+        auto report = reportObjectMap_.find(processId);
+        if (report != reportObjectMap_.end()) {
+            reportObject = report->second;
+        }
+    }
+    // No state lock is held across IPC; finish only the query captured above.
+    auto reportService = iface_cast<ReportService>(reportObject);
+    if (reportService != nullptr) {
+        reportService->ReportPageSceneEvent(sceneJson, true);
+    } else {
+        LOGW("ReportSplitPageSceneQueryResult failed, process id:%{public}d", processId);
+    }
+    // A cancelled/replaced query must not complete another request after the send attempt.
+    CancelSplitPageSceneQuery(processId, generation);
+}
+
 void UiSessionManagerOhos::CompleteGetPageScene(int32_t processId)
 {
     std::lock_guard<std::mutex> lock(pageSceneMutex_);
-    pendingPageSceneGets_.erase(processId);
+    CompleteLegacyPageSceneQueryLocked(processId);
+}
+
+void UiSessionManagerOhos::CompleteLegacyPageSceneQueryLocked(int32_t processId)
+{
+    auto query = pageSceneQueries_.find(processId);
+    if (query == pageSceneQueries_.end()) {
+        return;
+    }
+    query->second.legacyPending = false;
+    if (query->second.splitGeneration.empty()) {
+        pageSceneQueries_.erase(query);
+    }
 }
 
 void UiSessionManagerOhos::NotifyPageSceneNodeChanged(const std::string& nodeTag, bool isAttach)
 {
-    if (!IsPageSceneInputControlNode(nodeTag)) {
+    (void)isAttach;
+    if (!pageSceneRuleRegistered_.load() || !IsPageSceneInputControlNode(nodeTag)) {
         return;
     }
     auto ruleJsons = GetPageSceneRuleJsonsForNodeChange(nodeTag, PAGE_SCENE_TEXT_EDITOR_SCENE);
@@ -1186,6 +1562,9 @@ void UiSessionManagerOhos::NotifyPageSceneNodeStateChanged(
 void UiSessionManagerOhos::NotifyPageSceneContentChanged()
 {
     std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    if (splitPageSceneRegistration_) {
+        pendingSplitPageSceneProcesses_.insert(splitPageSceneRegistration_->ownerPid);
+    }
     for (const auto& [pid, ruleSetInfo] : pageSceneRuleSets_) {
         auto ruleJsons = GetPageSceneRuleJsons(ruleSetInfo, PAGE_SCENE_TEXT_EDITOR_SCENE, false, "");
         for (const auto& ruleJson : ruleJsons) {
@@ -1204,17 +1583,26 @@ void UiSessionManagerOhos::FlushPageSceneNodeChanged()
     std::vector<std::pair<int32_t, std::string>> ruleJsons;
     {
         std::lock_guard<std::mutex> lock(pageSceneMutex_);
-        if (pendingPageSceneDetectRules_.empty() && pendingSearchPageSceneDetectRules_.empty()) {
-            return;
+        if (!pendingPageSceneDetectRules_.empty()) {
+            ruleJsons.assign(pendingPageSceneDetectRules_.begin(), pendingPageSceneDetectRules_.end());
+            pendingPageSceneDetectRules_.clear();
         }
-        ruleJsons.assign(pendingPageSceneDetectRules_.begin(), pendingPageSceneDetectRules_.end());
-        pendingPageSceneDetectRules_.clear();
-        ruleJsons.insert(ruleJsons.end(),
-            pendingSearchPageSceneDetectRules_.begin(), pendingSearchPageSceneDetectRules_.end());
-        pendingSearchPageSceneDetectRules_.clear();
+        if (!pendingSearchPageSceneDetectRules_.empty()) {
+            ruleJsons.insert(ruleJsons.end(),
+                pendingSearchPageSceneDetectRules_.begin(), pendingSearchPageSceneDetectRules_.end());
+            pendingSearchPageSceneDetectRules_.clear();
+        }
+        for (auto pid : pendingSplitPageSceneProcesses_) {
+            ruleJsons.emplace_back(pid, SPLIT_CONFIG_CHANGED);
+        }
+        pendingSplitPageSceneProcesses_.clear();
     }
     for (const auto& [pid, ruleJson] : ruleJsons) {
         TriggerPageSceneDetect(pid, ruleJson, false);
+    }
+    // Stable point reached; consume settled RESPONSE operations once even with no TEXT_EDITOR rules.
+    if (responseObserverFunction_.onContentStable) {
+        responseObserverFunction_.onContentStable();
     }
 }
 
@@ -1229,8 +1617,15 @@ void UiSessionManagerOhos::SavePageSceneDetectFunction(PageSceneDetectFunction&&
     pageSceneDetectFunction_ = std::move(function);
 }
 
+void UiSessionManagerOhos::SavePageSceneResponseObserverFunction(PageSceneResponseObserverFunction&& function)
+{
+    responseObserverFunction_ = std::move(function);
+}
+
 void UiSessionManagerOhos::ErasePendingPageSceneRulesLocked(int32_t processId)
 {
+    pendingSplitPageSceneProcesses_.erase(processId);
+    pageSceneQueries_.erase(processId);
     for (auto iter = pendingPageSceneDetectRules_.begin(); iter != pendingPageSceneDetectRules_.end();) {
         if (iter->first == processId) {
             iter = pendingPageSceneDetectRules_.erase(iter);
@@ -1281,7 +1676,13 @@ void UiSessionManagerOhos::TriggerPageSceneDetect(int32_t processId, const std::
     if (!pageSceneDetectFunction) {
         LOGW("TriggerPageSceneDetect callback is null, process id:%{public}d", processId);
         if (isGetResult) {
-            CompleteGetPageScene(processId);
+            auto root = PageSceneSplit::Parse(ruleJson);
+            const auto generation = GetJsonString(root.get(), "_splitQueryGeneration");
+            if (generation.empty()) {
+                CompleteGetPageScene(processId);
+            } else {
+                CancelSplitPageSceneQuery(processId, generation);
+            }
         }
         return;
     }
@@ -1371,6 +1772,17 @@ UiSessionManagerOhos::PageSceneRuleSetInfo UiSessionManagerOhos::ExtractPageScen
         PageSceneRuleInfo ruleInfo;
         ruleInfo.ruleId = GetJsonString(ruleJsonValue, PAGE_SCENE_RULE_ID);
         ruleInfo.sceneType = GetJsonString(ruleJsonValue, PAGE_SCENE_SCENE_TYPE);
+        const bool isResponseRule = ruleInfo.sceneType == PAGE_SCENE_RESPONSE_SCENE;
+        // A RESPONSE rule that fails the schema is a ruleSet-level error: AC-1.12 requires the
+        // whole registration to fail with PARAM_INVALID instead of dropping the rule silently
+        // and falling through to the legacy TEXT_EDITOR path.
+        const bool invalidResponseRule =
+            isResponseRule && ruleSetInfo.arkuiEnabled &&
+            (!IsValidPageSceneId(ruleInfo.ruleId) || !HasResponsePageSceneCondition(ruleJsonValue));
+        if (invalidResponseRule) {
+            ruleSetInfo.invalidResponseRule = true;
+            continue;
+        }
         if (ruleInfo.ruleId.empty() || ruleInfo.sceneType.empty()) {
             continue;
         }
@@ -1393,11 +1805,6 @@ UiSessionManagerOhos::PageSceneRuleSetInfo UiSessionManagerOhos::ExtractPageScen
     }
     cJSON_Delete(root);
     return ruleSetInfo;
-}
-
-std::string UiSessionManagerOhos::ExtractPageSceneRuleSetId(const std::string& ruleJson) const
-{
-    return ExtractPageSceneRuleSetInfo(ruleJson).ruleSetId;
 }
 
 bool UiSessionManagerOhos::IsPageSceneRuleMatched(const PageSceneRuleInfo& rule, const std::string& sceneType,
@@ -1642,17 +2049,13 @@ void UiSessionManagerOhos::SaveInspectorTreeFunction(InspectorFunction&& functio
 void UiSessionManagerOhos::ReportInspectorTreeValue(const std::string& data)
 {
     UI_SESSION_SCOPED_TRACE("[UiSessionManagerOhos] ReportInspectorTreeValue");
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("getInspectorTree");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("getInspectorTree");
+    if (reportObjects.empty()) {
         LOGW("ReportInspectorTreeValue no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             int32_t index = 1;
             reportService->ReportInspectorTreeValue(data, index, true);
@@ -1660,7 +2063,6 @@ void UiSessionManagerOhos::ReportInspectorTreeValue(const std::string& data)
             LOGW("report inspector tree value failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::NotifyAllWebPattern(bool isRegister)
@@ -1680,7 +2082,8 @@ void UiSessionManagerOhos::NotifyAllWebPattern(bool isRegister)
     }
 }
 
-void UiSessionManagerOhos::NotifySendCommandPattern(int32_t id, const std::string& command)
+void UiSessionManagerOhos::NotifySendCommandPattern(
+    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
 {
     NotifySendCommandFunction notifySendCommandFunction;
     {
@@ -1688,12 +2091,12 @@ void UiSessionManagerOhos::NotifySendCommandPattern(int32_t id, const std::strin
         notifySendCommandFunction = notifySendCommandFunction_;
     }
     if (notifySendCommandFunction) {
-        notifySendCommandFunction(id, command);
+        notifySendCommandFunction(id, command, securityAuth);
     }
 }
 
-void UiSessionManagerOhos::NotifySendCommandPatternWithResult(
-    int32_t id, const std::string& command, const CommandResultCallback& finishCallback)
+void UiSessionManagerOhos::NotifySendCommandPatternWithResult(int32_t id, const std::string& command,
+    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth)
 {
     NotifySendCommandWithResultFunction notifyFunction;
     {
@@ -1701,7 +2104,7 @@ void UiSessionManagerOhos::NotifySendCommandPatternWithResult(
         notifyFunction = notifySendCommandWithResultFunction_;
     }
     if (notifyFunction) {
-        notifyFunction(id, command, finishCallback);
+        notifyFunction(id, command, finishCallback, securityAuth);
         return;
     }
     if (finishCallback) {
@@ -1709,7 +2112,8 @@ void UiSessionManagerOhos::NotifySendCommandPatternWithResult(
     }
 }
 
-int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(int32_t id, const std::string& command)
+int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(
+    int32_t id, const std::string& command, const SecurityAuthInfo& securityAuth)
 {
     NotifySendCommandSyncFunction notifySendCommandSyncFunction;
     {
@@ -1719,7 +2123,7 @@ int32_t UiSessionManagerOhos::NotifySendCommandSyncPattern(int32_t id, const std
     if (!notifySendCommandSyncFunction) {
         return 11; // 11 is the error code for no callback
     }
-    return notifySendCommandSyncFunction(id, command);
+    return notifySendCommandSyncFunction(id, command, securityAuth);
 }
 
 void UiSessionManagerOhos::SaveRegisterForWebFunction(NotifyAllWebFunction&& function)
@@ -1748,8 +2152,7 @@ void UiSessionManagerOhos::GetLatestHitTestNodeInfosForTouch(InteractionParamCon
 
 void UiSessionManagerOhos::ReportHitTestNodeInfos(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService == nullptr) {
             LOGW("report hitTestNodeInfos failed, process id:%{public}d", pair.first);
@@ -1954,8 +2357,7 @@ void UiSessionManagerOhos::GetCurrentPageName()
 
 void UiSessionManagerOhos::SendCurrentPageName(const std::string& result)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->SendCurrentPageName(result);
@@ -2026,8 +2428,7 @@ void UiSessionManagerOhos::ReportSelectText()
 
 void UiSessionManagerOhos::SendSpecifiedContentOffsets(const std::vector<std::pair<float, float>>& offsets)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    for (const auto& pair : reportObjectMap_) {
+    for (const auto& pair : GetReportObjects()) {
         auto reportService = iface_cast<ReportService>(pair.second);
         if (reportService != nullptr) {
             reportService->SendSpecifiedContentOffsets(offsets);
@@ -2276,17 +2677,13 @@ void UiSessionManagerOhos::SaveGetCurrentAbilityLanguageInfoFunction(GetAbilityL
 
 void UiSessionManagerOhos::SendWebTextToAI(int32_t nodeId, std::string res)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::shared_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find(TRANSLATE_PROCESS_KEY);
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = GetSubscribedReportObjects(TRANSLATE_PROCESS_KEY);
+    if (reportObjects.empty()) {
         LOGW("SendWebTextToAI no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendWebText(nodeId, res);
         } else {
@@ -2353,66 +2750,52 @@ void UiSessionManagerOhos::SendArkUIImagesById(int32_t windowId,
     const std::unordered_map<int32_t, std::shared_ptr<Media::PixelMap>>& componentImages,
     MultiImageQueryErrorCode arkUIErrorCode)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("getArkUIImages");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("getArkUIImages");
+    if (reportObjects.empty()) {
         LOGW("SendArkUIImagesById no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendArkUIImagesById(windowId, componentImages, arkUIErrorCode);
         } else {
             LOGW("Send ArkUI Images By Id failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SendArkWebImagesById(int32_t windowId, const std::map<int32_t, std::map<int32_t,
     std::shared_ptr<Media::PixelMap>>>& webImages, MultiImageQueryErrorCode arkWebErrorCode)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("getArkWebImages");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("getArkWebImages");
+    if (reportObjects.empty()) {
         LOGW("SendArkWebImagesById no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendArkWebImagesById(windowId, webImages, arkWebErrorCode);
         } else {
             LOGW("Send ArkWeb Images By Id failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SendPixelMap(const std::vector<std::pair<int32_t, std::shared_ptr<Media::PixelMap>>>& maps)
 {
     auto currentTranslateManager = GetCurrentTranslateManager();
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
     if (!currentTranslateManager) {
         LOGW("send pixelMap failed, translateManager is nullptr");
     }
-    auto processIter = processMap_.find("pixel");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("pixel");
+    if (reportObjects.empty()) {
         LOGW("SendPixelMap no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendShowingImage(maps);
         } else {
@@ -2424,10 +2807,9 @@ void UiSessionManagerOhos::SendPixelMap(const std::vector<std::pair<int32_t, std
             currentTranslateManager->ClearMap();
         });
     }
-    processIter->second.clear();
 }
 
-void UiSessionManagerOhos::SendCommand(const std::string& command)
+void UiSessionManagerOhos::SendCommand(const std::string& command, const SecurityAuthInfo& securityAuth)
 {
     auto json = InspectorJsonUtil::ParseJsonString(command);
     if (!json || json->IsNull()) {
@@ -2447,30 +2829,45 @@ void UiSessionManagerOhos::SendCommand(const std::string& command)
         relaxedCommandFunction = relaxedCommandFunction_;
     }
     if (sendCommandFunction && value && value->IsNumber()) {
+        // Keycode injection targets the focused node; run the security gate against
+        // it when the caller requested security auth (see the keycode callback).
         int32_t cmdNumber = value->GetInt();
-        sendCommandFunction(cmdNumber);
+        sendCommandFunction(cmdNumber, securityAuth);
     } else if (relaxedCommandFunction) {
-        relaxedCommandFunction(command);
+        relaxedCommandFunction(command, securityAuth);
     } else {
         LOGW("SendCommand failed");
     }
 }
 
-void UiSessionManagerOhos::SendCommandWithResult(
-    const std::string& command, const CommandResultCallback& finishCallback)
+void UiSessionManagerOhos::SendCommandWithResult(const std::string& command,
+    const CommandResultCallback& finishCallback, const SecurityAuthInfo& securityAuth)
 {
+    if (!finishCallback) {
+        return;
+    }
+    auto json = InspectorJsonUtil::ParseJsonString(command);
+    if (!json || !json->IsObject()) {
+        finishCallback(R"({"result":"FAILED","errorType":"INVALID_PARAM","errorMessage":""})");
+        return;
+    }
+    auto value = json->GetValue("cmd");
     SendCommandWithResultFunction sendFunction;
     {
         std::lock_guard<std::mutex> lock(sendCommandWithResultFunctionMutex_);
-        sendFunction = sendCommandWithResultFunction_;
+        if (value && value->IsNumber()) {
+            sendFunction = sendCommandWithResultFunction_;
+        } else {
+            sendFunction = relaxedCommandWithResultFunction_;
+        }
     }
     if (sendFunction) {
-        sendFunction(command, finishCallback);
+        sendFunction(command, finishCallback, securityAuth);
         return;
     }
-    if (finishCallback) {
-        finishCallback(R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})");
-    }
+    finishCallback(IsPcGlobalCommand(command)
+        ? R"({"result":"FAILED","errorType":"CONTEXT_UNAVAILABLE","errorMessage":"UI context is unavailable"})"
+        : R"({"result":"FAILED","errorType":"EXECUTE_FAIL","errorMessage":""})");
 }
 
 void UiSessionManagerOhos::SaveSendCommandFunction(SendCommandFunction&& function)
@@ -2489,6 +2886,12 @@ void UiSessionManagerOhos::SaveSendCommandWithResultFunction(SendCommandWithResu
 {
     std::lock_guard<std::mutex> lock(sendCommandWithResultFunctionMutex_);
     sendCommandWithResultFunction_ = std::move(function);
+}
+
+void UiSessionManagerOhos::SaveRelaxedCommandWithResultFunction(SendCommandWithResultFunction&& function)
+{
+    std::lock_guard<std::mutex> lock(sendCommandWithResultFunctionMutex_);
+    relaxedCommandWithResultFunction_ = std::move(function);
 }
 
 UiSessionManager::CommandResultCallback UiSessionManagerOhos::MakeCommandResultCallback(
@@ -2532,37 +2935,35 @@ void UiSessionManagerOhos::RegisterPipeLineExeAppAIFunction(
 void UiSessionManagerOhos::ExeAppAIFunction(const std::string& funcName, const std::string& params,
     const sptr<IRemoteObject>& remoteObj, int32_t nodeId)
 {
+    static constexpr uint32_t AI_CALL_ENV_INVALID = 4;
     ExeAppAIFunctionFunction pipelineExeAppAIFunctionCallback;
     {
         std::lock_guard<std::mutex> lock(pipelineExeAppAIFunctionCallbackMutex_);
         pipelineExeAppAIFunctionCallback = pipelineExeAppAIFunctionCallback_;
     }
-    if (pipelineExeAppAIFunctionCallback) {
-        auto [result, data] = pipelineExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
-        SendExeAppAIFunctionResult(result, data);
+    if (!pipelineExeAppAIFunctionCallback) {
+        LOGW("ExeAppAIFunction no pipeline callback");
+        SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+        return;
     }
+    pipelineExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
 }
 
 void UiSessionManagerOhos::SendExeAppAIFunctionResult(uint32_t result, const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("ExeAppAIFunction");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("ExeAppAIFunction");
+    if (reportObjects.empty()) {
         LOGW("SendExeAppAIFunctionResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendExeAppAIFunctionResult(result, data);
         } else {
             LOGW("report send execute application AI function result failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::RegisterContentChangeCallback(const ContentChangeConfig& config)
@@ -2591,17 +2992,13 @@ void UiSessionManagerOhos::UnregisterContentChangeCallback()
 
 void UiSessionManagerOhos::ReportContentChangeEvent(ChangeType type, const std::string& simpleTree)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::shared_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("contentChange");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = GetSubscribedReportObjects("contentChange");
+    if (reportObjects.empty()) {
         LOGW("ReportContentChangeEvent no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendContentChange(type, simpleTree);
         } else {
@@ -2649,24 +3046,19 @@ void UiSessionManagerOhos::SaveGetStateMgmtInfoFunction(GetStateMgmtInfoFunction
 
 void UiSessionManagerOhos::ReportGetStateMgmtInfo(std::vector<std::string> results)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("GetStateMgmtInfo");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("GetStateMgmtInfo");
+    if (reportObjects.empty()) {
         LOGW("ReportGetStateMgmtInfo no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->ReportGetStateMgmtInfo(results);
         } else {
             LOGW("Report GetStateMgmtInfo failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SaveGetWebInfoByRequestFunction(GetWebInfoByRequestFunction&& callback)
@@ -2690,24 +3082,19 @@ void UiSessionManagerOhos::GetWebInfoByRequest(int32_t webId, const std::string&
 void UiSessionManagerOhos::SendWebInfoByRequest(uint32_t windowId, int32_t webId, const std::string& request,
         const std::string& result, WebRequestErrorCode errorCode)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("GetWebInfoByRequest");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("GetWebInfoByRequest");
+    if (reportObjects.empty()) {
         LOGW("SendWebInfoByRequest no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService != nullptr) {
             reportService->SendWebInfoRequestResult(windowId, webId, request, result, errorCode);
         } else {
             LOGW("Send WebInfo By Request failed, process id:%{public}d", pid);
         }
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::SaveComponentTreeQueryFunction(ComponentTreeQueryFunction&& function)
@@ -2732,67 +3119,221 @@ void UiSessionManagerOhos::ComponentTreeQuery(const ComponentTreeQueryRequest& r
 
 void UiSessionManagerOhos::ReportNavigationQueryResult(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("componentTreeQuery");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("componentTreeQuery");
+    if (reportObjects.empty()) {
         LOGW("ReportNavigationQueryResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService == nullptr) {
             LOGW("Report NavigationQueryResult failed, process id:%{public}d", pid);
             continue;
         }
         reportService->ReportNavigationQueryResult(data);
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::ReportLazyForEachQueryResult(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("lazyForEachQuery");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("lazyForEachQuery");
+    if (reportObjects.empty()) {
         LOGW("ReportLazyForEachQueryResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService == nullptr) {
             LOGW("Report LazyForEachQueryResult failed, process id:%{public}d", pid);
             continue;
         }
         reportService->ReportLazyForEachQueryResult(data);
     }
-    processIter->second.clear();
 }
 
 void UiSessionManagerOhos::ReportNodesInRectQueryResult(const std::string& data)
 {
-    std::shared_lock<std::shared_mutex> reportLock(reportObjectMutex_);
-    std::unique_lock<std::shared_mutex> processMapLock(processMapMutex_);
-    auto processIter = processMap_.find("nodesInRectQuery");
-    if (processIter == processMap_.end() || processIter->second.empty()) {
+    auto reportObjects = TakePendingReportObjects("nodesInRectQuery");
+    if (reportObjects.empty()) {
         LOGW("ReportNodesInRectQueryResult no report proxy");
         return;
     }
-    for (const auto& pid : processIter->second) {
-        auto reportIter = reportObjectMap_.find(pid);
-        auto reportService =
-            (reportIter != reportObjectMap_.end()) ? iface_cast<ReportService>(reportIter->second) : nullptr;
+    for (const auto& [pid, reportObject] : reportObjects) {
+        auto reportService = iface_cast<ReportService>(reportObject);
         if (reportService == nullptr) {
             LOGW("Report NodesInRectQueryResult failed, process id:%{public}d", pid);
             continue;
         }
         reportService->ReportNodesInRectQueryResult(data);
     }
-    processIter->second.clear();
 }
+
+std::vector<std::string> UiSessionManagerOhos::GetSplitPageSceneRulesForDetection(int32_t processId)
+{
+    std::lock_guard<std::mutex> lock(pageSceneMutex_);
+    const auto* entry = FindOwnedSplitRuleSetLocked(processId);
+    return entry ? std::vector<std::string> { entry->ruleJson } : std::vector<std::string> {};
+}
+
+bool UiSessionManagerOhos::CanRegisterSplitRuleSetLocked(int32_t processId, const std::string& ruleSetId) const
+{
+    // Only the new SPLIT entry uses this common limit. Legacy validators remain unchanged.
+    std::set<std::string> ids;
+    auto legacy = pageSceneRuleSets_.find(processId);
+    if (legacy != pageSceneRuleSets_.end()) {
+        ids.insert(legacy->second.ruleSetId);
+    }
+    auto search = searchPageSceneRuleSets_.find(processId);
+    if (search != searchPageSceneRuleSets_.end()) {
+        std::transform(search->second.begin(), search->second.end(), std::inserter(ids, ids.end()),
+            [](const auto& entry) { return entry.first; });
+    }
+    return ids.count(ruleSetId) == 0 && ids.size() < PageSceneSplit::MAX_RULE_SETS;
+}
+
+namespace {
+std::string SelectPageSceneRules(const std::string& json, const std::string& sceneType)
+{
+    auto root = PageSceneSplit::Parse(json);
+    auto rules = cJSON_GetObjectItemCaseSensitive(root.get(), "rules");
+    for (int index = cJSON_GetArraySize(rules) - 1; index >= 0; --index) {
+        if (GetJsonString(cJSON_GetArrayItem(rules, index), "sceneType") != sceneType) {
+            cJSON_DeleteItemFromArray(rules, index);
+        }
+    }
+    // An empty native selection can still carry the original Web request.
+    return PrintJsonUnformatted(root.get());
+}
+} // namespace
+
+void UiSessionManagerOhos::PrepareConnectedRegistration(const std::string& json, PageSceneRegistrationPlan& plan) const
+{
+    // Proxy validated the request schema, selectors and per-request rule count before IPC.
+    // The receiver only extracts values; ownership/capacity checks remain under pageSceneMutex_.
+    auto root = PageSceneSplit::Parse(json);
+    plan.splitRules = SplitPageSceneRuleSetInfo { GetJsonString(root.get(), "ruleSetId"),
+        SelectPageSceneRules(json, "SPLIT") };
+    PrepareLegacyRegistration(json, plan);
+}
+
+void UiSessionManagerOhos::PrepareLegacyRegistration(const std::string& json, PageSceneRegistrationPlan& plan) const
+{
+    auto rules = ExtractPageSceneRuleSetInfo(SelectPageSceneRules(json, PAGE_SCENE_TEXT_EDITOR_SCENE));
+    if (rules.rules.empty() && !rules.webEnabled) {
+        return;
+    }
+    // Preserve Web-only requests and legacy per-rule filtering. Web validates its own payload.
+    rules.ruleSetId = plan.splitRules.ruleSetId;
+    plan.legacyRules = std::move(rules);
+}
+
+bool UiSessionManagerOhos::ConflictsWithSplitRegistrationLocked(int32_t pid, const std::string& id) const
+{
+    const auto* entry = FindOwnedSplitRuleSetLocked(pid);
+    return entry && entry->ruleSetId == id;
+}
+
+void UiSessionManagerOhos::StampPageSceneRegistrationLocked(PageSceneRegistrationPlan& plan)
+{
+    const auto generation = std::to_string(++nextSplitRegistrationId_);
+    auto& entry = plan.splitRules;
+    // Used only to reset reportOnRegister/deduplication state for a distinct registration.
+    auto root = PageSceneSplit::Parse(entry.ruleJson);
+    cJSON_DeleteItemFromObjectCaseSensitive(root.get(), "_splitRegistrationGeneration");
+    cJSON_AddStringToObject(root.get(), "_splitRegistrationGeneration", generation.c_str());
+    entry.ruleJson = PrintJsonUnformatted(root.get());
+}
+
+int32_t UiSessionManagerOhos::CompletePageSceneRegistration(
+    int32_t processId, const PageSceneRegistrationPlan& plan)
+{
+    SaveProcessId("pageScene", processId);
+    if (plan.legacyRules) {
+        for (const auto& request : GetPageSceneRuleJsons(*plan.legacyRules, PAGE_SCENE_TEXT_EDITOR_SCENE, true, "")) {
+            TriggerPageSceneDetect(processId, request, false);
+        }
+    }
+    TriggerPageSceneDetect(processId, SPLIT_CONFIG_CHANGED, false);
+    if (!plan.legacyRules || !plan.legacyRules->webEnabled) {
+        return NO_ERROR;
+    }
+    return RegisterWebPageSceneRules(processId, plan.legacyRules->ruleJson);
+}
+
+bool UiSessionManagerOhos::RemoveSplitRuleSetLocked(int32_t processId, const std::string& id)
+{
+    const auto* entry = FindOwnedSplitRuleSetLocked(processId);
+    if (!entry) {
+        return false;
+    }
+    if (entry->ruleSetId != id) {
+        return false;
+    }
+    splitPageSceneRegistration_.reset();
+    pendingSplitPageSceneProcesses_.erase(processId);
+    return true;
+}
+
+bool UiSessionManagerOhos::HasProcessPageSceneRulesLocked(int32_t processId) const
+{
+    return OwnsSplitPageSceneRegistrationLocked(processId) || pageSceneRuleSets_.count(processId) ||
+           searchPageSceneRuleSets_.count(processId);
+}
+
+int32_t UiSessionManagerOhos::UnregisterSplitPageSceneRules(int32_t processId, const std::string& ruleSetId)
+{
+    bool hasRules = false;
+    bool removedText = false;
+    bool textWebEnabled = false;
+    {
+        std::lock_guard<std::mutex> lock(pageSceneMutex_);
+        if (!RemoveSplitRuleSetLocked(processId, ruleSetId)) {
+            return PARAM_INVALID;
+        }
+        auto text = pageSceneRuleSets_.find(processId);
+        // The same ruleSetId identifies both parts of a mixed registration. Keep independent text rule sets.
+        if (text != pageSceneRuleSets_.end() && text->second.ruleSetId == ruleSetId) {
+            textWebEnabled = text->second.webEnabled;
+            pageSceneRuleSets_.erase(text);
+            ErasePendingLegacyPageSceneRulesLocked(processId);
+            CompleteLegacyPageSceneQueryLocked(processId);
+            removedText = true;
+        }
+        RefreshPageSceneRegistrationLocked();
+        hasRules = HasProcessPageSceneRulesLocked(processId);
+    }
+    if (!hasRules) {
+        EraseProcessId("pageScene", processId);
+    }
+    if (removedText) {
+        WebPageSceneFunction webPageSceneFunc;
+        {
+            std::lock_guard<std::mutex> lock(webPageSceneMutex_);
+            webPageSceneFunc = webPageSceneFunction_;
+        }
+        if (textWebEnabled && webPageSceneFunc) {
+            webPageSceneFunc(WebPageSceneOp::UnregisterRules, processId, "", false);
+        }
+        TriggerPageSceneDetect(processId, BuildPageSceneRuleRemoval(ruleSetId, false), false);
+    }
+    TriggerPageSceneDetect(processId, SPLIT_CONFIG_CHANGED, false);
+    return NO_ERROR;
+}
+
+void UiSessionManagerOhos::RefreshPageSceneRegistrationLocked()
+{
+    pageSceneRuleRegistered_.store(splitPageSceneRegistration_.has_value() || !searchPageSceneRuleSets_.empty() ||
+                                   HasRegisteredPageSceneRuleLocked(PAGE_SCENE_TEXT_EDITOR_SCENE));
+}
+
+std::string UiSessionManagerOhos::FindRegisteredSplitQueryLocked(int32_t pid, const std::string& id) const
+{
+    const auto* entry = FindOwnedSplitRuleSetLocked(pid);
+    if (!entry) {
+        return {};
+    }
+    return entry->ruleSetId == id ? entry->ruleJson : "";
+}
+
+
 } // namespace OHOS::Ace

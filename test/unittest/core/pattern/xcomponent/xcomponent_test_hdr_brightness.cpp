@@ -13,11 +13,10 @@
  * limitations under the License.
  */
 
-#include <iostream>
-#include <optional>
-
 #include "gtest/gtest.h"
 
+#include <iostream>
+#include <optional>
 
 #define private public
 #define protected public
@@ -52,7 +51,6 @@ public:
     static void SetUpTestSuite();
     static void TearDownTestSuite();
     void TearDown() override {}
-
 protected:
     static RefPtr<FrameNode> CreateXComponentNode(XComponentType type);
     static RefPtr<FrameNode> CreateStaticXComponentNode(bool isTypedNode);
@@ -72,7 +70,7 @@ RefPtr<FrameNode> XComponentTestHdrBrightness::CreateStaticXComponentNode(bool i
 {
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    return AceType::DynamicCast<FrameNode>(XComponentModelStatic::CreateFrameNode(nodeId, isTypedNode));
+    return XComponentModelStatic::CreateFrameNode(nodeId, isTypedNode);
 }
 
 void XComponentTestHdrBrightness::SetUpTestSuite()

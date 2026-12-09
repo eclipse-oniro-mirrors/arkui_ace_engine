@@ -1111,4 +1111,40 @@ HWTEST_F(RichEditorStringUndoCallBackTestNg, CallBackTest019, TestSize.Level0)
     eventHub->SetOnDidChange(std::move(onDidChange));
     richEditorPattern->HandleOnUndoAction();
 }
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorStringUndoCallBackTestNg, BeforeStyledStringChange001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = richEditorNode_->GetEventHub<RichEditorEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    // no listener registered: return true directly, change string branch not reached
+    EXPECT_TRUE(pattern->BeforeStyledStringChange(0, 2, u"abc"));
+}
+
+HWTEST_F(RichEditorStringUndoCallBackTestNg, BeforeStyledStringChange002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = richEditorNode_->GetEventHub<RichEditorEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnStyledStringWillChange([](const StyledStringChangeValue& value) { return false; });
+    // start is clamped to text content length, then delegate to styled string version
+    EXPECT_FALSE(pattern->BeforeStyledStringChange(5, 2, u"abc"));
+}
+
+HWTEST_F(RichEditorStringUndoCallBackTestNg, BeforeStyledStringChange003, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto eventHub = richEditorNode_->GetEventHub<RichEditorEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnStyledStringWillChange([](const StyledStringChangeValue& value) { return true; });
+    EXPECT_TRUE(pattern->BeforeStyledStringChange(0, 2, u"abc"));
+}
 }

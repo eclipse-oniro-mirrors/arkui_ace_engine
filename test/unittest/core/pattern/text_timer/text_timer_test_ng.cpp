@@ -29,6 +29,7 @@
 #include "test/mock/frameworks/core/components_ng/render/mock_paragraph.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/json/json_util.h"
 #include "base/memory/ace_type.h"
 #include "core/components_ng/base/view_stack_processor.h"
@@ -618,6 +619,66 @@ HWTEST_F(TextTimerTestNg, TextTimerLayoutAlgorithmTest001, TestSize.Level0)
     EXPECT_EQ(geometryNode->GetFrameSize(), SizeF(200.f, 200.f));
 }
 
+namespace {
+void ExpectTextTimerMeasuredSize(LayoutCalPolicy widthPolicy, LayoutCalPolicy heightPolicy,
+    const SizeF& measuredTextSize, const SizeF& expectedTimerSize)
+{
+    auto frameNode = TextTimerModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextTimerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textNode = pattern->GetTextNode();
+    ASSERT_NE(textNode, nullptr);
+
+    auto layoutProperty = frameNode->GetLayoutProperty<TextTimerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.parentIdealSize = OptionalSizeF(128.0f, 96.0f);
+    constraint.maxSize = SizeF(128.0f, 96.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    layoutProperty->UpdateLayoutPolicyProperty(widthPolicy, true);
+    layoutProperty->UpdateLayoutPolicyProperty(heightPolicy, false);
+
+    auto timerGeometry = AceType::MakeRefPtr<GeometryNode>();
+    auto timerWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(frameNode, timerGeometry, layoutProperty);
+    auto textGeometry = AceType::MakeRefPtr<GeometryNode>();
+    textGeometry->SetFrameSize(measuredTextSize);
+    auto textWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(textNode, textGeometry, textNode->GetLayoutProperty());
+    // Keep the measured text size stable so the assertions isolate the timer's own size policy.
+    textWrapper->SetLayoutAlgorithm(
+        AceType::MakeRefPtr<LayoutAlgorithmWrapper>(textNode->GetPattern()->CreateLayoutAlgorithm(), true));
+    timerWrapper->AppendChild(textWrapper);
+
+    auto algorithm = pattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->Measure(AceType::RawPtr(timerWrapper));
+    EXPECT_EQ(timerGeometry->GetFrameSize(), expectedTimerSize);
+}
+} // namespace
+
+/**
+ * @tc.name: TextTimerMatchesParentWidthAndKeepsFixedHeight
+ * @tc.desc: The final width follows the parent and the fixed height preserves taller measured text.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTimerTestNg, TextTimerMatchesParentWidthAndKeepsFixedHeight, TestSize.Level1)
+{
+    ExpectTextTimerMeasuredSize(LayoutCalPolicy::MATCH_PARENT, LayoutCalPolicy::FIX_AT_IDEAL_SIZE,
+        SizeF(48.0f, 144.0f), SizeF(128.0f, 144.0f));
+}
+
+/**
+ * @tc.name: TextTimerMatchesParentHeightAndKeepsFixedWidth
+ * @tc.desc: The final height follows the parent and the fixed width preserves wider measured text.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTimerTestNg, TextTimerMatchesParentHeightAndKeepsFixedWidth, TestSize.Level1)
+{
+    ExpectTextTimerMeasuredSize(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, LayoutCalPolicy::MATCH_PARENT,
+        SizeF(160.0f, 48.0f), SizeF(160.0f, 96.0f));
+}
+
 /**
  * @tc.name: TextTimerTest009
  * @tc.desc: Test UpdateTextTimer of TextTimerPattern.
@@ -909,12 +970,12 @@ HWTEST_F(TextTimerTestNg, TextTimerStartTimeCountUpTest001, TestSize.Level1)
 
     pattern->OnModifyDone();
     auto expectedInitial = StringUtils::Str8ToStr16(
-        Localization::GetInstance()->FormatDuration(static_cast<uint32_t>(START_TIME), pattern->GetFormat()));
+        DateTimeLocalization::FormatDuration(static_cast<uint32_t>(START_TIME), pattern->GetFormat()));
     EXPECT_EQ(textLayoutProperty->GetContentValue(), expectedInitial);
 
     constexpr uint64_t tickDuration = 2000;
     pattern->Tick(tickDuration);
-    auto expectedAfterTick = StringUtils::Str8ToStr16(Localization::GetInstance()->FormatDuration(
+    auto expectedAfterTick = StringUtils::Str8ToStr16(DateTimeLocalization::FormatDuration(
         static_cast<uint32_t>(START_TIME + tickDuration), pattern->GetFormat()));
     EXPECT_EQ(textLayoutProperty->GetContentValue(), expectedAfterTick);
 
@@ -1186,6 +1247,82 @@ HWTEST_F(TextTimerTestNg, TextTimerPatternTest008, TestSize.Level0)
 }
 
 /**
+ * @tc.name: TextTimerPatternTest009
+ * @tc.desc: Test OnLanguageConfigurationUpdate in stopwatch (non-countdown) mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTimerTestNg, TextTimerPatternTest009, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. create texttimer frameNode in stopwatch mode.
+     */
+    TestProperty testProperty;
+    testProperty.format = std::make_optional(TEXT_TIMER_FORMAT);
+    testProperty.isCountDown = std::make_optional(IS_COUNT_DOWN);
+    testProperty.startTime = std::make_optional(START_TIME);
+    auto frameNode = CreateTextTimerParagraph(testProperty);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextTimerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild());
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+
+    /**
+     * @tc.steps: step2. init pattern and set elapsed time.
+     */
+    pattern->InitTextTimerController();
+    pattern->OnModifyDone();
+    pattern->elapsedTime_ = ELAPSED_TIME_1;
+
+    /**
+     * @tc.steps: step3. call OnLanguageConfigurationUpdate.
+     * @tc.expected: text content refreshed through FormatDurationLocalized (mock returns "08:00:00").
+     */
+    pattern->OnLanguageConfigurationUpdate();
+    EXPECT_EQ(textLayoutProperty->GetContent(), FORMAT_DATA);
+}
+
+/**
+ * @tc.name: TextTimerPatternTest010
+ * @tc.desc: Test OnLanguageConfigurationUpdate in countdown mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTimerTestNg, TextTimerPatternTest010, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. create texttimer frameNode in countdown mode.
+     */
+    TestProperty testProperty;
+    testProperty.format = std::make_optional(TEXT_TIMER_FORMAT);
+    testProperty.isCountDown = std::make_optional(IS_COUNT_DOWN_2);
+    testProperty.inputCount = std::make_optional(INPUT_COUNT);
+    auto frameNode = CreateTextTimerParagraph(testProperty);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextTimerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild());
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+
+    /**
+     * @tc.steps: step2. init pattern and set elapsed time within inputCount.
+     */
+    pattern->InitTextTimerController();
+    pattern->OnModifyDone();
+    pattern->elapsedTime_ = ELAPSED_TIME_1;
+
+    /**
+     * @tc.steps: step3. call OnLanguageConfigurationUpdate.
+     * @tc.expected: remaining time computed and text content refreshed (mock returns "08:00:00").
+     */
+    pattern->OnLanguageConfigurationUpdate();
+    EXPECT_EQ(textLayoutProperty->GetContent(), FORMAT_DATA);
+}
+
+/**
  * @tc.name: TextTimerSetTextColorByUserTest002
  * @tc.desc: Test SetTextColorByUser with different conditions
  * @tc.type: FUNC
@@ -1315,6 +1452,71 @@ HWTEST_F(TextTimerTestNg, TextTimerModelStaticTest003, TestSize.Level1)
 
     model.SetFontColor(frameNode, std::nullopt);
     EXPECT_FALSE(layout->GetTextColor().has_value());
+}
+
+/** @tc.name: TextTimerNodeFontSizeTracksLpxRegistration
+ * @tc.desc: Setting LPX and then VP font size updates the timer and the text child's LPX registration.
+ * @tc.type: FUNC */
+HWTEST_F(TextTimerTestNg, TextTimerNodeFontSizeTracksLpxRegistration, TestSize.Level1)
+{
+    auto node = TextTimerModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto property = node->GetLayoutProperty<TextTimerLayoutProperty>();
+    ASSERT_NE(property, nullptr);
+    auto text = AceType::DynamicCast<FrameNode>(node->GetLastChild());
+    ASSERT_NE(text, nullptr);
+    const Dimension lpxSize(20.0, DimensionUnit::LPX);
+    TextTimerModelNG::SetFontSize(AceType::RawPtr(node), lpxSize);
+    EXPECT_EQ(property->GetFontSize(), lpxSize);
+    EXPECT_EQ(text->lpxAttributes_.count(LpxAttribute::LPX_FONT_SIZE), 1u);
+    TextTimerModelNG::SetFontSize(AceType::RawPtr(node), 18.0_vp);
+    EXPECT_EQ(property->GetFontSize(), 18.0_vp);
+    EXPECT_EQ(text->lpxAttributes_.count(LpxAttribute::LPX_FONT_SIZE), 0u);
+}
+
+/** @tc.name: TextTimerNodeFontStyleStoresItalic
+ * @tc.desc: The node-based font style setter updates the timer's typography.
+ * @tc.type: FUNC */
+HWTEST_F(TextTimerTestNg, TextTimerNodeFontStyleStoresItalic, TestSize.Level1)
+{
+    auto node = TextTimerModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto property = node->GetLayoutProperty<TextTimerLayoutProperty>();
+    ASSERT_NE(property, nullptr);
+    EXPECT_FALSE(property->HasItalicFontStyle());
+    TextTimerModelNG::SetFontStyle(AceType::RawPtr(node), Ace::FontStyle::ITALIC);
+    EXPECT_EQ(property->GetItalicFontStyle(), Ace::FontStyle::ITALIC);
+}
+
+/** @tc.name: TextTimerNodeFontFamilyPreservesFallbackOrder
+ * @tc.desc: The node-based font family setter preserves the caller's preferred fallback order.
+ * @tc.type: FUNC */
+HWTEST_F(TextTimerTestNg, TextTimerNodeFontFamilyPreservesFallbackOrder, TestSize.Level1)
+{
+    auto node = TextTimerModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto property = node->GetLayoutProperty<TextTimerLayoutProperty>();
+    ASSERT_NE(property, nullptr);
+    const std::vector<std::string> family { "sans-serif", "monospace" };
+    TextTimerModelNG::SetFontFamily(AceType::RawPtr(node), family);
+    EXPECT_EQ(property->GetFontFamily(), family);
+}
+
+/** @tc.name: TextTimerNodeResetFormatInvalidatesMeasure
+ * @tc.desc: Resetting an explicit timer format clears the override and marks the node for measurement.
+ * @tc.type: FUNC */
+HWTEST_F(TextTimerTestNg, TextTimerNodeResetFormatInvalidatesMeasure, TestSize.Level1)
+{
+    auto node = TextTimerModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto property = node->GetLayoutProperty<TextTimerLayoutProperty>();
+    ASSERT_NE(property, nullptr);
+    TextTimerModelNG::SetFormat(AceType::RawPtr(node), TEXT_TIMER_FORMAT);
+    ASSERT_EQ(property->GetFormat(), TEXT_TIMER_FORMAT);
+    property->CleanDirty();
+    TextTimerModelNG::ResetFormat(AceType::RawPtr(node));
+    EXPECT_FALSE(property->HasFormat());
+    EXPECT_EQ(property->GetPropertyChangeFlag() & PROPERTY_UPDATE_MEASURE, PROPERTY_UPDATE_MEASURE);
 }
 
 /**
@@ -1755,5 +1957,34 @@ HWTEST_F(TextTimerTestNg, TextTimerUpdateTextTimerNegative003, TestSize.Level1)
     auto content = textLayoutProperty->GetContent();
     ASSERT_TRUE(content.has_value());
     EXPECT_NE(content.value().front(), u'-');
+}
+
+/**
+ * @tc.name: TextTimerRestoresTextAfterVisibilityChange
+ * @tc.desc: Leaving the visible area detaches the text and reentry restores the same child exactly once.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTimerTestNg, TextTimerRestoresTextAfterVisibilityChange, TestSize.Level1)
+{
+    const auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    const auto node = TextTimerModelNG::CreateFrameNode(nodeId);
+    ASSERT_NE(node, nullptr);
+    const auto pattern = node->GetPattern<TextTimerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    node->MarkModifyDone();
+    const auto text = node->GetFirstChild();
+    ASSERT_NE(text, nullptr);
+    ASSERT_EQ(node->GetChildren().size(), 1u);
+
+    pattern->OnVisibleAreaChange(false);
+    EXPECT_TRUE(node->GetChildren().empty());
+
+    pattern->OnVisibleAreaChange(true);
+    ASSERT_EQ(node->GetChildren().size(), 1u);
+    EXPECT_EQ(node->GetFirstChild(), text);
+
+    pattern->OnVisibleAreaChange(true);
+    EXPECT_EQ(node->GetChildren().size(), 1u);
+    EXPECT_EQ(node->GetFirstChild(), text);
 }
 } // namespace OHOS::Ace::NG

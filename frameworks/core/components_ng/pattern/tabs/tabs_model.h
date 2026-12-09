@@ -17,6 +17,7 @@
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_TABS_TABS_MODEL_H
 
 #include <mutex>
+#include <optional>
 
 #include "base/geometry/dimension.h"
 #include "base/memory/referenced.h"
@@ -26,6 +27,7 @@
 #include "core/components/tab_bar/tab_theme.h"
 #include "core/components/tab_bar/tabs_event.h"
 #include "core/components_ng/pattern/swiper/swiper_model.h"
+#include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/pattern/tabs/tab_content_transition_proxy.h"
 #include "core/components_ng/pattern/tabs/tabs_declaration.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
@@ -40,6 +42,12 @@ namespace OHOS::Ace {
 enum class TabsCacheMode {
     CACHE_BOTH_SIDE = 0,
     CACHE_LATEST_SWITCHED
+};
+
+enum class BarOverlapMode {
+    STANDARD = 0,
+    STACK = 1,
+    SAFE_AREA_PADDING = 2,
 };
 
 enum class TabJsResType {
@@ -69,7 +77,9 @@ enum class TabJsResType {
     SIDEBAR_DIVIDER_STROKE_WIDTH,
     SIDEBAR_DIVIDER_COLOR,
     SIDEBAR_DIVIDER_START_MARGIN,
-    SIDEBAR_DIVIDER_END_MARGIN
+    SIDEBAR_DIVIDER_END_MARGIN,
+    SIDEBAR_TITLE_BAR_ICON,
+    SIDEBAR_TITLE_BAR_TEXT
 };
 
 struct TabsItemDivider final {
@@ -139,6 +149,8 @@ struct BarFloatingStyleParameters {
     std::optional<Dimension> offsetX;
     std::optional<Dimension> offsetY;
     std::optional<Dimension> maxWidth;
+    bool isLocalizedOffsetX = false;
+    std::optional<bool> adaptiveTabItemLayout;
 
     RefPtr<ResourceObject> smallBarWidthObject;
     RefPtr<ResourceObject> mediumBarWidthObject;
@@ -150,6 +162,7 @@ struct BarFloatingStyleParameters {
     RefPtr<ResourceObject> offsetXObject;
     RefPtr<ResourceObject> offsetYObject;
     RefPtr<ResourceObject> maxWidthObject;
+    std::optional<VibrancyMode> vibrancyMode;
 
     bool operator==(const BarFloatingStyleParameters& parameters) const
     {
@@ -158,7 +171,10 @@ struct BarFloatingStyleParameters {
                (barBottomMargin == parameters.barBottomMargin) && (maskColor == parameters.maskColor) &&
                (maskHeight == parameters.maskHeight) && (adaptToHandedness == parameters.adaptToHandedness) &&
                (systemMaterial == parameters.systemMaterial) && (offsetX == parameters.offsetX) &&
-               (offsetY == parameters.offsetY) && (maxWidth == parameters.maxWidth);
+               (offsetY == parameters.offsetY) && (maxWidth == parameters.maxWidth) &&
+                (isLocalizedOffsetX == parameters.isLocalizedOffsetX) &&
+                (adaptiveTabItemLayout == parameters.adaptiveTabItemLayout) &&
+                (vibrancyMode == parameters.vibrancyMode);
     }
 };
 
@@ -171,6 +187,7 @@ struct BarTopFloatingStyleParameters {
     std::optional<Dimension> offsetX;
     std::optional<Dimension> offsetY;
     std::optional<Dimension> maxWidth;
+    bool isLocalizedOffsetX = false;
 
     RefPtr<ResourceObject> barWidthObject;
     RefPtr<ResourceObject> barSideMarginObject;
@@ -187,7 +204,7 @@ struct BarTopFloatingStyleParameters {
                (barTopMargin == parameters.barTopMargin) && (maskColor == parameters.maskColor) &&
                (maskHeight == parameters.maskHeight) &&
                (offsetX == parameters.offsetX) && (offsetY == parameters.offsetY) &&
-               (maxWidth == parameters.maxWidth);
+               (maxWidth == parameters.maxWidth) && (isLocalizedOffsetX == parameters.isLocalizedOffsetX);
     }
 };
 
@@ -222,11 +239,14 @@ public:
     virtual void SetOnAnimationStart(AnimationStartEvent&& onAnimationStart) {}
     virtual void SetOnAnimationEnd(AnimationEndEvent&& onAnimationEnd) {}
     virtual void SetOnGestureSwipe(GestureSwipeEvent&& gestureSwipe) {}
+    virtual void SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func) {}
     virtual void SetOnSelected(std::function<void(const BaseEventInfo*)>&& onSelected) {}
     virtual void SetDivider(const TabsItemDivider& divider) = 0;
     virtual void SetDividerColorByUser(bool isByUser) = 0;
     virtual void SetFadingEdge(bool fadingEdge) = 0;
     virtual void SetBarOverlap(bool barOverlap) = 0;
+    virtual void SetBarOverlapMode(BarOverlapMode barOverlapMode) {}
+    virtual void SetEnableSidebarImmersiveMaterial(bool enable) {}
     virtual void SetOnChangeEvent(std::function<void(const BaseEventInfo*)>&& onChangeEvent) = 0;
     virtual void SetBarBackgroundColor(const Color& backgroundColor) = 0;
     virtual void SetBarBackgroundColorByUser(bool isByUser) = 0;
@@ -262,9 +282,12 @@ public:
     virtual void SetSidebarBottomBar(const RefPtr<AceType>& bottomBar) {}
     virtual void SetSidebarSearchableOptions(const NG::TabsSidebarSearchableOptions& options) {}
     virtual void SetShowSidebarControlButton(bool showControlButton) {}
+    virtual void SetSidebarTitleBar(const NG::TabsSidebarTitleBarOptions& options) {}
     virtual void SetBarDisplayModeBreakpoint(const NG::TabBarDisplayModeBreakpoint& breakpoint) {}
     virtual void SetOnBarDisplayModeChange(std::function<void(NG::TabBarDisplayMode)>&& onBarDisplayModeChange) {}
     virtual void SetKeepTabBarInSideBar(bool keepTabBarInSideBar) {}
+    virtual void SetSidebarResizable(bool sidebarResizable) {}
+    virtual void SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange) {}
 
 private:
     static std::unique_ptr<TabsModel> instance_;

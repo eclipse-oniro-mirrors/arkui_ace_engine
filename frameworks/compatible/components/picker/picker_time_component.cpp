@@ -14,6 +14,7 @@
  */
 
 #include "compatible/components/picker/picker_time_component.h"
+#include "base/i18n/date_time_localization.h"
 
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 
@@ -21,7 +22,7 @@ namespace OHOS::Ace {
 
 PickerTimeComponent::PickerTimeComponent()
 {
-    vecAmPm_ = Localization::GetInstance()->GetAmPmStrings();
+    vecAmPm_ = DateTimeLocalization::GetAmPmStrings();
 }
 
 void PickerTimeComponent::OnTitleBuilding()
@@ -301,25 +302,25 @@ std::string PickerTimeComponent::GetHourFormatString(uint32_t hour) const
 {
     DateTime time;
     time.minute = hour; // minute range [0, 59], hour range [0, 23]; hour range is in minute range.
-    if (Localization::GetInstance()->HasZeroHour()) {
-        return AddZeroPrefix(Localization::GetInstance()->FormatDateTime(time, "m"));
+    if (DateTimeLocalization::HasZeroHour()) {
+        return AddZeroPrefix(DateTimeLocalization::FormatDateTime(time, "m"));
     }
 
-    return Localization::GetInstance()->FormatDateTime(time, "m");
+    return DateTimeLocalization::FormatDateTime(time, "m");
 }
 
 std::string PickerTimeComponent::GetMinuteFormatString(uint32_t minute) const
 {
     DateTime time;
     time.minute = minute;
-    return AddZeroPrefix(Localization::GetInstance()->FormatDateTime(time, "m"));
+    return AddZeroPrefix(DateTimeLocalization::FormatDateTime(time, "m"));
 }
 
 std::string PickerTimeComponent::GetSecondFormatString(uint32_t second) const
 {
     DateTime time;
     time.second = second;
-    return AddZeroPrefix(Localization::GetInstance()->FormatDateTime(time, "s"));
+    return AddZeroPrefix(DateTimeLocalization::FormatDateTime(time, "s"));
 }
 
 std::string PickerTimeComponent::AddZeroPrefix(const std::string& value) const

@@ -517,8 +517,19 @@ void ScrollPlaceholderManager::FlushRealBuild(int64_t deadlineNs)
     // Visible items first, FIFO inside the same priority band.
     std::stable_sort(pendingRealBuilds_.begin(), pendingRealBuilds_.end(),
         [](const RealBuildTask& lhs, const RealBuildTask& rhs) { return lhs.priority < rhs.priority; });
+    // Re-band against the CURRENT viewport before draining: adapters enqueue with a
+    // static priority constant, so the sort above carries no visibility signal — a
+    // storm backlog would drain in enqueue order, committing items the viewport has
+    // long left behind while the on-screen shells wait behind them. Stable sort keeps
+    // the priority/FIFO order inside each band.
+    std::stable_sort(pendingRealBuilds_.begin(), pendingRealBuilds_.end(),
+        [this](const RealBuildTask& lhs, const RealBuildTask& rhs) {
+            return InHostVisibleRange(lhs.params.hostNodeId, lhs.params.index) &&
+                   !InHostVisibleRange(rhs.params.hostNodeId, rhs.params.index);
+        });
     std::deque<RealBuildTask> requeued;
     bool budgetExhausted = false;
+    size_t forcedCommits = 0;
     while (!pendingRealBuilds_.empty()) {
         RealBuildTask pendingTask = std::move(pendingRealBuilds_.front());
         pendingRealBuilds_.pop_front();
@@ -555,6 +566,20 @@ void ScrollPlaceholderManager::FlushRealBuild(int64_t deadlineNs)
             break;
         }
         if (forced) {
+            if (forcedCommits >= MAX_FORCED_COMMITS_PER_FLUSH) {
+                // Bound the synchronous drain: once a storm backlog ages past the escape
+                // threshold wholesale, the forced path would otherwise run to queue
+                // exhaustion in this single invocation — minutes of UI-thread pinning
+                // with no frame in between. Carve the remainder back into the next
+                // frame; progress stays guaranteed (bounded per frame).
+                TAG_LOGI(AceLogTag::ACE_SCROLL,
+                    "ScrollPH flush: forced-commit cap (%{public}zu) reached, defer rest to next frame",
+                    MAX_FORCED_COMMITS_PER_FLUSH);
+                requeued.push_back(std::move(pendingTask));
+                budgetExhausted = true;
+                break;
+            }
+            ++forcedCommits;
             TAG_LOGI(AceLogTag::ACE_SCROLL,
                 "ScrollPH flush: forced commit after requeues, idx=%{public}d",
                 pendingTask.params.index);
@@ -582,6 +607,14 @@ void ScrollPlaceholderManager::FlushRealBuild(int64_t deadlineNs)
         RequestFrameIfAlive();
     }
     pendingRealBuilds_ = std::move(requeued);
+    // Post-flush drain: hosts use this to retire stale placeholder shells at
+    // frame cadence; runs after the iteration above, so cancel/retire paths
+    // touching the (already swapped) task queue are safe.
+    for (auto& [hostNodeId, callback] : postFlushCallbacks_) {
+        if (callback) {
+            callback();
+        }
+    }
 }
 
 bool ScrollPlaceholderManager::HasPendingRealBuild() const
@@ -612,6 +645,50 @@ void ScrollPlaceholderManager::CancelHostRealBuilds(int32_t hostNodeId, ScrollPl
     }
 }
 
+bool ScrollPlaceholderManager::CancelRealBuildTask(int32_t hostNodeId, int32_t index,
+    ScrollPlaceholderCancelReason reason)
+{
+    for (auto iter = pendingRealBuilds_.begin(); iter != pendingRealBuilds_.end(); ++iter) {
+        if (iter->params.hostNodeId == hostNodeId && iter->params.index == index) {
+            pendingRealBuilds_.erase(iter);
+            auto reasonIndex = static_cast<size_t>(reason);
+            if (reasonIndex < CANCEL_REASON_COUNT) {
+                cancelledByReason_[reasonIndex].fetch_add(1, std::memory_order_relaxed);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+void ScrollPlaceholderManager::SetPostFlushCallback(int32_t hostNodeId, std::function<void()> callback)
+{
+    if (callback) {
+        postFlushCallbacks_[hostNodeId] = std::move(callback);
+    }
+}
+
+void ScrollPlaceholderManager::ClearPostFlushCallback(int32_t hostNodeId)
+{
+    postFlushCallbacks_.erase(hostNodeId);
+}
+
+void ScrollPlaceholderManager::SetHostVisibleRange(int32_t hostNodeId, int32_t start, int32_t end)
+{
+    hostVisibleRanges_[hostNodeId] = { start, end };
+}
+
+bool ScrollPlaceholderManager::InHostVisibleRange(int32_t hostNodeId, int32_t index) const
+{
+    auto iter = hostVisibleRanges_.find(hostNodeId);
+    if (iter == hostVisibleRanges_.end()) {
+        // No window reported yet (pre-first-layout or a host that never scrolled):
+        // fail open so legacy commit behavior is unchanged.
+        return true;
+    }
+    return index >= iter->second.start && index <= iter->second.end;
+}
+
 void ScrollPlaceholderManager::Destroy()
 {
     if (destroyed_.exchange(true, std::memory_order_relaxed)) {
@@ -628,7 +705,7 @@ void ScrollPlaceholderManager::Destroy()
             .fetch_add(dropped, std::memory_order_relaxed);
     }
     registry_.Clear();
-    TAG_LOGI(AceLogTag::ACE_SCROLL,
+    TAG_LOGD(AceLogTag::ACE_SCROLL,
         "ScrollPlaceholderManager destroyed, instanceId=%{public}d, dropped pending tasks=%{public}zu", instanceId_,
         dropped);
 }
@@ -773,7 +850,7 @@ void ScrollPlaceholderManager::CloseObservationFrame(int64_t vsyncTimestampNs)
             static_cast<ScrollPlaceholderComponentType>(i), std::string());
         // One summary per frame and container type: measured average item cost plus what the
         // load prediction would have suggested (build now vs defer to placeholder) this frame.
-        TAG_LOGI(AceLogTag::ACE_SCROLL,
+        TAG_LOGD(AceLogTag::ACE_SCROLL,
             "ScrollPH frame summary: component=%{public}d realBuilt=%{public}u avgCostUs=%{public}" PRId64
             " maxCostUs=%{public}" PRId64 " estimateUs=%{public}" PRId64 " suggestReal=%{public}u "
             "suggestPlaceholder=%{public}u remainingBudgetUs=%{public}" PRId64 " vsync=%{public}" PRId64,

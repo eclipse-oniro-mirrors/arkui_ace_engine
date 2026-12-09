@@ -609,6 +609,17 @@ void TabsModelStatic::SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&
     eventHub->SetGestureSwipeEvent(std::move(onGestureSwipe));
 }
 
+void TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+    ShouldBuiltInRecognizerParallelWithFunc&& parallelFunc)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(parallelFunc));
+}
+
 RefPtr<TabBarPaintProperty> TabsModelStatic::GetTabBarPaintProperty(FrameNode* frameNode)
 {
     auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
@@ -703,6 +714,17 @@ void TabsModelStatic::SetBarOverlap(FrameNode* frameNode, bool barOverlap)
 
     BlurStyleOption option;
     if (barOverlap) {
+        option.blurStyle = BlurStyle::COMPONENT_THICK;
+    }
+    SetBarBackgroundBlurStyle(frameNode, option);
+}
+
+void TabsModelStatic::SetBarOverlapMode(FrameNode* frameNode, BarOverlapMode barOverlapMode)
+{
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, BarOverlapMode, barOverlapMode, frameNode);
+
+    BlurStyleOption option;
+    if (barOverlapMode == BarOverlapMode::STACK || barOverlapMode == BarOverlapMode::SAFE_AREA_PADDING) {
         option.blurStyle = BlurStyle::COMPONENT_THICK;
     }
     SetBarBackgroundBlurStyle(frameNode, option);

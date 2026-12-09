@@ -170,8 +170,8 @@ public:
     bool HandleEvent(const TouchEvent& point) override;
     bool HandleEvent(const AxisEvent& event) override;
 
-    void HandleBridgeModeEvent(const TouchEvent& point);
-    void HandleEventToBridgeObjList(
+    bool HandleBridgeModeEvent(const TouchEvent& point);
+    bool HandleEventToBridgeObjList(
         const TouchEvent& point, const std::list<WeakPtr<NGGestureRecognizer>>& bridgeObjList);
     void HandleBridgeModeEvent(const AxisEvent& event);
 
@@ -496,10 +496,19 @@ public:
         return escapedFingerIds_.find(fingerId) != escapedFingerIds_.end();
     }
 
-    void ResetEscapeMode()
+    void ResetEscapeMode();
+
+    void SetTriggeredIds(const std::unordered_set<int32_t>& existingFingers)
     {
-        escapedFingerIds_.clear();
+        triggeredFingerIds_.insert(existingFingers.begin(), existingFingers.end());
     }
+
+    bool IsTriggeredIds(int32_t fingerId) const
+    {
+        return triggeredFingerIds_.find(fingerId) != triggeredFingerIds_.end();
+    }
+
+    void ResetTriggeredIds();
 
     // Hook: subclasses with per-finger state must override and clean it up.
     virtual void OnFingerEscaped(int32_t /*fingerId*/) {}
@@ -514,24 +523,27 @@ public:
         return isEscaped_;
     }
 
+    // Pan-gesture-escape lock: armed by SetLocked(true) when the recognizer
+    // takes the dragging finger, cleared by SetLocked(false) on reset. While
+    // locked, IsFingerEscaped filters out every finger that did not trigger.
+    void SetLocked(bool locked)
+    {
+        isLocked_ = locked;
+    }
+
+    bool IsLocked() const
+    {
+        return isLocked_;
+    }
+
+    // Entry reserved for the EventManager escape channel: calls ProcessTouchEvent
+    // directly so an escaped recognizer keeps handling its non-escaped fingers
+    // even while the normal HandleEvent path is skipped for it.
+    bool ProcessEscapeTouchEvent(const TouchEvent& point);
+
     const std::unordered_set<int32_t>& GetEscapedFingerIds() const
     {
         return escapedFingerIds_;
-    }
-
-    void SetTriggeredIds(const std::unordered_set<int32_t>& existingFingers)
-    {
-        triggeredFingerIds_.insert(existingFingers.begin(), existingFingers.end());
-    }
-
-    bool IsTriggeredIds(int32_t fingerId) const
-    {
-        return triggeredFingerIds_.find(fingerId) != triggeredFingerIds_.end();
-    }
-
-    void ResetTriggeredIds()
-    {
-        triggeredFingerIds_.clear();
     }
 
 protected:
@@ -574,9 +586,9 @@ protected:
 
     void ReconcileGestureInfoFrom(const RefPtr<NGGestureRecognizer>& recognizer);
     bool ProcessTouchEvent(const TouchEvent& point);
-    void HandleTouchDown(const TouchEvent& point);
-    void HandleTouchUp(const TouchEvent& point);
-    void HandleTouchCancel(const TouchEvent& point);
+    bool HandleTouchDown(const TouchEvent& point);
+    bool HandleTouchUp(const TouchEvent& point);
+    bool HandleTouchCancel(const TouchEvent& point);
     void HandleGestureAccept(const GestureEvent& info, GestureCallbackType type, GestureListenerType listenerType);
     void ReportToGestureDebugManager(GestureCallbackType type, GestureListenerType listenerType);
     void SetGestureEventCurrentLocalLocation(GestureEvent& info, const TouchEvent& touchPoint);
@@ -585,6 +597,11 @@ protected:
         return false;
     }
     virtual std::string GetGestureInfoString() const;
+
+    virtual bool CheckNeedAddCurrentFingerInfo(const TouchEvent& event)
+    {
+        return true;
+    }
 
     RefereeState refereeState_ = RefereeState::READY;
 
@@ -637,6 +654,7 @@ protected:
     std::unordered_set<int32_t> escapedFingerIds_;
     std::unordered_set<int32_t> triggeredFingerIds_;
     bool isEscaped_ = false;
+    bool isLocked_ = false;
 private:
     WeakPtr<NGGestureRecognizer> gestureGroup_;
     WeakPtr<NGGestureRecognizer> eventImportGestureGroup_;

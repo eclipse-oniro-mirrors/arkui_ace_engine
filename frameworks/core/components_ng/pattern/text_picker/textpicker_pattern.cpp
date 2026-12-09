@@ -28,8 +28,10 @@
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
+#include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/text_picker/textpicker_column_pattern.h"
 #include "core/components_ng/pattern/text_picker/textpicker_event_hub.h"
@@ -1796,7 +1798,7 @@ void TextPickerPattern::OnColorConfigurationUpdate()
             layoutRenderContext->UpdateBackgroundColor(dialogTheme->GetButtonBackgroundColor());
         }
     }
-    auto frameNode = DynamicCast<FrameNode>(host);
+    auto frameNode = host;
     CHECK_NULL_VOID(frameNode);
     FrameNode::ProcessOffscreenNode(frameNode);
     host->MarkModifyDone();
@@ -1813,6 +1815,16 @@ bool TextPickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     host->SetNeedCallChildrenUpdate(false);
     auto context = host->GetContext();
     CHECK_NULL_RETURN(context, result);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, themeScopeId);
+    auto focusHub = host->GetFocusHub();
+    if (focusColor != Color() && focusHub && focusHub->GetPaintColor() != focusColor) {
+        focusHub->SetPaintColor(focusColor);
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState();
+        }
+        result = true;
+    }
+
     auto pickerProperty = host->GetLayoutProperty<TextPickerLayoutProperty>();
     CHECK_NULL_RETURN(pickerProperty, result);
     // The following three attributes will be affected by withTheme.
@@ -1828,6 +1840,28 @@ bool TextPickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     return result;
 }
 
+void TextPickerPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
+    if (focusColor == Color()) {
+        return;
+    }
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_VOID(focusHub);
+    if (focusHub->GetPaintColor() == focusColor) {
+        return;
+    }
+    focusHub->SetPaintColor(focusColor);
+    if (focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState();
+    }
+}
+
 void TextPickerPattern::OnDirectionConfigurationUpdate()
 {
     isNeedUpdateSelectedIndex_ = false;
@@ -1837,7 +1871,7 @@ void TextPickerPattern::CheckAndUpdateColumnSize(SizeF& size, RefPtr<FrameNode>&
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto pickerNode = DynamicCast<FrameNode>(host);
+    auto pickerNode = host;
     CHECK_NULL_VOID(pickerNode);
     auto stackNode = DynamicCast<FrameNode>(pickerNode->GetFirstChild());
     CHECK_NULL_VOID(stackNode);
@@ -2317,6 +2351,15 @@ void TextPickerPattern::BeforeCreateLayoutWrapper()
 
 void TextPickerPattern::OnWindowSizeChanged(int32_t width, int32_t height, WindowSizeChangeReason type)
 {
+    // MOVE and DRAG_MOVE indicate window position-only changes with no size change.
+    // Picker display (text content, padding, font) depends on window size, not position.
+    // Skipping FlushCurrentOptions and MarkDirtyNode avoids unnecessary dirty propagation
+    // to parent dialog, which would trigger AvoidScreen repositioning during free-window
+    // dragging on PC.
+    if (type == WindowSizeChangeReason::MOVE || type == WindowSizeChangeReason::DRAG_MOVE) {
+        return;
+    }
+
     auto frameNodes = GetColumnNodes();
     for (auto& it : frameNodes) {
         auto columnNode = it.second;

@@ -15,6 +15,7 @@
 
 #include "core/components_ng/gestures/recognizers/long_press_recognizer.h"
 
+#include "base/log/log_wrapper_without_instance.h"
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/gestures/recognizers/gestures_extra_handler.h"
 #include "core/pipeline_ng/pipeline_context.h"
@@ -60,7 +61,7 @@ void LongPressRecognizer::OnAccepted()
     }
 
     auto node = GetAttachedNode().Upgrade();
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW, "LONG RACC, T: %{public}s",
+    TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW, "LONG RACC, T: %{public}s",
         node ? node->GetTag().c_str() : "null");
     if (onAccessibilityEventFunc_) {
         auto onAccessibilityEventFunc = onAccessibilityEventFunc_;
@@ -248,7 +249,6 @@ void LongPressRecognizer::HandleTouchMoveEvent(const TouchEvent& event)
     if (offset.GetDistance() > allowableMovement_) {
         TAG_LOGI(AceLogTag::ACE_GESTURE, "LongPress move over max threshold");
         extraInfo_ += "Reject: move over max threshold.";
-        LogStateChange(refereeState_, RefereeState::FAIL, StateChangeReason::LONG_PRESS_MOVE_EXCEED);
         Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
         return;
     }
@@ -271,18 +271,18 @@ void LongPressRecognizer::HandleTouchCancelEvent(const TouchEvent& event)
     }
     if (refereeState_ == RefereeState::SUCCEED && static_cast<int32_t>(touchPoints_.size()) == 0) {
         SendCallbackMsg(onActionCancel_, false, GestureCallbackType::CANCEL);
+
         LogStateChange(refereeState_, RefereeState::READY, StateChangeReason::SYSTEM_CANCEL);
+    
         lastRefereeState_ = RefereeState::READY;
         refereeState_ = RefereeState::READY;
     } else if (refereeState_ == RefereeState::SUCCEED) {
-        TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW,
+        TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW,
             "LongPressRecognizer touchPoints size not equal 0, not send cancel callback.");
         extraInfo_ += "Reject: received cancel and succeed.";
-        LogStateChange(refereeState_, RefereeState::FAIL, StateChangeReason::SYSTEM_CANCEL);
         Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
     } else {
         extraInfo_ += "Reject: received cancel but not succeed.";
-        LogStateChange(refereeState_, RefereeState::FAIL, StateChangeReason::SYSTEM_CANCEL);
         Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
     }
 }
@@ -463,6 +463,7 @@ GestureEvent LongPressRecognizer::BuildGestureEventInfo(bool isRepeat, GestureCa
         info.SetRollAngle(lastTouchEvent_.rollAngle.value());
     }
     info.SetSourceTool(lastTouchEvent_.sourceTool);
+    info.SetIsScreenLocked(lastTouchEvent_.isScreenLocked);
     info.SetPointerEvent(lastPointEvent_);
     Platform::UpdatePressedKeyCodes(lastTouchEvent_.pressedKeyCodes_);
     info.SetPressedKeyCodes(lastTouchEvent_.pressedKeyCodes_);
@@ -668,9 +669,7 @@ void LongPressRecognizer::UpdateGestureEventInfo(std::shared_ptr<LongPressGestur
 
 RefPtr<DragEventActuator> LongPressRecognizer::GetDragEventActuator()
 {
-    auto uiNode = GetAttachedNode().Upgrade();
-    CHECK_NULL_RETURN(uiNode, nullptr);
-    auto frameNode = AceType::DynamicCast<FrameNode>(uiNode);
+    auto frameNode = GetAttachedNode().Upgrade();
     CHECK_NULL_RETURN(frameNode, nullptr);
     auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
     CHECK_NULL_RETURN(gestureEventHub, nullptr);

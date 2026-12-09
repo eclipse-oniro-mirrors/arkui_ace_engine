@@ -165,29 +165,28 @@ private:
     void TriggerCallbackMsg(const std::unique_ptr<GestureEventFunc>& callback, bool isRepeat, GestureCallbackType type);
     GestureEvent BuildGestureEventInfo(bool isRepeat, GestureCallbackType type);
 
-    int32_t duration_ = 500;
-    bool repeat_ = false;
-    bool isForDrag_ = false;
-    bool isDisableMouseLeft_ = false;
-    double allowableMovement_ = 15.0;
-
     TouchEvent lastTouchEvent_;
     WeakPtr<GestureEventHub> gestureHub_;
-    int32_t thumbnailDeadline = 150;
-    long long inputTime_ = 0;
-    TimeStamp time_;
-    bool useCatchMode_ = true;
-    Point globalPoint_;
-    int32_t longPressFingerCountForSequence_ = 0;
-    bool isOnActionTriggered_ = false;
-
     CancelableCallback<void()> thumbnailTimer_;
+    int32_t thumbnailDeadline = 150;
     CancelableCallback<void()> deadlineTimer_;
     CancelableCallback<void()> timer_;
     std::function<void(Offset)> callback_;
+    int32_t duration_ = 500;
+    long long inputTime_ = 0;
+    bool repeat_ = false;
+    TimeStamp time_;
+    bool useCatchMode_ = true;
+    bool isForDrag_ = false;
+    bool isDisableMouseLeft_ = false;
+    double allowableMovement_ = 15.0;
+    Point globalPoint_;
     DelayedTask task_;
     OnAccessibilityEventFunc onAccessibilityEventFunc_ = nullptr;
     std::unique_ptr<GestureEventFunc> longPressRecorder_;
+    int32_t longPressFingerCountForSequence_ = 0;
+    bool isOnActionTriggered_ = false;
+    int32_t lastAction_ = 0;
 };
 
 } // namespace OHOS::Ace::NG

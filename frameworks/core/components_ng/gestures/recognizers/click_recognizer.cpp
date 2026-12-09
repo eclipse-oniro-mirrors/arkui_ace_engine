@@ -15,6 +15,7 @@
 
 #include <chrono>
 
+#include "base/log/log_wrapper_without_instance.h"
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/gestures/recognizers/click_recognizer.h"
 #include "core/components_ng/manager/event/json_child_report.h"
@@ -22,12 +23,10 @@
 #include "core/components_ng/manager/page_scene/search_scene_click_matcher.h"
 #include "core/components_ng/manager/interaction_observer/ui_info_collection_manager.h"
 #include "core/accessibility/accessibility_utils.h"
-#include "core/common/container.h"
 #include "core/common/event_manager.h"
 #include "core/common/reporter/reporter.h"
 #include "core/components_ng/event/event_constants.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
-#include "core/components_ng/property/accessibility_property.h"
 
 #ifndef CROSS_PLATFORM
 #include "base/ressched/ressched_click_optimizer.h"
@@ -78,7 +77,6 @@ bool ClickRecognizer::IsPointInRegion(const TouchEvent& event)
             TAG_LOGI(AceLogTag::ACE_GESTURE, "Click move distance is larger than distanceThreshold_, "
             "distanceThreshold_ is %{public}f", distanceThreshold);
             extraInfo_ += "move distance out of distanceThreshold.";
-            LogStateChange(refereeState_, RefereeState::FAIL, StateChangeReason::CLICK_MOVE_OUT_REGION);
             Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
             return false;
         } else {
@@ -90,9 +88,8 @@ bool ClickRecognizer::IsPointInRegion(const TouchEvent& event)
     if (!frameNode.Invalid()) {
         auto host = frameNode.Upgrade();
         CHECK_NULL_RETURN(host, false);
-        bool needPostEvent = isPostEventResult_ || event.passThrough;
         TransformForRecognizer(
-            localPoint, frameNode, false, needPostEvent, event.postEventNodeId);
+            localPoint, frameNode, false, isPostEventResult_ || event.passThrough, event.postEventNodeId);
         auto renderContext = host->GetRenderContext();
         CHECK_NULL_RETURN(renderContext, false);
         auto paintRect = renderContext->GetPaintRectWithoutTransform();
@@ -102,7 +99,6 @@ bool ClickRecognizer::IsPointInRegion(const TouchEvent& event)
                 "InputTracking id:%{public}d, this MOVE/UP event is out of region, try to reject click gesture",
                 event.touchEventId);
             extraInfo_ += "move/up event out of region.";
-            LogStateChange(refereeState_, RefereeState::FAIL, StateChangeReason::CLICK_MOVE_OUT_REGION);
             Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
             return false;
         }
@@ -130,10 +126,6 @@ ClickRecognizer::ClickRecognizer(int32_t fingers, int32_t count, double distance
 ClickRecognizer::ClickRecognizer(int32_t fingers, int32_t count, Dimension distanceThreshold, bool isLimitFingerCount)
     : MultiFingersRecognizer(fingers, isLimitFingerCount), count_(count), distanceThreshold_(distanceThreshold)
 {
-    if (fingers_ > MAX_TAP_FINGERS || fingers_ < DEFAULT_TAP_FINGERS) {
-        fingers_ = DEFAULT_TAP_FINGERS;
-    }
-    
     userDT_ = distanceThreshold.ConvertToPx();
     if (userDT_ <= 0) {
         distanceThreshold_ = Dimension(std::numeric_limits<double>::infinity(), DimensionUnit::PX);
@@ -256,7 +248,7 @@ void ClickRecognizer::OnAccepted()
     firstInputTime_.reset();
 
     auto node = GetAttachedNode().Upgrade();
-    TAG_LOGI(AceLogTag::ACE_INPUTKEYFLOW, "CLK RACC, T: %{public}s",
+    TAG_LOGI_WITHOUT_INSTANCE(AceLogTag::ACE_INPUTKEYFLOW, "CLK RACC, T: %{public}s",
         node ? node->GetTag().c_str() : "null");
     
     auto lastRefereeState = refereeState_;
@@ -277,9 +269,8 @@ void ClickRecognizer::OnAccepted()
         touchPoint = touchPoints_.begin()->second;
     }
     PointF localPoint(touchPoint.GetOffset().GetX(), touchPoint.GetOffset().GetY());
-    bool needPostEvent = isPostEventResult_ || touchPoint.passThrough;
     TransformForRecognizer(
-        localPoint, GetAttachedNode(), false, needPostEvent, touchPoint.postEventNodeId);
+        localPoint, GetAttachedNode(), false, isPostEventResult_ || touchPoint.passThrough, touchPoint.postEventNodeId);
     Offset localOffset(localPoint.GetX(), localPoint.GetY());
     if (onClick_) {
         ClickInfo info = GetClickInfo();
@@ -334,8 +325,6 @@ void ClickRecognizer::OnRejected()
 void ClickRecognizer::HandleTouchDownEvent(const TouchEvent& event)
 {
     lastSearchClickPoint_ = event;
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::DOWN)
-        : static_cast<int32_t>(MouseAction::PRESS);
     extraInfo_ = "ETF: " + std::to_string(equalsToFingers_) + " CFP: " + std::to_string(currentTouchPointsNum_);
     if (!firstInputTime_.has_value()) {
         firstInputTime_ = event.time;
@@ -442,8 +431,6 @@ void ClickRecognizer::HandleTouchUpEvent(const TouchEvent& event)
 #ifndef CROSS_PLATFORM
     ResetTouchDownNotifiedToClickFlag();
 #endif
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::UP)
-        : static_cast<int32_t>(MouseAction::RELEASE);
     if (fingersId_.find(event.id) != fingersId_.end()) {
         fingersId_.erase(event.id);
         --currentTouchPointsNum_;
@@ -498,8 +485,6 @@ void ClickRecognizer::HandleTouchUpEvent(const TouchEvent& event)
 
 void ClickRecognizer::HandleTouchMoveEvent(const TouchEvent& event)
 {
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::MOVE)
-        : static_cast<int32_t>(MouseAction::MOVE);
     if (currentFingers_ < fingers_) {
         return;
     }
@@ -527,14 +512,11 @@ void ClickRecognizer::HandleTouchCancelEvent(const TouchEvent& event)
 #ifndef CROSS_PLATFORM
     ResetTouchDownNotifiedToClickFlag();
 #endif
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::CANCEL)
-        : static_cast<int32_t>(MouseAction::CANCEL);
     extraInfo_ += "cancel received.";
     if (IsRefereeFinished()) {
         return;
     }
     InitGlobalValue(event.sourceType);
-    LogStateChange(refereeState_, RefereeState::FAIL, StateChangeReason::SYSTEM_CANCEL);
     Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
 }
 
@@ -631,11 +613,13 @@ GestureEvent ClickRecognizer::GetGestureEventInfo()
     auto frameNodeWeak = GetAttachedNode();
     auto globalOffset = touchPoint.GetOffset();
     TransformForRecognizer(
-        localPoint, GetAttachedNode(), false, needPostEvent, touchPoint.postEventNodeId);
+        localPoint, GetAttachedNode(), false, isPostEventResult_ || touchPoint.passThrough, touchPoint.postEventNodeId);
     auto localOffset = Offset(localPoint.GetX(), localPoint.GetY());
     info.SetCurrentLocalLocationGetter([frameNodeWeak, needPostEvent, postEventNodeId = touchPoint.postEventNodeId,
                                            globalOffset, localOffset]() {
-        CHECK_NULL_RETURN(frameNodeWeak.Upgrade(), localOffset);
+        if (frameNodeWeak.Upgrade() == nullptr) {
+            return localOffset;
+        }
         PointF currentLocalPoint(globalOffset.GetX(), globalOffset.GetY());
         NGGestureRecognizer::Transform(currentLocalPoint, frameNodeWeak, true, needPostEvent, postEventNodeId);
         return Offset(currentLocalPoint.GetX(), currentLocalPoint.GetY());
@@ -671,10 +655,8 @@ GestureEvent ClickRecognizer::GetGestureEventInfo()
     info.SetDisplayY(touchPoint.screenY);
 #endif
     info.SetPointerEvent(lastPointEvent_);
-    if (!lastPointEvent_) {
-        info.SetLastAction(lastAction_);
-    }
     info.SetClickPointerEvent(touchPoint.GetTouchEventPointerEvent());
+    info.SetPointerEventId(touchPoint.touchEventId);
     info.SetPressedKeyCodes(touchPoint.pressedKeyCodes_);
     info.SetInputEventType(inputEventType_);
     info.CopyConvertInfoFrom(touchPoint.convertInfo);
@@ -1021,7 +1003,7 @@ void ClickRecognizer::ResetTouchDownNotifiedToClickFlag()
     CHECK_NULL_VOID(node);
     auto context = node->GetContext();
     CHECK_NULL_VOID(context);
-    auto ngContext = DynamicCast<PipelineContext>(context);
+    auto ngContext = context;
     CHECK_NULL_VOID(ngContext);
     const auto& touchOptimizer = ngContext->GetTouchOptimizer();
     CHECK_NULL_VOID(touchOptimizer);

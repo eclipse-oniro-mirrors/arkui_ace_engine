@@ -24,7 +24,6 @@
 namespace OHOS::Ace::NG::GeneratedModifier {
 class CustomDialogControllerPeerImpl : public AceType {
     DECLARE_ACE_TYPE(CustomDialogControllerPeerImpl, AceType);
-
 public:
     CustomDialogControllerPeerImpl() = default;
     ~CustomDialogControllerPeerImpl() override = default;
@@ -85,6 +84,7 @@ public:
     void SetDistortionMode(Opt_DistortionMode distortionMode);
     void SetEdgeLightMode(Opt_EdgeLightMode edgeLightMode);
     void SetAdaptToHandedness(Opt_HandednessFollowMode adaptToHandedness);
+    void SetColorFilterEffect(Opt_ColorFilter colorFilterEffect);
 
     DialogProperties GetDialogProperties() const;
 

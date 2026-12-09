@@ -121,6 +121,16 @@ public:
         return iconStatus_;
     }
 
+    void SetMaterialColor(const std::optional<Color>& materialColor)
+    {
+        materialColor_ = materialColor;
+    }
+
+    std::optional<Color> GetMaterialColor() const
+    {
+        return materialColor_;
+    }
+
     void UpdateBarItemActiveStatusResource();
 
     void UpdateBarItemTextAndIconStatusResource(const RefPtr<BarItemNode>& barItemNode,
@@ -141,6 +151,7 @@ private:
     std::function<void(WeakPtr<NG::FrameNode>)> activeSymbol_;
     NavToolbarItemStatus status_ = NavToolbarItemStatus::NORMAL;
     ToolbarIconStatus iconStatus_ = ToolbarIconStatus::INITIAL;
+    std::optional<Color> materialColor_;
 };
 
 } // namespace OHOS::Ace::NG

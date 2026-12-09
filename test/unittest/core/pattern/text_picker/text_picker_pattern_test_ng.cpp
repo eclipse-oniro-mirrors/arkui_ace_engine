@@ -603,7 +603,7 @@ HWTEST_F(TextPickerPatternTestNg, TextPickerPatternTest005, TestSize.Level1)
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
     ASSERT_NE(columnNode, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     /**
      * test method HandleChangeCallback
@@ -1407,6 +1407,50 @@ HWTEST_F(TextPickerPatternTestNg, TextPickerPatternOnWindowSizeChanged003, TestS
 }
 
 /**
+ * @tc.name: TextPickerPatternOnWindowSizeChanged004
+ * @tc.desc: Test TextPickerPattern OnWindowSizeChanged with MOVE reason (early return)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, TextPickerPatternOnWindowSizeChanged004, TestSize.Level1)
+{
+    InitTextPickerPatternTestNg();
+    ASSERT_NE(frameNode_, nullptr);
+    ASSERT_NE(textPickerPattern_, nullptr);
+    ASSERT_NE(columnNode_, nullptr);
+    ASSERT_NE(textPickerColumnPattern_, nullptr);
+
+    std::vector<NG::RangeContent> range = { { "", "test1" }, { "", "test2" } };
+    textPickerColumnPattern_->SetOptions(range);
+    textPickerPattern_->OnWindowSizeChanged(TEST_TEXT_PICKER_WINDOW_WIDTH, TEST_TEXT_PICKER_WINDOW_HEIGHT,
+        WindowSizeChangeReason::MOVE);
+
+    auto columnNodes = textPickerPattern_->GetColumnNodes();
+    EXPECT_FALSE(columnNodes.empty());
+}
+
+/**
+ * @tc.name: TextPickerPatternOnWindowSizeChanged005
+ * @tc.desc: Test TextPickerPattern OnWindowSizeChanged with DRAG_MOVE reason (early return)
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, TextPickerPatternOnWindowSizeChanged005, TestSize.Level1)
+{
+    InitTextPickerPatternTestNg();
+    ASSERT_NE(frameNode_, nullptr);
+    ASSERT_NE(textPickerPattern_, nullptr);
+    ASSERT_NE(columnNode_, nullptr);
+    ASSERT_NE(textPickerColumnPattern_, nullptr);
+
+    std::vector<NG::RangeContent> range = { { "", "test1" }, { "", "test2" } };
+    textPickerColumnPattern_->SetOptions(range);
+    textPickerPattern_->OnWindowSizeChanged(TEST_TEXT_PICKER_WINDOW_WIDTH, TEST_TEXT_PICKER_WINDOW_HEIGHT,
+        WindowSizeChangeReason::DRAG_MOVE);
+
+    auto columnNodes = textPickerPattern_->GetColumnNodes();
+    EXPECT_FALSE(columnNodes.empty());
+}
+
+/**
  * @tc.name: LinearFontSizeVP001
  * @tc.desc: Test TextPickerColumnPattern LinearFontSize with VP unit converted to PX
  */
@@ -1548,4 +1592,176 @@ HWTEST_F(TextPickerPatternTestNg, GetShowCount001, TestSize.Level1)
     uint32_t expected = BUFFER_NODE_NUMBER + pickerTheme->GetShowOptionCount();
     EXPECT_EQ(textPickerPattern_->GetShowCount(), expected);
 }
+
+/**
+ * @tc.name: HasUserDefinedDisappearFontFamilyFalse001
+ * @tc.desc: Test HasUserDefinedDisappearFontFamily with false value (uncovered branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, HasUserDefinedDisappearFontFamilyFalse001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    TextPickerModelNG::GetInstance()->HasUserDefinedDisappearFontFamily(false);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto textPickerPattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(textPickerPattern, nullptr);
+    EXPECT_FALSE(textPickerPattern->GetHasUserDefinedDisappearFontFamily());
+}
+
+/**
+ * @tc.name: HasUserDefinedNormalFontFamilyFalse001
+ * @tc.desc: Test HasUserDefinedNormalFontFamily with false value (uncovered branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, HasUserDefinedNormalFontFamilyFalse001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    TextPickerModelNG::GetInstance()->HasUserDefinedNormalFontFamily(false);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto textPickerPattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(textPickerPattern, nullptr);
+    EXPECT_FALSE(textPickerPattern->GetHasUserDefinedNormalFontFamily());
+}
+
+/**
+ * @tc.name: HasUserDefinedSelectedFontFamilyFalse001
+ * @tc.desc: Test HasUserDefinedSelectedFontFamily with false value (uncovered branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, HasUserDefinedSelectedFontFamilyFalse001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    TextPickerModelNG::GetInstance()->HasUserDefinedSelectedFontFamily(false);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto textPickerPattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(textPickerPattern, nullptr);
+    EXPECT_FALSE(textPickerPattern->GetHasUserDefinedSelectedFontFamily());
+}
+
+/**
+ * @tc.name: HasUserDefinedOpacity001
+ * @tc.desc: Test HasUserDefinedOpacity sets curOpacity_ from render context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, HasUserDefinedOpacity001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto textPickerPattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(textPickerPattern, nullptr);
+    EXPECT_DOUBLE_EQ(textPickerPattern->curOpacity_, 1.0);
+    TextPickerModelNG::GetInstance()->HasUserDefinedOpacity();
+    EXPECT_DOUBLE_EQ(textPickerPattern->curOpacity_, 1.0);
+}
+
+/**
+ * @tc.name: ConvertFontScaleValueVpUnit001
+ * @tc.desc: Test ConvertFontScaleValue returns original for VP unit (uncovered branch in pattern context).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, ConvertFontScaleValueVpUnit001, TestSize.Level1)
+{
+    InitTextPickerPatternTestNg();
+    ASSERT_NE(textPickerPattern_, nullptr);
+    Dimension fontSizeVp(20.0, DimensionUnit::VP);
+    auto result = TextPickerModelNG::ConvertFontScaleValue(fontSizeVp);
+    EXPECT_FLOAT_EQ(result.Value(), 20.0);
+    EXPECT_EQ(result.Unit(), DimensionUnit::VP);
+}
+
+/**
+ * @tc.name: ConvertFontScaleValueNearZeroFontScale001
+ * @tc.desc: Test ConvertFontScaleValue returns original when fontScale is near zero.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, ConvertFontScaleValueNearZeroFontScale001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetFontScale(0.0f);
+    Dimension fontSize(20.0, DimensionUnit::FP);
+    auto result = TextPickerModelNG::ConvertFontScaleValue(fontSize);
+    EXPECT_FLOAT_EQ(result.Value(), 20.0);
+}
+
+/**
+ * @tc.name: SetAndGetDivider001
+ * @tc.desc: Test SetDivider and GetDivider round-trip.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, SetAndGetDivider001, TestSize.Level1)
+{
+    InitTextPickerPatternTestNg();
+    ASSERT_NE(textPickerPattern_, nullptr);
+    NG::ItemDivider divider;
+    divider.strokeWidth = 2.0_vp;
+    divider.color = Color::RED;
+    divider.startMargin = 5.0_vp;
+    divider.endMargin = 3.0_vp;
+    textPickerPattern_->SetDivider(divider);
+    auto result = textPickerPattern_->GetDivider();
+    EXPECT_EQ(result.strokeWidth.Value(), divider.strokeWidth.Value());
+    EXPECT_EQ(result.color, divider.color);
+    EXPECT_EQ(result.startMargin, divider.startMargin);
+    EXPECT_EQ(result.endMargin, divider.endMargin);
+}
+
+/**
+ * @tc.name: SetAndGetGradientHeight001
+ * @tc.desc: Test SetGradientHeight and GetGradientHeight round-trip.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, SetAndGetGradientHeight001, TestSize.Level1)
+{
+    InitTextPickerPatternTestNg();
+    ASSERT_NE(textPickerPattern_, nullptr);
+    Dimension height(50.0, DimensionUnit::VP);
+    textPickerPattern_->SetGradientHeight(height);
+    auto result = textPickerPattern_->GetGradientHeight();
+    EXPECT_FLOAT_EQ(result.Value(), 50.0);
+    EXPECT_EQ(result.Unit(), DimensionUnit::VP);
+}
+
+/**
+ * @tc.name: SetDisableTextStyleAnimationFalse001
+ * @tc.desc: Test SetDisableTextStyleAnimation with false value (uncovered branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerPatternTestNg, SetDisableTextStyleAnimationFalse001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto textPickerPattern = frameNode->GetPattern<TextPickerPattern>();
+    ASSERT_NE(textPickerPattern, nullptr);
+    textPickerPattern->SetDisableTextStyleAnimation(true);
+    EXPECT_TRUE(textPickerPattern->GetDisableTextStyleAnimation());
+    textPickerPattern->SetDisableTextStyleAnimation(false);
+    EXPECT_FALSE(textPickerPattern->GetDisableTextStyleAnimation());
+}
+
 } // namespace OHOS::Ace::NG

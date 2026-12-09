@@ -317,6 +317,28 @@ void ParseBarItemsIcon(const JSRef<JSObject>& itemObject, NG::BarItem& toolBarIt
         toolBarItem.AddResource("navigation.barItem.icon", itemIconResObj, std::move(updateFunc));
     }
 }
+
+void ParseBarItemsMaterialColor(const JSRef<JSObject>& itemObject, NG::BarItem& toolBarItem)
+{
+    auto itemColorObject = itemObject->GetProperty("materialColor");
+    if (itemColorObject->IsNull() || itemColorObject->IsUndefined()) {
+        return;
+    }
+    Color color;
+    RefPtr<ResourceObject> itemColorResObj;
+    if (JSViewAbstract::ParseJsColor(itemColorObject, color, itemColorResObj)) {
+        toolBarItem.materialColor = color;
+    }
+    if (itemColorResObj && SystemProperties::ConfigChangePerform()) {
+        auto&& updateFunc = [](const RefPtr<ResourceObject>& itemColorResObj, NG::BarItem& toolBarItem) {
+            Color colorResult;
+            if (ResourceParseUtils::ParseResColor(itemColorResObj, colorResult)) {
+                toolBarItem.materialColor = colorResult;
+            }
+        };
+        toolBarItem.AddResource("navigation.barItem.materialColor", itemColorResObj, std::move(updateFunc));
+    }
+}
 }
 
 void JSNavigationUtils::ParseToolbarItemsConfiguration(const WeakPtr<NG::FrameNode>& targetNode,
@@ -372,6 +394,14 @@ void JSNavigationUtils::ParseTitleBarOptions(
         JSRef<JSObject> jsObjOption = JSRef<JSObject>::Cast(info[1]);
         ParseTitleBarScrollEffectOptions(jsObjOption, options.bgOptions);
         options.material = ParseSystemMaterial(info, info[1]);
+        auto vibrancyModeProperty = jsObjOption->GetProperty("vibrancyMode");
+        if (vibrancyModeProperty->IsNumber()) {
+            int mode = vibrancyModeProperty->ToNumber<int32_t>();
+            if (mode >= static_cast<int>(VibrancyMode::DISABLED) &&
+                mode <= static_cast<int>(VibrancyMode::DARKEN)) {
+                options.vibrancyMode = static_cast<VibrancyMode>(mode);
+            }
+        }
         auto enableHoverModeProperty = jsObjOption->GetProperty("enableHoverMode");
         if (enableHoverModeProperty->IsBoolean()) {
             options.enableHoverMode = enableHoverModeProperty->ToBoolean();
@@ -459,6 +489,7 @@ void JSNavigationUtils::ParseBarItems(const WeakPtr<NG::FrameNode>& targetNode,
             toolBarItem.iconSymbol = iconSymbol;
         }
         ParseBarItemsIcon(itemObject, toolBarItem);
+        ParseBarItemsMaterialColor(itemObject, toolBarItem);
 
         auto itemEnabledObject = itemObject->GetProperty("isEnabled");
         if (itemEnabledObject->IsBoolean()) {

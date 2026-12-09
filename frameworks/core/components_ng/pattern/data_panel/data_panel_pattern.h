@@ -52,6 +52,10 @@ public:
 
     void OnModifyDone() override;
 
+    void DumpInfo() override;
+
+    void DumpInfo(std::unique_ptr<JsonValue>& json) override;
+
     void SetBuilderFunc(DataPanelMakeCallback&& makeFunc)
     {
         if (makeFunc == nullptr) {
@@ -86,6 +90,10 @@ public:
     void UpdateStrokeWidth(const CalcDimension& strokeWidth, bool isFirstLoad = false);
     void OnColorModeChange(uint32_t colorMode) override;
     void OnColorConfigurationUpdate() override;
+    size_t GetDataPanelType() const
+    {
+        return dataPanelModifier_ ? dataPanelModifier_->GetDataPanelType() : 0;
+    }
 
 private:
     void OnAttachToFrameNode() override;

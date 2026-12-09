@@ -131,8 +131,12 @@ ace_unittest("view_abstract_test_ng") {
     "view_abstract_test_five_ng.cpp",
     "view_abstract_test_four_ng.cpp",
     "view_abstract_test_ng.cpp",
+    "view_abstract_test_ng_for_branches.cpp",
+    "view_abstract_test_ng_for_lpx.cpp",
     "view_abstract_test_ng_for_material_state.cpp",
     "view_abstract_test_ng_for_property_config.cpp",
+    "view_abstract_test_ng_for_resource_callback.cpp",
+    "view_abstract_test_ng_for_setter_callback.cpp",
     "view_abstract_test_ng_for_visual_effect.cpp",
     "view_abstract_test_ng_new.cpp",
     "view_abstract_test_ng_two.cpp",
@@ -179,6 +183,7 @@ ace_unittest("view_abstract_model_test_ng") {
   sources = [
     "view_abstract_model_test_ng.cpp",
     "view_abstract_model_test_two_ng.cpp",
+    "view_abstract_model_test_three_ng.cpp",
   ]
 }
 
@@ -188,6 +193,8 @@ if (is_host_product) {
     module_name = "DialogSet-Menu"
     sources = [
       "view_abstract_model_static_test_two_ng.cpp",
+      "view_abstract_model_static_test_three_ng.cpp",
+      "view_abstract_model_static_test_four_ng.cpp",
       "view_abstract_spatial_effect_test_ng.cpp",
     ]
   }
@@ -197,6 +204,8 @@ if (is_host_product) {
     type = "new"
     sources = [
       "view_abstract_model_static_test_two_ng.cpp",
+      "view_abstract_model_static_test_three_ng.cpp",
+      "view_abstract_model_static_test_four_ng.cpp",
       "view_abstract_spatial_effect_test_ng.cpp",
     ]
   }

@@ -23,13 +23,10 @@
 #include "bundlemgr/bundle_mgr_proxy.h"
 #include "singleton.h"
 
-#include "adapter/ohos/entrance/event_compatible/compatible_manager_ext.h"
 namespace OHOS::Ace::NG {
 
 class CompatibleInterface : public DelayedSingleton<CompatibleInterface> {
 public:
-    bool MatchCompatibleCondition();
-    CompatibleInfo MatchMouseTransformState();
     bool IsAppDevelopedForPC();
     CompatibleInterface() = default;
     ~CompatibleInterface() = default;

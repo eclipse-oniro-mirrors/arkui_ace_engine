@@ -785,29 +785,40 @@ void addGestureToNodeWithRefCountDecrease(
 
 void removeGestureFromNode(ArkUINodeHandle node, ArkUIGesture* gesture)
 {
+    CHECK_NULL_VOID(node);
+    CHECK_NULL_VOID(gesture);
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
     auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    CHECK_NULL_VOID(gestureHub);
     auto gesturePtr = Referenced::Claim(reinterpret_cast<Gesture*>(gesture));
     gestureHub->RemoveGesture(gesturePtr);
 }
 
 void removeGestureFromNodeByTag(ArkUINodeHandle node, ArkUI_CharPtr gestureTag)
 {
+    CHECK_NULL_VOID(node);
+    CHECK_NULL_VOID(gestureTag);
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
     auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    CHECK_NULL_VOID(gestureHub);
     std::string tag(gestureTag);
     gestureHub->RemoveGesturesByTag(tag);
 }
 
 void clearGestures(ArkUINodeHandle node)
 {
+    CHECK_NULL_VOID(node);
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
     auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    CHECK_NULL_VOID(gestureHub);
     gestureHub->ClearModifierGesture();
 }
 
-// <fingerid, iterator of touchTestResults in eventManager>
-using TouchRecognizerTarget = std::vector<std::pair<int32_t, TouchTestResult::iterator>>;
+// <fingerid, touchTestResults value in eventManager>
+using TouchRecognizerTarget = std::vector<std::pair<int32_t, TouchTestResult::value_type>>;
 using TouchRecognizerMap = std::map<TouchEventTarget*, TouchRecognizerTarget>;
 
 bool IsFingerCollectedByTarget(TouchRecognizerTarget& target, int32_t fingerId)
@@ -834,12 +845,12 @@ void CollectTouchEventTarget(
         }
         auto targetNode = target->GetAttachedNode().Upgrade();
         if (targetNode && targetNode == borderNode) {
-            dict[targetPtr].emplace_back(fingerId, iter);
+            dict[targetPtr].emplace_back(fingerId, target);
             return;
         }
         while (targetNode) {
             if (targetNode == borderNode) {
-                dict[targetPtr].emplace_back(fingerId, iter);
+                dict[targetPtr].emplace_back(fingerId, target);
                 break;
             }
             targetNode = targetNode->GetParentFrameNode();
@@ -991,6 +1002,10 @@ void setGestureInterrupterToNodeWithUserData(
         ArkUIGestureEvent arkUIGestureEvent { gestureEvent, nullptr };
         interruptInfo.inputEvent = &inputEvent;
         interruptInfo.gestureEvent = &arkUIGestureEvent;
+        if (!interrupter) {
+            TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "setGestureInterrupterToNode interrupter is null");
+            return GestureJudgeResult::CONTINUE;
+        }
         auto touchRecognizers = CreateTouchRecognizers(AceType::RawPtr(node), info, interruptInfo);
         ArkUI_Int32 result {};
         {
@@ -1034,11 +1049,17 @@ ArkUI_Int32 setInnerGestureParallelTo(ArkUINodeHandle node, void* userData,
         parallelInnerGestureEvent.userData = userData;
         parallelInnerGestureEvent.count = count;
         ArkUIGestureRecognizer* result {};
+        if (!parallelInnerGesture) {
+            TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "setInnerGestureParallelTo parallelInnerGesture is null");
+            delete[] othersArkUIGestureRecognizer;
+            return nullptr;
+        }
         {
             LOG_CALLBACK("ArkUI_NativeGestureAPI_1.setInnerGestureParallelTo", parallelInnerGesture);
             result = parallelInnerGesture(&parallelInnerGestureEvent);
         }
         if (!result || !result->recognizer) {
+            delete[] othersArkUIGestureRecognizer;
             return nullptr;
         }
         delete[] othersArkUIGestureRecognizer;
@@ -1448,6 +1469,10 @@ ArkUI_Int32 setArkUIGestureRecognizerDisposeNotify(ArkUIGestureRecognizer* recog
     auto gestureRecognizer = AceType::Claim(rawRecognizer);
     auto disposeNotify = [userData, callback](void* recognizer) {
         auto* arkuiGestureRecognizer = reinterpret_cast<ArkUIGestureRecognizer*>(recognizer);
+        if (!callback) {
+            TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "setArkUIGestureRecognizerDisposeNotify callback is null");
+            return;
+        }
         callback(arkuiGestureRecognizer, userData);
     };
     gestureRecognizer->SetDisposeNotifyCallback(std::move(disposeNotify));

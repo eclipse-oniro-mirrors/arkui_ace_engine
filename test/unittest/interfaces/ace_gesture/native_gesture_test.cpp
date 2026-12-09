@@ -2255,3 +2255,69 @@ HWTEST_F(NativeGestureTest, GestureImplTest0087, TestSize.Level1)
     EXPECT_NE(std::string(errorMsg).find(errorCodeStr), std::string::npos);
     EXPECT_NE(std::string(errorMsg).find("SetInnerGestureParallelTo"), std::string::npos);
 }
+/**
+ * @tc.name: GestureRecognizerObserverFollowsDisposal
+ * @tc.desc: An interrupt info stops exposing a gesture recognizer after it is disposed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTest, GestureRecognizerObserverFollowsDisposal, TestSize.Level1)
+{
+    auto* gestureApi = static_cast<ArkUI_NativeGestureAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_GESTURE, "ArkUI_NativeGestureAPI_1"));
+    ASSERT_NE(gestureApi, nullptr);
+    auto* recognizer = gestureApi->createTapGesture(1, 1);
+    ASSERT_NE(recognizer, nullptr);
+
+    ArkUI_GestureInterruptInfo interruptInfo {};
+    interruptInfo.interruptData.userData = std::make_unique<OHOS::Ace::LifeCycleObserver>(recognizer);
+    EXPECT_EQ(OH_ArkUI_GestureInterruptInfo_GetRecognizer(&interruptInfo), recognizer);
+
+    gestureApi->dispose(recognizer);
+    EXPECT_EQ(OH_ArkUI_GestureInterruptInfo_GetRecognizer(&interruptInfo), nullptr);
+}
+
+/**
+ * @tc.name: SetGestureInterrupterToNodeWithNullInterrupter
+ * @tc.desc: SetGestureInterrupterToNode and SetGestureInterrupterToNodeWithUserData should accept a null
+ *           interrupter callback without crashing. The null check is performed lazily inside the judge
+ *           callback, so registering a null interrupter must still return success.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTest, SetGestureInterrupterToNodeWithNullInterrupter, TestSize.Level1)
+{
+    auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
+    ASSERT_NE(nodeAPI, nullptr);
+    auto gestureNode = nodeAPI->createNode(ARKUI_NODE_STACK);
+    ASSERT_NE(gestureNode, nullptr);
+
+    auto ret = OHOS::Ace::GestureModel::SetGestureInterrupterToNode(gestureNode, nullptr);
+    EXPECT_EQ(ret, 0);
+
+    void* userData = reinterpret_cast<void*>(new int);
+    ret = OHOS::Ace::GestureModel::SetGestureInterrupterToNodeWithUserData(gestureNode, userData, nullptr);
+    EXPECT_EQ(ret, 0);
+    delete reinterpret_cast<int*>(userData);
+}
+
+/**
+ * @tc.name: SetArkUIGestureRecognizerDisposeNotifyWithNullCallback
+ * @tc.desc: OH_ArkUI_SetArkUIGestureRecognizerDisposeNotify with a null callback must not crash when the
+ *           recognizer is disposed. The null callback is guarded inside the dispose notify lambda.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTest, SetArkUIGestureRecognizerDisposeNotifyWithNullCallback, TestSize.Level1)
+{
+    auto gestureAPI = reinterpret_cast<ArkUI_NativeGestureAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_GESTURE, "ArkUI_NativeGestureAPI_1"));
+    ASSERT_NE(gestureAPI, nullptr);
+    auto panGesture = gestureAPI->createPanGesture(1, GESTURE_DIRECTION_ALL, 5.0);
+    ASSERT_NE(panGesture, nullptr);
+    panGesture->capi = false;
+
+    auto ret = OH_ArkUI_SetArkUIGestureRecognizerDisposeNotify(panGesture, nullptr, nullptr);
+    EXPECT_EQ(ret, 0);
+
+    // dispose triggers the dispose notify lambda; must not dereference the null callback.
+    gestureAPI->dispose(panGesture);
+}

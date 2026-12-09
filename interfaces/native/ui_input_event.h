@@ -108,6 +108,7 @@ typedef enum {
     ARKUI_UIINPUTEVENT_TYPE_MOUSE = 3,
     ARKUI_UIINPUTEVENT_TYPE_KEY = 4,
     ARKUI_UIINPUTEVENT_TYPE_DIGITAL_CROWN = 5,
+    ARKUI_UIINPUTEVENT_TYPE_TOUCHPAD = 6,
 } ArkUI_UIInputEvent_Type;
 
 /**
@@ -189,6 +190,7 @@ enum {
      * @since 21
      */
     UI_INPUT_EVENT_SOURCE_TYPE_JOYSTICK = 5,
+    UI_INPUT_EVENT_SOURCE_TYPE_TOUCHPAD_TOUCH = 6,
 };
 
 /**
@@ -1123,6 +1125,17 @@ int32_t OH_ArkUI_AxisEvent_HasAxis(const ArkUI_UIInputEvent* event, int32_t axis
  * @since 12
  */
 int32_t OH_ArkUI_PointerEvent_SetInterceptHitTestMode(const ArkUI_UIInputEvent* event, HitTestMode mode);
+
+/**
+ * @brief Enables or disables touch pad raw event reporting.
+ *
+ * @param enabled Indicates whether to enable touch pad raw event reporting. The value <b>true</b> means to enable
+ * the reporting, and <b>false</b> means to disable the reporting.
+ * @return Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful;
+ *         returns {@link ARKUI_ERROR_CODE_CAPI_INIT_ERROR} if the C API is not initialized.
+ * @since 26.2.0
+ */
+ArkUI_ErrorCode OH_ArkUI_EnableTouchPadEvent(bool enabled);
 
 /**
  * @brief 获取鼠标事件的按键类型的值。

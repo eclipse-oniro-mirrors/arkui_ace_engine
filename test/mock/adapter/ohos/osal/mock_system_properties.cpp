@@ -28,6 +28,7 @@ bool g_isSuperFoldDisplayDevice = false;
 bool g_isCompatibleInputTransEnabled = false;
 bool g_isTransformEnabled = false;
 bool g_isPortraitFoldProduct = false;
+std::map<std::string, std::string> g_imageMemStrategyParams;
 }
 namespace {
 constexpr int32_t ORIENTATION_PORTRAIT = 0;
@@ -80,6 +81,7 @@ bool SystemProperties::debugOffsetLogEnabled_ = false;
 bool SystemProperties::downloadByNetworkEnabled_ = false;
 bool SystemProperties::recycleImageEnabled_ = false;
 bool SystemProperties::navigationImageRecycleEnabled_ = false;
+bool SystemProperties::tabsImageRecycleEnabled_ = false;
 bool SystemProperties::imageReleaseManageObjectEnabled_ = true;
 bool SystemProperties::svgCacheSkipEnabled_ = false;
 int32_t SystemProperties::devicePhysicalWidth_ = 0;
@@ -152,6 +154,12 @@ float SystemProperties::GetFontWeightScale()
 DeviceType SystemProperties::GetDeviceType()
 {
     return deviceType_;
+}
+
+std::string SystemProperties::GetImageMemStrategyParam(const std::string& key)
+{
+    auto it = MockSystemProperties::g_imageMemStrategyParams.find(key);
+    return it == MockSystemProperties::g_imageMemStrategyParams.end() ? std::string() : it->second;
 }
 
 bool SystemProperties::GetDebugEnabled()

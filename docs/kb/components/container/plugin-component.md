@@ -29,9 +29,7 @@ PluginComponent 是 ArkUI 的插件嵌入容器，允许宿主应用通过 Want 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/plugin_component.d.ts` | `PluginComponentInterface`、`PluginComponentAttribute` |
-| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/plugin_component.static.d.ets` | Static PluginComponent 声明（若已发布） |
-| Modifier API（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/arkui/PluginComponentModifier.d.ts` | Dynamic `PluginComponentModifier` 声明 |
-| Modifier API（Static） | `<OH_ROOT>/interface/sdk-js/api/arkui/PluginComponentModifier.static.d.ets` | Static `PluginComponentModifier` 声明 |
+| Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/pluginComponent.static.d.ets` | Static PluginComponent 声明（若已发布） |
 | Native Node C API | `interfaces/native/native_node.h` | 搜索 `ARKUI_NODE_PLUGIN` 相关枚举（如有）；当前仅 EmbeddedComponent 有 `ARKUI_NODE_EMBEDDED_COMPONENT` |
 
 ### API 解析实现路径

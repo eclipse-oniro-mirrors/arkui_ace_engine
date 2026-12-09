@@ -333,6 +333,7 @@ public:
     const RefPtr<ScrollEdgeEffect>& GetScrollEdgeEffect() const;
     bool CanFadeEffect(float offset, bool isAtTop, bool isAtBottom) const;
     bool HandleEdgeEffect(float offset, int32_t source, const SizeF& size);
+    virtual void UpdateAnimateOverScroll(int32_t source, bool isAtTop, bool isAtBottom);
     void HandleFadeEffect(float offset, int32_t source, const SizeF& size, bool isNotPositiveScrollableDistance);
     virtual void SetEdgeEffectCallback(const RefPtr<ScrollEdgeEffect>& scrollEffect) {}
     bool IsRestrictBoundary();
@@ -865,6 +866,9 @@ public:
         return false;
     }
     virtual void BeginTrackedItemSnap(float) {}
+    // The align spring committed to this item. Subclasses follow the same index when a later layout
+    // moves that anchor (a lazy child's estimated height settling, for example).
+    virtual void OnItemSnapAlignTarget(int32_t /* index */, float /* anchorOffset */) {}
     virtual std::vector<SnapCandidate> BuildTrackedItemSnapCandidates(ScrollSnapAlign align);
     // Shared item snap execution for align strategies and custom providers; false = capability off.
     bool StartItemSnapAnimation(const SnapAnimationOptions& snapAnimationOptions);
@@ -986,17 +990,6 @@ public:
         // very slot, which would otherwise destroy the running closure.
         auto callback = dragScrollCallback_;
         callback(source);
-    }
-
-    // True when the scroll was driven by a finger on this container: the drag itself,
-    // the fling that follows it, or a scroll bar drag. Wheel/crown (SCROLL_FROM_AXIS,
-    // SCROLL_FROM_CROWN) and programmatic scrolls (JUMP, LAYOUT, INDEXER, STATUSBAR,
-    // ANIMATION_CONTROLLER) are not, and must not be mistaken for "another finger is
-    // scrolling".
-    static bool IsFingerDrivenScrollSource(int32_t source)
-    {
-        return source == SCROLL_FROM_UPDATE || source == SCROLL_FROM_ANIMATION ||
-            source == SCROLL_FROM_BAR || source == SCROLL_FROM_BAR_FLING;
     }
 
     void SetIsOverScroll(bool val);
@@ -1274,7 +1267,7 @@ protected:
     // Explicit value of enableScrollWithMouse set by the developer.
     // nullopt means not explicitly set: the direction-aware default applies.
     std::optional<bool> isAllowMouse_;
-    bool isAllowKeyboard_ = true;
+    bool isAllowKeyboard_ = false;
 
     void CheckScrollBarOff();
 
@@ -1328,6 +1321,11 @@ protected:
 
     virtual bool ScrollByArrowKey(KeyCode code, float delta);
     bool HandleArrowKeyScroll(const KeyEvent& keyEventInfo);
+    // predictedItemSnapTarget_ is private. Subclasses drop a stale takeover target through this.
+    void ClearPredictedItemSnapTarget()
+    {
+        predictedItemSnapTarget_.reset();
+    }
 
 private:
     void GetEventDumpInfo(std::unique_ptr<JsonValue>& json, const ParamConfig& config);
@@ -1349,6 +1347,12 @@ private:
     float itemSnapReleaseMotionVelocity_ = 0.0f;
     void RefreshTrackedItemSnap();
     void PrepareItemSnapFling(float motionVelocity, float motionDelta);
+    bool IsItemSnapBlockedByScrollBar(const SnapAnimationOptions& snapAnimationOptions);
+    bool IsProviderBoundaryOutwardRelease(const ScrollSnapStrategy& strategy,
+        const SnapAnimationOptions& options, float motionVelocity) const;
+    bool IsProviderSettleReentryOutOfBoundary(const ScrollSnapStrategy& strategy,
+        const SnapAnimationOptions& options);
+    void QueueScrollBarSnapFling(const SnapAnimationOptions& snapAnimationOptions);
     SnapSelectResult SelectItemSnapForAxis(ScrollSnapAlign align, const std::vector<SnapCandidate>& candidates,
         float currentOffset, SnapDirection snapDirection);
     SnapSelectResult SelectItemSnapForAlign(const ScrollSnapStrategy& strategy,
@@ -1371,6 +1375,8 @@ private:
     std::pair<double, double> GetAutoAdjustAvoidOffset();
     void CalcPaddingAvoidDistByMainAxis(
         const std::unique_ptr<PaddingProperty>& property, std::pair<double, double>& offset, bool isRtl);
+    void CalcEffectiveSafeAreaAvoidDistByMainAxis(
+        const PaddingPropertyF& effectiveSafeAreaPadding, std::pair<double, double>& offset);
     void CalcBorderWidthAvoidDistByMainAxis(
         const std::unique_ptr<BorderWidthProperty>& property, std::pair<double, double>& offset, bool isRtl);
     bool OnScrollPosition(double& offset, int32_t source);

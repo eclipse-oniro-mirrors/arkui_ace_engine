@@ -166,6 +166,11 @@ public:
     TabBarPattern();
     ~TabBarPattern() override;
 
+    bool HasUserDefinedTranslate() const
+    {
+        return hasUserDefinedTranslate_;
+    }
+
     bool IsAtomicNode() const override
     {
         return false;
@@ -232,6 +237,14 @@ public:
     void UpdateTextColorAndFontWeight(int32_t indicator);
 
     void UpdateImageColor(int32_t indicator);
+
+    void UpdateVibrancyModeForIndex(int32_t index);
+
+    void ClearVibrancyMode();
+
+    void UpdateVibrancyModeForIndexHDS(int32_t index);
+
+    void ClearVibrancyModeHDS();
 
     void UpdateSymbolStats(int32_t index, int32_t preIndex);
     void AdjustSymbolStats(int32_t index);
@@ -696,9 +709,30 @@ public:
     {
         isFloatingBar_ = isFloatingBar;
     }
+
+    bool IsTabBarClickHandled() const
+    {
+        return tabBarClickHandled_;
+    }
+
+    void ResetTabBarClickHandled()
+    {
+        tabBarClickHandled_ = false;
+    }
+    
     bool IsFloatingBar() const
     {
         return isFloatingBar_;
+    }
+    // Returns true when the bottom floating bar has adaptiveTabItemLayout
+    // enabled AND a horizontal tier (1/2/3) is currently applied — i.e. the
+    // adaptive horizontal icon-left-text layout is in effect. Used to pick the
+    // new-material icon color tokens (icon_emphasize/icon_primary) instead of
+    // the legacy bottom-tab tokens (bottomTabIconOn/bottomTabIconOff) so the
+    // icon color doesn't jump when UpdateImageColor runs after a click.
+    bool IsAdaptiveTabItemLayoutActive() const
+    {
+        return isFloatingBar_ && adaptiveTabItemLayoutMode_ > 0;
     }
     void SetIsFloatingTopBar(bool isFloatingTopBar)
     {
@@ -746,6 +780,7 @@ private:
     bool OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, const DirtySwapConfig& config) override;
     bool CustomizeExpandSafeArea() override;
     void OnSyncGeometryNode(const DirtySwapConfig& config) override;
+    void AdjustEllipseBadgePosition();
 
     void InitLongPressEvent(const RefPtr<GestureEventHub>& gestureHub);
     void InitDragEvent(const RefPtr<GestureEventHub>& gestureHub);
@@ -862,6 +897,17 @@ private:
     void HandleBlurEvent();
     bool HandleKeyEvent(const KeyEvent& event);
     void InitTabBarProperties(const RefPtr<TabTheme>& tabTheme);
+    void UpdateAdaptiveTabItemLayout();
+    void ApplyAdaptiveHorizontalItemLayout(const RefPtr<FrameNode>& columnNode, const RefPtr<TabTheme>& tabTheme,
+        int32_t childIndex, float iconSizePx, float textSizePx, float iconTextSpacingPx,
+        float leadingMarginPx, float trailingMarginPx);
+    void ApplyAdaptiveVerticalItemLayout(const RefPtr<FrameNode>& columnNode, const RefPtr<TabTheme>& tabTheme,
+        int32_t childIndex);
+    // Spring icon/text from old offset/size to new after an adaptive tier switch.
+    // Uses InterpolatingSpring(0,1,228,24), matching the sidebar breakpoint switch.
+    void PlayAdaptiveItemPositionSpringAnimation(const RefPtr<FrameNode>& columnNode,
+        const OffsetF& oldIconOffset, float oldIconSize,
+        const OffsetF& oldTextOffset, float oldTextSize);
     void InitFocusEvent();
     const Color& GetSubTabBarHoverColor(int32_t index) const;
     void UpdateFocusToSelectedNode(bool isFocusActive);
@@ -961,6 +1007,7 @@ private:
     std::optional<WindowSizeChangeReason> windowSizeChangeReason_;
     std::pair<double, double> prevRootSize_;
     float userDefinedTranslateY_ = 0.0f;
+    bool hasUserDefinedTranslate_ = false;
 
     std::optional<int32_t> jumpIndex_;
     std::optional<int32_t> targetIndex_;
@@ -981,13 +1028,20 @@ private:
     bool useNewMaterial_ = false;
     bool isFloatingBar_ = false;
     bool isFloatingTopBar_ = false;
+    // Adaptive tab item layout: current applied tier (-1 = none, 0 = vertical, 1/2/3 = horizontal tiers).
+    int32_t adaptiveTabItemLayoutMode_ = -1;
+    bool hasSetVibrancyMode_ = false;
     ColorMode colorInvertColorMode_ = ColorMode::COLOR_MODE_UNDEFINED;
+    bool tabBarClickHandled_ = false;
 
     ACE_DISALLOW_COPY_AND_MOVE(TabBarPattern);
 
 public:
     static RefPtr<FrameNode> GetIconNodeFromColumn(const RefPtr<UINode>& columnNode);
     static RefPtr<FrameNode> GetTextNodeFromColumn(const RefPtr<UINode>& columnNode);
+    // Returns the flex container holding icon/text: the badge's contentChild when
+    // the column is badge-wrapped (column > badge > contentChild), else the column.
+    static RefPtr<FrameNode> GetFlexContainerFromColumn(const RefPtr<FrameNode>& columnNode);
     void TapToHandle(int32_t index, bool skipInterceptGuard = false);
 };
 } // namespace OHOS::Ace::NG

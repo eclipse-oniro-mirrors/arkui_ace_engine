@@ -19,6 +19,9 @@
 #define protected public
 
 #include "core/common/visual_effect/component_material_interaction.h"
+#include "core/components/common/properties/ui_material.h"
+#include "core/components_ng/pattern/pattern.h"
+#include "core/components_ng/render/render_context.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
@@ -203,6 +206,31 @@ HWTEST_F(ComponentMaterialInteractionTestNg, GetLightEffectParamsBySize010, Test
     EXPECT_FLOAT_EQ(params.posZ, LIGHT_POSITION_Z_MEDIUM_TALL);
     EXPECT_FLOAT_EQ(params.intensity, LIGHT_INTENSITY_MEDIUM_TALL);
     EXPECT_EQ(params.color, Color(COLOR_TALL));
+}
+
+/**
+ * @tc.name: PointLightDisablesLightEffect001
+ * @tc.desc: Once a point light is set (PointLight property group exists), the material interaction light
+ *   effect is disabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ComponentMaterialInteractionTestNg, PointLightDisablesLightEffect001, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("pointLightMaterialNode", -1, AceType::MakeRefPtr<Pattern>());
+    auto renderContext = node->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_FALSE(renderContext->GetPointLight());
+
+    ImmersiveMaterialConfig config;
+    config.interactive = true;
+    config.lightEffectOptions = std::make_shared<LightEffectOptions>();
+    renderContext->SetImmersiveMaterialConfig(config);
+    EXPECT_TRUE(ControlInteractionBase::IsLightEffectEnabled(node));
+
+    renderContext->UpdateLightIntensity(3.0f);
+
+    EXPECT_TRUE(renderContext->GetPointLight());
+    EXPECT_FALSE(ControlInteractionBase::IsLightEffectEnabled(node));
 }
 
 } // namespace OHOS::Ace::NG

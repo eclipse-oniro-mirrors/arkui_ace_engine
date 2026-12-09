@@ -98,6 +98,19 @@ void ResSchedClickOptimizer::ReportClick(const WeakPtr<NG::FrameNode> weakNode, 
     ResSchedReport::GetInstance().ResSchedDataReport("click", payload);
 }
 
+void ResSchedClickOptimizer::ReportNodePath(const WeakPtr<NG::FrameNode> weakNode, const std::string& innerPath)
+{
+    std::unordered_map<std::string, std::string> payload;
+    if (!BuildComponentPayload(weakNode, payload, GetDepth())) {
+        ResSchedReport::GetInstance().ResSchedDataReport("click");
+        return;
+    }
+    if (!innerPath.empty()) {
+        payload["path"] = (payload["path"] + "/" + innerPath).substr(0, MAX_UPDATE_TEXT_LENGTH);
+    }
+    ResSchedReport::GetInstance().ResSchedDataReport("click", payload);
+}
+
 void ResSchedClickOptimizer::HandleTouchClickableFrameNodeReport(const WeakPtr<NG::FrameNode>& frameNode)
 {
     std::unordered_map<std::string, std::string> payload;

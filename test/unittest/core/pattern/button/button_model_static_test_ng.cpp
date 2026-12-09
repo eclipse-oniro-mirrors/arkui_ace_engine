@@ -34,7 +34,9 @@
 #include "core/components/common/properties/color.h"
 #include "core/components/common/properties/text_style.h"
 #include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_ng/event/click_event.h"
 #include "core/components_ng/event/focus_hub.h"
+#include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/layout/layout_property.h"
 #include "core/components_ng/pattern/button/button_layout_property.h"
 #include "core/components_ng/pattern/button/button_model_static.h"
@@ -69,6 +71,11 @@ const Dimension BORDER_RADIUS_TOP_LEFT = 6.0_vp;
 const Dimension BORDER_RADIUS_TOP_RIGHT = 7.0_vp;
 const Dimension BORDER_RADIUS_BOTTOM_LEFT = 8.0_vp;
 const Dimension BORDER_RADIUS_BOTTOM_RIGHT = 9.0_vp;
+const double CLICK_POSITION_X = 10.0;
+const double CLICK_POSITION_Y = 20.0;
+const Ace::TextAlign BUTTON_TEXT_ALIGN_VALUE = Ace::TextAlign::CENTER;
+const bool AUTO_DISABLE_ENABLED = true;
+const bool AUTO_DISABLE_DEFAULT = false;
 } // namespace
 
 class ButtonStaticTestNg : public testing::Test {
@@ -1356,5 +1363,288 @@ HWTEST_F(ButtonStaticTestNg, SetBorderRadiusLpx003, TestSize.Level1)
     EXPECT_EQ(frameNode->lpxAttributes_.count(LpxAttribute::LPX_TOP_RIGHT_BORDER_RADIUS), 0);
     EXPECT_EQ(frameNode->lpxAttributes_.count(LpxAttribute::LPX_BOTTOM_LEFT_BORDER_RADIUS), 0);
     EXPECT_EQ(frameNode->lpxAttributes_.count(LpxAttribute::LPX_BOTTOM_RIGHT_BORDER_RADIUS), 0);
+}
+
+/**
+ * @tc.name: ButtonStaticBackgroundColorOptional001
+ * @tc.desc: Test BackgroundColor(optional<Color>) when color has a value, background color and
+ *           user-set flag should be applied directly.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticBackgroundColorOptional001, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    ButtonModelStatic::BackgroundColor(frameNode, std::make_optional(Color::RED));
+
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->GetBackgroundColor(), Color::RED);
+    EXPECT_TRUE(layoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: ButtonStaticBackgroundColorOptional002
+ * @tc.desc: Test BackgroundColor(optional<Color>) when color is nullopt, the theme bg color is
+ *           resolved from ButtonStyle/ButtonRole and the user-set flag is cleared.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticBackgroundColorOptional002, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    // Style/Role default to EMPHASIZE/NORMAL, whose bg color is Color::RED in the mock theme.
+    ButtonModelStatic::SetButtonStyle(frameNode, ButtonStyleMode::EMPHASIZE);
+
+    ButtonModelStatic::BackgroundColor(frameNode, std::nullopt);
+
+    auto buttonTheme = PipelineBase::GetCurrentContext()->GetTheme<ButtonTheme>();
+    ASSERT_NE(buttonTheme, nullptr);
+    Color expectedBg = buttonTheme->GetBgColor(ButtonStyleMode::EMPHASIZE, ButtonRole::NORMAL);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->GetBackgroundColor(), expectedBg);
+    EXPECT_FALSE(layoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: ButtonStaticGetAutoDisable001
+ * @tc.desc: Test GetAutoDisable returns the value previously set on the layout property. The
+ *           property must be set before calling GetAutoDisable because the getter resolves the
+ *           optional without a default and would throw if AutoDisable is unset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticGetAutoDisable001, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    layoutProperty->UpdateAutoDisable(AUTO_DISABLE_DEFAULT);
+    EXPECT_EQ(ButtonModelStatic::GetAutoDisable(frameNode), AUTO_DISABLE_DEFAULT);
+
+    layoutProperty->UpdateAutoDisable(AUTO_DISABLE_ENABLED);
+    EXPECT_EQ(ButtonModelStatic::GetAutoDisable(frameNode), AUTO_DISABLE_ENABLED);
+}
+
+/**
+ * @tc.name: ButtonStaticTriggerClick001
+ * @tc.desc: Test TriggerClick returns early without invoking press when the button is not clickable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticTriggerClick001, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureEventHub, nullptr);
+    EXPECT_FALSE(gestureEventHub->IsClickable());
+
+    // No click event registered: TriggerClick should bail out without crashing.
+    ButtonModelStatic::TriggerClick(frameNode, CLICK_POSITION_X, CLICK_POSITION_Y);
+
+    auto buttonPattern = frameNode->GetPattern<ButtonPattern>();
+    ASSERT_NE(buttonPattern, nullptr);
+    // No press state should be produced because the click was not triggered.
+    EXPECT_FALSE(gestureEventHub->IsClickable());
+}
+
+/**
+ * @tc.name: ButtonStaticTriggerClick002
+ * @tc.desc: Test TriggerClick proceeds to SetButtonPress when the button is clickable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticTriggerClick002, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto gestureEventHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    GestureEventFunc callback = [](GestureEvent& info) {};
+    auto clickEvent = AceType::MakeRefPtr<ClickEvent>(std::move(callback));
+    gestureEventHub->AddClickEvent(clickEvent);
+    EXPECT_TRUE(gestureEventHub->IsClickable());
+
+    // Clickable path: TriggerClick forwards to ButtonPattern::SetButtonPress.
+    ButtonModelStatic::TriggerClick(frameNode, CLICK_POSITION_X, CLICK_POSITION_Y);
+
+    EXPECT_TRUE(gestureEventHub->IsClickable());
+}
+
+/**
+ * @tc.name: ButtonStaticResetTextAlign001
+ * @tc.desc: Test ResetTextAlign clears the text child's TextAlign when a text child exists.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticResetTextAlign001, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    ButtonModelStatic::SetLabel(frameNode, BUTTON_LABEL);
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateTextAlign(BUTTON_TEXT_ALIGN_VALUE);
+    ASSERT_TRUE(textLayoutProperty->HasTextAlign());
+
+    ButtonModelStatic::ResetTextAlign(frameNode);
+
+    EXPECT_FALSE(textLayoutProperty->HasTextAlign());
+}
+
+/**
+ * @tc.name: ButtonStaticResetTextAlign002
+ * @tc.desc: Test ResetTextAlign returns safely when the button has no text child node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticResetTextAlign002, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    // No child added: first child is null, ResetTextAlign should bail out without crashing.
+    EXPECT_EQ(frameNode->GetFirstChild(), nullptr);
+
+    ButtonModelStatic::ResetTextAlign(frameNode);
+
+    EXPECT_EQ(frameNode->GetFirstChild(), nullptr);
+}
+
+/**
+ * @tc.name: ButtonStaticResetButtonFontSize001
+ * @tc.desc: Test ResetButtonFontSize only resets FontSize and skips theme resolution when the
+ *           button is not created with a label.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticResetButtonFontSize001, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateFontSize(BUTTON_FONT_SIZE_VALUE);
+    ASSERT_TRUE(layoutProperty->HasFontSize());
+    // CreateWithLabel not set, so the theme-driven font size branch is skipped.
+    EXPECT_FALSE(layoutProperty->GetCreateWithLabelValue(false));
+
+    ButtonModelStatic::ResetButtonFontSize(frameNode);
+
+    EXPECT_FALSE(layoutProperty->HasFontSize());
+}
+
+/**
+ * @tc.name: ButtonStaticResetButtonFontSize002
+ * @tc.desc: Test ResetButtonFontSize resolves the text-button font size from theme when
+ *           IsApplyTextFontSize is true and the button is TEXT style with NORMAL control size.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticResetButtonFontSize002, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    ButtonModelStatic::SetCreateWithLabel(frameNode, true);
+    ButtonModelStatic::SetButtonStyle(frameNode, ButtonStyleMode::TEXT);
+    ButtonModelStatic::SetControlSize(frameNode, ControlSize::NORMAL);
+
+    auto buttonTheme = frameNode->GetContext()->GetTheme<ButtonTheme>();
+    ASSERT_NE(buttonTheme, nullptr);
+    bool originalApplyFlag = buttonTheme->isApplyFontSize_;
+    Dimension originalTextButtonFontSize = buttonTheme->textButtonFontSize_;
+    buttonTheme->isApplyFontSize_ = true;
+    buttonTheme->textButtonFontSize_ = BUTTON_FONT_SIZE_VALUE;
+
+    ButtonModelStatic::ResetButtonFontSize(frameNode);
+
+    EXPECT_EQ(layoutProperty->GetFontSizeValue(Dimension(0)), BUTTON_FONT_SIZE_VALUE);
+
+    buttonTheme->isApplyFontSize_ = originalApplyFlag;
+    buttonTheme->textButtonFontSize_ = originalTextButtonFontSize;
+}
+
+/**
+ * @tc.name: ButtonStaticResetButtonFontSize003
+ * @tc.desc: Test ResetButtonFontSize resolves font size via GetTextSize when IsApplyTextFontSize
+ *           is true but the button is not a TEXT-style NORMAL button.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticResetButtonFontSize003, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    ButtonModelStatic::SetCreateWithLabel(frameNode, true);
+    ButtonModelStatic::SetButtonStyle(frameNode, ButtonStyleMode::EMPHASIZE);
+    ButtonModelStatic::SetControlSize(frameNode, ControlSize::NORMAL);
+
+    auto buttonTheme = frameNode->GetContext()->GetTheme<ButtonTheme>();
+    ASSERT_NE(buttonTheme, nullptr);
+    bool originalApplyFlag = buttonTheme->isApplyFontSize_;
+    buttonTheme->isApplyFontSize_ = true;
+
+    ButtonModelStatic::ResetButtonFontSize(frameNode);
+
+    Dimension expectedFontSize = buttonTheme->GetTextSize(ControlSize::NORMAL);
+    EXPECT_EQ(layoutProperty->GetFontSizeValue(Dimension(0)), expectedFontSize);
+
+    buttonTheme->isApplyFontSize_ = originalApplyFlag;
+}
+
+/**
+ * @tc.name: ButtonStaticResetButtonFontSize004
+ * @tc.desc: Test ResetButtonFontSize resolves the text style font size from theme when
+ *           IsApplyTextFontSize is false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ButtonStaticTestNg, ButtonStaticResetButtonFontSize004, TestSize.Level1)
+{
+    auto node = ButtonModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto frameNode = AceType::RawPtr(node);
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ButtonLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    ButtonModelStatic::SetCreateWithLabel(frameNode, true);
+
+    auto buttonTheme = frameNode->GetContext()->GetTheme<ButtonTheme>();
+    ASSERT_NE(buttonTheme, nullptr);
+    bool originalApplyFlag = buttonTheme->isApplyFontSize_;
+    buttonTheme->isApplyFontSize_ = false;
+
+    ButtonModelStatic::ResetButtonFontSize(frameNode);
+
+    Dimension expectedFontSize = buttonTheme->GetTextStyle().GetFontSize();
+    EXPECT_EQ(layoutProperty->GetFontSizeValue(Dimension(0)), expectedFontSize);
+
+    buttonTheme->isApplyFontSize_ = originalApplyFlag;
 }
 } // namespace OHOS::Ace::NG

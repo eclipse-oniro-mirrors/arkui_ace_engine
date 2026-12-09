@@ -54,6 +54,7 @@
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/base/observer_handler.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/state_style_manager.h"
 #include "core/event/mouse_event.h"
@@ -64,6 +65,7 @@
 #include "core/components_ng/pattern/text_field/text_field_free_scroller.h"
 #include "core/components_ng/pattern/text_field/text_field_layout_property.h"
 #include "core/components_ng/pattern/text_field/text_field_type_utils.h"
+#include "ui/properties/ui_material_enums.h"
 #include "core/components_ng/render/drawing.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.h"
@@ -149,115 +151,6 @@ constexpr int32_t ENTER_OFFSET = 1;
 constexpr int MAX_SELECTED_AI_ENTITY = 1;
 constexpr double DEFAULT_OPACITY = 0.2;
 const int32_t DEFAULT_ALPHA = 255;
-
-static std::unordered_map<AceAutoFillType, TextInputType> keyBoardMap_ = {
-    { AceAutoFillType::ACE_PASSWORD, TextInputType::VISIBLE_PASSWORD},
-    { AceAutoFillType::ACE_USER_NAME, TextInputType::USER_NAME },
-    { AceAutoFillType::ACE_NEW_PASSWORD, TextInputType::NEW_PASSWORD },
-    { AceAutoFillType::ACE_FULL_STREET_ADDRESS, TextInputType::TEXT },
-    { AceAutoFillType::ACE_HOUSE_NUMBER, TextInputType::TEXT },
-    { AceAutoFillType::ACE_DISTRICT_ADDRESS, TextInputType::TEXT },
-    { AceAutoFillType::ACE_CITY_ADDRESS, TextInputType::TEXT },
-    { AceAutoFillType::ACE_PROVINCE_ADDRESS, TextInputType::TEXT },
-    { AceAutoFillType::ACE_COUNTRY_ADDRESS, TextInputType::TEXT },
-    { AceAutoFillType::ACE_PERSON_FULL_NAME, TextInputType::TEXT },
-    { AceAutoFillType::ACE_PERSON_LAST_NAME, TextInputType::TEXT },
-    { AceAutoFillType::ACE_PERSON_FIRST_NAME, TextInputType::TEXT },
-    { AceAutoFillType::ACE_PHONE_NUMBER, TextInputType::PHONE },
-    { AceAutoFillType::ACE_PHONE_COUNTRY_CODE, TextInputType::PHONE },
-    { AceAutoFillType::ACE_FULL_PHONE_NUMBER, TextInputType::PHONE },
-    { AceAutoFillType::ACE_EMAIL_ADDRESS, TextInputType::EMAIL_ADDRESS },
-    { AceAutoFillType::ACE_BANK_CARD_NUMBER, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_ID_CARD_NUMBER, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_PRECISE_TIME, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_HOUR_AND_MINUTE, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_DATE, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_MONTH, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_YEAR, TextInputType::NUMBER },
-    { AceAutoFillType::ACE_NICKNAME, TextInputType::TEXT },
-    { AceAutoFillType::ACE_DETAIL_INFO_WITHOUT_STREET, TextInputType::TEXT },
-    { AceAutoFillType::ACE_FORMAT_ADDRESS, TextInputType::TEXT },
-    { AceAutoFillType::ACE_PASSPORT_NUMBER, TextInputType::TEXT },
-    { AceAutoFillType::ACE_VALIDITY, TextInputType::TEXT },
-    { AceAutoFillType::ACE_ISSUE_AT, TextInputType::TEXT },
-    { AceAutoFillType::ACE_ORGANIZATION, TextInputType::TEXT },
-    { AceAutoFillType::ACE_TAX_ID, TextInputType::TEXT },
-    { AceAutoFillType::ACE_ADDRESS_CITY_AND_STATE, TextInputType::TEXT },
-    { AceAutoFillType::ACE_FLIGHT_NUMBER, TextInputType::TEXT },
-    { AceAutoFillType::ACE_LICENSE_NUMBER, TextInputType::TEXT },
-    { AceAutoFillType::ACE_LICENSE_FILE_NUMBER, TextInputType::TEXT },
-    { AceAutoFillType::ACE_LICENSE_PLATE, TextInputType::TEXT },
-    { AceAutoFillType::ACE_ENGINE_NUMBER, TextInputType::TEXT },
-    { AceAutoFillType::ACE_LICENSE_CHASSIS_NUMBER, TextInputType::TEXT }};
-
-static std::unordered_map<TextContentType, std::pair<AceAutoFillType, std::string>> contentTypeMap_ = {
-    {TextContentType::VISIBLE_PASSWORD,
-        std::make_pair(AceAutoFillType::ACE_PASSWORD, "TextContentType.VISIBLE_PASSWORD")},
-    {TextContentType::USER_NAME, std::make_pair(AceAutoFillType::ACE_USER_NAME, "TextContentType.USER_NAME")},
-    {TextContentType::NEW_PASSWORD, std::make_pair(AceAutoFillType::ACE_NEW_PASSWORD, "TextContentType.NEW_PASSWORD")},
-    {TextContentType::FULL_STREET_ADDRESS,
-        std::make_pair(AceAutoFillType::ACE_FULL_STREET_ADDRESS, "TextContentType.FULL_STREET_ADDRESS")},
-    {TextContentType::HOUSE_NUMBER, std::make_pair(AceAutoFillType::ACE_HOUSE_NUMBER, "TextContentType.HOUSE_NUMBER")},
-    {TextContentType::DISTRICT_ADDRESS,
-        std::make_pair(AceAutoFillType::ACE_DISTRICT_ADDRESS, "TextContentType.DISTRICT_ADDRESS")},
-    {TextContentType::CITY_ADDRESS, std::make_pair(AceAutoFillType::ACE_CITY_ADDRESS, "TextContentType.CITY_ADDRESS")},
-    {TextContentType::PROVINCE_ADDRESS,
-        std::make_pair(AceAutoFillType::ACE_PROVINCE_ADDRESS, "TextContentType.PROVINCE_ADDRESS")},
-    {TextContentType::COUNTRY_ADDRESS,
-        std::make_pair(AceAutoFillType::ACE_COUNTRY_ADDRESS, "TextContentType.COUNTRY_ADDRESS")},
-    {TextContentType::PERSON_FULL_NAME,
-        std::make_pair(AceAutoFillType::ACE_PERSON_FULL_NAME, "TextContentType.PERSON_FULL_NAME")},
-    {TextContentType::PERSON_LAST_NAME,
-        std::make_pair(AceAutoFillType::ACE_PERSON_LAST_NAME, "TextContentType.PERSON_LAST_NAME")},
-    {TextContentType::PERSON_FIRST_NAME,
-        std::make_pair(AceAutoFillType::ACE_PERSON_FIRST_NAME, "TextContentType.PERSON_FIRST_NAME")},
-    {TextContentType::PHONE_NUMBER, std::make_pair(AceAutoFillType::ACE_PHONE_NUMBER, "TextContentType.PHONE_NUMBER")},
-    {TextContentType::PHONE_COUNTRY_CODE,
-        std::make_pair(AceAutoFillType::ACE_PHONE_COUNTRY_CODE, "TextContentType.PHONE_COUNTRY_CODE")},
-    {TextContentType::FULL_PHONE_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_FULL_PHONE_NUMBER, "TextContentType.FULL_PHONE_NUMBER")},
-    {TextContentType::EMAIL_ADDRESS,
-        std::make_pair(AceAutoFillType::ACE_EMAIL_ADDRESS, "TextContentType.EMAIL_ADDRESS")},
-    {TextContentType::BANK_CARD_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_BANK_CARD_NUMBER, "TextContentType.BANK_CARD_NUMBER")},
-    {TextContentType::ID_CARD_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_ID_CARD_NUMBER, "TextContentType.ID_CARD_NUMBER")},
-    {TextContentType::PRECISE_TIME, std::make_pair(AceAutoFillType::ACE_PRECISE_TIME, "TextContentType.PRECISE_TIME")},
-    {TextContentType::HOUR_AND_MINUTE,
-        std::make_pair(AceAutoFillType::ACE_HOUR_AND_MINUTE, "TextContentType.HOUR_AND_MINUTE")},
-    {TextContentType::DATE, std::make_pair(AceAutoFillType::ACE_DATE, "TextContentType.DATE")},
-    {TextContentType::MONTH, std::make_pair(AceAutoFillType::ACE_MONTH, "TextContentType.MONTH")},
-    {TextContentType::YEAR, std::make_pair(AceAutoFillType::ACE_YEAR, "TextContentType.YEAR")},
-    {TextContentType::NICKNAME, std::make_pair(AceAutoFillType::ACE_NICKNAME, "TextContentType.NICKNAME")},
-    {TextContentType::DETAIL_INFO_WITHOUT_STREET,
-        std::make_pair(AceAutoFillType::ACE_DETAIL_INFO_WITHOUT_STREET, "TextContentType.DETAIL_INFO_WITHOUT_STREET")},
-    {TextContentType::FORMAT_ADDRESS,
-        std::make_pair(AceAutoFillType::ACE_FORMAT_ADDRESS, "TextContentType.FORMAT_ADDRESS")},
-    {TextContentType::PASSPORT_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_PASSPORT_NUMBER, "TextContentType.PASSPORT_NUMBER")},
-    {TextContentType::VALIDITY,
-        std::make_pair(AceAutoFillType::ACE_VALIDITY, "TextContentType.VALIDITY")},
-    {TextContentType::ISSUE_AT,
-        std::make_pair(AceAutoFillType::ACE_ISSUE_AT, "TextContentType.ISSUE_AT")},
-    {TextContentType::ORGANIZATION,
-        std::make_pair(AceAutoFillType::ACE_ORGANIZATION, "TextContentType.ORGANIZATION")},
-    {TextContentType::TAX_ID,
-        std::make_pair(AceAutoFillType::ACE_TAX_ID, "TextContentType.TAX_ID")},
-    {TextContentType::ADDRESS_CITY_AND_STATE,
-        std::make_pair(AceAutoFillType::ACE_ADDRESS_CITY_AND_STATE, "TextContentType.ADDRESS_CITY_AND_STATE")},
-    {TextContentType::FLIGHT_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_FLIGHT_NUMBER, "TextContentType.FLIGHT_NUMBER")},
-    {TextContentType::LICENSE_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_LICENSE_NUMBER, "TextContentType.LICENSE_NUMBER")},
-    {TextContentType::LICENSE_FILE_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_LICENSE_FILE_NUMBER, "TextContentType.LICENSE_FILE_NUMBER")},
-    {TextContentType::LICENSE_PLATE,
-        std::make_pair(AceAutoFillType::ACE_LICENSE_PLATE, "TextContentType.LICENSE_PLATE")},
-    {TextContentType::ENGINE_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_ENGINE_NUMBER, "TextContentType.ENGINE_NUMBER")},
-    {TextContentType::LICENSE_CHASSIS_NUMBER,
-        std::make_pair(AceAutoFillType::ACE_LICENSE_CHASSIS_NUMBER, "TextContentType.LICENSE_CHASSIS_NUMBER")},
-    {TextContentType::UNSPECIFIED, std::make_pair(AceAutoFillType::ACE_UNSPECIFIED, "TextContentType.UNSPECIFIED")}};
 
 void SwapIfLarger(int32_t& a, int32_t& b)
 {
@@ -683,7 +576,7 @@ bool TextFieldPattern::ParseCommand(const std::string& command)
 bool TextFieldPattern::HandleMSDPAutoFillCommand(const std::unique_ptr<JsonValue>& json)
 {
     CHECK_NULL_RETURN(json && json->IsObject(), false);
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "recv msdp_autofill json: %{public}s", json->ToString().c_str());
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "recv json:%{public}s", json->ToString().c_str());
     auto params = json->GetValue("params");
     CHECK_NULL_RETURN(params && params->IsObject(), false);
     auto result = params->GetValue("result");
@@ -934,7 +827,7 @@ bool TextFieldPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dir
     auto oldContentRect = contentRect_;
     contentRect_ = dirty->GetGeometryNode()->GetContentRect();
     frameRect_ = dirty->GetGeometryNode()->GetFrameRect();
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto textFieldLayoutAlgorithm = DynamicCast<TextFieldLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(textFieldLayoutAlgorithm, false);
@@ -1150,17 +1043,18 @@ void TextFieldPattern::UpdateCaretInfoToController(bool forceUpdate)
 {
     CHECK_NULL_VOID(HasFocus());
 #if defined(CROSS_PLATFORM)
-#if defined(IOS_PLATFORM)
-    if (editingValue_ && editingValue_->selection.IsValid() &&
-        editingValue_->selection.GetEnd() < selectController_->GetCaretIndex()) {
-#else
+    // The selection in a platform event is the keyboard's autocorrect buffer anchor,
+    // not a real caret command: replaying it back into the engine caret drags the
+    // caret to a stale position. Only real text-appending events may snap the caret
+    // (same as the platform-specific branch). Selection-only events never reach this
+    // guard as caret commands: they are applied in HandleEditingEventCrossPlatform
+    // (CARET_SET) before the caret is pushed back, so a native caret move is echoed
+    // to the adapter with its new position instead of being overwritten here.
     if (editingValue_ && editingValue_->selection.IsValid() &&
         editingValue_->selection.GetEnd() < selectController_->GetCaretIndex() && !editingValue_->appendText.empty()) {
-#endif
         SetCaretPosition(editingValue_->selection.GetEnd());
     }
     if (editingValue_ && editingValue_->selection.IsValid()) {
-
         editingValue_->selection.Update(-1);
     }
 #endif
@@ -2579,6 +2473,21 @@ void TextFieldPattern::HandleOnCameraInput()
     });
 }
 
+void TextFieldPattern::HandleOnTranslateInput()
+{
+#if defined(ENABLE_STANDARD_INPUT)
+    auto inputMethod = MiscServices::InputMethodController::GetInstance();
+    if (inputMethod) {
+        TAG_LOGI(AceLogTag::ACE_TEXT_FIELD, "HandleOnTranslateInput");
+        inputMethod->RequestSystemInputCapability(MiscServices::InputCapabilityType::TRANSLATION);
+    } else {
+        TAG_LOGI(AceLogTag::ACE_TEXT_FIELD, "HandleOnTranslateInput, IMC is null");
+    }
+#endif
+    CloseSelectOverlay(true);
+    StartTwinkling();
+}
+
 void TextFieldPattern::SetVoiceKBShown(bool voiceKbShown)
 {
     if (voiceKbShown_ == voiceKbShown) {
@@ -3652,7 +3561,7 @@ void TextFieldPattern::ProcessAutoFillAndKeyboard(RequestAutoFillReason autoFill
     bool ignoreFillType, bool isNewPassWord, AceAutoFillTriggerType triggerType)
 {
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "ProcessAutoFillAndKeyboard, autoFillReason:%{public}d", autoFillReason);
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "processKB, reason:%{public}d", autoFillReason);
     bool isPopup = false;
     auto isSuccess = ProcessAutoFill(isPopup, ignoreFillType, isNewPassWord, triggerType);
     if (!isPopup && isSuccess) {
@@ -3664,7 +3573,7 @@ void TextFieldPattern::ProcessAutoFillAndKeyboard(RequestAutoFillReason autoFill
     }
     if (!isPopup && triggerType == AceAutoFillTriggerType::AUTO_REQUEST &&
         autoFillReason == RequestAutoFillReason::SINGLE_CLICK && IsAutoFillRequestSuccessOnFocus()) {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "don't need to request keyboard if focus event has requested autofill");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "skip kb cause autofill has been requested");
         SetAutoFillRequestSuccessOnFocus(false);
         return;
     }
@@ -3711,7 +3620,7 @@ HintToTypeWrap TextFieldPattern::GetHintType()
     CHECK_NULL_RETURN(textFieldManager, hintToTypeWrap);
     auto msdpType = textFieldManager->GetMSDPAutoFillType(host->GetId());
     if (msdpType.has_value()) {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "GetHintType msdpType: %{public}s", msdpType.value().c_str());
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "Hint:%{public}s", msdpType.value().c_str());
     }
     auto onePlaceHolder = UtfUtils::Str16DebugToStr8(GetPlaceHolder());
     if (onePlaceHolder.empty() && !msdpType.has_value()) {
@@ -3837,7 +3746,7 @@ bool TextFieldPattern::ProcessAutoFill(bool& isPopup, bool ignoreFillType, bool 
 {
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
     if (!CheckAutoFill(ignoreFillType, triggerType)) {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "don't need to auto fill.");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "Check fail exit.");
         return false;
     }
     auto host = GetHost();
@@ -3845,14 +3754,14 @@ bool TextFieldPattern::ProcessAutoFill(bool& isPopup, bool ignoreFillType, bool 
     auto autoFillType = GetAutoFillType();
     auto container = Container::Current();
     if (container == nullptr) {
-        TAG_LOGW(AceLogTag::ACE_AUTO_FILL, "Get current container is nullptr.");
+        TAG_LOGW(AceLogTag::ACE_AUTO_FILL, "Container is null.");
         return false;
     }
     if (IsTriggerAutoFillPassword() && autoFillType == AceAutoFillType::ACE_UNSPECIFIED) {
         autoFillType = AceAutoFillType::ACE_USER_NAME;
     }
     auto onUIExtNodeDestroy = [weak = WeakPtr<FrameNode>(host)]() {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeDestroy called.");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeDestroy.");
         auto textFieldNode = weak.Upgrade();
         CHECK_NULL_VOID(textFieldNode);
         auto pageNode = textFieldNode->GetPageNode();
@@ -3862,7 +3771,7 @@ bool TextFieldPattern::ProcessAutoFill(bool& isPopup, bool ignoreFillType, bool 
         pagePattern->SetIsModalCovered(false);
     };
     auto onUIExtNodeBindingCompleted = [weak = WeakPtr<FrameNode>(host)]() {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeBindingCompleted called.");
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "onUIExtNodeBindingCompleted.");
         auto textFieldNode = weak.Upgrade();
         CHECK_NULL_VOID(textFieldNode);
         auto pageNode = textFieldNode->GetPageNode();
@@ -4146,9 +4055,10 @@ bool TextFieldPattern::IsKeyboardTypeChanged()
     auto currentType = layoutProperty->GetTextInputTypeValue(TextInputType::UNSPECIFIED);
     CHECK_NULL_RETURN(keyboard_ != currentType, false);
     auto autoFillType = GetAutoFillType(false);
+    const auto& keyBoardMap = TextInputClient::GetAutoFillKeyboardMap();
     return currentType != TextInputType::UNSPECIFIED ||
-        keyBoardMap_.find(autoFillType) == keyBoardMap_.end() ||
-        keyboard_ != keyBoardMap_[autoFillType];
+        keyBoardMap.find(autoFillType) == keyBoardMap.end() ||
+        keyboard_ != keyBoardMap.at(autoFillType);
 }
 
 void TextFieldPattern::ProcessScroll()
@@ -5800,10 +5710,11 @@ void TextFieldPattern::KeyboardContentTypeToInputType()
         return;
     }
     auto autoFillType = GetAutoFillType(false);
-    if (keyBoardMap_.find(autoFillType) != keyBoardMap_.end()) {
+    const auto& keyBoardMap = TextInputClient::GetAutoFillKeyboardMap();
+    if (keyBoardMap.find(autoFillType) != keyBoardMap.end()) {
         TAG_LOGI(AceLogTag::ACE_TEXT_FIELD,
-            "Set InputType to %{public}d because of contentType", keyBoardMap_[autoFillType]);
-        keyboard_ = keyBoardMap_[autoFillType];
+            "Set InputType to %{public}d because of contentType", keyBoardMap.at(autoFillType));
+        keyboard_ = keyBoardMap.at(autoFillType);
     }
 }
 
@@ -5922,12 +5833,13 @@ bool TextFieldPattern::RequestKeyboardCrossPlatForm(bool isFocusViewChanged)
     CHECK_NULL_RETURN(tmpHost, false);
     auto context = tmpHost->GetContextRefPtr();
     CHECK_NULL_RETURN(context, false);
-#ifdef CROSS_PLATFORM
     TextInputConfiguration config;
     config.type = keyboard_;
     config.action = GetTextInputActionValue(GetDefaultTextInputAction());
     config.inputFilter = GetInputFilter();
     config.maxLength = GetMaxLength();
+    config.insertNewlineOnEnter =
+        config.action == TextInputAction::NEW_LINE && IsTextArea() && !textAreaBlurOnSubmit_ && GetInputFilter() != "\n";
     if (keyboard_ == TextInputType::VISIBLE_PASSWORD || keyboard_ == TextInputType::NEW_PASSWORD) {
         config.obscureText = textObscured_;
     }
@@ -5935,6 +5847,7 @@ bool TextFieldPattern::RequestKeyboardCrossPlatForm(bool isFocusViewChanged)
     value.text = contentController_->GetTextValue();
     value.hint = UtfUtils::Str16DebugToStr8(GetPlaceHolder());
     value.selection.Update(selectController_->GetStartIndex(), selectController_->GetEndIndex());
+#ifdef CROSS_PLATFORM
     auto inputMethodManager = InputMethodManager::GetInstance();
     CHECK_NULL_RETURN(inputMethodManager, false);
     inputMethodManager->Attach(WeakClaim(this), config, context->GetTaskExecutor(), GetInstanceId());
@@ -5942,25 +5855,12 @@ bool TextFieldPattern::RequestKeyboardCrossPlatForm(bool isFocusViewChanged)
     inputMethodManager->ShowKeyboard(isFocusViewChanged, GetInstanceId());
 #else
     if (!HasConnection()) {
-        TextInputConfiguration config;
-        config.type = keyboard_;
-        config.action = GetTextInputActionValue(GetDefaultTextInputAction());
-        config.inputFilter = GetInputFilter();
-        config.maxLength = GetMaxLength();
-        if (keyboard_ == TextInputType::VISIBLE_PASSWORD || keyboard_ == TextInputType::NEW_PASSWORD) {
-            config.obscureText = textObscured_;
-        }
         connection_ = TextInputProxy::GetInstance().Attach(
             WeakClaim(this), config, context->GetTaskExecutor(), GetInstanceId());
-
         if (!HasConnection()) {
             return false;
         }
     }
-    TextEditingValue value;
-    value.text = contentController_->GetTextValue();
-    value.hint = UtfUtils::Str16DebugToStr8(GetPlaceHolder());
-    value.selection.Update(selectController_->GetStartIndex(), selectController_->GetEndIndex());
     connection_->SetEditingState(value, GetInstanceId());
     connection_->Show(isFocusViewChanged, GetInstanceId());
 #endif
@@ -6068,24 +5968,12 @@ void TextFieldPattern::GetInlinePositionYAndHeight(double& positionY, double& he
 
 AceAutoFillType TextFieldPattern::ConvertToAceAutoFillType(TextInputType type)
 {
-    static std::unordered_map<TextInputType, AceAutoFillType> convertMap = {
-        { TextInputType::VISIBLE_PASSWORD, AceAutoFillType::ACE_PASSWORD },
-        { TextInputType::USER_NAME, AceAutoFillType::ACE_USER_NAME },
-        { TextInputType::NEW_PASSWORD, AceAutoFillType::ACE_NEW_PASSWORD },
-        { TextInputType::NUMBER_PASSWORD, AceAutoFillType::ACE_PASSWORD } };
-    auto it = convertMap.find(type);
-    if (it != convertMap.end()) {
-        return it->second;
-    }
-    return AceAutoFillType::ACE_UNSPECIFIED;
+    return NG::ConvertToAceAutoFillType(type);
 }
 
 AceAutoFillType TextFieldPattern::TextContentTypeToAceAutoFillType(const TextContentType& type)
 {
-    if (contentTypeMap_.find(type) != contentTypeMap_.end()) {
-        return contentTypeMap_[type].first;
-    }
-    return contentTypeMap_[TextContentType::UNSPECIFIED].first;
+    return NG::TextContentTypeToAceAutoFillType(type);
 }
 
 bool TextFieldPattern::CloseKeyboard(bool forceClose)
@@ -6279,6 +6167,8 @@ bool TextFieldPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     auto textFieldTheme = pipeline->GetTheme<TextFieldTheme>(themeScopeId);
     textFieldTheme_ = textFieldTheme;
     CHECK_NULL_RETURN(textFieldTheme, result);
+
+    UpdateVibrancyModeIfNeeded();
 
     if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
         result = OnThemeScopeUpdateColor(textFieldLayoutProperty, paintProperty, textFieldTheme);
@@ -7209,6 +7099,76 @@ bool TextFieldPattern::ProcessFocusIndexAction()
     return true;
 }
 
+#if defined(IOS_PLATFORM)
+void TextFieldPattern::UpdateFloatingCursor(FloatingCursorState state, double x, double y)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    if (state == FloatingCursorState::END) {
+        // Drag finished: echo the landed caret back to the keyboard so its
+        // autocorrect session continues from the new position.
+        StartTwinkling();
+        UpdateCaretInfoToController();
+        host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+        return;
+    }
+    // BEGIN/UPDATE: (x, y) is in the adapter window space (same space as
+    // GetEditingBoxY); convert to this node's local space and reuse the
+    // click-to-caret hit test, which clamps the point into the text area.
+    auto globalOffset = GetGlobalOffset();
+    Offset local(static_cast<float>(x) - globalOffset.GetX(),
+        static_cast<float>(y) - globalOffset.GetY());
+    auto clickLocalOffset = GetCaretClickLocalOffset(local);
+    UpdateCaretByClick(clickLocalOffset);
+    host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+}
+
+Rect TextFieldPattern::GetCaretWindowRect()
+{
+    CHECK_NULL_RETURN(selectController_, Rect());
+    auto caretRect = selectController_->GetCaretRect();
+    auto globalOffset = GetGlobalOffset();
+    return Rect(globalOffset.GetX() + caretRect.Left(), globalOffset.GetY() + caretRect.Top(),
+        caretRect.Width(), caretRect.Height());
+}
+
+int32_t TextFieldPattern::GetIndexAfterLineMove(int32_t fromIndex, bool isUp, int32_t lines)
+{
+    CHECK_NULL_RETURN(selectController_, -1);
+    if (lines <= 0) {
+        return fromIndex;
+    }
+    if (!IsTextArea() && !IsSelected()) {
+        // Same fallback as CursorMoveUp/DownOperation for single-line fields.
+        return isUp ? 0 : static_cast<int32_t>(GetTextUtf16Value().length());
+    }
+    // Mirror CursorMoveUp/DownOperation's point math around the ANCHOR index
+    // (not the current caret: UIKit accumulates consecutive arrow presses as
+    // growing offsets from the pre-gesture caret). GetCaretRectByIndex and
+    // ConvertTouchOffsetToPosition are pure queries.
+    auto caretRect = selectController_->GetCaretRectByIndex(fromIndex, TextAffinity::DOWNSTREAM);
+    float lineHeight = PreferredLineHeight();
+    float offsetX = caretRect.GetX();
+    float offsetY = isUp ? caretRect.GetY() - (lines - 0.5f) * lineHeight
+                         : caretRect.GetY() + caretRect.Height() + (lines - 0.5f) * lineHeight;
+    auto index = selectController_->ConvertTouchOffsetToPosition(Offset(offsetX, offsetY));
+    return index;
+}
+
+int32_t TextFieldPattern::GetCaretIndexAtPoint(double x, double y)
+{
+    CHECK_NULL_RETURN(selectController_, -1);
+    // Same window->local conversion as UpdateFloatingCursor, then reuse the
+    // click-to-caret hit test (GetCaretClickLocalOffset clamps TextArea probes
+    // into the text area). ConvertTouchOffsetToPosition is a pure query.
+    auto globalOffset = GetGlobalOffset();
+    Offset local(static_cast<float>(x) - globalOffset.GetX(),
+        static_cast<float>(y) - globalOffset.GetY());
+    auto clickLocalOffset = GetCaretClickLocalOffset(local);
+    return selectController_->ConvertTouchOffsetToPosition(clickLocalOffset);
+}
+#endif
+
 void TextFieldPattern::PerformAction(TextInputAction action, bool forceCloseKeyboard)
 {
     if (!HasFocus()) {
@@ -7224,9 +7184,24 @@ void TextFieldPattern::PerformAction(TextInputAction action, bool forceCloseKeyb
     CHECK_NULL_VOID(paintProperty);
     if (IsTextArea() && action == TextInputAction::NEW_LINE) {
         if (!textAreaBlurOnSubmit_) {
+#if defined(IOS_PLATFORM)
+            // When the platform text delegate drives this action (soft keyboard),
+            // the native editor inserts '\n' itself (insertNewlineOnEnter) so the
+            // keyboard resets its autocorrect session at the line break; inserting
+            // here too would duplicate the newline. When Enter arrives from the key
+            // event path (physical keyboard while the soft keyboard is closed), the
+            // event never goes through shouldChangeTextInRange/insertText, so
+            // nobody else inserts and PerformAction must do it.
+            bool platformWillInsertNewline = platformWillInsertNewline_;
+            platformWillInsertNewline_ = false;
+            if (!platformWillInsertNewline && GetInputFilter() != "\n") {
+                InsertValue(u"\n", true);
+            }
+#else
             if (GetInputFilter() != "\n") {
                 InsertValue(u"\n", true);
             }
+#endif
         } else {
             CloseKeyboard(forceCloseKeyboard, false);
             TextFieldLostFocusToViewRoot();
@@ -7413,6 +7388,21 @@ bool TextFieldPattern::HandleCrossPlatformDeleteEvent(const std::shared_ptr<Text
 bool TextFieldPattern::HandleEditingEventCrossPlatform(const std::shared_ptr<TextEditingValue>& value)
 {
 #ifdef CROSS_PLATFORM
+#ifdef IOS_PLATFORM
+    if (value->appendText.empty() && !value->isDelete && value->unmarkText && value->compose.IsValid() &&
+        value->compose.GetEnd() > value->compose.GetStart() &&
+        value->selection.GetStart() == value->selection.GetEnd() &&
+        value->selection.GetEnd() == value->compose.GetStart() && !value->discardedMarkedText) {
+        InputCommandInfo info;
+        info.deleteRange = { value->compose.GetStart(), value->compose.GetEnd() };
+        info.insertOffset = value->compose.GetStart();
+        info.insertValue = u"";
+        info.reason = InputReason::IME;
+        AddInputCommand(info);
+        value->compose.Update(-1);
+        return true;
+    }
+#endif
     if (HandleCrossPlatformDeleteEvent(value)) {
         return true;
     }
@@ -7422,11 +7412,22 @@ bool TextFieldPattern::HandleEditingEventCrossPlatform(const std::shared_ptr<Tex
         return false;
     }
 #endif
-#ifdef ANDROID_PLATFORM
+#if defined(ANDROID_PLATFORM) || defined(IOS_PLATFORM)
     if (value->appendText.empty()) {
-        // update cursor position only
-        if (value->selection.IsValid() && value->selection.GetStart() == value->selection.GetEnd() &&
-            !value->text.empty()) {
+        // Selection-only event (no appended text, no delete). Apply it as a real
+        // caret move: it is either the IME caret echo or a native caret
+        // update from setSelectedTextRange: (e.g. hardware keyboard navigation
+        // while the soft keyboard is closed). Dropping it would clear the event
+        // selection and push the stale engine caret back to the adapter, so
+        // later input lands at the wrong offset.
+        bool isRealCaretMove = value->selection.IsValid() &&
+            value->selection.GetStart() == value->selection.GetEnd() && !value->text.empty();
+#ifdef IOS_PLATFORM
+        // On iOS, selections riding on composing/unmark events are the keyboard's
+        // temporary autocorrect anchors, not caret commands; keep skipping those.
+        isRealCaretMove = isRealCaretMove && !value->compose.IsValid() && !value->unmarkText;
+#endif
+        if (isRealCaretMove) {
             inputOperations_.emplace(InputOperation::CARET_SET);
             CaretSetInfo info = { .pos = value->selection.GetEnd(), .text = value->text};
             caretMoveOperation_.emplace(info);
@@ -10163,7 +10164,7 @@ void TextFieldPattern::DumpViewDataPageNode(RefPtr<ViewDataWrap> viewDataWrap, b
     info->SetTag(host->GetTag());
     auto utf8TextValue = UtfUtils::Str16DebugToStr8(contentController_->GetTextUtf16Value());
     if (utf8TextValue.empty()) {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "DumpViewDataPageNode empty value, nodeId:%{public}d", host->GetId());
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "text empty, id:%{public}d", host->GetId());
     }
     if (autoFillOtherAccount_) {
         viewDataWrap->SetOtherAccount(true);
@@ -10202,7 +10203,7 @@ void TextFieldPattern::NotifyFillRequestSuccess(RefPtr<ViewDataWrap> viewDataWra
     RefPtr<PageNodeInfoWrap> nodeWrap, AceAutoFillType autoFillType, AceAutoFillTriggerType triggerType)
 {
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "autoFillType:%{public}d, triggerType:%{public}d",
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "af:%{public}d, trig:%{public}d",
         static_cast<int32_t>(autoFillType), static_cast<int32_t>(triggerType));
     SetFillRequestFinish(true);
     auto host = GetHost();
@@ -10232,11 +10233,11 @@ void TextFieldPattern::NotifyFillRequestSuccess(RefPtr<ViewDataWrap> viewDataWra
     }
     auto type = GetAutoFillType();
     if (nodeWrap->GetValue().empty()) {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "empty value, nodeId:%{public}d", host->GetId());
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "empty val, nodeId:%{public}d", host->GetId());
     }
     bool fromOtherAccount = viewDataWrap->GetOtherAccount();
     if (!(type == AceAutoFillType::ACE_NEW_PASSWORD && type == autoFillType) && !fromOtherAccount) {
-        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "Set last auto fill text value, type:%{public}d",
+        TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "Set last autofill val, type:%{public}d",
             static_cast<int32_t>(type));
         lastAutoFillTextValue_ = nodeWrap->GetValue();
     }
@@ -10253,11 +10254,11 @@ void TextFieldPattern::NotifyFillRequestSuccess(RefPtr<ViewDataWrap> viewDataWra
 
 void TextFieldPattern::NotifyFillRequestFailed(int32_t errCode, const std::string& fillContent, bool isPopup)
 {
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "NotifyFillRequestFailed errCode:%{public}d", errCode);
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "FillReq fail, errCode:%{public}d", errCode);
     SetFillRequestFinish(true);
 
 #if defined(ENABLE_STANDARD_INPUT)
-    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "fillContent size is : %{public}zu", fillContent.size());
+    TAG_LOGI(AceLogTag::ACE_AUTO_FILL, "ContentLen: %{public}zu", fillContent.size());
     if (errCode == AUTO_FILL_CANCEL) {
         if (!fillContent.empty() && IsTriggerAutoFillPassword()) {
             auto jsonObject = JsonUtil::ParseJsonString(fillContent);
@@ -10371,6 +10372,18 @@ void TextFieldPattern::OnColorConfigurationUpdate()
         OnThemeScopeUpdateColor(layoutProperty, paintProperty, textFieldTheme);
     }
     host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+    UpdateVibrancyModeIfNeeded();
+}
+
+void TextFieldPattern::UpdateVibrancyModeIfNeeded()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(host), VibrancyMode::AUTO);
+    }
 }
 
 bool TextFieldPattern::IsReachedBoundary(float offset, Axis axis)
@@ -11725,16 +11738,8 @@ void TextFieldPattern::ReceivePreviewTextStyle(const std::string& style)
 {
     auto paintProperty = GetPaintProperty<TextFieldPaintProperty>();
     CHECK_NULL_VOID(paintProperty);
-    auto frameNode = GetHost();
-    CHECK_NULL_VOID(frameNode);
-    auto previewDecorationColor = paintProperty->GetCursorColorValue(GetPreviewDecorationColor());
-    if (frameNode->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX) &&
-        !paintProperty->HasCaretColorFlagByUser()) {
-        previewDecorationColor = GetPreviewDecorationColor();
-    }
     if (!style.empty()) {
         PreviewTextStyling previewTextStyling;
-        previewTextStyling.underlineColor = previewDecorationColor.GetValue();
         if (style == PREVIEW_STYLE_UNDERLINE) {
             previewTextStyling.underlineShape = PreviewTextStyle::UNDERLINE;
         }
@@ -13364,59 +13369,37 @@ void TextFieldPattern::OnReportSubmitEvent(const RefPtr<FrameNode>& frameNode)
 }
 
 #ifdef ENABLE_AUTO_FILL_CONTROLLER
-void TextFieldPattern::BeforeAutoFillAnimation(const std::u16string& content, const AceAutoFillType& type)
+// BeforeAutoFillAnimation is now provided by AutoFillHostBase (delegates to ExecuteBeforeAutoFillAnimation).
+// Only the component-specific hooks are implemented here.
+std::u16string TextFieldPattern::PrepareAutoFillText(const std::u16string& content)
 {
-    auto host = GetHost();
-    CHECK_NULL_VOID(host);
-    auto layoutProperty = GetLayoutProperty<TextFieldLayoutProperty>();
-    CHECK_NULL_VOID(layoutProperty);
-    auto enableAutoFillAnimation = layoutProperty->GetEnableAutoFillAnimationValue(true);
     auto textValue = content;
     contentController_->FilterValue(textValue);
-    CHECK_NULL_VOID(GetOrCreateAutoFillController());
-    autoFillController_->SetAutoFillTextUtf16Value(textValue);
-    auto onFinishCallback = [weak = AceType::WeakClaim(this), textValue, unFilteredValue = content]() {
-        auto textFieldPattern = weak.Upgrade();
-        CHECK_NULL_VOID(textFieldPattern);
-        auto autoFillController = textFieldPattern->GetOrCreateAutoFillController();
-        CHECK_NULL_VOID(autoFillController);
-        autoFillController->ResetAutoFillAnimationStatus();
-        auto hostNode = textFieldPattern->GetHost();
-        CHECK_NULL_VOID(hostNode);
-        if (!textFieldPattern->OnWillChangePreSetValue(unFilteredValue)) {
-            hostNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-            return;
-        }
-        auto contentController = textFieldPattern->GetTextContentController();
-        CHECK_NULL_VOID(contentController);
-        contentController->SetTextValue(unFilteredValue);
-        auto textLength = static_cast<int32_t>(contentController->GetTextUtf16Value().length());
-        auto selectController = textFieldPattern->GetTextSelectController();
-        CHECK_NULL_VOID(selectController);
-        selectController->UpdateCaretIndex(textLength);
-        hostNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-    };
-    auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
-    auto needsAnimation = pipeline && enableAutoFillAnimation &&
-                          (type == AceAutoFillType::ACE_NEW_PASSWORD || type == AceAutoFillType::ACE_PASSWORD) &&
-                          textValue.length() > 0;
-    if (needsAnimation) {
-        autoFillController_->SetAutoFillAnimationStatus(AutoFillAnimationStatus::SHOW_ICON);
-        host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-        pipeline->AddAfterLayoutTask(
-            [weak = AceType::WeakClaim(this), onFinish = std::move(onFinishCallback), textValue]() {
-                auto textFieldPattern = weak.Upgrade();
-                CHECK_NULL_VOID(textFieldPattern);
-                auto autoFillController = textFieldPattern->GetOrCreateAutoFillController();
-                CHECK_NULL_VOID(autoFillController);
-                autoFillController->StartAutoFillAnimation(onFinish, textValue);
-            });
-    } else {
-        onFinishCallback();
+    return textValue;
+}
+ 
+bool TextFieldPattern::IsAutoFillAnimationEnabled() const
+{
+    auto layoutProperty = GetLayoutProperty<TextFieldLayoutProperty>();
+    CHECK_NULL_RETURN(layoutProperty, true);
+    return layoutProperty->GetEnableAutoFillAnimationValue(true);
+}
+ 
+void TextFieldPattern::ExecuteAutoFillInsert(const std::u16string& content)
+{
+    if (!OnWillChangePreSetValue(content)) {
+        return;
     }
+    auto contentController = GetTextContentController();
+    CHECK_NULL_VOID(contentController);
+    contentController->SetTextValue(content);
+    auto textLength = static_cast<int32_t>(contentController->GetTextUtf16Value().length());
+    auto selectController = GetTextSelectController();
+    CHECK_NULL_VOID(selectController);
+    selectController->UpdateCaretIndex(textLength);
 }
 #else
-void TextFieldPattern::BeforeAutoFillAnimation(const std::u16string& content, const AceAutoFillType& type) {}
+// hooks are no-ops when ENABLE_AUTO_FILL_CONTROLLER is off (default impls from IAutoFillHost)
 #endif
 
 void TextFieldPattern::RemoveFillContentMap()

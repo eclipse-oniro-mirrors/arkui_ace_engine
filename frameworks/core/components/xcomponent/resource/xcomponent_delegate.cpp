@@ -73,19 +73,24 @@ void XComponentDelegate::CreatePluginResource(
                                                          TaskExecutor::TaskType::PLATFORM);
     auto resRegister = pipelineContext->GetPlatformResRegister();
 
-    platformTaskExecutor.PostTask([this, resRegister, size, position] {
-        auto xcomponentCom = this->xcomponentComponent_.Upgrade();
+    platformTaskExecutor.PostTask([weak = WeakClaim(this), resRegister, size, position] {
+        auto delegate = weak.Upgrade();
+        if (!delegate) {
+            return;
+        }
+        auto xcomponentCom = delegate->xcomponentComponent_.Upgrade();
         if (!xcomponentCom) {
-            OnError(NTC_ERROR, "fail to call XComponentDelegate::SetSrc PostTask");
+            delegate->OnError(NTC_ERROR, "fail to call XComponentDelegate::SetSrc PostTask");
+            return;
         }
 
         if (!resRegister) {
-            if (onError_) {
-                onError_(XCOMPONENT_ERROR_CODE_CREATEFAIL, XCOMPONENT_ERROR_MSG_CREATEFAIL);
+            if (delegate->onError_) {
+                delegate->onError_(XCOMPONENT_ERROR_CODE_CREATEFAIL, XCOMPONENT_ERROR_MSG_CREATEFAIL);
             }
             return;
         }
-        auto context = this->context_.Upgrade();
+        auto context = delegate->context_.Upgrade();
         if (!context) {
             LOGE("context is null");
             return;
@@ -93,7 +98,7 @@ void XComponentDelegate::CreatePluginResource(
 
         std::stringstream paramStream;
         paramStream << NTC_PARAM_XCOMPONENT << XCOMPONENT_PARAM_EQUALS
-                    << id_ << XCOMPONENT_PARAM_AND
+                    << delegate->id_ << XCOMPONENT_PARAM_AND
                     << NTC_PARAM_WIDTH << XCOMPONENT_PARAM_EQUALS
                     << size.Width() * context->GetViewScale() << XCOMPONENT_PARAM_AND
                     << NTC_PARAM_HEIGHT << XCOMPONENT_PARAM_EQUALS
@@ -107,15 +112,15 @@ void XComponentDelegate::CreatePluginResource(
                     << NTC_PARAM_ID << XCOMPONENT_PARAM_EQUALS
                     << xcomponentCom->GetId() << XCOMPONENT_PARAM_AND;
         std::string param = paramStream.str();
-        id_ = resRegister->CreateResource(XCOMPONENT_CREATE, param);
-        if (id_ == X_INVALID_ID) {
-            if (onError_) {
-                onError_(XCOMPONENT_ERROR_CODE_CREATEFAIL, XCOMPONENT_ERROR_MSG_CREATEFAIL);
+        delegate->id_ = resRegister->CreateResource(XCOMPONENT_CREATE, param);
+        if (delegate->id_ == X_INVALID_ID) {
+            if (delegate->onError_) {
+                delegate->onError_(XCOMPONENT_ERROR_CODE_CREATEFAIL, XCOMPONENT_ERROR_MSG_CREATEFAIL);
             }
             return;
         }
-        state_ = State::CREATED;
-        hash_ = MakeResourceHash();
+        delegate->state_ = State::CREATED;
+        delegate->hash_ = delegate->MakeResourceHash();
     }, "ArkUIXComponentCreatePluginResource");
 }
 

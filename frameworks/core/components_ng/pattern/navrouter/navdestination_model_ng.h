@@ -48,6 +48,8 @@ public:
         const RefPtr<NG::TitleBarNode>& titleBarNode, const RefPtr<ResourceObject>& backButtonIconResObj) override;
     void UpdateBackButtonIconText(bool userDefinedAccessibilityText,
         const RefPtr<NG::TitleBarNode>& titleBarNode, const RefPtr<ResourceObject>& backButtonTextResObj) override;
+    void SetBackButtonMaterialColor(const std::optional<Color>& color,
+        const RefPtr<ResourceObject>& resObj) override;
     void SetSubtitle(const std::string& subtitle) override;
     void SetCustomTitle(const RefPtr<AceType>& customNode) override;
     void SetTitleHeight(const Dimension& titleHeight, bool isValid = true) override;
@@ -88,6 +90,8 @@ public:
         const std::string& src, bool noPixMap, RefPtr<PixelMap>& pixMap);
     static void SetBackButtonIcon(FrameNode* frameNode, const std::function<void(WeakPtr<NG::FrameNode>)>& iconSymbol,
         bool noPixMap, RefPtr<PixelMap>& pixMap, const RefPtr<ResourceObject>& backButtonIconResObj);
+    static void SetBackButtonMaterialColor(
+        FrameNode* frameNode, const std::optional<Color>& color, const RefPtr<ResourceObject>& resObj);
     static void SetNavDestinationMode(FrameNode* frameNode, NavDestinationMode mode);
     static void SetRecoverable(FrameNode* frameNode, bool recoverable);
 

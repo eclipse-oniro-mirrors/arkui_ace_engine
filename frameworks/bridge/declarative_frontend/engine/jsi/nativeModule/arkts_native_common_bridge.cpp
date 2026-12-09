@@ -12,7 +12,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <cmath>
+
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.h"
+#include <array>
+#include <cmath>
 #include <utility>
 
 #include "ark_native_engine.h"
@@ -20,6 +24,7 @@
 
 #include "ui/focus/focus_constants.h"
 
+#include "base/image/image_color_filter.h"
 #include "base/json/json_util.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
@@ -32,6 +37,7 @@
 #include "bridge/declarative_frontend/engine/functions/js_should_built_in_recognizer_parallel_with_function.h"
 #include "bridge/declarative_frontend/engine/js_ref_ptr.h"
 #include "bridge/declarative_frontend/engine/jsi/js_ui_index.h"
+#include "bridge/declarative_frontend/engine/jsi/jsi_native_event.h"
 #include "bridge/declarative_frontend/engine/jsi/jsi_types.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_frame_node_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_raw_input_event_wrapper.h"
@@ -44,11 +50,16 @@
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/theme/resource_adapter.h"
 #include "core/components/progress/progress_theme.h"
+#include "core/event/function_key.h"
 #include "core/event/focus_axis_event.h"
+#include "core/event/touch_pad_event.h"
+#include "core/components_ng/event/touch_pad_event.h"
 #include "frameworks/bridge/declarative_frontend/engine/functions/js_accessibility_function.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_utils.h"
 #include "frameworks/bridge/declarative_frontend/jsview/js_shape_abstract.h"
 #include "frameworks/core/accessibility/static/accessibility_static_utils.h"
+#include "core/components_ng/base/view_abstract_model_ng.h"
+#include "core/components_ng/property/safe_area_inset_property.h"
 #include "frameworks/core/components_ng/pattern/text/span_model_ng.h"
 #ifdef SMART_GESTURE_SUPPORTED
 #include "frameworks/core/components_ng/property/smart_gesture_property.h"
@@ -2757,6 +2768,17 @@ ArkUINativeModuleValue CommonBridge::ResetHitTestBehavior(ArkUIRuntimeCallInfo *
     return panda::JSValueRef::Undefined(vm);
 }
 
+ArkUINativeModuleValue CommonBridge::SetAgentControlMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    auto nativeNode = nodePtr(runtimeCallInfo->GetCallArgRef(0)->ToNativePointer(vm)->Value());
+    auto value = runtimeCallInfo->GetCallArgRef(1);
+    GetArkUINodeModifiers()->getCommonModifier()->setAgentControlMode(
+        nativeNode, value->IsNumber() ? value->Int32Value(vm) : -1);
+    return panda::JSValueRef::Undefined(vm);
+}
+
 ArkUINativeModuleValue CommonBridge::SetZIndex(ArkUIRuntimeCallInfo *runtimeCallInfo)
 {
     EcmaVM *vm = runtimeCallInfo->GetVM();
@@ -3094,6 +3116,38 @@ ArkUINativeModuleValue CommonBridge::ResetGrayscale(ArkUIRuntimeCallInfo *runtim
     Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(0);
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getCommonModifier()->resetGrayscale(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::SetColorFilterEffect(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    Local<JSValueRef> secondArg = runtimeCallInfo->GetCallArgRef(NUM_1);
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    if (!secondArg->IsObject(vm)) {
+        GetArkUINodeModifiers()->getCommonModifier()->resetColorFilterEffect(nativeNode);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    auto* colorFilter = static_cast<Ace::ImageColorFilter*>(secondArg->ToObject(vm)->GetNativePointerField(vm, 0));
+    if (colorFilter && colorFilter->GetColorFilterMatrix().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        auto matrix = colorFilter->GetColorFilterMatrix();
+        GetArkUINodeModifiers()->getCommonModifier()->setColorFilterEffect(
+            nativeNode, matrix.data(), static_cast<ArkUI_Int32>(matrix.size()));
+    } else {
+        GetArkUINodeModifiers()->getCommonModifier()->resetColorFilterEffect(nativeNode);
+    }
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetColorFilterEffect(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(0);
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    GetArkUINodeModifiers()->getCommonModifier()->resetColorFilterEffect(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 
@@ -5648,6 +5702,102 @@ ArkUINativeModuleValue CommonBridge::ResetSafeAreaPadding(ArkUIRuntimeCallInfo *
     return panda::JSValueRef::Undefined(vm);
 }
 
+ArkUINativeModuleValue CommonBridge::SetSafeAreaInset(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    auto* frameNode = reinterpret_cast<FrameNode*>(nodePtr(firstArg->ToNativePointer(vm)->Value()));
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    Framework::JSCallbackInfo info = Framework::JSCallbackInfo(runtimeCallInfo);
+    if (info.Length() < PARAMETER_LENGTH_SECOND || !info[NUM_1]->IsObject()) {
+        ViewAbstractModelNG::ResetSafeAreaInset(frameNode);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    auto optionsObject = JSRef<JSObject>::Cast(info[NUM_1]);
+    auto targetNode = AceType::WeakClaim(frameNode);
+    static constexpr std::array<std::pair<const char*, NG::SafeAreaInsetEdge>, NG::SAFE_AREA_INSET_EDGE_COUNT>
+        EDGE_FIELDS = {
+        std::pair { "top", NG::SafeAreaInsetEdge::TOP },
+        std::pair { "end", NG::SafeAreaInsetEdge::END },
+        std::pair { "bottom", NG::SafeAreaInsetEdge::BOTTOM },
+        std::pair { "start", NG::SafeAreaInsetEdge::START },
+    };
+    NG::SafeAreaInsetOptions options;
+    SafeAreaInsetBuilderArray builders;
+    for (const auto& [field, edge] : EDGE_FIELDS) {
+        auto edgeValue = optionsObject->GetProperty(field);
+        if (edgeValue->IsUndefined() || edgeValue->IsNull() || !edgeValue->IsObject()) {
+            continue;
+        }
+        auto edgeObject = JSRef<JSObject>::Cast(edgeValue);
+        auto contentValue = edgeObject->GetProperty("content");
+        if (!contentValue->IsFunction()) {
+            continue;
+        }
+
+        CalcDimension spacing(0.0, DimensionUnit::VP);
+        auto spacingValue = edgeObject->GetProperty("spacing");
+        if (!spacingValue->IsUndefined() && !spacingValue->IsNull() && spacingValue->IsObject()) {
+            CalcDimension parsedSpacing;
+            auto spacingObject = JSRef<JSObject>::Cast(spacingValue);
+            auto spacingResource = spacingObject->GetProperty("res");
+            if ((spacingResource->IsUndefined() || spacingResource->IsNull()) &&
+                JSViewAbstract::ParseJsLengthMetricsVp(spacingObject, parsedSpacing) &&
+                std::isfinite(parsedSpacing.Value()) && parsedSpacing.IsNonNegative() &&
+                (parsedSpacing.Unit() == DimensionUnit::VP || parsedSpacing.Unit() == DimensionUnit::PX ||
+                    parsedSpacing.Unit() == DimensionUnit::FP || parsedSpacing.Unit() == DimensionUnit::LPX)) {
+                spacing = parsedSpacing;
+            }
+        }
+
+        auto alignment = NG::SafeAreaInsetAlignment::CENTER;
+        auto alignmentValue = edgeObject->GetProperty("alignment");
+        if (alignmentValue->IsNumber()) {
+            auto alignmentNumber = alignmentValue->ToNumber<double>();
+            if (std::isfinite(alignmentNumber) && std::trunc(alignmentNumber) == alignmentNumber &&
+                alignmentNumber >= static_cast<int32_t>(NG::SafeAreaInsetAlignment::START) &&
+                alignmentNumber <= static_cast<int32_t>(NG::SafeAreaInsetAlignment::END)) {
+                alignment = static_cast<NG::SafeAreaInsetAlignment>(static_cast<int32_t>(alignmentNumber));
+            }
+        }
+
+        auto index = NG::SafeAreaInsetOptions::ToIndex(edge);
+        options.edges[index] = NG::SafeAreaInsetEdgeOptions {
+            .spacing = NG::CalcLength(spacing),
+            .alignment = alignment,
+        };
+        auto builderFunc = AceType::MakeRefPtr<JsFunction>(JSRef<JSFunc>::Cast(contentValue));
+        if (!builderFunc) {
+            options.edges[index].reset();
+            continue;
+        }
+        builders[index] = [execCtx = info.GetExecutionContext(), func = std::move(builderFunc), node = targetNode]() {
+            JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(execCtx);
+            ACE_SCORING_EVENT("SafeAreaInsetBuilder");
+            PipelineContext::SetCallBackNode(node);
+            func->Execute();
+        };
+    }
+    if (options.Empty()) {
+        ViewAbstractModelNG::ResetSafeAreaInset(frameNode);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    ViewAbstractModelNG::SetSafeAreaInset(frameNode, options, std::move(builders));
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetSafeAreaInset(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    auto* frameNode = reinterpret_cast<FrameNode*>(nodePtr(firstArg->ToNativePointer(vm)->Value()));
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    ViewAbstractModelNG::ResetSafeAreaInset(frameNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
 ArkUINativeModuleValue CommonBridge::SetMarkAnchor(ArkUIRuntimeCallInfo* runtimeCallInfo)
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();
@@ -8124,8 +8274,7 @@ Local<panda::ObjectRef> CommonBridge::CreateGestureEventInfo(
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "fingerList"), fingerArr);
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "target"), CreateEventTargetObject(vm, info));
     CreateFingerInfosInfo(vm, info, obj);
-    obj->SetNativePointerFieldCount(vm, 1);
-    obj->SetNativePointerField(vm, 0, static_cast<void*>(info.get()));
+    JsiNativeEvent::Bind(vm, obj, info);
     return obj;
 }
 
@@ -8216,8 +8365,7 @@ Local<panda::ObjectRef> CommonBridge::CreateGestureEventInfo(EcmaVM* vm, const s
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "fingerList"), fingerArr);
     obj->Set(vm, panda::StringRef::NewFromUtf8(vm, "target"), CreateEventTargetObject(vm, info));
     CreateFingerInfosInfo(vm, info, obj);
-    obj->SetNativePointerFieldCount(vm, 1);
-    obj->SetNativePointerField(vm, 0, static_cast<void*>(info.get()));
+    JsiNativeEvent::Bind(vm, obj, info);
     return obj;
 }
 
@@ -8377,15 +8525,17 @@ Local<panda::ObjectRef> CommonBridge::CreateTapGestureInfo(EcmaVM* vm, GestureEv
     const OHOS::Ace::Offset& globalDisplayLocation = fingerInfo.globalDisplayLocation_;
     const char* keys[] = { "x", "y", "windowX", "windowY", "displayX", "displayY",
                            "globalDisplayX", "globalDisplayY", "getCurrentLocalPosition" };
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     Local<JSValueRef> values[] = {
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(localLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(localLocation.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalLocation.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(screenLocation.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalDisplayLocation.GetY())),
+        panda::NumberRef::New(vm, localLocation.GetX() / density),
+        panda::NumberRef::New(vm, localLocation.GetY() / density),
+        panda::NumberRef::New(vm, globalLocation.GetX() / density),
+        panda::NumberRef::New(vm, globalLocation.GetY() / density),
+        panda::NumberRef::New(vm, screenLocation.GetX() / density),
+        panda::NumberRef::New(vm, screenLocation.GetY() / density),
+        panda::NumberRef::New(vm, globalDisplayLocation.GetX() / density),
+        panda::NumberRef::New(vm, globalDisplayLocation.GetY() / density),
         panda::FunctionRef::New(vm, Framework::JsGetCurrentLocalPosition),
     };
     auto tapInfoObj = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(keys), keys, values);
@@ -9385,6 +9535,180 @@ ArkUINativeModuleValue CommonBridge::ResetOnTouch(ArkUIRuntimeCallInfo* runtimeC
     return panda::JSValueRef::Undefined(vm);
 }
 
+namespace {
+panda::Local<panda::ObjectRef> CreateContactObject(EcmaVM* vm, const TouchPadEventContact& contact)
+{
+    auto contactObj = panda::ObjectRef::New(vm);
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "id"), panda::NumberRef::New(vm, contact.id));
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "phase"),
+        panda::NumberRef::New(vm, static_cast<int32_t>(contact.phase)));
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "positionX"), panda::NumberRef::New(vm, contact.positionX));
+    contactObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "positionY"), panda::NumberRef::New(vm, contact.positionY));
+    return contactObj;
+}
+
+void SetEventScalarFields(EcmaVM* vm, panda::Local<panda::ObjectRef>& eventObj, const TouchPadEvent& event)
+{
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "phase"),
+        panda::NumberRef::New(vm, static_cast<int32_t>(event.changedContact.phase)));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "timestamp"),
+        panda::NumberRef::New(vm, static_cast<double>(event.timestamp)));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "source"), panda::NumberRef::New(vm, 6));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "sourceTool"),
+        panda::NumberRef::New(vm, static_cast<int32_t>(event.sourceTool)));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "deviceId"), panda::NumberRef::New(vm, event.deviceId));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "x"), panda::NumberRef::New(vm, event.x));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "y"), panda::NumberRef::New(vm, event.y));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "windowX"), panda::NumberRef::New(vm, event.windowX));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "windowY"), panda::NumberRef::New(vm, event.windowY));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "displayX"), panda::NumberRef::New(vm, event.displayX));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "displayY"), panda::NumberRef::New(vm, event.displayY));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "globalDisplayX"),
+        panda::NumberRef::New(vm, event.globalDisplayX));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "globalDisplayY"),
+        panda::NumberRef::New(vm, event.globalDisplayY));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "deviceWidth"),
+        panda::NumberRef::New(vm, event.deviceWidth));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "deviceHeight"),
+        panda::NumberRef::New(vm, event.deviceHeight));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "targetDisplayId"),
+        panda::NumberRef::New(vm, event.targetDisplayId));
+}
+
+panda::Local<panda::ObjectRef> CreateTouchPadEventObject(EcmaVM* vm, const TouchPadEvent& event,
+    const RefPtr<FrameNode>& frameNode, BaseEventInfo* infoPtr)
+{
+    // The public SourceType.TOUCHPAD_TOUCH is 6; the internal value also includes CROWN.
+    infoPtr->SetPressedKeyCodes(event.pressedKeyCodes);
+    if (frameNode) {
+        auto eventHub = frameNode->GetEventHub<NG::EventHub>();
+        if (eventHub) {
+            auto getTargetImpl = eventHub->CreateGetEventTargetImpl();
+            auto target = getTargetImpl();
+            if (target.has_value()) {
+                infoPtr->SetTarget(target.value());
+            }
+        }
+    }
+    auto eventObj = panda::ObjectRef::New(vm);
+    SetEventScalarFields(vm, eventObj, event);
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "target"),
+        FrameNodeBridge::CreateEventTargetObject(vm, *infoPtr));
+    auto contactsArray = panda::ArrayRef::New(vm, event.contacts.size());
+    for (size_t i = 0; i < event.contacts.size(); ++i) {
+        panda::ArrayRef::SetValueAt(vm, contactsArray, i, CreateContactObject(vm, event.contacts[i]));
+    }
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "contacts"), contactsArray);
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "changedContact"),
+        CreateContactObject(vm, event.changedContact));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "stopPropagation"),
+        panda::FunctionRef::New(vm, Framework::JsStopPropagation));
+    eventObj->Set(vm, panda::StringRef::NewFromUtf8(vm, "getModifierKeyState"),
+        panda::FunctionRef::New(vm, ArkTSUtils::JsGetModifierKeyState));
+    eventObj->SetNativePointerFieldCount(vm, 1);
+    eventObj->SetConcurrentNativePointerField(vm, 0, static_cast<void*>(infoPtr),
+        FrameNodeBridge::ReleaseNativePtrFunc, (void*)NATIVE_PTR_TAG_TOUCH_PAD_EVENT_INFO);
+    return eventObj;
+}
+} // namespace
+
+void CommonBridge::BindTouchPadEvent(EcmaVM* vm, const panda::Local<panda::JSValueRef>& callback,
+    FrameNode* frameNode, bool intercept)
+{
+    CHECK_NULL_VOID(vm);
+    CHECK_NULL_VOID(frameNode);
+    auto input = frameNode->GetOrCreateInputEventHub();
+    CHECK_NULL_VOID(input);
+    if (callback->IsUndefined() || callback->IsNull()) {
+        auto& actuator = input->GetTouchPadEventActuator();
+        if (actuator) {
+            if (intercept) {
+                actuator->ClearInterceptCallback();
+            } else {
+                actuator->ClearUserCallback();
+            }
+            if (!actuator->HasCallback()) {
+                actuator.Reset();
+            }
+        }
+        return;
+    }
+    CHECK_NULL_VOID(callback->IsFunction(vm));
+    panda::Local<panda::FunctionRef> function = callback->ToObject(vm);
+    auto flag = FrameNodeBridge::IsCustomFrameNode(frameNode);
+    auto context = frameNode->GetContext();
+    auto containerId = context ? context->GetInstanceId() : Container::CurrentId();
+    auto invoke = [vm, func = JSFuncObjRef(panda::CopyableGlobal(vm, function), flag),
+        node = AceType::WeakClaim(frameNode), containerId](TouchPadEvent& event) {
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        ContainerScope scope(containerId);
+        auto function = func.Lock();
+        auto target = node.Upgrade();
+        if (function.IsEmpty() || !function->IsFunction(vm) || !target) {
+            return HitTestMode::HTMDEFAULT;
+        }
+        PipelineContext::SetCallBackNode(node);
+        auto* info = new BaseEventInfo("onTouchPadEvent");
+        auto object = CreateTouchPadEventObject(vm, event, target, info);
+        panda::Local<panda::JSValueRef> params[] = { object };
+        auto value = function->Call(vm, function.ToLocal(), params, 1);
+        event.stopPropagation = info->IsStopPropagation();
+        if (!value.IsEmpty() && value->IsNumber()) {
+            auto mode = value->ToNumber(vm)->Value();
+            if (mode >= static_cast<int32_t>(HitTestMode::HTMDEFAULT) &&
+                mode <= static_cast<int32_t>(HitTestMode::HTMTRANSPARENT_SELF) && std::floor(mode) == mode) {
+                return static_cast<HitTestMode>(static_cast<int32_t>(mode));
+            }
+        }
+        return HitTestMode::HTMDEFAULT;
+    };
+    if (intercept) {
+        input->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEventIntercept(std::move(invoke));
+    } else {
+        auto onEvent = [invoke = std::move(invoke)](TouchPadEvent& event) { invoke(event); };
+        input->GetOrCreateTouchPadEventActuator()->SetOnTouchPadEvent(std::move(onEvent));
+    }
+}
+
+ArkUINativeModuleValue CommonBridge::EnableTouchPadEvent(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
+    if (pipeline && info->GetCallArgRef(0)->IsBoolean()) {
+        pipeline->SetTouchPadEventEnabled(info->GetCallArgRef(0)->ToBoolean(vm)->Value());
+    }
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::SetOnTouchPadEvent(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, info->GetCallArgRef(1), GetFrameNode(info), false);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::SetOnTouchPadEventIntercept(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, info->GetCallArgRef(1), GetFrameNode(info), true);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetOnTouchPadEvent(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, panda::JSValueRef::Undefined(vm), GetFrameNode(info), false);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue CommonBridge::ResetOnTouchPadEventIntercept(ArkUIRuntimeCallInfo* info)
+{
+    auto* vm = info->GetVM();
+    BindTouchPadEvent(vm, panda::JSValueRef::Undefined(vm), GetFrameNode(info), true);
+    return panda::JSValueRef::Undefined(vm);
+}
+
 ArkUINativeModuleValue CommonBridge::SetChainMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();
@@ -10145,8 +10469,7 @@ Local<panda::ObjectRef> CommonBridge::CreateTapGestureLocationInfo(
         panda::FunctionRef::New(vm, Framework::JsGetCurrentLocalPosition),
     };
     auto tapLocationObj = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(keys), keys, values);
-    tapLocationObj->SetNativePointerFieldCount(vm, 1);
-    tapLocationObj->SetNativePointerField(vm, 0, static_cast<void*>(info.get()));
+    JsiNativeEvent::Bind(vm, tapLocationObj, info);
     return tapLocationObj;
 }
 
@@ -12106,13 +12429,15 @@ ArkUINativeModuleValue CommonBridge::ResetOnTouchIntercept(ArkUIRuntimeCallInfo*
 Local<panda::ObjectRef> CommonBridge::CreateTouchTestInfo(EcmaVM *vm, const NG::TouchTestInfo &info)
 {
     const char *keys[] = {"windowX", "windowY", "parentX", "parentY", "x", "y", "rect", "id"};
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     Local<JSValueRef> values[] = {
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.windowPoint.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.windowPoint.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.currentCmpPoint.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.currentCmpPoint.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.subCmpPoint.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(info.subCmpPoint.GetY())),
+        panda::NumberRef::New(vm, info.windowPoint.GetX() / density),
+        panda::NumberRef::New(vm, info.windowPoint.GetY() / density),
+        panda::NumberRef::New(vm, info.currentCmpPoint.GetX() / density),
+        panda::NumberRef::New(vm, info.currentCmpPoint.GetY() / density),
+        panda::NumberRef::New(vm, info.subCmpPoint.GetX() / density),
+        panda::NumberRef::New(vm, info.subCmpPoint.GetY() / density),
         CreateRectangle(vm, info.subRect),
         panda::StringRef::NewFromUtf8(vm, info.id.c_str())};
     auto obj = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(keys), keys, values);
@@ -12122,10 +12447,12 @@ Local<panda::ObjectRef> CommonBridge::CreateTouchTestInfo(EcmaVM *vm, const NG::
 Local<panda::ObjectRef> CommonBridge::CreateRectangle(EcmaVM *vm, const NG::RectF &rect)
 {
     const char *rectKeys[] = {"x", "y", "width", "height"};
-    Local<JSValueRef> rectValues[] = {panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.Width())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(rect.Height()))};
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    Local<JSValueRef> rectValues[] = {panda::NumberRef::New(vm, rect.GetX() / density),
+        panda::NumberRef::New(vm, rect.GetY() / density),
+        panda::NumberRef::New(vm, rect.Width() / density),
+        panda::NumberRef::New(vm, rect.Height() / density)};
 
     return panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(rectKeys), rectKeys, rectValues);
 }

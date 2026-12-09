@@ -17,6 +17,13 @@
 #include "core/components_ng/pattern/tabs/tabs_model_ng.h"
 #include "core/common/container.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
+#include "core/interfaces/native/implementation/gesture_recognizer_peer_impl.h"
+#include "core/interfaces/native/implementation/tap_recognizer_peer.h"
+#include "core/interfaces/native/implementation/long_press_recognizer_peer.h"
+#include "core/interfaces/native/implementation/pan_recognizer_peer.h"
+#include "core/interfaces/native/implementation/pinch_recognizer_peer.h"
+#include "core/interfaces/native/implementation/swipe_recognizer_peer.h"
+#include "core/interfaces/native/implementation/rotation_recognizer_peer.h"
 #include "core/interfaces/native/implementation/frame_node_peer_impl.h"
 #include "core/interfaces/native/implementation/i_curve_peer_impl.h"
 #include "core/components_ng/pattern/tabs/bridge/tabs_controller_modifier_peer_impl.h"
@@ -80,6 +87,24 @@ RefPtr<ResourceObject> GetResourceObjectFromOptResourceColor(const Opt_ResourceC
     return GetResourceObject(opt.value.value3);
 }
 
+// Extract ResourceObject from Ark_ResourceStr (union of String + Resource).
+// selector 0 = string literal, selector 1 = Ark_Resource.
+RefPtr<ResourceObject> GetResourceObjectFromResourceStr(const Ark_ResourceStr& resStr)
+{
+    if (resStr.selector != SELECTOR_ID_1) {
+        return nullptr;
+    }
+    return GetResourceObject(resStr.value1);
+}
+
+RefPtr<ResourceObject> GetResourceObjectFromOptResourceStr(const Opt_ResourceStr& opt)
+{
+    if (opt.tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        return nullptr;
+    }
+    return GetResourceObjectFromResourceStr(opt.value);
+}
+
 std::optional<int32_t> ProcessBindableIndex(FrameNode* frameNode, const Opt_Union_I32_Bindable_I32& value)
 {
     std::optional<int32_t> result;
@@ -101,10 +126,169 @@ std::optional<int32_t> ProcessBindableIndex(FrameNode* frameNode, const Opt_Unio
         [] {});
     return result;
 }
+
+void ParseVisibilityMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization& customization)
+{
+    auto visMapOpt = Converter::GetOptPtr(&arkCust.visibilityMap);
+    if (!visMapOpt) {
+        return;
+    }
+    for (Ark_Int32 i = 0; i < visMapOpt->size; ++i) {
+        if (visMapOpt->keys[i] < 0) {
+            continue;
+        }
+        auto vis = visMapOpt->values[i];
+        if (vis >= ARK_TAB_VISIBILITY_VISIBLE && vis <= ARK_TAB_VISIBILITY_HIDDEN) {
+            customization.visibilityMap[visMapOpt->keys[i]] = static_cast<TabVisibility>(vis);
+        }
+    }
+}
+
+void ParseSectionMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization& customization)
+{
+    auto secMapOpt = Converter::GetOptPtr(&arkCust.sectionMap);
+    if (!secMapOpt) {
+        return;
+    }
+    for (Ark_Int32 i = 0; i < secMapOpt->size; ++i) {
+        if (secMapOpt->keys[i] < 0) {
+            continue;
+        }
+        const auto& arkSec = secMapOpt->values[i];
+        SidebarSection section;
+        section.title = Converter::OptConvert<std::string>(arkSec.title).value_or("");
+        section.resourceTitleObject = GetResourceObjectFromResourceStr(arkSec.title);
+        auto orderOpt = Converter::GetOptPtr(&arkSec.order);
+        if (orderOpt && orderOpt.value() >= 0) {
+            section.order = orderOpt.value();
+        }
+        auto titleStyleOpt = Converter::GetOptPtr(&arkSec.titleStyle);
+        if (titleStyleOpt) {
+            auto styleVal = static_cast<Ark_SidebarSectionTitleStyle>(titleStyleOpt.value());
+            if (styleVal >= ARK_SIDEBAR_SECTION_TITLE_STYLE_STANDARD &&
+                styleVal <= ARK_SIDEBAR_SECTION_TITLE_STYLE_EMPHASIZED) {
+                section.titleStyle = static_cast<SidebarSectionTitleStyle>(styleVal);
+            }
+        }
+        customization.sectionMap[secMapOpt->keys[i]] = std::move(section);
+    }
+}
+
+void ParseOrderMap(const Ark_TabViewCustomization& arkCust, TabViewCustomization& customization)
+{
+    auto orderMapOpt = Converter::GetOptPtr(&arkCust.orderMap);
+    if (!orderMapOpt) {
+        return;
+    }
+    for (Ark_Int32 i = 0; i < orderMapOpt->size; ++i) {
+        if (orderMapOpt->keys[i] < 0 || orderMapOpt->values[i] < 0) {
+            continue;
+        }
+        customization.orderMap[orderMapOpt->keys[i]] = orderMapOpt->values[i];
+    }
+}
+
+Ark_GestureRecognizer CreateArkGestureRecognizer(const RefPtr<NGGestureRecognizer>& recognizer)
+{
+    Ark_GestureRecognizer peer = nullptr;
+    auto tapRecognizer = AceType::DynamicCast<ClickRecognizer>(recognizer);
+    if (tapRecognizer) {
+        peer = PeerUtils::CreatePeer<TapRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(tapRecognizer);
+        }
+        return peer;
+    }
+    auto longPressRecognizer = AceType::DynamicCast<LongPressRecognizer>(recognizer);
+    if (longPressRecognizer) {
+        peer = PeerUtils::CreatePeer<LongPressRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(longPressRecognizer);
+        }
+        return peer;
+    }
+    auto panRecognizer = AceType::DynamicCast<PanRecognizer>(recognizer);
+    if (panRecognizer) {
+        peer = PeerUtils::CreatePeer<PanRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(panRecognizer);
+        }
+        return peer;
+    }
+    auto pinchRecognizer = AceType::DynamicCast<PinchRecognizer>(recognizer);
+    if (pinchRecognizer) {
+        peer = PeerUtils::CreatePeer<PinchRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(pinchRecognizer);
+        }
+        return peer;
+    }
+    auto swipeRecognizer = AceType::DynamicCast<SwipeRecognizer>(recognizer);
+    if (swipeRecognizer) {
+        peer = PeerUtils::CreatePeer<SwipeRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(swipeRecognizer);
+        }
+        return peer;
+    }
+    auto rotationRecognizer = AceType::DynamicCast<RotationRecognizer>(recognizer);
+    if (rotationRecognizer) {
+        peer = PeerUtils::CreatePeer<RotationRecognizerPeer>();
+        if (peer) {
+            peer->IncRefCount();
+            peer->Update(rotationRecognizer);
+        }
+        return peer;
+    }
+    peer = PeerUtils::CreatePeer<GestureRecognizerPeer>();
+    if (peer) {
+        peer->IncRefCount();
+        peer->Update(recognizer);
+    }
+    return peer;
+}
+ 
+template<typename Container>
+Array_GestureRecognizer CreateArkGestureRecognizerArray(const Container& recognizers)
+{
+    Array_GestureRecognizer result = {nullptr, 0};
+    if (!Converter::FC) {
+        return result;
+    }
+    result.length = static_cast<Ark_Int32>(recognizers.size());
+    if (result.length <= 0) {
+        return result;
+    }
+    result.array = static_cast<Ark_GestureRecognizer*>(
+        Converter::FC->Allocate(result.length * sizeof(Ark_GestureRecognizer)));
+    if (result.array == nullptr) {
+        result.length = 0;
+        return result;
+    }
+    size_t i = 0;
+    for (const auto& recognizer : recognizers) {
+        result.array[i++] = CreateArkGestureRecognizer(recognizer);
+    }
+    return result;
+}
 } // namespace
 }
 
 namespace OHOS::Ace::NG::Converter {
+template<>
+inline RefPtr<NG::NGGestureRecognizer> Convert(const Ark_GestureRecognizer& src)
+{
+    if (src) {
+        return src->GetRecognizer().Upgrade();
+    }
+    return nullptr;
+}
+
 template<>
 TabsItemDivider Convert(const Ark_DividerStyle& src)
 {
@@ -240,6 +424,7 @@ BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
     dst.maskHeight = Converter::OptConvert<Dimension>(src.maskHeight);
     dst.adaptToHandedness = Converter::OptConvert<bool>(src.adaptToHandedness);
     dst.systemMaterial = Converter::OptConvert<UiMaterial*>(src.systemMaterial).value_or(nullptr);
+    dst.vibrancyMode = Converter::OptConvert<VibrancyMode>(src.vibrancyMode);
     dst.barSideMarginObject = GetResourceObjectFromOptLength(src.barSideMargin);
     dst.barBottomMarginObject = GetResourceObjectFromOptLength(src.barBottomMargin);
     dst.maskColorObject = GetResourceObjectFromOptResourceColor(src.maskColor);
@@ -390,7 +575,7 @@ void SetBarHeight0Impl(Ark_NativePointer node, const Opt_Length* value)
             adaptiveHeight = (valueString == "auto");
         }
     }
-    auto valueOpt = Converter::OptConvert<Dimension>(*value);
+    auto valueOpt = Converter::OptConvertPtr<Dimension>(value);
     Validator::ValidateNonNegative(valueOpt);
     TabsModelStatic::SetBarAdaptiveHeight(frameNode, adaptiveHeight);
     TabsModelStatic::SetTabBarHeight(frameNode, valueOpt);
@@ -583,6 +768,30 @@ void SetOnGestureSwipeImpl(Ark_NativePointer node,
     };
     TabsModelStatic::SetOnGestureSwipe(frameNode, std::move(onGestureSwipe));
 }
+void SetOnShouldBuiltInRecognizerParallelWithImpl(Ark_NativePointer node,
+                                                  const Opt_ShouldBuiltInRecognizerParallelWithCallback* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(frameNode, nullptr);
+        return;
+    }
+    auto weakNode = AceType::WeakClaim(frameNode);
+    auto shouldBuiltInRecognizerParallelWithFunc = [callback = CallbackHelper(*optValue), node = weakNode](
+        const RefPtr<NGGestureRecognizer>& current, const std::vector<RefPtr<NGGestureRecognizer>>& others
+    ) -> RefPtr<NGGestureRecognizer> {
+        PipelineContext::SetCallBackNode(node);
+        auto arkValCurrent = CreateArkGestureRecognizer(current);
+        auto arkValOthers = CreateArkGestureRecognizerArray(others);
+        auto resultOpt = callback.InvokeWithOptConvertResult<RefPtr<NGGestureRecognizer>, Ark_GestureRecognizer,
+            Callback_GestureRecognizer_Void>(arkValCurrent, arkValOthers);
+        return resultOpt.value_or(nullptr);
+    };
+    TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(frameNode,
+        std::move(shouldBuiltInRecognizerParallelWithFunc));
+}
 void SetFadingEdgeImpl(Ark_NativePointer node,
                        const Opt_Boolean* value)
 {
@@ -639,6 +848,17 @@ void SetBarOverlapImpl(Ark_NativePointer node,
         return;
     }
     TabsModelStatic::SetBarOverlap(frameNode, *convValue);
+}
+void SetBarOverlap1Impl(Ark_NativePointer node,
+                        const Opt_BarOverlapMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (!value || value->tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        TabsModelStatic::SetBarOverlapMode(frameNode, BarOverlapMode::STANDARD);
+        return;
+    }
+    TabsModelStatic::SetBarOverlapMode(frameNode, static_cast<BarOverlapMode>(value->value));
 }
 void SetBarBackgroundColorImpl(Ark_NativePointer node,
                                const Opt_ResourceColor* value)
@@ -1164,6 +1384,18 @@ void SetSidebarBackgroundBlurStyleImpl(Ark_NativePointer node,
     }
     TabsModelNG::SetSidebarBackgroundBlurStyle(frameNode, blurStyleValue);
 }
+void SetEnableSidebarImmersiveMaterialImpl(Ark_NativePointer node,
+                                           const Opt_Boolean* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<bool>(value);
+    if (!convValue) {
+        TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, false);
+        return;
+    }
+    TabsModelNG::SetEnableSidebarImmersiveMaterial(frameNode, *convValue);
+}
 void SetSidebarDividerImpl(Ark_NativePointer node,
                            const Opt_DividerStyle* value)
 {
@@ -1266,6 +1498,60 @@ void SetShowSideBarControlButtonImpl(Ark_NativePointer node,
     }
     TabsModelNG::SetShowSidebarControlButton(frameNode, *convValue);
 }
+
+void SetTabViewCustomizationImpl(Ark_NativePointer node,
+                                 const Opt_TabViewCustomization* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        TabsModelNG::ResetTabViewCustomization(frameNode);
+        return;
+    }
+    const auto& arkCust = optValue.value();
+    TabViewCustomization customization;
+    ParseVisibilityMap(arkCust, customization);
+    ParseSectionMap(arkCust, customization);
+    ParseOrderMap(arkCust, customization);
+    TabsModelNG::SetTabViewCustomization(frameNode, customization);
+}
+void SetShowBottomBarOnSidebarCollapseImpl(Ark_NativePointer node,
+                                           const Opt_Boolean* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    // Undefined falls back to false, matching the dynamic-paradigm modifier
+    // where ResetShowBottomBarOnSidebarCollapse passes false.
+    auto convValue = Converter::OptConvertPtr<bool>(value);
+    if (!convValue) {
+        TabsModelNG::SetShowBottomBarOnSidebarCollapse(frameNode, false);
+        return;
+    }
+    TabsModelNG::SetShowBottomBarOnSidebarCollapse(frameNode, *convValue);
+}
+
+void SetSidebarTitleBarImpl(Ark_NativePointer node,
+                            const Opt_TabsSidebarTitleBarOptions* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TabsSidebarTitleBarOptions options;
+    if (!value || value->tag == InteropTag::INTEROP_TAG_UNDEFINED) {
+        TabsModelNG::SetSidebarTitleBar(frameNode, options);
+        TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_ICON, nullptr);
+        TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, nullptr);
+        return;
+    }
+    options.isNull = false;
+    options.text = Converter::OptConvertPtr<std::string>(&value->value.text);
+    options.icon = Converter::OptConvertPtr<std::string>(&value->value.icon);
+    TabsModelNG::SetSidebarTitleBar(frameNode, options);
+    auto iconResObj = GetResourceObjectFromOptResourceStr(value->value.icon);
+    TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_ICON, iconResObj);
+    auto textResObj = GetResourceObjectFromOptResourceStr(value->value.text);
+    TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, textResObj);
+}
 } // TabsAttributeModifier
 const GENERATED_ArkUITabsModifier* GetTabsModifier()
 {
@@ -1292,6 +1578,7 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetDividerImpl,
         TabsAttributeModifier::SetNestedScrollImpl,
         TabsAttributeModifier::SetBarOverlapImpl,
+        TabsAttributeModifier::SetBarOverlap1Impl,
         TabsAttributeModifier::SetBarBackgroundColorImpl,
         TabsAttributeModifier::SetBarGridAlignImpl,
         TabsAttributeModifier::SetCustomContentTransitionImpl,
@@ -1319,11 +1606,16 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetMinContentWidthImpl,
         TabsAttributeModifier::SetSidebarBackgroundColorImpl,
         TabsAttributeModifier::SetSidebarBackgroundBlurStyleImpl,
+        TabsAttributeModifier::SetEnableSidebarImmersiveMaterialImpl,
         TabsAttributeModifier::SetSidebarDividerImpl,
         TabsAttributeModifier::SetSidebarDisplayStyleImpl,
         TabsAttributeModifier::SetSidebarFooterImpl,
         TabsAttributeModifier::SetSidebarBottomBarImpl,
         TabsAttributeModifier::SetShowSideBarControlButtonImpl,
+        TabsAttributeModifier::SetTabViewCustomizationImpl,
+        TabsAttributeModifier::SetOnShouldBuiltInRecognizerParallelWithImpl,
+        TabsAttributeModifier::SetShowBottomBarOnSidebarCollapseImpl,
+        TabsAttributeModifier::SetSidebarTitleBarImpl,
         TabsAttributeModifier::SetBarModeImpl,
         TabsAttributeModifier::SetBarHeight1Impl,
         TabsAttributeModifier::SetBarBackgroundBlurStyle1Impl,

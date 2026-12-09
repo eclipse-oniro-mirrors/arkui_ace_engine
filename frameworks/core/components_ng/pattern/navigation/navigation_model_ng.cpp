@@ -821,55 +821,8 @@ void CreateImageBackIcon(const RefPtr<FrameNode>& backButtonNode, NavigationGrou
 void NavigationModelNG::SetTitleMode(NG::NavigationTitleMode mode)
 {
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
-    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
-    CHECK_NULL_VOID(navigationGroupNode);
-    auto navBarNode = AceType::DynamicCast<NavBarNode>(navigationGroupNode->GetNavBarNode());
-    CHECK_NULL_VOID(navBarNode);
-    ACE_UINODE_TRACE(navBarNode);
-    auto navBarLayoutProperty = navBarNode->GetLayoutProperty<NavBarLayoutProperty>();
-    CHECK_NULL_VOID(navBarLayoutProperty);
-    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navBarNode->GetTitleBarNode());
-    CHECK_NULL_VOID(titleBarNode);
-    auto titleBarLayoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
-    CHECK_NULL_VOID(titleBarLayoutProperty);
-    const auto& titleHeightProperty = titleBarLayoutProperty->GetTitleHeight();
-    if (titleHeightProperty.has_value()) {
-        mode = NavigationTitleMode::MINI;
-    }
-    if (!navBarLayoutProperty->HasTitleMode() || navBarLayoutProperty->GetTitleModeValue() != mode) {
-        SetNeedResetTitleProperty(titleBarNode);
-    }
-    navBarLayoutProperty->UpdateTitleMode(static_cast<NG::NavigationTitleMode>(mode));
-    auto backButtonNode = AceType::DynamicCast<FrameNode>(titleBarNode->GetBackButton());
-    if (mode != NavigationTitleMode::MINI) {
-        // remove back button if any.
-        titleBarNode->RemoveChild(backButtonNode);
-        titleBarNode->SetBackButton(nullptr);
-        return;
-    }
-
-    if (backButtonNode != nullptr) {
-        return;
-    }
-    // create back button
-    bool result = CreateBackButtonNode(backButtonNode);
-    CHECK_NULL_VOID(result);
-
-    if (Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_TWELVE) &&
-        SystemProperties::IsNeedSymbol()) {
-        CreateSymbolBackIcon(backButtonNode, navigationGroupNode);
-    } else {
-        CreateImageBackIcon(backButtonNode, navigationGroupNode);
-    }
-
-    //read navigation back button
-    auto theme = NavigationGetTheme();
-    std::string message = theme ? theme->GetNavigationBack() : "";
-    NavigationTitleUtil::SetAccessibility(backButtonNode, message);
-
-    backButtonNode->MarkModifyDone();
-    titleBarNode->SetBackButton(backButtonNode);
-    titleBarNode->AddChild(backButtonNode, 0);
+    CHECK_NULL_VOID(frameNode);
+    SetTitleMode(frameNode, mode);
 }
 
 bool NavigationModelNG::CreateBackButtonNode(RefPtr<FrameNode>& backButtonNode)
@@ -1263,6 +1216,45 @@ void NavigationModelNG::SetBackButtonIconTextRes(const std::function<void(WeakPt
     auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
     CHECK_NULL_VOID(titleBarPattern);
     if (resObj) {
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
+    }
+}
+
+void NavigationModelNG::SetBackButtonMaterialColor(const std::optional<Color>& color,
+    const RefPtr<ResourceObject>& resObj)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navigationGroupNode);
+    auto navBarNode = AceType::DynamicCast<NavBarNode>(navigationGroupNode->GetNavBarNode());
+    CHECK_NULL_VOID(navBarNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navBarNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navigation.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
         titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
     } else {
         titleBarPattern->RemoveResObj(key);
@@ -2352,6 +2344,44 @@ void NavigationModelNG::SetBackButtonIcon(FrameNode* frameNode,
     }
 }
 
+void NavigationModelNG::SetBackButtonMaterialColor(
+    FrameNode* frameNode, const std::optional<Color>& color, const RefPtr<ResourceObject>& resObj)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
+    CHECK_NULL_VOID(navigationGroupNode);
+    auto navBarNode = AceType::DynamicCast<NavBarNode>(navigationGroupNode->GetNavBarNode());
+    CHECK_NULL_VOID(navBarNode);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navBarNode->GetTitleBarNode());
+    CHECK_NULL_VOID(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetBackButtonMaterialColor(color);
+    titleBarNode->MarkModifyDone();
+    titleBarNode->MarkDirtyNode();
+    std::string key = "navigation.backButtonIcon.materialColor";
+    if (SystemProperties::ConfigChangePerform() && resObj) {
+        auto updateFunc = [weakTitleBarNode = AceType::WeakClaim(AceType::RawPtr(titleBarNode))](
+                               const RefPtr<ResourceObject>& resObj) {
+            auto titleBarNode = weakTitleBarNode.Upgrade();
+            CHECK_NULL_VOID(titleBarNode);
+            auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
+            CHECK_NULL_VOID(pattern);
+            Color color;
+            if (ResourceParseUtils::ParseResColor(resObj, color)) {
+                pattern->SetBackButtonMaterialColor(color);
+            } else {
+                pattern->SetBackButtonMaterialColor(std::nullopt);
+            }
+            titleBarNode->MarkModifyDone();
+            titleBarNode->MarkDirtyNode();
+        };
+        titleBarPattern->AddResObj(key, resObj, std::move(updateFunc));
+    } else {
+        titleBarPattern->RemoveResObj(key);
+    }
+}
+
 void NavigationModelNG::SetHideNavBarInner(
     const RefPtr<NavigationGroupNode>& navigationGroupNode, bool hideNavBar)
 {
@@ -2561,19 +2591,22 @@ void NavigationModelNG::SetTitleMode(FrameNode* frameNode, NG::NavigationTitleMo
     titleBarNode->AddChild(backButtonNode, 0);
 }
 
-void NavigationModelNG::SetRecoverable(FrameNode* frameNode, bool recoverable)
+void NavigationModelNG::SetRecoverable(
+    FrameNode* frameNode, bool recoverable, const std::optional<bool>& navDestinationRecoverable)
 {
     auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
     CHECK_NULL_VOID(navigationGroupNode);
     navigationGroupNode->SetRecoverable(recoverable);
+    navigationGroupNode->SetNavDestinationRecoverable(navDestinationRecoverable);
 }
 
-void NavigationModelNG::SetRecoverable(bool recoverable)
+void NavigationModelNG::SetRecoverable(bool recoverable, const std::optional<bool>& navDestinationRecoverable)
 {
     auto navigationGroupNode = AceType::DynamicCast<NavigationGroupNode>(
         ViewStackProcessor::GetInstance()->GetMainFrameNode());
     CHECK_NULL_VOID(navigationGroupNode);
     navigationGroupNode->SetRecoverable(recoverable);
+    navigationGroupNode->SetNavDestinationRecoverable(navDestinationRecoverable);
 }
 
 void NavigationModelNG::SetEnableDragBar(FrameNode* frameNode, bool enableDragBar)
@@ -3475,7 +3508,7 @@ void NavigationModelNG::UpdateDividerColor(FrameNode* frameNode, const Color& co
     }
     auto UpdateDividerColorFunc = [key, weakNode = AceType::WeakClaim(navigationNode)](
         const RefPtr<ResourceObject>& res) {
-        auto navigationNode = AceType::DynamicCast<NavigationGroupNode>(weakNode.Upgrade());
+        auto navigationNode = weakNode.Upgrade();
         CHECK_NULL_VOID(navigationNode);
         auto pattern = navigationNode->GetPattern<NavigationPattern>();
         CHECK_NULL_VOID(pattern);

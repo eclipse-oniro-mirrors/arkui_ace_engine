@@ -43,7 +43,7 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 constexpr XComponentType XCOMPONENT_SURFACE_TYPE_VALUE = XComponentType::SURFACE;
-ArkUI_XComponent_Params g_params;
+ArkUI_XComponent_Params params;
 bool g_isCreated = false;
 bool g_isChanged = false;
 bool g_isDestroyed = false;
@@ -87,10 +87,10 @@ void XComponentV2TestNg::TearDownTestSuite()
 
 RefPtr<FrameNode> XComponentV2TestNg::CreateXComponentNode()
 {
-    g_params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    auto frameNode = AceType::DynamicCast<FrameNode>(XComponentModelNG().CreateTypeNode(nodeId, &g_params));
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
     return frameNode;
 }
 
@@ -346,6 +346,7 @@ HWTEST_F(XComponentV2TestNg, XComponentSurfaceLifeCycleCallback001, TestSize.Lev
     EXPECT_FALSE(surfaceHolder->node_);
     delete surfaceCallback;
     delete surfaceHolder;
+    pattern->surfaceHolder_ = nullptr;
 }
 
 /**
@@ -482,6 +483,7 @@ HWTEST_F(XComponentV2TestNg, XComponentWindowTest004, TestSize.Level1)
     pattern->OnWindowShow(); // test when hasReleasedSurface_ is not satisfied
     EXPECT_FALSE(pattern->hasReleasedSurface_);
     delete surfaceHolder;
+    pattern->surfaceHolder_ = nullptr;
 }
 
 /**
@@ -886,6 +888,341 @@ HWTEST_F(XComponentV2TestNg, AccessibilityProviderLifecycleTest, TestSize.Level1
 }
 
 /**
+ * @tc.name: GetSurfaceHolderTest
+ * @tc.desc: Test GetSurfaceHolder Func
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, GetSurfaceHolderTest, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    /**
+     * @tc.steps: step2. call GetSurfaceHolder when surfaceHolder_ is nullptr
+     * @tc.expected: GetSurfaceHolder return nullptr
+     */
+    pattern->SetSurfaceHolder(nullptr);
+    ASSERT_FALSE(pattern->GetSurfaceHolder());
+
+    /**
+     * @tc.steps: step3. call GetSurfaceHolder when surfaceHolder_ is not null
+     * @tc.expected: GetSurfaceHolder return not null
+     */
+    OH_ArkUI_SurfaceHolder* surfaceHolder = new OH_ArkUI_SurfaceHolder();
+    pattern->SetSurfaceHolder(surfaceHolder);
+    ASSERT_TRUE(pattern->GetSurfaceHolder());
+}
+
+/**
+ * @tc.name: OnModifyDoneTest001
+ * @tc.desc: Test XComponentPatternV2 OnModifyDone func
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, OnModifyDoneTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+    pattern->usesSuperMethod_ = false;
+    ASSERT_TRUE(pattern->renderContextForSurface_);
+    pattern->renderContextForSurface_->propBackgroundColor_.reset();
+
+    /**
+     * @tc.steps: step2. call OnModifyDone func
+     * @tc.expected: surface background color is updated
+     */
+    pattern->OnModifyDone();
+    EXPECT_EQ(pattern->renderContextForSurface_->propBackgroundColor_, Color::BLACK);
+}
+
+/**
+ * @tc.name: OnModifyDoneTest002
+ * @tc.desc: Test XComponentPatternV2 OnModifyDone func when usesSuperMethod_ is true
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, OnModifyDoneTest002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+    pattern->usesSuperMethod_ = true;
+    ASSERT_TRUE(pattern->renderContextForSurface_);
+    pattern->handlingSurfaceRenderContext_ = pattern->renderContextForSurface_;
+    pattern->renderContextForSurface_->propBackgroundColor_.reset();
+
+    /**
+     * @tc.steps: step2. call OnModifyDone func
+     * @tc.expected: surface background color is updated
+     */
+    pattern->OnModifyDone();
+    EXPECT_EQ(pattern->renderContextForSurface_->propBackgroundColor_, Color::BLACK);
+}
+
+/**
+ * @tc.name: InitializeRenderContextTest
+ * @tc.desc: Test XComponentPatternV2 InitializeRenderContextTest func when isThreadSafeNode is true
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, InitializeRenderContextTest, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode
+     * @tc.expected: xcomponent frameNode create successfully
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+    pattern->usesSuperMethod_ = true;
+    pattern->renderContextForSurface_ = nullptr;
+    /**
+     * @tc.steps: step2. call InitializeRenderContext when isThreadSafeNode is true
+     * @tc.expected: renderContextForSurface_ is initialized
+     */
+    pattern->InitializeRenderContext(true);
+    EXPECT_TRUE(pattern->renderContextForSurface_);
+}
+
+/**
+ * @tc.name: XComponentV2InitAndDisposeSurfaceTest
+ * @tc.desc: Test DisposeSurface and FlushRemoveChild method
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2InitAndDisposeSurfaceTest, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode.
+     * @tc.expected: xcomponent frameNode create successfully.
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    /**
+     * @tc.steps: step2. call InitializeRenderContext.
+     * @tc.expected: surface renderContext create successfully.
+     */
+    pattern->InitializeRenderContext();
+    EXPECT_TRUE(pattern->renderContextForSurface_);
+    EXPECT_EQ(pattern->renderContextForSurface_, pattern->handlingSurfaceRenderContext_);
+
+    /**
+     * @tc.steps: step3. call DisposeSurface.
+     * @tc.expected: surface renderContext dispose successfully.
+     */
+    pattern->DisposeSurface();
+    EXPECT_FALSE(pattern->renderContextForSurface_);
+    EXPECT_EQ(pattern->renderContextForSurface_, pattern->handlingSurfaceRenderContext_);
+}
+
+/**
+ * @tc.name: XComponentV2SetSurfaceRectTest
+ * @tc.desc: Test XComponentV2SetSurfaceRectTest method
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2SetSurfaceRectTest, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode.
+     * @tc.expected: xcomponent frameNode create successfully.
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    /**
+     * @tc.steps: step2. call SetXComponentSurfaceRect.
+     * @tc.expected: SetXComponentSurfaceRect.
+     */
+    XComponentModelNG::SetXComponentSurfaceRect(AceType::RawPtr(frameNode), 0.0, 0.0, 100.0, 100.0);
+    EXPECT_EQ(pattern->selfIdealSurfaceHeight_, 100.0);
+    EXPECT_EQ(pattern->selfIdealSurfaceWidth_, 100.0);
+}
+
+/**
+ * @tc.name: XComponentV2ControllerSetSurfaceRectTest
+ * @tc.desc: Test controller surface rect update uses V2 implementation.
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2ControllerSetSurfaceRectTest, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<XComponentPatternV2>(
+        XComponentType::SURFACE, XComponentNodeType::DECLARATIVE_NODE);
+    pattern->drawSize_ = SizeF(400.0f, 400.0f);
+    XComponentControllerNG controller;
+    controller.SetPattern(pattern);
+    controller.SetIdealSurfaceWidth(100.0f);
+    controller.SetIdealSurfaceHeight(80.0f);
+    controller.SetIdealSurfaceOffsetX(12.0f);
+    controller.SetIdealSurfaceOffsetY(16.0f);
+    controller.UpdateSurfaceBounds();
+
+    EXPECT_EQ(pattern->surfaceSize_, SizeF(100.0f, 80.0f));
+    EXPECT_EQ(pattern->surfaceOffset_, OffsetF(12.0f, 16.0f));
+}
+
+/**
+ * @tc.name: XComponentV2FlushRemoveChildTest
+ * @tc.desc: Test FlushRemoveChild removes surface renderContext as child of host renderContext,
+ *           and does not reset renderContextForSurface_
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2FlushRemoveChildTest, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateXComponentNode.
+     * @tc.expected: xcomponent frameNode create successfully.
+     */
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    /**
+     * @tc.steps: step2. mock host renderContext and initialize renderContextForSurface_.
+     * @tc.expected: renderContextForSurface_ initialized.
+     */
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<RenderContext>();
+    pattern->handlingSurfaceRenderContext_ = pattern->renderContextForSurface_;
+    ASSERT_TRUE(pattern->renderContextForSurface_);
+    auto hostRenderContext = AceType::MakeRefPtr<MockRenderContext>();
+    frameNode->renderContext_ = hostRenderContext;
+
+    /**
+     * @tc.steps: step3. call FlushRemoveChild.
+     * @tc.expected: renderContextForSurface_ removed as child of host renderContext,
+     *               and renderContextForSurface_ itself is not reset.
+     */
+    EXPECT_CALL(*hostRenderContext, RemoveChild(pattern->renderContextForSurface_)).Times(1);
+    pattern->FlushRemoveChild();
+    EXPECT_EQ(pattern->renderContextForSurface_, pattern->handlingSurfaceRenderContext_);
+    EXPECT_TRUE(pattern->renderContextForSurface_);
+}
+
+/**
+ * @tc.name: XComponentV2FlushRemoveChildNullSurfaceContextTest
+ * @tc.desc: Test FlushRemoveChild when renderContextForSurface_ is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2FlushRemoveChildNullSurfaceContextTest, TestSize.Level1)
+{
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    auto hostRenderContext = AceType::MakeRefPtr<MockRenderContext>();
+    frameNode->renderContext_ = hostRenderContext;
+    pattern->renderContextForSurface_ = nullptr;
+
+    /**
+     * @tc.steps: step1. call FlushRemoveChild with null renderContextForSurface_.
+     * @tc.expected: return early without removing any child.
+     */
+    EXPECT_CALL(*hostRenderContext, RemoveChild(_)).Times(0);
+    pattern->FlushRemoveChild();
+    EXPECT_FALSE(pattern->renderContextForSurface_);
+}
+
+/**
+ * @tc.name: XComponentV2FlushRemoveChildNoHostTest
+ * @tc.desc: Test FlushRemoveChild when pattern is not attached to a frameNode
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2FlushRemoveChildNoHostTest, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<XComponentPatternV2>(
+        XComponentType::SURFACE, XComponentNodeType::DECLARATIVE_NODE);
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<RenderContext>();
+
+    /**
+     * @tc.steps: step1. call FlushRemoveChild without host.
+     * @tc.expected: return early without crash, renderContextForSurface_ unchanged.
+     */
+    pattern->FlushRemoveChild();
+    EXPECT_TRUE(pattern->renderContextForSurface_);
+}
+
+/**
+ * @tc.name: XComponentV2DisposeSurfaceRemoveChildOnceTest
+ * @tc.desc: Test DisposeSurface triggers FlushRemoveChild and resets renderContextForSurface_
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2DisposeSurfaceRemoveChildOnceTest, TestSize.Level1)
+{
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<RenderContext>();
+    pattern->handlingSurfaceRenderContext_ = pattern->renderContextForSurface_;
+    auto hostRenderContext = AceType::MakeRefPtr<MockRenderContext>();
+    frameNode->renderContext_ = hostRenderContext;
+
+    /**
+     * @tc.steps: step1. call DisposeSurface.
+     * @tc.expected: RemoveChild called once, renderContextForSurface_ and
+     *               handlingSurfaceRenderContext_ are reset.
+     */
+    EXPECT_CALL(*hostRenderContext, RemoveChild(pattern->renderContextForSurface_)).Times(1);
+    pattern->DisposeSurface();
+    EXPECT_FALSE(pattern->renderContextForSurface_);
+    EXPECT_FALSE(pattern->handlingSurfaceRenderContext_);
+}
+
+/**
+ * @tc.name: XComponentV2DisposeSurfaceTwiceTest
+ * @tc.desc: Test DisposeSurface can be called repeatedly without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentV2TestNg, XComponentV2DisposeSurfaceTwiceTest, TestSize.Level1)
+{
+    auto frameNode = CreateXComponentNode();
+    ASSERT_TRUE(frameNode);
+    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
+    ASSERT_TRUE(pattern);
+
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<RenderContext>();
+    pattern->handlingSurfaceRenderContext_ = pattern->renderContextForSurface_;
+    pattern->DisposeSurface();
+    EXPECT_FALSE(pattern->renderContextForSurface_);
+
+    /**
+     * @tc.steps: step1. call DisposeSurface again with null renderContextForSurface_.
+     * @tc.expected: no crash, state stays cleared.
+     */
+    pattern->DisposeSurface();
+    EXPECT_FALSE(pattern->renderContextForSurface_);
+    EXPECT_FALSE(pattern->handlingSurfaceRenderContext_);
+}
+
+/**
  * @tc.name: GetRSTransactionHandlerTest001
  * @tc.desc: Test GetRSTransactionHandler method when multiInstanceEnabled is false
  * @tc.type: FUNC
@@ -1075,11 +1412,11 @@ HWTEST_F(XComponentV2TestNg, GetRSUIContextTest004, TestSize.Level1)
 }
 
 /**
- * @tc.name: FlushImplicitTransaction001
- * @tc.desc: Test FlushImplicitTransaction method
+ * @tc.name: FlushRemoveChild001
+ * @tc.desc: Test FlushRemoveChild method when multiInstanceEnabled is false
  * @tc.type: FUNC
  */
-HWTEST_F(XComponentV2TestNg, FlushImplicitTransaction001, TestSize.Level1)
+HWTEST_F(XComponentV2TestNg, FlushRemoveChild001, TestSize.Level1)
 {
     /**
      * @tc.steps: step1. set multiInstanceEnabled property to false
@@ -1088,249 +1425,49 @@ HWTEST_F(XComponentV2TestNg, FlushImplicitTransaction001, TestSize.Level1)
     SystemProperties::multiInstanceEnabled_ = false;
     ASSERT_FALSE(SystemProperties::multiInstanceEnabled_);
 
-    g_params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    auto frameNode = AceType::DynamicCast<FrameNode>(XComponentModelNG().CreateTypeNode(nodeId, &g_params));
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
 
     ASSERT_TRUE(frameNode);
     auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
     ASSERT_NE(xcomponentPattern, nullptr);
-    auto hostNode = xcomponentPattern->GetHost();
     /**
-     * @tc.steps: step2. call FlushImplicitTransaction
-     * @tc.expected: FlushImplicitTransaction return nullptr
+     * @tc.steps: step2. call FlushRemoveChild
+     * @tc.expected: frameNode is not affected
      */
-    xcomponentPattern->FlushImplicitTransaction(hostNode);
+    xcomponentPattern->FlushRemoveChild();
     EXPECT_EQ(frameNode->GetId(), nodeId);
 }
 
 /**
- * @tc.name: FlushImplicitTransaction002
- * @tc.desc: Test FlushImplicitTransaction method
+ * @tc.name: FlushRemoveChild002
+ * @tc.desc: Test FlushRemoveChild method when multiInstanceEnabled is true
  * @tc.type: FUNC
  */
-HWTEST_F(XComponentV2TestNg, FlushImplicitTransaction002, TestSize.Level1)
+HWTEST_F(XComponentV2TestNg, FlushRemoveChild002, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. set multiInstanceEnabled property to false
-     * @tc.expected: multiInstanceEnabled is false
+     * @tc.steps: step1. set multiInstanceEnabled property to true
+     * @tc.expected: multiInstanceEnabled is true
      */
     SystemProperties::multiInstanceEnabled_ = true;
     ASSERT_TRUE(SystemProperties::multiInstanceEnabled_);
 
-    g_params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
+    params.type = XCOMPONENT_SURFACE_TYPE_VALUE;
     auto* stack = ViewStackProcessor::GetInstance();
     auto nodeId = stack->ClaimNodeId();
-    auto frameNode = AceType::DynamicCast<FrameNode>(XComponentModelNG().CreateTypeNode(nodeId, &g_params));
+    auto frameNode = XComponentModelNG().CreateTypeNode(nodeId, &params);
 
     ASSERT_TRUE(frameNode);
     auto xcomponentPattern = frameNode->GetPattern<XComponentPatternV2>();
     ASSERT_NE(xcomponentPattern, nullptr);
-    auto hostNode = xcomponentPattern->GetHost();
     /**
-     * @tc.steps: step2. call FlushImplicitTransaction
-     * @tc.expected: FlushImplicitTransaction return nullptr
+     * @tc.steps: step2. call FlushRemoveChild
+     * @tc.expected: frameNode is not affected
      */
-    xcomponentPattern->FlushImplicitTransaction(hostNode);
+    xcomponentPattern->FlushRemoveChild();
     EXPECT_EQ(frameNode->GetId(), nodeId);
-}
-
-/**
- * @tc.name: GetSurfaceHolderTest
- * @tc.desc: Test GetSurfaceHolder Func
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, GetSurfaceHolderTest, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call CreateXComponentNode
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_TRUE(pattern);
-
-    /**
-     * @tc.steps: step2. call GetSurfaceHolder when surfaceHolder_ is nullptr
-     * @tc.expected: GetSurfaceHolder return nullptr
-     */
-    pattern->SetSurfaceHolder(nullptr);
-    ASSERT_FALSE(pattern->GetSurfaceHolder());
-
-    /**
-     * @tc.steps: step3. call GetSurfaceHolder when surfaceHolder_ is not null
-     * @tc.expected: GetSurfaceHolder return not null
-     */
-    OH_ArkUI_SurfaceHolder* surfaceHolder = new OH_ArkUI_SurfaceHolder();
-    pattern->SetSurfaceHolder(surfaceHolder);
-    ASSERT_TRUE(pattern->GetSurfaceHolder());
-}
-
-/**
- * @tc.name: OnModifyDoneTest001
- * @tc.desc: Test XComponentPatternV2 OnModifyDone func
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, OnModifyDoneTest001, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call CreateXComponentNode
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_TRUE(pattern);
-    pattern->usesSuperMethod_ = false;
-    ASSERT_TRUE(pattern->renderContextForSurface_);
-    pattern->renderContextForSurface_->propBackgroundColor_.reset();
-
-    /**
-     * @tc.steps: step2. call OnModifyDone func
-     * @tc.expected: surface background color is updated
-     */
-    pattern->OnModifyDone();
-    EXPECT_EQ(pattern->renderContextForSurface_->propBackgroundColor_, Color::BLACK);
-}
-
-/**
- * @tc.name: OnModifyDoneTest002
- * @tc.desc: Test XComponentPatternV2 OnModifyDone func when usesSuperMethod_ is true
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, OnModifyDoneTest002, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call CreateXComponentNode
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_TRUE(pattern);
-    pattern->usesSuperMethod_ = true;
-    ASSERT_TRUE(pattern->renderContextForSurface_);
-    pattern->handlingSurfaceRenderContext_ = pattern->renderContextForSurface_;
-    pattern->renderContextForSurface_->propBackgroundColor_.reset();
-
-    /**
-     * @tc.steps: step2. call OnModifyDone func
-     * @tc.expected: surface background color is updated
-     */
-    pattern->OnModifyDone();
-    EXPECT_EQ(pattern->renderContextForSurface_->propBackgroundColor_, Color::BLACK);
-}
-
-/**
- * @tc.name: InitializeRenderContextTest
- * @tc.desc: Test XComponentPatternV2 InitializeRenderContextTest func when isThreadSafeNode is true
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, InitializeRenderContextTest, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call CreateXComponentNode
-     * @tc.expected: xcomponent frameNode create successfully
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    EXPECT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_TRUE(pattern);
-    pattern->usesSuperMethod_ = true;
-    pattern->renderContextForSurface_ = nullptr;
-    /**
-     * @tc.steps: step2. call InitializeRenderContext when isThreadSafeNode is true
-     * @tc.expected: renderContextForSurface_ is initialized
-     */
-    pattern->InitializeRenderContext(true);
-    EXPECT_TRUE(pattern->renderContextForSurface_);
-}
-
-/**
- * @tc.name: XComponentV2InitAndDisposeSurfaceTest
- * @tc.desc: Test FlushImplicitTransaction method
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, XComponentV2InitAndDisposeSurfaceTest, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call CreateXComponentNode.
-     * @tc.expected: xcomponent frameNode create successfully.
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_TRUE(pattern);
-
-    /**
-     * @tc.steps: step2. call InitializeRenderContext.
-     * @tc.expected: surface renderContext create successfully.
-     */
-    pattern->InitializeRenderContext();
-    EXPECT_TRUE(pattern->renderContextForSurface_);
-    EXPECT_EQ(pattern->renderContextForSurface_, pattern->handlingSurfaceRenderContext_);
-
-    /**
-     * @tc.steps: step3. call DisposeSurface.
-     * @tc.expected: surface renderContext dispose successfully.
-     */
-    pattern->DisposeSurface();
-    EXPECT_FALSE(pattern->renderContextForSurface_);
-    EXPECT_EQ(pattern->renderContextForSurface_, pattern->handlingSurfaceRenderContext_);
-}
-
-/**
- * @tc.name: XComponentV2SetSurfaceRectTest
- * @tc.desc: Test XComponentV2SetSurfaceRectTest method
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, XComponentV2SetSurfaceRectTest, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. call CreateXComponentNode.
-     * @tc.expected: xcomponent frameNode create successfully.
-     */
-    auto frameNode = CreateXComponentNode();
-    ASSERT_TRUE(frameNode);
-    ASSERT_EQ(frameNode->GetTag(), V2::XCOMPONENT_ETS_TAG);
-    auto pattern = frameNode->GetPattern<XComponentPatternV2>();
-    ASSERT_TRUE(pattern);
-
-    /**
-     * @tc.steps: step2. call SetXComponentSurfaceRect.
-     * @tc.expected: SetXComponentSurfaceRect.
-     */
-    XComponentModelNG::SetXComponentSurfaceRect(AceType::RawPtr(frameNode), 0.0, 0.0, 100.0, 100.0);
-    EXPECT_EQ(pattern->selfIdealSurfaceHeight_, 100.0);
-    EXPECT_EQ(pattern->selfIdealSurfaceWidth_, 100.0);
-}
-
-/**
- * @tc.name: XComponentV2ControllerSetSurfaceRectTest
- * @tc.desc: Test controller surface rect update uses V2 implementation.
- * @tc.type: FUNC
- */
-HWTEST_F(XComponentV2TestNg, XComponentV2ControllerSetSurfaceRectTest, TestSize.Level1)
-{
-    auto pattern = AceType::MakeRefPtr<XComponentPatternV2>(
-        XComponentType::SURFACE, XComponentNodeType::DECLARATIVE_NODE);
-    pattern->drawSize_ = SizeF(400.0f, 400.0f);
-    XComponentControllerNG controller;
-    controller.SetPattern(pattern);
-    controller.SetIdealSurfaceWidth(100.0f);
-    controller.SetIdealSurfaceHeight(80.0f);
-    controller.SetIdealSurfaceOffsetX(12.0f);
-    controller.SetIdealSurfaceOffsetY(16.0f);
-    controller.UpdateSurfaceBounds();
-
-    EXPECT_EQ(pattern->surfaceSize_, SizeF(100.0f, 80.0f));
-    EXPECT_EQ(pattern->surfaceOffset_, OffsetF(12.0f, 16.0f));
 }
 } // namespace OHOS::Ace::NG

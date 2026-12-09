@@ -97,6 +97,27 @@ void ApplyTargetIndexInfo(GridLayoutInfo& info, int32_t mainStartIndex, int32_t 
 }
 } // namespace
 
+std::unique_ptr<GridScrollLayoutAlgorithm> GridScrollWithOptionsLayoutAlgorithm::CreateFastScrollPreparation(
+    LayoutWrapper* layoutWrapper)
+{
+    auto property = DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    if (!property || !property->HasLayoutOptions()) {
+        return nullptr;
+    }
+    return std::make_unique<GridScrollWithOptionsLayoutAlgorithm>(info_);
+}
+
+bool GridScrollWithOptionsLayoutAlgorithm::PrepareFastScrollAnchor(LayoutWrapper* layoutWrapper, int32_t targetIndex)
+{
+    auto property = DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    if (!property || !property->HasLayoutOptions()) {
+        return false;
+    }
+    // The existing options benchmark reads span metadata, without obtaining any intermediate GridItem.
+    GetTargetIndexInfoWithBenchMark(layoutWrapper, false, targetIndex);
+    return info_.startIndex_ >= 0 && info_.startIndex_ <= targetIndex && info_.startMainLineIndex_ >= 0;
+}
+
 void GridScrollWithOptionsLayoutAlgorithm::AdjustRowColSpan(
     const RefPtr<LayoutWrapper>& itemLayoutWrapper, LayoutWrapper* layoutWrapper, int32_t itemIndex)
 {
@@ -611,6 +632,25 @@ LayoutConstraintF GenerateCacheItemConstraint(
     return constraint;
 }
 } // namespace
+
+LayoutConstraintF GridScrollWithOptionsLayoutAlgorithm::GenerateSyncCacheItemConstraint(
+    const GridItemLayoutProperty& /*itemProperty*/, LayoutWrapper* layoutWrapper, int32_t itemIndex)
+{
+    // WithOptions algorithm: the cross span comes from GridLayoutOptions (irregularIndexes /
+    // onGetIrregularSizeByIndex), not from GridItemLayoutProperty — the same source
+    // PreloadItems / PredictBuildItem use on the async predict path. Measuring with the base
+    // property-based constraint would size an irregular sync-built cache item as regular, and
+    // it would only re-measure with its irregular size once it scrolls into the viewport.
+    auto layoutProperty = DynamicCast<GridLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_RETURN(layoutProperty, cachedChildConstraint_);
+    const auto& options = layoutProperty->GetLayoutOptions();
+    if (!options.has_value()) {
+        return cachedChildConstraint_;
+    }
+    auto cross = GetCrossStartAndSpan(*options, itemIndex);
+    return GenerateCacheItemConstraint(
+        cross, info_.axis_, GridPredictLayoutParam { cachedChildConstraint_, itemsCrossSize_, crossGap_ });
+}
 
 bool GridScrollWithOptionsLayoutAlgorithm::PredictBuildItem(FrameNode& host, int32_t itemIdx,
     const GridPredictLayoutParam& param, std::map<int32_t, std::pair<int32_t, int32_t>> itemCrossMap)

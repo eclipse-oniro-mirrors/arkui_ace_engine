@@ -33,6 +33,7 @@ struct SymbolGradient;
 struct SelectParam;
 struct SelectResObjParam;
 struct ArkUIMaterialKeyParams;
+struct ExtraGlassParam;
 }
 
 namespace OHOS::Ace::NG {
@@ -50,10 +51,10 @@ class SymbolEffectOptions;
 extern "C" {
 #endif
 
-#define ARKUI_FULL_API_VERSION 145
+#define ARKUI_FULL_API_VERSION 146
 // When changing ARKUI_BASIC_API_VERSION, ARKUI_FULL_API_VERSION must be
 // increased as well.
-#define ARKUI_NODE_API_VERSION 145
+#define ARKUI_NODE_API_VERSION 146
 
 #define ARKUI_BASIC_API_VERSION 8
 #define ARKUI_EXTENDED_API_VERSION 8
@@ -171,14 +172,17 @@ struct ArkUIMaterialFuncRegistry {
 };
 typedef const ArkUIMaterialFuncRegistry* ArkUIMaterialFuncHandle;
 
-typedef void* (*ArkUICreateMaterialFilterFunc)(const OHOS::Ace::ArkUIMaterialKeyParams*);
+typedef void* (*ArkUICreateMaterialFilterFunc)(
+    const OHOS::Ace::ArkUIMaterialKeyParams*, const OHOS::Ace::ExtraGlassParam*);
 typedef void (*ArkUIReleaseMaterialFilterFunc)(void*);
-typedef void* (*ArkUICreateMaterialFilterWithSplitFunc)(const OHOS::Ace::ArkUIMaterialKeyParams*, bool);
+typedef void* (*ArkUICreateMaterialFilterWithSplitFunc)(
+    const OHOS::Ace::ArkUIMaterialKeyParams*, bool, const OHOS::Ace::ExtraGlassParam*);
+typedef void* (*ArkUICreateMaterialFilterECFunc)(const OHOS::Ace::ArkUIMaterialKeyParams*);
 typedef int32_t (*ArkUIGetEnableColorInvertFunc)(int32_t, int32_t);
 struct ArkUIMaterialFilterFuncRegistry {
     ArkUICreateMaterialFilterFunc createUiMaterialFilter;
     ArkUIReleaseMaterialFilterFunc releaseUiMaterialFilter;
-    ArkUICreateMaterialFilterFunc createUiMaterialFilterEC;
+    ArkUICreateMaterialFilterECFunc createUiMaterialFilterEC;
     ArkUIReleaseMaterialFilterFunc releaseUiMaterialFilterEC;
     ArkUICreateMaterialFilterWithSplitFunc createUiMaterialShaderECSub;
     ArkUIReleaseMaterialFilterFunc releaseUiMaterialShaderECSub;
@@ -1424,6 +1428,21 @@ struct ArkUI_PickerIndicatorStyle {
     ArkUI_Float32 endMargin;
 };
 
+struct ArkUI_PickerComponentTextStyle {
+    ArkUI_Bool hasColor;
+    ArkUI_Uint32 color;
+    ArkUI_Bool hasFontSize;
+    ArkUI_Float32 fontSize;
+    ArkUI_Bool hasFontWeight;
+    ArkUI_Int32 fontWeight;
+    ArkUI_Bool hasMinFontSize;
+    ArkUI_Float32 minFontSize;
+    ArkUI_Bool hasMaxFontSize;
+    ArkUI_Float32 maxFontSize;
+    ArkUI_Bool hasOverflow;
+    ArkUI_Int32 overflow;
+};
+
 struct OH_ArkUI_FontWeightConfigs {
     bool enableVariableFontWeight;
     bool enableDeviceFontWeightCategory;
@@ -1570,6 +1589,7 @@ enum ArkUIEventCategory {
     DIGITAL_CROWN_EVENT = 22,
     TEXT_EDITOR_CHANGE_EVENT = 23,
     GESTURE_COLLECT_INTERCEPT_EVENT = 24,
+    TOUCH_PAD_EVENT = 25,
 };
 
 #define ARKUI_MAX_EVENT_NUM 1000
@@ -1615,6 +1635,8 @@ enum ArkUIEventSubKind {
     ON_STACK_OVERFLOW_SCROLL,
     ON_NEED_SOFTKEYBOARD,
     ON_GESTURE_COLLECT_INTERCEPT,
+    ON_TOUCH_PAD_EVENT,
+    ON_TOUCH_PAD_EVENT_INTERCEPT,
     ON_DETECT_RESULT_UPDATE = ARKUI_MAX_EVENT_NUM * ARKUI_TEXT,
     ON_TEXT_SPAN_LONG_PRESS,
     ON_TEXT_TEXT_SELECTION_CHANGE,
@@ -2731,6 +2753,7 @@ struct ArkUINavigationTitlebarOptions {
     ArkUIOptionalBool enableCustomTitlePaddingCheck;
     void* material = NULL;
     ArkUIScrollEffectOptions scrollEffectOptions;
+    ArkUIOptionalInt vibrancyMode;
 
     struct resourceUpdater {
         OHOS::Ace::RefPtr<OHOS::Ace::ResourceObject> resObj;
@@ -2768,6 +2791,7 @@ struct ArkUIBarItem {
     ArkUIOptionalBool isEnable;
     ArkUI_Bool isStringText;
     ArkUI_Bool isStringIcon;
+    ArkUIOptionalUint materialColor;
 
     struct resourceUpdater {
         OHOS::Ace::RefPtr<OHOS::Ace::ResourceObject> resObj;
@@ -2844,6 +2868,12 @@ struct ArkUITabsSidebarSearchableOptions {
     void* searchFilter;
     void* searchTextRawPtr;
     void* placeholderRawPtr;
+    ArkUI_Bool isNull;
+};
+
+struct ArkUITabsSidebarTitleBarOptions {
+    ArkUI_CharPtr text;
+    ArkUI_CharPtr icon;
     ArkUI_Bool isNull;
 };
 
@@ -3094,6 +3124,7 @@ struct ArkUIBackgroundColorStyle {
     float bottomRightRadius;
     float borderWidth = 0.0f;
     ArkUI_Uint32 borderColor = 0x00000000;
+    bool hasBorderColor = false;
 };
 
 struct ArkUIUrlStyle {
@@ -3943,6 +3974,17 @@ struct ArkUICommonModifier {
     ArkUI_Bool (*getLinearGradientBlur)(ArkUINodeHandle node, OH_ArkUI_LinearGradientBlurOptions* options);
     void (*setShadowClipMode)(ArkUINodeHandle node, ArkUI_Int32 clipMode);
     void (*resetShadowClipMode)(ArkUINodeHandle node);
+    void (*setAgentControlMode)(ArkUINodeHandle node, ArkUI_Int32 value);
+    ArkUI_Int32 (*registerApplicationShortcut)(const std::string& value, uint8_t keys,
+        std::function<void(ArkUI_Int32)>&& callback);
+    void (*unregisterApplicationShortcut)(ArkUI_Int32 registrationId);
+    void (*registerNodeKeyboardShortcut)(ArkUINodeHandle node, const std::string& value, uint8_t keys,
+        std::function<void()>&& callback);
+    void (*unregisterNodeKeyboardShortcut)(ArkUINodeHandle node, const std::string& value, uint8_t keys);
+    void (*setColorFilterEffect)(ArkUINodeHandle node, const ArkUI_Float32* matrix, ArkUI_Int32 size);
+    void (*resetColorFilterEffect)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUICommonShapeModifier {
@@ -4347,6 +4389,8 @@ struct ArkUITextModifier {
     void (*setStrokeJoinStyle)(ArkUINodeHandle node, ArkUI_Int32 strokeJoinStyle);
     void (*resetStrokeJoinStyle)(ArkUINodeHandle node);
     ArkUI_Int32 (*getStrokeJoinStyle)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUIButtonModifier {
@@ -4441,6 +4485,8 @@ struct ArkUIButtonModifier {
     void (*setJsButtonFontSize)(ArkUINodeHandle node, ArkUI_Float64 fontSizeValue, ArkUI_Int32 fontSizeUnit);
     void (*setJsButtonFontColorUseColorPtr)(
         ArkUINodeHandle node, const ArkUI_InnerColor* fontColor, ArkUI_VoidPtr colorRawPtr);
+    void (*setButtonVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*resetButtonVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUIImageModifier {
@@ -4580,6 +4626,8 @@ struct ArkUIImageModifier {
     void (*setImageFillSetByUser)(ArkUINodeHandle node, ArkUI_Bool value);
     void (*setReloadKey)(ArkUINodeHandle node, ArkUI_CharPtr reloadKey);
     void* (*getResizableLattice)(ArkUINodeHandle node);
+    void (*setImageVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*resetImageVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUIColumnModifier {
@@ -5449,6 +5497,8 @@ struct ArkUIGridModifier {
     void (*setDirection)(ArkUINodeHandle node, ArkUI_Int32 direction);
     void (*setHeight)(ArkUINodeHandle node, ArkUI_Float64 value, ArkUI_Int32 unit, ArkUI_CharPtr calcValue);
     void (*setOnScrollToIndex)(ArkUINodeHandle node, void* callback);
+    void (*setScrollToIndexWithOptions)(
+        ArkUINodeHandle node, ArkUI_Int32 index, const ArkUIScrollToIndexOptions* options);
 };
 
 struct ArkUIGridItemModifier {
@@ -5552,6 +5602,7 @@ struct ArkUIScrollableModifier {
     void (*setEnableScrollWithKeyboard)(ArkUINodeHandle node, ArkUI_Bool value);
     void (*resetEnableScrollWithKeyboard)(ArkUINodeHandle node);
     ArkUI_Int32 (*getEnableScrollWithKeyboard)(ArkUINodeHandle node);
+    ArkUI_Int32 (*getScrollState)(ArkUINodeHandle node);
 };
 
 struct ArkUIScrollModifier {
@@ -5698,7 +5749,31 @@ struct ArkUIScrollerModifier {
     void (*getCurrentOffset)(ArkUINodeHandle node, ArkUI_Float32* out);
     void (*scrollTo)(ArkUINodeHandle node, ArkUI_Float32* xOffsetArray, ArkUI_Float32* yOffsetArray,
         ArkUI_Bool animation, const struct ArkUIScrollerAnimationType* animationType);
-    ArkUI_Int32 (*getScrollState)(ArkUINodeHandle node);
+};
+
+// SidebarSection entry passed across the C API boundary.
+struct ArkUISidebarSection {
+    ArkUI_CharPtr title;
+    ArkUI_Bool hasOrder;
+    ArkUI_Int32 order;
+    ArkUI_Int32 titleStyle;
+    void* titleResourceObject;
+};
+
+// TabViewCustomization passed across the C API boundary as flat arrays.
+// visibilityKeys/visibilityValues: parallel arrays of length visibilityCount.
+// sectionKeys/sectionValues: parallel arrays of length sectionCount.
+// orderKeys/orderValues: parallel arrays of length orderCount.
+struct ArkUITabViewCustomization {
+    const ArkUI_Int32* visibilityKeys;
+    const ArkUI_Int32* visibilityValues;
+    ArkUI_Int32 visibilityCount;
+    const ArkUI_Int32* sectionKeys;
+    const ArkUISidebarSection* sectionValues;
+    ArkUI_Int32 sectionCount;
+    const ArkUI_Int32* orderKeys;
+    const ArkUI_Int32* orderValues;
+    ArkUI_Int32 orderCount;
 };
 
 struct ArkUITabsModifier {
@@ -5730,6 +5805,8 @@ struct ArkUITabsModifier {
     void (*setBarBackgroundBlurStyle)(ArkUINodeHandle node, ArkUITabBarBackgroundBlurStyle* styleOption);
     void (*setBarBackgroundBlurStyleWithStyleOption)(ArkUINodeHandle node, void* styleOption);
     void (*setBarOverlap)(ArkUINodeHandle node, ArkUI_Bool overlap);
+    void (*setBarOverlapMode)(ArkUINodeHandle node, ArkUI_Int32 mode);
+    void (*setEnableSidebarImmersiveMaterial)(ArkUINodeHandle node, ArkUI_Bool enable);
     void (*setIsVertical)(ArkUINodeHandle node, ArkUI_Bool isVertical);
     void (*setTabBarPosition)(ArkUINodeHandle node, ArkUI_Int32 barVal);
     void (*setTabsOptionsIndex)(ArkUINodeHandle node, ArkUI_Int32 indexVal);
@@ -5752,6 +5829,8 @@ struct ArkUITabsModifier {
     void (*resetBarBackgroundColor)(ArkUINodeHandle node);
     void (*resetBarBackgroundBlurStyle)(ArkUINodeHandle node);
     void (*resetBarOverlap)(ArkUINodeHandle node);
+    void (*resetBarOverlapMode)(ArkUINodeHandle node);
+    void (*resetEnableSidebarImmersiveMaterial)(ArkUINodeHandle node);
     void (*resetIsVertical)(ArkUINodeHandle node);
     void (*resetTabBarPosition)(ArkUINodeHandle node);
     void (*resetTabsOptionsIndex)(ArkUINodeHandle node);
@@ -5795,6 +5874,8 @@ struct ArkUITabsModifier {
     void (*resetTabsOnAnimationEnd)(ArkUINodeHandle node);
     void (*setTabsOnGestureSwipe)(ArkUINodeHandle node, void* callback);
     void (*resetTabsOnGestureSwipe)(ArkUINodeHandle node);
+    void (*setTabsOnShouldBuiltInRecognizerParallelWith)(ArkUINodeHandle node, void* callback);
+    void (*resetTabsOnShouldBuiltInRecognizerParallelWith)(ArkUINodeHandle node);
     void (*setTabsOnContentWillChange)(ArkUINodeHandle node, void* callback);
     void (*resetTabsOnContentWillChange)(ArkUINodeHandle node);
     void (*setTabsIsCustomAnimation)(ArkUINodeHandle node, ArkUI_Bool isCustom);
@@ -5830,6 +5911,8 @@ struct ArkUITabsModifier {
     void (*resetSidebarSearchable)(ArkUINodeHandle node);
     void (*setShowSidebarControlButton)(ArkUINodeHandle node, ArkUI_Bool showControlButton);
     void (*resetShowSidebarControlButton)(ArkUINodeHandle node);
+    void (*setSidebarTitleBar)(ArkUINodeHandle node, struct ArkUITabsSidebarTitleBarOptions* options);
+    void (*resetSidebarTitleBar)(ArkUINodeHandle node);
     void (*setBarDisplayModeBreakpoint)(ArkUINodeHandle node, struct ArkUITabBarDisplayModeBreakpoint* breakpoint);
     void (*resetBarDisplayModeBreakpoint)(ArkUINodeHandle node);
     void (*setOnBarDisplayModeChange)(ArkUINodeHandle node, void* callback);
@@ -5856,6 +5939,15 @@ struct ArkUITabsModifier {
     void (*setSidebarDividerColorByUser)(ArkUINodeHandle node, ArkUI_Bool colorByUser);
     void (*resetSidebarDivider)(ArkUINodeHandle node);
     void (*createWithSidebarResourceObj)(ArkUINodeHandle node, void* paramRawPtr);
+    void (*markUserSetSafeAreaOpts)(ArkUINodeHandle node);
+    void (*setTabViewCustomization)(ArkUINodeHandle node, const ArkUITabViewCustomization* customization);
+    void (*resetTabViewCustomization)(ArkUINodeHandle node);
+    void (*setShowBottomBarOnSidebarCollapse)(ArkUINodeHandle node, ArkUI_Bool show);
+    void (*resetShowBottomBarOnSidebarCollapse)(ArkUINodeHandle node);
+    void (*setTabSidebarResizable)(ArkUINodeHandle node, ArkUI_Bool resizable);
+    void (*resetTabSidebarResizable)(ArkUINodeHandle node);
+    void (*setOnSidebarStatusChange)(ArkUINodeHandle node, void* callback);
+    void (*resetOnSidebarStatusChange)(ArkUINodeHandle node);
 };
 
 struct ArkUIStepperItemModifier {
@@ -5918,6 +6010,11 @@ struct ArkUITabContentModifier {
         ArkUINodeHandle node, ArkUI_Int32 visibility, ArkUI_Int32 displayMode, ArkUI_Bool hasDisplayMode);
     void (*resetTabBarVisibility)(ArkUINodeHandle node);
     void (*setTabBarBadge)(ArkUINodeHandle node, void* badgeParamRawPtr);
+    void (*setSidebarSection)(ArkUINodeHandle node, ArkUI_CharPtr title, ArkUI_Bool hasOrder, ArkUI_Int32 order,
+        ArkUI_Int32 titleStyle, ArkUI_VoidPtr resObjRawPtr);
+    void (*resetSidebarSection)(ArkUINodeHandle node);
+    void (*setKeepAlive)(ArkUINodeHandle node, ArkUI_Bool keepAlive);
+    void (*resetKeepAlive)(ArkUINodeHandle node);
 };
 
 struct ArkUITabsControllerModifier {
@@ -5945,6 +6042,10 @@ struct ArkUIContainerPickerModifier {
     void (*resetContainerPickerDisplayedItemCount)(ArkUINodeHandle node);
     void (*setContainerPickerItemHeight)(ArkUINodeHandle node, ArkUI_Float32 itemHeight);
     void (*resetContainerPickerItemHeight)(ArkUINodeHandle node);
+    void (*setContainerPickerSelectedTextStyle)(
+        ArkUINodeHandle node, const struct ArkUI_PickerComponentTextStyle* textStyle);
+    void (*resetContainerPickerSelectedTextStyle)(ArkUINodeHandle node);
+    ArkUI_PickerComponentTextStyle (*getContainerPickerSelectedTextStyle)(ArkUINodeHandle node);
     int32_t (*getContainerPickerSelectedIndex)(ArkUINodeHandle node);
     ArkUI_Bool (*getContainerPickerEnableHapticFeedback)(ArkUINodeHandle node);
     ArkUI_Bool (*getContainerPickerCanLoop)(ArkUINodeHandle node);
@@ -6664,6 +6765,8 @@ struct ArkUITextAreaModifier {
     void (*resetTextAreaGradient)(ArkUINodeHandle node);
     void (*setTextAreaColorShaderColor)(ArkUINodeHandle node, ArkUI_Uint32 color, void* colorShaderColorRawPtr);
     void (*resetTextAreaColorShaderColor)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUITextInputModifier {
@@ -7284,8 +7387,12 @@ struct ArkUIWebModifier {
     void (*resetEnableFullscreenVideoOverlay)(ArkUINodeHandle node);
     void (*setOnZoomChangeCallBack)(ArkUINodeHandle node, void* callback);
     void (*resetOnZoomChangeCallBack)(ArkUINodeHandle node);
+    void (*setVisitedLinkPersistEnabled)(ArkUINodeHandle node, ArkUI_Bool value);
+    void (*resetVisitedLinkPersistEnabled)(ArkUINodeHandle node);
     void (*setCaretColor)(ArkUINodeHandle node, ArkUI_Uint32 color, void* colorRawPtr);
     void (*resetCaretColor)(ArkUINodeHandle node);
+    void (*setAdaptToHandedness)(ArkUINodeHandle node, ArkUI_Int32 value);
+    void (*resetAdaptToHandedness)(ArkUINodeHandle node);
 };
 
 struct ArkUIBlankModifier {
@@ -7577,6 +7684,15 @@ struct ArkUIWaterFlowModifier {
     void* (*getEventResetHandler)(uint32_t kind);
     void (*setSupportLazyLoadingEmptyBranch)(ArkUINodeHandle node, ArkUI_Bool enable);
     ArkUI_Bool (*getSupportLazyLoadingEmptyBranch)(ArkUINodeHandle node);
+    void (*setWaterFlowHeader)(ArkUINodeHandle node, ArkUINodeHandle header);
+    void (*resetWaterFlowHeader)(ArkUINodeHandle node);
+    ArkUINodeHandle (*getWaterFlowHeader)(ArkUINodeHandle node);
+    void (*setWaterFlowEdgeFooter)(ArkUINodeHandle node, ArkUINodeHandle footer);
+    void (*resetWaterFlowEdgeFooter)(ArkUINodeHandle node);
+    ArkUINodeHandle (*getWaterFlowEdgeFooter)(ArkUINodeHandle node);
+    void (*setWaterFlowSticky)(ArkUINodeHandle node, ArkUI_Int32 sticky);
+    void (*resetWaterFlowSticky)(ArkUINodeHandle node);
+    ArkUI_Int32 (*getWaterFlowSticky)(ArkUINodeHandle node);
 };
 
 struct ArkUIWaterFlowItemModifier {
@@ -8730,6 +8846,8 @@ struct ArkUISymbolGlyphModifier {
         ArkUI_Int32* resIndexes, void** resObjects, ArkUI_Int32 resSize);
     bool (*getIsFontColorResource)(ArkUINodeHandle node);
     void (*unRegisterJsFontColor)(ArkUINodeHandle node);
+    void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*resetVibrancyMode)(ArkUINodeHandle node);
 };
 
 struct ArkUISymbolSpanModifier {
@@ -9602,6 +9720,19 @@ struct ArkUIRichEditorModifier {
     void (*setRichEditorUnderlineColor)(ArkUINodeHandle node, const ArkUI_Uint32* colors, ArkUI_Uint32 size);
     const ArkUI_Uint32* (*getRichEditorUnderlineColor)(ArkUINodeHandle node, ArkUI_Uint32* size);
     void (*resetRichEditorUnderlineColor)(ArkUINodeHandle node);
+    // autofill properties (appended at end, backward compatible)
+    void (*setRichEditorEnableAutoFill)(ArkUINodeHandle node, ArkUI_Uint32 enableAutoFill);
+    ArkUI_Int32 (*getRichEditorEnableAutoFill)(ArkUINodeHandle node);
+    void (*resetRichEditorEnableAutoFill)(ArkUINodeHandle node);
+    void (*setRichEditorContentType)(ArkUINodeHandle node, ArkUI_Uint32 contentType);
+    ArkUI_Int32 (*getRichEditorContentType)(ArkUINodeHandle node);
+    void (*resetRichEditorContentType)(ArkUINodeHandle node);
+    void (*setRichEditorPasswordRules)(ArkUINodeHandle node, ArkUI_CharPtr passwordRules);
+    ArkUI_CharPtr (*getRichEditorPasswordRules)(ArkUINodeHandle node);
+    void (*resetRichEditorPasswordRules)(ArkUINodeHandle node);
+    void (*setRichEditorEnableFillAnimation)(ArkUINodeHandle node, ArkUI_Uint32 enableFillAnimation);
+    ArkUI_Int32 (*getRichEditorEnableFillAnimation)(ArkUINodeHandle node);
+    void (*resetRichEditorEnableFillAnimation)(ArkUINodeHandle node);
 };
 
 struct ArkUIRichEditorControllerModifier {
@@ -9841,6 +9972,8 @@ struct ArkUIXComponentModifier {
     void (*setXComponentExtraFlag)(ArkUINodeHandle node, ArkUI_Uint32 flag);
     void (*setXComponentEnableTransparentLayer)(ArkUINodeHandle node, ArkUI_Bool enable);
     void (*resetXComponentEnableTransparentLayer)(ArkUINodeHandle node);
+    void (*setXComponentSurfaceVisibilityLifecycle)(ArkUINodeHandle node, ArkUI_Bool isVisibilityLifecycle);
+    void (*resetXComponentSurfaceVisibilityLifecycle)(ArkUINodeHandle node);
     void (*setXComponentBufferQueueCount)(ArkUINodeHandle node, ArkUI_Int32 bufferQueueCount);
     void (*resetXComponentBufferQueueCount)(ArkUINodeHandle node);
     ArkUI_Int32 (*getXComponentBufferQueueCount)(ArkUINodeHandle node);
@@ -10437,6 +10570,10 @@ struct ArkUINDKRenderNodeModifier {
     ArkUI_Int32 (*adoptChildWithPolicy)(ArkUINodeHandle node, ArkUINodeHandle child, ArkUI_Int32 policy);
     ArkUI_Int32 (*setAdoptedChildOverlayPositionCompensation)(ArkUINodeHandle adoptedChild,
         ArkUI_Float32 offsetX, ArkUI_Float32 offsetY, ArkUIMatrix4Handle transform);
+    ArkUI_Int32 (*addChildWithPolicy)(ArkUIRenderNodeHandle node, ArkUIRenderNodeHandle child,
+        ArkUI_Int32 policy);
+    ArkUI_Int32 (*insertChildAfterWithPolicy)(ArkUIRenderNodeHandle node, ArkUIRenderNodeHandle child,
+        ArkUIRenderNodeHandle sibling, ArkUI_Int32 policy);
 };
 
 struct ArkUIDynamicLayoutModifier {
@@ -10685,6 +10822,7 @@ struct ArkUIBasicAPI {
     ArkUI_Bool (*isCurrentThreadSafe)();
     ArkUI_Bool (*isDebugForParallel)();
     ArkUI_Bool (*isDebugForParallelSet)();
+    ArkUI_Int32 (*enableTouchPadEvent)(ArkUI_Bool enabled);
 };
 
 struct ArkUIMultiThreadManagerAPI {

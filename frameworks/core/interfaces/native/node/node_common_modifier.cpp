@@ -13,8 +13,12 @@
  * limitations under the License.
  */
 #include "core/interfaces/native/node/node_common_modifier.h"
+#include "core/components_ng/event/event_constants.h"
+#include "core/event/touch_pad_event.h"
 
+#include "base/image/image_color_filter.h"
 #include "base/log/log_wrapper.h"
+#include "core/common/application_shortcut.h"
 #include "core/common/container.h"
 
 #include "interfaces/native/node/native_type_visual_impl.h"
@@ -46,6 +50,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_abstract_model_ng.h"
+#include "ui/properties/ui_material_enums.h"
 #include "core/components_ng/base/view_stack_model.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/overflow_scroll_event_hub.h"
@@ -63,6 +68,7 @@
 #include "core/event/focus_axis_event.h"
 #include "core/image/image_source_info.h"
 #include "core/interfaces/arkoala/arkoala_api.h"
+#include "core/interfaces/arkoala/ark_touch_pad_event_types.h"
 #include "core/interfaces/native/node/node_api.h"
 #include "core/interfaces/native/node/node_drag_modifier.h"
 #include "core/interfaces/native/node/node_gesture_modifier.h"
@@ -2150,6 +2156,17 @@ void ResetHitTestBehavior(ArkUINodeHandle node)
     ViewAbstract::SetHitTestMode(frameNode, NG::HitTestMode::HTMDEFAULT);
 }
 
+void SetAgentControlMode(ArkUINodeHandle node, ArkUI_Int32 value)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (value < static_cast<int32_t>(AgentControlMode::ALLOW) || value > static_cast<int32_t>(AgentControlMode::DENY)) {
+        frameNode->SetAgentControlMode(std::nullopt);
+        return;
+    }
+    ViewAbstract::SetAgentControlMode(frameNode, static_cast<AgentControlMode>(value));
+}
+
 void SetZIndex(ArkUINodeHandle node, ArkUI_Int32 value)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -2398,6 +2415,44 @@ void ResetGrayscale(ArkUINodeHandle node)
     CHECK_NULL_VOID(frameNode);
     CalcDimension value(0.0, DimensionUnit::VP);
     ViewAbstract::SetGrayScale(frameNode, value);
+}
+
+void SetColorFilterEffect(ArkUINodeHandle node, const ArkUI_Float32* matrix, int32_t size)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (matrix == nullptr || size != Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        ViewAbstract::ResetColorFilterEffect(frameNode);
+        return;
+    }
+    std::vector<float> matrixVec(matrix, matrix + size);
+    ViewAbstract::SetColorFilterEffect(frameNode, matrixVec);
+}
+
+void ResetColorFilterEffect(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::ResetColorFilterEffect(frameNode);
+}
+
+void SetVibrancyMode(ArkUINodeHandle node, ArkUI_Int32 mode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    if (mode < static_cast<ArkUI_Int32>(VibrancyMode::DISABLED) ||
+        mode > static_cast<ArkUI_Int32>(VibrancyMode::DARKEN)) {
+        ViewAbstract::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+        return;
+    }
+    ViewAbstract::SetVibrancyMode(frameNode, static_cast<VibrancyMode>(mode));
+}
+
+void ResetVibrancyMode(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
 }
 
 void SetContrast(ArkUINodeHandle node, ArkUI_Float64 contrast)
@@ -10519,16 +10574,18 @@ void TriggerCommonOnClickEvent(ArkUINodeEvent& event, int32_t nodeId, GestureEve
     event.kind = ArkUIEventCategory::CLICK_EVENT;
     event.nodeId = nodeId;
     event.clickEvent.subKind = ArkUIEventSubKind::ON_CLICK_EVENT;
-    event.clickEvent.localX = PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX());
-    event.clickEvent.localY = PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY());
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    event.clickEvent.localX = (localOffset.GetX()) / density;
+    event.clickEvent.localY = (localOffset.GetY()) / density;
     event.clickEvent.timestamp = static_cast<double>(info.GetTimeStamp().time_since_epoch().count());
     event.clickEvent.sourceType = static_cast<int32_t>(info.GetSourceDevice());
-    event.clickEvent.windowX = PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetX());
-    event.clickEvent.windowY = PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetY());
-    event.clickEvent.displayX = PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetX());
-    event.clickEvent.displayY = PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetY());
-    event.clickEvent.globalDisplayX = PipelineBase::Px2VpWithCurrentDensity(globalDisplayOffset.GetX());
-    event.clickEvent.globalDisplayY = PipelineBase::Px2VpWithCurrentDensity(globalDisplayOffset.GetY());
+    event.clickEvent.windowX = (globalOffset.GetX()) / density;
+    event.clickEvent.windowY = (globalOffset.GetY()) / density;
+    event.clickEvent.displayX = (screenOffset.GetX()) / density;
+    event.clickEvent.displayY = (screenOffset.GetY()) / density;
+    event.clickEvent.globalDisplayX = (globalDisplayOffset.GetX()) / density;
+    event.clickEvent.globalDisplayY = (globalDisplayOffset.GetY()) / density;
     SetCommonOnClickInfo(event, info);
 }
 
@@ -11094,10 +11151,12 @@ void SetCommonOnSizeChange(ArkUINodeHandle node, void* userData)
         event.nodeId = nodeId;
         event.extraParam = reinterpret_cast<intptr_t>(userData);
         event.componentAsyncEvent.subKind = ON_SIZE_CHANGE;
-        event.componentAsyncEvent.data[0].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Width());
-        event.componentAsyncEvent.data[1].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Height());
-        event.componentAsyncEvent.data[2].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Width());
-        event.componentAsyncEvent.data[3].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Height());
+        auto density = PipelineBase::GetCurrentDensity();
+        density = density != 0 ? density : 1.0;
+        event.componentAsyncEvent.data[0].f32 = (oldRect.Width()) / density;
+        event.componentAsyncEvent.data[1].f32 = (oldRect.Height()) / density;
+        event.componentAsyncEvent.data[2].f32 = (rect.Width()) / density;
+        event.componentAsyncEvent.data[3].f32 = (rect.Height()) / density;
 
         SendArkUIAsyncCommonEvent(&event);
     };
@@ -11159,24 +11218,26 @@ void SetCommonOnAreaApproximateChangeEvent(ArkUINodeHandle node, void* userData,
         PipelineContext::SetCallBackNode(weak);
 
         auto oldLocalOffset = oldRect.GetOffset();
-        event.componentAsyncEvent.data[0].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Width());
-        event.componentAsyncEvent.data[1].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Height());
-        event.componentAsyncEvent.data[2].f32 = PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetX());
-        event.componentAsyncEvent.data[3].f32 = PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetY());
+        auto density = PipelineBase::GetCurrentDensity();
+        density = density != 0 ? density : 1.0;
+        event.componentAsyncEvent.data[0].f32 = (oldRect.Width()) / density;
+        event.componentAsyncEvent.data[1].f32 = (oldRect.Height()) / density;
+        event.componentAsyncEvent.data[2].f32 = (oldLocalOffset.GetX()) / density;
+        event.componentAsyncEvent.data[3].f32 = (oldLocalOffset.GetY()) / density;
         event.componentAsyncEvent.data[4].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetX() + oldOrigin.GetX());
+            (oldLocalOffset.GetX() + oldOrigin.GetX()) / density;
         event.componentAsyncEvent.data[5].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetY() + oldOrigin.GetY());
+            (oldLocalOffset.GetY() + oldOrigin.GetY()) / density;
 
         auto localOffset = rect.GetOffset();
-        event.componentAsyncEvent.data[6].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Width());
-        event.componentAsyncEvent.data[7].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Height());
-        event.componentAsyncEvent.data[8].f32 = PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX());
-        event.componentAsyncEvent.data[9].f32 = PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY());
+        event.componentAsyncEvent.data[6].f32 = (rect.Width()) / density;
+        event.componentAsyncEvent.data[7].f32 = (rect.Height()) / density;
+        event.componentAsyncEvent.data[8].f32 = (localOffset.GetX()) / density;
+        event.componentAsyncEvent.data[9].f32 = (localOffset.GetY()) / density;
         event.componentAsyncEvent.data[10].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX() + origin.GetX());
+            (localOffset.GetX() + origin.GetX()) / density;
         event.componentAsyncEvent.data[11].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY() + origin.GetY());
+            (localOffset.GetY() + origin.GetY()) / density;
         SendArkUIAsyncCommonEvent(&event);
     };
 
@@ -11547,6 +11608,49 @@ ArkUINodeEvent CreateNodeEventFromTouchEvent(int32_t nodeId, void* extraParam, T
 
 namespace {
 OHOS::Ace::TouchEventInfo globalEventInfo("global");
+}
+
+ArkUI_Int32 RegisterApplicationShortcut(const std::string& value, uint8_t keys,
+    std::function<void(ArkUI_Int32)>&& callback)
+{
+    return ApplicationShortcutManager::GetInstance().RegisterApplicationShortcut(value, keys, std::move(callback));
+}
+
+void UnregisterApplicationShortcut(ArkUI_Int32 registrationId)
+{
+    ApplicationShortcutManager::GetInstance().UnregisterApplicationShortcut(registrationId);
+}
+
+static void ConvertShortcutModifierKeys(uint8_t keys, std::vector<OHOS::Ace::ModifierKey>& keysVector)
+{
+    if (keys & (1 << static_cast<uint8_t>(OHOS::Ace::ModifierKey::CTRL))) {
+        keysVector.emplace_back(OHOS::Ace::ModifierKey::CTRL);
+    }
+    if (keys & (1 << static_cast<uint8_t>(OHOS::Ace::ModifierKey::SHIFT))) {
+        keysVector.emplace_back(OHOS::Ace::ModifierKey::SHIFT);
+    }
+    if (keys & (1 << static_cast<uint8_t>(OHOS::Ace::ModifierKey::ALT))) {
+        keysVector.emplace_back(OHOS::Ace::ModifierKey::ALT);
+    }
+}
+
+void RegisterNodeKeyboardShortcut(
+    ArkUINodeHandle node, const std::string& value, uint8_t keys, std::function<void()>&& callback)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    std::vector<OHOS::Ace::ModifierKey> keysVector;
+    ConvertShortcutModifierKeys(keys, keysVector);
+    ViewAbstractModelNG::SetKeyboardShortcut(frameNode, value, keysVector, std::move(callback));
+}
+
+void UnregisterNodeKeyboardShortcut(ArkUINodeHandle node, const std::string& value, uint8_t keys)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    std::vector<OHOS::Ace::ModifierKey> keysVector;
+    ConvertShortcutModifierKeys(keys, keysVector);
+    ViewAbstractModelNG::RemoveKeyboardShortcut(frameNode, value, keysVector);
 }
 
 const ArkUICommonModifier* GetCommonModifier()
@@ -12126,6 +12230,15 @@ const ArkUICommonModifier* GetCommonModifier()
         .getLinearGradientBlur = GetLinearGradientBlur,
         .setShadowClipMode = SetShadowClipMode,
         .resetShadowClipMode = ResetShadowClipMode,
+        .setAgentControlMode = SetAgentControlMode,
+        .registerApplicationShortcut = RegisterApplicationShortcut,
+        .unregisterApplicationShortcut = UnregisterApplicationShortcut,
+        .registerNodeKeyboardShortcut = RegisterNodeKeyboardShortcut,
+        .unregisterNodeKeyboardShortcut = UnregisterNodeKeyboardShortcut,
+        .setColorFilterEffect = SetColorFilterEffect,
+        .resetColorFilterEffect = ResetColorFilterEffect,
+        .setVibrancyMode = SetVibrancyMode,
+        .resetVibrancyMode = ResetVibrancyMode,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
 
@@ -12650,24 +12763,26 @@ void SetOnAreaChange(ArkUINodeHandle node, void* extraParam)
         event.componentAsyncEvent.subKind = ON_AREA_CHANGE;
         PipelineContext::SetCallBackNode(node);
         auto oldLocalOffset = oldRect.GetOffset();
-        event.componentAsyncEvent.data[0].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Width());
-        event.componentAsyncEvent.data[1].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Height());
-        event.componentAsyncEvent.data[2].f32 = PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetX());
-        event.componentAsyncEvent.data[3].f32 = PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetY());
+        auto density = PipelineBase::GetCurrentDensity();
+        density = density != 0 ? density : 1.0;
+        event.componentAsyncEvent.data[0].f32 = (oldRect.Width()) / density;
+        event.componentAsyncEvent.data[1].f32 = (oldRect.Height()) / density;
+        event.componentAsyncEvent.data[2].f32 = (oldLocalOffset.GetX()) / density;
+        event.componentAsyncEvent.data[3].f32 = (oldLocalOffset.GetY()) / density;
         event.componentAsyncEvent.data[4].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetX() + oldOrigin.GetX());
+            (oldLocalOffset.GetX() + oldOrigin.GetX()) / density;
         event.componentAsyncEvent.data[5].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(oldLocalOffset.GetY() + oldOrigin.GetY());
+            (oldLocalOffset.GetY() + oldOrigin.GetY()) / density;
 
         auto localOffset = rect.GetOffset();
-        event.componentAsyncEvent.data[6].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Width());
-        event.componentAsyncEvent.data[7].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Height());
-        event.componentAsyncEvent.data[8].f32 = PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX());
-        event.componentAsyncEvent.data[9].f32 = PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY());
+        event.componentAsyncEvent.data[6].f32 = (rect.Width()) / density;
+        event.componentAsyncEvent.data[7].f32 = (rect.Height()) / density;
+        event.componentAsyncEvent.data[8].f32 = (localOffset.GetX()) / density;
+        event.componentAsyncEvent.data[9].f32 = (localOffset.GetY()) / density;
         event.componentAsyncEvent.data[10].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX() + origin.GetX());
+            (localOffset.GetX() + origin.GetX()) / density;
         event.componentAsyncEvent.data[11].f32 =
-            PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY() + origin.GetY());
+            (localOffset.GetY() + origin.GetY()) / density;
         SendArkUISyncEvent(&event);
     };
     auto areaChangeCallback = [areaChangeFunc = std::move(onAreaChanged)](const RectF& oldRect,
@@ -12692,11 +12807,13 @@ void SetOnSizeChange(ArkUINodeHandle node, void* extraParam)
         event.extraParam = reinterpret_cast<intptr_t>(extraParam);
         event.componentAsyncEvent.subKind = ON_SIZE_CHANGE;
         PipelineContext::SetCallBackNode(node);
-        event.componentAsyncEvent.data[0].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Width());
-        event.componentAsyncEvent.data[1].f32 = PipelineBase::Px2VpWithCurrentDensity(oldRect.Height());
+        auto density = PipelineBase::GetCurrentDensity();
+        density = density != 0 ? density : 1.0;
+        event.componentAsyncEvent.data[0].f32 = (oldRect.Width()) / density;
+        event.componentAsyncEvent.data[1].f32 = (oldRect.Height()) / density;
 
-        event.componentAsyncEvent.data[2].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Width());
-        event.componentAsyncEvent.data[3].f32 = PipelineBase::Px2VpWithCurrentDensity(rect.Height());
+        event.componentAsyncEvent.data[2].f32 = (rect.Width()) / density;
+        event.componentAsyncEvent.data[3].f32 = (rect.Height()) / density;
         SendArkUISyncEvent(&event);
     };
 
@@ -12762,20 +12879,22 @@ ArkUINodeEvent CreateNodeEventOnClick(void* extraParam, int32_t nodeId, bool use
     event.extraParam = reinterpret_cast<intptr_t>(extraParam);
     event.nodeId = nodeId;
     event.clickEvent.subKind = ArkUIEventSubKind::ON_CLICK_EVENT;
-    event.clickEvent.localX = usePx ? localOffset.GetX() : PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX());
-    event.clickEvent.localY = usePx ? localOffset.GetY() : PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY());
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    event.clickEvent.localX = usePx ? localOffset.GetX() : (localOffset.GetX()) / density;
+    event.clickEvent.localY = usePx ? localOffset.GetY() : (localOffset.GetY()) / density;
     event.clickEvent.timestamp = static_cast<double>(info.GetTimeStamp().time_since_epoch().count());
     event.clickEvent.sourceType = static_cast<int32_t>(info.GetSourceDevice());
-    event.clickEvent.windowX = usePx ? globalOffset.GetX() : PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetX());
-    event.clickEvent.windowY = usePx ? globalOffset.GetY() : PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetY());
+    event.clickEvent.windowX = usePx ? globalOffset.GetX() : (globalOffset.GetX()) / density;
+    event.clickEvent.windowY = usePx ? globalOffset.GetY() : (globalOffset.GetY()) / density;
     event.clickEvent.displayX =
-        usePx ? screenOffset.GetX() : PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetX());
+        usePx ? screenOffset.GetX() : (screenOffset.GetX()) / density;
     event.clickEvent.displayY =
-        usePx ? screenOffset.GetY() : PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetY());
+        usePx ? screenOffset.GetY() : (screenOffset.GetY()) / density;
     event.clickEvent.globalDisplayX =
-        usePx ? globalDisplayOffset.GetX() : PipelineBase::Px2VpWithCurrentDensity(globalDisplayOffset.GetX());
+        usePx ? globalDisplayOffset.GetX() : (globalDisplayOffset.GetX()) / density;
     event.clickEvent.globalDisplayY =
-        usePx ? globalDisplayOffset.GetY() : PipelineBase::Px2VpWithCurrentDensity(globalDisplayOffset.GetY());
+        usePx ? globalDisplayOffset.GetY() : (globalDisplayOffset.GetY()) / density;
     SetOnClickInfo(event, info, usePx);
     return event;
 }
@@ -12809,28 +12928,30 @@ void SetOnClick(ArkUINodeHandle node, void* extraParam)
         Offset localOffset = info.GetLocalLocation();
         Offset screenOffset = info.GetScreenLocation();
         bool usePx = NodeModel::UsePXUnit(reinterpret_cast<ArkUI_Node*>(extraParam));
+        auto density = PipelineBase::GetCurrentDensity();
+        density = density != 0 ? density : 1.0;
         //x
         event.componentAsyncEvent.data[0].f32 =
-            usePx ? PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX()) : localOffset.GetX();
+            usePx ? (localOffset.GetX()) / density : localOffset.GetX();
         //y
         event.componentAsyncEvent.data[1].f32 =
-            usePx ? PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY()) : localOffset.GetY();
+            usePx ? (localOffset.GetY()) / density : localOffset.GetY();
         //timestamp
         event.componentAsyncEvent.data[2].f32 = static_cast<double>(info.GetTimeStamp().time_since_epoch().count());
         //source
         event.componentAsyncEvent.data[3].i32 = static_cast<int32_t>(info.GetSourceDevice());
         //windowX
         event.componentAsyncEvent.data[4].f32 =
-            usePx ? PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetX()) : globalOffset.GetX();
+            usePx ? (globalOffset.GetX()) / density : globalOffset.GetX();
         //windowY
         event.componentAsyncEvent.data[5].f32 =
-            usePx ? PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetY()) : globalOffset.GetY();
+            usePx ? (globalOffset.GetY()) / density : globalOffset.GetY();
         //displayX
         event.componentAsyncEvent.data[6].f32 =
-            usePx ? PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetX()) : screenOffset.GetX();
+            usePx ? (screenOffset.GetX()) / density : screenOffset.GetX();
         //displayY
         event.componentAsyncEvent.data[7].f32 =
-            usePx ? PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetY()) : screenOffset.GetY();
+            usePx ? (screenOffset.GetY()) / density : screenOffset.GetY();
         SendArkUISyncEvent(&event);
         TriggerOnClickEvent(extraParam, nodeId, usePx, info);
     };
@@ -13287,6 +13408,89 @@ void ConvertTouchPointsToPoints(std::vector<TouchPoint>& touchPointes,
         points[i].operatingHand = touchPoint.operatingHand;
         i++;
     }
+}
+
+namespace {
+int32_t SendTouchPadEvent(FrameNode* node, void* extraParam, TouchPadEvent& info, bool intercept)
+{
+    ArkUINodeEvent event {};
+    event.kind = TOUCH_PAD_EVENT;
+    event.nodeId = node->GetId();
+    event.extraParam = reinterpret_cast<intptr_t>(extraParam);
+    auto* raw = AsTouchPadEvent(&event);
+    raw->subKind = intercept ? ON_TOUCH_PAD_EVENT_INTERCEPT : ON_TOUCH_PAD_EVENT;
+    raw->phase = static_cast<int32_t>(info.changedContact.phase);
+    raw->timeStamp = info.timestamp;
+    raw->deviceId = info.deviceId;
+    raw->targetDisplayId = info.targetDisplayId;
+    auto context = node->GetContext();
+    raw->density = context ? context->GetDensity() : 1.0;
+    raw->x = info.x;
+    raw->y = info.y;
+    raw->windowX = info.windowX;
+    raw->windowY = info.windowY;
+    raw->displayX = info.displayX;
+    raw->displayY = info.displayY;
+    raw->globalDisplayX = info.globalDisplayX;
+    raw->globalDisplayY = info.globalDisplayY;
+    raw->deviceWidth = info.deviceWidth;
+    raw->deviceHeight = info.deviceHeight;
+    raw->changedContact = { info.changedContact.id, static_cast<int32_t>(info.changedContact.phase),
+        info.changedContact.positionX, info.changedContact.positionY };
+    std::vector<ArkUITouchPadContact> contacts;
+    contacts.reserve(info.contacts.size());
+    for (const auto& contact : info.contacts) {
+        contacts.push_back({ contact.id, static_cast<int32_t>(contact.phase), contact.positionX, contact.positionY });
+    }
+    raw->contacts = contacts.data();
+    raw->contactCount = contacts.size();
+    std::vector<int32_t> keys;
+    for (auto key : info.pressedKeyCodes) {
+        keys.push_back(static_cast<int32_t>(key));
+    }
+    raw->pressedKeyCodes = keys.data();
+    raw->pressedKeyCount = keys.size();
+    raw->modifierKeyState = NodeModifier::CalculateModifierKeyState(info.pressedKeyCodes);
+    raw->interceptResult = static_cast<int32_t>(HitTestMode::HTMDEFAULT);
+    PipelineContext::SetCallBackNode(AceType::WeakClaim(node));
+    SendArkUISyncEvent(&event);
+    info.stopPropagation = raw->stopPropagation;
+    return raw->interceptResult;
+}
+} // namespace
+
+void SetOnTouchPadEvent(ArkUINodeHandle node, void* extraParam)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetOnTouchPadEvent(frameNode,
+        [weak = AceType::WeakClaim(frameNode), extraParam](TouchPadEvent& event) {
+            auto target = weak.Upgrade();
+            CHECK_NULL_VOID(target);
+            SendTouchPadEvent(AceType::RawPtr(target), extraParam, event, false);
+        });
+}
+
+void SetOnTouchPadEventIntercept(ArkUINodeHandle node, void* extraParam)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetOnTouchPadEventIntercept(frameNode,
+        [weak = AceType::WeakClaim(frameNode), extraParam](TouchPadEvent& event) -> HitTestMode {
+            auto target = weak.Upgrade();
+            CHECK_NULL_RETURN(target, HitTestMode::HTMDEFAULT);
+            return static_cast<HitTestMode>(SendTouchPadEvent(AceType::RawPtr(target), extraParam, event, true));
+        });
+}
+
+void ResetOnTouchPadEvent(ArkUINodeHandle node)
+{
+    ViewAbstract::DisableOnTouchPadEvent(reinterpret_cast<FrameNode*>(node));
+}
+
+void ResetOnTouchPadEventIntercept(ArkUINodeHandle node)
+{
+    ViewAbstract::DisableOnTouchPadEventIntercept(reinterpret_cast<FrameNode*>(node));
 }
 
 void SetOnTouch(ArkUINodeHandle node, void* extraParam)

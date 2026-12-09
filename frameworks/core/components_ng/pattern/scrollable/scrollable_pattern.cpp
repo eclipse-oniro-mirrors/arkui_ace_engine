@@ -77,6 +77,7 @@
 #include "core/components_ng/syntax/lazy_for_each_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_node.h"
+#include "core/components_ng/property/safe_area_inset_property.h"
 #include "core/event/mouse_event.h"
 #include "core/gestures/drag_event.h"
 #include "core/interfaces/native/node/sheet_modifier.h"
@@ -212,6 +213,13 @@ ScrollablePattern::~ScrollablePattern()
                 nodeId, (TRAILING_ANIMATION + std::to_string(nodeId) + std::string(" ") + nodeTag).c_str());
         }
     }
+    // The pattern is going away: kill any in-flight item snap chain and parked states so a
+    // posted handoff can neither fire into a dead pattern nor leave the scrollable parked in
+    // TRANSITION when its owning node is destroyed mid-chain.
+    auto scrollable = GetScrollable();
+    if (scrollable) {
+        scrollable->StopScrollable();
+    }
     if (scrollBarProxy_) {
         scrollBarProxy_->UnRegisterNestScrollableNode(AceType::WeakClaim(this));
     }
@@ -247,7 +255,7 @@ void ScrollablePattern::CreateAnalyzerOverlay(const RefPtr<FrameNode> node)
     overlayNode->SetParent(AceType::WeakClaim(AceType::RawPtr(node)));
     overlayNode->SetActive(true);
     overlayNode->SetHitTestMode(HitTestMode::HTMTRANSPARENT);
-    auto overlayProperty = AceType::DynamicCast<LayoutProperty>(overlayNode->GetLayoutProperty());
+    auto overlayProperty = overlayNode->GetLayoutProperty();
     CHECK_NULL_VOID(overlayProperty);
     overlayProperty->SetIsOverlayNode(true);
     overlayProperty->UpdateMeasureType(MeasureType::MATCH_PARENT);
@@ -682,13 +690,13 @@ void ScrollablePattern::SetUiDvsyncSwitch(bool on)
     CHECK_NULL_VOID(context);
     bool WebNestedScrollExisted = GetWebNestedScrollExisted();
     if (on && inScrollingStatus_ && !WebNestedScrollExisted) {
-        TAG_LOGI(AceLogTag::ACE_SCROLLABLE, "ScrollablePattern::SetUiDvsyncSwitch SetUiDvsyncSwitch true");
+        TAG_LOGD(AceLogTag::ACE_SCROLLABLE, "ScrollablePattern::SetUiDvsyncSwitch SetUiDvsyncSwitch true");
         inScrollingStatus_ = false;
         context->SetUiDvsyncSwitch(true);
         switchOnStatus_ = true;
         isNeedCollectOffset_ = true;
     } else if (!on && switchOnStatus_) {
-        TAG_LOGI(AceLogTag::ACE_SCROLLABLE, "ScrollablePattern::SetUiDvsyncSwitch SetUiDvsyncSwitch false");
+        TAG_LOGD(AceLogTag::ACE_SCROLLABLE, "ScrollablePattern::SetUiDvsyncSwitch SetUiDvsyncSwitch false");
         context->SetUiDvsyncSwitch(false);
         switchOnStatus_ = false;
     }
@@ -784,7 +792,7 @@ void ScrollablePattern::OnTouchTestDone(const std::shared_ptr<BaseGestureEvent>&
     if (!isHitTestBlock_) {
         return;
     }
-    TAG_LOGI(AceLogTag::ACE_SCROLLABLE, "Scrollable TouchTestDone: isHitTestBlock %{public}d, clickJudge %{public}d",
+    TAG_LOGD(AceLogTag::ACE_SCROLLABLE, "Scrollable TouchTestDone: isHitTestBlock %{public}d, clickJudge %{public}d",
         isHitTestBlock, clickJudge);
     OnTouchTestDoneHandlePreventRecognizer(activeRecognizers, isHitTestBlock);
 }
@@ -1096,11 +1104,12 @@ void ScrollablePattern::PrepareItemSnapFling(float motionVelocity, float motionD
     });
 }
 
-bool ScrollablePattern::StartItemSnapAnimation(const SnapAnimationOptions& snapAnimationOptions)
+bool ScrollablePattern::IsItemSnapBlockedByScrollBar(const SnapAnimationOptions& snapAnimationOptions)
 {
-    auto strategy = GetScrollSnapStrategy();
-    if (!strategy.IsEnabled() || !IsScrollable()) {
-        return false;
+    // The container can receive touch-up before the thumb's drag-end. Let the scrollbar
+    // release own the snap decision instead of starting a competing zero-velocity snap.
+    if (scrollBar_ && scrollBar_->IsDriving() && snapAnimationOptions.source == SCROLL_FROM_NONE) {
+        return true;
     }
     // Scrollbar fling already moving toward the reached boundary: let the default over-scroll
     // motion finish instead of seizing the animation channel — snapping here would block a
@@ -1108,19 +1117,63 @@ bool ScrollablePattern::StartItemSnapAnimation(const SnapAnimationOptions& snapA
     if (snapAnimationOptions.fromScrollBar &&
         ((GreatNotEqual(snapAnimationOptions.animationVelocity, 0.0f) && IsAtTop()) ||
             (LessNotEqual(snapAnimationOptions.animationVelocity, 0.0f) && IsAtBottom()))) {
-        return false;
+        return true;
     }
-    auto scrollable = GetScrollable();
-    CHECK_NULL_RETURN(scrollable, false);
     // A scrollbar drag in progress (finger still holding the thumb) must not snap: the
     // ScrollBarProxy marks the trigger state, and Scroll's gate learned this the hard way
     // (!20677). Same gate as the List/Scroll snap entries.
     if (snapAnimationOptions.fromScrollBar) {
         auto scrollBarProxy = GetScrollBarProxy();
         if (scrollBarProxy && scrollBarProxy->IsScrollSnapTrigger()) {
-            return false;
+            return true;
         }
     }
+    return false;
+}
+
+void ScrollablePattern::QueueScrollBarSnapFling(const SnapAnimationOptions& snapAnimationOptions)
+{
+    auto scrollable = GetScrollable();
+    CHECK_NULL_VOID(scrollable);
+    scrollable->SetPendingItemSnapKickoff([weak = WeakClaim(this), snapAnimationOptions]() {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        auto scroll = pattern->GetScrollable();
+        CHECK_NULL_VOID(scroll);
+        scroll->StartScrollBarSnapFling(-pattern->GetItemSnapCurrentOffset(), snapAnimationOptions);
+    });
+}
+
+// A provider release already resting on a range boundary and aiming out of it has nothing
+// to decide: any approach distance crosses on its first frame, so the two-stage chain would
+// run exactly one frame and cancel.
+bool ScrollablePattern::IsProviderBoundaryOutwardRelease(const ScrollSnapStrategy& strategy,
+    const SnapAnimationOptions& options, float motionVelocity) const
+{
+    return strategy.hasProvider && !options.fromItemSnapFlingStop &&
+        options.snapDirection == SnapDirection::NONE &&
+        ((Negative(motionVelocity) && IsAtTop()) || (Positive(motionVelocity) && IsAtBottom()));
+}
+
+// A friction-stop settle re-entry that lands outside the scroll range must not park a
+// fresh provider chain: the release velocity lives in the friction pipeline by then, and
+// the stop must fall through to it (and the edge spring) instead of being adopted by a
+// new two-stage chain. The align path declines this case inside its candidate selection;
+// the provider path parks unconditionally, so the guard refuses it here.
+bool ScrollablePattern::IsProviderSettleReentryOutOfBoundary(const ScrollSnapStrategy& strategy,
+    const SnapAnimationOptions& options)
+{
+    return strategy.hasProvider && options.fromItemSnapFlingStop && IsOutOfBoundary();
+}
+
+bool ScrollablePattern::StartItemSnapAnimation(const SnapAnimationOptions& snapAnimationOptions)
+{
+    auto strategy = GetScrollSnapStrategy();
+    if (!strategy.IsEnabled() || !IsScrollable() || IsItemSnapBlockedByScrollBar(snapAnimationOptions)) {
+        return false;
+    }
+    auto scrollable = GetScrollable();
+    CHECK_NULL_RETURN(scrollable, false);
     // SnapAnimationOptions carries drag-frame motion (snapDelta = finalPos - currentPos, negative
     // when scrolling forward) while the candidates and GetTotalOffset() use positive scroll
     // distances. Convert at the boundary: selection runs in the positive frame, the scrollable
@@ -1128,11 +1181,31 @@ bool ScrollablePattern::StartItemSnapAnimation(const SnapAnimationOptions& snapA
     auto motionVelocity = -snapAnimationOptions.animationVelocity;
     auto motionDelta = -snapAnimationOptions.snapDelta;
     auto maxOffset = GetItemSnapMaxOffset();
+    const bool innerScrollBarRelease =
+        snapAnimationOptions.source == SCROLL_FROM_BAR && scrollBar_ && scrollBar_->IsDriving();
+    if (innerScrollBarRelease && !snapAnimationOptions.fromItemSnapFlingStop && !NearZero(motionVelocity)) {
+        QueueScrollBarSnapFling(snapAnimationOptions);
+        return true;
+    }
+    // A provider release already resting on a range boundary and aiming out of it has
+    // nothing to decide: any approach distance crosses on its first frame, so the
+    // two-stage chain would run exactly one frame and cancel. Defer to the default
+    // friction pipeline exactly like built-in alignment: the first friction frame
+    // crosses, the standard pause-to-edge-spring handoff owns the release along with
+    // its own stop bookkeeping. Nothing is parked and no provider callback runs.
+    if (IsProviderBoundaryOutwardRelease(strategy, snapAnimationOptions, motionVelocity)) {
+        PrepareItemSnapFling(motionVelocity, motionDelta);
+        return false;
+    }
+    if (IsProviderSettleReentryOutOfBoundary(strategy, snapAnimationOptions)) {
+        return false;
+    }
     // Built-in alignment starts with normal friction. Components with measured anchors
     // refine the handoff each frame; other components settle at the natural stop.
     // Axis input remains an immediate discrete step, and a settle must never defer again.
     if (!strategy.hasProvider && !snapAnimationOptions.fromItemSnapFlingStop && !NearZero(motionVelocity) &&
-        snapAnimationOptions.snapDirection == SnapDirection::NONE) {
+        snapAnimationOptions.snapDirection == SnapDirection::NONE &&
+        (!innerScrollBarRelease || !NearZero(motionDelta))) {
         PrepareItemSnapFling(motionVelocity, motionDelta);
         return false;
     }
@@ -1273,7 +1346,7 @@ bool ScrollablePattern::StartItemSnapWithProvider(const ScrollSnapStrategy& stra
     };
     scrollable->StartItemSnapTwoStageAnimation(-(approachOffset * direction),
         snapAnimationOptions.animationVelocity, snapAnimationOptions.fromScrollBar, std::move(targetGetter),
-        snapAnimationOptions.source);
+        snapAnimationOptions.source, -(decayOffset * direction));
     return true;
 }
 
@@ -1345,6 +1418,22 @@ SnapSelectResult ScrollablePattern::SelectItemSnapForAlign(const ScrollSnapStrat
     return selection;
 }
 
+namespace {
+int32_t ClosestSnapCandidateIndex(const std::vector<SnapCandidate>& candidates, float target, int32_t fallback)
+{
+    int32_t index = fallback;
+    float bestDistance = std::numeric_limits<float>::infinity();
+    for (const auto& candidate : candidates) {
+        const float distance = std::abs(candidate.offset - target);
+        if (distance < bestDistance || (NearEqual(distance, bestDistance) && candidate.index == fallback)) {
+            bestDistance = distance;
+            index = candidate.index;
+        }
+    }
+    return index;
+}
+} // namespace
+
 bool ScrollablePattern::StartItemSnapWithAlign(const ScrollSnapStrategy& strategy,
     const SnapAnimationOptions& snapAnimationOptions, float currentOffset, float maxOffset, float motionVelocity,
     float motionDelta)
@@ -1387,6 +1476,7 @@ bool ScrollablePattern::StartItemSnapWithAlign(const ScrollSnapStrategy& strateg
         ((forward && LessNotEqual(delta, 0.0f)) || (!forward && GreatNotEqual(delta, 0.0f)))) {
         return false;
     }
+    OnItemSnapAlignTarget(ClosestSnapCandidateIndex(candidates, target, selection.targetIndex), target);
     if (NearZero(delta)) {
         // Already on the target: report "not handled" so the caller finishes the stop chain
         // (CheckStopFlingInTouchUp / onDidStopFling / onScrollStop). Returning true without an
@@ -1898,14 +1988,24 @@ bool ScrollablePattern::HandleEdgeEffect(float offset, int32_t source, const Siz
         if ((isAtTop && Positive(offset)) || (isAtBottom && Negative(offset))) {
             animateOverScrollStart_ = false;
             animateOverScrollEnd_ = false;
+            // The accessibility SCROLL_END is still fired for frames rejected at edge,
+            // so the user attribution must be recorded before this early return.
+            MarkUserScrollSource(source);
             return false;
         }
     }
-    animateOverScrollStart_ = (source == SCROLL_FROM_ANIMATION_CONTROLLER) && isAtTop;
-    animateOverScrollEnd_ = (source == SCROLL_FROM_ANIMATION_CONTROLLER) && isAtBottom;
+    UpdateAnimateOverScroll(source, isAtTop, isAtBottom);
     isAnimateOverScroll_ = (source == SCROLL_FROM_ANIMATION_CONTROLLER) && animateCanOverScroll_ &&
                            ((isAtTop && Positive(offset)) || (isAtBottom && Negative(offset)));
     return true;
+}
+
+void ScrollablePattern::UpdateAnimateOverScroll(int32_t source, bool isAtTop, bool isAtBottom)
+{
+    animateOverScrollStart_ =
+        (source == SCROLL_FROM_ANIMATION_CONTROLLER) && isAtTop;
+    animateOverScrollEnd_ =
+        (source == SCROLL_FROM_ANIMATION_CONTROLLER) && isAtBottom;
 }
 
 void ScrollablePattern::RegisterScrollBarEventTask()
@@ -1947,6 +2047,12 @@ void ScrollablePattern::RegisterScrollBarEventTask()
     auto startSnapAnimationCallback = [weak = WeakClaim(this)](SnapAnimationOptions snapAnimationOptions) -> bool {
         auto pattern = weak.Upgrade();
         CHECK_NULL_RETURN(pattern, false);
+        // Item snap uses content coordinates for both its fling budget and release velocity.
+        // Keep the legacy List/Scroll scrollbar contract unchanged.
+        if (pattern->GetScrollSnapStrategy().IsEnabled() && pattern->GetScrollBar()) {
+            snapAnimationOptions.animationVelocity =
+                pattern->GetScrollBar()->CalcPatternOffset(-snapAnimationOptions.animationVelocity);
+        }
         return pattern->StartSnapAnimation(snapAnimationOptions);
     };
     scrollBar_->SetStartSnapAnimationCallback(std::move(startSnapAnimationCallback));
@@ -1970,12 +2076,13 @@ void ScrollablePattern::RegisterScrollBarEventTask()
         auto scrollable = pattern->GetScrollable();
         CHECK_NULL_VOID(scrollable);
         bool userFlingBeforeDrag = scrollable->GetIsUserFling();
-        if (scrollable->GetOnDidStopDraggingCallback()) {
+        if (scrollable->GetOnDidStopDraggingCallback() || pattern->GetScrollSnapStrategy().IsEnabled()) {
             scrollable->HandleScrollBarOnDidStopDragging(isWillFling);
         }
         if (!userFlingBeforeDrag && isWillFling && scrollable->GetOnWillStartFlingCallback()) {
             scrollable->HandleScrollBarOnWillStartFling();
         }
+        scrollable->FlushPendingItemSnapKickoff();
     };
     scrollBar_->SetScrollBarOnDidStopDraggingCallback(std::move(scrollBarOnDidStopDraggingCallback));
 
@@ -2019,7 +2126,12 @@ std::pair<double, double> ScrollablePattern::GetAutoAdjustAvoidOffset()
         std::swap(result.first, result.second);
     }
     CalcPaddingAvoidDistByMainAxis(layoutProperty->GetPaddingProperty(), result, isRtl);
-    CalcPaddingAvoidDistByMainAxis(layoutProperty->GetSafeAreaPaddingProperty(), result, isRtl);
+    if (layoutProperty->GetSafeAreaInsetState().HasSafeAreaInset()) {
+        CalcEffectiveSafeAreaAvoidDistByMainAxis(
+            layoutProperty->GetOrCreateSafeAreaPadding(), result);
+    } else {
+        CalcPaddingAvoidDistByMainAxis(layoutProperty->GetSafeAreaPaddingProperty(), result, isRtl);
+    }
     CalcBorderWidthAvoidDistByMainAxis(layoutProperty->GetBorderWidthProperty(), result, isRtl);
     return result;
 }
@@ -2044,6 +2156,18 @@ void ScrollablePattern::CalcPaddingAvoidDistByMainAxis(
     } else {
         offset.first += property->top.value_or(CalcLength()).GetDimension().ConvertToPx();
         offset.second += property->bottom.value_or(CalcLength()).GetDimension().ConvertToPx();
+    }
+}
+
+void ScrollablePattern::CalcEffectiveSafeAreaAvoidDistByMainAxis(
+    const PaddingPropertyF& effectiveSafeAreaPadding, std::pair<double, double>& offset)
+{
+    if (axis_ == Axis::HORIZONTAL) {
+        offset.first += effectiveSafeAreaPadding.left.value_or(0.0f);
+        offset.second += effectiveSafeAreaPadding.right.value_or(0.0f);
+    } else {
+        offset.first += effectiveSafeAreaPadding.top.value_or(0.0f);
+        offset.second += effectiveSafeAreaPadding.bottom.value_or(0.0f);
     }
 }
 
@@ -3089,6 +3213,15 @@ void ScrollablePattern::ProcessSpringOffsetCallback(float offset)
         if (isAnimateOverScroll_ && GetCanStayOverScroll()) {
             isAnimateOverScroll_ = false;
             SetIsOverScroll(true);
+            if (stopAnimation) {
+                // The stay-over-scroll animation has reached its out-of-boundary target: the
+                // scroll session is visually over even though this frame does not stop the
+                // animation (it keeps running to its nominal end). Reset the query state so
+                // Scroller.getScrollState() reports IDLE instead of a stale FLING. The reset is
+                // bound to this animation's own frame callbacks, so a newer animation starting
+                // afterwards (which stops this one first) can never be clobbered by it.
+                SetScrollSourceForQuery(SCROLL_FROM_NONE);
+            }
         } else {
             StopAnimation(springAnimation_);
         }
@@ -3673,7 +3806,12 @@ ScrollResult ScrollablePattern::HandleScroll(float offset, int32_t source, Neste
     ScrollResult result = { 0, false };
     auto host = GetHost();
     CHECK_NULL_RETURN(host, result);
-    int32_t savedQuerySource = scrollSourceForQuery_;
+    const int32_t savedQuerySource = scrollSourceForQuery_;
+    auto restoreQuerySourceIfNotMoved = [this, savedQuerySource](float remainingOffset, int32_t scrollSource) {
+        if (NearZero(remainingOffset) && GetScrollState(scrollSource) != ScrollState::IDLE) {
+            scrollSourceForQuery_ = savedQuerySource;
+        }
+    };
     auto nestedScroll = GetNestedScroll();
     auto parent = GetNestedScrollParent();
     auto initOffset = offset;
@@ -3695,6 +3833,7 @@ ScrollResult ScrollablePattern::HandleScroll(float offset, int32_t source, Neste
             result = HandleScrollSelfOnly(offset, source, state);
         }
     } else if (state == NestedState::CHILD_CHECK_OVER_SCROLL) {
+        restoreQuerySourceIfNotMoved(offset, source);
         return result;
     }
     ACE_SCOPED_TRACE("HandleScroll, initOffset:%f, processedOffset:%f, "
@@ -3708,10 +3847,7 @@ ScrollResult ScrollablePattern::HandleScroll(float offset, int32_t source, Neste
     }
     bool moved = HandleScrollImpl(offset, source);
     NotifyMoved(moved);
-    if (NearZero(offset) && (source == SCROLL_FROM_UPDATE || source == SCROLL_FROM_AXIS ||
-        source == SCROLL_FROM_CROWN)) {
-        scrollSourceForQuery_ = savedQuerySource;
-    }
+    restoreQuerySourceIfNotMoved(offset, source);
     return result;
 }
 

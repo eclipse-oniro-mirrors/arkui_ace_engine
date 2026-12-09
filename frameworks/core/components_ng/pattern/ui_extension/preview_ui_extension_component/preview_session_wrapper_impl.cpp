@@ -41,7 +41,7 @@
 #include "core/components_ng/pattern/window_scene/helper/window_scene_helper.h"
 #include "core/components_ng/pattern/window_scene/scene/system_window_scene.h"
 #include "core/pipeline_ng/pipeline_context.h"
-
+#include "core/components_ng/render/adapter/rosen_window.h"
 #include "render_service_client/core/ui/rs_ui_director.h"
 #include "render_service_client/core/ui/rs_ui_context.h"
  
@@ -155,7 +155,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
             if (errcode != OHOS::Rosen::WSError::WS_OK) {
                 taskExecutor->PostTask(
                     [weak, callSessionId] {
-                        auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                        auto pattern = weak.Upgrade();
                         CHECK_NULL_VOID(pattern);
                         if (callSessionId != pattern->GetSessionId()) {
                             LOGW("[AcePreviewUIExtension]foregroundCallback:"
@@ -174,7 +174,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
                 if (errcode != OHOS::Rosen::WSError::WS_OK) {
                     taskExecutor->PostTask(
                         [weak, callSessionId] {
-                            auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                            auto pattern = weak.Upgrade();
                             CHECK_NULL_VOID(pattern);
                             if (callSessionId != pattern->GetSessionId()) {
                                 LOGW("[AcePreviewUIExtension]backgroundCallback:"
@@ -193,10 +193,10 @@ void PreviewSessionWrapperImpl::InitAllCallback()
                 if (errcode != OHOS::Rosen::WSError::WS_OK) {
                     taskExecutor->PostTask(
                         [weak, callSessionId] {
-                            auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
-                            CHECK_NULL_VOID(pattern);
-                            if (callSessionId != pattern->GetSessionId()) {
-                                LOGW("[AcePreviewUIExtension]destructCallback:"
+                        auto pattern = weak.Upgrade();
+                        CHECK_NULL_VOID(pattern);
+                        if (callSessionId != pattern->GetSessionId()) {
+                            LOGW("[AcePreviewUIExtension]destructCallback:"
                                     "The callSessionId(%{public}d) is inconsistent with the curSession(%{public}d)",
                                     callSessionId, pattern->GetSessionId());
                                 return;
@@ -211,7 +211,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
             callSessionId](int32_t code, const AAFwk::Want& want) {
                 taskExecutor->PostTask(
                     [weak, code, want, callSessionId]() {
-                        auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                        auto pattern = weak.Upgrade();
                         CHECK_NULL_VOID(pattern);
                         if (callSessionId != pattern->GetSessionId()) {
                             LOGW("[AcePreviewUIExtension]transferAbilityResult:"
@@ -227,7 +227,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
             taskExecutor = taskExecutor_, callSessionId](const AAFwk::WantParams& params) {
                 taskExecutor->PostTask(
                     [weak, params, callSessionId]() {
-                        auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                        auto pattern = weak.Upgrade();
                         CHECK_NULL_VOID(pattern);
                         if (callSessionId != pattern->GetSessionId()) {
                             LOGW("[AcePreviewUIExtension]transferExtensionData:"
@@ -243,7 +243,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
             taskExecutor = taskExecutor_, callSessionId]() {
                 taskExecutor->PostTask(
                     [weak, callSessionId]() {
-                        auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                        auto pattern = weak.Upgrade();
                         CHECK_NULL_VOID(pattern);
                         if (callSessionId != pattern->GetSessionId()) {
                             LOGW("[AcePreviewUIExtension]notifyRemoteReadyFunc:"
@@ -259,7 +259,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
         taskExecutor = taskExecutor_, callSessionId]() {
             taskExecutor->PostTask(
                 [weak, callSessionId]() {
-                    auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                    auto pattern = weak.Upgrade();
                     CHECK_NULL_VOID(pattern);
                     if (callSessionId != pattern->GetSessionId()) {
                         LOGW("[AcePreviewUIExtension]notifySyncOnFunc:"
@@ -275,7 +275,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
         taskExecutor = taskExecutor_, callSessionId]() {
             taskExecutor->PostTask(
                 [weak, callSessionId]() {
-                    auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                    auto pattern = weak.Upgrade();
                     CHECK_NULL_VOID(pattern);
                     if (callSessionId != pattern->GetSessionId()) {
                         LOGW("[AcePreviewUIExtension]notifyAsyncOnFunc:"
@@ -291,17 +291,17 @@ void PreviewSessionWrapperImpl::InitAllCallback()
         taskExecutor = taskExecutor_, callSessionId]() {
             taskExecutor->PostSyncTask(
                 [weak, callSessionId]() {
-                    auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
-                    CHECK_NULL_VOID(pattern);
-                    if (callSessionId != pattern->GetSessionId()) {
-                        LOGW("[AcePreviewUIExtension]notifyBindModalFunc:"
-                            "The callSessionId(%{public}d) is inconsistent with the curSession(%{public}d)",
-                            callSessionId, pattern->GetSessionId());
-                        return;
-                    }
-                    pattern->FireBindModalCallback();
-                },
-                TaskExecutor::TaskType::UI, "ArkUIPreviewUIExtensionBindModalCallback");
+                auto pattern = weak.Upgrade();
+                CHECK_NULL_VOID(pattern);
+                if (callSessionId != pattern->GetSessionId()) {
+                    LOGW("[AcePreviewUIExtension]notifyBindModalFunc:"
+                        "The callSessionId(%{public}d) is inconsistent with the curSession(%{public}d)",
+                        callSessionId, pattern->GetSessionId());
+                    return;
+                }
+                pattern->FireBindModalCallback();
+            },
+            TaskExecutor::TaskType::UI, "ArkUIPreviewUIExtensionBindModalCallback");
         };
     sessionCallbacks->notifyGetAvoidAreaByTypeFunc_ =
         [instanceId = instanceId_](Rosen::AvoidAreaType type, int32_t apiVersion) -> Rosen::AvoidArea {
@@ -315,7 +315,7 @@ void PreviewSessionWrapperImpl::InitAllCallback()
         [weak = hostPattern_, taskExecutor = taskExecutor_, callSessionId](uint32_t eventId) {
         taskExecutor->PostTask(
             [weak, callSessionId, eventId]() {
-                auto pattern = AceType::DynamicCast<PreviewUIExtensionPattern>(weak.Upgrade());
+                auto pattern = weak.Upgrade();
                 CHECK_NULL_VOID(pattern);
                 if (callSessionId != pattern->GetSessionId()) {
                     LOGW("[AcePreviewUIExtension]notifyExtensionEventFunc: The callSessionId(%{public}d)"
@@ -364,6 +364,7 @@ void PreviewSessionWrapperImpl::CreateSession(const AAFwk::Want& want, const Ses
     extensionSessionInfo.uiExtensionUsage_ = static_cast<uint32_t>(config.uiExtensionUsage);
     extensionSessionInfo.isAsyncModalBinding_ = config.isAsyncModalBinding;
     extensionSessionInfo.brandColorStr_ = brandColorStr;
+    extensionSessionInfo.callerPersistentId_ = GetCallerPersistentId();
     SetConnectToRenderInner(container, extensionSessionInfo);
     session_ = Rosen::ExtensionSessionManager::GetInstance().RequestExtensionSession(extensionSessionInfo);
     CHECK_NULL_VOID(session_);
@@ -413,7 +414,38 @@ void PreviewSessionWrapperImpl::UpdateWantPtr(std::shared_ptr<AAFwk::Want>& want
     wantParam.SetParam(UIEXTENSION_CONFIG_FIELD, AAFwk::WantParamWrapper::Box(configParam));
     wantPtr->SetParams(wantParam);
 }
- 
+
+int32_t PreviewSessionWrapperImpl::GetCallerPersistentId()
+{
+    auto container = Platform::AceContainer::GetContainer(GetInstanceId());
+    CHECK_NULL_RETURN(container, 0);
+    auto pipeline = AceType::DynamicCast<PipelineContext>(container->GetPipelineContext());
+    CHECK_NULL_RETURN(pipeline, 0);
+    if (container->IsDynamicRender() &&
+        container->GetUIContentType() == UIContentType::DYNAMIC_COMPONENT) {
+        return static_cast<int32_t>(pipeline->GetFocusWindowId());
+    }
+    if (container->IsSceneBoardWindow()) {
+        return GetWindowSceneId();
+    }
+    return pipeline->GetWindowId();
+}
+
+int32_t PreviewSessionWrapperImpl::GetWindowSceneId()
+{
+    auto pattern = hostPattern_.Upgrade();
+    CHECK_NULL_RETURN(pattern, 0);
+    auto hostWindowNode = WindowSceneHelper::FindWindowScene(pattern->GetHost());
+    CHECK_NULL_RETURN(hostWindowNode, 0);
+    auto hostNode = AceType::DynamicCast<FrameNode>(hostWindowNode);
+    CHECK_NULL_RETURN(hostNode, 0);
+    auto hostPattern = hostNode->GetPattern<SystemWindowScene>();
+    CHECK_NULL_RETURN(hostPattern, 0);
+    auto hostSession = hostPattern->GetSession();
+    CHECK_NULL_RETURN(hostSession, 0);
+    return hostSession->GetPersistentId();
+}
+
 void PreviewSessionWrapperImpl::ReDispatchWantParams()
 {
     CHECK_NULL_VOID(session_);

@@ -17,6 +17,7 @@
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 
+#include "base/i18n/localization.h"
 #include "core/components_ng/pattern/progress/progress_model_static.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 
@@ -620,6 +621,29 @@ HWTEST_F(ProgressTestNg, ProgressAccessibilityPropertyTestNg002, TestSize.Level0
     CreateDone();
     paintProperty_->UpdateValue(VALUE_OF_PROGRESS);
     EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+}
+
+/**
+ * @tc.name: ProgressAccessibilityPropertyTestNg003
+ * @tc.desc: Test GetText in non-Chinese (NumberFormat) and Chinese (to_string) locales.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressAccessibilityPropertyTestNg003, TestSize.Level0)
+{
+    CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
+    CreateDone();
+    paintProperty_->UpdateValue(VALUE_OF_PROGRESS);
+
+    // non-"zh" (languageTag_ empty => "Chinese") => NumberFormat path
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
+    EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+
+    // "zh" => to_string path
+    Localization::GetInstance()->SetLocaleImpl("zh", "", "", "", "");
+    EXPECT_EQ(accessibilityProperty_->GetText(), std::to_string(VALUE_OF_PROGRESS));
+
+    // restore
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
 }
 
 /**
@@ -1637,6 +1661,130 @@ HWTEST_F(ProgressTestNg, ProgressThemeWrapperTest001, TestSize.Level0)
 }
 
 /**
+ * @tc.name: ProgressColorHSLTest001
+ * @tc.desc: Test ProgressColorHSL::RGBToHSL conversion correctness.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressColorHSLTest001, TestSize.Level0)
+{
+    // pure red -> hue 0, saturation 1, lightness 0.5
+    auto redHsl = ProgressColorHSL::RGBToHSL(255, 0, 0);
+    EXPECT_NEAR(redHsl.h, 0.0, 1e-6);
+    EXPECT_NEAR(redHsl.s, 1.0, 1e-6);
+    EXPECT_NEAR(redHsl.l, 0.5, 1e-6);
+    // pure green -> hue 120
+    auto greenHsl = ProgressColorHSL::RGBToHSL(0, 255, 0);
+    EXPECT_NEAR(greenHsl.h, 120.0, 1e-6);
+    EXPECT_NEAR(greenHsl.s, 1.0, 1e-6);
+    EXPECT_NEAR(greenHsl.l, 0.5, 1e-6);
+    // pure blue -> hue 240
+    auto blueHsl = ProgressColorHSL::RGBToHSL(0, 0, 255);
+    EXPECT_NEAR(blueHsl.h, 240.0, 1e-6);
+    EXPECT_NEAR(blueHsl.s, 1.0, 1e-6);
+    EXPECT_NEAR(blueHsl.l, 0.5, 1e-6);
+    // white -> achromatic, saturation 0, lightness 1
+    auto whiteHsl = ProgressColorHSL::RGBToHSL(255, 255, 255);
+    EXPECT_NEAR(whiteHsl.s, 0.0, 1e-6);
+    EXPECT_NEAR(whiteHsl.l, 1.0, 1e-6);
+    // black -> achromatic, lightness 0
+    auto blackHsl = ProgressColorHSL::RGBToHSL(0, 0, 0);
+    EXPECT_NEAR(blackHsl.s, 0.0, 1e-6);
+    EXPECT_NEAR(blackHsl.l, 0.0, 1e-6);
+    // hue normalization: a near-red with slight blue wraps to ~360
+    auto nearRedHsl = ProgressColorHSL::RGBToHSL(255, 0, 10);
+    EXPECT_TRUE(nearRedHsl.h > 350.0 && nearRedHsl.h < 360.0);
+}
+
+/**
+ * @tc.name: ProgressColorHSLTest002
+ * @tc.desc: Test ProgressColorHSL::HSLToRGB conversion and round-trip.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressColorHSLTest002, TestSize.Level0)
+{
+    ProgressColorHSL::HSLValue redHsl { 0.0, 1.0, 0.5 };
+    EXPECT_EQ(ProgressColorHSL::HSLToRGB(redHsl, 255), Color::FromARGB(255, 255, 0, 0));
+    ProgressColorHSL::HSLValue greenHsl { 120.0, 1.0, 0.5 };
+    EXPECT_EQ(ProgressColorHSL::HSLToRGB(greenHsl, 255), Color::FromARGB(255, 0, 255, 0));
+    ProgressColorHSL::HSLValue blueHsl { 240.0, 1.0, 0.5 };
+    EXPECT_EQ(ProgressColorHSL::HSLToRGB(blueHsl, 255), Color::FromARGB(255, 0, 0, 255));
+
+    // round-trip on a non-primary color (allow 1-step quantization tolerance)
+    Color origin = Color::FromARGB(255, 100, 150, 200);
+    auto hsl = ProgressColorHSL::RGBToHSL(origin.GetRed(), origin.GetGreen(), origin.GetBlue());
+    Color roundTrip = ProgressColorHSL::HSLToRGB(hsl, origin.GetAlpha());
+    EXPECT_NEAR(static_cast<int>(roundTrip.GetRed()), static_cast<int>(origin.GetRed()), 1);
+    EXPECT_NEAR(static_cast<int>(roundTrip.GetGreen()), static_cast<int>(origin.GetGreen()), 1);
+    EXPECT_NEAR(static_cast<int>(roundTrip.GetBlue()), static_cast<int>(origin.GetBlue()), 1);
+    EXPECT_EQ(roundTrip.GetAlpha(), origin.GetAlpha());
+}
+
+/**
+ * @tc.name: ProgressColorHSLTest003
+ * @tc.desc: Test ProgressColorHSL::TransformHSL alpha preservation and clamping.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressColorHSLTest003, TestSize.Level0)
+{
+    // alpha is preserved across transform
+    Color halfAlphaRed = Color::FromARGB(128, 255, 0, 0);
+    Color transformed = ProgressColorHSL::TransformHSL(halfAlphaRed, 10.0, 0.0, 0.0);
+    EXPECT_EQ(transformed.GetAlpha(), 128);
+    // clamping lightness: white (l=1) + 0.5 stays white
+    EXPECT_EQ(ProgressColorHSL::TransformHSL(Color::WHITE, 0.0, 0.0, 0.5), Color::WHITE);
+    // clamping lightness: black (l=0) - 0.5 stays black
+    EXPECT_EQ(ProgressColorHSL::TransformHSL(Color::BLACK, 0.0, 0.0, -0.5), Color::BLACK);
+    // clamping saturation: red + (-2,0) desaturates to a neutral gray at l=0.5
+    Color gray = ProgressColorHSL::TransformHSL(Color::RED, 0.0, -2.0, 0.0);
+    EXPECT_EQ(gray.GetRed(), gray.GetGreen());
+    EXPECT_EQ(gray.GetGreen(), gray.GetBlue());
+}
+
+/**
+ * @tc.name: ProgressRingEndColorHSLTest001
+ * @tc.desc: Test ringProgressEndSideColor_ is derived from begin color via HSL transform.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ProgressTestNg, ProgressRingEndColorHSLTest001, TestSize.Level0)
+{
+    auto themeConstants = CreateThemeConstants(THEME_PATTERN_PROGRESS);
+    ASSERT_NE(themeConstants, nullptr);
+
+    // light mode: end is derived from begin via the light HSL deltas
+    MockContainer::Current()->SetColorMode(ColorMode::LIGHT);
+    auto lightTheme = ProgressTheme::Builder().Build(themeConstants);
+    ASSERT_NE(lightTheme, nullptr);
+    Color lightBegin = lightTheme->ringProgressBeginSideColor_;
+    Color lightEnd = lightTheme->ringProgressEndSideColor_;
+    // end must differ from begin (transform applied)
+    EXPECT_NE(lightEnd.GetValue(), lightBegin.GetValue());
+    // end must equal the explicit HSL transform of begin with light deltas
+    EXPECT_EQ(lightEnd.GetValue(),
+        ProgressColorHSL::TransformHSL(lightBegin, PROGRESS_RING_END_HSL_LIGHT_DELTA_H,
+            PROGRESS_RING_END_HSL_LIGHT_DELTA_S, PROGRESS_RING_END_HSL_LIGHT_DELTA_L)
+            .GetValue());
+
+    // dark mode: end is derived from begin via the dark HSL deltas
+    MockContainer::Current()->SetColorMode(ColorMode::DARK);
+    auto darkTheme = ProgressTheme::Builder().Build(themeConstants);
+    ASSERT_NE(darkTheme, nullptr);
+    Color darkBegin = darkTheme->ringProgressBeginSideColor_;
+    Color darkEnd = darkTheme->ringProgressEndSideColor_;
+    EXPECT_NE(darkEnd.GetValue(), darkBegin.GetValue());
+    EXPECT_EQ(darkEnd.GetValue(),
+        ProgressColorHSL::TransformHSL(darkBegin, PROGRESS_RING_END_HSL_DARK_DELTA_H,
+            PROGRESS_RING_END_HSL_DARK_DELTA_S, PROGRESS_RING_END_HSL_DARK_DELTA_L)
+            .GetValue());
+
+    // begin is color-mode independent (read from pattern only); end differs per mode
+    EXPECT_EQ(lightBegin.GetValue(), darkBegin.GetValue());
+    EXPECT_NE(lightEnd.GetValue(), darkEnd.GetValue());
+
+    // restore default color mode to avoid polluting other cases
+    MockContainer::Current()->SetColorMode(ColorMode::LIGHT);
+}
+
+/**
  * @tc.name: ProgressPatternUpdateColorTest001
  * @tc.desc: Test UpdateColor function with first load scenario.
  * @tc.type: FUNC
@@ -2364,12 +2512,20 @@ HWTEST_F(ProgressTestNg, ProgressModelNGSetCapsuleStyle, TestSize.Level0)
  */
 HWTEST_F(ProgressTestNg, ProgressModelStaticSetPrivacySensitive, TestSize.Level0)
 {
+    /**
+     * @tc.step: step1. create instance and update property.
+     */
     CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
     std::optional<bool> flag = true;
     ProgressModelStatic::SetPrivacySensitive(AceType::RawPtr(frameNode_), flag);
     ASSERT_NE(paintProperty_, nullptr);
     auto ret = paintProperty_->GetIsSensitiveValue(false);
     EXPECT_TRUE(ret);
+
+    /**
+     * @tc.case: case1 call to static function SetPrivacySensitive after reset.
+     * @tc.expected: it should be no value after reset.
+     */
     flag.reset();
     ProgressModelStatic::SetPrivacySensitive(AceType::RawPtr(frameNode_), flag);
     EXPECT_FALSE(paintProperty_->GetIsSensitive().has_value());
@@ -2382,6 +2538,9 @@ HWTEST_F(ProgressTestNg, ProgressModelStaticSetPrivacySensitive, TestSize.Level0
  */
 HWTEST_F(ProgressTestNg, ProgressModelStaticSetValue, TestSize.Level0)
 {
+    /**
+     * @tc.step: step1. create instance and update property.
+     */
     CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
     std::optional<double> value = 1.0;
     ASSERT_NE(pattern_, nullptr);
@@ -2391,6 +2550,10 @@ HWTEST_F(ProgressTestNg, ProgressModelStaticSetValue, TestSize.Level0)
     auto ret = paintProperty_->GetValueValue(0.0);
     EXPECT_EQ(ret, value.value());
 
+    /**
+     * @tc.case: case1 call to static function SetValue after reset.
+     * @tc.expected: it should be no value after reset.
+     */
     value.reset();
     pattern_->SetTextFromUser(false);
     ProgressModelStatic::SetValue(AceType::RawPtr(frameNode_), value);

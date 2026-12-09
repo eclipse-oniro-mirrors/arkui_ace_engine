@@ -14,6 +14,8 @@
  */
 
 #include "grid_test_ng.h"
+#include "core/components_ng/syntax/lazy_for_each_node.h"
+#include "core/components_ng/syntax/repeat_virtual_scroll_model_ng.h"
 #include "core/components_ng/render/paint_wrapper.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -33,11 +35,82 @@
 #include "core/common/text_field_manager_ng.h"
 
 namespace OHOS::Ace::NG {
+namespace {
+constexpr int32_t COLD_ITEM_COUNT = 120;
+constexpr int32_t FIRST_EXPLICIT_ITEM = 39;
+constexpr int32_t SECOND_EXPLICIT_ITEM = 40;
+constexpr int32_t REFERENCE_TARGET_INDEX = 90;
+constexpr int32_t REFERENCE_STEP_LIMIT = 1000;
+constexpr int32_t VARIABLE_HEIGHT_PERIOD = 5;
+
+// Zero-height-first-line scenario geometry, named per the G.CNS.02
+// magic-number rule: the normal-height lines following the zero-height first
+// line, and the scroll step that moves that first line above the content top.
+constexpr int32_t FIXED_HEIGHT_ITEM_NUMBER = 5;
+constexpr float SCROLL_PAST_ZERO_HEIGHT_LINE = 10.0f;
+} // namespace
+
 class GridScrollLayoutTestNg : public GridTestNg {
 public:
     void UpdateLayoutInfo();
     RefPtr<GridPaintMethod> UpdateOverlayModifier();
     RefPtr<GridPaintMethod> UpdateContentModifier();
+    // Single-column grid with a zero-height first item; captures onScrollIndex into reported when given.
+    void CreateZeroHeightFirstLineGrid(
+        GridModelNG& model, std::vector<std::pair<int32_t, int32_t>>* reported = nullptr);
+
+protected:
+    void BuildHiddenSpanGrid(const std::shared_ptr<std::vector<int32_t>>& created,
+        const std::shared_ptr<std::vector<int32_t>>& measured)
+    {
+        auto model = CreateGrid();
+        model.SetColumnsTemplate("1fr 1fr 1fr");
+        model.SetCachedCount(0);
+        CreateItemsInLazyForEach(COLD_ITEM_COUNT, [created, measured](uint32_t index) {
+            created->push_back(static_cast<int32_t>(index));
+            if (index == FIRST_EXPLICIT_ITEM) {
+                GridItemModelNG itemModel;
+                itemModel.SetColumnStart(0);
+                itemModel.SetColumnEnd(1);
+                itemModel.SetRowStart(0);
+                itemModel.SetRowEnd(1);
+            }
+            auto item = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+            item->measureCallback_ = std::make_unique<std::function<void(RefPtr<Kit::FrameNode>&)>>(
+                [measured, index](RefPtr<Kit::FrameNode>&) { measured->push_back(static_cast<int32_t>(index)); });
+            return 80.0f + static_cast<float>(index % VARIABLE_HEIGHT_PERIOD) * 15.0f;
+        });
+        CreateDone();
+    }
+
+protected:
+    void ReadSingleCellPhysicalReference(Rect& reference)
+    {
+        bool inspected = false;
+        for (int32_t step = 0;
+            step < REFERENCE_STEP_LIMIT && pattern_->GetGridLayoutInfo().endIndex_ < REFERENCE_TARGET_INDEX; ++step) {
+            UpdateCurrentOffset(-50.0f);
+            if (!inspected && pattern_->GetGridLayoutInfo().startIndex_ <= FIRST_EXPLICIT_ITEM &&
+                pattern_->GetGridLayoutInfo().endIndex_ >= SECOND_EXPLICIT_ITEM) {
+                for (int32_t index : { FIRST_EXPLICIT_ITEM, SECOND_EXPLICIT_ITEM }) {
+                    auto child = frameNode_->GetChildByIndex(index, true);
+                    ASSERT_NE(child, nullptr);
+                    auto prop = AceType::DynamicCast<GridItemLayoutProperty>(child->GetLayoutProperty());
+                    ASSERT_NE(prop, nullptr);
+                    EXPECT_EQ(prop->GetRealRowSpanValue(1), 1);
+                    EXPECT_EQ(prop->GetRealColumnSpanValue(1), 1);
+                    RecordProperty("item" + std::to_string(index) + "_real_span", "1x1");
+                }
+                inspected = true;
+            }
+        }
+        ASSERT_TRUE(inspected);
+        auto visible = pattern_->GetItemRect(REFERENCE_TARGET_INDEX);
+        ASSERT_GT(visible.Width(), 0.0f);
+        UpdateCurrentOffset(-static_cast<float>(visible.Top()));
+        reference = pattern_->GetItemRect(REFERENCE_TARGET_INDEX);
+        RecordProperty("physical_scroll_reference", reference.ToString());
+    }
 };
 
 void GridScrollLayoutTestNg::UpdateLayoutInfo()
@@ -787,6 +860,272 @@ HWTEST_F(GridScrollLayoutTestNg, SupplyAllData2ZeroIndex002, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SupplyAllData2ZeroIndex003
+ * @tc.desc: Test supplying data with a multi-line first item and an empty recorded matrix
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, SupplyAllData2ZeroIndex003, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    CreateBigItem(0, 1, NULL_VALUE, NULL_VALUE, FILL_VALUE, ITEM_MAIN_SIZE);
+    CreateFixedItems(19);
+    CreateDone();
+
+    auto layoutAlgorithmWrapper = frameNode_->GetLayoutAlgorithm();
+    auto algorithm = AceType::DynamicCast<GridScrollLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
+    ASSERT_TRUE(algorithm);
+    auto& info = algorithm->info_;
+    info.gridMatrix_.clear();
+    info.lineHeightMap_.clear();
+    info.startIndex_ = 3;
+    info.startMainLineIndex_ = 1;
+    info.endIndex_ = 2;
+    info.endMainLineIndex_ = 1;
+    info.targetIndex_ = 2;
+
+    algorithm->SupplyAllData2ZeroIndex(HEIGHT, WIDTH, AceType::RawPtr(frameNode_));
+
+    ASSERT_TRUE(algorithm->infoCopy_);
+    EXPECT_EQ(algorithm->infoCopy_->startIndex_, 0);
+    EXPECT_EQ(algorithm->infoCopy_->startMainLineIndex_, 0);
+    EXPECT_EQ(algorithm->infoCopy_->endIndex_, 2);
+    EXPECT_EQ(algorithm->infoCopy_->endMainLineIndex_, 2);
+    ASSERT_GT(algorithm->infoCopy_->gridMatrix_.count(0), 0);
+    ASSERT_GT(algorithm->infoCopy_->gridMatrix_.count(1), 0);
+    EXPECT_EQ(algorithm->infoCopy_->gridMatrix_.at(0).at(2), 2);
+    EXPECT_EQ(algorithm->infoCopy_->gridMatrix_.at(1).at(0), 0);
+    EXPECT_EQ(info.startIndex_, 3);
+    EXPECT_EQ(info.startMainLineIndex_, 1);
+    EXPECT_EQ(info.endIndex_, 2);
+    EXPECT_EQ(info.endMainLineIndex_, 1);
+    EXPECT_TRUE(info.gridMatrix_.empty());
+}
+
+/**
+ * @tc.name: AnimateToIndexDuringReload
+ * @tc.desc: The animated target is aligned using the new columns when the viewport is reset off the first page.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexDuringReload, TestSize.Level1)
+{
+    MockAnimationManager::GetInstance().Reset();
+    MockAnimationManager::GetInstance().SetTicks(3);
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    CreateFixedItems(60);
+    CreateDone();
+
+    ScrollToIndex(18, false, ScrollAlign::START);
+    ASSERT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 18);
+    layoutProperty_->UpdateColumnsTemplate("1fr 1fr");
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().IsResetted());
+
+    ScrollToIndex(36, true, ScrollAlign::START);
+    EXPECT_FALSE(MockAnimationManager::GetInstance().AllFinished());
+    TickToFinish();
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 36);
+    EXPECT_EQ(pattern_->GetTotalOffset(), 18 * ITEM_MAIN_SIZE);
+    EXPECT_FLOAT_EQ(pattern_->GetItemRect(36).Top(), 0.0f);
+}
+
+/**
+ * @tc.name: AnimateToIndexDuringPartialReload
+ * @tc.desc: A partial reload of a grid with a spanning item keeps an animated target in the invalidated rows.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexDuringPartialReload, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    CreateBigColItem(0, 1);
+    CreateFixedItems(30);
+    CreateDone();
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().hasBigItem_);
+    ASSERT_EQ(pattern_->GetItemRect(5).Top(), 2 * ITEM_MAIN_SIZE);
+
+    frameNode_->ChildrenUpdatedFrom(5);
+    AnimateToIndexWithTicks(5, ScrollAlign::START);
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 5);
+    EXPECT_EQ(pattern_->GetItemRect(5).Top(), 0.0f);
+}
+
+/**
+ * @tc.name: AnimateToIndexReloadShrinksLastRow
+ * @tc.desc: Shrinking the partially visible last row must not discard a pending animation to an earlier row.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexReloadShrinksLastRow, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr");
+    CreateFixedHeightItems(19, ITEM_MAIN_SIZE);
+    CreateFixedHeightItems(1, 1000.0f);
+    CreateDone();
+    ScrollToIndex(19, false, ScrollAlign::START);
+    UpdateCurrentOffset(-200.0f);
+    ASSERT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 19);
+    ASSERT_FLOAT_EQ(pattern_->GetItemRect(19).Top(), -200.0f);
+
+    auto lastItem = GetChildFrameNode(frameNode_, 19);
+    ASSERT_NE(lastItem, nullptr);
+    ViewAbstract::SetHeight(AceType::RawPtr(lastItem), CalcLength(ITEM_MAIN_SIZE));
+    frameNode_->ChildrenUpdatedFrom(0);
+    MockAnimationManager::GetInstance().SetTicks(3);
+    ScrollToIndex(2, true, ScrollAlign::START);
+    EXPECT_FALSE(MockAnimationManager::GetInstance().AllFinished());
+    TickToFinish();
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 2);
+    EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 2 * ITEM_MAIN_SIZE);
+    EXPECT_FLOAT_EQ(pattern_->GetItemRect(2).Top(), 0.0f);
+}
+
+/**
+ * @tc.name: AnimateToIndexReloadKeepsSpanningRow
+ * @tc.desc: A span extending past the resized viewport affects the target row and the cached item's column.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexReloadKeepsSpanningRow, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    model.SetCachedCount(1, true);
+    ViewAbstract::SetHeight(CalcLength(500.0f));
+    CreateFixedHeightItems(4, ITEM_MAIN_SIZE);
+    CreateBigItem(2, 3, 0, 0, NULL_VALUE, 2 * ITEM_MAIN_SIZE);
+    CreateFixedHeightItems(20, ITEM_MAIN_SIZE);
+    CreateDone();
+    ASSERT_FLOAT_EQ(pattern_->GetItemRect(7).Top(), 4 * ITEM_MAIN_SIZE);
+
+    // The same resize without a pending animation supplies a reference for the real cached child's geometry.
+    auto resizeAndReload = [this](float height) {
+        ViewAbstract::SetHeight(AceType::RawPtr(frameNode_), CalcLength(height));
+        frameNode_->ChildrenUpdatedFrom(0);
+    };
+    resizeAndReload(300.0f);
+    FlushUITasks();
+    std::vector<RectF> referenceRects;
+    for (int32_t index = 0; index <= 6; ++index) {
+        referenceRects.emplace_back(GetChildRect(frameNode_, index));
+    }
+    ASSERT_FLOAT_EQ(referenceRects.back().Left(), WIDTH / 2);
+    resizeAndReload(500.0f);
+    FlushUITasks();
+
+    resizeAndReload(300.0f);
+    MockAnimationManager::GetInstance().SetTicks(3);
+    ScrollToIndex(7, true, ScrollAlign::START);
+    ASSERT_NE(pattern_->infoCopy_, nullptr);
+    int32_t targetRow = -1;
+    ASSERT_TRUE(pattern_->infoCopy_->GetLineIndexByIndex(7, targetRow));
+    EXPECT_EQ(targetRow, 4);
+    for (size_t index = 0; index < referenceRects.size(); ++index) {
+        EXPECT_EQ(GetChildRect(frameNode_, static_cast<int32_t>(index)), referenceRects[index]) << "Item " << index;
+    }
+    TickToFinish();
+    EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 4 * ITEM_MAIN_SIZE);
+    EXPECT_FLOAT_EQ(pattern_->GetItemRect(7).Top(), 0.0f);
+}
+
+/**
+ * @tc.name: AnimateToIndexReloadRebuildsTwoSpanningLines
+ * @tc.desc: A span continuing beyond a nonzero viewport anchor must use its own height and retain both occupied cells.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexReloadRebuildsTwoSpanningLines, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr");
+    ViewAbstract::SetHeight(CalcLength(700.0f));
+    CreateFixedHeightItems(6, ITEM_MAIN_SIZE);
+    CreateBigItem(3, 5, 0, 0, NULL_VALUE, 3 * ITEM_MAIN_SIZE);
+    CreateFixedHeightItems(1, 180.0f);
+    CreateFixedHeightItems(20, ITEM_MAIN_SIZE);
+    CreateDone();
+    ScrollToIndex(4, false, ScrollAlign::START);
+    ASSERT_EQ(pattern_->GetGridLayoutInfo().startMainLineIndex_, 2);
+
+    ViewAbstract::SetHeight(AceType::RawPtr(frameNode_), CalcLength(280.0f));
+    frameNode_->ChildrenUpdatedFrom(0);
+    MockAnimationManager::GetInstance().SetTicks(3);
+    ScrollToIndex(10, true, ScrollAlign::END);
+    ASSERT_EQ(pattern_->GetGridLayoutInfo().startMainLineIndex_, 2);
+    ASSERT_EQ(pattern_->GetGridLayoutInfo().endMainLineIndex_, 3);
+    ASSERT_FALSE(MockAnimationManager::GetInstance().AllFinished());
+    ASSERT_NE(pattern_->infoCopy_, nullptr);
+    const auto& snapshot = *pattern_->infoCopy_;
+    int32_t targetRow = -1;
+    ASSERT_TRUE(snapshot.GetLineIndexByIndex(10, targetRow));
+    EXPECT_EQ(targetRow, 6);
+    for (int32_t line = 4; line <= 5; ++line) {
+        auto row = snapshot.gridMatrix_.find(line);
+        ASSERT_NE(row, snapshot.gridMatrix_.end());
+        auto cell = row->second.find(0);
+        ASSERT_NE(cell, row->second.end());
+        EXPECT_EQ(cell->second, 6);
+        auto height = snapshot.lineHeightMap_.find(line);
+        ASSERT_NE(height, snapshot.lineHeightMap_.end());
+        EXPECT_FLOAT_EQ(height->second, ITEM_MAIN_SIZE);
+    }
+    TickToFinish();
+    EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 500.0f);
+    EXPECT_FLOAT_EQ(pattern_->GetItemRect(10).Bottom(), 280.0f);
+}
+
+/**
+ * @tc.name: AnimateToIndexReloadConsumesRequestAtStart
+ * @tc.desc: A fresh layout after a successful animation at the start must not retain the old layout target.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexReloadConsumesRequestAtStart, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr");
+    CreateFixedHeightItems(20, ITEM_MAIN_SIZE);
+    CreateDone();
+
+    frameNode_->ChildrenUpdatedFrom(0);
+    MockAnimationManager::GetInstance().SetTicks(3);
+    ScrollToIndex(8, true, ScrollAlign::CENTER);
+    ASSERT_FALSE(MockAnimationManager::GetInstance().AllFinished());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().targetIndex_.has_value());
+    TickToFinish();
+    EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 650.0f);
+    EXPECT_FLOAT_EQ(pattern_->GetItemRect(8).Top(), 150.0f);
+
+    frameNode_->ChildrenUpdatedFrom(0);
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF);
+    FlushUITasks();
+    EXPECT_TRUE(MockAnimationManager::GetInstance().AllFinished());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().targetIndex_.has_value());
+    EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 650.0f);
+}
+
+/**
+ * @tc.name: AnimateToIndexReloadRemovesTarget
+ * @tc.desc: Removing a requested last item before layout does not animate to its stale row.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, AnimateToIndexReloadRemovesTarget, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr");
+    CreateFixedHeightItems(8, ITEM_MAIN_SIZE);
+    CreateDone();
+    const int32_t target = 7;
+    MockAnimationManager::GetInstance().SetTicks(3);
+    pattern_->ScrollToIndex(target, true, ScrollAlign::START);
+    frameNode_->RemoveChildAtIndex(target);
+    frameNode_->ChildrenUpdatedFrom(target);
+    FlushUITasks();
+
+    EXPECT_TRUE(MockAnimationManager::GetInstance().AllFinished());
+    EXPECT_FALSE(pattern_->targetIndex_.has_value());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().targetIndex_.has_value());
+    EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 0.0f);
+}
+
+/**
  * @tc.name: OnModifyDone001
  * @tc.desc: Test OnModifyDone
  * @tc.type: FUNC
@@ -1117,5 +1456,691 @@ HWTEST_F(GridScrollLayoutTestNg, GridScrollLayoutCheckGridMatrixReload001, TestS
     // After reload, matrix should be rebuilt and consistent
     EXPECT_FALSE(info.gridMatrix_.empty());
     EXPECT_TRUE(info.CheckGridMatrix(1));
+}
+
+/**
+ * @tc.name: FastScrollPrepareRegularMode2Work
+ * @tc.desc: Prepare a distant real Grid target without measuring the intervening lazy items.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareRegularMode2Work, TestSize.Level1)
+{
+    auto created = std::make_shared<std::vector<int32_t>>();
+    auto measured = std::make_shared<std::vector<int32_t>>();
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    CreateItemsInLazyForEach(120, [created, measured](uint32_t index) {
+        created->push_back(static_cast<int32_t>(index));
+
+        auto item = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+        item->measureCallback_ = std::make_unique<std::function<void(RefPtr<Kit::FrameNode>&)>>(
+            [measured, index](RefPtr<Kit::FrameNode>&) { measured->push_back(static_cast<int32_t>(index)); });
+        return 80.0f + static_cast<float>(index % 5) * 15.0f;
+    });
+    CreateDone();
+    ASSERT_FALSE(measured->empty());
+    const auto first = pattern_->GetGridLayoutInfo().startIndex_;
+    created->clear();
+    measured->clear();
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    FlushUITasks(frameNode_);
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, first);
+    EXPECT_NE(std::find(measured->begin(), measured->end(), 90), measured->end());
+    const auto middle = [](int32_t index) { return index >= 24 && index < 84; };
+    EXPECT_EQ(std::count_if(measured->begin(), measured->end(), middle), 0);
+    EXPECT_EQ(std::count_if(created->begin(), created->end(), middle), 0);
+    const auto& prepared = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+    ASSERT_TRUE(prepared.has_value());
+    EXPECT_TRUE(prepared->ready);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Width(), WIDTH / 3.0f);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Height(), 80.0f);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Left(), 0.0f);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Top() - prepared->targetOffsetPx, 0.0f);
+    std::string createdIndices;
+    std::string measuredIndices;
+    for (auto index : *created) {
+        createdIndices += std::to_string(index) + ",";
+    }
+    for (auto index : *measured) {
+        measuredIndices += std::to_string(index) + ",";
+    }
+    RecordProperty("created_indices", createdIndices);
+    RecordProperty("measured_indices", measuredIndices);
+    RecordProperty("created_count", static_cast<int>(created->size()));
+    RecordProperty("measured_count", static_cast<int>(measured->size()));
+}
+
+/**
+ * @tc.name: FastScrollPrepareMode1ColdSpanWork
+ * @tc.desc: Prepare a distant real Grid target without measuring the intervening lazy items.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareMode1ColdSpanWork, TestSize.Level1)
+{
+    auto created = std::make_shared<std::vector<int32_t>>();
+    auto measured = std::make_shared<std::vector<int32_t>>();
+    BuildHiddenSpanGrid(created, measured);
+    ASSERT_FALSE(measured->empty());
+    const auto first = pattern_->GetGridLayoutInfo().startIndex_;
+    created->clear();
+    measured->clear();
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    FlushUITasks(frameNode_);
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, first);
+    EXPECT_NE(std::find(measured->begin(), measured->end(), 90), measured->end());
+    const auto middle = [](int32_t index) { return index >= 24 && index < 84; };
+    EXPECT_EQ(std::count_if(measured->begin(), measured->end(), middle), 0);
+
+    const auto& prepared = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+    ASSERT_TRUE(prepared.has_value());
+    EXPECT_TRUE(prepared->ready);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Width(), WIDTH / 3.0f);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Height(), 80.0f);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Left(), 0.0f);
+    EXPECT_FLOAT_EQ(prepared->targetRect.Top() - prepared->targetOffsetPx, 0.0f);
+    std::string createdIndices;
+    std::string measuredIndices;
+    for (auto index : *created) {
+        createdIndices += std::to_string(index) + ",";
+    }
+    for (auto index : *measured) {
+        measuredIndices += std::to_string(index) + ",";
+    }
+    RecordProperty("created_indices", createdIndices);
+    RecordProperty("measured_indices", measuredIndices);
+    RecordProperty("created_count", static_cast<int>(created->size()));
+    RecordProperty("measured_count", static_cast<int>(measured->size()));
+}
+
+/**
+ * @tc.name: FastScrollPrepareMeasuredGeometry
+ * @tc.desc: Measured geometry honors alignment and signed offsets without moving the current viewport.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareMeasuredGeometry, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    CreateGridItems(120, FILL_VALUE, 100.0f);
+    CreateDone();
+    const auto firstRect = pattern_->GetItemRect(0);
+    for (auto align : { ScrollAlign::START, ScrollAlign::CENTER, ScrollAlign::END }) {
+        for (float offset : { -550.0f, -25.0f, 0.0f, 25.0f, 550.0f }) {
+            pattern_->ScrollToIndexFastScroll(90, true, align, offset, FastScrollMode::SKIP_CREATE_AND_MEASURE);
+            FlushUITasks(frameNode_);
+            const auto& prepared = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+            ASSERT_TRUE(prepared.has_value());
+            ASSERT_TRUE(prepared->ready);
+            const float adjustment = align == ScrollAlign::START ? 0.0f :
+                (align == ScrollAlign::CENTER ? (HEIGHT - 100.0f) / 2.0f : HEIGHT - 100.0f);
+            EXPECT_FLOAT_EQ(prepared->targetRect.Top(), 3000.0f);
+            EXPECT_FLOAT_EQ(prepared->targetRect.Height(), 100.0f);
+            EXPECT_FLOAT_EQ(prepared->targetOffsetPx, 3000.0f - adjustment + offset);
+            EXPECT_EQ(pattern_->GetItemRect(0).ToString(), firstRect.ToString());
+        }
+    }
+}
+
+/**
+ * @tc.name: FastScrollPrepareLatestAndCancel
+ * @tc.desc: Before first layout only the latest request is prepared; stop and detach clear it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareLatestAndCancel, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    CreateGridItems(120, FILL_VALUE, 100.0f);
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    pattern_->ScrollToIndexFastScroll(33, true, ScrollAlign::NONE, 0.0f, FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().fastScrollTarget_->index, 33);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    CreateDone();
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    EXPECT_FLOAT_EQ(pattern_->GetGridLayoutInfo().fastScrollGeometry_->targetRect.Top(), 1100.0f);
+    pattern_->StopAnimate();
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    pattern_->OnDetachFromMainTree();
+    FlushUITasks(frameNode_);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+}
+
+/**
+ * @tc.name: FastScrollPrepareZeroViewport
+ * @tc.desc: A zero-size viewport cannot publish a ready result; a later real layout can prepare it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareZeroViewport, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    ViewAbstract::SetHeight(CalcLength(0.0f));
+    CreateGridItems(120, FILL_VALUE, 100.0f);
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    CreateDone();
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    layoutProperty_->UpdateUserDefinedIdealSize(CalcSize(CalcLength(WIDTH), CalcLength(HEIGHT)));
+    frameNode_->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    FlushUITasks(frameNode_);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    EXPECT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_->ready);
+}
+
+/**
+ * @tc.name: FastScrollPrepareHorizontalRtl
+ * @tc.desc: Horizontal preparation uses the layout's gap, measured size and RTL coordinates.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareHorizontalRtl, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetRowsTemplate("1fr 1fr");
+    model.SetColumnsGap(Dimension(10.0f));
+    model.SetCachedCount(0);
+    CreateGridItems(120, 100.0f, 100.0f);
+    CreateDone();
+    const float expectedCrossSize = pattern_->GetItemRect(0).Height();
+    ASSERT_GT(expectedCrossSize, 0.0f);
+    for (auto direction : { TextDirection::LTR, TextDirection::RTL }) {
+        layoutProperty_->UpdateLayoutDirection(direction);
+        pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::CENTER, 25.0f,
+            FastScrollMode::SKIP_CREATE_AND_MEASURE);
+        FlushUITasks(frameNode_);
+        const auto& prepared = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+        ASSERT_TRUE(prepared.has_value());
+        ASSERT_TRUE(prepared->ready);
+        EXPECT_FLOAT_EQ(prepared->targetRect.Width(), 100.0f);
+        EXPECT_FLOAT_EQ(prepared->targetRect.Height(), expectedCrossSize);
+        EXPECT_FLOAT_EQ(prepared->targetOffsetPx, 4950.0f - (WIDTH - 100.0f) / 2.0f + 25.0f);
+        const float viewportX = direction == TextDirection::LTR
+            ? prepared->targetRect.Left() - prepared->targetOffsetPx
+            : prepared->targetRect.Left() + prepared->targetOffsetPx;
+        EXPECT_FLOAT_EQ(viewportX, (WIDTH - 100.0f) / 2.0f + (direction == TextDirection::LTR ? -25.0f : 25.0f));
+        EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 0);
+    }
+}
+
+/**
+ * @tc.name: FastScrollPrepareReverseColdRebuild
+ * @tc.desc: Real LazyForEach eviction can rebuild a reverse target without creating the middle path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareReverseColdRebuild, TestSize.Level1)
+{
+    auto created = std::make_shared<std::vector<int32_t>>();
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    CreateItemsInLazyForEach(120, [created](uint32_t index) {
+        created->push_back(static_cast<int32_t>(index));
+        return 100.0f;
+    });
+    CreateDone();
+    ScrollToIndex(18, false, ScrollAlign::START);
+    auto lazy = AceType::DynamicCast<LazyForEachNode>(frameNode_->GetChildren().front());
+    ASSERT_NE(lazy, nullptr);
+    auto oldTarget = lazy->GetFrameChildByIndex(18, false);
+    ASSERT_NE(oldTarget, nullptr);
+    WeakPtr<UINode> oldNode(oldTarget);
+    oldTarget.Reset();
+    ScrollToIndex(90, false, ScrollAlign::START);
+    lazy->CleanCache(true);
+    ASSERT_EQ(lazy->GetFrameChildByIndex(18, false), nullptr);
+    created->clear();
+    pattern_->ScrollToIndexFastScroll(18, true, ScrollAlign::START, 0.0f,
+        FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    FlushUITasks(frameNode_);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    EXPECT_NE(lazy->GetFrameChildByIndex(18, false), oldNode.Upgrade());
+    EXPECT_EQ(std::count(created->begin(), created->end(), 18), 1);
+    EXPECT_EQ(std::count_if(created->begin(), created->end(), [](int32_t i) { return i >= 36 && i < 84; }), 0);
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 90);
+    EXPECT_FLOAT_EQ(pattern_->GetGridLayoutInfo().fastScrollGeometry_->targetRect.Top(), 600.0f);
+}
+
+/**
+ * @tc.name: FastScrollPrepareInvalidAndLegacy
+ * @tc.desc: Invalid input and ordinary calls cannot leave a pending fast preparation behind.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareInvalidAndLegacy, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    CreateGridItems(120, FILL_VALUE, 100.0f);
+    CreateDone();
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    pattern_->ScrollToIndexFastScroll(10, false, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    pattern_->ScrollToIndexFastScroll(-9, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    pattern_->ScrollToIndexFastScroll(999, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    FlushUITasks(frameNode_);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    pattern_->ScrollToIndexFastScroll(LAST_ITEM, true, ScrollAlign::END, 0.0f, FastScrollMode::SKIP_MEASURE);
+    FlushUITasks(frameNode_);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    EXPECT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_->ready);
+    pattern_->ScrollToIndex(0, false, ScrollAlign::START);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+}
+
+/**
+ * @tc.name: FastScrollPrepareAutoAndKnownHeights
+ * @tc.desc: AUTO keeps a visible target in place and unknown gaps do not replace known row heights.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareAutoAndKnownHeights, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    CreateItemsInLazyForEach(120, [](uint32_t index) {
+        return index < 3 ? 300.0f : (index < 6 ? 200.0f : 100.0f);
+    });
+    CreateDone();
+    const auto prepare = [this](int32_t index, ScrollAlign align) {
+        auto info = pattern_->GetGridLayoutInfo();
+        info.fastScrollTarget_ = GridFastScrollTarget { index, align, 0.0f,
+            FastScrollMode::SKIP_CREATE_AND_MEASURE };
+        auto algorithm = AceType::MakeRefPtr<GridScrollLayoutAlgorithm>(std::move(info));
+        algorithm->Measure(AceType::RawPtr(frameNode_));
+        return algorithm->GetGridLayoutInfo().fastScrollGeometry_;
+    };
+    const auto visible = prepare(0, ScrollAlign::AUTO);
+    ASSERT_TRUE(visible.has_value());
+    EXPECT_FLOAT_EQ(visible->targetOffsetPx, 0.0f);
+    const auto start = prepare(90, ScrollAlign::START);
+    ASSERT_TRUE(start.has_value());
+    // Both offsets use the current viewport's 250px unknown-row estimate (measured rows are 300px and 200px).
+    // These are internal estimated coordinates, not an assertion about the eventual physical content offset.
+    EXPECT_FLOAT_EQ(start->targetRect.Top(), 7500.0f);
+    EXPECT_FLOAT_EQ(start->targetOffsetPx, 7500.0f);
+    EXPECT_FLOAT_EQ(start->targetRect.Top() - start->targetOffsetPx, 0.0f);
+    EXPECT_FLOAT_EQ(start->targetRect.Height(), 100.0f);
+    const auto automatic = prepare(90, ScrollAlign::AUTO);
+    ASSERT_TRUE(automatic.has_value());
+    ASSERT_TRUE(automatic.has_value());
+    EXPECT_FLOAT_EQ(automatic->targetOffsetPx, 6750.0f);
+    EXPECT_FLOAT_EQ(automatic->targetRect.Top() - automatic->targetOffsetPx, 300.0f);
+    EXPECT_FLOAT_EQ(pattern_->GetGridLayoutInfo().lineHeightMap_.at(0), 300.0f);
+    EXPECT_FLOAT_EQ(pattern_->GetGridLayoutInfo().lineHeightMap_.at(1), 200.0f);
+}
+
+/**
+ * @tc.name: FastScrollPrepareSpanningTargetOracle
+ * @tc.desc: A spanning target's measured rectangle agrees with ordinary sequential layout.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareSpanningTargetOracle, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    CreateItemsInLazyForEach(120, [](uint32_t index) {
+        if (index == 39) {
+            GridItemModelNG item;
+            item.SetColumnStart(0);
+            item.SetColumnEnd(1);
+            item.SetRowStart(0);
+            item.SetRowEnd(1);
+            return 180.0f;
+        }
+        return 100.0f;
+    });
+    CreateDone();
+    for (int32_t i = 1; i <= 39; ++i) {
+        ScrollToIndex(i, false, ScrollAlign::START);
+    }
+    const auto reference = pattern_->GetItemRect(39);
+    ASSERT_GT(reference.Width(), 0.0f);
+    ScrollToIndex(0, false, ScrollAlign::START);
+    for (auto mode : { FastScrollMode::SKIP_MEASURE, FastScrollMode::SKIP_CREATE_AND_MEASURE }) {
+        pattern_->ScrollToIndexFastScroll(39, true, ScrollAlign::START, 0.0f, mode);
+        FlushUITasks(frameNode_);
+        const auto& result = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+        ASSERT_TRUE(result.has_value());
+        EXPECT_FLOAT_EQ(result->targetRect.Left(), reference.Left());
+        EXPECT_FLOAT_EQ(result->targetRect.Top() - result->targetOffsetPx, reference.Top());
+        EXPECT_FLOAT_EQ(result->targetRect.Width(), reference.Width());
+        EXPECT_FLOAT_EQ(result->targetRect.Height(), reference.Height());
+    }
+}
+
+/**
+ * @tc.name: FastScrollPrepareSingleCellMode1Oracle
+ * @tc.desc: Cold one-cell items with adjacent explicit columns must agree with physical scrolling.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareSingleCellMode1Oracle, TestSize.Level1)
+{
+    Rect reference;
+    for (bool normal : { true, false }) {
+        auto created = std::make_shared<std::vector<int32_t>>();
+        auto model = CreateGrid();
+        model.SetColumnsTemplate("1fr 1fr 1fr");
+        model.SetCachedCount(0);
+        CreateItemsInLazyForEach(120, [created](uint32_t index) {
+            created->push_back(static_cast<int32_t>(index));
+            if (index == 39 || index == 40) {
+                GridItemModelNG item;
+                item.SetColumnStart(2);
+                item.SetColumnEnd(2);
+            }
+            return 100.0f;
+        });
+        CreateDone();
+        EXPECT_EQ(pattern_->GetGridLayoutInfo().startIndex_, 0);
+        EXPECT_EQ(std::count(created->begin(), created->end(), 39), 0);
+        EXPECT_EQ(std::count(created->begin(), created->end(), 40), 0);
+        RecordProperty(normal ? "normal_first_rect" : "fast_first_rect", pattern_->GetItemRect(0).ToString());
+        if (normal) {
+            ReadSingleCellPhysicalReference(reference);
+            ASSERT_FALSE(HasFatalFailure());
+            TearDown();
+            SetUp();
+            continue;
+        }
+        ASSERT_EQ(std::count(created->begin(), created->end(), 39), 0);
+        ASSERT_EQ(std::count(created->begin(), created->end(), 40), 0);
+        created->clear();
+        pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f,
+            FastScrollMode::SKIP_MEASURE);
+        FlushUITasks(frameNode_);
+        const auto& prepared = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+        ASSERT_TRUE(prepared.has_value());
+        EXPECT_TRUE(prepared->ready);
+        EXPECT_FLOAT_EQ(prepared->targetRect.Left(), reference.Left());
+        EXPECT_FLOAT_EQ(prepared->targetRect.Top() - prepared->targetOffsetPx, reference.Top());
+        EXPECT_FLOAT_EQ(prepared->targetRect.Width(), reference.Width());
+        EXPECT_FLOAT_EQ(prepared->targetRect.Height(), reference.Height());
+        EXPECT_EQ(std::count(created->begin(), created->end(), 39), 1);
+        EXPECT_EQ(std::count(created->begin(), created->end(), 40), 1);
+        RecordProperty("prepared_rect", prepared->targetRect.ToString());
+        RecordProperty("prepared_offset", prepared->targetOffsetPx);
+    }
+}
+
+// Create a single-column grid whose first item is zero-height and the rest are ITEM_MAIN_SIZE.
+// Mimics CreateFixedItems: per-item CreateGridItem + Pop + StopGetAccessRecording.
+void GridScrollLayoutTestNg::CreateZeroHeightFirstLineGrid(
+    GridModelNG& model, std::vector<std::pair<int32_t, int32_t>>* reported)
+{
+    if (reported) {
+        model.SetOnScrollIndex([reported](int32_t first, int32_t last) {
+            reported->emplace_back(first, last);
+        });
+    }
+    CreateGridItem(FILL_VALUE, 0.0f);
+    ViewStackProcessor::GetInstance()->Pop();
+    ViewStackProcessor::GetInstance()->StopGetAccessRecording();
+    CreateFixedHeightItems(FIXED_HEIGHT_ITEM_NUMBER, ITEM_MAIN_SIZE);
+    CreateDone();
+}
+
+/**
+ * @tc.name: GridScrollLayoutReportStartZeroHeightLine001
+ * @tc.desc: A zero-height first line sits at the content-area top (currentOffset_ == 0, bottom edge 0).
+ *           SyncReportRange's report-start walk must not treat it as scrolled-out: reportStartIndex_
+ *           stays 0 and onScrollIndex never reports 1, matching WaterFlow (IsReportStartIndexCandidate)
+ *           and List (GetStartIndex) semantics.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, GridScrollLayoutReportStartZeroHeightLine001, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1");
+    std::vector<std::pair<int32_t, int32_t>> reported;
+    CreateZeroHeightFirstLineGrid(model, &reported);
+    FlushUITasks(frameNode_);
+
+    auto& info = pattern_->info_;
+    ASSERT_EQ(info.startMainLineIndex_, 0);
+    ASSERT_NE(info.lineHeightMap_.find(0), info.lineHeightMap_.end());
+    EXPECT_EQ(info.lineHeightMap_[0], 0.0f) << "precondition: line 0 is the zero-height item";
+    EXPECT_EQ(info.reportStartIndex_, 0) << "zero-height first line at content top must stay the report start";
+    EXPECT_GE(info.reportStartIndex_, info.startIndex_) << "report range stays within the active range";
+    for (const auto& [first, last] : reported) {
+        EXPECT_EQ(first, 0) << "onScrollIndex must not report startIndex 1 for a zero-height first item";
+    }
+}
+
+/**
+ * @tc.name: FastScrollPreparePaddingAndCache
+ * @tc.desc: Preparation respects real padding and includes the displayed cache in its range envelope.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPreparePaddingAndCache, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(2, true);
+    ViewAbstract::SetPadding(CalcLength(10.0f));
+    CreateGridItems(120, FILL_VALUE, 100.0f);
+    CreateDone();
+    const auto source = pattern_->GetItemRect(0);
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::CENTER, 0.0f,
+        FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    FlushUITasks(frameNode_);
+    const auto& geometry = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+    ASSERT_TRUE(geometry.has_value());
+    EXPECT_FLOAT_EQ(geometry->targetRect.Left(), source.Left());
+    EXPECT_FLOAT_EQ(geometry->targetRect.Width(), source.Width());
+    EXPECT_FLOAT_EQ(geometry->targetRect.Top(), 3010.0f);
+    EXPECT_FLOAT_EQ(geometry->targetOffsetPx, 3000.0f - (HEIGHT - 20.0f - 100.0f) / 2.0f);
+    EXPECT_EQ(pattern_->GetItemRect(0).ToString(), source.ToString());
+    EXPECT_LE(geometry->firstPreparedIndex, 0);
+    EXPECT_GE(geometry->lastPreparedIndex, 90);
+}
+
+/**
+ * @tc.name: FastScrollPrepareReplaceDuringBuild
+ * @tc.desc: A new request issued while a target is built cannot publish the old target's result.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareReplaceDuringBuild, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    auto weak = AceType::WeakClaim(AceType::RawPtr(pattern_));
+    auto replaced = std::make_shared<bool>(false);
+    CreateItemsInLazyForEach(120, [weak, replaced](uint32_t index) {
+        if (index == 90 && !*replaced) {
+            *replaced = true;
+            auto pattern = weak.Upgrade();
+            if (pattern) {
+                pattern->ScrollToIndexFastScroll(18, true, ScrollAlign::START, 0.0f,
+                    FastScrollMode::SKIP_CREATE_AND_MEASURE);
+            }
+        }
+        return 100.0f;
+    });
+    CreateDone();
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f,
+        FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    FlushUITasks(frameNode_);
+    FlushUITasks(frameNode_);
+    ASSERT_TRUE(*replaced);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_EQ(pattern_->GetGridLayoutInfo().fastScrollTarget_->index, 18);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    EXPECT_FLOAT_EQ(pattern_->GetGridLayoutInfo().fastScrollGeometry_->targetRect.Top(), 600.0f);
+}
+
+/**
+ * @tc.name: FastScrollPrepareRepeatWork
+ * @tc.desc: Repeat's actual node creation and measurement also skip the middle path in mode2.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareRepeatWork, TestSize.Level1)
+{
+    auto created = std::make_shared<std::vector<int32_t>>();
+    auto measured = std::make_shared<std::vector<int32_t>>();
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    // The fixture and its nodes outlive these Repeat callbacks.
+    auto build = [this, created, measured](uint32_t index, bool update) {
+        CreateGridItem(FILL_VALUE, 100.0f);
+        created->push_back(static_cast<int32_t>(index));
+        auto child = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+        child->measureCallback_ = std::make_unique<std::function<void(RefPtr<Kit::FrameNode>&)>>(
+            [index, measured](RefPtr<Kit::FrameNode>&) { measured->push_back(static_cast<int32_t>(index)); });
+        if (update) {
+            ViewStackProcessor::GetInstance()->Finish();
+        } else {
+            ViewStackProcessor::GetInstance()->Pop();
+        }
+    };
+    RepeatVirtualScrollModelNG repeat;
+    repeat.Create(120, {}, [build](uint32_t index) { build(index, false); },
+        [build](const std::string&, uint32_t index) { build(index, true); },
+        [](uint32_t start, uint32_t end) {
+            std::list<std::string> keys;
+            for (auto i = start; i <= end; ++i) {
+                keys.push_back(std::to_string(i));
+            }
+            return keys;
+        },
+        [](uint32_t start, uint32_t end) { return std::list<std::string>(end - start + 1, "0"); },
+        [](uint32_t, uint32_t) {});
+    CreateDone();
+    ASSERT_FALSE(measured->empty());
+    created->clear();
+    measured->clear();
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f,
+        FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    FlushUITasks(frameNode_);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+    EXPECT_FLOAT_EQ(pattern_->GetGridLayoutInfo().fastScrollGeometry_->targetRect.Top(), 3000.0f);
+    EXPECT_NE(std::find(measured->begin(), measured->end(), 90), measured->end());
+    const auto middle = [](int32_t index) { return index >= 24 && index < 84; };
+    EXPECT_EQ(std::count_if(created->begin(), created->end(), middle), 0);
+    EXPECT_EQ(std::count_if(measured->begin(), measured->end(), middle), 0);
+}
+
+/**
+ * @tc.name: FastScrollPrepareRelocationLayout
+ * @tc.desc: A real relocation layout fills the target and visible cache without walking the middle items.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareRelocationLayout, TestSize.Level1)
+{
+    auto created = std::make_shared<std::vector<int32_t>>();
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(1, true);
+    CreateItemsInLazyForEach(120, [created](uint32_t index) {
+        created->push_back(static_cast<int32_t>(index));
+        return 100.0f;
+    });
+    CreateDone();
+    created->clear();
+    auto algorithm = AceType::MakeRefPtr<GridScrollLayoutAlgorithm>(pattern_->GetGridLayoutInfo());
+    algorithm->SetFastScrollTargetForLayout({ 90, ScrollAlign::START, 0.0f,
+        FastScrollMode::SKIP_CREATE_AND_MEASURE });
+    algorithm->Measure(AceType::RawPtr(frameNode_));
+    algorithm->Layout(AceType::RawPtr(frameNode_));
+    EXPECT_EQ(algorithm->GetGridLayoutInfo().startIndex_, 90);
+    auto target = frameNode_->GetChildByIndex(90, true);
+    ASSERT_NE(target, nullptr);
+    EXPECT_FLOAT_EQ(target->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0.0f);
+    EXPECT_GT(target->GetGeometryNode()->GetMarginFrameSize().Width(), 0.0f);
+    EXPECT_NE(frameNode_->GetChildByIndex(102, true), nullptr);
+    EXPECT_EQ(std::count_if(created->begin(), created->end(), [](int32_t i) { return i >= 24 && i < 84; }), 0);
+    algorithm->info_.currentOffset_ -= 50.0f;
+    algorithm->Measure(AceType::RawPtr(frameNode_));
+    algorithm->Layout(AceType::RawPtr(frameNode_));
+    EXPECT_FLOAT_EQ(target->GetGeometryNode()->GetMarginFrameOffset().GetY(), -50.0f);
+}
+
+/**
+ * @tc.name: FastScrollPrepareMarginFrameOracle
+ * @tc.desc: Handoff reports the actual item frame, including its margin placement, rather than the margin box.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareMarginFrameOracle, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    model.SetCachedCount(0);
+    for (int32_t i = 0; i < 120; ++i) {
+        CreateGridItem(FILL_VALUE, 100.0f);
+        ViewAbstract::SetMargin(CalcLength(10.0f));
+        ViewStackProcessor::GetInstance()->Pop();
+    }
+    CreateDone();
+    ScrollToIndex(90, false, ScrollAlign::START);
+    const auto reference = pattern_->GetItemRect(90);
+    ASSERT_GT(reference.Width(), 0.0f);
+    ScrollToIndex(0, false, ScrollAlign::START);
+    pattern_->ScrollToIndexFastScroll(90, true, ScrollAlign::START, 0.0f,
+        FastScrollMode::SKIP_CREATE_AND_MEASURE);
+    FlushUITasks(frameNode_);
+    const auto& prepared = pattern_->GetGridLayoutInfo().fastScrollGeometry_;
+    ASSERT_TRUE(prepared.has_value());
+    EXPECT_FLOAT_EQ(prepared->targetRect.Left(), reference.Left());
+    EXPECT_FLOAT_EQ(prepared->targetRect.Top() - prepared->targetOffsetPx, reference.Top());
+    EXPECT_FLOAT_EQ(prepared->targetRect.Width(), reference.Width());
+    EXPECT_FLOAT_EQ(prepared->targetRect.Height(), reference.Height());
+}
+
+/**
+ * @tc.name: FastScrollPrepareNonScrollableLayout
+ * @tc.desc: A request does not survive a switch to a non-scrollable Grid layout.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, FastScrollPrepareNonScrollableLayout, TestSize.Level1)
+{
+    auto model = CreateGrid();
+    model.SetColumnsTemplate("1fr 1fr 1fr");
+    CreateGridItems(30, FILL_VALUE, 100.0f);
+    CreateDone();
+    pattern_->ScrollToIndexFastScroll(20, true, ScrollAlign::START, 0.0f, FastScrollMode::SKIP_MEASURE);
+    ASSERT_TRUE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    layoutProperty_->UpdateRowsTemplate("1fr 1fr");
+    auto staticLayout = pattern_->CreateLayoutAlgorithm();
+    ASSERT_NE(AceType::DynamicCast<GridLayoutAlgorithm>(staticLayout), nullptr);
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollTarget_.has_value());
+    EXPECT_FALSE(pattern_->GetGridLayoutInfo().fastScrollGeometry_.has_value());
+}
+
+/**
+ * @tc.name: GridScrollLayoutReportStartZeroHeightLine002
+ * @tc.desc: Scrolled-past semantics keep working: once the zero-height line 0 moves above the content-area
+ *           top it is skipped (reportStartIndex_ 1). After scrolling back to the top the line fills no blank
+ *           above the anchor, so the active range keeps starting at line 1 — the report range must stay
+ *           within the active range (reportStartIndex_ >= startIndex_ = 1), matching the pre-contentClip
+ *           baseline that reported startIndex_ directly.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollLayoutTestNg, GridScrollLayoutReportStartZeroHeightLine002, TestSize.Level1)
+{
+    GridModelNG model = CreateGrid();
+    model.SetColumnsTemplate("1");
+    CreateZeroHeightFirstLineGrid(model);
+    FlushUITasks(frameNode_);
+    ASSERT_EQ(pattern_->info_.reportStartIndex_, 0);
+    EXPECT_GE(pattern_->info_.reportStartIndex_, pattern_->info_.startIndex_);
+
+    UpdateCurrentOffset(-SCROLL_PAST_ZERO_HEIGHT_LINE); // line 0 (height 0) now above the content top
+    FlushUITasks(frameNode_);
+    EXPECT_EQ(pattern_->info_.reportStartIndex_, 1);
+
+    UpdateCurrentOffset(SCROLL_PAST_ZERO_HEIGHT_LINE); // back to the top
+    FlushUITasks(frameNode_);
+    EXPECT_EQ(pattern_->info_.reportStartIndex_, 1);
+    EXPECT_GE(pattern_->info_.reportStartIndex_, pattern_->info_.startIndex_);
 }
 } // namespace OHOS::Ace::NG

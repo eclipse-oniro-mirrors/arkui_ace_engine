@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/render/adapter/drawing_decoration_painter.h"
+#include "render_service_client/core/modifier_ng/geometry/rs_bounds_clip_modifier.h"
 
 #include "base/geometry/shape.h"
 #include "core/common/container.h"
@@ -990,6 +991,41 @@ void DrawingDecorationPainter::DrawingCreateRect(
         { bottomRightRadiusX, bottomRightRadiusY }, { bottomLeftRadiusX, bottomLeftRadiusY } };
     RSRoundRect roundRect(rsRect, fRadii);
     rsPath.AddRoundRect(roundRect);
+}
+
+Rosen::RRect DrawingDecorationPainter::DrawingCreateRRect(
+    const RefPtr<ShapeRect>& shapeRect, const SizeF& size, const OffsetF& position)
+{
+    CHECK_NULL_RETURN(shapeRect, Rosen::RRect());
+    double left = DrawingDimensionToPx(shapeRect->GetOffset().GetX(), size, LengthMode::HORIZONTAL) + position.GetX();
+    double top = DrawingDimensionToPx(shapeRect->GetOffset().GetY(), size, LengthMode::VERTICAL) + position.GetY();
+    double width = DrawingDimensionToPx(shapeRect->GetWidth(), size, LengthMode::HORIZONTAL);
+    double height = DrawingDimensionToPx(shapeRect->GetHeight(), size, LengthMode::VERTICAL);
+    Rosen::RectF rect(left, top, width, height);
+    auto radiusSize = SizeF(width, height);
+    float topLeftRadiusX = DrawingGetFloatRadiusValue(shapeRect->GetTopLeftRadius().GetX(),
+        shapeRect->GetTopLeftRadius().GetY(), radiusSize, LengthMode::HORIZONTAL);
+    float topLeftRadiusY = DrawingGetFloatRadiusValue(shapeRect->GetTopLeftRadius().GetY(),
+        shapeRect->GetTopLeftRadius().GetX(), radiusSize, LengthMode::VERTICAL);
+    float topRightRadiusX = DrawingGetFloatRadiusValue(shapeRect->GetTopRightRadius().GetX(),
+        shapeRect->GetTopRightRadius().GetY(), radiusSize, LengthMode::HORIZONTAL);
+    float topRightRadiusY = DrawingGetFloatRadiusValue(shapeRect->GetTopRightRadius().GetY(),
+        shapeRect->GetTopRightRadius().GetX(), radiusSize, LengthMode::VERTICAL);
+    float bottomRightRadiusX = DrawingGetFloatRadiusValue(shapeRect->GetBottomRightRadius().GetX(),
+        shapeRect->GetBottomRightRadius().GetY(), radiusSize, LengthMode::HORIZONTAL);
+    float bottomRightRadiusY = DrawingGetFloatRadiusValue(shapeRect->GetBottomRightRadius().GetY(),
+        shapeRect->GetBottomRightRadius().GetX(), radiusSize, LengthMode::VERTICAL);
+    float bottomLeftRadiusX = DrawingGetFloatRadiusValue(shapeRect->GetBottomLeftRadius().GetX(),
+        shapeRect->GetBottomLeftRadius().GetY(), radiusSize, LengthMode::HORIZONTAL);
+    float bottomLeftRadiusY = DrawingGetFloatRadiusValue(shapeRect->GetBottomLeftRadius().GetY(),
+        shapeRect->GetBottomLeftRadius().GetX(), radiusSize, LengthMode::VERTICAL);
+    Rosen::Vector2f radii[4] = {
+        { topLeftRadiusX, topLeftRadiusY },
+        { topRightRadiusX, topRightRadiusY },
+        { bottomRightRadiusX, bottomRightRadiusY },
+        { bottomLeftRadiusX, bottomLeftRadiusY },
+    };
+    return Rosen::RRect(rect, radii);
 }
 
 void DrawingDecorationPainter::PaintGrayScale(const RSRoundRect& rRect, RSCanvas* canvas, float scale)

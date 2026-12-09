@@ -18,6 +18,7 @@ template("napi_observer_static") {
   forward_variables_from(invoker, "*")
 
   ohos_source_set(target_name) {
+    branch_protector_ret = "pac_ret"
     defines += invoker.defines
     defines += ace_common_defines
     cflags_cc += invoker.cflags_cc
@@ -28,6 +29,7 @@ template("napi_observer_static") {
       "gesture/gesture_observer.cpp",
       "gesture/gesture_observer_listener.cpp",
       "js_ui_observer.cpp",
+      "node_sensitive_input_observer_listener.cpp",
       "render/render_layout_observer_listener.cpp",
       "ui_observer.cpp",
       "ui_observer_listener.cpp",
@@ -38,10 +40,10 @@ template("napi_observer_static") {
       deps += [ "${crossplatform_plugin_root}/libs/napi:napi_$platform" ]
     } else {
       external_deps += [
+        "ets_runtime:libark_jsruntime",
+        "libuv:uv",
         "napi:ace_napi",
         "node:node_header_notice",
-        "libuv:uv",
-        "ets_runtime:libark_jsruntime",
       ]
     }
     if (use_hilog) {

@@ -392,6 +392,9 @@ void UpdateNavigationTitlebarOptions(
         if (options.scrollEffectOptions.isSet) {
             finalOptions.bgOptions.scrollEffectOptions = ConvertScrollEffectOptions(options.scrollEffectOptions);
         }
+        if (options.vibrancyMode.isSet) {
+            finalOptions.vibrancyMode = static_cast<VibrancyMode>(options.vibrancyMode.value);
+        }
         auto localFinalOptions = finalOptions;
         auto frameNode = wekNode.Upgrade();
         CHECK_NULL_VOID(frameNode);
@@ -460,6 +463,9 @@ void SetNavTitle(ArkUINodeHandle node, ArkUINavigationTitleInfo titleInfo, ArkUI
     if (options.scrollEffectOptions.isSet) {
         finalOptions.bgOptions.scrollEffectOptions = ConvertScrollEffectOptions(options.scrollEffectOptions);
     }
+    if (options.vibrancyMode.isSet) {
+        finalOptions.vibrancyMode = static_cast<VibrancyMode>(options.vibrancyMode.value);
+    }
     NavigationModelNG::SetTitlebarOptions(frameNode, std::move(finalOptions));
     if (SystemProperties::ConfigChangePerform()) {
         UpdateNavigationTitlebarOptions(frameNode, options, material);
@@ -518,6 +524,9 @@ void UpdateNavigationMenuItem(FrameNode* frameNode, ArkUIBarItem* items, ArkUI_U
             if (items[i].isEnable.isSet) {
                 menuItem.isEnabled = items[i].isEnable.value;
             }
+            if (items[i].materialColor.isSet) {
+                menuItem.materialColor = Color(items[i].materialColor.value);
+            }
             menuItems.push_back(menuItem);
             if (items[i].text.value && !items[i].isStringText) {
                 delete[] items[i].text.value;
@@ -558,6 +567,9 @@ void SetNavMenus(ArkUINodeHandle node, ArkUIBarItem* items, ArkUI_Uint32 length)
         }
         if (items[i].isEnable.isSet) {
             menuItem.isEnabled = items[i].isEnable.value;
+        }
+        if (items[i].materialColor.isSet) {
+            menuItem.materialColor = Color(items[i].materialColor.value);
         }
         menuItems.push_back(menuItem);
         if (!SystemProperties::ConfigChangePerform()) {
@@ -695,6 +707,9 @@ void SetTitlebarOptions(ArkUINodeHandle node, ArkUINavigationTitlebarOptions opt
     }
     if (opts.scrollEffectOptions.isSet) {
         finalOptions.bgOptions.scrollEffectOptions = ConvertScrollEffectOptions(opts.scrollEffectOptions);
+    }
+    if (opts.vibrancyMode.isSet) {
+        finalOptions.vibrancyMode = static_cast<VibrancyMode>(opts.vibrancyMode.value);
     }
     NavigationModelNG::SetTitlebarOptions(frameNode, std::move(finalOptions));
 }
@@ -859,6 +874,9 @@ void SetToolBar(ArkUINodeHandle node, ArkUIBarItem* items, ArkUI_Uint32 length)
         }
         if (items[i].icon.isSet) {
             menuItem.icon = items[i].icon.value;
+        }
+        if (items[i].materialColor.isSet) {
+            menuItem.materialColor = Color(items[i].materialColor.value);
         }
         toolBarItems.push_back(menuItem);
         if (items[i].text.value) {

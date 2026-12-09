@@ -37,6 +37,7 @@
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_font_manager.h"
+#include "core/common/font_loader.h"
 #include "test/mock/frameworks/core/common/mock_theme_default.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -344,7 +345,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest003, TestSize.Lev
     ASSERT_NE(frameNode, nullptr);
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     auto pickerNodeLayout = frameNode->GetLayoutProperty<TextPickerLayoutProperty>();
     ASSERT_NE(pickerNodeLayout, nullptr);
@@ -413,7 +414,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest005, TestSize.Lev
     ASSERT_NE(frameNode, nullptr);
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     auto pickerNodeLayout = frameNode->GetLayoutProperty<TextPickerLayoutProperty>();
     ASSERT_NE(pickerNodeLayout, nullptr);
@@ -485,7 +486,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest004, TestSize.Lev
     ASSERT_NE(frameNode, nullptr);
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     auto pickerNodeLayout = frameNode->GetLayoutProperty<TextPickerLayoutProperty>();
     ASSERT_NE(pickerNodeLayout, nullptr);
@@ -817,7 +818,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest015, TestSize.Lev
     auto textPickerPattern = frameNode_->GetPattern<TextPickerPattern>();
     auto child = textPickerPattern->GetColumnNode();
     ASSERT_NE(child, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(child)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = child->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
 
     RefPtr<TextLayoutProperty> textLayoutProperty = columnPattern->GetLayoutProperty<TextLayoutProperty>();
@@ -896,7 +897,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest018, TestSize.Lev
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
     ASSERT_NE(columnNode, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     columnPattern->OnAttachToFrameNode();
     CrownEvent crownEvent;
@@ -933,7 +934,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest019, TestSize.Lev
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
     ASSERT_NE(columnNode, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     columnPattern->OnAttachToFrameNode();
     auto layout = columnPattern->GetParentLayout();
@@ -1003,7 +1004,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest021, TestSize.Lev
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
     ASSERT_NE(columnNode, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     columnPattern->OnAttachToFrameNode();
     EXPECT_EQ(columnPattern->GetDigitalCrownSensitivity(), DEFAULT_CROWNSENSITIVITY);
@@ -1071,7 +1072,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest023, TestSize.Lev
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
     ASSERT_NE(columnNode, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     columnPattern->OnAttachToFrameNode();
     columnPattern->SetSelectedMarkPaint(true);
@@ -1105,7 +1106,7 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest024, TestSize.Lev
     frameNode->MarkModifyDone();
     auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
     ASSERT_NE(columnNode, nullptr);
-    auto columnPattern = AceType::DynamicCast<FrameNode>(columnNode)->GetPattern<TextPickerColumnPattern>();
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
     ASSERT_NE(columnPattern, nullptr);
     columnPattern->OnAttachToFrameNode();
     columnPattern->SetSelectedMarkPaint(true);
@@ -1120,4 +1121,122 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest024, TestSize.Lev
     EXPECT_EQ(columnPattern->selectorTextFocusColor_, Color::WHITE);
 }
 #endif
+
+/**
+ * @tc.name: TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag001
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is true, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto blendNode = columnNode->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    columnPattern->UpdateSelectorButtonProps(true, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag002
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is false, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag002, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto blendNode = columnNode->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    columnPattern->UpdateSelectorButtonProps(false, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: TextPickerColumnSetButtonBackgroundColor_UserBgColorFlag001
+ * @tc.desc: Test TextPickerColumnPattern::SetButtonBackgroundColor sets IsUserSetBackgroundColor on the
+ *           selector button under circle-dial mode, so aesthetic skinning will not override the user-set
+ *           background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnSetButtonBackgroundColor_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto blendNode = columnNode->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    // SetButtonBackgroundColor proceeds only when pickerTheme->IsCircleDial() is false (non-circle-dial
+    // mode); the mock PickerTheme defaults to showCircleDial_ == false, so the gate passes and the
+    // themefix sets IsUserSetBackgroundColor to prevent skinning from overriding the user color.
+    columnPattern->SetButtonBackgroundColor(Color::RED);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
 } // namespace OHOS::Ace::NG

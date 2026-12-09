@@ -131,6 +131,7 @@ public:
     void RegisterWindowSceneVisibleChangeCallback(const RefPtr<Pattern>& windowScenePattern);
     void UnRegisterWindowSceneVisibleChangeCallback(int32_t nodeId);
     void OnWindowSceneVisibleChange(bool visible);
+    void OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t windowSceneId);
     void OnAttachToMainTree() override;
     void OnDetachFromMainTree() override;
     void OnAttachContext(PipelineContext *context) override;
@@ -344,8 +345,11 @@ public:
     std::string GetBrandColorStr() const;
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
     std::string ResolveBrandColor(int32_t themeScopeId) const;
+    // Called after brand color is successfully sent to UEA (via Want or BusinessData).
+    // Updates both brandColorStr_ (current cache) and lastSentBrandColorStr_ (dedup record).
     void SetLastSentBrandColorStr(const std::string& brandColorStr)
     {
+        brandColorStr_ = brandColorStr;
         lastSentBrandColorStr_ = brandColorStr;
     }
 
@@ -415,6 +419,8 @@ private:
     void RegisterPipelineEvent(int32_t instanceId);
     void RegisterPipelineEvent(const RefPtr<PipelineContext>& pipeline);
     void RegisterUIExtensionManagerEvent(int32_t instanceId);
+    void RegisterBrandColorChangeListener();
+    void UnRegisterBrandColorChangeListener();
     void UpdateSessionInstanceId(int32_t instanceId);
 
     void RegisterVisibleAreaChange();
@@ -440,6 +446,7 @@ private:
     UIExtensionUsage GetUIExtensionUsage(const AAFwk::Want& want);
     void ReDispatchDisplayArea();
     void ResetAccessibilityChildTreeCallback();
+    void ResetAccessibilityChildTreeCallback(int32_t instanceId);
     bool GetForceProcessOnKeyEventInternal() const
     {
         return forceProcessOnKeyEventInternal_;
@@ -517,6 +524,7 @@ private:
     bool needReSendFocusToUIExtension_ = false;
     int32_t surfacePositionCallBackId_ = -1;
     int32_t foldDisplayCallBackId_ = -1;
+    int32_t hostWindowInfoCallbackId_ = -1;
     RectF displayArea_;
     // StartUIExtension should after mountToParent
     bool hasMountToParent_ = false;

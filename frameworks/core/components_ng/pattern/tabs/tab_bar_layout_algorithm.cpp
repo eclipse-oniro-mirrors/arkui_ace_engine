@@ -13,6 +13,9 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <numeric>
+
 #include "core/components_ng/pattern/tabs/tab_bar_layout_algorithm.h"
 
 #include "base/geometry/axis.h"
@@ -51,6 +54,15 @@ constexpr int8_t FOCUS_BOARD = 2;
 constexpr int8_t IMAGE_INDICATOR_COUNT = 1;
 
 const Dimension FLOATING_BAR_HEIGHT = Dimension(56, Ace::DimensionUnit::VP);
+
+// Adaptive bottom floating bar constants. Kept in sync with TabsLayoutAlgorithm
+// (tabs_layout_algorithm.cpp) which owns the canonical Tabs-level definitions.
+const Dimension ADAPTIVE_DEFAULT_MAX_WIDTH = Dimension(536, Ace::DimensionUnit::VP);
+const Dimension ADAPTIVE_BREAKPOINT_1140_VP = Dimension(1140, Ace::DimensionUnit::VP);
+constexpr float ADAPTIVE_WIDTH_HEIGHT_RATIO = 0.8f;
+constexpr float ADAPTIVE_TIER2_SCALE = 1.15f;
+// Min item padding when the natural-width bar overflows: pads shrink 16vp → 8vp before truncation.
+const Dimension ADAPTIVE_MIN_PADDING = Dimension(8, Ace::DimensionUnit::VP);
 } // namespace
 
 void TabBarLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
@@ -153,7 +165,43 @@ void TabBarLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
     auto contentSize = frameSize;
     MinusPaddingToNonNegativeSize(padding, contentSize);
     contentMainSize_ = GetContentMainSize(layoutWrapper, contentSize);
-    if (layoutProperty->GetTabBarMode().value_or(TabBarMode::FIXED) == TabBarMode::FIXED) {
+    // Adaptive bottom floating bar: collapse the bar width to the sum of item natural
+    // widths (capped by maxWidth, default 536vp / tier-2 x1.15), instead of force-splitting.
+    bool adaptiveBottomShrink = false;
+    float adaptiveMaxWidthPx = 0.0f;
+    if (isFloatingBar_ && axis_ == Axis::HORIZONTAL &&
+        tabsLayoutProperty && tabsLayoutProperty->HasBarFloatingStyle()) {
+        auto barFloatingStyle = tabsLayoutProperty->GetBarFloatingStyleValue();
+        if (barFloatingStyle.adaptiveTabItemLayout.value_or(false)) {
+            adaptiveBottomShrink = true;
+            // Determine maxWidth (user-set or default 536vp), with tier-2 x1.15.
+            float tabWidth = frameSize.Width();
+            float tabsHeight = 0.0f;
+            auto tabsFrameNode = AceType::DynamicCast<FrameNode>(host->GetParent());
+            if (tabsFrameNode) {
+                auto tabsGeo = tabsFrameNode->GetGeometryNode();
+                if (tabsGeo) {
+                    tabWidth = std::max(tabWidth, tabsGeo->GetMarginFrameSize().Width());
+                    tabsHeight = tabsGeo->GetMarginFrameSize().Height();
+                }
+            }
+            if (barFloatingStyle.maxWidth.has_value() &&
+                barFloatingStyle.maxWidth->IsNonNegative()) {
+                adaptiveMaxWidthPx = barFloatingStyle.maxWidth.value().ConvertToPxWithSize(tabWidth);
+            } else {
+                adaptiveMaxWidthPx = ADAPTIVE_DEFAULT_MAX_WIDTH.ConvertToPxWithSize(tabWidth);
+            }
+            float bp1140 = ADAPTIVE_BREAKPOINT_1140_VP.ConvertToPx();
+            if (GreatOrEqual(tabWidth, bp1140) &&
+                tabWidth > 0.0f &&
+                LessNotEqual(tabsHeight / tabWidth, ADAPTIVE_WIDTH_HEIGHT_RATIO)) {
+                adaptiveMaxWidthPx *= ADAPTIVE_TIER2_SCALE;
+            }
+        }
+    }
+    if (adaptiveBottomShrink) {
+        MeasureAdaptiveNaturalWidth(layoutWrapper, frameSize, adaptiveMaxWidthPx);
+    } else if (layoutProperty->GetTabBarMode().value_or(TabBarMode::FIXED) == TabBarMode::FIXED) {
         MeasureFixedMode(layoutWrapper, contentSize);
     } else {
         MeasureScrollableMode(layoutWrapper, contentSize);
@@ -245,15 +293,13 @@ void TabBarLayoutAlgorithm::MeasureFixedMode(LayoutWrapper* layoutWrapper, SizeF
                 break;
             }
         }
-        if (!isApplySymmetricExtensible && !isFloatingTopBar_) {
+        if (!isApplySymmetricExtensible) {
             childLayoutConstraint.selfIdealSize.SetWidth(allocatedWidth);
         }
         for (int32_t index = 0; index < effectiveChildCount; index++) {
             auto childIndex = effectiveChildIndices_[index];
             MeasureItem(layoutWrapper, childLayoutConstraint, childIndex);
-            if (!isFloatingTopBar_) {
-                visibleItemPosition_[childIndex] = { allocatedWidth * index, allocatedWidth * (index + 1) };
-            }
+            visibleItemPosition_[childIndex] = { allocatedWidth * index, allocatedWidth * (index + 1) };
         }
         if (isApplySymmetricExtensible) {
             ApplySymmetricExtensible(layoutWrapper, allocatedWidth);
@@ -432,6 +478,211 @@ bool TabBarLayoutAlgorithm::GetNoMinHeightLimit(LayoutWrapper* layoutWrapper)
         isNoMinHeightLimit = true;
     }
     return isNoMinHeightLimit;
+}
+
+// Shrink the adaptive item's icon/text horizontal margins to marginPx (16vp→8vp when overflow).
+void TabBarLayoutAlgorithm::ShrinkAdaptiveItemPadding(const RefPtr<FrameNode>& columnNode, float marginPx)
+{
+    CHECK_NULL_VOID(columnNode);
+    auto iconNode = TabBarPattern::GetIconNodeFromColumn(columnNode);
+    auto textNode = TabBarPattern::GetTextNodeFromColumn(columnNode);
+    bool hasIcon = iconNode != nullptr;
+    bool hasText = textNode != nullptr;
+    if (hasIcon) {
+        MarginProperty iconMargin;
+        iconMargin.left = CalcLength(marginPx, DimensionUnit::PX);
+        iconMargin.right = CalcLength(0, DimensionUnit::PX);
+        if (iconNode->GetTag() == V2::SYMBOL_ETS_TAG) {
+            auto prop = iconNode->GetLayoutProperty<TextLayoutProperty>();
+            if (prop) {
+                prop->UpdateMargin(iconMargin);
+            }
+        } else {
+            auto prop = iconNode->GetLayoutProperty<ImageLayoutProperty>();
+            if (prop) {
+                prop->UpdateMargin(iconMargin);
+            }
+        }
+    }
+    if (hasText) {
+        MarginProperty textMargin;
+        if (hasIcon) {
+            textMargin.left = CalcLength(0, DimensionUnit::PX);
+            textMargin.right = CalcLength(marginPx, DimensionUnit::PX);
+        } else {
+            textMargin.left = CalcLength(marginPx, DimensionUnit::PX);
+            textMargin.right = CalcLength(marginPx, DimensionUnit::PX);
+        }
+        auto prop = textNode->GetLayoutProperty<TextLayoutProperty>();
+        if (prop) {
+            prop->UpdateMargin(textMargin);
+        }
+    }
+}
+
+void TabBarLayoutAlgorithm::EnableAdaptiveTextEllipsis(const RefPtr<FrameNode>& columnNode)
+{
+    CHECK_NULL_VOID(columnNode);
+    auto textNode = TabBarPattern::GetTextNodeFromColumn(columnNode);
+    CHECK_NULL_VOID(textNode);
+    auto prop = textNode->GetLayoutProperty<TextLayoutProperty>();
+    CHECK_NULL_VOID(prop);
+    prop->UpdateMaxLines(1);
+    prop->UpdateTextOverflow(TextOverflow::ELLIPSIS);
+}
+
+// Adaptive bottom floating bar: measure items at their natural width (no selfIdealSize
+// width) and collapse the bar width to the sum of item widths (capped by maxWidthPx).
+void TabBarLayoutAlgorithm::MeasureAdaptiveNaturalWidth(
+    LayoutWrapper* layoutWrapper, SizeF& frameSize, float maxWidthPx)
+{
+    auto layoutProperty = AceType::DynamicCast<TabBarLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_VOID(layoutProperty);
+    auto host = layoutWrapper->GetHostNode();
+    CHECK_NULL_VOID(host);
+    auto padding = layoutProperty->CreatePaddingAndBorder();
+    // No selfIdealSize width → items measure at intrinsic width; cap maxSize at maxWidthPx to bound overlong items.
+    auto childLayoutConstraint = layoutProperty->CreateChildConstraint();
+    childLayoutConstraint.maxSize.SetWidth(maxWidthPx);
+    // Prefer resolved defaultHeight_ (set in Measure for floating bars), else current frameSize height.
+    childLayoutConstraint.parentIdealSize = OptionalSizeF(frameSize);
+    childLayoutConstraint.selfIdealSize.SetHeight(
+        defaultHeight_.value_or(frameSize.Height()));
+    visibleItemLength_.clear();
+    visibleChildrenMainSize_ = 0.0f;
+    int32_t effectiveChildCount = static_cast<int32_t>(effectiveChildIndices_.size());
+    if (effectiveChildCount <= 0) {
+        return;
+    }
+
+    // Helper: measure all items at their natural width, fill widths[], return total content width.
+    auto measureAll = [&](std::vector<float>& widths) -> float {
+        visibleItemLength_.clear();
+        visibleChildrenMainSize_ = 0.0f;
+        for (int32_t i = 0; i < effectiveChildCount; ++i) {
+            MeasureItem(layoutWrapper, childLayoutConstraint, effectiveChildIndices_[i]);
+        }
+        widths.assign(effectiveChildCount, 0.0f);
+        for (int32_t i = 0; i < effectiveChildCount; ++i) {
+            auto it = visibleItemLength_.find(effectiveChildIndices_[i]);
+            widths[i] = (it != visibleItemLength_.end()) ? it->second : 0.0f;
+        }
+        return visibleChildrenMainSize_ + padding.Width();
+    };
+    auto layoutContiguous = [&](const std::vector<float>& widths) {
+        visibleItemPosition_.clear();
+        float pos = 0.0f;
+        for (int32_t i = 0; i < effectiveChildCount; ++i) {
+            auto idx = effectiveChildIndices_[i];
+            float w = (i < static_cast<int32_t>(widths.size())) ? widths[i] : 0.0f;
+            visibleItemPosition_[idx] = { pos, pos + w };
+            pos += w;
+        }
+    };
+
+    // Phase 1: natural width with default 16vp item padding; if it fits, collapse to content.
+    std::vector<float> naturalWidths;
+    float contentWidth16 = measureAll(naturalWidths);
+    if (!GreatNotEqual(contentWidth16, maxWidthPx)) {
+        float finalWidth = std::min(contentWidth16, maxWidthPx);
+        frameSize.SetWidth(finalWidth);
+        layoutContiguous(naturalWidths);
+        contentMainSize_ = finalWidth - padding.Width();
+        return;
+    }
+
+    // Phase 2: shrink item padding (icon/text margins) 16vp → 8vp and re-measure.
+    float minPaddingPx = ADAPTIVE_MIN_PADDING.ConvertToPx();
+    for (int32_t i = 0; i < effectiveChildCount; ++i) {
+        auto childWrapper = layoutWrapper->GetOrCreateChildByIndex(effectiveChildIndices_[i]);
+        auto columnNode = childWrapper ? childWrapper->GetHostNode() : nullptr;
+        ShrinkAdaptiveItemPadding(columnNode, minPaddingPx);
+    }
+    std::vector<float> shrunkWidths;
+    float contentWidth8 = measureAll(shrunkWidths);
+    if (!GreatNotEqual(contentWidth8, maxWidthPx)) {
+        float finalWidth = std::min(contentWidth8, maxWidthPx);
+        frameSize.SetWidth(finalWidth);
+        layoutContiguous(shrunkWidths);
+        contentMainSize_ = finalWidth - padding.Width();
+        return;
+    }
+
+    float contentMain = maxWidthPx - padding.Width();
+    contentMain = Positive(contentMain) ? contentMain : 0.0f;
+
+    // Phase 3a: >5 tabs overflowing maxWidth → evenly distribute (no truncation).
+    if (effectiveChildCount > 5) {
+        float allocated = contentMain / static_cast<float>(effectiveChildCount);
+        childLayoutConstraint.selfIdealSize.SetWidth(allocated);
+        visibleItemLength_.clear();
+        visibleChildrenMainSize_ = 0.0f;
+        for (int32_t i = 0; i < effectiveChildCount; ++i) {
+            MeasureItem(layoutWrapper, childLayoutConstraint, effectiveChildIndices_[i]);
+        }
+        std::vector<float> evenWidths(effectiveChildCount, allocated);
+        for (int32_t i = 0; i < effectiveChildCount; ++i) {
+            auto it = visibleItemLength_.find(effectiveChildIndices_[i]);
+            evenWidths[i] = (it != visibleItemLength_.end()) ? it->second : allocated;
+        }
+        frameSize.SetWidth(maxWidthPx);
+        layoutContiguous(evenWidths);
+        contentMainSize_ = contentMain;
+        return;
+    }
+
+    // Phase 3b (≤5 tabs): enable ellipsis, then truncate progressively so long labels clip to "...".
+    for (int32_t i = 0; i < effectiveChildCount; ++i) {
+        auto childWrapper = layoutWrapper->GetOrCreateChildByIndex(effectiveChildIndices_[i]);
+        auto columnNode = childWrapper ? childWrapper->GetHostNode() : nullptr;
+        EnableAdaptiveTextEllipsis(columnNode);
+    }
+
+    // Sort item indices by shrunk width descending (longest first).
+    std::vector<int32_t> sortedIdx(effectiveChildCount);
+    std::iota(sortedIdx.begin(), sortedIdx.end(), 0);
+    std::sort(sortedIdx.begin(), sortedIdx.end(),
+        [&](int32_t a, int32_t b) { return shrunkWidths[a] > shrunkWidths[b]; });
+
+    // Truncate the k longest items to equal width: avail = (contentMain - sumRest) / k.
+    // Stop when the (k+1)th item fits untruncated, or k == count (all truncated).
+    std::vector<float> targetWidths = shrunkWidths;
+    bool found = false;
+    for (int32_t k = 1; k <= effectiveChildCount; ++k) {
+        float sumRest = 0.0f;
+        for (int32_t j = k; j < effectiveChildCount; ++j) {
+            sumRest += shrunkWidths[sortedIdx[j]];
+        }
+        float avail = (contentMain - sumRest) / static_cast<float>(k);
+        if (k == effectiveChildCount || avail >= shrunkWidths[sortedIdx[k]]) {
+            for (int32_t j = 0; j < k; ++j) {
+                targetWidths[sortedIdx[j]] = avail;
+            }
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        // Fallback: even split.
+        float avail = contentMain / static_cast<float>(effectiveChildCount);
+        for (int32_t i = 0; i < effectiveChildCount; ++i) {
+            targetWidths[i] = avail;
+        }
+    }
+
+    // Re-measure with selfIdealSize width = targetWidths so ellipsis clips text.
+    visibleItemLength_.clear();
+    visibleChildrenMainSize_ = 0.0f;
+    std::vector<float> finalWidths(effectiveChildCount, 0.0f);
+    for (int32_t i = 0; i < effectiveChildCount; ++i) {
+        childLayoutConstraint.selfIdealSize.SetWidth(targetWidths[i]);
+        MeasureItem(layoutWrapper, childLayoutConstraint, effectiveChildIndices_[i]);
+        auto it = visibleItemLength_.find(effectiveChildIndices_[i]);
+        finalWidths[i] = (it != visibleItemLength_.end()) ? it->second : targetWidths[i];
+    }
+    frameSize.SetWidth(maxWidthPx);
+    layoutContiguous(finalWidths);
+    contentMainSize_ = contentMain;
 }
 
 LayoutConstraintF TabBarLayoutAlgorithm::GetChildConstraint(LayoutWrapper* layoutWrapper, SizeF& frameSize)

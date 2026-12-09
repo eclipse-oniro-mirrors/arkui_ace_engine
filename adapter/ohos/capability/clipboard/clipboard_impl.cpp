@@ -19,6 +19,10 @@
 #include "adapter/ohos/capability/html/html_to_span.h"
 #include "base/log/event_report.h"
 
+#ifdef SYSTEM_CLIPBOARD_SUPPORTED
+#include "pasteboard_client.h"
+#endif
+
 namespace OHOS::Ace {
 namespace {
 #ifndef SYSTEM_CLIPBOARD_SUPPORTED
@@ -52,6 +56,8 @@ MiscServices::ShareOption TransitionCopyOption(CopyOptions copyOption)
 }
 
 const std::string SPAN_STRING_TAG = "openharmony.styled-string";
+static std::string GetMimeType(
+    const std::map<std::string, std::shared_ptr<MiscServices::EntryValue>>& multiTypeDataMap);
 #endif
 
 void ClipboardImpl::HasData(const std::function<void(bool hasData, bool isAutoFill)>& callback)
@@ -84,7 +90,7 @@ void ClipboardImpl::HasDataType(
             for (auto mimeType = mimeTypes.begin(); mimeType != mimeTypes.end(); ++mimeType) {
                 /* Check the device logs for "async task timeout" to confirm if a timeout occurred. */
                 hasData = OHOS::MiscServices::PasteboardClient::GetInstance()->HasDataType(*mimeType, WAIT_TIME);
-                TAG_LOGI(AceLogTag::ACE_CLIPBOARD, "Clipboard data mimeType %{public}s available ? %{public}d",
+                TAG_LOGI(AceLogTag::ACE_CLIPBOARD, "mimeType %{public}s:%{public}d",
                     mimeType->c_str(), hasData);
                 if (hasData) {
                     isAutoFill = AUTO_FILL_SECURE_PASTE == *mimeType;
@@ -242,8 +248,8 @@ void ClipboardImpl::AddMultiTypeRecord(
 }
 
 #ifdef SYSTEM_CLIPBOARD_SUPPORTED
-const std::string ClipboardImpl::GetMimeType(
-    std::map<std::string, std::shared_ptr<OHOS::MiscServices::EntryValue>> multiTypeDataMap)
+std::string GetMimeType(
+    const std::map<std::string, std::shared_ptr<OHOS::MiscServices::EntryValue>>& multiTypeDataMap)
 {
     std::string mimeType;
     if (multiTypeDataMap.find(OHOS::MiscServices::MIMETYPE_TEXT_HTML) != multiTypeDataMap.end()) {
@@ -714,8 +720,10 @@ void ClipboardImpl::ProcessSpanStringData(std::vector<std::vector<uint8_t>>& arr
             // entryValue InstanceOf OHOS::MiscServices::EntryValue.
             auto entryValue = entryPtr->GetValue();
             auto spanStringBuffer = std::get_if<std::vector<uint8_t>>(&entryValue);
-            arrays.emplace_back(*spanStringBuffer);
-            hasSpanString = true;
+            if (spanStringBuffer) {
+                arrays.emplace_back(*spanStringBuffer);
+                hasSpanString = true;
+            }
         }
         if (pasteDataRecord->GetHtmlText() != nullptr && !hasSpanString) {
             auto htmlText = pasteDataRecord->GetHtmlText();

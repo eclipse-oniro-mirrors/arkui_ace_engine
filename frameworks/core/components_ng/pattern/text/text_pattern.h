@@ -323,7 +323,7 @@ public:
     ACE_FORCE_EXPORT void OnHandleMove(const RectF& handleRect, bool isFirstHandle) override;
     virtual std::vector<ParagraphManager::ParagraphInfo> GetParagraphs() const;
     const RefPtr<ParagraphManager>& GetParagraphManager() const;
-    bool IsContentOverflowForSmartLayout(const SizeF& allocatedSize);
+    bool IsContentOverflowForSmartLayout(LayoutWrapper* layoutWrapper);
     void MarkContentChange();
     void ResetContChange();
     bool GetContChange() const;
@@ -512,6 +512,7 @@ public:
     const ExternalDrawCallback& GetExternalDrawCallback();
     std::optional<void*> GetDrawParagraph();
     void UpdateStyledStringByColorMode(bool needUpdateSpanStyleHash = true);
+    void UpdateVibrancyModeIfNeeded();
     virtual void MarkContentNodeForRender() {};
     float TextContentAlignOffsetY();
     bool AllowVisibleAreaCheck() const override;

@@ -411,8 +411,11 @@ export class JSBuilderNode<T> extends BuilderNodeOps {
             if (this.__reactiveBuilder) {
                 const result = setNeedCreate(true);
                 if (this.__buildOptions?.useParallel) {
+                    // Carry parent to the parallel worker — its current slot is empty under worker-local isolation.
+                    const __parent__Internal = ExtendableComponent.current;
                     /** @memo */
                     const builder = (param: undefined) => {
+                        ExtendableComponent.current = __parent__Internal;
                         this.innerBuildReactive();
                     };
                     ParallelizeUI<undefined>({
@@ -429,8 +432,10 @@ export class JSBuilderNode<T> extends BuilderNodeOps {
             if (this.__builder0) {
                 const result = setNeedCreate(true);
                 if (this.__buildOptions?.useParallel) {
+                    const __parent__Internal = ExtendableComponent.current;
                     /** @memo */
                     const builder = () => {
+                        ExtendableComponent.current = __parent__Internal;
                         this.innerBuild0();
                     }
                     ParallelizeUI({
@@ -448,8 +453,10 @@ export class JSBuilderNode<T> extends BuilderNodeOps {
             if (this.__params) {
                 const result = setNeedCreate(true);
                 if (this.__buildOptions?.useParallel) {
+                    const __parent__Internal = ExtendableComponent.current;
                     /** @memo */
                     const builder = (params: T) => {
+                        ExtendableComponent.current = __parent__Internal;
                         this.innerBuildT(params);
                     }
                     ParallelizeUI<T>({

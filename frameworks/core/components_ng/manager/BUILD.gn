@@ -62,6 +62,7 @@ build_component_ng("manager_ng") {
     "page_scene/search_scene_context_collector.cpp",
     "page_scene/search_scene_matcher.cpp",
     "page_scene/search_scene_snapshot.cpp",
+    "page_scene/split_scene_recognizer.cpp",
     "post_event/post_event_manager.cpp",
     "recoverable/recoverable_manager.cpp",
     "recoverable/recoverable_view.cpp",
@@ -70,6 +71,7 @@ build_component_ng("manager_ng") {
     "scroll_placeholder/scroll_placeholder_cost_model.cpp",
     "scroll_placeholder/scroll_placeholder_manager.cpp",
     "scroll_placeholder/scroll_placeholder_restricted_scope.cpp",
+    "scroll_placeholder/scroll_placeholder_shell_mount.cpp",
     "scroll_placeholder/scroll_placeholder_template_registry.cpp",
     "select_content_overlay/select_content_overlay_manager.cpp",
     "select_content_overlay/selection_container.cpp",
@@ -86,7 +88,11 @@ build_component_ng("manager_ng") {
   ]
 
   if (!is_arkui_x) {
-    sources += [ "content_change_manager/content_change_manager.cpp" ]
+    sources += [
+      "content_change_manager/content_change_manager.cpp",
+      "page_scene/developer_response_observer.cpp",
+      "page_scene/page_scene_query_state.cpp",
+    ]
   }
 
   inspector_event_reporting_sources = [

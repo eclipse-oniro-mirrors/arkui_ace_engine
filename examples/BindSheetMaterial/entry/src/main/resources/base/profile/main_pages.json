@@ -1,0 +1,18 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/materialExamples/Index",
+    "pages/materialExamples/Example1",
+    "pages/materialExamples/Example2",
+    "pages/materialExamples/Example3",
+    "pages/materialExamples/Example4",
+    "pages/materialExamples/Example5",
+    "pages/materialExamples/Example6",
+    "pages/materialExamples/Example7",
+    "pages/materialExamples/Example8",
+    "pages/materialExamples/Example9",
+    "pages/materialExamples/Example10",
+    "pages/materialExamples/Example11",
+    "pages/materialExamples/Example12"
+  ]
+}

@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -33,6 +34,8 @@
 #include "base/utils/utils.h"
 #include "core/common/ai/image_analyzer_mgr.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/view_abstract.h"
+#include "core/image/image_source_info.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/xcomponent/xcomponent_controller_ng.h"
 #include "core/components_ng/pattern/xcomponent/xcomponent_layout_algorithm.h"
@@ -72,6 +75,7 @@ const std::string CHECK_KEY = "HI";
 const std::string XCOMPONENT_ID = "xcomponent";
 const std::string XCOMPONENT_LIBRARY_NAME = "native_render";
 const std::string XCOMPONENT_SO_PATH = "com.example.xcomponentmultihap/entry";
+const std::string XCOMPONENT_BG_IMAGE_SRC = "file:///data/storage/el2/base/haps/entry/resources/bg_image_test.png";
 const std::string SURFACE_ID = "2430951489577";
 constexpr XComponentType XCOMPONENT_SURFACE_TYPE_VALUE = XComponentType::SURFACE;
 constexpr XComponentType XCOMPONENT_COMPONENT_TYPE_VALUE = XComponentType::COMPONENT;
@@ -641,6 +645,106 @@ HWTEST_F(XComponentTestThreeNg, SetAndGetRenderFitBySurfaceIdTest, TestSize.Leve
 }
 
 /**
+ * @tc.name: SetSurfaceRenderFitTest
+ * @tc.desc: Test XComponentPattern::SetSurfaceRenderFit and GetSurfaceRenderFit
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, SetSurfaceRenderFitTest, TestSize.Level1)
+{
+    g_testProperty.xcType = XCOMPONENT_SURFACE_TYPE_VALUE;
+    auto frameNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(frameNode);
+    auto pattern = frameNode->GetPattern<XComponentPattern>();
+    ASSERT_TRUE(pattern);
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<XComponentMockRenderContext>();
+    ASSERT_TRUE(pattern->renderContextForSurface_);
+
+    for (int i = 0; i < NUM_SIXTEEN; ++i) {
+        pattern->SetSurfaceRenderFit(g_renderFitCases[i], true);
+        int32_t renderFitNumber = -1;
+        bool isEnable = false;
+        bool ret = pattern->GetSurfaceRenderFit(renderFitNumber, isEnable);
+        EXPECT_TRUE(ret);
+        EXPECT_EQ(renderFitNumber, static_cast<int32_t>(g_renderFitCases[i]));
+    }
+
+    pattern->renderContextForSurface_.Reset();
+    int32_t renderFitNumber = -1;
+    bool isEnable = false;
+    bool ret = pattern->GetSurfaceRenderFit(renderFitNumber, isEnable);
+    EXPECT_FALSE(ret);
+}
+
+/**
+ * @tc.name: GetSurfaceRenderFitDefaultTest
+ * @tc.desc: Test GetSurfaceRenderFit returns default value when renderFit not set
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, GetSurfaceRenderFitDefaultTest, TestSize.Level1)
+{
+    g_testProperty.xcType = XCOMPONENT_SURFACE_TYPE_VALUE;
+    auto frameNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(frameNode);
+    auto pattern = frameNode->GetPattern<XComponentPattern>();
+    ASSERT_TRUE(pattern);
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<XComponentMockRenderContext>();
+    ASSERT_TRUE(pattern->renderContextForSurface_);
+
+    int32_t renderFitNumber = -1;
+    bool isEnable = true;
+    bool ret = pattern->GetSurfaceRenderFit(renderFitNumber, isEnable);
+    EXPECT_TRUE(ret);
+    EXPECT_EQ(renderFitNumber, static_cast<int32_t>(RenderFit::RESIZE_FILL));
+    EXPECT_FALSE(isEnable);
+}
+
+/**
+ * @tc.name: SetRenderFitConcurrentTest
+ * @tc.desc: Test SetRenderFit and SetSurfaceRenderFit concurrent access with surfaceRenderMutex_
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, SetRenderFitConcurrentTest, TestSize.Level1)
+{
+    g_testProperty.xcType = XCOMPONENT_SURFACE_TYPE_VALUE;
+    auto frameNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(frameNode);
+    auto pattern = frameNode->GetPattern<XComponentPattern>();
+    ASSERT_TRUE(pattern);
+    pattern->renderContextForSurface_ = AceType::MakeRefPtr<XComponentMockRenderContext>();
+    pattern->handlingSurfaceRenderContext_ = pattern->renderContextForSurface_;
+    ASSERT_TRUE(pattern->handlingSurfaceRenderContext_);
+
+    const int threadCount = 8;
+    std::vector<std::thread> threads;
+    for (int i = 0; i < threadCount; ++i) {
+        threads.emplace_back([pattern, i]() {
+            RenderFit fit = g_renderFitCases[i % NUM_SIXTEEN];
+            if (i % NUM_TWO == 0) {
+                pattern->SetRenderFit(fit);
+            } else {
+                pattern->SetSurfaceRenderFit(fit, true);
+            }
+        });
+    }
+    for (auto& t : threads) {
+        t.join();
+    }
+
+    int32_t renderFitNumber = -1;
+    bool isEnable = false;
+    bool ret = pattern->GetSurfaceRenderFit(renderFitNumber, isEnable);
+    EXPECT_TRUE(ret);
+    bool found = false;
+    for (int i = 0; i < NUM_SIXTEEN; ++i) {
+        if (renderFitNumber == static_cast<int32_t>(g_renderFitCases[i])) {
+            found = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(found);
+}
+
+/**
  * @tc.name: DumpAdvanceInfo
  * @tc.desc: Test Enable Image Analyzer
  * @tc.type: FUNC
@@ -971,6 +1075,138 @@ HWTEST_F(XComponentTestThreeNg, EnableAnalyzerTest003, TestSize.Level1)
      */
     XComponentModelNG::EnableAnalyzer(AceType::RawPtr(frameNode), true);
     EXPECT_EQ(pattern->isEnableAnalyzer_, false);
+}
+
+/**
+ * @tc.name: XComponentModelNGGetTypeTest001
+ * @tc.desc: Test XComponentModelNG GetType(FrameNode*) returns the type stored in layout property,
+ *           which is the NODE-type gate of the bridge background image chain
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, XComponentModelNGGetTypeTest001, TestSize.Level1)
+{
+    /**
+     * @tc.step1: Create XComponent when Type = Texture and call GetType with raw frameNode
+     * @tc.expected: result == XComponentType::TEXTURE
+     */
+    g_testProperty.xcType = XCOMPONENT_TEXTURE_TYPE_VALUE;
+    auto textureNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(textureNode);
+    EXPECT_EQ(XComponentModelNG::GetType(AceType::RawPtr(textureNode)), XComponentType::TEXTURE);
+
+    /**
+     * @tc.step2: Create XComponent when Type = Node and call GetType with raw frameNode
+     * @tc.expected: result == XComponentType::NODE
+     */
+    g_testProperty.xcType = XCOMPONENT_NODE_TYPE_VALUE;
+    auto nodeNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(nodeNode);
+    EXPECT_EQ(XComponentModelNG::GetType(AceType::RawPtr(nodeNode)), XComponentType::NODE);
+}
+
+/**
+ * @tc.name: XComponentModelNGGetTypeTest002
+ * @tc.desc: Test XComponentModelNG GetType(FrameNode*) falls back to UNKNOWN
+ *           when frameNode has no XComponentLayoutProperty
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, XComponentModelNGGetTypeTest002, TestSize.Level1)
+{
+    /**
+     * @tc.step1: create a plain frameNode without XComponentLayoutProperty
+     * @tc.expected: frameNode create successfully
+     */
+    auto frameNode = FrameNode::CreateFrameNode("xcomponentGetTypeFallback", 1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_TRUE(frameNode);
+
+    /**
+     * @tc.step2: call GetType with raw frameNode
+     * @tc.expected: result falls back to XComponentType::UNKNOWN
+     */
+    EXPECT_EQ(XComponentModelNG::GetType(AceType::RawPtr(frameNode)), XComponentType::UNKNOWN);
+}
+
+/**
+ * @tc.name: XComponentBackgroundImageChainTest001
+ * @tc.desc: Test the background image chain that XComponentBridge::SetBackgroundImage triggers
+ *           for NODE type after the GetThemeConstants fix: string src with null resObj and repeat
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, XComponentBackgroundImageChainTest001, TestSize.Level1)
+{
+    /**
+     * @tc.step1: Create XComponent when Type = Node and check the type gate
+     * @tc.expected: Create XComponent Successfully, GetType returns NODE
+     */
+    g_testProperty.xcType = XCOMPONENT_NODE_TYPE_VALUE;
+    auto frameNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(frameNode);
+    EXPECT_EQ(XComponentModelNG::GetType(AceType::RawPtr(frameNode)), XComponentType::NODE);
+
+    /**
+     * @tc.step2: apply background image and repeat on the node as the modifier chain does
+     * @tc.expected: no crash, render context holds the image source and repeat
+     */
+    auto* rawNode = AceType::RawPtr(frameNode);
+    ViewAbstract::SetBackgroundImage(rawNode, ImageSourceInfo(XCOMPONENT_BG_IMAGE_SRC));
+    ViewAbstract::SetBackgroundImageRepeat(rawNode, ImageRepeat::NO_REPEAT);
+
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_TRUE(renderContext);
+    auto bgImage = renderContext->GetBackgroundImage();
+    ASSERT_TRUE(bgImage.has_value());
+    EXPECT_EQ(bgImage->GetSrc(), XCOMPONENT_BG_IMAGE_SRC);
+    auto repeat = renderContext->GetBackgroundImageRepeat();
+    ASSERT_TRUE(repeat.has_value());
+    EXPECT_EQ(repeat.value(), ImageRepeat::NO_REPEAT);
+}
+
+/**
+ * @tc.name: XComponentBackgroundImageChainTest002
+ * @tc.desc: Test the background image size/position/syncMode chain that
+ *           XComponentBridge triggers for NODE type after the GetThemeConstants fix
+ * @tc.type: FUNC
+ */
+HWTEST_F(XComponentTestThreeNg, XComponentBackgroundImageChainTest002, TestSize.Level1)
+{
+    /**
+     * @tc.step1: Create XComponent when Type = Node
+     * @tc.expected: Create XComponent Successfully
+     */
+    g_testProperty.xcType = XCOMPONENT_NODE_TYPE_VALUE;
+    auto frameNode = CreateXComponentNode(g_testProperty);
+    ASSERT_TRUE(frameNode);
+    auto* rawNode = AceType::RawPtr(frameNode);
+
+    /**
+     * @tc.step2: apply syncMode, size and position on the node as the modifier chain does
+     * @tc.expected: no crash, render context holds the values
+     */
+    ViewAbstract::SetBackgroundImageSyncMode(rawNode, true);
+    BackgroundImageSize bgImgSize;
+    bgImgSize.SetSizeTypeX(BackgroundImageSizeType::CONTAIN);
+    bgImgSize.SetSizeTypeY(BackgroundImageSizeType::CONTAIN);
+    ViewAbstract::SetBackgroundImageSize(rawNode, bgImgSize);
+    BackgroundImagePosition bgImgPosition;
+    bgImgPosition.SetSizeX(AnimatableDimension(0.5, DimensionUnit::PERCENT));
+    bgImgPosition.SetSizeY(AnimatableDimension(0.5, DimensionUnit::PERCENT));
+    bgImgPosition.SetIsAlign(true);
+    ViewAbstract::SetBackgroundImagePosition(rawNode, bgImgPosition);
+
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_TRUE(renderContext);
+    auto syncMode = renderContext->GetBackgroundImageSyncMode();
+    ASSERT_TRUE(syncMode.has_value());
+    EXPECT_TRUE(syncMode.value());
+    auto size = renderContext->GetBackgroundImageSize();
+    ASSERT_TRUE(size.has_value());
+    EXPECT_EQ(size->GetSizeTypeX(), BackgroundImageSizeType::CONTAIN);
+    EXPECT_EQ(size->GetSizeTypeY(), BackgroundImageSizeType::CONTAIN);
+    auto position = renderContext->GetBackgroundImagePosition();
+    ASSERT_TRUE(position.has_value());
+    EXPECT_TRUE(position->IsAlign());
+    EXPECT_EQ(position->GetSizeX().Value(), 0.5);
+    EXPECT_EQ(position->GetSizeX().Unit(), DimensionUnit::PERCENT);
 }
 
 /**

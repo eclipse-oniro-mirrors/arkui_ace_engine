@@ -249,7 +249,6 @@ void DragEventActuator::CaptureDownScreenLocked(const TouchEvent& touchEvent)
     if (touchEvent.type == TouchType::DOWN) {
         isDownScreenLocked_ = touchEvent.isScreenLocked;
     }
-    isTriggerScreenLocked_ = touchEvent.isScreenLocked;
 }
 
 const TouchEvent& DragEventActuator::GetTouchDownPoint()
@@ -1693,7 +1692,9 @@ void DragEventActuator::ExecutePreDragFunc(const RefPtr<FrameNode>& node,
 void DragEventActuator::SetThumbnailCallback(std::function<void(Offset)>&& callback)
 {
     textDragCallback_ = callback;
-    longPressRecognizer_->SetThumbnailCallback(std::move(callback));
+    if (longPressRecognizer_) {
+        longPressRecognizer_->SetThumbnailCallback(std::move(callback));
+    }
 }
 
 void DragEventActuator::SetTextPixelMap(const RefPtr<GestureEventHub>& gestureHub)
@@ -1888,6 +1889,16 @@ bool DragEventActuator::IsAllowedDrag()
     CHECK_NULL_RETURN(gestureHub, false);
     auto frameNode = gestureHub->GetFrameNode();
     CHECK_NULL_RETURN(frameNode, false);
+#ifdef RELAXED_INTERACTION_SUPPORT
+    // While a press_and_move injection runs, system drag start is suppressed.
+    auto pipeline = frameNode->GetContextRefPtr();
+    CHECK_NULL_RETURN(pipeline, false);
+    auto eventManager = pipeline->GetEventManager();
+    CHECK_NULL_RETURN(eventManager, false);
+    if (eventManager->IsRelaxedInteractionDragSuppressed()) {
+        return false;
+    }
+#endif
     auto eventHub = frameNode->GetEventHub<EventHub>();
     CHECK_NULL_RETURN(eventHub, false);
     bool isAllowedDrag = gestureHub->IsAllowedDrag(eventHub);
@@ -2617,7 +2628,6 @@ void DragEventActuator::HandleTextDragCallback(Offset offset)
 
 bool DragEventActuator::IsDragStartedAcrossScreenLock(const GestureEvent& info) const
 {
-    (void)info;
-    return !isDownScreenLocked_ && isTriggerScreenLocked_;
+    return !isDownScreenLocked_ && info.GetIsScreenLocked();
 }
 } // namespace OHOS::Ace::NG

@@ -18,6 +18,7 @@
 
 #include "base/geometry/dimension.h"
 #include "ui/properties/tabs_effect_node_option.h"
+#include "ui/properties/ui_material_enums.h"
 #include "base/memory/referenced.h"
 #include "base/utils/macros.h"
 #include "core/components/common/layout/constants.h"
@@ -25,6 +26,7 @@
 #include "core/components_ng/pattern/swiper/swiper_layout_property.h"
 #include "core/components_ng/pattern/tabs/tab_bar_layout_property.h"
 #include "core/components_ng/pattern/tabs/tab_bar_paint_property.h"
+#include "core/components_ng/pattern/tabs/tab_content_model.h"
 #include "core/components_ng/pattern/tabs/tabs_model.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 
@@ -57,11 +59,14 @@ public:
     void SetOnAnimationStart(AnimationStartEvent&& onAnimationStart) override;
     void SetOnAnimationEnd(AnimationEndEvent&& onAnimationEnd) override;
     void SetOnGestureSwipe(GestureSwipeEvent&& gestureSwipe) override;
+    void SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func) override;
     void SetOnSelected(std::function<void(const BaseEventInfo*)>&& onSelected) override;
     void SetDivider(const TabsItemDivider& divider) override;
     void SetDividerColorByUser(bool isByUser) override;
     void SetFadingEdge(bool fadingEdge) override;
     void SetBarOverlap(bool barOverlap) override;
+    void SetBarOverlapMode(BarOverlapMode barOverlapMode) override;
+    void SetEnableSidebarImmersiveMaterial(bool enable) override;
     void SetOnChangeEvent(std::function<void(const BaseEventInfo*)>&& onChangeEvent) override;
     void SetBarBackgroundColor(const Color& backgroundColor) override;
     void SetBarBackgroundColorByUser(bool isByUser) override;
@@ -95,9 +100,12 @@ public:
     void SetSidebarHeader(const RefPtr<AceType>& header) override;
     void SetSidebarSearchableOptions(const TabsSidebarSearchableOptions& options) override;
     void SetShowSidebarControlButton(bool showControlButton) override;
+    void SetSidebarTitleBar(const TabsSidebarTitleBarOptions& options) override;
     void SetBarDisplayModeBreakpoint(const TabBarDisplayModeBreakpoint& breakpoint) override;
     void SetOnBarDisplayModeChange(std::function<void(NG::TabBarDisplayMode)>&& onBarDisplayModeChange) override;
     void SetKeepTabBarInSideBar(bool keepTabBarInSideBar) override;
+    void SetSidebarResizable(bool sidebarResizable) override;
+    void SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange) override;
 
     static void ProcessDimensionWithResourceObj(
         FrameNode* frameNode, const std::string& name, const RefPtr<ResourceObject>& resObj);
@@ -118,6 +126,8 @@ public:
     static void SetOnUnselected(FrameNode* frameNode, std::function<void(const BaseEventInfo* info)>&& onUnselected);
     static void SetOnContentDidScroll(FrameNode* frameNode, ContentDidScrollEvent&& onContentDidScroll);
     static void SetDivider(FrameNode* frameNode, const TabsItemDivider& divider, bool updateForSideBar = true);
+    static void SetTabBarActiveItemVibrancy(FrameNode* frameNode, VibrancyMode mode);
+    static void SetDividerVibrancy(FrameNode* frameNode, VibrancyMode mode);
     static void SetDividerColorByUser(FrameNode* frameNode, bool isByUser);
     static void SetEffectNodeOption(FrameNode* frameNode, const TabsEffectNodeOption& option);
     static void SetFadingEdge(FrameNode* frameNode, bool fadingEdge);
@@ -132,7 +142,13 @@ public:
     static void SetBarBackgroundBlurStyle(FrameNode* frameNode, const BlurStyleOption& styleOption,
         bool updateForSideBar = true);
     static void SetBarOverlap(FrameNode* frameNode, bool barOverlap);
+    static void SetBarOverlapMode(FrameNode* frameNode, BarOverlapMode barOverlapMode);
+    static void SetEnableSidebarImmersiveMaterial(FrameNode* frameNode, bool enable);
+    static void ResetBarOverlapMode(FrameNode* frameNode);
     static void SetKeepTabBarInSideBar(FrameNode* frameNode, bool keepTabBarInSideBar);
+    static void SetSidebarResizable(FrameNode* frameNode, bool sidebarResizable);
+    static void SetOnSidebarStatusChange(FrameNode* frameNode,
+        std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange);
     static void SetIsVertical(FrameNode* frameNode, bool isVertical);
     static void SetTabBarPosition(FrameNode* frameNode, BarPosition tabBarPosition);
     static void SetScrollable(FrameNode* frameNode, bool scrollable);
@@ -163,6 +179,9 @@ public:
     static void SetOnAnimationStart(FrameNode* frameNode, AnimationStartEvent&& onAnimationStart);
     static void SetOnAnimationEnd(FrameNode* frameNode, AnimationEndEvent&& onAnimationEnd);
     static void SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&& gestureSwipe);
+    static void SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+        NG::ShouldBuiltInRecognizerParallelWithFunc&& func);
+    static void ResetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode);
     static void SetIsCustomAnimation(FrameNode* frameNode, bool isCustom);
     static void SetOnContentWillChange(FrameNode* frameNode, std::function<bool(int32_t, int32_t)>&& callback);
 
@@ -204,6 +223,8 @@ public:
     static void HandleSidebarDividerColor(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj);
     static void HandleSidebarDividerStartMargin(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj);
     static void HandleSidebarDividerEndMargin(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj);
+    static void HandleSidebarTitleBarIcon(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj);
+    static void HandleSidebarTitleBarText(FrameNode* frameNode, const RefPtr<ResourceObject>& resObj);
 
     static void SetBarFloatingStyle(FrameNode* frameNode, const BarFloatingStyleParameters& parameters);
     static void ResetBarFloatingStyle(FrameNode* frameNode);
@@ -217,6 +238,8 @@ public:
     static void SetSidebarBottomBar(FrameNode* frameNode, const RefPtr<AceType>& bottomBar);
     static void SetSidebarSearchableOptions(FrameNode* frameNode, const TabsSidebarSearchableOptions& options);
     static void SetShowSidebarControlButton(FrameNode* frameNode, bool showControlButton);
+    static void SetShowBottomBarOnSidebarCollapse(FrameNode* frameNode, bool show);
+    static void SetSidebarTitleBar(FrameNode* frameNode, const TabsSidebarTitleBarOptions& options);
     static void SetBarDisplayModeBreakpoint(FrameNode* frameNode, const TabBarDisplayModeBreakpoint& breakpoint);
     static void SetOnBarDisplayModeChange(FrameNode* frameNode,
         std::function<void(NG::TabBarDisplayMode)>&& onBarDisplayModeChange);
@@ -229,6 +252,7 @@ public:
     static void SetSidebarBackgroundBlurStyle(FrameNode* frameNode, const std::optional<BlurStyle>& blurStyle);
     static void SetSidebarDivider(FrameNode* frameNode, const TabsItemDivider& divider);
     static void SetSidebarDividerColorByUser(FrameNode* frameNode, bool isByUser);
+    static void MarkUserSetSafeAreaOpts(FrameNode* frameNode);
     static void CreateWithResourceObj(
         FrameNode* frameNode, TabJsResType colorType, const RefPtr<ResourceObject>& resObj);
     static void CreateWithSidebarResourceObj(
@@ -236,6 +260,9 @@ public:
     static void SetOnCustomAnimation(FrameNode* frameNode, TabsCustomAnimationEvent&& onCustomAnimation);
 
     static void InitTabBarChildNodes(RefPtr<TabsNode> tabsNode);
+
+    static void SetTabViewCustomization(FrameNode* frameNode, const TabViewCustomization& customization);
+    static void ResetTabViewCustomization(FrameNode* frameNode);
 
 private:
     static void InitTabsNode(RefPtr<TabsNode> tabsNode, const RefPtr<SwiperController>& swiperController);

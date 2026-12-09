@@ -33,6 +33,7 @@ struct WebPatternProperty {
     ACE_DEFINE_PROPERTY_GROUP_ITEM(FileAccessEnabled, bool);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(OnLineImageAccessEnabled, bool);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(DomStorageAccessEnabled, bool);
+    ACE_DEFINE_PROPERTY_GROUP_ITEM(VisitedLinkPersistEnabled, bool);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(ImageAccessEnabled, bool);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(MixedMode, MixedModeContent);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(BypassVsyncCondition, WebBypassVsyncCondition);
@@ -77,6 +78,7 @@ struct WebPatternProperty {
     // alone to determine whether an API override is active.
     ACE_DEFINE_PROPERTY_GROUP_ITEM(CaretColor, Color);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(OverScrollMode, int32_t);
+    ACE_DEFINE_PROPERTY_GROUP_ITEM(AdaptToHandedness, int32_t);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(BlurOnKeyboardHideMode, int32_t);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(CopyOptionMode, int32_t);
     ACE_DEFINE_PROPERTY_GROUP_ITEM(MetaViewport, bool);

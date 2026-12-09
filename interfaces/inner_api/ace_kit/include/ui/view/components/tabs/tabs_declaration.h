@@ -42,6 +42,12 @@ enum class TabBarDisplayMode {
     TOP_TABBAR,
 };
 
+enum class TabsSidebarStatus {
+    HIDDEN = 0,
+    COLLAPSED,
+    EXPANDED,
+};
+
 enum class TabVisibility {
     VISIBLE = 0,
     HIDDEN,
@@ -125,6 +131,28 @@ struct TabsSidebarSearchableOptions {
     }
 
     bool operator!=(const TabsSidebarSearchableOptions& other) const
+    {
+        return !(*this == other);
+    }
+};
+
+struct TabsSidebarTitleBarOptions {
+    std::optional<std::string> text;
+    std::optional<std::string> icon;
+    bool isNull = true;
+
+    bool operator==(const TabsSidebarTitleBarOptions& other) const
+    {
+        if (isNull != other.isNull) {
+            return false;
+        }
+        if (isNull) {
+            return true;
+        }
+        return text == other.text && icon == other.icon;
+    }
+
+    bool operator!=(const TabsSidebarTitleBarOptions& other) const
     {
         return !(*this == other);
     }

@@ -214,7 +214,7 @@ OverlayManager::OverlayManager(const RefPtr<FrameNode>& rootNode) : rootNodeWeak
 
 OverlayManager::~OverlayManager()
 {
-    TAG_LOGI(AceLogTag::ACE_OVERLAY, "OverlayManager destroyed");
+    TAG_LOGD(AceLogTag::ACE_OVERLAY, "OverlayManager destroyed");
     popupMap_.clear();
     tipsInfoList_.clear();
     tipsEnterAndLeaveInfoMap_.clear();
@@ -2074,7 +2074,7 @@ RefPtr<FrameNode> OverlayManager::GetNextNodeWithOrder(const std::optional<doubl
         }
 
         auto nodeIter = nodeVector.begin();
-        return DynamicCast<FrameNode>(*nodeIter);
+        return *nodeIter;
     }
     return nullptr;
 }
@@ -2088,7 +2088,7 @@ RefPtr<FrameNode> OverlayManager::GetTopOrderNode()
         }
 
         auto nodeIter = nodeVector.rbegin();
-        return DynamicCast<FrameNode>(*nodeIter);
+        return *nodeIter;
     }
     return nullptr;
 }
@@ -2125,7 +2125,7 @@ RefPtr<FrameNode> OverlayManager::GetTopFocusableNode()
         }
 
         for (auto nodeIter = nodeVector.rbegin(); nodeIter != nodeVector.rend(); nodeIter++) {
-            auto topNode = DynamicCast<FrameNode>(*nodeIter);
+            auto topNode = *nodeIter;
             CHECK_NULL_CONTINUE(topNode);
             auto focusable = GetNodeFocusable(topNode);
             CHECK_NULL_CONTINUE(focusable);
@@ -4082,6 +4082,22 @@ void OverlayManager::UpdateBindSheetByUIContext(const RefPtr<NG::FrameNode>& she
     return;
 }
 
+void OverlayManager::ReportSheetMaterialColorEvent(
+    const RefPtr<FrameNode>& sheetPageNode, const NG::SheetStyle& sheetStyle)
+{
+    CHECK_NULL_VOID(sheetPageNode);
+    if (sheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
+        auto immersiveOptions = sheetStyle.systemMaterial->GetImmersiveOptions();
+        if (immersiveOptions && immersiveOptions->materialColor.has_value()) {
+            auto context = sheetPageNode->GetContext();
+            CHECK_NULL_VOID(context);
+            auto reporter = context->GetStatisticEventReporter();
+            CHECK_NULL_VOID(reporter);
+            reporter->SendEvent(StatisticEventType::SHEETPAGE_MATERIALCOLOR);
+        }
+    }
+}
+
 void OverlayManager::UpdateSheetRender(
     const RefPtr<FrameNode>& sheetPageNode, const NG::SheetStyle& sheetStyle, bool isPartialUpdate)
 {
@@ -4136,6 +4152,7 @@ void OverlayManager::UpdateSheetRender(
     sheetPatternModifier->sheetSetSheetRenderMaterial(sheetPageNode);
     sheetPatternModifier->sheetSetSheetBlurSnapshotFreeze(sheetPageNode, sheetStyle, isPartialUpdate);
     sheetPatternModifier->sheetUpdateSheetScrollBar(sheetPageNode, sheetStyle);
+    sheetPatternModifier->sheetUpdateColorFilterEffect(sheetPageNode, sheetStyle);
 }
 void OverlayManager::UpdateSheetRenderProperty(const RefPtr<FrameNode>& sheetNode,
     const NG::SheetStyle& currentStyle, bool isPartialUpdate)
@@ -4711,6 +4728,7 @@ void OverlayManager::PlaySheetMaskTransition(RefPtr<FrameNode> maskNode,
 void OverlayManager::SetSheetBackgroundColor(const RefPtr<FrameNode>& sheetNode, const RefPtr<SheetTheme>& sheetTheme,
     const NG::SheetStyle& sheetStyle, bool isPartialUpdate)
 {
+    ReportSheetMaterialColorEvent(sheetNode, sheetStyle);
     if (!AceApplicationInfo::GetInstance().GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) {
         if (sheetStyle.backgroundColor.has_value()) {
             sheetNode->GetRenderContext()->UpdateBackgroundColor(sheetStyle.backgroundColor.value());
@@ -4723,7 +4741,9 @@ void OverlayManager::SetSheetBackgroundColor(const RefPtr<FrameNode>& sheetNode,
             sheetNode->GetRenderContext()->UpdateBackgroundColor(
                 sheetStyle.backgroundColor.value_or(sheetTheme->GetSheetBackgoundColor()));
         } else if (sheetStyle.systemMaterial && SystemProperties::GetUiMaterialLevel() != UiMaterialLevel::EXQUISITE) {
-            sheetNode->GetRenderContext()->UpdateBackgroundColor(sheetTheme->GetSheetBackgoundColor());
+            auto* sheetPatternModifier = NG::NodeModifier::GetSheetPatternInnerModifier();
+            CHECK_NULL_VOID(sheetPatternModifier);
+            sheetPatternModifier->sheetUpdateBackgroundColorIfNoMaterialColor(sheetNode, sheetStyle, sheetTheme);
         }
     }
 }
@@ -5058,7 +5078,7 @@ RefPtr<FrameNode> OverlayManager::GetSheetMask(const RefPtr<FrameNode>& sheetNod
         CHECK_NULL_RETURN(sheetWrapperModifier, nullptr);
         return sheetWrapperModifier->sheetWrapperGetSheetMaskNode(sheetParent);
     }
-    return DynamicCast<FrameNode>(sheetParent);
+    return sheetParent;
 }
 
 void OverlayManager::SetCustomKeyboardOption(bool supportAvoidance)
@@ -5539,7 +5559,10 @@ void OverlayManager::RemovePixelMapAnimation(bool startDrag, double x, double y,
         auto dragDropManager = pipeline->GetDragDropManager();
         CHECK_NULL_VOID(dragDropManager);
         DragEventActuator::ExecutePreDragAction(PreDragStatus::PREVIEW_LANDING_FINISHED);
-        if (!dragDropManager->IsNeedDisplayInSubwindow() && !isSubwindowOverlay && dragDropManager->IsDragging()) {
+        if (!dragDropManager->IsNeedDisplayInSubwindow() && !isSubwindowOverlay && dragDropManager->IsDragging() &&
+            !dragDropManager->IsDragWindowHiddenByDeveloper()) {
+            // The developer hide has a higher priority than this framework-internal restore path;
+            // restoring here would flash the drag window hidden in onDragStart.
             InteractionInterface::GetInstance()->SetDragWindowVisible(true);
         }
         auto overlayManager = weak.Upgrade();
@@ -7548,7 +7571,7 @@ void OverlayManager::ReportCapiOverlayEvent(const RefPtr<FrameNode>& keyNode, bo
         if (!triggerNode && overlayType && std::strcmp(overlayType, "popup") == 0) {
             for (const auto& [id, info] : popupMap_) {
                 if (info.popupNode == keyNode) {
-                    triggerNode = AceType::DynamicCast<FrameNode>(info.target.Upgrade());
+                    triggerNode = info.target.Upgrade();
                     break;
                 }
             }

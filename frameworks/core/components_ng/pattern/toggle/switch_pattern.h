@@ -94,8 +94,6 @@ public:
         auto switchTheme = pipelineContext->GetTheme<SwitchTheme>(GetThemeScopeId());
         CHECK_NULL_RETURN(switchTheme, FocusPattern());
 
-        auto focusPaintcolor = switchTheme->GetActiveColor();
-        focusPaintParams.SetPaintColor(focusPaintcolor);
         focusPaintParams.SetFocusPadding(switchTheme->GetSwitchFocuPadding());
 
         return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParams };
@@ -243,6 +241,7 @@ private:
     void ApplyBlendMode();
     std::shared_ptr<Rosen::BrightnessBlender> CreateBrightnessBlender();
     void ResetHostMaterialEffects();
+    void ResetHostMaterialEffectsInner();
 
     // Drag animation helpers
     AnimationOption CreateDragAnimationOption() const;

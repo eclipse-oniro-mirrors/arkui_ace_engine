@@ -842,6 +842,11 @@ public:
         selectedBackgroundColor_ = color;
     }
 
+    void SetFocusColor(const Color& color)
+    {
+        focusColor_ = color;
+    }
+
 private:
 
     Color focusColor_;

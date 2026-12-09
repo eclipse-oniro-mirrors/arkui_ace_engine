@@ -85,6 +85,7 @@ declare class ArkComponent implements CommonMethod<CommonAttribute> {
     layoutWeight(value: number | string): this;
     padding(value: Padding | Length): this;
     safeAreaPadding(value: Padding | LengthMetrics | LocalizedPadding): this;
+    safeAreaInset(options?: SafeAreaInsetOptions): this;
     margin(value: Margin | Length): this;
     background(content: CustomBuilder | ResourceColor, options?: BackgroundOptions): this;
     backgroundColor(value: ResourceColor): this;
@@ -105,6 +106,8 @@ declare class ArkComponent implements CommonMethod<CommonAttribute> {
     onHover(event: (isHover?: boolean, event?: HoverEvent) => void): this;
     hoverEffect(value: HoverEffect): this;
     onMouse(event: (event?: MouseEvent) => void): this;
+    onTouchPadEvent(event: (event: TouchPadEvent) => void): this;
+    onTouchPadEventIntercept(event: (event: TouchPadEvent) => HitTestMode): this;
     onTouch(event: (event?: TouchEvent) => void): this;
     onKeyEvent(event: (event?: KeyEvent) => void): this;
     focusable(value: boolean): this;
@@ -825,6 +828,7 @@ declare class ArkTextComponent extends ArkComponent implements TextAttribute {
     strokeWidth(value: LengthMetrics): TextAttribute;
     strokeColor(value: ResourceColor): TextAttribute;
     strokeJoinStyle(value: StrokeJoinStyle): TextAttribute;
+    vibrancyMode(value: number): TextAttribute;
 }
 declare class ArkTextAreaComponent extends ArkComponent implements CommonMethod<TextAreaAttribute> {
     constructor(nativePtr: KNode, classType?: ModifierType);
@@ -856,6 +860,7 @@ declare class ArkTextAreaComponent extends ArkComponent implements CommonMethod<
     maxLines(value: number, options?: MaxLinesOptions): TextAreaAttribute;
     customKeyboard(value: CustomBuilder): TextAreaAttribute;
     ellipsisMode(value: EllipsisMode): TextAreaAttribute;
+    vibrancyMode(value: number): TextAreaAttribute;
     strokeWidth(value: LengthMetrics): TextAreaAttribute;
     strokeColor(value: ResourceColor): TextAreaAttribute;
     orphanCharOptimization(enable: boolean): TextAreaAttribute;
@@ -1165,7 +1170,7 @@ declare class ArkNavDestinationComponent extends ArkComponent implements NavDest
     onRestoreState(callback: (state: any) => void): this;
     onBackPressed(callback: () => boolean): this;
     ignoreLayoutSafeArea(types?: SafeAreaType[], edges?: SafeAreaEdge[]): this;
-    recoverable(value: boolean | undefined): this;
+    recoverable(value: boolean | undefined, navDestinationRecoverable?: boolean): this;
     fullScreenOverlay(value: boolean | undefined): this;
     bindToScrollable(scrollers: Array<Scroller>): this;
     bindToNestedScrollable(scrollInfos: Array<NestedScrollInfo>): this;
@@ -1241,7 +1246,7 @@ declare class ArkNavigationComponent extends ArkComponent implements NavigationA
     onNavigationModeChange(callback: (mode: NavigationMode) => void): NavigationAttribute;
     navDestination(builder: (name: string, param: unknown) => void): NavigationAttribute;
     ignoreLayoutSafeArea(types?: SafeAreaType[], edges?: SafeAreaEdge[]): NavigationAttribute;
-    recoverable(value: boolean | undefined): NavigationAttribute;
+    recoverable(value: boolean | undefined, navDestinationRecoverable?: boolean): NavigationAttribute;
     enableDragBar(value: boolean | undefined): NavigationAttribute;
     splitPlaceholder(placeholder: ComponentContent): NavigationAttribute;
     configuration(config: NavigationConfiguration | undefined): NavigationAttribute;
@@ -1486,6 +1491,7 @@ declare class ArkWebComponent extends ArkComponent implements WebAttribute {
     wideViewModeAccess(wideViewModeAccess: boolean): this;
     overviewModeAccess(overviewModeAccess: boolean): this;
     overScrollMode(mode: OverScrollMode): this;
+    adaptToHandedness(mode: WebHandednessFollowMode): this;
     textZoomAtio(textZoomAtio: number): this;
     textZoomRatio(textZoomRatio: number): this;
     databaseAccess(databaseAccess: boolean): this;
@@ -1882,6 +1888,7 @@ declare class ArkXComponentComponent implements CommonMethod<XComponentAttribute
     enableSecure(value: boolean): this;
     hdrBrightness(value: number, hdrType?: HdrType): this;
     enableTransparentLayer(value: boolean): this;
+    enableSurfaceVisibilityLifecycle(value: boolean): this;
     bufferQueueCount(count: number): this;
 }
 declare class ArkBadgeComponent extends ArkComponent implements BadgeAttribute {
@@ -2024,6 +2031,7 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     onAnimationStart(handler: (index: number, targetIndex: number, event: TabsAnimationEvent) => void): TabsAttribute;
     onAnimationEnd(handler: (index: number, event: TabsAnimationEvent) => void): TabsAttribute;
     onGestureSwipe(handler: (index: number, event: TabsAnimationEvent) => void): TabsAttribute;
+    onShouldBuiltInRecognizerParallelWith(callback: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer): TabsAttribute;
     vertical(value: boolean): TabsAttribute;
     barPosition(value: BarPosition): TabsAttribute;
     scrollable(value: boolean): TabsAttribute;
@@ -2039,7 +2047,8 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     onContentDidScroll(handler: OnTabsContentDidScrollCallback | undefined): TabsAttribute;
     fadingEdge(value: boolean): TabsAttribute;
     divider(value: DividerStyle | null): TabsAttribute;
-    barOverlap(value: boolean): TabsAttribute;
+    barOverlap(value: BarOverlapMode | boolean): TabsAttribute;
+    enableSidebarImmersiveMaterial(value: boolean): TabsAttribute;
     barBackgroundColor(value: ResourceColor): TabsAttribute;
     sidebarSelectedIconColor(value: ResourceColor): TabsAttribute;
     sidebarSelectedTextColor(value: ResourceColor): TabsAttribute;
@@ -2062,8 +2071,12 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     sidebarFooter(value: ComponentContent): TabsAttribute;
     sidebarBottomBar(value: ComponentContent): TabsAttribute;
     sidebarSearchable(value?: TabsSidebarSearchableOptions): TabsAttribute;
+    showSidebarControlButton(value: boolean): TabsAttribute;
+    sidebarTitleBar(value: Optional<TabsSidebarTitleBarOptions>): TabsAttribute;
     barDisplayModeBreakpoint(value: TabsBreakpointType<TabBarDisplayMode>): TabsAttribute;
     onBarDisplayModeChange(event: (mode: TabBarDisplayMode) => void): TabsAttribute;
+    sidebarResizable(value: boolean): TabsAttribute;
+    onSidebarStatusChange(event: (status: TabsSidebarStatus) => void): TabsAttribute;
     sidebarWidth(value: Optional<Length>): TabsAttribute;
     minSidebarWidth(value: Optional<Length>): TabsAttribute;
     maxSidebarWidth(value: Optional<Length>): TabsAttribute;
@@ -2071,6 +2084,8 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     sidebarBackgroundColor(value: Optional<ResourceColor>): TabsAttribute;
     sidebarBackgroundBlurStyle(value: Optional<BlurStyle>): TabsAttribute;
     sidebarDivider(value: Optional<DividerStyle>): TabsAttribute;
+    tabViewCustomization(value: Optional<TabViewCustomization>): TabsAttribute;
+    showBottomBarOnSidebarCollapse(value: Optional<boolean>): TabsAttribute;
 }
 declare class ArkTabContentComponent extends ArkComponent implements TabContentAttribute {
     constructor(nativePtr: KNode, classType?: ModifierType);
@@ -2080,6 +2095,7 @@ declare class ArkTabContentComponent extends ArkComponent implements TabContentA
     width(value: Length): this;
     height(value: Length): this;
     tabBarVisibility(visibility: TabVisibility, displayMode?: TabBarDisplayMode): this;
+    sidebarSection(section: Optional<SidebarSection>): this;
 }
 declare class ArkUIExtensionComponentComponent extends ArkComponent implements UIExtensionComponentAttribute {
     constructor(nativePtr: KNode, classType?: ModifierType);
@@ -2220,6 +2236,7 @@ declare class ArkSymbolGlyphComponent extends ArkComponent implements SymbolGlyp
     maxFontScale(value: Optional<number | Resource>): SymbolGlyphAttribute;
     symbolShadow(value: Optional<ShadowOptions>): SymbolGlyphAttribute;
     shaderStyle(value: (ShaderStyle | undefined)[] | ShaderStyle): SymbolGlyphAttribute;
+    vibrancyMode(value: number): SymbolGlyphAttribute;
 }
 
 declare class ArkSymbolSpanComponent extends ArkComponent implements SymbolSpanAttribute {

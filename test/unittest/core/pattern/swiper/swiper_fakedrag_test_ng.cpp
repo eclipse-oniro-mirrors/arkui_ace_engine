@@ -1050,4 +1050,18 @@ HWTEST_F(SwiperTestNg, FakeDrag054, TestSize.Level1)
     }
 }
 
+/**
+ * @tc.name: FakeDrag055
+ * @tc.desc: Test FakeDragBy with empty itemPosition does not crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperTestNg, FakeDrag055, TestSize.Level1)
+{
+    SwiperModelNG model = CreateSwiper();
+    CreateSwiperDone();
+
+    EXPECT_FALSE(pattern_->FakeDragBy(100.0f));
+    EXPECT_FALSE(pattern_->FakeDragBy(-100.0f));
+}
+
 } // namespace OHOS::Ace::NG

@@ -40,6 +40,7 @@ gen_obj("arcslider_abc_preview") {
 }
 
 ohos_shared_library("arcslider") {
+  branch_protector_ret = "pac_ret"
   sources = [ "arcslider.cpp" ]
 
   if (use_mingw_win || use_mac || use_linux) {
@@ -50,9 +51,9 @@ ohos_shared_library("arcslider") {
 
   external_deps = [
     "hilog:libhilog",
+    "libuv:uv",
     "napi:ace_napi",
     "node:node_header_notice",
-    "libuv:uv",
     "ets_runtime:libark_jsruntime",
   ]
 

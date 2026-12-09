@@ -25,6 +25,8 @@
 
 namespace OHOS::Ace::NG {
 
+void SetDestroyedContextForTest(PipelineBase* context);
+
 class RelaxedInteractionManagerTestBase : public testing::Test {
 public:
     static void SetUpTestCase()

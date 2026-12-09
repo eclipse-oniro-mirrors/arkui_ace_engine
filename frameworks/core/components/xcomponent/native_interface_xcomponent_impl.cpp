@@ -196,6 +196,29 @@ int32_t OH_NativeXComponent::RegisterCallback(OH_NativeXComponent_Callback* call
     return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
 }
 
+int32_t OH_NativeXComponent::ReportNodePath(const char* path)
+{
+    if (xcomponentImpl_ == nullptr || path == nullptr || path[0] == '\0') {
+        return ARKUI_ERROR_CODE_PARAM_INVALID;
+    }
+
+    const auto& enableCallback = xcomponentImpl_->GetIsReportNodePathEnableCallback();
+    if (!enableCallback) {
+        return ARKUI_ERROR_CODE_PARAM_INVALID;
+    }
+    if (!enableCallback()) {
+        return OHOS::Ace::ERROR_CODE_XCOMPONENT_NOT_SUPPORTED;
+    }
+
+    const auto& callback = xcomponentImpl_->GetReportNodePathCallback();
+    if (!callback) {
+        return ARKUI_ERROR_CODE_PARAM_INVALID;
+    }
+
+    callback(path);
+    return ARKUI_ERROR_CODE_NO_ERROR;
+}
+
 int32_t OH_NativeXComponent::RegisterMouseEventCallback(OH_NativeXComponent_MouseEvent_Callback* callback)
 {
     if (xcomponentImpl_ == nullptr) {
@@ -312,25 +335,6 @@ int32_t OH_NativeXComponent::DetachNativeRootNode(void* root)
     return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
 }
 
-int32_t OH_NativeXComponent::RegisterUIAxisEventCallback(
-    void (*callback)(OH_NativeXComponent* component, ArkUI_UIInputEvent* event, ArkUI_UIInputEvent_Type type))
-{
-    if (xcomponentImpl_ == nullptr) {
-        return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
-    }
-    xcomponentImpl_->SetUIAxisEventCallback(callback);
-    return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
-}
-
-int32_t OH_NativeXComponent::SetNeedSoftKeyboard(bool needSoftKeyboard)
-{
-    if (xcomponentImpl_ == nullptr) {
-        return OH_NATIVEXCOMPONENT_RESULT_BAD_PARAMETER;
-    }
-    xcomponentImpl_->SetNeedSoftKeyboard(needSoftKeyboard);
-    return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
-}
-
 int32_t OH_NativeXComponent::RegisterSurfaceShowCallback(NativeXComponent_Surface_Callback callback)
 {
     if (xcomponentImpl_ == nullptr) {
@@ -349,6 +353,16 @@ int32_t OH_NativeXComponent::RegisterSurfaceHideCallback(NativeXComponent_Surfac
     return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
 }
 
+int32_t OH_NativeXComponent::RegisterUIAxisEventCallback(
+    void (*callback)(OH_NativeXComponent* component, ArkUI_UIInputEvent* event, ArkUI_UIInputEvent_Type type))
+{
+    if (xcomponentImpl_ == nullptr) {
+        return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
+    }
+    xcomponentImpl_->SetUIAxisEventCallback(callback);
+    return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
+}
+
 int32_t OH_NativeXComponent::RegisterOnTouchInterceptCallback(
     HitTestMode (*callback)(OH_NativeXComponent* component, ArkUI_UIInputEvent* event))
 {
@@ -356,6 +370,25 @@ int32_t OH_NativeXComponent::RegisterOnTouchInterceptCallback(
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
     xcomponentImpl_->SetOnTouchInterceptCallback(callback);
+    return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
+}
+
+int32_t OH_NativeXComponent::SetNeedSoftKeyboard(bool needSoftKeyboard)
+{
+    if (xcomponentImpl_ == nullptr) {
+        return OH_NATIVEXCOMPONENT_RESULT_BAD_PARAMETER;
+    }
+    xcomponentImpl_->SetNeedSoftKeyboard(needSoftKeyboard);
+    return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
+}
+
+int32_t OH_NativeXComponent::EnableSurfaceVisibilityLifecycle(bool isVisibilityLifecycle)
+{
+    if (xcomponentImpl_ == nullptr) {
+        return OH_NATIVEXCOMPONENT_RESULT_BAD_PARAMETER;
+    }
+    LOGI("EnableSurfaceVisibilityLifecycle set to %{public}d", isVisibilityLifecycle);
+    xcomponentImpl_->SetVisibilityLifecycle(isVisibilityLifecycle);
     return OH_NATIVEXCOMPONENT_RESULT_SUCCESS;
 }
 

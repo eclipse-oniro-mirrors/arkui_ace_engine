@@ -209,9 +209,34 @@ void SecurityUIExtensionPattern::OnAttachContext(PipelineContext *context)
     CHECK_NULL_VOID(context);
     hasAttachContext_ = true;
     auto newInstanceId = context->GetInstanceId();
-    if (newInstanceId != instanceId_) {
+    bool instanceIdChanged = newInstanceId != instanceId_;
+    bool hasAccessibilityCallback = (accessibilityChildTreeCallback_ != nullptr);
+    TAG_LOGI(AceLogTag::ACE_ACCESSIBILITY, "OnAttachContext newInstanceId: %{public}d, oldInstanceId: %{public}d.",
+        newInstanceId, instanceId_);
+    if (instanceIdChanged) {
+        if (hasAccessibilityCallback) {
+            // Cross-instance window migration: the accessibility child tree callback was
+            // registered on the old instance's accessibility manager, deregister it from the
+            // old window before rebinding. Must run before instanceId_ is updated: the
+            // instanceId overload resolves the old pipeline by container id.
+            ResetAccessibilityChildTreeCallback(instanceId_);
+        }
         instanceId_ = newInstanceId;
         UpdateSessionInstanceId(newInstanceId);
+    }
+    if (sessionWrapper_) {
+        sessionWrapper_->UpdateWindowSceneId();
+    }
+    if (instanceIdChanged && hasAccessibilityCallback) {
+        // Re-register the callback on the new instance's accessibility manager and notify
+        // UEA to re-register the accessibility child tree bound to the new host window.
+        // InitializeAccessibility re-reads the fresh host window id; an identical parent
+        // triple is skipped idempotently on UEA side.
+        InitializeAccessibility();
+        if (sessionWrapper_) {
+            // Refresh the UEA geometry info under the new host window.
+            TransferAccessibilityRectInfo(true);
+        }
     }
     if (needReNotifyForeground_ && hasMountToParent_) {
         needReNotifyForeground_ = false;
@@ -226,6 +251,14 @@ void SecurityUIExtensionPattern::OnAttachContext(PipelineContext *context)
         UpdateWant(wantWrap);
         SetWantWrap(nullptr);
     }
+    RegisterBrandColorChangeListener();
+}
+
+void SecurityUIExtensionPattern::OnDetachContext(PipelineContext *context)
+{
+    hasAttachContext_ = false;
+    CHECK_NULL_VOID(context);
+    UnRegisterBrandColorChangeListener();
 }
 
 void SecurityUIExtensionPattern::UpdateSessionInstanceId(int32_t instanceId)
@@ -364,6 +397,14 @@ void SecurityUIExtensionPattern::OnConnect()
             WeakClaim(this), sessionWrapper_);
     }
     ReDispatchWantParams();
+    if (accessibilityChildTreeCallback_ != nullptr) {
+        // Session (re)connected while an accessibility child tree callback from a previous
+        // session or cross-instance migration already exists: rebuild the callback so UEA is
+        // notified to register again. The registration transfer is idempotent on UEA side
+        // (identical parent triple is skipped), which deterministically recovers a transfer
+        // lost when the previous session died, instead of relying only on the UEA ready event.
+        ResetAccessibilityChildTreeCallback();
+    }
     InitializeAccessibility();
     InitBusinessDataHandleCallback();
 }
@@ -454,6 +495,7 @@ void SecurityUIExtensionPattern::NotifyForeground()
         PLATFORM_LOGI("The state is changing from '%{public}s' to 'FOREGROUND'.", ToString(state_));
         state_ = AbilityState::FOREGROUND;
         sessionWrapper_->NotifyForeground();
+        NotifyBrandColorChangeToUEA(instanceId_, brandColorStr_);
     }
 }
 
@@ -539,6 +581,33 @@ void SecurityUIExtensionPattern::OnAttachToFrameNode()
         accessibilitySAObserverCallback_);
 #endif
     PLATFORM_LOGI("OnAttachToFrameNode");
+}
+
+void SecurityUIExtensionPattern::RegisterBrandColorChangeListener()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    CHECK_NULL_VOID(storage);
+    NG::BrandColorChangeCallback internalCallback =
+        [weak = WeakClaim(this), instanceId = instanceId_](
+            int32_t, const std::optional<Color>&,
+            const std::optional<NG::BrandColorStrategy>&) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            ContainerScope scope(instanceId);
+            pattern->NotifyBrandColorChange(instanceId);
+        };
+    storage->RegisterBrandColorChangeListener(instanceId_, host->GetId(), internalCallback);
+}
+
+void SecurityUIExtensionPattern::UnRegisterBrandColorChangeListener()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto* storage = NG::TokenThemeStorage::GetInstance();
+    CHECK_NULL_VOID(storage);
+    storage->UnregisterBrandColorChangeListener(instanceId_, host->GetId());
 }
 
 void SecurityUIExtensionPattern::OnDetachFromFrameNode(FrameNode* frameNode)
@@ -775,16 +844,18 @@ DpiFollowStrategy SecurityUIExtensionPattern::GetEffectiveDpiFollowStrategy()
 {
     ContainerScope scope(instanceId_);
     auto context = PipelineBase::GetCurrentContext();
-    DpiFollowStrategy hostDpiFollowStrategy =
-        context ? context->GetUIExtensionDensityFollowHost() : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    DpiFollowStrategy fallbackDpiFollowStrategy =
+        (context && context->GetUIExtensionDensityFollowHost() == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL)
+            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
+            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
     // Developer-configured strategy takes precedence (even when it is the default value,
-    // i.e. an explicit opt-out); when not configured at all, fall back to the strategy
-    // saved from UIContent::SetUIExtensionDensityFollowHost.
-    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : hostDpiFollowStrategy;
+    // i.e. an explicit opt-out); when not configured at all, honor the host strategy only
+    // when it is FOLLOW_HOST_DPI_ALL, otherwise FOLLOW_UI_EXTENSION_ABILITY_DPI.
+    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : fallbackDpiFollowStrategy;
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
-               "hostDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
-        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_, static_cast<int32_t>(hostDpiFollowStrategy),
-        static_cast<int32_t>(effectiveStrategy), instanceId_);
+               "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
+        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
+        static_cast<int32_t>(fallbackDpiFollowStrategy), static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
 
@@ -886,7 +957,11 @@ void SecurityUIExtensionPattern::DispatchOriginAvoidArea(
 void SecurityUIExtensionPattern::SetWantWrap(
     const RefPtr<OHOS::Ace::WantWrap>& wantWrap)
 {
-    curWant_ = wantWrap;
+    if (hasAttachContext_) {
+        UpdateWant(wantWrap);
+    } else {
+        curWant_ = wantWrap;
+    }
 }
 
 RefPtr<OHOS::Ace::WantWrap> SecurityUIExtensionPattern::GetWantWrap()
@@ -904,6 +979,7 @@ void SecurityUIExtensionPattern::DumpInfo()
 {
     UIEXT_LOGI("Dump SecurityUEC Info In String Format");
     DumpLog::GetInstance().AddDesc(std::string("UecType: ").append("SecurityUIExtensionComponent"));
+    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
     std::string eventProxyStr = "[]";
     if (platformEventProxy_) {
         eventProxyStr = platformEventProxy_->GetCurEventProxyToString();
@@ -929,6 +1005,7 @@ void SecurityUIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     CHECK_NULL_VOID(json);
     UIEXT_LOGI("Dump SecurityUEC Info In Json Format");
     json->Put("UecType: ", "SecurityUIExtensionComponent");
+    json->Put("persistentId: ", std::to_string(GetSessionId()).c_str());
     std::string eventProxyStr = "[]";
     if (platformEventProxy_) {
         eventProxyStr = platformEventProxy_->GetCurEventProxyToString();
@@ -1052,17 +1129,65 @@ void SecurityUIExtensionPattern::OnAccessibilityDumpChildInfo(
 void SecurityUIExtensionPattern::ResetAccessibilityChildTreeCallback()
 {
     CHECK_NULL_VOID(accessibilityChildTreeCallback_);
-    ContainerScope scope(instanceId_);
+    auto accessibilityId = accessibilityChildTreeCallback_->GetAccessibilityId();
+    auto host = GetHost();
+    auto instanceId = host ? host->GetInstanceId() : instanceId_;
+    ContainerScope scope(instanceId);
     auto ngPipeline = NG::PipelineContext::GetCurrentContext();
-    CHECK_NULL_VOID(ngPipeline);
-    auto frontend = ngPipeline->GetFrontend();
-    CHECK_NULL_VOID(frontend);
-    auto accessibilityManager = frontend->GetAccessibilityManager();
-    CHECK_NULL_VOID(accessibilityManager);
-    accessibilityManager->DeregisterAccessibilityChildTreeCallback(
-        accessibilityChildTreeCallback_->GetAccessibilityId());
+    if (ngPipeline) {
+        auto frontend = ngPipeline->GetFrontend();
+        auto mainAccessibilityManager = frontend ? frontend->GetAccessibilityManager() : nullptr;
+        // Resolve the manager by node so a callback registered on a componentized sub
+        // accessibility manager is deregistered from the same manager (the registry lookup
+        // falls back to this main manager when no binding is found).
+        auto accessibilityManager = (host && mainAccessibilityManager)
+            ? mainAccessibilityManager->GetAccessibilityManagerForNode(host)
+            : mainAccessibilityManager;
+        if (accessibilityManager) {
+            accessibilityManager->DeregisterAccessibilityChildTreeCallback(accessibilityId);
+        } else {
+            TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "accessibilityManager is nullptr, instanceId: %{public}d",
+                instanceId);
+        }
+    } else {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "pipeline of instanceId: %{public}d is nullptr, "
+            "skip deregister child tree callback",
+            instanceId);
+    }
+    // Always release the callback so the following InitializeAccessibility can rebuild it and
+    // re-notify UEA even when the owning manager is temporarily unresolvable.
     accessibilityChildTreeCallback_.reset();
-    accessibilityChildTreeCallback_ = nullptr;
+}
+
+void SecurityUIExtensionPattern::ResetAccessibilityChildTreeCallback(int32_t instanceId)
+{
+    CHECK_NULL_VOID(accessibilityChildTreeCallback_);
+    auto accessibilityId = accessibilityChildTreeCallback_->GetAccessibilityId();
+    auto host = GetHost();
+    ContainerScope scope(instanceId);
+    auto pipeline = PipelineContext::GetContextByContainerId(instanceId);
+    if (pipeline) {
+        auto frontend = pipeline->GetFrontend();
+        auto mainAccessibilityManager = frontend ? frontend->GetAccessibilityManager() : nullptr;
+        // Align with the no-arg overload: resolve the owning manager by node so a callback
+        // registered on a componentized sub accessibility manager (possible for a component
+        // inside an exported subtree of the old window) is deregistered from the same manager.
+        // The registry lookup falls back to this old main manager when no binding is found.
+        auto accessibilityManager = (host && mainAccessibilityManager)
+            ? mainAccessibilityManager->GetAccessibilityManagerForNode(host)
+            : mainAccessibilityManager;
+        if (accessibilityManager) {
+            accessibilityManager->DeregisterAccessibilityChildTreeCallback(accessibilityId);
+        } else {
+            TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "mainAccessibilityManager is nullptr, instanceId: %{public}d",
+                instanceId);
+        }
+    } else {
+        TAG_LOGW(AceLogTag::ACE_ACCESSIBILITY, "pipeline of instanceId: %{public}d is nullptr, "
+            "skip deregister child tree callback",
+            instanceId);
+    }
+    accessibilityChildTreeCallback_.reset();
 }
 
 void SecurityUIExtensionPattern::RegisterEventProxyFlagCallback()
@@ -1272,36 +1397,22 @@ void SecurityUIExtensionPattern::NotifyBrandColorChange(int32_t instanceId)
 
 std::string SecurityUIExtensionPattern::ResolveBrandColor(int32_t themeScopeId) const
 {
-    auto tokenTheme = TokenThemeStorage::GetInstance()->GetTheme(themeScopeId);
-    if (tokenTheme) {
-        auto themeColors = tokenTheme->Colors();
-        if (!themeColors) {
-            PLATFORM_LOGW("ResolveBrandColor: tokenTheme exists but themeColors is null, "
+    auto brandColor = TokenThemeStorage::GetInstance()->ResolveBrandColor(themeScopeId);
+    if (!brandColor.has_value()) {
+        PLATFORM_LOGW("ResolveBrandColor: themeColors is null, "
                 "themeScopeId=%{public}d, instanceId=%{public}d",
-                themeScopeId, instanceId_);
-            return DEFAULT_BRAND_COLOR_STR;
-        }
-        Color brandColor = themeColors->Brand();
-        if (brandColor.GetAlpha() != 0) {
-            PLATFORM_LOGI("ResolveBrandColor: instanceId=%{public}d, brandColorStr=%{public}s, fromTheme=1",
-                instanceId_, brandColor.ToString().c_str());
-            return brandColor.ToString();
-        }
-        PLATFORM_LOGW("ResolveBrandColor: brandColor is invalid, brandColorStr=%{public}s, "
-            "themeScopeId=%{public}d, instanceId=%{public}d",
-            brandColor.ToString().c_str(), themeScopeId, instanceId_);
+            themeScopeId, instanceId_);
         return DEFAULT_BRAND_COLOR_STR;
     }
-    auto container = Platform::AceContainer::GetContainer(instanceId_);
-    if (container && container->IsUIExtensionWindow()) {
-        auto brandColorInfo = TokenThemeStorage::GetInstance()->GetInstanceBrandColor(instanceId_);
-        if (brandColorInfo.brandColor.has_value()) {
-            PLATFORM_LOGI("ResolveBrandColor: instanceId=%{public}d, brandColorStr=%{public}s, fromTheme=0",
-                instanceId_, brandColorInfo.brandColor.value().ToString().c_str());
-            return brandColorInfo.brandColor.value().ToString();
-        }
+    if (brandColor.value().GetAlpha() == 0) {
+        PLATFORM_LOGW("ResolveBrandColor: brandColor is transparent, "
+            "instanceId=%{public}d, brandColorStr=%{public}s, fromTheme=1",
+            instanceId_, brandColor.value().ToString().c_str());
+        return DEFAULT_BRAND_COLOR_STR;
     }
-    return DEFAULT_BRAND_COLOR_STR;
+    PLATFORM_LOGI("ResolveBrandColor: instanceId=%{public}d, brandColorStr=%{public}s, fromTheme=1",
+        instanceId_, brandColor.value().ToString().c_str());
+    return brandColor.value().ToString();
 }
 
 std::string SecurityUIExtensionPattern::GetBrandColorStr() const

@@ -18,8 +18,11 @@
 #include "core/accessibility/accessibility_manager.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/event_report.h"
 #include "core/common/font_manager.h"
+#include "core/pipeline/pipeline_base.h"
+#include "core/common/ace_application_info.h"
 #include "compatible/components/swiper/swiper_modifier.h"
 #include "core/common/dynamic_module_helper.h"
 
@@ -34,7 +37,7 @@ constexpr int32_t DAYS_PER_WEEK = 7;
 
 RenderCalendar::RenderCalendar()
 {
-    weekNumbers_ = Localization::GetInstance()->GetWeekdays(true);
+    weekNumbers_ = DateTimeLocalization::GetWeekdays(true);
 }
 
 void RenderCalendar::Update(const RefPtr<Component>& component)
@@ -96,7 +99,7 @@ void RenderCalendar::UpdateAccessibility()
     dateTime.year = static_cast<uint32_t>(today.month.year);
     dateTime.month = static_cast<uint32_t>(today.month.month);
     dateTime.day = static_cast<uint32_t>(today.day);
-    auto dateText = Localization::GetInstance()->FormatDateTime(dateTime, "yyyyMMdd");
+    auto dateText = DateTimeLocalization::FormatDateTime(dateTime, "yyyyMMdd");
     node->SetText(dateText);
 }
 

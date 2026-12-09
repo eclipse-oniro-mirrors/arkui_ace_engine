@@ -15,19 +15,23 @@
 
 import {
   Component,
+  Builder,
   Row,
   Text,
   UIPickerComponent,
   ForEach,
   PickerIndicatorType,
   PickerIndicatorStyle,
+  PickerComponentTextStyle,
   BorderRadiuses,
+  LocalizedBorderRadiuses,
   Callback,
+  Font,
   TextOverflow,
   Area
 } from '@ohos.arkui.component';
 import { State, PropRef, Watch } from '@ohos.arkui.stateManagement';
-import { LengthMetrics } from '@ohos.arkui.node';
+import { LengthMetrics, LengthUnit } from '@ohos.arkui.node';
 import { intl } from '@kit.LocalizationKit';
 import i18n from '@ohos.i18n';
 import { commonEventManager } from '@kit.BasicServicesKit';
@@ -86,6 +90,9 @@ export class DatePickerComponentOptions {
   public displayMode?: DisplayMode;
   public dateOptions?: DateOptions;
   public timeOptions?: TimeOptions;
+  public selectedTextStyle?: PickerComponentTextStyle;
+  public itemTextStyle?: PickerComponentTextStyle;
+  public selectionIndicator?: PickerIndicatorStyle;
 }
 
 class DatePickerConstant {
@@ -116,6 +123,7 @@ export struct DatePickerComponent {
   @State displayMode: DisplayMode = DisplayMode.DATE;
   @State selectedYear: int = 0;
   @State selectedMonth: int = 0;
+  @State selectedIsLeapMonth: boolean = false;
   @State selectedDay: int = 0;
   @State selectedHour: int = 0;
   @State selectedMinute: int = 0;
@@ -130,6 +138,8 @@ export struct DatePickerComponent {
   @State lunarEndMonth: int = DatePickerConstant.MAX_MONTH;
   @State lunarStartDay: int = DatePickerConstant.MIN_DAY;
   @State lunarEndDay: int = 30;
+  @State lunarStartYear: int = 0;
+  @State lunarEndYear: int = 0;
   @State startHour: int = DatePickerConstant.MIN_HOUR;
   @State endHour: int = DatePickerConstant.MAX_HOUR;
   @State startMinute: int = DatePickerConstant.MIN_MINUTE;
@@ -164,6 +174,9 @@ export struct DatePickerComponent {
   @State currentLocale: string = '';
   @State firstColumnWidth: number = 0;
   @State lastColumnWidth: number = 0;
+  @State selectedTextStyle: PickerComponentTextStyle | undefined = undefined;
+  @State itemTextStyle: PickerComponentTextStyle | undefined = undefined;
+  @State selectionIndicator: PickerIndicatorStyle | undefined = undefined;
   private dateOnChange: Callback<DatePickerComponentResult> = noop;
   private dateOnScrollStop: Callback<DatePickerComponentResult> = noop;
   private timeOnChange: Callback<DatePickerComponentResult> = noop;
@@ -171,6 +184,7 @@ export struct DatePickerComponent {
   private localeID: string = '';
   private lunarCalendar: i18n.Calendar | null = null;
   private subscriber: commonEventManager.CommonEventSubscriber | null = null;
+  private isComponentActive: boolean = false;
   private formatter: intl.NumberFormat = new intl.NumberFormat();
   private yearFormatter: intl.NumberFormat = new intl.NumberFormat('', { useGrouping: false });
   private userLunar: boolean = false;  // Save user-set lunar value
@@ -215,10 +229,12 @@ export struct DatePickerComponent {
       this.initArrays();
     }
     
+    this.isComponentActive = true;
     this.createLocaleChangeSubscriber();
   }
-  
+
   aboutToDisappear(): void {
+    this.isComponentActive = false;
     this.lunarCalendar = null;
     
     // Unsubscribe from locale change events
@@ -240,6 +256,14 @@ export struct DatePickerComponent {
     
     commonEventManager.createSubscriber(subscribeInfo)
       .then((commonEventSubscriber: commonEventManager.CommonEventSubscriber) => {
+        if (!this.isComponentActive) {
+          commonEventManager.unsubscribe(commonEventSubscriber, (err) => {
+            if (err) {
+              console.error(`Component destroyed, unsubscribe failed. code: ${err.code}, message: ${err.message}.`);
+            }
+          });
+          return;
+        }
         this.subscriber = commonEventSubscriber;
         commonEventManager.subscribe(commonEventSubscriber, (err, data) => {
           if (err) {
@@ -294,15 +318,40 @@ export struct DatePickerComponent {
         this.lunarCalendar!.setTime(gregorianDate);
         this.selectedMonth = this.lunarCalendar!.get('month').toInt();
         this.selectedDay = this.lunarCalendar!.get('date').toInt();
+        // Use Gregorian year with lunar year boundary adjustment.
+        // lunarCalendar.get('year') returns sexagenary cycle (1-60), not Gregorian year.
+        this.selectedYear = gregorianDate.getFullYear().toInt();
+        if (this.selectedMonth >= 10 && gregorianDate.getMonth().toInt() <= 1) {
+          this.selectedYear -= 1;
+        }
+        let clampStart: int = this.startYear;
+        let clampEnd: int = this.endYear;
+        if (this.lunar && this.lunarStartYear > 0) {
+          clampStart = this.lunarStartYear;
+        }
+        if (this.lunar && this.lunarEndYear > 0) {
+          clampEnd = this.lunarEndYear;
+        }
+        if (this.selectedYear < clampStart) {
+          this.selectedYear = clampStart;
+        }
+        if (this.selectedYear > clampEnd) {
+          this.selectedYear = clampEnd;
+        }
+        // Detect if the date falls in a leap month
+        this.selectedIsLeapMonth = this.isDateInLeapMonth(gregorianDate, this.selectedYear, this.selectedMonth);
       } else if (prevLunar && !this.lunar && prevLunarCalendar !== null) {
         // Switching from lunar to gregorian: convert lunar date to gregorian date
         // Use prevLunarCalendar for conversion since current lunarCalendar is null
-        const gregorianDate: Date | undefined = this.convertLunarToGregorianWithCalendar(prevLunarCalendar, this.selectedYear, this.selectedMonth, this.selectedDay);
+        const gregorianDate: Date | undefined = this.convertLunarToGregorianWithCalendar(
+          prevLunarCalendar, this.selectedYear, this.selectedMonth, this.selectedDay, this.selectedIsLeapMonth
+        );
         if (gregorianDate !== undefined) {
           this.selectedYear = gregorianDate.getFullYear().toInt();
           this.selectedMonth = gregorianDate.getMonth().toInt();
           this.selectedDay = gregorianDate.getDate().toInt();
         }
+        this.selectedIsLeapMonth = false;
       }
     }
     
@@ -323,27 +372,34 @@ export struct DatePickerComponent {
   }
   
   private initLunarArrays(): void {
+    const startYear: int = this.lunar ? this.lunarStartYear : this.startYear;
+    const endYear: int = this.lunar ? this.lunarEndYear : this.endYear;
     this.yearArray = [];
-    for (let i: int = this.startYear; i <= this.endYear; i++) {
+    for (let i: int = startYear; i <= endYear; i++) {
       this.yearArray.push(this.formatLunarYear(i));
     }
     if (this.hideYear) {
       this.yearArray.push(DatePickerConstant.HIDE_YEAR_TEXT);
     }
   
-    this.monthArray = [];
     let startLunarMonthIndex: int = DatePickerConstant.MIN_MONTH;
     let endLunarMonthIndex: int = DatePickerConstant.MAX_MONTH;
     
-    if (this.selectedYear === this.startYear) {
+    if (this.selectedYear === startYear) {
       startLunarMonthIndex = this.lunarStartMonth;
     }
-    if (this.selectedYear === this.endYear) {
+    if (this.selectedYear === endYear) {
       endLunarMonthIndex = this.lunarEndMonth;
     }
     
+    // Build month array with leap months inserted
+    this.monthArray = [];
+    const leapMonth: int = this.getLunarLeapMonth(this.selectedYear);
     for (let i: int = startLunarMonthIndex; i <= endLunarMonthIndex; i++) {
       this.monthArray.push(this.formatLunarMonth(i, false));
+      if (leapMonth >= 0 && i === leapMonth) {
+        this.monthArray.push(this.formatLunarMonth(i, true));
+      }
     }
   
     this.initLunarDayArray();
@@ -351,15 +407,17 @@ export struct DatePickerComponent {
   
   private initLunarDayArray(): void {
     this.dayArray = [];
-    const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth);
+    const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth, this.selectedIsLeapMonth);
     
     let startLunarDayIndex: int = DatePickerConstant.MIN_DAY;
     let endLunarDayIndex: int = lunarDays;
     
-    if (this.selectedYear === this.startYear && this.selectedMonth === this.lunarStartMonth) {
+    if (this.selectedYear === this.lunarStartYear && this.selectedMonth === this.lunarStartMonth &&
+        !this.selectedIsLeapMonth) {
       startLunarDayIndex = this.lunarStartDay;
     }
-    if (this.selectedYear === this.endYear && this.selectedMonth === this.lunarEndMonth) {
+    if (this.selectedYear === this.lunarEndYear && this.selectedMonth === this.lunarEndMonth &&
+        !this.selectedIsLeapMonth) {
       endLunarDayIndex = Math.min(this.lunarEndDay, lunarDays).toInt();
     }
     
@@ -368,112 +426,250 @@ export struct DatePickerComponent {
     }
   }
   
-  private getLunarDaysInMonth(gregorianYear: int, lunarMonth: int): int {
-    if (gregorianYear === DatePickerConstant.HIDE_YEAR_SENTINEL) {
-      return 30;
+  /**
+   * Detects which lunar month (0-11) has a leap month in the given lunar year.
+   * A leap month shares the same month index as its preceding regular month;
+   * it's detected by finding a lunar month whose start (date==1) appears twice.
+   * Returns the leap month index or -1 if no leap month exists.
+   */
+  private lunarLeapMonthCacheKey: int = -2;
+  private lunarLeapMonthCacheValue: int = -1;
+
+  private getLunarLeapMonth(gregorianYear: int): int {
+    if (gregorianYear === DatePickerConstant.HIDE_YEAR_SENTINEL || this.lunarCalendar === null) {
+      return -1;
     }
-    if (this.lunarCalendar === null) {
-      return 30;
+    if (gregorianYear === this.lunarLeapMonthCacheKey) {
+      return this.lunarLeapMonthCacheValue;
     }
-  
     try {
-      let month1Start: Date | null = null;
-      let month2Start: Date | null = null;
-    
-      for (let m: int = 0; m < 12; m++) {
-        for (let d: int = 1; d <= 31; d++) {
-          const testDate: Date = this.createDateFromParams(gregorianYear, m, d);
-          if (this.lunarCalendar !== null) {
-            this.lunarCalendar!.setTime(testDate);
-            const currentLunarMonth: int = this.lunarCalendar!.get('month').toInt();
-            const currentLunarDay: int = this.lunarCalendar!.get('date').toInt();
-        
-            if (currentLunarMonth === lunarMonth && currentLunarDay === 1 && month1Start === null) {
-              month1Start = testDate;
-            }
-          
-            if (month1Start !== null && month2Start === null) {
-              const nextMonth: int = lunarMonth + 1;
-              if (currentLunarMonth === nextMonth && currentLunarDay === 1) {
-                month2Start = testDate;
-                break;
-              }
-              if (currentLunarMonth === 0 && lunarMonth === 11 && currentLunarDay === 1) {
-                month2Start = testDate;
-                break;
-              }
-            }
+      // Use mid-year reference to determine the lunar year
+      const refDate: Date = this.createDateFromParams(gregorianYear, 6, 1);
+      this.lunarCalendar!.setTime(refDate);
+      const expectedLunarYear: int = this.lunarCalendar!.get('year').toInt();
+
+      // Track how many times each lunar month starts (date == 1)
+      const monthStartCounts: int[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      let leapMonth: int = -1;
+
+      // Scan through the Gregorian year (~384 days covers a full lunar year)
+      const startDate: Date = this.createDateFromParams(gregorianYear, 0, 1);
+      for (let dayOffset: number = 0; dayOffset < 470; dayOffset++) {
+        const testDate: Date = new Date();
+        testDate.setTime((startDate.getTime() + dayOffset * 86400000).toLong());
+        this.lunarCalendar!.setTime(testDate);
+        if (this.lunarCalendar!.get('year').toInt() !== expectedLunarYear) {
+          if (leapMonth >= 0) {
+            break;
+          }
+          continue;
+        }
+        if (this.lunarCalendar!.get('date').toInt() === 1) {
+          const m: int = this.lunarCalendar!.get('month').toInt();
+          monthStartCounts[m] = monthStartCounts[m] + 1;
+          if (monthStartCounts[m] === 2) {
+            leapMonth = m;
           }
         }
-        if (month1Start !== null && month2Start !== null) {
-      break;
+      }
+      this.lunarLeapMonthCacheKey = gregorianYear;
+      this.lunarLeapMonthCacheValue = leapMonth;
+      return leapMonth;
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  /**
+   * Determines whether a Gregorian date falls in the leap month (2nd occurrence)
+   * of the given lunar month. Returns false if the month has no leap month or
+   * the date is in the regular (1st) occurrence.
+   */
+  private isDateInLeapMonth(date: Date, gregorianYear: int, lunarMonth: int): boolean {
+    const leapMonth: int = this.getLunarLeapMonth(gregorianYear);
+    if (leapMonth < 0 || leapMonth !== lunarMonth || this.lunarCalendar === null) {
+      return false;
+    }
+    // Find the start of the regular month (1st occurrence) and leap month (2nd occurrence)
+    const regularStart: Date | null = this.findLunarMonthStart(gregorianYear, lunarMonth, 1);
+    if (regularStart === null) {
+      return false;
+    }
+    // If the date is before the end of the regular month, it's not in the leap month.
+    // The regular month typically has 29 or 30 days; we check if the date is past
+    // the regular month by comparing with the leap month start.
+    const leapStart: Date | null = this.findLunarMonthStart(gregorianYear, lunarMonth, 2);
+    if (leapStart === null) {
+      return false;
+    }
+    return date.getTime() >= leapStart.getTime();
+  }
+
+  /**
+   * Finds the Gregorian date for the start (lunar day==1) of the Nth occurrence
+   * (1=regular, 2=leap) of the given lunar month in the given lunar year.
+   */
+  private findLunarMonthStart(gregorianYear: int, lunarMonth: int, occurrence: int): Date | null {
+    if (this.lunarCalendar === null) {
+      return null;
+    }
+    try {
+      const refDate: Date = this.createDateFromParams(gregorianYear, 6, 1);
+      this.lunarCalendar!.setTime(refDate);
+      const expectedLunarYear: int = this.lunarCalendar!.get('year').toInt();
+
+      let count: int = 0;
+      const startDate: Date = this.createDateFromParams(gregorianYear, 0, 1);
+      for (let dayOffset: number = 0; dayOffset < 470; dayOffset++) {
+        const testDate: Date = new Date();
+        testDate.setTime((startDate.getTime() + dayOffset * 86400000).toLong());
+        this.lunarCalendar!.setTime(testDate);
+        if (this.lunarCalendar!.get('year').toInt() !== expectedLunarYear) {
+          continue;
+        }
+        if (this.lunarCalendar!.get('month').toInt() === lunarMonth && this.lunarCalendar!.get('date').toInt() === 1) {
+          count++;
+          if (count === occurrence) {
+            return testDate;
+          }
         }
       }
-    
-      if (month1Start !== null && month2Start !== null) {
-        const diff: number = (month2Start.getTime() - month1Start.getTime()) / (24 * 60 * 60 * 1000);
-        const daysDiff: int = Math.round(diff).toInt();
-        return daysDiff;
-      }
-    
+    } catch (e) {
+      // fall through
+    }
+    return null;
+  }
+
+  private lunarDaysCacheKey: string = '';
+  private lunarDaysCacheValue: int = 30;
+
+  private getLunarDaysInMonth(gregorianYear: int, lunarMonth: int, isLeap: boolean): int {
+    if (gregorianYear === DatePickerConstant.HIDE_YEAR_SENTINEL || this.lunarCalendar === null) {
       return 30;
+    }
+    const cacheKey: string = `${gregorianYear}_${lunarMonth}_${isLeap}`;
+    if (cacheKey === this.lunarDaysCacheKey) {
+      return this.lunarDaysCacheValue;
+    }
+
+    try {
+      // Determine the lunar year from a mid-year reference date
+      const refDate: Date = this.createDateFromParams(gregorianYear, 6, 1);
+      this.lunarCalendar!.setTime(refDate);
+      const expectedLunarYear: int = this.lunarCalendar!.get('year').toInt();
+
+      // For isLeap=true, we need the 2nd occurrence of (lunarMonth, date=1);
+      // for isLeap=false, we need the 1st occurrence.
+      const targetOccurrence: int = isLeap ? 2 : 1;
+      let occurrenceCount: int = 0;
+      let monthStart: Date | null = null;
+      let nextMonthStart: Date | null = null;
+
+      // Scan through ~400 days to find the target month start and the next month start.
+      // The expectedLunarYear check only applies when searching for monthStart;
+      // nextMonthStart can be in the next lunar year (e.g., 腊月 → 正月 of next year).
+      const startDate: Date = this.createDateFromParams(gregorianYear, 0, 1);
+      for (let dayOffset: number = 0; dayOffset < 470 && nextMonthStart === null; dayOffset++) {
+        const testDate: Date = new Date();
+        testDate.setTime((startDate.getTime() + dayOffset * 86400000).toLong());
+        this.lunarCalendar!.setTime(testDate);
+        const currentLunarDay: int = this.lunarCalendar!.get('date').toInt();
+
+        if (currentLunarDay === 1) {
+          if (monthStart === null) {
+            // Haven't found the target month start yet — must be in the expected lunar year
+            if (this.lunarCalendar!.get('year').toInt() === expectedLunarYear) {
+              const currentLunarMonth: int = this.lunarCalendar!.get('month').toInt();
+              if (currentLunarMonth === lunarMonth) {
+                occurrenceCount++;
+                if (occurrenceCount === targetOccurrence) {
+                  monthStart = testDate;
+                }
+              }
+            }
+          } else {
+            // Found the target month start, now look for the next month start (any lunar year)
+            nextMonthStart = testDate;
+          }
+        }
+      }
+      
+      let result: int = 30;
+      if (monthStart !== null && nextMonthStart !== null) {
+        const diff: number = (nextMonthStart.getTime() - monthStart.getTime()) / 86400000;
+        result = Math.round(diff).toInt();
+      }
+      this.lunarDaysCacheKey = cacheKey;
+      this.lunarDaysCacheValue = result;
+      return result;
     } catch (e) {
       return 30;
     }
   }
   
-  private convertLunarToGregorian(gregorianYear: int, lunarMonth: int, lunarDay: int): Date | undefined {
-    return this.convertLunarToGregorianWithCalendar(this.lunarCalendar, gregorianYear, lunarMonth, lunarDay);
+  private convertLunarToGregorian(
+    gregorianYear: int, lunarMonth: int, lunarDay: int, isLeap: boolean
+  ): Date | undefined {
+    return this.convertLunarToGregorianWithCalendar(this.lunarCalendar, gregorianYear, lunarMonth, lunarDay, isLeap);
   }
   
-  private convertLunarToGregorianWithCalendar(calendar: i18n.Calendar | null, gregorianYear: int, lunarMonth: int, lunarDay: int): Date | undefined {
+  private convertResultCacheKey: string = '';
+  private convertResultCacheValue: Date | undefined = undefined;
+
+  private convertLunarToGregorianWithCalendar(
+    calendar: i18n.Calendar | null, gregorianYear: int, lunarMonth: int, lunarDay: int, isLeap: boolean
+  ): Date | undefined {
     if (calendar === null) {
       return undefined;
     }
-    
+    const cacheKey: string = `${gregorianYear}_${lunarMonth}_${lunarDay}_${isLeap}`;
+    if (cacheKey === this.convertResultCacheKey) {
+      return this.convertResultCacheValue;
+    }
+
     try {
-      // Find the gregorian date for the given lunar date
-      // First search in gregorianYear (most likely match)
-      // Then expand to neighboring years if needed
-      
-      // Priority 1: Search in gregorianYear
-      for (let month: int = 0; month < 12; month++) {
-        for (let day: int = 1; day <= 31; day++) {
-          const testDate: Date = this.createDateFromParams(gregorianYear, month, day);
-          calendar.setTime(testDate);
-          const currentLunarYear: int = calendar.get('year').toInt();
-          const currentLunarMonth: int = calendar.get('month').toInt();
-          const currentLunarDay: int = calendar.get('date').toInt();
-          
-          // Match lunar month and day
-          if (currentLunarMonth === lunarMonth && currentLunarDay === lunarDay) {
-            return testDate;
+      // Determine the lunar year from a mid-year reference date
+      const refDate: Date = this.createDateFromParams(gregorianYear, 6, 1);
+      calendar.setTime(refDate);
+      const expectedLunarYear: int = calendar.get('year').toInt();
+
+      // Find the start of the target month occurrence (1st = regular, 2nd = leap)
+      const targetOccurrence: int = isLeap ? 2 : 1;
+      let occurrenceCount: int = 0;
+      let monthStart: Date | null = null;
+
+      const startDate: Date = this.createDateFromParams(gregorianYear, 0, 1);
+      for (let dayOffset: number = 0; dayOffset < 470; dayOffset++) {
+        const testDate: Date = new Date();
+        testDate.setTime((startDate.getTime() + dayOffset * 86400000).toLong());
+        calendar.setTime(testDate);
+        if (calendar.get('year').toInt() !== expectedLunarYear) {
+          continue;
+        }
+        if (calendar.get('month').toInt() === lunarMonth && calendar.get('date').toInt() === 1) {
+          occurrenceCount++;
+          if (occurrenceCount === targetOccurrence) {
+            monthStart = testDate;
+            break;
           }
         }
       }
-      
-      // Priority 2: Search in gregorianYear-1 and gregorianYear+1
-      for (let yearOffset: int = -1; yearOffset <= 1; yearOffset += 2) {
-        const year: int = gregorianYear + yearOffset;
-        for (let month: int = 0; month < 12; month++) {
-          for (let day: int = 1; day <= 31; day++) {
-            const testDate: Date = this.createDateFromParams(year, month, day);
-            calendar.setTime(testDate);
-            const currentLunarMonth: int = calendar.get('month').toInt();
-            const currentLunarDay: int = calendar.get('date').toInt();
-            
-            if (currentLunarMonth === lunarMonth && currentLunarDay === lunarDay) {
-              // Verify this date is within our valid range
-              const testYear: int = testDate.getFullYear().toInt();
-              if (testYear >= this.startYear && testYear <= this.endYear) {
-                return testDate;
-              }
-            }
-          }
+
+      let resultDate: Date | undefined = undefined;
+      if (monthStart !== null) {
+        // Add (lunarDay - 1) days to reach the target date
+        const lunarDayNum: number = lunarDay;
+        const candidate: Date = new Date();
+        candidate.setTime((monthStart.getTime() + (lunarDayNum - 1) * 86400000).toLong());
+        // Verify the result is still in the correct lunar month
+        calendar.setTime(candidate);
+        if (calendar.get('month').toInt() === lunarMonth && calendar.get('date').toInt() === lunarDay) {
+          resultDate = candidate;
         }
       }
-      
-      return undefined;
+      this.convertResultCacheKey = cacheKey;
+      this.convertResultCacheValue = resultDate;
+      return resultDate;
     } catch (e) {
       return undefined;
     }
@@ -1224,6 +1420,19 @@ export struct DatePickerComponent {
       this.selectedPeriod = this.selectedHour < 12 ? 0 : 1;
     }
   
+    const newSelectedTextStyle: PickerComponentTextStyle | undefined = this.options.selectedTextStyle;
+    const newItemTextStyle: PickerComponentTextStyle | undefined = this.options.itemTextStyle;
+    const newSelectionIndicator: PickerIndicatorStyle | undefined = this.options.selectionIndicator;
+    if (!this.textStyleEqual(newSelectedTextStyle, this.selectedTextStyle)) {
+      this.selectedTextStyle = newSelectedTextStyle;
+    }
+    if (!this.textStyleEqual(newItemTextStyle, this.itemTextStyle)) {
+      this.itemTextStyle = newItemTextStyle;
+    }
+    if (!this.indicatorStyleEqual(newSelectionIndicator, this.selectionIndicator)) {
+      this.selectionIndicator = newSelectionIndicator;
+    }
+  
     this.initArrays();
   }
   
@@ -1400,16 +1609,22 @@ export struct DatePickerComponent {
       this.lunarCalendar!.setTime(startGregorian);
       this.lunarStartMonth = this.lunarCalendar!.get('month').toInt();
       this.lunarStartDay = this.lunarCalendar!.get('date').toInt();
+      this.lunarStartYear = this.startYear;
+      if (this.lunarStartMonth >= 10 && startGregorian.getMonth().toInt() <= 1) { this.lunarStartYear -= 1; }
       
       const endGregorian: Date = this.createDateFromParams(this.endYear, this.endMonth, this.endDay);
       this.lunarCalendar!.setTime(endGregorian);
       this.lunarEndMonth = this.lunarCalendar!.get('month').toInt();
       this.lunarEndDay = this.lunarCalendar!.get('date').toInt();
+      this.lunarEndYear = this.endYear;
+      if (this.lunarEndMonth >= 10 && endGregorian.getMonth().toInt() <= 1) { this.lunarEndYear -= 1; }
     } else {
       this.lunarStartMonth = DatePickerConstant.MIN_MONTH;
       this.lunarEndMonth = DatePickerConstant.MAX_MONTH;
       this.lunarStartDay = DatePickerConstant.MIN_DAY;
       this.lunarEndDay = 30;
+      this.lunarStartYear = this.startYear;
+      this.lunarEndYear = this.endYear;
     }
   
     const now = new Date();
@@ -1441,13 +1656,17 @@ export struct DatePickerComponent {
           // hideYear is enabled and year is omitted: select the hidden year column
           // ("----") only when (month, day) form a valid sentinel date; otherwise
           // (e.g. Feb 30) fall back to the system default date.
+          // In lunar mode, validate against lunar days; in gregorian mode, gregorian days.
+          const maxDay: int = this.lunar
+            ? this.getLunarDaysInMonth(DatePickerConstant.HIDE_YEAR_SENTINEL, m, false)
+            : this.getDaysInMonth(DatePickerConstant.HIDE_YEAR_SENTINEL, m);
           if (m >= DatePickerConstant.MIN_MONTH && m <= DatePickerConstant.MAX_MONTH &&
-              d >= DatePickerConstant.MIN_DAY &&
-              d <= this.getDaysInMonth(DatePickerConstant.HIDE_YEAR_SENTINEL, m)) {
+              d >= DatePickerConstant.MIN_DAY && d <= maxDay) {
             selectedIsResult = true;
             this.selectedYear = DatePickerConstant.HIDE_YEAR_SENTINEL;
             this.selectedMonth = m;
             this.selectedDay = d;
+            this.selectedIsLeapMonth = false;
           }
         } else {
           // Real year: use the provided year, or the system year when omitted
@@ -1486,24 +1705,41 @@ export struct DatePickerComponent {
       // Extract year, month, day from adjusted date
       if (this.lunar && this.lunarCalendar !== null) {
         this.lunarCalendar!.setTime(targetDate);
-        this.selectedYear = targetDate.getFullYear().toInt();
         this.selectedMonth = this.lunarCalendar!.get('month').toInt();
         this.selectedDay = this.lunarCalendar!.get('date').toInt();
+        // Use Gregorian year with lunar year boundary adjustment.
+        // lunarCalendar.get('year') returns sexagenary cycle (1-60), not Gregorian year.
+        this.selectedYear = targetDate.getFullYear().toInt();
+        if (this.selectedMonth >= 10 && targetDate.getMonth().toInt() <= 1) {
+          this.selectedYear -= 1;
+        }
+        if (this.selectedYear < this.lunarStartYear) {
+          this.selectedYear = this.lunarStartYear;
+        }
+        if (this.selectedYear > this.lunarEndYear) {
+          this.selectedYear = this.lunarEndYear;
+        }
+        // Detect if the target date falls in a leap month
+        this.selectedIsLeapMonth = this.isDateInLeapMonth(targetDate, this.selectedYear, this.selectedMonth);
 
         // Ensure selected date is within lunar range based on gregorian year
-        if (this.selectedYear === this.startYear) {
+        if (this.selectedYear === this.lunarStartYear) {
           if (this.selectedMonth < this.lunarStartMonth) {
             this.selectedMonth = this.lunarStartMonth;
+            this.selectedIsLeapMonth = false;
             this.selectedDay = this.lunarStartDay;
-          } else if (this.selectedMonth === this.lunarStartMonth && this.selectedDay < this.lunarStartDay) {
+          } else if (this.selectedMonth === this.lunarStartMonth && this.selectedDay < this.lunarStartDay &&
+                     !this.selectedIsLeapMonth) {
             this.selectedDay = this.lunarStartDay;
           }
         }
-        if (this.selectedYear === this.endYear) {
+        if (this.selectedYear === this.lunarEndYear) {
           if (this.selectedMonth > this.lunarEndMonth) {
             this.selectedMonth = this.lunarEndMonth;
+            this.selectedIsLeapMonth = false;
             this.selectedDay = this.lunarEndDay;
-          } else if (this.selectedMonth === this.lunarEndMonth && this.selectedDay > this.lunarEndDay) {
+          } else if (this.selectedMonth === this.lunarEndMonth && this.selectedDay > this.lunarEndDay &&
+                     !this.selectedIsLeapMonth) {
             this.selectedDay = this.lunarEndDay;
           }
         }
@@ -1511,12 +1747,12 @@ export struct DatePickerComponent {
         this.selectedYear = targetDate.getFullYear().toInt();
         this.selectedMonth = targetDate.getMonth().toInt();
         this.selectedDay = targetDate.getDate().toInt();
-      }
 
-      // Ensure day doesn't exceed days in month
-      const daysInMonth: int = this.getDaysInMonth(this.selectedYear, this.selectedMonth);
-      if (this.selectedDay > daysInMonth) {
-        this.selectedDay = daysInMonth;
+        // Ensure day doesn't exceed days in month (gregorian)
+        const daysInMonth: int = this.getDaysInMonth(this.selectedYear, this.selectedMonth);
+        if (this.selectedDay > daysInMonth) {
+          this.selectedDay = daysInMonth;
+        }
       }
     }
   
@@ -1702,13 +1938,14 @@ export struct DatePickerComponent {
       result.month = this.selectedMonth;
       result.day = this.selectedDay;
     } else if (this.lunar && this.lunarCalendar !== null) {
-      const gregorianDate: Date | undefined = this.convertLunarToGregorian(this.selectedYear, this.selectedMonth, this.selectedDay);
+      const gregorianDate: Date | undefined = this.convertLunarToGregorian(
+        this.selectedYear, this.selectedMonth, this.selectedDay, this.selectedIsLeapMonth
+      );
       if (gregorianDate !== undefined) {
         result.year = gregorianDate.getFullYear().toInt();
         result.month = gregorianDate.getMonth().toInt();
         result.day = gregorianDate.getDate().toInt();
       } else {
-        result.year = this.selectedYear;
         result.month = this.selectedMonth;
         result.day = this.selectedDay;
       }
@@ -1726,47 +1963,62 @@ export struct DatePickerComponent {
   }
   
 private onYearChange(selectedIndex: int): void {
-    if (this.hideYear && selectedIndex === this.yearArray.length - 1) {
-      this.selectedYear = DatePickerConstant.HIDE_YEAR_SENTINEL;
-    } else {
-      this.selectedYear = this.startYear + selectedIndex;
+    const newYear: int = this.hideYear && selectedIndex === this.yearArray.length - 1
+      ? DatePickerConstant.HIDE_YEAR_SENTINEL
+      : (this.lunar ? this.lunarStartYear : this.startYear) + selectedIndex;
+    if (newYear === this.selectedYear) {
+      return;
     }
+    this.selectedYear = newYear;
     
     if (this.lunar) {
       // Calculate valid month range first
       let startLunarMonthIndex: int = DatePickerConstant.MIN_MONTH;
       let endLunarMonthIndex: int = DatePickerConstant.MAX_MONTH;
       
-      if (this.selectedYear === this.startYear) {
+      if (this.selectedYear === this.lunarStartYear) {
         startLunarMonthIndex = this.lunarStartMonth;
       }
-      if (this.selectedYear === this.endYear) {
+      if (this.selectedYear === this.lunarEndYear) {
         endLunarMonthIndex = this.lunarEndMonth;
       }
       
       // Adjust selectedMonth BEFORE changing monthArray
       if (this.selectedMonth < startLunarMonthIndex) {
         this.selectedMonth = startLunarMonthIndex;
+        this.selectedIsLeapMonth = false;
       }
       if (this.selectedMonth > endLunarMonthIndex) {
         this.selectedMonth = endLunarMonthIndex;
+        this.selectedIsLeapMonth = false;
+      }
+      // The new year may not have a leap month for the currently selected month.
+      // Reset leap flag if the selected month doesn't match the new year's leap month.
+      const newLeapMonth: int = this.getLunarLeapMonth(this.selectedYear);
+      if (this.selectedIsLeapMonth && (newLeapMonth < 0 || this.selectedMonth !== newLeapMonth)) {
+        this.selectedIsLeapMonth = false;
       }
       
-      // Now update month array
+      // Build month array with leap months
       this.monthArray = [];
       for (let i: int = startLunarMonthIndex; i <= endLunarMonthIndex; i++) {
         this.monthArray.push(this.formatLunarMonth(i, false));
+        if (newLeapMonth >= 0 && i === newLeapMonth) {
+          this.monthArray.push(this.formatLunarMonth(i, true));
+        }
       }
       
       // Adjust selectedDay BEFORE generating day array
-      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth);
+      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth, this.selectedIsLeapMonth);
       let startLunarDayIndex: int = DatePickerConstant.MIN_DAY;
       let endLunarDayIndex: int = lunarDays;
       
-      if (this.selectedYear === this.startYear && this.selectedMonth === this.lunarStartMonth) {
+      if (this.selectedYear === this.lunarStartYear && this.selectedMonth === this.lunarStartMonth &&
+          !this.selectedIsLeapMonth) {
         startLunarDayIndex = this.lunarStartDay;
       }
-      if (this.selectedYear === this.endYear && this.selectedMonth === this.lunarEndMonth) {
+      if (this.selectedYear === this.lunarEndYear && this.selectedMonth === this.lunarEndMonth &&
+          !this.selectedIsLeapMonth) {
         endLunarDayIndex = Math.min(this.lunarEndDay, lunarDays).toInt();
       }
       
@@ -1807,26 +2059,62 @@ private onYearChange(selectedIndex: int): void {
     }
     
     this.updateDateColumnLoopState();
-    this.dateOnChange(this.getResult());
+    if (this.lunar) {
+      setTimeout(() => { this.dateOnChange(this.getResult()); }, 0);
+    } else {
+      this.dateOnChange(this.getResult());
+    }
   }
   
+  private applyArrayIndexToLunarMonth(selectedIndex: int, startLunarMonthIndex: int): void {
+    // Decode selectedIndex into (month, isLeap) accounting for leap month insertion.
+    // Sets this.selectedMonth and this.selectedIsLeapMonth directly (no object return).
+    const leapMonth: int = this.getLunarLeapMonth(this.selectedYear);
+    this.selectedIsLeapMonth = false;
+    if (leapMonth >= 0 && leapMonth >= startLunarMonthIndex) {
+      const leapArrayIndex: int = leapMonth - startLunarMonthIndex; // index of regular leap month
+      if (selectedIndex === leapArrayIndex + 1) {
+        // The entry right after the regular leap month is the leap month
+        this.selectedMonth = leapMonth;
+        this.selectedIsLeapMonth = true;
+      } else if (selectedIndex <= leapArrayIndex) {
+        this.selectedMonth = startLunarMonthIndex + selectedIndex;
+      } else {
+        // After the leap month entry, subtract 1 from the index
+        this.selectedMonth = startLunarMonthIndex + selectedIndex - 1;
+      }
+    } else {
+      this.selectedMonth = startLunarMonthIndex + selectedIndex;
+    }
+  }
+
   private onMonthChange(selectedIndex: int): void {
     if (this.lunar) {
       let startLunarMonthIndex: int = DatePickerConstant.MIN_MONTH;
-      if (this.selectedYear === this.startYear) {
+      if (this.selectedYear === this.lunarStartYear) {
         startLunarMonthIndex = this.lunarStartMonth;
       }
-      this.selectedMonth = startLunarMonthIndex + selectedIndex;
+      // Save old values to detect if anything actually changed
+      const oldMonth: int = this.selectedMonth;
+      const oldIsLeap: boolean = this.selectedIsLeapMonth;
+      // Decode selectedIndex into (month, isLeap) accounting for leap month insertion
+      this.applyArrayIndexToLunarMonth(selectedIndex, startLunarMonthIndex);
+      // Guard: if the month hasn't actually changed, do nothing.
+      if (this.selectedMonth === oldMonth && this.selectedIsLeapMonth === oldIsLeap) {
+        return;
+      }
       
       // Adjust selectedDay BEFORE generating day array
-      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth);
+      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth, this.selectedIsLeapMonth);
       let startLunarDayIndex: int = DatePickerConstant.MIN_DAY;
       let endLunarDayIndex: int = lunarDays;
       
-      if (this.selectedYear === this.startYear && this.selectedMonth === this.lunarStartMonth) {
+      if (this.selectedYear === this.lunarStartYear && this.selectedMonth === this.lunarStartMonth &&
+          !this.selectedIsLeapMonth) {
         startLunarDayIndex = this.lunarStartDay;
       }
-      if (this.selectedYear === this.endYear && this.selectedMonth === this.lunarEndMonth) {
+      if (this.selectedYear === this.lunarEndYear && this.selectedMonth === this.lunarEndMonth &&
+          !this.selectedIsLeapMonth) {
         endLunarDayIndex = Math.min(this.lunarEndDay, lunarDays).toInt();
       }
       
@@ -1851,19 +2139,28 @@ private onYearChange(selectedIndex: int): void {
       this.updateDaysArray();
       }
      this.updateDateColumnLoopState();
-    this.dateOnChange(this.getResult());
+    if (this.lunar) {
+      setTimeout(() => { this.dateOnChange(this.getResult()); }, 0);
+    } else {
+      this.dateOnChange(this.getResult());
+    }
    }
    
    private onDayChange(selectedIndex: int): void {
     if (this.lunar) {
       let startLunarDayIndex: int = DatePickerConstant.MIN_DAY;
-      if (this.selectedYear === this.startYear && this.selectedMonth === this.lunarStartMonth) {
+      if (this.selectedYear === this.lunarStartYear && this.selectedMonth === this.lunarStartMonth &&
+          !this.selectedIsLeapMonth) {
         startLunarDayIndex = this.lunarStartDay;
       }
-      this.selectedDay = startLunarDayIndex + selectedIndex;
+      const newDay: int = startLunarDayIndex + selectedIndex;
+      if (newDay === this.selectedDay) {
+        return;
+      }
+      this.selectedDay = newDay;
       
       // Ensure selectedDay doesn't exceed lunar days in month
-      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth);
+      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth, this.selectedIsLeapMonth);
       if (this.selectedDay > lunarDays) {
         this.selectedDay = lunarDays;
       }
@@ -1874,7 +2171,11 @@ private onYearChange(selectedIndex: int): void {
       }
       this.selectedDay = startDayIndex + selectedIndex;
     }
-    this.dateOnChange(this.getResult());
+    if (this.lunar) {
+      setTimeout(() => { this.dateOnChange(this.getResult()); }, 0);
+    } else {
+      this.dateOnChange(this.getResult());
+    }
   }
 
     private onHourChange(selectedIndex: int): void {
@@ -2077,6 +2378,27 @@ private onYearChange(selectedIndex: int): void {
   
   private updateDaysArray(): void {
     if (this.lunar) {
+      const lunarDays: int = this.getLunarDaysInMonth(this.selectedYear, this.selectedMonth, this.selectedIsLeapMonth);
+      
+      let startLunarDayIndex: int = DatePickerConstant.MIN_DAY;
+      let endLunarDayIndex: int = lunarDays;
+      
+      if (this.selectedYear === this.lunarStartYear && this.selectedMonth === this.lunarStartMonth &&
+          !this.selectedIsLeapMonth) {
+        startLunarDayIndex = this.lunarStartDay;
+      }
+      if (this.selectedYear === this.lunarEndYear && this.selectedMonth === this.lunarEndMonth &&
+          !this.selectedIsLeapMonth) {
+        endLunarDayIndex = Math.min(this.lunarEndDay, lunarDays).toInt();
+      }
+      
+      if (this.selectedDay < startLunarDayIndex) {
+        this.selectedDay = startLunarDayIndex;
+      }
+      if (this.selectedDay > endLunarDayIndex) {
+        this.selectedDay = endLunarDayIndex;
+      }
+      
       this.initLunarDayArray();
     } else {
       const daysInMonth: int = this.getDaysInMonth(this.selectedYear, this.selectedMonth);
@@ -2108,16 +2430,29 @@ private onYearChange(selectedIndex: int): void {
     if (this.selectedYear === DatePickerConstant.HIDE_YEAR_SENTINEL) {
       return this.yearArray.length - 1;
     }
-    return this.selectedYear - this.startYear;
+    const startYear: int = this.lunar ? this.lunarStartYear : this.startYear;
+    return this.selectedYear - startYear;
   }
   
   private getMonthSelectedIndex(): int {
     if (this.lunar) {
       let startLunarMonthIndex: int = DatePickerConstant.MIN_MONTH;
-      if (this.selectedYear === this.startYear) {
+      if (this.selectedYear === this.lunarStartYear) {
         startLunarMonthIndex = this.lunarStartMonth;
       }
-      return this.selectedMonth - startLunarMonthIndex;
+      // Encode (month, isLeap) to array index, accounting for leap month insertion
+      const leapMonth: int = this.getLunarLeapMonth(this.selectedYear);
+      let index: int = this.selectedMonth - startLunarMonthIndex;
+      if (leapMonth >= 0 && leapMonth >= startLunarMonthIndex) {
+        if (this.selectedIsLeapMonth && this.selectedMonth === leapMonth) {
+          // Leap month is right after the regular month
+          index = (leapMonth - startLunarMonthIndex) + 1;
+        } else if (this.selectedMonth > leapMonth) {
+          // After the leap month insertion, add 1 to skip the extra entry
+          index += 1;
+        }
+      }
+      return index;
     } else {
       let startMonthIndex: int = DatePickerConstant.MIN_MONTH;
       if (this.selectedYear === this.startYear) {
@@ -2130,7 +2465,8 @@ private onYearChange(selectedIndex: int): void {
   private getDaySelectedIndex(): int {
     if (this.lunar) {
       let startLunarDayIndex: int = DatePickerConstant.MIN_DAY;
-      if (this.selectedYear === this.startYear && this.selectedMonth === this.lunarStartMonth) {
+      if (this.selectedYear === this.lunarStartYear && this.selectedMonth === this.lunarStartMonth &&
+          !this.selectedIsLeapMonth) {
         startLunarDayIndex = this.lunarStartDay;
       }
       return this.selectedDay - startLunarDayIndex;
@@ -2253,12 +2589,22 @@ private onYearChange(selectedIndex: int): void {
     }
 
     this.yearColumnCanLoop = false;
-    const atStartYear = this.selectedYear === this.startYear;
-    const atEndYear = this.selectedYear === this.endYear;
+    const atStartYear: boolean = this.lunar ?
+        (this.selectedYear === this.lunarStartYear) : (this.selectedYear === this.startYear);
+    const atEndYear: boolean = this.lunar ?
+        (this.selectedYear === this.lunarEndYear) : (this.selectedYear === this.endYear);
     this.monthColumnCanLoop = !atStartYear && !atEndYear;
-    const atStartMonth = atStartYear && this.selectedMonth === this.startMonth;
-    const atEndMonth = atEndYear && this.selectedMonth === this.endMonth;
-    this.dayColumnCanLoop = !atStartMonth && !atEndMonth;
+    if (this.lunar) {
+      const atStartMonth: boolean = atStartYear && this.selectedMonth === this.lunarStartMonth &&
+          !this.selectedIsLeapMonth;
+      const atEndMonth: boolean = atEndYear && this.selectedMonth === this.lunarEndMonth &&
+          !this.selectedIsLeapMonth;
+      this.dayColumnCanLoop = !atStartMonth && !atEndMonth;
+    } else {
+      const atStartMonth: boolean = atStartYear && this.selectedMonth === this.startMonth;
+      const atEndMonth: boolean = atEndYear && this.selectedMonth === this.endMonth;
+      this.dayColumnCanLoop = !atStartMonth && !atEndMonth;
+    }
   }
 
   private updateTimeColumnLoopState(): void {
@@ -2470,193 +2816,549 @@ private onYearChange(selectedIndex: int): void {
     const calculatedRadius: number = Math.min(minColumnWidth / 2, 20);
     return Math.max(Math.floor(calculatedRadius), 0).toInt();
   }
-  
+
+  private textStyleEqual(a: PickerComponentTextStyle | undefined, b: PickerComponentTextStyle | undefined): boolean {
+    if (a === b) {
+      return true;
+    }
+    if (!a || !b) {
+      return false;
+    }
+    if (a.color !== b.color) {
+      return false;
+    }
+    if (a.overflow !== b.overflow) {
+      return false;
+    }
+    if (a.minFontSize !== b.minFontSize) {
+      return false;
+    }
+    if (a.maxFontSize !== b.maxFontSize) {
+      return false;
+    }
+    if (a.font === b.font) {
+      return true;
+    }
+    const aFont: Font | undefined = a.font;
+    const bFont: Font | undefined = b.font;
+    if (!aFont || !bFont) {
+      return false;
+    }
+    if (aFont.size !== bFont.size) {
+      return false;
+    }
+    if (aFont.weight !== bFont.weight) {
+      return false;
+    }
+    if (aFont.family !== bFont.family) {
+      return false;
+    }
+    if (aFont.style !== bFont.style) {
+      return false;
+    }
+    return true;
+  }
+
+  private lengthMetricsEqual(a: LengthMetrics | undefined, b: LengthMetrics | undefined): boolean {
+    if (a === b) {
+      return true;
+    }
+    if (!a || !b) {
+      return false;
+    }
+    return a.value === b.value && a.unit === b.unit;
+  }
+
+  private borderRadiusEqual(a: LengthMetrics | BorderRadiuses | LocalizedBorderRadiuses | undefined,
+                            b: LengthMetrics | BorderRadiuses | LocalizedBorderRadiuses | undefined): boolean {
+    if (a === b) {
+      return true;
+    }
+    if (!a || !b) {
+      return false;
+    }
+    const lmA: LengthMetrics = a as LengthMetrics;
+    const lmB: LengthMetrics = b as LengthMetrics;
+    if (lmA.value !== undefined || lmB.value !== undefined) {
+      if (lmA.value === undefined || lmB.value === undefined) {
+        return false;
+      }
+      return lmA.value === lmB.value && lmA.unit === lmB.unit;
+    }
+    const lrA: LocalizedBorderRadiuses = a as LocalizedBorderRadiuses;
+    const lrB: LocalizedBorderRadiuses = b as LocalizedBorderRadiuses;
+    if (lrA.topStart !== undefined || lrA.topEnd !== undefined ||
+        lrA.bottomStart !== undefined || lrA.bottomEnd !== undefined ||
+        lrB.topStart !== undefined || lrB.topEnd !== undefined ||
+        lrB.bottomStart !== undefined || lrB.bottomEnd !== undefined) {
+      return this.lengthMetricsEqual(lrA.topStart, lrB.topStart) &&
+             this.lengthMetricsEqual(lrA.topEnd, lrB.topEnd) &&
+             this.lengthMetricsEqual(lrA.bottomStart, lrB.bottomStart) &&
+             this.lengthMetricsEqual(lrA.bottomEnd, lrB.bottomEnd);
+    }
+    const rbA: BorderRadiuses = a as BorderRadiuses;
+    const rbB: BorderRadiuses = b as BorderRadiuses;
+    return rbA.topLeft === rbB.topLeft &&
+           rbA.topRight === rbB.topRight &&
+           rbA.bottomLeft === rbB.bottomLeft &&
+           rbA.bottomRight === rbB.bottomRight;
+  }
+
+  private indicatorStyleEqual(a: PickerIndicatorStyle | undefined, b: PickerIndicatorStyle | undefined): boolean {
+    if (a === b) {
+      return true;
+    }
+    if (!a || !b) {
+      return false;
+    }
+    if (a.type !== b.type) {
+      return false;
+    }
+    if (a.dividerColor !== b.dividerColor) {
+      return false;
+    }
+    if (a.backgroundColor !== b.backgroundColor) {
+      return false;
+    }
+    if (!this.lengthMetricsEqual(a.startMargin, b.startMargin)) {
+      return false;
+    }
+    if (!this.lengthMetricsEqual(a.endMargin, b.endMargin)) {
+      return false;
+    }
+    if (!this.lengthMetricsEqual(a.strokeWidth, b.strokeWidth)) {
+      return false;
+    }
+    if (!this.borderRadiusEqual(a.borderRadius, b.borderRadius)) {
+      return false;
+    }
+    return true;
+  }
+
+  private lengthMetricsToPx(lm: LengthMetrics): number {
+    if (lm.unit === LengthUnit.PX) {
+      return lm.value;
+    } else if (lm.unit === LengthUnit.VP) {
+      return this.getUIContext().vp2px(lm.value);
+    } else if (lm.unit === LengthUnit.FP) {
+      return this.getUIContext().fp2px(lm.value);
+    } else if (lm.unit === LengthUnit.LPX) {
+      return this.getUIContext().lpx2px(lm.value);
+    }
+    return lm.value;
+  }
+
+  private getColumnWidthPercent(overallIndex: number): number {
+    const dateCount: number = this.displayMode === DisplayMode.TIME ? 0 : this.getDateColumnCount();
+    if (this.displayMode === DisplayMode.DATE) {
+      return parseFloat(this.getDateColumnWidth(overallIndex));
+    } else if (this.displayMode === DisplayMode.TIME) {
+      return parseFloat(this.getTimeColumnWidth(overallIndex));
+    } else {
+      if (overallIndex < dateCount) {
+        return parseFloat(this.getDateColumnWidth(overallIndex));
+      } else {
+        return parseFloat(this.getTimeColumnWidth(overallIndex - dateCount));
+      }
+    }
+  }
+
+  private getTotalWidthPx(): number {
+    if (this.firstColumnWidth <= 0) {
+      return 0;
+    }
+    const firstPercent: number = this.getColumnWidthPercent(0);
+    if (firstPercent <= 0) {
+      return 0;
+    }
+    return this.getUIContext().vp2px(this.firstColumnWidth * 100 / firstPercent);
+  }
+
+  private getColumnWidthPx(columnIndex: number): number {
+    const totalWidth: number = this.getTotalWidthPx();
+    if (totalWidth <= 0) {
+      return 0;
+    }
+    return totalWidth * this.getColumnWidthPercent(columnIndex) / 100;
+  }
+
+  private getPrecedingWidthPx(columnIndex: number): number {
+    let preceding: number = 0;
+    for (let i: int = 0; i < columnIndex; i++) {
+      preceding += this.getColumnWidthPx(i);
+    }
+    return preceding;
+  }
+
+  private getFollowingWidthPx(columnIndex: number): number {
+    const totalColumns: number = this.getColumnCount();
+    let following: number = 0;
+    for (let i: number = columnIndex + 1; i < totalColumns; i++) {
+      following += this.getColumnWidthPx(i);
+    }
+    return following;
+  }
+
+  private getTimeStartIndex(): number {
+    return this.displayMode === DisplayMode.DATE_TIME ? this.getDateColumnCount() : 0 as number;
+  }
+
+  private adjustSelectionIndicatorForPosition(columnIndex: number): PickerIndicatorStyle {
+    const totalColumns: number = this.getColumnCount();
+    const isFirst: boolean = columnIndex === 0;
+    const isLast: boolean = columnIndex === totalColumns - 1;
+    if (!this.selectionIndicator) {
+      if (isFirst) {
+        return this.getFirstPickerIndicator(this.getAdjustedRadius());
+      } else if (isLast) {
+        return this.getLastPickerIndicator(this.getAdjustedRadius());
+      }
+      return this.getMiddlePickerIndicator();
+    }
+    const indicator: PickerIndicatorStyle = this.selectionIndicator!;
+    const validType: PickerIndicatorType = (indicator.type === PickerIndicatorType.BACKGROUND ||
+                       indicator.type === PickerIndicatorType.DIVIDER)
+                      ? indicator.type : PickerIndicatorType.BACKGROUND;
+    const userBR: LengthMetrics | BorderRadiuses | LocalizedBorderRadiuses | undefined = indicator.borderRadius;
+    const defaultRadius: number = this.getAdjustedRadius();
+    let tl: number = defaultRadius;
+    let tr: number = defaultRadius;
+    let bl: number = defaultRadius;
+    let br: number = defaultRadius;
+    if (userBR) {
+      if (userBR instanceof LengthMetrics) {
+        tl = tr = bl = br = userBR.value;
+      } else {
+        const brStr: string = JSON.stringify(userBR);
+        if (brStr.indexOf('"topStart"') >= 0) {
+          const lr: LocalizedBorderRadiuses = userBR as LocalizedBorderRadiuses;
+          const lrTopStart: LengthMetrics | undefined = lr.topStart;
+          const lrTopEnd: LengthMetrics | undefined = lr.topEnd;
+          const lrBottomStart: LengthMetrics | undefined = lr.bottomStart;
+          const lrBottomEnd: LengthMetrics | undefined = lr.bottomEnd;
+          if (this.isRTL()) {
+            tl = lrTopEnd ? lrTopEnd.value : defaultRadius;
+            tr = lrTopStart ? lrTopStart.value : defaultRadius;
+            bl = lrBottomEnd ? lrBottomEnd.value : defaultRadius;
+            br = lrBottomStart ? lrBottomStart.value : defaultRadius;
+          } else {
+            tl = lrTopStart ? lrTopStart.value : defaultRadius;
+            tr = lrTopEnd ? lrTopEnd.value : defaultRadius;
+            bl = lrBottomStart ? lrBottomStart.value : defaultRadius;
+            br = lrBottomEnd ? lrBottomEnd.value : defaultRadius;
+          }
+        } else if (brStr.indexOf('"topLeft"') >= 0) {
+          const rb: BorderRadiuses = userBR as BorderRadiuses;
+          tl = rb.topLeft !== undefined ? rb.topLeft as number : defaultRadius;
+          tr = rb.topRight !== undefined ? rb.topRight as number : defaultRadius;
+          bl = rb.bottomLeft !== undefined ? rb.bottomLeft as number : defaultRadius;
+          br = rb.bottomRight !== undefined ? rb.bottomRight as number : defaultRadius;
+        }
+      }
+    }
+    if (!isFirst && !isLast) {
+      tl = tr = bl = br = 0;
+    } else if (isFirst) {
+      if (this.isRTL()) { tl = 0; bl = 0; } else { tr = 0; br = 0; }
+    } else {
+      if (this.isRTL()) { tr = 0; br = 0; } else { tl = 0; bl = 0; }
+    }
+    let adjustedStartMargin: LengthMetrics | undefined = indicator.startMargin;
+    let adjustedEndMargin: LengthMetrics | undefined = indicator.endMargin;
+    let adjustedStrokeWidth: LengthMetrics | undefined = indicator.strokeWidth;
+    const totalWidthPx: number = this.getTotalWidthPx();
+    const currentColumnWidthPx: number = totalWidthPx > 0 ? this.getColumnWidthPx(columnIndex) : 0;
+    if (totalWidthPx > 0 && currentColumnWidthPx > 0) {
+      let rawStartPx: number = 0;
+      let rawEndPx: number = 0;
+      const startMargin: LengthMetrics | undefined = indicator.startMargin;
+      if (startMargin) {
+        rawStartPx = Math.max(0, this.lengthMetricsToPx(startMargin));
+      }
+      const endMargin: LengthMetrics | undefined = indicator.endMargin;
+      if (endMargin) {
+        rawEndPx = Math.max(0, this.lengthMetricsToPx(endMargin));
+      }
+      if (rawStartPx + rawEndPx > totalWidthPx) {
+        adjustedStartMargin = undefined;
+        adjustedEndMargin = undefined;
+      } else {
+        const precedingWidthPx: number = this.getPrecedingWidthPx(columnIndex);
+        const followingWidthPx: number = this.getFollowingWidthPx(columnIndex);
+        const remainingStart: number = Math.max(0, rawStartPx - precedingWidthPx);
+        const remainingEnd: number = Math.max(0, rawEndPx - followingWidthPx);
+        const cappedStart: number = Math.min(remainingStart, currentColumnWidthPx);
+        adjustedStartMargin = cappedStart > 0 ? LengthMetrics.px(cappedStart) : undefined;
+        const cappedEnd: number = Math.min(remainingEnd, currentColumnWidthPx);
+        adjustedEndMargin = cappedEnd > 0 ? LengthMetrics.px(cappedEnd) : undefined;
+      }
+    } else {
+      adjustedStartMargin = undefined;
+      adjustedEndMargin = undefined;
+    }
+    return {
+      type: validType,
+      borderRadius: {
+        topStart: LengthMetrics.vp(tl),
+        topEnd: LengthMetrics.vp(tr),
+        bottomStart: LengthMetrics.vp(bl),
+        bottomEnd: LengthMetrics.vp(br)
+      } as LocalizedBorderRadiuses,
+      strokeWidth: adjustedStrokeWidth,
+      dividerColor: indicator.dividerColor,
+      startMargin: adjustedStartMargin,
+      endMargin: adjustedEndMargin,
+      backgroundColor: indicator.backgroundColor
+    } as PickerIndicatorStyle;
+  }
+
+  @Builder
+  DateModeDateColumns() {
+    UIPickerComponent({ selectedIndex: this.getYearSelectedIndex() }) {
+      ForEach(this.yearArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(0))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.yearColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(0))
+    .onChange((selectedIndex: int) => {
+      this.onYearChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      const newWidth: number = newValue.width as number;
+      if (this.firstColumnWidth !== newWidth) {
+        this.firstColumnWidth = newWidth;
+      }
+    })
+
+    UIPickerComponent({ selectedIndex: this.getMonthSelectedIndex() }) {
+      ForEach(this.monthArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(1))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.monthColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(1))
+    .onChange((selectedIndex: int) => {
+      this.onMonthChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+
+    UIPickerComponent({ selectedIndex: this.getDaySelectedIndex() }) {
+      ForEach(this.dayArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(2))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.dayColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(2))
+    .onChange((selectedIndex: int) => {
+      this.onDayChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      if (this.displayMode !== DisplayMode.DATE_TIME) {
+        const newWidth: number = newValue.width as number;
+        if (this.lastColumnWidth !== newWidth) {
+          this.lastColumnWidth = newWidth;
+        }
+      }
+    })
+  }
+
+  @Builder
+  DateModeYearMonthColumns() {
+    UIPickerComponent({ selectedIndex: this.getYearSelectedIndex() }) {
+      ForEach(this.yearArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(0))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.yearColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(0))
+    .onChange((selectedIndex: int) => {
+      this.onYearChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      const newWidth: number = newValue.width as number;
+      if (this.firstColumnWidth !== newWidth) {
+        this.firstColumnWidth = newWidth;
+      }
+    })
+
+    UIPickerComponent({ selectedIndex: this.getMonthSelectedIndex() }) {
+      ForEach(this.monthArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(1))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.monthColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(1))
+    .onChange((selectedIndex: int) => {
+      this.onMonthChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      if (this.displayMode !== DisplayMode.DATE_TIME) {
+        const newWidth: number = newValue.width as number;
+        if (this.lastColumnWidth !== newWidth) {
+          this.lastColumnWidth = newWidth;
+        }
+      }
+    })
+  }
+
+  @Builder
+  DateModeMonthDayColumns() {
+    UIPickerComponent({ selectedIndex: this.getMonthSelectedIndex() }) {
+      ForEach(this.monthArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(0))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.monthColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(0))
+    .onChange((selectedIndex: int) => {
+      this.onMonthChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      const newWidth: number = newValue.width as number;
+      if (this.firstColumnWidth !== newWidth) {
+        this.firstColumnWidth = newWidth;
+      }
+    })
+
+    UIPickerComponent({ selectedIndex: this.getDaySelectedIndex() }) {
+      ForEach(this.dayArray, (item: string) => {
+        Text(item)
+          .maxLines(1)
+          .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+          .fontColor(this.itemTextStyle?.color)
+          .fontWeight(this.itemTextStyle?.font?.weight)
+          .minFontSize(this.itemTextStyle?.minFontSize)
+          .maxFontSize(this.itemTextStyle?.maxFontSize)
+          .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
+      })
+    }
+    .width(this.getDateColumnWidth(1))
+    .height(200)
+    .selectedTextStyle(this.selectedTextStyle)
+    .canLoop(this.dayColumnCanLoop)
+    .enableHapticFeedback(this.dateHapticFeedback)
+    .selectionIndicator(this.adjustSelectionIndicatorForPosition(1))
+    .onChange((selectedIndex: int) => {
+      this.onDayChange(selectedIndex);
+    })
+    .onScrollStop((selectedIndex: int) => {
+      this.dateOnScrollStop(this.getResult());
+    })
+    .onAreaChange((oldValue: Area, newValue: Area) => {
+      if (this.displayMode !== DisplayMode.DATE_TIME) {
+        const newWidth: number = newValue.width as number;
+        if (this.lastColumnWidth !== newWidth) {
+          this.lastColumnWidth = newWidth;
+        }
+      }
+    })
+  }
+
   build() {
     Row() {
       if (this.displayMode === DisplayMode.DATE || this.displayMode === DisplayMode.DATE_TIME) {
         if (this.dateMode === DateMode.DATE) {
-          UIPickerComponent({ selectedIndex: this.getYearSelectedIndex() }) {
-            ForEach(this.yearArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
+          if (this.lunar) {
+            this.DateModeDateColumns()
+          } else {
+            this.DateModeDateColumns()
           }
-          .width(this.getDateColumnWidth(0))
-          .height(200)
-          .canLoop(this.yearColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.getFirstPickerIndicator(this.getAdjustedRadius()))
-          .onChange((selectedIndex: int) => {
-            this.onYearChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          .onAreaChange((oldValue: Area, newValue: Area) => {
-            const newWidth: number = newValue.width as number;
-            if (this.firstColumnWidth !== newWidth) {
-              this.firstColumnWidth = newWidth;
-            }
-          })
-          
-          UIPickerComponent({ selectedIndex: this.getMonthSelectedIndex() }) {
-            ForEach(this.monthArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
-          }
-          .width(this.getDateColumnWidth(1))
-          .height(200)
-          .canLoop(this.monthColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.getMiddlePickerIndicator())
-          .onChange((selectedIndex: int) => {
-            this.onMonthChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          
-          UIPickerComponent({ selectedIndex: this.getDaySelectedIndex() }) {
-            ForEach(this.dayArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
-          }
-          .width(this.getDateColumnWidth(2))
-          .height(200)
-          .canLoop(this.dayColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getLastPickerIndicator(this.getAdjustedRadius()))
-          .onChange((selectedIndex: int) => {
-            this.onDayChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          .onAreaChange((oldValue: Area, newValue: Area) => {
-            if (this.displayMode !== DisplayMode.DATE_TIME) {
-              const newWidth: number = newValue.width as number;
-              if (this.lastColumnWidth !== newWidth) {
-                this.lastColumnWidth = newWidth;
-              }
-            }
-          })
         } else if (this.dateMode === DateMode.YEAR_AND_MONTH) {
-          UIPickerComponent({ selectedIndex: this.getYearSelectedIndex() }) {
-            ForEach(this.yearArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
+          if (this.lunar) {
+            this.DateModeYearMonthColumns()
+          } else {
+            this.DateModeYearMonthColumns()
           }
-          .width(this.getDateColumnWidth(0))
-          .height(200)
-          .canLoop(this.yearColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.getFirstPickerIndicator(this.getAdjustedRadius()))
-          .onChange((selectedIndex: int) => {
-            this.onYearChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          .onAreaChange((oldValue: Area, newValue: Area) => {
-            const newWidth: number = newValue.width as number;
-            if (this.firstColumnWidth !== newWidth) {
-              this.firstColumnWidth = newWidth;
-            }
-          })
-          
-          UIPickerComponent({ selectedIndex: this.getMonthSelectedIndex() }) {
-            ForEach(this.monthArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
-          }
-          .width(this.getDateColumnWidth(1))
-          .height(200)
-          .canLoop(this.monthColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getLastPickerIndicator(this.getAdjustedRadius()))
-          .onChange((selectedIndex: int) => {
-            this.onMonthChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          .onAreaChange((oldValue: Area, newValue: Area) => {
-            if (this.displayMode !== DisplayMode.DATE_TIME) {
-              const newWidth: number = newValue.width as number;
-              if (this.lastColumnWidth !== newWidth) {
-                this.lastColumnWidth = newWidth;
-              }
-            }
-          })
-          
         } else if (this.dateMode === DateMode.MONTH_AND_DAY) {
-          UIPickerComponent({ selectedIndex: this.getMonthSelectedIndex() }) {
-            ForEach(this.monthArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
+          if (this.lunar) {
+            this.DateModeMonthDayColumns()
+          } else {
+            this.DateModeMonthDayColumns()
           }
-          .width(this.getDateColumnWidth(0))
-          .height(200)
-          .canLoop(this.monthColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.getFirstPickerIndicator(this.getAdjustedRadius()))
-          .onChange((selectedIndex: int) => {
-            this.onMonthChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          .onAreaChange((oldValue: Area, newValue: Area) => {
-            const newWidth: number = newValue.width as number;
-            if (this.firstColumnWidth !== newWidth) {
-              this.firstColumnWidth = newWidth;
-            }
-          })
-          
-          UIPickerComponent({ selectedIndex: this.getDaySelectedIndex() }) {
-            ForEach(this.dayArray, (item: string) => {
-              Text(item)
-                .maxLines(1)
-                .fontSize(this.getFontSize())
-                .textOverflow({ overflow: TextOverflow.Clip })
-            })
-          }
-          .width(this.getDateColumnWidth(1))
-          .height(200)
-          .canLoop(this.dayColumnCanLoop)
-          .enableHapticFeedback(this.dateHapticFeedback)
-          .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getLastPickerIndicator(this.getAdjustedRadius()))
-          .onChange((selectedIndex: int) => {
-            this.onDayChange(selectedIndex);
-          })
-          .onScrollStop((selectedIndex: int) => {
-            this.dateOnScrollStop(this.getResult());
-          })
-          .onAreaChange((oldValue: Area, newValue: Area) => {
-            if (this.displayMode !== DisplayMode.DATE_TIME) {
-              const newWidth: number = newValue.width as number;
-              if (this.lastColumnWidth !== newWidth) {
-                this.lastColumnWidth = newWidth;
-              }
-            }
-          })
         }
       }
       
@@ -2667,15 +3369,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.hourArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(0))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.hourColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getFirstPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex()))
             .onChange((selectedIndex: int) => {
               this.onHourChange(selectedIndex);
             })
@@ -2697,15 +3404,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.minuteArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(1))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.minuteColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getLastPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 1))
             .onChange((selectedIndex: int) => {
               this.onMinuteChange(selectedIndex);
             })
@@ -2730,15 +3442,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.periodArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(0))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(false)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getFirstPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex()))
             .onChange((selectedIndex: int) => {
               this.onPeriodChange(selectedIndex);
             })
@@ -2758,15 +3475,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.hourArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(1))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.hourColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getMiddlePickerIndicator())
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 1))
             .onChange((selectedIndex: int) => {
               this.onHourChange(selectedIndex);
             })
@@ -2779,15 +3501,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.minuteArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(2))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.minuteColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getLastPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 2))
             .onChange((selectedIndex: int) => {
               this.onMinuteChange(selectedIndex);
             })
@@ -2813,15 +3540,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.hourArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(0))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.hourColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getFirstPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex()))
             .onChange((selectedIndex: int) => {
               this.onHourChange(selectedIndex);
             })
@@ -2843,15 +3575,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.minuteArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(1))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.minuteColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getMiddlePickerIndicator())
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 1))
             .onChange((selectedIndex: int) => {
               this.onMinuteChange(selectedIndex);
             })
@@ -2869,15 +3606,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.secondArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(2))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.secondColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getLastPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 2))
             .onChange((selectedIndex: int) => {
               this.onSecondChange(selectedIndex);
             })
@@ -2900,15 +3642,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.periodArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(0))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(false)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.displayMode === DisplayMode.DATE_TIME ? this.getMiddlePickerIndicator() : this.getFirstPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex()))
             .onChange((selectedIndex: int) => {
               this.onPeriodChange(selectedIndex);
             })
@@ -2929,15 +3676,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.hourArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(1))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.hourColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getMiddlePickerIndicator())
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 1))
             .onChange((selectedIndex: int) => {
               this.onHourChange(selectedIndex);
             })
@@ -2950,15 +3702,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.minuteArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(2))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.minuteColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getMiddlePickerIndicator())
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 2))
             .onChange((selectedIndex: int) => {
               this.onMinuteChange(selectedIndex);
             })
@@ -2976,15 +3733,20 @@ private onYearChange(selectedIndex: int): void {
               ForEach(this.secondArray, (item: string) => {
                 Text(item)
                   .maxLines(1)
-                  .fontSize(this.getFontSize())
-                  .textOverflow({ overflow: TextOverflow.Clip })
+                  .fontSize(this.itemTextStyle?.font?.size ?? this.getFontSize())
+                  .fontColor(this.itemTextStyle?.color)
+                  .fontWeight(this.itemTextStyle?.font?.weight)
+                  .minFontSize(this.itemTextStyle?.minFontSize)
+                  .maxFontSize(this.itemTextStyle?.maxFontSize)
+                  .textOverflow({ overflow: this.itemTextStyle?.overflow ?? TextOverflow.Clip })
               })
             }
             .width(this.getTimeColumnWidth(3))
             .height(200)
+            .selectedTextStyle(this.selectedTextStyle)
             .canLoop(this.secondColumnCanLoop)
             .enableHapticFeedback(this.timeHapticFeedback)
-            .selectionIndicator(this.getLastPickerIndicator(this.getAdjustedRadius()))
+            .selectionIndicator(this.adjustSelectionIndicatorForPosition(this.getTimeStartIndex() + 3))
             .onChange((selectedIndex: int) => {
               this.onSecondChange(selectedIndex);
             })

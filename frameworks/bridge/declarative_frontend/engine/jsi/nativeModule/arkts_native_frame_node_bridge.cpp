@@ -1152,6 +1152,12 @@ void FrameNodeBridge::ReleaseNativePtrFunc(void* env, void* nativePtr, void* dat
             delete keyEventInfo;
             break;
         }
+        case NATIVE_PTR_TAG_TOUCH_PAD_EVENT_INFO: {
+            auto* touchPadEventInfo = static_cast<BaseEventInfo*>(nativePtr);
+            CHECK_NULL_VOID(touchPadEventInfo);
+            delete touchPadEventInfo;
+            break;
+        }
         default: {
             TAG_LOGW(AceLogTag::ACE_UIEVENT, "unknown nativePtr type");
             return;
@@ -1222,17 +1228,19 @@ Local<panda::ObjectRef> FrameNodeBridge::CreateClickEventInfo(EcmaVM* vm, const 
         "screenX", "screenY", "x", "y", "timestamp", "source", "deviceId", "pressure", "tiltX",
         "tiltY", "rollAngle", "sourceTool", "axisVertical", "axisHorizontal", "axisPinch",
         "targetDisplayId", "getModifierKeyState", "target", "getCurrentLocalPosition" };
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
     Local<JSValueRef> values[] = {
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalDisplayOffset.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalDisplayOffset.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(screenOffset.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(globalOffset.GetY())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(localOffset.GetX())),
-        panda::NumberRef::New(vm, PipelineBase::Px2VpWithCurrentDensity(localOffset.GetY())),
+        panda::NumberRef::New(vm, globalDisplayOffset.GetX() / density),
+        panda::NumberRef::New(vm, globalDisplayOffset.GetY() / density),
+        panda::NumberRef::New(vm, screenOffset.GetX() / density),
+        panda::NumberRef::New(vm, screenOffset.GetY() / density),
+        panda::NumberRef::New(vm, globalOffset.GetX() / density),
+        panda::NumberRef::New(vm, globalOffset.GetY() / density),
+        panda::NumberRef::New(vm, globalOffset.GetX() / density),
+        panda::NumberRef::New(vm, globalOffset.GetY() / density),
+        panda::NumberRef::New(vm, localOffset.GetX() / density),
+        panda::NumberRef::New(vm, localOffset.GetY() / density),
         panda::NumberRef::New(vm, static_cast<double>(infoPtr->GetTimeStamp().time_since_epoch().count())),
         panda::NumberRef::New(vm, static_cast<int32_t>(infoPtr->GetSourceDevice())),
         panda::NumberRef::New(vm, static_cast<int32_t>(infoPtr->GetDeviceId())),

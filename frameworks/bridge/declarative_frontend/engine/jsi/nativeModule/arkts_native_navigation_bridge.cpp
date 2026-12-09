@@ -847,11 +847,26 @@ ArkUINativeModuleValue NavigationBridge::SetBackButtonIcon(ArkUIRuntimeCallInfo*
     RefPtr<ResourceObject> textResourceObj;
     std::string textString;
     Local<JSValueRef> jsText = runtimeCallInfo->GetCallArgRef(NUM_2);
-    if (!ArkTSUtils::ParseJsString(vm, jsText, textString, textResourceObj)) {
-        return panda::JSValueRef::Undefined(vm);
+    if (ArkTSUtils::ParseJsString(vm, jsText, textString, textResourceObj)) {
+        GetArkUINodeModifiers()->getNavigationModifier()->setNavBackButtonText(nativeNode, textString.c_str(),
+            AceType::RawPtr(textResourceObj));
     }
-    GetArkUINodeModifiers()->getNavigationModifier()->setNavBackButtonText(nativeNode, textString.c_str(),
-        AceType::RawPtr(textResourceObj));
+    // parse materialColor from options
+    Local<JSValueRef> jsOptions = runtimeCallInfo->GetCallArgRef(2);
+    std::optional<Color> backColor = std::nullopt;
+    RefPtr<ResourceObject> backColorResObj = nullptr;
+    if (jsOptions->IsObject(vm)) {
+        auto optionsObj = jsOptions->ToObject(vm);
+        auto jsMaterialColor = optionsObj->Get(vm, panda::StringRef::NewFromUtf8(vm, "materialColor"));
+        if (!jsMaterialColor->IsNull() && !jsMaterialColor->IsUndefined()) {
+            Color materialColor;
+            auto nodeInfo = ArkTSUtils::MakeNativeNodeInfo(nativeNode);
+            if (ArkTSUtils::ParseJsColor(vm, jsMaterialColor, materialColor, backColorResObj, nodeInfo)) {
+                backColor = materialColor;
+            }
+        }
+    }
+    NavigationModelNG::SetBackButtonMaterialColor(frameNode, backColor, backColorResObj);
     return panda::JSValueRef::Undefined(vm);
 }
 
@@ -872,6 +887,7 @@ ArkUINativeModuleValue NavigationBridge::ResetBackButtonIcon(ArkUIRuntimeCallInf
     std::string src;
     NavigationModelNG::SetBackButtonIcon(frameNode, iconSymbol, src, imageOption, pixMap);
     GetArkUINodeModifiers()->getNavigationModifier()->resetNavBackButtonText(nativeNode);
+    NavigationModelNG::SetBackButtonMaterialColor(frameNode, std::nullopt, nullptr);
     return panda::JSValueRef::Undefined(vm);
 }
 
@@ -1022,13 +1038,19 @@ ArkUINativeModuleValue NavigationBridge::SetRecoverable(ArkUIRuntimeCallInfo* ru
     CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
     Local<JSValueRef> nodeArg = runtimeCallInfo->GetCallArgRef(0);
     Local<JSValueRef> recoverableArg = runtimeCallInfo->GetCallArgRef(1);
+    Local<JSValueRef> navDestinationRecoverableArg = runtimeCallInfo->GetCallArgRef(2);
     auto nativeNode = nodePtr(nodeArg->ToNativePointer(vm)->Value());
-    if (recoverableArg->IsNull() || recoverableArg->IsUndefined() || !recoverableArg->IsBoolean()) {
-        GetArkUINodeModifiers()->getNavigationModifier()->resetRecoverable(nativeNode);
-    } else {
-        bool recoverable = recoverableArg->ToBoolean(vm)->Value();
-        GetArkUINodeModifiers()->getNavigationModifier()->setRecoverable(nativeNode, recoverable);
+    auto* frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    bool recoverable = false;
+    if (!(recoverableArg->IsNull() || recoverableArg->IsUndefined() || !recoverableArg->IsBoolean())) {
+        recoverable = recoverableArg->ToBoolean(vm)->Value();
     }
+    std::optional<bool> navDestinationRecoverable;
+    if (navDestinationRecoverableArg->IsBoolean()) {
+        navDestinationRecoverable = navDestinationRecoverableArg->ToBoolean(vm)->Value();
+    }
+    NavigationModelNG::SetRecoverable(frameNode, recoverable, navDestinationRecoverable);
     return panda::JSValueRef::Undefined(vm);
 }
 

@@ -14,7 +14,10 @@
  */
 
 #include "adapter/ohos/entrance/mmi_event_convertor.h"
-
+#include "core/components_ng/base/frame_node.h"
+#include "core/event/touch_pad_event.h"
+#include <chrono>
+#include <optional>
 
 #include "adapter/ohos/entrance/ace_application_info.h"
 #include "adapter/ohos/entrance/ace_extra_input_data.h"
@@ -34,6 +37,32 @@ constexpr int32_t DIGIT_X_REVERSE = 23;
 constexpr int32_t DIGIT_Y_REVERSE = 24;
 constexpr int32_t DEFAULT_MOUSE_PROCESS_TOUCH_ID = 0;
 constexpr int64_t US_TO_MS = 1000;
+
+template<typename EventT>
+void ConvertAgentIdentity(MMI::InputEvent& source, EventT& event)
+{
+    const auto injectorInfo = source.GetInjectorInfo();
+    event.isAgent = source.HasFlag(OHOS::MMI::InputEvent::EVENT_FLAG_PENDING_CHECK) && injectorInfo.has_value();
+    event.agentWindowId = source.GetAgentWindowId();
+    event.callingUid = event.isAgent ? injectorInfo->uid : -1;
+    event.hasSafSessionId = event.isAgent;
+    event.safSessionId = event.hasSafSessionId ? injectorInfo->optionalData : 0;
+}
+
+void ConvertKeyEventAction(const std::shared_ptr<MMI::KeyEvent>& keyEvent, KeyEvent& event)
+{
+    if (keyEvent->GetKeyAction() == OHOS::MMI::KeyEvent::KEY_ACTION_UP) {
+        event.action = KeyAction::UP;
+    } else if (keyEvent->GetKeyAction() == OHOS::MMI::KeyEvent::KEY_ACTION_DOWN) {
+        event.action = KeyAction::DOWN;
+    } else if (event.isAgent &&
+               (event.code == KeyCode::KEY_ENTER || event.code == KeyCode::KEY_NUMPAD_ENTER) &&
+               keyEvent->GetKeyAction() == OHOS::MMI::KeyEvent::KEY_ACTION_CANCEL) {
+        event.action = KeyAction::CANCEL;
+    } else {
+        event.action = KeyAction::UNKNOWN;
+    }
+}
 
 // Force value for mouse to touch event conversion
 constexpr float MOUSE_TO_TOUCH_FORCE = 3.0f;
@@ -467,6 +496,7 @@ TouchEvent ConvertTouchEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEv
     int32_t orgAction = pointerEvent->GetPointerAction();
     SetTouchEventType(orgAction, event);
     event.isPrivacyMode = pointerEvent->HasFlag(OHOS::MMI::InputEvent::EVENT_FLAG_PRIVACY_MODE);
+    ConvertAgentIdentity(*pointerEvent, event);
     event.isScreenLocked = pointerEvent->HasFlag(OHOS::MMI::InputEvent::EVENT_FLAG_SCREEN_LOCKED);
     UpdateTouchEvent(pointerEvent, event);
     if (event.sourceType == SourceType::TOUCH && event.sourceTool == SourceTool::PEN) {
@@ -485,6 +515,93 @@ TouchEvent ConvertTouchEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEv
     return event;
 }
 
+std::optional<TouchPadEventPhase> ConvertTouchPadEventPhase(int32_t pointerAction)
+{
+    switch (pointerAction) {
+        case MMI::PointerEvent::POINTER_ACTION_DOWN:
+            return TouchPadEventPhase::BEGIN;
+        case MMI::PointerEvent::POINTER_ACTION_MOVE:
+            return TouchPadEventPhase::MOVE;
+        case MMI::PointerEvent::POINTER_ACTION_UP:
+            return TouchPadEventPhase::END;
+        case MMI::PointerEvent::POINTER_ACTION_CANCEL:
+            return TouchPadEventPhase::CANCEL;
+        default:
+            return std::nullopt;
+    }
+}
+
+bool FillTouchPadContacts(TouchPadEvent& event, TouchPadEventPhase phase,
+    const std::shared_ptr<MMI::PointerEvent>& pointerEvent)
+{
+    if (!pointerEvent->HasTouchpadRawExt()) {
+        return false;
+    }
+    const auto& ext = pointerEvent->GetTouchpadRawExt();
+    double deviceWidth = ext.GetDeviceWidth();
+    double deviceHeight = ext.GetDeviceHeight();
+    event.deviceWidth = deviceWidth;
+    event.deviceHeight = deviceHeight;
+    int32_t changedSeatSlot = ext.GetSeatSlot();
+    bool changedContactFound = false;
+    for (const auto& rawPoint : ext.GetRawPoints()) {
+        TouchPadEventContact contact;
+        contact.id = rawPoint.GetSeatSlot();
+        contact.phase = (rawPoint.GetSeatSlot() == changedSeatSlot ||
+            phase == TouchPadEventPhase::CANCEL)
+            ? phase : TouchPadEventPhase::MOVE;
+        contact.positionX = (deviceWidth > 0.0) ? rawPoint.GetX() / deviceWidth : 0.0;
+        contact.positionY = (deviceHeight > 0.0) ? rawPoint.GetY() / deviceHeight : 0.0;
+        if (rawPoint.GetSeatSlot() == changedSeatSlot) {
+            event.changedContact = contact;
+            changedContactFound = true;
+        }
+        event.contacts.emplace_back(std::move(contact));
+    }
+    return changedContactFound;
+}
+
+void ConvertTouchPadEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent, TouchPadEvent& out)
+{
+    TouchPadEvent event;
+    CHECK_NULL_VOID(pointerEvent);
+    MMI::PointerEvent::PointerItem item;
+    bool ret = pointerEvent->GetPointerItem(pointerEvent->GetPointerId(), item);
+    if (!ret) {
+        LOGE("get pointer item failed.");
+        return;
+    }
+    auto phase = ConvertTouchPadEventPhase(pointerEvent->GetPointerAction());
+    if (!phase.has_value()) {
+        LOGE("unknown touchpad pointer action");
+        return;
+    }
+    event.timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::microseconds(pointerEvent->GetActionTime())).count();
+    event.deviceId = pointerEvent->GetDeviceId();
+    event.targetDisplayId = pointerEvent->GetTargetDisplayId();
+    event.source = (pointerEvent->GetSourceType() == MMI::PointerEvent::SOURCE_TYPE_TOUCHPAD_RAW)
+        ? SourceType::TOUCHPAD_TOUCH : SourceType::NONE;
+    event.sourceTool = GetSourceTool(item.GetToolType());
+    event.x = static_cast<double>(item.GetWindowX());
+    event.y = static_cast<double>(item.GetWindowY());
+    event.windowX = static_cast<double>(item.GetWindowX());
+    event.windowY = static_cast<double>(item.GetWindowY());
+    event.displayX = static_cast<double>(item.GetDisplayXPos());
+    event.displayY = static_cast<double>(item.GetDisplayYPos());
+    event.globalDisplayX = static_cast<double>(item.GetGlobalX());
+    event.globalDisplayY = static_cast<double>(item.GetGlobalY());
+    if (!FillTouchPadContacts(event, phase.value(), pointerEvent)) {
+        LOGE("touchpad raw event has no changed contact");
+        return;
+    }
+    event.pressedKeyCodes.clear();
+    for (const auto& curCode : pointerEvent->GetPressedKeys()) {
+        event.pressedKeyCodes.emplace_back(static_cast<KeyCode>(curCode));
+    }
+    event.SetPointerEvent(pointerEvent);
+    out = std::move(event);
+}
 bool IsTouchTypeUnknownUpdate(int32_t orgAction)
 {
     switch (orgAction) {
@@ -592,6 +709,7 @@ void ConvertMouseEvent(
     int32_t orgDevice = pointerEvent->GetSourceType();
     GetEventDevice(orgDevice, events);
     events.isPrivacyMode = pointerEvent->HasFlag(OHOS::MMI::InputEvent::EVENT_FLAG_PRIVACY_MODE);
+    ConvertAgentIdentity(*pointerEvent, events);
     events.isScreenLocked = pointerEvent->HasFlag(OHOS::MMI::InputEvent::EVENT_FLAG_SCREEN_LOCKED);
     events.isStylusMouseMode = pointerEvent->HasFlag(OHOS::MMI::InputEvent::EVENT_FLAG_STYLUS_MOUSE_MODE);
     events.targetDisplayId = pointerEvent->GetTargetDisplayId();
@@ -870,19 +988,14 @@ void ConvertKeyEvent(const std::shared_ptr<MMI::KeyEvent>& keyEvent, KeyEvent& e
 {
     CHECK_NULL_VOID(keyEvent);
     event.rawKeyEvent = keyEvent;
+    ConvertAgentIdentity(*keyEvent, event);
     event.code = static_cast<KeyCode>(keyEvent->GetKeyCode());
     event.numLock = keyEvent->GetFunctionKey(MMI::KeyEvent::NUM_LOCK_FUNCTION_KEY);
     event.enableCapsLock = keyEvent->GetFunctionKey(MMI::KeyEvent::CAPS_LOCK_FUNCTION_KEY);
     event.scrollLock = keyEvent->GetFunctionKey(MMI::KeyEvent::SCROLL_LOCK_FUNCTION_KEY);
     event.keyIntention = static_cast<KeyIntention>(keyEvent->GetKeyIntention());
     event.targetDisplayId = keyEvent->GetTargetDisplayId();
-    if (keyEvent->GetKeyAction() == OHOS::MMI::KeyEvent::KEY_ACTION_UP) {
-        event.action = KeyAction::UP;
-    } else if (keyEvent->GetKeyAction() == OHOS::MMI::KeyEvent::KEY_ACTION_DOWN) {
-        event.action = KeyAction::DOWN;
-    } else {
-        event.action = KeyAction::UNKNOWN;
-    }
+    ConvertKeyEventAction(keyEvent, event);
     auto keyItems = keyEvent->GetKeyItems();
     for (auto item = keyItems.rbegin(); item != keyItems.rend(); item++) {
         if (item->GetKeyCode() == keyEvent->GetKeyCode()) {

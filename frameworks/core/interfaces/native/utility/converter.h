@@ -68,6 +68,7 @@ class SpanBase;
 class ResponseRegion;
 class UiMaterial;
 enum class AutoCapitalizationMode;
+enum class BarOverlapMode;
 enum class CanvasUnit;
 enum class CancelButtonStyle;
 enum class ChainEdgeEffect;
@@ -784,6 +785,7 @@ namespace Converter {
     template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_EllipseShape& src);
     template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_PathShape& src);
     template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_RectShape& src);
+    template<> ACE_FORCE_EXPORT RefPtr<BasicShape> Convert(const Ark_AnimatableRectShape& src);
     template<> ACE_FORCE_EXPORT RefPtr<ChainedTransitionEffect> Convert(const Ark_TransitionEffect& src);
     template<> ACE_FORCE_EXPORT RefPtr<Curve> Convert(const Ark_String& src);
     template<> ACE_FORCE_EXPORT RefPtr<Curve> Convert(const Ark_curves_ICurve& src);
@@ -1023,6 +1025,8 @@ namespace Converter {
     template<> void AssignCast(std::optional<OHOS::Ace::SymbolEffectType>& dst, const Ark_SymbolEffectStrategy& src);
     template<> void AssignCast(std::optional<OHOS::Rosen::Filter*>& dst, const Ark_uiEffect_Filter& src);
     template<> void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_BrightnessBlender& src);
+    template<> void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_HdrBrightnessBlender& src);
+    template<> void AssignCast(std::optional<OHOS::Rosen::Blender*>& dst, const Ark_uiEffect_BlenderBase& src);
     template<> void AssignCast(std::optional<OHOS::Rosen::VisualEffect*>& dst, const Ark_uiEffect_VisualEffect& src);
     template<> void AssignCast(std::optional<Orientation>& dst, const Ark_window_Orientation& src);
     template<> void AssignCast(std::optional<OverflowMode>& dst, const Ark_MaxLinesMode& src);
@@ -1076,6 +1080,7 @@ namespace Converter {
     ACE_FORCE_EXPORT void AssignCast(std::optional<SubMenuExpandingMode>& dst, const Ark_SubMenuExpandingMode& src);
     template<> void AssignCast(std::optional<SwipeActionState>& dst, const Ark_SwipeActionState& src);
     template<> void AssignCast(std::optional<SwipeDirection>& dst, const Ark_SwipeDirection& src);
+    template<> ACE_FORCE_EXPORT void AssignCast(std::optional<BarOverlapMode>& dst, const Ark_BarOverlapMode& src);
     template<> ACE_FORCE_EXPORT void AssignCast(std::optional<SymbolData>& dst, const Ark_Resource& src);
     template<> ACE_FORCE_EXPORT void AssignCast(std::optional<TabAnimateMode>& dst, const Ark_AnimationMode& src);
     template<> ACE_FORCE_EXPORT void AssignCast(std::optional<TabBarMode>& dst, const Ark_BarMode& src);
@@ -1170,6 +1175,7 @@ namespace Converter {
     template<> void AssignCast(std::optional<LightEffectOptions>& dst, const Ark_LightEffectOptionsInner& src);
     template<> void AssignCast(std::optional<SheetTitleBarHoverMode>& dst, const Ark_SheetTitleBarHoverMode& src);
     template<> void AssignCast(std::optional<ShadowClipMode>& dst, const Ark_ShadowClipMode& src);
+    template<> ACE_FORCE_EXPORT void AssignCast(std::optional<VibrancyMode>& dst, const Ark_VibrancyMode& src);
 #ifndef WINDOWS_PLATFORM
 #if defined(ARKUI_CAPI_UNITTEST) || defined(LINUX_PLATFORM) || defined(MAC_PLATFORM) || defined(CROSS_PLATFORM)
     template<> void AssignCast(std::optional<WebContextMenuItemId>& dst, const WebContextMenuItemId& src);

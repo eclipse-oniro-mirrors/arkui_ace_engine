@@ -60,10 +60,12 @@ public:
         if (isFirstCreate) {
             isFirstCreate = false;
         } else {
-            auto hostNode = DynamicCast<FrameNode>(GetHost());
+            auto hostNode = GetHost();
             CHECK_NULL_VOID(hostNode);
             auto swiperNode = DynamicCast<FrameNode>(hostNode->GetParent());
+            CHECK_NULL_VOID(swiperNode);
             auto stepperNode = DynamicCast<StepperNode>(swiperNode->GetParent());
+            CHECK_NULL_VOID(stepperNode);
             stepperNode->MarkModifyDone();
         }
     }
@@ -76,7 +78,7 @@ public:
     // This function is now for fast previews
     void OnMountToParentDone() override
     {
-        auto hostNode = DynamicCast<FrameNode>(GetHost());
+        auto hostNode = GetHost();
         CHECK_NULL_VOID(hostNode);
         auto swiperNode = DynamicCast<FrameNode>(hostNode->GetParent());
         CHECK_NULL_VOID(swiperNode);

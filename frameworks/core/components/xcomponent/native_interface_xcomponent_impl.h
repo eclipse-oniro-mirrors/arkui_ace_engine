@@ -73,8 +73,11 @@ class NativeXComponentImpl : public AceType {
     using SetExpectedRateRangeEvent_Callback = std::function<void()>;
     using SetOnFrameEvent_Callback = std::function<void()>;
     using SetUnregisterOnFrameEvent_Callback = std::function<void()>;
+    using VisibilityLifecycleEvent_Callback = std::function<void()>;
     using OnFrame_Callback = void (*)(OH_NativeXComponent*, uint64_t, uint64_t);
     using NativeNode_Callback = void (*)(void*, void*);
+    using ReportNodePathCallback = std::function<void(const std::string&)>;
+    using ReportNodePathEnableCallback = std::function<bool()>;
 
 public:
     NativeXComponentImpl()
@@ -400,11 +403,35 @@ public:
         setUnregisterOnFrameEventCallback_ = callback;
     }
 
+    void SetReportNodePathCallback(ReportNodePathCallback callback)
+    {
+        reportNodePathCallback_ = std::move(callback);
+    }
+
+    const ReportNodePathCallback& GetReportNodePathCallback() const
+    {
+        return reportNodePathCallback_;
+    }
+
+    void SetIsReportNodePathEnableCallback(ReportNodePathEnableCallback callback)
+    {
+        reportNodePathEnableCallback_ = std::move(callback);
+    }
+
+    const ReportNodePathEnableCallback& GetIsReportNodePathEnableCallback() const
+    {
+        return reportNodePathEnableCallback_;
+    }
+
     SetExpectedRateRangeEvent_Callback setExpectedRateRangeCallback_;
 
     SetOnFrameEvent_Callback setOnFrameEventCallback_;
 
     SetUnregisterOnFrameEvent_Callback setUnregisterOnFrameEventCallback_;
+
+    ReportNodePathCallback reportNodePathCallback_;
+
+    ReportNodePathEnableCallback reportNodePathEnableCallback_;
 
     void registerNativeNodeCallbacks(NativeNode_Callback attach, NativeNode_Callback detach)
     {
@@ -437,6 +464,24 @@ public:
     bool IsNeedSoftKeyboard() const
     {
         return needSoftKeyboard_;
+    }
+
+    void SetVisibilityLifecycle(bool isVisibilityLifecycle)
+    {
+        isVisibilityLifecycle_ = isVisibilityLifecycle;
+        if (visibilityLifecycleCallback_) {
+            visibilityLifecycleCallback_();
+        }
+    }
+
+    bool IsVisibilityLifecycle() const
+    {
+        return isVisibilityLifecycle_;
+    }
+
+    void SetVisibilityLifecycleEventCallback(VisibilityLifecycleEvent_Callback callback)
+    {
+        visibilityLifecycleCallback_ = callback;
     }
 
     void SetCurrentSourceType(std::pair<int32_t, OH_NativeXComponent_EventSourceType>&& curSourceType)
@@ -492,6 +537,8 @@ private:
     OnTouchIntercept_Callback onTouchInterceptCallback_ = nullptr;
     void* container_ = nullptr;
     bool needSoftKeyboard_ = false;
+    bool isVisibilityLifecycle_ = false;
+    VisibilityLifecycleEvent_Callback visibilityLifecycleCallback_;
     std::pair<int32_t, OH_NativeXComponent_EventSourceType> curSourceType_ { -1,
         OH_NativeXComponent_EventSourceType::OH_NATIVEXCOMPONENT_SOURCE_TYPE_UNKNOWN };
     OH_NativeXComponent_ExtraMouseEventInfo extraMouseEventInfo_;
@@ -509,6 +556,7 @@ struct OH_NativeXComponent {
     int32_t GetMouseEvent(const void* window, OH_NativeXComponent_MouseEvent* mouseEvent);
     int32_t GetHistoryPoints(const void* window, int32_t* size, OH_NativeXComponent_HistoricalPoint** historicalPoints);
     int32_t RegisterCallback(OH_NativeXComponent_Callback* callback);
+    int32_t ReportNodePath(const char* path);
     int32_t RegisterMouseEventCallback(OH_NativeXComponent_MouseEvent_Callback* callback);
     int32_t RegisterSurfaceShowCallback(NativeXComponent_Surface_Callback callback);
     int32_t RegisterSurfaceHideCallback(NativeXComponent_Surface_Callback callback);
@@ -533,6 +581,7 @@ struct OH_NativeXComponent {
     int32_t RegisterUIAxisEventCallback(
         void (*callback)(OH_NativeXComponent* component, ArkUI_UIInputEvent* event, ArkUI_UIInputEvent_Type type));
     int32_t SetNeedSoftKeyboard(bool needSoftKeyboard);
+    int32_t EnableSurfaceVisibilityLifecycle(bool isVisibilityLifecycle);
     int32_t RegisterOnTouchInterceptCallback(
         HitTestMode (*callback)(OH_NativeXComponent* component, ArkUI_UIInputEvent* event));
     int32_t GetSourceType(int32_t pointId, OH_NativeXComponent_EventSourceType* sourceType);

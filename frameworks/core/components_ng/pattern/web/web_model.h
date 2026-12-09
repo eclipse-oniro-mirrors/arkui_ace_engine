@@ -112,6 +112,7 @@ public:
     virtual void SetResourceLoadId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetScaleChangeId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetZoomChangeId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
+    virtual void SetVisitedLinkPersistEnabled(bool enabled) = 0;
     virtual void SetScrollId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetPermissionRequestEventId(std::function<void(const BaseEventInfo* info)>&& jsCallback) = 0;
     virtual void SetBackgroundColor(Color backgroundColor) = 0;
@@ -121,6 +122,9 @@ public:
     virtual void SetOnDragStart(
         std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
             onDragStart) = 0;
+    virtual void SetOnWebDragStart(
+        std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&)
+    {}
     virtual void SetOnDragEnter(
         std::function<void(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
             onDragEnter) = 0;
@@ -207,6 +211,7 @@ public:
         const ScriptRegexItems& scriptRegexItems, const ScriptItemsByOrder& scriptItemsByOrder) {};
     virtual void JavaScriptOnDocumentEnd(const ScriptItems& scriptItems) {};
     virtual void SetOverScrollMode(OverScrollMode mode) {}
+    virtual void SetAdaptToHandedness(int32_t mode) {}
     virtual void SetCopyOptionMode(CopyOptions mode) {};
 
     virtual void SetDefaultFileSelectorShow(std::function<void(const std::shared_ptr<BaseEventInfo>&)>&& jsCallback) {};
@@ -271,6 +276,7 @@ public:
         std::function<void(const std::shared_ptr<BaseEventInfo>& info)>&& safeBrowsingCheckFinishId) {};
     virtual void SetBackToTop(bool isBackToTop) {};
     virtual void SetOnMediaCastEnter(std::function<void()>&& jsCallback) {};
+    virtual void SetOnCloseMediaCastPicker(std::function<void()>&& jsCallback) {};
     virtual void SetOnVerifyPinRequest(std::function<bool(const BaseEventInfo* info)>&& jsCallback) {};
     virtual void SetCameraCaptureStateChangedId(std::function<void(const BaseEventInfo* info)> && jsCallback) {}
     virtual void SetMicrophoneCaptureStateChangedId(std::function<void(const BaseEventInfo* info)> && jsCallback) {}

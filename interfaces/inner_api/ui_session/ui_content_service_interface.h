@@ -47,6 +47,7 @@ using SendCommandFinishCallback = std::function<void(const std::string&)>;
 constexpr int32_t DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS = 1500;
 constexpr int32_t DEFAULT_PAGE_TRANSLATE_CALLBACK_TIMEOUT_MS = 5000;
 constexpr int32_t DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS = 5000;
+constexpr int32_t DEFAULT_EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT_MS = 5000;
 
 class ACE_FORCE_EXPORT IUiContentService : public OHOS::IRemoteBroker {
 public:
@@ -112,12 +113,16 @@ public:
         GET_NODES_IN_RECT,
         SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK,
         SEND_COMMAND_WITH_FINISH_CALLBACK,
+        GET_UI_EXTENSION_PERSISTENT_ID,
     };
 
     /**
      * @description: define get the current page inspector tree info interface
      * @return: result number
      */
+    // Input interruption completes the callback once with isLastPart=true and JSON
+    // {"result":1,"error":"INPUT_INTERRUPTED","visitedNodes":N}; no partial tree is returned.
+    // The immediate return code still describes request submission, not collection completion.
     virtual int32_t GetInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
         ParamConfig config = ParamConfig(), int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) = 0;
     virtual int32_t GetVisibleInspectorTree(const std::function<void(std::string, int32_t, bool)>& eventCallback,
@@ -210,27 +215,34 @@ public:
 
     /**
      * @description: define register a callback on SendCommand event occur to execute interface
+     * @param securityAuth: security auth request, see SecurityAuthInfo. Default keeps
+     *        the legacy behavior for existing callers.
      * @return: result number
      *          0: Node execution is successful.
      */
-    virtual int32_t SendCommand(int32_t id, const std::string& command) = 0;
+    virtual int32_t SendCommand(
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) = 0;
 
     /**
      * @description: define register a callback on SendCommand Sync event occur to execute interface
+     * @param securityAuth: security auth request, see SendCommand(id, command).
      * @return: result number
      *          0: Node execution is successful.
      *          10: SendCommand Pipeline context is null.
      *          11: SendCommand Task executor is null.
-     *          12: Error occurred during self handling of SendCommand.
+     *          12: Error occurred during self handling of SendCommand (also returned
+     *              when the security gate refuses the injection).
      *          13: Failure due to no nodes.
      */
-    virtual int32_t SendCommandSync(int32_t id, const std::string& command) = 0;
+    virtual int32_t SendCommandSync(
+        int32_t id, const std::string& command, SecurityAuthInfo securityAuth = {}) = 0;
 
     /**
      * @description: define register a callback on Send keycode command occur to execute interface
+     * @param securityAuth: security auth request, see SendCommand(id, command).
      * @return: result number
      */
-    virtual int32_t SendCommand(const std::string command) = 0;
+    virtual int32_t SendCommand(const std::string command, SecurityAuthInfo securityAuth = {}) = 0;
 
     /**
      * @description: define unregister the click event occur callback last register interface
@@ -481,19 +493,46 @@ public:
         int32_t timeout = DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS) = 0;
     /**
      * @description: send a command with one asynchronous completion on this connection.
+     * @param securityAuth: security auth request, see SecurityAuthInfo; when its
+     *        needSecurityAuth is true and the target node declares AgentControlMode::DENY
+     *        and the control-component permission check succeeds, the injection is refused
+     *        and the finish callback reports errorType "SECURITY_DENIED".
+     *        Default keeps the legacy behavior.
      * @return: NO_ERROR for accepted, PARAM_INVALID for an empty callback,
      * LAST_UNFINISH when a callback command is pending, FAILED or REPLY_ERROR for send failure.
      * Waiting expires after 5000ms without calling back or cancelling UI execution.
      * Death/disconnect and duplicate/late results do not call back.
+     * @note: callers must pass the finishCallback as a SendCommandFinishCallback value,
+     * nullptr, or use the 4-argument form. A braced {} or a bare captureless lambda in the
+     * callback position resolves to the securityAuth overload instead and must be
+     * wrapped explicitly, e.g. SendCommandFinishCallback([](const std::string&) {}).
      */
     virtual int32_t SendCommand(
-        int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback)
+        int32_t id, const std::string& command, const SendCommandFinishCallback& finishCallback,
+        SecurityAuthInfo securityAuth = {})
     {
         return FAILED;
     }
     virtual int32_t SendCommand(
-        const std::string command, const SendCommandFinishCallback& finishCallback)
+        const std::string command, const SendCommandFinishCallback& finishCallback,
+        SecurityAuthInfo securityAuth = {})
     {
+        // See the note on the node-id callback overload above before passing a braced {}
+        // or a bare captureless lambda as the callback.
+        return FAILED;
+    }
+
+    /**
+     * Query the live UIExtension session belonging to the focused UIContent in this process.
+     * @param componentNodeId UIExtensionComponent node ID from the host inspector tree.
+     * @param persistentId Session persistent ID on success; -1 on failure.
+     * @return NO_ERROR on success, PARAM_INVALID for an invalid/foreign component,
+     *         FAILED if the session or focused UIContent is unavailable, or REPLY_ERROR for IPC failure.
+     * This synchronous SA-only query does not require Connect and never forwards commands.
+     */
+    virtual int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
+    {
+        persistentId = -1;
         return FAILED;
     }
 };

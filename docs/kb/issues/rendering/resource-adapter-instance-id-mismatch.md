@@ -85,8 +85,8 @@ role: `symptom_surface` / `trigger` / `root_cause_owner` / `fix_location` / `dep
 
 关键代码定位：
 - `adapter/ohos/osal/resource_adapter_impl_v2.cpp`：`GetAbilityContextByModule` 调用点
-- `adapter/ohos/entrance/ace_container.cpp`：`AceContainer::GetAbilityContextByModule` 实现（约 line 3473），依赖 `runtimeContext_`
-- `adapter/ohos/entrance/ace_container.cpp`：`isDynamicUIContent` 判断逻辑（约 line 3478，`GetUIContentType() == UIContentType::DYNAMIC_COMPONENT`）
+- `adapter/ohos/entrance/ace_container.cpp`：`AceContainer::GetAbilityContextByModule` 实现（约 line 3620），依赖 `runtimeContext_`
+- `adapter/ohos/entrance/ace_container.cpp`：`isDynamicUIContent` 判断逻辑（约 line 3625，`GetUIContentType() == UIContentType::DYNAMIC_COMPONENT`）
 
 ## 修复方案
 

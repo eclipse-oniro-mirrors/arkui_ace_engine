@@ -27,7 +27,7 @@ import { UIAbilityContext, ExtensionContext } from "#external"
 import { UIObserverGestureEventOps, DetachedRootEntryManager, FocusControllerImpl, ComponentUtilsImpl,
     ComponentSnapshotImpl, DragControllerImpl, AtomicServiceBarInternal, UIInspectorImpl, ContextMenuControllerImpl,
     CursorControllerImpl, OverlayManagerImpl, PromptActionImpl, FontImpl, MeasureUtilsImpl, MagnifierImpl,
-    TextMenuControllerImpl, RouterImpl, MediaQueryImpl, SmartGestureControllerImpl } from "arkui/base/UIContextImpl"
+    TextMenuControllerImpl, RouterImpl, MediaQueryImpl, SmartGestureControllerImpl, DialogPresenterImpl } from 'arkui/base/UIContextImpl';
 import { componentUtils } from '@ohos/arkui/componentUtils';
 import { componentSnapshot } from '@ohos/arkui/componentSnapshot';
 import { dragController } from '@ohos/arkui/dragController';
@@ -36,7 +36,7 @@ import { Frame } from 'arkui/Graphics';
 import { KeyEvent, KeyframeAnimateParam, KeyframeState, PopupCommonOptions, MenuOptions, ExpectedFrameRateRange } from 'arkui/framework';
 import { TextMenuOptions, TextMenuItemId } from 'arkui/framework';
 import { Nullable, WidthBreakpoint, HeightBreakpoint } from 'arkui/framework';
-import { KeyProcessingMode } from 'arkui/framework';
+import { KeyProcessingMode, ModifierKey } from 'arkui/framework';
 import { default as uiObserver } from '@ohos/arkui/observer';
 import { PlaceholderRegister, createPlaceholderRegister } from '@ohos.arkui.placeholderRegister';
 import { default as mediaquery } from '@ohos/mediaquery';
@@ -56,6 +56,7 @@ import { TerminationInfo, TransitionEffect } from 'arkui/component/common';
 import { VoidCallback } from 'arkui/component/units';
 import overlayManager from '@ohos/overlayManager';
 import promptAction, { LevelOrder, LevelMode } from '@ohos/promptAction';
+import dialog, { DialogResult } from '@ohos/arkui/dialog';
 import { LocalStorage } from 'arkui/stateManagement/storage/localStorage';
 import { CustomBuilder, CustomBuilderT, DragItemInfo, Callback } from 'arkui/framework';
 import { Router as RouterExt, AsyncCallback } from 'arkui/base';
@@ -75,7 +76,8 @@ import { BusinessError, ErrorCallback, RecordData } from '@ohos.base'
 import { ArkUIGeneratedNativeModule } from '#components';
 import { GlobalScopeUicontextFontScale, GlobalScopeUicontextTextMenu } from "#generated"
 import { deserializeAndCallCallback } from 'arkui/framework/peers/CallbackDeserializeCall';
-import { RawInputEventType, SmartGestureAction, OperateIntention } from 'arkui/component/enums';
+import { RawInputEventType, SmartGestureAction, OperateIntention, FunctionKey } from 'arkui/component/enums';
+import { TouchEvent, MouseEvent, TouchEventHandwritten, RawInputEventWrapper } from 'arkui/component/common';
 
 export enum GestureActionPhase {
     WILL_START = 0,
@@ -575,6 +577,29 @@ export class PromptAction {
     }
 }
 
+export class DialogPresenter {
+    //@ts-ignore
+    present(options?: dialog.DialogStyleOptions): Promise<DialogResult> {
+        throw Error('present not implemented in DialogPresenter!');
+    }
+
+    //@ts-ignore
+    present(content: CustomBuilder | CustomBuilderWithId | ComponentContent<Object>, options?: dialog.DialogCustomOptions):
+        Promise<DialogResult> {
+        throw Error('present1 not implemented in DialogPresenter!');
+    }
+
+    //@ts-ignore
+    update(content: ComponentContent<Object>, options?: dialog.DialogBaseOptions): Promise<void> {
+        throw Error('update not implemented in DialogPresenter!');
+    }
+
+    //@ts-ignore
+    dismiss(target: int32 | ComponentContent<Object>): Promise<void> {
+        throw Error('dismiss not implemented in DialogPresenter!');
+    }
+}
+
 export class CursorController {
     public restoreDefault(): void {
         throw Error("restoreDefault not implemented in CursorController!")
@@ -831,6 +856,10 @@ export class ModalUIExtensionProxy implements UIExtensionProxy {
     }
 }
 
+export interface ApplicationShortcutCallbackInfo {
+    uiContext: UIContext;
+}
+
 export class UIContext {
     instanceId_: int32 = -1;
     observer_ :UIObserver |null = null;
@@ -846,6 +875,7 @@ export class UIContext {
     smartGestureController_: SmartGestureControllerImpl | null = null;
     overlayManager_: OverlayManagerImpl | null = null;
     promptAction_: PromptActionImpl | null = null;
+    dialog_: DialogPresenterImpl | null = null;
     keyboardAvoidMode_: KeyboardAvoidMode = KeyboardAvoidMode.OFFSET;
     cursorController_: CursorControllerImpl;
     font_: FontImpl;
@@ -908,6 +938,49 @@ export class UIContext {
     }
 
     callCallbacks(): void {}
+
+    static registerApplicationShortcut(value: string | FunctionKey, keys: Array<ModifierKey>,
+        callback: Callback<ApplicationShortcutCallbackInfo>): int32 {
+        let modifiers: int32 = 0;
+        for (const key of keys) {
+            let bit: int32;
+            switch (key) {
+                case ModifierKey.CTRL: bit = 1 << 0; break;
+                case ModifierKey.SHIFT: bit = 1 << 1; break;
+                case ModifierKey.ALT: bit = 1 << 2; break;
+                default:
+                    console.error('Application shortcut registration failed: unsupported modifier key.');
+                    return 0;
+            }
+            if ((modifiers & bit) !== 0) {
+                console.error('Application shortcut registration failed: duplicate modifier key.');
+                return 0;
+            }
+            modifiers |= bit;
+        }
+        let valueStr: string = '';
+        let functionKey: int32 = -1;
+        if (value instanceof FunctionKey) {
+            functionKey = value.valueOf();
+        } else {
+            valueStr = value;
+        }
+        const registrationId = ArkUIAniModule._RegisterApplicationShortcut(valueStr, functionKey, modifiers,
+            (instanceId: int32): void => {
+                const info: ApplicationShortcutCallbackInfo = {
+                    uiContext: UIContextUtil.getOrCreateUIContextById(instanceId)
+                };
+                callback(info);
+            });
+        if (registrationId === 0) {
+            console.error('Application shortcut registration failed.');
+        }
+        return registrationId;
+    }
+
+    static unregisterApplicationShortcut(registrationId: int32): void {
+        ArkUIAniModule._UnregisterApplicationShortcut(registrationId);
+    }
 
     static getCallingScopeUIContext(): UIContext | undefined {
         const instanceId = ArkUIAniModule._GetCallingScopeUIContext();
@@ -1263,6 +1336,13 @@ export class UIContext {
             this.promptAction_ = new PromptActionImpl(this.instanceId_);
         }
         return this.promptAction_ as PromptAction;
+    }
+
+    public getDialogPresenter(): DialogPresenter {
+        if (!this.dialog_) {
+            this.dialog_ = new DialogPresenterImpl(this.instanceId_);
+        }
+        return this.dialog_ as DialogPresenter;
     }
 
     public showAlertDialog(options: AlertDialogParamWithConfirm | AlertDialogParamWithButtons |
@@ -1626,6 +1706,10 @@ export class UIContext {
         return ArkUIAniModule._Common_IsTransPageEnabled(this.instanceId_);
     }
 
+    public setDynamicDimming(id: string, value: double): void {
+        ArkUIAniModule._Common_SetDynamicDimming(id, value, this.instanceId_);
+    }
+
     public createModalUIExtension(want: Want, options?: ModalUIExtensionOptions, callback?: ModalUIExtensionCallback): int {
         let innerOptions: ModalUIExtensionInnerOptions = UIContext.parseModalUIExtensionOptions(options);
         innerOptions.instanceId = this.instanceId_;
@@ -1702,6 +1786,63 @@ export declare type NodeRenderStateChangeCallback = (state: NodeRenderState, nod
 // Global gesture listener callback type
 export declare type GestureListenerCallback = (triggerInfo: GestureTriggerInfo) => void;
 
+export enum NodeSensitiveInputEventType {
+    TOUCH = 0,
+    MOUSE = 1,
+    KEY = 2
+}
+
+export interface NodeSensitiveInputInfo {
+    isAgent: boolean;
+    type: NodeSensitiveInputEventType;
+    touchEvent?: TouchEvent;
+    mouseEvent?: MouseEvent;
+    keyEvent?: KeyEvent;
+}
+
+export type NodeSensitiveInputCallback = (info: NodeSensitiveInputInfo, node?: FrameNode) => void;
+
+class NodeSensitiveInputDispatcher {
+    private instanceId: int32;
+    private callback: NodeSensitiveInputCallback;
+
+    constructor(instanceId: int32, callback: NodeSensitiveInputCallback) {
+        this.instanceId = instanceId;
+        this.callback = callback;
+    }
+
+    public dispatchInput(isAgent: boolean, type: int32, owner: RawInputEventWrapper, rawNode: int64): void {
+        const info: NodeSensitiveInputInfo = {
+            isAgent: isAgent, type: NodeSensitiveInputEventType.fromValue(type)
+        };
+        if (type === NodeSensitiveInputEventType.TOUCH) {
+            const touch = owner.asTouchEvent();
+            if (touch instanceof TouchEventHandwritten) {
+                touch.retainInputOwner(owner);
+            }
+            if (touch) {
+                info.touchEvent = touch;
+            }
+        } else if (type === NodeSensitiveInputEventType.MOUSE) {
+            const mouse = owner.asMouseEvent();
+            if (mouse) {
+                info.mouseEvent = mouse;
+            }
+        } else {
+            const key = owner.asKeyEvent();
+            if (key) {
+                info.keyEvent = key;
+            }
+        }
+        const peer = FrameNodeExtender.createByRawPtr(rawNode);
+        let node = FrameNodeUtils.searchNodeInRegisterProxy(peer);
+        if (!node) {
+            node = FrameNodeUtils.createFrameNode(UIContextUtil.getOrCreateUIContextById(this.instanceId), peer);
+        }
+        this.callback(info, node ?? undefined);
+    }
+}
+
 export class UIObserver {
     private instanceId_: number = 100000;
     private observerImpl: uiObserver.UIObserver | null = null;
@@ -1714,6 +1855,17 @@ export class UIObserver {
     private createUIObserver(id: number): uiObserver.UIObserver | null {
         this.observerImpl = uiObserver.createUIObserver(id);
         return this.observerImpl;
+    }
+
+    public onNodeSensitiveInput(nodeIdentity: NodeIdentity, callback: NodeSensitiveInputCallback): void {
+        const dispatcher = new NodeSensitiveInputDispatcher(this.instanceId_.toInt(), callback);
+        this.observerImpl?.onNodeSensitiveInput(nodeIdentity instanceof String ? -1 : nodeIdentity as int,
+            nodeIdentity instanceof String ? nodeIdentity as string : '', callback, dispatcher);
+    }
+
+    public offNodeSensitiveInput(nodeIdentity: NodeIdentity, callback?: NodeSensitiveInputCallback): void {
+        this.observerImpl?.offNodeSensitiveInput(nodeIdentity instanceof String ? -1 : nodeIdentity as int,
+            nodeIdentity instanceof String ? nodeIdentity as string : '', callback);
     }
 
     public on(type: string, callback: ((param: object) => void)): void {

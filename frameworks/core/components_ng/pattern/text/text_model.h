@@ -36,6 +36,7 @@
 #include "core/components_ng/pattern/text/text_styles.h"
 #include "core/components_ng/pattern/text_field/text_field_model.h"
 #include "core/components_ng/pattern/text_field/text_selector.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace {
 namespace NG {
@@ -179,6 +180,7 @@ public:
     virtual void SetFontSize(const Dimension& value) = 0;
     virtual void SetTextColor(const Color& value) = 0;
     virtual void ResetTextColor() = 0;
+    virtual void SetVibrancyMode(VibrancyMode mode) = 0;
     virtual void SetTextShadow(const std::vector<Shadow>& value) = 0;
     virtual void SetItalicFontStyle(Ace::FontStyle value) = 0;
     virtual void SetFontWeight(FontWeight value) = 0;

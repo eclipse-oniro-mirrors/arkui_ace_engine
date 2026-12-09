@@ -1125,4 +1125,32 @@ HWTEST_F(ToggleSwitchPatternTestNg, SwitchModifierTest_SetShowHoverEffect, TestS
     modifier->SetShowHoverEffect(IS_OFF);
     EXPECT_FALSE(modifier->showHoverEffect_);
 }
+
+/**
+ * @tc.name: SwitchPattern_GetFocusPattern001
+ * @tc.desc: GetFocusPattern returns NODE focus type, focusable, CUSTOM_REGION style. FocusPadding is
+ *           applied from theme but no paint color is manually set; the focus framework resolves the
+ *           color from the token theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPattern_GetFocusPattern001, TestSize.Level1)
+{
+    auto switchTheme = SetupThemeManager();
+    ASSERT_NE(switchTheme, nullptr);
+
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+
+    auto focusPattern = pattern->GetFocusPattern();
+    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::NODE);
+    EXPECT_TRUE(focusPattern.GetFocusable());
+    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
+    // FocusPadding is still applied from theme, but paint color is not set manually.
+    const auto& paintParams = focusPattern.GetFocusPaintParams();
+    ASSERT_NE(paintParams, nullptr);
+    EXPECT_TRUE(paintParams->HasFocusPadding());
+    EXPECT_FALSE(paintParams->HasPaintColor());
+}
 } // namespace OHOS::Ace::NG

@@ -20,6 +20,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/image/image_model.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 // ImageModel is essentially the same class as ImageView
@@ -83,6 +84,7 @@ public:
     void SetAltError(const ImageSourceInfo& src) override;
     void SetAltPlaceholder(const ImageSourceInfo& src) override;
     void SetAntiAlias(bool antiAlias) override;
+    void SetVibrancyMode(VibrancyMode mode) override;
     static RefPtr<FrameNode> CreateFrameNode(int32_t nodeId, const std::string& src, RefPtr<PixelMap>& pixMap,
         const std::string& bundleName, const std::string& moduleName, bool isUriPureNumber = false,
         bool isImageSpan = false);
@@ -184,6 +186,7 @@ public:
     static void SetAntiAlias(FrameNode* frameNode, bool antiAlias);
     static bool GetAntiAlias(FrameNode* frameNode);
     static void SetImageFillSetByUser(FrameNode* frameNode, bool value);
+    static void SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode);
 
 private:
     ImagePattern* GetImagePattern();

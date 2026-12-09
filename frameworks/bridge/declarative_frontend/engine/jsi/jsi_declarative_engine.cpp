@@ -139,6 +139,7 @@ const std::string FORM_ES_MODULE_PATH = "ets/modules.abc";
 
 const std::string ASSET_PATH_PREFIX = "/data/storage/el1/bundle/";
 const std::string EXT_BUNDLE = "@bundle:";
+const std::string NORMALIZED_OHM_URL_PREFIX = "@normalized:N";
 
 #ifdef PREVIEW
 constexpr uint32_t PREFIX_LETTER_NUMBER = 4;
@@ -1978,11 +1979,17 @@ bool JsiDeclarativeEngine::ExecuteCardAbc(const std::string& fileName, int64_t c
         arkRuntime->SetAssetPath(assetPath);
         arkRuntime->SetBundle(false);
         arkRuntime->SetModuleName(moduleName);
+        bool isNormalizedUrl = fileName.compare(0, NORMALIZED_OHM_URL_PREFIX.size(), NORMALIZED_OHM_URL_PREFIX) == 0;
 #ifdef PREVIEW
         // remove the prefix of "ets/"
         abcPath = fileName.substr(PREFIX_LETTER_NUMBER);
+        (void)isNormalizedUrl;
 #else
-        abcPath = moduleName.append("/").append(fileName);
+        if (isNormalizedUrl) {
+            abcPath = fileName;
+        } else {
+            abcPath = moduleName + "/" + fileName;
+        }
 #endif
 #ifdef FORM_SUPPORTED
         {
@@ -2006,8 +2013,17 @@ bool JsiDeclarativeEngine::ExecuteCardAbc(const std::string& fileName, int64_t c
                 return false;
             }
             auto fileMapperPtr = data.release();
-            if (!arkRuntime->ExecuteModuleBufferSecure(fileMapperPtr->GetDataPtr(), fileMapperPtr->GetDataLen(),
-                abcPath, true, static_cast<void*>(fileMapperPtr))) {
+            // HAR module merged into host hap: fileName is OHMUrl, assetPath is abc file path.
+            bool execRet =
+                isNormalizedUrl
+                    ? arkRuntime->ExecuteSecureWithOhmUrl(fileMapperPtr->GetDataPtr(), fileMapperPtr->GetDataLen(),
+                        assetPath, fileName, static_cast<void*>(fileMapperPtr))
+                    : arkRuntime->ExecuteModuleBufferSecure(fileMapperPtr->GetDataPtr(), fileMapperPtr->GetDataLen(),
+                        abcPath, true, static_cast<void*>(fileMapperPtr));
+            if (!execRet) {
+                TAG_LOGE(AceLogTag::ACE_FORM,
+                    "ExecuteCardAbc failed, isNormalized: %{public}d, src: %{public}s, assetPath: %{public}s",
+                    static_cast<int32_t>(isNormalizedUrl), fileName.c_str(), assetPath.c_str());
                 return false;
             }
         }
@@ -3144,8 +3160,7 @@ void JsiDeclarativeEngine::DestroyApplication(const std::string& packageName)
 
 void JsiDeclarativeEngine::UpdateApplicationState(const std::string& packageName, Frontend::State state)
 {
-    LOGI("Update application state %{public}s, state: %{public}s", packageName.c_str(),
-        Frontend::stateToString(state).c_str());
+    LOGI("Update :%{public}s", Frontend::stateToString(state).c_str());
     shared_ptr<JsRuntime> runtime = engineInstance_->GetJsRuntime();
     if (!runtime) {
         return;
@@ -3609,6 +3624,58 @@ void JsiDeclarativeEngine::OnSaveData(std::string& data)
     }
 }
 
+// Calls globalThis.__RecoverableStorageHook__.extractSnapshot(instanceId) registered by the
+// state_mgmt TS bundle (recoverable_storage.ts). Returns "" when the hook is absent
+// (no RecoverableStorage usage in the app) or the call fails.
+std::string JsiDeclarativeEngine::GetRecoverableStorageSnapshot(int32_t instanceId)
+{
+    shared_ptr<JsRuntime> runtime = engineInstance_->GetJsRuntime();
+    if (!runtime) {
+        return "";
+    }
+    shared_ptr<JsValue> global = runtime->GetGlobal();
+    if (!global || !global->IsObject(runtime)) {
+        return "";
+    }
+    shared_ptr<JsValue> hook = global->GetProperty(runtime, "__RecoverableStorageHook__");
+    if (!hook || !hook->IsObject(runtime)) {
+        return "";
+    }
+    shared_ptr<JsValue> func = hook->GetProperty(runtime, "extractSnapshot");
+    if (!func || !func->IsFunction(runtime)) {
+        return "";
+    }
+    std::vector<shared_ptr<JsValue>> argv = { runtime->NewInt32(instanceId) };
+    shared_ptr<JsValue> result = func->Call(runtime, hook, argv, argv.size());
+    if (!result || result->IsUndefined(runtime) || result->IsException(runtime)) {
+        return "";
+    }
+    return result->ToString(runtime);
+}
+
+// Calls globalThis.__RecoverableStorageHook__.setRestoredData(instanceId, sectionJson).
+void JsiDeclarativeEngine::SetRecoverableStorageData(int32_t instanceId, const std::string& data)
+{
+    shared_ptr<JsRuntime> runtime = engineInstance_->GetJsRuntime();
+    if (!runtime) {
+        return;
+    }
+    shared_ptr<JsValue> global = runtime->GetGlobal();
+    if (!global || !global->IsObject(runtime)) {
+        return;
+    }
+    shared_ptr<JsValue> hook = global->GetProperty(runtime, "__RecoverableStorageHook__");
+    if (!hook || !hook->IsObject(runtime)) {
+        return;
+    }
+    shared_ptr<JsValue> func = hook->GetProperty(runtime, "setRestoredData");
+    if (!func || !func->IsFunction(runtime)) {
+        return;
+    }
+    std::vector<shared_ptr<JsValue>> argv = { runtime->NewInt32(instanceId), runtime->NewString(data) };
+    func->Call(runtime, hook, argv, argv.size());
+}
+
 void JsiDeclarativeEngine::SetErrorEventHandler(
     std::function<void(const std::string&, const std::string&)>&& errorCallback)
 {
@@ -3733,15 +3800,23 @@ void JsiDeclarativeEngine::JsUnregisterInstanceId()
     auto globalObj = JSNApi::GetGlobalObject(vm);
     const auto globalObject = JSRef<JSObject>::Make(globalObj);
     const JSRef<JSVal> unregisterInstanceIdFun = globalObject->GetProperty("unregisterInstanceIdForEnv");
-    if (!unregisterInstanceIdFun->IsFunction()) {
-        return;
+    if (unregisterInstanceIdFun->IsFunction()) {
+        const auto func = JSRef<JSFunc>::Cast(unregisterInstanceIdFun);
+        ContainerScope scope(instanceId_);
+        shared_ptr<JsRuntime> runtime = engineInstance_->GetJsRuntime();
+        std::vector<shared_ptr<JsValue>> argv = { runtime->NewNumber(instanceId_) };
+        JSRef<JSVal> param = JSRef<JSVal>::Make(JsiValueConvertor::toJsiValueWithVM(vm, instanceId_));
+        func->Call(globalObject, 1, &param);
     }
-    const auto func = JSRef<JSFunc>::Cast(unregisterInstanceIdFun);
-    ContainerScope scope(instanceId_);
-    shared_ptr<JsRuntime> runtime = engineInstance_->GetJsRuntime();
-    std::vector<shared_ptr<JsValue>> argv = { runtime->NewNumber(instanceId_) };
-    JSRef<JSVal> param = JSRef<JSVal>::Make(JsiValueConvertor::toJsiValueWithVM(vm, instanceId_));
-    func->Call(globalObject, 1, &param);
+    // RecoverableStorage instance cleanup (design ADR-5): same destroy point as @Env.
+    const JSRef<JSVal> unregisterRecoverableFun =
+        globalObject->GetProperty("unregisterInstanceIdForRecoverable");
+    if (unregisterRecoverableFun->IsFunction()) {
+        const auto recoverableFunc = JSRef<JSFunc>::Cast(unregisterRecoverableFun);
+        JSRef<JSVal> recoverableParam =
+            JSRef<JSVal>::Make(JsiValueConvertor::toJsiValueWithVM(vm, instanceId_));
+        recoverableFunc->Call(globalObject, 1, &recoverableParam);
+    }
 #endif
 }
 

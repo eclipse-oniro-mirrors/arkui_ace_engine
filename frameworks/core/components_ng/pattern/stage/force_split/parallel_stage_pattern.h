@@ -129,6 +129,10 @@ public:
 
     RefPtr<FrameNode> GetOrCreateMaskNode(bool isLeft);
     RefPtr<FrameNode> GetOrCreateDragBarNode();
+    void SetCreateRelatedPageOrPlaceHolderCallback(std::function<void()>&& callback)
+    {
+        createRelatedPageOrPlaceHolderCallback_ = std::move(callback);
+    }
 
 private:
     void FireModeChangeCallback();
@@ -168,6 +172,7 @@ private:
     int32_t GetLeftMaskNodePosition() const;
     int32_t GetRightMaskNodePosition() const;
     void AbortForceSplitDragging();
+    void CreateRelatedPageOrPlaceHolderIfNeeded();
 
     WeakPtr<FrameNode> homePageNode_;
     RefPtr<FrameNode> dividerNode_;
@@ -190,6 +195,7 @@ private:
     float primaryPartitionWidth_ = 0.0f;
     float forceSplitDividerWidth_ = 1.0f;
     float secondaryPartitionWidth_ = 0.0f;
+    std::function<void()> createRelatedPageOrPlaceHolderCallback_;
 
     ACE_DISALLOW_COPY_AND_MOVE(ParallelStagePattern);
 };

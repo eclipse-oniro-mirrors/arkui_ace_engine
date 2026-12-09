@@ -33,6 +33,28 @@
 
 namespace OHOS::Ace::Framework {
 namespace {
+// Native action descriptions are borrowed pointers. A request snapshot must own
+// them before another provider callback can replace their backing storage.
+struct ThirdNodeSnapshot : ArkUI_AccessibilityElementInfo {
+    explicit ThirdNodeSnapshot(const ArkUI_AccessibilityElementInfo& source)
+        : ArkUI_AccessibilityElementInfo(source)
+    {
+        const auto& actions = source.GetOperationActions();
+        descriptions.reserve(actions.size());
+        for (const auto& action : actions) {
+            descriptions.emplace_back(action.description ? action.description : "");
+        }
+        ClearOperationActions();
+        for (size_t i = 0; i < actions.size(); ++i) {
+            auto action = actions[i];
+            action.description = descriptions[i].c_str();
+            AddOperationAction(action);
+        }
+    }
+    std::vector<std::string> descriptions;
+};
+constexpr int32_t COLLECTED_ACTION_REQUEST_ID = 0;
+
 int32_t TransformThirdCoordinate(int32_t value, float scale, float offset)
 {
     // Keep normal float arithmetic, but never cast a non-finite/out-of-range value to int.
@@ -51,13 +73,22 @@ int32_t TransformThirdCoordinate(int32_t value, float scale, float offset)
 bool ValidateThirdNodePayload(const ArkUI_AccessibilityElementInfo& node, ThirdAccessibilityTraversal& traversal)
 {
     const auto id = node.GetElementId();
-    if (!traversal.ConsumeBytes(sizeof(node), id) ||
-        !traversal.ConsumeBytes(node.GetChildNodeIds().size() * sizeof(int64_t), id) ||
+    size_t payloadBytes = 0;
+    auto addBytes = [&traversal, &payloadBytes, id](size_t bytes) {
+        if (bytes > traversal.RemainingBytes() - payloadBytes) {
+            traversal.Record(ThirdAccessibilityTraversal::PAYLOAD_LIMIT, id);
+            return false;
+        }
+        payloadBytes += bytes;
+        return true;
+    };
+    if (!addBytes(sizeof(node)) ||
+        !addBytes(node.GetChildNodeIds().size() * sizeof(int64_t)) ||
         node.GetOperationActions().size() > ThirdAccessibilityTraversal::MAX_BYTES / sizeof(ArkUI_AccessibleAction)) {
-        traversal.Record(ThirdAccessibilityTraversal::LIMIT_EXCEEDED, id);
+        traversal.Record(ThirdAccessibilityTraversal::PAYLOAD_LIMIT, id);
         return false;
     }
-    if (!traversal.ConsumeBytes(node.GetOperationActions().size() * sizeof(ArkUI_AccessibleAction), id)) {
+    if (!addBytes(node.GetOperationActions().size() * sizeof(ArkUI_AccessibleAction))) {
         return false;
     }
     const auto strings = { &ArkUI_AccessibilityElementInfo::GetComponentType,
@@ -68,17 +99,17 @@ bool ValidateThirdNodePayload(const ArkUI_AccessibilityElementInfo& node, ThirdA
         &ArkUI_AccessibilityElementInfo::GetBackgroundImage, &ArkUI_AccessibilityElementInfo::GetBlur,
         &ArkUI_AccessibilityElementInfo::GetHitTestBehavior, &ArkUI_AccessibilityElementInfo::GetComponentIdentifier };
     for (auto getter : strings) {
-        if (!traversal.ConsumeBytes((node.*getter)().size(), id)) {
+        if (!addBytes((node.*getter)().size())) {
             return false;
         }
     }
     for (const auto& action : node.GetOperationActions()) {
-        if (action.description && !traversal.ConsumeBytes(
-            strnlen(action.description, ThirdAccessibilityTraversal::MAX_BYTES + 1), id)) {
+        if (action.description && !addBytes(
+            strnlen(action.description, ThirdAccessibilityTraversal::MAX_BYTES + 1))) {
             return false;
         }
     }
-    return true;
+    return traversal.ConsumeBytes(payloadBytes, id);
 }
 
 bool ValidateThirdNodeResponse(int64_t queryId, const std::vector<ArkUI_AccessibilityElementInfo>& infos,
@@ -95,16 +126,28 @@ bool ValidateThirdNodeResponse(int64_t queryId, const std::vector<ArkUI_Accessib
     }
     if (infos.size() > ThirdAccessibilityTraversal::MAX_NODES ||
         infos.front().GetChildNodeIds().size() > ThirdAccessibilityTraversal::MAX_EDGES) {
-        traversal.Record(ThirdAccessibilityTraversal::LIMIT_EXCEEDED, id);
+        traversal.Record(ThirdAccessibilityTraversal::PAYLOAD_LIMIT, id);
         return false;
     }
     if (queryId == -1) {
+        std::unordered_set<int32_t> ids { id };
         for (size_t i = 1; i < infos.size(); ++i) {
-            traversal.Record(infos[i].GetElementId() != id ? ThirdAccessibilityTraversal::MULTIPLE_ROOTS :
-                ThirdAccessibilityTraversal::REPEATED_ID, infos[i].GetElementId());
+            auto candidateId = infos[i].GetElementId();
+            if (!ids.insert(candidateId).second) {
+                traversal.Record(ThirdAccessibilityTraversal::DUPLICATE_ID, candidateId);
+            }
+            if (candidateId != id) {
+                traversal.Record(ThirdAccessibilityTraversal::MULTIPLE_ROOTS, candidateId);
+            }
         }
     } else if (infos.size() != 1) {
         traversal.Record(ThirdAccessibilityTraversal::EXTRA_RESULTS, queryId);
+        std::unordered_set<int32_t> ids;
+        for (const auto& info : infos) {
+            if (!ids.insert(info.GetElementId()).second) {
+                traversal.Record(ThirdAccessibilityTraversal::DUPLICATE_ID, info.GetElementId());
+            }
+        }
         return false; // A mode=0 lookup must not choose arbitrarily between conflicting payloads.
     }
     return ValidateThirdNodePayload(infos.front(), traversal);
@@ -263,6 +306,12 @@ void RemoveKeysForClickAction(
     args.erase(ACTION_ARGU_CLICK_TIMESTAMP);
 }
 } // namespace
+
+std::shared_ptr<ArkUI_AccessibilityElementInfo> AccessibilityThirdProviderUtils::MakeNodeSnapshot(
+    const ArkUI_AccessibilityElementInfo& source)
+{
+    return std::make_shared<ThirdNodeSnapshot>(source);
+}
 
 void AccessibilityThirdProviderUtils::TransformAccessibilityElementInfoBasic(
     const ArkUI_AccessibilityElementInfo& nativeInfo,
@@ -454,7 +503,12 @@ bool JsThirdProviderInteractionOperation::FindNativeInfoById(
 {
     CHECK_NULL_RETURN(nativeInfo, false);
     auto provider = accessibilityProvider.Upgrade();
-    CHECK_NULL_RETURN(provider, false);
+    if (!provider) {
+        if (traversal) {
+            traversal->Record(ThirdAccessibilityTraversal::QUERY_FAILED, splitElementId);
+        }
+        return false;
+    }
     std::vector<ArkUI_AccessibilityElementInfo> nativeInfos;
     int32_t code = provider->FindAccessibilityNodeInfosById(
         splitElementId, 0, 0, nativeInfos);
@@ -519,7 +573,12 @@ bool JsThirdProviderInteractionOperation::FindNodeInfosFromProvider(
     std::list<Accessibility::AccessibilityElementInfo>& infos)
 {
     auto provider = accessibilityProvider_.Upgrade();
-    CHECK_NULL_RETURN(provider, false);
+    if (!provider) {
+        if (options.traversal) {
+            options.traversal->Record(ThirdAccessibilityTraversal::QUERY_FAILED, splitElementId);
+        }
+        return false;
+    }
     std::vector<ArkUI_AccessibilityElementInfo> nativeInfos;
     int32_t code = provider->FindAccessibilityNodeInfosById(
         splitElementId, options.mode, options.requestId, nativeInfos);
@@ -861,6 +920,45 @@ void JsThirdProviderInteractionOperation::ExecuteAction(
     SetExecuteActionResult(callback, ret, requestId);
 }
 
+UiSessionAccessibilityResult JsThirdProviderInteractionOperation::ExecuteActionForCollectedNode(
+    int64_t providerElementId, int32_t action,
+    const std::map<std::string, std::string>& actionArguments, bool argumentsValid)
+{
+    auto provider = accessibilityProvider_.Upgrade();
+    CHECK_NULL_RETURN(provider, UiSessionAccessibilityResult::NODE_NOT_FOUND);
+    std::vector<ArkUI_AccessibilityElementInfo> infos;
+    if (provider->FindAccessibilityNodeInfosById(providerElementId,
+        ARKUI_ACCESSIBILITY_NATIVE_SEARCH_MODE_PREFETCH_CURRENT, COLLECTED_ACTION_REQUEST_ID, infos) != 0) {
+        return UiSessionAccessibilityResult::NODE_NOT_FOUND;
+    }
+    const auto target = std::find_if(infos.begin(), infos.end(), [providerElementId](const auto& info) {
+        return info.GetElementId() == providerElementId;
+    });
+    if (target == infos.end()) {
+        return UiSessionAccessibilityResult::NODE_NOT_FOUND;
+    }
+    if (!argumentsValid) {
+        return UiSessionAccessibilityResult::INVALID_PARAM;
+    }
+    if (action == static_cast<int32_t>(Accessibility::ActionType::ACCESSIBILITY_ACTION_INVALID) ||
+        action == static_cast<int32_t>(Accessibility::ActionType::ACCESSIBILITY_ACTION_CUSTOM)) {
+        return UiSessionAccessibilityResult::EXECUTE_FAIL;
+    }
+    const auto& actions = target->GetOperationActions();
+    const bool supported = std::any_of(actions.begin(), actions.end(),
+        [action](const ArkUI_AccessibleAction& declared) {
+            return static_cast<int32_t>(declared.actionType) == action;
+        });
+    if (!supported) {
+        return UiSessionAccessibilityResult::EXECUTE_FAIL;
+    }
+    auto filteredArguments = actionArguments;
+    RemoveKeysForClickAction(action, filteredArguments);
+    return provider->ExecuteAccessibilityAction(
+        providerElementId, action, COLLECTED_ACTION_REQUEST_ID, filteredArguments) == 0
+        ? UiSessionAccessibilityResult::SUCCESS : UiSessionAccessibilityResult::EXECUTE_FAIL;
+}
+
 bool JsThirdProviderInteractionOperation::ExecuteActionFromProvider(
     int64_t elementId, const int32_t action,
     const std::map<std::string, std::string>& actionArguments, const int32_t requestId)
@@ -1167,12 +1265,21 @@ void DelegateDetectFocusableToSubtree(const RefPtr<JsAccessibilityManager>& jsAc
             AccessibilityFocusMoveParam subtreeParam = param;
             subtreeParam.SetParentId(-1);
             WeakPtr<JsAccessibilityManager> weakSubAM = subAM;
-            context->GetTaskExecutor()->PostTask(
-                [weakSubAM, root = binding->exportedRoot, elementInfo = info, subtreeParam,
-                requestId, &callback] {
+            // The callback may be a caller-stack object (e.g. the hidumper focus-search dump, which
+            // already runs on the UI thread); run inline on the target thread so the reply never
+            // outlives the caller's frame. Cross-thread IPC entries keep the posted behavior,
+            // where the callback is a long-lived AccessibilityElementOperatorImpl member.
+            auto runCmpDetect = [weakSubAM, root = binding->exportedRoot, elementInfo = info,
+                subtreeParam, requestId, &callback] {
                     RunCmpDetectFocusableOnUI(
                         weakSubAM, root, elementInfo, subtreeParam, requestId, callback);
-                }, TaskExecutor::TaskType::UI, "ArkUICmpDetectFocusable");
+                };
+            if (context->GetTaskExecutor()->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
+                runCmpDetect();
+                return;
+            }
+            context->GetTaskExecutor()->PostTask(std::move(runCmpDetect),
+                TaskExecutor::TaskType::UI, "ArkUICmpDetectFocusable");
             return;
         }
     }
@@ -1226,15 +1333,26 @@ void JsThirdProviderInteractionOperation::FocusMoveSearchWithCondition(
             ReplyFocusMoveNotSupport(callback, requestId);
             return;
         }
-        executor->PostTask([weak = jsAccessibilityManager_, host = host_, info, param, requestId, &callback] {
-            auto manager = weak.Upgrade();
-            auto owner = host.Upgrade();
-            if (!manager || !owner) {
-                ReplyFocusMoveNotSupport(callback, requestId);
-                return;
-            }
-            DelegateDetectFocusableToSubtree(manager, owner->GetId(), info, param, requestId, callback);
-        }, TaskExecutor::TaskType::UI, "ArkUICmpResolveFocusableOwner");
+        // The callback may be a caller-stack object (e.g. the hidumper focus-search dump, which
+        // already runs on the UI thread); run inline on the UI thread so the reply never outlives
+        // the caller's frame. Cross-thread IPC entries keep the posted behavior, where the
+        // callback is a long-lived AccessibilityElementOperatorImpl member.
+        auto resolveDetectOwner = [weak = jsAccessibilityManager_, host = host_, info, param,
+            requestId, &callback] {
+                auto manager = weak.Upgrade();
+                auto owner = host.Upgrade();
+                if (!manager || !owner) {
+                    ReplyFocusMoveNotSupport(callback, requestId);
+                    return;
+                }
+                DelegateDetectFocusableToSubtree(manager, owner->GetId(), info, param, requestId, callback);
+            };
+        if (executor->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
+            resolveDetectOwner();
+            return;
+        }
+        executor->PostTask(std::move(resolveDetectOwner), TaskExecutor::TaskType::UI,
+            "ArkUICmpResolveFocusableOwner");
         return;
     }
     auto result = strategy.ExecuteFocusMoveSearch(splitElementId, param, nodeInfo);

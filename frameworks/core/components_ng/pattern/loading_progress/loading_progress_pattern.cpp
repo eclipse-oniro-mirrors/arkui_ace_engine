@@ -28,7 +28,7 @@ bool LoadingProgressPattern::OnDirtyLayoutWrapperSwap(
     if (skipMeasure || dirty->SkipMeasureContent()) {
         return false;
     }
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
 
     auto lodingprogressLayoutAlgorithm =
@@ -61,17 +61,6 @@ void LoadingProgressPattern::OnAttachToMainTree()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto rendContext = host->GetRenderContext();
-    CHECK_NULL_VOID(rendContext);
-    if (!rendContext->GetForegroundColorFlag().value_or(false)) {
-        RefPtr<ProgressTheme> theme = host->GetTheme<ProgressTheme>(true);
-        CHECK_NULL_VOID(theme);
-        auto paintProperty = GetPaintProperty<LoadingProgressPaintProperty>();
-        CHECK_NULL_VOID(paintProperty);
-        paintProperty->UpdateColor(theme->GetLoadingColor());
-        rendContext->UpdateForegroundColor(theme->GetLoadingColor());
-        rendContext->ResetForegroundColorStrategy();
-    }
     THREAD_SAFE_NODE_CHECK(host, OnAttachToMainTree);
 }
 

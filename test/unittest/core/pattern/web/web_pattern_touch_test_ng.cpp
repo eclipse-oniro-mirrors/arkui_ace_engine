@@ -20,15 +20,17 @@
 #include "gtest/gtest.h"
 #include "test/mock/frameworks/core/common/mock_udmf.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
-#include "test/unittest/core/pattern/web/mock_web_delegate.h"
 
 #include "base/memory/ace_type.h"
 
 #define private public
+#define protected public
 #include "core/common/ai/image_analyzer_manager.h"
 #include "core/components/web/resource/web_delegate.h"
 #include "core/components_ng/pattern/web/web_pattern.h"
 #include "core/components_ng/property/safe_area_insets.h"
+#include "test/unittest/core/pattern/web/mock_web_delegate.h"
+#undef protected
 #undef private
 
 #include "core/common/udmf/unified_data.h"
@@ -1692,7 +1694,7 @@ HWTEST_F(WebPatternTouchTestNg, OnDragFileNameStart_001, TestSize.Level1)
     auto mockUdmfClient = AceType::DynamicCast<MockUdmfClient>(UdmfClient::GetInstance());
     EXPECT_NE(mockUdmfClient, nullptr);
     EXPECT_CALL(
-        *mockUdmfClient, AddFileUriRecord(AceType::DynamicCast<UnifiedData>(aceUnifiedData),
+        *mockUdmfClient, AddFileUriRecord(RefPtr<UnifiedData>(aceUnifiedData),
                              ElementsAreArray({ "file:///data/storage/el2/base/haps/entry/temp/dragdrop/test.txt" })))
         .WillOnce(Return(false));
     webPattern->OnDragFileNameStart(aceUnifiedData, "test.txt");

@@ -6,7 +6,7 @@
 
 ## 定位
 
-State Management（状态管理）是 ArkUI 声明式前端的引擎内部子系统，负责可观察状态、渲染期依赖收集、变更通知与局部重渲染、组件级存储与持久化、跨组件树传递，以及动态/静态前端的互操作桥接。它是 V1（`@State`/`@Prop`/`@Link`/`@Provide`/`@Consume`/`@Observed`/`@ObjectLink`/`@Watch`/`@Track`）和 V2（`@ObservedV2`/`@Trace`/`@Local`/`@Param`/`@Once`/`@Event`/`@Provider`/`@Consumer`/`@Monitor`/`@Computed`/`@Type`/`@Env`）两套装饰器体系的运行时基础。
+State Management（状态管理）是 ArkUI 声明式前端的引擎内部子系统，负责可观察状态、渲染期依赖收集、变更通知与局部重渲染、组件级存储与持久化、跨组件树传递，以及动态/静态前端的互操作桥接。它是 V1（`@State`/`@Prop`/`@Link`/`@Provide`/`@Consume`/`@Observed`/`@ObjectLink`/`@Watch`/`@Track`）和 V2（`@ObservedV2`/`@Trace`/`@Local`/`@Param`/`@Once`/`@Event`/`@Provider`/`@Consumer`/`@Monitor`/`@SyncMonitor`/`@Computed`/`@Type`/`@Env`/`@CustomEnv`）两套装饰器体系的运行时基础。
 
 本文档用于快速定位状态管理相关源码、SDK 声明和测试入口。具体装饰器语义、默认值、边界条件以对应 SDK 声明、源码实现和测试用例为准。状态管理的实现主体是编译为 `stateMgmt.abc` 的 TypeScript 库，C++ 侧只承载 JSI 绑定、宿主节点、管线集成与性能监控。
 
@@ -20,27 +20,27 @@ State Management（状态管理）是 ArkUI 声明式前端的引擎内部子系
 
 | 子系统 | KB 路径 | 覆盖范围 |
 |--------|---------|----------|
-| | V1 核心逻辑 | `docs/kb/frontend/state_management/v1-core.md` | `ViewPU`、`ObservedPropertyAbstractPU`、`PropertyDependencies`、依赖收集、变更通知、组件冻结、`@Observed` Proxy |
-| | V2 核心逻辑 | `docs/kb/frontend/state_management/v2-core.md` | `ObserveV2` 单例、`trackInternal`、ID 分段、`autoProxyObject`、`ViewV2`、`PUV2ViewBase` |
-| | 基础设施 | `docs/kb/frontend/state_management/infrastructure.md` | `ConfigureStateMgmt`、`stateMgmtConsole`、`stateMgmtDFX`、`UINodeRegisterProxy`、`UpdateFuncRecord`、`UIUtils`、`SubscribableAbstract` |
-| | C++ 绑定与宿主节点 | `docs/kb/frontend/state_management/cpp-bindings.md` | `stateMgmt.abc` 载入、`JSViewPartialUpdate`、`ViewFunctions`、`CustomNode`、`ElementRegister`、`ViewStackProcessor` |
-| | 存储体系 | `docs/kb/frontend/state_management/storage.md` | `AppStorage`、`LocalStorage`、`PersistentStorage`、`Environment`、`AppStorageV2`、`PersistenceV2` |
-| | V1 装饰器 | `docs/kb/frontend/state_management/v1-decorators.md` | `@State`/`@Prop`/`@Link`/`@Watch`/`@Observed`/`@ObjectLink`/`@Provide`/`@Consume`/`@Track` |
-| | V2 装饰器 | `docs/kb/frontend/state_management/v2-decorators.md` | `@ObservedV2`/`@Trace`/`@Local`/`@Param`/`@Once`/`@Event`/`@Provider`/`@Consumer`/`@Monitor`/`@SyncMonitor`/`@Computed`/`@Type`/`@Env`/`@CustomEnv` |
-| | 自定义组件机制 | `docs/kb/frontend/state_management/custom-component.md` | `@Component`/`@ComponentV2` 创建管线、dirty 更新、复用、冻结、生命周期状态机、`@Builder` |
-| | Interop 桥接 | `docs/kb/frontend/state_management/interop-bridge.md` | 动态前端（ArkTS1.1）与静态前端（ArkTS1.2/arkoala）之间的状态、存储、Builder 互操作 |
+| V1 核心逻辑 | `docs/kb/frontend/state_management/v1-core.md` | `ViewPU`、`ObservedPropertyAbstractPU`、`PropertyDependencies`、依赖收集、变更通知、组件冻结、`@Observed` Proxy |
+| V2 核心逻辑 | `docs/kb/frontend/state_management/v2-core.md` | `ObserveV2` 单例、`trackInternal`、ID 分段、`autoProxyObject`、`ViewV2`、`PUV2ViewBase` |
+| 基础设施 | `docs/kb/frontend/state_management/infrastructure.md` | `ConfigureStateMgmt`、`stateMgmtConsole`、`stateMgmtDFX`、`UINodeRegisterProxy`、`UpdateFuncRecord`、`UIUtils`、`SubscribableAbstract` |
+| C++ 绑定与宿主节点 | `docs/kb/frontend/state_management/cpp-bindings.md` | `stateMgmt.abc` 载入、`JSViewPartialUpdate`、`ViewFunctions`、`CustomNode`、`ElementRegister`、`ViewStackProcessor` |
+| 存储体系 | `docs/kb/frontend/state_management/storage.md` | `AppStorage`、`LocalStorage`、`PersistentStorage`、`Environment`、`AppStorageV2`、`PersistenceV2` |
+| V1 装饰器 | `docs/kb/frontend/state_management/v1-decorators.md` | `@State`/`@Prop`/`@Link`/`@Watch`/`@Observed`/`@ObjectLink`/`@Provide`/`@Consume`/`@Track` |
+| V2 装饰器 | `docs/kb/frontend/state_management/v2-decorators.md` | `@ObservedV2`/`@Trace`/`@Local`/`@Param`/`@Once`/`@Event`/`@Provider`/`@Consumer`/`@Monitor`/`@SyncMonitor`/`@Computed`/`@Type`/`@Env`/`@CustomEnv` |
+| 自定义组件机制 | `docs/kb/frontend/state_management/custom-component.md` | `@Component`/`@ComponentV2` 创建管线、dirty 更新、复用、冻结、生命周期状态机、`@Builder` |
+| Interop 桥接 | `docs/kb/frontend/state_management/interop-bridge.md` | 动态前端（ArkTS1.1）与静态前端（ArkTS1.2/arkoala）之间的状态、存储、Builder 互操作 |
 
 ### 静态前端（ArkTS 1.2 / arkoala，`frameworks/bridge/arkts_frontend/`）
 
 | 子系统 | KB 路径 | 覆盖范围 |
 |--------|---------|----------|
-| | 静态 V1 核心逻辑 | `docs/kb/frontend/state_management/static-v1-core.md` | `DecoratedV1VariableBase`、`IStateMgmtFactory`/`STATE_MGMT_FACTORY`、`ObserveSingleton`、`MutableStateMeta`、装饰变量工厂分发 |
-| | 静态 V1 装饰器与数据对象 | `docs/kb/frontend/state_management/static-v1-decorators.md` | `@State`/`@Prop`/`@PropRef`/`@Link`/`@Provide`/`@Consume`/`@ObjectLink`/`@Watch` + `InterfaceProxyHandler`（`@Observed` 等价）+ `WrappedArray`/`Map`/`Set`/`Date` + `@Track` |
-| | 静态 V2 核心逻辑 | `docs/kb/frontend/state_management/static-v2-core.md` | `DecoratedV2VariableBase`、`StateUpdateLoop`、`autoProxyObject`、`DecoratorBackingValue` |
-| | 静态 V2 装饰器与数据对象 | `docs/kb/frontend/state_management/static-v2-decorators.md` | `@Local`/`@Param`/`@Provider`/`@Consumer`/`@Monitor`/`@SyncMonitor`/`@Computed` + `@ObservedV2`/`@Trace`（经 UIPlugin 转换 `MutableStateMeta`） |
-| | 静态存储体系 | `docs/kb/frontend/state_management/static-storage.md` | `LocalStorage`/`AppStorage`/`PersistentStorage`/`Environment` + `AppStorageV2`/`PersistenceV2`/`V2CollectionCoder` + ANI 原生桥 |
-| | 静态 Interop 桥接 | `docs/kb/frontend/state_management/static-interop-bridge.md` | `InteropState`/`openInterop`/14 个 register 回调、`CompatiblePeerNode`、`getCompatibleState`、`enableCompatibleObservedV2ForStatic`、Builder 互操作 |
-| | 静态自定义组件状态相关 | `docs/kb/frontend/state_management/static-custom-component.md` | `BaseCustomComponent`/`CustomComponentV2`、`GlobalReusePool`/`GlobalReusePoolRegistry`、`@ReusableV2` 复用 |
+| 静态 V1 核心逻辑 | `docs/kb/frontend/state_management/static-v1-core.md` | `DecoratedV1VariableBase`、`IStateMgmtFactory`/`STATE_MGMT_FACTORY`、`ObserveSingleton`、`MutableStateMeta`、装饰变量工厂分发 |
+| 静态 V1 装饰器与数据对象 | `docs/kb/frontend/state_management/static-v1-decorators.md` | `@State`/`@Prop`/`@PropRef`/`@Link`/`@Provide`/`@Consume`/`@ObjectLink`/`@Watch` + `InterfaceProxyHandler`（`@Observed` 等价）+ `WrappedArray`/`Map`/`Set`/`Date` + `@Track` |
+| 静态 V2 核心逻辑 | `docs/kb/frontend/state_management/static-v2-core.md` | `DecoratedV2VariableBase`、`StateUpdateLoop`、`autoProxyObject`、`DecoratorBackingValue` |
+| 静态 V2 装饰器与数据对象 | `docs/kb/frontend/state_management/static-v2-decorators.md` | `@Local`/`@Param`/`@Provider`/`@Consumer`/`@Monitor`/`@SyncMonitor`/`@Computed` + `@ObservedV2`/`@Trace`（经 UIPlugin 转换 `MutableStateMeta`） |
+| 静态存储体系 | `docs/kb/frontend/state_management/static-storage.md` | `LocalStorage`/`AppStorage`/`PersistentStorage`/`Environment` + `AppStorageV2`/`PersistenceV2`/`V2CollectionCoder` + ANI 原生桥 |
+| 静态 Interop 桥接 | `docs/kb/frontend/state_management/static-interop-bridge.md` | `InteropState`/`openInterop`/14 个 register 回调、`CompatiblePeerNode`、`getCompatibleState`、`enableCompatibleObservedV2ForStatic`、Builder 互操作 |
+| 静态自定义组件状态相关 | `docs/kb/frontend/state_management/static-custom-component.md` | `BaseCustomComponent`/`CustomComponentV2`、`GlobalReusePool`/`GlobalReusePoolRegistry`、`@ReusableV2` 复用 |
 
 ### 源码入口
 
@@ -70,7 +70,7 @@ State Management（状态管理）是 ArkUI 声明式前端的引擎内部子系
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|
 | V1 装饰器（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/common.d.ts` | `@State`/`@Prop`/`@Link`/`@Watch`/`@Provide`/`@Consume`/`@Observed`/`@ObjectLink`/`@Track`/`@StorageLink`/`@StorageProp`/`@LocalStorageLink`/`@LocalStorageProp` 声明；按装饰器名检索 |
-| V2 装饰器（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/common.d.ts` | `@ObservedV2`/`@Trace`/`@Compute`/`@Monitor`/`@ComponentV2`/`@Local`/`@Param`/`@Once`/`@Event`/`@Provider`/`@Consumer`/`@Type` 声明 |
+| V2 装饰器（Dynamic） | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/common.d.ts` | `@ObservedV2`/`@Trace`/`@Computed`/`@Monitor`/`@ComponentV2`/`@Local`/`@Param`/`@Once`/`@Event`/`@Provider`/`@Consumer`/`@Type` 声明 |
 | V1/V2 装饰器（Static） | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.stateManagement.static.d.ets` | 静态 ArkTS 侧状态管理装饰器声明 |
 | StateManagement 模块 | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.StateManagement.d.ts` | `AppStorageV2`、`PersistenceV2`、`makeObserved`、`UIUtils`、`ObservedUtil` 等 API |
 | 持久化后端接口 | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.StateManagement.d.ts` | `PersistenceV2.configureBackend(IStorage)`、`IStorage`、`DataType` 声明 |

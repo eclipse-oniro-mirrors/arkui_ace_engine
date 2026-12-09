@@ -167,6 +167,10 @@ void DragDropInitiatingStateIdle::StartGatherTask()
         if (DragDropFuncWrapper::CheckIfNeedGetThumbnailPixelMap(frameNode, params.idleFingerId)) {
             return;
         }
+        if (machine->GetDragDropInitiatingStatus() == DragDropInitiatingStatus::IDLE) {
+            TAG_LOGW(AceLogTag::ACE_DRAG, "Status has been changed to idle.");
+            return;
+        }
         if (DragAnimationHelper::ShowGatherNodeAnimation(frameNode)) {
             params.hasGatherNode = true;
         }

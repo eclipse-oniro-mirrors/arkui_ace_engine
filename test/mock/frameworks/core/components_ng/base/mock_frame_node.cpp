@@ -683,9 +683,9 @@ void FrameNode::ProcessFreezeNode() {}
 void FrameNode::ProcessFrameNodeChangeFlag() {}
 
 void FrameNode::TriggerVisibleAreaChangeCallback(
-    uint64_t timestamp, bool forceDisappear, int32_t isVisibleChangeMinDepth)
+    std::pair<uint64_t, int32_t> timestampInstanceId, bool forceDisappear, int32_t isVisibleChangeMinDepth)
 {
-    (void)timestamp;
+    (void)timestampInstanceId;
     (void)forceDisappear;
     (void)isVisibleChangeMinDepth;
 }

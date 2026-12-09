@@ -315,7 +315,7 @@ void NavigationGroupNode::UpdateNavDestinationNodeWithoutMarkDirty(const RefPtr<
         CHECK_NULL_VOID(overlayNode);
         hasChanged = true;
     }
-    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "last standard page index is %{public}d", lastStandardIndex_);
+    TAG_LOGD(AceLogTag::ACE_NAVIGATION, "last standard page index is %{public}d", lastStandardIndex_);
     if (!ReorderNavDestination(navDestinationNodes, navigationContentNode, slot, overlaySlot, hasChanged)) {
         return;
     }
@@ -595,7 +595,7 @@ RefPtr<UINode> NavigationGroupNode::GetNavDestinationNode(RefPtr<UINode> uiNode)
             // this is a navDestination node
             return uiNode;
         }
-        if (AceType::DynamicCast<UINode>(uiNode)) {
+        if (uiNode) {
             // this is an UINode, go deep further for navDestination node
             auto children = uiNode->GetChildren();
             uiNode = children.front();
@@ -659,7 +659,7 @@ void NavigationGroupNode::SetBackButtonEvent(const RefPtr<NavDestinationGroupNod
             result = eventHub->FireOnBackPressedEvent();
         }
         if (result) {
-            TAG_LOGI(AceLogTag::ACE_NAVIGATION, "navigation user onBackPress return true");
+            TAG_LOGI(AceLogTag::ACE_NAVIGATION, "user onBackPress returns true");
             return true;
         }
         auto navigation = navigationWeak.Upgrade();
@@ -771,7 +771,7 @@ bool NavigationGroupNode::CheckCanHandleBack(bool& isEntry)
         isEntry = true;
         return false;
     }
-    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "navDestination consume back button event: %{public}s",
+    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "navDest consume back: %{public}s",
         navDestinationPattern->GetName().c_str());
     GestureEvent gestureEvent;
     auto backEvent = navDestination->GetNavDestinationBackButtonEvent();
@@ -1239,8 +1239,9 @@ void NavigationGroupNode::CreateAnimationWithPush(const TransitionUnitInfo& preI
             PerfMonitor::GetPerfMonitor()->Start(PerfConstants::ABILITY_OR_PAGE_SWITCH, PerfActionType::LAST_UP, "");
 #endif
             TAG_LOGI(AceLogTag::ACE_NAVIGATION, "navigation push animation start");
-            if (!overlayPush && ((isNavBarOrHomeDestination && !pattern->IsForceSplitSuccess()) ||
-                (preNode && !preUseCustomTransition))) {
+            if (preNode && !overlayPush &&
+                ((isNavBarOrHomeDestination && !pattern->IsForceSplitSuccess()) ||
+                    (!isNavBarOrHomeDestination && !preUseCustomTransition))) {
                 auto nodeBase = AceType::DynamicCast<NavDestinationNodeBase>(preNode);
                 CHECK_NULL_VOID(nodeBase);
                 nodeBase->SystemTransitionPushEnd(false);
@@ -1680,18 +1681,20 @@ void NavigationGroupNode::TransitionWithPush(const RefPtr<FrameNode>& preNode, c
                     }
                     navBarOrHomeDestination->GetRenderContext()->SetOpacity(1.0f);
                 } else {
-                    auto preDestination = AceType::DynamicCast<NavDestinationGroupNode>(preNode);
-                    CHECK_NULL_VOID(preDestination);
                     if (overlayPush || preUseCustomTransition) {
-                        // no need handle pre node here. it will be handled in its custom transition callback.
+                        // Overlay does not animate preNode. Custom transitions own their cleanup.
                         break;
                     }
-                    if (preDestination->NeedRemoveInPush()) {
+
+                    auto preDestination = AceType::DynamicCast<NavDestinationGroupNode>(preNode);
+                    if (preDestination && preDestination->NeedRemoveInPush()) {
                         navigation->hideNodes_.emplace_back(std::make_pair(preDestination, true));
                         break;
                     }
-                    preDestination->SystemTransitionPushFinish(false, preAnimationId);
-                    preDestination->GetRenderContext()->SetOpacity(1.0f);
+                    auto preNodeBase = AceType::DynamicCast<NavDestinationNodeBase>(preNode);
+                    CHECK_NULL_BREAK(preNodeBase);
+                    preNodeBase->SystemTransitionPushFinish(false, preAnimationId);
+                    preNodeBase->GetRenderContext()->SetOpacity(1.0f);
                 }
                 break;
             }
@@ -2148,10 +2151,9 @@ void NavigationGroupNode::OnAttachToMainTree(bool recursive)
     GroupNode::OnAttachToMainTree(recursive);
 
     auto pattern = AceType::DynamicCast<NavigationPattern>(GetPattern());
-    if (pattern) {
-        pattern->AttachNavigationStackToParent();
-        pattern->AttachToManager();
-    }
+    CHECK_NULL_VOID(pattern);
+    pattern->AttachNavigationStackToParent();
+    pattern->AttachToManager();
     RefPtr<UINode> parentCustomNode;
     bool findParentNode = false;
     auto curNode = GetParent();
@@ -2206,6 +2208,7 @@ void NavigationGroupNode::LoadRelatedPageIfNeeded()
     auto forceSplitMgr = context->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
     if (!forceSplitMgr->IsForceSplitSupported(false) ||
+        !forceSplitMgr->IsForceSplitEnable(false) ||
         !forceSplitMgr->HasRelatedPage() ||
         !pattern->GetIsTargetForceSplitNav() ||
         relatedPageDestinationNode_) {
@@ -2269,7 +2272,7 @@ bool NavigationGroupNode::CheckNeedUpdateParentNode(const RefPtr<UINode>& curNod
     auto navigationManager = pipelineContext->GetNavigationManager();
     CHECK_NULL_RETURN(navigationManager, true);
     // update navigation manager map <parentId, std::vector<navigationId>>
-    navigationManager->AddNavigation(parentNode->GetId(), DynamicCast<FrameNode>(Claim(this)));
+    navigationManager->AddNavigation(parentNode->GetId(), Claim(this));
     return true;
 }
 
@@ -2592,7 +2595,8 @@ void NavigationGroupNode::PreNodeFinishCallback(const RefPtr<FrameNode>& preNode
     }
     if (preNode->GetTag() == V2::NAVDESTINATION_VIEW_ETS_TAG) {
         auto preDestination = AceType::DynamicCast<NavDestinationGroupNode>(preNode);
-        if (preDestination && preDestination->NeedRemoveInPush()) {
+        CHECK_NULL_VOID(preDestination);
+        if (preDestination->NeedRemoveInPush()) {
             hideNodes_.emplace_back(std::make_pair(preDestination, true));
         }
         preDestination->SystemTransitionPushFinish(false, preDestination->GetAnimationId());

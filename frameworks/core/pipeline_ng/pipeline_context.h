@@ -56,8 +56,10 @@ class RSUIDirector;
 }
 
 namespace OHOS::Ace::NG {
+    class AsyncLoadScheduler;
     class RecycleManager;
     class RenderContext;
+    struct RelaxedCommandResult;
     struct UITreeRequestState;
 }
 
@@ -65,6 +67,7 @@ namespace OHOS::Ace {
 struct InspectorWindowSnapshot;
 class AIWriteAdapter;
 class RRect;
+struct TouchPadEvent;
 #ifndef CROSS_PLATFORM
 class ResSchedClickOptimizer;
 class ResSchedTouchOptimizer;
@@ -78,6 +81,7 @@ using VsyncCallbackFun = std::function<void()>;
 using FrameCallbackFunc = std::function<void(uint64_t nanoTimestamp)>;
 using FrameCallbackFuncFromCAPI = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
 using IdleCallbackFunc = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
+class ArkWebTransformManager;
 class NodeRenderStatusMonitor;
 class MagnifierController;
 class PageInfo;
@@ -89,6 +93,7 @@ class MemoryManager;
 class ContentChangeManager;
 class InspectorOffscreenNodesMgr;
 class OverlayManager;
+class ScrollViewportCoordinator;
 class PostEventManager;
 class PrivacySensitiveManager;
 class ContainerModalPattern;
@@ -278,7 +283,8 @@ public:
     ProcessResult ProcessCommand(const std::string& command,
         const std::function<void(ExecutionState)>& completion);
     void ProcessCommand(const std::string& command);
-    void ProcessCommandWithResult(const std::string& command, const std::function<void(const CommandResult&)>& finish);
+    void ProcessCommandWithResult(const std::string& command,
+        const std::function<void(const RelaxedCommandResult&)>& finish);
 
     // ReDispatch KeyEvent from Web process.
     void ReDispatch(KeyEvent& keyEvent);
@@ -445,6 +451,8 @@ public:
 
     void AddPersistAfterLayoutTask(std::function<void()>&& task);
 
+    RefPtr<ScrollViewportCoordinator> GetScrollViewportCoordinator();
+
     void AddAfterModifierTask(std::function<void()>&& task);
 
     void AddAfterRenderTask(std::function<void()>&& task);
@@ -596,6 +604,12 @@ public:
 
     void RemoveWindowStateChangedCallback(int32_t nodeId);
 
+    void AddWindowVisibilityChangedCallback(int32_t nodeId, const std::function<void(bool)>& callback);
+
+    void RemoveWindowVisibilityChangedCallback(int32_t nodeId);
+
+    void OnWindowVisibilityChanged(bool isVisible);
+
     void AddWindowFocusChangedCallback(int32_t nodeId);
 
     void RemoveWindowFocusChangedCallback(int32_t nodeId);
@@ -607,6 +621,11 @@ public:
     void AddWindowSizeChangeCallback(int32_t nodeId);
 
     void RemoveWindowSizeChangeCallback(int32_t nodeId);
+
+    using HostWindowInfoChangedCallback = PipelineBase::HostWindowInfoChangedCallback;
+    int32_t AddHostWindowInfoChangedCallback(HostWindowInfoChangedCallback&& callback);
+    void RemoveHostWindowInfoChangedCallback(int32_t callbackId);
+    void FlushHostWindowInfoChangedCallback(uint32_t realHostWindowId, uint32_t focusWindowId) override;
 
     void AddWindowSizeDragEndCallback(std::function<void()>&& callback);
 
@@ -732,6 +751,8 @@ public:
 
     void UnregisterTransformHintChangedCallback(int32_t callbackId);
 
+    const RefPtr<ArkWebTransformManager>& GetArkWebTransformManager();
+
     bool SetMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode();
@@ -846,6 +867,10 @@ public:
     bool IsDragging() const override;
     void SetIsDragging(bool isDragging) override;
 
+    void SetTouchPadEventEnabled(bool enabled);
+    void OnTouchPadEvent(const TouchPadEvent& event);
+    void OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& node);
+
     void ResetDragging() override;
     const RefPtr<PostEventManager>& GetPostEventManager();
 
@@ -897,6 +922,11 @@ public:
     // Lazily created per pipeline scroll placeholder scheduler; stays unset for applications
     // that never register a placeholder template (zero overhead for the legacy path).
     const RefPtr<ScrollPlaceholderManager>& GetOrCreateScrollPlaceholderManager();
+
+    // --- Custom-component asynchronous loading (thin facades over AsyncLoadScheduler) ---
+    void RegisterAsyncLoadIdleEntry(const WeakPtr<UINode>& node);
+    void RemoveAsyncLoadIdleEntry(const WeakPtr<UINode>& node);
+    AsyncLoadScheduler* GetAsyncLoadScheduler();
 
     const RefPtr<NavigationManager>& GetNavigationManager() const;
 
@@ -1059,7 +1089,7 @@ public:
 
     void GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>& root, std::shared_ptr<JsonValue>& overlayContent,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& overlayArray,
-        ParamConfig config = {}) const;
+        const ParamConfig& config = {}) const;
 
     // Collect Inspector-style visible starting nodes. Delegates the pure
     // algorithm to DumpUtil so both Inspector dump and PageScene
@@ -1068,12 +1098,12 @@ public:
     DumpStartNodeSet GetDumpStartNodes() const;
 
     void GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
-        ParamConfig config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
+        const ParamConfig& config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
 
     void SetInspectorWindowSnapshotCallback(std::function<std::optional<InspectorWindowSnapshot>()>&& callback);
     const std::string& GetInspectorAppTitle() const { return inspectorAppTitle_; }
-    void GetInspectorTree(bool onlyNeedVisible, ParamConfig config = ParamConfig());
-    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config);
+    void GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config = ParamConfig());
+    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, const ParamConfig& config);
     UITreeRequestState& GetUITreeRequestState();
 
     void GetHitTestInfos(InteractionParamConfig config);
@@ -1276,6 +1306,8 @@ public:
         const sptr<IRemoteObject>& remoteObj, int32_t nodeId = -1);
     void OnDumpBindAICaller(const std::vector<std::string>& params) const;
     bool GetIsRequestFrame() const;
+    void ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode, const std::string& innerPath) const;
+    bool IsXComponentNodePathEnable() const;
 
 #ifndef CROSS_PLATFORM
     const std::unique_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
@@ -1294,6 +1326,14 @@ public:
     void SetIsCustomNodeDeleteInTransition(bool isCustomNodeDeleteInTransition)
     {
         isCustomNodeDeleteInTransition_ = isCustomNodeDeleteInTransition;
+    }
+    inline void SetNavDestinationRecoverableDefault(bool navDestinationRecoverableDefault)
+    {
+        navDestinationRecoverableDefault_ = navDestinationRecoverableDefault;
+    }
+    inline bool GetNavDestinationRecoverableDefault() const
+    {
+        return navDestinationRecoverableDefault_;
     }
     void SetParentPipeline(const WeakPtr<PipelineBase>& pipeline) override;
     RefPtr<ContentChangeManager>& GetContentChangeManager();
@@ -1415,6 +1455,7 @@ protected:
     void PostKeyboardAvoidTask();
 
 private:
+    RefPtr<ScrollViewportCoordinator> scrollViewportCoordinator_;
     std::function<std::optional<InspectorWindowSnapshot>()> inspectorWindowSnapshot_;
     std::string inspectorAppTitle_;
     RefPtr<ContainerModalPattern> GetContainerModalPatternForTitleHeight();
@@ -1434,15 +1475,15 @@ private:
 
     bool ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
-        bool isInSubWindow, ParamConfig config, double rootNodeFinalOpacity) const;
+        bool isInSubWindow, const ParamConfig& config, double rootNodeFinalOpacity) const;
 
-    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, ParamConfig config,
-        double parentFinalOpacity = 1.0) const;
+    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
+        const ParamConfig& config, double parentFinalOpacity = 1.0) const;
 
     void DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root, RefPtr<NG::FrameNode> startNode,
-        const std::vector<RefPtr<NG::FrameNode>>& navNodes, ParamConfig config) const;
+        const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config) const;
 
-    void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, ParamConfig config) const;
+    void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, const ParamConfig& config) const;
 
     uint64_t GetResampleStamp() const;
     void ConsumeTouchEvents(std::list<TouchEvent>& touchEvents, std::unordered_map<int, TouchEvent>& idToTouchPoints);
@@ -1492,6 +1533,8 @@ private:
     void CompensateTouchMoveEventBeforeDown(std::list<TouchEvent>& touchEvents);
 
     void DispatchMouseToTouchEvent(const MouseEvent& event, const RefPtr<FrameNode>& node);
+
+    void FinishOnMouseEvent(const MouseEvent& event, const MouseEvent& dispatchEvent, const RefPtr<FrameNode>& node);
 
     void CompensateMouseMoveEvent(const MouseEvent& event, const RefPtr<FrameNode>& node);
 
@@ -1578,6 +1621,9 @@ private:
     std::list<int32_t> onWindowSizeChangeCallbacks_;
     // window size drag end
     std::list<std::function<void()>> onWindowSizeDragEndCallbacks_;
+    // host window info changed callbacks for cross-window migration
+    std::unordered_map<int32_t, HostWindowInfoChangedCallback> hostWindowInfoChangedCallbacks_;
+    std::atomic<int32_t> nextHostWindowInfoCallbackId_ { 0 };
 
     std::list<int32_t> nodesToNotifyMemoryLevel_;
 
@@ -1651,7 +1697,7 @@ private:
     uint64_t animationTimeStamp_ = 0;
     bool hasIdleTasks_ = false;
     bool isFocusingByTab_ = false;
-    bool isWindowHasFocused_ = false;
+    std::atomic<bool> isWindowHasFocused_ = false;
     bool onShow_ = false;
     MockFlushEventType isNeedFlushMouseEvent_ = MockFlushEventType::NONE;
     bool isNeedFlushAnimationStartTime_ = false;
@@ -1696,6 +1742,10 @@ private:
     std::list<FrameInfo> dumpFrameInfos_;
     std::list<std::function<void()>> animationClosuresList_;
     std::list<std::function<void()>> asyncLoadTasks_;
+
+    // Scheduling state and algorithms live in AsyncLoadScheduler (lazy-created,
+    // same lifetime as this context); the force queue stays asyncLoadTasks_ below.
+    std::unique_ptr<AsyncLoadScheduler> asyncLoadScheduler_;
 
     mutable std::mutex navigationMutex_;
     std::map<std::string, WeakPtr<FrameNode>> navigationNodes_;
@@ -1744,6 +1794,7 @@ private:
     std::list<IdleCallbackFunc> idleCallbackFuncs_;
     std::list<FrameCallbackFunc> frameCallbackFuncs_;
     uint32_t transform_ = 0;
+    RefPtr<ArkWebTransformManager> arkWebTransformManager_;
     std::list<WeakPtr<FrameNode>> changeInfoListeners_;
     std::list<WeakPtr<FrameNode>> changedNodes_;
     bool isHalfFoldHoverStatus_ = false;
@@ -1751,6 +1802,7 @@ private:
     bool isFirstRootLayout_ = true;
     bool isFirstFlushMessages_ = true;
     bool isCustomNodeDeleteInTransition_ = false;
+    bool navDestinationRecoverableDefault_ = true;
     AxisEventChecker axisEventChecker_;
     std::set<WeakPtr<UINode>> attachedNodeSet_;
     std::list<std::function<void()>> afterReloadAnimationTasks_;
@@ -1792,6 +1844,7 @@ private:
     bool isRightMouseMappingActive_ = false;
     std::function<void()> onRightMouseMappingCancel_;
     std::unique_ptr<NG::UITreeRequestState> uiTreeRequestState_;
+    std::map<int32_t, std::function<void(bool)>> onWindowVisibilityChangedCallbacks_;
 };
 
 /**

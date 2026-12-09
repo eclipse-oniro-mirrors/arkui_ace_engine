@@ -35,6 +35,16 @@ public:
     MockRenderContext() = default;
     ~MockRenderContext() override = default;
 
+    bool IsOnRenderTree() override
+    {
+        return isOnRenderTree_;
+    }
+
+    void SetIsOnRenderTree(bool isOnRenderTree)
+    {
+        isOnRenderTree_ = isOnRenderTree;
+    }
+
     MOCK_METHOD1(GetPointWithTransform, void(PointF&));
     MOCK_METHOD1(AnimateHoverEffectScale, void(bool));
     MOCK_METHOD4(SetBounds, void(float, float, float, float));
@@ -49,10 +59,12 @@ public:
     MOCK_METHOD1(SetContentClip, void(const std::variant<RectF, RefPtr<ShapeRect>>&));
     MOCK_METHOD0(ResetContentClip, void());
     MOCK_METHOD1(SetTransparentLayer, void(bool));
+    MOCK_METHOD1(SetClipToFrame, void(bool));
     MOCK_METHOD1(SetClipToBounds, void(bool));
     MOCK_METHOD1(RemoveOverlayModifier, void(const RefPtr<OverlayModifier>&));
     MOCK_METHOD0(UpdateCustomBackground, void());
     MOCK_METHOD1(SetSurfaceBufferOpaque, void(bool));
+    MOCK_METHOD1(RemoveChild, void(const RefPtr<RenderContext>&));
 
     const RefPtr<NG::ChainedTransitionEffect> GetChainedTransitionEffect()
     {
@@ -333,6 +345,7 @@ public:
     TransitionFinishCallback transitionUserCallback_ = nullptr;
     std::optional<SysOptions> sysOptions_;
 private:
+    bool isOnRenderTree_ = true;
     size_t animationsCount_ = 0;
     bool isHasBackgroundColor_ = false;
     bool isUniRenderEnabled_ = true;

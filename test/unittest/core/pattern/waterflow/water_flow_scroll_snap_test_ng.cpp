@@ -23,10 +23,17 @@
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_utils.h"
 #include "core/components_ng/pattern/waterflow/water_flow_model_static.h"
+#include "core/event/key_event.h"
+#include "interfaces/inner_api/ui_session/param_config.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/components_ng/pattern/mock_nestable_scroll_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
+
+// Scoped access macro so the tests can pin the process-wide keyboard scroll settings cache.
+#define private public
+#include "core/components_ng/pattern/scrollable/keyboard_scroll_settings_utils.h"
+#undef private
 
 // Feat-20260806915269: WaterFlow scrollSnapStrategy. WaterFlow supplies real laid-out item candidates and the
 // legal scroll range; selection, animation and cancellation belong to the shared item snap mechanism.
@@ -44,6 +51,16 @@ constexpr size_t POST_TASK_NAME_ARGUMENT = 3;
 constexpr double PROVIDER_TARGET = 320.0;
 constexpr float PROVIDER_NATURAL_OFFSET = 500.0f;
 constexpr float PROVIDER_INITIAL_VELOCITY = 1300.0f;
+constexpr float FOLLOW_VIEWPORT = 300.0f;
+constexpr float FOLLOW_ITEM0 = 100.0f;
+constexpr float FOLLOW_ITEM1_START = 100.0f;
+constexpr float FOLLOW_GROWTH = 80.0f;
+constexpr float FOLLOW_START_OFFSET = 60.0f;
+constexpr float FOLLOW_TALL_ITEM = 900.0f;
+constexpr float FOLLOW_SPRING_STEP = 10.0f;
+constexpr float SNAP_CONTENT_START_OFFSET = 20.0f;
+constexpr float SNAP_CONTENT_END_OFFSET = 30.0f;
+constexpr float SNAP_VIEWPORT = 300.0f;
 constexpr std::array<float, 6> SNAP_ITEM_SIZES = { 100.0f, 170.0f, 80.0f, 120.0f, 150.0f, 90.0f };
 constexpr std::array<SnapCandidate, 3> EXPECTED_START_ANCHORS = { {
     { 0.0f, 0 }, { 100.0f, 2 }, { 170.0f, 3 }
@@ -98,6 +115,32 @@ ScrollSnapStrategy MakeProvider(SnapOffsetFunc snap, SnapApproachOffsetFunc appr
     strategy.calculateApproachOffset = std::move(approach);
     return strategy;
 }
+
+std::optional<float> FindSnapCandidateOffset(const std::vector<SnapCandidate>& candidates, int32_t index)
+{
+    for (const auto& candidate : candidates) {
+        if (candidate.index == index) {
+            return candidate.offset;
+        }
+    }
+    return std::nullopt;
+}
+
+SnapCandidate NearestSnapCandidate(const std::vector<SnapCandidate>& candidates, float offset)
+{
+    auto nearest = candidates.front();
+    float bestDistance = std::abs(nearest.offset - offset);
+    for (const auto& candidate : candidates) {
+        const float distance = std::abs(candidate.offset - offset);
+        const bool closer = distance < bestDistance;
+        const bool tie = NearEqual(distance, bestDistance) && candidate.index < nearest.index;
+        if (closer || tie) {
+            bestDistance = distance;
+            nearest = candidate;
+        }
+    }
+    return nearest;
+}
 } // namespace
 
 class WaterFlowScrollSnapTestNg : public WaterFlowTestNg {
@@ -129,6 +172,20 @@ protected:
         auto model = CreateWaterFlow();
         model.SetColumnsTemplate("1fr 1fr");
         ViewAbstract::SetHeight(CalcLength(300.0f));
+        for (int32_t i = 0; i < SNAP_ITEM_COUNT; ++i) {
+            CreateItemWithHeight(SNAP_ITEM_SIZES[i % SNAP_ITEM_SIZES.size()]);
+        }
+        CreateDone();
+    }
+
+    // Same masonry as CreateUnequalItems, with leading and trailing content insets.
+    void CreateUnequalItemsWithContentOffset()
+    {
+        auto model = CreateWaterFlow();
+        model.SetColumnsTemplate("1fr 1fr");
+        ViewAbstract::SetHeight(CalcLength(SNAP_VIEWPORT));
+        ScrollableModelNG::SetContentStartOffset(SNAP_CONTENT_START_OFFSET);
+        ScrollableModelNG::SetContentEndOffset(SNAP_CONTENT_END_OFFSET);
         for (int32_t i = 0; i < SNAP_ITEM_COUNT; ++i) {
             CreateItemWithHeight(SNAP_ITEM_SIZES[i % SNAP_ITEM_SIZES.size()]);
         }
@@ -190,6 +247,33 @@ protected:
         pattern_.Reset();
         ClearOldNodes();
         ASSERT_EQ(weakNode.Upgrade(), nullptr);
+    }
+
+    // One column. Item 0 is 100px, so a START snap from 60px locks item 1.
+    void CreateFollowColumn()
+    {
+        auto model = CreateWaterFlow();
+        model.SetColumnsTemplate("1fr");
+        ViewAbstract::SetHeight(CalcLength(FOLLOW_VIEWPORT));
+        model.SetScrollSnapStrategy(MakeAlign(ScrollSnapAlign::START));
+        constexpr std::array<float, 8> heights = { FOLLOW_ITEM0, 120.0f, 80.0f, 150.0f, 100.0f, 100.0f, 100.0f,
+            100.0f };
+        for (float height : heights) {
+            CreateItemWithHeight(height);
+        }
+        CreateDone();
+    }
+
+    void ResizeFlowItem(int32_t index, float height)
+    {
+        auto item = GetItem(index);
+        ASSERT_NE(item, nullptr);
+        item->GetLayoutProperty()->UpdateUserDefinedIdealSize(
+            CalcSize(CalcLength(FILL_LENGTH), CalcLength(Dimension(height))));
+        item->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        // Sliding-window keeps the follow delta until the next layout.
+        FlushUITasks();
+        FlushUITasks();
     }
 
     void FinishDetachedSnapAnimation(const RefPtr<Scrollable>& scrollable)
@@ -464,6 +548,70 @@ HWTEST_F(WaterFlowScrollSnapTestNg, UnequalCenterAndEndCandidates, TestSize.Leve
 }
 
 /**
+ * @tc.name: ContentOffsetShiftsStartAnchor
+ * @tc.desc: START rests contentStartOffset below the viewport start. CENTER stays on the viewport center.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ContentOffsetShiftsStartAnchor, TestSize.Level1)
+{
+    CreateUnequalItemsWithContentOffset();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    const float viewport = pattern_->GetMainContentSize();
+    ASSERT_NEAR(viewport, SNAP_VIEWPORT, 0.01f);
+    ASSERT_NEAR(pattern_->GetTotalOffset(), -SNAP_CONTENT_START_OFFSET, 0.5f);
+    ASSERT_NEAR(GetChildRect(frameNode_, 0).GetY(), SNAP_CONTENT_START_OFFSET, 0.5f);
+    ASSERT_NEAR(pattern_->GetItemSnapMinOffset(), -SNAP_CONTENT_START_OFFSET, 0.5f);
+    const auto starts = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::START);
+    const auto centers = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::CENTER);
+    const auto ends = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::END);
+    ASSERT_TRUE(FindSnapCandidateOffset(starts, 0) && FindSnapCandidateOffset(starts, 2));
+    ASSERT_TRUE(FindSnapCandidateOffset(centers, 0) && FindSnapCandidateOffset(ends, 0));
+    ASSERT_TRUE(FindSnapCandidateOffset(ends, 1));
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(starts, 0), -SNAP_CONTENT_START_OFFSET);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(starts, 2), 100.0f - SNAP_CONTENT_START_OFFSET);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(centers, 0), (100.0f - viewport) / 2.0f);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(ends, 0), 100.0f - viewport + SNAP_CONTENT_END_OFFSET);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(ends, 1), 170.0f - viewport + SNAP_CONTENT_END_OFFSET);
+    EXPECT_FALSE(pattern_->StartSnapAnimation({}));
+    EXPECT_NEAR(GetChildRect(frameNode_, 0).GetY(), SNAP_CONTENT_START_OFFSET, 0.5f);
+    ASSERT_TRUE(pattern_->UpdateCurrentOffset(-40.0f, SCROLL_FROM_UPDATE));
+    FlushUITasks();
+    ASSERT_TRUE(pattern_->StartSnapAnimation({}));
+    FinishSnapAnimation();
+    EXPECT_NEAR(GetChildRect(frameNode_, 0).GetY(), SNAP_CONTENT_START_OFFSET, 0.5f);
+    EXPECT_NEAR(pattern_->GetTotalOffset(), -SNAP_CONTENT_START_OFFSET, 0.5f);
+}
+
+/**
+ * @tc.name: ContentOffsetShiftsEndAnchor
+ * @tc.desc: END rests contentEndOffset above the viewport end.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ContentOffsetShiftsEndAnchor, TestSize.Level1)
+{
+    CreateUnequalItemsWithContentOffset();
+    SetStrategy(MakeAlign(ScrollSnapAlign::END));
+    const float viewport = pattern_->GetMainContentSize();
+    ASSERT_NEAR(viewport, SNAP_VIEWPORT, 0.01f);
+    const float item3EndAnchor = 170.0f + 120.0f - viewport + SNAP_CONTENT_END_OFFSET;
+    const float delta = static_cast<float>(pattern_->GetTotalOffset()) - (item3EndAnchor + 15.0f);
+    ASSERT_TRUE(pattern_->UpdateCurrentOffset(delta, SCROLL_FROM_UPDATE));
+    FlushUITasks();
+    const float before = static_cast<float>(pattern_->GetItemSnapCurrentOffset());
+    const auto endCandidates = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::END);
+    ASSERT_FALSE(endCandidates.empty());
+    const auto nearest = NearestSnapCandidate(endCandidates, before);
+    const float expected = ScrollSnapUtils::ClampSnapOffset(
+        nearest.offset, pattern_->GetItemSnapMinOffset(), pattern_->GetItemSnapMaxOffset());
+    ASSERT_FALSE(NearEqual(expected, before));
+    ASSERT_EQ(nearest.index, 3);
+    ASSERT_TRUE(pattern_->StartSnapAnimation({}));
+    FinishSnapAnimation();
+    EXPECT_NEAR(pattern_->GetTotalOffset(), expected, 0.5f);
+    EXPECT_NEAR(GetChildRect(frameNode_, 3).Bottom(), viewport - SNAP_CONTENT_END_OFFSET, 0.5f);
+}
+
+/**
  * @tc.name: ColumnReverseLogicalAnchors
  * @tc.desc: AC-1.2: column-reverse maps physical geometry to the same logical anchors.
  * @tc.type: FUNC
@@ -511,6 +659,66 @@ HWTEST_F(WaterFlowScrollSnapTestNg, RowLogicalAnchors, TestSize.Level1)
     EXPECT_EQ(centers.front().index, 0);
     EXPECT_FLOAT_EQ(ends.front().offset, -200.0f);
     EXPECT_EQ(ends.front().index, 0);
+}
+
+/**
+ * @tc.name: LayoutDirectionChangeDropsStaleColumnAnchors
+ * @tc.desc: Switching COLUMN to ROW drops snap geometry from the old axis. Items keep the width
+ *           set at creation (100%), so the row main size is the viewport. Stale column starts are
+ *           not anchors, and a short fling stays on the first row start.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, LayoutDirectionChangeDropsStaleColumnAnchors, TestSize.Level1)
+{
+    CreateDirectionalItems(FlexDirection::COLUMN);
+    ASSERT_EQ(pattern_->GetAxis(), Axis::VERTICAL);
+    const auto columnStarts = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::START);
+    ASSERT_GE(columnStarts.size(), MIN_SNAP_CANDIDATE_COUNT);
+
+    WaterFlowModelNG::SetLayoutDirection(AceType::RawPtr(frameNode_), FlexDirection::ROW);
+    pattern_->OnModifyDone();
+    EXPECT_EQ(pattern_->GetAxis(), Axis::HORIZONTAL);
+    EXPECT_TRUE(pattern_->BuildItemSnapCandidates(ScrollSnapAlign::START).empty());
+
+    FlushUITasks();
+    EXPECT_EQ(pattern_->GetAxis(), Axis::HORIZONTAL);
+    const auto rowStarts = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::START);
+    // One 300px item fills the viewport on each row. Item 2 starts at the viewport end and is not
+    // recorded, so the column anchors {100, 2} and {170, 3} are absent.
+    ASSERT_FALSE(rowStarts.empty());
+    EXPECT_FLOAT_EQ(rowStarts.front().offset, 0.0f);
+    EXPECT_EQ(rowStarts.front().index, 0);
+    const float totalOffset = pattern_->GetTotalOffset();
+    const auto firstRect = GetChildRect(frameNode_, 0);
+    EXPECT_NEAR(firstRect.Width(), 300.0f, 0.5f);
+    for (const auto& candidate : rowStarts) {
+        EXPECT_GE(pattern_->layoutInfo_->GetCrossIndex(candidate.index), 0);
+        const auto rect = GetChildRect(frameNode_, candidate.index);
+        EXPECT_NEAR(candidate.offset, rect.GetX() + totalOffset, 0.5f);
+        if (!NearEqual(rect.GetX(), rect.GetY())) {
+            EXPECT_FALSE(NearEqual(candidate.offset, rect.GetY() + totalOffset));
+        }
+        EXPECT_FALSE(NearEqual(candidate.offset, 100.0f));
+        EXPECT_FALSE(NearEqual(candidate.offset, 170.0f));
+    }
+    // Direction was already applied before this layout. Another modify-done must keep the new anchors.
+    pattern_->OnModifyDone();
+    const auto keptStarts = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::START);
+    ASSERT_EQ(keptStarts.size(), rowStarts.size());
+    for (size_t i = 0; i < rowStarts.size(); ++i) {
+        EXPECT_FLOAT_EQ(keptStarts[i].offset, rowStarts[i].offset);
+        EXPECT_EQ(keptStarts[i].index, rowStarts[i].index);
+    }
+
+    // Half of the 300px row item is 150, so a 51px fling returns to the first start instead of
+    // the old column anchor at 100.
+    DragStart(frameNode_, Offset());
+    DragUpdate(-51.0f);
+    DragEnd(-0.1f);
+    FinishSnapAnimation();
+    EXPECT_NEAR(pattern_->GetTotalOffset(), 0.0f, 0.5f);
+    EXPECT_NEAR(GetChildRect(frameNode_, 0).GetX(), 0.0f, 0.5f);
+    EXPECT_NEAR(GetChildRect(frameNode_, 0).GetY(), 0.0f, 0.5f);
 }
 
 /**
@@ -1339,14 +1547,15 @@ HWTEST_F(WaterFlowScrollSnapTestNg, NewTouchStopsAlignSnap, TestSize.Level1)
     CreateUnequalItems();
     SetStrategy(MakeAlign(ScrollSnapAlign::START));
     ScrollTo(60.0f);
-    MockAnimationManager::GetInstance().SetTicks(4);
+    ASSERT_TRUE(Position(-60.0f));
     ASSERT_TRUE(pattern_->StartSnapAnimation({ .snapDelta = 10.0f }));
-    ASSERT_FALSE(MockAnimationManager::GetInstance().AllFinished());
-    MockAnimationManager::GetInstance().Tick();
-    FlushUITasks();
-    // The mock advances one quarter of the 60 -> 100 animation before the touch.
-    ASSERT_NEAR(pattern_->GetTotalOffset(), 70.0f, 0.5f);
-    pattern_->GetScrollable()->HandleTouchDown();
+    auto scroll = pattern_->GetScrollable();
+    ASSERT_NEAR(scroll->GetFinalPosition(), -100.0f, 0.5f);
+    // Deliver a 10px frame and interrupt the running snap between the start and its anchor.
+    ASSERT_TRUE(TickPosition(-10.0f, -70.0f));
+    ASSERT_TRUE(scroll->IsSnapAnimationRunning());
+    scroll->HandleTouchDown();
+    EXPECT_FALSE(scroll->IsSnapAnimationRunning());
     FinishSnapAnimation();
     EXPECT_NEAR(pattern_->GetTotalOffset(), 70.0f, 0.5f);
     EXPECT_NEAR(GetChildRect(frameNode_, 2).GetY(), 30.0f, 0.5f);
@@ -1359,24 +1568,28 @@ HWTEST_F(WaterFlowScrollSnapTestNg, NewTouchStopsAlignSnap, TestSize.Level1)
  */
 HWTEST_F(WaterFlowScrollSnapTestNg, NewDragCancelsProviderBeforeHandoff, TestSize.Level1)
 {
+    constexpr float flingDistance = 300.0f;
+    constexpr int32_t animationTicks = 4;
     CreateUnequalItems();
     int32_t snapCalls = 0;
     int32_t approachCalls = 0;
     SetStrategy(MakeProvider([&](double) { ++snapCalls; return 500.0; },
         [&](double, double) { ++approachCalls; return 200.0; }));
-    MockAnimationManager::GetInstance().SetTicks(4);
-    ASSERT_TRUE(pattern_->StartSnapAnimation({ .snapDelta = -300.0f }));
+    MockAnimationManager::GetInstance().SetTicks(animationTicks);
+    ASSERT_TRUE(pattern_->StartSnapAnimation({ .snapDelta = -flingDistance }));
     pattern_->GetScrollable()->FlushPendingItemSnapKickoff();
     MockAnimationManager::GetInstance().Tick();
     FlushUITasks();
-    ASSERT_NEAR(pattern_->GetTotalOffset(), 50.0f, 0.5f);
+    // The first tick follows the natural fling before reaching the provider's handoff point.
+    const auto offsetBeforeDrag = pattern_->GetTotalOffset();
+    ASSERT_NEAR(offsetBeforeDrag, flingDistance / animationTicks, 0.5f);
     ASSERT_EQ(approachCalls, 1);
     ASSERT_EQ(snapCalls, 0);
     DragStart(frameNode_, Offset());
     // Keep the provider configured: only the new gesture may cancel the previous chain.
     FinishSnapAnimation();
     EXPECT_EQ(snapCalls, 0);
-    EXPECT_NEAR(pattern_->GetTotalOffset(), 50.0f, 0.5f);
+    EXPECT_NEAR(pattern_->GetTotalOffset(), offsetBeforeDrag, 0.5f);
     DragUpdate(-10.0f);
     DragEnd(0.0f);
     FinishSnapAnimation();
@@ -1682,5 +1895,216 @@ HWTEST_F(WaterFlowScrollSnapTestNg, ProgrammaticIndexExtraOffsetDoesNotAddSnap, 
     ScrollToIndex(2, false, ScrollAlign::START, 37.0f);
     FinishSnapAnimation();
     EXPECT_FLOAT_EQ(pattern_->GetTotalOffset(), 137.0f);
+}
+
+/**
+ * @tc.name: ScrollSnapStrategyDump001
+ * @tc.desc: Feat-20260806915269: the configured snap strategy is visible in the inspector
+ *           attribute tree (ToJsonValue) and the pattern advance dumps (JSON + text) in all
+ *           three forms: unset (NONE), built-in align, custom provider.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ScrollSnapStrategyDump001, TestSize.Level1)
+{
+    CreateUnequalItems();
+
+    // Unset: the default form is dumped like List's scrollSnapAlign.
+    auto json = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("scrollSnapStrategy"), "ScrollSnapAlign.NONE");
+
+    // Built-in align form.
+    SetStrategy(MakeAlign(ScrollSnapAlign::CENTER));
+    json = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("scrollSnapStrategy"), "ScrollSnapAlign.CENTER");
+
+    // Custom provider form: closures are not serializable, only the form is dumped.
+    SetStrategy(MakeProvider([](double) { return 50.0; }));
+    json = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("scrollSnapStrategy"), "ScrollSnapOffsetProvider");
+
+    // Pattern advance JSON dump mirrors the same value.
+    ParamConfig config;
+    config.dumpMode = TreeDumpMode::PUBLIC_TREE;
+    config.functionalProperties = true;
+    auto advanceJson = JsonUtil::Create(true);
+    pattern_->DumpAdvanceInfo(advanceJson, config);
+    EXPECT_EQ(advanceJson->GetString("ScrollSnapStrategy"), "ScrollSnapOffsetProvider");
+
+    // Reset returns to the default; the text dump follows suit.
+    WaterFlowModelNG::ResetScrollSnapStrategy(AceType::RawPtr(frameNode_));
+    DumpLog::GetInstance().description_.clear();
+    pattern_->DumpAdvanceInfo();
+    std::string allDesc;
+    for (const auto& line : DumpLog::GetInstance().description_) {
+        allDesc += line;
+    }
+    EXPECT_NE(allDesc.find("ScrollSnapStrategy: ScrollSnapAlign.NONE\n"), std::string::npos);
+}
+
+/**
+ * @tc.name: SnapAnchorFollowsPrecedingGrowthDuringSpring
+ * @tc.desc: A START snap locked on an item keeps that item's viewport position when a preceding
+ *           item grows, and the running spring slides instead of restarting.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, SnapAnchorFollowsPrecedingGrowthDuringSpring, TestSize.Level1)
+{
+    CreateFollowColumn();
+    ScrollTo(FOLLOW_START_OFFSET);
+    const float itemYBefore = GetChildRect(frameNode_, 1).GetY();
+    ASSERT_NEAR(itemYBefore, FOLLOW_ITEM1_START - FOLLOW_START_OFFSET, 0.5f);
+    ASSERT_TRUE(pattern_->StartSnapAnimation({ .snapDelta = FOLLOW_SPRING_STEP }));
+    auto scroll = pattern_->GetScrollable();
+    ASSERT_NE(scroll, nullptr);
+    ASSERT_TRUE(scroll->IsSnapAnimationRunning());
+    ASSERT_TRUE(pattern_->snapFollowIndex_.has_value());
+    EXPECT_EQ(pattern_->snapFollowIndex_.value(), 1);
+    const float finalBefore = scroll->GetFinalPosition();
+    const float currentBefore = static_cast<float>(scroll->GetCurrentPos());
+    ASSERT_NEAR(finalBefore, -FOLLOW_ITEM1_START, 0.5f);
+
+    ASSERT_NO_FATAL_FAILURE(ResizeFlowItem(0, FOLLOW_ITEM0 + FOLLOW_GROWTH));
+
+    EXPECT_NEAR(pattern_->GetItemSnapCurrentOffset(), FOLLOW_START_OFFSET + FOLLOW_GROWTH, 0.5f);
+    EXPECT_NEAR(scroll->GetFinalPosition(), finalBefore - FOLLOW_GROWTH, 0.5f);
+    EXPECT_NEAR(static_cast<float>(scroll->GetCurrentPos()), currentBefore - FOLLOW_GROWTH, 0.5f);
+    // Remaining travel is unchanged: the curve slid, it was not rebuilt from the sample.
+    EXPECT_NEAR(scroll->GetFinalPosition() - static_cast<float>(scroll->GetCurrentPos()),
+        finalBefore - currentBefore, 0.5f);
+    EXPECT_TRUE(scroll->IsSnapAnimationRunning());
+    EXPECT_NEAR(GetChildRect(frameNode_, 1).GetY(), itemYBefore, 0.5f);
+    // The next sample still advances. A restarted spring would consume it and stay put.
+    ASSERT_TRUE(TickPosition(-FOLLOW_SPRING_STEP, -(FOLLOW_START_OFFSET + FOLLOW_GROWTH + FOLLOW_SPRING_STEP)));
+
+    FinishSnapAnimation();
+    EXPECT_NEAR(pattern_->GetTotalOffset(), FOLLOW_ITEM1_START + FOLLOW_GROWTH, 0.5f);
+    EXPECT_NEAR(GetChildRect(frameNode_, 1).GetY(), 0.0f, 0.5f);
+}
+
+/**
+ * @tc.name: SnapAnchorFollowsPrecedingGrowthAfterSettle
+ * @tc.desc: After a START snap has stopped, a preceding item that is still measured grows and the locked
+ *           item keeps its viewport position. Finishing onto item 1 scrolls item 0 out of the layout
+ *           window, so its later ideal-size change is not measured and cannot move the anchor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, SnapAnchorFollowsPrecedingGrowthAfterSettle, TestSize.Level1)
+{
+    CreateFollowColumn();
+    ScrollTo(FOLLOW_START_OFFSET);
+    ASSERT_TRUE(pattern_->StartSnapAnimation({ .snapDelta = FOLLOW_SPRING_STEP }));
+    // Offset 70 still leaves item 0 (height 100) as the measured start item.
+    ASSERT_TRUE(TickPosition(-FOLLOW_SPRING_STEP, -(FOLLOW_START_OFFSET + FOLLOW_SPRING_STEP)));
+    auto scroll = pattern_->GetScrollable();
+    ASSERT_NE(scroll, nullptr);
+    scroll->StopSnapAnimation();
+    FlushUITasks();
+    EXPECT_TRUE(scroll->IsStopped());
+    ASSERT_TRUE(pattern_->snapFollowIndex_.has_value());
+    EXPECT_EQ(pattern_->snapFollowIndex_.value(), 1);
+    const float offsetBefore = pattern_->GetTotalOffset();
+    const float itemYBefore = GetChildRect(frameNode_, 1).GetY();
+    ASSERT_NEAR(offsetBefore, FOLLOW_START_OFFSET + FOLLOW_SPRING_STEP, 0.5f);
+
+    ASSERT_NO_FATAL_FAILURE(ResizeFlowItem(0, FOLLOW_ITEM0 + FOLLOW_GROWTH));
+
+    EXPECT_NEAR(pattern_->GetTotalOffset(), offsetBefore + FOLLOW_GROWTH, 0.5f);
+    EXPECT_NEAR(GetChildRect(frameNode_, 1).GetY(), itemYBefore, 0.5f);
+    EXPECT_FALSE(scroll->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ItemSnapCalibrationMarginCappedAtViewport
+ * @tc.desc: A child taller than the viewport contributes at most one viewport to the snap takeover margin.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ItemSnapCalibrationMarginCappedAtViewport, TestSize.Level1)
+{
+    auto model = CreateWaterFlow();
+    model.SetColumnsTemplate("1fr");
+    ViewAbstract::SetHeight(CalcLength(FOLLOW_VIEWPORT));
+    model.SetScrollSnapStrategy(MakeAlign(ScrollSnapAlign::START));
+    CreateItemWithHeight(FOLLOW_ITEM0);
+    CreateItemWithHeight(FOLLOW_TALL_ITEM);
+    CreateItemWithHeight(FOLLOW_ITEM0);
+    CreateItemWithHeight(FOLLOW_ITEM0);
+    CreateDone();
+
+    const float viewport = pattern_->GetMainContentSize();
+    ASSERT_GT(viewport, 0.0f);
+    double raw = 0.0;
+    double capped = 0.0;
+    int32_t count = 0;
+    bool sawTall = false;
+    for (const auto& geometry : pattern_->snapItemGeometryCache_) {
+        if (!std::isfinite(geometry.mainSize) || geometry.mainSize <= 0.0f) {
+            continue;
+        }
+        raw += geometry.mainSize;
+        capped += std::min(geometry.mainSize, viewport);
+        sawTall = sawTall || geometry.mainSize > viewport;
+        ++count;
+    }
+    ASSERT_GT(count, 0);
+    ASSERT_TRUE(sawTall);
+    EXPECT_NEAR(pattern_->GetItemSnapCalibrationMargin(), static_cast<float>(capped / count), 0.5f);
+    EXPECT_LT(pattern_->GetItemSnapCalibrationMargin(), static_cast<float>(raw / count));
+}
+
+/**
+ * @tc.name: MouseWheelKeepsDistance
+ * @tc.desc: A configured strategy must not replace the wheel delta with an item snap.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, MouseWheelKeepsDistance, TestSize.Level1)
+{
+    CreateUnequalItems();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    scrollable->lastAxisVsyncTime_ = -1;
+    GestureEvent wheel;
+    wheel.SetInputEventType(InputEventType::AXIS);
+    wheel.SetSourceTool(SourceTool::MOUSE);
+    scrollable->HandleDragStart(wheel);
+    wheel.SetMainDelta(-37.0);
+    scrollable->HandleDragUpdate(wheel);
+    scrollable->HandleDragEnd(wheel);
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -37.0);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ArrowKeyKeepsDistance
+ * @tc.desc: An arrow key under a configured strategy keeps the key delta, matching the wheel.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ArrowKeyKeepsDistance, TestSize.Level1)
+{
+    // Bypass the settings probe: the key path uses the default wheel rows (3).
+    KeyboardScrollSettingsUtils::observerRegistered_ = true;
+    KeyboardScrollSettingsUtils::rowsValid_ = true;
+    KeyboardScrollSettingsUtils::cachedRows_ = 3;
+    CreateUnequalItems();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    ASSERT_TRUE(pattern_->GetScrollSnapStrategy().IsEnabled());
+    ASSERT_EQ(pattern_->GetSnapType(), SnapType::LIST_SNAP);
+    auto scrollable = pattern_->GetScrollable();
+    ASSERT_NE(scrollable, nullptr);
+    pattern_->SetIsAllowKeyboard(true);
+    const float delta = pattern_->CalculateScrollDelta(3);
+    EXPECT_TRUE(pattern_->HandleArrowKeyScroll(KeyEvent(KeyCode::KEY_DPAD_DOWN, KeyAction::DOWN)));
+    ASSERT_NE(scrollable->axisAnimator_, nullptr);
+    auto motion = scrollable->axisAnimator_->GetAxisScrollMotion();
+    ASSERT_NE(motion, nullptr);
+    EXPECT_DOUBLE_EQ(motion->GetFinalPosition(), -delta);
+    EXPECT_FALSE(scrollable->IsSnapAnimationRunning());
 }
 } // namespace OHOS::Ace::NG

@@ -21,15 +21,22 @@
 #include <cerrno>
 #include <cctype>
 #include <cinttypes>
+#include <cmath>
+#include <condition_variable>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <fcntl.h>
 #include <functional>
 #include <iomanip>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <sstream>
+#include <string>
 #include <sys/time.h>
+#include <thread>
+#include <unistd.h>
 
 #include "ipc_skeleton.h"
 #include "iremote_object.h"
@@ -40,14 +47,20 @@
 #include "window_manager.h"
 
 #include "adapter/ohos/entrance/ui_session/include/ui_session_log.h"
+#include "adapter/ohos/entrance/ui_session/include/ui_session_trace.h"
 #include "interfaces/inner_api/ace_kit/include/ui/base/utils/utils.h"
 
 namespace OHOS::Ace {
 namespace {
 const bool REGISTER_RESULT = SystemAbility::MakeAndRegisterAbility(&UiSaService::GetInstance());
 const std::string UI_SA_PATH = "/data/service/el1/public/ui_sa/";
+constexpr int32_t MAX_UNIQUE_FILE_SUFFIX = 100;
+constexpr int32_t FILE_SUFFIX_WIDTH = 2;
 constexpr char WEB_INTERFACE_REQUEST_DOM_TREE[] = "RequestArkWebDomTree";
 constexpr char WEB_INTERFACE_REQUEST_DOM_TREE_VIEWPORT[] = "RequestArkWebDomTreeViewport";
+constexpr char WEB_INTERFACE_REQUEST_DOM_TREE_BY_NATIVE[] = "RequestArkWebDomTreeByNative";
+constexpr char WEB_INTERFACE_REQUEST_DOM_TREE_BY_RECT[] = "RequestArkWebDomTreeByRect";
+constexpr char WEB_INTERFACE_REQUEST_DOM_TREE_BY_POINT[] = "RequestArkWebDomTreeByPoint";
 constexpr size_t BITS_UINT32 = sizeof(uint32_t) * 8;
 constexpr int32_t PARAMS_OFFSET = 1;
 constexpr size_t MAX_INSPECTOR_CASE_ID_LENGTH = 64;
@@ -58,6 +71,7 @@ constexpr size_t GET_VISIBLE_WITH_WEB_INDEX = 4;
 constexpr size_t GET_VISIBLE_WITH_UI_EXTENSION_INDEX = 5;
 constexpr size_t GET_VISIBLE_RECT_CULLING_INDEX = 6;
 constexpr size_t GET_VISIBLE_MIN_OPACITY_INDEX = 7;
+constexpr size_t GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX = 8;
 constexpr size_t SIMPLIFYTREE_WITH_PARAMCONFIG = GET_VISIBLE_WITH_UI_EXTENSION_INDEX + 1;
 constexpr size_t SIMPLIFYTREE_WITH_EXTENDED_PARAMCONFIG = GET_VISIBLE_MIN_OPACITY_INDEX + 1;
 constexpr int32_t SEND_COMMAND_WITH_NODEID = 3;
@@ -66,10 +80,22 @@ constexpr size_t SEND_COMMAND_LOG_PREVIEW_LENGTH = 200;
 constexpr size_t MAX_BATCH_SET_TEXT_COUNT = 50;
 constexpr size_t BATCH_ARGUMENT_PAIR_SIZE = 2;
 constexpr size_t MIN_BATCH_SET_TEXT_PARAM_COUNT = 3;
+constexpr size_t GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT = 2;
 constexpr uint8_t NIBBLE_BITS = 4;
 constexpr uint8_t LOW_NIBBLE_MASK = 0x0F;
 constexpr int32_t START_WEB_VIEW_TRANSLATE = 2;
 constexpr int32_t GET_WEB_INFO_BY_REQUEST_PARAMS = 3;
+constexpr int32_t GET_WEB_INFO_BY_RECT_PARAMS = 7;
+constexpr int32_t GET_WEB_INFO_BY_POINT_PARAMS = 5;
+constexpr size_t WEB_ID_PARAM_INDEX = 1;
+constexpr size_t REQUEST_PARAM_INDEX = 2;
+constexpr size_t RECT_X_PARAM_INDEX = 3;
+constexpr size_t RECT_Y_PARAM_INDEX = 4;
+constexpr size_t RECT_WIDTH_PARAM_INDEX = 5;
+constexpr size_t RECT_HEIGHT_PARAM_INDEX = 6;
+constexpr size_t POINT_X_PARAM_INDEX = 3;
+constexpr size_t POINT_Y_PARAM_INDEX = 4;
+constexpr int32_t DOMTREE_LOG_PREVIEW_LENGTH = 200;
 constexpr int32_t EXE_APP_AI_FUNCTION_PARAMS = 3;
 constexpr int32_t GET_STATE_MGMT_INFO_PARAMS = 4;
 constexpr int32_t GET_SPECIFIED_CONTENT_OFFSETS_PARAMS = 3;
@@ -95,6 +121,74 @@ const char NULL_CALLBACK_DUMP_OPTION[] = "-nullcb";
 const char EMPTY_ID_DUMP_OPTION[] = "-emptyid";
 const char DUAL_RULE_SET_DUMP_OPTION[] = "-dual";
 const std::string REPEAT_DUMP_OPTION_PREFIX = "-repeat:";
+
+struct ConnectDumpOptions {
+    int32_t threads = 1;
+    bool skipIsConnect = false;
+};
+
+struct ConnectAttemptResult {
+    int32_t result = FAILED;
+    bool skipped = false;
+    std::atomic<int32_t> callbacks { 0 };
+};
+
+bool ParseConnectDumpOptions(const std::vector<std::string>& params, ConnectDumpOptions& options)
+{
+    bool hasThreads = false;
+    for (size_t index = 1; index < params.size(); ++index) {
+        if (params[index] == "--skip-is-connect" && !options.skipIsConnect) {
+            options.skipIsConnect = true;
+        } else if (params[index] == "--threads" && !hasThreads && index + 1 < params.size()) {
+            const auto& value = params[++index];
+            errno = 0;
+            char* end = nullptr;
+            const auto count = std::strtol(value.c_str(), &end, 10);
+            if (end == value.c_str() || *end != '\0' || errno == ERANGE || count < 1 ||
+                count > std::numeric_limits<int32_t>::max()) {
+                return false;
+            }
+            options.threads = static_cast<int32_t>(count);
+            hasThreads = true;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+void RunConnectAttempts(int32_t count, const std::function<void(int32_t)>& connect)
+{
+    if (count == 1) {
+        connect(0);
+        return;
+    }
+    std::mutex startMutex;
+    std::condition_variable startCondition;
+    int32_t ready = 0;
+    bool start = false;
+    std::vector<std::thread> workers;
+    for (int32_t index = 0; index < count; ++index) {
+        workers.emplace_back([&, index]() {
+            {
+                std::unique_lock<std::mutex> lock(startMutex);
+                ++ready;
+                startCondition.notify_all();
+                startCondition.wait(lock, [&start]() { return start; });
+            }
+            connect(index);
+        });
+    }
+    {
+        std::unique_lock<std::mutex> lock(startMutex);
+        startCondition.wait(lock, [&]() { return ready == count; });
+        start = true;
+    }
+    startCondition.notify_all();
+    for (auto& worker : workers) {
+        worker.join();
+    }
+}
 
 struct DumpOption {
     bool useNullCallback = false;
@@ -355,9 +449,35 @@ bool ReadTextFile(const std::string& filePath, std::string& content)
     return true;
 }
 
+std::string ReserveUniqueFilePath(const std::string& fileNamePrefix)
+{
+    const auto baseName = UI_SA_PATH + fileNamePrefix + "_" + GetCurrentTimestampStr();
+    for (int32_t suffix = 0; suffix <= MAX_UNIQUE_FILE_SUFFIX; ++suffix) {
+        std::ostringstream nameStream;
+        nameStream << baseName;
+        if (suffix > 0) {
+            nameStream << "_" << std::setw(FILE_SUFFIX_WIDTH) << std::setfill('0') << suffix;
+        }
+        nameStream << ".json";
+        auto filePath = nameStream.str();
+        const int32_t fd = open(filePath.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0644);
+        if (fd >= 0) {
+            close(fd);
+            return filePath;
+        }
+        if (errno != EEXIST) {
+            LOGW("%{public}s create file failed, errno=%{public}d, filePath=%{public}s", fileNamePrefix.c_str(),
+                errno, filePath.c_str());
+            return "";
+        }
+    }
+    LOGW("%{public}s no free file name suffix", fileNamePrefix.c_str());
+    return "";
+}
+
 void WriteTextFile(const std::string& tag, const std::string& fileNamePrefix, const std::string& content)
 {
-    auto filePath = UI_SA_PATH + fileNamePrefix + "_" + GetCurrentTimestampStr() + ".json";
+    auto filePath = ReserveUniqueFilePath(fileNamePrefix);
     std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
     if (!ostream || !ostream->is_open()) {
         LOGW("%{public}s filePath is invalid", tag.c_str());
@@ -533,7 +653,6 @@ std::string BuildBatchSetTextCommand(const std::vector<std::string>& params)
 } // namespace
 
 const std::map<std::string, UiSaService::DumpHandler> UiSaService::DUMP_MAP = {
-    { "Connect", &UiSaService::HandleConnect },
     { "GetVisibleInspectorTree", &UiSaService::HandleGetVisibleInspectorTree },
     { "GetInspectorTree", &UiSaService::HandleGetInspectorTree },
     { "GetCurrentPageName", &UiSaService::HandleGetCurrentPageName },
@@ -541,6 +660,7 @@ const std::map<std::string, UiSaService::DumpHandler> UiSaService::DUMP_MAP = {
     { "SendBatchSetText", &UiSaService::HandleSendBatchSetText },
     { "SendCommandWithFinishCallback", &UiSaService::HandleSendCommandWithFinishCallback },
     { "SendBatchSetTextWithFinishCallback", &UiSaService::HandleSendBatchSetTextWithFinishCallback },
+    { "GetUIExtensionPersistentId", &UiSaService::HandleGetUIExtensionPersistentId },
     { "SendCommandSync", &UiSaService::HandleSendCommandSync },
     { "RegisterContentChangeCallback", &UiSaService::HandleRegisterContentChangeCallback },
     { "UnregisterContentChangeCallback", &UiSaService::HandleUnregisterContentChangeCallback },
@@ -659,6 +779,16 @@ int32_t UiSaService::Dump(int32_t fd, const std::vector<std::u16string>& args)
         const auto str = Str16ToStr8(arg);
         params.emplace_back(str);
     }
+    if (!params.empty() && params.front() == "SendCommandTraceDiagnostic") {
+        if (params.size() != PARAM_TWO || (params[1] != "on" && params[1] != "off")) {
+            dprintf(fd, "Usage: SendCommandTraceDiagnostic on|off\n");
+            return ERR_INVALID_DATA;
+        }
+        UiSessionSetCommandTraceDiagnosticEnabled(params[1] == "on");
+        dprintf(fd, "SendCommand trace diagnostic: %s (SA process only). "
+            "Use off and a fresh capture for performance measurements.\n", params[1].c_str());
+        return ERR_NONE;
+    }
     OHOS::Rosen::FocusChangeInfo focusedWindowInfo;
     OHOS::Rosen::WindowManager::GetInstance(DEFAULT_APP_USER_ID).GetFocusWindowInfo(focusedWindowInfo);
     int32_t focusedWindowId = focusedWindowInfo.windowId_;
@@ -669,6 +799,10 @@ int32_t UiSaService::Dump(int32_t fd, const std::vector<std::u16string>& args)
     LOGI("through uiSa, dump focusedWindowId=%{public}d", focusedWindowId);
     auto service = getArkUIService(focusedWindowId);
     CHECK_NULL_RETURN(service, ERR_INVALID_DATA);
+    // Connect must handle its own optional IsConnect check before the generic precheck.
+    if (!params.empty() && params.front() == "Connect") {
+        return HandleConnect(fd, service, params);
+    }
     if (!service->IsConnect()) {
         LOGW("through uiSa, not connected.");
     }
@@ -686,14 +820,57 @@ int32_t UiSaService::Dump(int32_t fd, const std::vector<std::u16string>& args)
     return ERR_NONE;
 }
 
-void UiSaService::HandleConnect(sptr<IUiContentService> service, std::vector<std::string> params)
+int32_t UiSaService::HandleConnect(
+    int32_t fd, sptr<IUiContentService> service, const std::vector<std::string>& params)
 {
-    auto cb = [](std::string res) {
-        LOGI("through uiSa, connect success, foucs window info = %{public}s", res.c_str());
-    };
-    if (!service->IsConnect()) {
-        service->Connect(cb, eventHandler_);
+    ConnectDumpOptions options;
+    if (!ParseConnectDumpOptions(params, options)) {
+        dprintf(fd, "Usage: Connect [--threads N] [--skip-is-connect] (N must be a positive integer)\n");
+        return ERR_INVALID_DATA;
     }
+    static std::atomic<uint64_t> nextRunId { 0 };
+    const uint64_t runId = nextRunId.fetch_add(1) + 1;
+    auto attempts = std::make_shared<std::vector<ConnectAttemptResult>>(options.threads);
+    auto handler = eventHandler_;
+    LOGI("[ConnectTest] run=%{public}" PRIu64 " start threads=%{public}d skipIsConnect=%{public}d",
+        runId, options.threads, options.skipIsConnect);
+    RunConnectAttempts(options.threads, [service, handler, attempts, options, runId](int32_t index) {
+        auto& attempt = (*attempts)[index];
+        if (!options.skipIsConnect && service->IsConnect()) {
+            attempt.skipped = true;
+            return;
+        }
+        attempt.result = service->Connect([attempts, index, runId](std::string res) {
+            const auto callbacks = (*attempts)[index].callbacks.fetch_add(1) + 1;
+            LOGI("[ConnectTest] run=%{public}" PRIu64 " worker=%{public}d baseInfo callbacks=%{public}d",
+                runId, index, callbacks);
+            LOGI("through uiSa, connect success, foucs window info = %{public}s", res.c_str());
+        }, handler);
+    });
+    int32_t success = 0;
+    int32_t failed = 0;
+    int32_t skipped = 0;
+    int32_t callbacks = 0;
+    for (int32_t index = 0; index < options.threads; ++index) {
+        const auto& attempt = (*attempts)[index];
+        const auto callbackCount = attempt.callbacks.load();
+        callbacks += callbackCount;
+        if (attempt.skipped) {
+            ++skipped;
+            dprintf(fd, "[ConnectTest] run=%" PRIu64 " worker=%d skipped=already-connected\n", runId, index);
+        } else {
+            success += attempt.result == NO_ERROR;
+            failed += attempt.result != NO_ERROR;
+            dprintf(fd, "[ConnectTest] run=%" PRIu64 " worker=%d result=%d callbacks=%d\n",
+                runId, index, attempt.result, callbackCount);
+        }
+    }
+    dprintf(fd, "[ConnectTest] run=%" PRIu64 " threads=%d skipIsConnect=%d "
+        "success=%d failed=%d skipped=%d callbacks=%d\n",
+        runId, options.threads, options.skipIsConnect, success, failed, skipped, callbacks);
+    LOGI("[ConnectTest] run=%{public}" PRIu64 " success=%{public}d failed=%{public}d "
+        "skipped=%{public}d callbacks=%{public}d", runId, success, failed, skipped, callbacks);
+    return ERR_NONE;
 }
 
 void UiSaService::HandleGetVisibleInspectorTree(sptr<IUiContentService> service, std::vector<std::string> params)
@@ -724,6 +901,18 @@ void UiSaService::HandleInspectorTree(
         if (params.size() >= SIMPLIFYTREE_WITH_EXTENDED_PARAMCONFIG) {
             config.rectCulling = params[GET_VISIBLE_RECT_CULLING_INDEX] == "true";
             config.minOpacity = ParseMinOpacityParam(params[GET_VISIBLE_MIN_OPACITY_INDEX]);
+        }
+        if (params.size() > GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX &&
+            params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].rfind("--", 0) != 0) {
+            char* end = nullptr;
+            errno = 0;
+            const auto parsed = std::strtol(params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str(), &end, 10);
+            if (errno || end == params[GET_VISIBLE_INPUT_CHECK_INTERVAL_INDEX].c_str() || *end || parsed <= 0 ||
+                parsed > static_cast<long>(UINT32_MAX)) {
+                LOGW("[InspectorTree] invalid input check interval");
+                return;
+            }
+            config.inputCheckInterval = static_cast<uint32_t>(parsed);
         }
     }
     const std::map<std::string, bool*> flags {
@@ -760,6 +949,15 @@ void UiSaService::HandleInspectorTree(
             *flag->second = value == "true" || value == "1";
         } else if (key == "--minOpacity") {
             config.minOpacity = ParseMinOpacityParam(value);
+        } else if (key == "--inputCheckInterval") {
+            char* end = nullptr;
+            errno = 0;
+            const auto parsed = std::strtol(value.c_str(), &end, 10);
+            if (errno || end == value.c_str() || *end || parsed <= 0 || parsed > static_cast<long>(UINT32_MAX)) {
+                LOGW("[InspectorTree] invalid input check interval");
+                return;
+            }
+            config.inputCheckInterval = static_cast<uint32_t>(parsed);
         } else if (key == "--timeout") {
             char* end = nullptr;
             errno = 0;
@@ -790,27 +988,28 @@ void UiSaService::HandleInspectorTree(
     const auto start = now();
     const std::string api = visible ? "GetVisibleInspectorTree" : "GetInspectorTree";
     auto count = std::make_shared<std::atomic<int32_t>>(0);
-    const auto filePath = UI_SA_PATH + "arkui_tree_" + GetCurrentTimestampStr() + ".json";
-    auto callback = [toFile, filePath, start, now, api, caseId, count](std::string data, int32_t part, bool last) {
+    auto callback = [toFile, start, now, api, caseId, count](std::string data, int32_t part, bool last) {
         const auto calls = ++*count;
         LOGI("[InspectorTree] caseId=%{public}s api=%{public}s bytes=%{public}zu part=%{public}d "
-            "lastPart=%{public}d callbackCount=%{public}d startMs=%{public}" PRId64 " endMs=%{public}" PRId64,
-            caseId.c_str(), api.c_str(), data.size(), part, last, calls, start, now());
+             "lastPart=%{public}d callbackCount=%{public}d startMs=%{public}" PRId64 " endMs=%{public}" PRId64,
+            caseId.c_str(), api.c_str(), data.size(), part, last, calls, static_cast<int64_t>(start),
+            static_cast<int64_t>(now()));
         if (toFile && last) {
+            const auto filePath = ReserveUniqueFilePath("arkui_tree");
             std::ofstream output(filePath, std::ios::binary | std::ios::trunc);
             output.write(data.data(), static_cast<std::streamsize>(data.size()));
             LOGI("[InspectorTree] fileSaved=%{public}d dataFile=%{public}s", output.good(), filePath.c_str());
         }
     };
     LOGI("[InspectorTree] caseId=%{public}s api=%{public}s config=%{public}d,%{public}d,%{public}d,"
-        "%{public}d,%{public}d,%{public}d,%{public}f,%{public}d,%{public}d timeout=%{public}d",
+        "%{public}d,%{public}d,%{public}d,%{public}f,%{public}d,%{public}d,%{public}d timeout=%{public}d",
         caseId.c_str(), api.c_str(), config.interactionInfo, config.accessibilityInfo, config.cacheNodes,
         config.withWeb, config.withUIExtension, config.rectCulling, config.minOpacity,
-        config.withResponseRegion, config.withCustomContent, timeout);
+        config.withResponseRegion, config.withCustomContent, config.inputCheckInterval, timeout);
     const auto result = visible ? service->GetVisibleInspectorTree(callback, config, timeout) :
         service->GetInspectorTree(callback, config, timeout);
     LOGI("[InspectorTree] caseId=%{public}s api=%{public}s returnCode=%{public}d startMs=%{public}" PRId64,
-        caseId.c_str(), api.c_str(), result, start);
+        caseId.c_str(), api.c_str(), result, static_cast<int64_t>(start));
 }
 
 void UiSaService::HandleGetCurrentPageName(sptr<IUiContentService> service, std::vector<std::string> params)
@@ -821,8 +1020,67 @@ void UiSaService::HandleGetCurrentPageName(sptr<IUiContentService> service, std:
     service->GetCurrentPageName(getPageNameCallback);
 }
 
+namespace {
+// Optional trailing struct-form argument: "{needSecurityAuth,agentTokenId}", e.g. "{true,234}".
+// Fields may be omitted: "{true}" keeps the default agentTokenId, "{}" keeps both defaults.
+// The token is consumed only when fully valid, so JSON command payloads such as
+// "{"cmd":"click"}" are never mistaken for a security auth struct.
+constexpr size_t AUTH_ARG_MIN_LENGTH = 2;   // shortest struct token: "{}"
+constexpr size_t AUTH_ARG_MAX_FIELDS = 2;   // {needSecurityAuth, agentTokenId}
+constexpr int AUTH_ARG_AGENT_TOKEN_ID_BASE = 10;  // agentTokenId is parsed as decimal digits
+SecurityAuthInfo ParseTrailingSecurityAuth(std::vector<std::string>& params)
+{
+    SecurityAuthInfo securityAuth;
+    if (params.empty()) {
+        return securityAuth;
+    }
+    const auto& last = params.back();
+    if (last.size() < AUTH_ARG_MIN_LENGTH || last.front() != '{' || last.back() != '}') {
+        return securityAuth;
+    }
+    const std::string content = last.substr(1, last.size() - 2);
+    std::vector<std::string> fields;
+    if (!content.empty()) {
+        // Scan comma-separated fields; a trailing comma yields a trailing empty field.
+        size_t start = 0;
+        while (start <= content.size()) {
+            const size_t pos = content.find(',', start);
+            if (pos == std::string::npos) {
+                fields.emplace_back(content.substr(start));
+                break;
+            }
+            fields.emplace_back(content.substr(start, pos - start));
+            start = pos + 1;
+        }
+    }
+    if (fields.size() > AUTH_ARG_MAX_FIELDS) {
+        return securityAuth;
+    }
+    bool needSecurityAuth = false;
+    if (!fields.empty() && !fields[0].empty()) {
+        if (fields[0] == "true" || fields[0] == "1") {
+            needSecurityAuth = true;
+        } else if (fields[0] != "false" && fields[0] != "0") {
+            return securityAuth;
+        }
+    }
+    uint64_t agentTokenId = UINT64_MAX;
+    if (fields.size() == AUTH_ARG_MAX_FIELDS && !fields[1].empty()) {
+        if (fields[1].find_first_not_of("0123456789") != std::string::npos) {
+            return securityAuth;
+        }
+        agentTokenId = std::strtoull(fields[1].c_str(), nullptr, AUTH_ARG_AGENT_TOKEN_ID_BASE);
+    }
+    securityAuth.needSecurityAuth = needSecurityAuth;
+    securityAuth.agentTokenId = agentTokenId;
+    params.pop_back();
+    return securityAuth;
+}
+} // namespace
+
 void UiSaService::HandleSendCommand(sptr<IUiContentService> service, std::vector<std::string> params)
 {
+    SecurityAuthInfo securityAuth = ParseTrailingSecurityAuth(params);
     if (params.size() == SEND_COMMAND_WITH_NODEID) {
         int32_t id = std::atoi(params[1].c_str());
         std::string command = params[2];
@@ -836,13 +1094,13 @@ void UiSaService::HandleSendCommand(sptr<IUiContentService> service, std::vector
             LOGI("[SendCommand] commandFromFile preview=%{private}s, length=%{public}zu",
                 commandFromFile.substr(0, SEND_COMMAND_LOG_PREVIEW_LENGTH).c_str(),
                 commandFromFile.length());
-            service->SendCommand(id, commandFromFile);
+            service->SendCommand(id, commandFromFile, securityAuth);
             return;
         }
-        service->SendCommand(id, command);
+        service->SendCommand(id, command, securityAuth);
     } else if (params.size() == SEND_COMMAND_WITHOUT_NODEID) {
         std::string command = params[1];
-        service->SendCommand(command);
+        service->SendCommand(command, securityAuth);
     }
 }
 
@@ -862,6 +1120,7 @@ void UiSaService::HandleSendBatchSetText(sptr<IUiContentService> service, std::v
 void UiSaService::HandleSendCommandWithFinishCallback(
     sptr<IUiContentService> service, std::vector<std::string> params)
 {
+    SecurityAuthInfo securityAuth = ParseTrailingSecurityAuth(params);
     if ((params.size() != SEND_COMMAND_WITH_NODEID && params.size() != SEND_COMMAND_WITHOUT_NODEID) ||
         !EnsureConnected(service)) {
         return;
@@ -882,9 +1141,11 @@ void UiSaService::HandleSendCommandWithFinishCallback(
         }
     }
     int32_t result = params.size() == SEND_COMMAND_WITH_NODEID
-        ? service->SendCommand(std::atoi(params[1].c_str()), command, finishCallback)
-        : service->SendCommand(command, finishCallback);
-    LOGI("[SendCommandWithFinishCallback] request result=%{public}d", result);
+        ? service->SendCommand(std::atoi(params[1].c_str()), command, finishCallback, securityAuth)
+        : service->SendCommand(command, finishCallback, securityAuth);
+    LOGI("[SendCommandWithFinishCallback] request result=%{public}d, needSecurityAuth=%{public}d, "
+         "agentTokenId=%{public}llu",
+        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.agentTokenId));
 }
 
 void UiSaService::HandleSendBatchSetTextWithFinishCallback(
@@ -899,13 +1160,38 @@ void UiSaService::HandleSendBatchSetTextWithFinishCallback(
     HandleSendCommandWithFinishCallback(service, { "SendCommandWithFinishCallback", BuildBatchSetTextCommand(params) });
 }
 
+void UiSaService::HandleGetUIExtensionPersistentId(sptr<IUiContentService> service, std::vector<std::string> params)
+{
+    CHECK_NULL_VOID(service);
+    if (params.size() != GET_UI_EXTENSION_PERSISTENT_ID_PARAM_COUNT) {
+        LOGW("[GetUIExtensionPersistentId] usage: GetUIExtensionPersistentId <componentNodeId>");
+        return;
+    }
+    const auto& value = params[1];
+    char* end = nullptr;
+    errno = 0;
+    long parsed = std::strtol(value.c_str(), &end, 10);
+    if (value.empty() || end == value.c_str() || *end != '\0' || errno == ERANGE ||
+        parsed < std::numeric_limits<int32_t>::min() || parsed > std::numeric_limits<int32_t>::max()) {
+        LOGW("[GetUIExtensionPersistentId] componentNodeId must be an int32");
+        return;
+    }
+    int32_t componentNodeId = static_cast<int32_t>(parsed);
+    int32_t persistentId = -1;
+    int32_t result = service->GetUIExtensionPersistentId(componentNodeId, persistentId);
+    LOGI("[GetUIExtensionPersistentId] componentNodeId=%{public}d result=%{public}d persistentId=%{public}d",
+        componentNodeId, result, persistentId);
+}
+
 void UiSaService::HandleSendCommandSync(sptr<IUiContentService> service, std::vector<std::string> params)
 {
+    SecurityAuthInfo securityAuth = ParseTrailingSecurityAuth(params);
     CHECK_EQUAL_VOID(params.size() == SEND_COMMAND_WITH_NODEID, false);
     int32_t id = std::atoi(params[1].c_str());
     std::string command = params[2];
-    int32_t result = service->SendCommandSync(id, command);
-    LOGI("[SendCommandSync] result = %{public}d", result);
+    int32_t result = service->SendCommandSync(id, command, securityAuth);
+    LOGI("[SendCommandSync] result = %{public}d, needSecurityAuth=%{public}d, agentTokenId=%{public}llu",
+        result, securityAuth.needSecurityAuth, static_cast<unsigned long long>(securityAuth.agentTokenId));
 }
 
 void UiSaService::HandleRegisterContentChangeCallback(sptr<IUiContentService> service, std::vector<std::string> params)
@@ -915,7 +1201,7 @@ void UiSaService::HandleRegisterContentChangeCallback(sptr<IUiContentService> se
         LOGI("[ContentChangeManager] callback type=%{public}s(%{public}d), tree: %{public}s",
             GetContentChangeTypeName(type), static_cast<int32_t>(type), simpleTree.substr(0, 200).c_str());
         if (toFile && simpleTree.length()) {
-            auto filePath = UI_SA_PATH + "arkui_simpleTree_" + GetCurrentTimestampStr() + ".json";
+            auto filePath = ReserveUniqueFilePath("arkui_simpleTree");
             std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
             if (ostream && ostream->is_open()) {
                 ostream->write(simpleTree.c_str(), simpleTree.length());
@@ -1005,42 +1291,100 @@ void UiSaService::HandleGetImagesById(sptr<IUiContentService> service, std::vect
 
 void UiSaService::HandleGetWebInfoByRequest(sptr<IUiContentService> service, std::vector<std::string> params)
 {
-    if (params.size() >= GET_WEB_INFO_BY_REQUEST_PARAMS) {
-        int32_t webId = std::atoi(params[1].c_str());
-        std::string request = params[2];
-        auto finishCallback = [](int32_t winId, int32_t webId, const std::string& request, const std::string& result,
-            WebRequestErrorCode code) {
-            LOGI("[GetWebInfoByRequest] finishCallback winId=%{public}d, webId=%{public}d", winId, webId);
-            LOGI("[GetWebInfoByRequest] finishCallback request=%{public}s", request.c_str());
-            LOGI("[GetWebInfoByRequest] finishCallback result=%{public}s", result.substr(0, 200).c_str());
-            LOGI("[GetWebInfoByRequest] finishCallback result.length=%{public}zu", result.length());
-            LOGI("[GetWebInfoByRequest] finishCallback code=%{public}d", code);
-            if (request == WEB_INTERFACE_REQUEST_DOM_TREE) {
-                auto filePath = UI_SA_PATH + "arkweb_tree_" + GetCurrentTimestampStr() + ".json";
-                std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
-                CHECK_NULL_VOID(ostream);
-                if (!ostream->is_open()) {
-                    LOGW("[GetWebInfoByRequest] filePath is invalid");
-                    return;
-                }
-                ostream->write(result.c_str(), result.length());
-                LOGI("[GetWebInfoByRequest] arkWeb tree is saved to %{public}s", filePath.c_str());
-            }
-            if (request == WEB_INTERFACE_REQUEST_DOM_TREE_VIEWPORT) {
-                auto filePath = UI_SA_PATH + "arkweb_tree_viewport_" + GetCurrentTimestampStr() + ".json";
-                std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
-                CHECK_NULL_VOID(ostream);
-                if (!ostream->is_open()) {
-                    LOGW("[GetWebInfoByRequest] filePath is invalid");
-                    return;
-                }
-                ostream->write(result.c_str(), result.length());
-                LOGI("[GetWebInfoByRequest] arkWeb tree is saved to %{public}s", filePath.c_str());
-            }
-        };
-        service->GetWebInfoByRequest(webId, request, finishCallback);
-        LOGI("[GetWebInfoByRequest] call GetWebInfoById");
+    if (params.size() < GET_WEB_INFO_BY_REQUEST_PARAMS) {
+        return;
     }
+    int32_t webId = std::atoi(params[WEB_ID_PARAM_INDEX].c_str());
+    std::string request = BuildWebInfoRequestFromParams(params);
+    auto finishCallback = [this](int32_t winId, int32_t webId, const std::string& request,
+        const std::string& result, WebRequestErrorCode code) {
+        LOGI("[GetWebInfoByRequest] finishCallback winId=%{public}d, webId=%{public}d", winId, webId);
+        SaveWebInfoResultToFile(request, result, code);
+    };
+    service->GetWebInfoByRequest(webId, request, finishCallback);
+    LOGI("[GetWebInfoByRequest] call GetWebInfoById");
+}
+
+std::string UiSaService::BuildWebInfoRequestFromParams(const std::vector<std::string>& params)
+{
+    auto safeNumber = [](const std::string& s) -> std::string {
+        char* end = nullptr;
+        double val = std::strtod(s.c_str(), &end);
+        if (end == s.c_str() || !std::isfinite(val)) {
+            return "0";
+        }
+        while (*end != '\0') {
+            if (!std::isspace(static_cast<unsigned char>(*end))) {
+                return "0";
+            }
+            ++end;
+        }
+        return std::to_string(val);
+    };
+    std::string request = params[REQUEST_PARAM_INDEX];
+    if (params.size() >= GET_WEB_INFO_BY_RECT_PARAMS && request == WEB_INTERFACE_REQUEST_DOM_TREE_BY_RECT) {
+        request += ":{\"x\":" + safeNumber(params[RECT_X_PARAM_INDEX]) +
+            ",\"y\":" + safeNumber(params[RECT_Y_PARAM_INDEX]) +
+            ",\"width\":" + safeNumber(params[RECT_WIDTH_PARAM_INDEX]) +
+            ",\"height\":" + safeNumber(params[RECT_HEIGHT_PARAM_INDEX]) + "}";
+    } else if (params.size() >= GET_WEB_INFO_BY_POINT_PARAMS &&
+        request == WEB_INTERFACE_REQUEST_DOM_TREE_BY_POINT) {
+        request += ":{\"pointX\":" + safeNumber(params[POINT_X_PARAM_INDEX]) +
+            ",\"pointY\":" + safeNumber(params[POINT_Y_PARAM_INDEX]) + "}";
+    }
+    return request;
+}
+
+void UiSaService::SaveWebInfoResultToFile(const std::string& request, const std::string& result,
+    WebRequestErrorCode code)
+{
+    LOGI("[GetWebInfoByRequest] finishCallback request=%{public}s", request.c_str());
+    LOGI("[GetWebInfoByRequest] finishCallback result=%{public}s",
+        result.substr(0, DOMTREE_LOG_PREVIEW_LENGTH).c_str());
+    LOGI("[GetWebInfoByRequest] finishCallback result.length=%{public}zu", result.length());
+    LOGI("[GetWebInfoByRequest] finishCallback code=%{public}d", code);
+    auto fileNamePrefix = GetWebInfoDumpFileName(request);
+    if (fileNamePrefix.empty()) {
+        LOGW("[GetWebInfoByRequest] unknown request, skip saving file");
+        return;
+    }
+    auto filePath = ReserveUniqueFilePath(fileNamePrefix);
+    if (filePath.empty()) {
+        LOGW("[GetWebInfoByRequest] filePath is invalid");
+        return;
+    }
+    std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
+    CHECK_NULL_VOID(ostream);
+    if (!ostream->is_open()) {
+        LOGW("[GetWebInfoByRequest] filePath is invalid");
+        return;
+    }
+    ostream->write(result.c_str(), result.length());
+    if (!ostream->good()) {
+        LOGW("[GetWebInfoByRequest] failed to write to %{public}s", filePath.c_str());
+        return;
+    }
+    LOGI("[GetWebInfoByRequest] arkWeb tree is saved to %{public}s", filePath.c_str());
+}
+
+std::string UiSaService::GetWebInfoDumpFileName(const std::string& request)
+{
+    if (request == WEB_INTERFACE_REQUEST_DOM_TREE) {
+        return "arkweb_tree";
+    }
+    if (request == WEB_INTERFACE_REQUEST_DOM_TREE_VIEWPORT) {
+        return "arkweb_tree_viewport";
+    }
+    if (request == WEB_INTERFACE_REQUEST_DOM_TREE_BY_NATIVE) {
+        return "arkweb_native_tree";
+    }
+    if (request.rfind(WEB_INTERFACE_REQUEST_DOM_TREE_BY_RECT, 0) == 0) {
+        return "arkweb_rect_tree";
+    }
+    if (request.rfind(WEB_INTERFACE_REQUEST_DOM_TREE_BY_POINT, 0) == 0) {
+        return "arkweb_point_tree";
+    }
+    return "";
 }
 
 void UiSaService::HandleRegisterComponentChangeEventCallback(
@@ -1372,9 +1716,46 @@ void UiSaService::HandleHighlightSpecifiedContent(
         std::string content = UnescapeContent(params[2]);
         std::vector<std::string> nodeIds;
         std::string configs;
+        if (!content.empty() && content.front() == '{') {
+            // JSON form (single token): {"content":"text","nodeIds":"1,2","configs":"..."}
+            auto json = InspectorJsonUtil::ParseJsonString(content);
+            if (!json || !json->IsObject()) {
+                LOGW("[HighlightSpecifiedContent] invalid json payload, id=%{public}d", id);
+                return;
+            }
+            content = json->GetString("content");
+            configs = json->GetString("configs");
+            auto targets = json->GetValue("nodeIds");
+            if (targets && targets->IsString()) {
+                std::string item;
+                std::istringstream targetStream(targets->GetString());
+                while (std::getline(targetStream, item, ',')) {
+                    if (!item.empty()) {
+                        nodeIds.push_back(item);
+                    }
+                }
+            }
+        } else if (params.size() >= HIGHLIGHT_SPECIFIED_CONTENT_PARAMS + 1) {
+            // Optional third argument: comma-separated highlight targets. Numeric
+            // items are DOM node ids resolved by WebPattern; anything else is used
+            // as a raw XPath.
+            std::string item;
+            std::istringstream targetStream(params[3]);
+            while (std::getline(targetStream, item, ',')) {
+                if (!item.empty()) {
+                    nodeIds.push_back(item);
+                }
+            }
+        }
+        // Empty content is not rejected here: SA is a forwarding layer, the
+        // renderer-owned type=1 check (invalid highlight parameters) must stay
+        // reachable, mirroring the nodeIds defaulting below.
+        if (nodeIds.empty()) {
+            nodeIds.push_back("/HTML[1]/BODY[1]");
+        }
         service->HighlightSpecifiedContent(id, content, nodeIds, configs);
-        LOGI("[HighlightSpecifiedContent] call HighlightSpecifiedContent id=%{public}d, content=%{public}s",
-            id, content.c_str());
+        LOGI("[HighlightSpecifiedContent] call HighlightSpecifiedContent id=%{public}d, content=%{public}s, "
+            "targets=%{public}zu", id, content.c_str(), nodeIds.size());
     }
 }
 
@@ -1399,7 +1780,7 @@ void UiSaService::HandleGetNavigationContent(
         auto navigationContentCallback = [toFile](const std::string& data) {
             LOGI("[GetNavigationContent] data = %{public}s", data.substr(0, 200).c_str());
             if (toFile) {
-                auto filePath = UI_SA_PATH + "navigation_content_" + GetCurrentTimestampStr() + ".json";
+                auto filePath = ReserveUniqueFilePath("navigation_content");
                 std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
                 CHECK_NULL_VOID(ostream);
                 if (!ostream->is_open()) {
@@ -1436,7 +1817,7 @@ void UiSaService::HandleGetLazyForEachData(
         auto lazyForEachDataCallback = [toFile](const std::string& data) {
             LOGI("[GetLazyForEachData] data = %{public}s", data.substr(0, 200).c_str());
             if (toFile) {
-                auto filePath = UI_SA_PATH + "lazy_foreach_data_" + GetCurrentTimestampStr() + ".json";
+                auto filePath = ReserveUniqueFilePath("lazy_foreach_data");
                 std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
                 CHECK_NULL_VOID(ostream);
                 if (!ostream->is_open()) {
@@ -1482,7 +1863,7 @@ void UiSaService::HandleGetNodesInRect(
         auto nodesInRectCallback = [toFile](const std::string& data) {
             LOGI("[GetNodesInRect] data = %{public}s", data.substr(0, 200).c_str());
             if (toFile) {
-                auto filePath = UI_SA_PATH + "nodes_in_rect_" + GetCurrentTimestampStr() + ".json";
+                auto filePath = ReserveUniqueFilePath("nodes_in_rect");
                 std::unique_ptr<std::ofstream> ostream = std::make_unique<std::ofstream>(filePath);
                 CHECK_NULL_VOID(ostream);
                 if (!ostream->is_open()) {

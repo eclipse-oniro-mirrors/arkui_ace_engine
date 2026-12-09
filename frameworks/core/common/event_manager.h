@@ -18,6 +18,8 @@
 
 #include <functional>
 #include <list>
+#include <memory>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -46,16 +48,16 @@ namespace OHOS::Ace {
 namespace NG {
 enum class ExecutionState;
 enum class ProcessResult;
-struct CommandResult;
+struct RelaxedCommandResult;
+struct AgentGestureState;
 class FrameNode;
 class GestureDebugBoundaryManager;
 class SelectOverlayManager;
 class SmartGestureManager;
 class ResponseCtrl;
 class ActiveRecognizerManager;
-#ifdef RELAXED_INTERACTION_SUPPORT
 class RelaxedInteractionManager;
-#endif
+class TouchPadEventManager;
 class TouchDelegate : public AceType {
     DECLARE_ACE_TYPE(TouchDelegate, AceType);
 public:
@@ -68,6 +70,7 @@ class RenderNode;
 class Element;
 class TextOverlayManager;
 class CoastingAxisEventGenerator;
+struct TouchPadEvent;
 using TouchDelegates = std::vector<RefPtr<NG::TouchDelegate>>;
 using TouchDelegatesIter = TouchDelegates::const_iterator;
 
@@ -110,6 +113,9 @@ class EventManager : public NG::KeyEventManager {
     DECLARE_ACE_TYPE(EventManager, KeyEventManager);
 
 public:
+    void DispatchTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& root);
+    void ClearTouchPadEvents();
+
     EventManager();
     ~EventManager() override;
     // After the touch down event is triggered, the touch test is performed to collect the corresponding
@@ -137,9 +143,15 @@ public:
     void ClearSmartGestureSelected();
     void ResetSmartGestureManager();
     ACE_NON_VIRTUAL bool DispatchTouchEvent(const TouchEvent& point, bool sendOnTouch = true);
+    static bool IsAgentTouchInScope(const TouchEvent& event);
+    bool IsAgentTouchAllowed(const TouchEvent& event, const RefPtr<NG::FrameNode>& node);
+    void PrepareAgentKeyEvent(const KeyEvent& event, const std::vector<RefPtr<NG::FrameNode>>& nodes);
+    bool IsAgentKeyAllowed(const KeyEvent& event, const RefPtr<NG::FrameNode>& node);
+    void FinishAgentKeyEvent(const KeyEvent& event);
+    void PrepareAgentMousePress(const MouseEvent& event);
     bool DispatchTouchEvent(const AxisEvent& event, bool sendOnTouch = true);
     void DispatchTouchCancelToRecognizer(
-        TouchEventTarget* touchEventTarget, const std::vector<std::pair<int32_t, TouchTestResult::iterator>>& items);
+        TouchEventTarget* touchEventTarget, const std::vector<std::pair<int32_t, TouchTestResult::value_type>>& items);
     void RegisterEscapeRecognizer(const RefPtr<NG::NGGestureRecognizer>& recognizer);
     bool PostEventDispatchTouchEvent(const TouchEvent& point);
     void FlushTouchEventsBegin(const std::list<TouchEvent>& touchEvents);
@@ -502,11 +514,30 @@ public:
         const std::function<void(NG::ExecutionState)>& completion);
     void ProcessCommand(const std::string& command, std::function<void()> requestFrameCallback);
     void ProcessCommandWithResult(const std::string& command, std::function<void()> requestFrameCallback,
-        const std::function<void(const NG::CommandResult&)>& finishCallback);
+        const std::function<void(const NG::RelaxedCommandResult&)>& finishCallback);
     void FlushRelaxedInteraction(std::function<void()> requestFrameCallback);
     void ClearRelaxedInteraction(NG::ExecutionState reason);
+    void HandleRelaxedInteractionTouch(const TouchEvent& event);
+    void HandleRelaxedInteractionMouse(const MouseEvent& event);
+    void HandleRelaxedInteractionAxis(const AxisEvent& event);
+    void HandleRelaxedInteractionKey(const NonPointerEvent& event);
+
+#ifdef RELAXED_INTERACTION_SUPPORT
+    // P1 drag suppression seam: while a press_and_move injection runs, system drag start is rejected.
+    void SetRelaxedInteractionDragSuppressed(bool suppressed)
+    {
+        relaxedInteractionDragSuppressed_ = suppressed;
+    }
+
+    bool IsRelaxedInteractionDragSuppressed() const
+    {
+        return relaxedInteractionDragSuppressed_;
+    }
+#endif
 
 private:
+    std::unique_ptr<NG::TouchPadEventManager> touchPadEventManager_;
+
     RefPtr<NG::ActiveRecognizerManager> activeRecognizerManager_;
     void SetHittedFrameNode(const std::list<RefPtr<NG::NGGestureRecognizer>>& touchTestResults);
     void CleanGestureEventHub();
@@ -516,10 +547,9 @@ private:
     void CleanRefereeBeforeTouchTest(TouchEvent touchPoint, bool needAppend);
     void CleanRefereeBeforeTouchTestForPost(
         TouchEvent touchPoint, const RefPtr<NG::GestureReferee>& currentReferee);
-    void LogTouchTestResultInfo(const TouchEvent& touchPoint, const RefPtr<NG::FrameNode>& frameNode,
-        TouchRestrict& touchRestrict, const Offset& offset = Offset(),
-        float viewScale = 1.0f, bool needAppend = false);
-    void LogTouchTestResultRecognizers(const TouchTestResult& result, int32_t touchEventId);
+    std::string GetTouchTestResultInfo(const TouchEvent& touchPoint, const RefPtr<NG::FrameNode>& frameNode);
+    std::string GetTouchTestResultRecognizers(const TouchTestResult& result);
+    void LogTouchTestResult(int32_t touchEventId, const std::string& nodeInfo, const std::string& recognizerInfo);
     void LogTouchTestRecognizerStates(int32_t touchEventId);
     void CheckRefereeStateAndReTouchTest(const TouchEvent& touchPoint, const RefPtr<NG::FrameNode>& frameNode,
         TouchRestrict& touchRestrict, const Offset& offset = Offset(),
@@ -530,9 +560,10 @@ private:
     bool DispatchTouchEventToPipelines(TouchEvent& point, bool sendOnTouch);
     void DispatchTouchEventToTouchTestResult(const TouchEvent& touchEvent, TouchTestResult touchTestResult,
         bool sendOnTouch);
-    void HandleEscapeRecognizer(const TouchEvent& touchEvent);
+    void HandleEscapeRecognizer(const TouchEvent& touchEvent, bool isPost);
     void SweepEscapeRecognizers();
     void ProcessPostEventDownPhase(const TouchEvent& point, const TouchTestResult& targets);
+    void ProcessPostEventFinishPhase(const TouchEvent& point);
     void ProcessTouchEventDownPhase(const TouchEvent& point, const TouchTestResult& targets,
         const RefPtr<NG::GestureReferee>& currentReferee, int32_t touchId);
     void SetResponseLinkRecognizers(
@@ -543,7 +574,16 @@ private:
     void UpdateDragInfo(TouchEvent& point);
     void UpdateInfoWhenFinishDispatch(const TouchEvent& point, bool sendOnTouch);
     void EraseEventRefereeWithStrategy(const TouchEvent& point);
+    void EraseAgentTouchState(const TouchEvent& point);
+    void PrepareAgentTouchState(const TouchEvent& point, const TouchTestResult& targets);
+    void PrepareAgentMouseDerivedTouchState(const TouchEvent& point, const TouchTestResult& targets);
     void DoSingleMouseActionRelease(const PressMouseInfo& pressMouseInfo);
+    bool DispatchPreparedTouchEvent(
+        const TouchEvent& event, TouchEvent& point, const TouchTestResult& targets, bool sendOnTouch);
+    bool IsAgentMouseInScope(const MouseEvent& event) const;
+    bool IsAgentMouseAllowed(const MouseEvent& event, const RefPtr<NG::FrameNode>& node);
+    bool PrepareAgentMousePressGate(const MouseEvent& event, const PressMouseInfo& key);
+    bool FinishAgentMouseGesture(const MouseEvent& event, const PressMouseInfo& key);
     bool DispatchMouseEventInGreatOrEqualAPI13(const MouseEvent& event);
     bool DispatchMouseEventInLessAPI13(const MouseEvent& event);
     void DispatchMouseEventToPressResults(const MouseEvent& event, const MouseTestResult& targetResults,
@@ -563,6 +603,16 @@ private:
     void ProcessTouchTestWithReferee(const TouchEvent& touchPoint, const RefPtr<NG::FrameNode>& frameNode,
       TouchRestrict& touchRestrict, const Offset& offset, float viewScale, bool needAppend,
       const TouchTestResult& hitTestResult);
+    struct AgentKeyState {
+        int32_t agentWindowId = -1;
+        int32_t callingUid = -1;
+        uint64_t sessionId = 0;
+        int64_t deviceId = 0;
+        KeyCode code = KeyCode::KEY_UNKNOWN;
+        bool hasSession = false;
+        std::shared_ptr<NG::AgentGestureState> decision;
+    };
+    AgentKeyState* FindAgentKeyState(const KeyEvent& event);
     void AxisTouchTestResultsClear(int32_t eventHandleId);
     void TouchTestResultsClear(int32_t eventHandleId);
     void DownFingerIdsClear(int32_t eventHandleId);
@@ -573,10 +623,16 @@ private:
     bool innerEventWin_ = false;
     std::unordered_map<size_t, TouchTestResult> mouseTestResults_;
     std::unordered_map<int32_t, MouseTestResult> currMouseTestResultsMap_;
+    std::unordered_map<size_t, std::shared_ptr<NG::AgentGestureState>> agentTouchStates_;
+    std::unordered_map<int32_t, WeakPtr<NG::FrameNode>> touchInputHitNodes_;
+    std::unordered_map<int32_t, WeakPtr<NG::FrameNode>> mouseInputHitNodes_;
     // used less than API13
     MouseTestResult pressMouseTestResults_;
     // used great or equal API13
     std::unordered_map<PressMouseInfo, MouseTestResult, PressMouseInfoHashFunc> pressMouseTestResultsMap_;
+    std::unordered_map<PressMouseInfo, std::shared_ptr<NG::AgentGestureState>, PressMouseInfoHashFunc>
+        agentMouseStates_;
+    std::list<AgentKeyState> agentKeyStates_;
     std::unordered_map<int32_t, HoverTestResult> currHoverTestResultsMap_;
     std::unordered_map<int32_t, HoverTestResult> lastHoverTestResultsMap_;
     HoverTestResult curAccessibilityHoverResults_;
@@ -617,9 +673,7 @@ private:
     RefPtr<CoastingAxisEventGenerator> coastingAxisEventGenerator_;
     NG::EventTreeRecord eventTree_;
     NG::EventTreeRecord postEventTree_;
-#ifdef ENABLE_INSPECTOR_EVENT_REPORTING
     NG::EventTouchInfoRecord eventTouchInfo_;
-#endif
     RefPtr<NG::ResponseCtrl> responseCtrl_;
     TimeStamp lastEventTime_;
     int64_t lastTouchEventEndTimestamp_ = 0;
@@ -660,9 +714,12 @@ private:
     std::unique_ptr<RectCallbackListImpl> rectCallbackListImpl_;
     std::function<void(uint64_t sensorTime, uint64_t receiveTime, uint64_t dispatchTime, int32_t eventType)>
         touchTimingCallback_;
-#ifdef RELAXED_INTERACTION_SUPPORT
     RefPtr<NG::RelaxedInteractionManager> relaxedInteractionManager_;
-#endif
+    bool relaxedInteractionDragSuppressed_ = false;
+    std::set<std::pair<int64_t, int32_t>> relaxedRealTouches_;
+    std::set<std::pair<int64_t, int32_t>> relaxedRealKeys_;
+    std::set<std::pair<int64_t, int32_t>> relaxedRealAxes_;
+    std::unordered_map<int64_t, int32_t> relaxedRealMouseButtons_;
 };
 
 } // namespace OHOS::Ace

@@ -2743,7 +2743,7 @@ typedef enum {
      * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
      * .value[0].f32: line spacing, in fp.\n
      * <li>?.object: Optional. Pointer to {@link OH_ArkUI_NativeModule_LineSpacingOptions} object for line spacing
-     * options. Available since API version 26.0.0.
+     * options. Available since API version 26.0.1.
      * Use {@link OH_ArkUI_NativeModule_LineSpacingOptions_Create} to create and
      * {@link OH_ArkUI_NativeModule_LineSpacingOptions_Destroy} to destroy the object.</li>
      * </ul>
@@ -2752,7 +2752,7 @@ typedef enum {
      * <ul>
      * <li>.value[0].f32: line spacing, in fp.</li>
      * <li>.object: pointer to {@link OH_ArkUI_NativeModule_LineSpacingOptions} object for line spacing options.
-     * Available since API version 26.0.0.</li>
+     * Available since API version 26.0.1.</li>
      * </ul>
      *
      */
@@ -8308,7 +8308,7 @@ typedef enum {
      *
      * **Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:**
      * <ul>
-     * <li>.value[0].i32 Whether to enable scrolling with keyboard arrow keys, 0: no, 1: yes. The default value is 1.
+     * <li>.value[0].i32 Whether to enable scrolling with keyboard arrow keys, 0: no, 1: yes. The default value is 0.
      * </li>
      * </ul>
      *
@@ -9589,7 +9589,61 @@ typedef enum {
  	 * @since 26.0.0
  	 */
  	NODE_WATER_FLOW_SUPPORT_EMPTY_BRANCH_IN_LAZY_LOADING = 1010014,
- 	
+
+    /**
+     * @brief Sets the header of the <b>WaterFlow</b> component.
+     * The header is displayed at the start of the main axis and participates in the total size and scrollable range.
+     * When the header size changes, the total size and scrollable range are updated. This attribute can be set, reset,
+     * and obtained as required through APIs.
+     *
+     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
+     * .object: header of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}.
+     * The default value is <b>nullptr</b>. \n
+     * \n
+     * Format of the return value {@link ArkUI_AttributeItem}:\n
+     * .object: header of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}. \n
+     *
+     * @since 26.1.0
+     */
+    NODE_WATER_FLOW_SET_HEADER = 1010015,
+
+    /**
+     * @brief Sets the footer of the <b>WaterFlow</b> component.
+     * The footer is displayed at the end of the main axis and participates in the total size and scrollable range.
+     * When the footer size changes, the total size and scrollable range are updated. This attribute can be set, reset,
+     * and obtained as required through APIs.
+     *
+     * This attribute has a higher priority than {@link NODE_WATER_FLOW_FOOTER}. When both are set, the footer set
+     * through this attribute takes effect, and {@link NODE_WATER_FLOW_FOOTER} does not take effect.
+     *
+     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
+     * .object: footer of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}.
+     * The default value is <b>nullptr</b>. \n
+     * \n
+     * Format of the return value {@link ArkUI_AttributeItem}:\n
+     * .object: footer of the <b>WaterFlow</b> component. The parameter type is {@link ArkUI_NodeHandle}. \n
+     *
+     * @since 26.1.0
+     */
+    NODE_WATER_FLOW_SET_FOOTER = 1010016,
+
+    /**
+     * @brief Sets whether the header set via {@link NODE_WATER_FLOW_SET_HEADER} is pinned to the viewport start,
+     * and the footer set via {@link NODE_WATER_FLOW_SET_FOOTER} is pinned to the viewport end.
+     * This attribute takes effect only when the header or footer is set. This attribute can be set, reset, and
+     * obtained as required through APIs.
+     *
+     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
+     * .value[0].i32: sticky style of the header and footer. The parameter type is {@link ArkUI_StickyStyle}.
+     * The default value is <b>ARKUI_STICKY_STYLE_NONE</b>. \n
+     * \n
+     * Format of the return value {@link ArkUI_AttributeItem}:\n
+     * .value[0].i32: sticky style of the header and footer. The parameter type is {@link ArkUI_StickyStyle}. \n
+     *
+     * @since 26.1.0
+     */
+    NODE_WATER_FLOW_STICKY = 1010017,
+
     /**
      * @brief Sets the number of columns in the water flow layout. If this parameter is not set, one column is used by
      * default. This attribute can be set, reset, and obtained as required through APIs.
@@ -9811,22 +9865,61 @@ typedef enum {
     NODE_GRID_MULTI_SELECTABLE = 1013013,
         
     /**
-     * @brief Scroll to the specified index.
+     * @brief Scrolls to the item with the specified index.
+     * Without a fast scroll mode, animated scrolling may load and measure intermediate items, which may affect
+     * performance when the Grid component contains many items.
      *
-     * When activating the smooth animation, all items passed through will be loaded and layout calculated, which can
-     * lead to performance issues when loading a large number of items.\n
-     * \n
-     * Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:\n
-     * .value[0].i32: The index value of the target element to be slid to in the current container.\n
-     * .value[1].i32: Set whether there is an animation when sliding to the target element, where
-     * 1 indicates an animation and 0 indicates no animation. This parameter is optional. default value is 0. \n
-     * .value[2].i32: Specify the alignment of the target element with the current container. The parameter type is
-     * {@link ArkUI_ScrollAlignment}. This parameter is optional, default value is </b>ARKUI_SCROLL_ALIGNMENT_AUTO</b>. \n
-     * .value[3].f32: Extra offset after scrolling to a specified index, in vp. This parameter is optional, the default
-     * value is <b>0</b>. 
-     * If value[3] is positive, it will offset further towards the bottom.
-     * If value[3] is negative, it will offset further towards the top. \n
+     * **Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:**
+     * <ul>
+     * <li>`.value[0].i32`: index of the target item. Valid indexes are from <b>0</b> to the number of items minus one.
+     * The native special value <b>-1</b> selects the last item when an item exists.
+     * Other indexes do not select an item for index scrolling.</li>
+     * <li>`.value[1].i32`: whether to animate the scroll. <b>1</b> enables animation; <b>0</b> disables it.
+     * This parameter is optional. Omitting it or passing another integer uses <b>0</b>.</li>
+     * <li>`.value[2].i32`: target alignment of type {@link ArkUI_ScrollAlignment}. This parameter is optional.
+     * Omitting it or passing an invalid alignment uses <b>ARKUI_SCROLL_ALIGNMENT_AUTO</b>.</li>
+     * <li>`.value[3].f32`: optional additional length offset after scrolling to the specified index, in <b>px</b>.
+     * The default value is <b>0</b>. The offset accepts negative, zero and positive values. It adjusts the final
+     * scroll position along the Grid's scroll axis. The offset is always in <b>px</b> and is not converted from the
+     * node's length unit, regardless of the animation and fast scroll mode settings.
+     * For a fast animation, the final position is limited by the start and end scroll boundaries.</li>
+     * <li>`.value[4].i32`: optional fast scroll mode of type {@link OH_ArkUI_FastScrollMode}, available since
+     * API version 26.1.0. <b>OH_ARKUI_FAST_SCROLL_MODE_NONE</b> (<b>0</b>) is the default.
+     * <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_MEASURE</b> (<b>1</b>) and
+     * <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_CREATE_AND_MEASURE</b> (<b>2</b>) take effect only when `.value[1]` is <b>1</b>.
+     * Omitting the mode, passing an invalid mode, or disabling animation uses the original scrolling behavior.
+     * The mode applies only to this call.</li>
+     * </ul>
+     * To set `.value[4]`, provide all slots from `.value[0]` through `.value[4]` and set the item size to at least 5.
+     * The defaults for slots 1, 2 and 3 are <b>0</b>, <b>ARKUI_SCROLL_ALIGNMENT_AUTO</b> and <b>0</b>, respectively.
+     * Use <b>1</b> in slot 1 to enable animation for a fast scroll mode.
      *
+     * For <b>Grid</b>, express special row or column placement through {@link ArkUI_GridLayoutOptions}.
+     * <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_CREATE_AND_MEASURE</b> does not discover explicit placement specified
+     * only when creating a cold item. This does not change <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_MEASURE</b>
+     * or <b>OH_ARKUI_FAST_SCROLL_MODE_NONE</b>.
+     *
+     * For <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_CREATE_AND_MEASURE</b>, configure complete row and column spans
+     * through {@link ArkUI_GridLayoutOptions} before requesting the scroll if any uncreated item's spans are unknown.
+     * The information must be available before the corresponding item is created.
+     * Configure irregular indexes with {@link OH_ArkUI_GridLayoutOptions_SetIrregularIndexes} and their spans with
+     * {@link OH_ArkUI_GridLayoutOptions_RegisterGetIrregularSizeByIndexCallback}, following those APIs' requirements.
+     * For custom positioning, follow the position and span requirements of
+     * {@link OH_ArkUI_GridLayoutOptions_RegisterGetRectByIndexCallback}.
+     * Apply the options through {@link NODE_GRID_LAYOUT_OPTIONS} before setting {@link NODE_GRID_SCROLL_TO_INDEX}.
+     * Include every spanning item whose row or column occupancy affects the target position, even if the item
+     * is outside the target viewport. Providing only the target's spans is insufficient. Every span must match
+     * the actual content. This requirement concerns row and column occupancy, not measured pixel sizes.
+     *
+     * This mode supports only inputs that meet this span requirement. No scrolling result is guaranteed for
+     * missing or inconsistent spans. The mode does not automatically fall back to another mode.
+     * The scroll request does not synchronously report arrival or a missing-span error.
+     * <b>OH_ARKUI_FAST_SCROLL_MODE_NONE</b> and <b>OH_ARKUI_FAST_SCROLL_MODE_SKIP_MEASURE</b> do not add this requirement.
+     *
+     * A successful return from setting <b>NODE_GRID_SCROLL_TO_INDEX</b> means that the attribute request was
+     * accepted. It does not validate the target index or indicate completion of scrolling.
+     *
+     * @ingroup Scrollable Container Component
      * @since 23
      */
     NODE_GRID_SCROLL_TO_INDEX = 1013014,
@@ -10307,6 +10400,32 @@ typedef enum {
      * @since 26.0.0
      */
     NODE_PICKER_ITEM_HEIGHT = 1018005,
+
+    /**
+     * @brief Text style of the selected item in the picker component. This attribute can be set, reset, and
+     * obtained as required through APIs.
+     *
+     * **Format of the {@link ArkUI_AttributeItem} parameter for setting the attribute:**
+     * <ul>
+     * <li>.object: text style of the selected item. The parameter type is {@link ArkUI_PickerComponentTextStyle}.
+     * Use {@link OH_ArkUI_PickerComponentTextStyle_Create} to create the instance, set properties through
+     * {@link OH_ArkUI_PickerComponentTextStyle_SetColor}, {@link OH_ArkUI_PickerComponentTextStyle_SetFontSize},
+     * {@link OH_ArkUI_PickerComponentTextStyle_SetFontWeight}, {@link OH_ArkUI_PickerComponentTextStyle_SetMinFontSize},
+     * {@link OH_ArkUI_PickerComponentTextStyle_SetMaxFontSize}, and {@link OH_ArkUI_PickerComponentTextStyle_SetOverflow},
+     * and then pass the pointer to **.object**. After the setting is complete, call
+     * {@link OH_ArkUI_PickerComponentTextStyle_Dispose} to dispose of the instance. When not set, the system default
+     * style is used.</li>
+     * </ul>
+     *
+     * **Format of the return value {@link ArkUI_AttributeItem}:**
+     * <ul>
+     * <li>.object: text style of the selected item. The parameter type is {@link ArkUI_PickerComponentTextStyle}.</li>
+     * </ul>
+     *
+     * @ingroup Picker
+     * @since 26.1.0
+     */
+    NODE_PICKER_SELECTED_TEXT_STYLE = 1018007,
 
     /**
      * @brief Sets the digital crown sensitivity of the ArcList component. This attribute can be set, reset, and obtained as
@@ -11224,6 +11343,29 @@ typedef enum {
      * @since 26.0.0
      */
     NODE_ON_GESTURE_COLLECT_INTERCEPT = 37,
+
+    /**
+     * @brief Defines the touch pad raw event.
+     *
+     * This event is triggered when a physical touch pad produces raw input. \n
+     * Before registering this event, the application must call <b>OH_ArkUI_EnableTouchPadEvent(true)</b> to enable
+     * touch pad raw event reporting. \n
+     * When the event callback occurs, the union type in the {@link ArkUI_NodeEvent} object is
+     * {@link ArkUI_UIInputEvent}. \n
+     * @since 26.2.0
+     */
+    NODE_ON_TOUCH_PAD_EVENT = 38,
+
+    /**
+     * @brief Defines the touch pad raw event interception.
+     *
+     * This event is triggered when the hit test traverses to this node during touch pad raw event dispatching. \n
+     * The callback returns a {@link HitTestMode} value to control the hit test behavior of the node's subtree. \n
+     * When the event callback occurs, the union type in the {@link ArkUI_NodeEvent} object is
+     * {@link ArkUI_UIInputEvent}. \n
+     * @since 26.2.0
+     */
+    NODE_ON_TOUCH_PAD_EVENT_INTERCEPT = 39,
 
     /**
      * @brief Triggers onDetectResultUpdate callback
@@ -14485,42 +14627,48 @@ int32_t OH_ArkUI_NodeUtils_GetNodeUniqueId(ArkUI_NodeHandle node, int32_t* uniqu
 int32_t OH_ArkUI_NativeModule_AdoptChild(ArkUI_NodeHandle node, ArkUI_NodeHandle child);
 
 /**
- * @brief Adopts the target child node and enables compensated window-position calculation across the adoption
- * boundary. The adopted node must not have an existing parent node. Use
- * {@link OH_ArkUI_NativeModule_SetAdoptedChildOverlayPositionCompensation} to provide the aggregate position
- * compensation of intermediate render-only nodes.
+ * @brief The current node accepts the target node as the auxiliary node. An admitted node cannot have a parent node.
+ * Calling this interface does not actually add it as a child node,
+ * Instead, it is only allowed to receive lifecycle callbacks for the corresponding child nodes. Configure the floating
+ * layer node rendering position of the admitted node through the policy.
  *
- * @param node ArkUI_NodeHandle pointer, the parent node that will adopt the child node.
- * @param child ArkUI_NodeHandle pointer, the target node being adopted.
- * @param policy The policy to set. Valid values correspond to {@link OH_ArkUI_AdoptPolicy}.
- * @return Error code.
- *         {@link ARKUI_ERROR_CODE_NO_ERROR} Success.
- *         {@link ARKUI_ERROR_CODE_PARAM_INVALID} A parameter is invalid or the policy is invalid.
- *         {@link ARKUI_ERROR_CODE_CAPI_INIT_ERROR} The CAPI init error.
- *         {@link ARKUI_ERROR_CODE_NODE_HAS_PARENT} The child already has a parent node.
- *         {@link ARKUI_ERROR_CODE_NODE_CAN_NOT_BE_ADOPTED} The child can not be adopted.
- *         {@link ARKUI_ERROR_CODE_NODE_CAN_NOT_ADOPT_TO} The node can not adopt children.
- * @since 26.2.0
+ * @param node [in] **ArkUI_NodeHandle** pointer, which specifies the parent node of the node to be adopted.
+ * @param child [in] **ArkUI_NodeHandle** pointer, which specifies the child node to be adopted.
+ * @param policy [in] Rendering position policy of overlay nodes of adopted node.
+ *     Valid values correspond to {@link OH_ArkUI_AdoptPolicy}.
+ * @return Result code.
+ *     <ul><li>Returns {@link ARKUI_ERROR_CODE_NO_ERROR} if the operation is successful.</li>
+ *     <li>If the parameter is abnormal, {@link ARKUI_ERROR_CODE_PARAM_INVALID} is returned. </li>
+ *     <li>Returns {@link ARKUI_ERROR_CODE_CAPI_INIT_ERROR} if C API initialization failed.</li>
+ *     <li>Returns {@link ARKUI_ERROR_CODE_NODE_HAS_PARENT} if the adopted node already has a parent node.</li>
+ *     <li>Returns {@link ARKUI_ERROR_CODE_NODE_CAN_NOT_BE_ADOPTED} if the node cannot be
+ *     adopted as an affiliated node.</li>
+ *     <li>Returns {@link ARKUI_ERROR_CODE_NODE_CAN_NOT_ADOPT_TO} if the node cannot adopt
+ *     other affiliated nodes.</li></ul>
+ * @since 26.1.0
  */
 int32_t OH_ArkUI_NativeModule_AdoptChildWithPolicy(
     ArkUI_NodeHandle node, ArkUI_NodeHandle child, OH_ArkUI_AdoptPolicy policy);
 
 /**
- * @brief Sets the overlay position compensation from an adopted child to its adopt parent. The compensation
- * represents the aggregate effect of the render-only nodes between them. A point is first translated by
- * @p compensationOffset and then transformed by @p compensationTransform. The child must have been adopted with
+ * @brief Sets the position compensation from the accepted child node to the accepted parent node. This compensation
+ * represents the overall impact of the tree of pure render nodes between them.
+ * CompensationOffset is the accumulated offset compensation of pure rendering nodes, including only the offset of each
+ * node. The compensationTransform is the accumulative transformation compensation matrix of the pure render node,
+ * Contains transformations such as offset, rotation, and scaling for each node. Compensation takes effect only when the
+ * child node has been admitted through the following policies:
  * {@link OH_ARKUI_NATIVE_MODULE_ADOPT_POLICY_OVERLAY_POSITION_FOLLOWS_ADOPT_PARENT_CHAIN}.
  *
- * @param adoptedChild The adopted child node on which the compensation is stored.
- * @param compensationOffset The aggregate x/y offset, in px, of the intermediate render-only nodes.
- * @param compensationTransform The aggregate transform of the intermediate render-only nodes. The matrix is copied
- * by this call.
- * @return Error code.
- *         {@link ARKUI_ERROR_CODE_NO_ERROR} Success.
- *         {@link ARKUI_ERROR_CODE_PARAM_INVALID} A parameter is invalid.
- *         {@link ARKUI_ERROR_CODE_CAPI_INIT_ERROR} The CAPI init error.
- *         {@link ARKUI_ERROR_CODE_NODE_IS_NOT_IN_ADOPTED_CHILDREN} The child is not adopted with the required policy.
- * @since 26.2.0
+ * @param adoptedChild [in] The adopted node that require location compensation.
+ * @param compensationOffset [in] x/y compensation offset (in pixels).
+ * @param compensationTransform [in] Aggregate transform compensation matrix.
+ * @return Return value.
+ *     <ul><li>if the operation is successful, {@link ARKUI_ERROR_CODE_NO_ERROR} is returned.</li>
+ *     <li>if C API initialization fails, {@link ARKUI_ERROR_CODE_CAPI_INIT_ERROR} is returned.</li>
+ *     <li>if the parameter is abnormal, {@link ARKUI_ERROR_CODE_PARAM_INVALID} is returned.</li>
+ *     <li>if the node is not admitted according to the required policy,
+ *     {@link ARKUI_ERROR_CODE_NODE_IS_NOT_IN_ADOPTED_CHILDREN} is returned.</li></ul>
+ * @since 26.1.0
  */
 int32_t OH_ArkUI_NativeModule_SetAdoptedChildOverlayPositionCompensation(ArkUI_NodeHandle adoptedChild,
     const ArkUI_PointF* compensationOffset, const ArkUI_Matrix4* compensationTransform);

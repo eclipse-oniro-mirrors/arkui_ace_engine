@@ -616,6 +616,12 @@ void FocusHub::LostFocusToViewRoot()
     curFocusView->SetIsViewRootScopeFocused(true);
     auto focusedChild = viewRootScope->lastWeakFocusNode_.Upgrade();
     CHECK_NULL_VOID(focusedChild);
+    if (focusManager->GetIsSwitchingFocus().value_or(false)) {
+        TAG_LOGW(AceLogTag::ACE_FOCUS, "LostFocusToViewRoot guard no-op, already switching. "
+            "viewRoot:%{public}s/" SEC_PLD(%{public}d) " s:%{public}d",
+            viewRootScope->GetFrameName().c_str(), SEC_PARAM(viewRootScope->GetFrameId()),
+            focusManager->GetStartReason().value_or(SwitchingStartReason::DEFAULT));
+    }
     FocusManager::FocusGuard guard(viewRootScope, SwitchingStartReason::LOST_FOCUS_TO_VIEW_ROOT);
     focusedChild->LostFocus(BlurReason::CLEAR_FOCUS);
 }
@@ -644,6 +650,16 @@ void FocusHub::LostFocus(BlurReason reason)
         " lost focus. Lost reason: %{public}d.",
         GetFrameName().c_str(), SEC_PARAM(GetFrameId()), reason);
     if (IsCurrentFocus()) {
+        auto focusManager = GetFocusManager();
+        if (focusManager && !focusManager->GetIsSwitchingFocus().value_or(false) &&
+            (reason == BlurReason::FOCUS_SWITCH || reason == BlurReason::VIEW_SWITCH ||
+                reason == BlurReason::BACK_TO_TABSTOP)) {
+            auto switching = focusManager->GetIsSwitchingFocus();
+            TAG_LOGW(AceLogTag::ACE_FOCUS, "LostFocus outside FocusSwitch, %{public}s/" SEC_PLD(%{public}d)
+                " blur by %{public}d, switching has_value:%{public}d, no FocusSwitch end will be emitted",
+                GetFrameName().c_str(), SEC_PARAM(GetFrameId()), static_cast<int32_t>(reason),
+                switching.has_value());
+        }
         blurReason_ = reason;
         currentFocus_ = false;
         OnBlur();
@@ -1750,6 +1766,19 @@ void FocusHub::OnFocusScope(bool currentHasFocused)
 
     std::list<RefPtr<FocusHub>> focusNodes;
     auto itLastFocusNode = FlushChildrenFocusHub(focusNodes);
+    // Only preserve a focused safeAreaInset carrier still owned by this scope.
+    // Other missing/stale focus entries must follow the original scope search.
+    if (itLastFocusNode == focusNodes.end()) {
+        auto owner = GetFrameNode();
+        auto carrier = owner ? owner->GetSafeAreaInsetNode() : nullptr;
+        if (carrier && carrier->GetParent() == owner) {
+            auto trackedLast = lastWeakFocusNode_.Upgrade();
+            if (trackedLast && trackedLast->IsCurrentFocus() && trackedLast->GetFrameNode() == carrier) {
+                OnFocusNode(currentHasFocused);
+                return;
+            }
+        }
+    }
     bool isAnyChildFocusable = focusNodes.empty() ? false : std::any_of(focusNodes.begin(), focusNodes.end(),
         [](const RefPtr<FocusHub>& focusNode) { return focusNode->IsFocusable(); });
 

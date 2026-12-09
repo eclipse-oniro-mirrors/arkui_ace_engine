@@ -499,7 +499,8 @@ void SymbolGlyphBridge::RegisterSymbolGlyphAttributes(Local<panda::ObjectRef> ob
         "setFontWeight", "resetFontWeight", "setRenderingStrategy", "resetRenderingStrategy", "setEffectStrategy",
         "resetEffectStrategy", "setSymbolEffectOptions", "resetSymbolEffectOptions", "setSymbolGlyphInitialize",
         "resetSymbolGlyphInitialize", "setMinFontScale", "resetMinFontScale", "setMaxFontScale", "resetMaxFontScale",
-        "setSymbolShadow", "resetSymbolShadow", "setShaderStyle", "resetShaderStyle", "clip" };
+        "setVibrancyMode", "resetVibrancyMode", "setSymbolShadow", "resetSymbolShadow", "setShaderStyle",
+        "resetShaderStyle", "clip" };
     Local<JSValueRef> funcValues[] = {
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::CreateSymbolGlyph),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::SetFontColor),
@@ -520,6 +521,8 @@ void SymbolGlyphBridge::RegisterSymbolGlyphAttributes(Local<panda::ObjectRef> ob
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::ResetMinFontScale),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::SetMaxFontScale),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::ResetMaxFontScale),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::SetVibrancyMode),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::ResetVibrancyMode),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::SetSymbolShadow),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::ResetSymbolShadow),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), SymbolGlyphBridge::SetShaderStyle),
@@ -885,6 +888,41 @@ ArkUINativeModuleValue SymbolGlyphBridge::ResetMaxFontScale(ArkUIRuntimeCallInfo
     CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getSymbolGlyphModifier()->resetMaxFontScale(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue SymbolGlyphBridge::SetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    Local<JSValueRef> secondArg = runtimeCallInfo->GetCallArgRef(NUM_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    auto* frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    int32_t modeValue = static_cast<int32_t>(VibrancyMode::DISABLED);
+    if (secondArg->IsNumber()) {
+        int32_t value = secondArg->Int32Value(vm);
+        if (value >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+            value <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+            modeValue = value;
+        }
+    }
+    GetArkUINodeModifiers()->getSymbolGlyphModifier()->setVibrancyMode(nativeNode, modeValue);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue SymbolGlyphBridge::ResetVibrancyMode(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(NUM_0);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    auto* frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    GetArkUINodeModifiers()->getSymbolGlyphModifier()->resetVibrancyMode(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 

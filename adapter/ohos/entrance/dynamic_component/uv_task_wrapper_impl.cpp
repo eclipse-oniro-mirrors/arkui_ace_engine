@@ -26,6 +26,7 @@
 #include "core/common/container_scope.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/jsi_declarative_engine.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/jsi_unbind_views.h"
+#include "frameworks/bridge/declarative_frontend/engine/jsi/modules/jsi_context_module.h"
 
 namespace OHOS::Ace::NG {
 // main thread
@@ -99,11 +100,15 @@ static void WorkerOnTerminated(void* arg)
     EnvWithStatus* envWithStatus = static_cast<EnvWithStatus*>(arg);
     CHECK_NULL_VOID(envWithStatus);
 
-    std::lock_guard<std::mutex> lock(envWithStatus->mutex);
+    {
+        // Mark env as terminated first so concurrent Call() users bail out,
+        // then run engine cleanup without holding the lock.
+        std::lock_guard<std::mutex> lock(envWithStatus->mutex);
+        envWithStatus->env = nullptr;
+    }
+    Framework::JsiContextModule::CleanContext();
     Framework::JsUnbindViews();
     Framework::JsiDeclarativeEngineInstance::CleanupWorkerResource();
-    envWithStatus->env = nullptr;
-    return;
 }
 
 UVTaskWrapperImpl::UVTaskWrapperImpl(napi_env env)

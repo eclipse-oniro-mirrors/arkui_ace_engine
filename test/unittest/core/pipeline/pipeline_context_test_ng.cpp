@@ -14,12 +14,15 @@
  */
 
 #include "test/unittest/core/pipeline/pipeline_context_test_ng.h"
+#include "core/common/font_loader.h"
 // Add the following two macro definitions to test the private and protected method.
 #define private public
 #define protected public
 #include "core/common/event_manager.h"
 #include "core/pipeline/container_window_manager.h"
 #include <cstdio>
+#include "base/utils/system_properties.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/base/mousestyle/mock_mouse_style.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -271,6 +274,72 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg002, TestSize.Level1)
     context_->onFocus_ = true;
     context_->FlushVsync(NANO_TIME_STAMP, FRAME_COUNT);
     EXPECT_NE(context_->drawDelegate_, nullptr);
+}
+
+/**
+ * @tc.name: PipelineContextTestNgOnAreaChangeCallbackFlag002
+ * @tc.desc: Test FlushVsync OnAreaChange callback path no longer depends on GetContainerDeleteFlag:
+ *           isNeedCallbackAreaChange_ should be reset after FlushVsync regardless of the flag value.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNgOnAreaChangeCallbackFlag002, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    context_->SetupRootElement();
+
+    context_->onAreaChangeNodeIds_.clear();
+    context_->onVisibleAreaChangeNodeIds_.clear();
+    context_->AddOnAreaChangeNode(frameNode_->GetId());
+
+    SystemProperties::containerDeleteFlag_ = false;
+    context_->isNeedCallbackAreaChange_ = true;
+    context_->onShow_ = false;
+    context_->SetIsFormRender(false);
+    context_->FlushVsync(NANO_TIME_STAMP, FRAME_COUNT);
+    EXPECT_FALSE(context_->isNeedCallbackAreaChange_);
+
+    SystemProperties::containerDeleteFlag_ = true;
+    context_->isNeedCallbackAreaChange_ = true;
+    context_->FlushVsync(NANO_TIME_STAMP, FRAME_COUNT);
+    EXPECT_FALSE(context_->isNeedCallbackAreaChange_);
+
+    SystemProperties::containerDeleteFlag_ = false;
+
+    context_->onAreaChangeNodeIds_.clear();
+    context_->onVisibleAreaChangeNodeIds_.clear();
+}
+
+/**
+ * @tc.name: PipelineContextTestNgOnAreaChangeCallbackFlag003
+ * @tc.desc: Test FlushVsync skips OnAreaChange callback when isNeedCallbackAreaChange_ is false,
+ *           regardless of GetContainerDeleteFlag value.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNgOnAreaChangeCallbackFlag003, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    context_->SetupRootElement();
+
+    context_->onAreaChangeNodeIds_.clear();
+    context_->onVisibleAreaChangeNodeIds_.clear();
+    context_->AddOnAreaChangeNode(frameNode_->GetId());
+
+    SystemProperties::containerDeleteFlag_ = false;
+    context_->isNeedCallbackAreaChange_ = false;
+    context_->onShow_ = false;
+    context_->SetIsFormRender(false);
+    context_->FlushVsync(NANO_TIME_STAMP, FRAME_COUNT);
+    EXPECT_FALSE(context_->isNeedCallbackAreaChange_);
+
+    SystemProperties::containerDeleteFlag_ = true;
+    context_->isNeedCallbackAreaChange_ = false;
+    context_->FlushVsync(NANO_TIME_STAMP, FRAME_COUNT);
+    EXPECT_FALSE(context_->isNeedCallbackAreaChange_);
+
+    SystemProperties::containerDeleteFlag_ = false;
+
+    context_->onAreaChangeNodeIds_.clear();
+    context_->onVisibleAreaChangeNodeIds_.clear();
 }
 
 /**
@@ -1325,9 +1394,9 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg025, TestSize.Level1)
         { "-velocityscale", "1", "2", "3" }, { "-scrollfriction", "1", "2", "3" }, { "-threadstuck", "1", "2", "3" },
         { "-rotation" }, { "-animationscale" }, { "-velocityscale" }, { "-scrollfriction" }, { "-threadstuck" },
         { "test" }, { "-navigation" }, { "-focuswindowscene" }, { "-focusmanager" }, { "-jsdump" }, { "-event" },
-        { "-imagecache" }, { "-imagefilecache" }, { "-allelements" }, { "-default" }, { "-overlay" }, { "--stylus" },
-        { "-bindaicaller" }, { "-bindaicaller", "-bind" }, { "-bindaicaller", "-unbind" },
-        { "-bindaicaller", "-bind", "1" }, { "-bindaicaller", "-unbind", "1" },
+        { "-imagecache" }, { "-imagefilecache" }, { "-imagememstrategy" }, { "-allelements" }, { "-default" },
+        { "-overlay" }, { "--stylus" }, { "-bindaicaller" }, { "-bindaicaller", "-bind" },
+        { "-bindaicaller", "-unbind" }, { "-bindaicaller", "-bind", "1" }, { "-bindaicaller", "-unbind", "1" },
         { "-allInfoWithParamConfigTotal" }, { "-featuremanager", "testKey" } };
     int turn = 0;
     for (; turn < params.size(); turn++) {
@@ -2096,6 +2165,53 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg094, TestSize.Level1)
     context_->ChangeDarkModeBrightness();
     EXPECT_NE(context_->stageManager_, nullptr);
 }
+/**
+ * @tc.name: PipelineContextTestNg095
+ * @tc.desc: Test the function ChangeDarkModeBrightness.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNg095, TestSize.Level1)
+{
+    /**
+     * @tc.steps1: initialize parameters.
+     * @tc.expected: All pointer is non-null.
+     */
+    ASSERT_NE(context_, nullptr);
+    context_->windowManager_ = AceType::MakeRefPtr<WindowManager>();
+
+    MockContainer::SetMockColorMode(ColorMode::DARK);
+    context_->SetAppBgColor(Color::BLACK);
+    context_->ChangeDarkModeBrightness();
+    context_->SetIsJsCard(true);
+    context_->ChangeDarkModeBrightness();
+    MockContainer::Current()->SetIsFormRender(true);
+    context_->ChangeDarkModeBrightness();
+    MockContainer::Current()->SetIsDynamicRender(true);
+    context_->ChangeDarkModeBrightness();
+    MockContainer::Current()->SetIsUIExtensionWindow(true);
+    context_->ChangeDarkModeBrightness();
+    auto rsUIDirector = context_->GetRSUIDirector();
+    context_->appBgColor_ = Color::TRANSPARENT;
+    context_->RSTransactionBeginAndCommit(rsUIDirector);
+    context_->ChangeDarkModeBrightness();
+    MockContainer::SetMockColorMode(ColorMode::COLOR_MODE_UNDEFINED);
+    context_->ChangeDarkModeBrightness();
+    EXPECT_NE(context_->stageManager_, nullptr);
+}
+/**
+ * @tc.name: PipelineContextTestNg096
+ * @tc.desc: Test get Focused windowId
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNg096, TestSize.Level1)
+{
+    /**
+     * @tc.steps1: GetFocusWindowId
+     * @tc.expected: windowId equals 0
+     */
+    auto focusedWindowId = context_->GetFocusWindowId();
+    EXPECT_EQ(focusedWindowId, 0);
+}
 
 /**
  * @tc.name: PipelineContextTestNg101
@@ -2181,108 +2297,6 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg103, TestSize.Level1)
     context_->minPlatformVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_THIRTEEN);
     bool isFormRender = context_->IsFormRenderExceptDynamicComponent();
     ASSERT_EQ(isFormRender, true);
-}
-
-/**
- * @tc.name: IsDirtyLayoutNodesEmpty
- * @tc.desc: Test IsDirtyLayoutNodesEmpty.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, IsDirtyLayoutNodesEmpty, TestSize.Level1)
-{
-    /**
-     * @tc.steps1: Create taskScheduler.
-     */
-    UITaskScheduler taskScheduler;
-
-    /**
-     * @tc.steps2: Create some frameNode and configure the required parameters.
-     */
-    auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
-    frameNode->layoutProperty_ = nullptr;
-    auto frameNode2 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 2, nullptr);
-
-    /**
-     * @tc.steps3: Call AddDirtyLayoutNode with different parameters.
-     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
-     */
-    taskScheduler.AddDirtyLayoutNode(frameNode);
-    taskScheduler.AddDirtyLayoutNode(frameNode2);
-    EXPECT_FALSE(taskScheduler.IsDirtyLayoutNodesEmpty());
-    context_->dirtyNodes_.clear();
-}
-
-/**
- * @tc.name: IsDirtyNodesEmpty
- * @tc.desc: Test IsDirtyNodesEmpty.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, IsDirtyNodesEmpty, TestSize.Level1)
-{
-    /**
-     * @tc.steps1: initialize parameters.Create taskScheduler.
-     * @tc.expected: All pointer is non-null.
-     */
-    ASSERT_NE(context_, nullptr);
-    UITaskScheduler taskScheduler;
-
-    /**
-     * @tc.steps2: Call the function IsDirtyNodesEmpty.
-     * @tc.expected: The dirtyNodes is not empty.
-     */
-    auto customNode_1 = CustomNode::CreateCustomNode(customNodeId_ + 20, TEST_TAG);
-    context_->AddDirtyCustomNode(customNode_1);
-    EXPECT_FALSE(context_->IsDirtyNodesEmpty());
-    taskScheduler.dirtyLayoutNodes_.clear();
-}
-
-/**
- * @tc.name: FlushAnimationDirtysWhenExist
- * @tc.desc: Branch: !isDirtyLayoutNodesEmpty && !IsLayouting() && !isReloading_
- *           Condition: isDirtyLayoutNodesEmpty = false, IsLayouting() = false, isReloading_ = false
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, FlushAnimationDirtysWhenExist, TestSize.Level1)
-{
-    /**
-     * @tc.steps1: initialize parameters.Create taskScheduler.
-     * @tc.expected: All pointer is non-null.
-     */
-    ASSERT_NE(context_, nullptr);
-    UITaskScheduler taskScheduler;
-
-    /**
-     * @tc.steps2: Create some frameNode and configure the required parameters.
-     */
-    auto propertyNode01 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
-    auto propertyNode02 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 2, nullptr);
-
-    /**
-     * @tc.steps3: Call AddDirtyPropertyNode with different parameters.
-     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
-     */
-    taskScheduler.AddDirtyLayoutNode(propertyNode01);
-    taskScheduler.AddDirtyLayoutNode(propertyNode02);
-    EXPECT_FALSE(context_->IsDirtyLayoutNodesEmpty());
-
-    /**
-     * @tc.steps4: Test FlushAnimationDirtysWhenExist when start animation.
-     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
-     */
-    AnimationOption option = AnimationOption();
-    option.SetDuration(10);
-    context_->FlushAnimationDirtysWhenExist(option);
-    EXPECT_FALSE(context_->IsDirtyLayoutNodesEmpty());
-
-    /**
-     * @tc.steps5: Test FlushAnimationDirtysWhenExist when start infinite animation.
-     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
-     */
-    context_->isReloading_ = false;
-    taskScheduler.isLayouting_ = false;
-    option.SetIteration(-1);
-    context_->FlushAnimationDirtysWhenExist(option);
-    EXPECT_TRUE(context_->IsDirtyLayoutNodesEmpty());
 }
 
 /**
@@ -2480,37 +2494,6 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg121, TestSize.Level1)
 }
 
 /**
- * @tc.name: PipelineContextTestNgForBundleName
- * @tc.desc: Test GetBundleName.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, PipelineContextTestNgForBundleName, TestSize.Level1)
-{
-    auto bundleName = context_->GetBundleName();
-    EXPECT_EQ(bundleName, "");
-    bundleName = MockContainer::CurrentBundleName();
-    EXPECT_EQ(bundleName, "");
-    MockContainer::Current()->SetBundleName("test");
-    bundleName = MockContainer::CurrentBundleName();
-    EXPECT_EQ(bundleName, "test");
-}
-
-/**
- * @tc.name: PipelineContextTestNgForWindowRect
- * @tc.desc: Test GetCurrentWindowRect.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, PipelineContextTestNgForWindowRect, TestSize.Level1)
-{
-    static const uint32_t length = 666;
-    context_->width_ = length;
-    context_->height_ = length;
-    auto rect = context_->GetCurrentWindowRect();
-    EXPECT_EQ(rect.Width(), length);
-    EXPECT_EQ(rect.Height(), length);
-}
-
-/**
  * @tc.name: PipelineContextTestNg122
  * @tc.desc: Test FlushMouseEventForHover.
  * @tc.type: FUNC
@@ -2527,23 +2510,6 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg122, TestSize.Level1)
     context_->SetIsTransFlag(true);
     context_->FlushMouseEventForHover();
     EXPECT_FALSE(context_->lastMouseEvent_->pointerEvent);
-}
-
-/**
- * @tc.name: PipelineContextTestNg123
- * @tc.desc: Test SetIsTransFlag.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, SetIsTransFlagTest, TestSize.Level1)
-{
-    context_->SetIsTransFlag(true);
-    context_->SetIsTransFlag(false);
-    context_->SetIsTransFlag(true);
-    EXPECT_TRUE(context_->isTransFlag_);
-    context_->SetIsTransFlag(false);
-    context_->SetIsTransFlag(true);
-    context_->SetIsTransFlag(false);
-    EXPECT_FALSE(context_->isTransFlag_);
 }
 
 /**
@@ -2577,7 +2543,6 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg124, TestSize.Level1)
     context_->FlushTSUpdates();
     EXPECT_TRUE(callbackCalled);
 }
-
 
 /**
  * @tc.name: PipelineContextTestNg125
@@ -2727,6 +2692,150 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg129, TestSize.Level1)
     EXPECT_EQ(context_->dvsyncTimeUpdate_, false);
     context_->UpdateDVSyncTime(nanoTimestamp, abilityName, vsyncPeriod);
     EXPECT_EQ(context_->dvsyncTimeUpdate_, false);
+}
+/**
+ * @tc.name: IsDirtyLayoutNodesEmpty
+ * @tc.desc: Test IsDirtyLayoutNodesEmpty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, IsDirtyLayoutNodesEmpty, TestSize.Level1)
+{
+    /**
+     * @tc.steps1: Create taskScheduler.
+     */
+    UITaskScheduler taskScheduler;
+
+    /**
+     * @tc.steps2: Create some frameNode and configure the required parameters.
+     */
+    auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
+    frameNode->layoutProperty_ = nullptr;
+    auto frameNode2 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 2, nullptr);
+
+    /**
+     * @tc.steps3: Call AddDirtyLayoutNode with different parameters.
+     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
+     */
+    taskScheduler.AddDirtyLayoutNode(frameNode);
+    taskScheduler.AddDirtyLayoutNode(frameNode2);
+    EXPECT_FALSE(taskScheduler.IsDirtyLayoutNodesEmpty());
+    context_->dirtyNodes_.clear();
+}
+/**
+ * @tc.name: IsDirtyNodesEmpty
+ * @tc.desc: Test IsDirtyNodesEmpty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, IsDirtyNodesEmpty, TestSize.Level1)
+{
+    /**
+     * @tc.steps1: initialize parameters.Create taskScheduler.
+     * @tc.expected: All pointer is non-null.
+     */
+    ASSERT_NE(context_, nullptr);
+    UITaskScheduler taskScheduler;
+
+    /**
+     * @tc.steps2: Call the function IsDirtyNodesEmpty.
+     * @tc.expected: The dirtyNodes is not empty.
+     */
+    auto customNode_1 = CustomNode::CreateCustomNode(customNodeId_ + 20, TEST_TAG);
+    context_->AddDirtyCustomNode(customNode_1);
+    EXPECT_FALSE(context_->IsDirtyNodesEmpty());
+    taskScheduler.dirtyLayoutNodes_.clear();
+}
+/**
+ * @tc.name: FlushAnimationDirtysWhenExist
+ * @tc.desc: Branch: !isDirtyLayoutNodesEmpty && !IsLayouting() && !isReloading_
+ *           Condition: isDirtyLayoutNodesEmpty = false, IsLayouting() = false, isReloading_ = false
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, FlushAnimationDirtysWhenExist, TestSize.Level1)
+{
+    /**
+     * @tc.steps1: initialize parameters.Create taskScheduler.
+     * @tc.expected: All pointer is non-null.
+     */
+    ASSERT_NE(context_, nullptr);
+    UITaskScheduler taskScheduler;
+
+    /**
+     * @tc.steps2: Create some frameNode and configure the required parameters.
+     */
+    auto propertyNode01 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 1, nullptr);
+    auto propertyNode02 = FrameNode::GetOrCreateFrameNode(TEST_TAG, 2, nullptr);
+
+    /**
+     * @tc.steps3: Call AddDirtyPropertyNode with different parameters.
+     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
+     */
+    taskScheduler.AddDirtyLayoutNode(propertyNode01);
+    taskScheduler.AddDirtyLayoutNode(propertyNode02);
+    EXPECT_FALSE(context_->IsDirtyLayoutNodesEmpty());
+
+    /**
+     * @tc.steps4: Test FlushAnimationDirtysWhenExist when start animation.
+     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
+     */
+    AnimationOption option = AnimationOption();
+    option.SetDuration(10);
+    context_->FlushAnimationDirtysWhenExist(option);
+    EXPECT_FALSE(context_->IsDirtyLayoutNodesEmpty());
+
+    /**
+     * @tc.steps5: Test FlushAnimationDirtysWhenExist when start infinite animation.
+     * @tc.expected: IsDirtyLayoutNodesEmpty return false.
+     */
+    context_->isReloading_ = false;
+    taskScheduler.isLayouting_ = false;
+    option.SetIteration(-1);
+    context_->FlushAnimationDirtysWhenExist(option);
+    EXPECT_TRUE(context_->IsDirtyLayoutNodesEmpty());
+}
+/**
+ * @tc.name: PipelineContextTestNgForBundleName
+ * @tc.desc: Test GetBundleName.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNgForBundleName, TestSize.Level1)
+{
+    auto bundleName = context_->GetBundleName();
+    EXPECT_EQ(bundleName, "");
+    bundleName = MockContainer::CurrentBundleName();
+    EXPECT_EQ(bundleName, "");
+    MockContainer::Current()->SetBundleName("test");
+    bundleName = MockContainer::CurrentBundleName();
+    EXPECT_EQ(bundleName, "test");
+}
+/**
+ * @tc.name: PipelineContextTestNgForWindowRect
+ * @tc.desc: Test GetCurrentWindowRect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNgForWindowRect, TestSize.Level1)
+{
+    static const uint32_t length = 666;
+    context_->width_ = length;
+    context_->height_ = length;
+    auto rect = context_->GetCurrentWindowRect();
+    EXPECT_EQ(rect.Width(), length);
+    EXPECT_EQ(rect.Height(), length);
+}
+/**
+ * @tc.name: PipelineContextTestNg123
+ * @tc.desc: Test SetIsTransFlag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, SetIsTransFlagTest, TestSize.Level1)
+{
+    context_->SetIsTransFlag(true);
+    context_->SetIsTransFlag(false);
+    context_->SetIsTransFlag(true);
+    EXPECT_TRUE(context_->isTransFlag_);
+    context_->SetIsTransFlag(false);
+    context_->SetIsTransFlag(true);
+    context_->SetIsTransFlag(false);
+    EXPECT_FALSE(context_->isTransFlag_);
 }
 
 /**
@@ -2987,56 +3096,6 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg_TouchEvent_NoNeedTpFlush_T
 
     testing::Mock::VerifyAndClearExpectations(mockWindow);
 }
-
-/**
- * @tc.name: PipelineContextTestNg095
- * @tc.desc: Test the function ChangeDarkModeBrightness.
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, PipelineContextTestNg095, TestSize.Level1)
-{
-    /**
-     * @tc.steps1: initialize parameters.
-     * @tc.expected: All pointer is non-null.
-     */
-    ASSERT_NE(context_, nullptr);
-    context_->windowManager_ = AceType::MakeRefPtr<WindowManager>();
-
-    MockContainer::SetMockColorMode(ColorMode::DARK);
-    context_->SetAppBgColor(Color::BLACK);
-    context_->ChangeDarkModeBrightness();
-    context_->SetIsJsCard(true);
-    context_->ChangeDarkModeBrightness();
-    MockContainer::Current()->SetIsFormRender(true);
-    context_->ChangeDarkModeBrightness();
-    MockContainer::Current()->SetIsDynamicRender(true);
-    context_->ChangeDarkModeBrightness();
-    MockContainer::Current()->SetIsUIExtensionWindow(true);
-    context_->ChangeDarkModeBrightness();
-    auto rsUIDirector = context_->GetRSUIDirector();
-    context_->appBgColor_ = Color::TRANSPARENT;
-    context_->RSTransactionBeginAndCommit(rsUIDirector);
-    context_->ChangeDarkModeBrightness();
-    MockContainer::SetMockColorMode(ColorMode::COLOR_MODE_UNDEFINED);
-    context_->ChangeDarkModeBrightness();
-    EXPECT_NE(context_->stageManager_, nullptr);
-}
-
-
-/**
- * @tc.name: PipelineContextTestNg096
- * @tc.desc: Test get Focused windowId
- * @tc.type: FUNC
- */
-HWTEST_F(PipelineContextTestNg, PipelineContextTestNg096, TestSize.Level1)
-{
-    /**
-     * @tc.steps1: GetFocusWindowId
-     * @tc.expected: windowId equals 0
-     */
-    auto focusedWindowId = context_->GetFocusWindowId();
-    EXPECT_EQ(focusedWindowId, 0);
-}
 /**
  * @tc.name: PipelineContextTestNg_FirstFrameSetupRootElement_Test
  * @tc.desc: Test FlushVsync without creating rootNode_
@@ -3056,7 +3115,6 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg_FirstFrameSetupRootElement
      */
     context_->contentChangeMgr_ = AceType::MakeRefPtr<ContentChangeManager>();
     ASSERT_NE(context_->contentChangeMgr_, nullptr);
-
 
     /**
      * @tc.steps: Text flushvsync without creating rootNode_.
@@ -3568,6 +3626,181 @@ HWTEST_F(PipelineContextTestNg, SetUiDvsyncSwitch001, TestSize.Level1)
 
     EXPECT_CALL(*mockWindow, SetUiDvsyncSwitch(false, FromWhom::API)).Times(1);
     context_->SetUiDvsyncSwitch(false, FromWhom::API);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback001
+ * @tc.desc: Test AddHostWindowInfoChangedCallback and FlushHostWindowInfoChangedCallback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback001, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t receivedId = 0;
+    int32_t callbackId = context_->AddHostWindowInfoChangedCallback(
+        
+        [&receivedId](uint32_t hostWindowId, uint32_t) { receivedId = hostWindowId; });
+    EXPECT_GE(callbackId, 0);
+
+    context_->FlushHostWindowInfoChangedCallback(12345u, 100u);
+    EXPECT_EQ(receivedId, 12345u);
+    context_->RemoveHostWindowInfoChangedCallback(callbackId);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback002
+ * @tc.desc: Test RemoveHostWindowInfoChangedCallback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback002, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t receivedId = 0;
+    int32_t callbackId = context_->AddHostWindowInfoChangedCallback(
+        
+        [&receivedId](uint32_t hostWindowId, uint32_t) { receivedId = hostWindowId; });
+    EXPECT_GE(callbackId, 0);
+
+    context_->RemoveHostWindowInfoChangedCallback(callbackId);
+    receivedId = 0;
+    context_->FlushHostWindowInfoChangedCallback(99999u, 200u);
+    EXPECT_EQ(receivedId, 0u);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback003
+ * @tc.desc: Test multiple callbacks are independently notified.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback003, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t received1 = 0;
+    uint32_t received2 = 0;
+    int32_t id1 = context_->AddHostWindowInfoChangedCallback(
+        
+        [&received1](uint32_t hostWindowId, uint32_t) { received1 = hostWindowId; });
+    int32_t id2 = context_->AddHostWindowInfoChangedCallback(
+        
+        [&received2](uint32_t hostWindowId, uint32_t) { received2 = hostWindowId; });
+    EXPECT_NE(id1, id2);
+
+    context_->FlushHostWindowInfoChangedCallback(777u, 300u);
+    EXPECT_EQ(received1, 777u);
+    EXPECT_EQ(received2, 777u);
+    context_->RemoveHostWindowInfoChangedCallback(id1);
+    context_->RemoveHostWindowInfoChangedCallback(id2);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback004
+ * @tc.desc: Test Flush with no callbacks registered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback004, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    context_->hostWindowInfoChangedCallbacks_.clear();
+    context_->FlushHostWindowInfoChangedCallback(0u, 0u);
+    EXPECT_TRUE(context_->hostWindowInfoChangedCallbacks_.empty());
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback005
+ * @tc.desc: Test RemoveHostWindowInfoChangedCallback with invalid id.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback005, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    context_->hostWindowInfoChangedCallbacks_.clear();
+    context_->RemoveHostWindowInfoChangedCallback(-1);
+    context_->RemoveHostWindowInfoChangedCallback(99999);
+    EXPECT_TRUE(context_->hostWindowInfoChangedCallbacks_.empty());
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback006
+ * @tc.desc: Test AddHostWindowInfoChangedCallback returns unique ids.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback006, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    context_->hostWindowInfoChangedCallbacks_.clear();
+    int32_t id1 = context_->AddHostWindowInfoChangedCallback([](uint32_t, uint32_t) {});
+    int32_t id2 = context_->AddHostWindowInfoChangedCallback([](uint32_t, uint32_t) {});
+    int32_t id3 = context_->AddHostWindowInfoChangedCallback([](uint32_t, uint32_t) {});
+    EXPECT_NE(id1, id2);
+    EXPECT_NE(id2, id3);
+    EXPECT_NE(id1, id3);
+    EXPECT_EQ(context_->hostWindowInfoChangedCallbacks_.size(), 3u);
+    context_->RemoveHostWindowInfoChangedCallback(id1);
+    context_->RemoveHostWindowInfoChangedCallback(id2);
+    context_->RemoveHostWindowInfoChangedCallback(id3);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback007
+ * @tc.desc: Test Flush with hostWindowId=0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback007, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t receivedId = 1;
+    int32_t callbackId = context_->AddHostWindowInfoChangedCallback(
+        
+        [&receivedId](uint32_t hostWindowId, uint32_t) { receivedId = hostWindowId; });
+    context_->FlushHostWindowInfoChangedCallback(0u, 0u);
+    EXPECT_EQ(receivedId, 0u);
+    context_->RemoveHostWindowInfoChangedCallback(callbackId);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback008
+ * @tc.desc: Test callback receives latest value after multiple flushes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback008, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t receivedId = 0;
+    int32_t callbackId = context_->AddHostWindowInfoChangedCallback(
+        
+        [&receivedId](uint32_t hostWindowId, uint32_t) { receivedId = hostWindowId; });
+    context_->FlushHostWindowInfoChangedCallback(100u, 500u);
+    EXPECT_EQ(receivedId, 100u);
+    context_->FlushHostWindowInfoChangedCallback(200u, 600u);
+    EXPECT_EQ(receivedId, 200u);
+    context_->FlushHostWindowInfoChangedCallback(300u, 700u);
+    EXPECT_EQ(receivedId, 300u);
+    context_->RemoveHostWindowInfoChangedCallback(callbackId);
+}
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback009
+ * @tc.desc: Test partial removal - remaining callbacks still notified.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback009, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t received1 = 0;
+    uint32_t received2 = 0;
+    int32_t id1 = context_->AddHostWindowInfoChangedCallback(
+        
+        [&received1](uint32_t hostWindowId, uint32_t) { received1 = hostWindowId; });
+    int32_t id2 = context_->AddHostWindowInfoChangedCallback(
+        
+        [&received2](uint32_t hostWindowId, uint32_t) { received2 = hostWindowId; });
+    context_->RemoveHostWindowInfoChangedCallback(id1);
+    received1 = 999;
+    received2 = 999;
+    context_->FlushHostWindowInfoChangedCallback(42u, 400u);
+    EXPECT_EQ(received1, 999u);
+    EXPECT_EQ(received2, 42u);
+    context_->RemoveHostWindowInfoChangedCallback(id2);
 }
 } // namespace NG
 } // namespace OHOS::Ace

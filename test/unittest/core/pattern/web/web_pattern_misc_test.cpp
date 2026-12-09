@@ -39,6 +39,7 @@
 #include "core/components/web/web_property.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_ng/manager/handedness/handedness_types.h"
 #include "core/components_ng/pattern/web/web_dom_document.h"
 #include "core/components_ng/pattern/web/view_data_common.h"
 #include "core/components_v2/inspector/inspector_constants.h"
@@ -1589,37 +1590,45 @@ HWTEST_F(WebPatternMiscTest, ParseNWebViewDataCommonField006, TestSize.Level1)
 #endif
 }
 
-// Covers ConvertMouseToTouchByWhiteList branch 'mouseInfo.GetButton() != LEFT_BUTTON' true ->
-// return false (non-left button is rejected before any whitelist check).
-HWTEST_F(WebPatternMiscTest, ConvertMouseToTouchByWhiteList001, TestSize.Level1)
+/**
+ * @tc.name: QueryHandednessAnchorTest001
+ * @tc.desc: Test QueryHandednessAnchor with and without focused element rect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternMiscTest, QueryHandednessAnchorTest001, TestSize.Level1)
 {
-#ifdef OHOS_STANDARD_SYSTEM
     auto webPattern = CreateWebPattern();
     ASSERT_NE(webPattern, nullptr);
-    OHOS::Ace::MouseInfo mouseInfo;
-    mouseInfo.SetButton(MouseButton::RIGHT_BUTTON);
-    OHOS::Ace::TouchEventInfo touchEventInfo("touchEvent");
-    bool result = webPattern->ConvertMouseToTouchByWhiteList(mouseInfo, touchEventInfo);
-    EXPECT_FALSE(result);
-#endif
+    auto host = webPattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto context = host->GetContext();
+    ASSERT_NE(context, nullptr);
+    ASSERT_DOUBLE_EQ(context->GetDensity(), 1.0);
+    auto webOffset = host->GetOffsetRelativeToWindow();
+    EXPECT_FLOAT_EQ(webOffset.GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(webOffset.GetY(), 0.0f);
+    constexpr int32_t nodeId = 100;
+    auto anchor = webPattern->QueryHandednessAnchor(nodeId);
+    EXPECT_EQ(anchor.first, -1);
+    webPattern->UpdateFocusedElementRect(true, 10, 20, 100, 50);
+    anchor = webPattern->QueryHandednessAnchor(nodeId);
+    EXPECT_EQ(anchor.first, nodeId);
+    EXPECT_FLOAT_EQ(anchor.second.GetX(), 60.0f);
+    EXPECT_FLOAT_EQ(anchor.second.GetY(), 45.0f);
 }
 
-// Covers ConvertMouseToTouchByWhiteList branch 'GetButton() == LEFT_BUTTON' (proceeds past the
-// button check). IsConvertByWhiteList() returns false in the unit-test environment, so the
-// whitelist guard returns false. (The switch cases need IsConvertByWhiteList() == true, which is
-// feature-manager gated and unreachable here.)
-HWTEST_F(WebPatternMiscTest, ConvertMouseToTouchByWhiteList002, TestSize.Level1)
+/**
+ * @tc.name: GetAdaptToHandednessModeTest001
+ * @tc.desc: Test GetAdaptToHandednessMode with attribute updated.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternMiscTest, GetAdaptToHandednessModeTest001, TestSize.Level1)
 {
-#ifdef OHOS_STANDARD_SYSTEM
     auto webPattern = CreateWebPattern();
     ASSERT_NE(webPattern, nullptr);
-    OHOS::Ace::MouseInfo mouseInfo;
-    mouseInfo.SetButton(MouseButton::LEFT_BUTTON);
-    mouseInfo.SetAction(MouseAction::PRESS);
-    OHOS::Ace::TouchEventInfo touchEventInfo("touchEvent");
-    bool result = webPattern->ConvertMouseToTouchByWhiteList(mouseInfo, touchEventInfo);
-    EXPECT_FALSE(result);
-#endif
+    EXPECT_EQ(webPattern->GetAdaptToHandednessMode(), 0);
+    webPattern->UpdateAdaptToHandedness(static_cast<int32_t>(HandednessFollowMode::FOLLOW_ANCHOR));
+    EXPECT_EQ(webPattern->GetAdaptToHandednessMode(), 1);
 }
 
 } // namespace OHOS::Ace::NG

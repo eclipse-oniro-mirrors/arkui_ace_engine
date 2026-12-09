@@ -14,10 +14,13 @@
  */
 
 #include "core/components/web/resource/web_delegate.h"
+#include "core/components/web/web_focused_element_rect.h"
+#include "core/components_ng/manager/handedness/handedness_types.h"
 #include "core/pipeline/container_window_manager.h"
 
 #include <cctype>
 #include <cfloat>
+#include <cmath>
 #include <iomanip>
 #include <mutex>
 #include <optional>
@@ -69,11 +72,12 @@
 #include "web_configuration_observer.h"
 #include "web_javascript_execute_callback.h"
 #include "web_javascript_result_callback.h"
+#include "web_string_value_callback_impl.h"
 
 #include "core/components_ng/base/ui_node.h"
 #include "frameworks/base/utils/system_properties.h"
 #endif
-
+#include "nweb_value_callback.h"
 #include "core/common/container.h"
 #include "base/include/ark_web_errno.h"
 #include "arkweb_utils.h"
@@ -228,6 +232,30 @@ void HandleVideoStatusCallback(
         callback(value);
     }
 }
+
+class SecurityHitTestCallback : public OHOS::NWeb::NWebStringValueCallback {
+public:
+    explicit SecurityHitTestCallback(WeakPtr<WebDelegate> webDelegate,
+        std::shared_ptr<SecurityHitTestInfo> state)
+        : state_(std::move(state)), webDelegate_(webDelegate) {}
+    ~SecurityHitTestCallback() override = default;
+
+    void OnReceiveValue(const std::string& value) override
+    {
+        if(state_){
+            state_->response = value;
+        }
+        auto delegate = webDelegate_.Upgrade();
+        if (delegate) {
+            TAG_LOGI(AceLogTag::ACE_WEB, "SecurityHitTestCallback OnReceiveValue called");
+            delegate->OnTouchForSecurityHitTest(state_);
+        }
+    }
+private:
+    std::shared_ptr<SecurityHitTestInfo> state_;
+    WeakPtr<WebDelegate> webDelegate_;
+};
+
 } // namespace
 
 #define EGLCONFIG_VERSION 3
@@ -577,6 +605,54 @@ std::vector<AcceptFileType> JsStringToFileTypeList(std::unique_ptr<JsonValue> ac
     return result;
 }
 
+std::shared_ptr<WebFocusedElementRect> WebFileSelectorParam::GetFocusedElementRect()
+{
+    return nullptr;
+}
+
+void FileSelectorEvent::SetAdaptToHandedness(int32_t adaptToHandedness)
+{
+    adaptToHandedness_ = adaptToHandedness;
+}
+
+int32_t FileSelectorEvent::GetAdaptToHandedness() const
+{
+    return adaptToHandedness_;
+}
+
+void FileSelectorEvent::SetWebOffset(float webOffsetX, float webOffsetY)
+{
+    webOffsetX_ = webOffsetX;
+    webOffsetY_ = webOffsetY;
+}
+
+float FileSelectorEvent::GetWebOffsetX() const
+{
+    return webOffsetX_;
+}
+
+float FileSelectorEvent::GetWebOffsetY() const
+{
+    return webOffsetY_;
+}
+
+std::shared_ptr<WebFocusedElementRect> FileSelectorParamOhos::GetFocusedElementRect()
+{
+    if (!param_) {
+        return nullptr;
+    }
+    auto focusedElementRect = param_->GetFocusedElementRect();
+    if (!focusedElementRect) {
+        return nullptr;
+    }
+    auto webFocusedElementRect = std::make_shared<WebFocusedElementRect>();
+    webFocusedElementRect->x = focusedElementRect->GetX();
+    webFocusedElementRect->y = focusedElementRect->GetY();
+    webFocusedElementRect->width = focusedElementRect->GetWidth();
+    webFocusedElementRect->height = focusedElementRect->GetHeight();
+    return webFocusedElementRect;
+}
+
 AcceptFileTypeLists FileSelectorParamOhos::GetAccepts()
 {
     AcceptFileTypeLists result = AcceptFileTypeLists();
@@ -610,6 +686,15 @@ void FileSelectorResultOhos::HandleFileList(std::vector<std::string>& result)
         return;
     }
     delegate->SetIsFileSelectorShow(false);
+    delegate->ResetFileSelectorFocusedRect();
+}
+
+void WebDelegate::ResetFileSelectorFocusedRect()
+{
+    auto webPattern = webPattern_.Upgrade();
+    if (webPattern) {
+        webPattern->ResetFocusedElementRect();
+    }
 }
 
 void WebPermissionRequestOhos::Deny() const
@@ -4305,6 +4390,7 @@ void WebDelegate::UpdateDomStorageEnabled(const bool& isDomStorageAccessEnabled)
         },
         TaskExecutor::TaskType::PLATFORM, "ArkUIWebUpdateDomStorageEnabled");
 }
+
 void WebDelegate::UpdateGeolocationEnabled(const bool& isGeolocationAccessEnabled)
 {
     auto context = context_.Upgrade();
@@ -5226,46 +5312,99 @@ void WebDelegate::LoadUrl()
         TaskExecutor::TaskType::PLATFORM, "ArkUIWebLoadSrcUrl");
 }
 
-int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<OHOS::NWeb::NWebCommandAction>& commandAction)
+int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<NWebCommandActionImpl>& commandAction)
 {
+    if (!commandAction) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandActionToNWeb action is null");
+        return static_cast<int>(WebCommandResult::FAILED);
+    }
     auto context = context_.Upgrade();
     if (!context) {
         TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandActionToNWeb Context upgrade failed");
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
         return static_cast<int>(WebCommandResult::CONTEXT_NULL);
     }
     auto taskExecutor = context->GetTaskExecutor();
     if (!taskExecutor) {
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
         return static_cast<int>(WebCommandResult::TASK_EXECUTOR_NULL);
     }
-    if (taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::PLATFORM)) {
+    // Layered timeout: SA callback cleanup (DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS,
+    // 5000ms) > this watchdog > arkweb inner worst case (500ms UI-hop + 3000ms
+    // renderer wait). Must stay below 5000ms, otherwise the SA drops the finish
+    // callback first and the watchdog result is silently discarded; must stay
+    // above the inner budgets, otherwise this watchdog masks real inner codes.
+    constexpr uint32_t COMMAND_RESULT_WATCHDOG_MS = 4500;
+    // The parameter type is NWebCommandActionImpl, so no RTTI (unavailable
+    // under -fno-rtti) is needed to reach the completion flag.
+    auto completedFlag = commandAction ? commandAction->GetCompletedFlag() : nullptr;
+    if (!taskExecutor->PostDelayedTask(
+        [commandAction, completedFlag]() {
+            if (completedFlag && completedFlag->load()) {
+                return;
+            }
+            TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandActionToNWeb watchdog fired, no command result delivered");
+            commandAction->OnCommandResult(
+                "{\"code\":130,\"message\":\"command execution timed out\",\"data\":{}}");
+        }, TaskExecutor::TaskType::PLATFORM, COMMAND_RESULT_WATCHDOG_MS, "ArkUIWebSendCommandActionTimeout")) {
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
+        return static_cast<int>(WebCommandResult::TASK_EXECUTOR_NULL);
+    }
+    bool willRunOnPlatform = taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::PLATFORM);
+    if (willRunOnPlatform) {
         if (!nweb_) {
+            commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
             return static_cast<int>(WebCommandResult::WEB_NWEB_NULL);
         }
-        return nweb_->SendCommandAction(commandAction);
+        int32_t syncResult = nweb_->SendCommandAction(commandAction);
+        // This call is synchronous: NWeb has already executed the command and
+        // delivered its result to the action callback before returning. The
+        // result callback can be lost in the NWeb glue layer, so complete from
+        // the return code as well. NWebCommandAction guarantees a single
+        // completion, so this is a no-op when the callback did arrive.
+        if (syncResult == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+            commandAction->OnCommandResult("{\"code\":10,\"message\":\"command completed\",\"data\":{}}");
+        }
+        return syncResult;
     }
 
-    auto promise = std::make_shared<std::promise<int>>();
-    context->GetTaskExecutor()->PostTask(
-        [weak = WeakClaim(this), commandAction, promise]() {
+    if (!taskExecutor->PostTask(
+        [weak = WeakClaim(this), commandAction]() {
             auto delegate = weak.Upgrade();
             if (!delegate) {
-                promise->set_value(static_cast<int>(WebCommandResult::DELEGATE_NULL));
+                commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
                 return;
             }
             if (!delegate->nweb_) {
-                promise->set_value(static_cast<int>(WebCommandResult::WEB_NWEB_NULL));
+                commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
                 return;
             }
-            promise->set_value(delegate->nweb_->SendCommandAction(commandAction));
+            const int32_t asyncResult = delegate->nweb_->SendCommandAction(commandAction);
+            if (asyncResult != static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+                // The caller already returned success, so nobody else can complete this
+                // action: report the failure instead of letting the watchdog time out.
+                TAG_LOGE(AceLogTag::ACE_WEB, "SendCommandAction async path failed, result=%{public}d", asyncResult);
+                commandAction->OnCommandResult("{\"code\":" + std::to_string(asyncResult) +
+                    ",\"message\":\"command dispatch failed\",\"data\":{}}");
+            }
         },
-        TaskExecutor::TaskType::PLATFORM, "ArkUIWebSendCommandAction");
-
-    auto future = promise->get_future();
-    if (future.wait_for(std::chrono::milliseconds(1000)) == std::future_status::ready) {
-        return future.get();
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebSendCommandAction")) {
+        commandAction->OnCommandResult("{\"code\":102,\"message\":\"execution environment unavailable\",\"data\":{}}");
+        return static_cast<int>(WebCommandResult::TASK_EXECUTOR_NULL);
     }
+    return static_cast<int>(WebCommandResult::SUCCESS);
+}
 
-    return static_cast<int>(WebCommandResult::WEB_EXECUTE_TIMEOUT);
+void WebDelegate::ExecuteAIPageCommand(const std::string& command,
+    std::shared_ptr<OHOS::NWeb::NWebStringValueCallback> callback)
+{
+    if (!nweb_) {
+        if (callback) {
+            callback->OnReceiveValue("");
+        }
+        return;
+    }
+    nweb_->ExecuteAIPageCommand(command, callback);
 }
 
 std::shared_ptr<OHOS::NWeb::NWebCommandActionManager>
@@ -5515,6 +5654,57 @@ void WebDelegate::SetAudioMuted(bool muted)
     if (nweb_) {
         nweb_->SetAudioMuted(muted);
     }
+}
+
+void WebDelegate::GetElementInfoForSecurityHitTest(SecurityHitTestInfo& secInfo)
+{
+    auto context = context_.Upgrade();
+    CHECK_NULL_VOID(context);
+    auto state = std::make_shared<SecurityHitTestInfo>();
+    CHECK_NULL_VOID(state);
+    state->id = secInfo.id;
+    state->x = secInfo.x;
+    state->y = secInfo.y;
+    state->from_overlay = secInfo.from_overlay;
+    state->callingUid = secInfo.callingUid;
+    state->sessionId = secInfo.sessionId;
+    state->response = secInfo.response;
+
+    context->GetTaskExecutor()->PostTask(
+        [weak = WeakClaim(this), x = state->x, y= state->y, state]() {
+            auto delegate = weak.Upgrade();
+            if (!delegate) {
+                return;
+            }
+            auto callback = std::make_shared<SecurityHitTestCallback>(weak, state);
+            if (delegate->nweb_) {
+                delegate->nweb_->GetElementInfoForSecurityHitTest(x, y, callback);
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate::GetElementInfoForSecurityHitTest called");
+            }
+        },
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebGetElementInfoForSecurityHitTest");
+}
+
+void WebDelegate::OnTouchForSecurityHitTest(std::shared_ptr<SecurityHitTestInfo> state)
+{
+    auto context = context_.Upgrade();
+    CHECK_NULL_VOID(context);
+    context->GetTaskExecutor()->PostTask(
+        [weak = WeakClaim(this), state]() {
+            auto delegate = weak.Upgrade();
+            CHECK_NULL_VOID(delegate);
+            auto webPattern = delegate->webPattern_.Upgrade();
+            CHECK_NULL_VOID(webPattern);
+            CHECK_NULL_VOID(state);
+            TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate::OnTouchForSecurityHitTest report");
+            bool allowed = webPattern->ReportDecsionForSecurityHitTest(
+                state->callingUid, state->sessionId, state->response);
+            if (allowed && delegate->nweb_) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate::OnTouchForSecurityHitTest TouchPress");
+                delegate->nweb_->OnTouchPress(state->id, state->x, state->y, state->from_overlay);
+            }
+        },
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebReportForSecurityHitTest");
 }
 
 void WebDelegate::SetVideoSurface(std::string surfaceId)
@@ -5826,6 +6016,12 @@ void WebDelegate::OnPageStarted(const std::string& param)
             delegate->RecordWebEvent(Recorder::EventType::WEB_PAGE_BEGIN, param);
             delegate->ResetStateOfDataDetectorJS();
             webPattern->InitDataDetector();
+            // Use the callback URL instead of GetUrl(): at page-start time GetUrl()
+            // may still report the previous page's URL.
+            if (param != "about:blank") {
+                TAG_LOGI(AceLogTag::ACE_WEB, "OnPageStarted:Start to RunJsInit.");
+                webPattern->RunJsInit();
+            }
         },
         TaskExecutor::TaskType::JS, "ArkUIWebPageStarted");
     taskExecutor_->PostTask(
@@ -5856,11 +6052,6 @@ void WebDelegate::OnPageFinished(const std::string& param)
             webEventHub->FireOnPageFinishedEvent(std::make_shared<LoadWebPageFinishEvent>(param));
             webPattern->OnScrollEndRecursive(std::nullopt);
             delegate->RecordWebEvent(Recorder::EventType::WEB_PAGE_END, param);
-            auto pageUrl = delegate->GetUrl();
-            if (pageUrl != "about:blank") {
-                TAG_LOGI(AceLogTag::ACE_WEB, "OnPageFinished:Start to RunJsInit.");
-                webPattern->RunJsInit();
-            }
             delegate->RunDataDetectorJS();
         },
         TaskExecutor::TaskType::JS, "ArkUIWebPageFinished");
@@ -5901,12 +6092,6 @@ void WebDelegate::OnLoadStarted(const std::string& param)
             CHECK_NULL_VOID(webEventHub);
             webEventHub->FireOnLoadStartedEvent(std::make_shared<LoadStartedEvent>(param));
             delegate->RecordWebEvent(Recorder::EventType::LOAD_STARTED, param);
-            if (webPattern->ShouldEnableAgentManager()) {
-                auto agentManager = delegate->GetNWebAgentManager();
-                if (agentManager && !agentManager->IsAgentEnabled()) {
-                    webPattern->EnableAgentManager();
-                }
-            }
         },
         TaskExecutor::TaskType::JS, "ArkUIWebLoadStarted");
 }
@@ -7003,6 +7188,38 @@ void WebDelegate::OnRouterPush(const std::string& param)
     OHOS::Ace::Framework::DelegateClient::GetInstance().RouterPush(param);
 }
 
+void WebDelegate::UpdateFileSelectorHandednessInfo(const std::shared_ptr<BaseEventInfo>& info)
+{
+    auto* fileSelectorEvent = TypeInfoHelper::DynamicCast<FileSelectorEvent>(info.get());
+    if (!fileSelectorEvent) {
+        return;
+    }
+    auto webPattern = webPattern_.Upgrade();
+    if (!webPattern) {
+        return;
+    }
+    const auto& param = fileSelectorEvent->GetParam();
+    if (!param) {
+        return;
+    }
+    auto focusedElementRect = param->GetFocusedElementRect();
+    if (focusedElementRect) {
+        webPattern->UpdateFocusedElementRect(true, focusedElementRect->x, focusedElementRect->y,
+            focusedElementRect->width, focusedElementRect->height);
+    } else {
+        webPattern->UpdateFocusedElementRect(false, 0, 0, 0, 0);
+    }
+    bool hasValidRect =
+        focusedElementRect != nullptr && focusedElementRect->width > 0 && focusedElementRect->height > 0;
+    fileSelectorEvent->SetAdaptToHandedness(
+        hasValidRect ? webPattern->GetAdaptToHandednessMode() : static_cast<int32_t>(NG::HandednessFollowMode::NONE));
+    auto host = webPattern->GetHost();
+    if (host) {
+        auto webOffset = host->GetOffsetRelativeToWindow();
+        fileSelectorEvent->SetWebOffset(webOffset.GetX(), webOffset.GetY());
+    }
+}
+
 bool WebDelegate::OnFileSelectorShow(const std::shared_ptr<BaseEventInfo>& info)
 {
     CHECK_NULL_RETURN(taskExecutor_, false);
@@ -7034,6 +7251,7 @@ bool WebDelegate::OnFileSelectorShow(const std::shared_ptr<BaseEventInfo>& info)
             CHECK_NULL_VOID(delegate);
             auto webPattern = delegate->webPattern_.Upgrade();
             CHECK_NULL_VOID(webPattern);
+            delegate->UpdateFileSelectorHandednessInfo(info);
             auto fileSelectCallback = webPattern->GetDefaultFileSelectorShowCallback();
             CHECK_NULL_VOID(fileSelectCallback);
             fileSelectCallback(info);
@@ -7396,6 +7614,24 @@ void WebDelegate::OnZoomChange(double oldZoomFactor, double newZoomFactor)
 #endif
         },
         TaskExecutor::TaskType::JS, "ArkUIWebZoomChange");
+}
+
+void WebDelegate::UpdateVisitedLinkPersistEnabled(const bool& enabled)
+{
+    auto context = context_.Upgrade();
+    if (!context) {
+        return;
+    }
+    context->GetTaskExecutor()->PostTask(
+        [weak = WeakClaim(this), enabled]() {
+            auto delegate = weak.Upgrade();
+            if (delegate && delegate->nweb_) {
+                std::shared_ptr<OHOS::NWeb::NWebPreference> setting = delegate->nweb_->GetPreference();
+                CHECK_NULL_VOID(setting);
+                setting->PutVisitedLinkPersistEnabled(enabled);
+            }
+        },
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebUpdateVisitedLinkPersistEnabled");
 }
 
 void WebDelegate::OnScroll(double xOffset, double yOffset)
@@ -8376,6 +8612,40 @@ void WebDelegate::SetComponent(const RefPtr<WebComponent>& component)
 void WebDelegate::SetNGWebPattern(const RefPtr<NG::WebPattern>& webPattern)
 {
     webPattern_ = webPattern;
+}
+
+bool WebDelegate::OnGetWindowBounds(int32_t& x, int32_t& y,
+                                    uint32_t& w, uint32_t& h, std::string& state)
+{
+    auto webPattern = webPattern_.Upgrade();
+    CHECK_NULL_RETURN(webPattern, false);
+    if (!webPattern->HandleWindowRectGet(x, y, w, h)) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[getWindowBounds] HandleWindowRectGet failed");
+        return false;
+    }
+    return webPattern->HandleWindowStateGet(state);
+}
+
+bool WebDelegate::OnSetWindowBounds(int32_t x, int32_t y,
+                                    uint32_t w, uint32_t h, const std::string& state)
+{
+    auto webPattern = webPattern_.Upgrade();
+    CHECK_NULL_RETURN(webPattern, false);
+    const bool hasBounds = (x != 0 || y != 0 || w != 0 || h != 0);
+    if (hasBounds && state != "normal") {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] bounds not allowed in state:%{public}s", state.c_str());
+        return false;
+    }
+    if (hasBounds && !webPattern->HandleWindowRectSet(x, y, w, h)) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] HandleWindowRectSet failed, x:%{public}d, y:%{public}d, w:%{public}d, h:%{public}d",
+            x, y, w, h);
+        return false;
+    }
+    if (!state.empty() && !webPattern->HandleWindowStateSet(state)) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "[setWindowBounds] HandleWindowStateSet failed, state:%{public}s", state.c_str());
+        return false;
+    }
+    return true;
 }
 
 void WebDelegate::SetDrawSize(const Size& drawSize)
@@ -9666,7 +9936,7 @@ void WebDelegate::OnAttachContext(const RefPtr<NG::PipelineContext> &context)
         auto windowId = context->GetFocusWindowId();
         nweb_->SetWindowId(windowId);
     }
-    auto pipelineContext = DynamicCast<NG::PipelineContext>(context);
+    auto pipelineContext = context;
     CHECK_NULL_VOID(pipelineContext);
     pipelineContext->AddAfterRenderTask(
         [weak = WeakClaim(this), instanceId = instanceId_]() {
@@ -10887,6 +11157,17 @@ void WebDelegate::OnMediaCastEnter()
     }
 }
 
+void WebDelegate::OnCloseMediaCastPicker()
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate::OnCloseMediaCastPicker");
+    auto webPattern = webPattern_.Upgrade();
+    CHECK_NULL_VOID(webPattern);
+    auto onCloseMediaCastPickerCallback = webPattern->GetOnCloseMediaCastPickerCallback();
+    if (onCloseMediaCastPickerCallback) {
+        onCloseMediaCastPickerCallback();
+    }
+}
+
 void WebDelegate::SetForceEnableZoom(bool isEnabled)
 {
     CHECK_NULL_VOID(nweb_);
@@ -11253,45 +11534,126 @@ void WebDelegate::UpdateTouchEventFeatureDetectionEnabled()
 
 // ===== PageScene Rule-Based Perception Methods =====
 
+namespace {
+// Error payload for QueryPageControls exits that cannot deliver a real result: the
+// page-scene round counting relies on the callback firing exactly once.
+std::string BuildQueryErrorPayload(int32_t errorCode)
+{
+    return "{\"errorCode\":" + std::to_string(errorCode) + ",\"controls\":[]}";
+}
+} // namespace
+
 void WebDelegate::QueryPageControls(const std::string& selectorJson,
     const std::string& ruleId, const std::vector<std::string>& nodeTypes,
     std::function<void(const std::string& resultJson)>&& callback)
 {
+    // Every exit must invoke the callback exactly once (with an error payload on
+    // failure): page-scene round counting relies on it, and a lost callback would
+    // leave the round pending forever ("get unavailable afterwards").
     auto context = context_.Upgrade();
-    CHECK_NULL_VOID(context);
-    context->GetTaskExecutor()->PostTask(
-        [weak = WeakClaim(this), selectorJson, ruleId, nodeTypes, callback = std::move(callback)]() {
-            auto delegate = weak.Upgrade();
-            CHECK_NULL_VOID(delegate);
-            auto agentManager = delegate->GetNWebAgentManager();
-            if (!agentManager) {
-                TAG_LOGE(AceLogTag::ACE_WEB,
-                    "WebDelegate::QueryPageControls: GetNWebAgentManager failed, WebId: %{public}d",
-                    delegate->GetWebId());
-                if (callback) {
-                    callback("{\"errorCode\":" + std::to_string(PAGE_SCENE_QUERY_EMPTY_SCRIPT) +
-                        ",\"controls\":[]}");
-                }
-                return;
-            }
-            auto callbackImpl = std::make_shared<WebJavaScriptExecuteCallBack>(weak);
-            if (callbackImpl && callback) {
-                callbackImpl->SetCallBack([weak, func = std::move(callback)](std::string result) {
-                    auto delegate = weak.Upgrade();
-                    CHECK_NULL_VOID(delegate);
-                    TAG_LOGI(AceLogTag::ACE_WEB,
-                        "WebDelegate::QueryPageControls: JS result received, webId=%{public}d result len=%{public}zu",
-                        delegate->GetWebId(), result.size());
-                    auto context = delegate->context_.Upgrade();
-                    CHECK_NULL_VOID(context);
-                    context->GetTaskExecutor()->PostTask(
-                        [callback = std::move(func), result]() { callback(result); },
-                        TaskExecutor::TaskType::PLATFORM, "ArkUIWebPageSceneQueryCallback");
-                });
-            }
-            agentManager->RequestPageSceneQuery(selectorJson, ruleId, nodeTypes, callbackImpl);
+    if (!context) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "WebDelegate::QueryPageControls: context is null");
+        if (callback) {
+            callback(BuildQueryErrorPayload(PAGE_SCENE_QUERY_EXCEPTION));
+        }
+        return;
+    }
+    auto taskExecutor = context->GetTaskExecutor();
+    if (!taskExecutor) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "WebDelegate::QueryPageControls: task executor is null");
+        if (callback) {
+            callback(BuildQueryErrorPayload(PAGE_SCENE_QUERY_EXCEPTION));
+        }
+        return;
+    }
+    // Keep a copy for the post-failure path: if PostTask fails, the queued task (holding
+    // the moved callback) is destroyed without running, so the failure path must still
+    // fire the callback exactly once.
+    std::function<void(const std::string& resultJson)> failureCallback = callback;
+    bool posted = taskExecutor->PostTask(
+        [weak = WeakClaim(this), selectorJson, ruleId, nodeTypes, callback = std::move(callback)]() mutable {
+            ExecutePageSceneQuery(weak, selectorJson, ruleId, nodeTypes, std::move(callback));
         },
         TaskExecutor::TaskType::PLATFORM, "ArkUIWebPageSceneQuery");
+    if (!posted) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "WebDelegate::QueryPageControls: post query task failed");
+        if (failureCallback) {
+            failureCallback(BuildQueryErrorPayload(PAGE_SCENE_QUERY_EXCEPTION));
+        }
+    }
+}
+
+void WebDelegate::ExecutePageSceneQuery(const WeakPtr<WebDelegate>& delegateWeak,
+    const std::string& selectorJson, const std::string& ruleId,
+    const std::vector<std::string>& nodeTypes,
+    std::function<void(const std::string& resultJson)>&& callback)
+{
+    auto delegate = delegateWeak.Upgrade();
+    if (!delegate) {
+        if (callback) {
+            callback(BuildQueryErrorPayload(PAGE_SCENE_QUERY_EXCEPTION));
+        }
+        return;
+    }
+    auto agentManager = delegate->GetNWebAgentManager();
+    if (!agentManager) {
+        TAG_LOGE(AceLogTag::ACE_WEB,
+            "WebDelegate::QueryPageControls: GetNWebAgentManager failed, WebId: %{public}d",
+            delegate->GetWebId());
+        if (callback) {
+            callback(BuildQueryErrorPayload(PAGE_SCENE_QUERY_EMPTY_SCRIPT));
+        }
+        return;
+    }
+    auto callbackImpl = std::make_shared<WebJavaScriptExecuteCallBack>(delegateWeak);
+    if (callbackImpl && callback) {
+        callbackImpl->SetCallBack(
+            [delegateWeak, func = std::move(callback)](std::string result) {
+                ForwardPageSceneQueryResult(delegateWeak, func, result);
+            });
+    }
+    agentManager->RequestPageSceneQuery(selectorJson, ruleId, nodeTypes, callbackImpl);
+}
+
+void WebDelegate::ForwardPageSceneQueryResult(const WeakPtr<WebDelegate>& delegateWeak,
+    const std::function<void(const std::string& resultJson)>& func, const std::string& result)
+{
+    auto delegate = delegateWeak.Upgrade();
+    if (!delegate) {
+        // Delegate destroyed before the JS result arrived: deliver the result directly
+        // so the pending round still completes.
+        if (func) {
+            func(result);
+        }
+        return;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB,
+        "WebDelegate::QueryPageControls: JS result received, webId=%{public}d result len=%{public}zu",
+        delegate->GetWebId(), result.size());
+    auto context = delegate->context_.Upgrade();
+    if (!context) {
+        // No context to hop threads: deliver directly so the pending round still completes.
+        if (func) {
+            func(result);
+        }
+        return;
+    }
+    auto taskExecutor = context->GetTaskExecutor();
+    if (!taskExecutor) {
+        if (func) {
+            func(result);
+        }
+        return;
+    }
+    // Keep a copy for the post-failure path (see QueryPageControls): if PostTask fails
+    // the queued task is destroyed without running.
+    std::function<void(const std::string& resultJson)> failureCallback = func;
+    bool posted = taskExecutor->PostTask(
+        [callback = std::move(func), result]() { callback(result); },
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebPageSceneQueryCallback");
+    if (!posted && failureCallback) {
+        failureCallback(result);
+    }
 }
 
 void WebDelegate::ExecuteReportOnRegisterMatch(int32_t processId)
@@ -11324,32 +11686,35 @@ void WebDelegate::ExecuteReportOnRegisterMatch(int32_t processId)
 }
 
 void WebDelegate::ExecuteGetPageSceneMatch(int32_t processId,
-    const WebPageSceneRuleSet& ruleSet, bool isTemporary)
+    const WebPageSceneRuleSet& ruleSet)
 {
     int32_t enabledCount = 0;
     for (const auto& rule : ruleSet.rules) {
         if (rule.enabled) enabledCount++;
     }
     if (enabledCount == 0) {
-        WebPageSceneManager::GetInstance().OnMatchResult(processId, "", true);
-        if (isTemporary) {
-            WebPageSceneManager::GetInstance().CompleteGetPageScene(processId);
-        }
+        WebPageSceneManager::GetInstance().DecrementGetRemaining(processId);
         return;
     }
-    auto remaining = std::make_shared<std::atomic<int32_t>>(enabledCount);
+    // Bind this round's global counter: a late callback from a superseded round must
+    // not consume the current round's budget (DecrementRoundRemaining validates the
+    // round instance instead of looking up by processId).
+    auto roundRemaining = WebPageSceneManager::GetInstance().GetRoundRemaining(processId);
+    auto localRemaining = std::make_shared<std::atomic<int32_t>>(enabledCount);
     for (const auto& rule : ruleSet.rules) {
         if (!rule.enabled) continue;
         std::string selectorJson = WebPageSceneManager::GetInstance().BuildSelectorJson(
             rule, ruleSet.globalConfig);
         QueryPageControls(selectorJson, rule.ruleId, {},
-            [processId, webId = GetWebId(), hostNodeId = GetHostNodeId(), isTemporary, remaining, selectorJson](
+            [processId, webId = GetWebId(), hostNodeId = GetHostNodeId(), selectorJson, localRemaining, roundRemaining](
                 const std::string& resultJson) {
-                WebPageSceneManager::GetInstance().ProcessQueryResult(
-                    processId, webId, hostNodeId, selectorJson, resultJson, true);
-                int32_t rem = remaining->fetch_sub(1, std::memory_order_acq_rel) - 1;
-                if (rem == 0 && isTemporary) {
-                    WebPageSceneManager::GetInstance().CompleteGetPageScene(processId);
+                // Round-scoped reporting: a late callback from a superseded round is
+                // discarded instead of answering the current round with stale data.
+                WebPageSceneManager::GetInstance().ProcessQueryResultForRound(
+                    processId, webId, hostNodeId, selectorJson, resultJson, roundRemaining);
+                int32_t rem = localRemaining->fetch_sub(1, std::memory_order_acq_rel) - 1;
+                if (rem == 0) {
+                    WebPageSceneManager::GetInstance().DecrementRoundRemaining(processId, roundRemaining);
                 }
             });
     }
@@ -11359,22 +11724,18 @@ void WebDelegate::GetPageSceneForWeb(int32_t processId, const std::string& ruleJ
 {
     std::optional<WebPageSceneRuleSet> ruleSet;
     int32_t ret = WebPageSceneManager::GetInstance().BeginGetPageScene(processId, ruleJsonOrRuleSetId, ruleSet);
-    if (ret != PAGE_SCENE_ERR_OK) {
+    if (ret != PAGE_SCENE_ERR_OK || !ruleSet) {
         TAG_LOGW(AceLogTag::ACE_WEB,
             "GetPageSceneForWeb: BeginGetPageScene failed, ret=%{public}d processId=%{public}d",
             ret, processId);
-        WebPageSceneManager::GetInstance().OnMatchResult(processId, "", true);
+        // Do not report empty synchronously: it would reach the session side before the
+        // other components' pending async results (and would fire once per component).
+        // Just balance the round counter; the round emits a single empty result on
+        // completion if nothing else reported.
+        WebPageSceneManager::GetInstance().DecrementGetRemaining(processId);
         return;
     }
-    bool isTemporary = !WebPageSceneManager::GetInstance().GetPageSceneRules(processId).has_value();
-    if (!ruleSet) {
-        WebPageSceneManager::GetInstance().OnMatchResult(processId, "", true);
-        if (isTemporary) {
-            WebPageSceneManager::GetInstance().CompleteGetPageScene(processId);
-        }
-        return;
-    }
-    ExecuteGetPageSceneMatch(processId, ruleSet.value(), isTemporary);
+    ExecuteGetPageSceneMatch(processId, ruleSet.value());
 }
 
 void WebDelegate::ProcessPageSceneDomReadyResult(const std::string& resultJson,
@@ -11486,5 +11847,92 @@ uint64_t WebDelegate::GetDelegateUIContextToken()
     }
 
     return rsUIContext->GetToken();
+}
+
+void WebDelegate::OnColorChooserPopup(const std::string& color,
+    const std::vector<OHOS::NWeb::NWebColorSuggestion>& suggestions,
+    std::shared_ptr<OHOS::NWeb::NWebColorChooserCallback> callback)
+{
+    auto webPattern = webPattern_.Upgrade();
+    if (!webPattern) {
+        if (callback) {
+            callback->Cancel();
+        }
+        return;
+    }
+    webPattern->OnColorChooserPopup(color, suggestions, callback);
+}
+
+void WebDelegate::OnColorChooserClose()
+{
+    auto webPattern = webPattern_.Upgrade();
+    CHECK_NULL_VOID(webPattern);
+    webPattern->OnColorChooserClose();
+}
+
+std::string WebDelegate::BuildNativeDomCommand(const NG::OffsetF& offset, const std::string& rectJson)
+{
+    auto formatOffset = [](float val) -> std::string {
+        if (!std::isfinite(val)) {
+            return "0";
+        }
+        return std::to_string(val);
+    };
+    std::string command = R"({"method":"getExtractorDom","params":{"outputFormat":"ace","offsetX":)";
+    command += formatOffset(offset.GetX());
+    command += R"(,"offsetY":)";
+    command += formatOffset(offset.GetY());
+    if (!rectJson.empty()) {
+        auto start = rectJson.find('{');
+        auto end = rectJson.rfind('}');
+        if (start != std::string::npos && end != std::string::npos && end > start) {
+            auto inner = rectJson.substr(start + 1, end - start - 1);
+            inner.erase(0, inner.find_first_not_of(" \t\n\r"));
+            inner.erase(inner.find_last_not_of(" \t\n\r") + 1);
+            if (!inner.empty()) {
+                command += ",";
+                command += inner;
+            }
+        }
+    }
+    command += "}}";
+    return command;
+}
+
+void WebDelegate::RequestNativeDomTreeInner(const WeakPtr<WebDelegate>& weak,
+    std::function<void(const std::string&)>&& callback, const NG::OffsetF& offset, const std::string& rectJson)
+{
+    auto delegate = weak.Upgrade();
+    if (!delegate || !delegate->nweb_) {
+        if (callback) {
+            callback("");
+        }
+        return;
+    }
+    auto callbackImpl = std::make_shared<WebStringValueCallbackImpl>(weak);
+    if (callbackImpl && callback) {
+        callbackImpl->SetCallBack([func = std::move(callback)](const std::string& result) { func(result); });
+    }
+    auto command = BuildNativeDomCommand(offset, rectJson);
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate RequestNativeDomTree WebId:%{public}d command:%{public}s",
+        delegate->GetWebId(), command.c_str());
+    delegate->nweb_->ExecuteAIPageCommand(command, callbackImpl);
+}
+
+void WebDelegate::RequestNativeDomTree(
+    std::function<void(const std::string&)>&& callback, const NG::OffsetF& offset, const std::string& rectJson)
+{
+    auto context = context_.Upgrade();
+    if (!context) {
+        if (callback) {
+            callback("");
+        }
+        return;
+    }
+    context->GetTaskExecutor()->PostTask(
+        [weak = WeakClaim(this), callback = std::move(callback), offset, rectJson]() mutable {
+            WebDelegate::RequestNativeDomTreeInner(weak, std::move(callback), offset, rectJson);
+        },
+        TaskExecutor::TaskType::PLATFORM, "ArkUIWebRequestNativeDomTree");
 }
 } // namespace OHOS::Ace

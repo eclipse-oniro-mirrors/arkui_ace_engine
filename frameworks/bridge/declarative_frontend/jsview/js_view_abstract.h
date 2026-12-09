@@ -49,6 +49,7 @@ class CalcDimensionRect;
 struct TextDetectConfig;
 struct TabBarSymbol;
 struct ImageInfoConfig;
+enum class FunctionKey;
 namespace NG {
 struct DrawingContext;
 } // namespace NG
@@ -360,6 +361,8 @@ public:
     static void JsOnAxisEvent(const JSCallbackInfo& info);
     static void JsOnAccessibilityHover(const JSCallbackInfo& info);
     static void JsOnGestureJudgeBegin(const JSCallbackInfo& args);
+    static void JsOnTouchPadEvent(const JSCallbackInfo& info);
+    static void JsOnTouchPadEventIntercept(const JSCallbackInfo& info);
     static void JsOnTouchIntercept(const JSCallbackInfo& info);
     static void JsOnGestureCollectIntercept(const JSCallbackInfo& info);
     static void JsShouldBuiltInRecognizerParallelWith(const JSCallbackInfo& info);
@@ -608,6 +611,7 @@ public:
     static void JsBlendMode(const JSCallbackInfo& info);
     static void JsAdvancedBlendMode(const JSCallbackInfo& info);
     static void JsGrayScale(const JSCallbackInfo& info);
+    static void JsColorFilterEffect(const JSCallbackInfo& info);
     static void JsBrightness(const JSCallbackInfo& info);
     static void JsContrast(const JSCallbackInfo& info);
     static void JsSaturate(const JSCallbackInfo& info);
@@ -652,6 +656,7 @@ public:
 
     static void JsObscured(const JSCallbackInfo& info);
     static void JsPrivacySensitive(const JSCallbackInfo& info);
+    static void JsAgentControlMode(const JSCallbackInfo& info);
 
     static void JsAccessibilityGroup(const JSCallbackInfo& info);
     static void JsAccessibilityText(const JSCallbackInfo& info);
@@ -851,31 +856,7 @@ public:
         return false;
     }
 
-    static std::string GetFunctionKeyName(FunctionKey functionkey)
-    {
-        std::map<FunctionKey, std::string> keyNameMap {
-            {FunctionKey::ESC, "ESC"},
-            {FunctionKey::F1, "F1"},
-            {FunctionKey::F2, "F2"},
-            {FunctionKey::F3, "F3"},
-            {FunctionKey::F4, "F4"},
-            {FunctionKey::F5, "F5"},
-            {FunctionKey::F6, "F6"},
-            {FunctionKey::F7, "F7"},
-            {FunctionKey::F8, "F8"},
-            {FunctionKey::F9, "F9"},
-            {FunctionKey::F10, "F10"},
-            {FunctionKey::F11, "F11"},
-            {FunctionKey::F12, "F12"},
-            {FunctionKey::TAB, "TAB"},
-            {FunctionKey::DPAD_UP, "DPAD_UP"},
-            {FunctionKey::DPAD_DOWN, "DPAD_DOWN"},
-            {FunctionKey::DPAD_LEFT, "DPAD_LEFT"},
-            {FunctionKey::DPAD_RIGHT, "DPAD_RIGHT"}
-        };
-        auto result = keyNameMap.find(functionkey);
-        return (result != keyNameMap.end()) ? result->second : std::string();
-    }
+    static std::string GetFunctionKeyName(FunctionKey functionkey);
 
     static bool CheckColor(const JSRef<JSVal>& jsValue, Color& result, const char* componentName, const char* propName);
     static bool CheckColor(

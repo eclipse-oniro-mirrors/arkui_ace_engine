@@ -126,7 +126,7 @@ bool TextPickerColumnPattern::OnDirtyLayoutWrapperSwap(
 
     CHECK_NULL_RETURN(isChange, false);
     CHECK_NULL_RETURN(dirty, false);
-    auto layoutAlgorithmWrapper = DynamicCast<LayoutAlgorithmWrapper>(dirty->GetLayoutAlgorithm());
+    auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto layoutAlgorithm = DynamicCast<TextPickerLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
     CHECK_NULL_RETURN(layoutAlgorithm, false);
@@ -324,6 +324,7 @@ void TextPickerColumnPattern::UpdateSelectorButtonProps(bool haveFocus, bool nee
     }
 
     buttonLayoutProperty->UpdateBorderWidth(borderWidth);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(true);
     renderContext->UpdateBorderColor(borderColor);
     renderContext->UpdateBackgroundColor(buttonBgColor_);
 
@@ -564,6 +565,10 @@ void TextPickerColumnPattern::SetButtonBackgroundColor(const Color& pressColor)
     auto stack = blend->GetParent();
     CHECK_NULL_VOID(stack);
     auto buttonNode = DynamicCast<FrameNode>(stack->GetFirstChild());
+    CHECK_NULL_VOID(buttonNode);
+    auto layoutProperty = buttonNode->GetLayoutProperty();
+    CHECK_NULL_VOID(layoutProperty);
+    layoutProperty->UpdateIsUserSetBackgroundColor(true);
     auto renderContext = buttonNode->GetRenderContext();
     renderContext->UpdateBackgroundColor(pressColor);
     buttonNode->MarkDirtyNode(PROPERTY_UPDATE_RENDER);

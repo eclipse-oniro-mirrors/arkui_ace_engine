@@ -22,6 +22,7 @@
 #include <algorithm>
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/log_wrapper.h"
 #include "base/utils/utf_helper.h"
 #include "core/components/calendar/calendar_theme.h"
@@ -118,7 +119,7 @@ void CalendarPickerPattern::UpdateAccessibilityText()
 void CalendarPickerPattern::InitDateIndex()
 {
     std::vector<std::string> outOrder;
-    bool result = Localization::GetInstance()->GetDateOrder(outOrder);
+    bool result = DateTimeLocalization::GetDateOrder(outOrder);
     if (!result || outOrder.size() < DATE_NODE_COUNT) {
         yearIndex_ = YEAR_INDEX;
         monthIndex_ = MONTH_INDEX;
@@ -574,7 +575,7 @@ void CalendarPickerPattern::ShowDialog()
         pattern->SetDialogShow(false);
     };
     dialogCancelEvent["cancelId"] = cancelId;
-    calendarData_.entryNode = AceType::DynamicCast<FrameNode>(host);
+    calendarData_.entryNode = host;
     calendarData_.markToday = isMarkToday_;
     DialogProperties properties;
     InitDialogProperties(properties);

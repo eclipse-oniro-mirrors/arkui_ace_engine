@@ -91,6 +91,7 @@ export function Chip(options, parent = null) {
               chipAccessibilityLevel: options.accessibilityLevel,
               onClose: options.onClose,
               onClicked: options.onClicked,
+              activatedVibrancyMode: options.activatedVibrancyMode,
             },
             undefined,
             elmtId,
@@ -122,6 +123,7 @@ export function Chip(options, parent = null) {
               chipAccessibilityLevel: options.accessibilityLevel,
               onClose: options.onClose,
               onClicked: options.onClicked,
+              activatedVibrancyMode: options.activatedVibrancyMode,
             };
           };
           componentCall.paramsGenerator_ = paramsLambda;
@@ -713,6 +715,11 @@ export class ChipComponent extends ViewPU {
       this,
       'chipAccessibilityLevel'
     );
+    this.__activatedVibrancyMode = new SynchedPropertySimpleOneWayPU(
+      params.activatedVibrancyMode,
+      this,
+      'activatedVibrancyMode'
+    );
     this.__isHover = new ObservedPropertySimplePU(false, this, 'isHover');
     this.__chipScale = new ObservedPropertyObjectPU({ x: 1, y: 1 }, this, 'chipScale');
     this.__chipOpacity = new ObservedPropertySimplePU(1, this, 'chipOpacity');
@@ -901,6 +908,7 @@ export class ChipComponent extends ViewPU {
     this.__chipAccessibilitySelectedType.reset(params.chipAccessibilitySelectedType);
     this.__chipAccessibilityDescription.reset(params.chipAccessibilityDescription);
     this.__chipAccessibilityLevel.reset(params.chipAccessibilityLevel);
+    this.__activatedVibrancyMode.reset(params.activatedVibrancyMode);
   }
 
   purgeVariableDependenciesOnElmtId(rmElmtId) {
@@ -925,6 +933,7 @@ export class ChipComponent extends ViewPU {
     this.__chipAccessibilitySelectedType.purgeDependencyOnElmtId(rmElmtId);
     this.__chipAccessibilityDescription.purgeDependencyOnElmtId(rmElmtId);
     this.__chipAccessibilityLevel.purgeDependencyOnElmtId(rmElmtId);
+    this.__activatedVibrancyMode.purgeDependencyOnElmtId(rmElmtId);
     this.__isHover.purgeDependencyOnElmtId(rmElmtId);
     this.__chipScale.purgeDependencyOnElmtId(rmElmtId);
     this.__chipOpacity.purgeDependencyOnElmtId(rmElmtId);
@@ -965,6 +974,7 @@ export class ChipComponent extends ViewPU {
     this.__chipAccessibilitySelectedType.aboutToBeDeleted();
     this.__chipAccessibilityDescription.aboutToBeDeleted();
     this.__chipAccessibilityLevel.aboutToBeDeleted();
+    this.__activatedVibrancyMode.aboutToBeDeleted();
     this.__isHover.aboutToBeDeleted();
     this.__chipScale.aboutToBeDeleted();
     this.__chipOpacity.aboutToBeDeleted();
@@ -1151,6 +1161,14 @@ export class ChipComponent extends ViewPU {
 
   set chipAccessibilityLevel(newValue) {
     this.__chipAccessibilityLevel.set(newValue);
+  }
+
+  get activatedVibrancyMode() {
+    return this.__activatedVibrancyMode.get();
+  }
+
+  set activatedVibrancyMode(newValue) {
+    this.__activatedVibrancyMode.set(newValue);
   }
 
   get isHover() {
@@ -1814,6 +1832,11 @@ export class ChipComponent extends ViewPU {
     return this.chipOpacity;
   }
 
+  getChipActivatedVibrancyMode() {
+    if (!this.getChipActive()) { return VibrancyMode.DISABLED; }
+    return this.activatedVibrancyMode ?? VibrancyMode.DISABLED;
+  }
+
   handleTouch(event) {
     if (!this.getChipEnable()) {
       return;
@@ -2041,7 +2064,7 @@ export class ChipComponent extends ViewPU {
     this.smListener.off('change');
     this.mdListener.off('change');
     this.lgListener.off('change');
-    if (this.callbackId) {
+    if (this.callbackId !== undefined) {
       this.getUIContext()?.getHostContext()?.getApplicationContext()?.off('environment', this.callbackId);
       this.callbackId = void 0;
     }
@@ -2136,6 +2159,7 @@ export class ChipComponent extends ViewPU {
               ObservedObject.GetRawObject(this.symbolEffect),
               this.theme.defaultSymbol.defaultEffect
             );
+            SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
             SymbolGlyph.onSizeChange((oldValue, newValue) => {
               this.prefixSymbolWidth = newValue?.width;
             });
@@ -2148,6 +2172,7 @@ export class ChipComponent extends ViewPU {
             Image.create(this.prefixIcon?.src);
             Image.direction(this.chipDirection);
             Image.opacity(this.getChipNodeOpacity());
+            Image.vibrancyMode(this.getChipActivatedVibrancyMode());
             Image.size(this.getPrefixIconSize());
             Image.fillColor(this.getPrefixIconFilledColor());
             Image.enabled(this.getChipEnable());
@@ -2167,6 +2192,7 @@ export class ChipComponent extends ViewPU {
       Text.create(this.label?.text ?? '');
       Text.direction(this.chipDirection);
       Text.opacity(this.getChipNodeOpacity());
+      Text.vibrancyMode(this.getChipActivatedVibrancyMode());
       Text.fontSize(this.getLabelFontSize());
       Text.fontColor(this.getLabelFontColor());
       Text.fontFamily(this.getLabelFontFamily());
@@ -2210,6 +2236,7 @@ export class ChipComponent extends ViewPU {
               ObservedObject.GetRawObject(this.symbolEffect),
               this.theme.defaultSymbol.defaultEffect
             );
+            SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
             SymbolGlyph.onSizeChange((oldValue, newValue) => {
               this.suffixSymbolWidth = newValue?.width;
             });
@@ -2251,6 +2278,7 @@ export class ChipComponent extends ViewPU {
             Image.create(this.getSuffixIconSrc());
             Image.direction(this.chipDirection);
             Image.opacity(this.getChipNodeOpacity());
+            Image.vibrancyMode(this.getChipActivatedVibrancyMode());
             Image.size(this.getSuffixIconSize());
             Image.fillColor(this.getSuffixIconFilledColor());
             Image.enabled(this.getChipEnable());
@@ -2298,6 +2326,7 @@ export class ChipComponent extends ViewPU {
             });
             SymbolGlyph.fontSize(this.defaultSymbolFontsize());
             SymbolGlyph.fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL));
+            SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
             SymbolGlyph.onSizeChange((oldValue, newValue) => {
               this.allowCloseSymbolWidth = newValue?.width;
             });

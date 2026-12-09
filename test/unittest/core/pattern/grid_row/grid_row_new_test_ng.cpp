@@ -26,6 +26,13 @@ const int32_t EIGHTH_CHILD = 7;
 } // namespace
 class GridRowNewTestNG : public GridRowBaseTestNG {};
 
+// TDD note: cases in this file follow the TDD workflow (red -> green -> refactor).
+// TDD red: write a failing case first to pin down the expected GridRow behavior.
+// TDD green: implement the minimal production code until the case passes.
+// TDD refactor: clean up implementation while keeping all cases green.
+// TDD guard: behavior changes must update these cases before touching production code.
+// TDD verify: run grid_row unit tests locally before submitting any change.
+
 /**
  * @tc.name: Example
  * @tc.desc: Show an example of creating a test case.
@@ -103,15 +110,15 @@ HWTEST_F(GridRowNewTestNG, Example, TestSize.Level0)
     EXPECT_EQ(frameNode->GetChildByIndex(THIRD_CHILD)->GetGeometryNode()->GetFrameSize().Width(), 56.0f);
     // @tc.expected: 3rd grid col offset x = 2 * 56px + 2 * 5px = 122px
     EXPECT_EQ(frameNode->GetChildByIndex(THIRD_CHILD)->GetGeometryNode()->GetFrameOffset().GetX(), 122.0f);
-    // @tc.expected: 8st grid col offset x = 2 * 56px + 2 * 5px = 122px, y = 10px + 30px = 40px
+    // @tc.expected: 8th grid col offset x = 2 * 56px + 2 * 5px = 122px, y = 10px + 30px = 40px
     EXPECT_EQ(frameNode->GetChildByIndex(EIGHTH_CHILD)->GetGeometryNode()->GetFrameOffset().GetX(), 122.0f);
     EXPECT_EQ(frameNode->GetChildByIndex(EIGHTH_CHILD)->GetGeometryNode()->GetFrameOffset().GetY(), 40.0f);
 }
 
 /**
  * @tc.name: GridRowIgnoreLayoutSafeArea001
- * @tc.desc: Show an example of creating a test case.
- * @tc.type: ETS
+ * @tc.desc: Test GridRow layout with IgnoreLayoutSafeArea.
+ * @tc.type: FUNC
  */
 HWTEST_F(GridRowNewTestNG, GridRowIgnoreLayoutSafeArea001, TestSize.Level0)
 {
@@ -173,7 +180,7 @@ HWTEST_F(GridRowNewTestNG, GridRowIgnoreLayoutSafeArea001, TestSize.Level0)
     // @tc.expected: 3rd grid col offset x = 2 * 52px + 2 * 5px + 10px = 124px
     EXPECT_EQ(frameNode->GetChildByIndex(THIRD_CHILD)->GetGeometryNode()->GetFrameOffset().GetX(), 124.0f);
     EXPECT_EQ(frameNode->GetChildByIndex(THIRD_CHILD)->GetGeometryNode()->GetFrameOffset().GetY(), 0.0f);
-    // @tc.expected: 8st grid col offset x = 2 * 52px + 2 * 5px = 114px, y = 10px + 30px = 40px
+    // @tc.expected: 8th grid col offset x = 2 * 52px + 2 * 5px + 10px = 124px, y = 10px + 30px + 10px = 50px
     EXPECT_EQ(frameNode->GetChildByIndex(EIGHTH_CHILD)->GetGeometryNode()->GetFrameOffset().GetX(), 124.0f);
     EXPECT_EQ(frameNode->GetChildByIndex(EIGHTH_CHILD)->GetGeometryNode()->GetFrameOffset().GetY(), 50.0f);
 }
@@ -181,8 +188,8 @@ HWTEST_F(GridRowNewTestNG, GridRowIgnoreLayoutSafeArea001, TestSize.Level0)
 
 /**
  * @tc.name: GridRowIgnoreLayoutSafeArea002
- * @tc.desc: Show an example of creating a test case.
- * @tc.type: ETS
+ * @tc.desc: Test GridRow layout with IgnoreLayoutSafeArea and MATCH_PARENT layout policy.
+ * @tc.type: FUNC
  */
 HWTEST_F(GridRowNewTestNG, GridRowIgnoreLayoutSafeArea002, TestSize.Level0)
 {
@@ -247,7 +254,8 @@ HWTEST_F(GridRowNewTestNG, GridRowIgnoreLayoutSafeArea002, TestSize.Level0)
     // @tc.expected: 3rd grid col offset x = 2 * 52px + 2 * 5px + 10px = 124px
     EXPECT_EQ(frameNode->GetChildByIndex(THIRD_CHILD)->GetGeometryNode()->GetFrameOffset().GetX(), 124.0f);
     EXPECT_EQ(frameNode->GetChildByIndex(THIRD_CHILD)->GetGeometryNode()->GetFrameOffset().GetY(), 0.0f);
-    // @tc.expected: 8st grid col offset x = 2 * 52px + 2 * 5px = 114px, y = 10px + 30px = 40px
+    // @tc.expected: 8th grid col offset x = 2 * 52px + 2 * 5px + 10px = 124px,
+    //               y = 300px(matchParent height) + 10px(gutter.y) = 310px
     EXPECT_EQ(frameNode->GetChildByIndex(EIGHTH_CHILD)->GetGeometryNode()->GetFrameOffset().GetX(), 124.0f);
     EXPECT_EQ(frameNode->GetChildByIndex(EIGHTH_CHILD)->GetGeometryNode()->GetFrameOffset().GetY(), 310.0f);
 }

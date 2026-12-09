@@ -35,12 +35,14 @@ JSRef<JSVal> JsOnChildTouchTestFunction::Execute(const std::vector<NG::TouchTest
 JSRef<JSObject> JsOnChildTouchTestFunction::CreateTouchTestInfo(const NG::TouchTestInfo& info)
 {
     JSRef<JSObject> infoObj = JSRef<JSObject>::New();
-    infoObj->SetProperty<double>("windowX", PipelineBase::Px2VpWithCurrentDensity(info.windowPoint.GetX()));
-    infoObj->SetProperty<double>("windowY", PipelineBase::Px2VpWithCurrentDensity(info.windowPoint.GetY()));
-    infoObj->SetProperty<double>("parentX", PipelineBase::Px2VpWithCurrentDensity(info.currentCmpPoint.GetX()));
-    infoObj->SetProperty<double>("parentY", PipelineBase::Px2VpWithCurrentDensity(info.currentCmpPoint.GetY()));
-    infoObj->SetProperty<double>("x", PipelineBase::Px2VpWithCurrentDensity(info.subCmpPoint.GetX()));
-    infoObj->SetProperty<double>("y", PipelineBase::Px2VpWithCurrentDensity(info.subCmpPoint.GetY()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    infoObj->SetProperty<double>("windowX", info.windowPoint.GetX() / density);
+    infoObj->SetProperty<double>("windowY", info.windowPoint.GetY() / density);
+    infoObj->SetProperty<double>("parentX", info.currentCmpPoint.GetX() / density);
+    infoObj->SetProperty<double>("parentY", info.currentCmpPoint.GetY() / density);
+    infoObj->SetProperty<double>("x", info.subCmpPoint.GetX() / density);
+    infoObj->SetProperty<double>("y", info.subCmpPoint.GetY() / density);
     infoObj->SetPropertyObject("rect", CreateRectangle(info.subRect));
     infoObj->SetProperty<std::string>("id", info.id);
     return infoObj;
@@ -49,10 +51,12 @@ JSRef<JSObject> JsOnChildTouchTestFunction::CreateTouchTestInfo(const NG::TouchT
 JSRef<JSObject> JsOnChildTouchTestFunction::CreateRectangle(const NG::RectF& info)
 {
     JSRef<JSObject> rectangleObj = JSRef<JSObject>::New();
-    rectangleObj->SetProperty<double>("x", PipelineBase::Px2VpWithCurrentDensity(info.GetX()));
-    rectangleObj->SetProperty<double>("y", PipelineBase::Px2VpWithCurrentDensity(info.GetY()));
-    rectangleObj->SetProperty<double>("width", PipelineBase::Px2VpWithCurrentDensity(info.Width()));
-    rectangleObj->SetProperty<double>("height", PipelineBase::Px2VpWithCurrentDensity(info.Height()));
+    auto density = PipelineBase::GetCurrentDensity();
+    density = density != 0 ? density : 1.0;
+    rectangleObj->SetProperty<double>("x", info.GetX() / density);
+    rectangleObj->SetProperty<double>("y", info.GetY() / density);
+    rectangleObj->SetProperty<double>("width", info.Width() / density);
+    rectangleObj->SetProperty<double>("height", info.Height() / density);
     return rectangleObj;
 }
 } // namespace OHOS::Ace::Framework

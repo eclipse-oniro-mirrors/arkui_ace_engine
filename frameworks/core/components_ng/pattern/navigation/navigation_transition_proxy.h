@@ -81,7 +81,7 @@ public:
             return;
         }
         if (hasFinished_ || !finishCallback_) {
-            TAG_LOGE(AceLogTag::ACE_NAVIGATION, "not support to finish custom animation more than once");
+            TAG_LOGD(AceLogTag::ACE_NAVIGATION, "not support to finish custom animation more than once");
             return;
         }
         hasFinished_ = true;
@@ -159,16 +159,15 @@ public:
         interactiveFinishCallback_ = finishCallback;
     }
 
-    int32_t StartAnimation()
+    void StartAnimation()
     {
         if (!interactiveAnimation_) {
-            return -1;
+            return;
         }
         // if error code is 0, start interactive success
         int32_t errorCode = AnimationUtils::StartInteractiveAnimation(interactiveAnimation_);
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "update start interactive animation code is %{public}d", errorCode);
         isStartAnimation_ = errorCode == 0;
-        return errorCode;
     }
 
     void UpdateTransition(float progress)
@@ -182,7 +181,7 @@ public:
     void FinishInteractiveAnimation()
     {
         if (!interactive_ || hasFinished_) {
-            TAG_LOGE(AceLogTag::ACE_NAVIGATION, "not support to finish interactive animation more than once");
+            TAG_LOGE(AceLogTag::ACE_NAVIGATION, "finish interactive animation more than once");
             return;
         }
         hasFinished_ = true;
@@ -200,7 +199,7 @@ public:
     void CancelInteractiveAnimation()
     {
         if (!interactive_ || hasFinished_) {
-            TAG_LOGE(AceLogTag::ACE_NAVIGATION, "not support to cancel interactive animation more than once");
+            TAG_LOGE(AceLogTag::ACE_NAVIGATION, "cancel interactive animation more than once");
             return;
         }
         hasFinished_ = true;

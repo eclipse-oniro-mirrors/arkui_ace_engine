@@ -23,6 +23,7 @@
 #include "test/unittest/core/pattern/test_ng.h"
 
 #include "base/geometry/ng/offset_t.h"
+#include "base/json/json_util.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/modifier.h"
 #include "core/components_ng/base/view_abstract.h"
@@ -415,5 +416,481 @@ HWTEST_F(DataPanelTestNg, DataPanelStaticTest001, TestSize.Level0)
     EXPECT_EQ(dataPanelPaintProperty->GetMaxValue(), MAX);
     EXPECT_EQ(dataPanelPaintProperty->GetValuesValue(), VALUES);
     EXPECT_EQ(dataPanelPaintProperty->GetDataPanelTypeValue(), TYPE_CYCLE);
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest001
+ * @tc.desc: Test DataPanelPattern::DumpInfo does not crash and covers circle type.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest001, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    // DumpInfo should not crash with circle type, default effect/shadow on.
+    pattern->DumpInfo();
+    EXPECT_EQ(paintProperty->GetDataPanelType().value_or(0), TYPE_CYCLE);
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest002
+ * @tc.desc: Test DataPanelPattern::DumpInfo with line type, closeEffect and custom properties.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest002, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    // closeEffect(true) is stored inverted as Effect=false.
+    DataPanelModelNG::SetCloseEffect(frameNode.GetRawPtr(), true);
+    DataPanelModelNG::SetStrokeWidth(frameNode.GetRawPtr(), 8.0_vp);
+    pattern->UpdateTrackBackground(Color::GREEN, true);
+
+    // DumpInfo should not crash with line type and user-set properties.
+    pattern->DumpInfo();
+    EXPECT_EQ(paintProperty->GetDataPanelType().value_or(0), TYPE_LINE);
+    EXPECT_FALSE(paintProperty->GetEffect().value_or(true));
+    EXPECT_EQ(paintProperty->GetTrackBackground().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoJsonTest001
+ * @tc.desc: Test DataPanelPattern::DumpInfo(json) outputs structured JSON fields.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoJsonTest001, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // closeEffect(true) is stored inverted as Effect=false.
+    DataPanelModelNG::SetCloseEffect(frameNode.GetRawPtr(), true);
+
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+
+    EXPECT_EQ(json->GetString("type"), "DataPanelType.Line");
+    EXPECT_EQ(json->GetString("closeEffect"), "true");
+    EXPECT_TRUE(json->Contains("values"));
+    EXPECT_EQ(json->GetDouble("max"), MAX);
+    EXPECT_TRUE(json->Contains("strokeWidth"));
+    EXPECT_TRUE(json->Contains("trackBackgroundColor"));
+    EXPECT_TRUE(json->Contains("valueColors"));
+    EXPECT_TRUE(json->Contains("trackShadow"));
+    EXPECT_TRUE(json->Contains("useContentModifier"));
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoJsonTest002
+ * @tc.desc: Test DataPanelPattern::DumpInfo(json) with circle type and default effect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoJsonTest002, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+
+    EXPECT_EQ(json->GetString("type"), "DataPanelType.Circle");
+    // Default Effect=true → closeEffect=false.
+    EXPECT_EQ(json->GetString("closeEffect"), "false");
+    EXPECT_TRUE(json->Contains("values"));
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest003
+ * @tc.desc: Test DumpInfo with user-set valueColors and shadowOption (covers has_value() true branches).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest003, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    // Set user-defined valueColors with gradient (covers GetValueColors().has_value() == true).
+    std::vector<Gradient> valueColors;
+    Gradient gradient;
+    GradientColor start;
+    start.SetLinearColor(LinearColor(Color::RED));
+    start.SetDimension(Dimension(0.0));
+    gradient.AddColor(start);
+    GradientColor end;
+    end.SetLinearColor(LinearColor(Color::BLUE));
+    end.SetDimension(Dimension(1.0));
+    gradient.AddColor(end);
+    valueColors.push_back(gradient);
+    DataPanelModelNG::SetValueColors(frameNode.GetRawPtr(), valueColors);
+
+    // Set user-defined shadowOption with colors (covers GetShadowOption().has_value() == true).
+    DataPanelShadow shadow;
+    shadow.isShadowVisible = true;
+    shadow.radius = 10.0;
+    shadow.offsetX = 20.0;
+    shadow.offsetY = 30.0;
+    shadow.colors = valueColors;
+    DataPanelModelNG::SetShadowOption(frameNode.GetRawPtr(), shadow);
+
+    pattern->DumpInfo();
+    EXPECT_TRUE(paintProperty->GetShadowOption().has_value());
+    EXPECT_TRUE(paintProperty->GetValueColors().has_value());
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest004
+ * @tc.desc: Test DumpInfo with empty values (covers GetValues().has_value() == false).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest004, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    // Reset values to test the empty-values branch.
+    paintProperty->ResetValues();
+    EXPECT_FALSE(paintProperty->GetValues().has_value());
+
+    pattern->DumpInfo();
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoJsonTest003
+ * @tc.desc: Test DumpInfo(json) with user-set valueColors and shadowOption.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoJsonTest003, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // Set user-defined valueColors and shadowOption.
+    std::vector<Gradient> valueColors;
+    Gradient gradient;
+    GradientColor start;
+    start.SetLinearColor(LinearColor(Color::RED));
+    start.SetDimension(Dimension(0.0));
+    gradient.AddColor(start);
+    GradientColor end;
+    end.SetLinearColor(LinearColor(Color::BLUE));
+    end.SetDimension(Dimension(1.0));
+    gradient.AddColor(end);
+    valueColors.push_back(gradient);
+    DataPanelModelNG::SetValueColors(frameNode.GetRawPtr(), valueColors);
+
+    DataPanelShadow shadow;
+    shadow.isShadowVisible = false;
+    shadow.radius = 15.0;
+    shadow.offsetX = 25.0;
+    shadow.offsetY = 35.0;
+    shadow.colors = valueColors;
+    DataPanelModelNG::SetShadowOption(frameNode.GetRawPtr(), shadow);
+
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+
+    EXPECT_TRUE(json->Contains("valueColors"));
+    EXPECT_TRUE(json->Contains("trackShadow"));
+    auto shadowJson = json->GetValue("trackShadow");
+    ASSERT_TRUE(shadowJson != nullptr);
+    EXPECT_EQ(shadowJson->GetString("visible"), "false");
+    EXPECT_EQ(shadowJson->GetDouble("radius"), 15.0);
+    EXPECT_EQ(shadowJson->GetDouble("offsetX"), 25.0);
+    EXPECT_EQ(shadowJson->GetDouble("offsetY"), 35.0);
+    EXPECT_TRUE(shadowJson->Contains("colors"));
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest005
+ * @tc.desc: Test DumpInfo with content modifier set (covers UseContentModifier() == true).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest005, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // Set a builder func that returns a real FrameNode, then trigger OnModifyDone
+    // to set contentModifierNode_ (covers UseContentModifier() == true).
+    auto builder = [](const DataPanelConfiguration& config) -> RefPtr<FrameNode> {
+        return FrameNode::CreateFrameNode("content", 100, AceType::MakeRefPtr<Pattern>());
+    };
+    pattern->SetBuilderFunc(std::move(builder));
+    pattern->OnModifyDone();
+    ASSERT_TRUE(pattern->UseContentModifier());
+
+    pattern->DumpInfo();
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoJsonTest004
+ * @tc.desc: Test DumpInfo(json) with content modifier set (covers UseContentModifier() == true).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoJsonTest004, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto builder = [](const DataPanelConfiguration& config) -> RefPtr<FrameNode> {
+        return FrameNode::CreateFrameNode("content", 101, AceType::MakeRefPtr<Pattern>());
+    };
+    pattern->SetBuilderFunc(std::move(builder));
+    pattern->OnModifyDone();
+    ASSERT_TRUE(pattern->UseContentModifier());
+
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("useContentModifier"), "true");
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest006
+ * @tc.desc: Test DumpInfo with empty Gradient (no GradientColor entries) in valueColors and
+ *           shadowColors — covers gradientColors.empty() == true in FormatGradientColors.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest006, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // Set valueColors with an empty Gradient (no GradientColor entries) — covers
+    // gradientColors.empty() == true in FormatGradientColors / BuildGradientColorsJson.
+    std::vector<Gradient> valueColors;
+    valueColors.push_back(Gradient()); // empty gradient, no colors
+    DataPanelModelNG::SetValueColors(frameNode.GetRawPtr(), valueColors);
+
+    DataPanelShadow shadow;
+    shadow.isShadowVisible = true;
+    shadow.colors = valueColors; // shadow colors also empty-gradient
+    DataPanelModelNG::SetShadowOption(frameNode.GetRawPtr(), shadow);
+
+    // Text version: exercises FormatGradientColors with empty gradient.
+    pattern->DumpInfo();
+
+    // JSON version: exercises BuildGradientColorsJson with empty gradient.
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+    EXPECT_TRUE(json->Contains("valueColors"));
+    EXPECT_TRUE(json->Contains("trackShadow"));
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoTest007
+ * @tc.desc: Test DumpInfo with 2+ gradient colors (covers i > 0 in FormatGradientColors)
+ *           and empty values in JSON version (covers GetValues().has_value() == false).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoTest007, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_CYCLE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    // Set valueColors with 2+ gradients — covers i > 0 == true in FormatGradientColors.
+    std::vector<Gradient> valueColors;
+    Gradient g1;
+    GradientColor c1;
+    c1.SetLinearColor(LinearColor(Color::RED));
+    c1.SetDimension(Dimension(0.0));
+    g1.AddColor(c1);
+    Gradient g2;
+    GradientColor c2;
+    c2.SetLinearColor(LinearColor(Color::BLUE));
+    c2.SetDimension(Dimension(0.0));
+    g2.AddColor(c2);
+    valueColors.push_back(g1);
+    valueColors.push_back(g2);
+    DataPanelModelNG::SetValueColors(frameNode.GetRawPtr(), valueColors);
+
+    // Reset values — covers GetValues().has_value() == false in both text and JSON.
+    paintProperty->ResetValues();
+    EXPECT_FALSE(paintProperty->GetValues().has_value());
+
+    // Text version: exercises FormatGradientColors with i > 0 == true (2 gradients).
+    pattern->DumpInfo();
+
+    // JSON version: exercises GetValues().has_value() == false branch.
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+    EXPECT_TRUE(json->Contains("values"));
+    EXPECT_TRUE(json->Contains("valueColors"));
+}
+
+/**
+ * @tc.name: DataPanelPatternDumpInfoJsonTest005
+ * @tc.desc: Test that shadow colors fallback to effective valueColors when shadowOption
+ *           is not set (covers the shadow.colors.empty() → GetEffectiveValueColors path).
+ * @tc.type: FUNC
+ */
+HWTEST_F(DataPanelTestNg, DataPanelPatternDumpInfoJsonTest005, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto dataPanelTheme = AceType::MakeRefPtr<OHOS::Ace::DataPanelTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(dataPanelTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(dataPanelTheme));
+
+    DataPanelModelNG dataPanel;
+    dataPanel.Create(VALUES, MAX, TYPE_LINE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<DataPanelPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<DataPanelPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    // Set valueColors but NOT shadowOption — shadow.colors should fallback to valueColors.
+    std::vector<Gradient> valueColors;
+    Gradient gradient;
+    GradientColor start;
+    start.SetLinearColor(LinearColor(Color::RED));
+    start.SetDimension(Dimension(0.0));
+    gradient.AddColor(start);
+    GradientColor end;
+    end.SetLinearColor(LinearColor(Color::BLUE));
+    end.SetDimension(Dimension(1.0));
+    gradient.AddColor(end);
+    valueColors.push_back(gradient);
+    DataPanelModelNG::SetValueColors(frameNode.GetRawPtr(), valueColors);
+
+    // shadowOption not set → GetTrackShadowDumpInfo resolves empty colors via GetEffectiveValueColors.
+    EXPECT_FALSE(paintProperty->GetShadowOption().has_value());
+
+    auto json = JsonUtil::Create(true);
+    pattern->DumpInfo(json);
+
+    // valueColors should contain the user-set gradient.
+    EXPECT_TRUE(json->Contains("valueColors"));
+
+    // shadow colors should not be empty — fallback to effective valueColors.
+    auto shadowJson = json->GetValue("trackShadow");
+    ASSERT_TRUE(shadowJson != nullptr);
+    auto colorsJson = shadowJson->GetValue("colors");
+    ASSERT_TRUE(colorsJson != nullptr);
+    // Colors array should have content (the valueColors gradient), not be empty "[]".
+    EXPECT_NE(colorsJson->ToString(), "[]");
 }
 } // namespace OHOS::Ace::NG

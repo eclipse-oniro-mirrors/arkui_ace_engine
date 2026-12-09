@@ -16,6 +16,7 @@ import("//foundation/arkui/ace_engine/ace_config.gni")
 
 common_napi_libs = [
   # napi .so needs to be all lower case
+  "arkui/application_shortcut",
   "arkui/componentutils",
   "arkui/component_snapshot",
   "arkui/drag_controller",
@@ -69,6 +70,7 @@ template("ace_napi_lib") {
   module_name = string_replace(module_path, "_", "")
 
   ohos_shared_library(module_name) {
+    branch_protector_ret = "pac_ret"
     if (current_os == "ohos") {
       sanitize = {
         integer_overflow = true

@@ -20,6 +20,7 @@
 
 #include "base/geometry/offset.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/utils/utils.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/container.h"
@@ -413,7 +414,7 @@ void CalendarMonthPattern::OnLanguageConfigurationUpdate()
     auto rowNode = columnNode->GetChildAtIndex(WEEK_ROW_INDEX);
     CHECK_NULL_VOID(rowNode);
     auto textNodes = rowNode->GetChildren();
-    std::vector<std::string> weekNumbers = Localization::GetInstance()->GetWeekdays(true);
+    std::vector<std::string> weekNumbers = DateTimeLocalization::GetWeekdays(true);
     if (weekNumbers.size() < static_cast<size_t>(CALENDAR_WEEK_DAYS)) {
         return;
     }
@@ -836,10 +837,10 @@ bool CalendarMonthPattern::InitCalendarVirtualNode()
     SetLineNodeSize(lineNode);
     SetCalendarAccessibilityLevel(AccessibilityProperty::Level::NO_STR);
     accessibilityProperty->SetAccessibilityText(" ");
-    auto virtualFrameNode = AceType::DynamicCast<NG::FrameNode>(lineNode);
+    auto virtualFrameNode = lineNode;
     CHECK_NULL_RETURN(virtualFrameNode, false);
     virtualFrameNode->SetAccessibilityNodeVirtual();
-    virtualFrameNode->SetAccessibilityVirtualNodeParent(AceType::DynamicCast<NG::UINode>(host));
+    virtualFrameNode->SetAccessibilityVirtualNodeParent(host);
     virtualFrameNode->SetFirstAccessibilityVirtualNode();
     FrameNode::ProcessOffscreenNode(virtualFrameNode);
     accessibilityProperty->SaveAccessibilityVirtualNode(lineNode);
@@ -892,6 +893,7 @@ RefPtr<FrameNode> CalendarMonthPattern::AddButtonNodeIntoVirtual(const CalendarD
     auto buttonHandle = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
     auto buttonNode = AceType::Claim(reinterpret_cast<FrameNode*>(buttonHandle));
     CHECK_NULL_RETURN(buttonNode, nullptr);
+    buttonNode->DecRefCount();
     auto buttonAccessibilityProperty = buttonNode->GetAccessibilityProperty<AccessibilityProperty>();
     CHECK_NULL_RETURN(buttonAccessibilityProperty, nullptr);
     auto host = GetHost();

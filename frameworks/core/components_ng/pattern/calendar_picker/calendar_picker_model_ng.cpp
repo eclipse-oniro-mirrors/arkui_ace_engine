@@ -20,6 +20,7 @@
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_pattern.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/log_wrapper.h"
 #include "core/components/calendar/calendar_theme.h"
 #include "core/components/theme/icon_theme.h"
@@ -851,7 +852,7 @@ std::map<std::size_t, std::string> CalendarPickerModelNG::GetDateNodeOrder(const
     PickerDate date =
         PickerDate::AdjustDateToRange(settingData.selectedDate, settingData.startDate, settingData.endDate);
     std::vector<std::string> outOrder;
-    bool result = Localization::GetInstance()->GetDateOrder(outOrder);
+    bool result = DateTimeLocalization::GetDateOrder(outOrder);
     auto locale = Localization::GetInstance()->GetLanguage();
     std::map<std::size_t, std::string> order;
     if (!result || outOrder.size() < DATE_NODE_COUNT) {
@@ -894,8 +895,8 @@ std::string CalendarPickerModelNG::AddLeadingZeroToYear(uint32_t year)
 std::string CalendarPickerModelNG::AddLeadingZeroToDate(uint32_t value, int32_t minDigits)
 {
     std::string str = std::to_string(value);
-    if (static_cast<int32_t>(str.length()) < minDigits) {
-        str = std::string(minDigits - str.length(), '0') + str;
+    if (minDigits > 0 && str.length() < static_cast<size_t>(minDigits)) {
+        str = std::string(static_cast<size_t>(minDigits) - str.length(), '0') + str;
     }
     return str;
 }

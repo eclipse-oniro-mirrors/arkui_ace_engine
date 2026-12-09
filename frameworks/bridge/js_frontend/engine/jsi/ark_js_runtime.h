@@ -110,6 +110,8 @@ public:
     bool ExecuteModuleBuffer(const uint8_t *data, int32_t size, const std::string &filename, bool needUpdate = false);
     bool ExecuteModuleBufferSecure(uint8_t *data, int32_t size, const std::string &filename,
         bool needUpdate = false, void *fileMapper = nullptr);
+    bool ExecuteSecureWithOhmUrl(uint8_t *data, int32_t size, const std::string &srcFilename,
+        const std::string &ohmUrl, void *fileMapper = nullptr);
     void SetReleaseWorkerSafeMemFunc(ReleaseWorkerSafeMemFunc func);
 
     int32_t LoadDestinationFile(const std::string& bundleName, const std::string& moduleName,

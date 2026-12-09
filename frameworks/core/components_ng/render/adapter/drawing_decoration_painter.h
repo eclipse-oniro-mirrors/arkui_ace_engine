@@ -22,6 +22,10 @@
 #include "core/components_ng/property/gradient_property.h"
 #include "core/components_ng/render/drawing.h"
 
+namespace OHOS::Ace {
+class ShapeRect;
+}
+
 namespace OHOS::Ace::NG {
 class DrawingDecorationPainter : public virtual AceType {
     DECLARE_ACE_TYPE(DrawingDecorationPainter, AceType);
@@ -44,6 +48,8 @@ public:
         const RefPtr<BasicShape>& basicShape, const SizeF& size, const OffsetF& position, RSPath& rsPath);
     static void DrawingCreatePath(
         const RefPtr<BasicShape>& basicShape, const SizeF& size, const OffsetF& position, RSPath& rsPath);
+    static Rosen::RRect DrawingCreateRRect(
+        const RefPtr<ShapeRect>& shapeRect, const SizeF& size, const OffsetF& position = OffsetF(0.0f, 0.0f));
     static void DrawingCreateRect(
         const RefPtr<BasicShape>& basicShape, const SizeF& size, const OffsetF& position, RSPath& rsPath);
     static float DrawingDimensionToPx(const Dimension& value, const SizeF& size, LengthMode type);

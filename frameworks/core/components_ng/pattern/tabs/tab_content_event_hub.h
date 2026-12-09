@@ -21,6 +21,8 @@
 #include "core/components_ng/event/event_hub.h"
 
 namespace OHOS::Ace::NG {
+using OnStateChangeEvent = std::function<void(bool)>;
+
 class TabContentEventHub : public EventHub {
     DECLARE_ACE_TYPE(TabContentEventHub, EventHub);
 public:
@@ -51,9 +53,33 @@ public:
         }
     }
 
+    void AddOnHiddenChange(int32_t id, OnStateChangeEvent&& onHiddenChange)
+    {
+        onHiddenChange_[id] = std::move(onHiddenChange);
+    }
+
+    void FireOnHiddenChange(bool flag)
+    {
+        for (auto& onHiddenChangeInfo : onHiddenChange_) {
+            if (onHiddenChangeInfo.second) {
+                auto onHiddenChange = onHiddenChangeInfo.second;
+                onHiddenChange(flag);
+            }
+        }
+    }
+
+    void RemoveOnHiddenChange(int32_t id)
+    {
+        auto iter = onHiddenChange_.find(id);
+        if (iter != onHiddenChange_.end()) {
+            onHiddenChange_.erase(iter);
+        }
+    }
+
 private:
     std::function<void()> onWillShowEvent_;
     std::function<void()> onWillHideEvent_;
+    std::unordered_map<int32_t, OnStateChangeEvent> onHiddenChange_;
 };
 } // namespace OHOS::ACE::NG
 

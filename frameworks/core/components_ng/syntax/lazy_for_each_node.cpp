@@ -43,14 +43,18 @@ RefPtr<LazyForEachNode> LazyForEachNode::GetOrCreateLazyForEachNode(
             TAG_LOGI(AceLogTag::ACE_LAZY_FOREACH, "replace old lazy for each builder");
             node->builder_ = forEachBuilder;
         }
-        forEachBuilder->SetLazyForEachNode(node);
+        if (forEachBuilder) {
+            forEachBuilder->SetLazyForEachNode(node);
+        }
         return node;
     }
     ACE_UINODE_TRACE(nodeId);
     node = MakeRefPtr<LazyForEachNode>(nodeId, forEachBuilder);
     ElementRegister::GetInstance()->AddUINode(node);
     node->RegisterBuilderListener();
-    forEachBuilder->SetLazyForEachNode(node);
+    if (forEachBuilder) {
+        forEachBuilder->SetLazyForEachNode(node);
+    }
     if (node->GetMemOptStrategy() == LazyForEachMemOptStrategy::ENABLE_AUTO_CACHE_OPTIMIZATION) {
         node->RegisterWindowStateChangedCallback();
         node->RegisterMemoryLevelChangedCallback();
@@ -118,6 +122,7 @@ void LazyForEachNode::AdjustLayoutWrapperTree(
 
 void LazyForEachNode::BuildAllChildren()
 {
+    CHECK_NULL_VOID(builder_);
     for (int i = 0; i < FrameCount(); i++) {
         GetFrameChildByIndex(i, true);
     }
@@ -175,7 +180,7 @@ void LazyForEachNode::PostIdleTask(uint32_t taskSource)
 
 void LazyForEachNode::OnDataReloaded(bool reuseImmediately)
 {
-    ACE_SCOPED_TRACE("LazyForEach OnDataReloaded parendId[%d]", GetParentId());
+    ACE_SCOPED_TRACE("LazyForEach OnDataReloaded parentId[%d] reuseImmediately[%d]", GetParentId(), reuseImmediately);
     if (!children_.empty()) {
         tempChildren_.clear();
         tempChildren_.swap(children_);
@@ -585,8 +590,11 @@ const std::list<RefPtr<UINode>>& LazyForEachNode::GetChildren(bool notDetach) co
 void LazyForEachNode::TryTriggleAdditionalLayout()
 {
     CHECK_EQUAL_VOID(hasSetActiveChildRangeInGetChildren_ && childrenDepth_ == 1, false);
-    TAG_LOGI(AceLogTag::ACE_LAZY_FOREACH, "LazyForEach.TryTriggleAdditionalLayout id[%{public}d]", GetId());
+    auto enableLazyForEachAdditionalLayout = LazyForEachUtils::GetEnableLazyForEachAdditionalLayout();
+    TAG_LOGI(AceLogTag::ACE_LAZY_FOREACH, "LazyForEach.TryTriggleAdditionalLayout id[%{public}d] enable[%{public}d]",
+        GetId(), static_cast<int32_t>(enableLazyForEachAdditionalLayout));
     ACE_SCOPED_TRACE("LazyForEach.TryTriggleAdditionalLayout id[%d]", GetId());
+    CHECK_EQUAL_VOID(enableLazyForEachAdditionalLayout, false);
     hasSetActiveChildRangeInGetChildren_ = false;
     NotifyChangeWithCount(0, 0, NotificationType::START_CHANGE_POSITION);
     if (builder_) {
@@ -613,6 +621,7 @@ void LazyForEachNode::UpdateChildrenFreezeState(bool isFreeze, bool isForceUpdat
 
 void LazyForEachNode::LoadChildren(bool notDetach) const
 {
+    CHECK_NULL_VOID(builder_);
     ACE_SYNTAX_SCOPED_TRACE("LazyForEach.LoadChildren parentId[%d] notDetach[%d]",
         GetParentId(), static_cast<int32_t>(notDetach));
     std::list<std::pair<std::string, RefPtr<UINode>>> childList;
@@ -658,7 +667,7 @@ void LazyForEachNode::OnConfigurationUpdate(const ConfigurationChange& configura
     if (configurationChange.IsNeedUpdate() && builder_) {
         auto map = builder_->GetCachedUINodeMap();
         for (auto& it : map) {
-            auto node = DynamicCast<UINode>(it.second.second);
+            auto node = it.second.second;
             if (node) {
                 node->UpdateConfigurationUpdate(configurationChange);
             }
@@ -1065,6 +1074,10 @@ void LazyForEachNode::DumpInfo()
     if (builder_) {
         builder_->DumpInfo();
     }
+    // Memory optimization (auto cache clear) enablement — reflects the effective strategy
+    // resolved from node -> builder -> app-level (LazyForEachUtils) -> default.
+    DumpLog::GetInstance().AddDesc(std::string("MemOpt: ").append(
+        GetMemOptStrategy() == LazyForEachMemOptStrategy::ENABLE_AUTO_CACHE_OPTIMIZATION ? "enabled" : "disabled"));
 }
 
 void LazyForEachNode::UpdateThemeScopeUpdate(int32_t themeScopeId)
@@ -1107,7 +1120,7 @@ void LazyForEachNode::DisableParentCustomNodeReleaseExpiringNode()
 
 bool LazyForEachNode::ReleaseExpiringNode(std::string reuseId)
 {
-    return builder_->ReleaseExpiringNode(reuseId);
+    return builder_ ? builder_->ReleaseExpiringNode(reuseId) : false;
 }
 
 } // namespace OHOS::Ace::NG

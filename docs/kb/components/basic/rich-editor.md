@@ -1,7 +1,7 @@
 # RichEditor Context
 
 > 文档版本：v1.0
-> 更新时间：2026-07-29
+> 更新时间：2026-12-01
 > 来源：`docs/context_registry.json` 主题 `RichEditor`
 
 ## 定位
@@ -62,7 +62,7 @@ API 检索建议：
 
 ### API 解析实现路径
 
-RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern 目录下。同时旧 JSView 文件仍保留（过渡状态）。编译产物为独立 so。
+RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern 目录下。同时旧 JSView 文件仍保留（过渡状态）。编译产物与 text_field 合并为同一个 so（同 tabswiper 聚合模式）：`frameworks/core/components_ng/pattern/textfield/BUILD.gn` 定义薄聚合目标 `build_component_ng("textfield_pattern_ng")`（`component_ng_deps = ["text_field", "rich_editor"]`），`adapter/ohos/build/BUILD.gn` 以 `"textfield"` 模块名链接该目标，产出 `libarkui_textfield.z.so`；运行时 soMap 将 `Richeditor` 映射到该 so。
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
@@ -70,7 +70,7 @@ RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern �
 | 统一 Bridge（声明式 + 动态属性） | `frameworks/core/components_ng/pattern/rich_editor/bridge/arkts_native_rich_editor_bridge.cpp` | 通过 `IsJsView()` 区分模式，统一参数解析和 Modifier 调用 |
 | Dynamic Modifier | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_dynamic_modifier.cpp` | 动态属性路径，`GetRichEditorDynamicModifier()` 暴露 |
 | Static Modifier | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_static_modifier.cpp` | 静态编译路径，`RichEditorInterfaceModifier` / `RichEditorAttributeModifier` 命名空间 |
-| Dynamic Module | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_dynamic_module.cpp` | `DynamicModule` 派生类，独立 so 入口 |
+| Dynamic Module | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_dynamic_module.cpp` | `DynamicModule` 派生类，导出 `OHOS_ACE_DynamicModule_Create_Richeditor`，链接进 `libarkui_textfield.z.so` |
 | Model 实现桥接 | `frameworks/core/components_ng/pattern/rich_editor/bridge/richeditor_model_impl.cpp` | Model 实现委托 |
 | Custom Modifier | `frameworks/core/components_ng/pattern/rich_editor/bridge/rich_editor_custom_modifier.h` | 自定义 modifier 支持 |
 | 旧 JSView（过渡保留） | `frameworks/bridge/declarative_frontend/jsview/js_richeditor.cpp` | 旧版声明式组件入口，仍保留但优先走 Bridge 路径 |
@@ -86,7 +86,7 @@ RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern �
 | 剪贴板 | `frameworks/core/common/clipboard/`、`adapter/ohos/capability/clipboard/` | `foundation/distributeddatamgr/pasteboard` | `framework/innerkits/include/pasteboard_client.h` | 复制/剪切/粘贴、富文本剪贴板 |
 | UDMF / 拖拽数据 | `frameworks/core/common/udmf/udmf_client.h`、`adapter/ohos/capability/udmf/` | `foundation/distributeddatamgr/udmf` | `interfaces/innerkits/client/udmf_client.h` | 文本拖拽、跨应用数据交换 |
 | 图片 / PixelMap | `frameworks/core/components_ng/render/adapter/pixelmap_image.*` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h` | ImageSpan 图片内容、拖拽预览 |
-| 振动反馈 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（enableHapticFeedback） | `foundation/multimodalinput/input` | `interfaces/innerkits/include/vibrator_agent.h` | 长按/滑动触觉反馈 |
+| 振动反馈 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（enableHapticFeedback） | `<OH_ROOT>/base/sensors/miscdevice` | `<OH_ROOT>/base/sensors/miscdevice/interfaces/inner_api/vibrator/vibrator_agent.h` | 长按/滑动触觉反馈 |
 | AI 数据检测 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（DataDetectorAdapter） | AI 服务适配层 | — | 电话/邮箱/网址实体识别 |
 
 ### 测试入口
@@ -157,7 +157,7 @@ RichEditor 长期规格位于 `specs/05-ui-components/09-text-components/02-rich
 
 - [Text](text.md) — 基础文本组件，RichEditor 继承自 TextPattern
 - [SpanString / 属性字符串] — MutableSpanString 和 StyledString 实现
-- [Scroll](../../capabilities/) — 滚动能力，RichEditor 继承 ScrollablePattern
+- [Scroll](../../capabilities/scroll-common-capability.md) — 滚动能力，RichEditor 继承 ScrollablePattern
 - [TextInput / TextArea] — 文本输入组件，共享 TextInputClient 接口
-- [Drag & Drop](../../capabilities/) — 拖拽框架，RichEditor 集成拖拽能力
+- [Drag & Drop](../../capabilities/drag-capability.md) — 拖拽框架，RichEditor 集成拖拽能力
 - [Safe Area](../../capabilities/safe-area.md) — 安全区机制，RichEditor 集成键盘避让

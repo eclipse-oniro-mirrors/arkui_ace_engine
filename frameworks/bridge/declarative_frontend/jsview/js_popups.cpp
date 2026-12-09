@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "base/image/image_color_filter.h"
 #include "base/utils/utils.h"
 #include "base/utils/string_utils.h"
 #include "bridge/declarative_frontend/jsview/js_view_abstract.h"
@@ -32,6 +33,7 @@
 #include "core/components_ng/base/view_abstract_model_ng.h"
 #include "core/components_ng/base/view_stack_model.h"
 #include "core/components_ng/pattern/text/span/span_string.h"
+#include "core/components_ng/manager/handedness/handedness_types.h"
 #include "bridge/declarative_frontend/jsview/js_utils.h"
 #include "bridge/declarative_frontend/jsview/js_popups.h"
 #include "bridge/declarative_frontend/style_string/js_span_string.h"
@@ -1505,6 +1507,19 @@ void JSViewPopups::ParseMenuSystemMaterial(const JSRef<JSObject>& menuOptions, N
     }
 }
 
+void JSViewPopups::ParseMenuColorFilterEffect(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam)
+{
+    auto colorFilterValue = menuOptions->GetProperty("colorFilterEffect");
+    if (!colorFilterValue->IsObject()) {
+        return;
+    }
+    auto* imageColorFilter = JSRef<JSObject>::Cast(colorFilterValue)->Unwrap<ImageColorFilter>();
+    if (imageColorFilter &&
+        imageColorFilter->GetColorFilterMatrix().size() == ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        menuParam.colorFilterEffect = imageColorFilter->GetColorFilterMatrix();
+    }
+}
+
 void JSViewPopups::ParseMenuDistortionMode(const JSRef<JSObject>& menuOptions, NG::MenuParam& menuParam)
 {
     auto distortionValue = menuOptions->GetProperty("distortionMode");
@@ -1838,6 +1853,7 @@ void JSViewPopups::ParseMenuParam(
     JSViewPopups::ParseMenuOutlineColor(outlineColorValue, menuParam);
     JSViewPopups::ParseMenuMaskType(menuOptions, menuParam);
     JSViewPopups::ParseMenuSystemMaterial(menuOptions, menuParam);
+    JSViewPopups::ParseMenuColorFilterEffect(menuOptions, menuParam);
     JSViewPopups::ParseMenuDistortionMode(menuOptions, menuParam);
     JSViewPopups::ParseMenuEdgeLightMode(menuOptions, menuParam);
     JSViewPopups::ParseAnchorPositionParam(menuOptions, menuParam);
@@ -2693,6 +2709,31 @@ void JSViewPopups::ParseSheetTitleBarHoverMode(const JSRef<JSVal>& value, NG::Sh
     }
 }
 
+void JSViewPopups::ParseAdaptToHandedness(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle)
+{
+    if (value->IsNumber()) {
+        auto handnessValue = value->ToNumber<int32_t>();
+        if (handnessValue >= static_cast<int32_t>(NG::HandednessFollowMode::NONE) &&
+            handnessValue <= static_cast<int32_t>(NG::HandednessFollowMode::FOLLOW_GRIP_HAND)) {
+            sheetStyle.adaptToHandedness = static_cast<NG::HandednessFollowMode>(handnessValue);
+        }
+    }
+}
+
+void JSViewPopups::ParseSheetTitleBarVibrancyMode(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle)
+{
+    if (SystemProperties::GetUiMaterialLevel() == UiMaterialLevel::SMOOTH) {
+        return;
+    }
+    if (value->IsNumber()) {
+        auto modeValue = value->ToNumber<int32_t>();
+        if (modeValue >= static_cast<int32_t>(VibrancyMode::DISABLED) &&
+            modeValue <= static_cast<int32_t>(VibrancyMode::DARKEN)) {
+            sheetStyle.titleBarVibrancyMode = static_cast<VibrancyMode>(modeValue);
+        }
+    }
+}
+
 void JSViewPopups::ParseSheetScrollBarState(const JSRef<JSVal>& value, NG::SheetStyle& sheetStyle)
 {
     if (value->IsNumber()) {
@@ -2813,7 +2854,7 @@ void JSViewAbstract::ParseSheetStyle(
         if (type->IsNumber()) {
             auto sheetType = type->ToNumber<int32_t>();
             if (sheetType >= static_cast<int>(NG::SheetType::SHEET_BOTTOM) &&
-                sheetType <= static_cast<int>(NG::SheetType::SHEET_CONTENT_COVER)) {
+                sheetType <= static_cast<int>(NG::SheetType::SHEET_CENTER_LARGE)) {
                 sheetStyle.sheetType = static_cast<NG::SheetType>(sheetType);
             }
         }
@@ -2881,6 +2922,8 @@ void JSViewAbstract::ParseSheetStyle(
     if (placementOnTarget->IsBoolean()) {
         sheetStyle.placementOnTarget = placementOnTarget->ToBoolean();
     }
+
+    JSViewPopups::ParseAdaptToHandedness(paramObj->GetProperty("adaptToHandedness"), sheetStyle);
 
     Color color;
     if (SystemProperties::ConfigChangePerform()) {
@@ -3055,6 +3098,17 @@ void JSViewAbstract::ParseSheetStyle(
     JSViewPopups::ParseSheetTitleBarHoverMode(paramObj->GetProperty("titleBarHoverMode"), sheetStyle);
     JSViewPopups::ParseSheetScrollBarState(paramObj->GetProperty("scrollBarState"), sheetStyle);
     JSViewPopups::ParseSheetCloseButtonMaterial(paramObj->GetProperty("closeButtonMaterial"), sheetStyle);
+    JSViewPopups::ParseSheetTitleBarVibrancyMode(paramObj->GetProperty("titleBarVibrancyMode"), sheetStyle);
+
+    // parse colorFilterEffect
+    auto colorFilterEffectValue = paramObj->GetProperty("colorFilterEffect");
+    if (colorFilterEffectValue->IsObject()) {
+        auto* imageColorFilter = JSRef<JSObject>::Cast(colorFilterEffectValue)->Unwrap<ImageColorFilter>();
+        if (imageColorFilter &&
+            imageColorFilter->GetColorFilterMatrix().size() == ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+            sheetStyle.colorFilterEffect = imageColorFilter->GetColorFilterMatrix();
+        }
+    }
 
     // parse ModalTransition
     auto modalTransitionValue = paramObj->GetProperty("modalTransition");
@@ -3922,6 +3976,11 @@ void JSViewPopups::ParseMenuOutlineColorWithResourceObj(const RefPtr<ResourceObj
 
 void JSViewPopups::ParseMenuPreviewBorderRadius(const JSRef<JSVal>& args, NG::BorderRadiusProperty& props)
 {
+    // An unset optional property arrives as undefined/null; keep the default
+    // radius silently instead of reporting a type error.
+    if (args->IsUndefined() || args->IsNull()) {
+        return;
+    }
     if (!args->IsObject() && !args->IsNumber() && !args->IsString()) {
         TAG_LOGE(AceLogTag::ACE_MENU, "radius is not correct type");
         return;

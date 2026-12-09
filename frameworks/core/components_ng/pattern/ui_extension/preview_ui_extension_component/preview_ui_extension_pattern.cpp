@@ -136,6 +136,14 @@ void PreviewUIExtensionPattern::OnConnect()
             WeakClaim(this), sessionWrapper_);
     }
     ReDispatchWantParams();
+    if (accessibilityChildTreeCallback_ != nullptr) {
+        // Session (re)connected while an accessibility child tree callback from a previous
+        // session or cross-instance migration already exists: rebuild the callback so UEA is
+        // notified to register again. The registration transfer is idempotent on UEA side
+        // (identical parent triple is skipped), which deterministically recovers a transfer
+        // lost when the previous session died, instead of relying only on the UEA ready event.
+        ResetAccessibilityChildTreeCallback();
+    }
     InitializeAccessibility();
     InitBusinessDataHandleCallback();
 }
@@ -289,6 +297,7 @@ void PreviewUIExtensionPattern::DumpInfo()
     CHECK_NULL_VOID(sessionWrapper_);
     PLATFORM_LOGI("Dump PreviewUIE Info In String Format");
     DumpLog::GetInstance().AddDesc(std::string("focusWindowId: ").append(std::to_string(focusWindowId_)));
+    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
     DumpLog::GetInstance().AddDesc(std::string("realHostWindowId: ").append(std::to_string(realHostWindowId_)));
     DumpLog::GetInstance().AddDesc(std::string("displayArea: ").append(displayArea_.ToString()));
     DumpLog::GetInstance().AddDesc(std::string("reason: ").append(std::to_string(sessionWrapper_->GetReasonDump())));
@@ -344,6 +353,7 @@ void PreviewUIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     CHECK_NULL_VOID(sessionWrapper_);
     PLATFORM_LOGI("Dump Preview UIE Info In Json Format");
     json->Put("focusWindowId: ", std::to_string(focusWindowId_).c_str());
+    json->Put("persistentId: ", std::to_string(GetSessionId()).c_str());
     json->Put("realHostWindowId: ", std::to_string(realHostWindowId_).c_str());
     json->Put("displayArea: ", displayArea_.ToString().c_str());
     json->Put("reason: ", std::to_string(sessionWrapper_->GetReasonDump()).c_str());

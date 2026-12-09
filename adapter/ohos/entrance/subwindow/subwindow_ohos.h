@@ -78,10 +78,10 @@ public:
     void HideMenuNG(bool showPreviewAnimation, bool startDrag) override;
     void UpdateHideMenuOffsetNG(
         const NG::OffsetF& offset, float menuScale, bool isRedragStart, int32_t menuWrapperId = -1) override;
-    void ContextMenuSwitchDragPreviewAnimationtNG(const RefPtr<NG::FrameNode>& dragPreviewNode,
-        const NG::OffsetF& offset) override;
     void UpdatePreviewPosition() override;
     bool GetMenuPreviewCenter(NG::OffsetF& offset) override;
+    void ContextMenuSwitchDragPreviewAnimationtNG(const RefPtr<NG::FrameNode>& dragPreviewNode,
+        const NG::OffsetF& offset) override;
     void ShowPopup(const RefPtr<Component>& newComponent, bool disableTouchEvent = true) override;
     void ShowPopupNG(int32_t targetId, const NG::PopupInfo& popupInfo,
         const std::function<void(int32_t)>&& onWillDismiss = nullptr, bool interactiveDismiss = true) override;
@@ -257,6 +257,11 @@ public:
     Rosen::WindowAnchorInfo WindowAnchorInfoConverter(const NG::OffsetF& offset, SubwindowType type);
     void ResizeWindowForDialog(const DialogProperties& dialogProps);
 
+    // UIExtension cross-window migration: register host window change callback on the parent
+    // pipeline. Called from InitContainer for every subwindow; no-op unless the parent container
+    // is a UIExtension window (business isolation).
+    void EnableHostWindowMigration() override;
+
     // ArkTS 1.2
     void ShowToastStatic(const NG::ToastInfo& toastInfo, std::function<void(int32_t)>&& callback) override;
     void CloseToastStatic(const int32_t toastId, std::function<void(int32_t)>&& callback) override;
@@ -305,6 +310,7 @@ private:
         std::function<void(int32_t, int32_t)>&& callback);
     void ShowActionMenuForService(const std::string& title, const std::vector<ButtonInfo>& button,
         std::function<void(int32_t, int32_t)>&& callback);
+
     RefPtr<PipelineBase> GetChildPipelineContext() const;
     std::function<void()> GetInitToastDelayTask(const NG::ToastInfo& toastInfo,
         std::function<void(int32_t)>&& callback);
@@ -372,6 +378,15 @@ private:
     void OpenCustomDialogForServiceStatic(DialogProperties& dialogProps,
         std::function<void(int32_t)>&& callback);
     void SetSubWindowVsyncListener(RefPtr<PipelineBase> parentPipeline, RefPtr<PipelineBase> childPipeline);
+    void UnRegisterHostWindowInfoChangedCallback();
+
+    // UIExtension cross-window migration: reparent this subwindow to the new host window.
+    // Registered from InitContainer for every subwindow of a UIExtension window (business isolation).
+    void OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t windowSceneId);
+    void RefreshDialogHostWindowRect() override;
+
+    int32_t hostWindowInfoCallbackId_ = -1;
+    bool isUIExtensionModalDialog_ = false;
 };
 
 class MenuWindowSceneListener : public OHOS::Rosen::IWindowAttachStateChangeListner {

@@ -27,6 +27,7 @@
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/unittest/core/pattern/test_ng.h"
 
+#include "base/i18n/localization.h"
 #include "core/components/badge/badge_theme.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/base/frame_node.h"
@@ -80,6 +81,7 @@ public:
 protected:
     std::pair<RefPtr<FrameNode>, RefPtr<LayoutWrapperNode>> CreateChild(const LayoutConstraintF& childLayoutConstraint);
     void CreateFrameNodeAndBadgeModelNG(const Dimension badgeCircleSize);
+    void ReloadBadgeResources();
 
     RefPtr<FrameNode> frameNode_;
     RefPtr<BadgePattern> pattern_;
@@ -210,6 +212,39 @@ HWTEST_F(BadgeTestToJson, BadgeLayoutPropertyToJsonCount, TestSize.Level1)
      * @tc.expected: it should be the value we set.
      */
     EXPECT_EQ(json->GetString("count"), "1");
+}
+
+/**
+ * @tc.name: BadgeLayoutPropertyToJsonLocalizedCount
+ * @tc.desc: Test BadgeLayoutProperty ToJsonValue localizedCount field (zh / non-zh).
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeTestToJson, BadgeLayoutPropertyToJsonLocalizedCount, TestSize.Level1)
+{
+    BadgeModelNG badge;
+    BadgeParameters badgeParameters;
+    badgeParameters.badgeCount = 5;
+    badge.Create(badgeParameters);
+    GetInstance();
+
+    InspectorFilter filter;
+
+    // non-"zh" (languageTag_ empty => "Chinese") => NumberFormat path
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
+    auto json1 = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json1, filter);
+    EXPECT_EQ(json1->GetString("count"), "5");
+    EXPECT_EQ(json1->GetString("localizedCount"), "5");
+
+    // "zh" => to_string path
+    Localization::GetInstance()->SetLocaleImpl("zh", "", "", "", "");
+    auto json2 = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json2, filter);
+    EXPECT_EQ(json2->GetString("count"), "5");
+    EXPECT_EQ(json2->GetString("localizedCount"), "5");
+
+    // restore
+    Localization::GetInstance()->SetLocaleImpl("", "", "", "", "");
 }
 
 /**
@@ -382,6 +417,52 @@ HWTEST_F(BadgeTestToJson, BadgeModelNGCreateWithResourceObj002, TestSize.Level1)
     badge.CreateWithResourceObj(frameNode_, badgeParameters);
 
     EXPECT_EQ(pattern_->resourceMgr_, nullptr);
+}
+
+/**
+ * @tc.name: ReloadDynamicLabelForRerenderableBadge001
+ * @tc.desc: A resource-backed badge refreshes its visible text after the node becomes eligible to rerender.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeTestToJson, ReloadDynamicLabelForRerenderableBadge001, TestSize.Level1)
+{
+    BadgeModelNG badge;
+    BadgeParameters parameters;
+    parameters.badgeValue = VALUE;
+    badge.Create(parameters);
+    {
+        TextModelNG label;
+        label.Create(u"content");
+        ViewStackProcessor::GetInstance()->Pop();
+        ViewStackProcessor::GetInstance()->StopGetAccessRecording();
+    }
+    GetInstance();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetLastChild());
+    ASSERT_NE(textNode, nullptr);
+    auto textLayout = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayout, nullptr);
+    ASSERT_EQ(textLayout->GetContent(), u"badge value");
+    auto pipeline = frameNode_->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+
+    constexpr int32_t labelId = 511;
+    ResetMockResourceData();
+    AddMockResourceData(labelId, "Refreshed");
+    badge.ProcessBadgeValue(pattern_, CreateStringResourceObject(labelId));
+    const bool previousColorChange = pipeline->IsSystemColorChange();
+    pipeline->SetIsSystemColorChange(true);
+
+    frameNode_->SetRerenderable(false);
+    pattern_->OnColorModeChange(static_cast<uint32_t>(ColorMode::DARK));
+    EXPECT_EQ(layoutProperty_->GetBadgeValue(), std::string("Refreshed"));
+    EXPECT_EQ(textLayout->GetContent(), u"badge value");
+
+    frameNode_->SetRerenderable(true);
+    pattern_->OnColorModeChange(static_cast<uint32_t>(ColorMode::LIGHT));
+    pipeline->SetIsSystemColorChange(previousColorChange);
+    ResetMockResourceData();
+    EXPECT_EQ(textLayout->GetContent(), u"Refreshed");
+    EXPECT_EQ(frameNode_->GetLastChild(), textNode);
 }
 
 /**
@@ -958,6 +1039,185 @@ HWTEST_F(BadgeTestToJson, BadgeModelNGProcessOuterBorderWidthBranchCoverage001, 
     pattern_->resourceMgr_->ReloadResources();
     EXPECT_EQ(layoutProperty_->GetBadgeOuterBorderWidthValue(), badgeTheme->GetBadgeOuterBorderWidth());
     pipeline->SetIsSystemColorChange(false);
+}
+
+void BadgeTestToJson::ReloadBadgeResources()
+{
+    auto pipeline = frameNode_->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    ASSERT_NE(pattern_->resourceMgr_, nullptr);
+    const bool wasSystemColorChange = pipeline->IsSystemColorChange();
+    pipeline->SetIsSystemColorChange(true);
+    pattern_->resourceMgr_->ReloadResources();
+    pipeline->SetIsSystemColorChange(wasSystemColorChange);
+}
+
+/**
+ * @tc.name: CreateWithResObjResolvesTextAndWeight001
+ * @tc.desc: On resource reload the static Badge model resolves both the label and its font weight.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeTestToJson, CreateWithResObjResolvesTextAndWeight001, TestSize.Level1)
+{
+    BadgeParameters parameters;
+    parameters.badgeValue = VALUE;
+    BadgeModelNG badge;
+    badge.Create(parameters);
+    GetInstance();
+
+    constexpr int32_t valueId = 501;
+    constexpr int32_t weightId = 502;
+    parameters.resourceBadgeValueObject = CreateStringResourceObject(valueId);
+    parameters.resourceFontWeightObject = CreateStringResourceObject(weightId);
+    ResetMockResourceData();
+    AddMockResourceData(valueId, "Updated");
+    AddMockResourceData(weightId, "bold");
+    BadgeModelNG::CreateWithResObj(frameNode_, parameters);
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgeValue(), "Updated");
+    EXPECT_EQ(layoutProperty_->GetBadgeFontWeight(), FontWeight::BOLD);
+
+    ResetMockResourceData();
+    AddMockResourceData(valueId, "Ready");
+    AddMockResourceData(weightId, "normal");
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgeValue(), "Ready");
+    EXPECT_EQ(layoutProperty_->GetBadgeFontWeight(), FontWeight::NORMAL);
+    ResetMockResourceData();
+}
+
+/**
+ * @tc.name: CreateWithResObjResolvesSizes001
+ * @tc.desc: Valid size resources override the theme and invalid lengths restore the defaults.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeTestToJson, CreateWithResObjResolvesSizes001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<BadgeTheme>();
+    ASSERT_NE(theme, nullptr);
+    BadgeParameters parameters;
+    BadgeModelNG badge;
+    badge.Create(parameters);
+    GetInstance();
+
+    constexpr int32_t fontSizeId = 501;
+    constexpr int32_t badgeSizeId = 502;
+    parameters.resourceFontSizeObject = CreateStringResourceObject(fontSizeId);
+    parameters.resourceBadgeSizeObject = CreateStringResourceObject(badgeSizeId);
+    ResetMockResourceData();
+    AddMockResourceData(fontSizeId, "20vp");
+    AddMockResourceData(badgeSizeId, "24vp");
+    BadgeModelNG::CreateWithResObj(frameNode_, parameters);
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgeFontSize(), 20.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgeCircleSize(), 24.0_vp);
+    EXPECT_FALSE(layoutProperty_->GetFontSizeIsDefault());
+    EXPECT_FALSE(layoutProperty_->GetBadgeSizeIsDefault());
+
+    ResetMockResourceData();
+    AddMockResourceData(fontSizeId, "-18vp");
+    AddMockResourceData(badgeSizeId, "30%");
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgeFontSize(), theme->GetBadgeFontSize());
+    EXPECT_EQ(layoutProperty_->GetBadgeCircleSize(), theme->GetBadgeCircleSize());
+    EXPECT_TRUE(layoutProperty_->GetFontSizeIsDefault());
+    EXPECT_TRUE(layoutProperty_->GetBadgeSizeIsDefault());
+    ResetMockResourceData();
+}
+
+/**
+ * @tc.name: CreateWithResObjResolvesColorRoles001
+ * @tc.desc: The label, badge, and border colors use their own resources and theme fallbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeTestToJson, CreateWithResObjResolvesColorRoles001, TestSize.Level1)
+{
+    BadgeParameters parameters;
+    BadgeModelNG badge;
+    badge.Create(parameters);
+    GetInstance();
+    auto badgeTheme = frameNode_->GetTheme<BadgeTheme>(true);
+    ASSERT_NE(badgeTheme, nullptr);
+    auto baseTheme = MockPipelineContext::GetCurrent()->GetTheme<BadgeTheme>();
+    ASSERT_NE(baseTheme, nullptr);
+
+    constexpr int32_t textColorId = 501;
+    constexpr int32_t badgeColorId = 502;
+    constexpr int32_t borderColorId = 503;
+    constexpr int32_t outerBorderColorId = 504;
+    parameters.resourceColorObject = CreateStringResourceObject(textColorId);
+    parameters.resourceBadgeColorObject = CreateStringResourceObject(badgeColorId);
+    parameters.resourceBorderColorObject = CreateStringResourceObject(borderColorId);
+    parameters.resourceOuterBorderColorObject = CreateStringResourceObject(outerBorderColorId);
+    ResetMockResourceData();
+    AddMockResourceData(textColorId, "#FF0000");
+    AddMockResourceData(badgeColorId, "#0000FF");
+    AddMockResourceData(borderColorId, "#00FF00");
+    AddMockResourceData(outerBorderColorId, "#FF00FF");
+    BadgeModelNG::CreateWithResObj(frameNode_, parameters);
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgeTextColor(), Color::RED);
+    EXPECT_EQ(layoutProperty_->GetBadgeColor(), Color::BLUE);
+    EXPECT_EQ(layoutProperty_->GetBadgeBorderColor(), Color(0xFF00FF00));
+    EXPECT_EQ(layoutProperty_->GetBadgeOuterBorderColor(), Color(0xFFFF00FF));
+
+    ResetMockResourceData();
+    AddMockResourceData(textColorId, "invalidColor");
+    AddMockResourceData(badgeColorId, "invalidColor");
+    AddMockResourceData(borderColorId, "invalidColor");
+    AddMockResourceData(outerBorderColorId, "invalidColor");
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgeTextColor(), badgeTheme->GetBadgeTextColor());
+    EXPECT_EQ(layoutProperty_->GetBadgeColor(), badgeTheme->GetBadgeColor());
+    EXPECT_EQ(layoutProperty_->GetBadgeBorderColor(), badgeTheme->GetBadgeBorderColor());
+    EXPECT_EQ(layoutProperty_->GetBadgeOuterBorderColor(), baseTheme->GetBadgeOuterBorderColor());
+    ResetMockResourceData();
+}
+
+/**
+ * @tc.name: CreateWithResObjResolvesGeometryLengths001
+ * @tc.desc: Geometry resources resolve independently for both coordinates and both border widths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeTestToJson, CreateWithResObjResolvesGeometryLengths001, TestSize.Level1)
+{
+    BadgeParameters parameters;
+    parameters.isPositionXy = true;
+    BadgeModelNG badge;
+    badge.Create(parameters);
+    GetInstance();
+
+    constexpr int32_t positionXId = 501;
+    constexpr int32_t positionYId = 502;
+    constexpr int32_t borderWidthId = 503;
+    constexpr int32_t outerBorderWidthId = 504;
+    parameters.resourceBadgePositionXObject = CreateStringResourceObject(positionXId);
+    parameters.resourceBadgePositionYObject = CreateStringResourceObject(positionYId);
+    parameters.resourceBorderWidthObject = CreateStringResourceObject(borderWidthId);
+    parameters.resourceOuterBorderWidthObject = CreateStringResourceObject(outerBorderWidthId);
+    ResetMockResourceData();
+    AddMockResourceData(positionXId, "12vp");
+    AddMockResourceData(positionYId, "16vp");
+    AddMockResourceData(borderWidthId, "3vp");
+    AddMockResourceData(outerBorderWidthId, "5vp");
+    BadgeModelNG::CreateWithResObj(frameNode_, parameters);
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgePositionX(), 12.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgePositionY(), 16.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgeBorderWidth(), 3.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgeOuterBorderWidth(), 5.0_vp);
+
+    ResetMockResourceData();
+    AddMockResourceData(positionXId, "13vp");
+    AddMockResourceData(positionYId, "17vp");
+    AddMockResourceData(borderWidthId, "4vp");
+    AddMockResourceData(outerBorderWidthId, "6vp");
+    ReloadBadgeResources();
+    EXPECT_EQ(layoutProperty_->GetBadgePositionX(), 13.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgePositionY(), 17.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgeBorderWidth(), 4.0_vp);
+    EXPECT_EQ(layoutProperty_->GetBadgeOuterBorderWidth(), 6.0_vp);
+    ResetMockResourceData();
 }
 
 } // namespace OHOS::Ace::NG

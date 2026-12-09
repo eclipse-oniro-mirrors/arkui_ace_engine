@@ -101,7 +101,9 @@ namespace OHOS::Ace::NG {
         std::mt19937 gen(rd());
         std::uniform_int_distribution<int32_t> dist(0, MAX_RANDOM_KEY);
         std::string randomKey = "__MarkedByReuseImmediately__Internal__" + std::to_string(dist(gen));
-        for (const auto& [key, node] : expiringItem_) {
+        // Snapshot iteration: keep expiringItem_ stable while recording recyclable nodes.
+        auto tempExpiringItem = expiringItem_;
+        for (const auto& [key, node] : tempExpiringItem) {
             if (node.second) {
                 TryRecordRecyclableNodeRecursively(key + randomKey, node.second);
             }
@@ -337,21 +339,30 @@ namespace OHOS::Ace::NG {
 
     void LazyForEachBuilder::GetAllItems(std::vector<UINode*>& items)
     {
+        // Skip null (moved-out / expired) entries: consumers treat the result as live node pointers.
         for (const auto& item : cachedItems_) {
-            items.emplace_back(RawPtr(item.second.second));
+            if (item.second.second) {
+                items.emplace_back(RawPtr(item.second.second));
+            }
         }
         for (const auto& item : expiringItem_) {
-            items.emplace_back(RawPtr(item.second.second));
+            if (item.second.second) {
+                items.emplace_back(RawPtr(item.second.second));
+            }
         }
         for (const auto& item : nodeList_) {
-            items.emplace_back(RawPtr(item.second));
+            if (item.second) {
+                items.emplace_back(RawPtr(item.second));
+            }
         }
     }
 
     void LazyForEachBuilder::Transit(std::list<std::pair<std::string, RefPtr<UINode>>>& childList)
     {
         if (needTransition) {
-            for (auto& [key, node] : expiringItem_) {
+            // Snapshot: GetFrameChildByIndex(0, true) below may build children and mutate expiringItem_.
+            auto tempExpiringItem = expiringItem_;
+            for (auto& [key, node] : tempExpiringItem) {
                 if (!node.second) {
                     continue;
                 }
@@ -874,7 +885,7 @@ namespace OHOS::Ace::NG {
         const std::unordered_map<std::string, LazyForEachCacheChild>& cache)
     {
         for (const auto& [key, node] : cache) {
-            if (expiringItem_.find(key) == expiringItem_.end()) {
+            if (node.second && expiringItem_.find(key) == expiringItem_.end()) {
                 removingNodeList_[node.second->GetId()] = node.second;
             }
         }
@@ -927,7 +938,9 @@ namespace OHOS::Ace::NG {
     void LazyForEachBuilder::RemoveAllChild()
     {
         ACE_SYNTAX_SCOPED_TRACE("LazyForEach RemoveAllChild");
-        for (auto& [index, node] : cachedItems_) {
+        // Snapshot: GetFrameChildByIndex(0, true) may build children and mutate cachedItems_.
+        auto tempCachedItems = cachedItems_;
+        for (auto& [index, node] : tempCachedItems) {
             if (!node.second) {
                 continue;
             }
@@ -937,6 +950,13 @@ namespace OHOS::Ace::NG {
             }
             auto tempNode = node.second;
             auto pair = expiringItem_.try_emplace(node.first, LazyForEachCacheChild(index, std::move(node.second)));
+            // Reset the live entry only while it still holds the moved node: the callbacks above
+            // (child build / SetActive) may re-enter and erase or replace the entry at this index,
+            // and overwriting it would clobber that newer state with a stale index->key mapping.
+            auto cachedIter = cachedItems_.find(index);
+            if (cachedIter != cachedItems_.end() && cachedIter->second.second == tempNode) {
+                cachedIter->second.second = nullptr;
+            }
             if (!pair.second) {
                 TAG_LOGD(AceLogTag::ACE_LAZY_FOREACH, "Use repeat key for index: %{public}d", index);
                 ProcessOffscreenNode(tempNode, true);
@@ -971,6 +991,10 @@ namespace OHOS::Ace::NG {
                 RestoreChildFromExpiring(index, key);
                 needBuild = true;
             }
+            // Release the per-iteration borrowed reference here: re-entrant callbacks may leave it
+            // the last owner, and node destruction runs app code — fire it at this provably-safe
+            // point (iteration fully consumed, iterator not yet re-located).
+            node = nullptr;
             iter = cachedItems_.upper_bound(index);
         }
         return needBuild;
@@ -1018,21 +1042,36 @@ namespace OHOS::Ace::NG {
 
     int32_t LazyForEachBuilder::GetChildIndex(const RefPtr<FrameNode>& targetNode)
     {
-        for (auto& [index, node] : cachedItems_) {
-            if (node.second) {
-                auto frameNode = AceType::DynamicCast<FrameNode>(node.second->GetFrameChildByIndex(0, true));
-                if (frameNode == targetNode) {
-                    return index;
-                }
-            }
+        // Iterate over key snapshots and re-look-up each entry: GetFrameChildByIndex(0, true)
+        // below may build children and mutate both maps re-entrantly.
+        std::vector<int32_t> indexes;
+        indexes.reserve(cachedItems_.size());
+        for (const auto& [index, node] : cachedItems_) {
+            indexes.emplace_back(index);
         }
-        for (auto& [key, node] : expiringItem_) {
-            if (!node.second) {
+        for (auto index : indexes) {
+            auto iter = cachedItems_.find(index);
+            if (iter == cachedItems_.end() || !iter->second.second) {
                 continue;
             }
-            auto frameNode = AceType::DynamicCast<FrameNode>(node.second->GetFrameChildByIndex(0, true));
+            auto frameNode = AceType::DynamicCast<FrameNode>(iter->second.second->GetFrameChildByIndex(0, true));
+            if (frameNode == targetNode) {
+                return index;
+            }
+        }
+        std::vector<std::string> keys;
+        keys.reserve(expiringItem_.size());
+        for (const auto& [key, node] : expiringItem_) {
+            keys.emplace_back(key);
+        }
+        for (const auto& key : keys) {
+            auto iter = expiringItem_.find(key);
+            if (iter == expiringItem_.end() || !iter->second.second) {
+                continue;
+            }
+            auto frameNode = AceType::DynamicCast<FrameNode>(iter->second.second->GetFrameChildByIndex(0, true));
             if (frameNode && frameNode == targetNode) {
-                return node.first;
+                return iter->second.first;
             }
         }
         return -1;
@@ -1157,15 +1196,23 @@ namespace OHOS::Ace::NG {
     void LazyForEachBuilder::ProcessCachedIndex(std::unordered_map<std::string, LazyForEachCacheChild>& cache,
         std::set<int32_t>& idleIndexes)
     {
-        auto expiringIter = expiringItem_.begin();
-        while (expiringIter != expiringItem_.end()) {
-            const auto& key = expiringIter->first;
+        // Snapshot + re-lookup: the data-change callbacks fired below may mutate expiringItem_.
+        std::vector<std::string> keys;
+        keys.reserve(expiringItem_.size());
+        for (const auto& [key, node] : expiringItem_) {
+            keys.emplace_back(key);
+        }
+        for (const auto& key : keys) {
+            auto expiringIter = expiringItem_.find(key);
+            if (expiringIter == expiringItem_.end()) {
+                continue;
+            }
             const auto& node = expiringIter->second;
             auto iter = idleIndexes.find(node.first);
             if (iter != idleIndexes.end() && node.second) {
-                LoadCacheByIndex(cache, idleIndexes, node, key, iter, expiringIter);
+                LoadCacheByIndex(cache, idleIndexes, node, key, iter);
             } else {
-                LoadCacheByKey(cache, idleIndexes, node, key, expiringIter);
+                RemoveCacheByKey(node, key);
             }
         }
     }
@@ -1235,14 +1282,17 @@ namespace OHOS::Ace::NG {
      */
     void LazyForEachBuilder::NotifyColorModeChange(uint32_t colorMode, bool rerenderable)
     {
-        for (const auto& node : cachedItems_) {
+        // Snapshots: the color-mode callbacks below may run app JS that mutates these maps.
+        auto tempCachedItems = cachedItems_;
+        for (const auto& node : tempCachedItems) {
             if (node.second.second == nullptr) {
                 continue;
             }
             node.second.second->SetRerenderable(rerenderable);
             node.second.second->NotifyColorModeChange(colorMode);
         }
-        for (const auto& node : expiringItem_) {
+        auto tempExpiringItem = expiringItem_;
+        for (const auto& node : tempExpiringItem) {
             if (node.second.second == nullptr) {
                 continue;
             }
@@ -1250,7 +1300,8 @@ namespace OHOS::Ace::NG {
             node.second.second->SetRerenderable(rerenderable);
             node.second.second->NotifyColorModeChange(colorMode);
         }
-        for (const auto& node : nodeList_) {
+        auto tempNodeList = nodeList_;
+        for (const auto& node : tempNodeList) {
             if (node.second == nullptr) {
                 continue;
             }
@@ -1262,13 +1313,16 @@ namespace OHOS::Ace::NG {
 
     void LazyForEachBuilder::SetJSViewActive(bool active)
     {
-        for (const auto& node : cachedItems_) {
+        // Snapshots: SetJSViewActive may execute app JS that re-enters and mutates the maps.
+        auto tempCachedItems = cachedItems_;
+        for (const auto& node : tempCachedItems) {
             if (node.second.second == nullptr) {
                 continue;
             }
             node.second.second->SetJSViewActive(active, true);
         }
-        for (const auto& node : expiringItem_) {
+        auto tempExpiringItem = expiringItem_;
+        for (const auto& node : tempExpiringItem) {
             if (node.second.second == nullptr) {
                 continue;
             }
@@ -1417,8 +1471,7 @@ namespace OHOS::Ace::NG {
 
     void LazyForEachBuilder::LoadCacheByIndex(std::unordered_map<std::string, LazyForEachCacheChild>& cache,
         std::set<int32_t>& idleIndexes, const LazyForEachCacheChild& node, const std::string& key,
-        const std::set<int32_t>::iterator& iter,
-        std::unordered_map<std::string, LazyForEachCacheChild>::iterator& expiringIter)
+        const std::set<int32_t>::iterator& iter)
     {
         ProcessOffscreenNode(node.second, false);
 
@@ -1429,13 +1482,9 @@ namespace OHOS::Ace::NG {
             cachedItems_.try_emplace(node.first, LazyForEachChild(key, nullptr));
             idleIndexes.erase(iter);
         }
-
-        expiringIter++;
     }
 
-    void LazyForEachBuilder::LoadCacheByKey(std::unordered_map<std::string, LazyForEachCacheChild>& cache,
-        std::set<int32_t>& idleIndexes, const LazyForEachCacheChild& node, const std::string& key,
-        std::unordered_map<std::string, LazyForEachCacheChild>::iterator& expiringIter)
+    void LazyForEachBuilder::RemoveCacheByKey(LazyForEachCacheChild node, const std::string& key)
     {
         NotifyDataDeleted(node.second, static_cast<size_t>(node.first), true);
         ProcessOffscreenNode(node.second, true);
@@ -1445,9 +1494,7 @@ namespace OHOS::Ace::NG {
             node.second->DetachFromMainTree();
         }
         if (DeleteExpiringItemImmediately()) {
-            expiringIter = expiringItem_.erase(expiringIter);
-        } else {
-            expiringIter++;
+            expiringItem_.erase(key);
         }
     }
 
@@ -1534,7 +1581,7 @@ namespace OHOS::Ace::NG {
             lazyForEachNode->MarkNeedSyncRenderTree(true);
         }
         for (const auto& [key, node] : cache) {
-            if (expiringItem_.find(key) != expiringItem_.end()) {
+            if (!node.second || expiringItem_.find(key) != expiringItem_.end()) {
                 continue;
             }
             ForEachBaseNode::DisableRecycle(node.second);
@@ -1567,12 +1614,25 @@ namespace OHOS::Ace::NG {
         if (enableSyncLoad_ || isSyncLoad_) {
             return;
         }
+        // Deduplicate: syncLoadCache_ may resolve adjacent indexes to the same node after a
+        // data change; appending it twice would corrupt the child list, so stop instead.
+        std::unordered_set<UINode*> existingNodes;
+        for (const auto& child : children) {
+            if (child) {
+                existingNodes.emplace(RawPtr(child));
+            }
+        }
         for (auto index = activeRangeStart_ + static_cast<int32_t>(children.size()); index <= activeRangeEnd_;
             index++) {
             auto it = syncLoadCache_.find(index);
             if (it != syncLoadCache_.end()) {
                 auto node = it->second.Upgrade();
                 CHECK_NULL_VOID(node);
+                if (!existingNodes.emplace(RawPtr(node)).second) {
+                    TAG_LOGD(AceLogTag::ACE_LAZY_FOREACH,
+                        "Skip duplicated sync load child, index: %{public}d, id: %{public}d", index, node->GetId());
+                    return;
+                }
                 children.push_back(node);
             } else {
                 return;
@@ -1609,16 +1669,15 @@ namespace OHOS::Ace::NG {
     {
         constexpr int32_t MIN_RELEASE_COUNT = 5;
         int32_t releasedCount = 0;
-        auto reuseIdIter = recyclableNodeSet_.find(reuseId);
-        if (reuseIdIter == recyclableNodeSet_.end()) {
-            return false;
-        }
-        auto& keyToNodeSetMap = reuseIdIter->second;
-        if (keyToNodeSetMap.empty()) {
-            return false;
-        }
-        for (auto nodeIter = keyToNodeSetMap.begin(); nodeIter != keyToNodeSetMap.end() &&
-             releasedCount < MIN_RELEASE_COUNT; nodeIter = keyToNodeSetMap.begin()) {
+        // Re-find entries each round: the app callbacks below (NotifyItemDeleted etc.) may
+        // re-entrantly mutate recyclableNodeSet_ / expiringItem_; never hold iterators across them.
+        while (releasedCount < MIN_RELEASE_COUNT) {
+            auto reuseIdIter = recyclableNodeSet_.find(reuseId);
+            if (reuseIdIter == recyclableNodeSet_.end() || reuseIdIter->second.empty()) {
+                break;
+            }
+            auto& keyToNodeSetMap = reuseIdIter->second;
+            auto nodeIter = keyToNodeSetMap.begin();
             std::string key = nodeIter->first;
             int32_t nodeCount = 0;
             for (const auto& weakNode : nodeIter->second) {
@@ -1633,13 +1692,15 @@ namespace OHOS::Ace::NG {
             }
             auto expiringIter = expiringItem_.find(key);
             if (expiringIter != expiringItem_.end()) {
-                NotifyDataDeleted(expiringIter->second.second, static_cast<size_t>(expiringIter->second.first), true);
-                ProcessOffscreenNode(expiringIter->second.second, true);
-                NotifyItemDeleted(RawPtr(expiringIter->second.second), key);
-                if (expiringIter->second.second) {
-                    expiringIter->second.second->DetachFromMainTree();
+                // Copy the entry before firing callbacks: expiringIter may be invalidated re-entrantly.
+                LazyForEachCacheChild expiring = expiringIter->second;
+                NotifyDataDeleted(expiring.second, static_cast<size_t>(expiring.first), true);
+                ProcessOffscreenNode(expiring.second, true);
+                NotifyItemDeleted(RawPtr(expiring.second), key);
+                if (expiring.second) {
+                    expiring.second->DetachFromMainTree();
                 }
-                expiringItem_.erase(expiringIter);
+                expiringItem_.erase(key);
                 releasedCount += nodeCount;
             }
             for (auto& [reuseId, map] : recyclableNodeSet_) {

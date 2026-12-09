@@ -145,6 +145,7 @@ let ChipGroupV2ItemStyle = class ChipGroupV2ItemStyle {
         this.selectedBackgroundColor = config.selectedBackgroundColor;
         this.backgroundSystemMaterial = config.backgroundSystemMaterial;
         this.selectedBackgroundSystemMaterial = config.selectedBackgroundSystemMaterial;
+        this.activatedVibrancyMode = config.activatedVibrancyMode;
     }
 };
 __decorate([
@@ -168,6 +169,9 @@ __decorate([
 __decorate([
     Trace
 ], ChipGroupV2ItemStyle.prototype, "selectedBackgroundSystemMaterial", void 0);
+__decorate([
+    Trace
+], ChipGroupV2ItemStyle.prototype, "activatedVibrancyMode", void 0);
 ChipGroupV2ItemStyle = __decorate([
     ObservedV2
 ], ChipGroupV2ItemStyle);
@@ -632,6 +636,7 @@ export class ChipGroupV2 extends ViewV2 {
                                                 backgroundColor: this.getBackgroundColor(),
                                                 backgroundSystemMaterial: options.backgroundSystemMaterial,
                                                 activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+                                                activatedVibrancyMode: this.itemStyle?.activatedVibrancyMode,
                                                 size: this.getChipSize(),
                                                 activatedBackgroundColor: this.getSelectedBackgroundColor(),
                                                 accessibilitySelectedType: this.multiple ? ChipV2AccessibilitySelectedType.CHECKED : ChipV2AccessibilitySelectedType.SELECTED,
@@ -686,6 +691,7 @@ export class ChipGroupV2 extends ViewV2 {
                                                     backgroundColor: this.getBackgroundColor(),
                                                     backgroundSystemMaterial: options.backgroundSystemMaterial,
                                                     activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+                                                    activatedVibrancyMode: this.itemStyle?.activatedVibrancyMode,
                                                     size: this.getChipSize(),
                                                     activatedBackgroundColor: this.getSelectedBackgroundColor(),
                                                     accessibilitySelectedType: this.multiple ? ChipV2AccessibilitySelectedType.CHECKED : ChipV2AccessibilitySelectedType.SELECTED,
@@ -743,6 +749,7 @@ export class ChipGroupV2 extends ViewV2 {
                                                 backgroundColor: this.getBackgroundColor(),
                                                 backgroundSystemMaterial: options.backgroundSystemMaterial,
                                                 activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+                                                activatedVibrancyMode: this.itemStyle?.activatedVibrancyMode,
                                                 size: this.getChipSize(),
                                                 activatedBackgroundColor: this.getSelectedBackgroundColor(),
                                                 accessibilitySelectedType: this.multiple ? ChipV2AccessibilitySelectedType.CHECKED : ChipV2AccessibilitySelectedType.SELECTED,
