@@ -8232,22 +8232,28 @@ UIContentErrorCode UIContentImpl::InitializeByNameWithAniStorage(
 
 void UIContentImpl::RegisterExeAppAIFunction(const WeakPtr<TaskExecutor>& taskExecutor)
 {
+    static constexpr uint32_t AI_CALL_ENV_INVALID = 4;
     auto exeAppAIFunctionCallback = [weakTaskExecutor = taskExecutor](
         const std::string& funcName, const std::string& params, const sptr<IRemoteObject>& remoteObj,
-        int32_t nodeId) ->
-        std::pair<uint32_t, std::string> {
-        static constexpr uint32_t AI_CALL_ENV_INVALID = 4;
+        int32_t nodeId) {
         auto taskExecutor = weakTaskExecutor.Upgrade();
-        CHECK_NULL_RETURN(taskExecutor, std::make_pair(AI_CALL_ENV_INVALID, ""));
-        std::pair<uint32_t, std::string> result = { AI_CALL_ENV_INVALID, "" };
-        taskExecutor->PostSyncTask(
-            [funcName, params, remoteObj, nodeId, &result]() {
-                auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
-                CHECK_NULL_VOID(pipeline);
-                result = pipeline->ExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
-            },
-            TaskExecutor::TaskType::UI, "UiSessionExeAppAIFunction");
-        return result;
+        if (!taskExecutor) {
+            UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+            return;
+        }
+        auto task = [funcName, params, remoteObj, nodeId]() {
+            auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
+            if (!pipeline) {
+                UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+                return;
+            }
+            auto [result, data] = pipeline->ExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
+            UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(result, data);
+        };
+        if (!taskExecutor->PostTask(std::move(task), TaskExecutor::TaskType::UI, "UiSessionExeAppAIFunction")) {
+            LOGW("ExeAppAIFunction post task to UI failed");
+            UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+        }
     };
     UiSessionManager::GetInstance()->RegisterPipeLineExeAppAIFunction(exeAppAIFunctionCallback);
 }
