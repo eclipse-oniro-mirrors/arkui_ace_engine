@@ -15,6 +15,7 @@
 
 #include "core/common/layout_inspector.h"
 
+#include <chrono>
 #include <iterator>
 
 #ifdef USE_NEW_SKIA
@@ -51,6 +52,9 @@ constexpr size_t SNAP_PARTITION_SIZE = 100;
 // A solo capture round stops at a node granularity timeout or a per round pixel memory
 // limit; bound the resume rounds so an IDE request always finishes.
 constexpr uint32_t MAX_SOLO_CAPTURE_ROUNDS = 5;
+// Total wall clock budget for all resume rounds; beyond it stop resuming and return
+// the collected results.
+constexpr std::chrono::seconds MAX_SOLO_CAPTURE_DURATION(40);
 constexpr int64_t FIND_RSNODE_ERROR = -1;
 constexpr int32_t UI_TREE = 0;
 constexpr int32_t THREE_DIMENSIONS_TREE = 1;
@@ -531,6 +535,7 @@ std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG:
     std::vector<PixelMapPair> snapInfos;
     // Rosen::INVALID_NODEID, capture starts from the first child.
     uint64_t stopNodeId = 0;
+    const auto startTime = std::chrono::steady_clock::now();
     for (uint32_t round = 1; round <= MAX_SOLO_CAPTURE_ROUNDS; round++) {
         auto result = NG::ComponentSnapshot::GetSoloNode(node, stopNodeId);
         snapInfos.insert(snapInfos.end(),
@@ -547,6 +552,15 @@ std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG:
         bool resumable = (errorCode == Rosen::CaptureError::CAPTURE_TIMEOUT ||
             errorCode == Rosen::CaptureError::CAPTURE_MEMORY_LIMIT_EXCEEDED) && result.stopNodeId != 0;
         if (!resumable) {
+            break;
+        }
+        auto elapsed = std::chrono::steady_clock::now() - startTime;
+        if (elapsed >= MAX_SOLO_CAPTURE_DURATION) {
+            TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR,
+                "Solo node capture elapsed %{public}lldms exceeds budget, return collected size:%{public}zu",
+                static_cast<long long>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count()),
+                snapInfos.size());
             break;
         }
         stopNodeId = result.stopNodeId;
