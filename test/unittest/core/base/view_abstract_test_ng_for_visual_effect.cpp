@@ -1545,4 +1545,50 @@ HWTEST_F(ViewAbstractTestNg, ResetColorFilterEffect002, TestSize.Level1)
     SUCCEED();
 }
 
+/**
+ * @tc.name: BackgroundPointLightViewAbstract001
+ * @tc.desc: Cover ViewAbstract background point light setters/hasPointLight on valid node
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, BackgroundPointLightViewAbstract001, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("testNode", -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(node, nullptr);
+    auto& rc = node->GetRenderContext();
+    ASSERT_NE(rc, nullptr);
+
+    ViewAbstract::SetBackgroundLightPosition(
+        AceType::RawPtr(node), TranslateOptions(Dimension(1.0f), Dimension(2.0f), Dimension(3.0f)));
+    ViewAbstract::SetBackgroundLightIntensity(AceType::RawPtr(node), 1.0f);
+    ViewAbstract::SetBackgroundLightColor(AceType::RawPtr(node), Color::RED);
+    ViewAbstract::SetBackgroundLightIlluminated(AceType::RawPtr(node), 1u);
+    ViewAbstract::SetBackgroundLightBorderWidth(AceType::RawPtr(node), Dimension(1.0f, DimensionUnit::VP));
+    ViewAbstract::SubmitBackgroundPointLight(AceType::RawPtr(node));
+    ViewAbstract::ClearBackgroundPointLight(AceType::RawPtr(node));
+
+    EXPECT_FALSE(ViewAbstract::HasPointLight(AceType::RawPtr(node)));
+    rc->GetOrCreatePointLight();
+    EXPECT_TRUE(ViewAbstract::HasPointLight(AceType::RawPtr(node)));
+    EXPECT_FALSE(ViewAbstract::HasPointLight(nullptr));
+    SUCCEED();
+}
+
+/**
+ * @tc.name: BackgroundPointLightViewAbstract002
+ * @tc.desc: Cover ViewAbstract background point light null-node early returns
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewAbstractTestNg, BackgroundPointLightViewAbstract002, TestSize.Level1)
+{
+    ViewAbstract::SetBackgroundLightPosition(nullptr, TranslateOptions(Dimension(1.0f), Dimension(2.0f),
+        Dimension(3.0f)));
+    ViewAbstract::SetBackgroundLightIntensity(nullptr, 1.0f);
+    ViewAbstract::SetBackgroundLightColor(nullptr, Color::RED);
+    ViewAbstract::SetBackgroundLightIlluminated(nullptr, 1u);
+    ViewAbstract::SetBackgroundLightBorderWidth(nullptr, Dimension(1.0f, DimensionUnit::VP));
+    ViewAbstract::SubmitBackgroundPointLight(nullptr);
+    ViewAbstract::ClearBackgroundPointLight(nullptr);
+    EXPECT_FALSE(ViewAbstract::HasPointLight(nullptr));
+}
+
 } // namespace OHOS::Ace::NG
