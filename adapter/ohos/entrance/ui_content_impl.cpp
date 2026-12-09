@@ -1414,11 +1414,16 @@ UIContentImpl::UIContentImpl(OHOS::AppExecFwk::Ability* ability)
 
 UIContentImpl::~UIContentImpl()
 {
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId_, nullptr);
     UnSubscribeEventsPassThroughMode();
     ProcessDestructCallbacks();
     DestroyUIDirector();
     DestroyCallback();
+}
+
+sptr<IRemoteObject> UIContentImpl::GetRemoteObj()
+{
+    static sptr<UIContentServiceStubImpl> instance = new (std::nothrow) UIContentServiceStubImpl();
+    return instance;
 }
 
 void UIContentImpl::DestroyUIDirector()
@@ -3501,7 +3506,6 @@ void UIContentImpl::UnActiveWindow()
 
 void UIContentImpl::Destroy()
 {
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId_, nullptr);
     LOGI("[%{public}s][%{public}s][%{public}d]: window destroy", bundleName_.c_str(), moduleName_.c_str(), instanceId_);
     auto container = AceEngine::Get().GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
@@ -7208,24 +7212,21 @@ void UIContentImpl::InitInspectorWindowSnapshotCallback()
     }
 }
 
-void UIContentImpl::InitUIExtensionPersistentIdQuery(const WeakPtr<TaskExecutor>& taskExecutor)
+void UIContentImpl::InitUIExtensionPersistentIdQuery()
 {
-    CHECK_NULL_VOID(instance_);
-    auto container = Container::GetContainer(instanceId_);
-    CHECK_NULL_VOID(container);
-    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
-    CHECK_NULL_VOID(pipeline);
-    instance_->SetInstanceId(instanceId_);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId_,
-        [weakExecutor = taskExecutor, weakPipeline = WeakPtr<NG::PipelineContext>(pipeline)](
-            int32_t componentNodeId, int32_t& persistentId) -> int32_t {
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [](int32_t componentNodeId, int32_t& persistentId) -> int32_t {
             persistentId = -1;
-            auto executor = weakExecutor.Upgrade();
+            auto container = Container::GetFocused();
+            CHECK_NULL_RETURN(container, FAILED);
+            auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+            CHECK_NULL_RETURN(pipeline, FAILED);
+            auto executor = pipeline->GetTaskExecutor();
             CHECK_NULL_RETURN(executor, FAILED);
             // A timed-out task may outlive the IPC stack. Never capture its output by reference.
             auto result = std::make_shared<std::pair<int32_t, int32_t>>(FAILED, -1);
             bool executed = executor->PostSyncTaskTimeout(
-                [weakPipeline, componentNodeId, result]() {
+                [weakPipeline = WeakPtr<NG::PipelineContext>(pipeline), componentNodeId, result]() {
                     ResolveUIExtensionPersistentIdOnUI(weakPipeline, componentNodeId, result);
                 },
                 TaskExecutor::TaskType::UI, DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
@@ -7240,7 +7241,7 @@ void UIContentImpl::InitUIExtensionPersistentIdQuery(const WeakPtr<TaskExecutor>
 
 void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& taskExecutor)
 {
-    InitUIExtensionPersistentIdQuery(taskExecutor);
+    InitUIExtensionPersistentIdQuery();
     InitInspectorWindowSnapshotCallback();
     const int32_t GET_INSPECTOR_TREE_TIMEOUT_TIME = 1500;
     auto reportCollectionError = [](const char* reason, const char* phase) {
