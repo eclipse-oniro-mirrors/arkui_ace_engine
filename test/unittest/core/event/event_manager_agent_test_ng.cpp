@@ -374,7 +374,7 @@ HWTEST_F(EventManagerTestNg, AgentKeyInputControl002, TestSize.Level1)
         MockInputManager::controlComponentPermissionGranted = permission;
         auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
         auto child = MakeNode();
-        auto manager = AceType::MakeRefPtr();
+        auto manager = AceType::MakeRefPtr<EventManager>();
         pipeline->eventManager_ = manager;
         auto parent = MakeNode(DENY);
         child->AttachContext(AceType::RawPtr(pipeline));
@@ -418,7 +418,7 @@ HWTEST_F(EventManagerTestNg, SafFenceTC007AgentEnterDeny, TestSize.Level1)
 {
     AgentInputProbe probe;
     auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
-    auto manager = AceType::MakeRefPtr();
+    auto manager = AceType::MakeRefPtr<EventManager>();
     pipeline->eventManager_ = manager;
     auto child = MakeNode();
     auto parent = MakeNode(DENY);
@@ -504,7 +504,7 @@ HWTEST_F(EventManagerTestNg, AgentKeyCancel001, TestSize.Level1)
 {
     AgentInputProbe probe;
     auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
-    auto manager = AceType::MakeRefPtr();
+    auto manager = AceType::MakeRefPtr<EventManager>();
     pipeline->eventManager_ = manager;
     auto node = MakeNode();
     node->AttachContext(AceType::RawPtr(pipeline));
