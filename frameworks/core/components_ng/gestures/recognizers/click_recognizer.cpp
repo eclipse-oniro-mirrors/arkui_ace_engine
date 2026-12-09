@@ -860,8 +860,9 @@ GestureJudgeResult ClickRecognizer::TriggerGestureJudgeCallback()
     info->SetTargetDisplayId(touchPoint.targetDisplayId);
     info->SetPressedKeyCodes(touchPoint.pressedKeyCodes_);
     if (sysJudge_) {
+        auto sysJudge = sysJudge_;
         TAG_LOGD(AceLogTag::ACE_GESTURE, "sysJudge");
-        return sysJudge_(gestureInfo_, info);
+        return sysJudge(gestureInfo_, info);
     }
     if (gestureRecognizerJudgeFunc) {
         return gestureRecognizerJudgeFunc(info, Claim(this), responseLinkRecognizer_);
