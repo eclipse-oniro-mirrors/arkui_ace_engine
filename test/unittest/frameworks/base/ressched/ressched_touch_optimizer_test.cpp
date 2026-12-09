@@ -106,7 +106,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, SetterTest001, TestSize.Level1)
 HWTEST_F(ResSchedTouchOptimizerTest, HandleMainDelta_Test001, TestSize.Level1)
 {
     optimizer_->SetSlideAcceptOffset(Offset(0.0, 0.0));
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
 
     double mainDelta = 10.0;
     double touchPointsSize = 5.0;
@@ -123,9 +123,9 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleMainDelta_Test001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleMainDelta_Test002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     optimizer_->SetSlideAcceptOffset(Offset(10.0, 10.0));
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->SetSlideAcceptOffset(Offset(10.0, 10.0));
 
     double mainDelta = 10.0;
@@ -161,7 +161,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleMainDelta_Test003, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
 
     TouchEvent touchEvent1;
     touchEvent1.id = 1;
@@ -192,7 +192,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
 
     TouchEvent touchEvent1;
     touchEvent1.id = 1;
@@ -223,7 +223,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal001, TestSize.Level1
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithoutSignal001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
 
     TouchEvent touchEvent1;
     touchEvent1.id = 1;
@@ -250,7 +250,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithoutSignal001, TestSize.Lev
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointReset001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     int32_t id = 1;
     optimizer_->rvsDequeX_[id].push_back(100);
     optimizer_->rvsDequeY_[id].push_back(200);
@@ -291,7 +291,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointReset001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, DispatchPointSelect001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
 
     TouchEvent touchEvent1;
     touchEvent1.id = 1;
@@ -329,7 +329,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, DispatchPointSelect001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, UpdateDepHistory001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent event;
     event.id = 1;
@@ -356,9 +356,9 @@ HWTEST_F(ResSchedTouchOptimizerTest, UpdateDepHistory001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSEnableCheck001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     EXPECT_FALSE(optimizer_->RVSEnableCheck());
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     EXPECT_TRUE(optimizer_->RVSEnableCheck());
 }
 
@@ -369,7 +369,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSEnableCheck001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, UpdateState001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     int32_t id = 1;
     
     optimizer_->UpdateState(id, RVS_FINETUNE_STATE::TP_USE, RVS_AXIS::RVS_AXIS_X);
@@ -386,7 +386,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, UpdateState001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState0_001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -416,7 +416,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState0_001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState0_002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -444,7 +444,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState0_002, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -474,7 +474,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -504,7 +504,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_002, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -533,7 +533,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_003, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -558,7 +558,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -583,7 +583,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_002, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSSingleAxisUpdate001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -616,7 +616,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSSingleAxisUpdate001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -639,7 +639,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal002, TestSize.Level1
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithoutSignal002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -660,7 +660,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithoutSignal002, TestSize.Lev
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent1;
     touchEvent1.id = 1;
@@ -693,7 +693,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate002, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent1;
     touchEvent1.id = 1;
@@ -725,7 +725,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate003, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, DispatchPointSelect002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->dptHistoryPointX_.clear();
     optimizer_->dptHistoryPointY_.clear();
     TouchEvent touchEvent1;
@@ -777,28 +777,28 @@ HWTEST_F(ResSchedTouchOptimizerTest, DispatchPointSelect003, TestSize.Level1)
     
     TouchEvent resultPoint;
     
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->rvsSignalEnable_ = false;
     optimizer_->dptHistoryPointX_.clear();
     optimizer_->dptHistoryPointY_.clear();
     optimizer_->DispatchPointSelect(false, touchEvent, resamplePoint, resultPoint);
     EXPECT_EQ(resultPoint.x, touchEvent.x);
 
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     optimizer_->rvsSignalEnable_ = false;
     optimizer_->dptHistoryPointX_.clear();
     optimizer_->dptHistoryPointY_.clear();
     optimizer_->DispatchPointSelect(false, touchEvent, resamplePoint, resultPoint);
     EXPECT_EQ(resultPoint.x, touchEvent.x);
 
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     optimizer_->rvsSignalEnable_ = true;
     optimizer_->dptHistoryPointX_.clear();
     optimizer_->dptHistoryPointY_.clear();
     optimizer_->DispatchPointSelect(false, touchEvent, resamplePoint, resultPoint);
     EXPECT_EQ(resultPoint.x, touchEvent.x);
 
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->rvsSignalEnable_ = true;
     optimizer_->dptHistoryPointX_.clear();
     optimizer_->dptHistoryPointY_.clear();
@@ -813,7 +813,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, DispatchPointSelect003, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleMainDelta_Test004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     double mainDelta = 10.0;
     double touchPointsSize = 5.0;
@@ -837,7 +837,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleMainDelta_Test004, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     TouchEvent touchEvent;
     touchEvent.id = 1;
     touchEvent.x = 100;
@@ -860,7 +860,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal003, TestSize.Level1
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->rvsDequeX_.clear();
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -878,7 +878,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal004, TestSize.Level1
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState0_003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -906,7 +906,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState0_003, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -938,7 +938,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_004, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_005, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -969,7 +969,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_005, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_006, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -1000,7 +1000,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_006, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_007, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -1031,7 +1031,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_007, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_008, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -1062,7 +1062,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_008, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_009, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -1093,7 +1093,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState1_009, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -1120,7 +1120,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_003, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent point;
     point.id = 1;
@@ -1146,7 +1146,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, HandleState2_004, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     // 设置一个较早的时间戳，使其超过RVS_CLEAR_GAP_TIME
     optimizer_->lastRVSPointTimeStamp_ = 1000;
@@ -1186,7 +1186,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate004, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate005, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -1221,7 +1221,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate005, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate006, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -1254,7 +1254,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate006, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate007, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -1297,7 +1297,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate007, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate008, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -1348,7 +1348,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate008, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate009, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     // Pre-populate some data for id=1
     optimizer_->rvsDequeX_[1].push_back(100);
@@ -1382,7 +1382,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate009, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate010, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent moveEvent;
     moveEvent.id = 1;
@@ -1418,7 +1418,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSQueueUpdate010, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSSingleAxisUpdate002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent moveEvent;
     double result = 0.0;
@@ -1445,7 +1445,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSSingleAxisUpdate002, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal005, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -1473,7 +1473,7 @@ HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal005, TestSize.Level1
  */
 HWTEST_F(ResSchedTouchOptimizerTest, RVSPointCheckWithSignal006, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
