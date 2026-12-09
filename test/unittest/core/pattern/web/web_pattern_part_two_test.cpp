@@ -27,6 +27,8 @@
 
 #include "core/components_ng/base/view_stack_processor.h"
 #include "nweb_autofill.h"
+#include "base/view_data/ace_auto_fill_error.h"
+#include "test/unittest/core/pattern/web/mock_web_delegate.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -533,7 +535,13 @@ HWTEST_F(WebPatternPartTwoTest, NotifyFillRequestFailed001, TestSize.Level1)
     const std::string fillContent = "fillContent";
     bool isPopup = false;
     webPattern->isPasswordFill_ = false;
+    ResetMockAutofillCancel();
     webPattern->NotifyFillRequestFailed(errCode, fillContent, isPopup);
+    std::string recordedFillContent;
+    bool recorded = GetRecordedAutofillCancel(recordedFillContent);
+    EXPECT_FALSE(recorded);
+    EXPECT_EQ(recordedFillContent, "");
+    ResetMockAutofillCancel();
 #endif
 }
 
@@ -555,19 +563,155 @@ HWTEST_F(WebPatternPartTwoTest, NotifyFillRequestFailed002, TestSize.Level1)
     auto webPattern = frameNode->GetPattern<WebPattern>();
     ASSERT_NE(webPattern, nullptr);
     webPattern->OnModifyDone();
-    int32_t errCode = 4000;
+    // isPasswordFill_ takes precedence: original fillContent is passed through unprefixed
+    // even when errCode also matches a cancel branch.
+    int32_t errCode = static_cast<int32_t>(AceAutoFillError::ACE_AUTO_FILL_CANCEL);
     const std::string fillContent = "fillContent";
     bool isPopup = false;
     webPattern->isPasswordFill_ = true;
+    ResetMockAutofillCancel();
     webPattern->NotifyFillRequestFailed(errCode, fillContent, isPopup);
+    std::string recordedFillContent;
+    bool recorded = GetRecordedAutofillCancel(recordedFillContent);
+    EXPECT_TRUE(recorded);
+    EXPECT_EQ(recordedFillContent, fillContent);
+    ResetMockAutofillCancel();
 #endif
 }
 
 /**
- * @tc.name: ParseViewDataNumber001
- * @tc.desc: ParseViewDataNumber.
+ * @tc.name: NotifyFillRequestFailed003
+ * @tc.desc: NotifyFillRequestFailed with ACE_AUTO_FILL_CANCEL errCode, cancel is requested with the
+ *           actor autofill-cancel protocol prefix followed by the errCode.
  * @tc.type: FUNC
  */
+HWTEST_F(WebPatternPartTwoTest, NotifyFillRequestFailed003, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    int32_t errCode = static_cast<int32_t>(AceAutoFillError::ACE_AUTO_FILL_CANCEL);
+    const std::string fillContent = "fillContent";
+    bool isPopup = false;
+    webPattern->isPasswordFill_ = false;
+    ResetMockAutofillCancel();
+    webPattern->NotifyFillRequestFailed(errCode, fillContent, isPopup);
+    std::string recordedFillContent;
+    bool recorded = GetRecordedAutofillCancel(recordedFillContent);
+    EXPECT_TRUE(recorded);
+    EXPECT_EQ(recordedFillContent, "__arkweb_actor_autofill_cancel__2");
+    ResetMockAutofillCancel();
+#endif
+}
+
+/**
+ * @tc.name: NotifyFillRequestFailed004
+ * @tc.desc: NotifyFillRequestFailed with ACE_AUTO_FILL_CANCEL_TIME_OUT errCode, cancel is requested.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternPartTwoTest, NotifyFillRequestFailed004, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    int32_t errCode = static_cast<int32_t>(AceAutoFillError::ACE_AUTO_FILL_CANCEL_TIME_OUT);
+    const std::string fillContent = "fillContent";
+    bool isPopup = false;
+    webPattern->isPasswordFill_ = false;
+    ResetMockAutofillCancel();
+    webPattern->NotifyFillRequestFailed(errCode, fillContent, isPopup);
+    std::string recordedFillContent;
+    bool recorded = GetRecordedAutofillCancel(recordedFillContent);
+    EXPECT_TRUE(recorded);
+    EXPECT_EQ(recordedFillContent, "__arkweb_actor_autofill_cancel__3");
+    ResetMockAutofillCancel();
+#endif
+}
+
+/**
+ * @tc.name: NotifyFillRequestFailed005
+ * @tc.desc: NotifyFillRequestFailed with ACE_AUTO_FILL_FAILED errCode, cancel is requested.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternPartTwoTest, NotifyFillRequestFailed005, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    int32_t errCode = static_cast<int32_t>(AceAutoFillError::ACE_AUTO_FILL_FAILED);
+    const std::string fillContent = "fillContent";
+    bool isPopup = true;
+    webPattern->isPasswordFill_ = false;
+    ResetMockAutofillCancel();
+    webPattern->NotifyFillRequestFailed(errCode, fillContent, isPopup);
+    std::string recordedFillContent;
+    bool recorded = GetRecordedAutofillCancel(recordedFillContent);
+    EXPECT_TRUE(recorded);
+    EXPECT_EQ(recordedFillContent, "__arkweb_actor_autofill_cancel__1");
+    ResetMockAutofillCancel();
+#endif
+}
+
+/**
+ * @tc.name: NotifyFillRequestFailed006
+ * @tc.desc: NotifyFillRequestFailed with errCode that matches no branch, cancel is not requested.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternPartTwoTest, NotifyFillRequestFailed006, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    // other error codes besides CANCEL/CANCEL_TIME_OUT/FAILED, e.g. ACE_AUTO_FILL_REQUEST_TIME_OUT
+    int32_t errCode = static_cast<int32_t>(AceAutoFillError::ACE_AUTO_FILL_REQUEST_TIME_OUT);
+    const std::string fillContent = "fillContent";
+    bool isPopup = false;
+    webPattern->isPasswordFill_ = false;
+    ResetMockAutofillCancel();
+    webPattern->NotifyFillRequestFailed(errCode, fillContent, isPopup);
+    std::string recordedFillContent;
+    bool recorded = GetRecordedAutofillCancel(recordedFillContent);
+    EXPECT_FALSE(recorded);
+    EXPECT_EQ(recordedFillContent, "");
+    ResetMockAutofillCancel();
+#endif
+}
 HWTEST_F(WebPatternPartTwoTest, ParseViewDataNumber001, TestSize.Level1)
 {
 #ifdef OHOS_STANDARD_SYSTEM

@@ -72,6 +72,11 @@ bool HasMockDocumentStartScriptItemsByOrder();
 size_t GetMockDocumentStartScriptItemsByOrderSize();
 void SetMockNWeb(const std::shared_ptr<OHOS::NWeb::NWeb>& nweb);
 void ResetMockNWeb();
+// Test-only knobs to observe WebDelegate::AutofillCancel calls. ResetMockAutofillCancel
+// clears the recording; GetRecordedAutofillCancel copies the values captured from the last
+// call and returns whether the delegate method was called.
+void ResetMockAutofillCancel();
+bool GetRecordedAutofillCancel(std::string& fillContent);
 } // namespace OHOS::Ace
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_WEB_MOCK_WEB_DELEGATE_H

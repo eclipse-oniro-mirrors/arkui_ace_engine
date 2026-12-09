@@ -6812,11 +6812,15 @@ void WebPattern::ShiftFocusAfterAutoFill(AceAutoFillType focusType)
     }
 }
 
+constexpr char kArkwebActorAutofillCancelPrefix[] = "__arkweb_actor_autofill_cancel__";
 void WebPattern::NotifyFillRequestFailed(int32_t errCode, const std::string& fillContent, bool isPopup)
 {
     TAG_LOGI(AceLogTag::ACE_WEB, "called, errCode:%{public}d", errCode);
     if (isPasswordFill_) {
         delegate_->AutofillCancel(fillContent);
+    } else if (errCode == ACE_AUTO_FILL_CANCEL || errCode == ACE_AUTO_FILL_CANCEL_TIME_OUT ||
+        errCode == ACE_AUTO_FILL_FAILED) {
+        delegate_->AutofillCancel(std::string(kArkwebActorAutofillCancelPrefix) + std::to_string(errCode));
     }
 }
 
