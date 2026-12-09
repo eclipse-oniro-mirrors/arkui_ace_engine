@@ -18,10 +18,9 @@
 
 
 namespace OHOS::Ace::NG {
-std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> ComponentSnapshot::GetSoloNode(
-    const RefPtr<FrameNode>& node)
+ComponentSnapshot::SoloNodeSnapshotResult ComponentSnapshot::GetSoloNode(
+    const RefPtr<FrameNode>& node, uint64_t stopNodeId)
 {
-    std::vector<std::pair<uint64_t, std::shared_ptr<Media::PixelMap>>> vec;
-    return vec;
+    return {};
 }
 } // namespace OHOS::Ace::NG

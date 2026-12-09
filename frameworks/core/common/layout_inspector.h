@@ -83,6 +83,9 @@ public:
 private:
     static void SendEmpty3DSnapJson();
     static std::vector<PixelMapPair> Filter3DSnapshot(const std::vector<PixelMapPair>& snapinfos);
+    // Collects solo node pixelmaps of the whole tree, resuming from the first uncaptured
+    // node while the solo capture round stops at timeout or pixel memory limit.
+    static std::vector<PixelMapPair> GetSoloNodeSnapshots(const RefPtr<NG::FrameNode>& node);
     static void Get3DSnapshotJson(const RefPtr<NG::FrameNode>& node);
     static void BuildInfoForIDE(uint64_t id, const std::shared_ptr<Media::PixelMap>& pixelMap,
         std::unique_ptr<JsonValue>& message);

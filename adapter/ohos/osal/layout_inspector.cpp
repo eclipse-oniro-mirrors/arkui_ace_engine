@@ -15,6 +15,8 @@
 
 #include "core/common/layout_inspector.h"
 
+#include <iterator>
+
 #ifdef USE_NEW_SKIA
 #include "include/core/SkPixmap.h"
 #include "include/core/SkData.h"
@@ -46,6 +48,9 @@ namespace OHOS::Ace {
 
 namespace {
 constexpr size_t SNAP_PARTITION_SIZE = 100;
+// A solo capture round stops at a node granularity timeout or a per round pixel memory
+// limit; bound the resume rounds so an IDE request always finishes.
+constexpr uint32_t MAX_SOLO_CAPTURE_ROUNDS = 5;
 constexpr int64_t FIND_RSNODE_ERROR = -1;
 constexpr int32_t UI_TREE = 0;
 constexpr int32_t THREE_DIMENSIONS_TREE = 1;
@@ -521,9 +526,37 @@ void LayoutInspector::SendEmpty3DSnapJson()
     BackgroundTaskExecutor::GetInstance().PostTask(std::move(sendTask));
 }
 
+std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG::FrameNode>& node)
+{
+    std::vector<PixelMapPair> snapInfos;
+    // Rosen::INVALID_NODEID, capture starts from the first child.
+    uint64_t stopNodeId = 0;
+    for (uint32_t round = 1; round <= MAX_SOLO_CAPTURE_ROUNDS; round++) {
+        auto result = NG::ComponentSnapshot::GetSoloNode(node, stopNodeId);
+        snapInfos.insert(snapInfos.end(),
+            std::make_move_iterator(result.pixelMapIdPairVector.begin()),
+            std::make_move_iterator(result.pixelMapIdPairVector.end()));
+        auto errorCode = static_cast<Rosen::CaptureError>(result.errorCode);
+        if (errorCode != Rosen::CaptureError::CAPTURE_OK) {
+            TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR,
+                "Solo node capture round %{public}u stopped, errorCode=%{public}d stopNodeId=%{public}" PRIu64,
+                round, result.errorCode, result.stopNodeId);
+        }
+        // Only timeout and memory limit are resumable, and resume needs a valid stop node;
+        // the stop node itself is captured in the next round.
+        bool resumable = (errorCode == Rosen::CaptureError::CAPTURE_TIMEOUT ||
+            errorCode == Rosen::CaptureError::CAPTURE_MEMORY_LIMIT_EXCEEDED) && result.stopNodeId != 0;
+        if (!resumable) {
+            break;
+        }
+        stopNodeId = result.stopNodeId;
+    }
+    return snapInfos;
+}
+
 void LayoutInspector::Get3DSnapshotJson(const RefPtr<NG::FrameNode>& node)
 {
-    std::vector<PixelMapPair> snapInfos = NG::ComponentSnapshot::GetSoloNode(node);
+    std::vector<PixelMapPair> snapInfos = GetSoloNodeSnapshots(node);
     TAG_LOGI(AceLogTag::ACE_LAYOUT_INSPECTOR, "3d snapInfos size:%{public}zu", snapInfos.size());
     auto filterSnapInfos = Filter3DSnapshot(snapInfos);
     TAG_LOGI(AceLogTag::ACE_LAYOUT_INSPECTOR, "3d snapInfos after filter size:%{public}zu", filterSnapInfos.size());
