@@ -29,6 +29,8 @@
 #include "node_model.h"
 #include "span_style_native_impl.h"
 #include "text_native_impl.h"
+#include "draw/core_canvas.h"
+#include "drawing_lattice.h"
 #include "core/interfaces/arkoala/arkoala_api.h"
 #include "core/interfaces/native/node/styled_string_impl.h"
 #include "interfaces/native/node/event_converter.h"
@@ -1672,5 +1674,30 @@ HWTEST_F(NativeStyledStringTest, BackgroundColorStyleGetBorderWidthNull001, Test
     EXPECT_EQ(OH_ArkUI_BackgroundColorStyle_GetBorderWidth(style, nullptr),
         ArkUI_ErrorCode::ARKUI_ERROR_CODE_PARAM_INVALID);
     OH_ArkUI_BackgroundColorStyle_Destroy(style);
+}
+
+/**
+ * @tc.name: ImageAttachmentGetResizableLattice001
+ * @tc.desc: Test GetResizableLattice deep-copies lattice into caller buffer.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeStyledStringTest, ImageAttachmentGetResizableLattice001, TestSize.Level1)
+{
+    using OHOS::Rosen::Drawing::Lattice;
+    int xDivs[] = { 10, 20 };
+    int yDivs[] = { 30 };
+    OH_Drawing_Lattice* src = nullptr;
+    ASSERT_EQ(OH_Drawing_LatticeCreate(xDivs, yDivs, 2, 1, nullptr, nullptr, 0, nullptr, 0, &src),
+        OH_DRAWING_SUCCESS);
+    Lattice dst = {};
+    auto* attachment = OH_ArkUI_ImageAttachment_Create();
+    ASSERT_EQ(OH_ArkUI_ImageAttachment_SetResizableLattice(attachment, src),
+        ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(OH_ArkUI_ImageAttachment_GetResizableLattice(attachment, reinterpret_cast<OH_Drawing_Lattice*>(&dst)),
+        ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(dst.fXDivs, (std::vector<int> { 10, 20 }));
+    EXPECT_EQ(dst.fYDivs, (std::vector<int> { 30 }));
+    OH_Drawing_LatticeDestroy(src);
+    OH_ArkUI_ImageAttachment_Destroy(attachment);
 }
 } // namespace OHOS::Ace

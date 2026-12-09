@@ -2590,7 +2590,13 @@ ArkUI_ErrorCode OH_ArkUI_ImageAttachment_GetResizableLattice(const OH_ArkUI_Imag
     if (imageAttachment->resizableLattice == nullptr) {
         return ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED;
     }
-    lattice = imageAttachment->resizableLattice;
+    auto* impl = OHOS::Ace::NodeModel::GetOrCreateFullImpl();
+    CHECK_NULL_RETURN(impl, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
+    auto* styledStringAPI = impl->getStyledStringAPI();
+    CHECK_NULL_RETURN(styledStringAPI, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
+    CHECK_NULL_RETURN(styledStringAPI->copyResizableLattice, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
+    CHECK_NULL_RETURN(styledStringAPI->copyResizableLattice(imageAttachment->resizableLattice, lattice) ==
+        ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
     return ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR;
 }
 

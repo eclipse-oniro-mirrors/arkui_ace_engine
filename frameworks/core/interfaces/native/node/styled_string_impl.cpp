@@ -14,6 +14,7 @@
  */
 
 #include "securec.h"
+#include "draw/core_canvas.h"
 
 #include "base/log/log_wrapper.h"
 #include "base/utils/string_utils.h"
@@ -1407,6 +1408,14 @@ void DestroySpanString(ArkUI_StyledString_Descriptor* descriptor)
     }
 }
 
+ArkUI_Int32 CopyResizableLattice(const void* source, void* destination)
+{
+    CHECK_NULL_RETURN(source && destination, ARKUI_ERROR_CODE_PARAM_INVALID);
+    using OHOS::Rosen::Drawing::Lattice;
+    *reinterpret_cast<Lattice*>(destination) = *reinterpret_cast<const Lattice*>(source);
+    return ARKUI_ERROR_CODE_NO_ERROR;
+}
+
 const ArkUIStyledStringAPI* GetStyledStringAPI()
 {
     CHECK_INITIALIZED_FIELDS_BEGIN(); // don't move this line
@@ -1437,7 +1446,8 @@ const ArkUIStyledStringAPI* GetStyledStringAPI()
         .appendStyledString = AppendStyledString,
         .invalidateCustomSpan = InvalidateCustomSpan,
         .getReplacementStyledString = GetReplacementStyledString,
-        .getPreviewStyledString = GetPreviewStyledString
+        .getPreviewStyledString = GetPreviewStyledString,
+        .copyResizableLattice = CopyResizableLattice
     };
     CHECK_INITIALIZED_FIELDS_END(impl, 0, 0, 0); // don't move this line
     return &impl;
