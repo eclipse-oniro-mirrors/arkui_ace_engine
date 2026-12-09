@@ -984,6 +984,7 @@ std::vector<NG::BarItem> Convert(const Array_NavigationMenuItem& src)
             PeerUtils::DestroyPeer(*iconSymbol);
         }
         item.isEnabled = Converter::OptConvert<bool>(menuItem.isEnabled);
+        item.materialColor = Converter::OptConvertColorForMaterial(&menuItem.materialColor);
         if (menuItem.action.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
             auto targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
             auto actionCallback = [changeCallback = CallbackHelper(menuItem.action.value), node = targetNode]() {
