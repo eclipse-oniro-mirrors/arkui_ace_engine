@@ -1561,7 +1561,11 @@ void UIContentImpl::RunFormPage()
         instanceId_, startUrl_.c_str(),
         formData_.size());
     // run page.
-    Platform::AceContainer::RunPage(instanceId_, startUrl_, formData_, false);
+    UIContentErrorCode error = Platform::AceContainer::RunPage(instanceId_, startUrl_, formData_, false);
+    if (error != UIContentErrorCode::NO_ERRORS) {
+        LOGE("[%{public}s][%{public}s][%{public}d]: RunPage failed, resultCode: %{public}d, startUrl: %{public}s",
+            bundleName_.c_str(), moduleName_.c_str(), instanceId_, static_cast<int32_t>(error), startUrl_.c_str());
+    }
     auto distributedUI = std::make_shared<NG::DistributedUI>();
     uiManager_ = std::make_unique<DistributedUIManager>(instanceId_, distributedUI);
     auto container = Platform::AceContainer::GetContainer(instanceId_);

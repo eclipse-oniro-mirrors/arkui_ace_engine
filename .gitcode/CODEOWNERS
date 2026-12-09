@@ -410,7 +410,7 @@ frameworks/base/window/foldable_window.h @arkuipopupwindow_all
 [Frameworks Bridge]
 
 frameworks/bridge/BUILD.gn @arkui_architecture
-frameworks/bridge/card_frontend/ @arkui_framework_xnode
+frameworks/bridge/card_frontend/ @form_framework
 frameworks/bridge/cj_frontend/ @arkui_cj
 frameworks/bridge/codec/ @arkui_framework_xnode
 frameworks/bridge/common/accessibility/ @arkui_framework_xnode
@@ -1841,8 +1841,8 @@ frameworks/core/common/asset_manager_impl.cpp @arkui_framework_xnode
 frameworks/core/common/asset_manager_impl.h @arkui_framework_xnode
 frameworks/core/common/asset_mapping.h @arkui_framework_xnode
 frameworks/core/common/autofill/ @huawei_g_five
-frameworks/core/common/card_scope.cpp @arondave
-frameworks/core/common/card_scope.h @arondave
+frameworks/core/common/card_scope.cpp @form_framework
+frameworks/core/common/card_scope.h @form_framework
 frameworks/core/common/clipboard/ @huawei_g_five
 frameworks/core/common/connect_server_manager.cpp @arkui_framework_xnode
 frameworks/core/common/connect_server_manager.h @arkui_framework_xnode
@@ -3654,6 +3654,7 @@ test/mock/interfaces/native/mock_native_error_message_wrapper.cpp @arkui_framewo
 test/mock/ohos_mock/ @arkui_framework_xnode
 test/unittest/adapter/ @arkui_framework_xnode
 test/unittest/adapter/ohos/capability/html_to_spanstring_test.cpp @huawei_g_five
+test/unittest/bridge/card_frontend/ @form_framework
 test/unittest/bridge/common/media_query @arkuilayout1
 test/unittest/bridge/jsi/jsi_native_event_test.cpp @ArkUI_Event
 test/unittest/base/measure_util_test.cpp @huawei_g_five

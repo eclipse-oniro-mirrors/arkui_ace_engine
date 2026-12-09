@@ -267,6 +267,17 @@ bool ArkJSRuntime::ExecuteModuleBufferSecure(uint8_t* data, int32_t size, const 
     return ret;
 }
 
+bool ArkJSRuntime::ExecuteSecureWithOhmUrl(uint8_t* data, int32_t size, const std::string& srcFilename,
+    const std::string& ohmUrl, void *fileMapper)
+{
+    JSExecutionScope executionScope(vm_);
+    LocalScope scope(vm_);
+    panda::TryCatch trycatch(vm_);
+    bool ret = JSNApi::ExecuteSecureWithOhmUrl(vm_, data, size, srcFilename, ohmUrl, fileMapper);
+    HandleUncaughtException(trycatch);
+    return ret;
+}
+
 void ArkJSRuntime::SetReleaseWorkerSafeMemFunc(ReleaseWorkerSafeMemFunc func)
 {
     if (func == nullptr) {

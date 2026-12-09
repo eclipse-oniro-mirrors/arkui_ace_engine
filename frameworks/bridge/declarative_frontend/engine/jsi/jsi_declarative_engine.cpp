@@ -139,6 +139,7 @@ const std::string FORM_ES_MODULE_PATH = "ets/modules.abc";
 
 const std::string ASSET_PATH_PREFIX = "/data/storage/el1/bundle/";
 const std::string EXT_BUNDLE = "@bundle:";
+const std::string NORMALIZED_OHM_URL_PREFIX = "@normalized:N";
 
 #ifdef PREVIEW
 constexpr uint32_t PREFIX_LETTER_NUMBER = 4;
@@ -1978,11 +1979,17 @@ bool JsiDeclarativeEngine::ExecuteCardAbc(const std::string& fileName, int64_t c
         arkRuntime->SetAssetPath(assetPath);
         arkRuntime->SetBundle(false);
         arkRuntime->SetModuleName(moduleName);
+        bool isNormalizedUrl = fileName.compare(0, NORMALIZED_OHM_URL_PREFIX.size(), NORMALIZED_OHM_URL_PREFIX) == 0;
 #ifdef PREVIEW
         // remove the prefix of "ets/"
         abcPath = fileName.substr(PREFIX_LETTER_NUMBER);
+        (void)isNormalizedUrl;
 #else
-        abcPath = moduleName.append("/").append(fileName);
+        if (isNormalizedUrl) {
+            abcPath = fileName;
+        } else {
+            abcPath = moduleName + "/" + fileName;
+        }
 #endif
 #ifdef FORM_SUPPORTED
         {
@@ -2006,8 +2013,17 @@ bool JsiDeclarativeEngine::ExecuteCardAbc(const std::string& fileName, int64_t c
                 return false;
             }
             auto fileMapperPtr = data.release();
-            if (!arkRuntime->ExecuteModuleBufferSecure(fileMapperPtr->GetDataPtr(), fileMapperPtr->GetDataLen(),
-                abcPath, true, static_cast<void*>(fileMapperPtr))) {
+            // HAR module merged into host hap: fileName is OHMUrl, assetPath is abc file path.
+            bool execRet =
+                isNormalizedUrl
+                    ? arkRuntime->ExecuteSecureWithOhmUrl(fileMapperPtr->GetDataPtr(), fileMapperPtr->GetDataLen(),
+                        assetPath, fileName, static_cast<void*>(fileMapperPtr))
+                    : arkRuntime->ExecuteModuleBufferSecure(fileMapperPtr->GetDataPtr(), fileMapperPtr->GetDataLen(),
+                        abcPath, true, static_cast<void*>(fileMapperPtr));
+            if (!execRet) {
+                TAG_LOGE(AceLogTag::ACE_FORM,
+                    "ExecuteCardAbc failed, isNormalized: %{public}d, src: %{public}s, assetPath: %{public}s",
+                    static_cast<int32_t>(isNormalizedUrl), fileName.c_str(), assetPath.c_str());
                 return false;
             }
         }
