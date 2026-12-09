@@ -31,6 +31,7 @@
 #include "core/interfaces/arkoala/arkoala_api.h"
 #include "ui/base/lifecycle_observable.h"
 
+using OHOS::Ace::LifeCycleObserver;
 
 namespace OHOS::Ace::NodeModel {
 extern void (*g_eventReceiver)(ArkUI_NodeEvent* event);
@@ -299,13 +300,15 @@ HWTEST_F(NativeGestureTestTwo, RegisterGestureEventRecognizerDestroyedNoCrash001
     auto gesture = gestureAPI->createPanGesture(1, GESTURE_DIRECTION_ALL, 5);
     ASSERT_NE(gesture, nullptr);
     bool callbackInvoked = false;
-    auto callback = [&callbackInvoked](ArkUI_GestureEvent* event, void* extraParam) {
-        callbackInvoked = true;
+    auto callback = [](ArkUI_GestureEvent* event, void* extraParam) {
+        if (extraParam) {
+            *static_cast<bool*>(extraParam) = true;
+        }
     };
     auto ret = gestureAPI->setGestureEventTarget(
         gesture, GESTURE_EVENT_ACTION_ACCEPT | GESTURE_EVENT_ACTION_UPDATE |
                  GESTURE_EVENT_ACTION_END | GESTURE_EVENT_ACTION_CANCEL,
-        node, callback);
+        &callbackInvoked, callback);
     EXPECT_EQ(ret, 0);
     gestureAPI->addGestureToNode(node, gesture, PRIORITY, NORMAL_GESTURE_MASK);
     gestureAPI->removeGestureFromNode(node, gesture);
