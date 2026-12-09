@@ -49,6 +49,10 @@ bool LargeStringAshmem::ReadFromParcel(Parcel& parcel)
 {
     MessageParcel* messageParcel = static_cast<MessageParcel*>(&parcel);
     stringSize_ = messageParcel->ReadInt32();
+    if (stringSize_ < 0 || stringSize_ > MAX_ASHMEM_SIZE) {
+        LOGW("LargeStringAshmem invalid declared size = %{public}d", stringSize_);
+        return false;
+    }
     if (stringSize_ != 0) {
         ashmem_ = messageParcel->ReadAshmem();
         if (ashmem_ == nullptr) {
@@ -114,6 +118,11 @@ bool LargeStringAshmem::ReadFromAshmem(std::string& content)
         return false;
     }
     int32_t ashmemSize = ashmem_->GetAshmemSize();
+    if (stringSize_ != ashmemSize) {
+        LOGW("LargeStringAshmem size mismatch: declared=%{public}d, ashmem=%{public}d", stringSize_, ashmemSize);
+        ClearAshmem();
+        return false;
+    }
     int32_t offset = 0;
     const char* ashDataPtr = reinterpret_cast<const char*>(ashmem_->ReadFromAshmem(ashmemSize, offset));
     if (ashDataPtr == nullptr) {
