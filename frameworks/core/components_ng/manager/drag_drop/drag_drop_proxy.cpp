@@ -51,6 +51,7 @@ void HandleExtraDragMoveReporting(const RefPtr<FrameNode>& frameNode, const std:
         touchDownPoint.screenX, touchDownPoint.screenY, touchDownPoint.globalDisplayX, touchDownPoint.globalDisplayY);
     pointerEvent.displayId = touchDownPoint.targetDisplayId;
     pointerEvent.sourceTool = touchDownPoint.sourceTool;
+    pointerEvent.pointerEventId = touchDownPoint.touchEventId;
     pointerEvent.UpdatePressedKeyCodes(touchDownPoint.pressedKeyCodes_);
     dragDropManager->OnDragMove(pointerEvent, extraInfo);
 }
@@ -72,6 +73,7 @@ void DragDropProxy::OnDragStart(
         info.GetGlobalDisplayLocation().GetY());
     pointerEvent.displayId = info.GetTargetDisplayId();
     pointerEvent.sourceTool = info.GetSourceTool();
+    pointerEvent.pointerEventId = info.GetPointerEventId();
     pointerEvent.UpdatePressedKeyCodes(info.GetPressedKeyCodes());
     manager->RequireBundleInfo();
     manager->OnDragStart(point, frameNode);
