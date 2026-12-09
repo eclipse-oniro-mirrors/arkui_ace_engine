@@ -540,7 +540,9 @@ export struct ImageMenuItem {
         let hostContext: common.UIAbilityContext = context.getHostContext() as common.UIAbilityContext
         this.applicationContext = hostContext.getApplicationContext();
         try {
-          this.callbackId = this.applicationContext.onEnvironment(this.envCallback);
+          if (this.callbackId === undefined) {
+            this.callbackId = this.applicationContext.onEnvironment(this.envCallback);
+          }
         } catch (paramError) {
           hilog.error(0x3900, 'Ace',
             `EditableTitleBar Failed to get environment param error `);
@@ -554,6 +556,20 @@ export struct ImageMenuItem {
     }
     this.fontSize = this.decideFontScale();
     this.buttonGestureModifier.fontSize = this.fontSize;
+  }
+
+  aboutToDisappear() {
+    if (this.callbackId !== undefined && this.applicationContext !== undefined) {
+      try {
+        this.applicationContext!.offEnvironment(this.callbackId!.toInt());
+      } catch (paramError) {
+        let code = (paramError as ClassCastError)?.code;
+        let message = (paramError as ClassCastError)?.message;
+        hilog.error(0x3900, 'EditableTitleBar',
+          `Failed to unregister environment callback, code: ${code}, message: ${message}`);
+      }
+      this.callbackId = undefined;
+    }
   }
 
   decideFontScale(): number {

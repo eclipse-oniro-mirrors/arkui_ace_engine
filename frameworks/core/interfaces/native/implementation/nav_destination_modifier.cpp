@@ -19,6 +19,7 @@
 #include "core/components_ng/pattern/navrouter/navdestination_event_hub.h"
 #include "core/components_ng/pattern/navrouter/navdestination_model_ng.h"
 #include "core/components_ng/pattern/navrouter/navdestination_model_static.h"
+#include "core/components_ng/property/safe_area_insets.h"
 #include "core/interfaces/native/implementation/symbol_glyph_modifier_peer.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "core/interfaces/native/utility/converter.h"
@@ -815,7 +816,7 @@ void SetIgnoreLayoutSafeAreaImpl(Ark_NativePointer node,
                 safeAreaType = NG::SAFE_AREA_TYPE_SYSTEM;
                 break;
             }
-            safeAreaType |= (1 << safeAreaType);
+            safeAreaType |= NG::IgnoreLayoutSafeAreaOpts::TypeToMask(typeValue);
         }
         opts.type = safeAreaType;
     }

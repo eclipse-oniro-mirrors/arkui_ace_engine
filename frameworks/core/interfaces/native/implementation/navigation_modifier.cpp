@@ -21,6 +21,7 @@
 #include "core/components_ng/pattern/navigation/navigation_model_ng.h"
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
 #include "core/components_ng/pattern/navigation/navigation_transition_proxy.h"
+#include "core/components_ng/property/safe_area_insets.h"
 #include "core/interfaces/native/implementation/nav_path_stack_peer_impl.h"
 #include "core/interfaces/native/implementation/symbol_glyph_modifier_peer.h"
 #include "core/interfaces/native/utility/converter.h"
@@ -731,7 +732,7 @@ void SetIgnoreLayoutSafeAreaImpl(Ark_NativePointer node,
                 safeAreaType = NG::SAFE_AREA_TYPE_SYSTEM;
                 break;
             }
-            safeAreaType |= (1 << safeAreaType);
+            safeAreaType |= NG::IgnoreLayoutSafeAreaOpts::TypeToMask(typeValue);
         }
         opts.type = safeAreaType;
     }

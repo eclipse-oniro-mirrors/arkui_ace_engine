@@ -117,7 +117,7 @@ napi_value GetNavDestinationParam(napi_env env, const NG::NavDestinationInfo& in
     if (!env) {
         return nullptr;
     }
-    ScopeRAII scope(env);
+    EscapableScopeRAII scope(env);
     if (!scope) {
         return nullptr;
     }
@@ -134,7 +134,9 @@ napi_value GetNavDestinationParam(napi_env env, const NG::NavDestinationInfo& in
         napi_get_and_clear_last_exception(env, &interopParam);
         return nullptr;
     }
-    return interopParam;
+    napi_value escapedParam = nullptr;
+    scope.Escape(interopParam, &escapedParam);
+    return escapedParam;
 }
 
 static GestureEvent* GetBaseEventInfo(
