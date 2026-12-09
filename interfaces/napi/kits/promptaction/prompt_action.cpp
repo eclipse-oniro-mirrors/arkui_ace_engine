@@ -728,18 +728,18 @@ struct PromptAsyncContext {
     std::string callbackCancelString;
     std::string callbackCompleteString;
     napi_deferred deferred = nullptr;
-    napi_ref callbackRef = nullptr;
-    napi_ref builderRef = nullptr;
-    napi_ref onWillDismissRef = nullptr;
+    std::shared_ptr<NapiRefCleaner> callbackRef;
+    std::shared_ptr<NapiRefCleaner> builderRef;
+    std::shared_ptr<NapiRefCleaner> onWillDismissRef;
     int32_t callbackType = -1;
     int32_t successType = -1;
     bool valid = true;
     int32_t instanceId = -1;
     void* nativePtr = nullptr;
-    napi_ref onDidAppearRef = nullptr;
-    napi_ref onDidDisappearRef = nullptr;
-    napi_ref onWillAppearRef = nullptr;
-    napi_ref onWillDisappearRef = nullptr;
+    std::shared_ptr<NapiRefCleaner> onDidAppearRef;
+    std::shared_ptr<NapiRefCleaner> onDidDisappearRef;
+    std::shared_ptr<NapiRefCleaner> onWillAppearRef;
+    std::shared_ptr<NapiRefCleaner> onWillDisappearRef;
     napi_value keyboardAvoidModeApi = nullptr;
     napi_value keyboardAvoidDistanceApi = nullptr;
     napi_value levelOrderApi = nullptr;
@@ -1567,7 +1567,7 @@ void GetNapiNamedProperties(napi_env env, napi_value* argv, size_t index,
 
         napi_typeof(env, asyncContext->builder, &valueType);
         if (valueType == napi_function) {
-            napi_create_reference(env, asyncContext->builder, 1, &asyncContext->builderRef);
+            asyncContext->builderRef = CreateNapiRefCleaner(env, asyncContext->builder);
         }
     }
     napi_get_named_property(env, argv[index], "enableHoverMode", &asyncContext->enableHoverMode);
@@ -1621,23 +1621,23 @@ bool JSPromptParseParam(napi_env env, size_t argc, napi_value* argv, std::shared
 
             napi_typeof(env, asyncContext->onWillDismiss, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onWillDismiss, 1, &asyncContext->onWillDismissRef);
+                asyncContext->onWillDismissRef = CreateNapiRefCleaner(env, asyncContext->onWillDismiss);
             }
             napi_typeof(env, asyncContext->onDidAppear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onDidAppear, 1, &asyncContext->onDidAppearRef);
+                asyncContext->onDidAppearRef = CreateNapiRefCleaner(env, asyncContext->onDidAppear);
             }
             napi_typeof(env, asyncContext->onDidDisappear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onDidDisappear, 1, &asyncContext->onDidDisappearRef);
+                asyncContext->onDidDisappearRef = CreateNapiRefCleaner(env, asyncContext->onDidDisappear);
             }
             napi_typeof(env, asyncContext->onWillAppear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onWillAppear, 1, &asyncContext->onWillAppearRef);
+                asyncContext->onWillAppearRef = CreateNapiRefCleaner(env, asyncContext->onWillAppear);
             }
             napi_typeof(env, asyncContext->onWillDisappear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onWillDisappear, 1, &asyncContext->onWillDisappearRef);
+                asyncContext->onWillDisappearRef = CreateNapiRefCleaner(env, asyncContext->onWillDisappear);
             }
         } else {
             DeleteContextAndThrowError(env, asyncContext, "The type of parameters is incorrect.");
@@ -1777,7 +1777,7 @@ std::vector<float> GetColorFilterEffectParam(napi_env env, const std::shared_ptr
 PromptDialogAttr GetDialogLifeCycleCallback(napi_env env, const std::shared_ptr<PromptAsyncContext>& asyncContext)
 {
     auto onDidAppear = [env = asyncContext->env, onDidAppearRef = asyncContext->onDidAppearRef]() {
-        if (onDidAppearRef) {
+        if (onDidAppearRef && !onDidAppearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -1785,13 +1785,13 @@ PromptDialogAttr GetDialogLifeCycleCallback(napi_env env, const std::shared_ptr<
                 return;
             }
             napi_value onDidAppearFunc = nullptr;
-            napi_get_reference_value(env, onDidAppearRef, &onDidAppearFunc);
+            napi_get_reference_value(env, onDidAppearRef->Get(), &onDidAppearFunc);
             napi_call_function(env, nullptr, onDidAppearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onDidAppearRef);
+            onDidAppearRef->DeleteReference();
         }
     };
     auto onDidDisappear = [env = asyncContext->env, onDidDisappearRef = asyncContext->onDidDisappearRef]() {
-        if (onDidDisappearRef) {
+        if (onDidDisappearRef && !onDidDisappearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -1799,13 +1799,13 @@ PromptDialogAttr GetDialogLifeCycleCallback(napi_env env, const std::shared_ptr<
                 return;
             }
             napi_value onDidDisappearFunc = nullptr;
-            napi_get_reference_value(env, onDidDisappearRef, &onDidDisappearFunc);
+            napi_get_reference_value(env, onDidDisappearRef->Get(), &onDidDisappearFunc);
             napi_call_function(env, nullptr, onDidDisappearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onDidDisappearRef);
+            onDidDisappearRef->DeleteReference();
         }
     };
     auto onWillAppear = [env = asyncContext->env, onWillAppearRef = asyncContext->onWillAppearRef]() {
-        if (onWillAppearRef) {
+        if (onWillAppearRef && !onWillAppearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -1813,13 +1813,13 @@ PromptDialogAttr GetDialogLifeCycleCallback(napi_env env, const std::shared_ptr<
                 return;
             }
             napi_value onWillAppearFunc = nullptr;
-            napi_get_reference_value(env, onWillAppearRef, &onWillAppearFunc);
+            napi_get_reference_value(env, onWillAppearRef->Get(), &onWillAppearFunc);
             napi_call_function(env, nullptr, onWillAppearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onWillAppearRef);
+            onWillAppearRef->DeleteReference();
         }
     };
     auto onWillDisappear = [env = asyncContext->env, onWillDisappearRef = asyncContext->onWillDisappearRef]() {
-        if (onWillDisappearRef) {
+        if (onWillDisappearRef && !onWillDisappearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -1827,9 +1827,9 @@ PromptDialogAttr GetDialogLifeCycleCallback(napi_env env, const std::shared_ptr<
                 return;
             }
             napi_value onWillDisappearFunc = nullptr;
-            napi_get_reference_value(env, onWillDisappearRef, &onWillDisappearFunc);
+            napi_get_reference_value(env, onWillDisappearRef->Get(), &onWillDisappearFunc);
             napi_call_function(env, nullptr, onWillDisappearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onWillDisappearRef);
+            onWillDisappearRef->DeleteReference();
         }
     };
     PromptDialogAttr promptDialogAttr = {
@@ -1949,23 +1949,23 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
             GetDialogLevelModeAndUniqueId(env, asyncContext, dialogLevelMode, dialogLevelUniqueId, dialogImmersiveMode);
             napi_typeof(env, asyncContext->onDidAppear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onDidAppear, 1, &asyncContext->onDidAppearRef);
+                asyncContext->onDidAppearRef = CreateNapiRefCleaner(env, asyncContext->onDidAppear);
             }
             napi_typeof(env, asyncContext->onDidDisappear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onDidDisappear, 1, &asyncContext->onDidDisappearRef);
+                asyncContext->onDidDisappearRef = CreateNapiRefCleaner(env, asyncContext->onDidDisappear);
             }
             napi_typeof(env, asyncContext->onWillAppear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onWillAppear, 1, &asyncContext->onWillAppearRef);
+                asyncContext->onWillAppearRef = CreateNapiRefCleaner(env, asyncContext->onWillAppear);
             }
             napi_typeof(env, asyncContext->onWillDisappear, &valueType);
             if (valueType == napi_function) {
-                napi_create_reference(env, asyncContext->onWillDisappear, 1, &asyncContext->onWillDisappearRef);
+                asyncContext->onWillDisappearRef = CreateNapiRefCleaner(env, asyncContext->onWillDisappear);
             }
             lifeCycleAttr = GetDialogLifeCycleCallback(env, asyncContext);
         } else if (valueType == napi_function) {
-            napi_create_reference(env, argv[i], 1, &asyncContext->callbackRef);
+            asyncContext->callbackRef = CreateNapiRefCleaner(env, argv[i]);
         } else {
             DeleteContextAndThrowError(env, asyncContext, "The type of parameters is incorrect.");
             return nullptr;
@@ -2064,12 +2064,12 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
                     } else {
                         napi_reject_deferred(asyncContext->env, asyncContext->deferred, result[0]);
                     }
-                } else {
+                } else if (asyncContext->callbackRef && !asyncContext->callbackRef->IsEmpty()) {
                     napi_value callback = nullptr;
-                    napi_get_reference_value(asyncContext->env, asyncContext->callbackRef, &callback);
+                    napi_get_reference_value(asyncContext->env, asyncContext->callbackRef->Get(), &callback);
                     napi_call_function(
                         asyncContext->env, nullptr, callback, sizeof(result) / sizeof(result[0]), result, &ret);
-                    napi_delete_reference(asyncContext->env, asyncContext->callbackRef);
+                    asyncContext->callbackRef->DeleteReference();
                 }
             },
             TaskExecutor::TaskType::JS, "ArkUIDialogParseDialogCallback");
@@ -2132,12 +2132,12 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
 
             if (asyncContext->deferred) {
                 napi_reject_deferred(env, asyncContext->deferred, error);
-            } else {
+            } else if (asyncContext->callbackRef && !asyncContext->callbackRef->IsEmpty()) {
                 napi_value ret1;
                 napi_value callback = nullptr;
-                napi_get_reference_value(env, asyncContext->callbackRef, &callback);
+                napi_get_reference_value(env, asyncContext->callbackRef->Get(), &callback);
                 napi_call_function(env, nullptr, callback, 1, &error, &ret1);
-                napi_delete_reference(env, asyncContext->callbackRef);
+                asyncContext->callbackRef->DeleteReference();
             }
         }
     } else if (SubwindowManager::GetInstance() != nullptr) {
@@ -2164,12 +2164,12 @@ napi_value JSPromptShowDialog(napi_env env, napi_callback_info info)
 
         if (asyncContext->deferred) {
             napi_reject_deferred(env, asyncContext->deferred, error);
-        } else {
+        } else if (asyncContext->callbackRef && !asyncContext->callbackRef->IsEmpty()) {
             napi_value ret1;
             napi_value callback = nullptr;
-            napi_get_reference_value(env, asyncContext->callbackRef, &callback);
+            napi_get_reference_value(env, asyncContext->callbackRef->Get(), &callback);
             napi_call_function(env, nullptr, callback, 1, &error, &ret1);
-            napi_delete_reference(env, asyncContext->callbackRef);
+            asyncContext->callbackRef->DeleteReference();
         }
     }
 #endif
@@ -2181,19 +2181,19 @@ void CreateActionMenuLifeCycleCallback(napi_env env, const std::shared_ptr<Promp
     napi_valuetype valueType = napi_undefined;
     napi_typeof(env, asyncContext->onDidAppear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onDidAppear, 1, &asyncContext->onDidAppearRef);
+        asyncContext->onDidAppearRef = CreateNapiRefCleaner(env, asyncContext->onDidAppear);
     }
     napi_typeof(env, asyncContext->onDidDisappear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onDidDisappear, 1, &asyncContext->onDidDisappearRef);
+        asyncContext->onDidDisappearRef = CreateNapiRefCleaner(env, asyncContext->onDidDisappear);
     }
     napi_typeof(env, asyncContext->onWillAppear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onWillAppear, 1, &asyncContext->onWillAppearRef);
+        asyncContext->onWillAppearRef = CreateNapiRefCleaner(env, asyncContext->onWillAppear);
     }
     napi_typeof(env, asyncContext->onWillDisappear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onWillDisappear, 1, &asyncContext->onWillDisappearRef);
+        asyncContext->onWillDisappearRef = CreateNapiRefCleaner(env, asyncContext->onWillDisappear);
     }
 }
 
@@ -2201,7 +2201,7 @@ void GetActionMenuAppearLifeCycleCallback(napi_env env,
     const std::shared_ptr<PromptAsyncContext>& asyncContext, PromptDialogAttr& promptDialogAttr)
 {
     auto onDidAppear = [env = asyncContext->env, onDidAppearRef = asyncContext->onDidAppearRef]() {
-        if (onDidAppearRef) {
+        if (onDidAppearRef && !onDidAppearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -2209,13 +2209,13 @@ void GetActionMenuAppearLifeCycleCallback(napi_env env,
                 return;
             }
             napi_value onDidAppearFunc = nullptr;
-            napi_get_reference_value(env, onDidAppearRef, &onDidAppearFunc);
+            napi_get_reference_value(env, onDidAppearRef->Get(), &onDidAppearFunc);
             napi_call_function(env, nullptr, onDidAppearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onDidAppearRef);
+            onDidAppearRef->DeleteReference();
         }
     };
     auto onWillAppear = [env = asyncContext->env, onWillAppearRef = asyncContext->onWillAppearRef]() {
-        if (onWillAppearRef) {
+        if (onWillAppearRef && !onWillAppearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -2223,9 +2223,9 @@ void GetActionMenuAppearLifeCycleCallback(napi_env env,
                 return;
             }
             napi_value onWillAppearFunc = nullptr;
-            napi_get_reference_value(env, onWillAppearRef, &onWillAppearFunc);
+            napi_get_reference_value(env, onWillAppearRef->Get(), &onWillAppearFunc);
             napi_call_function(env, nullptr, onWillAppearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onWillAppearRef);
+            onWillAppearRef->DeleteReference();
         }
     };
     promptDialogAttr.onDidAppear = std::move(onDidAppear);
@@ -2236,7 +2236,7 @@ void GetActionMenuDisappearLifeCycleCallback(napi_env env,
     const std::shared_ptr<PromptAsyncContext>& asyncContext, PromptDialogAttr& promptDialogAttr)
 {
     auto onDidDisappear = [env = asyncContext->env, onDidDisappearRef = asyncContext->onDidDisappearRef]() {
-        if (onDidDisappearRef) {
+        if (onDidDisappearRef && !onDidDisappearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -2244,13 +2244,13 @@ void GetActionMenuDisappearLifeCycleCallback(napi_env env,
                 return;
             }
             napi_value onDidDisappearFunc = nullptr;
-            napi_get_reference_value(env, onDidDisappearRef, &onDidDisappearFunc);
+            napi_get_reference_value(env, onDidDisappearRef->Get(), &onDidDisappearFunc);
             napi_call_function(env, nullptr, onDidDisappearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onDidDisappearRef);
+            onDidDisappearRef->DeleteReference();
         }
     };
     auto onWillDisappear = [env = asyncContext->env, onWillDisappearRef = asyncContext->onWillDisappearRef]() {
-        if (onWillDisappearRef) {
+        if (onWillDisappearRef && !onWillDisappearRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -2258,9 +2258,9 @@ void GetActionMenuDisappearLifeCycleCallback(napi_env env,
                 return;
             }
             napi_value onWillDisappearFunc = nullptr;
-            napi_get_reference_value(env, onWillDisappearRef, &onWillDisappearFunc);
+            napi_get_reference_value(env, onWillDisappearRef->Get(), &onWillDisappearFunc);
             napi_call_function(env, nullptr, onWillDisappearFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, onWillDisappearRef);
+            onWillDisappearRef->DeleteReference();
         }
     };
     promptDialogAttr.onDidDisappear = std::move(onDidDisappear);
@@ -2344,7 +2344,7 @@ napi_value JSPromptShowActionMenu(napi_env env, napi_callback_info info)
             }
             GetDialogLevelModeAndUniqueId(env, asyncContext, dialogLevelMode, dialogLevelUniqueId, dialogImmersiveMode);
         } else if (valueType == napi_function) {
-            napi_create_reference(env, argv[i], 1, &asyncContext->callbackRef);
+            asyncContext->callbackRef = CreateNapiRefCleaner(env, argv[i]);
         } else {
             DeleteContextAndThrowError(env, asyncContext, "The type of parameters is incorrect.");
             return nullptr;
@@ -2418,12 +2418,12 @@ napi_value JSPromptShowActionMenu(napi_env env, napi_callback_info info)
                     } else {
                         napi_reject_deferred(asyncContext->env, asyncContext->deferred, result[0]);
                     }
-                } else {
+                } else if (asyncContext->callbackRef && !asyncContext->callbackRef->IsEmpty()) {
                     napi_value callback = nullptr;
-                    napi_get_reference_value(asyncContext->env, asyncContext->callbackRef, &callback);
+                    napi_get_reference_value(asyncContext->env, asyncContext->callbackRef->Get(), &callback);
                     napi_call_function(
                         asyncContext->env, nullptr, callback, sizeof(result) / sizeof(result[0]), result, &ret);
-                    napi_delete_reference(asyncContext->env, asyncContext->callbackRef);
+                    asyncContext->callbackRef->DeleteReference();
                 }
             },
             TaskExecutor::TaskType::JS, "ArkUIDialogParseActionMenuCallback");
@@ -2472,12 +2472,12 @@ napi_value JSPromptShowActionMenu(napi_env env, napi_callback_info info)
 
             if (asyncContext->deferred) {
                 napi_reject_deferred(env, asyncContext->deferred, error);
-            } else {
+            } else if (asyncContext->callbackRef && !asyncContext->callbackRef->IsEmpty()) {
                 napi_value ret1;
                 napi_value callback = nullptr;
-                napi_get_reference_value(env, asyncContext->callbackRef, &callback);
+                napi_get_reference_value(env, asyncContext->callbackRef->Get(), &callback);
                 napi_call_function(env, nullptr, callback, 1, &error, &ret1);
-                napi_delete_reference(env, asyncContext->callbackRef);
+                asyncContext->callbackRef->DeleteReference();
             }
         }
     } else if (SubwindowManager::GetInstance() != nullptr) {
@@ -2503,12 +2503,12 @@ napi_value JSPromptShowActionMenu(napi_env env, napi_callback_info info)
 
         if (asyncContext->deferred) {
             napi_reject_deferred(env, asyncContext->deferred, error);
-        } else {
+        } else if (asyncContext->callbackRef && !asyncContext->callbackRef->IsEmpty()) {
             napi_value ret1;
             napi_value callback = nullptr;
-            napi_get_reference_value(env, asyncContext->callbackRef, &callback);
+            napi_get_reference_value(env, asyncContext->callbackRef->Get(), &callback);
             napi_call_function(env, nullptr, callback, 1, &error, &ret1);
-            napi_delete_reference(env, asyncContext->callbackRef);
+            asyncContext->callbackRef->DeleteReference();
         }
     }
 #endif
@@ -2545,7 +2545,7 @@ void ParseDialogReleaseCallback(std::shared_ptr<PromptAsyncContext>& asyncContex
                          "onWillDismissRelease of the PromptDialogAttr failed to open the scope of the handle.");
                 return;
             }
-            napi_delete_reference(env, onWillDismissRef);
+            onWillDismissRef->DeleteReference();
         }
     };
 }
@@ -2555,7 +2555,7 @@ void ParseDialogCallback(std::shared_ptr<PromptAsyncContext>& asyncContext,
 {
     onWillDismiss = [env = asyncContext->env, onWillDismissRef = asyncContext->onWillDismissRef]
         (const int32_t& info, const int32_t& instanceId) {
-        if (onWillDismissRef) {
+        if (onWillDismissRef && !onWillDismissRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
@@ -2586,7 +2586,7 @@ void ParseDialogCallback(std::shared_ptr<PromptAsyncContext>& asyncContext,
             }
             napi_create_int32(env, info, &value);
             napi_set_named_property(env, paramObj, "reason", value);
-            napi_get_reference_value(env, onWillDismissRef, &onWillDismissFunc);
+            napi_get_reference_value(env, onWillDismissRef->Get(), &onWillDismissFunc);
             napi_call_function(env, nullptr, onWillDismissFunc, 1, &paramObj, nullptr);
         }
     };
@@ -2659,18 +2659,18 @@ RefPtr<NG::ChainedTransitionEffect> GetMaskTransitionProps(
 std::function<void()> GetCustomBuilder(napi_env env, const std::shared_ptr<PromptAsyncContext>& asyncContext)
 {
     auto builder = [env = asyncContext->env, builderRef = asyncContext->builderRef]() {
-        if (builderRef) {
+        if (builderRef && !builderRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
                     "customBuilder of the PromptDialogAttr failed to open the scope of the handle.");
-                napi_delete_reference(env, builderRef);
+                builderRef->DeleteReference();
                 return;
             }
             napi_value builderFunc = nullptr;
-            napi_get_reference_value(env, builderRef, &builderFunc);
+            napi_get_reference_value(env, builderRef->Get(), &builderFunc);
             napi_call_function(env, nullptr, builderFunc, 0, nullptr, nullptr);
-            napi_delete_reference(env, builderRef);
+            builderRef->DeleteReference();
         }
     };
     return builder;
@@ -2680,20 +2680,20 @@ std::function<void(const int32_t& dialogId)> GetCustomBuilderWithId(
     napi_env env, const std::shared_ptr<PromptAsyncContext>& asyncContext)
 {
     auto builder = [env = asyncContext->env, builderRef = asyncContext->builderRef](const int32_t dialogId) {
-        if (builderRef) {
+        if (builderRef && !builderRef->IsEmpty()) {
             ScopeRAII scope(env);
             if (!scope) {
                 TAG_LOGE(AceLogTag::ACE_DIALOG,
                     "customBuilderWithId of the PromptDialogAttr failed to open the scope of the handle.");
-                napi_delete_reference(env, builderRef);
+                builderRef->DeleteReference();
                 return;
             }
             napi_value builderFunc = nullptr;
-            napi_get_reference_value(env, builderRef, &builderFunc);
+            napi_get_reference_value(env, builderRef->Get(), &builderFunc);
             napi_value dialogIdArg = nullptr;
             napi_create_int32(env, dialogId, &dialogIdArg);
             napi_call_function(env, nullptr, builderFunc, 1, &dialogIdArg, nullptr);
-            napi_delete_reference(env, builderRef);
+            builderRef->DeleteReference();
         }
     };
     return builder;
@@ -3022,27 +3022,27 @@ void ParseBaseDialogOptionsEvent(napi_env env, napi_value arg, std::shared_ptr<P
     napi_valuetype valueType = napi_undefined;
     napi_typeof(env, asyncContext->onWillDismiss, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onWillDismiss, 1, &asyncContext->onWillDismissRef);
+        asyncContext->onWillDismissRef = CreateNapiRefCleaner(env, asyncContext->onWillDismiss);
     }
     napi_get_named_property(env, arg, "onDidAppear", &asyncContext->onDidAppear);
     napi_typeof(env, asyncContext->onDidAppear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onDidAppear, 1, &asyncContext->onDidAppearRef);
+        asyncContext->onDidAppearRef = CreateNapiRefCleaner(env, asyncContext->onDidAppear);
     }
     napi_get_named_property(env, arg, "onDidDisappear", &asyncContext->onDidDisappear);
     napi_typeof(env, asyncContext->onDidDisappear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onDidDisappear, 1, &asyncContext->onDidDisappearRef);
+        asyncContext->onDidDisappearRef = CreateNapiRefCleaner(env, asyncContext->onDidDisappear);
     }
     napi_get_named_property(env, arg, "onWillAppear", &asyncContext->onWillAppear);
     napi_typeof(env, asyncContext->onWillAppear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onWillAppear, 1, &asyncContext->onWillAppearRef);
+        asyncContext->onWillAppearRef = CreateNapiRefCleaner(env, asyncContext->onWillAppear);
     }
     napi_get_named_property(env, arg, "onWillDisappear", &asyncContext->onWillDisappear);
     napi_typeof(env, asyncContext->onWillDisappear, &valueType);
     if (valueType == napi_function) {
-        napi_create_reference(env, asyncContext->onWillDisappear, 1, &asyncContext->onWillDisappearRef);
+        asyncContext->onWillDisappearRef = CreateNapiRefCleaner(env, asyncContext->onWillDisappear);
     }
 }
 
@@ -3204,7 +3204,7 @@ napi_value JSPromptPresentCustomDialog(napi_env env, napi_callback_info info)
     auto asyncContext = std::make_shared<PromptAsyncContext>();
     asyncContext->env = env;
     asyncContext->instanceId = Container::CurrentIdSafely();
-    napi_create_reference(env, argv[0], 1, &asyncContext->builderRef);
+    asyncContext->builderRef = CreateNapiRefCleaner(env, argv[0]);
 
     PromptDialogController* controller = nullptr;
     if (argc > PRESENT_CUSTOM_DIALOG_PARAM_INDEX_CONTROLLER) {

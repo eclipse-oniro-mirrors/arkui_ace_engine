@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <regex>
 #include <vector>
 
@@ -150,6 +151,47 @@ bool GetFunctionProperty(napi_env env, napi_value object, const char* name, napi
 
 // Extract function property and wrap as std::function<void()> (auto-manages napi_ref lifecycle)
 bool GetVoidCallbackProperty(napi_env env, napi_value object, const char* name, std::function<void()>& result);
+
+// Shared keeper for napi_ref lifecycle. All holders (async context members and lifecycle lambdas)
+// share the same cleaner; DeleteReference is idempotent (sets the ref to nullptr, visible to all
+// holders) so the reference is released exactly once, and the destructor acts as a fallback for
+// the leak path where the callback never fires (for example open failure).
+class NapiRefCleaner {
+public:
+    NapiRefCleaner(napi_env env, napi_ref ref) : env_(env), ref_(ref) {}
+    ~NapiRefCleaner()
+    {
+        DeleteReference();
+    }
+    NapiRefCleaner(const NapiRefCleaner&) = delete;
+    NapiRefCleaner& operator=(const NapiRefCleaner&) = delete;
+
+    void DeleteReference()
+    {
+        if (env_ != nullptr && ref_ != nullptr) {
+            napi_delete_reference(env_, ref_);
+            ref_ = nullptr;
+        }
+    }
+
+    bool IsEmpty() const
+    {
+        return ref_ == nullptr;
+    }
+
+    napi_ref Get() const
+    {
+        return ref_;
+    }
+
+private:
+    napi_env env_ = nullptr;
+    napi_ref ref_ = nullptr;
+};
+
+// Create a strong (refcount 1) reference and wrap it into a shared cleaner.
+// Returns nullptr when napi_create_reference fails.
+std::shared_ptr<NapiRefCleaner> CreateNapiRefCleaner(napi_env env, napi_value value);
 
 // Extract 4x5 color filter matrix from a ColorFilter object passed from the frontend.
 // Returns an empty vector when the value is not a valid ColorFilter.

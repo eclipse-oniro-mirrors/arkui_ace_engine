@@ -276,8 +276,9 @@ void GetDialogOnWillDismiss(napi_env env, napi_value options, DialogProperties& 
 {
     napi_ref dismissRef = nullptr;
     if (Napi::GetFunctionProperty(env, options, "onWillDismiss", dismissRef)) {
-        dialogProps.onWillDismiss = [env, dismissRef](const int32_t& info, const int32_t& instanceId) {
-            if (!dismissRef) {
+        auto dismissCleaner = std::make_shared<Napi::NapiRefCleaner>(env, dismissRef);
+        dialogProps.onWillDismiss = [env, dismissCleaner](const int32_t& info, const int32_t& instanceId) {
+            if (!dismissCleaner || dismissCleaner->IsEmpty()) {
                 return;
             }
             ScopeRAII scope(env);
@@ -317,13 +318,13 @@ void GetDialogOnWillDismiss(napi_env env, napi_value options, DialogProperties& 
             }
             napi_create_int32(env, info, &reasonValue);
             napi_set_named_property(env, paramObj, "reason", reasonValue);
-            napi_get_reference_value(env, dismissRef, &onWillDismissFunc);
+            napi_get_reference_value(env, dismissCleaner->Get(), &onWillDismissFunc);
             if (onWillDismissFunc) {
                 napi_call_function(env, nullptr, onWillDismissFunc, 1, &paramObj, nullptr);
             }
         };
-        dialogProps.onWillDismissRelease = [env, dismissRef]() {
-            if (!dismissRef) {
+        dialogProps.onWillDismissRelease = [env, dismissCleaner]() {
+            if (!dismissCleaner) {
                 return;
             }
             ScopeRAII scope(env);
@@ -332,7 +333,7 @@ void GetDialogOnWillDismiss(napi_env env, napi_value options, DialogProperties& 
                     "onWillDismissRelease of the dialog failed to open the scope of the handle.");
                 return;
             }
-            napi_delete_reference(env, dismissRef);
+            dismissCleaner->DeleteReference();
         };
     }
 }
@@ -943,45 +944,44 @@ void GetCustomBuilder(napi_env env, napi_value content, DialogProperties& dialog
         return;
     }
 
-    napi_ref builderRef = nullptr;
-    napi_create_reference(env, content, 1, &builderRef);
-    dialogProps.customBuilder = [env, builderRef]() {
-        if (!builderRef) {
+    auto builderCleaner = Napi::CreateNapiRefCleaner(env, content);
+    dialogProps.customBuilder = [env, builderCleaner]() {
+        if (!builderCleaner || builderCleaner->IsEmpty()) {
             return;
         }
         ScopeRAII scope(env);
         if (!scope) {
             TAG_LOGE(AceLogTag::ACE_DIALOG,
                 "customBuilder of the dialog failed to open the scope of the handle.");
-            napi_delete_reference(env, builderRef);
+            builderCleaner->DeleteReference();
             return;
         }
         napi_value builderFunc = nullptr;
-        napi_get_reference_value(env, builderRef, &builderFunc);
+        napi_get_reference_value(env, builderCleaner->Get(), &builderFunc);
         if (builderFunc) {
             napi_call_function(env, nullptr, builderFunc, 0, nullptr, nullptr);
         }
-        napi_delete_reference(env, builderRef);
+        builderCleaner->DeleteReference();
     };
-    dialogProps.customBuilderWithId = [env, builderRef](const int32_t dialogId) {
-        if (!builderRef) {
+    dialogProps.customBuilderWithId = [env, builderCleaner](const int32_t dialogId) {
+        if (!builderCleaner || builderCleaner->IsEmpty()) {
             return;
         }
         ScopeRAII scope(env);
         if (!scope) {
             TAG_LOGE(AceLogTag::ACE_DIALOG,
                 "customBuilderWithId of the dialog failed to open the scope of the handle.");
-            napi_delete_reference(env, builderRef);
+            builderCleaner->DeleteReference();
             return;
         }
         napi_value builderFunc = nullptr;
-        napi_get_reference_value(env, builderRef, &builderFunc);
+        napi_get_reference_value(env, builderCleaner->Get(), &builderFunc);
         if (builderFunc) {
             napi_value dialogIdArg = nullptr;
             napi_create_int32(env, dialogId, &dialogIdArg);
             napi_call_function(env, nullptr, builderFunc, 1, &dialogIdArg, nullptr);
         }
-        napi_delete_reference(env, builderRef);
+        builderCleaner->DeleteReference();
     };
 }
 
