@@ -1050,7 +1050,7 @@ HWTEST_F(GridrowCalcGridcolPosTestNg, ParseNewLineForLargeOffsetTest03, TestSize
     EXPECT_EQ(resultHeight, DEFAULT_CHILD_HEIGHT * 3) << resultHeight;
     /**
      * @tc.steps: step3. Check the NewlineOffset
-     * @tc.expected: newlineCount = (20 - 4) / 12 + 1 = 2, offset =  (26 - 4) % 12 = 4, childSpan = 8
+     * @tc.expected: newlineCount = (20 - 4) / 12 + 1 = 2, offset =  (20 - 4) % 12 = 4, childSpan = 8
      */
     NewLineOffset expectResult;
     CreateNewLineOffset(0, 0, 8, 0.0f, expectResult);

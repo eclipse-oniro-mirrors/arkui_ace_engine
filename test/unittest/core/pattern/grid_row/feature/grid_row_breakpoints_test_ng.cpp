@@ -166,7 +166,7 @@ HWTEST_F(GridRowBreakPointsTestNG, OnBreakpointChangeTest03, TestSize.Level0)
     EXPECT_TRUE(eventTriggerFlag);
     eventTriggerFlag = false;
     /**
-     * @tc.expected: breakpoint is changed to xl
+     * @tc.expected: breakpoint is changed to md
      */
     layoutProperty->UpdateUserDefinedIdealSize(CalcSize(CalcLength(250), CalcLength(DEFAULT_CHILD_HEIGHT)));
     eventHub->SetOnBreakpointChange([&eventTriggerFlag, expectSize = std::string("md")](const std::string& size) {
@@ -177,7 +177,7 @@ HWTEST_F(GridRowBreakPointsTestNG, OnBreakpointChangeTest03, TestSize.Level0)
     EXPECT_TRUE(eventTriggerFlag);
     eventTriggerFlag = false;
     /**
-     * @tc.expected: breakpoint is changed to xxl
+     * @tc.expected: breakpoint is changed to sm
      */
     layoutProperty->UpdateUserDefinedIdealSize(CalcSize(CalcLength(150), CalcLength(DEFAULT_CHILD_HEIGHT)));
     eventHub->SetOnBreakpointChange([&eventTriggerFlag, expectSize = std::string("sm")](const std::string& size) {

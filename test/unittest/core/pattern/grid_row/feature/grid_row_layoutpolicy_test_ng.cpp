@@ -171,7 +171,7 @@ HWTEST_F(GridRowLayoutPolicyTestNG, LayoutWithMatchParentInfoTest03, TestSize.Le
     CreateMeasureLayoutTask(gridRow, std::optional<int>(370), std::optional<int>(70));
     /* @tc.expected: The matchParentHeight of gridCol3 should be 50 = 70(gridrow height) - 20(padding)
      *               The gridCol5 is placed at the third line and
-     *               gridCol5.offsetY = 10(padding.top) + 2 * 100(first line hegiht) + 10(gutter.y)
+     *               gridCol5.offsetY = 10(padding.top) + 2 * 100(first line height) + 10(gutter.y)
      *               The first line is aligned with gridCol4.
      *               Each gridCol has correct frameSize.
      */
