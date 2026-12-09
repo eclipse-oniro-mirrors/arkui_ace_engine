@@ -2405,6 +2405,7 @@ frameworks/core/components_ng/base/node_render_status_monitor.cpp @ArkUI_Event
 frameworks/core/components_ng/base/node_sensitive_input.h @ArkUI_Event
 frameworks/core/components_ng/base/observer_handler.cpp @arkui_framework_xnode
 frameworks/core/components_ng/base/observer_handler.h @arkui_framework_xnode
+frameworks/core/components_ng/base/page_text_collector.cpp @arkui_framework_xnode
 frameworks/core/components_ng/base/symbol_modifier.h @arkui_framework_xnode
 frameworks/core/components_ng/base/transparent_node_detector.cpp @arkui_framework_xnode
 frameworks/core/components_ng/base/transparent_node_detector.h @arkui_framework_xnode
