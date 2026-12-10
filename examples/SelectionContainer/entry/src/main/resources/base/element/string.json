@@ -1,0 +1,25 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "SelectionContainer sample module",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "SelectionContainer sample entry",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "SelectionContainer",
+      "attr": {
+        "translatable": false
+      }
+    }
+  ]
+}
