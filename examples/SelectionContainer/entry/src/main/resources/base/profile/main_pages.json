@@ -1,0 +1,17 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/01-CrossNodeSelection",
+    "pages/02-BindSelectionMenu",
+    "pages/03-EditMenuOptions",
+    "pages/04-Controller",
+    "pages/05-StyleAndJoin",
+    "pages/06-ContainerLayout",
+    "pages/07-Comprehensive",
+    "pages/08-MultiContainer",
+    "pages/09-DynamicParagraphs",
+    "pages/10-CopyOptionMix",
+    "pages/11-DarkModeTheme",
+    "pages/12-OnPrepareMenu"
+  ]
+}
