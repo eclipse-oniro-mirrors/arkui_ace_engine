@@ -136,6 +136,7 @@ ace_unittest("post_event_manager_test_ng") {
 }
 
 manager_test_sources = [
+  "$ace_root/test/mock/frameworks/core/event/mock_event_info_convertor.cpp",
   "select_overlay_manager_test_ng.cpp",
   "select_overlay_manager_testtwo_ng.cpp",
 ]

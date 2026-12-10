@@ -55,6 +55,7 @@ ohos_source_set("ace_web_pattern_test_sources") {
     "$ace_root/frameworks/core/components_ng/pattern/web/web_select_overlay.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/web/web_statusbar_click.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/web/web_util.cpp",
+    "$ace_root/test/mock/frameworks/core/event/mock_event_info_convertor.cpp",
     "mock_rosen_render_surface.cpp",
     "mock_web_delegate.cpp",
   ]

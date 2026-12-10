@@ -42,6 +42,7 @@
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
 #include "core/components_ng/property/property.h"
 #include "core/components_ng/pattern/menu/wrapper/menu_wrapper_pattern.h"
+#include "test/mock/frameworks/core/event/mock_event_info_convertor.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -65,6 +66,10 @@ public:
     RefPtr<SelectOverlayProxy> proxy_;
     RefPtr<FrameNode> root_;
     void Init();
+    void TearDown() override
+    {
+        MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(false);
+    }
 };
 
 class MockSelectOverlayHolder : public SelectOverlayHolder, public SelectOverlayCallback {
@@ -1115,6 +1120,110 @@ HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEventWithEmulateTouch002, TestS
     TouchEvent touchPoint;
     touchPoint.type = TouchType::DOWN;
     touchPoint.sourceType = SourceType::MOUSE;
+    selectOverlayManager->HandleGlobalEvent(touchPoint, ROOT_OFFSET);
+    EXPECT_TRUE(root->GetChildren().empty());
+}
+
+/**
+ * @tc.name: HandleGlobalEventWithMouse2TouchMode001
+ * @tc.desc: A mouse click down keeps the select overlay alive when the
+ *           xcomponentAndWebOnly mouse-to-touch mode is enabled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEventWithMouse2TouchMode001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a select overlay with the mode enabled
+     */
+    SelectOverlayInfo selectOverlayInfo;
+    selectOverlayInfo.singleLineHeight = NODE_ID;
+    auto root = AceType::MakeRefPtr<FrameNode>(ROOT_TAG, -1, AceType::MakeRefPtr<Pattern>(), true);
+    auto selectOverlayManager = AceType::MakeRefPtr<SelectOverlayManager>(root);
+    MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(true);
+    auto proxy = selectOverlayManager->CreateAndShowSelectOverlay(selectOverlayInfo, nullptr);
+    ASSERT_NE(proxy, nullptr);
+    EXPECT_FALSE(root->GetChildren().empty());
+    /**
+     * @tc.steps: step2. call HandleGlobalEvent with a mouse down event
+     * @tc.expected: the overlay is kept and not destroyed as an outside click
+     */
+    TouchEvent touchPoint;
+    touchPoint.type = TouchType::DOWN;
+    touchPoint.sourceType = SourceType::MOUSE;
+    selectOverlayManager->HandleGlobalEvent(touchPoint, ROOT_OFFSET);
+    EXPECT_FALSE(root->GetChildren().empty());
+}
+
+/**
+ * @tc.name: HandleGlobalEventWithMouse2TouchMode002
+ * @tc.desc: With the mode enabled, a mouse click down after an accepted touch
+ *           down still closes the overlay outside the area.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEventWithMouse2TouchMode002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a select overlay with the mode enabled and a
+     *            pending touch down point
+     */
+    SelectOverlayInfo selectOverlayInfo;
+    selectOverlayInfo.singleLineHeight = NODE_ID;
+    auto root = AceType::MakeRefPtr<FrameNode>(ROOT_TAG, -1, AceType::MakeRefPtr<Pattern>(), true);
+    auto selectOverlayManager = AceType::MakeRefPtr<SelectOverlayManager>(root);
+    MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(true);
+    auto proxy = selectOverlayManager->CreateAndShowSelectOverlay(selectOverlayInfo, nullptr);
+    ASSERT_NE(proxy, nullptr);
+    TouchEvent touchDownPoint;
+    touchDownPoint.id = 1;
+    touchDownPoint.type = TouchType::DOWN;
+    touchDownPoint.sourceType = SourceType::TOUCH;
+    selectOverlayManager->touchDownPoints_.emplace_back(touchDownPoint);
+    /**
+     * @tc.steps: step2. call HandleGlobalEvent with a mouse down event
+     * @tc.expected: the pending touch point disables the guard and the overlay
+     *               is destroyed as a click outside the overlay area
+     */
+    TouchEvent touchPoint;
+    touchPoint.id = 2;
+    touchPoint.type = TouchType::DOWN;
+    touchPoint.sourceType = SourceType::MOUSE;
+    selectOverlayManager->HandleGlobalEvent(touchPoint, ROOT_OFFSET);
+    EXPECT_TRUE(root->GetChildren().empty());
+}
+
+/**
+ * @tc.name: HandleGlobalEventWithMouse2TouchMode003
+ * @tc.desc: With the mode enabled, a touch up after an accepted touch down
+ *           falls through the guard and closes the overlay outside the area.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEventWithMouse2TouchMode003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a select overlay with the mode enabled and a
+     *            pending touch down point
+     */
+    SelectOverlayInfo selectOverlayInfo;
+    selectOverlayInfo.singleLineHeight = NODE_ID;
+    auto root = AceType::MakeRefPtr<FrameNode>(ROOT_TAG, -1, AceType::MakeRefPtr<Pattern>(), true);
+    auto selectOverlayManager = AceType::MakeRefPtr<SelectOverlayManager>(root);
+    MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(true);
+    auto proxy = selectOverlayManager->CreateAndShowSelectOverlay(selectOverlayInfo, nullptr);
+    ASSERT_NE(proxy, nullptr);
+    TouchEvent touchDownPoint;
+    touchDownPoint.id = 1;
+    touchDownPoint.type = TouchType::DOWN;
+    touchDownPoint.sourceType = SourceType::TOUCH;
+    selectOverlayManager->touchDownPoints_.emplace_back(touchDownPoint);
+    /**
+     * @tc.steps: step2. call HandleGlobalEvent with a touch up event
+     * @tc.expected: a non-mouse event falls through the mouse guard and the
+     *               overlay is destroyed as a click outside the overlay area
+     */
+    TouchEvent touchPoint;
+    touchPoint.id = 1;
+    touchPoint.type = TouchType::UP;
+    touchPoint.sourceType = SourceType::TOUCH;
     selectOverlayManager->HandleGlobalEvent(touchPoint, ROOT_OFFSET);
     EXPECT_TRUE(root->GetChildren().empty());
 }
