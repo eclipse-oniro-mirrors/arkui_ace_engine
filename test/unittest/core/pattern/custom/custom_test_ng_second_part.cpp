@@ -1343,6 +1343,101 @@ HWTEST_F(CustomTestNg, CustomTest117, TestSize.Level1)
 }
 
 /**
+ * @tc.name: CustomTest117Reentrancy001
+ * @tc.desc: FireTriggerLifecycleFunc branch coverage: null entry, callback true/false, and reentrancy clear.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CustomTestNg, CustomTest117Reentrancy001, TestSize.Level1)
+{
+    auto customNode = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), TEST_TAG);
+    ASSERT_NE(customNode, nullptr);
+
+    // Branch: member null at entry → returns false, no invocation.
+    EXPECT_FALSE(customNode->FireTriggerLifecycleFunc(CustomNodeBase::LifeCycleEvent::ON_DISAPPEAR));
+
+    // Branch: member set, callback returns true.
+    bool calledTrue = false;
+    customNode->SetTriggerLifecycleFunction([&calledTrue](int32_t) -> bool {
+        calledTrue = true;
+        return true;
+    });
+    EXPECT_TRUE(customNode->FireTriggerLifecycleFunc(CustomNodeBase::LifeCycleEvent::ON_DISAPPEAR));
+    EXPECT_TRUE(calledTrue);
+
+    // Branch: member set, callback returns false.
+    bool calledFalse = false;
+    customNode->SetTriggerLifecycleFunction([&calledFalse](int32_t) -> bool {
+        calledFalse = true;
+        return false;
+    });
+    EXPECT_FALSE(customNode->FireTriggerLifecycleFunc(CustomNodeBase::LifeCycleEvent::ON_DISAPPEAR));
+    EXPECT_TRUE(calledFalse);
+
+    // Reentrancy: callback clears the member mid-invocation; the local snapshot
+    // taken by FireTriggerLifecycleFunc must keep this call safe and return its result.
+    bool calledReentrant = false;
+    customNode->SetTriggerLifecycleFunction([&calledReentrant, &customNode](int32_t) -> bool {
+        calledReentrant = true;
+        customNode->SetTriggerLifecycleFunction(nullptr);
+        return true;
+    });
+    EXPECT_TRUE(customNode->FireTriggerLifecycleFunc(CustomNodeBase::LifeCycleEvent::ON_DISAPPEAR));
+    EXPECT_TRUE(calledReentrant);
+    // After the member was cleared: null branch again, returns false, no invocation.
+    EXPECT_FALSE(customNode->FireTriggerLifecycleFunc(CustomNodeBase::LifeCycleEvent::ON_DISAPPEAR));
+
+    customNode->Reset();
+}
+
+/**
+ * @tc.name: CustomTest117Reentrancy002
+ * @tc.desc: FireHasNodeUpdateFunc branch coverage: null entry, callback true/false, and reentrancy clear.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CustomTestNg, CustomTest117Reentrancy002, TestSize.Level1)
+{
+    auto customNode = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), TEST_TAG);
+    ASSERT_NE(customNode, nullptr);
+
+    // Branch: member null at entry → returns false, no invocation.
+    EXPECT_FALSE(customNode->FireHasNodeUpdateFunc(10));
+
+    // Branch: member set, callback returns true.
+    bool calledTrue = false;
+    customNode->SetHasNodeUpdateFunc([&calledTrue](int32_t id) -> bool {
+        calledTrue = true;
+        return id == 10;
+    });
+    EXPECT_TRUE(customNode->FireHasNodeUpdateFunc(10));
+    EXPECT_FALSE(customNode->FireHasNodeUpdateFunc(11));
+    EXPECT_TRUE(calledTrue);
+
+    // Branch: member set, callback returns false.
+    bool calledFalse = false;
+    customNode->SetHasNodeUpdateFunc([&calledFalse](int32_t) -> bool {
+        calledFalse = true;
+        return false;
+    });
+    EXPECT_FALSE(customNode->FireHasNodeUpdateFunc(10));
+    EXPECT_TRUE(calledFalse);
+
+    // Reentrancy: callback clears the member mid-invocation; the local snapshot
+    // taken by FireHasNodeUpdateFunc must keep this call safe and return its result.
+    bool calledReentrant = false;
+    customNode->SetHasNodeUpdateFunc([&calledReentrant, &customNode](int32_t id) -> bool {
+        calledReentrant = true;
+        customNode->SetHasNodeUpdateFunc(nullptr);
+        return id == 10;
+    });
+    EXPECT_TRUE(customNode->FireHasNodeUpdateFunc(10));
+    EXPECT_TRUE(calledReentrant);
+    // After the member was cleared: null branch again, returns false, no invocation.
+    EXPECT_FALSE(customNode->FireHasNodeUpdateFunc(10));
+
+    customNode->Reset();
+}
+
+/**
  * @tc.name: CustomTest118
  * @tc.desc: Test CustomNodeBase update/recycle/this/reuse hooks.
  * @tc.type: FUNC
