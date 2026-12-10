@@ -564,6 +564,15 @@ std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG:
                 snapInfos.size());
             break;
         }
+        // A single oversized node keeps failing and RS reports the same stop node;
+        // stop instead of retrying it, so one huge node cannot burn rounds and memory.
+        if (result.stopNodeId == stopNodeId) {
+            TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR,
+                "Solo node capture makes no progress on stopNodeId=%{public}" PRIu64
+                ", return collected size:%{public}zu",
+                result.stopNodeId, snapInfos.size());
+            break;
+        }
         stopNodeId = result.stopNodeId;
     }
     return snapInfos;

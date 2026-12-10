@@ -356,4 +356,29 @@ HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots007, TestSize.Level1)
     EXPECT_EQ(snapInfos.size(), 1);
     EXPECT_EQ(NG::GetSoloNodeMockReceivedStopNodeIds().size(), 1);
 }
+
+/**
+ * @tc.name: GetSoloNodeSnapshots008
+ * @tc.desc: Test GetSoloNodeSnapshots stops when the same stop node is reported again
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots008, TestSize.Level1)
+{
+    // Round 1 reports node 5; round 2 reports node 5 again because the single oversized
+    // node keeps failing, so resuming would make no progress and must stop.
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 5, { 1 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 5, {}));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 9 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(snapInfos.size(), 1);
+    const auto& calls = NG::GetSoloNodeMockReceivedStopNodeIds();
+    EXPECT_EQ(calls.size(), 2);
+    if (calls.size() == 2) {
+        EXPECT_EQ(calls[0], 0);
+        EXPECT_EQ(calls[1], 5);
+    }
+}
 } // namespace OHOS::Ace::NG
