@@ -1958,4 +1958,36 @@ HWTEST_F(FlexNewTestNG, FlexAlgoCoverage_PriorityReaderAndBlankBasis035, TestSiz
     EXPECT_FLOAT_EQ(readerColumnChild->GetGeometryNode()->GetFrameSize().Height(), 60.0f);
 }
 
+/**
+ * @tc.name: FlexAlgoCoverage_AllGoneSpaceDistribution
+ * @tc.desc: SPACE_AROUND and SPACE_EVENLY justify with only gone children keeps zero
+ *           between space and still completes the layout.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, FlexAlgoCoverage_AllGoneSpaceDistribution, TestSize.Level1)
+{
+    const std::vector<FlexAlign> spaceAligns = { FlexAlign::SPACE_AROUND, FlexAlign::SPACE_EVENLY };
+    for (auto align : spaceAligns) {
+        auto frameNode = CreateFlexRow([this, align](FlexModelNG model) {
+            model.SetDirection(FlexDirection::ROW);
+            model.SetMainAxisAlign(align);
+            ViewAbstract::SetWidth(CalcLength(300.0f));
+            ViewAbstract::SetHeight(CalcLength(100.0f));
+            auto goneA = CreateFlexRow([this](FlexModelNG m) {
+                ViewAbstract::SetWidth(CalcLength(100.0f));
+                ViewAbstract::SetHeight(CalcLength(50.0f));
+            });
+            goneA->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+            auto goneB = CreateFlexRow([this](FlexModelNG m) {
+                ViewAbstract::SetWidth(CalcLength(80.0f));
+                ViewAbstract::SetHeight(CalcLength(40.0f));
+            });
+            goneB->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+        });
+        ASSERT_NE(frameNode, nullptr);
+        CreateLayoutTask(frameNode);
+        EXPECT_EQ(frameNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 100.0f));
+    }
+}
+
 } // namespace OHOS::Ace::NG
