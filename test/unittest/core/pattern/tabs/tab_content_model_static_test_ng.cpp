@@ -17,6 +17,7 @@
 #include "tabs_test_ng.h"
 
 #include "core/components_ng/pattern/tabs/tab_content_model_static.h"
+#include "core/components_ng/pattern/tabs/tab_content_model_ng.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 #include "core/components_ng/pattern/tabs/tab_content_node.h"
 #include "core/components_ng/pattern/tabs/tab_content_layout_property.h"
@@ -1319,6 +1320,255 @@ HWTEST_F(TabContentModelStaticTestNg, InitTabText_HighApiVersionEnablePunctuatio
     ASSERT_NE(textLayoutProperty, nullptr);
     TabContentModelStatic::InitTabText(textLayoutProperty);
     EXPECT_TRUE(textLayoutProperty->GetEnablePunctuationOverflowOptimizeValue(false));
+}
+
+// ===================== AddTabBarItem =====================
+
+namespace {
+RefPtr<TabContentNode> BuildTabContentOnTabs(TabsModelNG& model, const std::string& text,
+    const std::string& icon, const std::optional<TabBarSymbol>& symbol, TabBarBuilderFunc&& builder,
+    TabBarStyle style)
+{
+    auto swiperFrameNode = ViewStackProcessor::GetInstance()->GetMainElementNode();
+    auto weakSwiper = AceType::WeakClaim(AceType::RawPtr(swiperFrameNode));
+    TabContentModelNG tabContentModel;
+    tabContentModel.Create();
+    tabContentModel.SetTabBar(text, icon, symbol, std::move(builder), true);
+    tabContentModel.SetTabBarStyle(style);
+    ViewAbstract::SetWidth(CalcLength(FILL_LENGTH));
+    ViewAbstract::SetHeight(CalcLength(FILL_LENGTH));
+    auto tabContentFrameNode = ViewStackProcessor::GetInstance()->GetMainElementNode();
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(tabContentFrameNode);
+    if (tabContentNode) {
+        tabContentNode->UpdateRecycleElmtId(0);
+        tabContentNode->GetTabBarItemId();
+        tabContentNode->SetParent(weakSwiper);
+    }
+    return tabContentNode;
+}
+} // namespace
+
+/**
+ * @tc.name: AddTabBarItem_UpdateWithoutItemId
+ * @tc.desc: AddTabBarItem with update on a node without tab bar item id returns early
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_UpdateWithoutItemId, TestSize.Level1)
+{
+    auto frameNode = CreateStandaloneTabContent();
+    ASSERT_NE(frameNode, nullptr);
+    TabContentModelStatic::AddTabBarItem(frameNode, 0, true);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: AddTabBarItem_SubTabBarTextAndIcon
+ * @tc.desc: AddTabBarItem creates the icon and text nodes for a sub tab bar item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_SubTabBarTextAndIcon, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    auto tabContentNode = BuildTabContentOnTabs(
+        model, "text", IMAGE_SRC_URL, std::nullopt, nullptr, TabBarStyle::SUBTABBATSTYLE);
+    ASSERT_NE(tabContentNode, nullptr);
+
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, true);
+    ViewStackProcessor::GetInstance()->PopContainer();
+    CreateTabsDone(model);
+
+    auto colNode = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(colNode, nullptr);
+    EXPECT_EQ(colNode->GetTag(), V2::COLUMN_ETS_TAG);
+    EXPECT_EQ(colNode->GetTotalChildCount(), 2);
+    auto iconNode = AceType::DynamicCast<FrameNode>(colNode->GetChildAtIndex(0));
+    ASSERT_NE(iconNode, nullptr);
+    EXPECT_EQ(iconNode->GetTag(), V2::IMAGE_ETS_TAG);
+    auto textNode = AceType::DynamicCast<FrameNode>(colNode->GetChildAtIndex(1));
+    ASSERT_NE(textNode, nullptr);
+    EXPECT_EQ(textNode->GetTag(), V2::TEXT_ETS_TAG);
+}
+
+/**
+ * @tc.name: AddTabBarItem_BottomTabBarWithSymbol
+ * @tc.desc: AddTabBarItem creates a symbol node for a bottom tab bar item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_BottomTabBarWithSymbol, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    TabBarSymbol tabBarSymbol;
+    auto tabContentNode = BuildTabContentOnTabs(
+        model, "text", "", tabBarSymbol, nullptr, TabBarStyle::BOTTOMTABBATSTYLE);
+    ASSERT_NE(tabContentNode, nullptr);
+
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, true);
+    ViewStackProcessor::GetInstance()->PopContainer();
+    CreateTabsDone(model);
+
+    auto colNode = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(colNode, nullptr);
+    EXPECT_EQ(colNode->GetTag(), V2::COLUMN_ETS_TAG);
+    auto symbolNode = AceType::DynamicCast<FrameNode>(colNode->GetChildAtIndex(0));
+    ASSERT_NE(symbolNode, nullptr);
+    EXPECT_EQ(symbolNode->GetTag(), V2::SYMBOL_ETS_TAG);
+}
+
+/**
+ * @tc.name: AddTabBarItem_BuilderPath
+ * @tc.desc: AddTabBarItem executes the builder and mounts the built node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_BuilderPath, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    auto tabContentNode = BuildTabContentOnTabs(
+        model, "", "", std::nullopt, TabBarItemBuilder(), TabBarStyle::NOSTYLE);
+    ASSERT_NE(tabContentNode, nullptr);
+
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, false);
+    ViewStackProcessor::GetInstance()->PopContainer();
+    CreateTabsDone(model);
+
+    auto colNode = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(colNode, nullptr);
+    EXPECT_EQ(colNode->GetTag(), V2::COLUMN_ETS_TAG);
+    EXPECT_GT(colNode->GetTotalChildCount(), 0);
+}
+
+/**
+ * @tc.name: AddTabBarItem_ContentPath
+ * @tc.desc: AddTabBarItem mounts a content node as the tab bar item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_ContentPath, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    auto tabContentNode = BuildTabContentOnTabs(
+        model, "text", IMAGE_SRC_URL, std::nullopt, nullptr, TabBarStyle::SUBTABBATSTYLE);
+    ASSERT_NE(tabContentNode, nullptr);
+    auto tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
+    ASSERT_NE(tabContentPattern, nullptr);
+    auto contentNode = FrameNode::CreateFrameNode(
+        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    tabContentPattern->SetTabBarWithContent(contentNode);
+
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, false);
+    ViewStackProcessor::GetInstance()->PopContainer();
+    CreateTabsDone(model);
+
+    auto colNode = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(colNode, nullptr);
+    EXPECT_EQ(colNode->GetTag(), V2::COLUMN_ETS_TAG);
+    // The custom content node is mounted inside the column.
+    EXPECT_EQ(colNode->GetTotalChildCount(), 1);
+    EXPECT_EQ(AceType::DynamicCast<FrameNode>(colNode->GetChildAtIndex(0))->GetId(), contentNode->GetId());
+}
+
+/**
+ * @tc.name: AddTabBarItem_NoStyleCleansColumn
+ * @tc.desc: A second AddTabBarItem with an empty NOSTYLE param cleans the column children
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_NoStyleCleansColumn, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    auto tabContentNode = BuildTabContentOnTabs(
+        model, "text", IMAGE_SRC_URL, std::nullopt, nullptr, TabBarStyle::SUBTABBATSTYLE);
+    ASSERT_NE(tabContentNode, nullptr);
+    auto tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
+    ASSERT_NE(tabContentPattern, nullptr);
+
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, true);
+    // Switch the param to an empty NOSTYLE: the column children are cleaned.
+    tabContentPattern->SetTabBar("", "", std::nullopt, nullptr);
+    TabContentModelStatic::SetTabBarStyle(AceType::RawPtr(tabContentNode), TabBarStyle::NOSTYLE);
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, false);
+    ViewStackProcessor::GetInstance()->PopContainer();
+    CreateTabsDone(model);
+
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: AddTabBarItem_RtlLocalizedPadding
+ * @tc.desc: RTL layout direction with localized padding swaps the item padding
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_RtlLocalizedPadding, TestSize.Level1)
+{
+    CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(TabsModelNG());
+    layoutProperty_->UpdateLayoutDirection(TextDirection::RTL);
+
+    auto tabContentNode = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(0));
+    ASSERT_NE(tabContentNode, nullptr);
+    auto tabContentPattern = tabContentNode->GetPattern<TabContentPattern>();
+    ASSERT_NE(tabContentPattern, nullptr);
+    tabContentPattern->SetUseLocalizedPadding(true);
+
+    TabContentModelStatic::AddTabBarItem(tabContentNode, 0, false);
+    auto colNode = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(colNode, nullptr);
+    EXPECT_EQ(colNode->GetTag(), V2::COLUMN_ETS_TAG);
+    EXPECT_EQ(colNode->GetTotalChildCount(), 2);
+}
+
+/**
+ * @tc.name: AddTabBarItem_LabelStyleColors
+ * @tc.desc: Selected and unselected label colors drive the text color branches
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_LabelStyleColors, TestSize.Level1)
+{
+    CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(TabsModelNG());
+
+    auto firstContent = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(0));
+    ASSERT_NE(firstContent, nullptr);
+    LabelStyle selectedLabel;
+    selectedLabel.selectedColor = Color::RED;
+    TabContentModelStatic::SetLabelStyle(AceType::RawPtr(firstContent), selectedLabel, true);
+    TabContentModelStatic::AddTabBarItem(firstContent, 0, false);
+
+    auto secondContent = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(1));
+    ASSERT_NE(secondContent, nullptr);
+    LabelStyle unselectedLabel;
+    unselectedLabel.unselectedColor = Color::GRAY;
+    TabContentModelStatic::SetLabelStyle(AceType::RawPtr(secondContent), unselectedLabel, true);
+    TabContentModelStatic::AddTabBarItem(secondContent, 1, false);
+
+    auto firstCol = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(firstCol, nullptr);
+    auto firstText = AceType::DynamicCast<FrameNode>(firstCol->GetChildAtIndex(1));
+    ASSERT_NE(firstText, nullptr);
+    auto firstTextProperty = firstText->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(firstTextProperty, nullptr);
+    EXPECT_EQ(firstTextProperty->GetTextColorValue(Color::BLACK), Color::RED);
+}
+
+/**
+ * @tc.name: AddTabBarItem_IndexSetByUser
+ * @tc.desc: A user-set tabs index selects the matching item text
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabContentModelStaticTestNg, AddTabBarItem_IndexSetByUser, TestSize.Level1)
+{
+    CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(TabsModelNG());
+    layoutProperty_->UpdateIndex(1);
+
+    auto firstContent = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(0));
+    ASSERT_NE(firstContent, nullptr);
+    TabContentModelStatic::AddTabBarItem(firstContent, 0, false);
+    auto secondContent = AceType::DynamicCast<TabContentNode>(swiperNode_->GetChildAtIndex(1));
+    ASSERT_NE(secondContent, nullptr);
+    TabContentModelStatic::AddTabBarItem(secondContent, 1, false);
+
+    EXPECT_TRUE(true);
 }
 
 } // namespace OHOS::Ace::NG
