@@ -13,10 +13,17 @@
  * limitations under the License.
  */
 
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
+#endif
 
 #include "gtest/gtest.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "test/mock/frameworks/base/image/mock_pixel_map.h"
+#include "test/mock/frameworks/core/common/mock_container.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "base/geometry/dimension.h"
 #include "base/image/pixel_map.h"
@@ -32,9 +39,6 @@
 #include "core/components_ng/pattern/shape/shape_container_pattern.h"
 #include "core/components_ng/pattern/shape/shape_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_paint_property.h"
-#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
-#include "test/mock/frameworks/base/image/mock_pixel_map.h"
-#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -103,10 +107,12 @@ public:
     static void SetUpTestSuite()
     {
         MockPipelineContext::SetUp();
+        MockContainer::SetUp();
     }
 
     static void TearDownTestSuite()
     {
+        MockContainer::TearDown();
         MockPipelineContext::TearDown();
     }
 
@@ -133,15 +139,40 @@ public:
  * @tc.desc: SetViewPort with Dimensions sets ShapeViewBox on the paint property
  * @tc.type: FUNC
  */
+class DualChannelApiVersionGuard {
+public:
+    explicit DualChannelApiVersionGuard(int32_t targetVersion)
+        : appBackup_(AceApplicationInfo::GetInstance().GetApiTargetVersion())
+    {
+        AceApplicationInfo::GetInstance().SetApiTargetVersion(targetVersion);
+        container_ = MockContainer::Current();
+        if (container_) {
+            containerBackup_ = container_->GetApiTargetVersion();
+            container_->SetApiTargetVersion(targetVersion);
+        }
+    }
+    ~DualChannelApiVersionGuard()
+    {
+        if (container_) {
+            container_->SetApiTargetVersion(containerBackup_);
+        }
+        AceApplicationInfo::GetInstance().SetApiTargetVersion(appBackup_);
+    }
+    DualChannelApiVersionGuard(const DualChannelApiVersionGuard&) = delete;
+    DualChannelApiVersionGuard& operator=(const DualChannelApiVersionGuard&) = delete;
+
+private:
+    int32_t appBackup_ = 0;
+    int32_t containerBackup_ = 0;
+    RefPtr<Container> container_;
+};
+
 HWTEST_F(ShapeModelNGTest, SetViewPortDimensions_ValidNode, TestSize.Level1)
 {
     auto frameNode = CreateShapeContainerNode();
     ASSERT_NE(frameNode, nullptr);
-    ShapeModelNG::SetViewPort(AceType::RawPtr(frameNode),
-        Dimension(TEST_VIEWPORT_LEFT),
-        Dimension(TEST_VIEWPORT_TOP),
-        Dimension(TEST_VIEWPORT_WIDTH),
-        Dimension(TEST_VIEWPORT_HEIGHT));
+    ShapeModelNG::SetViewPort(AceType::RawPtr(frameNode), Dimension(TEST_VIEWPORT_LEFT), Dimension(TEST_VIEWPORT_TOP),
+        Dimension(TEST_VIEWPORT_WIDTH), Dimension(TEST_VIEWPORT_HEIGHT));
     auto prop = GetPaintProp(frameNode);
     EXPECT_TRUE(prop->HasShapeViewBox());
     EXPECT_EQ(prop->GetShapeViewBoxValue().Left().Value(), TEST_VIEWPORT_LEFT);
@@ -159,11 +190,8 @@ HWTEST_F(ShapeModelNGTest, SetViewPortDimensions_NullFrameNode, TestSize.Level1)
 {
     auto observerNode = CreateShapeContainerNode();
     ASSERT_NE(observerNode, nullptr);
-    ShapeModelNG::SetViewPort(nullptr,
-        Dimension(TEST_VIEWPORT_LEFT),
-        Dimension(TEST_VIEWPORT_TOP),
-        Dimension(TEST_VIEWPORT_WIDTH),
-        Dimension(TEST_VIEWPORT_HEIGHT));
+    ShapeModelNG::SetViewPort(nullptr, Dimension(TEST_VIEWPORT_LEFT), Dimension(TEST_VIEWPORT_TOP),
+        Dimension(TEST_VIEWPORT_WIDTH), Dimension(TEST_VIEWPORT_HEIGHT));
     EXPECT_FALSE(GetPaintProp(observerNode)->HasShapeViewBox());
 }
 
@@ -270,11 +298,8 @@ HWTEST_F(ShapeModelNGTest, SetForegroundColorColor_ValidNode, TestSize.Level1)
 {
     auto frameNode = CreateShapeContainerNode();
     ASSERT_NE(frameNode, nullptr);
-    ShapeModelNG::SetViewPort(AceType::RawPtr(frameNode),
-        Dimension(TEST_VIEWPORT_LEFT),
-        Dimension(TEST_VIEWPORT_TOP),
-        Dimension(TEST_VIEWPORT_WIDTH),
-        Dimension(TEST_VIEWPORT_HEIGHT));
+    ShapeModelNG::SetViewPort(AceType::RawPtr(frameNode), Dimension(TEST_VIEWPORT_LEFT), Dimension(TEST_VIEWPORT_TOP),
+        Dimension(TEST_VIEWPORT_WIDTH), Dimension(TEST_VIEWPORT_HEIGHT));
     auto pattern = frameNode->GetPattern<ShapeContainerPattern>();
     ASSERT_NE(pattern, nullptr);
     ShapeModelNG().SetForegroundColor(TEST_FOREGROUND_COLOR);
@@ -968,11 +993,8 @@ HWTEST_F(ShapeModelNGTest, SetViewPort_Member_Dimensions_ValidNode, TestSize.Lev
 {
     auto frameNode = CreateShapeContainerNode();
     ASSERT_NE(frameNode, nullptr);
-    ShapeModelNG().SetViewPort(
-        Dimension(TEST_VIEWPORT_LEFT),
-        Dimension(TEST_VIEWPORT_TOP),
-        Dimension(TEST_VIEWPORT_WIDTH),
-        Dimension(TEST_VIEWPORT_HEIGHT));
+    ShapeModelNG().SetViewPort(Dimension(TEST_VIEWPORT_LEFT), Dimension(TEST_VIEWPORT_TOP),
+        Dimension(TEST_VIEWPORT_WIDTH), Dimension(TEST_VIEWPORT_HEIGHT));
     auto prop = GetPaintProp(frameNode);
     EXPECT_TRUE(prop->HasShapeViewBox());
 }
@@ -987,12 +1009,10 @@ HWTEST_F(ShapeModelNGTest, SetInitBox_Member_ValidPixMap, TestSize.Level1)
     auto frameNode = CreateShapeContainerNode();
     ASSERT_NE(frameNode, nullptr);
     auto pixmap = AceType::MakeRefPtr<MockPixelMap>();
-    auto savedApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
-    AceApplicationInfo::GetInstance().SetApiTargetVersion(14);
+    DualChannelApiVersionGuard apiGuard(static_cast<int32_t>(PlatformVersion::VERSION_FOURTEEN));
     ShapeModelNG().InitBox(pixmap);
     auto prop = GetPaintProp(frameNode);
     EXPECT_TRUE(prop->HasPixelMapInfo());
-    AceApplicationInfo::GetInstance().SetApiTargetVersion(savedApiVersion);
 }
 
 // ====== Static FrameNode* + ResourceObject overloads: ConfigChangePerform=false early return ======

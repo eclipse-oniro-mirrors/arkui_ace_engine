@@ -14,23 +14,24 @@
  */
 
 #include "gtest/gtest.h"
+#include "test/mock/frameworks/base/image/mock_pixel_map.h"
+#include "test/mock/frameworks/core/common/mock_container.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "base/geometry/dimension.h"
 #include "base/utils/system_properties.h"
 #include "core/common/ace_application_info.h"
+#include "core/common/container.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/shape/circle_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_abstract_model_static.h"
-#include "core/components_ng/pattern/shape/shape_model_static.h"
 #include "core/components_ng/pattern/shape/shape_container_paint_property.h"
 #include "core/components_ng/pattern/shape/shape_container_pattern.h"
-#include "core/components_v2/inspector/inspector_constants.h"
-#include "core/common/container.h"
-#include "test/mock/frameworks/base/image/mock_pixel_map.h"
+#include "core/components_ng/pattern/shape/shape_model_static.h"
 #include "core/components_ng/pattern/shape/shape_paint_property.h"
-#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -127,10 +128,12 @@ public:
     static void SetUpTestSuite()
     {
         MockPipelineContext::SetUp();
+        MockContainer::SetUp();
     }
 
     static void TearDownTestSuite()
     {
+        MockContainer::TearDown();
         MockPipelineContext::TearDown();
     }
 
@@ -163,6 +166,34 @@ public:
  * @tc.desc: SetWidth with positive optional dimension sets width without clamping
  * @tc.type: FUNC
  */
+class DualChannelApiVersionGuard {
+public:
+    explicit DualChannelApiVersionGuard(int32_t targetVersion)
+        : appBackup_(AceApplicationInfo::GetInstance().GetApiTargetVersion())
+    {
+        AceApplicationInfo::GetInstance().SetApiTargetVersion(targetVersion);
+        container_ = MockContainer::Current();
+        if (container_) {
+            containerBackup_ = container_->GetApiTargetVersion();
+            container_->SetApiTargetVersion(targetVersion);
+        }
+    }
+    ~DualChannelApiVersionGuard()
+    {
+        if (container_) {
+            container_->SetApiTargetVersion(containerBackup_);
+        }
+        AceApplicationInfo::GetInstance().SetApiTargetVersion(appBackup_);
+    }
+    DualChannelApiVersionGuard(const DualChannelApiVersionGuard&) = delete;
+    DualChannelApiVersionGuard& operator=(const DualChannelApiVersionGuard&) = delete;
+
+private:
+    int32_t appBackup_ = 0;
+    int32_t containerBackup_ = 0;
+    RefPtr<Container> container_;
+};
+
 HWTEST_F(ShapeAbstractModelStaticTest, SetWidth_PositiveDimension, TestSize.Level1)
 {
     auto frameNode = CreateNode(TEST_NODE_ID_A);
@@ -373,8 +404,7 @@ HWTEST_F(ShapeAbstractModelStaticTest, SetStrokeDashOffset_NullFrameNode, TestSi
 {
     auto observerNode = CreateNode(TEST_NODE_ID_B);
     ASSERT_NE(observerNode, nullptr);
-    ShapeAbstractModelStatic::SetStrokeDashOffset(
-        nullptr, Dimension(TEST_DASH_OFFSET_VP_VALUE));
+    ShapeAbstractModelStatic::SetStrokeDashOffset(nullptr, Dimension(TEST_DASH_OFFSET_VP_VALUE));
     auto paintProperty = GetShapePaintProp(observerNode);
     EXPECT_FALSE(paintProperty->HasStrokeDashOffset());
 }
@@ -590,7 +620,7 @@ HWTEST_F(ShapeAbstractModelStaticTest, SetAntiAlias_ToggleValue, TestSize.Level1
  */
 HWTEST_F(ShapeAbstractModelStaticTest, InitBox_API14Plus_UpdatesPixelMapInfo, TestSize.Level1)
 {
-    AceApplicationInfo::GetInstance().SetApiTargetVersion(14);
+    DualChannelApiVersionGuard apiGuard(static_cast<int32_t>(PlatformVersion::VERSION_FOURTEEN));
     auto containerNode = CreateContainerNode();
     ASSERT_NE(containerNode, nullptr);
     auto paintProperty = containerNode->GetPaintProperty<ShapeContainerPaintProperty>();
@@ -602,7 +632,6 @@ HWTEST_F(ShapeAbstractModelStaticTest, InitBox_API14Plus_UpdatesPixelMapInfo, Te
     ShapeModelStatic::InitBox(AceType::RawPtr(containerNode), mockPixelMap);
 
     EXPECT_TRUE(paintProperty->HasPixelMapInfo());
-    AceApplicationInfo::GetInstance().SetApiTargetVersion(0);
 }
 
 /**

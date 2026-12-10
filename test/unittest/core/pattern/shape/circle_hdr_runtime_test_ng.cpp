@@ -11,15 +11,18 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
-*/
+ */
 
 #include <optional>
 #include <utility>
 
 #include "gtest/gtest.h"
 
-#define protected public
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
+#define protected public
+#endif
 #include "core/components_ng/pattern/shape/circle_paint_method.h"
 #include "core/components_ng/render/paint_wrapper.h"
 #undef private
@@ -32,6 +35,7 @@ namespace OHOS::Ace::NG {
 namespace {
 class CircleHdrTestRenderContext final : public RenderContext {
     DECLARE_ACE_TYPE(CircleHdrTestRenderContext, RenderContext);
+
 public:
     void SetHDRColorHeadRoom(float headRoom) override
     {
@@ -86,8 +90,8 @@ HWTEST_F(CircleHdrRuntimeTestNg, CirclePaintMethodHeadRoom001, TestSize.Level0)
     {
         Color bt2020Color(0xFF112233);
         bt2020Color.SetColorSpace(ColorSpace::BT2020);
-        auto [testRenderContext, paintWrapper] = makeWrapper(
-            bt2020Color, Color::FromFloat(1.0f, 0.0f, 0.0f, 1.0f, strokeHeadRoom));
+        auto [testRenderContext, paintWrapper] =
+            makeWrapper(bt2020Color, Color::FromFloat(1.0f, 0.0f, 0.0f, 1.0f, strokeHeadRoom));
         CirclePaintMethod paintMethod;
         auto drawFunction = paintMethod.GetContentDrawFunction(AceType::RawPtr(paintWrapper));
         EXPECT_NE(drawFunction, nullptr);

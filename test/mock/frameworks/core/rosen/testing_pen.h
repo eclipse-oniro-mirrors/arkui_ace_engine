@@ -48,8 +48,18 @@ public:
     virtual void SetWidth(float width) {}
     virtual void SetCapStyle(CapStyle cap) {}
     virtual void SetColor(const TestingColor& color) {}
-    virtual void SetColor(const TestingColor4f& color, std::shared_ptr<TestingColorSpace> colorSpace) {}
-    virtual void SetUIColor(const TestingUIColor& color, std::shared_ptr<TestingColorSpace> colorSpace) {}
+    virtual void SetColor(const TestingColor4f& color, std::shared_ptr<TestingColorSpace> colorSpace)
+    {
+        ++color4fSetCount_;
+        lastColor4f_ = color;
+        lastColorSpace_ = colorSpace;
+    }
+    virtual void SetUIColor(const TestingUIColor& color, std::shared_ptr<TestingColorSpace> colorSpace)
+    {
+        ++uiColorSetCount_;
+        lastUIColor_ = color;
+        lastColorSpace_ = colorSpace;
+    }
     virtual void SetColor(int color) {}
     virtual void SetFilter(const TestingFilter& filter) {}
     virtual void SetShaderEffect(std::shared_ptr<TestingShaderEffect> /* effect */) {}
@@ -74,6 +84,38 @@ public:
         TestingFilter filter = {};
         return filter;
     }
+
+    int GetColor4fSetCount() const
+    {
+        return color4fSetCount_;
+    }
+
+    int GetUIColorSetCount() const
+    {
+        return uiColorSetCount_;
+    }
+
+    const TestingColor4f& GetLastColor4f() const
+    {
+        return lastColor4f_;
+    }
+
+    const TestingUIColor& GetLastUIColor() const
+    {
+        return lastUIColor_;
+    }
+
+    std::shared_ptr<TestingColorSpace> GetLastColorSpace() const
+    {
+        return lastColorSpace_;
+    }
+
+private:
+    int color4fSetCount_ = 0;
+    int uiColorSetCount_ = 0;
+    TestingColor4f lastColor4f_;
+    TestingUIColor lastUIColor_;
+    std::shared_ptr<TestingColorSpace> lastColorSpace_;
 };
 } // namespace OHOS::Ace::Testing
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_MOCK_ROSEN_TEST_TESTING_PEN_H

@@ -46,14 +46,34 @@ public:
 
     static std::shared_ptr<TestingColorSpace> CreateSRGB()
     {
-        return std::make_shared<TestingColorSpace>();
+        auto colorSpace = std::make_shared<TestingColorSpace>();
+        colorSpace->transferFuncType_ = TestingCMSTransferFuncType::SRGB;
+        colorSpace->matrixType_ = TestingCMSMatrixType::SRGB;
+        return colorSpace;
     }
 
     static std::shared_ptr<TestingColorSpace> CreateRGB(
         const TestingCMSTransferFuncType& func, const TestingCMSMatrixType& matrix)
     {
-        return std::make_shared<TestingColorSpace>();
+        auto colorSpace = std::make_shared<TestingColorSpace>();
+        colorSpace->transferFuncType_ = func;
+        colorSpace->matrixType_ = matrix;
+        return colorSpace;
     }
+
+    TestingCMSTransferFuncType GetTransferFuncType() const
+    {
+        return transferFuncType_;
+    }
+
+    TestingCMSMatrixType GetMatrixType() const
+    {
+        return matrixType_;
+    }
+
+private:
+    TestingCMSTransferFuncType transferFuncType_ = TestingCMSTransferFuncType::SRGB;
+    TestingCMSMatrixType matrixType_ = TestingCMSMatrixType::SRGB;
 };
 } // namespace OHOS::Ace::Testing
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_MOCK_ROSEN_TEST_TESTING_COLOR_SPACE_H

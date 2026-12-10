@@ -18,13 +18,18 @@
 #include "foundation/arkui/ace_engine/test/mock/frameworks/core/rosen/mock_canvas.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
+#endif
 
 #include "base_shape_pattern_test_ng.h"
+#include "test/mock/frameworks/base/image/mock_pixel_map.h"
+#include "test/mock/frameworks/core/common/mock_container.h"
+#include "test/mock/frameworks/core/rosen/mock_canvas.h"
 
 #include "base/geometry/dimension.h"
-#include "core/components_ng/pattern/shape/shape_container_modifier.h"
 #include "core/common/container.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/ui_node.h"
@@ -39,12 +44,12 @@
 #include "core/components_ng/pattern/shape/shape_abstract_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_abstract_model_static.h"
 #include "core/components_ng/pattern/shape/shape_container_layout_algorithm.h"
+#include "core/components_ng/pattern/shape/shape_container_modifier.h"
 #include "core/components_ng/pattern/shape/shape_container_paint_property.h"
 #include "core/components_ng/pattern/shape/shape_container_pattern.h"
 #include "core/components_ng/pattern/shape/shape_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_model_static.h"
 #include "core/components_ng/pattern/shape/shape_pattern.h"
-#include "test/mock/frameworks/base/image/mock_pixel_map.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -66,6 +71,18 @@ std::vector<float> MESH = { 1, 2, 4, 6, 4, 2, 1, 3, 5, 1, 3, 5, 6, 3, 2, 2, 4, 5
 
 class ShapeContainerPatternTestNg : public BaseShapePatternTestNg {
 public:
+    static void SetUpTestSuite()
+    {
+        BaseShapePatternTestNg::SetUpTestSuite();
+        MockContainer::SetUp();
+    }
+
+    static void TearDownTestSuite()
+    {
+        MockContainer::TearDown();
+        BaseShapePatternTestNg::TearDownTestSuite();
+    }
+
     RefPtr<FrameNode> CreadFrameNode() override
     {
         ShapeModelNG().Create();
@@ -98,6 +115,33 @@ public:
  * @tc.desc: check ShapeContainerPattern OnDirtyLayoutWrapperSwap
  * @tc.type: FUNC
  */
+class DualChannelApiVersionGuard {
+public:
+    explicit DualChannelApiVersionGuard(int32_t targetVersion)
+        : appBackup_(AceApplicationInfo::GetInstance().GetApiTargetVersion())
+    {
+        AceApplicationInfo::GetInstance().SetApiTargetVersion(targetVersion);
+        container_ = MockContainer::Current();
+        if (container_) {
+            containerBackup_ = container_->GetApiTargetVersion();
+            container_->SetApiTargetVersion(targetVersion);
+        }
+    }
+    ~DualChannelApiVersionGuard()
+    {
+        if (container_) {
+            container_->SetApiTargetVersion(containerBackup_);
+        }
+        AceApplicationInfo::GetInstance().SetApiTargetVersion(appBackup_);
+    }
+    DualChannelApiVersionGuard(const DualChannelApiVersionGuard&) = delete;
+    DualChannelApiVersionGuard& operator=(const DualChannelApiVersionGuard&) = delete;
+
+private:
+    int32_t appBackup_ = 0;
+    int32_t containerBackup_ = 0;
+    RefPtr<Container> container_;
+};
 
 HWTEST_F(ShapeContainerPatternTestNg, OnDirtyLayoutWrapperSwap001, TestSize.Level1)
 {
@@ -268,11 +312,7 @@ HWTEST_F(ShapeContainerPatternTestNg, OnModifyDone001, TestSize.Level1)
  */
 HWTEST_F(ShapeContainerPatternTestNg, ShapeContainerModifier, TestSize.Level1)
 {
-    /**
-     * @tc.desc: Call CreateShape with mesh&pixelmap
-     */
-    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
-    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_FOURTEEN));
+    DualChannelApiVersionGuard apiGuard(static_cast<int32_t>(PlatformVersion::VERSION_FOURTEEN));
     auto shapeModel01 = ShapeModelNG();
     shapeModel01.Create();
     shapeModel01.SetBitmapMesh(MESH, COLUMN, ROW);
@@ -306,7 +346,6 @@ HWTEST_F(ShapeContainerPatternTestNg, ShapeContainerModifier, TestSize.Level1)
     EXPECT_CALL(rsCanvas, DetachBrush()).WillOnce(ReturnRef(rsCanvas));
     DrawingContext context = { rsCanvas, 1.f, 1.f };
     contentModifier->onDraw(context);
-    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
 }
 
 /**
@@ -501,8 +540,7 @@ HWTEST_F(ShapeContainerPatternTestNg, MeasureLayoutPolicySize003, TestSize.Level
         AceType::MakeRefPtr<LayoutWrapperNode>(frameNode, geometryNode, layoutProperty);
     auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
     SizeF size = SizeF(400, 400);
-    layoutAlgorithm->MeasureLayoutPolicySize(
-        constrain, AceType::RawPtr(layoutWrapper), paintProperty, size);
+    layoutAlgorithm->MeasureLayoutPolicySize(constrain, AceType::RawPtr(layoutWrapper), paintProperty, size);
     EXPECT_EQ(size, SizeF(400, 600));
     /**
      * @tc.steps2: Width and Height are FIX_AT_IDEAL_SIZE and paintProperty is null
@@ -511,8 +549,7 @@ HWTEST_F(ShapeContainerPatternTestNg, MeasureLayoutPolicySize003, TestSize.Level
     layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
     layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
     size = SizeF(400, 400);
-    layoutAlgorithm->MeasureLayoutPolicySize(
-        constrain, AceType::RawPtr(layoutWrapper), nullptr, size);
+    layoutAlgorithm->MeasureLayoutPolicySize(constrain, AceType::RawPtr(layoutWrapper), nullptr, size);
     EXPECT_EQ(size, SizeF(400, 400));
     /**
      * @tc.steps3: Width and Height are FIX_AT_IDEAL_SIZE and pixelmap is null
@@ -521,8 +558,7 @@ HWTEST_F(ShapeContainerPatternTestNg, MeasureLayoutPolicySize003, TestSize.Level
     auto pixelMapInfo = ImageSourceInfo();
     paintProperty->UpdatePixelMapInfo(pixelMapInfo);
     pixelMapInfo.pixmap_ = nullptr;
-    layoutAlgorithm->MeasureLayoutPolicySize(
-        constrain, AceType::RawPtr(layoutWrapper), paintProperty, size);
+    layoutAlgorithm->MeasureLayoutPolicySize(constrain, AceType::RawPtr(layoutWrapper), paintProperty, size);
     EXPECT_EQ(size, SizeF(400, 400));
 
     /**
@@ -534,8 +570,7 @@ HWTEST_F(ShapeContainerPatternTestNg, MeasureLayoutPolicySize003, TestSize.Level
     paintProperty->UpdatePixelMapInfo(pixelMapInfo);
     EXPECT_CALL(*pixMap.GetRawPtr(), GetWidth()).Times(1).WillOnce(Return(600));
     EXPECT_CALL(*pixMap.GetRawPtr(), GetHeight()).Times(1).WillOnce(Return(600));
-    layoutAlgorithm->MeasureLayoutPolicySize(
-        constrain, AceType::RawPtr(layoutWrapper), paintProperty, size);
+    layoutAlgorithm->MeasureLayoutPolicySize(constrain, AceType::RawPtr(layoutWrapper), paintProperty, size);
     EXPECT_EQ(size, SizeF(600, 600));
 }
 
@@ -882,15 +917,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStroke_Test, TestSize.Level1)
 
     std::optional<Color> color = Color::RED;
     ShapeModelStatic::SetStroke(frameNode, color);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStroke().has_value());
+    ASSERT_TRUE(paintProp->GetStroke().has_value());
     EXPECT_EQ(paintProp->GetStroke().value(), Color::RED);
 
     std::optional<Color> noColor;
     ShapeModelStatic::SetStroke(frameNode, noColor);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetStroke().has_value());
@@ -908,31 +943,31 @@ HWTEST_F(ShapeContainerPatternTestNg, SetFill_Test, TestSize.Level1)
 
     std::optional<Color> color = Color::BLUE;
     ShapeModelStatic::SetFill(frameNode, color);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetFill().has_value());
+    ASSERT_TRUE(paintProp->GetFill().has_value());
     EXPECT_EQ(paintProp->GetFill().value(), Color::BLUE);
-    
+
     auto renderContext = frameNode->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
-    EXPECT_TRUE(renderContext->GetForegroundColor().has_value());
+    ASSERT_TRUE(renderContext->GetForegroundColor().has_value());
     EXPECT_EQ(renderContext->GetForegroundColor().value(), Color::BLUE);
-    EXPECT_TRUE(renderContext->GetForegroundColorFlag().has_value());
+    ASSERT_TRUE(renderContext->GetForegroundColorFlag().has_value());
     EXPECT_EQ(renderContext->GetForegroundColorFlag().value(), true);
 
     std::optional<Color> noColor;
     ShapeModelStatic::SetFill(frameNode, noColor);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetFill().has_value());
+    ASSERT_TRUE(paintProp->GetFill().has_value());
     EXPECT_EQ(paintProp->GetFill().value(), Color::BLACK);
-    
+
     renderContext = frameNode->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
     EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
-    EXPECT_TRUE(renderContext->GetForegroundColorFlag().has_value());
+    ASSERT_TRUE(renderContext->GetForegroundColorFlag().has_value());
     EXPECT_EQ(renderContext->GetForegroundColorFlag().value(), false);
 }
 
@@ -948,19 +983,18 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeDashOffset_Test001, TestSize.Leve
 
     std::optional<Dimension> dashOffset = Dimension(10.0);
     ShapeModelStatic::SetStrokeDashOffset(frameNode, dashOffset);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeDashOffset().has_value());
+    ASSERT_TRUE(paintProp->GetStrokeDashOffset().has_value());
     EXPECT_EQ(paintProp->GetStrokeDashOffset().value(), Dimension(10.0));
 
     std::optional<Dimension> noDashOffset;
     ShapeModelStatic::SetStrokeDashOffset(frameNode, noDashOffset);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeDashOffset().has_value());
-    EXPECT_EQ(paintProp->GetStrokeDashOffset().value(), 0.0_vp);
+    EXPECT_FALSE(paintProp->GetStrokeDashOffset().has_value());
 }
 
 /**
@@ -975,15 +1009,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeLineCap_Test001, TestSize.Level1)
 
     std::optional<int> lineCapStyle = 1;
     ShapeModelStatic::SetStrokeLineCap(frameNode, lineCapStyle);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeLineCap().has_value());
+    ASSERT_TRUE(paintProp->GetStrokeLineCap().has_value());
     EXPECT_EQ(paintProp->GetStrokeLineCap().value(), 1);
 
     std::optional<int> noLineCapStyle;
     ShapeModelStatic::SetStrokeLineCap(frameNode, noLineCapStyle);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetStrokeLineCap().has_value());
@@ -1001,15 +1035,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeLineJoin_Test001, TestSize.Level1
 
     std::optional<int> lineJoinStyle = 2;
     ShapeModelStatic::SetStrokeLineJoin(frameNode, lineJoinStyle);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeLineJoin().has_value());
+    ASSERT_TRUE(paintProp->GetStrokeLineJoin().has_value());
     EXPECT_EQ(paintProp->GetStrokeLineJoin().value(), 2);
 
     std::optional<int> noLineJoinStyle;
     ShapeModelStatic::SetStrokeLineJoin(frameNode, noLineJoinStyle);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetStrokeLineJoin().has_value());
@@ -1027,15 +1061,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeMiterLimit_Test001, TestSize.Leve
 
     std::optional<double> miterLimit = 5.0;
     ShapeModelStatic::SetStrokeMiterLimit(frameNode, miterLimit);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeMiterLimit().has_value());
+    ASSERT_TRUE(paintProp->GetStrokeMiterLimit().has_value());
     EXPECT_EQ(paintProp->GetStrokeMiterLimit().value(), 5.0);
 
     std::optional<double> noMiterLimit;
     ShapeModelStatic::SetStrokeMiterLimit(frameNode, noMiterLimit);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetStrokeMiterLimit().has_value());
@@ -1053,31 +1087,31 @@ HWTEST_F(ShapeContainerPatternTestNg, SetFillOpacity_Test001, TestSize.Level1)
 
     std::optional<double> fillOpacity = 0.5;
     ShapeModelStatic::SetFillOpacity(frameNode, fillOpacity);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetFillOpacity().has_value());
+    ASSERT_TRUE(paintProp->GetFillOpacity().has_value());
     EXPECT_DOUBLE_EQ(paintProp->GetFillOpacity().value(), 0.5);
 
     std::optional<double> fillOpacityLow = -0.1;
     ShapeModelStatic::SetFillOpacity(frameNode, fillOpacityLow);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetFillOpacity().has_value());
+    ASSERT_TRUE(paintProp->GetFillOpacity().has_value());
     EXPECT_DOUBLE_EQ(paintProp->GetFillOpacity().value(), 0.0);
 
     std::optional<double> fillOpacityHigh = 1.5;
     ShapeModelStatic::SetFillOpacity(frameNode, fillOpacityHigh);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetFillOpacity().has_value());
+    ASSERT_TRUE(paintProp->GetFillOpacity().has_value());
     EXPECT_DOUBLE_EQ(paintProp->GetFillOpacity().value(), 1.0);
 
     std::optional<double> noFillOpacity;
     ShapeModelStatic::SetFillOpacity(frameNode, noFillOpacity);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetFillOpacity().has_value());
@@ -1095,15 +1129,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeOpacity_Test001, TestSize.Level1)
 
     std::optional<double> strokeOpacity = 0.8;
     ShapeModelStatic::SetStrokeOpacity(frameNode, strokeOpacity);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeOpacity().has_value());
+    ASSERT_TRUE(paintProp->GetStrokeOpacity().has_value());
     EXPECT_DOUBLE_EQ(paintProp->GetStrokeOpacity().value(), 0.8);
 
     std::optional<double> noStrokeOpacity;
     ShapeModelStatic::SetStrokeOpacity(frameNode, noStrokeOpacity);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetStrokeOpacity().has_value());
@@ -1121,15 +1155,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeWidth_Test, TestSize.Level1)
 
     std::optional<Dimension> strokeWidth = Dimension(2.0);
     ShapeModelStatic::SetStrokeWidth(frameNode, strokeWidth);
-    
+
     auto paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
-    EXPECT_TRUE(paintProp->GetStrokeWidth().has_value());
+    ASSERT_TRUE(paintProp->GetStrokeWidth().has_value());
     EXPECT_EQ(paintProp->GetStrokeWidth().value(), Dimension(2.0));
 
     std::optional<Dimension> noStrokeWidth;
     ShapeModelStatic::SetStrokeWidth(frameNode, noStrokeWidth);
-    
+
     paintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(paintProp, nullptr);
     EXPECT_FALSE(paintProp->GetStrokeWidth().has_value());
@@ -1144,15 +1178,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeDashOffset_Test002, TestSize.Leve
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     Dimension dashOffset = Dimension(15.0);
     ShapeAbstractModelStatic::SetStrokeDashOffset(frameNode, dashOffset);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetStrokeDashOffset().has_value());
+    ASSERT_TRUE(shapePaintProp->GetStrokeDashOffset().has_value());
     EXPECT_EQ(shapePaintProp->GetStrokeDashOffset().value(), Dimension(15.0));
 }
 
@@ -1165,15 +1199,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeLineCap_Test002, TestSize.Level1)
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     int lineCapStyle = 2;
     ShapeAbstractModelStatic::SetStrokeLineCap(frameNode, lineCapStyle);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetStrokeLineCap().has_value());
+    ASSERT_TRUE(shapePaintProp->GetStrokeLineCap().has_value());
     EXPECT_EQ(shapePaintProp->GetStrokeLineCap().value(), 2);
 }
 
@@ -1186,15 +1220,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeLineJoin_Test002, TestSize.Level1
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     int lineJoinStyle = 3;
     ShapeAbstractModelStatic::SetStrokeLineJoin(frameNode, lineJoinStyle);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetStrokeLineJoin().has_value());
+    ASSERT_TRUE(shapePaintProp->GetStrokeLineJoin().has_value());
     EXPECT_EQ(shapePaintProp->GetStrokeLineJoin().value(), 3);
 }
 
@@ -1207,15 +1241,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeMiterLimit_Test002, TestSize.Leve
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     double miterLimit = 4.5;
     ShapeAbstractModelStatic::SetStrokeMiterLimit(frameNode, miterLimit);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetStrokeMiterLimit().has_value());
+    ASSERT_TRUE(shapePaintProp->GetStrokeMiterLimit().has_value());
     EXPECT_DOUBLE_EQ(shapePaintProp->GetStrokeMiterLimit().value(), 4.5);
 }
 
@@ -1228,15 +1262,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetStrokeOpacity_Test002, TestSize.Level1)
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     double opacity = 0.75;
     ShapeAbstractModelStatic::SetStrokeOpacity(frameNode, opacity);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetStrokeOpacity().has_value());
+    ASSERT_TRUE(shapePaintProp->GetStrokeOpacity().has_value());
     EXPECT_DOUBLE_EQ(shapePaintProp->GetStrokeOpacity().value(), 0.75);
 }
 
@@ -1249,15 +1283,15 @@ HWTEST_F(ShapeContainerPatternTestNg, SetFillOpacity_Test002, TestSize.Level1)
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     double opacity = 0.6;
     ShapeAbstractModelStatic::SetFillOpacity(frameNode, opacity);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetFillOpacity().has_value());
+    ASSERT_TRUE(shapePaintProp->GetFillOpacity().has_value());
     EXPECT_DOUBLE_EQ(shapePaintProp->GetFillOpacity().value(), 0.6);
 }
 
@@ -1270,23 +1304,23 @@ HWTEST_F(ShapeContainerPatternTestNg, SetAntiAlias_Test, TestSize.Level1)
     auto frameNodeRef = ShapeModelStatic::CreateFrameNode(NODE_ID);
     auto frameNode = AceType::RawPtr(frameNodeRef);
     ASSERT_NE(frameNode, nullptr);
-    
+
     auto paintProperty = AceType::MakeRefPtr<ShapePaintProperty>();
 
     bool antiAlias = true;
     ShapeAbstractModelStatic::SetAntiAlias(frameNode, antiAlias);
-    
+
     auto shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetAntiAlias().has_value());
+    ASSERT_TRUE(shapePaintProp->GetAntiAlias().has_value());
     EXPECT_EQ(shapePaintProp->GetAntiAlias().value(), true);
 
     antiAlias = false;
     ShapeAbstractModelStatic::SetAntiAlias(frameNode, antiAlias);
-    
+
     shapePaintProp = GetShapePaintProperty(frameNode);
     ASSERT_NE(shapePaintProp, nullptr);
-    EXPECT_TRUE(shapePaintProp->GetAntiAlias().has_value());
+    ASSERT_TRUE(shapePaintProp->GetAntiAlias().has_value());
     EXPECT_EQ(shapePaintProp->GetAntiAlias().value(), false);
 }
 

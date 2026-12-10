@@ -13,13 +13,19 @@
  * limitations under the License.
  */
 
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
+#endif
 
 #include "gtest/gtest.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "base/geometry/dimension.h"
 #include "base/utils/system_properties.h"
+#include "core/common/resource/resource_object.h"
 #include "core/components/common/properties/color.h"
 #include "core/components/common/properties/state_attributes.h"
 #include "core/components_ng/base/frame_node.h"
@@ -28,9 +34,6 @@
 #include "core/components_ng/pattern/shape/shape_abstract_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_paint_property.h"
 #include "core/components_ng/pattern/shape/shape_pattern.h"
-#include "core/common/resource/resource_object.h"
-#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
-#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -99,7 +102,6 @@ public:
         return CircleModelNG::CreateFrameNode(nodeId);
     }
 };
-
 
 /**
  * @tc.name: SetStrokeDashArrayResObj_ConfigChangePerformFalse
@@ -409,7 +411,6 @@ HWTEST_F(ShapeAbstractModelNGTest, SetHeightResObj_ConfigChangePerformTrue, Test
     EXPECT_TRUE(layoutProperty->GetCalcLayoutConstraint() == nullptr);
 }
 
-
 /**
  * @tc.name: SetStrokeDashArrayFrameNode_ConfigChangePerformFalse
  * @tc.desc: SetStrokeDashArray with FrameNode returns early when ConfigChangePerform is false
@@ -422,8 +423,7 @@ HWTEST_F(ShapeAbstractModelNGTest, SetStrokeDashArrayFrameNode_ConfigChangePerfo
     ASSERT_NE(frameNode, nullptr);
     auto segments = MakeTestDashArray();
     auto resObjArray = MakeTestResObjArray(TEST_DASH_ARRAY_SIZE);
-    ShapeAbstractModelNG::SetStrokeDashArray(
-        AceType::RawPtr(frameNode), segments, resObjArray);
+    ShapeAbstractModelNG::SetStrokeDashArray(AceType::RawPtr(frameNode), segments, resObjArray);
     auto paintProperty = GetShapePaintProperty(frameNode);
     EXPECT_FALSE(paintProperty->HasStrokeDashArray());
 }
@@ -463,8 +463,7 @@ HWTEST_F(ShapeAbstractModelNGTest, SetStrokeDashArrayFrameNode_ValidFrameNode, T
 
     auto segments = MakeTestDashArray();
     auto resObjArray = MakeTestResObjArray(TEST_DASH_ARRAY_SIZE);
-    ShapeAbstractModelNG::SetStrokeDashArray(
-        AceType::RawPtr(frameNode), segments, resObjArray);
+    ShapeAbstractModelNG::SetStrokeDashArray(AceType::RawPtr(frameNode), segments, resObjArray);
 
     EXPECT_GT(pattern->resourceMgr_->resMap_.size(), initialSize);
     auto paintProperty = GetShapePaintProperty(frameNode);

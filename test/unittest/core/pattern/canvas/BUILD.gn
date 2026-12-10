@@ -14,18 +14,25 @@
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
-  "canvas_hdr_gradient_test_ng.cpp",
+  "canvas_analyzer_coldcall_tdd_test_ng.cpp",
   "canvas_custom_paint_method_test_ng.cpp",
   "canvas_custom_paint_method_test_ng_2.cpp",
   "canvas_custom_paint_method_testtwo_ng.cpp",
+  "canvas_hdr_gradient_test_ng.cpp",
+  "canvas_modifier_test_ng.cpp",
   "canvas_paint_method_test_ng.cpp",
+  "canvas_pattern_dirtydump_lpx_tdd_test_ng.cpp",
   "canvas_pattern_test_ng.cpp",
   "canvas_render_context_test.cpp",
   "canvas_rendering_context_2d_model_ng_test.cpp",
-  "canvas_modifier_test_ng.cpp",
-  "canvas_test_ng.cpp",
-  "canvas_test_min.cpp",
   "canvas_test_core.cpp",
+  "canvas_test_min.cpp",
+  "canvas_test_ng.cpp",
+  "custom_paint_arc_gradient_analyzer_tdd_test_ng.cpp",
+  "custom_paint_cold_transform_enum_deferred_tdd_test_ng.cpp",
+  "custom_paint_path2d_saverestore_tdd_test_ng.cpp",
+  "custom_paint_text_filter_family_tdd_test_ng.cpp",
+  "offscreen_canvas_pattern_hdr_tdd_test_ng.cpp",
 ]
 
 if (is_host_product) {
@@ -45,8 +52,8 @@ if (is_host_product) {
     if (!ace_enable_full_test_suite) {
       sources = []
       sources = [
-        "canvas_test_min.cpp",
         "canvas_test_core.cpp",
+        "canvas_test_min.cpp",
       ]
     }
   }

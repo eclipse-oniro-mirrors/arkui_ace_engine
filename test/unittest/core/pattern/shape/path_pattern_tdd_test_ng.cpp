@@ -17,29 +17,32 @@
 
 #include "gtest/gtest.h"
 
-#define protected public
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
+#define protected public
+#endif
+#include "include/core/SkCanvas.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/common/mock_resource_adapter_v2.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 
+#include "base/geometry/ng/size_t.h"
 #include "core/common/container.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/property/layout_constraint.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
+#include "core/components_ng/pattern/shape/path_layout_algorithm.h"
 #include "core/components_ng/pattern/shape/path_model_ng.h"
 #include "core/components_ng/pattern/shape/path_paint_property.h"
-#include "core/components_ng/pattern/shape/path_layout_algorithm.h"
 #include "core/components_ng/pattern/shape/path_pattern.h"
 #include "core/components_ng/pattern/shape/shape_abstract_model_ng.h"
 #include "core/components_ng/pattern/shape/shape_model_ng.h"
+#include "core/components_ng/property/layout_constraint.h"
 #include "core/components_ng/render/drawing_mock.h"
 #include "core/components_ng/render/paint_wrapper.h"
-#include "base/geometry/ng/size_t.h"
-#include "include/core/SkCanvas.h"
 #undef private
 #undef protected
 

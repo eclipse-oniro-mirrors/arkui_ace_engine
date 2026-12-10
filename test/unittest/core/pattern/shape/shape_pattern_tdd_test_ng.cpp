@@ -17,8 +17,11 @@
 
 #include "gtest/gtest.h"
 
+#ifndef ACE_HOST_PRODUCT
+// Keep the private/protected access hack for device builds; host builds use -fno-access-control instead.
 #define private public
 #define protected public
+#endif
 
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/common/mock_resource_adapter_v2.h"
@@ -32,9 +35,9 @@
 #include "core/common/container.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/shape/circle_model_ng.h"
 #include "core/components_ng/pattern/shape/circle_pattern.h"
@@ -111,8 +114,7 @@ HWTEST_F(ShapePatternTddTestNg, ShapeContainerMeasure001, TestSize.Level1)
     layoutWrapper.ApplyConstraint(LayoutConstraintF());
     layoutProperty->UpdateContentConstraint();
 
-    auto layoutAlgorithm =
-        AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
     ASSERT_NE(layoutAlgorithm, nullptr);
 
     layoutAlgorithm->Measure(&layoutWrapper);
@@ -147,8 +149,7 @@ HWTEST_F(ShapePatternTddTestNg, ShapeContainerMeasure002, TestSize.Level1)
     layoutWrapper.ApplyConstraint(LayoutConstraintF());
     layoutProperty->UpdateContentConstraint();
 
-    auto layoutAlgorithm =
-        AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
     ASSERT_NE(layoutAlgorithm, nullptr);
 
     layoutAlgorithm->Measure(&layoutWrapper);
@@ -198,9 +199,8 @@ HWTEST_F(ShapePatternTddTestNg, GetChildrenSize003, TestSize.Level1)
     ASSERT_NE(childLayoutWrapper, nullptr);
     layoutWrapper.AppendChild(childLayoutWrapper);
 
-    auto layoutAlgorithm =
-        AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
-            frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
+    auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
+        frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
     ASSERT_NE(layoutAlgorithm, nullptr);
     auto childFrame = layoutAlgorithm->GetChildrenSize(&layoutWrapper, SizeF(0, 0));
     EXPECT_TRUE(childFrame.IsNonNegative());
@@ -247,9 +247,8 @@ HWTEST_F(ShapePatternTddTestNg, GetChildrenSize004, TestSize.Level1)
     ASSERT_NE(childLayoutWrapper, nullptr);
     layoutWrapper.AppendChild(childLayoutWrapper);
 
-    auto layoutAlgorithm =
-        AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
-            frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
+    auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
+        frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
     ASSERT_NE(layoutAlgorithm, nullptr);
     auto childFrame = layoutAlgorithm->GetChildrenSize(&layoutWrapper, SizeF(0, 0));
     EXPECT_TRUE(childFrame.IsNonNegative());
@@ -297,9 +296,8 @@ HWTEST_F(ShapePatternTddTestNg, GetChildrenSize005, TestSize.Level1)
     ASSERT_NE(childLayoutWrapper, nullptr);
     layoutWrapper.AppendChild(childLayoutWrapper);
 
-    auto layoutAlgorithm =
-        AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
-            frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
+    auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
+        frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
     ASSERT_NE(layoutAlgorithm, nullptr);
     auto childFrame = layoutAlgorithm->GetChildrenSize(&layoutWrapper, SizeF(0, 0));
     EXPECT_TRUE(childFrame.IsNonNegative());
@@ -345,9 +343,8 @@ HWTEST_F(ShapePatternTddTestNg, GetChildrenSize006, TestSize.Level1)
     ASSERT_NE(childLayoutWrapper, nullptr);
     layoutWrapper.AppendChild(childLayoutWrapper);
 
-    auto layoutAlgorithm =
-        AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
-            frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
+    auto layoutAlgorithm = AceType::DynamicCast<ShapeContainerLayoutAlgorithm>(
+        frameNode->GetPattern<ShapeContainerPattern>()->CreateLayoutAlgorithm());
     ASSERT_NE(layoutAlgorithm, nullptr);
     auto childFrame = layoutAlgorithm->GetChildrenSize(&layoutWrapper, SizeF(0, 0));
     EXPECT_TRUE(childFrame.IsNonNegative());

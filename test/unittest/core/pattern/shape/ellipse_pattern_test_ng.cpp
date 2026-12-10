@@ -26,9 +26,9 @@
 #include "base/memory/referenced.h"
 #include "core/components/common/properties/color.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/base/ui_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/base/geometry_node.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/shape/ellipse_model_ng.h"
 #include "core/components_ng/pattern/shape/ellipse_pattern.h"
@@ -110,7 +110,7 @@ public:
         ASSERT_NE(geometryNode, nullptr);
         LayoutWrapperNode layoutWrapper = LayoutWrapperNode(frameNode, geometryNode, frameNode->GetLayoutProperty());
         auto size = layoutAlgorithm->MeasureContent(layoutProperty->CreateContentConstraint(), &layoutWrapper);
-        EXPECT_TRUE(size.has_value());
+        ASSERT_TRUE(size.has_value());
         auto paintMethod = pattern->CreateNodePaintMethod();
         EXPECT_NE(paintMethod, nullptr);
         frameNode->GetGeometryNode()->SetContentSize(size.value());
@@ -631,8 +631,7 @@ HWTEST_F(EllipsePatternTestNg, EllipsePaintMethodGetContentDrawFunction002, Test
     auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
     ASSERT_NE(geometryNode, nullptr);
     geometryNode->SetContentSize(SizeF(WIDTH, HEIGHT));
-    auto paintWrapper = AceType::MakeRefPtr<PaintWrapper>(
-        frameNode_->GetRenderContext(), geometryNode, nullptr);
+    auto paintWrapper = AceType::MakeRefPtr<PaintWrapper>(frameNode_->GetRenderContext(), geometryNode, nullptr);
     ASSERT_NE(paintWrapper, nullptr);
 
     auto contentDraw = paintMethod->GetContentDrawFunction(AceType::RawPtr(paintWrapper));
@@ -674,8 +673,8 @@ HWTEST_F(EllipsePatternTestNg, EllipsePatternOnModifyDone001, TestSize.Level1)
     auto shapeProperty = frameNode_->GetPaintProperty<ShapePaintProperty>();
     ASSERT_NE(shapeProperty, nullptr);
     EXPECT_TRUE(shapeProperty->HasStrokeMiterLimit());
-    EXPECT_FLOAT_EQ(static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()),
-        ShapePaintProperty::STROKE_MITERLIMIT_DEFAULT);
+    EXPECT_FLOAT_EQ(
+        static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()), ShapePaintProperty::STROKE_MITERLIMIT_DEFAULT);
 }
 
 /**
@@ -699,8 +698,8 @@ HWTEST_F(EllipsePatternTestNg, EllipsePatternOnModifyDone002, TestSize.Level1)
     auto shapeProperty = frameNode_->GetPaintProperty<ShapePaintProperty>();
     ASSERT_NE(shapeProperty, nullptr);
     EXPECT_TRUE(shapeProperty->HasStrokeMiterLimit());
-    EXPECT_FLOAT_EQ(static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()),
-        ShapePaintProperty::STROKE_MITERLIMIT_MIN);
+    EXPECT_FLOAT_EQ(
+        static_cast<float>(shapeProperty->GetStrokeMiterLimitValue()), ShapePaintProperty::STROKE_MITERLIMIT_MIN);
 }
 
 /**
