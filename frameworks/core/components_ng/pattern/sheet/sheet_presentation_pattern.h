@@ -1453,6 +1453,7 @@ private:
     RefPtr<FrameNode> titleBarEffectNode_;
     bool isTitleBarBlurDisabledByFling_ = false;
     bool hasTitleBarScrollObs_ = false;
+    bool hasSetTitleBarVibrancyMode_ = false;
 
     std::optional<SheetTitleBarBackgroundBlurOptions> preTitleBlurOptions_ = std::nullopt;
     bool preTitleStackMode_ = false;

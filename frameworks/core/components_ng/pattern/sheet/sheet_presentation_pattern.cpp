@@ -2041,10 +2041,13 @@ void SheetPresentationPattern::OnColorConfigurationUpdate()
 
 void SheetPresentationPattern::UpdateTitleBarVibrancy(const SheetStyle& sheetStyle)
 {
-    if (!sheetStyle.titleBarVibrancyMode.has_value()) {
+    auto hasSet = sheetStyle.titleBarVibrancyMode.has_value();
+    // Never set and still unset: skip applying vibrancy to avoid extra render cost and property conflicts.
+    if (!hasSetTitleBarVibrancyMode_ && !hasSet) {
         return;
     }
-    auto mode = sheetStyle.titleBarVibrancyMode.value();
+    // Previously set but now switched to undefined: apply DISABLED to clear the previous vibrancy state.
+    auto mode = sheetStyle.titleBarVibrancyMode.value_or(VibrancyMode::DISABLED);
     // skip titleBuilderNode when CustomBuilder (isTitleBuilder=true); only SheetTitleOptions gets vibrancy
     if (!sheetStyle.isTitleBuilder.value_or(true)) {
         auto titleBuilderNode = GetTitleBuilderNode();
@@ -2059,6 +2062,7 @@ void SheetPresentationPattern::UpdateTitleBarVibrancy(const SheetStyle& sheetSty
             ViewAbstract::SetVibrancyMode(AceType::RawPtr(iconSymbol), mode);
         }
     }
+    hasSetTitleBarVibrancyMode_ = hasSet;
 }
 
 void SheetPresentationPattern::UpdateColorFilterEffect(const SheetStyle& sheetStyle)
