@@ -180,6 +180,14 @@ ace_unittest("ui_extension_pattern_test_ng") {
       "window_manager:scene_session",
       "window_manager:scene_session_manager",
     ]
+    sources += [
+      "$ace_root/frameworks/core/interfaces/native/implementation/ui_extension_proxy_accessor.cpp",
+      "$ace_root/frameworks/core/interfaces/native/implementation/ui_extension_proxy_peer.cpp",
+      "ui_extension_callbacks_reentrancy_test.cpp",
+      "ui_extension_proxy_accessor_test.cpp",
+    ]
+    include_dirs =
+        [ "$ace_root/frameworks/core/interfaces/native/generated/interface" ]
     if (ace_engine_feature_asbng_path_enable) {
       defines += [ "ATOMIC_SERVICE_ATTRIBUTION_ENABLE" ]
     }
