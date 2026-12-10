@@ -78,19 +78,26 @@ int32_t MakeId()
 RefPtr<FrameNode> CreateNode(const std::string& tag, const RefPtr<Pattern>& pattern = nullptr)
 {
     auto nodePattern = pattern ? pattern : AceType::MakeRefPtr<Pattern>();
-    return FrameNode::CreateFrameNode(tag, MakeId(), nodePattern);
+    auto node = FrameNode::CreateFrameNode(tag, MakeId(), nodePattern);
+    // FrameNode::isActive_ defaults to false: the scope gate and the page context
+    // stats skip inactive nodes, so activate every test node explicitly.
+    node->SetActive(true);
+    return node;
 }
 
 RefPtr<FrameNode> CreatePageNode(const std::string& url)
 {
     auto pageInfo = AceType::MakeRefPtr<PageInfo>(MakeId(), url, url);
-    return FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, MakeId(), AceType::MakeRefPtr<PagePattern>(pageInfo));
+    auto node = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, MakeId(), AceType::MakeRefPtr<PagePattern>(pageInfo));
+    node->SetActive(true);
+    return node;
 }
 
 RefPtr<FrameNode> CreateNavDestinationNode(const std::string& name)
 {
     auto node = FrameNode::CreateFrameNode(
         V2::NAVDESTINATION_VIEW_ETS_TAG, MakeId(), AceType::MakeRefPtr<NavDestinationPattern>());
+    node->SetActive(true);
     auto navDestPattern = node->GetPattern<NavDestinationPattern>();
     if (navDestPattern) {
         navDestPattern->SetName(name);
@@ -386,6 +393,7 @@ HWTEST_F(MaterialProcessorTestNg, ApplyScopeGate007, TestSize.Level1)
     auto processor = AceType::MakeRefPtr<MaterialProcessor>();
     auto pattern = AceType::MakeRefPtr<MaterialDisablePattern>();
     auto node = FrameNode::CreateFrameNode("test", MakeId(), pattern);
+    node->SetActive(true);
     ApplyPlainMaterial(node);
     processor->Register(node);
     processor->ApplyScopeGate(MockPipelineContext::GetCurrent());
@@ -411,6 +419,7 @@ HWTEST_F(MaterialProcessorTestNg, ApplyScopeGate008, TestSize.Level1)
     auto processor = AceType::MakeRefPtr<MaterialProcessor>();
     auto pattern = AceType::MakeRefPtr<MaterialDisablePattern>();
     auto node = FrameNode::CreateFrameNode("test", MakeId(), pattern);
+    node->SetActive(true);
     ApplyPlainMaterial(node);
     processor->Register(node);
     processor->ApplyScopeGate(MockPipelineContext::GetCurrent());
@@ -1185,7 +1194,8 @@ HWTEST_F(MaterialProcessorTestNg, ReportPageContextStats007, TestSize.Level1)
     EXPECT_EQ(data->tabsCount, 1);
     EXPECT_EQ(data->navCount, 0);
     EXPECT_EQ(data->pageCount, 0);
-    EXPECT_EQ(data->containerId, tabs->GetId());
+    // data.containerId always carries the nav container id: no nav node -> -1
+    EXPECT_EQ(data->containerId, -1);
     EXPECT_EQ(data->tabIndex, 3);
     ASSERT_EQ(data->entries.size(), 1);
     EXPECT_EQ(data->entries[0].containerId, tabs->GetId());
@@ -1214,7 +1224,8 @@ HWTEST_F(MaterialProcessorTestNg, ReportPageContextStats008, TestSize.Level1)
     EXPECT_EQ(data->pageCount, 1);
     EXPECT_EQ(data->navCount, 0);
     EXPECT_EQ(data->tabsCount, 0);
-    EXPECT_EQ(data->containerId, page->GetId());
+    // data.containerId always carries the nav container id: no nav node -> -1
+    EXPECT_EQ(data->containerId, -1);
     EXPECT_EQ(data->pageName, "pages/index");
     ASSERT_EQ(data->entries.size(), 1);
     EXPECT_EQ(data->entries[0].containerId, page->GetId());
@@ -1251,7 +1262,8 @@ HWTEST_F(MaterialProcessorTestNg, ReportPageContextStats009, TestSize.Level1)
     ASSERT_NE(data, nullptr);
     EXPECT_EQ(data->navCount, 1);
     EXPECT_EQ(data->pageCount, 1);
-    EXPECT_EQ(data->containerId, page->GetId());
+    // data.containerId always carries the nav container id (the navigation ancestor)
+    EXPECT_EQ(data->containerId, navigation->GetId());
     EXPECT_EQ(data->pageName, "pages/mixed");
     ASSERT_EQ(data->entries.size(), 2);
     // nav entry keeps the navigation container id and the title bar flag
@@ -1690,7 +1702,10 @@ HWTEST_F(MaterialProcessorTestNg, CollectContainerInfo005, TestSize.Level1)
 
     auto navDest = CreateNavDestinationNode("dest");
     navigation->AddChild(navDest);
-    auto ciDest = CollectContainerInfo(navDest);
+    auto navDestChild = CreateNode("test");
+    navDest->AddChild(navDestChild);
+    // CollectContainerInfo walks the ancestor chain, so query from a child node
+    auto ciDest = CollectContainerInfo(navDestChild);
     EXPECT_EQ(ciDest.navigationId, navigation->GetId());
     EXPECT_EQ(ciDest.navDestinationId, navDest->GetId());
     EXPECT_EQ(ciDest.navBarId, -1);
