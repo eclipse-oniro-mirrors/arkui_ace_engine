@@ -1057,8 +1057,11 @@ GestureJudgeResult PanRecognizer::TriggerGestureJudgeCallback()
         // If outer callback doesn't exit or accept, check inner callback. If inner reject, return reject.
         return GestureJudgeResult::REJECT;
     }
-    if (sysJudge_ && sysJudge_(gestureInfo_, info) == GestureJudgeResult::REJECT) {
-        return GestureJudgeResult::REJECT;
+    if (sysJudge_) {
+        auto sysJudge = sysJudge_;
+        if (sysJudge(gestureInfo_, info) == GestureJudgeResult::REJECT) {
+            return GestureJudgeResult::REJECT;
+        }
     }
     return GestureJudgeResult::CONTINUE;
 }
