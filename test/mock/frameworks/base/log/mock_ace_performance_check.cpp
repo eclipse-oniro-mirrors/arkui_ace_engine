@@ -48,10 +48,9 @@ bool AceChecker::IsPerformanceCheckEnabled()
     return g_performanceCheckEnabled;
 }
 
-void AceChecker::SetPerformanceCheckStatus(bool status, const std::string& message)
+void SetPerformanceCheckEnabledForTest(bool status)
 {
     g_performanceCheckEnabled = status;
-    (void)message;
 }
 
 void AceChecker::NotifyCaution(const std::string& tag) {}

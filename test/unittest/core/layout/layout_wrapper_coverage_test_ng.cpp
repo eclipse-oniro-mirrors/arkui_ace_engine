@@ -29,6 +29,10 @@
 #include "core/components_ng/syntax/for_each_node.h"
 #include "core/components_ng/syntax/with_env_node.h"
 
+namespace OHOS::Ace {
+void SetPerformanceCheckEnabledForTest(bool status);
+}
+
 namespace OHOS::Ace::NG {
 using namespace testing;
 using namespace testing::ext;
@@ -424,11 +428,11 @@ HWTEST_F(LayoutWrapperCoverageNg, PerfLayouts012, TestSize.Level0)
     auto wrapper = pair.second;
     auto host = pair.first;
 
-    AceChecker::SetPerformanceCheckStatus(false, "");
+    SetPerformanceCheckEnabledForTest(false);
     wrapper->AddNodeFlexLayouts();
     wrapper->AddNodeLayoutTime(1);
 
-    AceChecker::SetPerformanceCheckStatus(true, "coverage");
+    SetPerformanceCheckEnabledForTest(true);
     // parent is not flex -> early return in branch check
     wrapper->AddNodeFlexLayouts();
 
@@ -442,7 +446,7 @@ HWTEST_F(LayoutWrapperCoverageNg, PerfLayouts012, TestSize.Level0)
     commonChild->MountToParent(commonPair.first);
     commonPair.second->AddNodeFlexLayouts();
     commonPair.second->AddNodeLayoutTime(5);
-    AceChecker::SetPerformanceCheckStatus(false, "");
+    SetPerformanceCheckEnabledForTest(false);
 }
 
 /**
@@ -1002,7 +1006,7 @@ HWTEST_F(LayoutWrapperCoverageNg, ExpandSafeAreaScrollableParent006, TestSize.Le
  */
 HWTEST_F(LayoutWrapperCoverageNg, NodeFlexLayoutsAndTime007, TestSize.Level0)
 {
-    AceChecker::SetPerformanceCheckStatus(true, "coverage");
+    SetPerformanceCheckEnabledForTest(true);
     auto flexParent = FrameNode::CreateFrameNode(
         V2::FLEX_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
 
@@ -1041,7 +1045,7 @@ HWTEST_F(LayoutWrapperCoverageNg, NodeFlexLayoutsAndTime007, TestSize.Level0)
         hostD, AceType::MakeRefPtr<GeometryNode>(), hostD->GetLayoutProperty());
     wrapperD->AddNodeFlexLayouts();
     wrapperD->AddNodeLayoutTime(300);
-    AceChecker::SetPerformanceCheckStatus(false, "coverage");
+    SetPerformanceCheckEnabledForTest(false);
 }
 
 /**
