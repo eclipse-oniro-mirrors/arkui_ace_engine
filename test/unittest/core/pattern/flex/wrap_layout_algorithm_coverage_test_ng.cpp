@@ -19,6 +19,7 @@
 #include "core/common/ace_application_info.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/pattern/flex/flex_layout_pattern.h"
+#include "core/components_ng/pattern/blank/blank_model_ng.h"
 #include "core/components_ng/pattern/flex/flex_layout_property.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
@@ -63,6 +64,15 @@ void SetFixPolicy(bool isWidth)
 }
 
 // Creates a plain sized box child (row flex container used as a generic box).
+RefPtr<FrameNode> CreateBlankChild()
+{
+    BlankModelNG model;
+    model.Create();
+    RefPtr<UINode> element = ViewStackProcessor::GetInstance()->GetMainElementNode();
+    ViewStackProcessor::GetInstance()->Pop();
+    return AceType::DynamicCast<FrameNode>(element);
+}
+
 RefPtr<FrameNode> CreateBoxChild(float width, float height)
 {
     FlexModelNG model;
@@ -744,4 +754,186 @@ HWTEST_F(FlexNewTestNG, WrapAlgoCoverage_FillMainAxisWithFixPolicy, TestSize.Lev
     // width fix limits the cross axis; without an ideal size the frame sizes to children
     EXPECT_FLOAT_EQ(crossFixSize.Width(), 30.0f);
 }
+/**
+ * @tc.name: WrapAlgoCoverage_DirectionVariants019
+ * @tc.desc: Vertical, reverse and right-to-left wrap variants drive the column measure
+ *           and layout arms, the reverse start positions and the RTL offset arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, WrapAlgoCoverage_DirectionVariants019, TestSize.Level1)
+{
+    // vertical wrap drives the column measure and layout paths
+    auto verticalNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::VERTICAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        CreateBoxChild(100.0f, 60.0f);
+        CreateBoxChild(80.0f, 60.0f);
+        CreateBoxChild(90.0f, 40.0f);
+    });
+    ASSERT_NE(verticalNode, nullptr);
+    CreateLayoutTask(verticalNode);
+    EXPECT_EQ(verticalNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 400.0f));
+
+    // vertical wrap with a calc max size drives the vertical fix length limit arm
+    auto verticalCalcNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::VERTICAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        CreateBoxChild(100.0f, 60.0f);
+        CreateBoxChild(80.0f, 60.0f);
+    });
+    ASSERT_NE(verticalCalcNode, nullptr);
+    MeasureProperty calc;
+    calc.maxSize = CalcSize(CalcLength(Dimension(200.0f, DimensionUnit::PX)),
+        CalcLength(Dimension(500.0f, DimensionUnit::PX)));
+    verticalCalcNode->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    CreateLayoutTask(verticalCalcNode);
+    // the vertical main axis limit is the calc max height and the cross axis wraps at 100
+    EXPECT_EQ(verticalCalcNode->GetGeometryNode()->GetFrameSize(), SizeF(100.0f, 500.0f));
+
+    // horizontal reverse wrap drives the reverse start position and item offset arms
+    auto reverseNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::HORIZONTAL_REVERSE);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        CreateBoxChild(150.0f, 40.0f);
+        CreateBoxChild(150.0f, 40.0f);
+    });
+    ASSERT_NE(reverseNode, nullptr);
+    CreateLayoutTask(reverseNode);
+    EXPECT_EQ(reverseNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 100.0f));
+
+    // vertical reverse wrap drives the column reverse arms
+    auto verticalReverseNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::VERTICAL_REVERSE);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        CreateBoxChild(100.0f, 60.0f);
+        CreateBoxChild(80.0f, 60.0f);
+    });
+    ASSERT_NE(verticalReverseNode, nullptr);
+    CreateLayoutTask(verticalReverseNode);
+    EXPECT_EQ(verticalReverseNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 400.0f));
+
+    // right-to-left horizontal wrap drives the RTL padding and column offsets
+    auto rtlNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::HORIZONTAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        CreateBoxChild(100.0f, 40.0f);
+        CreateBoxChild(100.0f, 40.0f);
+    });
+    ASSERT_NE(rtlNode, nullptr);
+    ViewAbstract::SetLayoutDirection(AceType::RawPtr(rtlNode), TextDirection::RTL);
+    CreateLayoutTask(rtlNode);
+    EXPECT_EQ(rtlNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 100.0f));
+
+    // right-to-left vertical wrap drives the right direction column arms
+    auto rtlVerticalNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::VERTICAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        CreateBoxChild(100.0f, 60.0f);
+        CreateBoxChild(80.0f, 60.0f);
+    });
+    ASSERT_NE(rtlVerticalNode, nullptr);
+    ViewAbstract::SetLayoutDirection(AceType::RawPtr(rtlVerticalNode), TextDirection::RTL);
+    CreateLayoutTask(rtlVerticalNode);
+    EXPECT_EQ(rtlVerticalNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 400.0f));
+}
+
+/**
+ * @tc.name: WrapAlgoCoverage_SingleRowAndGrow020
+ * @tc.desc: Single-row spacing alignments cover the single content cross space arms and
+ *           grow items with negative or positive weights cover the flex grow collection.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, WrapAlgoCoverage_SingleRowAndGrow020, TestSize.Level1)
+{
+    const std::vector<WrapAlignment> alignments = { WrapAlignment::SPACE_BETWEEN,
+        WrapAlignment::SPACE_EVENLY, WrapAlignment::SPACE_AROUND };
+    for (auto alignment : alignments) {
+        // a single row of items keeps the content count at one for each spacing alignment
+        auto frameNode = CreateFlexWrapRow([this, alignment](FlexModelNG model) {
+            model.SetWrapDirection(WrapDirection::HORIZONTAL);
+            model.SetWrapAlignment(alignment);
+            ViewAbstract::SetWidth(CalcLength(300.0f));
+            ViewAbstract::SetHeight(CalcLength(200.0f));
+            CreateBoxChild(100.0f, 40.0f);
+            CreateBoxChild(100.0f, 40.0f);
+        });
+        ASSERT_NE(frameNode, nullptr);
+        CreateLayoutTask(frameNode);
+        EXPECT_EQ(frameNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 200.0f));
+    }
+
+    // a negative grow weight is skipped in the total grow collection
+    auto negativeGrowNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::HORIZONTAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        CreateBoxChild(100.0f, 40.0f);
+        auto child = CreateBoxChild(100.0f, 40.0f);
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(child), -1.0f);
+    });
+    ASSERT_NE(negativeGrowNode, nullptr);
+    CreateLayoutTask(negativeGrowNode);
+    EXPECT_EQ(negativeGrowNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 100.0f));
+
+    // a positive grow weight in a vertical wrap drives the vertical grow layout arm
+    auto verticalGrowNode = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::VERTICAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto child = CreateBoxChild(100.0f, 60.0f);
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(child), 1.0f);
+        CreateBoxChild(80.0f, 60.0f);
+    });
+    ASSERT_NE(verticalGrowNode, nullptr);
+    CreateLayoutTask(verticalGrowNode);
+    EXPECT_EQ(verticalGrowNode->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 400.0f));
+}
+
+/**
+ * @tc.name: WrapAlgoCoverage_BlankGrowZeroSpace021
+ * @tc.desc: A blank child with a grow weight and no remaining space drives the
+ *           zero-flex-size second measure arm.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, WrapAlgoCoverage_BlankGrowZeroSpace021, TestSize.Level1)
+{
+    auto node = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::HORIZONTAL);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(40.0f));
+        auto blank = CreateBlankChild();
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(blank), 1.0f);
+    });
+    ASSERT_NE(node, nullptr);
+    CreateLayoutTask(node);
+    EXPECT_EQ(node->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 40.0f));
+}
+
+/**
+ * @tc.name: WrapAlgoCoverage_ReverseGrow022
+ * @tc.desc: A horizontal reverse wrap with a grow item drives the reverse direction arm
+ *           of the flex grow layout.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, WrapAlgoCoverage_ReverseGrow022, TestSize.Level1)
+{
+    auto node = CreateFlexWrapRow([this](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::HORIZONTAL_REVERSE);
+        ViewAbstract::SetWidth(CalcLength(300.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto child = CreateBoxChild(100.0f, 40.0f);
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(child), 1.0f);
+        CreateBoxChild(100.0f, 40.0f);
+    });
+    ASSERT_NE(node, nullptr);
+    CreateLayoutTask(node);
+    EXPECT_EQ(node->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 100.0f));
+}
+
 } // namespace OHOS::Ace::NG

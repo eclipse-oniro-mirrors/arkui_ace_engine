@@ -308,4 +308,35 @@ HWTEST_F(FlexBaseTestNG, FlexModelNgIdempotentSetters007, TestSize.Level1)
     FlexModelNG::SetFlexAlignContent(rawWrap, ALIGN_VALUE);
     FlexModelNG::SetFlexAlignContent(rawWrap, ALIGN_VALUE);
 }
+/**
+ * @tc.name: FlexModelNgEqualValueSetters004
+ * @tc.desc: Setting the flex and wrap attributes to their current values keeps the
+ *           equal-value early return arms covered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexBaseTestNG, FlexModelNgEqualValueSetters004, TestSize.Level1)
+{
+    auto frameNode = CreateFlexRow([](FlexModelNG model) {
+        model.SetDirection(FlexDirection::ROW);
+        model.SetMainAxisAlign(FlexAlign::FLEX_START);
+        model.SetCrossAxisAlign(FlexAlign::FLEX_START);
+    });
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<FlexLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_EQ(layoutProperty->GetFlexDirection().value_or(FlexDirection::ROW), FlexDirection::ROW);
+
+    auto wrapNode = CreateFlexWrapRow([](FlexModelNG model) {
+        model.SetWrapDirection(WrapDirection::HORIZONTAL);
+        model.SetWrapAlignment(WrapAlignment::START);
+        model.SetWrapMainAlignment(WrapAlignment::START);
+        model.SetWrapCrossAlignment(WrapAlignment::START);
+    });
+    ASSERT_NE(wrapNode, nullptr);
+    auto wrapProperty = wrapNode->GetLayoutProperty<FlexLayoutProperty>();
+    ASSERT_NE(wrapProperty, nullptr);
+    EXPECT_EQ(wrapProperty->GetWrapDirection().value_or(WrapDirection::VERTICAL),
+        WrapDirection::HORIZONTAL);
+}
+
 } // namespace OHOS::Ace::NG

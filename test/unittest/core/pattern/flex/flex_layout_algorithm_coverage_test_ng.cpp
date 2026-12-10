@@ -1699,4 +1699,263 @@ HWTEST_F(FlexNewTestNG, FlexAlgoCoverage_GoneReaderBlankMinAndFix031, TestSize.L
     ASSERT_NE(readerGeo, nullptr);
     EXPECT_FLOAT_EQ(readerGeo->GetFrameSize().Width(), 120.0f);
 }
+/**
+ * @tc.name: FlexAlgoCoverage_WeightModeUserDefined033
+ * @tc.desc: Weight mode children with fix layout policies keep their own min sizes and
+ *           children with user-defined calc ideal widths keep the user width.
+ * @tc.type: FUNC
+ */
+/**
+ * @tc.name: FlexAlgoCoverage_WeightModeUserDefined033
+ * @tc.desc: Grow children with fix layout policies keep their own min sizes, container
+ *           reader children with user-defined calc ideal widths keep the user width and
+ *           vertical grow children use the height fix policy arm.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, FlexAlgoCoverage_WeightModeUserDefined033, TestSize.Level1)
+{
+    // grow child with a fix width policy hits the width fix arm of the min size check
+    auto fixNode = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto child = CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(30.0f));
+            ViewAbstract::SetHeight(CalcLength(20.0f));
+        });
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(child), 1.0f);
+        child->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+    });
+    ASSERT_NE(fixNode, nullptr);
+    CreateLayoutTask(fixNode);
+    auto fixChild = AceType::DynamicCast<FrameNode>(fixNode->GetChildAtIndex(0));
+    ASSERT_NE(fixChild, nullptr);
+    EXPECT_FLOAT_EQ(fixChild->GetGeometryNode()->GetFrameSize().Width(), 400.0f);
+
+    // grow child in a column with a fix height policy hits the height fix arm
+    auto fixColumn = CreateFlexRow([this](FlexModelNG model) {
+        model.SetDirection(FlexDirection::COLUMN);
+        ViewAbstract::SetWidth(CalcLength(100.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto child = CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(20.0f));
+            ViewAbstract::SetHeight(CalcLength(30.0f));
+        });
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(child), 1.0f);
+        child->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    });
+    ASSERT_NE(fixColumn, nullptr);
+    CreateLayoutTask(fixColumn);
+    auto fixColumnChild = AceType::DynamicCast<FrameNode>(fixColumn->GetChildAtIndex(0));
+    ASSERT_NE(fixColumnChild, nullptr);
+    EXPECT_FLOAT_EQ(fixColumnChild->GetGeometryNode()->GetFrameSize().Height(), 400.0f);
+
+    // container reader child beside a weight child keeps its user-defined calc width
+    auto calcNode = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto weightChild = CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(30.0f));
+            ViewAbstract::SetHeight(CalcLength(20.0f));
+        });
+        ViewAbstract::SetLayoutWeight(AceType::RawPtr(weightChild), 1.0f);
+        auto readerChild = CreateContainerReaderChild();
+        MeasureProperty calc;
+        calc.selfIdealSize = CalcSize(CalcLength(Dimension(50.0f, DimensionUnit::PX)), std::nullopt);
+        readerChild->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    });
+    ASSERT_NE(calcNode, nullptr);
+    CreateLayoutTask(calcNode);
+    auto calcChild = AceType::DynamicCast<FrameNode>(calcNode->GetChildAtIndex(1));
+    ASSERT_NE(calcChild, nullptr);
+    EXPECT_FLOAT_EQ(calcChild->GetGeometryNode()->GetFrameSize().Width(), 50.0f);
+
+    // container reader child in a column keeps its user-defined calc height
+    auto calcColumn = CreateFlexRow([this](FlexModelNG model) {
+        model.SetDirection(FlexDirection::COLUMN);
+        ViewAbstract::SetWidth(CalcLength(100.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto weightChild = CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(20.0f));
+            ViewAbstract::SetHeight(CalcLength(30.0f));
+        });
+        ViewAbstract::SetLayoutWeight(AceType::RawPtr(weightChild), 1.0f);
+        auto readerChild = CreateContainerReaderChild();
+        MeasureProperty calc;
+        calc.selfIdealSize = CalcSize(std::nullopt, CalcLength(Dimension(60.0f, DimensionUnit::PX)));
+        readerChild->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    });
+    ASSERT_NE(calcColumn, nullptr);
+    CreateLayoutTask(calcColumn);
+    auto calcColumnChild = AceType::DynamicCast<FrameNode>(calcColumn->GetChildAtIndex(1));
+    ASSERT_NE(calcColumnChild, nullptr);
+    EXPECT_FLOAT_EQ(calcColumnChild->GetGeometryNode()->GetFrameSize().Height(), 60.0f);
+}
+
+/**
+ * @tc.name: FlexAlgoCoverage_BlankWeightAndFixPolicy034
+ * @tc.desc: Blank children with layout weights drive the blank constraint branches in both
+ *           orientations and fix-policy children keep the match arms closed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, FlexAlgoCoverage_BlankWeightAndFixPolicy034, TestSize.Level1)
+{
+    // blank child with a layout weight in a row
+    auto blankRow = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto blank = CreateBlankChild();
+        ViewAbstract::SetLayoutWeight(AceType::RawPtr(blank), 1.0f);
+    });
+    ASSERT_NE(blankRow, nullptr);
+    CreateLayoutTask(blankRow);
+    auto blankRowChild = AceType::DynamicCast<FrameNode>(blankRow->GetChildAtIndex(0));
+    ASSERT_NE(blankRowChild, nullptr);
+    EXPECT_FLOAT_EQ(blankRowChild->GetGeometryNode()->GetFrameSize().Width(), 400.0f);
+
+    // blank child with a layout weight in a column
+    auto blankColumn = CreateFlexRow([this](FlexModelNG model) {
+        model.SetDirection(FlexDirection::COLUMN);
+        ViewAbstract::SetWidth(CalcLength(100.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto blank = CreateBlankChild();
+        ViewAbstract::SetLayoutWeight(AceType::RawPtr(blank), 1.0f);
+    });
+    ASSERT_NE(blankColumn, nullptr);
+    CreateLayoutTask(blankColumn);
+    auto blankColumnChild = AceType::DynamicCast<FrameNode>(blankColumn->GetChildAtIndex(0));
+    ASSERT_NE(blankColumnChild, nullptr);
+    EXPECT_FLOAT_EQ(blankColumnChild->GetGeometryNode()->GetFrameSize().Height(), 400.0f);
+
+    // fix-policy child in a row keeps the cross match arm closed
+    auto fixRow = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto child = CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(30.0f));
+            ViewAbstract::SetHeight(CalcLength(20.0f));
+        });
+        child->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+        child->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    });
+    ASSERT_NE(fixRow, nullptr);
+    CreateLayoutTask(fixRow);
+    auto fixRowChild = AceType::DynamicCast<FrameNode>(fixRow->GetChildAtIndex(0));
+    ASSERT_NE(fixRowChild, nullptr);
+    EXPECT_EQ(fixRowChild->GetGeometryNode()->GetFrameSize(), SizeF(30.0f, 20.0f));
+
+    // fix-policy child in a column keeps the main match arm closed
+    auto fixColumn = CreateFlexRow([this](FlexModelNG model) {
+        model.SetDirection(FlexDirection::COLUMN);
+        ViewAbstract::SetWidth(CalcLength(100.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto child = CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(30.0f));
+            ViewAbstract::SetHeight(CalcLength(20.0f));
+        });
+        child->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+        child->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    });
+    ASSERT_NE(fixColumn, nullptr);
+    CreateLayoutTask(fixColumn);
+    auto fixColumnChild = AceType::DynamicCast<FrameNode>(fixColumn->GetChildAtIndex(0));
+    ASSERT_NE(fixColumnChild, nullptr);
+    EXPECT_EQ(fixColumnChild->GetGeometryNode()->GetFrameSize(), SizeF(30.0f, 20.0f));
+}
+
+/**
+ * @tc.name: FlexAlgoCoverage_PriorityReaderAndBlankBasis035
+ * @tc.desc: Priority container readers with grow weights keep user calc sizes, blank
+ *           children with flex basis skip the basis override and zero-size grow blanks
+ *           enter the second measure path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FlexNewTestNG, FlexAlgoCoverage_PriorityReaderAndBlankBasis035, TestSize.Level1)
+{
+    // blank grow child with no remaining space keeps a zero flex size
+    auto zeroGrowNode = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        CreateFlexRow([this](FlexModelNG m) {
+            ViewAbstract::SetWidth(CalcLength(400.0f));
+            ViewAbstract::SetHeight(CalcLength(20.0f));
+        });
+        auto blank = CreateBlankChild();
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(blank), 1.0f);
+    });
+    ASSERT_NE(zeroGrowNode, nullptr);
+    CreateLayoutTask(zeroGrowNode);
+    EXPECT_EQ(zeroGrowNode->GetGeometryNode()->GetFrameSize(), SizeF(400.0f, 100.0f));
+
+    // blank child with a flex basis smaller than its calc width skips the basis override
+    auto blankRow = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto blank = CreateBlankChild();
+        ViewAbstract::SetFlexBasis(AceType::RawPtr(blank), Dimension(10.0f));
+        MeasureProperty calc;
+        calc.selfIdealSize = CalcSize(CalcLength(Dimension(50.0f, DimensionUnit::PX)), std::nullopt);
+        blank->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    });
+    ASSERT_NE(blankRow, nullptr);
+    CreateLayoutTask(blankRow);
+
+    // blank child in a column with a flex basis smaller than its calc height
+    auto blankColumn = CreateFlexRow([this](FlexModelNG model) {
+        model.SetDirection(FlexDirection::COLUMN);
+        ViewAbstract::SetWidth(CalcLength(100.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto blank = CreateBlankChild();
+        ViewAbstract::SetFlexBasis(AceType::RawPtr(blank), Dimension(10.0f));
+        MeasureProperty calc;
+        calc.selfIdealSize = CalcSize(std::nullopt, CalcLength(Dimension(60.0f, DimensionUnit::PX)));
+        blank->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    });
+    ASSERT_NE(blankColumn, nullptr);
+    CreateLayoutTask(blankColumn);
+
+    // priority container reader with a grow weight contributes to the total grow
+    auto growReaderRow = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto reader = CreateContainerReaderChild();
+        ViewAbstract::SetDisplayIndex(AceType::RawPtr(reader), 2);
+        ViewAbstract::SetFlexGrow(AceType::RawPtr(reader), 1.0f);
+    });
+    ASSERT_NE(growReaderRow, nullptr);
+    CreateLayoutTask(growReaderRow);
+
+    // priority container reader without a grow weight keeps its user-defined calc width
+    auto readerRow = CreateFlexRow([this](FlexModelNG model) {
+        ViewAbstract::SetWidth(CalcLength(400.0f));
+        ViewAbstract::SetHeight(CalcLength(100.0f));
+        auto reader = CreateContainerReaderChild();
+        ViewAbstract::SetDisplayIndex(AceType::RawPtr(reader), 2);
+        MeasureProperty calc;
+        calc.selfIdealSize = CalcSize(CalcLength(Dimension(50.0f, DimensionUnit::PX)), std::nullopt);
+        reader->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    });
+    ASSERT_NE(readerRow, nullptr);
+    CreateLayoutTask(readerRow);
+    auto readerChild = AceType::DynamicCast<FrameNode>(readerRow->GetChildAtIndex(0));
+    ASSERT_NE(readerChild, nullptr);
+    EXPECT_FLOAT_EQ(readerChild->GetGeometryNode()->GetFrameSize().Width(), 50.0f);
+
+    // priority container reader in a column keeps its user-defined calc height
+    auto readerColumn = CreateFlexRow([this](FlexModelNG model) {
+        model.SetDirection(FlexDirection::COLUMN);
+        ViewAbstract::SetWidth(CalcLength(100.0f));
+        ViewAbstract::SetHeight(CalcLength(400.0f));
+        auto reader = CreateContainerReaderChild();
+        ViewAbstract::SetDisplayIndex(AceType::RawPtr(reader), 2);
+        MeasureProperty calc;
+        calc.selfIdealSize = CalcSize(std::nullopt, CalcLength(Dimension(60.0f, DimensionUnit::PX)));
+        reader->GetLayoutProperty()->UpdateCalcLayoutProperty(calc);
+    });
+    ASSERT_NE(readerColumn, nullptr);
+    CreateLayoutTask(readerColumn);
+    auto readerColumnChild = AceType::DynamicCast<FrameNode>(readerColumn->GetChildAtIndex(0));
+    ASSERT_NE(readerColumnChild, nullptr);
+    EXPECT_FLOAT_EQ(readerColumnChild->GetGeometryNode()->GetFrameSize().Height(), 60.0f);
+}
+
 } // namespace OHOS::Ace::NG

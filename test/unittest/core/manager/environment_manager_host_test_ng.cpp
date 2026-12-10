@@ -1001,4 +1001,141 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostPreciseAndGuardArms
     // restore FULL semantics for later suites
     envManager->RegisterSystemEnvHandler({ ENV_KEY_DIRECTION, SystemEnvImplicitNotifyMode::FULL, nullptr });
 }
+/**
+ * @tc.name: EnvironmentManagerHostEdgeRegistrationAndResolve021
+ * @tc.desc: Invalid kinds, null callbacks, empty handler keys and handlers without
+ *           dispatchers are rejected, custom values without callbacks notify nothing
+ *           and plain node scopes resolve no values.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostEdgeRegistrationAndResolve021, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto envManager = context->GetEnvironmentManager();
+    ASSERT_NE(envManager, nullptr);
+
+    // invalid kind and null callback are rejected during registration
+    EnvironmentManager::RegisterValueChangedCallback(static_cast<EnvironmentPropertyKind>(7),
+        "edgeKey", [](const RefPtr<UINode>&, EnvironmentPropertyKind, const std::string&) {});
+    EnvironmentManager::RegisterValueChangedCallback(
+        EnvironmentPropertyKind::SYSTEM, "edgeKey", nullptr);
+
+    // empty handler key is rejected and a handler without dispatch returns early
+    envManager->RegisterSystemEnvHandler(SystemEnvHandler { .key = std::string_view() });
+    envManager->RegisterSystemEnvHandler(SystemEnvHandler {
+        .key = "edgeHandlerKey",
+        .implicitNotifyMode = SystemEnvImplicitNotifyMode::FULL,
+        .dispatchImplicit = nullptr });
+    EXPECT_EQ(envManager->GetSystemEnvImplicitNotifyMode("edgeHandlerKey"),
+        SystemEnvImplicitNotifyMode::FULL);
+    EXPECT_EQ(envManager->GetSystemEnvImplicitNotifyMode("unregisteredHandlerKey"),
+        SystemEnvImplicitNotifyMode::NONE);
+    SystemEnvDispatchContext dispatchContext { *envManager, nullptr, nullptr, "edgeHandlerKey" };
+    envManager->DispatchImplicitSystemEnvChanged(dispatchContext);
+
+    // custom value on a key without a registered callback notifies nothing
+    auto withEnvNode = WithEnvNode::GetOrCreateWithEnvNode(
+        ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(withEnvNode, nullptr);
+    EXPECT_TRUE(envManager->SetCustomEnvValue(withEnvNode, "unregisteredKey", std::string("value")));
+
+    // plain nodes are not env scopes: removal and resolution fail
+    auto plainNode = FrameNode::CreateFrameNode(
+        "plain", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(plainNode, nullptr);
+    EXPECT_FALSE(envManager->RemoveSystemEnvValue(plainNode, ENV_KEY_DIRECTION));
+    EXPECT_FALSE(envManager->RemoveCustomEnvValue(plainNode, "anyKey"));
+    SystemEnvValue systemOut;
+    EXPECT_FALSE(envManager->FindSystemEnvValueByKey(plainNode, ENV_KEY_DIRECTION, systemOut));
+    std::any customOut;
+    EXPECT_FALSE(envManager->FindCustomEnvValueByKey(plainNode, "anyKey", customOut));
+    EXPECT_FALSE(envManager->ResolveSystemEnvValueForImplicitReader(plainNode, ENV_KEY_DIRECTION, systemOut));
+}
+
+/**
+ * @tc.name: EnvironmentManagerHostEdgeNotify022
+ * @tc.desc: Dispatching with an unregistered key hits the null handler arm and a nested
+ *           inner scope that owns the key prunes the subtree notification walk.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostEdgeNotify022, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto envManager = context->GetEnvironmentManager();
+    ASSERT_NE(envManager, nullptr);
+
+    // dispatch with a completely unregistered key: the handler lookup stays empty
+    SystemEnvDispatchContext unknownContext { *envManager, nullptr, nullptr, "noSuchHandlerKey" };
+    envManager->DispatchImplicitSystemEnvChanged(unknownContext);
+
+    // an outer scope value notifies the subtree but a nested inner scope that also owns
+    // the key prunes the walk before visiting the inner children
+    auto outerScope = WithEnvNode::GetOrCreateWithEnvNode(
+        ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(outerScope, nullptr);
+    auto innerScope = WithEnvNode::GetOrCreateWithEnvNode(
+        ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(innerScope, nullptr);
+    outerScope->AddChild(innerScope);
+    ASSERT_TRUE(envManager->SetCustomEnvValue(outerScope, "prunedKey", std::string("outer")));
+    ASSERT_TRUE(envManager->SetCustomEnvValue(innerScope, "prunedKey", std::string("inner")));
+    std::any resolved;
+    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(innerScope, "prunedKey", resolved));
+
+    // remove the inner value and re-resolve to fall back to the outer scope
+    ASSERT_TRUE(envManager->RemoveCustomEnvValue(innerScope, "prunedKey"));
+    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(innerScope, "prunedKey", resolved));
+    auto text = std::any_cast<std::string>(&resolved);
+    ASSERT_NE(text, nullptr);
+    EXPECT_EQ(*text, "outer");
+}
+
+/**
+ * @tc.name: EnvironmentManagerHostSystemExplicitDispatch023
+ * @tc.desc: A system update function on an attached custom node registers a system
+ *           explicit reader and value changes dispatch through the system arm.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostSystemExplicitDispatch023, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto envManager = context->GetEnvironmentManager();
+    ASSERT_NE(envManager, nullptr);
+
+    auto withEnvNode = WithEnvNode::GetOrCreateWithEnvNode(
+        ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(withEnvNode, nullptr);
+    ASSERT_TRUE(withEnvNode->SetSystemEnvProperty(
+        ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
+
+    auto callbackCount = std::make_shared<int32_t>(0);
+    auto customNode = CustomNode::CreateCustomNode(
+        ElementRegister::GetInstance()->MakeUniqueId(), "systemExplicit");
+    ASSERT_NE(customNode, nullptr);
+    withEnvNode->AddChild(customNode);
+    SystemEnvValue resolveResult;
+    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(customNode, ENV_KEY_DIRECTION, resolveResult));
+    customNode->SetOnSystemEnvUpdateFunc(
+        [callbackCount](const std::string& key, const std::optional<SystemEnvValue>& value) {
+            ++(*callbackCount);
+            EXPECT_EQ(key, ENV_KEY_DIRECTION);
+        });
+
+    g_valueChangedCount = 0;
+    EnvironmentManager::RegisterValueChangedCallback(
+        EnvironmentPropertyKind::SYSTEM, ENV_KEY_DIRECTION, &TestValueChangedCallback);
+    EXPECT_TRUE(envManager->SetSystemEnvValue(
+        withEnvNode, ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::RTL)));
+    EXPECT_EQ(*callbackCount, 1);
+    EXPECT_GE(g_valueChangedCount, 1);
+
+    EXPECT_TRUE(envManager->RemoveSystemEnvValue(withEnvNode, ENV_KEY_DIRECTION));
+    EnvironmentManager::RegisterValueChangedCallback(
+        EnvironmentPropertyKind::SYSTEM, ENV_KEY_DIRECTION, nullptr);
+    envManager->UnregisterExplicitReader(AceType::RawPtr(customNode));
+}
+
 } // namespace OHOS::Ace::NG

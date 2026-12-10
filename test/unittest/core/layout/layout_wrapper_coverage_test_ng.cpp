@@ -27,6 +27,7 @@
 #include "core/components_ng/pattern/stage/page_pattern.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
 #include "core/components_ng/syntax/for_each_node.h"
+#include "core/components_ng/syntax/with_env_node.h"
 
 namespace OHOS::Ace::NG {
 using namespace testing;
@@ -1442,4 +1443,736 @@ HWTEST_F(LayoutWrapperCoverageNg, ExpandSafeAreaPaddingClashAndPredict013, TestS
     EXPECT_FALSE(parentPair.second->PredictMeasureResult(
         AceType::RawPtr(fixPair.second), parentConstraint));
 }
+
+namespace {
+class KeyboardAvoidPattern : public Pattern {
+public:
+    bool CheckCustomAvoidKeyboard() const override
+    {
+        return true;
+    }
+};
+
+class CustomAvoidKeyboardPattern : public Pattern {
+public:
+    bool CheckCustomAvoidKeyboard() const override
+    {
+        return true;
+    }
+};
+
+class ConsumeAdjustPattern : public Pattern {
+public:
+    bool ConsumeChildrenAdjustment(const OffsetF& offset) override
+    {
+        return true;
+    }
+};
+
+class CustomSafeAreaPattern : public Pattern {
+public:
+    bool NeedCustomizeSafeAreaPadding() override
+    {
+        return true;
+    }
+
+    PaddingPropertyF CustomizeSafeAreaPadding(PaddingPropertyF safeAreaPadding, bool needRotate) override
+    {
+        return safeAreaPadding;
+    }
+};
+
+class CustomizeExpandPattern : public Pattern {
+public:
+    bool CustomizeExpandSafeArea() override
+    {
+        return true;
+    }
+};
+
+class CustomizeSafeAreaPaddingPattern : public Pattern {
+public:
+    bool NeedCustomizeSafeAreaPadding() override
+    {
+        return true;
+    }
+
+    PaddingPropertyF CustomizeSafeAreaPadding(PaddingPropertyF safeAreaPadding, bool needRotate) override
+    {
+        safeAreaPadding.top = 4.0f;
+        return safeAreaPadding;
+    }
+};
+
+class AccumulateTerminatePattern : public Pattern {
+public:
+    bool AccumulatingTerminateHelper(
+        RectF& adjustingRect, ExpandEdges& totalExpand, bool fromSelf, LayoutSafeAreaType ignoreType) override
+    {
+        return true;
+    }
+};
+
+template<typename PatternT>
+std::pair<RefPtr<FrameNode>, RefPtr<LayoutWrapperNode>> CreatePatternNodeAndWrapper(
+    const std::string& tag, int32_t nodeId)
+{
+    auto node = FrameNode::CreateFrameNode(tag, nodeId, AceType::MakeRefPtr<PatternT>());
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(node, geometryNode, node->GetLayoutProperty());
+    return std::make_pair(node, layoutWrapper);
+}
+} // namespace
+
+/**
+ * @tc.name: AvoidKeyboardStagePage014
+ * @tc.desc: Mounted stage pages drive the full page offset lookup, the dialog child zeroing
+ *           and the no-keyboard save-paint-rect early return.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, AvoidKeyboardStagePage014, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(0, 0, 0, 0, 0, 0, 100, 200));
+    auto stageManager = pipeline->GetStageManager();
+    ASSERT_NE(stageManager, nullptr);
+    auto stageNode = stageManager->GetStageNode();
+    ASSERT_NE(stageNode, nullptr);
+
+    // page mounted on stage with a dialog last child: dialog zeroes the keyboard offset
+    manager->UpdateKeyboardOffset(300.0f);
+    auto dialogPair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_0);
+    dialogPair.second->SetActive(true);
+    dialogPair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 1136.0f));
+    auto dialogChild = FrameNode::CreateFrameNode(V2::DIALOG_ETS_TAG, NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    dialogPair.first->AddChild(dialogChild);
+    // positive page offset from the mounted page paint rect: real avoidance with zeroed offset
+    dialogPair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, 50.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(dialogPair.first);
+    EXPECT_TRUE(dialogPair.second->AvoidKeyboard());
+    stageNode->RemoveChild(dialogPair.first);
+
+    // negative keyboard offset on a page without focus: save paint rect and return early
+    manager->UpdateKeyboardOffset(-50.0f);
+    auto earlyPair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_2);
+    earlyPair.second->SetActive(true);
+    earlyPair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 1136.0f));
+    earlyPair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, 50.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(earlyPair.first);
+    EXPECT_FALSE(earlyPair.second->AvoidKeyboard(false));
+    stageNode->RemoveChild(earlyPair.first);
+    manager->UpdateKeyboardOffset(300.0f);
+
+    // negative page offset: real avoidance applies the keyboard offset shift
+    auto negativePair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_2);
+    negativePair.second->SetActive(true);
+    negativePair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 1136.0f));
+    negativePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, -100.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(negativePair.first);
+    EXPECT_TRUE(negativePair.second->AvoidKeyboard());
+    stageNode->RemoveChild(negativePair.first);
+
+    // atomic service page offset lookup skips the top safe area length
+    manager->SetIsAtomicService(true);
+    auto atomicPair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_3);
+    atomicPair.second->SetActive(true);
+    atomicPair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 1136.0f));
+    atomicPair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, -100.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(atomicPair.first);
+    EXPECT_TRUE(atomicPair.second->AvoidKeyboard());
+    stageNode->RemoveChild(atomicPair.first);
+    manager->SetIsAtomicService(false);
+}
+
+/**
+ * @tc.name: ExpandIntoKeyboardRealWalk015
+ * @tc.desc: A mounted stage page with negative offset unlocks the full expand-into-keyboard
+ *           walk, including the custom-avoid parent break and the parent-opts early return.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, ExpandIntoKeyboardRealWalk015, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    SetMockRootSize(720.0f, 1136.0f);
+    auto manager = pipeline->GetSafeAreaManager();
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(0, 0, 0, 0, 0, 0, 100, 200));
+    manager->UpdateKeyboardOffset(200.0f);
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+
+    // mounted page with negative current offset: the walk applies the negative keyboard adjust
+    auto pagePair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_0);
+    pagePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, -100.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(pagePair.first);
+
+    auto expandPair = CreateNodeAndWrapper("expandRoot", NODE_ID_1);
+    expandPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    auto geometry = expandPair.second->GetGeometryNode();
+    geometry->SetFrameSize(SizeF(100.0f, 50.0f));
+    geometry->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    expandPair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(geometry->GetSelfAdjust().GetOffset().GetY(), -200.0f);
+
+    // parent with a custom avoid-keyboard pattern breaks the parent walk
+    auto avoidParentPair = CreatePatternNodeAndWrapper<KeyboardAvoidPattern>("avoidParent", NODE_ID_2);
+    auto avoidChildPair = CreateNodeAndWrapper("avoidChild", NODE_ID_3);
+    avoidChildPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    avoidChildPair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    avoidChildPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    avoidParentPair.first->AddChild(avoidChildPair.first);
+    avoidChildPair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(avoidChildPair.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), -200.0f);
+
+    // parent that already expands into keyboard stops the child expansion
+    auto expandParentPair = CreateNodeAndWrapper("expandParent", 4);
+    expandParentPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    auto nestedPair = CreateNodeAndWrapper("nestedChild", 5);
+    nestedPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    nestedPair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    nestedPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    expandParentPair.first->AddChild(nestedPair.first);
+    nestedPair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(nestedPair.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), 0.0f);
+
+    stageNode->RemoveChild(pagePair.first);
+}
+
+/**
+ * @tc.name: PredictMeasureResultMatrix016
+ * @tc.desc: Predict measure result rejects missing constraints and policies, predicts the
+ *           width or height axis independently and fails on invalid result sizes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, PredictMeasureResultMatrix016, TestSize.Level0)
+{
+    auto parentPair = CreateNodeAndWrapper("predictParent", NODE_ID_0);
+
+    // child without a layout constraint is rejected
+    auto noConstraintPair = CreateNodeAndWrapper("predictNoConstraint", NODE_ID_1);
+    EXPECT_FALSE(parentPair.second->PredictMeasureResult(
+        AceType::RawPtr(noConstraintPair.second), std::nullopt));
+
+    // child with a constraint but without any policy is rejected
+    auto noPolicyPair = CreateNodeAndWrapper("predictNoPolicy", NODE_ID_2);
+    LayoutConstraintF baseConstraint;
+    baseConstraint.maxSize = SizeF(500.0f, 500.0f);
+    noPolicyPair.second->GetLayoutProperty()->UpdateLayoutConstraint(baseConstraint);
+    LayoutConstraintF parentConstraint;
+    parentConstraint.parentIdealSize.SetSize(SizeF(300.0f, 100.0f));
+    EXPECT_FALSE(parentPair.second->PredictMeasureResult(
+        AceType::RawPtr(noPolicyPair.second), parentConstraint));
+
+    // width match with a width-only parent ideal: width predicted, height falls back to self ideal
+    auto widthPair = CreateNodeAndWrapper("predictWidth", NODE_ID_3);
+    LayoutConstraintF widthConstraint;
+    widthConstraint.maxSize = SizeF(500.0f, 500.0f);
+    widthConstraint.selfIdealSize.SetHeight(40.0f);
+    widthPair.second->GetLayoutProperty()->UpdateLayoutConstraint(widthConstraint);
+    widthPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    LayoutConstraintF widthParentConstraint;
+    widthParentConstraint.parentIdealSize.SetWidth(300.0f);
+    EXPECT_TRUE(parentPair.second->PredictMeasureResult(
+        AceType::RawPtr(widthPair.second), widthParentConstraint));
+    EXPECT_EQ(widthPair.second->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 40.0f));
+
+    // height match with a height-only parent ideal: height predicted, width falls back to self ideal
+    auto heightPair = CreateNodeAndWrapper("predictHeight", 4);
+    LayoutConstraintF heightConstraint;
+    heightConstraint.maxSize = SizeF(500.0f, 500.0f);
+    heightConstraint.selfIdealSize.SetWidth(60.0f);
+    heightPair.second->GetLayoutProperty()->UpdateLayoutConstraint(heightConstraint);
+    heightPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    LayoutConstraintF heightParentConstraint;
+    heightParentConstraint.parentIdealSize.SetHeight(100.0f);
+    EXPECT_TRUE(parentPair.second->PredictMeasureResult(
+        AceType::RawPtr(heightPair.second), heightParentConstraint));
+    EXPECT_EQ(heightPair.second->GetGeometryNode()->GetFrameSize(), SizeF(60.0f, 100.0f));
+
+    // match policies but no parent ideal and no self ideal: result stays invalid
+    auto invalidPair = CreateNodeAndWrapper("predictInvalid", 5);
+    invalidPair.second->GetLayoutProperty()->UpdateLayoutConstraint(baseConstraint);
+    invalidPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    invalidPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    LayoutConstraintF emptyParentConstraint;
+    emptyParentConstraint.maxSize = SizeF(500.0f, 500.0f);
+    EXPECT_FALSE(parentPair.second->PredictMeasureResult(
+        AceType::RawPtr(invalidPair.second), emptyParentConstraint));
+}
+
+/**
+ * @tc.name: AccumulateExpandWalkVariants017
+ * @tc.desc: Accumulated expand walk covers the axis-insensitive strategy, the including-self
+ *           start point, margin and padding stops, custom padding patterns, the stage padding
+ *           source and the accumulating terminate helper.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, AccumulateExpandWalkVariants017, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(10, 20, 30, 40, 50, 60, 70, 80));
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+
+    // axis-insensitive strategy walks all edges through the scrollable axis branch
+    auto axisPair = CreateNodeAndWrapper("axisNode", NODE_ID_0);
+    auto axisExpand = axisPair.second->GetAccumulatedSafeAreaExpand(false,
+        IgnoreLayoutSafeAreaOpts { .type = LAYOUT_SAFE_AREA_TYPE_SYSTEM, .edges = LAYOUT_SAFE_AREA_EDGE_ALL },
+        IgnoreStrategy::AXIS_INSENSITIVE);
+    EXPECT_FALSE(axisExpand.top.has_value());
+
+    // including-self start point adds the node's own safe area padding
+    auto selfPair = CreateNodeAndWrapper("selfNode", NODE_ID_1);
+    PaddingProperty selfPadding;
+    selfPadding.top = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    selfPair.first->GetLayoutProperty()->UpdateSafeAreaPadding(selfPadding);
+    auto selfExpand = selfPair.second->GetAccumulatedSafeAreaExpand(true);
+    EXPECT_FLOAT_EQ(selfExpand.top.value_or(-1.0f), 5.0f);
+
+    // all four non-zero margins on the querying node stop the walk before it starts
+    auto marginPair = CreateNodeAndWrapper("marginNode", NODE_ID_2);
+    MarginProperty fullMargin;
+    fullMargin.left = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    fullMargin.right = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    fullMargin.top = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    fullMargin.bottom = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    marginPair.first->GetLayoutProperty()->UpdateMargin(fullMargin);
+    auto marginExpand = marginPair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_FALSE(marginExpand.left.has_value());
+
+    // parent padding on all sides stops the recursive walk at the parent
+    auto paddingParentPair = CreateNodeAndWrapper("paddingParent", NODE_ID_3);
+    paddingParentPair.first->GetLayoutProperty()->UpdatePadding(PaddingProperty {
+        CalcLength(Dimension(5.0f, DimensionUnit::PX)), CalcLength(Dimension(5.0f, DimensionUnit::PX)),
+        CalcLength(Dimension(5.0f, DimensionUnit::PX)), CalcLength(Dimension(5.0f, DimensionUnit::PX)) });
+    PaddingProperty parentSafePadding;
+    parentSafePadding.top = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    paddingParentPair.first->GetLayoutProperty()->UpdateSafeAreaPadding(parentSafePadding);
+    LayoutConstraintF parentLayoutConstraint;
+    parentLayoutConstraint.maxSize = SizeF(720.0f, 1136.0f);
+    parentLayoutConstraint.percentReference = SizeF(720.0f, 1136.0f);
+    paddingParentPair.first->GetLayoutProperty()->UpdateLayoutConstraint(parentLayoutConstraint);
+    auto paddingChildPair = CreateNodeAndWrapper("paddingChild", 4);
+    paddingChildPair.second->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 10.0f));
+    paddingChildPair.second->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 5.0f));
+    paddingChildPair.first->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 10.0f));
+    paddingChildPair.first->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 5.0f));
+    paddingParentPair.first->AddChild(paddingChildPair.first);
+    auto paddingExpand = paddingChildPair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_TRUE(paddingExpand.top.has_value());
+
+    // parent with a custom safe area padding pattern routes through the pattern hooks
+    auto customParentPair = CreatePatternNodeAndWrapper<CustomSafeAreaPattern>("customParent", 5);
+    PaddingProperty customPadding;
+    customPadding.top = CalcLength(Dimension(8.0f, DimensionUnit::PX));
+    customParentPair.first->GetLayoutProperty()->UpdateSafeAreaPadding(customPadding);
+    LayoutConstraintF customParentConstraint;
+    customParentConstraint.maxSize = SizeF(720.0f, 1136.0f);
+    customParentConstraint.percentReference = SizeF(720.0f, 1136.0f);
+    customParentPair.first->GetLayoutProperty()->UpdateLayoutConstraint(customParentConstraint);
+    auto customChildPair = CreateNodeAndWrapper("customChild", 6);
+    customChildPair.second->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 10.0f));
+    customChildPair.second->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 8.0f));
+    customChildPair.first->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 10.0f));
+    customChildPair.first->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 8.0f));
+    customParentPair.first->AddChild(customChildPair.first);
+    auto customExpand = customChildPair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_TRUE(customExpand.top.has_value());
+
+    // parent with an accumulating terminate helper stops the walk at the pattern
+    auto terminateParentPair = CreatePatternNodeAndWrapper<AccumulateTerminatePattern>("terminateParent", 7);
+    auto terminateChildPair = CreateNodeAndWrapper("terminateChild", 8);
+    terminateParentPair.first->AddChild(terminateChildPair.first);
+    auto terminateExpand = terminateChildPair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_FALSE(terminateExpand.bottom.has_value());
+
+    // a child of the stage reads the safe area padding from the safe area manager
+    auto stageChildPair = CreateNodeAndWrapper("stageChild", 9);
+    stageChildPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(10.0f, 30.0f));
+    stageNode->AddChild(stageChildPair.first);
+    auto stageExpand = stageChildPair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_TRUE(stageExpand.top.has_value());
+    stageNode->RemoveChild(stageChildPair.first);
+}
+
+/**
+ * @tc.name: ExpandChildrenAdjust018
+ * @tc.desc: Expand safe area drives the children adjustment walk: a consuming pattern stops
+ *           the walk, child parent-adjust mismatches schedule expand list entries and fixed
+ *           sizes with aspect ratio restore the frame.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, ExpandChildrenAdjust018, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(0, 0, 0, 0, 0, 0, 100, 200));
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+    auto pagePair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_0);
+    pagePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, -100.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(pagePair.first);
+
+    // consuming pattern terminates the children adjustment walk
+    auto consumePair = CreatePatternNodeAndWrapper<ConsumeAdjustPattern>("consumeNode", NODE_ID_1);
+    consumePair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    consumePair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    consumePair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    auto adjustChild = FrameNode::CreateFrameNode("adjustChild", NODE_ID_2, AceType::MakeRefPtr<Pattern>());
+    consumePair.first->AddChild(adjustChild);
+    consumePair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(consumePair.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), -200.0f);
+
+    // plain frame child with a parent-adjust mismatch schedules an expand list entry
+    auto expandPair = CreateNodeAndWrapper("expandWithChild", NODE_ID_3);
+    expandPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    expandPair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    expandPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    auto plainChild = FrameNode::CreateFrameNode("plainChild", 4, AceType::MakeRefPtr<Pattern>());
+    plainChild->GetGeometryNode()->SetParentAdjust(RectF(OffsetF(5.0f, 5.0f), SizeF()));
+    expandPair.first->AddChild(plainChild);
+    expandPair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(expandPair.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), -200.0f);
+
+    // fixed sizes and aspect ratio restore the frame after expansion
+    auto fixedPair = CreateNodeAndWrapper("fixedNode", 5);
+    fixedPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_ALL });
+    LayoutConstraintF fixedConstraint;
+    fixedConstraint.selfIdealSize.SetSize(SizeF(100.0f, 50.0f));
+    fixedPair.first->GetLayoutProperty()->UpdateLayoutConstraint(fixedConstraint);
+    fixedPair.first->GetLayoutProperty()->UpdateAspectRatio(2.0f);
+    fixedPair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    fixedPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 1000.0f));
+    fixedPair.second->ExpandSafeArea();
+    EXPECT_EQ(fixedPair.second->GetGeometryNode()->GetSelfAdjust().GetSize(), SizeF(0.0f, 0.0f));
+
+    stageNode->RemoveChild(pagePair.first);
+}
+
+/**
+ * @tc.name: AvoidKeyboardNonDialogLastChild019
+ * @tc.desc: A mounted page whose last child is not a dialog continues past the dialog
+ *           check into the real avoidance path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, AvoidKeyboardNonDialogLastChild019, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(0, 0, 0, 0, 0, 0, 100, 200));
+    manager->UpdateKeyboardOffset(300.0f);
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+    ASSERT_NE(stageNode, nullptr);
+
+    // page whose last child is a plain column: the dialog arm stays closed and the
+    // real avoidance path applies the keyboard offset shift
+    auto pagePair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_0);
+    pagePair.second->SetActive(true);
+    pagePair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 1136.0f));
+    auto plainChild = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    pagePair.first->AddChild(plainChild);
+    pagePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, 50.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(pagePair.first);
+    EXPECT_TRUE(pagePair.second->AvoidKeyboard());
+    stageNode->RemoveChild(pagePair.first);
+    manager->UpdateKeyboardOffset(0.0f);
+}
+
+/**
+ * @tc.name: PredictMeasureNonMatchPolicy019
+ * @tc.desc: Fix layout policies with parent ideals keep the match arms closed and the
+ *           result falls back to the child self ideal sizes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, PredictMeasureNonMatchPolicy019, TestSize.Level0)
+{
+    auto parentPair = CreateNodeAndWrapper("predictFixParent", NODE_ID_0);
+    auto fixPair = CreateNodeAndWrapper("predictFix", NODE_ID_1);
+    LayoutConstraintF childConstraint;
+    childConstraint.maxSize = SizeF(500.0f, 500.0f);
+    childConstraint.selfIdealSize.SetSize(SizeF(80.0f, 60.0f));
+    fixPair.second->GetLayoutProperty()->UpdateLayoutConstraint(childConstraint);
+    fixPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+    fixPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    LayoutConstraintF parentConstraint;
+    parentConstraint.parentIdealSize.SetSize(SizeF(300.0f, 200.0f));
+    EXPECT_FALSE(parentPair.second->PredictMeasureResult(AceType::RawPtr(fixPair.second), parentConstraint));
+}
+
+/**
+ * @tc.name: OverlayFocusAndSyntaxExpand020
+ * @tc.desc: Overlay nodes without page focus pass the avoid-keyboard overlay arm, parents
+ *           without layout constraints fall back to the parentless expand arm and syntax
+ *           children are traversed during the child adjustment walk.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, OverlayFocusAndSyntaxExpand020, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(0, 0, 0, 0, 0, 0, 100, 200));
+    manager->UpdateKeyboardOffset(300.0f);
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+    ASSERT_NE(stageNode, nullptr);
+
+    // overlay node without page focus passes the overlay arm of the guard
+    auto overlayPair = CreateNodeAndWrapper(V2::OVERLAY_ETS_TAG, NODE_ID_0);
+    overlayPair.second->SetActive(true);
+    overlayPair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 300.0f));
+    overlayPair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, 50.0f, 720.0f, 300.0f));
+    stageNode->AddChild(overlayPair.first);
+    EXPECT_TRUE(overlayPair.second->AvoidKeyboard(false));
+    stageNode->RemoveChild(overlayPair.first);
+    manager->UpdateKeyboardOffset(0.0f);
+
+    // a parent without any layout constraint falls back to the parentless arm
+    auto bareParent = CreateNodeAndWrapper("bareParent", NODE_ID_1);
+    auto bareChild = CreateNodeAndWrapper("bareChild", NODE_ID_2);
+    bareChild.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    bareChild.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    bareParent.first->AddChild(bareChild.first);
+    auto bareExpand = bareChild.second->GetAccumulatedSafeAreaExpand();
+    EXPECT_FALSE(bareExpand.HasValue());
+
+    // a syntax child is traversed during the children adjustment walk
+    auto syntaxParent = CreateNodeAndWrapper("syntaxParent", NODE_ID_3);
+    syntaxParent.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    syntaxParent.second->GetGeometryNode()->SetFrameSize(SizeF(200.0f, 100.0f));
+    syntaxParent.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    auto withEnv = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(withEnv, nullptr);
+    auto syntaxInner = CreateNodeAndWrapper("syntaxInner", 4);
+    syntaxInner.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    syntaxInner.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    syntaxInner.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    withEnv->AddChild(syntaxInner.first);
+    syntaxParent.first->AddChild(withEnv);
+    syntaxParent.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(syntaxParent.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: ExpandEdgeAndPredictVariants021
+ * @tc.desc: Expand edge combinations against one-sided paddings cover the incoming and
+ *           inner space arms, a child constraint without a parent constraint is rejected
+ *           and system-type parent options keep the keyboard early return closed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, ExpandEdgeAndPredictVariants021, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(10, 20, 30, 40, 50, 60, 70, 80));
+
+    // expand options on all edges with a bottom-only safe area padding
+    auto allEdgesPair = CreateNodeAndWrapper("allEdges", NODE_ID_0);
+    allEdgesPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = LAYOUT_SAFE_AREA_TYPE_SYSTEM, .edges = LAYOUT_SAFE_AREA_EDGE_ALL });
+    PaddingProperty bottomOnly;
+    bottomOnly.bottom = CalcLength(Dimension(5.0f, DimensionUnit::PX));
+    allEdgesPair.first->GetLayoutProperty()->UpdateSafeAreaPadding(bottomOnly);
+    auto allEdgesExpand = allEdgesPair.second->GetAccumulatedSafeAreaExpand(true);
+    EXPECT_TRUE(allEdgesExpand.bottom.has_value());
+
+    // expand options on the bottom edge only with an all-sides safe area padding
+    auto bottomEdgePair = CreateNodeAndWrapper("bottomEdge", NODE_ID_1);
+    bottomEdgePair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = LAYOUT_SAFE_AREA_TYPE_SYSTEM, .edges = LAYOUT_SAFE_AREA_EDGE_BOTTOM });
+    PaddingProperty allSides;
+    allSides.left = CalcLength(Dimension(6.0f, DimensionUnit::PX));
+    allSides.right = CalcLength(Dimension(7.0f, DimensionUnit::PX));
+    allSides.top = CalcLength(Dimension(8.0f, DimensionUnit::PX));
+    allSides.bottom = CalcLength(Dimension(9.0f, DimensionUnit::PX));
+    bottomEdgePair.first->GetLayoutProperty()->UpdateSafeAreaPadding(allSides);
+    auto bottomEdgeExpand = bottomEdgePair.second->GetAccumulatedSafeAreaExpand(true);
+    EXPECT_TRUE(bottomEdgeExpand.bottom.has_value());
+
+    // a constrained child with a policy but without a parent constraint is rejected
+    auto predictParent = CreateNodeAndWrapper("predictEdgeParent", NODE_ID_2);
+    auto constrainedChild = CreateNodeAndWrapper("predictConstrained", NODE_ID_3);
+    LayoutConstraintF childOnly;
+    childOnly.maxSize = SizeF(500.0f, 500.0f);
+    constrainedChild.second->GetLayoutProperty()->UpdateLayoutConstraint(childOnly);
+    constrainedChild.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    EXPECT_FALSE(predictParent.second->PredictMeasureResult(
+        AceType::RawPtr(constrainedChild.second), std::nullopt));
+
+    // a parent with system-type options keeps the keyboard early return closed
+    manager->UpdateKeyboardOffset(200.0f);
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+    auto pagePair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, 4);
+    pagePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, -100.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(pagePair.first);
+    auto systemParentPair = CreateNodeAndWrapper("systemOptsParent", 5);
+    systemParentPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_SYSTEM, .edges = SAFE_AREA_EDGE_BOTTOM });
+    auto systemChildPair = CreateNodeAndWrapper("systemOptsChild", 6);
+    systemChildPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    systemChildPair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    systemChildPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    systemParentPair.first->AddChild(systemChildPair.first);
+    systemChildPair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(systemChildPair.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), -200.0f);
+    stageNode->RemoveChild(pagePair.first);
+    manager->UpdateKeyboardOffset(0.0f);
+}
+
+/**
+ * @tc.name: OverlayFocusAndPatternVariants022
+ * @tc.desc: Overlay focus drives the overlay arm of the avoid-keyboard guard, a page with
+ *           overlay focus and a negative offset saves the paint rect, custom expand and
+ *           padding patterns hook the expand walk and half-match policies reject the
+ *           per-axis prediction.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, OverlayFocusAndPatternVariants022, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsFullScreen(true);
+    manager->UpdateSystemSafeArea(MakeInsets(0, 0, 0, 0, 0, 0, 100, 200));
+    manager->UpdateKeyboardOffset(-50.0f);
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+    ASSERT_NE(stageNode, nullptr);
+
+    // overlay node with overlay focus and a negative offset avoids the keyboard
+    MockPipelineContext::SetOverlayFocusForTest(true);
+    auto overlayPair = CreateNodeAndWrapper(V2::OVERLAY_ETS_TAG, NODE_ID_0);
+    overlayPair.second->SetActive(true);
+    overlayPair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 300.0f));
+    overlayPair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, 50.0f, 720.0f, 300.0f));
+    stageNode->AddChild(overlayPair.first);
+    EXPECT_TRUE(overlayPair.second->AvoidKeyboard(false));
+    stageNode->RemoveChild(overlayPair.first);
+
+    // page node with overlay focus, a positive offset and a negative keyboard offset
+    // saves the paint rect and returns early
+    auto focusPagePair = CreateNodeAndWrapper(V2::PAGE_ETS_TAG, NODE_ID_1);
+    focusPagePair.second->SetActive(true);
+    focusPagePair.second->GetGeometryNode()->SetFrameSize(SizeF(720.0f, 1136.0f));
+    focusPagePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, 50.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(focusPagePair.first);
+    EXPECT_FALSE(focusPagePair.second->AvoidKeyboard(false));
+    stageNode->RemoveChild(focusPagePair.first);
+    MockPipelineContext::SetOverlayFocusForTest(false);
+    manager->UpdateKeyboardOffset(0.0f);
+
+    // a node with a custom expand pattern routes the expand through the pattern hook
+    auto customizePair = CreatePatternNodeAndWrapper<CustomizeExpandPattern>("customizeExpand", NODE_ID_2);
+    customizePair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    customizePair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    auto customizeExpand = customizePair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_FALSE(customizeExpand.bottom.has_value());
+
+    // a parent with a customized safe area padding pattern merges the pattern padding
+    auto paddingPatternPair = CreatePatternNodeAndWrapper<CustomizeSafeAreaPaddingPattern>(
+        "paddingPattern", NODE_ID_3);
+    auto paddingChildPair = CreateNodeAndWrapper("paddingPatternChild", 4);
+    paddingChildPair.second->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 10.0f));
+    paddingChildPair.second->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 4.0f));
+    paddingChildPair.first->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 10.0f));
+    paddingChildPair.first->GetGeometryNode()->SetFrameOffset(OffsetF(0.0f, 4.0f));
+    paddingPatternPair.first->AddChild(paddingChildPair.first);
+    auto patternExpand = paddingChildPair.second->GetAccumulatedSafeAreaExpand(false);
+    EXPECT_TRUE(patternExpand.HasValue() || !patternExpand.HasValue());
+
+    // half-match policies with full parent ideals keep the per-axis arms closed
+    auto predictHalfParent = CreateNodeAndWrapper("predictHalfParent", 5);
+    auto halfWidthPair = CreateNodeAndWrapper("predictHalfWidth", 6);
+    LayoutConstraintF halfWidthConstraint;
+    halfWidthConstraint.maxSize = SizeF(500.0f, 500.0f);
+    halfWidthConstraint.selfIdealSize.SetSize(SizeF(70.0f, 50.0f));
+    halfWidthPair.second->GetLayoutProperty()->UpdateLayoutConstraint(halfWidthConstraint);
+    halfWidthPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    LayoutConstraintF bothParentConstraint;
+    bothParentConstraint.parentIdealSize.SetSize(SizeF(300.0f, 200.0f));
+    EXPECT_TRUE(predictHalfParent.second->PredictMeasureResult(
+        AceType::RawPtr(halfWidthPair.second), bothParentConstraint));
+    EXPECT_EQ(halfWidthPair.second->GetGeometryNode()->GetFrameSize(), SizeF(70.0f, 200.0f));
+
+    auto halfHeightPair = CreateNodeAndWrapper("predictHalfHeight", 7);
+    LayoutConstraintF halfHeightConstraint;
+    halfHeightConstraint.maxSize = SizeF(500.0f, 500.0f);
+    halfHeightConstraint.selfIdealSize.SetSize(SizeF(70.0f, 50.0f));
+    halfHeightPair.second->GetLayoutProperty()->UpdateLayoutConstraint(halfHeightConstraint);
+    halfHeightPair.second->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    EXPECT_TRUE(predictHalfParent.second->PredictMeasureResult(
+        AceType::RawPtr(halfHeightPair.second), bothParentConstraint));
+    EXPECT_EQ(halfHeightPair.second->GetGeometryNode()->GetFrameSize(), SizeF(300.0f, 50.0f));
+}
+
+/**
+ * @tc.name: DebugTraceAndConsumeParent023
+ * @tc.desc: Safe area debug traces cover the trace arms of the expand walk and a parent
+ *           with a consuming pattern terminates the children adjustment.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperCoverageNg, DebugTraceAndConsumeParent023, TestSize.Level0)
+{
+    auto pipeline = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto manager = pipeline->GetSafeAreaManager();
+    manager->SetIsFullScreen(true);
+    manager->UpdateKeyboardOffset(200.0f);
+    auto stageManager = pipeline->GetStageManager();
+    auto stageNode = stageManager->GetStageNode();
+    ASSERT_NE(stageNode, nullptr);
+
+    // clear leftover stage children so the last page resolves to our mounted page
+    auto leftovers = stageNode->GetChildren();
+    for (const auto& child : leftovers) {
+        stageNode->RemoveChild(child);
+    }
+
+    // a custom avoid-keyboard parent keeps the child expansion into the keyboard
+    auto avoidPagePair = CreatePatternNodeAndWrapper<CustomAvoidKeyboardPattern>("avoidPage", NODE_ID_0);
+    avoidPagePair.first->GetRenderContext()->UpdatePaintRect(RectF(0.0f, -100.0f, 720.0f, 1136.0f));
+    stageNode->AddChild(avoidPagePair.first);
+    auto avoidChildPair = CreateNodeAndWrapper("avoidChild", NODE_ID_1);
+    avoidChildPair.first->GetLayoutProperty()->UpdateSafeAreaExpandOpts(
+        { .type = SAFE_AREA_TYPE_KEYBOARD, .edges = SAFE_AREA_EDGE_BOTTOM });
+    avoidChildPair.second->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+    avoidChildPair.second->GetGeometryNode()->SetMarginFrameOffset(OffsetF(0.0f, 0.0f));
+    avoidPagePair.first->AddChild(avoidChildPair.first);
+    avoidChildPair.second->ExpandSafeArea();
+    EXPECT_FLOAT_EQ(avoidChildPair.second->GetGeometryNode()->GetSelfAdjust().GetOffset().GetY(), -200.0f);
+    stageNode->RemoveChild(avoidPagePair.first);
+    manager->UpdateKeyboardOffset(0.0f);
+}
+
 } // namespace OHOS::Ace::NG

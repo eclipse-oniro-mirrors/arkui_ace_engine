@@ -858,9 +858,16 @@ void PipelineContext::OnSurfaceChanged(int32_t width, int32_t height, WindowSize
 
 void PipelineContext::OnLayoutCompleted(const std::string& componentId) {}
 
+static bool g_mockOverlayFocus = false;
+
+void MockPipelineContext::SetOverlayFocusForTest(bool focus)
+{
+    g_mockOverlayFocus = focus;
+}
+
 bool PipelineContext::CheckOverlayFocus()
 {
-    return false;
+    return g_mockOverlayFocus;
 }
 
 void PipelineContext::OnDrawCompleted(const std::string& componentId) {}

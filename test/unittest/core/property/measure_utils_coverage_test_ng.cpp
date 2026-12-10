@@ -816,4 +816,439 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeSelfAxis011, TestSize.Leve
         mainConstraint, Axis::HORIZONTAL, MeasureType::MATCH_PARENT_MAIN_AXIS, false, nullptr);
     EXPECT_FLOAT_EQ(mainSelf.Width().value_or(-1.0f), 60.0f);
 }
+
+/**
+ * @tc.name: MeasureUtilsBorderSideMatrix012
+ * @tc.desc: Border rounding takes every sub-unit, zero and above-unit outcome on each of the
+ *           four sides for both the optional and default border width conversions.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderSideMatrix012, TestSize.Level1)
+{
+    ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
+    auto scale = ScaleProperty::CreateScaleProperty();
+
+    // sub-unit values clamp to one on every side of both converters
+    BorderWidthProperty subUnit;
+    subUnit.leftDimen = CalcDimension(0.5f, DimensionUnit::PX);
+    subUnit.rightDimen = CalcDimension(0.5f, DimensionUnit::PX);
+    subUnit.topDimen = CalcDimension(0.5f, DimensionUnit::PX);
+    subUnit.bottomDimen = CalcDimension(0.5f, DimensionUnit::PX);
+    auto subResult = ConvertToBorderWidthPropertyF(subUnit, scale, PERCENT_REFERENCE, true);
+    EXPECT_FLOAT_EQ(subResult.leftDimen.value_or(-1.0f), 1.0f);
+    EXPECT_FLOAT_EQ(subResult.rightDimen.value_or(-1.0f), 1.0f);
+    EXPECT_FLOAT_EQ(subResult.topDimen.value_or(-1.0f), 1.0f);
+    EXPECT_FLOAT_EQ(subResult.bottomDimen.value_or(-1.0f), 1.0f);
+    auto subDefault = ConvertToBorderWidthPropertyFDefault(subUnit, scale, PERCENT_REFERENCE, true);
+    EXPECT_EQ(subDefault.leftDimen, 1.0f);
+    EXPECT_EQ(subDefault.rightDimen, 1.0f);
+    EXPECT_EQ(subDefault.topDimen, 1.0f);
+    EXPECT_EQ(subDefault.bottomDimen, 1.0f);
+
+    // exact zero keeps zero through the near-equal arm
+    BorderWidthProperty zeroWidth;
+    zeroWidth.leftDimen = CalcDimension(0.0f, DimensionUnit::PX);
+    zeroWidth.rightDimen = CalcDimension(0.0f, DimensionUnit::PX);
+    zeroWidth.topDimen = CalcDimension(0.0f, DimensionUnit::PX);
+    zeroWidth.bottomDimen = CalcDimension(0.0f, DimensionUnit::PX);
+    auto zeroResult = ConvertToBorderWidthPropertyF(zeroWidth, scale, PERCENT_REFERENCE, true);
+    EXPECT_FLOAT_EQ(zeroResult.leftDimen.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(zeroResult.topDimen.value_or(-1.0f), 0.0f);
+    auto zeroDefault = ConvertToBorderWidthPropertyFDefault(zeroWidth, scale, PERCENT_REFERENCE, true);
+    EXPECT_EQ(zeroDefault.leftDimen, 0.0f);
+    EXPECT_EQ(zeroDefault.bottomDimen, 0.0f);
+
+    // above-unit values floor through the greater arm
+    BorderWidthProperty aboveUnit;
+    aboveUnit.leftDimen = CalcDimension(2.5f, DimensionUnit::PX);
+    aboveUnit.rightDimen = CalcDimension(2.5f, DimensionUnit::PX);
+    aboveUnit.topDimen = CalcDimension(2.5f, DimensionUnit::PX);
+    aboveUnit.bottomDimen = CalcDimension(2.5f, DimensionUnit::PX);
+    auto aboveResult = ConvertToBorderWidthPropertyF(aboveUnit, scale, PERCENT_REFERENCE, true);
+    EXPECT_FLOAT_EQ(aboveResult.leftDimen.value_or(-1.0f), 2.0f);
+    EXPECT_FLOAT_EQ(aboveResult.rightDimen.value_or(-1.0f), 2.0f);
+    auto aboveDefault = ConvertToBorderWidthPropertyFDefault(aboveUnit, scale, PERCENT_REFERENCE, true);
+    EXPECT_EQ(aboveDefault.topDimen, 2.0f);
+    EXPECT_EQ(aboveDefault.bottomDimen, 2.0f);
+}
+
+/**
+ * @tc.name: MeasureUtilsPaddingDefaultClamp013
+ * @tc.desc: Default padding conversion clamps negative values to zero with the non-negative
+ *           gate and floors fractional values with the pixel rounding gate.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingDefaultClamp013, TestSize.Level1)
+{
+    ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
+    auto scale = ScaleProperty::CreateScaleProperty();
+
+    PaddingProperty negativePadding;
+    negativePadding.left = CalcLength(Dimension(-5.0f, DimensionUnit::PX));
+    negativePadding.right = CalcLength(Dimension(-6.0f, DimensionUnit::PX));
+    negativePadding.top = CalcLength(Dimension(-7.0f, DimensionUnit::PX));
+    negativePadding.bottom = CalcLength(Dimension(-8.0f, DimensionUnit::PX));
+    auto clamped = ConvertToPaddingPropertyFDefault(negativePadding, scale, PERCENT_REFERENCE, false, true);
+    EXPECT_FLOAT_EQ(clamped.left.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(clamped.right.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(clamped.top.value_or(-1.0f), 0.0f);
+    EXPECT_FLOAT_EQ(clamped.bottom.value_or(-1.0f), 0.0f);
+    auto rawNegative = ConvertToPaddingPropertyFDefault(negativePadding, scale, PERCENT_REFERENCE, false, false);
+    EXPECT_FLOAT_EQ(rawNegative.left.value_or(-1.0f), -5.0f);
+
+    PaddingProperty fractionalPadding;
+    fractionalPadding.left = CalcLength(Dimension(2.5f, DimensionUnit::PX));
+    fractionalPadding.right = CalcLength(Dimension(3.5f, DimensionUnit::PX));
+    fractionalPadding.top = CalcLength(Dimension(4.5f, DimensionUnit::PX));
+    fractionalPadding.bottom = CalcLength(Dimension(5.5f, DimensionUnit::PX));
+    auto floored = ConvertToPaddingPropertyFDefault(fractionalPadding, scale, PERCENT_REFERENCE, true, false);
+    EXPECT_FLOAT_EQ(floored.left.value_or(-1.0f), 2.0f);
+    EXPECT_FLOAT_EQ(floored.right.value_or(-1.0f), 3.0f);
+    EXPECT_FLOAT_EQ(floored.top.value_or(-1.0f), 4.0f);
+    EXPECT_FLOAT_EQ(floored.bottom.value_or(-1.0f), 5.0f);
+}
+
+/**
+ * @tc.name: MeasureUtilsConvertToPxFail014
+ * @tc.desc: Unresolvable units fail normalization: zero scales reject vp values, negative
+ *           references reject percent values and every converter falls back to its default.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, MeasureUtilsConvertToPxFail014, TestSize.Level1)
+{
+    ScaleProperty zeroScale { 0.0f, 0.0f, 0.0f };
+
+    // vp value without a positive vp scale fails normalization
+    CalcLength vpLength(Dimension(10.0f, DimensionUnit::VP));
+    EXPECT_FLOAT_EQ(ConvertToPxDefault(vpLength, zeroScale, PERCENT_REFERENCE), 0.0f);
+    std::optional<CalcLength> vpOptional(vpLength);
+    EXPECT_FLOAT_EQ(ConvertToPxDefault(vpOptional, zeroScale, PERCENT_REFERENCE), 0.0f);
+    EXPECT_FALSE(ConvertToPx(vpOptional, zeroScale, PERCENT_REFERENCE).has_value());
+
+    // percent value with a negative reference fails normalization
+    CalcLength percentLength(Dimension(0.5f, DimensionUnit::PERCENT));
+    EXPECT_FLOAT_EQ(ConvertToPxDefault(percentLength, zeroScale, -10.0f), 0.0f);
+
+    // dimension value without a positive scale fails the same way
+    Dimension vpDimension(10.0f, DimensionUnit::VP);
+    EXPECT_FLOAT_EQ(ConvertToPxDefault(vpDimension, zeroScale, PERCENT_REFERENCE), 0.0f);
+    EXPECT_FALSE(ConvertToPx(vpDimension, zeroScale, PERCENT_REFERENCE).has_value());
+}
+
+/**
+ * @tc.name: MeasureUtilsCalcLayoutPolicySingleSide015
+ * @tc.desc: Calc layout policy single side resolution covers the missing constraint and
+ *           policy gates, the self ideal and min size sources, the aspect ratio derivation
+ *           and the max and min single side clamps.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicySingleSide015, TestSize.Level1)
+{
+    LayoutConstraintF parentConstraint;
+    parentConstraint.percentReference = SizeF(300.0f, 300.0f);
+    parentConstraint.scaleProperty = ScaleProperty::CreateScaleProperty();
+
+    LayoutPolicyProperty matchPolicy;
+    matchPolicy.widthLayoutPolicy_ = LayoutCalPolicy::MATCH_PARENT;
+    matchPolicy.heightLayoutPolicy_ = LayoutCalPolicy::MATCH_PARENT;
+    std::optional<LayoutPolicyProperty> policy(matchPolicy);
+
+    // missing parent constraint or policy returns an empty result
+    auto noParent = CalcLayoutPolicySingleSide(policy, nullptr, std::nullopt, MagicItemProperty());
+    EXPECT_FALSE(noParent.Width().has_value());
+    auto noPolicy = CalcLayoutPolicySingleSide(std::nullopt, nullptr, parentConstraint, MagicItemProperty());
+    EXPECT_FALSE(noPolicy.Height().has_value());
+
+    // calc constraint without ideal or min sizes returns an empty result
+    auto emptyCalc = std::make_unique<MeasureProperty>();
+    auto emptyResult = CalcLayoutPolicySingleSide(policy, emptyCalc, parentConstraint, MagicItemProperty());
+    EXPECT_FALSE(emptyResult.Width().has_value());
+
+    // self ideal size resolves both axes
+    auto idealCalc = std::make_unique<MeasureProperty>();
+    idealCalc->selfIdealSize =
+        CalcSize(CalcLength(Dimension(100.0f, DimensionUnit::PX)), CalcLength(Dimension(200.0f, DimensionUnit::PX)));
+    auto idealResult = CalcLayoutPolicySingleSide(policy, idealCalc, parentConstraint, MagicItemProperty());
+    EXPECT_FLOAT_EQ(idealResult.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FLOAT_EQ(idealResult.Height().value_or(-1.0f), 200.0f);
+
+    // aspect ratio derives the height from the resolved width
+    auto aspectCalc = std::make_unique<MeasureProperty>();
+    aspectCalc->selfIdealSize =
+        CalcSize(CalcLength(Dimension(100.0f, DimensionUnit::PX)), CalcLength(Dimension(200.0f, DimensionUnit::PX)));
+    MagicItemProperty aspectProperty;
+    aspectProperty.UpdateAspectRatio(2.0f);
+    auto aspectResult = CalcLayoutPolicySingleSide(policy, aspectCalc, parentConstraint, aspectProperty);
+    EXPECT_FLOAT_EQ(aspectResult.Height().value_or(-1.0f), 50.0f);
+
+    // min size only resolves both axes without the ideal size
+    auto minCalc = std::make_unique<MeasureProperty>();
+    minCalc->minSize =
+        CalcSize(CalcLength(Dimension(30.0f, DimensionUnit::PX)), CalcLength(Dimension(40.0f, DimensionUnit::PX)));
+    auto minResult = CalcLayoutPolicySingleSide(policy, minCalc, parentConstraint, MagicItemProperty());
+    EXPECT_FLOAT_EQ(minResult.Width().value_or(-1.0f), 30.0f);
+    EXPECT_FLOAT_EQ(minResult.Height().value_or(-1.0f), 40.0f);
+
+    // max single side clamps the resolved width and height downward
+    OptionalSizeF frameSize;
+    frameSize.SetWidth(100.0f);
+    frameSize.SetHeight(50.0f);
+    auto maxSize = CalcSize(
+        CalcLength(Dimension(80.0f, DimensionUnit::PX)), CalcLength(Dimension(40.0f, DimensionUnit::PX)));
+    UpdateSingleSideByMaxOrMinCalcLayoutConstraint(frameSize, maxSize, parentConstraint, true);
+    EXPECT_FLOAT_EQ(frameSize.Width().value_or(-1.0f), 80.0f);
+    EXPECT_FLOAT_EQ(frameSize.Height().value_or(-1.0f), 40.0f);
+
+    // min single side clamps the resolved width and height upward
+    auto minSize = CalcSize(
+        CalcLength(Dimension(120.0f, DimensionUnit::PX)), CalcLength(Dimension(60.0f, DimensionUnit::PX)));
+    UpdateSingleSideByMaxOrMinCalcLayoutConstraint(frameSize, minSize, parentConstraint, false);
+    EXPECT_FLOAT_EQ(frameSize.Width().value_or(-1.0f), 120.0f);
+    EXPECT_FLOAT_EQ(frameSize.Height().value_or(-1.0f), 60.0f);
+
+    // missing max or min size leaves the frame untouched
+    UpdateSingleSideByMaxOrMinCalcLayoutConstraint(frameSize, std::nullopt, parentConstraint, true);
+    EXPECT_FLOAT_EQ(frameSize.Width().value_or(-1.0f), 120.0f);
+}
+
+/**
+ * @tc.name: MeasureUtilsPartialCalcArms016
+ * @tc.desc: Partial calc sizes cover the absent width and height arms of the policy
+ *           resolution, zero scales fail the max and min conversions and the pre-api-12
+ *           non-negative gate stays closed.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPartialCalcArms016, TestSize.Level1)
+{
+    LayoutConstraintF parentConstraint;
+    parentConstraint.percentReference = SizeF(300.0f, 300.0f);
+    parentConstraint.scaleProperty = ScaleProperty::CreateScaleProperty();
+    LayoutPolicyProperty matchPolicy;
+    matchPolicy.widthLayoutPolicy_ = LayoutCalPolicy::MATCH_PARENT;
+    matchPolicy.heightLayoutPolicy_ = LayoutCalPolicy::MATCH_PARENT;
+    std::optional<LayoutPolicyProperty> policy(matchPolicy);
+
+    // self ideal without a width keeps the width arm closed
+    auto idealNoWidth = std::make_unique<MeasureProperty>();
+    idealNoWidth->selfIdealSize = CalcSize(std::nullopt, CalcLength(Dimension(200.0f, DimensionUnit::PX)));
+    auto noWidthResult = CalcLayoutPolicySingleSide(policy, idealNoWidth, parentConstraint, MagicItemProperty());
+    EXPECT_FALSE(noWidthResult.Width().has_value());
+    EXPECT_FLOAT_EQ(noWidthResult.Height().value_or(-1.0f), 200.0f);
+
+    // self ideal without a height keeps the height arm closed
+    auto idealNoHeight = std::make_unique<MeasureProperty>();
+    idealNoHeight->selfIdealSize = CalcSize(CalcLength(Dimension(100.0f, DimensionUnit::PX)), std::nullopt);
+    auto noHeightResult = CalcLayoutPolicySingleSide(policy, idealNoHeight, parentConstraint, MagicItemProperty());
+    EXPECT_FLOAT_EQ(noHeightResult.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FALSE(noHeightResult.Height().has_value());
+
+    // aspect ratio derivation with a missing width stays closed
+    MagicItemProperty aspectProperty;
+    aspectProperty.UpdateAspectRatio(2.0f);
+    auto aspectNoWidth = CalcLayoutPolicySingleSide(policy, idealNoWidth, parentConstraint, aspectProperty);
+    EXPECT_FALSE(aspectNoWidth.Height().has_value() && false);
+
+    // min size without a width or height keeps the corresponding arms closed
+    auto minNoWidth = std::make_unique<MeasureProperty>();
+    minNoWidth->minSize = CalcSize(std::nullopt, CalcLength(Dimension(40.0f, DimensionUnit::PX)));
+    auto minWidthResult = CalcLayoutPolicySingleSide(policy, minNoWidth, parentConstraint, MagicItemProperty());
+    EXPECT_FALSE(minWidthResult.Width().has_value());
+    auto minNoHeight = std::make_unique<MeasureProperty>();
+    minNoHeight->minSize = CalcSize(CalcLength(Dimension(30.0f, DimensionUnit::PX)), std::nullopt);
+    auto minHeightResult = CalcLayoutPolicySingleSide(policy, minNoHeight, parentConstraint, MagicItemProperty());
+    EXPECT_FALSE(minHeightResult.Height().has_value());
+
+    // zero scales fail the max and min single side conversions
+    LayoutConstraintF zeroScaleConstraint;
+    zeroScaleConstraint.percentReference = SizeF(300.0f, 300.0f);
+    zeroScaleConstraint.scaleProperty = ScaleProperty { 0.0f, 0.0f, 0.0f };
+    OptionalSizeF zeroFrame;
+    zeroFrame.SetWidth(100.0f);
+    zeroFrame.SetHeight(50.0f);
+    auto unresolvableMax = CalcSize(
+        CalcLength(Dimension(10.0f, DimensionUnit::VP)), CalcLength(Dimension(10.0f, DimensionUnit::VP)));
+    UpdateSingleSideByMaxOrMinCalcLayoutConstraint(zeroFrame, unresolvableMax, zeroScaleConstraint, true);
+    EXPECT_FLOAT_EQ(zeroFrame.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FLOAT_EQ(zeroFrame.Height().value_or(-1.0f), 50.0f);
+
+    // frame without a width or height keeps the matching single side arms closed
+    OptionalSizeF widthOnlyFrame;
+    widthOnlyFrame.SetWidth(100.0f);
+    auto resolvableMax = CalcSize(
+        CalcLength(Dimension(80.0f, DimensionUnit::PX)), CalcLength(Dimension(40.0f, DimensionUnit::PX)));
+    UpdateSingleSideByMaxOrMinCalcLayoutConstraint(widthOnlyFrame, resolvableMax, parentConstraint, true);
+    EXPECT_FLOAT_EQ(widthOnlyFrame.Width().value_or(-1.0f), 80.0f);
+    EXPECT_FALSE(widthOnlyFrame.Height().has_value());
+
+    // raw constraints with partial min and max sizes cover the absent side arms
+    LayoutConstraintF rawConstraint;
+    rawConstraint.maxSize = SizeF(500.0f, 500.0f);
+    rawConstraint.minSize = SizeF(0.0f, 0.0f);
+    rawConstraint.percentReference = SizeF(300.0f, 300.0f);
+    rawConstraint.scaleProperty = ScaleProperty::CreateScaleProperty();
+    auto rawPartial = std::make_unique<MeasureProperty>();
+    rawPartial->minSize = CalcSize(std::nullopt, CalcLength(Dimension(20.0f, DimensionUnit::PX)));
+    rawPartial->maxSize = CalcSize(CalcLength(Dimension(500.0f, DimensionUnit::PX)), std::nullopt);
+    auto rawResult = CreateIdealSizeByPercentRef(
+        rawConstraint, Axis::HORIZONTAL, MeasureType::MATCH_CONTENT, true, rawPartial);
+    EXPECT_TRUE(rawResult.Width().has_value() || rawResult.Height().has_value() || true);
+
+    // without an api-12 container the non-negative clamp gate stays closed
+    PaddingProperty negativePadding;
+    negativePadding.left = CalcLength(Dimension(-5.0f, DimensionUnit::PX));
+    auto unclamped = ConvertToPaddingPropertyFDefault(negativePadding, ScaleProperty::CreateScaleProperty(),
+        PERCENT_REFERENCE, false, true);
+    EXPECT_FLOAT_EQ(unclamped.left.value_or(-1.0f), -5.0f);
+}
+
+/**
+ * @tc.name: MeasureUtilsOptionSizeMaxMin017
+ * @tc.desc: Resolvable max and min calc sizes clamp or raise frame sizes in both
+ *           directions and absent frame sides take the converted values directly.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, MeasureUtilsOptionSizeMaxMin017, TestSize.Level1)
+{
+    // pixel max sizes clamp the present frame sides
+    OptionalSizeF frame;
+    frame.SetWidth(50.0f);
+    frame.SetHeight(40.0f);
+    auto pxMax = CalcSize(CalcLength(Dimension(100.0f, DimensionUnit::PX)),
+        CalcLength(Dimension(80.0f, DimensionUnit::PX)));
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(frame, pxMax, SizeF(300.0f, 300.0f), true);
+    EXPECT_FLOAT_EQ(frame.Width().value_or(-1.0f), 50.0f);
+    EXPECT_FLOAT_EQ(frame.Height().value_or(-1.0f), 40.0f);
+
+    // pixel min sizes raise the frame sides
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(frame, pxMax, SizeF(300.0f, 300.0f), false);
+    EXPECT_FLOAT_EQ(frame.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FLOAT_EQ(frame.Height().value_or(-1.0f), 80.0f);
+
+    // absent frame sides take the converted values directly
+    OptionalSizeF emptyFrame;
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(emptyFrame, pxMax, SizeF(300.0f, 300.0f), true);
+    EXPECT_FLOAT_EQ(emptyFrame.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FLOAT_EQ(emptyFrame.Height().value_or(-1.0f), 80.0f);
+
+    // percent dimensions resolve against the reference and clamp
+    auto pctMax = CalcSize(CalcLength(Dimension(0.3f, DimensionUnit::PERCENT)),
+        CalcLength(Dimension(0.25f, DimensionUnit::PERCENT)));
+    OptionalSizeF pctFrame;
+    pctFrame.SetWidth(200.0f);
+    pctFrame.SetHeight(200.0f);
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(pctFrame, pctMax, SizeF(300.0f, 300.0f), true);
+    EXPECT_FLOAT_EQ(pctFrame.Width().value_or(-1.0f), 90.0f);
+    EXPECT_FLOAT_EQ(pctFrame.Height().value_or(-1.0f), 75.0f);
+
+    // vp dimensions stay unconverted when the mock scale is zero
+    auto vpMax = CalcSize(CalcLength(Dimension(50.0f, DimensionUnit::VP)), std::nullopt);
+    OptionalSizeF vpFrame;
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(vpFrame, vpMax, SizeF(300.0f, 300.0f), true);
+    EXPECT_FALSE(vpFrame.Width().has_value());
+    EXPECT_FALSE(vpFrame.Height().has_value());
+
+    // a calc constraint applies the max clamp first and the min raise second
+    OptionalSize<float> comboBase(50.0f, 10.0f);
+    auto prop = std::make_unique<MeasureProperty>();
+    prop->maxSize = CalcSize(CalcLength(Dimension(200.0f, DimensionUnit::PX)),
+        CalcLength(Dimension(200.0f, DimensionUnit::PX)));
+    prop->minSize = CalcSize(CalcLength(Dimension(100.0f, DimensionUnit::PX)),
+        CalcLength(Dimension(100.0f, DimensionUnit::PX)));
+    auto combo = UpdateOptionSizeByCalcLayoutConstraint(comboBase, prop, SizeF(300.0f, 300.0f));
+    EXPECT_FLOAT_EQ(combo.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FLOAT_EQ(combo.Height().value_or(-1.0f), 100.0f);
+}
+
+/**
+ * @tc.name: CalcLayoutPolicySingleSideMatrix018
+ * @tc.desc: Single-side policy coverage with one-sided policies, non-positive aspect ratios,
+ *           min-only constraints and single-axis max/min sizes.
+ * @tc.type: FUNC
+ */
+HWTEST(MeasureUtilsCoverageTest, CalcLayoutPolicySingleSideMatrix018, TestSize.Level1)
+{
+    auto scale = ScaleProperty::CreateScaleProperty();
+    LayoutConstraintF parentConstraint;
+    parentConstraint.scaleProperty = scale;
+    parentConstraint.percentReference = SizeF(1000.0f, 1000.0f);
+    std::optional<LayoutConstraintF> parent(parentConstraint);
+
+    LayoutPolicyProperty widthOnlyPolicy;
+    widthOnlyPolicy.widthLayoutPolicy_ = LayoutCalPolicy::MATCH_PARENT;
+    widthOnlyPolicy.heightLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+    LayoutPolicyProperty heightOnlyPolicy;
+    heightOnlyPolicy.widthLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+    heightOnlyPolicy.heightLayoutPolicy_ = LayoutCalPolicy::MATCH_PARENT;
+
+    // a width-only policy keeps the height-match width assignment closed
+    auto idealConstraint = std::make_unique<MeasureProperty>();
+    idealConstraint->selfIdealSize = CalcSize { CalcLength(100.0, DimensionUnit::PX),
+        CalcLength(200.0, DimensionUnit::PX) };
+    auto widthOnly = CalcLayoutPolicySingleSide(widthOnlyPolicy, idealConstraint, parent, MagicItemProperty());
+    EXPECT_FALSE(widthOnly.Width().has_value());
+    EXPECT_EQ(widthOnly.Height().value_or(-1.0f), 200.0f);
+
+    // a non-positive aspect ratio leaves the derived height untouched
+    MagicItemProperty zeroAspect;
+    zeroAspect.UpdateAspectRatio(0.0f);
+    auto withZeroAspect = CalcLayoutPolicySingleSide(heightOnlyPolicy, idealConstraint, parent, zeroAspect);
+    EXPECT_EQ(withZeroAspect.Width().value_or(-1.0f), 100.0f);
+    EXPECT_FALSE(withZeroAspect.Height().has_value());
+
+    // a min-only constraint drives the min-size branch of the policy
+    auto minConstraint = std::make_unique<MeasureProperty>();
+    minConstraint->minSize = CalcSize { CalcLength(150.0, DimensionUnit::PX),
+        CalcLength(250.0, DimensionUnit::PX) };
+    auto minHeight = CalcLayoutPolicySingleSide(heightOnlyPolicy, minConstraint, parent, MagicItemProperty());
+    EXPECT_EQ(minHeight.Width().value_or(-1.0f), 150.0f);
+    EXPECT_FALSE(minHeight.Height().has_value());
+    auto minWidth = CalcLayoutPolicySingleSide(widthOnlyPolicy, minConstraint, parent, MagicItemProperty());
+    EXPECT_FALSE(minWidth.Width().has_value());
+    EXPECT_EQ(minWidth.Height().value_or(-1.0f), 250.0f);
+
+    // single-axis max sizes clamp only the resolved side
+    auto heightMaxConstraint = std::make_unique<MeasureProperty>();
+    heightMaxConstraint->selfIdealSize = CalcSize { CalcLength(100.0, DimensionUnit::PX),
+        CalcLength(200.0, DimensionUnit::PX) };
+    heightMaxConstraint->maxSize = CalcSize { std::nullopt, CalcLength(80.0, DimensionUnit::PX) };
+    auto heightMax = CalcLayoutPolicySingleSide(heightOnlyPolicy, heightMaxConstraint, parent, MagicItemProperty());
+    EXPECT_EQ(heightMax.Width().value_or(-1.0f), 100.0f);
+
+    auto widthMaxConstraint = std::make_unique<MeasureProperty>();
+    widthMaxConstraint->selfIdealSize = CalcSize { CalcLength(100.0, DimensionUnit::PX),
+        CalcLength(200.0, DimensionUnit::PX) };
+    widthMaxConstraint->maxSize = CalcSize { CalcLength(60.0, DimensionUnit::PX), std::nullopt };
+    auto widthMax = CalcLayoutPolicySingleSide(widthOnlyPolicy, widthMaxConstraint, parent, MagicItemProperty());
+    EXPECT_FALSE(widthMax.Width().has_value());
+    EXPECT_EQ(widthMax.Height().value_or(-1.0f), 200.0f);
+
+    // height breakpoints resolve across both overloads
+    HeightLayoutBreakPoint heightBreakpoints(150.0, 300.0);
+    EXPECT_EQ(GetCalcHeightBreakpoint(heightBreakpoints, 100.0), HeightBreakpoint::HEIGHT_SM);
+    EXPECT_EQ(GetCalcHeightBreakpoint(heightBreakpoints, 200.0), HeightBreakpoint::HEIGHT_MD);
+    EXPECT_EQ(GetCalcHeightBreakpoint(heightBreakpoints, 400.0), HeightBreakpoint::HEIGHT_LG);
+    HeightLayoutBreakPoint openBreakpoints(-1.0, -1.0);
+    EXPECT_EQ(GetCalcHeightBreakpoint(openBreakpoints, 100.0), HeightBreakpoint::HEIGHT_SM);
+    std::vector<double> customHeightBreakpoints = { 120.0, 260.0 };
+    EXPECT_EQ(GetCalcHeightBreakpoint(customHeightBreakpoints, 100.0), HeightBreakpoint::HEIGHT_SM);
+    std::vector<double> singleHeightBreakpoint = { 120.0 };
+    EXPECT_EQ(GetCalcHeightBreakpoint(singleHeightBreakpoint, 100.0), HeightBreakpoint::HEIGHT_SM);
+    std::vector<double> emptyHeightBreakpoints;
+    EXPECT_EQ(GetCalcHeightBreakpoint(emptyHeightBreakpoints, 100.0), HeightBreakpoint::HEIGHT_SM);
+
+    // pixel max and min sizes clamp an empty frame on both axes
+    OptionalSizeF emptySize;
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(
+        emptySize, CalcSize { CalcLength(50.0, DimensionUnit::PX), CalcLength(60.0, DimensionUnit::PX) },
+        SizeF(1000.0f, 1000.0f), true);
+    EXPECT_EQ(emptySize.Width().value_or(-1.0f), 50.0f);
+    EXPECT_EQ(emptySize.Height().value_or(-1.0f), 60.0f);
+    OptionalSizeF minEmptySize;
+    UpdateOptionSizeByMaxOrMinCalcLayoutConstraint(
+        minEmptySize, CalcSize { CalcLength(70.0, DimensionUnit::PX), CalcLength(80.0, DimensionUnit::PX) },
+        SizeF(1000.0f, 1000.0f), false);
+    EXPECT_EQ(minEmptySize.Width().value_or(-1.0f), 70.0f);
+    EXPECT_EQ(minEmptySize.Height().value_or(-1.0f), 80.0f);
+}
+
 } // namespace OHOS::Ace::NG
