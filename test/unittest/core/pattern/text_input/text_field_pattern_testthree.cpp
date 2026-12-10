@@ -1679,8 +1679,6 @@ HWTEST_F(TextFieldPatternReportTest, GetPageTextForReport003, TestSize.Level1)
     EXPECT_EQ(pattern_->GetPageTextForReport(true), "");
 }
 
-
-
 /**
  * @tc.name: ProcessFocusStyleForTV001
  * @tc.desc: Test ProcessFocusStyleForTV with non-window-blur and non-drag-select focus reason
