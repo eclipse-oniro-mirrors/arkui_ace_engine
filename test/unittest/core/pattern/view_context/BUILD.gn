@@ -23,6 +23,7 @@ if (is_host_product) {
     sources = [
       "view_context_integration_test.cpp",
       "view_context_model_ng_test.cpp",
+      "view_context_model_static_test.cpp",
       "view_context_test_ng.cpp",
     ]
     sources += [
@@ -38,6 +39,7 @@ if (is_host_product) {
     sources = [
       "view_context_integration_test.cpp",
       "view_context_model_ng_test.cpp",
+      "view_context_model_static_test.cpp",
       "view_context_test_ng.cpp",
     ]
 
