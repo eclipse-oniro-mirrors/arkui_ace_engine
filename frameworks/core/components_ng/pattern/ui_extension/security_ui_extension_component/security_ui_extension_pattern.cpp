@@ -769,6 +769,9 @@ void SecurityUIExtensionPattern::FireOnErrorCallback(
     PlatformPattern::FireOnErrorCallback(code, name, message);
     SetEventProxyFlag(static_cast<int32_t>(EventProxyFlag::EVENT_NONE));
     if (sessionWrapper_ && sessionWrapper_->IsSessionValid()) {
+        if (name.compare("extension_node_transparent") != 0) {
+            sessionWrapper_->NotifyDestroy(false);
+        }
         sessionWrapper_->DestroySession();
     }
 }

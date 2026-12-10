@@ -75,6 +75,37 @@ namespace {
     const char UEC_ERROR_MSG_1[] = "UEC Error Msg 1";
 } // namespace
 
+class DestroyRecordingSecuritySessionWrapper : public SecuritySessionWrapperImpl {
+public:
+    DestroyRecordingSecuritySessionWrapper(const WeakPtr<SecurityUIExtensionPattern>& hostPattern,
+        int32_t instanceId)
+        : SecuritySessionWrapperImpl(hostPattern, instanceId, false, SessionType::SECURITY_UI_EXTENSION_ABILITY)
+    {
+    }
+    ~DestroyRecordingSecuritySessionWrapper() override = default;
+
+    void NotifyDestroy(bool isHandleError = true) override
+    {
+        notifyDestroyCount_++;
+        lastIsHandleError_ = isHandleError;
+    }
+
+    void DestroySession() override
+    {
+        destroySessionCount_++;
+    }
+
+    bool IsSessionValid() override
+    {
+        return isSessionValid_;
+    }
+
+    int32_t notifyDestroyCount_ = 0;
+    int32_t destroySessionCount_ = 0;
+    bool lastIsHandleError_ = true;
+    bool isSessionValid_ = true;
+};
+
 class SecurityUIExtensionComponentTestNg : public testing::Test {
 public:
     void SetUp() override;
@@ -515,6 +546,113 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorTest, Tes
             EXPECT_EQ(message, MSG);
         };
     pattern->SetOnErrorCallback(std::move(onError));
+    pattern->FireOnErrorCallback(CODE, NAME, MSG);
+    EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionOnErrorValidSessionTest
+ * @tc.desc: Valid session, test FireOnErrorCallback with non-transparent error name
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorValidSessionTest, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node and inject a recording session wrapper
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto wrapper = AceType::MakeRefPtr<DestroyRecordingSecuritySessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = wrapper;
+
+    /**
+     * @tc.steps: step2. Test onError
+     */
+    auto onError =
+        [](int32_t code, const std::string& name, const std::string& message) {
+            EXPECT_EQ(code, CODE);
+            EXPECT_EQ(name, NAME);
+            EXPECT_EQ(message, MSG);
+        };
+    pattern->SetOnErrorCallback(std::move(onError));
+
+    /**
+     * @tc.steps: step3. FireOnErrorCallback with a non-transparent error name
+     * @tc.expected: NotifyDestroy is called once with isHandleError false, DestroySession is called once,
+     *               and the state changes to NONE.
+     */
+    pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->FireOnErrorCallback(CODE, NAME, MSG);
+    EXPECT_EQ(wrapper->notifyDestroyCount_, 1);
+    EXPECT_FALSE(wrapper->lastIsHandleError_);
+    EXPECT_EQ(wrapper->destroySessionCount_, 1);
+    EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionOnErrorTransparentTest
+ * @tc.desc: Valid session, test FireOnErrorCallback with transparent error name
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorTransparentTest, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node and inject a recording session wrapper
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto wrapper = AceType::MakeRefPtr<DestroyRecordingSecuritySessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = wrapper;
+
+    /**
+     * @tc.steps: step2. FireOnErrorCallback with the transparent error name
+     * @tc.expected: NotifyDestroy is not called, DestroySession is still called once,
+     *               and the state changes to NONE.
+     */
+    pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->FireOnErrorCallback(0, "extension_node_transparent", MSG);
+    EXPECT_EQ(wrapper->notifyDestroyCount_, 0);
+    EXPECT_EQ(wrapper->destroySessionCount_, 1);
+    EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
+#endif
+}
+
+/**
+ * @tc.name: SecurityUIExtensionOnErrorInvalidSessionTest
+ * @tc.desc: Invalid session, test FireOnErrorCallback does not notify or destroy the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorInvalidSessionTest, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a SecurityUIExtensionComponent Node and inject an invalid session wrapper
+     */
+    auto pattern = CreateSecurityUEC();
+    ASSERT_NE(pattern, nullptr);
+    auto wrapper = AceType::MakeRefPtr<DestroyRecordingSecuritySessionWrapper>(pattern, pattern->instanceId_);
+    wrapper->isSessionValid_ = false;
+    pattern->sessionWrapper_ = wrapper;
+
+    /**
+     * @tc.steps: step2. FireOnErrorCallback with an invalid session
+     * @tc.expected: NotifyDestroy and DestroySession are not called, and the state changes to NONE.
+     */
+    pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->FireOnErrorCallback(CODE, NAME, MSG);
+    EXPECT_EQ(wrapper->notifyDestroyCount_, 0);
+    EXPECT_EQ(wrapper->destroySessionCount_, 0);
+    EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
+
+    /**
+     * @tc.steps: step3. FireOnErrorCallback with a null session wrapper
+     * @tc.expected: no crash and the state keeps NONE.
+     */
+    pattern->sessionWrapper_ = nullptr;
     pattern->FireOnErrorCallback(CODE, NAME, MSG);
     EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
 #endif
