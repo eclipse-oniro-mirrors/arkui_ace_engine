@@ -2398,6 +2398,7 @@ frameworks/core/components_ng/animation/ @arkui_navigation
 frameworks/core/components_ng/base/async_load_config.h @arkui_framework_xnode
 frameworks/core/components_ng/base/BUILD.gn @arkui_framework_xnode
 frameworks/core/components_ng/base/cmp_accessibility_registry.h @arkui_framework_xnode
+frameworks/core/components_ng/base/async_load_config.h @arkui_statemgmt
 frameworks/core/components_ng/base/common_configuration.h @arkuipopupwindow_all
 frameworks/core/components_ng/base/distributed_ui.cpp @arkui_framework_xnode
 frameworks/core/components_ng/base/distributed_ui.h @arkui_framework_xnode
@@ -2960,6 +2961,8 @@ frameworks/core/components_ng/syntax/ @arkuieco3
 frameworks/core/components_ng/token_theme/ @arkuipopupwindow_all
 frameworks/core/drawable/ @arkui001
 frameworks/core/pipeline_ng/ @arkui_architecture
+frameworks/core/pipeline_ng/async_load_scheduler.cpp @arkui_statemgmt
+frameworks/core/pipeline_ng/async_load_scheduler.h @arkui_statemgmt
 
 [Native Node Interfaces]
 
@@ -4025,6 +4028,7 @@ test/unittest/core/pattern/container_picker/ @arkui001
 test/unittest/core/pattern/corner_mark/ @arkui_framework_xnode
 test/unittest/core/pattern/counter/ @huawei_g_five
 test/unittest/core/pattern/custom/ @arkuilayout1
+test/unittest/core/pattern/custom/custom_node_async_load_test.cpp @arkui_statemgmt
 test/unittest/core/pattern/custom_frame_node/ @arkui_framework_xnode
 test/unittest/core/pattern/data_panel/ @huawei_g_five
 test/unittest/core/pattern/depth_component/ @arkuipopupwindow_all
@@ -4158,6 +4162,7 @@ test/unittest/core/pattern/web/ @arkweb-committer-group
 test/unittest/core/pattern/withtheme/ @arkuipopupwindow_all
 test/unittest/core/pattern/xcomponent/ @ArkUI_Event
 test/unittest/core/pipeline/ @arkui_framework_xnode
+test/unittest/core/pipeline/async_load_scheduler_test_ng.cpp @arkui_statemgmt
 test/unittest/core/property/accessibility_property_test_ng.cpp @arkui_framework_xnode
 test/unittest/core/property/accessibility_property_test_three_ng.cpp @arkui_framework_xnode
 test/unittest/core/property/accessibility_property_testtwo_ng.cpp @arkui_framework_xnode
