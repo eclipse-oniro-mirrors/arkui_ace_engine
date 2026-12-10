@@ -27,6 +27,7 @@
 #include "core/components/tab_bar/tab_theme.h"
 #include "core/components/tab_bar/tabs_event.h"
 #include "core/components_ng/pattern/swiper/swiper_model.h"
+#include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/pattern/tabs/tab_content_transition_proxy.h"
 #include "core/components_ng/pattern/tabs/tabs_declaration.h"
 #include "core/components_ng/token_theme/token_theme_storage.h"
@@ -149,6 +150,7 @@ struct BarFloatingStyleParameters {
     std::optional<Dimension> offsetY;
     std::optional<Dimension> maxWidth;
     bool isLocalizedOffsetX = false;
+    std::optional<bool> adaptiveTabItemLayout;
 
     RefPtr<ResourceObject> smallBarWidthObject;
     RefPtr<ResourceObject> mediumBarWidthObject;
@@ -160,6 +162,7 @@ struct BarFloatingStyleParameters {
     RefPtr<ResourceObject> offsetXObject;
     RefPtr<ResourceObject> offsetYObject;
     RefPtr<ResourceObject> maxWidthObject;
+    std::optional<VibrancyMode> vibrancyMode;
 
     bool operator==(const BarFloatingStyleParameters& parameters) const
     {
@@ -169,7 +172,9 @@ struct BarFloatingStyleParameters {
                (maskHeight == parameters.maskHeight) && (adaptToHandedness == parameters.adaptToHandedness) &&
                (systemMaterial == parameters.systemMaterial) && (offsetX == parameters.offsetX) &&
                (offsetY == parameters.offsetY) && (maxWidth == parameters.maxWidth) &&
-               (isLocalizedOffsetX == parameters.isLocalizedOffsetX);
+                (isLocalizedOffsetX == parameters.isLocalizedOffsetX) &&
+                (adaptiveTabItemLayout == parameters.adaptiveTabItemLayout) &&
+                (vibrancyMode == parameters.vibrancyMode);
     }
 };
 
@@ -234,6 +239,7 @@ public:
     virtual void SetOnAnimationStart(AnimationStartEvent&& onAnimationStart) {}
     virtual void SetOnAnimationEnd(AnimationEndEvent&& onAnimationEnd) {}
     virtual void SetOnGestureSwipe(GestureSwipeEvent&& gestureSwipe) {}
+    virtual void SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func) {}
     virtual void SetOnSelected(std::function<void(const BaseEventInfo*)>&& onSelected) {}
     virtual void SetDivider(const TabsItemDivider& divider) = 0;
     virtual void SetDividerColorByUser(bool isByUser) = 0;
@@ -280,6 +286,8 @@ public:
     virtual void SetBarDisplayModeBreakpoint(const NG::TabBarDisplayModeBreakpoint& breakpoint) {}
     virtual void SetOnBarDisplayModeChange(std::function<void(NG::TabBarDisplayMode)>&& onBarDisplayModeChange) {}
     virtual void SetKeepTabBarInSideBar(bool keepTabBarInSideBar) {}
+    virtual void SetSidebarResizable(bool sidebarResizable) {}
+    virtual void SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange) {}
 
 private:
     static std::unique_ptr<TabsModel> instance_;

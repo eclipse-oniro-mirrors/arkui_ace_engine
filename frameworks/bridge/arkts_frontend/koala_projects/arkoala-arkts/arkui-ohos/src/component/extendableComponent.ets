@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { int32 } from '@koalaui/common';
+import { int32, WorkerLocalValue } from '@koalaui/common';
 import { RecordData } from '@ohos.base';
 import { default as uiObserver } from '@ohos/arkui/observer';
 import { CustomComponentLifecycle, CustomDelegate } from './customComponent';
@@ -103,7 +103,17 @@ export interface IExtendableComponent {
 }
 
 export abstract class ExtendableComponent implements LifeCycle, IVariableOwner {
-    static current: object | undefined = undefined;
+    // Worker-local "currently being built" pointer — each parallel build task
+    // gets its own slot, mirroring StateManagerLocal. Same name getter/setter
+    // keeps all call sites unchanged.
+    private static currentWorkerLocal_: WorkerLocalValue<object | undefined> =
+        new WorkerLocalValue<object | undefined>(() => undefined)
+    static get current(): object | undefined {
+        return ExtendableComponent.currentWorkerLocal_.get()
+    }
+    static set current(value: object | undefined) {
+        ExtendableComponent.currentWorkerLocal_.set(value)
+    }
     private activeCount_: number = 1;
     public ___reusePool: GlobalReusePool | undefined = undefined;
     // Lifecycle management

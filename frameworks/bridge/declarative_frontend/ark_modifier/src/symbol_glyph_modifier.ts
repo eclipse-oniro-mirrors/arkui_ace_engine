@@ -82,6 +82,11 @@ class LazyArkSymbolGlyphComponent extends ArkComponent {
    this.lazyComponent.maxFontScale(value);
    return this;
   }
+
+  vibrancyMode(value: number): this {
+   this.lazyComponent.vibrancyMode(value);
+   return this;
+  }
 }
 
 class SymbolGlyphModifier extends LazyArkSymbolGlyphComponent implements AttributeModifier<SymbolGlyphAttribute> {

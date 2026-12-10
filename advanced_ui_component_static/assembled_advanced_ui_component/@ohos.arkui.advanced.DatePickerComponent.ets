@@ -184,6 +184,7 @@ export struct DatePickerComponent {
   private localeID: string = '';
   private lunarCalendar: i18n.Calendar | null = null;
   private subscriber: commonEventManager.CommonEventSubscriber | null = null;
+  private isComponentActive: boolean = false;
   private formatter: intl.NumberFormat = new intl.NumberFormat();
   private yearFormatter: intl.NumberFormat = new intl.NumberFormat('', { useGrouping: false });
   private userLunar: boolean = false;  // Save user-set lunar value
@@ -228,10 +229,12 @@ export struct DatePickerComponent {
       this.initArrays();
     }
     
+    this.isComponentActive = true;
     this.createLocaleChangeSubscriber();
   }
-  
+
   aboutToDisappear(): void {
+    this.isComponentActive = false;
     this.lunarCalendar = null;
     
     // Unsubscribe from locale change events
@@ -253,6 +256,14 @@ export struct DatePickerComponent {
     
     commonEventManager.createSubscriber(subscribeInfo)
       .then((commonEventSubscriber: commonEventManager.CommonEventSubscriber) => {
+        if (!this.isComponentActive) {
+          commonEventManager.unsubscribe(commonEventSubscriber, (err) => {
+            if (err) {
+              console.error(`Component destroyed, unsubscribe failed. code: ${err.code}, message: ${err.message}.`);
+            }
+          });
+          return;
+        }
         this.subscriber = commonEventSubscriber;
         commonEventManager.subscribe(commonEventSubscriber, (err, data) => {
           if (err) {

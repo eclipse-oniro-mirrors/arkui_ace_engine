@@ -18,6 +18,7 @@
 #include <fstream>
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/ace_checker.h"
 #include "base/log/dump_log.h"
 #include "base/log/event_report.h"
@@ -157,7 +158,7 @@ std::string AceScopedPerformanceCheck::GetCurrentTime()
     dateTime.hour = static_cast<uint32_t>(local->tm_hour);
     dateTime.minute = static_cast<uint32_t>(local->tm_min);
     dateTime.second = static_cast<uint32_t>(local->tm_sec);
-    auto time = Localization::GetInstance()->FormatDateTime(dateTime, DATE_FORMAT);
+    auto time = DateTimeLocalization::FormatDateTime(dateTime, DATE_FORMAT);
     return time;
 }
 

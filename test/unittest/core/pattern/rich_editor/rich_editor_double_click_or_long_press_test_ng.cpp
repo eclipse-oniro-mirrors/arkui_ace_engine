@@ -624,4 +624,51 @@ HWTEST_F(RichEditorDoubleClickOrLongPressTestNg, HandleUserLongPressEvent003, Te
     EXPECT_FALSE(ret);
 }
 
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorDoubleClickOrLongPressTestNg, HandleTouchCancelAfterLongPress001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->editingLongPress_ = false;
+    pattern->previewLongPress_ = false;
+    pattern->textSelector_.Update(5, 7);
+    pattern->HandleTouchCancelAfterLongPress();
+    // early return: selector not normalized
+    EXPECT_EQ(pattern->textSelector_.GetTextStart(), 5);
+    EXPECT_EQ(pattern->textSelector_.GetTextEnd(), 7);
+}
+
+HWTEST_F(RichEditorDoubleClickOrLongPressTestNg, HandleTouchCancelAfterLongPress002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->editingLongPress_ = true;
+    pattern->previewLongPress_ = false;
+    pattern->textSelector_.Update(5, 7);
+    pattern->HandleTouchCancelAfterLongPress();
+    // clamped to content length 1
+    EXPECT_EQ(pattern->textSelector_.GetTextStart(), 1);
+    EXPECT_EQ(pattern->textSelector_.GetTextEnd(), 1);
+}
+
+HWTEST_F(RichEditorDoubleClickOrLongPressTestNg, HandleTouchCancelAfterLongPress003, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->editingLongPress_ = false;
+    pattern->previewLongPress_ = true;
+    pattern->textSelector_.Update(0, 1);
+    pattern->HandleTouchCancelAfterLongPress();
+    EXPECT_EQ(pattern->textSelector_.GetTextStart(), 0);
+    EXPECT_EQ(pattern->textSelector_.GetTextEnd(), 1);
+    EXPECT_EQ(pattern->caretPosition_, 1);
+}
 } // namespace OHOS::Ace::NG

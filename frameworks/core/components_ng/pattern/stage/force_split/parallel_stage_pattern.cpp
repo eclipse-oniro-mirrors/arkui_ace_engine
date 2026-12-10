@@ -143,6 +143,13 @@ void ParallelStagePattern::OnForceSplitIsDraggableChange(bool isDraggable)
     hostNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
+void ParallelStagePattern::CreateRelatedPageOrPlaceHolderIfNeeded()
+{
+    if (createRelatedPageOrPlaceHolderCallback_) {
+        createRelatedPageOrPlaceHolderCallback_();
+    }
+}
+
 void ParallelStagePattern::OnAttachToMainTree()
 {
     auto host = GetHost();
@@ -200,6 +207,9 @@ bool ParallelStagePattern::CalculateMode()
     mode_ = splitMode;
     TAG_LOGI(AceLogTag::ACE_ROUTER, "update router mode: %{public}d", mode_);
     if (forceSplitMgr->IsForceSplitSupported(true)) {
+        if (mode_ == PageMode::SPLIT) {
+            CreateRelatedPageOrPlaceHolderIfNeeded();
+        }
         pipelineContext->SetIsCurrentInForceSplitMode(mode_ == PageMode::SPLIT);
     }
     UpdateDividerNodeIfNeeded(hostNode);

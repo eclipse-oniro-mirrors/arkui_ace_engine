@@ -26,6 +26,7 @@
 #include "core/components/common/properties/decoration.h"
 #include "core/components/swiper/swiper_controller.h"
 #include "core/components_ng/base/group_node.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/divider/divider_layout_property.h"
 #include "core/components_ng/pattern/divider/divider_render_property.h"
@@ -588,6 +589,15 @@ void TabsModelNG::SetOnGestureSwipe(GestureSwipeEvent&& onGestureSwipe)
     eventHub->SetGestureSwipeEvent(std::move(onGestureSwipe));
 }
 
+void TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(NG::ShouldBuiltInRecognizerParallelWithFunc&& func)
+{
+    auto tabsNode = AceType::DynamicCast<TabsNode>(ViewStackProcessor::GetInstance()->GetMainFrameNode());
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(func));
+}
+
 void TabsModelNG::SetOnSelected(std::function<void(const BaseEventInfo* info)>&& onSelected)
 {
     auto tabsNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
@@ -991,6 +1001,38 @@ void TabsModelNG::SetDivider(FrameNode* frameNode, const TabsItemDivider& divide
     }
 }
 
+void TabsModelNG::SetTabBarActiveItemVibrancy(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, ActivedVibrancyMode, mode, frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabBar = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    CHECK_NULL_VOID(tabBar);
+    auto tabBarPattern = tabBar->GetPattern<TabBarPattern>();
+    CHECK_NULL_VOID(tabBarPattern);
+
+    tabBarPattern->ClearVibrancyModeHDS();
+    if (mode != VibrancyMode::DISABLED) {
+        auto property = frameNode->GetLayoutProperty<TabsLayoutProperty>();
+        CHECK_NULL_VOID(property);
+        tabBarPattern->UpdateVibrancyModeForIndexHDS(property->GetIndex().value_or(0));
+    }
+}
+
+void TabsModelNG::SetDividerVibrancy(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto dividerNode = AceType::DynamicCast<FrameNode>(tabsNode->GetDivider());
+    CHECK_NULL_VOID(dividerNode);
+    ViewAbstract::SetVibrancyMode(AceType::RawPtr(dividerNode), VibrancyMode::DISABLED);
+    if (mode != VibrancyMode::DISABLED) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(dividerNode), mode);
+    }
+}
+
 void TabsModelNG::SetEffectNodeOption(FrameNode* frameNode, const TabsEffectNodeOption& option)
 {
     CHECK_NULL_VOID(frameNode);
@@ -1157,6 +1199,12 @@ void TabsModelNG::SetKeepTabBarInSideBar(FrameNode* frameNode, bool keepTabBarIn
 {
     CHECK_NULL_VOID(frameNode);
     ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, KeepTabBarInSideBar, keepTabBarInSideBar, frameNode);
+}
+
+void TabsModelNG::SetSidebarResizable(FrameNode* frameNode, bool sidebarResizable)
+{
+    CHECK_NULL_VOID(frameNode);
+    ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarResizable, sidebarResizable, frameNode);
 }
 
 void TabsModelNG::SetIsVertical(FrameNode* frameNode, bool isVertical)
@@ -1618,6 +1666,11 @@ void TabsModelNG::SetKeepTabBarInSideBar(bool keepTabBarInSideBar)
     ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, KeepTabBarInSideBar, keepTabBarInSideBar);
 }
 
+void TabsModelNG::SetSidebarResizable(bool sidebarResizable)
+{
+    ACE_UPDATE_LAYOUT_PROPERTY(TabsLayoutProperty, SidebarResizable, sidebarResizable);
+}
+
 void TabsModelNG::SetOnChange(FrameNode* frameNode, std::function<void(const BaseEventInfo*)>&& onChange)
 {
     CHECK_NULL_VOID(frameNode);
@@ -1665,6 +1718,28 @@ void TabsModelNG::SetOnGestureSwipe(FrameNode* frameNode, GestureSwipeEvent&& ge
     CHECK_NULL_VOID(eventHub);
     eventHub->SetGestureSwipeEvent(std::move(gestureSwipe));
 }
+
+void TabsModelNG::SetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode,
+    NG::ShouldBuiltInRecognizerParallelWithFunc&& func)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(std::move(func));
+}
+
+void TabsModelNG::ResetOnShouldBuiltInRecognizerParallelWith(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(frameNode);
+    CHECK_NULL_VOID(tabsNode);
+    auto tabPattern = tabsNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabPattern);
+    tabPattern->AddInnerShouldBuiltInRecognizerParallelWith(nullptr);
+}
+
 void TabsModelNG::SetIsCustomAnimation(FrameNode* frameNode, bool isCustom)
 {
     CHECK_NULL_VOID(frameNode);
@@ -2955,6 +3030,24 @@ void TabsModelNG::SetOnBarDisplayModeChange(FrameNode* frameNode,
     auto tabsPattern = frameNode->GetPattern<TabsPattern>();
     CHECK_NULL_VOID(tabsPattern);
     tabsPattern->SetOnBarDisplayModeChangeEvent(std::move(onBarDisplayModeChange));
+}
+
+void TabsModelNG::SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    auto tabsPattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->SetOnSidebarStatusChangeEvent(std::move(onSidebarStatusChange));
+}
+
+void TabsModelNG::SetOnSidebarStatusChange(FrameNode* frameNode,
+    std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto tabsPattern = frameNode->GetPattern<TabsPattern>();
+    CHECK_NULL_VOID(tabsPattern);
+    tabsPattern->SetOnSidebarStatusChangeEvent(std::move(onSidebarStatusChange));
 }
 
 void TabsModelNG::SetSidebarWidth(FrameNode* frameNode, const std::optional<Dimension>& width)

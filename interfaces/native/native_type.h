@@ -1833,6 +1833,11 @@ typedef enum {
      */
     ARKUI_ERROR_CODE_XCOMPONENT_STATE_INVALID = 103501,
     /**
+     * @error The XComponent does not support the requested operation.
+     * @since 26.1.0
+     */
+    ARKUI_ERROR_CODE_XCOMPONENT_NOT_SUPPORTED = 103502,
+    /**
      * @error Parameter error.
      * @since 21
      */

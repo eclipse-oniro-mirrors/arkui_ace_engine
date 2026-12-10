@@ -185,6 +185,23 @@ void TextModelNG::ResetTextColor()
     textPattern->ResetCustomFontColor();
 }
 
+void TextModelNG::SetVibrancyMode(VibrancyMode mode)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    SetVibrancyMode(frameNode, mode);
+}
+
+void TextModelNG::SetVibrancyMode(FrameNode* frameNode, VibrancyMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
+}
+
+void TextModelNG::ResetVibrancyMode(FrameNode* frameNode)
+{
+    SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+}
+
 void TextModelNG::SetTextColor(FrameNode* frameNode, const Color& value)
 {
     CHECK_NULL_VOID(frameNode);

@@ -17,6 +17,7 @@
 #include "core/accessibility/accessibility_manager.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/utils/system_properties.h"
 #include "compatible/components/refresh/refresh_component.h"
 #include "core/animation/animation.h"
@@ -584,7 +585,7 @@ std::string RenderRefresh::GetFormatDateTime()
     dateTime.day = static_cast<uint32_t>(local->tm_mday);
     dateTime.hour = static_cast<uint32_t>(local->tm_hour);
     dateTime.minute = static_cast<uint32_t>(local->tm_min);
-    std::string time = Localization::GetInstance()->FormatDateTime(dateTime, LAST_UPDATE_FORMAT);
+    std::string time = DateTimeLocalization::FormatDateTime(dateTime, LAST_UPDATE_FORMAT);
     return time;
 }
 

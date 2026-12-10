@@ -407,6 +407,7 @@ let SegmentButtonOptions = (SegmentButtonOptions_1 = class SegmentButtonOptions 
     this.localizedTextPadding = options.localizedTextPadding;
     this.localizedButtonPadding = options.localizedButtonPadding;
     this.interactionMode = options.interactionMode;
+    this.selectedVibrancyMode = options.selectedVibrancyMode;
     this.direction = options.direction ?? Direction.Auto;
     this.borderRadiusMode = options.borderRadiusMode ?? BorderRadiusMode.DEFAULT;
     if (this.borderRadiusMode !== BorderRadiusMode.DEFAULT && this.borderRadiusMode !== BorderRadiusMode.CUSTOM) {
@@ -481,6 +482,7 @@ let SegmentButtonOptions = (SegmentButtonOptions_1 = class SegmentButtonOptions 
       itemBorderRadius: options.itemBorderRadius,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
     });
   }
   static capsule(options) {
@@ -508,6 +510,7 @@ let SegmentButtonOptions = (SegmentButtonOptions_1 = class SegmentButtonOptions 
       itemBorderRadius: options.itemBorderRadius,
       interactionMode: options.interactionMode,
       backgroundSystemMaterial: options.backgroundSystemMaterial,
+      selectedVibrancyMode: options.selectedVibrancyMode,
     });
   }
 });
@@ -730,16 +733,17 @@ class SelectItem extends ViewPU {
       if (this.selectedIndexes !== void 0 && this.selectedIndexes.length !== 0) {
         this.ifElseBranchUpdateFunction(0, () => {
           this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Stack.create();
-            Stack.direction(this.options.direction);
-            Stack.borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]]);
-            Stack.width('100%');
-            Stack.height('100%');
-            Stack.backgroundColor(this.getBackgroundColor());
-            Stack.scale(this.getScale());
-            Stack.opacity(this.getOpacity());
-          }, Stack);
-          Stack.pop();
+            Text.create('');
+            Text.direction(this.options.direction);
+            Text.borderRadius(this.buttonBorderRadius[this.selectedIndexes[0]]);
+            Text.width('100%');
+            Text.height('100%');
+            Text.backgroundColor(this.getBackgroundColor());
+            Text.scale(this.getScale());
+            Text.opacity(this.getOpacity());
+            Text.vibrancyMode(this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED);
+          }, Text);
+          Text.pop();
         });
       } else {
         this.ifElseBranchUpdateFunction(1, () => {});
@@ -1154,6 +1158,9 @@ class SegmentButtonItem extends ViewPU {
             Image.draggable(false);
             Image.fillColor(this.getFontColor());
             Image.accessibilityText(this.getAccessibilityText());
+            Image.vibrancyMode(this.property.isSelected
+              ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+              : VibrancyMode.DISABLED);
           }, Image);
         });
       } else {
@@ -1187,6 +1194,9 @@ class SegmentButtonItem extends ViewPU {
             Text.padding(this.getTextPadding());
             Text.includeFontPadding(this.useAdaptiveLineHeight);
             Text.fallbackLineSpacing(this.useAdaptiveLineHeight);
+            Text.vibrancyMode(this.property.isSelected
+              ? (this.options.selectedVibrancyMode ?? VibrancyMode.DISABLED)
+              : VibrancyMode.DISABLED);
           }, Text);
           Text.pop();
         });
@@ -3740,6 +3750,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     super(...arguments);
     this.selectedIndex = -1;
     this.componentPadding = 0;
+    this.floorPadding = 0;
     this.multiply = false;
     this.refHeight = 0;
     this.selHeight = 0;
@@ -3750,7 +3761,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
   }
   getButtonX(index) {
     const effectiveIndex = this.shouldMirror ? this.buttonCount - 1 - index : index;
-    return this.componentPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex;
+    return this.floorPadding + (this.buttonWidth + this.rowSpace) * effectiveIndex;
   }
   onMeasure(self, constraint) {
     const childCount = self.getChildrenCount();
@@ -3767,7 +3778,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
     if (buttonLayer) {
       this.buttonCount = buttonLayer.getChildrenCount();
       if (this.buttonCount > 0) {
-        const contentWidth = refSize.width - 2 * this.componentPadding;
+        const contentWidth = refSize.width - 2 * this.floorPadding;
         buttonWidth = (contentWidth - (this.buttonCount - 1) * this.rowSpace) / this.buttonCount;
         if (buttonWidth < 0) {
           buttonWidth = 0;
@@ -3775,7 +3786,9 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
       }
     }
     this.refHeight = refSize.height;
-    this.selHeight = Math.max(0, refSize.height - 2 * this.componentPadding);
+    // Floor padding to align with framework behavior (measure_utils.cpp uses floor for px conversion)
+    this.floorPadding = Math.floor(this.componentPadding);
+    this.selHeight = Math.max(0, refSize.height - 2 * this.floorPadding);
     this.buttonWidth = buttonWidth;
     const fullSizeConstraint = { width: refSize.width, height: refSize.height };
     const bgChild = self.getChild(0);
@@ -3821,7 +3834,7 @@ class SegmentButtonLayoutAlgorithm extends CustomLayoutAlgorithm {
         if (this.multiply) {
           selChild.layout({ x: 0, y: 0 });
         } else {
-          selChild.layout({ x: this.getButtonX(Math.max(0, this.selectedIndex)), y: this.componentPadding });
+          selChild.layout({ x: this.getButtonX(Math.max(0, this.selectedIndex)), y: this.floorPadding });
         }
       }
     }

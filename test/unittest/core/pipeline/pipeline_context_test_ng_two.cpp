@@ -744,6 +744,45 @@ HWTEST_F(PipelineContextTestNg, PipelineContextTestNg138, TestSize.Level1)
 }
 
 /**
+ * @tc.name: PipelineContextTestNg503
+ * @tc.desc: Verify OnMouseMoveEventForAxisEvent records the frame node on lastMouseEvent_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, PipelineContextTestNg503, TestSize.Level1)
+{
+    /**
+     * @tc.steps1: initialize pipeline, event manager and related managers.
+     * @tc.expected: context and dependencies are ready.
+     */
+    ASSERT_NE(context_, nullptr);
+    context_->SetupRootElement();
+    EXPECT_NE(context_->rootNode_, nullptr);
+    context_->SetEventManager(AceType::MakeRefPtr<EventManager>());
+    context_->accessibilityManagerNG_ = AceType::MakeRefPtr<AccessibilityManagerNG>();
+
+    /**
+     * @tc.steps2: build a MOVE mouse event and a frame node passed as the hover target.
+     * @tc.expected: mouse event and frame node are valid.
+     */
+    MouseEvent mouseEvent;
+    mouseEvent.x = 100.0f;
+    mouseEvent.y = 200.0f;
+    mouseEvent.action = MouseAction::MOVE;
+    mouseEvent.button = MouseButton::NONE_BUTTON;
+    mouseEvent.sourceType = SourceType::MOUSE;
+    auto frameNode = FrameNode::GetOrCreateFrameNode(TEST_TAG, frameNodeId_, nullptr);
+    ASSERT_NE(frameNode, nullptr);
+
+    /**
+     * @tc.steps3: call OnMouseMoveEventForAxisEvent with the frame node.
+     * @tc.expected: lastMouseEvent_ is created and its node field equals the passed frame node.
+     */
+    context_->OnMouseMoveEventForAxisEvent(mouseEvent, frameNode);
+    ASSERT_NE(context_->lastMouseEvent_, nullptr);
+    EXPECT_EQ(context_->lastMouseEvent_->node, frameNode);
+}
+
+/**
  * @tc.name: PipelineContextTestNg139
  * @tc.desc: Test the function OnMouseMoveEventForAxisEvent.
  * @tc.type: FUNC

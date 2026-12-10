@@ -28,6 +28,8 @@ bool LazyForEachUtils::enableCustomComponentFreeze_ = false;
 
 std::vector<std::string> LazyForEachUtils::idsForRepeatAnimationAllowReuse_;
 
+bool LazyForEachUtils::enableLazyForEachAdditionalLayout_ = false;
+
 LazyForEachMemOptStrategy LazyForEachUtils::lazyForEachMemOptStrategy_ = LazyForEachMemOptStrategy::UNDEFINED;
 
 RepeatMemOptStrategy LazyForEachUtils::repeatMemOptStrategy_ = RepeatMemOptStrategy::UNDEFINED;
@@ -53,6 +55,16 @@ bool LazyForEachUtils::IsIdInRepeatAnimationAllowReuseSet(const std::string& id)
 {
     return std::find(idsForRepeatAnimationAllowReuse_.begin(), idsForRepeatAnimationAllowReuse_.end(), id) !=
         idsForRepeatAnimationAllowReuse_.end();
+}
+
+void LazyForEachUtils::SetEnableLazyForEachAdditionalLayout(bool enableLazyForEachAdditonalLayout)
+{
+    enableLazyForEachAdditionalLayout_ = enableLazyForEachAdditonalLayout;
+}
+
+bool LazyForEachUtils::GetEnableLazyForEachAdditionalLayout()
+{
+    return enableLazyForEachAdditionalLayout_;
 }
 
 void LazyForEachUtils::SetLazyForEachMemOptStrategy(std::string strategy)
@@ -92,6 +104,8 @@ void LazyForEachUtils::ParseMetaData(const std::string& name, const std::string&
 {
     if (name == "enableCustomComponentFreeze" && value == "true") {
         SetEnableCustomComponentFreeze(true);
+    } else if (name == "LazyForEachAdditionalLayout" && value == "true") {
+        SetEnableLazyForEachAdditionalLayout(true);
     } else if (name == "idsForRepeatAnimationAllowReuse") {
         SetIdsForRepeatAnimationAllowReuse(value);
     } else if (name == "repeatMemoryOptimizationStrategy") {

@@ -67,6 +67,7 @@ namespace OHOS::Ace {
 struct InspectorWindowSnapshot;
 class AIWriteAdapter;
 class RRect;
+struct TouchPadEvent;
 #ifndef CROSS_PLATFORM
 class ResSchedClickOptimizer;
 class ResSchedTouchOptimizer;
@@ -80,6 +81,7 @@ using VsyncCallbackFun = std::function<void()>;
 using FrameCallbackFunc = std::function<void(uint64_t nanoTimestamp)>;
 using FrameCallbackFuncFromCAPI = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
 using IdleCallbackFunc = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
+class ArkWebTransformManager;
 class NodeRenderStatusMonitor;
 class MagnifierController;
 class PageInfo;
@@ -749,6 +751,8 @@ public:
 
     void UnregisterTransformHintChangedCallback(int32_t callbackId);
 
+    const RefPtr<ArkWebTransformManager>& GetArkWebTransformManager();
+
     bool SetMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode();
@@ -864,6 +868,8 @@ public:
     void SetIsDragging(bool isDragging) override;
 
     void SetTouchPadEventEnabled(bool enabled);
+    void OnTouchPadEvent(const TouchPadEvent& event);
+    void OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& node);
 
     void ResetDragging() override;
     const RefPtr<PostEventManager>& GetPostEventManager();
@@ -1083,7 +1089,7 @@ public:
 
     void GetOverlayInfo(bool hasOverlay, std::shared_ptr<JsonValue>& root, std::shared_ptr<JsonValue>& overlayContent,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& overlayArray,
-        ParamConfig config = {}) const;
+        const ParamConfig& config = {}) const;
 
     // Collect Inspector-style visible starting nodes. Delegates the pure
     // algorithm to DumpUtil so both Inspector dump and PageScene
@@ -1092,12 +1098,12 @@ public:
     DumpStartNodeSet GetDumpStartNodes() const;
 
     void GetComponentOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
-        ParamConfig config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
+        const ParamConfig& config, bool isInSubWindow, double parentFinalOpacity = 1.0) const;
 
     void SetInspectorWindowSnapshotCallback(std::function<std::optional<InspectorWindowSnapshot>()>&& callback);
     const std::string& GetInspectorAppTitle() const { return inspectorAppTitle_; }
-    void GetInspectorTree(bool onlyNeedVisible, ParamConfig config = ParamConfig());
-    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, ParamConfig config);
+    void GetInspectorTree(bool onlyNeedVisible, const ParamConfig& config = ParamConfig());
+    void CollectInspectorTreeInto(std::shared_ptr<JsonValue>& root, bool onlyNeedVisible, const ParamConfig& config);
     UITreeRequestState& GetUITreeRequestState();
 
     void GetHitTestInfos(InteractionParamConfig config);
@@ -1300,6 +1306,8 @@ public:
         const sptr<IRemoteObject>& remoteObj, int32_t nodeId = -1);
     void OnDumpBindAICaller(const std::vector<std::string>& params) const;
     bool GetIsRequestFrame() const;
+    void ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode, const std::string& innerPath) const;
+    bool IsXComponentNodePathEnable() const;
 
 #ifndef CROSS_PLATFORM
     const std::unique_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
@@ -1467,15 +1475,15 @@ private:
 
     bool ProcessOverlayChildrenDumpInfo(const RefPtr<FrameNode>& rootNode,
         std::unique_ptr<JsonValue>& overlayChildrenArray, std::unique_ptr<JsonValue>& subWindowOverlayArray,
-        bool isInSubWindow, ParamConfig config, double rootNodeFinalOpacity) const;
+        bool isInSubWindow, const ParamConfig& config, double rootNodeFinalOpacity) const;
 
-    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode, ParamConfig config,
-        double parentFinalOpacity = 1.0) const;
+    void GetOverlayInspector(std::shared_ptr<JsonValue>& root, RefPtr<NG::FrameNode> startNode,
+        const ParamConfig& config, double parentFinalOpacity = 1.0) const;
 
     void DumpSimplifyTreeJsonEntrance(std::shared_ptr<JsonValue> root, RefPtr<NG::FrameNode> startNode,
-        const std::vector<RefPtr<NG::FrameNode>>& navNodes, ParamConfig config) const;
+        const std::vector<RefPtr<NG::FrameNode>>& navNodes, const ParamConfig& config) const;
 
-    void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, ParamConfig config) const;
+    void DumpVisibleInspectorTree(std::shared_ptr<JsonValue>& rootJson, const ParamConfig& config) const;
 
     uint64_t GetResampleStamp() const;
     void ConsumeTouchEvents(std::list<TouchEvent>& touchEvents, std::unordered_map<int, TouchEvent>& idToTouchPoints);
@@ -1689,7 +1697,7 @@ private:
     uint64_t animationTimeStamp_ = 0;
     bool hasIdleTasks_ = false;
     bool isFocusingByTab_ = false;
-    bool isWindowHasFocused_ = false;
+    std::atomic<bool> isWindowHasFocused_ = false;
     bool onShow_ = false;
     MockFlushEventType isNeedFlushMouseEvent_ = MockFlushEventType::NONE;
     bool isNeedFlushAnimationStartTime_ = false;
@@ -1786,6 +1794,7 @@ private:
     std::list<IdleCallbackFunc> idleCallbackFuncs_;
     std::list<FrameCallbackFunc> frameCallbackFuncs_;
     uint32_t transform_ = 0;
+    RefPtr<ArkWebTransformManager> arkWebTransformManager_;
     std::list<WeakPtr<FrameNode>> changeInfoListeners_;
     std::list<WeakPtr<FrameNode>> changedNodes_;
     bool isHalfFoldHoverStatus_ = false;

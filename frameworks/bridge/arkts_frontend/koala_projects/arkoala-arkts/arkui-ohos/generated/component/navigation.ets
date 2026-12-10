@@ -40,7 +40,7 @@ import { AsyncCallback, BusinessError } from '@ohos.base'
 import { default as colorSpaceManager } from '@ohos.graphics.colorSpaceManager'
 import { default as rpc } from '@ohos.rpc'
 import { SymbolGlyphAttribute } from './symbolglyph'
-import { TitleHeight, Color as arkui_component_enums_Color } from './enums'
+import { TitleHeight, Color as arkui_component_enums_Color, VibrancyMode } from './enums'
 import { LengthMetrics as arkui_Graphics_LengthMetrics } from 'arkui.Graphics'
 import { TextModifier } from 'arkui.TextModifier'
 import { default as uiMaterial } from '@ohos.arkui.uiMaterial'
@@ -1871,8 +1871,8 @@ export interface NavigationMenuItem {
     icon?: string | global_resource_Resource;
     symbolIcon?: SymbolGlyphModifier;
     isEnabled?: boolean;
-    action?: (() => void);
     materialColor?: ResourceColor;
+    action?: (() => void);
 }
 export interface PopInfo {
     info: NavPathInfo;
@@ -1946,6 +1946,7 @@ export interface NavigationTitleOptions {
     enableHoverMode?: boolean;
     scrollEffectOptions?: ScrollEffectOptions;
     systemMaterial?: uiMaterial.Material;
+    vibrancyMode?: VibrancyMode;
 }
 export enum BarStyle {
     STANDARD = 0,
@@ -2064,7 +2065,7 @@ export interface NavigationAttribute extends CommonMethod {
     backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr): this {
         throw new Error('Unimplemented method backButtonIcon')
     }
-    backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText: ResourceStr | undefined, options: NavigationBackButtonOptions | undefined): this {
+    backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr, options?: NavigationBackButtonOptions): this {
         throw new Error('Unimplemented method backButtonIcon')
     }
     title(value: ResourceStr | CustomBuilder | NavigationCommonTitle | NavigationCustomTitle | undefined, options?: NavigationTitleOptions): this {
@@ -2255,7 +2256,7 @@ export class ArkNavigationComponent extends ArkCommonMethodComponent implements 
         this.getPeer()?.setBackButtonIcon0Attribute(icon_casted, accessibilityText_casted)
         return this
     }
-    public backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText: ResourceStr | undefined, options: NavigationBackButtonOptions | undefined): this {
+    public backButtonIcon(icon: string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined, accessibilityText?: ResourceStr, options?: NavigationBackButtonOptions): this {
         const icon_casted = icon as (string | PixelMap | global_resource_Resource | SymbolGlyphModifier | undefined)
         const accessibilityText_casted = accessibilityText as (ResourceStr | undefined)
         const options_casted = options as (NavigationBackButtonOptions | undefined)
@@ -3012,14 +3013,6 @@ export class NavigationMenuItem_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
-        const valueHolderForAction = value.action
-        if (valueHolderForAction !== undefined) {
-            valueSerializer.writeInt8(RuntimeType.OBJECT)
-            const valueHolderForActionTmpValue = valueHolderForAction!
-            valueSerializer.holdAndWriteCallback(valueHolderForActionTmpValue)
-        } else {
-            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
-        }
         const valueHolderForMaterialColor = value.materialColor
         if (valueHolderForMaterialColor !== undefined) {
             valueSerializer.writeInt8(RuntimeType.OBJECT)
@@ -3041,6 +3034,14 @@ export class NavigationMenuItem_serializer {
                 const valueHolderForMaterialColorTmpValueForIdx3 = valueHolderForMaterialColorTmpValue as arkui_component_units_Resource
                 global_resource_Resource_serializer.write(valueSerializer, valueHolderForMaterialColorTmpValueForIdx3)
             }
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        const valueHolderForAction = value.action
+        if (valueHolderForAction !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForActionTmpValue = valueHolderForAction!
+            valueSerializer.holdAndWriteCallback(valueHolderForActionTmpValue)
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
@@ -3084,25 +3085,6 @@ export class NavigationMenuItem_serializer {
             isEnabledTmpBuf = valueDeserializer.readBoolean()
         }
         const isEnabledTmpResult: boolean | undefined = isEnabledTmpBuf
-        const actionTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
-        let actionTmpBuf: (() => void) | undefined = undefined
-        if ((actionTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
-            const actionTmpBufOptBufResource: CallbackResource = valueDeserializer.readCallbackResource()
-            const actionTmpBufOptBufCall: KPointer = valueDeserializer.readPointer()
-            const actionTmpBufOptBufCallSync: KPointer = valueDeserializer.readPointer()
-            const actionTmpBufOptClosure = ():void => {
-                const actionTmpBufOptBufArgsSerializer: SerializerBase = SerializerBase.hold();
-                actionTmpBufOptBufArgsSerializer.writeInt32(actionTmpBufOptBufResource.resourceId);
-                actionTmpBufOptBufArgsSerializer.writePointer(actionTmpBufOptBufCall);
-                actionTmpBufOptBufArgsSerializer.writePointer(actionTmpBufOptBufCallSync);
-                InteropNativeModule._CallCallbackSync(10, -1225416436, actionTmpBufOptBufArgsSerializer.asBuffer(), actionTmpBufOptBufArgsSerializer.length());
-                actionTmpBufOptBufArgsSerializer.release();
-                return;
-            }
-            resourceFinalizerRegister(actionTmpBufOptClosure, actionTmpBufOptBufResource)
-            actionTmpBuf = actionTmpBufOptClosure
-        }
-        const actionTmpResult: (() => void) | undefined = actionTmpBuf
         const materialColorTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
         let materialColorTmpBuf: ResourceColor | undefined = undefined
         if ((materialColorTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
@@ -3122,7 +3104,26 @@ export class NavigationMenuItem_serializer {
             materialColorTmpBuf = (materialColorTmpBufOpt as arkui_component_enums_Color | int32 | string | arkui_component_units_Resource)
         }
         const materialColorTmpResult: ResourceColor | undefined = materialColorTmpBuf
-        let value: NavigationMenuItem = ({value: valueTmpResult, icon: iconTmpResult, symbolIcon: symbolIconTmpResult, isEnabled: isEnabledTmpResult, action: actionTmpResult, materialColor: materialColorTmpResult} as NavigationMenuItem)
+        const actionTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let actionTmpBuf: (() => void) | undefined = undefined
+        if ((actionTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            const actionTmpBufOptBufResource: CallbackResource = valueDeserializer.readCallbackResource()
+            const actionTmpBufOptBufCall: KPointer = valueDeserializer.readPointer()
+            const actionTmpBufOptBufCallSync: KPointer = valueDeserializer.readPointer()
+            const actionTmpBufOptClosure = ():void => {
+                const actionTmpBufOptBufArgsSerializer: SerializerBase = SerializerBase.hold();
+                actionTmpBufOptBufArgsSerializer.writeInt32(actionTmpBufOptBufResource.resourceId);
+                actionTmpBufOptBufArgsSerializer.writePointer(actionTmpBufOptBufCall);
+                actionTmpBufOptBufArgsSerializer.writePointer(actionTmpBufOptBufCallSync);
+                InteropNativeModule._CallCallbackSync(10, -1225416436, actionTmpBufOptBufArgsSerializer.asBuffer(), actionTmpBufOptBufArgsSerializer.length());
+                actionTmpBufOptBufArgsSerializer.release();
+                return;
+            }
+            resourceFinalizerRegister(actionTmpBufOptClosure, actionTmpBufOptBufResource)
+            actionTmpBuf = actionTmpBufOptClosure
+        }
+        const actionTmpResult: (() => void) | undefined = actionTmpBuf
+        let value: NavigationMenuItem = ({value: valueTmpResult, icon: iconTmpResult, symbolIcon: symbolIconTmpResult, isEnabled: isEnabledTmpResult, materialColor: materialColorTmpResult, action: actionTmpResult} as NavigationMenuItem)
         return value
     }
 }
@@ -3756,6 +3757,14 @@ export class NavigationTitleOptions_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForVibrancyMode = value.vibrancyMode
+        if (valueHolderForVibrancyMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForVibrancyModeTmpValue = (valueHolderForVibrancyMode as VibrancyMode)
+            valueSerializer.writeInt32(valueHolderForVibrancyModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): NavigationTitleOptions {
         let valueDeserializer: DeserializerBase = buffer
@@ -3846,7 +3855,13 @@ export class NavigationTitleOptions_serializer {
             systemMaterialTmpBuf = (uiMaterial_Material_serializer.read(valueDeserializer) as uiMaterial.Material)
         }
         const systemMaterialTmpResult: uiMaterial.Material | undefined = systemMaterialTmpBuf
-        let value: NavigationTitleOptions = ({backgroundColor: backgroundColorTmpResult, backgroundBlurStyle: backgroundBlurStyleTmpResult, backgroundBlurStyleOptions: backgroundBlurStyleOptionsTmpResult, backgroundEffect: backgroundEffectTmpResult, barStyle: barStyleTmpResult, paddingStart: paddingStartTmpResult, paddingEnd: paddingEndTmpResult, mainTitleModifier: mainTitleModifierTmpResult, subTitleModifier: subTitleModifierTmpResult, enableHoverMode: enableHoverModeTmpResult, scrollEffectOptions: scrollEffectOptionsTmpResult, systemMaterial: systemMaterialTmpResult} as NavigationTitleOptions)
+        const vibrancyModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let vibrancyModeTmpBuf: VibrancyMode | undefined = undefined
+        if ((vibrancyModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
+        }
+        const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
+        let value: NavigationTitleOptions = ({backgroundColor: backgroundColorTmpResult, backgroundBlurStyle: backgroundBlurStyleTmpResult, backgroundBlurStyleOptions: backgroundBlurStyleOptionsTmpResult, backgroundEffect: backgroundEffectTmpResult, barStyle: barStyleTmpResult, paddingStart: paddingStartTmpResult, paddingEnd: paddingEndTmpResult, mainTitleModifier: mainTitleModifierTmpResult, subTitleModifier: subTitleModifierTmpResult, enableHoverMode: enableHoverModeTmpResult, scrollEffectOptions: scrollEffectOptionsTmpResult, systemMaterial: systemMaterialTmpResult, vibrancyMode: vibrancyModeTmpResult} as NavigationTitleOptions)
         return value
     }
 }

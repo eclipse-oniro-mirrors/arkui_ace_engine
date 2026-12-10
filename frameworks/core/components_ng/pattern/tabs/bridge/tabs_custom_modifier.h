@@ -56,6 +56,8 @@ struct ArkUITabsCustomModifier {
     void (*setKeepTabBarInSideBar)(ArkUINodeHandle node, ArkUI_Bool keep);
     void (*setTabBarClickIntercept)(ArkUINodeHandle node, ArkUI_Bool active);
     void (*tabBarClick)(ArkUINodeHandle node, ArkUI_Int32 index);
+    void (*setTabBarActiveItemVibrancy)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
+    void (*setDividerVibrancy)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
 };
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_TABS_BRIDGE_TABS_CUSTOM_MODIFIER_H

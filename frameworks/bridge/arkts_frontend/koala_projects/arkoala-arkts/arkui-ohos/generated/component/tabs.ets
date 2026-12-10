@@ -20,7 +20,7 @@ import { Finalizable, RuntimeType, SerializerBase, DeserializerBase, toPeerPtr, 
 import { unsafeCast, int32, int64, float32 } from '@koalaui/common'
 import { ArkUIGeneratedNativeModule } from '#components'
 import { CallbackTransformer } from './../CallbackTransformer'
-import { TranslateOptions_serializer, TranslateOptions, DividerStyle_serializer, BackgroundEffectOptions_serializer, BackgroundBlurStyleOptions_serializer, ArkCommonMethodPeer, CommonMethod, ICurve, Callback as arkui_component_common_Callback, DividerStyle, BlurStyle, BackgroundEffectOptions, BackgroundBlurStyleOptions, BlurStyleOptions, BlurStyleActivePolicy, Bindable, ArkCommonMethodComponent, Bindable_I32_serializer } from './common'
+import { TranslateOptions_serializer, TranslateOptions, DividerStyle_serializer, BackgroundEffectOptions_serializer, BackgroundBlurStyleOptions_serializer, ArkCommonMethodPeer, CommonMethod, ICurve, Callback as arkui_component_common_Callback, DividerStyle, BlurStyle, BackgroundEffectOptions, BackgroundBlurStyleOptions, BlurStyleOptions, BlurStyleActivePolicy, Bindable, ArkCommonMethodComponent, Bindable_I32_serializer, ShouldBuiltInRecognizerParallelWithCallback } from './common'
 import { ArkThemeScopeManager } from '#arktheme'
 import { global_resource_Resource_serializer } from './../framework/resource'
 import { curves_ICurve_serializer } from './../framework/ohos.curves'
@@ -29,7 +29,7 @@ import { ComponentBase } from './../ComponentBase'
 import { PeerNode } from './../PeerNode'
 import { Length, Resource as arkui_component_units_Resource, ResourceColor, Dimension, Position, Edges, LocalizedEdges, ResourceStr, Position_serializer, Edges_serializer, LocalizedEdges_serializer } from './units'
 import { Resource as global_resource_Resource } from 'global.resource'
-import { Curve, EdgeEffect, Color as arkui_component_enums_Color, PageFlipMode } from './enums'
+import { Curve, EdgeEffect, Color as arkui_component_enums_Color, PageFlipMode, VibrancyMode } from './enums'
 import { default as curves } from '@ohos.curves'
 // instructive change start
 import { extractors, AttributeModifier, hookTabsAttributeModifier, AttributeUpdater, hookTabsApplyAttributesFinish } from '#handwritten'
@@ -450,6 +450,18 @@ export class ArkTabsPeer extends ArkCommonMethodPeer {
             thisSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
         ArkUIGeneratedNativeModule._TabsAttribute_setOnGestureSwipe(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
+    setOnShouldBuiltInRecognizerParallelWithAttribute(value: ShouldBuiltInRecognizerParallelWithCallback | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = value!
+            thisSerializer.holdAndWriteCallback(valueTmpValue)
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TabsAttribute_setOnShouldBuiltInRecognizerParallelWith(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
     setFadingEdgeAttribute(value: boolean | undefined): void {
@@ -1263,6 +1275,7 @@ export interface FloatingTabBarStyle {
     systemMaterial?: uiMaterial.ImmersiveMaterial;
     maxWidth?: Length;
     offset?: Position | Edges | LocalizedEdges;
+    vibrancyMode?: VibrancyMode;
 }
 export interface TopFloatingTabBarStyle {
     barWidth?: Length;
@@ -1366,6 +1379,9 @@ export interface TabsAttribute extends CommonMethod {
     }
     onGestureSwipe(value: OnTabsGestureSwipeCallback | undefined): this {
         throw new Error('Unimplemented method onGestureSwipe')
+    }
+    onShouldBuiltInRecognizerParallelWith(value: ShouldBuiltInRecognizerParallelWithCallback | undefined): this {
+        throw new Error('Unimplemented method onShouldBuiltInRecognizerParallelWith')
     }
     fadingEdge(value: boolean | undefined): this {
         throw new Error('Unimplemented method fadingEdge')
@@ -1599,6 +1615,11 @@ export class ArkTabsComponent extends ArkCommonMethodComponent implements TabsAt
     public onGestureSwipe(value: OnTabsGestureSwipeCallback | undefined): this {
         const value_casted = value as (OnTabsGestureSwipeCallback | undefined)
         this.getPeer()?.setOnGestureSwipeAttribute(value_casted)
+        return this
+    }
+    public onShouldBuiltInRecognizerParallelWith(value: ShouldBuiltInRecognizerParallelWithCallback | undefined): this {
+        const value_casted = value as (ShouldBuiltInRecognizerParallelWithCallback | undefined)
+        this.getPeer()?.setOnShouldBuiltInRecognizerParallelWithAttribute(value_casted)
         return this
     }
     public fadingEdge(value: boolean | undefined): this {
@@ -2855,6 +2876,14 @@ export class FloatingTabBarStyle_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForVibrancyMode = value.vibrancyMode
+        if (valueHolderForVibrancyMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForVibrancyModeTmpValue = (valueHolderForVibrancyMode as VibrancyMode)
+            valueSerializer.writeInt32(valueHolderForVibrancyModeTmpValue.valueOf())
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
     }
     public static read(buffer: DeserializerBase): FloatingTabBarStyle {
         let valueDeserializer: DeserializerBase = buffer
@@ -2980,7 +3009,13 @@ export class FloatingTabBarStyle_serializer {
             offsetTmpBuf = (offsetTmpBufOpt as Position | Edges | LocalizedEdges)
         }
         const offsetTmpResult: Position | Edges | LocalizedEdges | undefined = offsetTmpBuf
-        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult} as FloatingTabBarStyle)
+        const vibrancyModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let vibrancyModeTmpBuf: VibrancyMode | undefined = undefined
+        if ((vibrancyModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            vibrancyModeTmpBuf = VibrancyMode.fromValue(valueDeserializer.readInt32())
+        }
+        const vibrancyModeTmpResult: VibrancyMode | undefined = vibrancyModeTmpBuf
+        let value: FloatingTabBarStyle = ({barWidth: barWidthTmpResult, barSideMargin: barSideMarginTmpResult, barBottomMargin: barBottomMarginTmpResult, maskColor: maskColorTmpResult, maskHeight: maskHeightTmpResult, adaptToHandedness: adaptToHandednessTmpResult, systemMaterial: systemMaterialTmpResult, maxWidth: maxWidthTmpResult, offset: offsetTmpResult, vibrancyMode: vibrancyModeTmpResult} as FloatingTabBarStyle)
         return value
     }
 }

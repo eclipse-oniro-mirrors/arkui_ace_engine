@@ -19,6 +19,7 @@
 #include "interfaces/native/native_key_event.h"
 #include "node/gesture_impl.h"
 #include "node/node_model.h"
+#include "core/interfaces/arkoala/ark_touch_pad_event_types.h"
 #include "securec.h"
 
 #include "base/error/error_code.h"
@@ -214,6 +215,10 @@ ArkUI_Int32 ConvertOriginEventType(ArkUI_NodeEventType type, int32_t nodeType)
             return ON_TIME_PICKER_CHANGE;
         case NODE_CALENDAR_PICKER_EVENT_ON_CHANGE:
             return ON_CALENDAR_PICKER_CHANGE;
+        case NODE_ON_TOUCH_PAD_EVENT:
+            return ON_TOUCH_PAD_EVENT;
+        case NODE_ON_TOUCH_PAD_EVENT_INTERCEPT:
+            return ON_TOUCH_PAD_EVENT_INTERCEPT;
         case NODE_TOUCH_EVENT:
             return ON_TOUCH;
         case NODE_ON_CLICK:
@@ -576,6 +581,10 @@ ArkUI_Int32 ConvertToNodeEventType(ArkUIEventSubKind type)
             return NODE_TIME_PICKER_EVENT_ON_CHANGE;
         case ON_CALENDAR_PICKER_CHANGE:
             return NODE_CALENDAR_PICKER_EVENT_ON_CHANGE;
+        case ON_TOUCH_PAD_EVENT:
+            return NODE_ON_TOUCH_PAD_EVENT;
+        case ON_TOUCH_PAD_EVENT_INTERCEPT:
+            return NODE_ON_TOUCH_PAD_EVENT_INTERCEPT;
         case ON_TOUCH:
             return NODE_TOUCH_EVENT;
         case ON_CLICK:
@@ -937,6 +946,11 @@ bool ConvertEvent(ArkUINodeEvent* origin, ArkUI_NodeEvent* event)
             event->category = static_cast<int32_t>(NODE_EVENT_CATEGORY_STRING_ASYNC_EVENT);
             ArkUIEventSubKind subKind = static_cast<ArkUIEventSubKind>(origin->textInputEvent.subKind);
             event->kind = ConvertToNodeEventType(subKind);
+            return true;
+        }
+        case TOUCH_PAD_EVENT: {
+            event->category = static_cast<int32_t>(NODE_EVENT_CATEGORY_INPUT_EVENT);
+            event->kind = ConvertToNodeEventType(static_cast<ArkUIEventSubKind>(AsTouchPadEvent(origin)->subKind));
             return true;
         }
         case TOUCH_EVENT: {

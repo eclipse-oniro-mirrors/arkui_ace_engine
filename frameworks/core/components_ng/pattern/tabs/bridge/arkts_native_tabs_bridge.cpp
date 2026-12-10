@@ -285,7 +285,8 @@ void TabsBridge::RegisterTabsAttributes(panda::Local<panda::ObjectRef> object, p
         "setCachedMaxCount", "resetCachedMaxCount", "setTabsOnChange", "resetTabsOnChange",
         "setTabsOnTabBarClick", "resetTabsOnTabBarClick", "setTabsOnAnimationStart",
         "resetTabsOnAnimationStart", "setTabsOnAnimationEnd", "resetTabsOnAnimationEnd", "setTabsOnGestureSwipe",
-        "resetTabsOnGestureSwipe", "setTabsOnContentWillChange", "resetTabsOnContentWillChange",
+        "resetTabsOnGestureSwipe", "setTabsOnShouldBuiltInRecognizerParallelWith",
+        "resetTabsOnShouldBuiltInRecognizerParallelWith", "setTabsOnContentWillChange", "resetTabsOnContentWillChange",
         "setTabsCustomContentTransition", "resetTabsCustomContentTransition", "setTabsBarFloatingStyle",
         "resetTabsBarFloatingStyle", "setTabsBarTopFloatingStyle", "resetTabsBarTopFloatingStyle",
         "setBarStyle", "resetBarStyle", "setSidebarPosition",
@@ -301,7 +302,8 @@ void TabsBridge::RegisterTabsAttributes(panda::Local<panda::ObjectRef> object, p
         "setTabSidebarBackgroundBlurStyle", "resetTabSidebarBackgroundBlurStyle", "setTabSidebarDivider",
         "resetTabSidebarDivider", "setSidebarFooter", "resetSidebarFooter",
         "setSidebarBottomBar", "resetSidebarBottomBar", "markUserSetSafeAreaOpts", "setTabViewCustomization",
-        "resetTabViewCustomization"
+        "resetTabViewCustomization", "setTabSidebarResizable", "resetTabSidebarResizable",
+        "setOnSidebarStatusChange", "resetOnSidebarStatusChange"
     };
     Local<JSValueRef> functionValues[] = {
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::Create),
@@ -394,6 +396,8 @@ void TabsBridge::RegisterTabsAttributes(panda::Local<panda::ObjectRef> object, p
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetTabsOnAnimationEnd),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabsOnGestureSwipe),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetTabsOnGestureSwipe),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabsOnShouldBuiltInRecognizerParallelWith),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetTabsOnShouldBuiltInRecognizerParallelWith),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabsOnContentWillChange),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetTabsOnContentWillChange),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabsCustomContentTransition),
@@ -443,6 +447,10 @@ void TabsBridge::RegisterTabsAttributes(panda::Local<panda::ObjectRef> object, p
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::MarkUserSetSafeAreaOpts),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabViewCustomization),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetTabViewCustomization),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetTabSidebarResizable),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetTabSidebarResizable),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::SetOnSidebarStatusChange),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TabsBridge::ResetOnSidebarStatusChange),
     };
     auto tabs = panda::ObjectRef::NewWithNamedProperties(vm, ArraySize(functionNames), functionNames, functionValues);
     object->Set(vm, panda::StringRef::NewFromUtf8(vm, "tabs"), tabs);
@@ -2899,6 +2907,76 @@ ArkUINativeModuleValue TabsBridge::ResetTabsOnGestureSwipe(ArkUIRuntimeCallInfo*
     return panda::JSValueRef::Undefined(vm);
 }
 
+ArkUINativeModuleValue TabsBridge::SetTabsOnShouldBuiltInRecognizerParallelWith(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    Local<JSValueRef> callbackArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    if (callbackArg->IsNull() || callbackArg->IsUndefined() || !callbackArg->IsFunction(vm)) {
+        GetArkUINodeModifiers()->getTabsModifier()->resetTabsOnShouldBuiltInRecognizerParallelWith(nativeNode);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    auto frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
+    bool isCustomFrameNode = frameNode->IsArkTsFrameNode() || frameNode->GetIsRootBuilderNode();
+    auto containerId = Container::CurrentId();
+    NG::ShouldBuiltInRecognizerParallelWithFunc callback =
+        [vm, func = JSFuncObjRef(panda::CopyableGlobal(vm, func), isCustomFrameNode), node = AceType::WeakClaim(frameNode),
+            containerId](const RefPtr<NG::NGGestureRecognizer>& current,
+            const std::vector<RefPtr<NG::NGGestureRecognizer>>& others) -> RefPtr<NG::NGGestureRecognizer> {
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        ContainerScope scope(containerId);
+        auto function = func.Lock();
+        CHECK_NULL_RETURN(!function.IsEmpty(), nullptr);
+        CHECK_NULL_RETURN(function->IsFunction(vm), nullptr);
+        PipelineContext::SetCallBackNode(node);
+        auto currentObj = CreateRecognizerObject(vm, current);
+        auto othersArr = panda::ArrayRef::New(vm);
+        std::vector<panda::Local<panda::ObjectRef>> othersObjs;
+        othersObjs.reserve(others.size());
+        uint32_t othersIdx = 0;
+        for (const auto& item : others) {
+            auto othersObj = CreateRecognizerObject(vm, item);
+            othersArr->SetValueAt(vm, othersArr, othersIdx++, othersObj);
+            othersObjs.emplace_back(othersObj);
+        }
+        panda::Local<panda::JSValueRef> params[2] = { currentObj, othersArr }; // 2: Array length
+        auto value = function->Call(vm, function.ToLocal(), params, 2);       // 2: Array length
+        if (!value->IsObject(vm)) {
+            return nullptr;
+        }
+        auto resultObj = value->ToObject(vm);
+        if (resultObj->IsStrictEquals(vm, currentObj)) {
+            return current;
+        }
+        for (size_t i = 0; i < others.size(); i++) {
+            if (resultObj->IsStrictEquals(vm, othersObjs[i])) {
+                return others[i];
+            }
+        }
+        return nullptr;
+    };
+    GetArkUINodeModifiers()->getTabsModifier()->setTabsOnShouldBuiltInRecognizerParallelWith(
+        nativeNode, reinterpret_cast<void*>(&callback));
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::ResetTabsOnShouldBuiltInRecognizerParallelWith(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> nodeArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    CHECK_NULL_RETURN(nodeArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
+    auto nativeNode = nodePtr(nodeArg->ToNativePointer(vm)->Value());
+    GetArkUINodeModifiers()->getTabsModifier()->resetTabsOnShouldBuiltInRecognizerParallelWith(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
 ArkUINativeModuleValue TabsBridge::SetTabsOnContentWillChange(ArkUIRuntimeCallInfo* runtimeCallInfo)
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();
@@ -3201,6 +3279,11 @@ ArkUINativeModuleValue TabsBridge::SetTabsBarFloatingStyle(ArkUIRuntimeCallInfo*
             ArkTSUtils::GetProperty(vm, paramObject, "adaptToHandedness")->ToBoolean(vm)->Value();
     }
 
+    if (ArkTSUtils::GetProperty(vm, paramObject, "adaptiveTabItemLayout")->IsBoolean()) {
+        parameters.adaptiveTabItemLayout =
+            ArkTSUtils::GetProperty(vm, paramObject, "adaptiveTabItemLayout")->ToBoolean(vm)->Value();
+    }
+
     auto systemMaterialVal = ArkTSUtils::GetProperty(vm, paramObject, "systemMaterial");
     if (!systemMaterialVal->IsNull() && !systemMaterialVal->IsUndefined() && systemMaterialVal->IsObject(vm)) {
         const auto* material = static_cast<UiMaterial*>(ArkTSUtils::UnwrapNapiValue(vm, systemMaterialVal));
@@ -3213,6 +3296,15 @@ ArkUINativeModuleValue TabsBridge::SetTabsBarFloatingStyle(ArkUIRuntimeCallInfo*
     ParseBarFloatingOffset(vm, offsetVal, parameters, offsetXObj, offsetYObj);
     parameters.maxWidth =
         ParseBarFloatingDimension(vm, ArkTSUtils::GetProperty(vm, paramObject, "maxWidth"), maxWidthObj);
+
+    auto vibrancyModeVal = ArkTSUtils::GetProperty(vm, paramObject, "vibrancyMode");
+    if (vibrancyModeVal->IsNumber()) {
+        int mode = vibrancyModeVal->Int32Value(vm);
+        if (mode >= static_cast<int>(VibrancyMode::DISABLED) &&
+            mode <= static_cast<int>(VibrancyMode::DARKEN)) {
+            parameters.vibrancyMode = static_cast<VibrancyMode>(mode);
+        }
+    }
 
     if (SystemProperties::ConfigChangePerform()) {
         parameters.smallBarWidthObject = smallBarWidthObj;
@@ -3784,6 +3876,76 @@ ArkUINativeModuleValue TabsBridge::ResetOnBarDisplayModeChange(ArkUIRuntimeCallI
     CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getTabsModifier()->resetOnBarDisplayModeChange(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::SetTabSidebarResizable(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    Local<JSValueRef> resizableArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    bool resizable = false;
+    if (!resizableArg.IsNull() && !resizableArg->IsUndefined() && resizableArg->IsBoolean()) {
+        resizable = resizableArg->ToBoolean(vm)->Value();
+    }
+    GetArkUINodeModifiers()->getTabsModifier()->setTabSidebarResizable(nativeNode, resizable);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::ResetTabSidebarResizable(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    GetArkUINodeModifiers()->getTabsModifier()->resetTabSidebarResizable(nativeNode);
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::SetOnSidebarStatusChange(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    Local<JSValueRef> callbackArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_1);
+    ArkUINodeHandle nativeNode = nullptr;
+    CHECK_NE_RETURN(ArkTSUtils::GetNativeNode(nativeNode, firstArg, vm), true, panda::JSValueRef::Undefined(vm));
+    auto frameNode = reinterpret_cast<FrameNode*>(nativeNode);
+    CHECK_NULL_RETURN(frameNode, panda::JSValueRef::Undefined(vm));
+    if (callbackArg->IsUndefined() || callbackArg->IsNull() || !callbackArg->IsFunction(vm)) {
+        GetArkUINodeModifiers()->getTabsModifier()->resetOnSidebarStatusChange(nativeNode);
+        return panda::JSValueRef::Undefined(vm);
+    }
+    panda::Local<panda::FunctionRef> func = callbackArg->ToObject(vm);
+
+    std::function<void(TabsSidebarStatus)> callback =
+        [vm, frameWeakNode = AceType::WeakClaim(frameNode),
+        func = panda::CopyableGlobal(vm, func)](TabsSidebarStatus status) {
+        panda::LocalScope pandaScope(vm);
+        panda::TryCatch trycatch(vm);
+        ACE_SCORING_EVENT("Tabs.onSidebarStatusChange");
+        ACE_SCOPED_TRACE("Tabs.onSidebarStatusChange status %d", static_cast<int32_t>(status));
+        PipelineContext::SetCallBackNode(frameWeakNode);
+        panda::Local<panda::JSValueRef> params[1] = { panda::NumberRef::New(vm, static_cast<int32_t>(status)) };
+        func->Call(vm, func.ToLocal(), params, 1);
+    };
+    GetArkUINodeModifiers()->getTabsModifier()->setOnSidebarStatusChange(
+        nativeNode, reinterpret_cast<void*>(&callback));
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue TabsBridge::ResetOnSidebarStatusChange(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(TABS_ARG_INDEX_0);
+    CHECK_NULL_RETURN(firstArg->IsNativePointer(vm), panda::JSValueRef::Undefined(vm));
+    auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
+    GetArkUINodeModifiers()->getTabsModifier()->resetOnSidebarStatusChange(nativeNode);
     return panda::JSValueRef::Undefined(vm);
 }
 

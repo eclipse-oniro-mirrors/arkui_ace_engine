@@ -64,6 +64,10 @@ function loadComponent(): ComponentObj | undefined {
         modifierWithKey(this._modifiersWithKeys, TabsGestureSwipeModifier.identity, TabsGestureSwipeModifier, handler);
         return this;
       }
+      onShouldBuiltInRecognizerParallelWith(handler: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsShouldBuiltInRecognizerParallelWithModifier.identity, TabsShouldBuiltInRecognizerParallelWithModifier, handler);
+        return this;
+      }
       vertical(value: boolean): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabsVerticalModifier.identity, TabsVerticalModifier, value);
         return this;
@@ -309,6 +313,14 @@ function loadComponent(): ComponentObj | undefined {
       }
       onBarDisplayModeChange(event: (mode: TabBarDisplayMode) => void): TabsAttribute {
         modifierWithKey(this._modifiersWithKeys, TabsOnBarDisplayModeChangeModifier.identity, TabsOnBarDisplayModeChangeModifier, event);
+        return this;
+      }
+      sidebarResizable(value: boolean): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabSidebarResizableModifier.identity, TabSidebarResizableModifier, value);
+        return this;
+      }
+      onSidebarStatusChange(event: (status: TabsSidebarStatus) => void): TabsAttribute {
+        modifierWithKey(this._modifiersWithKeys, TabsOnSidebarStatusChangeModifier.identity, TabsOnSidebarStatusChangeModifier, event);
         return this;
       }
       sidebarWidth(value: Optional<Length>): TabsAttribute {
@@ -1164,6 +1176,24 @@ function loadComponent(): ComponentObj | undefined {
         return !isBaseOrResourceEqual(this.stageValue, this.value);
       }
     }
+
+    class TabsShouldBuiltInRecognizerParallelWithModifier extends ModifierWithKey<(current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer> {
+      constructor(value: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('tabsonshouldbuiltinrecognizerparallelwith');
+    
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetTabsOnShouldBuiltInRecognizerParallelWith(node);
+        } else {
+          getUINativeModule().tabs.setTabsOnShouldBuiltInRecognizerParallelWith(node, this.value);
+        }
+      }
+      checkObjectDiff(): boolean {
+        return !isBaseOrResourceEqual(this.stageValue, this.value);
+      }
+    }
     
     class TabsOnContentWillChange extends ModifierWithKey<(currentIndex: number, targetIndex: number) => void> {
       constructor(value: (currentIndex: number, targetIndex: number) => void) {
@@ -1382,6 +1412,40 @@ function loadComponent(): ComponentObj | undefined {
           getUINativeModule().tabs.resetOnBarDisplayModeChange(node);
         } else {
           getUINativeModule().tabs.setOnBarDisplayModeChange(node, this.value);
+        }
+      }
+    }
+
+    class TabSidebarResizableModifier extends ModifierWithKey<boolean> {
+      constructor(value: boolean) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('sidebarResizable');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetTabSidebarResizable(node);
+        } else {
+          getUINativeModule().tabs.setTabSidebarResizable(node, this.value);
+        }
+      }
+
+      checkObjectDiff(): boolean {
+        return this.stageValue !== this.value;
+      }
+    }
+
+    class TabsOnSidebarStatusChangeModifier extends ModifierWithKey<(status: TabsSidebarStatus) => void> {
+      constructor(value: (status: TabsSidebarStatus) => void) {
+        super(value);
+      }
+      static identity: Symbol = Symbol('onSidebarStatusChange');
+
+      applyPeer(node: KNode, reset: boolean): void {
+        if (reset) {
+          getUINativeModule().tabs.resetOnSidebarStatusChange(node);
+        } else {
+          getUINativeModule().tabs.setOnSidebarStatusChange(node, this.value);
         }
       }
     }
@@ -1630,6 +1694,10 @@ class JSTabs extends JSContainerBase {
     getUINativeModule().tabs.setTabsOnGestureSwipe(true, value);
   }
 
+  static onShouldBuiltInRecognizerParallelWith(value: any): void {
+    getUINativeModule().tabs.setTabsOnShouldBuiltInRecognizerParallelWith(true, value);
+  }
+
   static onContentDidScroll(value: any): void {
     getUINativeModule().tabs.setTabsOnContentDidScroll(true, value);
   }
@@ -1776,6 +1844,14 @@ class JSTabs extends JSContainerBase {
 
   static onBarDisplayModeChange(value: any): void {
     getUINativeModule().tabs.setOnBarDisplayModeChange(true, value);
+  }
+
+  static sidebarResizable(value: boolean): void {
+    getUINativeModule().tabs.setTabSidebarResizable(true, value);
+  }
+
+  static onSidebarStatusChange(value: any): void {
+    getUINativeModule().tabs.setOnSidebarStatusChange(true, value);
   }
 
   static sidebarWidth(value: any): void {

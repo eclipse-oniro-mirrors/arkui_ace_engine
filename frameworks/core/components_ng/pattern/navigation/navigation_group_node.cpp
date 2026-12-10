@@ -1686,22 +1686,15 @@ void NavigationGroupNode::TransitionWithPush(const RefPtr<FrameNode>& preNode, c
                         break;
                     }
 
-                    auto preNavBar = AceType::DynamicCast<NavBarNode>(preNode);
-                    if (preNavBar) {
-                        // Force split keeps NavBar visible; only finalize its system transition.
-                        preNavBar->SystemTransitionPushFinish(false, preAnimationId);
-                        preNavBar->GetRenderContext()->SetOpacity(1.0f);
-                        break;
-                    }
-
                     auto preDestination = AceType::DynamicCast<NavDestinationGroupNode>(preNode);
-                    CHECK_NULL_BREAK(preDestination);
-                    if (preDestination->NeedRemoveInPush()) {
+                    if (preDestination && preDestination->NeedRemoveInPush()) {
                         navigation->hideNodes_.emplace_back(std::make_pair(preDestination, true));
                         break;
                     }
-                    preDestination->SystemTransitionPushFinish(false, preAnimationId);
-                    preDestination->GetRenderContext()->SetOpacity(1.0f);
+                    auto preNodeBase = AceType::DynamicCast<NavDestinationNodeBase>(preNode);
+                    CHECK_NULL_BREAK(preNodeBase);
+                    preNodeBase->SystemTransitionPushFinish(false, preAnimationId);
+                    preNodeBase->GetRenderContext()->SetOpacity(1.0f);
                 }
                 break;
             }
@@ -2215,6 +2208,7 @@ void NavigationGroupNode::LoadRelatedPageIfNeeded()
     auto forceSplitMgr = context->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
     if (!forceSplitMgr->IsForceSplitSupported(false) ||
+        !forceSplitMgr->IsForceSplitEnable(false) ||
         !forceSplitMgr->HasRelatedPage() ||
         !pattern->GetIsTargetForceSplitNav() ||
         relatedPageDestinationNode_) {

@@ -19,6 +19,7 @@
 
 #include "base/error/error_code.h"
 #include "base/hiviewdfx/histogram_wrapper.h"
+#include "base/log/event_report.h"
 #include "base/perfmonitor/perf_constants.h"
 #include "base/perfmonitor/perf_monitor.h"
 #include "base/subwindow/subwindow_manager.h"
@@ -31,6 +32,8 @@
 #include "core/components_ng/pattern/navigation/navigation_declaration.h"
 #include "core/components_ng/pattern/overlay/dialog_manager.h"
 #include "core/components_ng/pattern/overlay/overlay_manager.h"
+#include "core/components_ng/pattern/date_picker/datepicker_dialog_view.h"
+#include "core/components_ng/pattern/text_picker/textpicker_dialog_view.h"
 #include "core/interfaces/native/node/calendar_picker_modifier.h"
 #include "core/interfaces/native/node/node_date_picker_modifier.h"
 #include "core/interfaces/native/node/node_textpicker_modifier.h"
@@ -279,9 +282,10 @@ void DialogInnerManager::FireNavigationLifecycle(
             return;
         }
     } else if (node->GetTag() == SHEET_PAGE_TAG) {
-        auto* sheetModifier = NG::NodeModifier::GetSheetPatternInnerModifier();
-        CHECK_NULL_VOID(sheetModifier);
-        if (sheetModifier->sheetIsShowInPage(frameNode)) {
+        auto layoutProperty = frameNode->GetLayoutProperty();
+        auto* sheetPatternModifier = NG::NodeModifier::GetSheetPatternInnerModifier();
+        CHECK_NULL_VOID(sheetPatternModifier);
+        if (layoutProperty && sheetPatternModifier->sheetGetSheetStyleValue(frameNode).showInPage.value_or(false)) {
             return;
         }
     }
@@ -412,9 +416,8 @@ void DialogInnerManager::SetDialogTransitionEffect(const RefPtr<OverlayManager>&
     if (dialogProps.dialogTransitionEffect != nullptr || dialogProps.maskTransitionEffect != nullptr) {
         auto contentNode = AceType::DynamicCast<FrameNode>(node->GetChildByIndex(0));
         auto maskNode = AceType::DynamicCast<FrameNode>(node->GetChildByIndex(1));
-        if (contentNode) {
-            SetTransitionCallbacks(overlayManager, node, contentNode, maskNode, dialogProps);
-        }
+        CHECK_NULL_VOID(contentNode);
+        SetTransitionCallbacks(overlayManager, node, contentNode, maskNode, dialogProps);
     }
 
     auto ctx = node->GetRenderContext();
@@ -635,7 +638,6 @@ RefPtr<UINode> DialogInnerManager::RebuildCustomBuilder(RefPtr<UINode>& contentN
 
 void DialogInnerManager::CustomDialogRecordEvent(const DialogProperties& dialogProps)
 {
-#ifndef CROSS_PLATFORM
     if (Recorder::EventRecorder::Get().IsComponentRecordEnable()) {
         Recorder::EventParamsBuilder builder;
         builder.SetType("Dialog")
@@ -644,7 +646,6 @@ void DialogInnerManager::CustomDialogRecordEvent(const DialogProperties& dialogP
             .SetExtra(Recorder::KEY_SUB_TITLE, dialogProps.subtitle);
         Recorder::EventRecorder::Get().OnEvent(std::move(builder));
     }
-#endif
 }
 
 void DialogInnerManager::OpenCustomDialogInner(const RefPtr<OverlayManager>& overlayManager,
@@ -1137,7 +1138,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialog(const RefPtr<OverlayManager>& o
     dialogCount_++;
     // set close button disable
     SetContainerButtonEnable(false);
-#ifndef CROSS_PLATFORM
     if (Recorder::EventRecorder::Get().IsComponentRecordEnable()) {
         Recorder::EventParamsBuilder builder;
         builder.SetType("Dialog")
@@ -1146,7 +1146,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialog(const RefPtr<OverlayManager>& o
             .SetExtra(Recorder::KEY_SUB_TITLE, dialogProps.subtitle);
         Recorder::EventRecorder::Get().OnEvent(std::move(builder));
     }
-#endif
     return dialog;
 }
 
@@ -1187,7 +1186,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialogWithErrorCallback(const RefPtr<O
 
     dialogCount_++;
     SetContainerButtonEnable(false);
-#ifndef CROSS_PLATFORM
     if (Recorder::EventRecorder::Get().IsComponentRecordEnable()) {
         Recorder::EventParamsBuilder builder;
         builder.SetType("Dialog")
@@ -1196,7 +1194,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialogWithErrorCallback(const RefPtr<O
             .SetExtra(Recorder::KEY_SUB_TITLE, dialogProps.subtitle);
         Recorder::EventRecorder::Get().OnEvent(std::move(builder));
     }
-#endif
     return dialog;
 }
 
@@ -1209,15 +1206,10 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialogWithNode(const RefPtr<OverlayMan
     ACE_UINODE_TRACE(dialog);
     BeforeShowDialog(dialog);
     RegisterDialogLifeCycleCallback(dialog, dialogProps);
-    if (dialogProps.transitionEffect != nullptr) {
-        SetDialogTransitionEffect(overlayManager, dialog, dialogProps);
-    } else {
-        OpenDialogAnimation(overlayManager, dialog, dialogProps);
-    }
+    OpenDialogAnimation(overlayManager, dialog, dialogProps);
     dialogCount_++;
     // set close button disable
     SetContainerButtonEnable(false);
-#ifndef CROSS_PLATFORM
     if (Recorder::EventRecorder::Get().IsComponentRecordEnable()) {
         Recorder::EventParamsBuilder builder;
         builder.SetType("Dialog")
@@ -1226,7 +1218,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialogWithNode(const RefPtr<OverlayMan
             .SetExtra(Recorder::KEY_SUB_TITLE, dialogProps.subtitle);
         Recorder::EventRecorder::Get().OnEvent(std::move(builder));
     }
-#endif
     return dialog;
 }
 
@@ -1253,7 +1244,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialogWithNodeAndErrorCallback(const R
 
     dialogCount_++;
     SetContainerButtonEnable(false);
-#ifndef CROSS_PLATFORM
     if (Recorder::EventRecorder::Get().IsComponentRecordEnable()) {
         Recorder::EventParamsBuilder builder;
         builder.SetType("Dialog")
@@ -1262,7 +1252,6 @@ RefPtr<FrameNode> DialogInnerManager::ShowDialogWithNodeAndErrorCallback(const R
             .SetExtra(Recorder::KEY_SUB_TITLE, dialogProps.subtitle);
         Recorder::EventRecorder::Get().OnEvent(std::move(builder));
     }
-#endif
     return dialog;
 }
 

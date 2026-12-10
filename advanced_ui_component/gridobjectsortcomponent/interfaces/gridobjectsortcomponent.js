@@ -1787,8 +1787,8 @@ export class GridObjectSortComponent extends ViewPU {
                                 type: 'announceForAccessibility',
                                 bundleName: this.bundleName,
                                 triggerAction: 'common',
-                                textAnnouncedForAccessibility: getContext().resourceManager
-                                    .getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE)
+                                textAnnouncedForAccessibility: getContext()?.resourceManager
+                                    ?.getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE)
                             });
                             accessibility.sendAccessibilityEvent(c100);
                         } catch (y104) {
@@ -2950,8 +2950,15 @@ export class GridObjectSortComponent extends ViewPU {
             this.readIndex4EditArea = k94;
             j94 = `edit_grid_item_${k94}`;
         }
-        this.textAnnouncedForAccessibility = getContext().resourceManager
-            .getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE);
+        try {
+            this.textAnnouncedForAccessibility = getContext()?.resourceManager
+                ?.getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE);
+        } catch (p94) {
+            let q94 = p94?.code;
+            let r94 = p94?.message;
+            hilog.error(0x3900, 'Ace',
+                `GridObjectSortComponent Faild to get textAnnouncedForAccessibility error: ${q94}, ${r94}`);
+        }
         let l94 = ({
             type: 'requestFocusForAccessibility',
             bundleName: this.bundleName,
@@ -3172,7 +3179,7 @@ export class GridObjectSortComponent extends ViewPU {
     getStringByResourceToken(g93, ...h93) {
         if (g93) {
             try {
-                return getContext(this).resourceManager.getStringByNameSync(g93, ...h93);
+                return getContext(this)?.resourceManager?.getStringByNameSync(g93, ...h93);
             } catch (i93) {
                 hilog.error(0x3900, 'Ace',
                     `GridObjectSortComponent getStringByResourceToken, error: ${i93.toString()}`);

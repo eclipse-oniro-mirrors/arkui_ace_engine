@@ -194,8 +194,6 @@ public:
                     RemoveDownloadTask(url, nodeId, false);
                     return;
                 }
-                LOGI("Async http task of url [%{private}s] success, the responseCode = %d", request.GetURL().c_str(),
-                    response.GetResponseCode());
                 successCallback(std::move(response.GetResult()), true, instanceId);
                 RemoveDownloadTask(url, nodeId, false);
             });
@@ -208,7 +206,7 @@ public:
         });
         task->OnFail([this, failCallback = downloadCallback.failCallback, instanceId, url, nodeId](
                          const NetStackRequest& request, const NetStackResponse& response, const NetStackError& error) {
-            LOGI("Async http task of url [%{private}s] failed, response code %{public}d, msg from netStack: "
+            LOGE("Async http task of url [%{private}s] failed, response code %{public}d, msg from netStack: "
                  "[%{public}s]",
                 request.GetURL().c_str(), response.GetResponseCode(), error.GetErrorMessage().c_str());
             std::string errorMsg = "Http task of url " + request.GetURL() + " failed, response code " +
@@ -224,15 +222,15 @@ public:
         }
         AddDownloadTask(url, task, nodeId);
         auto result = task->Start();
-        LOGI("download src [%{private}s] [%{public}s]", url.c_str(),
-            result ? " successfully" : " failed to download, please check netStack log");
+        if (!result) {
+            LOGE("download src [%{private}s] failed to download, please check netStack log", url.c_str());
+        }
         return result;
     }
 
     bool DownloadSync(
         DownloadCallback&& downloadCallback, const std::string& url, int32_t instanceId, int32_t nodeId) override
     {
-        LOGI("DownloadSync task of [%{private}s] start", url.c_str());
         NetStackRequest httpReq;
         httpReq.SetHeader("Accept", "image/webp,*/*");
         httpReq.SetURL(url);
@@ -244,8 +242,6 @@ public:
         }
         task->OnSuccess(
             [this, downloadCondition, url, nodeId](const NetStackRequest& request, const NetStackResponse& response) {
-                LOGI("Sync http task of url [%{private}s] success, the responseCode = %d", request.GetURL().c_str(),
-                    response.GetResponseCode());
                 {
                     std::unique_lock<std::mutex> taskLock(downloadCondition->downloadMutex);
                     downloadCondition->downloadSuccess = true;
@@ -287,7 +283,6 @@ public:
         innerCallback->OnSuccess = [this, successCallback = downloadCallback.successCallback,
                                        failCallback = downloadCallback.failCallback, instanceId,
                                        url](const std::shared_ptr<Request::Data>&& data, const std::string& taskId) {
-            LOGI("Async http task of url [%{private}s-%{public}s] success", url.c_str(), taskId.c_str());
             successCallback(std::move(std::string(data->bytes().data(), data->bytes().data() + data->bytes().length())),
                 true, instanceId);
             RemoveDownloadTaskWithPreload(url, false);
@@ -298,7 +293,7 @@ public:
         };
         innerCallback->OnFail = [this, failCallback = downloadCallback.failCallback, instanceId, url](
                                     const Request::PreloadError& error, const std::string& taskId) {
-            LOGI("ASync http task of url [%{private}s-%{public}s] failed, reason [%{private}s]", url.c_str(),
+            LOGE("ASync http task of url [%{private}s-%{public}s] failed, reason [%{private}s]", url.c_str(),
                 taskId.c_str(), error.GetMessage().c_str());
             std::string errorMsg = "Http task of url " + url + " failed, response code " +
                                    std::to_string(error.GetCode()) + ", msg from netStack: " + error.GetMessage();
@@ -319,9 +314,9 @@ public:
         bool isSuccess = (handle != nullptr);
         if (isSuccess) {
             AddDownloadTaskForPreload(url, handle);
+        } else {
+            LOGE("Async http download src [%{private}s] failed to download, please check netStack log", url.c_str());
         }
-        LOGI("Async http download src [%{private}s] [%{public}s]", url.c_str(),
-            isSuccess ? " successfully" : " failed to download, please check netStack log");
         return isSuccess;
     }
 
@@ -347,7 +342,6 @@ public:
         auto downloadCondition = std::make_shared<DownloadCondition>();
         innerCallback->OnSuccess = [this, downloadCondition, url](
                                        const std::shared_ptr<Request::Data>&& data, const std::string& taskId) {
-            LOGI("Sync http task of url [%{private}s-%{public}s] success", url.c_str(), taskId.c_str());
             {
                 std::unique_lock<std::mutex> taskLock(downloadCondition->downloadMutex);
                 downloadCondition->downloadSuccess = true;
@@ -373,7 +367,7 @@ public:
         };
         innerCallback->OnFail = [this, downloadCondition, url](
                                     const Request::PreloadError& error, const std::string& taskId) {
-            LOGI("Sync http task of url [%{private}s-%{public}s] failed, reason [%{private}s]", url.c_str(),
+            LOGE("Sync http task of url [%{private}s-%{public}s] failed, reason [%{private}s]", url.c_str(),
                 taskId.c_str(), error.GetMessage().c_str());
             {
                 std::unique_lock<std::mutex> taskLock(downloadCondition->downloadMutex);
@@ -405,7 +399,7 @@ public:
     static void OnFail(std::shared_ptr<DownloadCondition> downloadCondition, const NetStackRequest& request,
         const NetStackResponse& response, const NetStackError& error)
     {
-        LOGI("Sync Http task of url [%{private}s] failed, response code %{public}d, msg from netStack: [%{public}s]",
+        LOGE("Sync Http task of url [%{private}s] failed, response code %{public}d, msg from netStack: [%{public}s]",
             request.GetURL().c_str(), response.GetResponseCode(), error.GetErrorMessage().c_str());
         {
             std::unique_lock<std::mutex> taskLock(downloadCondition->downloadMutex);

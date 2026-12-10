@@ -737,4 +737,25 @@ HWTEST_F(RichEditorScrollTestOneNg, GetScrollControllerBar001, TestSize.Level0)
     auto bar = pattern->GetScrollControllerBar();
     EXPECT_NE(bar, nullptr);
 }
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorScrollTestOneNg, ScrollToVisible001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->ScrollToVisible(0, std::nullopt);
+}
+
+HWTEST_F(RichEditorScrollTestOneNg, ScrollToVisible002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    pattern->ScrollToVisible(std::nullopt, std::nullopt);
+}
 }

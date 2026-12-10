@@ -1152,6 +1152,12 @@ void FrameNodeBridge::ReleaseNativePtrFunc(void* env, void* nativePtr, void* dat
             delete keyEventInfo;
             break;
         }
+        case NATIVE_PTR_TAG_TOUCH_PAD_EVENT_INFO: {
+            auto* touchPadEventInfo = static_cast<BaseEventInfo*>(nativePtr);
+            CHECK_NULL_VOID(touchPadEventInfo);
+            delete touchPadEventInfo;
+            break;
+        }
         default: {
             TAG_LOGW(AceLogTag::ACE_UIEVENT, "unknown nativePtr type");
             return;

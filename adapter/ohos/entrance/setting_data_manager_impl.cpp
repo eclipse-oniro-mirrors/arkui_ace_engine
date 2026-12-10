@@ -251,7 +251,12 @@ int32_t SettingDataManagerImpl::UnregisterObserverInner(const sptr<SettingDataOb
 void SettingDataManagerImpl::CreateDataShareHelperAndUri(const int32_t userId, const std::string& key, std::string& uri,
     std::shared_ptr<DataShare::DataShareHelper>& helper) const
 {
-    if (userId == INVALID_USER_ID) {
+#ifdef ACE_ENGINE_IMMERSIVE_MATERIAL_CUSTOMIZED
+    const bool useDefaultDb = true;
+#else 
+    const bool useDefaultDb = userId == INVALID_USER_ID;
+#endif
+    if (useDefaultDb) {
         uri = AssembleUri(key);
         helper = CreateDataShareHelper();
     } else {

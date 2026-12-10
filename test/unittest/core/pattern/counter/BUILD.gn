@@ -14,8 +14,10 @@
 import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
+  "counter_test_color_battery.cpp",
   "counter_test_core.cpp",
   "counter_test_ng.cpp",
+  "counter_test_static_battery.cpp",
 ]
 
 if (is_host_product) {

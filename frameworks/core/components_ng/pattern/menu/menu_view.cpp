@@ -2804,7 +2804,7 @@ RefPtr<FrameNode> MenuView::CreateGridItem(const OptionParam& param, int32_t ind
     return contentColumn;
 }
 
-void MenuView::MountGridSection(std::vector<OptionParam>& params, const RefPtr<FrameNode>& menuNode,
+void MenuView::MountGridSection(const std::vector<OptionParam>& params, const RefPtr<FrameNode>& menuNode,
     const MenuParam& menuParam, const RefPtr<FrameNode>& outerColumn, RefPtr<MenuPattern> customMenuPattern,
     const std::vector<RefPtr<FrameNode>>& originalNodes)
 {

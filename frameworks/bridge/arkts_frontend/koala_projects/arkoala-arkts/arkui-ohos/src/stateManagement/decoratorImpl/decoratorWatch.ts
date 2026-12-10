@@ -14,14 +14,15 @@
  */
 import { WatchFuncType, WatchIdType, ISubscribedWatches, IWatchSubscriberRegister } from '../decorator';
 import { StateMgmtConsole } from '../tools/stateMgmtDFX';
+import { AtomicInt } from 'std/concurrency';
 
 // WatchFunc: Representaton of a @Watch function isnide V1 decorator class
 export class WatchFunc {
-    private static nextWatchId_: WatchIdType = 1;
-    public static readonly watchId2WatchFunc: Map<WatchIdType, WeakRef<WatchFunc>> = new Map<
-        WatchIdType,
-        WeakRef<WatchFunc>
-    >();
+    // Atomic — fetchAdd(1) for race-free concurrent id allocation.
+    private static nextWatchId_ = new AtomicInt(1);
+    // ConcurrentHashMap — concurrent set/get/delete from parallel build paths.
+    public static readonly watchId2WatchFunc: containers.ConcurrentHashMap<WatchIdType, WeakRef<WatchFunc>> =
+        new containers.ConcurrentHashMap<WatchIdType, WeakRef<WatchFunc>>();
     private static readonly watchFinalizer: FinalizationRegistry<WatchIdType> = new FinalizationRegistry<WatchIdType>(
         (watchId: WatchIdType) => {
             // remove @Watch id from watchId2WatchFunc Map to avoid memory growth
@@ -50,7 +51,7 @@ export class WatchFunc {
     private readonly id_: WatchIdType;
 
     constructor(func: WatchFuncType) {
-        this.id_ = WatchFunc.nextWatchId_++;
+        this.id_ = WatchFunc.nextWatchId_.fetchAdd(1) as WatchIdType;
         WatchFunc.watchId2WatchFunc.set(this.id_, new WeakRef<WatchFunc>(this));
         this.func_ = func;
         // when this instance gets GC'ed, unregister its id from

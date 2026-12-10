@@ -19,6 +19,7 @@
 #include <optional>
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/pattern/date_picker/picker_date.h"
 #include "core/components_ng/pattern/date_picker/picker_date_f.h"
@@ -138,6 +139,8 @@ public:
     void OnColorConfigurationUpdate() override;
 
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
+
+    void OnSkinConfigurationUpdate() override;
 
     void OnWindowSizeChanged(int32_t width, int32_t height, WindowSizeChangeReason type) override;
 

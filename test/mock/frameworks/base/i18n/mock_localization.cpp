@@ -14,6 +14,7 @@
  */
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -41,44 +42,46 @@ std::shared_ptr<Localization> Localization::GetInstance()
     return instance;
 }
 
-bool Localization::GetDateOrder(std::vector<std::string>& outOrder)
+bool DateTimeLocalization::GetDateOrder(std::vector<std::string>& outOrder)
 {
     outOrder.clear();
-    if (languageTag_ == "ug") {
+    const auto& languageTag = Localization::GetInstance()->languageTag_;
+    if (languageTag == "ug") {
         outOrder.emplace_back("month");
         outOrder.emplace_back("day");
         outOrder.emplace_back("year");
-    } else if (languageTag_ == "zh") {
+    } else if (languageTag == "zh") {
         outOrder.emplace_back("year");
         outOrder.emplace_back("month");
         outOrder.emplace_back("day");
-    } else if (languageTag_ == "false") {
+    } else if (languageTag == "false") {
         return false;
     }
     return true;
 }
 
-std::string Localization::FormatDuration(uint32_t duration, const std::string& format)
+std::string DateTimeLocalization::FormatDuration(uint32_t duration, const std::string& format)
 {
     return "08:00:00";
 }
 
-std::string Localization::FormatDurationLocalized(uint32_t duration, const std::string& format)
+std::string DateTimeLocalization::FormatDurationLocalized(uint32_t duration, const std::string& format)
 {
     return "08:00:00";
 }
 
-const std::string Localization::FormatDateTime(DateTime dateTime, const std::string& format)
+const std::string DateTimeLocalization::FormatDateTime(DateTime dateTime, const std::string& format)
 {
     return "08:00:00";
 }
 
-const std::string Localization::FormatDateTimeMatchHourField(DateTime dateTime, const std::string& format)
+const std::string DateTimeLocalization::FormatDateTimeMatchHourField(DateTime dateTime, const std::string& format)
 {
     return "08:00:00";
 }
 
-const std::string Localization::FormatDateTime(DateTime dateTime, DateTimeStyle dateStyle, DateTimeStyle timeStyle)
+const std::string DateTimeLocalization::FormatDateTime(
+    DateTime dateTime, DateTimeStyle dateStyle, DateTimeStyle timeStyle)
 {
     return "08:00:00";
 }
@@ -93,12 +96,12 @@ std::string Localization::GetErrorDescription(const std::string& errorIndex)
     return "";
 }
 
-const std::string Localization::FormatDuration(uint32_t duration, bool needShowHour)
+const std::string DateTimeLocalization::FormatDuration(uint32_t duration, bool needShowHour)
 {
     return "08:00:00";
 }
 
-std::vector<std::string> Localization::GetMonths(bool isShortType, const std::string& calendarType)
+std::vector<std::string> DateTimeLocalization::GetMonths(bool isShortType, const std::string& calendarType)
 {
     std::vector<std::string> months;
     for (int32_t i = 0; i < MONTH_COUNTS_OF_YEAR; i++) {
@@ -119,17 +122,17 @@ std::string Localization::GetLanguageTag()
     return languageTag_;
 }
 
-std::string Localization::GetLunarMonth(uint32_t month, bool isLeapMonth)
+std::string DateTimeLocalization::GetLunarMonth(uint32_t month, bool isLeapMonth)
 {
     return "";
 }
 
-std::string Localization::GetLunarDay(uint32_t dayOfMonth)
+std::string DateTimeLocalization::GetLunarDay(uint32_t dayOfMonth)
 {
     return "";
 }
 
-LunarDate Localization::GetLunarDate(Date date)
+LunarDate DateTimeLocalization::GetLunarDate(Date date)
 {
     LunarDate dateRet;
     dateRet.year = date.year;
@@ -138,19 +141,19 @@ LunarDate Localization::GetLunarDate(Date date)
     return dateRet;
 }
 
-std::vector<std::string> Localization::GetAmPmStrings()
+std::vector<std::string> DateTimeLocalization::GetAmPmStrings()
 {
     std::vector<std::string> amPms;
     return amPms;
 }
 
-bool Localization::GetHourFormat(bool& isAmPm, bool& hasZero)
+bool DateTimeLocalization::GetHourFormat(bool& isAmPm, bool& hasZero)
 {
     return false;
 }
 
 // Mock get weekdays, 7 days in a week.
-std::vector<std::string> Localization::GetWeekdays(bool isShortType)
+std::vector<std::string> DateTimeLocalization::GetWeekdays(bool isShortType)
 {
     std::vector<std::string> weekdays;
     for (int32_t i = 0; i < DAY_COUNTS_OF_WEEK; i++) {
@@ -185,12 +188,137 @@ std::string Localization::LocalizeDigits(const std::string& numStr)
     return numStr;
 }
 
-bool Localization::GetDateColumnFormatOrder(std::vector<std::string>& outOrder)
+bool DateTimeLocalization::GetDateColumnFormatOrder(std::vector<std::string>& outOrder)
 {
     return true;
 }
 
-std::string Localization::TimeUnitFormat(double timeValue, TimeUnitStyle timeStyle, MeasureFormatStyle formatStyle)
+std::string DateTimeLocalization::TimeUnitFormat(
+    double timeValue, TimeUnitStyle timeStyle, MeasureFormatStyle formatStyle)
+{
+    return "";
+}
+
+std::string DateTimeLocalization::GetRelativeDateTime(double offset)
+{
+    return "";
+}
+
+bool DateTimeLocalization::IsAmPmHour()
+{
+    return false;
+}
+
+bool DateTimeLocalization::HasZeroHour()
+{
+    return true;
+}
+
+bool DateTimeLocalization::Contain(const std::string& str, const std::string& tag)
+{
+    return false;
+}
+
+LunarDate DateTimeLocalization::GetIcuLunarDate(Date date)
+{
+    return LunarDate();
+}
+
+// ABI compatibility: delegate to mocked DateTimeLocalization
+bool Localization::GetDateColumnFormatOrder(std::vector<std::string>& outOrder)
+{
+    return DateTimeLocalization::GetDateColumnFormatOrder(outOrder);
+}
+
+bool Localization::GetDateOrder(std::vector<std::string>& outOrder)
+{
+    return DateTimeLocalization::GetDateOrder(outOrder);
+}
+
+bool Localization::IsAmPmHour()
+{
+    return DateTimeLocalization::IsAmPmHour();
+}
+
+bool Localization::HasZeroHour()
+{
+    return DateTimeLocalization::HasZeroHour();
+}
+
+const std::string Localization::FormatDuration(uint32_t duration, bool needShowHour)
+{
+    return DateTimeLocalization::FormatDuration(duration, needShowHour);
+}
+
+std::string Localization::FormatDuration(uint32_t duration, const std::string& format)
+{
+    return DateTimeLocalization::FormatDuration(duration, format);
+}
+
+std::string Localization::FormatDurationLocalized(uint32_t duration, const std::string& format)
+{
+    return DateTimeLocalization::FormatDurationLocalized(duration, format);
+}
+
+const std::string Localization::FormatDateTime(DateTime dateTime, const std::string& format)
+{
+    return DateTimeLocalization::FormatDateTime(dateTime, format);
+}
+
+const std::string Localization::FormatDateTimeMatchHourField(
+    DateTime dateTime, const std::string& format)
+{
+    return DateTimeLocalization::FormatDateTimeMatchHourField(dateTime, format);
+}
+
+const std::string Localization::FormatDateTime(
+    DateTime dateTime, DateTimeStyle dateStyle, DateTimeStyle timeStyle)
+{
+    return DateTimeLocalization::FormatDateTime(dateTime, dateStyle, timeStyle);
+}
+
+std::vector<std::string> Localization::GetMonths(bool isShortType, const std::string& calendarType)
+{
+    return DateTimeLocalization::GetMonths(isShortType, calendarType);
+}
+
+std::vector<std::string> Localization::GetWeekdays(bool isShortType)
+{
+    return DateTimeLocalization::GetWeekdays(isShortType);
+}
+
+std::vector<std::string> Localization::GetAmPmStrings()
+{
+    return DateTimeLocalization::GetAmPmStrings();
+}
+
+std::string Localization::GetRelativeDateTime(double offset)
+{
+    return DateTimeLocalization::GetRelativeDateTime(offset);
+}
+
+LunarDate Localization::GetLunarDate(Date date)
+{
+    return DateTimeLocalization::GetLunarDate(date);
+}
+
+std::string Localization::GetLunarMonth(uint32_t month, bool isLeapMonth)
+{
+    return DateTimeLocalization::GetLunarMonth(month, isLeapMonth);
+}
+
+std::string Localization::GetLunarDay(uint32_t dayOfMonth)
+{
+    return DateTimeLocalization::GetLunarDay(dayOfMonth);
+}
+
+std::string Localization::TimeUnitFormat(
+    double timeValue, TimeUnitStyle timeStyle, MeasureFormatStyle formatStyle)
+{
+    return DateTimeLocalization::TimeUnitFormat(timeValue, timeStyle, formatStyle);
+}
+
+std::string Localization::PluralRulesFormat(double number, bool isCardinal)
 {
     return "";
 }

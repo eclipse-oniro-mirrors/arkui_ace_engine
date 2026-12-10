@@ -21,6 +21,11 @@
 #include "base/utils/macros.h"
 
 namespace OHOS::Ace::NG {
+constexpr char MULTI_MODAL_INPUT_OPTIONS[] = "multiModalInputOptions";
+constexpr char MOUSE_2_TOUCH_EVENT_MODE[] = "mouse2TouchEventMode";
+constexpr char MOUSE_2_TOUCH_EVENT_MODE_ALL[] = "all";
+constexpr char MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY[] = "xcomponentAndWebOnly";
+
 class ACE_FORCE_EXPORT EventInfoConvertor final {
 public:
     enum class Mouse2TouchEventModeResult {
@@ -31,10 +36,9 @@ public:
     };
     static EventInfoConvertor::Mouse2TouchEventModeResult IsCompatibleFromFeatureManager(
         const std::string& matchedMode);
+    static bool IsMouse2TouchEventXcomponentAndWebOnly();
     static bool ConvertMouseToTouchIfNeeded(const MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo);
     static bool IsTouchEventNeedAbandoned(const TouchEventInfo& touchEventInfo);
-    static bool MatchCompatibleCondition();
-    static bool IfNeedMouseTransform();
     static bool IsAppDevelopedForPC();
     static Mouse2TouchEventModeResult GetRightMouse2LongPressConfig(
         bool& outEnabled, std::vector<std::string>& outComponents);

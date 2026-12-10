@@ -27,11 +27,11 @@
 
 #if defined(USE_HILOG) && defined(IS_RELEASE_VERSION)
 #define PRINT_LOG_WITHOUT_INSTANCE(level, tag, fmt, ...) \
-    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::g_DOMAIN_CONTENTS_MAP.at(tag)), \
+    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::GetDomainContents(tag)), \
         fmt, ##__VA_ARGS__)
 #elif defined(USE_HILOG)
 #define PRINT_LOG_WITHOUT_INSTANCE(level, tag, fmt, ...) \
-    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::g_DOMAIN_CONTENTS_MAP.at(tag)), \
+    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::GetDomainContents(tag)), \
         ACE_FMT_PREFIX_WITHOUT_INSTANCE fmt, OHOS::Ace::LogWrapper::GetBriefFileName(__FILE__), \
         __LINE__, ##__VA_ARGS__)
 #else

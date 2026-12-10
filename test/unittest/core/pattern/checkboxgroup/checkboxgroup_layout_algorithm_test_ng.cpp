@@ -497,4 +497,207 @@ HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmTest011
     EXPECT_EQ(geometry->GetContentSize(), SizeF(0, 0));
     EXPECT_EQ(geometry->GetMargin()->left.value(), MARGIN_VALUE);
 }
+
+/**
+ * @tc.name: CheckBoxGroupLayoutAlgorithmWrapContent001
+ * @tc.desc: Test LayoutPolicyIsWrapContent when both width and height policies are WRAP_CONTENT.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmWrapContent001, TestSize.Level1)
+{
+    constexpr float parentWidth = 300.0f;
+    constexpr float parentHeight = 400.0f;
+    constexpr float themeDefaultWidth = 200.0f;
+    constexpr float themeDefaultHeight = 240.0f;
+    constexpr float themePadding = 20.0f;
+    constexpr float expectedDefaultLength = 160.0f;
+    constexpr float expectedLength = 160.0f;
+
+    CheckBoxGroupLayoutAlgorithm layoutAlgorithm;
+    layoutAlgorithm.defaultWidth_ = themeDefaultWidth;
+    layoutAlgorithm.defaultHeight_ = themeDefaultHeight;
+    layoutAlgorithm.horizontalPadding_ = themePadding;
+    layoutAlgorithm.verticalPadding_ = themePadding;
+
+    LayoutPolicyProperty policy;
+    policy.widthLayoutPolicy_ = LayoutCalPolicy::WRAP_CONTENT;
+    policy.heightLayoutPolicy_ = LayoutCalPolicy::WRAP_CONTENT;
+
+    LayoutConstraintF contentConstraint;
+    contentConstraint.parentIdealSize = OptionalSizeF(parentWidth, parentHeight);
+
+    auto size = layoutAlgorithm.LayoutPolicyIsWrapContent(contentConstraint, policy);
+    ASSERT_TRUE(size.has_value());
+    EXPECT_FLOAT_EQ(size->Width(), expectedLength);
+    EXPECT_FLOAT_EQ(size->Height(), expectedLength);
+    EXPECT_FLOAT_EQ(size->Width(), expectedDefaultLength);
+}
+
+/**
+ * @tc.name: CheckBoxGroupLayoutAlgorithmWrapContent002
+ * @tc.desc: Test LayoutPolicyIsWrapContent when only width is WRAP and self ideal height is set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmWrapContent002, TestSize.Level1)
+{
+    constexpr float parentWidth = 300.0f;
+    constexpr float parentHeight = 400.0f;
+    constexpr float themeDefaultWidth = 200.0f;
+    constexpr float themeDefaultHeight = 240.0f;
+    constexpr float themePadding = 20.0f;
+    constexpr float selfHeight = 180.0f;
+    constexpr float expectedLength = 180.0f;
+
+    CheckBoxGroupLayoutAlgorithm layoutAlgorithm;
+    layoutAlgorithm.defaultWidth_ = themeDefaultWidth;
+    layoutAlgorithm.defaultHeight_ = themeDefaultHeight;
+    layoutAlgorithm.horizontalPadding_ = themePadding;
+    layoutAlgorithm.verticalPadding_ = themePadding;
+
+    LayoutPolicyProperty policy;
+    policy.widthLayoutPolicy_ = LayoutCalPolicy::WRAP_CONTENT;
+    policy.heightLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+
+    LayoutConstraintF contentConstraint;
+    contentConstraint.parentIdealSize = OptionalSizeF(parentWidth, parentHeight);
+    contentConstraint.selfIdealSize = OptionalSizeF(std::optional<float>(), std::optional<float>(selfHeight));
+
+    auto size = layoutAlgorithm.LayoutPolicyIsWrapContent(contentConstraint, policy);
+    ASSERT_TRUE(size.has_value());
+    EXPECT_FLOAT_EQ(size->Width(), expectedLength);
+    EXPECT_FLOAT_EQ(size->Height(), expectedLength);
+}
+
+/**
+ * @tc.name: CheckBoxGroupLayoutAlgorithmWrapContent003
+ * @tc.desc: Test LayoutPolicyIsWrapContent when only width is WRAP and self ideal height is unset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmWrapContent003, TestSize.Level1)
+{
+    constexpr float parentWidth = 300.0f;
+    constexpr float parentHeight = 400.0f;
+    constexpr float themeDefaultWidth = 200.0f;
+    constexpr float themeDefaultHeight = 240.0f;
+    constexpr float themePadding = 20.0f;
+    constexpr float expectedLength = 160.0f;
+
+    CheckBoxGroupLayoutAlgorithm layoutAlgorithm;
+    layoutAlgorithm.defaultWidth_ = themeDefaultWidth;
+    layoutAlgorithm.defaultHeight_ = themeDefaultHeight;
+    layoutAlgorithm.horizontalPadding_ = themePadding;
+    layoutAlgorithm.verticalPadding_ = themePadding;
+
+    LayoutPolicyProperty policy;
+    policy.widthLayoutPolicy_ = LayoutCalPolicy::WRAP_CONTENT;
+    policy.heightLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+
+    LayoutConstraintF contentConstraint;
+    contentConstraint.parentIdealSize = OptionalSizeF(parentWidth, parentHeight);
+    contentConstraint.selfIdealSize = OptionalSizeF(std::optional<float>(), std::optional<float>());
+
+    auto size = layoutAlgorithm.LayoutPolicyIsWrapContent(contentConstraint, policy);
+    ASSERT_TRUE(size.has_value());
+    EXPECT_FLOAT_EQ(size->Width(), expectedLength);
+    EXPECT_FLOAT_EQ(size->Height(), expectedLength);
+}
+
+/**
+ * @tc.name: CheckBoxGroupLayoutAlgorithmWrapContent004
+ * @tc.desc: Test LayoutPolicyIsWrapContent when only height is WRAP and self ideal width is set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmWrapContent004, TestSize.Level1)
+{
+    constexpr float parentWidth = 300.0f;
+    constexpr float parentHeight = 400.0f;
+    constexpr float themeDefaultWidth = 200.0f;
+    constexpr float themeDefaultHeight = 240.0f;
+    constexpr float themePadding = 20.0f;
+    constexpr float selfWidth = 220.0f;
+    constexpr float expectedLength = 220.0f;
+
+    CheckBoxGroupLayoutAlgorithm layoutAlgorithm;
+    layoutAlgorithm.defaultWidth_ = themeDefaultWidth;
+    layoutAlgorithm.defaultHeight_ = themeDefaultHeight;
+    layoutAlgorithm.horizontalPadding_ = themePadding;
+    layoutAlgorithm.verticalPadding_ = themePadding;
+
+    LayoutPolicyProperty policy;
+    policy.widthLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+    policy.heightLayoutPolicy_ = LayoutCalPolicy::WRAP_CONTENT;
+
+    LayoutConstraintF contentConstraint;
+    contentConstraint.parentIdealSize = OptionalSizeF(parentWidth, parentHeight);
+    contentConstraint.selfIdealSize = OptionalSizeF(std::optional<float>(selfWidth), std::optional<float>());
+
+    auto size = layoutAlgorithm.LayoutPolicyIsWrapContent(contentConstraint, policy);
+    ASSERT_TRUE(size.has_value());
+    EXPECT_FLOAT_EQ(size->Width(), expectedLength);
+    EXPECT_FLOAT_EQ(size->Height(), expectedLength);
+}
+
+/**
+ * @tc.name: CheckBoxGroupLayoutAlgorithmWrapContent005
+ * @tc.desc: Test LayoutPolicyIsWrapContent when only height is WRAP and self ideal width is unset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmWrapContent005, TestSize.Level1)
+{
+    constexpr float parentWidth = 300.0f;
+    constexpr float parentHeight = 400.0f;
+    constexpr float themeDefaultWidth = 200.0f;
+    constexpr float themeDefaultHeight = 240.0f;
+    constexpr float themePadding = 20.0f;
+    constexpr float expectedLength = 160.0f;
+
+    CheckBoxGroupLayoutAlgorithm layoutAlgorithm;
+    layoutAlgorithm.defaultWidth_ = themeDefaultWidth;
+    layoutAlgorithm.defaultHeight_ = themeDefaultHeight;
+    layoutAlgorithm.horizontalPadding_ = themePadding;
+    layoutAlgorithm.verticalPadding_ = themePadding;
+
+    LayoutPolicyProperty policy;
+    policy.widthLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+    policy.heightLayoutPolicy_ = LayoutCalPolicy::WRAP_CONTENT;
+
+    LayoutConstraintF contentConstraint;
+    contentConstraint.parentIdealSize = OptionalSizeF(parentWidth, parentHeight);
+    contentConstraint.selfIdealSize = OptionalSizeF(std::optional<float>(), std::optional<float>());
+
+    auto size = layoutAlgorithm.LayoutPolicyIsWrapContent(contentConstraint, policy);
+    ASSERT_TRUE(size.has_value());
+    EXPECT_FLOAT_EQ(size->Width(), expectedLength);
+    EXPECT_FLOAT_EQ(size->Height(), expectedLength);
+}
+
+/**
+ * @tc.name: CheckBoxGroupLayoutAlgorithmWrapContent006
+ * @tc.desc: Test LayoutPolicyIsWrapContent when neither width nor height is WRAP (fallthrough).
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxGroupLayoutAlgorithmTestNG, CheckBoxGroupLayoutAlgorithmWrapContent006, TestSize.Level1)
+{
+    constexpr float parentWidth = 300.0f;
+    constexpr float parentHeight = 400.0f;
+
+    CheckBoxGroupLayoutAlgorithm layoutAlgorithm;
+    layoutAlgorithm.defaultWidth_ = 200.0f;
+    layoutAlgorithm.defaultHeight_ = 240.0f;
+    layoutAlgorithm.horizontalPadding_ = 20.0f;
+    layoutAlgorithm.verticalPadding_ = 20.0f;
+
+    // Neither wrap (width is FIX, height is NO_MATCH) -> no branch matches -> returns empty SizeF.
+    LayoutPolicyProperty policy;
+    policy.widthLayoutPolicy_ = LayoutCalPolicy::FIX_AT_IDEAL_SIZE;
+    policy.heightLayoutPolicy_ = LayoutCalPolicy::NO_MATCH;
+
+    LayoutConstraintF contentConstraint;
+    contentConstraint.parentIdealSize = OptionalSizeF(parentWidth, parentHeight);
+
+    auto size = layoutAlgorithm.LayoutPolicyIsWrapContent(contentConstraint, policy);
+    ASSERT_TRUE(size.has_value());
+    EXPECT_FLOAT_EQ(size->Width(), 0.0f);
+    EXPECT_FLOAT_EQ(size->Height(), 0.0f);
+}
 } // namespace OHOS::Ace::NG

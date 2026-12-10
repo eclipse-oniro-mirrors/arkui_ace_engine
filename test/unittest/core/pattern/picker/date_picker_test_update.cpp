@@ -15,6 +15,7 @@
 
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 
 #define private public
 #define protected public

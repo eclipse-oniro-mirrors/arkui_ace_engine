@@ -300,6 +300,7 @@ private:
     bool CheckImagePrivacyForCopyOption();
     void UpdateOffsetForImageAnalyzerOverlay();
     void SetFrameOffsetForOverlayNode();
+    bool CheckCurrentImageSourceSupported(const RefPtr<FrameNode>& frameNode);
 
     void OnLanguageConfigurationUpdate() override;
 
@@ -475,6 +476,7 @@ private:
     std::shared_ptr<CancelableCallback<void()>> navDestRecycleCallback_;
     static constexpr uint32_t NAV_DEST_RECYCLE_DELAY_MS = 1000;
     int64_t lastDrawTime_ = 0;
+    std::optional<ImageSourceInfo> recycledSrc_;
 
     ACE_DISALLOW_COPY_AND_MOVE(ImagePattern);
 };

@@ -29,6 +29,7 @@
 #include "core/components/common/properties/shadow.h"
 #include "core/components_ng/pattern/navigation/navigation_declaration.h"
 #include "interfaces/inner_api/ace_kit/include/ui/properties/ui_material.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 constexpr double DEFAULT_BLUR_RADIUS = 40;
@@ -174,6 +175,7 @@ struct NavigationTitlebarOptions {
     bool enableHoverMode = false;
     bool enableCustomTitlePaddingCheck = false;
     RefPtr<UiMaterial> material = nullptr;
+    std::optional<VibrancyMode> vibrancyMode;
 
     bool operator== (const NavigationTitlebarOptions& other) const
     {

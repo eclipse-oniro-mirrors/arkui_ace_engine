@@ -346,28 +346,26 @@ const ArkUIDialogAPI* GetDialogAPI()
 
 const CJUIDialogAPI* GetCJUIDialogAPI()
 {
-    CHECK_INITIALIZED_FIELDS_BEGIN(); // don't move this line
     static const CJUIDialogAPI dialogImpl = {
-        .create = CreateDialog,
-        .dispose = DisposeDialog,
-        .setContent = SetDialogContent,
-        .removeContent = RemoveDialogContent,
-        .setContentAlignment = SetDialogContentAlignment,
-        .resetContentAlignment = ResetDialogContentAlignment,
-        .setModalMode = SetDialogModalMode,
-        .setAutoCancel = SetDialogAutoCancel,
-        .setMask = SetDialogMask,
-        .setBackgroundColor = SetDialogBackgroundColor,
-        .setBackgroundColorWithColorSpace = SetDialogBackgroundColorWithColorSpace,
-        .setCornerRadius = SetDialogCornerRadius,
-        .setGridColumnCount = SetDialogGridColumnCount,
-        .enableCustomStyle = EnableDialogCustomStyle,
-        .enableCustomAnimation = EnableDialogCustomAnimation,
-        .show = ShowDialog,
-        .close = CloseDialog,
-        .registerOnWillDismiss = RegisterOnWillDialogDismiss,
+        CreateDialog,
+        DisposeDialog,
+        SetDialogContent,
+        RemoveDialogContent,
+        SetDialogContentAlignment,
+        ResetDialogContentAlignment,
+        SetDialogModalMode,
+        SetDialogAutoCancel,
+        SetDialogMask,
+        SetDialogBackgroundColor,
+        SetDialogBackgroundColorWithColorSpace,
+        SetDialogCornerRadius,
+        SetDialogGridColumnCount,
+        EnableDialogCustomStyle,
+        EnableDialogCustomAnimation,
+        ShowDialog,
+        CloseDialog,
+        RegisterOnWillDialogDismiss,
     };
-    CHECK_INITIALIZED_FIELDS_END(dialogImpl, 0, 0, 0); // don't move this line
     return &dialogImpl;
 }
 } // namespace OHOS::Ace::NG

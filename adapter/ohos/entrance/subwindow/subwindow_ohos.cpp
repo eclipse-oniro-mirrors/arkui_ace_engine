@@ -2553,9 +2553,11 @@ void SubwindowOhos::MarkDirtyDialogSafeArea()
             ContainerScope scope(instanceId);
             auto rootNode = context->GetRootElement();
             CHECK_NULL_VOID(rootNode);
-            auto lastChild = rootNode->GetLastChild();
-            CHECK_NULL_VOID(lastChild);
-            lastChild->MarkDirtyNode(NG::PROPERTY_UPDATE_MEASURE);
+            const auto& children = rootNode->GetChildren();
+            for (const auto& child : children) {
+                CHECK_NULL_CONTINUE(child);
+                child->MarkDirtyNode(NG::PROPERTY_UPDATE_MEASURE);
+            }
         },
         TaskExecutor::TaskType::UI, "ArkUISubwindowMarkDirtyDialogSafeArea");
 }

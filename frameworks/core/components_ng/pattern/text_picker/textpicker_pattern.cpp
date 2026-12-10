@@ -28,8 +28,10 @@
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
+#include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/text_picker/textpicker_column_pattern.h"
 #include "core/components_ng/pattern/text_picker/textpicker_event_hub.h"
@@ -1813,6 +1815,16 @@ bool TextPickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     host->SetNeedCallChildrenUpdate(false);
     auto context = host->GetContext();
     CHECK_NULL_RETURN(context, result);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, themeScopeId);
+    auto focusHub = host->GetFocusHub();
+    if (focusColor != Color() && focusHub && focusHub->GetPaintColor() != focusColor) {
+        focusHub->SetPaintColor(focusColor);
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState();
+        }
+        result = true;
+    }
+
     auto pickerProperty = host->GetLayoutProperty<TextPickerLayoutProperty>();
     CHECK_NULL_RETURN(pickerProperty, result);
     // The following three attributes will be affected by withTheme.
@@ -1826,6 +1838,28 @@ bool TextPickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     FREE_NODE_CHECK(host, OnThemeScopeUpdate);
     OnModifyDone();
     return result;
+}
+
+void TextPickerPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
+    if (focusColor == Color()) {
+        return;
+    }
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_VOID(focusHub);
+    if (focusHub->GetPaintColor() == focusColor) {
+        return;
+    }
+    focusHub->SetPaintColor(focusColor);
+    if (focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState();
+    }
 }
 
 void TextPickerPattern::OnDirectionConfigurationUpdate()

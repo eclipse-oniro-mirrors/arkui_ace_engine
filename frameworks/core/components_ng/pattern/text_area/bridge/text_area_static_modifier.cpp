@@ -26,6 +26,7 @@
 #include "core/interfaces/native/utility/validators.h"
 #include "core/interfaces/native/utility/callback_helper.h"
 #include "arkoala_api_generated.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/pattern/text_field/text_field_model_ng.h"
 #include "core/components_ng/pattern/text_field/text_field_model_static.h"
 #include "core/components_ng/pattern/text_field/text_field_pattern.h"
@@ -922,6 +923,14 @@ void SetPunctuationOverflowImpl(Ark_NativePointer node,
     auto convValue = value ? Converter::OptConvert<bool>(*value) : std::nullopt;
     TextFieldModelStatic::SetPunctuationOverflow(frameNode, convValue);
 }
+void SetVibrancyModeImpl(Ark_NativePointer node,
+                         const Opt_VibrancyMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto mode = Converter::OptConvertPtr<VibrancyMode>(value).value_or(VibrancyMode::DISABLED);
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
+}
 void SetSelectedDragPreviewStyleImpl(Ark_NativePointer node,
                                      const Opt_SelectedDragPreviewStyle* value)
 {
@@ -1203,6 +1212,7 @@ const GENERATED_ArkUITextAreaModifier* GetTextAreaStaticModifier()
         TextAreaAttributeModifier::SetStrokeJoinStyleImpl,
         TextAreaAttributeModifier::SetShaderStyleImpl,
         TextAreaAttributeModifier::SetPunctuationOverflowImpl,
+        TextAreaAttributeModifier::SetVibrancyModeImpl,
         TextAreaAttributeModifier::SetInputFilterImpl,
         TextAreaAttributeModifier::SetShowCounterImpl,
         TextAreaAttributeModifier::SetMaxLinesImpl,

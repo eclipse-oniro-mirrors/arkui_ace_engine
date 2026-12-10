@@ -141,6 +141,10 @@ RefPtr<FrameNode> StepperTestNg::CreateStepperItemNode(TestProperty& testPropert
 
 void StepperTestNg::InitStepperTestNg()
 {
+    // Build the node hierarchy: StepperNode -> SwiperNode -> StepperItemNode.
+    // This hierarchy is expected by StepperItemPattern::OnModifyDone when it
+    // traverses parents via GetParent(). Null checks (CHECK_NULL_VOID) on
+    // swiperNode and stepperNode guard against unexpected hierarchy changes.
     frameNode_ = StepperNode::GetOrCreateStepperNode(V2::STEPPER_ETS_TAG,
         ViewStackProcessor::GetInstance()->ClaimNodeId(), []() { return AceType::MakeRefPtr<StepperPattern>(); });
     ASSERT_NE(frameNode_, nullptr);
@@ -164,6 +168,9 @@ void StepperTestNg::InitStepperTestNg()
  * @tc.name: StepperFrameNodeCreator001
  * @tc.desc: Test all the event of stepper.
  * @tc.type: FUNC
+ * @tc.note: Verifies that StepperModelNG creates a valid FrameNode and that
+ *           all event callbacks (OnChange, OnFinish, OnNext, OnPrevious, OnSkip)
+ *           fire with correct parameters through StepperEventHub.
  */
 HWTEST_F(StepperTestNg, StepperFrameNodeCreator001, TestSize.Level1)
 {
@@ -214,6 +221,9 @@ HWTEST_F(StepperTestNg, StepperFrameNodeCreator001, TestSize.Level1)
  * @tc.name: StepperNodeGetOrCreateStepperNode001
  * @tc.desc: test create stepper node.
  * @tc.type: FUNC
+ * @tc.note: Ensures GetOrCreateStepperNode returns a valid node on first call
+ *           and reuses the existing node on subsequent calls with the same id.
+ *           Also verifies that AddChild and ElementRegister integration work.
  */
 HWTEST_F(StepperTestNg, StepperNodeGetOrCreateStepperNode001, TestSize.Level1)
 {
@@ -1499,5 +1509,45 @@ HWTEST_F(StepperTestNg, OnModifyDone, TestSize.Level1)
     ASSERT_EQ(layoutPolicy.has_value(), true);
     EXPECT_EQ(layoutPolicy->IsWidthWrap(), true);
     EXPECT_EQ(layoutPolicy->IsHeightMatch(), true);
+}
+
+/**
+ * @tc.name: StepperPatternCreateArrowlessRightButtonNode_UserBgColorFlag001
+ * @tc.desc: Test CreateArrowlessRightButtonNode sets IsUserSetBackgroundColor on the created button via
+ *           updateBackgroundColorFlagByUserToLayoutProp, so aesthetic skinning will not override the
+ *           user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StepperTestNg, StepperPatternCreateArrowlessRightButtonNode_UserBgColorFlag001, TestSize.Level1)
+{
+    auto frameNode = StepperNode::GetOrCreateStepperNode(STEPPER_ITEM_TAG,
+        ViewStackProcessor::GetInstance()->ClaimNodeId(), []() { return AceType::MakeRefPtr<StepperPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto stepperPattern = frameNode->GetPattern<StepperPattern>();
+    ASSERT_NE(stepperPattern, nullptr);
+
+    auto swiperNode = FrameNode::GetOrCreateFrameNode(
+        SWIPER_NODE_TAG, frameNode->GetSwiperId(), []() { return AceType::MakeRefPtr<SwiperPattern>(); });
+    ASSERT_NE(swiperNode, nullptr);
+    StepperItemModelNG().Create();
+    auto stepperItemNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(stepperItemNode, nullptr);
+    frameNode->AddChild(swiperNode);
+    swiperNode->AddChild(stepperItemNode);
+    auto theme = AceType::MakeRefPtr<StepperTheme>();
+    ASSERT_NE(theme, nullptr);
+
+    stepperPattern->CreateArrowlessRightButtonNode(INDEX, false, theme->GetStepperStart());
+
+    auto hostNode = AceType::DynamicCast<StepperNode>(stepperPattern->GetHost());
+    ASSERT_NE(hostNode, nullptr);
+    auto buttonId = hostNode->GetRightButtonId();
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(
+        V2::BUTTON_ETS_TAG, buttonId, []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    // The themefix change sets the user-background-color flag so skinning won't override TRANSPARENT.
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
 }
 } // namespace OHOS::Ace::NG

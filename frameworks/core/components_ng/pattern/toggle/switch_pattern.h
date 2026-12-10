@@ -94,8 +94,6 @@ public:
         auto switchTheme = pipelineContext->GetTheme<SwitchTheme>(GetThemeScopeId());
         CHECK_NULL_RETURN(switchTheme, FocusPattern());
 
-        auto focusPaintcolor = switchTheme->GetActiveColor();
-        focusPaintParams.SetPaintColor(focusPaintcolor);
         focusPaintParams.SetFocusPadding(switchTheme->GetSwitchFocuPadding());
 
         return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParams };

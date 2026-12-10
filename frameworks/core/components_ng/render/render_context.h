@@ -785,6 +785,15 @@ public:
     ACE_DEFINE_PROPERTY_FUNC_WITH_GROUP(PointLight, IlluminatedBorderWidth, Dimension);
     ACE_DEFINE_PROPERTY_FUNC_WITH_GROUP(PointLight, Bloom, float);
 
+    virtual void SetBackgroundLightPosition(const TranslateOptions& position) {}
+    virtual void SetBackgroundLightIntensity(float intensity) {}
+    virtual void SetBackgroundLightColor(const Color& color) {}
+    virtual void SetBackgroundLightIlluminated(uint32_t illuminatedType) {}
+    virtual void SetBackgroundLightBorderWidth(const Dimension& borderWidth) {}
+    virtual void SetBackgroundLightBloom(float bloom) {}
+    virtual void SubmitBackgroundPointLight() {}
+    virtual void ClearBackgroundPointLight() {}
+
     // Transition Options
     ACE_DEFINE_PROPERTY_GROUP(TransitionAppearing, TransitionOptions);
     ACE_DEFINE_PROPERTY_GROUP(TransitionDisappearing, TransitionOptions);

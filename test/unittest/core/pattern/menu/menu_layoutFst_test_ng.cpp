@@ -1339,14 +1339,14 @@ HWTEST_F(MenuLayout1TestNg, MenuLayoutAlgorithmTestNg033, TestSize.Level1)
     algorithm->position_ = OffsetF(MENU_OFFSET_X + MENU_ITEM_SIZE_WIDTH, MENU_OFFSET_Y);
     algorithm->Layout(wrapper);
 
-    EXPECT_FLOAT_EQ(wrapper->GetGeometryNode()->GetMarginFrameOffset().GetX(), 100);
+    EXPECT_EQ(wrapper->GetGeometryNode()->GetMarginFrameOffset().GetX(), 100);
 
     // @tc.cases: case2. sub menu show on the left side of item
     algorithm->position_ = OffsetF(FULL_SCREEN_WIDTH, MENU_OFFSET_Y);
     algorithm->Layout(wrapper);
 
-    EXPECT_FLOAT_EQ(wrapper->GetGeometryNode()->GetMarginFrameOffset().GetX(), 100);
-    EXPECT_FLOAT_EQ(wrapper->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0);
+    EXPECT_EQ(wrapper->GetGeometryNode()->GetMarginFrameOffset().GetX(), 100);
+    EXPECT_EQ(wrapper->GetGeometryNode()->GetMarginFrameOffset().GetY(), 0);
 }
 
 /**
@@ -1524,4 +1524,3 @@ HWTEST_F(MenuLayout1TestNg, MenuLayoutAlgorithmTestNg_UpdateConstraintWidthNegat
     MockPipelineContext::GetCurrent()->SetMinPlatformVersion(rollbackPlatformVersion);
 }
 } // namespace OHOS::Ace::NG
-

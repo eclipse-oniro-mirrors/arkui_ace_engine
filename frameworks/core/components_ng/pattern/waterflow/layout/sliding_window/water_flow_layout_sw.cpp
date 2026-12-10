@@ -358,8 +358,7 @@ void WaterFlowLayoutSW::Layout(LayoutWrapper* wrapper)
         if (info_->edgeSlots_) {
             // A reload/jump may change the first lane before Pattern calibrates totalOffset_.
             // Normalize both the edge origin and body boundary with the current measured offset.
-            const float edgeOffset = info_->StartIndex() == 0 &&
-                props_->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN
+            const float edgeOffset = info_->StartIndex() == 0 && props_->GetAxis() == Axis::VERTICAL
                 ? info_->StartPos() - info_->TopMargin() : info_->Offset();
             LayoutEdges(wrapper, info_, info_->EndPos() - edgeOffset + info_->BotMargin(), edgeOffset);
         } else {
@@ -376,8 +375,7 @@ void WaterFlowLayoutSW::Layout(LayoutWrapper* wrapper)
     float edgeOffset = 0.0f;
     if (info_->edgeSlots_) {
         // Preserve the measured origin before EndCacheUpdate switches back to synchronized positions.
-        edgeOffset = info_->StartIndex() == 0 &&
-            props_->GetWaterflowDirectionValue(FlexDirection::COLUMN) == FlexDirection::COLUMN
+        edgeOffset = info_->StartIndex() == 0 && props_->GetAxis() == Axis::VERTICAL
             ? info_->StartPos() - info_->TopMargin() : info_->Offset();
     }
 

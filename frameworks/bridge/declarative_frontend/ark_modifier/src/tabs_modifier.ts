@@ -107,6 +107,11 @@ class LazyArkTabsComponent extends ArkComponent {
     return this;
   }
 
+  onShouldBuiltInRecognizerParallelWith(handler: ShouldBuiltInRecognizerParallelWithCallback | undefined): this {
+    this.lazyComponent.onShouldBuiltInRecognizerParallelWith(handler);
+    return this;
+  }
+
   onSelected(event: (index: number) => void): this {
     this.lazyComponent.onSelected(event);
     return this;
@@ -280,6 +285,16 @@ class LazyArkTabsComponent extends ArkComponent {
 
   onBarDisplayModeChange(value: (mode: TabBarDisplayMode) => void): this {
     this.lazyComponent.onBarDisplayModeChange(value);
+    return this;
+  }
+
+  sidebarResizable(value: boolean): this {
+    this.lazyComponent.sidebarResizable(value);
+    return this;
+  }
+
+  onSidebarStatusChange(value: (status: TabsSidebarStatus) => void): this {
+    this.lazyComponent.onSidebarStatusChange(value);
     return this;
   }
 

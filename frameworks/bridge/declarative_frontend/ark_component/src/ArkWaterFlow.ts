@@ -484,6 +484,9 @@ class WaterFlowStickyModifier extends ModifierWithKey<StickyStyle | undefined> {
       getUINativeModule().waterFlow.setSticky(node, this.value);
     }
   }
+  checkObjectDiff(): boolean {
+    return this.stageValue !== this.value;
+  }
 }
 
 class ArkWaterFlowComponent extends ArkScrollable<WaterFlowAttribute> implements WaterFlowAttribute {

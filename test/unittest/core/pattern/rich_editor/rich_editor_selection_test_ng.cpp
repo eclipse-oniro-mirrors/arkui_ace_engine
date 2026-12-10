@@ -1682,4 +1682,46 @@ HWTEST_F(RichEditorSelectionTestNg, GetSelectionMenuOffset001, TestSize.Level0)
     EXPECT_EQ(pattern->GetSelectionMenuOffset(), OffsetF(1, 2));
 }
 
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorSelectionTestNg, HandleSetSelection001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    EXPECT_EQ(pattern->GetTextContentLength(), 1);
+    auto focusHub = richEditorNode_->GetOrCreateFocusHub();
+    focusHub->RequestFocusImmediately();
+    pattern->isEditing_ = true;
+    pattern->HandleSetSelection(0, 1, true);
+    EXPECT_EQ(pattern->textSelector_.GetTextStart(), 0);
+    EXPECT_EQ(pattern->textSelector_.GetTextEnd(), 1);
+}
+
+HWTEST_F(RichEditorSelectionTestNg, HandleSetSelection002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    auto focusHub = richEditorNode_->GetOrCreateFocusHub();
+    focusHub->RequestFocusImmediately();
+    pattern->isEditing_ = true;
+    pattern->HandleSetSelection(0, 1, false);
+    EXPECT_EQ(pattern->textSelector_.GetTextStart(), 0);
+    EXPECT_EQ(pattern->textSelector_.GetTextEnd(), 1);
+}
+
+HWTEST_F(RichEditorSelectionTestNg, CalculateDefaultHandleHeight001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    AddImageSpan();
+    float height = 0.0f;
+    pattern->CalculateDefaultHandleHeight(height);
+    EXPECT_GE(height, 0.0f);
+}
 } // namespace OHOS::Ace::NG

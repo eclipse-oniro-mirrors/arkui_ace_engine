@@ -39,8 +39,11 @@ config("ui_session_test_config") {
     "-fvisibility=hidden",
     "-fdata-sections",
     "-ffunction-sections",
-    "-g",
   ]
+
+  if (ace_unittest_debug_symbol) {
+    cflags += [ "-g" ]
+  }
 }
 
 # Both suites use the existing IPC test dependencies. The PageScene suite links
@@ -83,6 +86,7 @@ template("ui_session_unittest") {
       sources += [
         "$ace_root/test/mock/adapter/ohos/entrance/ui_session/mock_ui_session_manager_ohos.cpp",
         "$ace_root/test/mock/interfaces/inner_api/ui_session/mock_ui_session_manager.cpp",
+        "exe_app_ai_function_lifecycle_test.cpp",
         "inspector_tree_config_test.cpp",
         "inspector_tree_request_lifecycle_test.cpp",
         "ui_content_stub_test.cpp",

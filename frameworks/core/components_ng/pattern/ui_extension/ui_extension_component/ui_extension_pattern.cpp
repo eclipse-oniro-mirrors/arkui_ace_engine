@@ -1867,16 +1867,18 @@ DpiFollowStrategy UIExtensionPattern::GetEffectiveDpiFollowStrategy()
 {
     ContainerScope scope(instanceId_);
     auto context = PipelineBase::GetCurrentContext();
-    DpiFollowStrategy hostDpiFollowStrategy =
-        context ? context->GetUIExtensionDensityFollowHost() : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    DpiFollowStrategy fallbackDpiFollowStrategy =
+        (context && context->GetUIExtensionDensityFollowHost() == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL)
+            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
+            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
     // Developer-configured strategy takes precedence (even when it is the default value,
-    // i.e. an explicit opt-out); when not configured at all, fall back to the strategy
-    // saved from UIContent::SetUIExtensionDensityFollowHost.
-    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : hostDpiFollowStrategy;
+    // i.e. an explicit opt-out); when not configured at all, honor the host strategy only
+    // when it is FOLLOW_HOST_DPI_ALL, otherwise FOLLOW_UI_EXTENSION_ABILITY_DPI.
+    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : fallbackDpiFollowStrategy;
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
-               "hostDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
-        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_, static_cast<int32_t>(hostDpiFollowStrategy),
-        static_cast<int32_t>(effectiveStrategy), instanceId_);
+               "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
+        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
+        static_cast<int32_t>(fallbackDpiFollowStrategy), static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
 
@@ -2211,6 +2213,7 @@ void UIExtensionPattern::DumpInfo()
     CHECK_NULL_VOID(sessionWrapper_);
     UIEXT_LOGD("Dump UIE Info In String Format");
     DumpLog::GetInstance().AddDesc(std::string("focusWindowId: ").append(std::to_string(focusWindowId_)));
+    DumpLog::GetInstance().AddDesc(std::string("persistentId: ").append(std::to_string(GetSessionId())));
     DumpLog::GetInstance().AddDesc(std::string("realHostWindowId: ").append(std::to_string(realHostWindowId_)));
     DumpLog::GetInstance().AddDesc(std::string("want: ").append(want_));
     DumpLog::GetInstance().AddDesc(std::string("displayArea: ").append(displayArea_.ToString()));
@@ -2262,6 +2265,7 @@ void UIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     CHECK_NULL_VOID(sessionWrapper_);
     UIEXT_LOGI("Dump UIE Info In Json Format");
     json->Put("focusWindowId: ", std::to_string(focusWindowId_).c_str());
+    json->Put("persistentId: ", std::to_string(GetSessionId()).c_str());
     json->Put("realHostWindowId: ", std::to_string(realHostWindowId_).c_str());
     json->Put("want: ", want_.c_str());
     json->Put("displayArea: ", displayArea_.ToString().c_str());

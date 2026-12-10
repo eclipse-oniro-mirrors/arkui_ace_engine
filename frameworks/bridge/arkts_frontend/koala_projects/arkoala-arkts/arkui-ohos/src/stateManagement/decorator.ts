@@ -25,6 +25,7 @@ import window from '@ohos.window';
 import { ActiveAndInactiveCallbackType, CustomComponentContext } from './utils';
 import { Direction } from '#generated'
 import { ReusePoolOwnership } from '../component/customComponent';
+import { AtomicInt } from 'std/concurrency';
 
 const SYSTEM_ENV_KEY_DIRECTION = 'system.arkui.layout.direction'
 const SYSTEM_ENV_KEY_FONT_SCALE = 'system.arkui.fontScale'
@@ -446,11 +447,12 @@ export class WritableEnvKey {
 }
 
 export class CustomEnvKey<S> {
-    private static nextId: int32 = 1
+    // Atomic — fetchAdd(1) for race-free concurrent id allocation.
+    private static nextId = new AtomicInt(1)
     private _internal_id: int32 = -1
 
     constructor() {
-        this._internal_id = CustomEnvKey.nextId++
+        this._internal_id = CustomEnvKey.nextId.fetchAdd(1) as int32
     }
 
     get internalId(): int32 {

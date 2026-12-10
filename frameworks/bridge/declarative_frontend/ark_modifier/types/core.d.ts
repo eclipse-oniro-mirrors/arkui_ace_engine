@@ -302,6 +302,7 @@ type IndicatorStyle = object;
 type ContentDidScrollCallback = (selectedIndex: number, index: number, position: number, mainAxisLength: number) => void;
 type ContentWillScrollCallback = (result: SwiperContentWillScrollResult) => boolean;
 type OnTabsContentDidScrollCallback = (selectedIndex: number, index: number, position: number, mainAxisLength: number) => void;
+type ShouldBuiltInRecognizerParallelWithCallback = (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer;
 type ResponsiveFillType = object;
 type ComponentContentBase = object;
 type ComponentContent = object;
@@ -320,6 +321,7 @@ type TabsSidebarDisplayStyle = 'embed' | 'displace';
 type TabsSidebarSearchableOptions = object;
 type TabsSidebarTitleBarOptions = object;
 type TabBarDisplayMode = 'bottomTabbar' | 'sidebar' | 'topTabbar';
+type TabsSidebarStatus = 'hidden' | 'collapsed' | 'expanded';
 type TabsBreakpointType<T> = object;
 type TabVisibility = 'visible' | 'hidden';
 enum SidebarSectionTitleStyle {
@@ -422,6 +424,14 @@ interface TabsAnimationEvent {
     currentOffset: number;
     targetOffset: number;
     velocity: number;
+}
+
+declare class GestureRecognizer {
+    getTag(): string;
+    getType(): any;
+    isBuiltIn(): boolean;
+    setEnabled(isEnabled: boolean): void;
+    isEnabled(): boolean;
 }
 
 interface BarGridColumnOptions {

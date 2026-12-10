@@ -228,6 +228,7 @@ interface ChipOptions {
   accessibilityLevel?: string;
   onClose?: () => void
   onClicked?: () => void
+  activatedVibrancyMode?: VibrancyMode
 }
 
 @Builder
@@ -255,6 +256,7 @@ export function Chip(options: ChipOptions) {
     chipAccessibilityLevel: options.accessibilityLevel,
     onClose: options.onClose,
     onClicked: options.onClicked,
+    activatedVibrancyMode: options.activatedVibrancyMode,
   })
 }
 
@@ -445,6 +447,7 @@ export struct ChipComponent {
   @Prop chipAccessibilitySelectedType?: AccessibilitySelectedType
   @Prop chipAccessibilityDescription?: ResourceStr
   @Prop chipAccessibilityLevel?: string
+  @Prop activatedVibrancyMode?: VibrancyMode
   @State isHover: boolean = false
   @State chipScale: ScaleOptions = { x: 1, y: 1 }
   @State chipOpacity: number = 1
@@ -973,6 +976,11 @@ export struct ChipComponent {
     return this.chipOpacity
   }
 
+  private getChipActivatedVibrancyMode(): VibrancyMode {
+    if (!this.getChipActive()) { return VibrancyMode.DISABLED }
+    return this.activatedVibrancyMode ?? VibrancyMode.DISABLED
+  }
+
   private handleTouch(event: TouchEvent) {
     if (!this.getChipEnable()) {
       return
@@ -1214,6 +1222,7 @@ export struct ChipComponent {
             .effectStrategy(SymbolEffectStrategy.NONE)
             .symbolEffect(this.symbolEffect, false)
             .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
             .onSizeChange((oldValue, newValue) => {
               this.prefixSymbolWidth = newValue?.width
             })
@@ -1222,6 +1231,7 @@ export struct ChipComponent {
           Image(this.prefixIcon?.src)
             .direction(this.chipDirection)
             .opacity(this.getChipNodeOpacity())
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
             .size(this.getPrefixIconSize())
             .fillColor(this.getPrefixIconFilledColor())
             .enabled(this.getChipEnable())
@@ -1235,6 +1245,7 @@ export struct ChipComponent {
         Text(this.label?.text ?? "")
           .direction(this.chipDirection)
           .opacity(this.getChipNodeOpacity())
+          .vibrancyMode(this.getChipActivatedVibrancyMode())
           .fontSize(this.getLabelFontSize())
           .fontColor(this.getLabelFontColor())
           .fontFamily(this.getLabelFontFamily())
@@ -1258,6 +1269,7 @@ export struct ChipComponent {
               .effectStrategy(SymbolEffectStrategy.NONE)
               .symbolEffect(this.symbolEffect, false)
               .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
               .onSizeChange((oldValue, newValue) => {
                 this.suffixSymbolWidth = newValue?.width
               })
@@ -1278,6 +1290,7 @@ export struct ChipComponent {
             Image(this.getSuffixIconSrc())
               .direction(this.chipDirection)
               .opacity(this.getChipNodeOpacity())
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
               .size(this.getSuffixIconSize())
               .fillColor(this.getSuffixIconFilledColor())
               .enabled(this.getChipEnable())
@@ -1322,6 +1335,7 @@ export struct ChipComponent {
             SymbolGlyph($r('sys.symbol.xmark'))
               .fontSize(this.defaultSymbolFontsize())
               .fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL))
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
               .onSizeChange((oldValue, newValue) => {
                 this.allowCloseSymbolWidth = newValue?.width
               })

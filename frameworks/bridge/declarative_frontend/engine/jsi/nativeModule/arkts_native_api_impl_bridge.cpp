@@ -452,7 +452,7 @@ ArkUINativeModuleValue ArkUINativeModule::SetTransPageEnabled(ArkUIRuntimeCallIn
     if (firstArg.IsEmpty()) {
         return panda::JSValueRef::Undefined(vm);
     }
-    if (!firstArg->IsBoolean() && !firstArg->IsUndefined()) {
+    if (!firstArg->IsBoolean() && !firstArg->IsUndefined() && !firstArg->IsNull()) {
         return panda::JSValueRef::Undefined(vm);
     }
     bool enabled = firstArg->IsBoolean() ? firstArg->ToBoolean(vm)->Value() : true;
@@ -3511,6 +3511,14 @@ void ArkUINativeModule::RegisterCommonAttributes(Local<panda::ObjectRef> object,
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::ResetOnTouch));
     common->Set(vm, panda::StringRef::NewFromUtf8(vm, "enableTouchPadEvent"),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::EnableTouchPadEvent));
+    common->Set(vm, panda::StringRef::NewFromUtf8(vm, "setOnTouchPadEvent"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::SetOnTouchPadEvent));
+    common->Set(vm, panda::StringRef::NewFromUtf8(vm, "resetOnTouchPadEvent"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::ResetOnTouchPadEvent));
+    common->Set(vm, panda::StringRef::NewFromUtf8(vm, "setOnTouchPadEventIntercept"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::SetOnTouchPadEventIntercept));
+    common->Set(vm, panda::StringRef::NewFromUtf8(vm, "resetOnTouchPadEventIntercept"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::ResetOnTouchPadEventIntercept));
     common->Set(vm, panda::StringRef::NewFromUtf8(vm, "setOnAppear"),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), CommonBridge::SetOnAppear));
     common->Set(vm, panda::StringRef::NewFromUtf8(vm, "resetOnAppear"),
@@ -3846,6 +3854,10 @@ void ArkUINativeModule::RegisterTextAttributes(Local<panda::ObjectRef> object, E
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextBridge::SetFontColor));
     text->Set(vm, panda::StringRef::NewFromUtf8(vm, "resetFontColor"),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextBridge::ResetFontColor));
+    text->Set(vm, panda::StringRef::NewFromUtf8(vm, "setVibrancyMode"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextBridge::SetVibrancyMode));
+    text->Set(vm, panda::StringRef::NewFromUtf8(vm, "resetVibrancyMode"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextBridge::ResetVibrancyMode));
     text->Set(vm, panda::StringRef::NewFromUtf8(vm, "setFontSize"),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), TextBridge::SetFontSize));
     text->Set(vm, panda::StringRef::NewFromUtf8(vm, "resetFontSize"),

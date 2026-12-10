@@ -20,6 +20,8 @@
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "core/components_ng/pattern/rich_editor/rich_editor_theme.h"
+#include "core/components_ng/pattern/linear_layout/row_model_ng.h"
+#include "core/common/text_field_manager_ng.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -718,4 +720,98 @@ HWTEST_F(RichEditorClickTestNg, RichEditorScopeTest, TestSize.Level0)
     EXPECT_EQ(requestFocusBySingleClick, false);
 }
 
+
+// ---------------------------------------------------------------------
+// Cases migrated from rich_editor_drag_test_ng.cpp
+// (rich_editor_pattern.cpp branch coverage tests)
+// ---------------------------------------------------------------------
+
+HWTEST_F(RichEditorClickTestNg, OnInjectionEventWithResult001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    richEditorNode_->GetEventHub<EventHub>()->SetEnabled(false);
+    auto result = pattern->OnInjectionEventWithResult(R"({"cmd":"requestKeyboard"})");
+    EXPECT_FALSE(result.success);
+    EXPECT_EQ(result.errorType, CommandErrorType::EXECUTE_FAIL);
+}
+
+HWTEST_F(RichEditorClickTestNg, OnInjectionEventWithResult002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto result = pattern->OnInjectionEventWithResult(R"({"cmd":"requestKeyboard"})");
+    EXPECT_FALSE(result.success);
+    EXPECT_EQ(result.errorType, CommandErrorType::EXECUTE_FAIL);
+}
+
+HWTEST_F(RichEditorClickTestNg, OnInjectionEventWithResult003, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textFieldManager = AceType::MakeRefPtr<TextFieldManagerNG>();
+    MockPipelineContext::GetCurrent()->SetTextFieldManager(textFieldManager);
+    auto func = []() {
+        RowModelNG rowModel;
+        rowModel.Create(std::nullopt, nullptr, "");
+    };
+    pattern->customKeyboardBuilder_ = func;
+    auto result = pattern->OnInjectionEventWithResult(R"({"cmd":"requestKeyboard"})");
+    EXPECT_TRUE(result.success);
+    pattern->customKeyboardBuilder_ = nullptr;
+}
+
+HWTEST_F(RichEditorClickTestNg, OnInjectionEventWithResult004, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto result = pattern->OnInjectionEventWithResult(R"({"cmd":"unknownCommand"})");
+    EXPECT_FALSE(result.success);
+    EXPECT_EQ(result.errorType, CommandErrorType::INVALID_COMMAND);
+    auto badResult = pattern->OnInjectionEventWithResult("not a json");
+    EXPECT_FALSE(badResult.success);
+    EXPECT_EQ(badResult.errorType, CommandErrorType::INVALID_PARAM);
+}
+
+HWTEST_F(RichEditorClickTestNg, OnInjectionEventWithResult005, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->copyOption_ = CopyOptions::None;
+    auto result = pattern->OnInjectionEventWithResult(R"({"cmd":"copy"})");
+    EXPECT_FALSE(result.success);
+    EXPECT_EQ(result.errorType, CommandErrorType::EXECUTE_FAIL);
+}
+
+HWTEST_F(RichEditorClickTestNg, ScheduleFirstClickResetAfterWindowFocus001, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    // Save the pipeline's original executor (may be null in the mock environment)
+    // and restore it afterwards, so later tests see the same pipeline state.
+    auto originalExecutor = pipeline->GetTaskExecutor();
+    // delayRun = true: delayed task is dropped instead of executed synchronously.
+    pipeline->SetTaskExecutor(AceType::MakeRefPtr<MockTaskExecutor>(true));
+    pattern->firstClickAfterWindowFocus_ = false;
+    pattern->ScheduleFirstClickResetAfterWindowFocus();
+    EXPECT_TRUE(pattern->firstClickAfterWindowFocus_);
+    pipeline->SetTaskExecutor(originalExecutor);
+}
+
+HWTEST_F(RichEditorClickTestNg, ScheduleFirstClickResetAfterWindowFocus002, TestSize.Level1)
+{
+    auto pattern = richEditorNode_->GetPattern<RichEditorPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto originalExecutor = pipeline->GetTaskExecutor();
+    // null task executor -> early return, flag untouched
+    pipeline->SetTaskExecutor(nullptr);
+    pattern->firstClickAfterWindowFocus_ = false;
+    pattern->ScheduleFirstClickResetAfterWindowFocus();
+    EXPECT_FALSE(pattern->firstClickAfterWindowFocus_);
+    pipeline->SetTaskExecutor(originalExecutor);
+}
 } // namespace OHOS::Ace::NG

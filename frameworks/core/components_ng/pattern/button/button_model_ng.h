@@ -79,6 +79,8 @@ public:
     void CreateWithDoubleResourceObj(const RefPtr<ResourceObject>& resObj,
         const ButtonDoubleType buttonDoubleType) override;
     static void UpdateResColor(FrameNode* frameNode, Color result, const ButtonColorType buttonColorType);
+    static void SetButtonPadding(FrameNode* frameNode, const std::optional<ControlSize>& controlSize,
+        RefPtr<ButtonTheme> buttonTheme, bool isUpdateNode);
     static void ParseButtonResColor(const RefPtr<FrameNode>& frameNode,
         const RefPtr<ResourceObject>& resObj, Color& result, const ButtonColorType buttonColorType);
     void CreateWithFamiliesResourceObj(const RefPtr<ResourceObject>& resObj,

@@ -301,6 +301,10 @@ void PickerColumnPattern::SetButtonBackgroundColor(const Color& pressColor)
     auto stack = blend->GetParent();
     CHECK_NULL_VOID(stack);
     auto buttonNode = DynamicCast<FrameNode>(stack->GetFirstChild());
+    CHECK_NULL_VOID(buttonNode);
+    auto layoutProperty = buttonNode->GetLayoutProperty();
+    CHECK_NULL_VOID(layoutProperty);
+    layoutProperty->UpdateIsUserSetBackgroundColor(true);
     auto renderContext = buttonNode->GetRenderContext();
     renderContext->UpdateBackgroundColor(pressColor);
     buttonNode->MarkModifyDone();

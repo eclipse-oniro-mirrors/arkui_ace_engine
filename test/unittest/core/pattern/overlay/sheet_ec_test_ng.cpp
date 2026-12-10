@@ -800,12 +800,18 @@ HWTEST_F(SheetECTestNg, SheetECWrapperPattern002, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECUpdateSheetRender001, TestSize.Level1)
 {
     auto targetNode = CreateTargetNode();
+
     auto stageNode = FrameNode::CreateFrameNode(
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
+
     stageNode->MountToParent(rootNode);
+
     targetNode->MountToParent(stageNode);
+
     rootNode->MarkDirtyNode();
+
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
     sheetStyle.showDragBar = true;
@@ -909,14 +915,11 @@ HWTEST_F(SheetECTestNg, SheetECUpdateSheetRenderProperty002, TestSize.Level1)
     auto stageNode = FrameNode::CreateFrameNode(
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
-
     stageNode->MountToParent(rootNode);
     targetNode->MountToParent(stageNode);
     rootNode->MarkDirtyNode();
-
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
-
     sheetStyle.showDragBar = true;
     sheetStyle.sheetEdgeLightMode = EdgeLightMode::EDGELIGHT_DISABLED;
 
@@ -1172,19 +1175,14 @@ HWTEST_F(SheetECTestNg, SheetECIsSheetBottom001, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECIsSheetBottom002, TestSize.Level1)
 {
     auto pattern = AceType::MakeRefPtr<SheetPresentationPattern>(100, "Button", nullptr);
-
     pattern->sheetType_ = SheetType::SHEET_BOTTOM;
     EXPECT_TRUE(pattern->IsSheetBottomStyle());
-
     pattern->sheetType_ = SheetType::SHEET_BOTTOMLANDSPACE;
-
     auto backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
     AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     EXPECT_TRUE(pattern->IsSheetBottomStyle());
-
     AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
     EXPECT_FALSE(pattern->IsSheetBottomStyle());
-
     AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
 }
 
@@ -1481,19 +1479,12 @@ HWTEST_F(SheetECTestNg, SheetECUpdateSheetBackgroundBlurStyle001, TestSize.Level
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
 
     stageNode->MountToParent(rootNode);
-
     targetNode->MountToParent(stageNode);
-
     rootNode->MarkDirtyNode();
-
     SheetStyle sheetStyle;
-
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
-
     sheetStyle.showDragBar = true;
-
     sheetStyle.backgroundBlurStyle = BlurStyleOption { .blurStyle = BlurStyle::COMPONENT_THICK };
-
     auto overlayManager = AceType::MakeRefPtr<OverlayManager>(rootNode);
     CreateSheetBuilder();
     overlayManager->OnBindSheet(true, nullptr, std::move(builderFunc_), std::move(titleBuilderFunc_), sheetStyle,
@@ -1544,6 +1535,7 @@ HWTEST_F(SheetECTestNg, SheetECNeedDoubleAvoidAfterLayout001, TestSize.Level1)
     EXPECT_TRUE(pattern->GetNeedDoubleAvoidAfterLayout());
     pattern->SetNeedDoubleAvoidAfterLayout(false);
     EXPECT_FALSE(pattern->GetNeedDoubleAvoidAfterLayout());
+
 }
 
 /**
@@ -1556,6 +1548,7 @@ HWTEST_F(SheetECTestNg, SheetECRenderContextBackBlurStyle001, TestSize.Level1)
     auto frameNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<LinearLayoutPattern>(true));
     auto renderContext = frameNode->GetRenderContext();
+
     ASSERT_TRUE(renderContext);
     BlurStyleOption option { .blurStyle = BlurStyle::COMPONENT_THICK };
     renderContext->UpdateBackBlurStyle(option);
@@ -1584,9 +1577,13 @@ HWTEST_F(SheetECTestNg, SheetECRenderContextBackBlurStyle002, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECSheetKeyboardAvoidMode001, TestSize.Level1)
 {
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::NONE), 0);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::TRANSLATE_AND_RESIZE), 1);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::RESIZE_ONLY), 2);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::TRANSLATE_AND_SCROLL), 3);
+
     EXPECT_EQ(static_cast<int32_t>(SheetKeyboardAvoidMode::POPUP_SHEET), 4);
 }
 
@@ -1613,7 +1610,9 @@ HWTEST_F(SheetECTestNg, SheetECUpdateSheetParamResource001, TestSize.Level1)
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
     stageNode->MountToParent(rootNode);
+
     targetNode->MountToParent(stageNode);
+
     rootNode->MarkDirtyNode();
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
@@ -1700,10 +1699,11 @@ HWTEST_F(SheetECTestNg, SheetECSheetTypeEnum001, TestSize.Level1)
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_POPUP), 2);
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_SIDE), 3);
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_CONTENT_COVER), 4);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOMLANDSPACE), 5);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_FREE_WINDOW), 6);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_OFFSET), 7);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_MINIMIZE), 8);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_CENTER_LARGE), 5);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOMLANDSPACE), 6);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_FREE_WINDOW), 7);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_OFFSET), 8);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_MINIMIZE), 9);
 }
 
 /**

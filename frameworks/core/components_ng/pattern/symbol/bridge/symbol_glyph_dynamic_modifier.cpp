@@ -407,6 +407,20 @@ void ResetMaxFontScale(ArkUINodeHandle node)
     }
 }
 
+void SetVibrancyMode(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode)
+{
+    auto* frameNode = GetFrameNode(node);
+    CHECK_NULL_VOID(frameNode);
+    SymbolModelNG::SetVibrancyMode(frameNode, static_cast<VibrancyMode>(vibrancyMode));
+}
+
+void ResetVibrancyMode(ArkUINodeHandle node)
+{
+    auto* frameNode = GetFrameNode(node);
+    CHECK_NULL_VOID(frameNode);
+    SymbolModelNG::SetVibrancyMode(frameNode, VibrancyMode::DISABLED);
+}
+
 void SetSymbolEffectOptions(ArkUINodeHandle node, const NG::SymbolEffectOptions* options)
 {
     CHECK_NULL_VOID(options);
@@ -533,6 +547,8 @@ const ArkUISymbolGlyphModifier* GetSymbolGlyphDynamicModifier()
         .setFontColorJs = SetFontColorJs,
         .getIsFontColorResource = GetIsFontColorResource,
         .unRegisterJsFontColor = UnRegisterJsFontColor,
+        .setVibrancyMode = SetVibrancyMode,
+        .resetVibrancyMode = ResetVibrancyMode,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
 

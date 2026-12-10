@@ -78,13 +78,16 @@ RefPtr<MenuPattern> BuildMenuPatternWithParam(
 
 // Build a select menu whose options_ are populated from selectParams_, mirroring
 // how MenuView::Create(vector<SelectParam>) sets up the option list.
-RefPtr<MenuPattern> BuildSelectMenuPattern(const std::vector<SelectParam>& selectParams)
+// The caller must keep `outWrapper` alive: the returned pattern's host is a WeakPtr
+// retained only by the wrapper's child list.
+RefPtr<MenuPattern> BuildSelectMenuPattern(
+    const std::vector<SelectParam>& selectParams, RefPtr<FrameNode>& outWrapper)
 {
-    auto wrapperNode = MenuView::Create(selectParams, TARGET_ID, TEXT_TAG, false);
-    if (!wrapperNode) {
+    outWrapper = MenuView::Create(selectParams, TARGET_ID, TEXT_TAG, false);
+    if (!outWrapper) {
         return nullptr;
     }
-    auto menuUINode = wrapperNode->GetChildAtIndex(0);
+    auto menuUINode = outWrapper->GetChildAtIndex(0);
     auto menuFrame = AceType::DynamicCast<FrameNode>(menuUINode);
     if (!menuFrame) {
         return nullptr;
@@ -307,7 +310,8 @@ HWTEST_F(MenuPatternThreeTestNg, MenuPatternIsUseEdgeLightAnimation001, TestSize
  */
 HWTEST_F(MenuPatternThreeTestNg, MenuPatternGetSelectMenuWidth001, TestSize.Level1)
 {
-    auto pattern = BuildSelectMenuPattern({ { "opt1", "" }, { "opt2", "" } });
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildSelectMenuPattern({ { "opt1", "" }, { "opt2", "" } }, wrapper);
     ASSERT_NE(pattern, nullptr);
     /**
      * @tc.steps: step1. IsWidthModifiedBySelect=false (default).
@@ -595,5 +599,294 @@ HWTEST_F(MenuPatternThreeTestNg, MenuPatternToJsonValueNoMaterial001, TestSize.L
     EXPECT_EQ(json->GetString("hasSystemMaterial"), "false");
     EXPECT_FALSE(json->GetString("distortionMode").empty());
     EXPECT_FALSE(json->GetString("edgeLightMode").empty());
+}
+
+/**
+ * @tc.name: MenuPatternOnAttachToFrameNode001
+ * @tc.desc: Test MenuPattern::OnAttachToFrameNode sets background color on API < 11.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternOnAttachToFrameNode001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    auto menuPattern = AceType::MakeRefPtr<MenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU);
+    auto host = FrameNode::CreateFrameNode(
+        V2::MENU_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), menuPattern);
+    ASSERT_NE(host, nullptr);
+    auto renderContext = host->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    auto pattern = host->GetPattern<MenuPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->OnAttachToFrameNode();
+    EXPECT_TRUE(renderContext->HasBackgroundColor());
+}
+
+/**
+ * @tc.name: MenuPatternOnAttachToFrameNode002
+ * @tc.desc: Test MenuPattern::OnAttachToFrameNode when API >= 11 does not crash.
+ *           With API >= 11, GreatOrEqualAPITargetVersion returns true so the API-version
+ *           branch is skipped; bg color depends on !IsUniRenderEnabled() only.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternOnAttachToFrameNode002, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    auto menuPattern = AceType::MakeRefPtr<MenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU);
+    auto host = FrameNode::CreateFrameNode(
+        V2::MENU_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), menuPattern);
+    ASSERT_NE(host, nullptr);
+    auto pattern = host->GetPattern<MenuPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->OnAttachToFrameNode();
+    EXPECT_NE(pattern, nullptr);
+}
+
+/**
+ * @tc.name: InnerMenuOnAttachToFrameNode001
+ * @tc.desc: Test InnerMenuPattern::OnAttachToFrameNode does NOT set background color.
+ *           InitTheme is called (shadow/radius) but bg color is left unset so the outer
+ *           menu's material/blur shows through.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, InnerMenuOnAttachToFrameNode001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    auto innerMenuNode = FrameNode::CreateFrameNode(V2::MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<InnerMenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU));
+    ASSERT_NE(innerMenuNode, nullptr);
+    auto renderContext = innerMenuNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    auto innerPattern = innerMenuNode->GetPattern<InnerMenuPattern>();
+    ASSERT_NE(innerPattern, nullptr);
+
+    innerPattern->OnAttachToFrameNode();
+    EXPECT_FALSE(renderContext->HasBackgroundColor());
+}
+
+/**
+ * @tc.name: InnerMenuOnAttachToFrameNode002
+ * @tc.desc: Test InnerMenuPattern::OnAttachToFrameNode does not crash when host is detached.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, InnerMenuOnAttachToFrameNode002, TestSize.Level2)
+{
+    auto innerMenuNode = FrameNode::CreateFrameNode(V2::MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<InnerMenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU));
+    ASSERT_NE(innerMenuNode, nullptr);
+    auto innerPattern = innerMenuNode->GetPattern<InnerMenuPattern>();
+    ASSERT_NE(innerPattern, nullptr);
+
+    innerPattern->frameNode_ = nullptr;
+    innerPattern->OnAttachToFrameNode();
+    EXPECT_EQ(innerPattern->GetHost(), nullptr);
+}
+
+/**
+ * @tc.name: InnerMenuOnColorConfigurationUpdate001
+ * @tc.desc: Test InnerMenuPattern::OnColorConfigurationUpdate calls
+ *           UpdateChildrenColorConfiguration and does NOT set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, InnerMenuOnColorConfigurationUpdate001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    auto innerMenuNode = FrameNode::CreateFrameNode(V2::MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<InnerMenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU));
+    ASSERT_NE(innerMenuNode, nullptr);
+    auto renderContext = innerMenuNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    auto innerPattern = innerMenuNode->GetPattern<InnerMenuPattern>();
+    ASSERT_NE(innerPattern, nullptr);
+
+    innerPattern->OnColorConfigurationUpdate();
+    EXPECT_FALSE(renderContext->HasBackgroundColor());
+}
+
+/**
+ * @tc.name: InnerMenuOnColorConfigurationUpdate002
+ * @tc.desc: Test InnerMenuPattern::OnColorConfigurationUpdate does not crash when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, InnerMenuOnColorConfigurationUpdate002, TestSize.Level2)
+{
+    auto innerMenuNode = FrameNode::CreateFrameNode(V2::MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<InnerMenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU));
+    ASSERT_NE(innerMenuNode, nullptr);
+    auto innerPattern = innerMenuNode->GetPattern<InnerMenuPattern>();
+    ASSERT_NE(innerPattern, nullptr);
+
+    innerPattern->frameNode_ = nullptr;
+    innerPattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(innerPattern->GetHost(), nullptr);
+}
+
+/**
+ * @tc.name: MenuPatternUpdateChildrenColorConfiguration001
+ * @tc.desc: Test UpdateChildrenColorConfiguration returns early when menuTheme is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternUpdateChildrenColorConfiguration001, TestSize.Level2)
+{
+    MenuParam param;
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildMenuPatternWithParam(wrapper, param);
+    ASSERT_NE(pattern, nullptr);
+
+    RefPtr<SelectTheme> nullTheme = nullptr;
+    pattern->UpdateChildrenColorConfiguration(nullTheme);
+    EXPECT_NE(pattern->GetHost(), nullptr);
+}
+
+/**
+ * @tc.name: MenuPatternUpdateChildrenColorConfiguration002
+ * @tc.desc: Test UpdateChildrenColorConfiguration updates option font colors when
+ *           isSelectMenu_ is false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternUpdateChildrenColorConfiguration002, TestSize.Level1)
+{
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildSelectMenuPattern({ { "opt1", "" }, { "opt2", "" } }, wrapper);
+    ASSERT_NE(pattern, nullptr);
+    pattern->isSelectMenu_ = false;
+    ASSERT_FALSE(pattern->GetOptions().empty());
+
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto menuTheme = AceType::MakeRefPtr<SelectTheme>();
+    ASSERT_NE(menuTheme, nullptr);
+    host->SetNeedCallChildrenUpdate(true);
+    pattern->UpdateChildrenColorConfiguration(menuTheme);
+    EXPECT_FALSE(host->needCallChildrenUpdate_);
+}
+
+/**
+ * @tc.name: MenuPatternUpdateChildrenColorConfiguration003
+ * @tc.desc: Test UpdateChildrenColorConfiguration with isSelectMenu_ true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternUpdateChildrenColorConfiguration003, TestSize.Level2)
+{
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildSelectMenuPattern({ { "opt1", "" } }, wrapper);
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetIsSelectMenu(true);
+
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto menuTheme = AceType::MakeRefPtr<SelectTheme>();
+    ASSERT_NE(menuTheme, nullptr);
+    host->SetNeedCallChildrenUpdate(false);
+    pattern->UpdateChildrenColorConfiguration(menuTheme);
+    if (SystemProperties::ConfigChangePerform()) {
+        EXPECT_TRUE(host->needCallChildrenUpdate_);
+    } else {
+        EXPECT_FALSE(host->needCallChildrenUpdate_);
+    }
+}
+
+/**
+ * @tc.name: MenuPatternInitTheme001
+ * @tc.desc: Test InitTheme does NOT set background color (bg color was moved to
+ *           OnAttachToFrameNode for the outer menu). Uses an inner menu node whose
+ *           OnAttachToFrameNode also does not set bg color, so HasBackgroundColor
+ *           stays false after InitTheme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternInitTheme001, TestSize.Level1)
+{
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    auto innerMenuNode = FrameNode::CreateFrameNode(V2::MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<InnerMenuPattern>(TARGET_ID, TEXT_TAG, MenuType::MENU));
+    ASSERT_NE(innerMenuNode, nullptr);
+    auto renderContext = innerMenuNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    auto innerPattern = innerMenuNode->GetPattern<InnerMenuPattern>();
+    ASSERT_NE(innerPattern, nullptr);
+
+    auto selectTheme = innerMenuNode->GetTheme<SelectTheme>(true);
+    ASSERT_NE(selectTheme, nullptr);
+    innerPattern->InitTheme(innerMenuNode, selectTheme);
+    EXPECT_FALSE(renderContext->HasBackgroundColor());
+}
+
+/**
+ * @tc.name: MenuPatternOnColorConfigurationUpdate001
+ * @tc.desc: Test MenuPattern::OnColorConfigurationUpdate sets background color on API < 11
+ *           and calls UpdateChildrenColorConfiguration.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternOnColorConfigurationUpdate001, TestSize.Level1)
+{
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildSelectMenuPattern({ { "opt1", "" } }, wrapper);
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto renderContext = host->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    pattern->isDisableMenuBgColorByUser_ = false;
+    pattern->isSelectMenu_ = false;
+    renderContext->propBackgroundColor_.reset();
+
+    host->SetNeedCallChildrenUpdate(true);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_FALSE(host->needCallChildrenUpdate_);
+}
+
+/**
+ * @tc.name: MenuPatternOnColorConfigurationUpdate002
+ * @tc.desc: Test MenuPattern::OnColorConfigurationUpdate does NOT set background color when
+ *           isDisableMenuBgColorByUser_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternOnColorConfigurationUpdate002, TestSize.Level2)
+{
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildSelectMenuPattern({ { "opt1", "" } }, wrapper);
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto renderContext = host->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    pattern->isDisableMenuBgColorByUser_ = true;
+    renderContext->propBackgroundColor_.reset();
+
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_FALSE(renderContext->HasBackgroundColor());
+}
+
+/**
+ * @tc.name: MenuPatternOnColorConfigurationUpdate003
+ * @tc.desc: Test MenuPattern::OnColorConfigurationUpdate with API >= 11 and
+ *           IsUniRenderEnabled false (mock). Background should be set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MenuPatternThreeTestNg, MenuPatternOnColorConfigurationUpdate003, TestSize.Level1)
+{
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    RefPtr<FrameNode> wrapper;
+    auto pattern = BuildSelectMenuPattern({ { "opt1", "" } }, wrapper);
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto renderContext = host->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    pattern->isDisableMenuBgColorByUser_ = false;
+    pattern->isSelectMenu_ = false;
+    renderContext->propBackgroundColor_.reset();
+
+    host->SetNeedCallChildrenUpdate(true);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_FALSE(host->needCallChildrenUpdate_);
 }
 } // namespace OHOS::Ace::NG

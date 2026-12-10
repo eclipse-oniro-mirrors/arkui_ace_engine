@@ -21,6 +21,9 @@ TouchEvent ConvertTouchEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEv
     return {};
 }
 
+void ConvertTouchPadEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent, TouchPadEvent& out)
+{}
+
 void CalculatePointerEvent(const NG::OffsetF& offsetF, const std::shared_ptr<MMI::PointerEvent>& point,
     const NG::VectorF& scale, int32_t udegree)
 {}

@@ -61,6 +61,8 @@ void CalendarModelNG::Create(const CalendarData& calendarData)
     auto swiperModifier = NodeModifier::GetSwiperCustomModifier();
     CHECK_NULL_VOID(swiperModifier);
     auto swiperNode = AceType::Claim(reinterpret_cast<FrameNode*>(swiperModifier->createFrameNode(swiperId)));
+    CHECK_NULL_VOID(swiperNode);
+    swiperNode->DecRefCount();
     auto swiperPaintProperty = swiperNode->GetPaintProperty<SwiperPaintProperty>();
     CHECK_NULL_VOID(swiperPaintProperty);
     swiperPaintProperty->UpdateEdgeEffect(EdgeEffect::SPRING);
@@ -672,6 +674,8 @@ RefPtr<FrameNode> CalendarModelNG::CreateFrameNode(int32_t nodeId)
     auto swiperModifier = NodeModifier::GetSwiperCustomModifier();
     CHECK_NULL_RETURN(swiperModifier, frameNode);
     auto swiperNode = AceType::Claim(reinterpret_cast<FrameNode*>(swiperModifier->createFrameNode(swiperId)));
+    CHECK_NULL_RETURN(swiperNode, frameNode);
+    swiperNode->DecRefCount();
     auto swiperPaintProperty = swiperNode->GetPaintProperty<SwiperPaintProperty>();
     CHECK_NULL_RETURN(swiperPaintProperty, frameNode);
     swiperPaintProperty->UpdateEdgeEffect(EdgeEffect::SPRING);

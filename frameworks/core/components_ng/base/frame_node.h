@@ -530,8 +530,8 @@ public:
 
     void CleanVisibleAreaInnerCallback();
 
-    void TriggerVisibleAreaChangeCallback(
-        uint64_t timestamp, bool forceDisappear = false, int32_t isVisibleChangeMinDepth = -1);
+    void TriggerVisibleAreaChangeCallback(std::pair<uint64_t, int32_t> timestampInstanceId,
+        bool forceDisappear = false, int32_t isVisibleChangeMinDepth = -1);
 
     void SetOnSizeChangeCallback(OnSizeChangedFunc&& callback);
 
@@ -688,8 +688,6 @@ public:
     const RefPtr<FocusHub>& GetOrCreateFocusHub(const FocusPattern& focusPattern);
 
     const RefPtr<DragDropRelatedConfigurations>& GetOrCreateDragDropRelatedConfigurations();
-
-    const DragPreviewOption* GetDragPreviewOptionIfExist() const;
 
     void CreateEventHubInner();
 
@@ -1654,7 +1652,7 @@ public:
 
     void ClearCachedIsFrameDisappear()
     {
-        cachedIsFrameDisappear_ = { 0, false };
+        cachedIsFrameDisappear_ = { { 0, 0 }, false };
     }
 
     void SetTopWindowBoundary(bool topWindowBoundary)
@@ -1894,8 +1892,9 @@ private:
     void ThrottledAreaChangeTask();
     void ProcessThrottledVisibleCallback(bool forceDisappear);
     bool IsFrameDisappear() const;
-    bool IsFrameDisappear(uint64_t timestamp, int32_t isVisibleChangeMinDepth = -1);
-    bool IsFrameAncestorDisappear(uint64_t timestamp, int32_t isVisibleChangeMinDepth = -1);
+    bool IsFrameDisappear(std::pair<uint64_t, int32_t> timestampInstanceId, int32_t isVisibleChangeMinDepth = -1);
+    bool IsFrameAncestorDisappear(
+        std::pair<uint64_t, int32_t> timestampInstanceId, int32_t isVisibleChangeMinDepth = -1);
     void ThrottledVisibleTask();
 
     void OnPixelRoundFinish(const SizeF& pixelGridRoundSize);
@@ -2124,7 +2123,7 @@ private:
 
     std::pair<uint64_t, OffsetF> cachedGlobalOffset_ = { 0, OffsetF() };
     std::pair<uint64_t, OffsetF> cachedTransformRelativeOffset_ = { 0, OffsetF() };
-    std::pair<uint64_t, bool> cachedIsFrameDisappear_ = { 0, false };
+    std::pair<std::pair<uint64_t, int32_t>, bool> cachedIsFrameDisappear_ = { { 0, 0 }, false };
     std::pair<uint64_t, CacheVisibleRectResult> cachedVisibleRectResult_ = { 0, CacheVisibleRectResult() };
 
     std::list<WeakPtr<FrameNode>> predictLayoutNode_;

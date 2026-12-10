@@ -28,7 +28,6 @@
 #include "core/components_ng/pattern/checkbox/checkbox_paint_property.h"
 #include "core/components_ng/pattern/date_picker/picker_checkbox_setting.h"
 namespace OHOS::Ace::NG {
-class InspectorFilter;
 class CheckBoxGroupPaintProperty;
 class GroupManager;
 class CheckBoxPattern : public ToggleBasePattern {

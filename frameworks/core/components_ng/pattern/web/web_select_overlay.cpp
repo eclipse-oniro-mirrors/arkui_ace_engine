@@ -1307,7 +1307,8 @@ void WebSelectOverlay::OnHandleGlobalTouchEvent(SourceType sourceType, TouchType
         return;
     }
 
-    if (EventInfoConvertor::MatchCompatibleCondition() && IsMouseClickDown(sourceType, touchType)) {
+    if (EventInfoConvertor::IsMouse2TouchEventXcomponentAndWebOnly() &&
+        IsMouseClickDown(sourceType, touchType)) {
         return;
     }
     if (IsMouseClickDown(sourceType, touchType) || IsTouchUp(sourceType, touchType)) {

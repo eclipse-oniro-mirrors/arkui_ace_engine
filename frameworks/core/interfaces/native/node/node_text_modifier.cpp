@@ -3146,6 +3146,20 @@ ArkUI_Int32 GetStrokeJoinStyle(ArkUINodeHandle node)
     return static_cast<ArkUI_Int32>(TextModelNG::GetStrokeJoinStyle(frameNode));
 }
 
+void SetVibrancyMode(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TextModelNG::SetVibrancyMode(frameNode, static_cast<VibrancyMode>(vibrancyMode));
+}
+
+void ResetVibrancyMode(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    TextModelNG::ResetVibrancyMode(frameNode);
+}
+
 } // namespace
 
 namespace NodeModifier {
@@ -3379,6 +3393,8 @@ const ArkUITextModifier* GetTextModifier()
         .setStrokeJoinStyle = SetStrokeJoinStyle,
         .resetStrokeJoinStyle = ResetStrokeJoinStyle,
         .getStrokeJoinStyle = GetStrokeJoinStyle,
+        .setVibrancyMode = SetVibrancyMode,
+        .resetVibrancyMode = ResetVibrancyMode,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
 

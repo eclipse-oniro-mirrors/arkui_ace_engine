@@ -1442,23 +1442,29 @@ HWTEST_F(SelectTestNg, SelectKeyboardAvoidMode002, TestSize.Level1)
 HWTEST_F(SelectTestNg, SelectMaterial001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create selectModelInstance.
+     * @tc.steps: step1. Create selectModelInstance and get stack.
      */
     SelectModelNG selectModelInstance;
     std::vector<SelectParam> params = { { OPTION_TEXT, FILE_SOURCE } };
     selectModelInstance.Create(params);
-
+    auto stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto selectNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(selectNode, nullptr);
+    auto renderContext = selectNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+ 
     /**
-     * @tc.steps: step2. Get Select Node.
-     * @tc.expected: Select node will set success.
+     * @tc.steps: step2. Get Select node.
+     * @tc.expected: Select node will get success.
      */
     auto select = ViewStackProcessor::GetInstance()->GetMainFrameNode();
     ASSERT_NE(select, nullptr);
     auto selectPattern = select->GetPattern<SelectPattern>();
     ASSERT_NE(selectPattern, nullptr);
-
+ 
     /**
-     * @tc.steps: step2. Set Material.
+     * @tc.steps: step3. Set Material.
      * @tc.expected: Material will set success.
      */
     auto material = AceType::MakeRefPtr<UiMaterial>();

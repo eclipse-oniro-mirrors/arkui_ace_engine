@@ -29,13 +29,15 @@
 namespace OHOS::Ace {
 bool UiContentStub::IsTrustedCallerUid(uint32_t uid)
 {
+    constexpr uint32_t ROOT_UID = 0;
     constexpr uint32_t UI_SA_UID = 16666;
     constexpr uint32_t MSDP_UID = 6699;
     constexpr uint32_t AI_APP_CONTROLLER_SERVICE_UID = 7101;
     constexpr uint32_t trustedCallerUids[] = {
-        UI_SA_UID,
-        MSDP_UID,
-        AI_APP_CONTROLLER_SERVICE_UID,
+        ROOT_UID,                      // root, for device debug tools
+        UI_SA_UID,                     // ui_sa, sa id 16666
+        MSDP_UID,                      // msdp
+        AI_APP_CONTROLLER_SERVICE_UID, // ai_app_controller_service
     };
     for (auto trustedUid : trustedCallerUids) {
         if (trustedUid == uid) {
@@ -487,6 +489,7 @@ SecurityAuthInfo ReadSecurityAuthInfo(MessageParcel& data)
     if (data.ReadUint64(agentTokenId)) {
         securityAuth.agentTokenId = agentTokenId;
     }
+    securityAuth.callingUid = static_cast<int32_t>(IPCSkeleton::GetCallingUid());
     return securityAuth;
 }
 } // namespace
@@ -747,22 +750,23 @@ int32_t UiContentStub::GetHitTestNodeInfoForTouchInner(
 
 int32_t UiContentStub::ExeAppAIFunctionInner(MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
+    constexpr uint32_t AI_CALL_ENV_INVALID = 4;
     std::string funcName = data.ReadString();
     std::string params = data.ReadString();
     sptr<IRemoteObject> remoteObj = nullptr;
     bool hasRemoteObj = data.ReadBool();
     if (hasRemoteObj) {
         remoteObj = data.ReadRemoteObject();
-        if (remoteObj == nullptr) {
-            LOGW("ExeAppAIFunction read remoteObj failed");
-            reply.WriteInt32(FAILED);
-            return FAILED;
-        }
     }
     int32_t nodeId = data.ReadInt32();
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManager::GetInstance()->SaveProcessId("ExeAppAIFunction", processId);
-    reply.WriteInt32(ExeAppAIFunction(funcName, params, remoteObj, nodeId, nullptr));
+    if (hasRemoteObj && remoteObj == nullptr) {
+        LOGW("ExeAppAIFunction read remoteObj failed");
+        UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+        return FAILED;
+    }
+    ExeAppAIFunction(funcName, params, remoteObj, nodeId, nullptr);
     return NO_ERROR;
 }
 

@@ -15,6 +15,7 @@
 
 
 #include "gtest/gtest.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/accessibility/accessibility_manager.h"
 
 #define private public
@@ -2486,12 +2487,115 @@ HWTEST_F(DatePickerColumnTest, DatePickerGetCurrentOption001, TestSize.Level1)
     columnPattern->SetOptions(options);
     DateTime date;
     date.year = DEFAULT_VALUE.at(1);
-    EXPECT_EQ(columnPattern->GetCurrentOption(), Localization::GetInstance()->FormatDateTime(date, "y"));
+    EXPECT_EQ(columnPattern->GetCurrentOption(), DateTimeLocalization::FormatDateTime(date, "y"));
     options[yearColumnNode].clear();
     columnPattern->SetOptions(options);
     EXPECT_EQ(columnPattern->GetCurrentOption(), "");
     options.erase(yearColumnNode);
     columnPattern->SetOptions(options);
     EXPECT_EQ(columnPattern->GetCurrentOption(), "");
+}
+
+/**
+ * @tc.name: DatePickerColumnUpdateSelectorButtonProps_UserBgColorFlag001
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is true, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerColumnTest, DatePickerColumnUpdateSelectorButtonProps_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto stackNode = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = AceType::DynamicCast<FrameNode>(stackNode->GetChildAtIndex(0));
+    ASSERT_NE(buttonNode, nullptr);
+    auto columnNode = AceType::DynamicCast<FrameNode>(stackNode->GetChildAtIndex(1)->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    columnNode->MarkModifyDone();
+    auto columnPattern = columnNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    columnPattern->UpdateSelectorButtonProps(true, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: DatePickerColumnUpdateSelectorButtonProps_UserBgColorFlag002
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is false, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerColumnTest, DatePickerColumnUpdateSelectorButtonProps_UserBgColorFlag002, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto stackNode = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = AceType::DynamicCast<FrameNode>(stackNode->GetChildAtIndex(0));
+    ASSERT_NE(buttonNode, nullptr);
+    auto columnNode = AceType::DynamicCast<FrameNode>(stackNode->GetChildAtIndex(1)->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    columnNode->MarkModifyDone();
+    auto columnPattern = columnNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    columnPattern->UpdateSelectorButtonProps(false, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: DatePickerColumnSetButtonBackgroundColor_UserBgColorFlag001
+ * @tc.desc: Test PickerColumnPattern::SetButtonBackgroundColor (base, inherited by DatePickerColumnPattern)
+ *           sets IsUserSetBackgroundColor on the selector button under circle-dial mode, so aesthetic
+ *           skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DatePickerColumnTest, DatePickerColumnSetButtonBackgroundColor_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    DatePickerModel::GetInstance()->CreateDatePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto stackNode = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = AceType::DynamicCast<FrameNode>(stackNode->GetChildAtIndex(0));
+    ASSERT_NE(buttonNode, nullptr);
+    auto columnNode = AceType::DynamicCast<FrameNode>(stackNode->GetChildAtIndex(1)->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    columnNode->MarkModifyDone();
+    auto columnPattern = columnNode->GetPattern<DatePickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    // SetButtonBackgroundColor proceeds only when pickerTheme->IsCircleDial() is false (non-circle-dial
+    // mode); the mock PickerTheme defaults to showCircleDial_ == false, so the gate passes and the
+    // themefix sets IsUserSetBackgroundColor to prevent skinning from overriding the user color.
+    columnPattern->SetButtonBackgroundColor(Color::RED);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
 }
 } // namespace OHOS::Ace::NG

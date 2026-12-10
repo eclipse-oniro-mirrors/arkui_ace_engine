@@ -13,21 +13,19 @@
  * limitations under the License.
  */
 
-#include "core/components_ng/pattern/radio/radio_pattern.h"
-
-#include "core/components/checkable/checkable_theme.h"
 #include "base/log/dump_log.h"
 #include "base/utils/multi_thread.h"
 #include "core/components/theme/icon_theme.h"
-#include "core/components_ng/event/click_event.h"
-#include "core/components_ng/event/input_event.h"
-#include "core/components_ng/event/state_style_manager.h"
-#include "core/components_ng/event/touch_event.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/components_ng/pattern/overlay/group_manager.h"
-#include "core/pipeline_ng/pipeline_context.h"
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
+#include "core/components/checkable/checkable_theme.h"
+#include "core/pipeline_ng/pipeline_context.h"
+#include "core/components_ng/pattern/radio/radio_pattern.h"
+#include "core/components_ng/event/click_event.h"
+#include "core/components_ng/event/input_event.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
+#include "core/components_ng/event/state_style_manager.h"
 #include "core/components_ng/render/animation_utils.h"
 
 namespace OHOS::Ace::NG {
@@ -275,18 +273,18 @@ void RadioPattern::AddIsFocusActiveUpdateEvent()
 
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto pipeline = host->GetContextRefPtr();
-    CHECK_NULL_VOID(pipeline);
-    pipeline->AddIsFocusActiveUpdateEvent(host, isFocusActiveUpdateEvent_);
+    auto pipline = host->GetContextRefPtr();
+    CHECK_NULL_VOID(pipline);
+    pipline->AddIsFocusActiveUpdateEvent(host, isFocusActiveUpdateEvent_);
 }
 
 void RadioPattern::RemoveIsFocusActiveUpdateEvent()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto pipeline = host->GetContextRefPtr();
-    CHECK_NULL_VOID(pipeline);
-    pipeline->RemoveIsFocusActiveUpdateEvent(host);
+    auto pipline = host->GetContextRefPtr();
+    CHECK_NULL_VOID(pipline);
+    pipline->RemoveIsFocusActiveUpdateEvent(host);
 }
 
 void RadioPattern::OnIsFocusActiveUpdate(bool isFocusAcitve)
@@ -936,19 +934,7 @@ void RadioPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 
 FocusPattern RadioPattern::GetFocusPattern() const
 {
-    auto host = GetHost();
-    CHECK_NULL_RETURN(host, FocusPattern());
-    auto radioTheme = host->GetTheme<RadioTheme>(true);
-    CHECK_NULL_RETURN(radioTheme, FocusPattern());
-    FocusPaintParam focusPaintParam;
-    if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWELVE)) {
-        auto focusColor = radioTheme->GetFocusColor();
-        focusPaintParam.SetPaintColor(focusColor);
-    } else {
-        auto activeColor = radioTheme->GetActiveColor();
-        focusPaintParam.SetPaintColor(activeColor);
-    }
-    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParam };
+    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION };
 }
 
 bool RadioPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty, const DirtySwapConfig& /*config*/)
@@ -1282,8 +1268,8 @@ int32_t RadioPattern::OnInjectionEvent(const std::string& command)
     TAG_LOGD(AceLogTag::ACE_SELECT_COMPONENT,
         "OnInjectionEvent radio report: %{public}s!", command.c_str());
     auto json = JsonUtil::ParseJsonString(command);
-    CHECK_NULL_RETURN(IsJsonValid(json), RET_FAILED);
-    CHECK_NULL_RETURN(IsJsonObject(json), RET_FAILED);
+    CHECK_EQUAL_RETURN(IsJsonValid(json), false, RET_FAILED);
+    CHECK_EQUAL_RETURN(IsJsonObject(json), false, RET_FAILED);
 
     std::string cmd = json->GetString("cmd");
     bool value = true;
@@ -1316,6 +1302,7 @@ bool RadioPattern::ReportOnChangeEvent(int32_t nodeId, bool isChecked, bool forc
             return false;
         }
     }
+
 #ifndef CROSS_PLATFORM
     auto params = JsonUtil::Create();
     CHECK_NULL_RETURN(params, false);
@@ -1328,8 +1315,8 @@ bool RadioPattern::ReportOnChangeEvent(int32_t nodeId, bool isChecked, bool forc
         "ReportOnChangeEvent radio report: %{public}s!", value->ToString().c_str());
     UiSessionManager::GetInstance()->ReportComponentChangeEvent(nodeId, "event", value->ToString(),
         ComponentEventType::COMPONENT_EVENT_SELECT);
-#endif
     return true;
+#endif
 }
 
 bool RadioPattern::IsJsonValid(const std::unique_ptr<JsonValue>& json)

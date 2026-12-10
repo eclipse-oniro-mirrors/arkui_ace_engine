@@ -16,6 +16,7 @@
 #include "bridge/declarative_frontend/jsview/js_view_abstract.h"
 #include "core/components_ng/event/event_constants.h"
 #include "core/event/function_key.h"
+#include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.h"
 
 #include <algorithm>
 #include <array>
@@ -9899,6 +9900,11 @@ void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args, NG::Sh
 void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args,
     NG::SheetStyle& sheetStyle, RefPtr<ResourceObject>& resourceObj)
 {
+    // An unset optional property arrives as undefined/null; keep the default
+    // radius silently instead of reporting a type error.
+    if (args->IsUndefined() || args->IsNull()) {
+        return;
+    }
     if (!args->IsObject() && !args->IsNumber() && !args->IsString()) {
         TAG_LOGE(AceLogTag::ACE_SHEET, "radius is not correct type");
         return;
@@ -10477,6 +10483,8 @@ void JSViewAbstract::JSBind(BindingTarget globalObj)
     JSClass<JSViewAbstract>::StaticMethod("id", &JSViewAbstract::JsId);
     JSClass<JSViewAbstract>::StaticMethod("restoreId", &JSViewAbstract::JsRestoreId);
     JSClass<JSViewAbstract>::StaticMethod("hoverEffect", &JSViewAbstract::JsHoverEffect);
+    JSClass<JSViewAbstract>::StaticMethod("onTouchPadEvent", &JSViewAbstract::JsOnTouchPadEvent);
+    JSClass<JSViewAbstract>::StaticMethod("onTouchPadEventIntercept", &JSViewAbstract::JsOnTouchPadEventIntercept);
     JSClass<JSViewAbstract>::StaticMethod("onTouch", &JSInteractableView::JsOnTouch);
     JSClass<JSViewAbstract>::StaticMethod("onAttach", &JSInteractableView::JsOnAttach);
     JSClass<JSViewAbstract>::StaticMethod("onAppear", &JSInteractableView::JsOnAppear);
@@ -11987,6 +11995,22 @@ void JSViewAbstract::JsOnGestureJudgeBegin(const JSCallbackInfo& info)
         return func->Execute(gestureInfo, info);
     };
     ViewAbstractModel::GetInstance()->SetOnGestureJudgeBegin(std::move(onGestureJudgefunc));
+}
+
+void JSViewAbstract::JsOnTouchPadEvent(const JSCallbackInfo& info)
+{
+    auto* vm = info.GetVm();
+    CHECK_NULL_VOID(vm);
+    auto* node = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    NG::CommonBridge::BindTouchPadEvent(vm, info[0]->GetLocalHandle(), node, false);
+}
+
+void JSViewAbstract::JsOnTouchPadEventIntercept(const JSCallbackInfo& info)
+{
+    auto* vm = info.GetVm();
+    CHECK_NULL_VOID(vm);
+    auto* node = NG::ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    NG::CommonBridge::BindTouchPadEvent(vm, info[0]->GetLocalHandle(), node, true);
 }
 
 void JSViewAbstract::JsOnTouchIntercept(const JSCallbackInfo& info)

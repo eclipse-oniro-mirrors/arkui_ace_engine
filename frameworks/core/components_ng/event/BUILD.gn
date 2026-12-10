@@ -36,6 +36,8 @@ build_component_ng("event_ng") {
     "scrollable_event.cpp",
     "state_style_manager.cpp",
     "touch_event.cpp",
+    "touch_pad_event.cpp",
+    "touch_pad_event_manager.cpp",
   ]
 
   standard_input_deps = [ "imf:inputmethod_client", "ability_base:want" ]

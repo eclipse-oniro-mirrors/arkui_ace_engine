@@ -17,6 +17,7 @@
 #include "core/components/common/layout/grid_system_manager.h"
 #include "core/components_ng/pattern/scroll/scroll_pattern.h"
 
+#include "base/hiviewdfx/histogram_wrapper.h"
 #include "base/log/dump_log.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/vibrator/vibrator_utils.h"
@@ -32,6 +33,13 @@
 namespace OHOS::Ace::NG {
 
 namespace {
+#define SCROLLABLE_SCROLLER "Scrollable.Scroller."
+
+enum class ScrollToCallResult {
+    NORMAL = 0,
+    RESIDUAL_OVER_SCROLL = 1,
+};
+
 constexpr float SCROLL_BY_SPEED = 250.0f; // move 250 pixels per second
 constexpr float UNIT_CONVERT = 1000.0f;   // 1s convert to 1000ms
 constexpr Dimension SELECT_SCROLL_MIN_WIDTH = 64.0_vp;
@@ -931,7 +939,22 @@ void ScrollPattern::ScrollTo(float position)
 {
     ScheduleCapiScrollCommand(true);
     SetAnimateCanOverScroll(GetCanStayOverScroll());
-    JumpToPosition(-position - contentStartOffset_, SCROLL_FROM_JUMP);
+    auto targetOffset = -position - contentStartOffset_;
+    bool targetOverStart = Positive(targetOffset);
+    bool targetOverEnd = LessNotEqual(scrollableDistance_, 0.0) ? LessNotEqual(targetOffset, 0.0)
+                                                               : LessNotEqual(targetOffset, -scrollableDistance_);
+    bool hasResidualOverScroll =
+        (targetOverStart && animateOverScrollStart_) || (targetOverEnd && animateOverScrollEnd_);
+    if (!GetCanStayOverScroll() && hasResidualOverScroll) {
+        ACE_ENGINE_HISTOGRAM_ENUMERATION(SCROLLABLE_SCROLLER "ScrollToResidualOverScroll",
+            static_cast<int32_t>(ScrollToCallResult::RESIDUAL_OVER_SCROLL),
+            static_cast<int32_t>(ScrollToCallResult::RESIDUAL_OVER_SCROLL));
+    } else {
+        ACE_ENGINE_HISTOGRAM_ENUMERATION(SCROLLABLE_SCROLLER "ScrollToResidualOverScroll",
+            static_cast<int32_t>(ScrollToCallResult::NORMAL),
+            static_cast<int32_t>(ScrollToCallResult::RESIDUAL_OVER_SCROLL));
+    }
+    JumpToPosition(targetOffset, SCROLL_FROM_JUMP);
     SetIsOverScroll(GetCanStayOverScroll());
     ContentChangeReport(GetHost(), ContentChangeManager::SCROLL_TO, false);
 }

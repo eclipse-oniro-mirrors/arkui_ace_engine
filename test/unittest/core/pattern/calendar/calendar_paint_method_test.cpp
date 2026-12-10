@@ -1452,4 +1452,78 @@ HWTEST_F(CalendarPaintMethTest, SetCalendarThemeUsesThemeNodeHostScope001, TestS
     container->SetApiTargetVersion(backupContainerApi);
     pipeline->SetApiTargetVersion(backupPipelineApi);
 }
+
+/**
+ * @tc.name: SetCalendarThemeUsesFrozenTheme001
+ * @tc.desc: SetCalendarTheme uses frozenTheme_ when provided, ignoring themeNode_ and pipeline theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPaintMethTest, SetCalendarThemeUsesFrozenTheme001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+
+    auto pipelineTheme = AceType::MakeRefPtr<CalendarTheme>();
+    ASSERT_NE(pipelineTheme, nullptr);
+    pipelineTheme->GetCalendarTheme().weekColor = Color::BLUE;
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(pipelineTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(pipelineTheme));
+    pipeline->SetThemeManager(themeManager);
+
+    auto frozenTheme = AceType::MakeRefPtr<CalendarTheme>();
+    ASSERT_NE(frozenTheme, nullptr);
+    frozenTheme->GetCalendarTheme().weekColor = Color::RED;
+
+    ObtainedMonth obtainedMonth;
+    CalendarDay calendarDay;
+    CalendarPaintParams params;
+    PickerDate defaultDate;
+    params.startDate = defaultDate;
+    params.endDate = defaultDate;
+    auto paintProperty = AceType::MakeRefPtr<CalendarPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    auto paintMethod = AceType::MakeRefPtr<CalendarPaintMethod>(obtainedMonth, calendarDay, params, false, nullptr,
+        frozenTheme);
+    paintMethod->SetCalendarTheme(paintProperty);
+
+    EXPECT_EQ(paintMethod->weekColor_, ToRSColor(Color::RED));
+}
+
+/**
+ * @tc.name: SetCalendarThemeFallsBackToPipeline001
+ * @tc.desc: SetCalendarTheme falls back to pipeline theme when no frozenTheme_ and no themeNode_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarPaintMethTest, SetCalendarThemeFallsBackToPipeline001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+
+    auto pipelineTheme = AceType::MakeRefPtr<CalendarTheme>();
+    ASSERT_NE(pipelineTheme, nullptr);
+    pipelineTheme->GetCalendarTheme().weekColor = Color::GREEN;
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(pipelineTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(pipelineTheme));
+    pipeline->SetThemeManager(themeManager);
+
+    ObtainedMonth obtainedMonth;
+    CalendarDay calendarDay;
+    CalendarPaintParams params;
+    PickerDate defaultDate;
+    params.startDate = defaultDate;
+    params.endDate = defaultDate;
+    auto paintProperty = AceType::MakeRefPtr<CalendarPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+
+    auto paintMethod = AceType::MakeRefPtr<CalendarPaintMethod>(obtainedMonth, calendarDay, params, false, nullptr,
+        nullptr);
+    paintMethod->SetCalendarTheme(paintProperty);
+
+    EXPECT_EQ(paintMethod->weekColor_, ToRSColor(Color::GREEN));
+}
 } // namespace OHOS::Ace::NG

@@ -300,6 +300,8 @@ inline void ResetLayoutRange(GridLayoutInfo& info)
 
 void GridIrregularLayoutAlgorithm::CheckForReset()
 {
+    auto host = wrapper_->GetHostNode();
+    CHECK_NULL_VOID(host);
     if (info_.IsResetted() ||
         (info_.gridMatrix_.empty() && info_.startIndex_ == 0 && !NearZero(info_.currentOffset_))) {
         // reset layout info_ and perform jump to current startIndex
@@ -307,11 +309,11 @@ void GridIrregularLayoutAlgorithm::CheckForReset()
         ResetMaps(info_);
         ResetLayoutRange(info_);
         ResetFocusedIndex(wrapper_);
-        wrapper_->GetHostNode()->ChildrenUpdatedFrom(-1);
+        host->ChildrenUpdatedFrom(-1);
         return;
     }
 
-    int32_t updateIdx = wrapper_->GetHostNode()->GetChildrenUpdated();
+    int32_t updateIdx = host->GetChildrenUpdated();
     if (updateIdx != -1) {
         auto it = info_.FindInMatrix(updateIdx);
         if (it != info_.gridMatrix_.end()) {
@@ -323,7 +325,7 @@ void GridIrregularLayoutAlgorithm::CheckForReset()
             ResetLayoutRange(info_);
             ResetFocusedIndex(wrapper_);
         }
-        wrapper_->GetHostNode()->ChildrenUpdatedFrom(-1);
+        host->ChildrenUpdatedFrom(-1);
         return;
     }
 
@@ -834,7 +836,9 @@ void GridIrregularLayoutAlgorithm::LayoutChildAtTile(const RefPtr<LayoutWrapper>
     if (!isCache && child->CheckNeedForceMeasureAndLayout()) {
         child->Layout();
     } else {
-        child->GetHostNode()->ForceSyncGeometryNode();
+        auto host = child->GetHostNode();
+        CHECK_NULL_VOID(host);
+        host->ForceSyncGeometryNode();
     }
     auto frameNode = DynamicCast<FrameNode>(child);
     if (frameNode) {

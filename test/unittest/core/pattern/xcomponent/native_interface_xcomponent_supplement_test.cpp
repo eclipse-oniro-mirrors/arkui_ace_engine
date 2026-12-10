@@ -49,3 +49,33 @@ public:
     NativeXComponentImpl* impl_ = nullptr;
     OH_NativeXComponent* component_ = nullptr;
 };
+
+/**
+ * @tc.name: NativeXComponentRegisterUIInputEventCallback001
+ * @tc.desc: Test RegisterUIInputEventCallback returns SUCCESS with AXIS type
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentSupplementTestNg, NativeXComponentRegisterUIInputEventCallback001,
+    TestSize.Level1)
+{
+    auto cb = [](OH_NativeXComponent*, ArkUI_UIInputEvent*, ArkUI_UIInputEvent_Type) {};
+    EXPECT_EQ(OH_NativeXComponent_RegisterUIInputEventCallback(component_, cb,
+        ARKUI_UIINPUTEVENT_TYPE_AXIS), SUCCESS_RESULT);
+}
+
+/**
+ * @tc.name: ArkUISurfaceHolderSetSurfaceConfig001
+ * @tc.desc: Test SetSurfaceConfig returns ERROR_CODE_PARAM_INVALID when params are null
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeInterfaceXComponentSupplementTestNg, ArkUISurfaceHolderSetSurfaceConfig001, TestSize.Level1)
+{
+    ArkUI_XComponentSurfaceConfig* config = OH_ArkUI_XComponentSurfaceConfig_Create();
+    ASSERT_NE(config, nullptr);
+
+    EXPECT_EQ(OH_ArkUI_SurfaceHolder_SetSurfaceConfig(nullptr, config), ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(OH_ArkUI_SurfaceHolder_SetSurfaceConfig(nullptr, nullptr), ERROR_CODE_PARAM_INVALID);
+
+    OH_ArkUI_XComponentSurfaceConfig_Dispose(config);
+}
+} // namespace OHOS::Ace::NG

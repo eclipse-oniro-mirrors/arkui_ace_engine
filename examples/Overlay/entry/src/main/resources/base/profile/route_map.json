@@ -271,17 +271,6 @@
       "buildFunction": "OverlayManagerHitBuilder"
     },
     {
-      "name": "OverlayManagerScene",
-      "pageSourceFile": "src/main/ets/pages/components/overlay/overlayManagerDemo.ets",
-      "buildFunction": "OverlayManagerSceneBuilder"
-    },
-    {
-      "name": "OverlayManagerBasicApi",
-      "pageSourceFile": "src/main/ets/pages/components/overlay/overlayManagerDemo.ets",
-      "buildFunction": "OverlayManagerBasicApiBuilder"
-    },
-
-    {
       "name": "PopupIndex",
       "pageSourceFile": "src/main/ets/pages/components/popup/Index.ets",
       "buildFunction": "PopupIndexBuilder"
@@ -537,6 +526,16 @@
       "buildFunction": "ToastSceneBuilder"
     },
     {
+      "name": "AdaptToHandedness",
+      "pageSourceFile": "src/main/ets/pages/components/dialog/adaptToHandedness.ets",
+      "buildFunction": "AdaptToHandednessBuilder"
+    },
+    {
+      "name": "DialogPresenter",
+      "pageSourceFile": "src/main/ets/pages/components/dialog/dialogPresenter.ets",
+      "buildFunction": "DialogPresenterBuilder"
+    },
+    {
       "name": "ActionSheetAdvanced",
       "pageSourceFile": "src/main/ets/pages/components/dialog/actionSheetAdvanced.ets",
       "buildFunction": "ActionSheetAdvancedBuilder"
@@ -570,6 +569,56 @@
       "name": "toastAdvancedTest",
       "pageSourceFile": "src/main/ets/pages/components/toast/toastAdvancedTest.ets",
       "buildFunction": "ToastAdvancedBuilder"
+    },
+    {
+      "name": "PopupV2AdvancedTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupV2AdvancedTest.ets",
+      "buildFunction": "PopupV2AdvancedBuilder"
+    },
+    {
+      "name": "PopupAvoidTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupAvoidTest.ets",
+      "buildFunction": "PopupAvoidBuilder"
+    },
+    {
+      "name": "PopupAttrTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupAttrTest.ets",
+      "buildFunction": "PopupAttrBuilder"
+    },
+    {
+      "name": "PopupCustomTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupCustomTest.ets",
+      "buildFunction": "PopupCustomBuilder"
+    },
+    {
+      "name": "PopupOpenUpdateTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupOpenUpdateTest.ets",
+      "buildFunction": "PopupOpenUpdateBuilder"
+    },
+    {
+      "name": "PopupInteractiveTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupInteractiveTest.ets",
+      "buildFunction": "PopupInteractiveBuilder"
+    },
+    {
+      "name": "PopupArrowStyleTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupArrowStyleTest.ets",
+      "buildFunction": "PopupArrowStyleBuilder"
+    },
+    {
+      "name": "PopupStyleConsoleTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupStyleConsoleTest.ets",
+      "buildFunction": "PopupStyleConsoleBuilder"
+    },
+    {
+      "name": "PopupSceneTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupSceneTest.ets",
+      "buildFunction": "PopupSceneBuilder"
+    },
+    {
+      "name": "PopupBehaviorTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupBehaviorTest.ets",
+      "buildFunction": "PopupBehaviorBuilder"
     }
   ]
 }

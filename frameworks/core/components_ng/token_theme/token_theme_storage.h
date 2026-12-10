@@ -50,6 +50,7 @@ public:
     // cache (key: theme id - value: ark theme instance)
     void CacheClear();
     void CacheResetColor();
+    void CacheResetColorForSkin();
     void CacheSet(const RefPtr<TokenTheme>& theme);
     const RefPtr<TokenTheme>& CacheGet(int32_t themeId);
     void CacheRemove(int32_t themeId);
@@ -59,7 +60,7 @@ public:
     void SetIsThemeColorAvailable(bool isDark, int32_t index, bool isColorAvailable);
 
     void SetIsThemeColorSetByUser(int32_t themeId, bool isDark, int32_t index, bool isColorSetByUser);
-    bool GetIsThemeColorSetByUser(int32_t themeId, bool isDark, int32_t index) const;
+    ACE_FORCE_EXPORT bool GetIsThemeColorSetByUser(int32_t themeId, bool isDark, int32_t index) const;
     void InitDarkThemeMapWithoutUserSet(int32_t themeId, bool isDark);
     RefPtr<TokenTheme> CreateSystemTokenTheme(
         ColorMode colorMode, const std::optional<int32_t>& specifiedThemeId = std::nullopt);

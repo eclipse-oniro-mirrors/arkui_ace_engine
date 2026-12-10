@@ -1750,9 +1750,16 @@ export struct GridObjectSortComponentV2 {
             this.bundleName,
             'common',
           );
-          eventInfo.textAnnouncedForAccessibility = resourceManager.getSysResourceManager()
-            .getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE)
-          accessibility.sendAccessibilityEvent(eventInfo);
+          try {
+            eventInfo.textAnnouncedForAccessibility = resourceManager.getSysResourceManager()
+              .getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE)
+            accessibility.sendAccessibilityEvent(eventInfo);
+          } catch (paramError) {
+            let code = (paramError as BusinessError)?.code;
+            let message = (paramError as BusinessError)?.message;
+            hilog.error(0x3900, 'Ace',
+              `GridObjectSortComponentV2 Failed to get textAnnouncedForAccessibility error: ${code}, ${message}`);
+          }
         }))
     .accessibilityText(this.getStringByResourceToken(ACCESSIBILITY_RESIDENT_AREA))
     .accessibilityDescription(this.menuSwitch ? ' ' :
@@ -1771,8 +1778,15 @@ export struct GridObjectSortComponentV2 {
       this.readIndex4EditArea = index;
       customId = `edit_grid_item_${index}`
     }
-    this.textAnnouncedForAccessibility = resourceManager.getSysResourceManager()
-      .getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE);
+    try {
+      this.textAnnouncedForAccessibility = resourceManager.getSysResourceManager()
+        .getStringByNameSync(ACCESSIBILITY_ITEM_LONG_PRESS_GESTURE);
+    } catch (paramError) {
+      let code = (paramError as BusinessError)?.code;
+      let message = (paramError as BusinessError)?.message;
+      hilog.error(0x3900, 'Ace',
+        `GridObjectSortComponentV2 Failed to get textAnnouncedForAccessibility error: ${code}, ${message}`);
+    }
     let eventInfo: accessibility.EventInfo =
       new accessibility.EventInfo('requestFocusForAccessibility', this.bundleName, 'common');
     eventInfo.customId = customId

@@ -553,6 +553,26 @@ RefPtr<FrameNode> Tabs::GetTabBarActiveItem()
     return nullptr;
 }
 
+void Tabs::SetTabBarActiveItemVibrancy(VibrancyMode vibrancyMode)
+{
+    auto tabsNode = GetTabsNode(node_);
+    CHECK_NULL_VOID(tabsNode);
+    auto modifier = NG::NodeModifier::GetTabsCustomModifier();
+    CHECK_NULL_VOID(modifier);
+    modifier->setTabBarActiveItemVibrancy(
+        reinterpret_cast<ArkUINodeHandle>(Referenced::RawPtr(tabsNode)), static_cast<ArkUI_Int32>(vibrancyMode));
+}
+
+void Tabs::SetDividerVibrancy(VibrancyMode vibrancyMode)
+{
+    auto tabsNode = GetTabsNode(node_);
+    CHECK_NULL_VOID(tabsNode);
+    auto modifier = NG::NodeModifier::GetTabsCustomModifier();
+    CHECK_NULL_VOID(modifier);
+    modifier->setDividerVibrancy(
+        reinterpret_cast<ArkUINodeHandle>(Referenced::RawPtr(tabsNode)), static_cast<ArkUI_Int32>(vibrancyMode));
+}
+
 void Tabs::SetTabBarWidth(const Dimension& tabBarWidth, const RefPtr<ResourceObject>& resObj)
 {
     SetTabBarWidth(tabBarWidth);

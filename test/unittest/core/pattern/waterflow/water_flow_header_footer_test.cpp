@@ -16,6 +16,7 @@
 #include "water_flow_test_ng.h"
 
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+#include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
 
 namespace OHOS::Ace::NG {
 class WaterFlowHeaderFooterTest : public WaterFlowTestNg {
@@ -59,6 +60,69 @@ HWTEST_F(WaterFlowHeaderFooterTest, WFHF_FlowAndIndices, TestSize.Level1)
     EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.FooterIndex()).Top(), 350.0f);
     EXPECT_EQ(pattern_->GetBeginIndex(), 0);
     EXPECT_EQ(pattern_->GetEndIndex(), 1);
+}
+
+/**
+ * @tc.name: WFHF_SnapWithEdges
+ * @tc.desc: A trailing edge footer still produces data-item snap anchors.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterTest, WFHF_SnapWithEdges, TestSize.Level1)
+{
+    auto model = CreateWaterFlow();
+    ScrollSnapStrategy strategy;
+    strategy.align = ScrollSnapAlign::START;
+    model.SetScrollSnapStrategy(strategy);
+    CreateWaterFlowItems(8);
+    SetEdges();
+    CreateDone();
+
+    ASSERT_FALSE(pattern_->snapItemGeometryCache_.empty());
+    for (const auto& geometry : pattern_->snapItemGeometryCache_) {
+        EXPECT_GE(geometry.index, 0);
+        EXPECT_LT(geometry.index, pattern_->GetDataCount());
+    }
+}
+
+/**
+ * @tc.name: WFHF_ColumnReverseFlow
+ * @tc.desc: ColumnReverse keeps logical order and places the header below item 0, footer above the last item.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterTest, WFHF_ColumnReverseFlow, TestSize.Level1)
+{
+    CreateWaterFlow();
+    CreateWaterFlowItems(2);
+    layoutProperty_->UpdateWaterflowDirection(FlexDirection::COLUMN_REVERSE);
+    SetEdges();
+    CreateDone();
+    auto map = pattern_->GetEdgeIndexMap();
+    EXPECT_EQ(map.DataToNode(0), 1);
+    EXPECT_EQ(pattern_->GetDataCount(), 2);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.HeaderIndex()).Top(), 750.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.DataToNode(0)).Top(), 650.0f);
+    EXPECT_FLOAT_EQ(GetChildRect(frameNode_, map.FooterIndex()).Top(), 410.0f);
+}
+
+/**
+ * @tc.name: WFHF_RowHidesEdges
+ * @tc.desc: Horizontal directions keep the new header and footer out of layout.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowHeaderFooterTest, WFHF_RowHidesEdges, TestSize.Level1)
+{
+    CreateWaterFlow();
+    CreateWaterFlowItems(2);
+    layoutProperty_->UpdateWaterflowDirection(FlexDirection::ROW);
+    SetEdges();
+    CreateDone();
+    auto map = pattern_->GetEdgeIndexMap();
+    auto header = frameNode_->GetChildByIndex(map.HeaderIndex());
+    auto footer = frameNode_->GetChildByIndex(map.FooterIndex());
+    ASSERT_TRUE(header);
+    ASSERT_TRUE(footer);
+    EXPECT_FALSE(header->IsActive());
+    EXPECT_FALSE(footer->IsActive());
 }
 
 } // namespace OHOS::Ace::NG

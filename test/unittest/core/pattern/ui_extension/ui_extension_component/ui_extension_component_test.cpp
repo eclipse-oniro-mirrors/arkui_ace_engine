@@ -43,6 +43,7 @@
 #include "adapter/ohos/osal/want_wrap_ohos.h"
 #include "base/error/error_code.h"
 #include "base/geometry/offset.h"
+#include "base/log/dump_log.h"
 #include "base/utils/utils.h"
 
 #include "core/common/window.h"
@@ -1543,6 +1544,98 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentTest005, TestSize.Level
 }
 
 /**
+ * @tc.name: UIExtensionComponentDumpInfoPersistentId001
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentDumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a UIExtensionComponent Node
+     */
+    auto uiExtNode = CreateUecNode();
+    ASSERT_NE(uiExtNode, nullptr);
+    auto pattern = uiExtNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->AttachToFrameNode(uiExtNode);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
+ * @tc.name: EmbeddedComponentDumpInfoPersistentId001
+ * @tc.desc: Test EmbeddedComponent pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, EmbeddedComponentDumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct an EmbeddedComponent Node
+     */
+    UIExtensionModelNG model;
+    auto wantWrap = AceType::MakeRefPtr<WantWrapOhos>("123", "123");
+    NG::EmbeddedUIExtensionConfig config;
+    config.wantWrap = wantWrap;
+    config.sessionType = SessionType::EMBEDDED_UI_EXTENSION;
+    model.Create(config);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetTag(), V2::EMBEDDED_COMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_EQ(pattern->sessionType_, SessionType::EMBEDDED_UI_EXTENSION);
+    pattern->Initialize();
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
  * @tc.name: UIExtensionComponentTest006
  * @tc.desc: Test pattern Test UpdateWant
  * @tc.type: FUNC
@@ -2514,7 +2607,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentEmbeddedInitOptionsTest
 /**
  * @tc.name: UIExtensionPatternDpiWhitelist001
  * @tc.desc: Test pattern GetEffectiveDpiFollowStrategy: developer-configured strategy takes
- *           precedence, otherwise the host saved strategy (UIContent::SetUIExtensionDensityFollowHost) applies.
+ *           precedence, otherwise the host saved strategy applies only when it is FOLLOW_HOST_DPI_ALL.
  * @tc.type: FUNC
  */
 HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize.Level1)
@@ -2556,11 +2649,11 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize
 
     /**
      * @tc.steps: step5. developer strategy not set, host strategy replaced with FOLLOW_HOST_DPI
-     * @tc.expected: saved value is replaced by the passed one and becomes the effective strategy
+     * @tc.expected: non-FOLLOW_HOST_DPI_ALL host strategy is ignored and the default applies
      */
     pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
     pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
-    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
 
     /**
      * @tc.steps: step6. developer explicitly configured the default strategy (opt-out), host FOLLOW_HOST_DPI_ALL

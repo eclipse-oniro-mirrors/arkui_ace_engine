@@ -168,6 +168,8 @@ StatisticEventInfo StatisticEventReporter::ConvertToEvent(StatisticEventType eve
             return { "NAVIGATION", "HOME_DESTINATION" };
         case StatisticEventType::SHEETPAGE_ATTACH_ERR:
             return { "SHEETPAGE", "ATTACH_ERR" };
+        case StatisticEventType::SHEETPAGE_MATERIALCOLOR:
+            return { "SHEETPAGE", "MATERIALCOLOR_NOT_EXQUISITE" };
         default:
             return { "", "" };
     }

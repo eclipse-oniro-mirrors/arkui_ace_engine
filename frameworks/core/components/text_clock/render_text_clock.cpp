@@ -14,6 +14,7 @@
  */
 
 #include "core/components/text_clock/render_text_clock.h"
+#include "base/i18n/date_time_localization.h"
 
 namespace OHOS::Ace {
 namespace {
@@ -128,7 +129,7 @@ DateTime RenderTextClock::GetDateTime() const
 std::string RenderTextClock::GetFormatDateTime(const std::string& format) const
 {
     DateTime dateTime = GetDateTime();
-    std::string time = Localization::GetInstance()->FormatDateTime(dateTime, format);
+    std::string time = DateTimeLocalization::FormatDateTime(dateTime, format);
     return time;
 }
 } // namespace OHOS::Ace

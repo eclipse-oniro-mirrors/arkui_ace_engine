@@ -23,6 +23,7 @@
 #include "ui/base/utils/utils.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/dump_log.h"
 #include "base/utils/multi_thread.h"
 #include "base/utils/system_properties.h"
@@ -325,26 +326,14 @@ void TextClockPattern::UpdateTimeText(bool isTimeChange)
     LogCurrentTime(currentTime, isTimeChange);
     if (currentTime != prevTime_ || isTimeChange) {
         auto host = GetHost();
-        if (!host) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textClockNode is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(host);
         auto textNode = GetTextNode();
-        if (!textNode) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textNode is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(textNode);
         auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
-        if (!textLayoutProperty) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textLayoutProperty is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(textLayoutProperty);
         textLayoutProperty->UpdateContent(currentTime); // update time text.
         auto textContext = textNode->GetRenderContext();
-        if (!textContext) {
-            TAG_LOGE(AceLogTag::ACE_TEXT_CLOCK, "textContext is nullptr");
-            return;
-        }
+        CHECK_NULL_VOID(textContext);
         textContext->SetClipToFrame(false);
         textContext->UpdateClipEdge(false);
         host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE_SELF_AND_PARENT);
@@ -360,7 +349,16 @@ void TextClockPattern::LogCurrentTime(const std::string& currentTime, bool isTim
     auto now = std::chrono::system_clock::now();
     auto duration_cast_to_millis = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
     auto timeValue = duration_cast_to_millis.count();
-    if (timeValue - timeValue_ > LOG_INTERVAL_TIME) {
+    // When the format's lowest granularity is minutes (no seconds/centiseconds), the displayed time
+    // only changes once per minute. In that case, always log when currentTime differs from prevTime_,
+    // bypassing the interval throttle — this covers restart / visibility recovery / system-time-change
+    // scenarios where the change happens within the throttle window.
+    auto format = GetFormat();
+    bool isMinuteGranularity =
+        format.find('s') == std::string::npos && format.find('S') == std::string::npos;
+    bool shouldLog = (timeValue - timeValue_ > LOG_INTERVAL_TIME) ||
+        (isMinuteGranularity && currentTime != prevTime_);
+    if (shouldLog) {
         timeValue_ = timeValue;
         auto textNode = GetTextNode();
         TAG_LOGI(AceLogTag::ACE_TEXT_CLOCK, "PT:%{public}s CT:%{public}s TC:%{public}d ID:%{public}d",
@@ -428,14 +426,14 @@ std::string TextClockPattern::GetCurrentFormatDateTime()
     dateTime.minute = static_cast<uint32_t>(timeZoneTime->tm_min);
     dateTime.second = static_cast<uint32_t>(timeZoneTime->tm_sec);
     if (Container::LessThanAPIVersion(PlatformVersion::VERSION_ELEVEN) && !isForm_) {
-        return Localization::GetInstance()->FormatDateTime(dateTime, GetFormat());
+        return DateTimeLocalization::FormatDateTime(dateTime, GetFormat());
     }
     auto textClockLayoutProperty = GetLayoutProperty<TextClockLayoutProperty>();
     CHECK_NULL_RETURN(textClockLayoutProperty, "");
     auto propFormat = textClockLayoutProperty->GetFormat();
     if ((!propFormat.has_value() || propFormat.value().empty())
         && !ShouldSkipDigitLocalization()) {
-        return Localization::GetInstance()->FormatDateTimeMatchHourField(dateTime, GetDefaultFormat());
+        return DateTimeLocalization::FormatDateTimeMatchHourField(dateTime, GetDefaultFormat());
     }
     dateTime.week = static_cast<uint32_t>(timeZoneTime->tm_wday); // 0-6
 
@@ -627,7 +625,7 @@ std::string TextClockPattern::GetAmPm(int32_t hour)
 {
     std::string language = Localization::GetInstance()->GetLanguage();
     std::string curAmPm = "";
-    std::vector<std::string> amPmStrings = Localization::GetInstance()->GetAmPmStrings();
+    std::vector<std::string> amPmStrings = DateTimeLocalization::GetAmPmStrings();
     if (amPmStrings.size() < SIZE_OF_AM_PM_STRING) {
         return curAmPm;
     }
@@ -775,7 +773,7 @@ int32_t TextClockPattern::GetDigitNumber(const std::string& strSource)
 std::string TextClockPattern::GetWeek(const bool& isShortType, const int32_t& week)
 {
     std::string language = Localization::GetInstance()->GetLanguage();
-    std::vector<std::string> weeks = Localization::GetInstance()->GetWeekdays(isShortType);
+    std::vector<std::string> weeks = DateTimeLocalization::GetWeekdays(isShortType);
     std::string curWeek = "";
 
     if (week < (int32_t)weeks.size()) {
@@ -791,7 +789,7 @@ std::string TextClockPattern::GetWeek(const bool& isShortType, const int32_t& we
 
 std::string TextClockPattern::GetMonth(int32_t month)
 {
-    std::vector<std::string> months = Localization::GetInstance()->GetMonths(true);
+    std::vector<std::string> months = DateTimeLocalization::GetMonths(true);
     std::string curMonth = "";
     if (month < (int32_t)months.size()) {
         curMonth = months[month];

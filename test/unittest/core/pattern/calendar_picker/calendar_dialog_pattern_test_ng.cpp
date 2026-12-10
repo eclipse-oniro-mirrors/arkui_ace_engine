@@ -2755,4 +2755,51 @@ HWTEST_F(CalendarDialogPatternTestNg, ResolveFirstDayOfWeek003, TestSize.Level1)
     }
 }
 
+/**
+ * @tc.name: HandleEntryLayoutChangeSkipsWhenEntryNotOnMainTree001
+ * @tc.desc: HandleEntryLayoutChange skips dialog offset update when entry node is not on main tree.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarDialogPatternTestNg, HandleEntryLayoutChangeSkipsWhenEntryNotOnMainTree001, TestSize.Level1)
+{
+    auto rootNode = FrameNode::CreateFrameNode(
+        V2::DIALOG_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(rootNode, nullptr);
+
+    auto wrapperNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(wrapperNode, nullptr);
+    wrapperNode->MountToParent(rootNode);
+
+    auto dialogNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<CalendarDialogPattern>());
+    ASSERT_NE(dialogNode, nullptr);
+    dialogNode->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    dialogNode->MountToParent(wrapperNode);
+
+    auto pattern = dialogNode->GetPattern<CalendarDialogPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    dialogNode->context_ = AceType::RawPtr(pipeline);
+
+    auto entryNode = FrameNode::CreateFrameNode(
+        V2::CALENDAR_PICKER_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<CalendarPickerPattern>());
+    ASSERT_NE(entryNode, nullptr);
+    pattern->SetEntryNode(entryNode);
+    auto initialOffset = pattern->dialogOffset_;
+
+    pattern->HandleEntryLayoutChange();
+    EXPECT_FALSE(pattern->isFirstAddhotZoneRect_);
+
+    pipeline->taskScheduler_->FlushAfterRenderTask();
+
+    EXPECT_EQ(pattern->dialogOffset_, initialOffset);
+}
+
 } // namespace OHOS::Ace::NG

@@ -46,7 +46,6 @@ DownloadManager* CreateDownloadManager()
 
 DownloadManager* DownloadManager::GetInstance()
 {
-    TAG_LOGI(AceLogTag::ACE_DOWNLOAD_MANAGER, "DownloadManager GetInstance");
     struct DownloadManagerHolder {
         DownloadManager* mgr_;
         DownloadManagerHolder()

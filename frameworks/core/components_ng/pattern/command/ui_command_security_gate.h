@@ -27,6 +27,7 @@ namespace OHOS::Ace::NG {
 struct CommandSecurityContext {
     bool needSecurityAuth = false;
     uint64_t agentTokenId = UINT64_MAX;
+    int32_t callingUid = -1;
 };
 
 // Central security gate for AI injected commands (UISession SendCommand).

@@ -392,6 +392,9 @@ void UpdateNavigationTitlebarOptions(
         if (options.scrollEffectOptions.isSet) {
             finalOptions.bgOptions.scrollEffectOptions = ConvertScrollEffectOptions(options.scrollEffectOptions);
         }
+        if (options.vibrancyMode.isSet) {
+            finalOptions.vibrancyMode = static_cast<VibrancyMode>(options.vibrancyMode.value);
+        }
         auto localFinalOptions = finalOptions;
         auto frameNode = wekNode.Upgrade();
         CHECK_NULL_VOID(frameNode);
@@ -459,6 +462,9 @@ void SetNavTitle(ArkUINodeHandle node, ArkUINavigationTitleInfo titleInfo, ArkUI
     finalOptions.material = material;
     if (options.scrollEffectOptions.isSet) {
         finalOptions.bgOptions.scrollEffectOptions = ConvertScrollEffectOptions(options.scrollEffectOptions);
+    }
+    if (options.vibrancyMode.isSet) {
+        finalOptions.vibrancyMode = static_cast<VibrancyMode>(options.vibrancyMode.value);
     }
     NavigationModelNG::SetTitlebarOptions(frameNode, std::move(finalOptions));
     if (SystemProperties::ConfigChangePerform()) {
@@ -701,6 +707,9 @@ void SetTitlebarOptions(ArkUINodeHandle node, ArkUINavigationTitlebarOptions opt
     }
     if (opts.scrollEffectOptions.isSet) {
         finalOptions.bgOptions.scrollEffectOptions = ConvertScrollEffectOptions(opts.scrollEffectOptions);
+    }
+    if (opts.vibrancyMode.isSet) {
+        finalOptions.vibrancyMode = static_cast<VibrancyMode>(opts.vibrancyMode.value);
     }
     NavigationModelNG::SetTitlebarOptions(frameNode, std::move(finalOptions));
 }

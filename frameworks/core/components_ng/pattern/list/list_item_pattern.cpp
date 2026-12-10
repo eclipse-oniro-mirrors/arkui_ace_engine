@@ -164,7 +164,9 @@ void ListItemPattern::ApplyListItemDefaultAttributes(const RefPtr<FrameNode>& li
     auto focusHub = listItemNode->GetFocusHub();
     CHECK_NULL_VOID(focusHub);
     std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-    paintParams->SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+    if (!listItemNode->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
+        paintParams->SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+    }
     paintParams->SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
     focusHub->SetFocusPaintParamsPtr(paintParams);
 }
@@ -185,9 +187,11 @@ bool ListItemPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     auto focusHub = host->GetFocusHub();
     if (focusHub) {
         std::unique_ptr<FocusPaintParam> paintParams = std::make_unique<FocusPaintParam>();
-        paintParams->SetPaintColor(listItemTheme->GetItemFocusBorderColor());
         paintParams->SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
         focusHub->SetFocusPaintParamsPtr(paintParams);
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState(false);
+        }
     }
 
     auto renderContext = host->GetRenderContext();
@@ -1831,7 +1835,9 @@ FocusPattern ListItemPattern::GetFocusPattern() const
         auto listItemTheme = host->GetTheme<ListItemTheme>(true);
         CHECK_NULL_RETURN(listItemTheme, FocusPattern());
         FocusPaintParam paintParam;
-        paintParam.SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+        if (!host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
+            paintParam.SetPaintColor(listItemTheme->GetItemFocusBorderColor());
+        }
         paintParam.SetPaintWidth(listItemTheme->GetItemFocusBorderWidth());
         return { FocusType::SCOPE, true, FocusStyleType::INNER_BORDER, paintParam };
     }

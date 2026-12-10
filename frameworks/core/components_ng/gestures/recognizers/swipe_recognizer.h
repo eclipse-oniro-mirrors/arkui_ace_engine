@@ -59,8 +59,6 @@ public:
 
     virtual RefPtr<GestureSnapshot> Dump() const override;
 
-    void ForceCleanRecognizer() override;
-
     void SetDirection(SwipeDirection direction)
     {
         direction_ = direction;
@@ -97,7 +95,6 @@ private:
     void HandleTouchUpEvent(const AxisEvent& event) override;
     void HandleTouchMoveEvent(const AxisEvent& event) override;
     void HandleTouchCancelEvent(const AxisEvent& event) override;
-    void HandleAxisTouchUpDetecting(const AxisEvent& event);
     bool ReconcileFrom(const RefPtr<NGGestureRecognizer>& recognizer) override;
 
     void OnResetStatus() override;

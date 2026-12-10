@@ -91,18 +91,18 @@ Uri DataShareObserverHelper::MakeUri(const std::string &key, int32_t userId)
 
 int32_t DataShareObserverHelper::GetActiveOsAccountId(void)
 {
-    std::vector<int32_t> accountIds;
+    int32_t userId = INVALID_USER_ID;
 #ifdef OS_ACCOUNT_EXISTS
-    int ret = AccountSA::OsAccountManager::QueryActiveOsAccountIds(accountIds);
-    if (ret != 0 || accountIds.empty()) {
-        LOGE("DataShareHelper, QueryActiveOsAccountIds failed ret:%{public}d", ret);
+    int ret = AccountSA::OsAccountManager::GetOsAccountLocalIdFromProcess(userId);
+    if (ret != 0 || userId < 0) {
+        LOGE("DataShareHelper, GetOsAccountLocalIdFromProcess failed ret:%{public}d", ret);
         return INVALID_USER_ID;
     }
 #else  // OS_ACCOUNT_EXISTS
     LOGW("DataShareHelper, os account part not exists, use default id.");
-    accountIds.push_back(0);
+    userId = 0;
 #endif // OS_ACCOUNT_EXISTS
-    return accountIds.front();
+    return userId;
 }
 
 int32_t DataShareObserverHelper::RegisterObserver(const std::string& key, DataShareObserverCallBack&& func)

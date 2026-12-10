@@ -22,22 +22,17 @@ EventInfoConvertor::Mouse2TouchEventModeResult EventInfoConvertor::IsCompatibleF
     return Mouse2TouchEventModeResult::INIT_FAILED;
 }
 
+bool EventInfoConvertor::IsMouse2TouchEventXcomponentAndWebOnly()
+{
+    return false;
+}
+
 bool EventInfoConvertor::ConvertMouseToTouchIfNeeded(const MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo)
 {
     return false;
 }
 
 bool EventInfoConvertor::IsTouchEventNeedAbandoned(const TouchEventInfo& touchEventInfo)
-{
-    return false;
-}
-
-bool EventInfoConvertor::MatchCompatibleCondition()
-{
-    return false;
-}
-
-bool EventInfoConvertor::IfNeedMouseTransform()
 {
     return false;
 }

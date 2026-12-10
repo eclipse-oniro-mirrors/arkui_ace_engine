@@ -698,6 +698,7 @@
       "OHOS::Ace::Framework::ViewStackProcessor::Pop()";
       "OHOS::Ace::Framework::ViewStackProcessor::Push(OHOS::Ace::RefPtr<OHOS::Ace::Component> const&, bool)";
       "OHOS::Ace::g_DOMAIN_CONTENTS_MAP";
+      "OHOS::Ace::GetDomainContents(OHOS::Ace::AceLogTag)";
       "OHOS::Ace::GestureRecognizer::AddToReferee(unsigned int, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&)";
       "OHOS::Ace::GestureRecognizer::AddToReferee(unsigned long, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&)";
       "OHOS::Ace::GestureRecognizer::BatchAdjudicate(std::__h::set<unsigned int, std::__h::less<unsigned int>, std::__h::allocator<unsigned int>> const&, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&, OHOS::Ace::GestureDisposal)";
@@ -874,6 +875,24 @@
       "OHOS::Ace::Localization::LocalizeDigits(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::Localization::NumberFormat(double)";
       "OHOS::Ace::Localization::NumberFormat(int)";
+      "OHOS::Ace::DateTimeLocalization::FormatDateTime(OHOS::Ace::DateTime, OHOS::Ace::DateTimeStyle, OHOS::Ace::DateTimeStyle)";
+      "OHOS::Ace::DateTimeLocalization::FormatDateTime(OHOS::Ace::DateTime, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+      "OHOS::Ace::DateTimeLocalization::FormatDateTimeMatchHourField(OHOS::Ace::DateTime, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+      "OHOS::Ace::DateTimeLocalization::FormatDuration(unsigned int, bool)";
+      "OHOS::Ace::DateTimeLocalization::FormatDuration(unsigned int, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+      "OHOS::Ace::DateTimeLocalization::FormatDurationLocalized(unsigned int, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+      "OHOS::Ace::DateTimeLocalization::GetAmPmStrings()";
+      "OHOS::Ace::DateTimeLocalization::GetDateColumnFormatOrder(std::__h::vector<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>, std::__h::allocator<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>>>&)";
+      "OHOS::Ace::DateTimeLocalization::GetDateOrder(std::__h::vector<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>, std::__h::allocator<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>>>&)";
+      "OHOS::Ace::DateTimeLocalization::GetLunarDate(OHOS::Ace::Date)";
+      "OHOS::Ace::DateTimeLocalization::GetLunarDay(unsigned int)";
+      "OHOS::Ace::DateTimeLocalization::GetLunarMonth(unsigned int, bool)";
+      "OHOS::Ace::DateTimeLocalization::GetMonths(bool, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+      "OHOS::Ace::DateTimeLocalization::GetRelativeDateTime(double)";
+      "OHOS::Ace::DateTimeLocalization::GetWeekdays(bool)";
+      "OHOS::Ace::DateTimeLocalization::HasZeroHour()";
+      "OHOS::Ace::DateTimeLocalization::IsAmPmHour()";
+      "OHOS::Ace::DateTimeLocalization::TimeUnitFormat(double, OHOS::Ace::TimeUnitStyle, OHOS::Ace::MeasureFormatStyle)";
       "OHOS::Ace::LogWrapper::GetIdWithReason()";
       "OHOS::Ace::LogWrapper::GetSeparatorCharacter()";
       "OHOS::Ace::LunarCalculator::LUNAR_INFO";
@@ -1235,6 +1254,7 @@
       "OHOS::Ace::NG::CheckNoChanged(unsigned int)";
       "OHOS::Ace::NG::ConstrainSize(OHOS::Ace::NG::SizeT<float> const&, OHOS::Ace::NG::SizeT<float> const&, OHOS::Ace::NG::SizeT<float> const&)";
       "OHOS::Ace::NG::ClickEventActuator::GetClickEvent()";
+      "OHOS::Ace::NG::CommonBridge::CreateRecognizerObject(panda::ecmascript::EcmaVM*, OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer> const&)";
       "OHOS::Ace::NG::CommonBridge::CreateChangeValueInfoObj(panda::ecmascript::EcmaVM*, OHOS::Ace::ChangeValueInfo const&)";
       "OHOS::Ace::NG::CommonBridge::ParseLayoutPolicy(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::CommonBridge::ReportClickEvent(OHOS::Ace::WeakPtr<OHOS::Ace::NG::FrameNode> const&, std::__h::basic_string<char16_t, std::__h::char_traits<char16_t>, std::__h::allocator<char16_t>>)";
@@ -1945,6 +1965,9 @@
       "OHOS::Ace::NG::ScrollPlaceholderManager::LookupTemplateForCreate(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::ScrollPlaceholderManager::AcquireTemplateInstance(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
       "OHOS::Ace::NG::ScrollPlaceholderManager::CacheTemplateInstance(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::UINode> const&)";
+      "OHOS::Ace::NG::scroll_placeholder_mount::LogScrollPlaceholderShellState(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, int, OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&)";
+      "OHOS::Ace::NG::scroll_placeholder_mount::CreatePlaceholderShellNode(OHOS::Ace::NG::ScrollPlaceholderOptions const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::ScrollPlaceholderManager> const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::Pattern> const&)";
+      "OHOS::Ace::NG::scroll_placeholder_mount::MountPlaceholderShellOnHost(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&)";
       "OHOS::Ace::NG::UINode::AttachToMainTree(bool, OHOS::Ace::NG::PipelineContext*)";
       "OHOS::Ace::NG::UINode::DetachFromMainTree(bool, bool)";
       "OHOS::Ace::V2::SCROLL_PLACEHOLDER_SHELL_ETS_TAG";
@@ -2518,6 +2541,7 @@
       "OHOS::Ace::NG::SymbolEffectOptions::SetTriggerNum(int)";
       "OHOS::Ace::NG::SymbolEffectOptions::SymbolEffectOptions()";
       "OHOS::Ace::NG::SymbolEffectOptions::UpdateFlags(OHOS::Ace::NG::SymbolEffectOptions const&)";
+      "OHOS::Ace::NG::SymbolModelNG::SetVibrancyMode(OHOS::Ace::NG::FrameNode*, OHOS::Ace::VibrancyMode)";
       "OHOS::Ace::NG::SymbolSourceInfo::~SymbolSourceInfo()";
       "OHOS::Ace::NG::SymbolSourceInfo::GetUnicode() const";
       "OHOS::Ace::NG::SymbolSourceInfo::operator==(OHOS::Ace::NG::SymbolSourceInfo const&) const";
@@ -2887,6 +2911,7 @@
       "OHOS::Ace::NG::UINode::GetFrameChildByIndexWithoutExpanded(unsigned int)";
       "OHOS::Ace::NG::UINode::GetFrameNodeIndex(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, bool)";
       "OHOS::Ace::NG::UINode::GetInspectorValue()";
+      "OHOS::Ace::NG::UINode::GetIsRootBuilderNode() const";
       "OHOS::Ace::NG::UINode::GetLocalColorMode() const";
       "OHOS::Ace::NG::UINode::GetParentFrameNode() const";
       "OHOS::Ace::NG::UINode::GetThemeScopeId() const";
@@ -4239,6 +4264,7 @@
       "void OHOS::Ace::NG::Converter::AssignCast<OHOS::Ace::TabBarMode, Ark_BarMode>(std::__h::optional<OHOS::Ace::TabBarMode>&, Ark_BarMode const&)";
       "void OHOS::Ace::NG::Converter::AssignCast<OHOS::Ace::NG::TabBarDisplayMode, Ark_TabBarDisplayMode>(std::__h::optional<OHOS::Ace::NG::TabBarDisplayMode>&, Ark_TabBarDisplayMode const&)";
       "void OHOS::Ace::NG::Converter::AssignCast<OHOS::Ace::NG::SidebarDisplayStyle, Ark_TabsSidebarDisplayStyle>(std::__h::optional<OHOS::Ace::NG::SidebarDisplayStyle>&, Ark_TabsSidebarDisplayStyle const&)";
+      "void OHOS::Ace::NG::Converter::AssignCast<OHOS::Ace::VibrancyMode, Ark_VibrancyMode>(std::__h::optional<OHOS::Ace::VibrancyMode>&, Ark_VibrancyMode const&)";
       "void OHOS::Ace::NG::Converter::AssignCast<OHOS::Ace::TabAnimateMode, Ark_AnimationMode>(std::__h::optional<OHOS::Ace::TabAnimateMode>&, Ark_AnimationMode const&)";
       "void OHOS::Ace::NG::Converter::AssignCast<int, Ark_PageFlipMode>(std::__h::optional<int>&, Ark_PageFlipMode const&)";
       "OHOS::Ace::NG::FrameNodeBridge::CreateEventTargetObject(panda::ecmascript::EcmaVM*, OHOS::Ace::BaseEventInfo const&)";
@@ -4659,6 +4685,7 @@
       "OHOS::Ace::NG::GestureEventHub::SetOnTouchIntercept(std::__h::function<OHOS::Ace::NG::HitTestMode (OHOS::Ace::TouchEventInfo&)>&&)";
       "OHOS::Ace::NG::GestureEventHub::SetPixelMap(OHOS::Ace::RefPtr<OHOS::Ace::PixelMap>)";
       "OHOS::Ace::NG::GestureEventHub::SetRedirectClick(bool)";
+      "OHOS::Ace::NG::GestureEventHub::SetShouldBuildinRecognizerParallelWithFunc(std::__h::function<OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer> (OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer> const&, std::__h::vector<OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer>, std::__h::allocator<OHOS::Ace::RefPtr<OHOS::Ace::NG::NGGestureRecognizer>>> const&)>&&)";
       "OHOS::Ace::NG::GestureEventHub::SetTouchEvent(std::__h::function<void (OHOS::Ace::TouchEventInfo&)>&&)";
       "OHOS::Ace::NG::GetCalcHeightBreakpoint(std::__h::vector<double, std::__h::allocator<double>> const&, double)";
       "OHOS::Ace::NG::GetCalcWidthBreakpoint(std::__h::vector<double, std::__h::allocator<double>> const&, double, double)";
@@ -4753,8 +4780,8 @@
       "OHOS::Ace::NG::StickyHeaderPattern::SetSticky(OHOS::Ace::NG::StickyStyle)";
       "OHOS::Ace::NG::StickyHeaderPattern::PublishNextStickyHeaderGap(std::__h::optional<float> const&)";
       "OHOS::Ace::NG::StickyHeaderPattern::NotifyStickyHeaderChange()";
-      "OHOS::Ace::NG::StickyHeaderPattern::SetEdgeGeometry(OHOS::Ace::NG::OffsetT<float> const&, float, std::__h::optional<float>)";
-      "OHOS::Ace::NG::StickyHeaderPattern::UpdateStickyEdgePositions(float, float)";
+      "OHOS::Ace::NG::StickyHeaderPattern::SetEdgeGeometry(OHOS::Ace::NG::OffsetT<float> const&, float, std::__h::optional<float>, std::__h::optional<float>)";
+      "OHOS::Ace::NG::StickyHeaderPattern::UpdateStickyEdgePositions(float, float, bool, float, float)";
       "OHOS::Ace::NG::StickyHeaderPattern::DetachStickyEdges(OHOS::Ace::NG::FrameNode*)";
       "vtable for OHOS::Ace::NG::StickyHeaderPattern";
       "VTT for OHOS::Ace::NG::StickyHeaderPattern";
@@ -4997,6 +5024,7 @@
       "OHOS::Ace::NG::PipelineContext::HasOnAreaChangeNode(int)";
       "OHOS::Ace::NG::PipelineContext::IsImmersiveStrategySet(OHOS::Ace::ImmersiveStrategy) const";
       "OHOS::Ace::NG::PipelineContext::IsTransPageEnabled() const";
+      "OHOS::Ace::NG::PipelineContext::IsXComponentNodePathEnable() const";
       "OHOS::Ace::NG::PipelineContext::RegisterFoldDisplayModeChangedCallback(std::__h::function<void (OHOS::Ace::FoldDisplayMode)>&&)";
       "OHOS::Ace::NG::PipelineContext::RegisterFoldStatusChangedCallback(std::__h::function<void (OHOS::Ace::FoldStatus)>&&)";
       "OHOS::Ace::NG::PipelineContext::RegisterHalfFoldHoverChangedCallback(std::__h::function<void (bool)>&&)";
@@ -5005,6 +5033,7 @@
       "OHOS::Ace::NG::PipelineContext::RegisterSurfacePositionChangedCallback(std::__h::function<void (int, int)>&&)";
       "OHOS::Ace::NG::PipelineContext::RegisterTransformHintChangeCallback(std::__h::function<void (unsigned int)>&&)";
       "OHOS::Ace::NG::PipelineContext::RemoveOnAreaChangeNode(int)";
+      "OHOS::Ace::NG::PipelineContext::ReportXComponentNodePath(OHOS::Ace::WeakPtr<OHOS::Ace::NG::FrameNode> const&, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&) const";
       "OHOS::Ace::NG::PipelineContext::SetCloseButtonStatus(bool)";
       "OHOS::Ace::NG::PipelineContext::SetIsFocusActive(bool, OHOS::Ace::NG::FocusActiveReason, bool)";
       "OHOS::Ace::NG::PipelineContext::SetMouseStyleHoldNode(int)";
@@ -5694,6 +5723,7 @@
       void?OHOS??Ace??NG??Converter??AssignCast?OHOS??Ace??TimePickerFormat??Ark?TimePickerFormat??std????h??optional?OHOS??Ace??TimePickerFormat????Ark?TimePickerFormat?const??;
       void?OHOS??Ace??NG??Converter??AssignCast?OHOS??Ace??UndoStyle??Ark?UndoStyle??std????h??optional?OHOS??Ace??UndoStyle????Ark?UndoStyle?const??;
       void?OHOS??Ace??NG??Converter??AssignCast?OHOS??Ace??UserUnderlineColor??Ark?UnderlineColor??std????h??optional?OHOS??Ace??UserUnderlineColor????Ark?UnderlineColor?const??;
+      void?OHOS??Ace??NG??Converter??AssignCast?OHOS??Ace??VibrancyMode??Ark?VibrancyMode??std????h??optional?OHOS??Ace??VibrancyMode????Ark?VibrancyMode?const??;
       void?OHOS??Ace??NG??Converter??AssignCast?OHOS??Ace??WordBreak??Ark?WordBreak??std????h??optional?OHOS??Ace??WordBreak????Ark?WordBreak?const??;
       void?OHOS??Ace??NG??Converter??AssignCast?std????h??basic?string?char16?t??std????h??char?traits?char16?t???std????h??allocator?char16?t????Ark?Resource??std????h??optional?std????h??basic?string?char16?t??std????h??char?traits?char16?t???std????h??allocator?char16?t??????Ark?Resource?const??;
       void?OHOS??Ace??NG??Converter??AssignCast?OHOS??Ace??LineCapStyle??Ark?LineCapStyle??std????h??optional?OHOS??Ace??LineCapStyle????Ark?LineCapStyle?const??;
@@ -6391,6 +6421,7 @@
       OHOS::Ace::NG::TokenThemeStorage::GetDefaultTheme*;
       OHOS::Ace::NG::TokenThemeStorage::GetTheme*;
       OHOS::Ace::NG::TokenThemeStorage::ObtainSystemTheme*;
+      OHOS::Ace::NG::TokenThemeStorage::GetIsThemeColorSetByUser*;
       OHOS::Ace::NG::PanRecognizer::SetEscapeModeForPan*;
       OHOS::Ace::NG::CreateNodeSensitiveTouchInfo*;
       OHOS::Ace::NG::CreateNodeSensitiveMouseInfo*;

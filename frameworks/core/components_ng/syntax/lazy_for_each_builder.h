@@ -193,12 +193,9 @@ public:
         std::set<int32_t>& idleIndexes);
 
     void LoadCacheByIndex(std::unordered_map<std::string, LazyForEachCacheChild>& cache, std::set<int32_t>& idleIndexes,
-        const LazyForEachCacheChild& node, const std::string& key, const std::set<int32_t>::iterator& iter,
-        std::unordered_map<std::string, LazyForEachCacheChild>::iterator& expiringIter);
+        const LazyForEachCacheChild& node, const std::string& key, const std::set<int32_t>::iterator& iter);
 
-    void LoadCacheByKey(std::unordered_map<std::string, LazyForEachCacheChild>& cache, std::set<int32_t>& idleIndexes,
-        const LazyForEachCacheChild& node, const std::string& key,
-        std::unordered_map<std::string, LazyForEachCacheChild>::iterator& expiringIter);
+    void RemoveCacheByKey(LazyForEachCacheChild node, const std::string& key);
 
     void ProcessOffscreenNode(RefPtr<UINode> uiNode, bool remove);
 

@@ -16,9 +16,12 @@
 #include "core/components_ng/event/input_event_hub.h"
 
 #include "core/common/event_manager.h"
+#include "core/components_ng/event/touch_pad_event.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
 namespace OHOS::Ace::NG {
+
+InputEventHub::~InputEventHub() = default;
 
 bool InputEventHub::HasTreeInteraction() const
 {
@@ -190,6 +193,24 @@ void InputEventHub::CreateMouseEventActuator()
         }
         mouseInputEvents_.clear();
     }
+}
+
+const RefPtr<TouchPadEventActuator>& InputEventHub::GetTouchPadEventActuator() const
+{
+    return touchPadEventActuator_;
+}
+
+RefPtr<TouchPadEventActuator>& InputEventHub::GetTouchPadEventActuator()
+{
+    return touchPadEventActuator_;
+}
+
+RefPtr<TouchPadEventActuator>& InputEventHub::GetOrCreateTouchPadEventActuator()
+{
+    if (!touchPadEventActuator_) {
+        touchPadEventActuator_ = MakeRefPtr<TouchPadEventActuator>();
+    }
+    return touchPadEventActuator_;
 }
 
 void InputEventHub::CreateHoverEventActuator()

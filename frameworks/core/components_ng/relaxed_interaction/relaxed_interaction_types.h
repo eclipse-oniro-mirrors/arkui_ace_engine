@@ -64,12 +64,17 @@ enum class RelaxedCommandErrorType : uint8_t {
 
 // Hit payload when an injected command targets a special-component placeholder
 // (UIExtension/DynamicComponent). Carried to the finish callback so the result can
-// surface the SEC_UEC_FAILED contract with the component-local offset.
+// surface the SEC_UEC_FAILED contract with the component-local offset. Drag-class
+// commands (press_and_move) additionally carry the move destination (toX/toY) in the
+// same component-local space; single-point commands leave hasTo unset.
 struct SpecialComponentHitInfo {
     bool hit = false;
     int32_t nodeId = 0;
     float offsetX = 0.0f;
     float offsetY = 0.0f;
+    bool hasTo = false;
+    float toX = 0.0f;
+    float toY = 0.0f;
 };
 
 // Terminal result object carried by the relaxed/PC finish callback; serialized to
@@ -80,10 +85,14 @@ struct RelaxedCommandResult {
     std::string errorMessage;
     // Special-component failure contract: serialized as the dedicated
     // {"resultCode":"SEC_UEC_FAILED","message":...,"extraInfo":{nodeId,offset}} shape.
+    // press_and_move failures add offsetTo (move destination) to extraInfo.
     bool specialComponentFailed = false;
     int32_t specialNodeId = 0;
     float specialOffsetX = 0.0f;
     float specialOffsetY = 0.0f;
+    bool specialHasTo = false;
+    float specialToX = 0.0f;
+    float specialToY = 0.0f;
 
     static RelaxedCommandResult Success()
     {
@@ -175,7 +184,8 @@ enum class WheelScrollDirection {
     HORIZONTAL,
 };
 
-// PC wheel scroll input.
+// PC wheel scroll input. Coordinates are optional (spec AC-3.1: absent = window center);
+// present coordinates are strictly validated by the parser.
 struct WheelInput {
     PointF coordinates;
     int32_t delta = 0;

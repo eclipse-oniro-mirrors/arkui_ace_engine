@@ -148,6 +148,12 @@ public:
     bool IsVirtualStackBasedSplit() const;
     RouterVisiblePages GetRouterVisiblePagesForCurrentSplitTree() const;
 
+    bool IsLoadCallbackInitializationNeeded() const
+    {
+        return isLoadCallbackInitializationNeeded_;
+    }
+    void InitLoadCallback(std::function<void()>&& callback);
+
 private:
     class StageOptScope {
     public:
@@ -296,6 +302,7 @@ private:
     std::vector<RouterAnimatedPageInfo> routerAnimatedPages_;
     WeakPtr<FrameNode> routerFocusOnFinishPage_;
     WeakPtr<FrameNode> routerTransitionEndPage_;
+    bool isLoadCallbackInitializationNeeded_ = true;
 };
 } // namespace OHOS::Ace::NG
 

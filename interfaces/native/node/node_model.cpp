@@ -14,6 +14,7 @@
  */
 
 #include "node_model.h"
+#include "core/interfaces/arkoala/ark_touch_pad_event_types.h"
 #include "core/interfaces/native/node/content_change_api.h"
 #include "core/interfaces/native/node/page_text_api.h"
 #include "core/interfaces/native/node/ui_tree_api.h"
@@ -781,6 +782,13 @@ void HandleTouchEvent(ArkUI_UIInputEvent& uiEvent, ArkUINodeEvent* innerEvent)
     uiEvent.inputEvent = &(innerEvent->touchEvent);
 }
 
+void HandleTouchPadEvent(ArkUI_UIInputEvent& uiEvent, ArkUINodeEvent* innerEvent)
+{
+    uiEvent.inputType = ARKUI_UIINPUTEVENT_TYPE_TOUCHPAD;
+    uiEvent.eventTypeId = C_TOUCH_PAD_EVENT_ID;
+    uiEvent.inputEvent = AsTouchPadEvent(innerEvent);
+}
+
 void HandleMouseEvent(ArkUI_UIInputEvent& uiEvent, ArkUINodeEvent* innerEvent)
 {
     uiEvent.inputType = ARKUI_UIINPUTEVENT_TYPE_MOUSE;
@@ -879,6 +887,8 @@ void HandleInnerNodeEvent(ArkUINodeEvent* innerEvent)
             {NODE_ON_HOVER_MOVE, HandleTouchEvent},
             {NODE_ON_COASTING_AXIS_EVENT, HandleCoastingAxisEvent},
             {NODE_ON_DIGITAL_CROWN, HandleCrownEvent},
+            {NODE_ON_TOUCH_PAD_EVENT, HandleTouchPadEvent},
+            {NODE_ON_TOUCH_PAD_EVENT_INTERCEPT, HandleTouchPadEvent},
         };
 
         auto it = eventHandlers.find(eventType);
@@ -922,6 +932,9 @@ int32_t GetNativeNodeEventType(ArkUINodeEvent* innerEvent, bool isCommonEvent)
             break;
         case TEXT_INPUT:
             subKind = static_cast<ArkUIEventSubKind>(innerEvent->textInputEvent.subKind);
+            break;
+        case TOUCH_PAD_EVENT:
+            subKind = static_cast<ArkUIEventSubKind>(AsTouchPadEvent(innerEvent)->subKind);
             break;
         case TOUCH_EVENT:
             subKind = static_cast<ArkUIEventSubKind>(innerEvent->touchEvent.subKind);
@@ -1067,6 +1080,8 @@ void HandleInnerNodeCommonEvent(ArkUINodeEvent* innerEvent)
             {NODE_ON_CLICK_EVENT, HandleClickEvent},
             {NODE_ON_HOVER_EVENT, HandleHoverEvent},
             {NODE_ON_HOVER_MOVE, HandleTouchEvent},
+            {NODE_ON_TOUCH_PAD_EVENT, HandleTouchPadEvent},
+            {NODE_ON_TOUCH_PAD_EVENT_INTERCEPT, HandleTouchPadEvent},
         };
 
         auto it = eventHandlers.find(eventType);

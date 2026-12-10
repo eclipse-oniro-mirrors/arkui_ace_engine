@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -33,6 +33,7 @@ export struct ButtonIndex {
     { name: 'ButtonCustom', path: 'ButtonCustom' },
     { name: 'ButtonType', path: 'ButtonType' },
     { name: 'ButtonModifier', path: 'ButtonModifier' },
+    { name: 'VibrancyMode', path: 'VibrancyModeIndex' },
     { name: 'Button组合场景1', path: 'ButtonLevel1' },
     { name: 'Button组合场景2', path: 'ButtonLevel2' },
     { name: 'Button组合场景3', path: 'ButtonLevel3' },
@@ -49,14 +50,12 @@ export struct ButtonIndex {
 
   build() {
     NavDestination() {
-      Scroll() {
-        NavList({
-          pages: this.paths,
-          onPathChange: (item: NavListItem) => {
-            this.pathStack.pushPath({ name: item.path })
-          }
-        })
-      }
+      NavList({
+        pages: this.paths,
+        onPathChange: (item: NavListItem) => {
+          this.pathStack.pushPath({ name: item.path })
+        }
+      })
     }
     .title('Button')
     .onBackPressed(() => {

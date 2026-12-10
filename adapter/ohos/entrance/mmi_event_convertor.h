@@ -37,6 +37,7 @@ struct FocusAxisEvent;
 
 namespace OHOS::Ace {
 struct KeyEvent;
+struct TouchPadEvent;
 }
 
 namespace OHOS::Ace::Platform {
@@ -84,6 +85,8 @@ void GetEventDevice(int32_t sourceType, E& event)
 }
 
 TouchEvent ConvertTouchEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent);
+
+void ConvertTouchPadEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent, TouchPadEvent& out);
 
 void SetTouchEventType(int32_t orgAction, TouchEvent& event);
 

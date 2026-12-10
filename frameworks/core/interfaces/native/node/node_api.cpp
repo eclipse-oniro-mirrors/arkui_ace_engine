@@ -573,6 +573,8 @@ const ComponentAsyncEventHandler commonNodeAsyncEventHandlers[] = {
     NodeModifier::SetOnStackOverflowScroll,
     NodeModifier::SetOnNeedSoftkeyboard,
     NodeModifier::SetOnGestureCollectIntercept,
+    NodeModifier::SetOnTouchPadEvent,
+    NodeModifier::SetOnTouchPadEventIntercept,
 };
 
 const ComponentAsyncEventHandler scrollNodeAsyncEventHandlers[] = {
@@ -810,6 +812,8 @@ const ResetComponentAsyncEventHandler COMMON_NODE_RESET_ASYNC_EVENT_HANDLERS[] =
     NodeModifier::ResetOnStackOverflowScroll,
     NodeModifier::ResetOnNeedSoftkeyboard,
     NodeModifier::ResetOnGestureCollectIntercept,
+    NodeModifier::ResetOnTouchPadEvent,
+    NodeModifier::ResetOnTouchPadEventIntercept,
 };
 
 const ResetComponentAsyncEventHandler SCROLL_NODE_RESET_ASYNC_EVENT_HANDLERS[] = {

@@ -1670,4 +1670,20 @@ HWTEST_F(NavigationPatternTestElevenNg, TransitionWithPushPageLevel002, TestSize
     EXPECT_TRUE(navigation_->hideNodes_.empty());
 }
 
+/**
+ * @tc.name: TransitionWithPushPageLevel003
+ * @tc.desc: A pre node outside the NavDestinationNodeBase hierarchy is skipped safely.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestElevenNg, TransitionWithPushPageLevel003, TestSize.Level1)
+{
+    ASSERT_NO_FATAL_FAILURE(InitPageLevelSplitTest());
+    auto preNode = FrameNode::CreateFrameNode("invalid", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>());
+    auto top = CreateDestination("detail1");
+    pattern_->forceSplitSuccess_ = true;
+    navigation_->TransitionWithPush(preNode, top, true);
+    EXPECT_TRUE(navigation_->hideNodes_.empty());
+}
+
 } // namespace OHOS::Ace::NG

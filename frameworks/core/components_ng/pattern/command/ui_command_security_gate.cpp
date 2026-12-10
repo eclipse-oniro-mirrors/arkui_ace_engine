@@ -50,6 +50,7 @@ void UiCommandSecurityGate::ReportDeniedCommand(
     }
     AgentInputResult result;
     result.sessionId = security.agentTokenId;
+    result.callingUid = security.callingUid;
     result.nodeId = node->GetId();
     auto compId = node->GetInspectorId().value_or("");
     if (compId.empty()) {
@@ -58,6 +59,7 @@ void UiCommandSecurityGate::ReportDeniedCommand(
     result.compId = std::move(compId);
     result.tag = node->GetTag();
     result.allowed = false;
+    result.reason = AGENT_DENY_REASON_COMPONENT_MODE;
     result.bundleName = AceApplicationInfo::GetInstance().GetPackageName();
     InputManager::ReportAgentInputDecision(result);
 }

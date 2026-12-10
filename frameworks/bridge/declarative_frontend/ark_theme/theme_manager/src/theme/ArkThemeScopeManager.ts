@@ -300,7 +300,7 @@ class ArkThemeScopeManager {
     /**
      * Remove a deleted UI node from its theme scope, including built-in components.
      */
-    onUINodeDelete(elmtId: number) {
+    onUINodeDelete(elmtId: number): void {
         const scope = this.themeScopes?.find(item => item.isComponentInScope(elmtId));
         scope?.removeComponentFromScope(elmtId);
     }

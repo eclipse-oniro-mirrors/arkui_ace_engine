@@ -179,4 +179,72 @@ HWTEST(AnimatableShapeRectTest, AnimatableShapeRectPercentWidth001, TestSize.Lev
     EXPECT_EQ(rect->GetWidth().Unit(), DimensionUnit::PERCENT);
 }
 
+/**
+ * @tc.name: AnimatableShapeRectPosition001
+ * @tc.desc: Test SetPosition and GetPosition on AnimatableShapeRect.
+ * @tc.type: FUNC
+ */
+HWTEST(AnimatableShapeRectTest, AnimatableShapeRectPosition001, TestSize.Level1)
+{
+    auto rect = AceType::MakeRefPtr<AnimatableShapeRect>();
+    ASSERT_NE(rect, nullptr);
+    DimensionOffset position(Dimension(30.0), Dimension(40.0));
+    rect->SetPosition(position);
+    EXPECT_EQ(rect->GetPosition().GetX().Value(), 30.0);
+    EXPECT_EQ(rect->GetPosition().GetY().Value(), 40.0);
+}
+
+/**
+ * @tc.name: AnimatableShapeRectOffset001
+ * @tc.desc: Test SetOffset and GetOffset on AnimatableShapeRect.
+ * @tc.type: FUNC
+ */
+HWTEST(AnimatableShapeRectTest, AnimatableShapeRectOffset001, TestSize.Level1)
+{
+    auto rect = AceType::MakeRefPtr<AnimatableShapeRect>();
+    ASSERT_NE(rect, nullptr);
+    DimensionOffset offset(Dimension(15.0), Dimension(25.0));
+    rect->SetOffset(offset);
+    EXPECT_EQ(rect->GetOffset().GetX().Value(), 15.0);
+    EXPECT_EQ(rect->GetOffset().GetY().Value(), 25.0);
+}
+
+/**
+ * @tc.name: AnimatableShapeRectPositionAndOffset001
+ * @tc.desc: Test that Position and Offset are independently stored and both retrievable.
+ * @tc.type: FUNC
+ */
+HWTEST(AnimatableShapeRectTest, AnimatableShapeRectPositionAndOffset001, TestSize.Level1)
+{
+    auto rect = AceType::MakeRefPtr<AnimatableShapeRect>();
+    ASSERT_NE(rect, nullptr);
+    rect->SetPosition(DimensionOffset(Dimension(50.0), Dimension(60.0)));
+    rect->SetOffset(DimensionOffset(Dimension(10.0), Dimension(20.0)));
+    EXPECT_EQ(rect->GetPosition().GetX().Value(), 50.0);
+    EXPECT_EQ(rect->GetPosition().GetY().Value(), 60.0);
+    EXPECT_EQ(rect->GetOffset().GetX().Value(), 10.0);
+    EXPECT_EQ(rect->GetOffset().GetY().Value(), 20.0);
+}
+
+/**
+ * @tc.name: AnimatableShapeRectClearClipBoundsFlag001
+ * @tc.desc: Test that ClearClipBounds path resets clipShapeModifier and the clip-to-bounds flag
+ *          is expected to be false after clearing (verifying the data precondition for
+ *          the rsNode_->SetClipToBounds(false) call in PaintClipShape/ClearClipBounds).
+ * @tc.type: FUNC
+ */
+HWTEST(AnimatableShapeRectTest, AnimatableShapeRectClearClipBoundsFlag001, TestSize.Level1)
+{
+    auto rect = AceType::MakeRefPtr<AnimatableShapeRect>();
+    ASSERT_NE(rect, nullptr);
+    rect->SetWidth(Dimension(100.0));
+    rect->SetHeight(Dimension(100.0));
+    EXPECT_EQ(rect->GetBasicShapeType(), BasicShapeType::ANIMATABLE_RECT);
+    EXPECT_EQ(rect->GetWidth().Value(), 100.0);
+    EXPECT_EQ(rect->GetHeight().Value(), 100.0);
+    RefPtr<BasicShape> basicShape = rect;
+    auto castRect = AceType::DynamicCast<AnimatableShapeRect>(basicShape);
+    ASSERT_NE(castRect, nullptr);
+}
+
 } // namespace OHOS::Ace

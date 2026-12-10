@@ -25,6 +25,7 @@
 namespace OHOS::NWeb {
 class NWebAccessibilityNodeInfo;
 class NWebAgentManager;
+class NWeb;
 }
 namespace OHOS::Ace {
 void SetReturnStatus(const std::string& status);
@@ -37,6 +38,8 @@ void SetMockSerializeWebState(const std::vector<uint8_t>& result);
 void ResetMockSerializeWebState();
 void SetMockRestoreWebState(bool result);
 void ResetMockRestoreWebState();
+void SetMockCommandActionDeferred(bool deferred);
+void CompleteMockCommandAction(const std::string& result);
 // Test-only recording for WebDelegate::GetElementInfoForSecurityHitTest. GetRecordedSecurityHitTestInfo
 // copies the values captured from the last call and returns whether the delegate method was called;
 // ResetMockSecurityHitTestInfo clears the recording.
@@ -67,6 +70,8 @@ size_t GetMockDocumentStartScriptItemsSize();
 void ResetMockDocumentStartScriptItemsByOrder();
 bool HasMockDocumentStartScriptItemsByOrder();
 size_t GetMockDocumentStartScriptItemsByOrderSize();
+void SetMockNWeb(const std::shared_ptr<OHOS::NWeb::NWeb>& nweb);
+void ResetMockNWeb();
 } // namespace OHOS::Ace
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_WEB_MOCK_WEB_DELEGATE_H

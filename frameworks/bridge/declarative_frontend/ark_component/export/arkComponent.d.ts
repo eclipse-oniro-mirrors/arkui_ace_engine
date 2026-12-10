@@ -106,6 +106,8 @@ declare class ArkComponent implements CommonMethod<CommonAttribute> {
     onHover(event: (isHover?: boolean, event?: HoverEvent) => void): this;
     hoverEffect(value: HoverEffect): this;
     onMouse(event: (event?: MouseEvent) => void): this;
+    onTouchPadEvent(event: (event: TouchPadEvent) => void): this;
+    onTouchPadEventIntercept(event: (event: TouchPadEvent) => HitTestMode): this;
     onTouch(event: (event?: TouchEvent) => void): this;
     onKeyEvent(event: (event?: KeyEvent) => void): this;
     focusable(value: boolean): this;
@@ -826,6 +828,7 @@ declare class ArkTextComponent extends ArkComponent implements TextAttribute {
     strokeWidth(value: LengthMetrics): TextAttribute;
     strokeColor(value: ResourceColor): TextAttribute;
     strokeJoinStyle(value: StrokeJoinStyle): TextAttribute;
+    vibrancyMode(value: number): TextAttribute;
 }
 declare class ArkTextAreaComponent extends ArkComponent implements CommonMethod<TextAreaAttribute> {
     constructor(nativePtr: KNode, classType?: ModifierType);
@@ -857,6 +860,7 @@ declare class ArkTextAreaComponent extends ArkComponent implements CommonMethod<
     maxLines(value: number, options?: MaxLinesOptions): TextAreaAttribute;
     customKeyboard(value: CustomBuilder): TextAreaAttribute;
     ellipsisMode(value: EllipsisMode): TextAreaAttribute;
+    vibrancyMode(value: number): TextAreaAttribute;
     strokeWidth(value: LengthMetrics): TextAreaAttribute;
     strokeColor(value: ResourceColor): TextAreaAttribute;
     orphanCharOptimization(enable: boolean): TextAreaAttribute;
@@ -1170,7 +1174,7 @@ declare class ArkNavDestinationComponent extends ArkComponent implements NavDest
     fullScreenOverlay(value: boolean | undefined): this;
     bindToScrollable(scrollers: Array<Scroller>): this;
     bindToNestedScrollable(scrollInfos: Array<NestedScrollInfo>): this;
-    backButtonIcon(value: any, text?: ResourceStr): this;
+    backButtonIcon(value: any, text?: ResourceStr, options?: any): this;
 }
 declare class ArkStepperComponent extends ArkComponent implements StepperAttribute {
     constructor(nativePtr: KNode, classType?: ModifierType);
@@ -1224,7 +1228,7 @@ declare class ArkNavigationComponent extends ArkComponent implements NavigationA
     navBarWidthRange(value: [Dimension, Dimension]): NavigationAttribute;
     minContentWidth(value: Dimension): NavigationAttribute;
     mode(value: number): NavigationAttribute;
-    backButtonIcon(value: any, text?: ResourceStr): NavigationAttribute;
+    backButtonIcon(value: any, text?: ResourceStr, options?: any): NavigationAttribute;
     hideNavBar(value: boolean): NavigationAttribute;
     title(value: ResourceStr | CustomBuilder | NavigationCommonTitle | NavigationCustomTitle | undefined,
         options?: NavigationTitleOptions): NavigationAttribute;
@@ -2027,6 +2031,7 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     onAnimationStart(handler: (index: number, targetIndex: number, event: TabsAnimationEvent) => void): TabsAttribute;
     onAnimationEnd(handler: (index: number, event: TabsAnimationEvent) => void): TabsAttribute;
     onGestureSwipe(handler: (index: number, event: TabsAnimationEvent) => void): TabsAttribute;
+    onShouldBuiltInRecognizerParallelWith(callback: (current: GestureRecognizer, others: Array<GestureRecognizer>) => GestureRecognizer): TabsAttribute;
     vertical(value: boolean): TabsAttribute;
     barPosition(value: BarPosition): TabsAttribute;
     scrollable(value: boolean): TabsAttribute;
@@ -2070,6 +2075,8 @@ declare class ArkTabsComponent extends ArkComponent implements TabsAttribute {
     sidebarTitleBar(value: Optional<TabsSidebarTitleBarOptions>): TabsAttribute;
     barDisplayModeBreakpoint(value: TabsBreakpointType<TabBarDisplayMode>): TabsAttribute;
     onBarDisplayModeChange(event: (mode: TabBarDisplayMode) => void): TabsAttribute;
+    sidebarResizable(value: boolean): TabsAttribute;
+    onSidebarStatusChange(event: (status: TabsSidebarStatus) => void): TabsAttribute;
     sidebarWidth(value: Optional<Length>): TabsAttribute;
     minSidebarWidth(value: Optional<Length>): TabsAttribute;
     maxSidebarWidth(value: Optional<Length>): TabsAttribute;
@@ -2229,6 +2236,7 @@ declare class ArkSymbolGlyphComponent extends ArkComponent implements SymbolGlyp
     maxFontScale(value: Optional<number | Resource>): SymbolGlyphAttribute;
     symbolShadow(value: Optional<ShadowOptions>): SymbolGlyphAttribute;
     shaderStyle(value: (ShaderStyle | undefined)[] | ShaderStyle): SymbolGlyphAttribute;
+    vibrancyMode(value: number): SymbolGlyphAttribute;
 }
 
 declare class ArkSymbolSpanComponent extends ArkComponent implements SymbolSpanAttribute {

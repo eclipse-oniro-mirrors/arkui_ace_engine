@@ -16,6 +16,7 @@
 #include "gtest/gtest.h"
 #include "string"
 
+#include "frameworks/base/perfmonitor/perf_interfaces.h"
 #include "frameworks/base/perfmonitor/perf_monitor.h"
 
 using namespace testing;
@@ -74,4 +75,21 @@ HWTEST_F(PerfMonitorTest, PerfMonitorTest002, TestSize.Level1)
     EXPECT_NE(PerfMonitor::GetPerfMonitor(), nullptr);
     PerfMonitor::GetPerfMonitor()->RecordInputEvent(inputType, sourceType, inputTime, xPos, yPos);
 }
+
+/**
+ * @tc.name: PerfInterfacesNotifySplashExitTime_CallCompletesWithoutFatalFailure
+ * @tc.desc: The preview adapter implementation of NotifySplashExitTime is an intentional empty stub
+ * @tc.type: FUNC
+ */
+HWTEST_F(PerfMonitorTest, PerfInterfacesNotifySplashExitTime_CallCompletesWithoutFatalFailure, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Invoke the preview PerfInterfaces::NotifySplashExitTime forwarding stub.
+     * @tc.expected: The call completes normally and does not abort.
+     */
+    const std::string bundleName = "com.example.helloworld";
+    const int64_t splashExitTime = 1;
+    EXPECT_NO_FATAL_FAILURE(PerfInterfaces::NotifySplashExitTime(bundleName, splashExitTime));
+}
+
 } // namespace OHOS::Ace

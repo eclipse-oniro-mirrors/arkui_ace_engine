@@ -105,7 +105,7 @@ void ResSchedTouchOptimizer::SetLastVsyncTimeStamp(uint64_t timeStamp)
 
 bool ResSchedTouchOptimizer::RVSEnableCheck()
 {
-    return rvsEnable_;
+    return *rvsEnable_;
 }
 
 void ResSchedTouchOptimizer::DispatchPointSelect(bool hasResamplePoint, TouchEvent& tpPoint,

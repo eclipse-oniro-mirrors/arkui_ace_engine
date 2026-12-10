@@ -32,6 +32,7 @@
 
 namespace OHOS::Ace {
 class AccessibilitySAObserverCallback;
+class CalendarTheme;
 }
 
 namespace OHOS::Ace::NG {
@@ -146,6 +147,7 @@ public:
 
 private:
     void OnAttachToFrameNode() override;
+    void OnAttachToMainTree() override;
     void OnDetachFromFrameNode(FrameNode* frameNode) override;
     void OnColorConfigurationUpdate() override;
     void OnLanguageConfigurationUpdate() override;
@@ -157,6 +159,7 @@ private:
     void InitClickEvent();
     void InitTouchEvent();
     void InitHoverEvent();
+    RefPtr<CalendarTheme> ResolveCalendarTheme();
     void SetColRowSpace();
     int32_t JudgeArea(const Offset& offset);
     RefPtr<FrameNode> AddButtonNodeIntoVirtual(const CalendarDay& calendarDay);
@@ -208,6 +211,8 @@ private:
     RefPtr<ClickEvent> clickListener_;
     RefPtr<TouchEventImpl> touchListener_;
     RefPtr<InputEvent> hoverListener_;
+    RefPtr<CalendarTheme> frozenTheme_;
+    bool hasFrozenTheme_ = false;
 
     ACE_DISALLOW_COPY_AND_MOVE(CalendarMonthPattern);
 };

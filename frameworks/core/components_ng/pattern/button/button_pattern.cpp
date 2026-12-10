@@ -14,14 +14,14 @@
  */
 
 #include "base/log/dump_log.h"
+#include "core/components_ng/event/state_style_manager.h"
+#include "core/components/common/layout/layout_constants_string_utils.h"
 #include "base/utils/system_properties.h"
 #include "core/common/container.h"
 #include "core/components/button/button_theme.h"
-#include "core/components/common/layout/layout_constants_string_utils.h"
 #include "core/components/common/properties/ui_material.h"
 #include "core/components/toggle/toggle_theme.h"
 #include "core/components_ng/base/view_abstract.h"
-#include "core/components_ng/event/state_style_manager.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components/text/text_theme.h"
@@ -41,12 +41,6 @@ constexpr float MINFONTSCALE = 0.85f;
 constexpr float MAXFONTSCALE = 3.20f;
 constexpr Dimension MIN_HOT_ZONE_HEIGHT = 32.0_vp;
 const char TOGGLE_ETS_TAG[] = "Toggle";
-
-#ifdef ARKUI_WEARABLE
-constexpr TextAlign DEFAULT_TEXT_ALIGN = TextAlign::CENTER;
-#else
-constexpr TextAlign DEFAULT_TEXT_ALIGN = TextAlign::START;
-#endif
 
 std::string MaterialTypeToString(int32_t type)
 {
@@ -108,6 +102,12 @@ bool IsActualHeightLowerThanExpected(const RefPtr<FrameNode>& host, const RectF&
     auto expectedHeight = GetExpectedButtonHeight(host);
     return expectedHeight.has_value() && !GreatOrEqual(rect.Height(), expectedHeight.value());
 }
+
+#ifdef ARKUI_WEARABLE
+constexpr TextAlign DEFAULT_TEXT_ALIGN = TextAlign::CENTER;
+#else
+constexpr TextAlign DEFAULT_TEXT_ALIGN = TextAlign::START;
+#endif
 
 inline std::string ToString(const ButtonType& type)
 {
@@ -508,6 +508,7 @@ void ButtonPattern::UpdateComponentColor(const Color& color, const ButtonColorTy
     CHECK_NULL_VOID(textRenderContext);
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
+
     if (pipelineContext->IsSystemColorChange()) {
         switch (buttonColorType) {
             case ButtonColorType::FONT_COLOR:
@@ -817,7 +818,6 @@ void ButtonPattern::OnMaterialDisable()
     CHECK_NULL_VOID(host);
     ACE_UINODE_TRACE(host);
     auto renderContext = host->GetRenderContext();
-    CHECK_NULL_VOID(renderContext);
     auto layoutProperty = GetLayoutProperty<ButtonLayoutProperty>();
     CHECK_NULL_VOID(layoutProperty);
     auto buttonTheme = host->GetTheme<ButtonTheme>(false);
@@ -1169,7 +1169,6 @@ void ButtonPattern::HandleBackgroundColor()
         renderContext->ResetBackgroundColor();
         return;
     }
-
     if (!renderContext->HasBackgroundColor() || !layoutProperty->GetIsUserSetBackgroundColor()) {
         renderContext->UpdateBackgroundColor(buttonTheme->GetBgColor(buttonStyle, buttonRole));
     }
@@ -1582,11 +1581,11 @@ void ButtonPattern::FireBuilder()
     CHECK_NULL_VOID(gestureEventHub);
     if (!makeFunc_.has_value()) {
         gestureEventHub->SetRedirectClick(false);
-        if (nodeId_ == -1) {
-            return;
-        }
         auto children = host->GetChildren();
         for (const auto& child : children) {
+            if (nodeId_ == -1) {
+                return;
+            }
             if (child->GetId() == nodeId_) {
                 host->RemoveChildAndReturnIndex(child);
                 host->MarkNeedFrameFlushDirty(PROPERTY_UPDATE_MEASURE);
@@ -1776,7 +1775,7 @@ void ButtonPattern::UpdateTextFontScale(
         textLayoutProperty->ResetMinFontScale();
     }
 }
-
+ 
 void ButtonPattern::OnFontScaleConfigurationUpdate()
 {
     auto host = GetHost();
@@ -1808,16 +1807,6 @@ void ButtonPattern::OnFontScaleConfigurationUpdate()
         }
     }
     textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-}
-
-void ButtonPattern::ToTreeJson(std::unique_ptr<JsonValue>& json, const InspectorConfig& config) const
-{
-    Pattern::ToTreeJson(json, config);
-    auto host = GetHost();
-    CHECK_NULL_VOID(host);
-    auto layoutProperty = host->GetLayoutProperty<ButtonLayoutProperty>();
-    CHECK_NULL_VOID(layoutProperty);
-    json->Put(TreeKey::CONTENT, layoutProperty->GetLabelValue("").c_str());
 }
 
 void ButtonPattern::AddIsFocusActiveUpdateEvent()
@@ -2011,5 +2000,15 @@ void ButtonPattern::HandleFocusStatusStyle()
         pattern->HandleBlurStyleTask();
     };
     focusHub->SetOnBlurInternal(blurTask);
+}
+
+void ButtonPattern::ToTreeJson(std::unique_ptr<JsonValue>& json, const InspectorConfig& config) const
+{
+    Pattern::ToTreeJson(json, config);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto layoutProperty = host->GetLayoutProperty<ButtonLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    json->Put(TreeKey::CONTENT, layoutProperty->GetLabelValue("").c_str());
 }
 } // namespace OHOS::Ace::NG

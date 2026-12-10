@@ -144,6 +144,9 @@ bool NGGestureRecognizer::HandleEvent(const TouchEvent& point)
     if (IsPreventBegin()) {
         return true;
     }
+    if (IsEscapedToManager()) {
+        return true;
+    }
     auto multiFingerRecognizer = AceType::DynamicCast<MultiFingersRecognizer>(Claim(this));
     if (multiFingerRecognizer) {
         multiFingerRecognizer->ResetTouchPointsForSucceedBlock();
@@ -373,6 +376,30 @@ void NGGestureRecognizer::HandleBridgeModeEvent(const AxisEvent& event)
     }
 }
 
+void NGGestureRecognizer::ResetEscapeMode()
+{
+    // An actively escaped recognizer (still bound to the EventManager escape
+    // channel) must keep its escape state; only SweepEscapeRecognizers, which
+    // clears isEscaped_ first, is allowed to actually reset it.
+    if (IsEscapedToManager()) {
+        return;
+    }
+    escapedFingerIds_.clear();
+}
+
+void NGGestureRecognizer::ResetTriggeredIds()
+{
+    if (IsEscapedToManager()) {
+        return;
+    }
+    triggeredFingerIds_.clear();
+}
+
+bool NGGestureRecognizer::ProcessEscapeTouchEvent(const TouchEvent& point)
+{
+    return ProcessTouchEvent(point);
+}
+
 void NGGestureRecognizer::BatchAdjudicate(const RefPtr<NGGestureRecognizer>& recognizer, GestureDisposal disposal)
 {
     RefPtr<NGGestureRecognizer> gestureGroup;
@@ -525,6 +552,7 @@ void NGGestureRecognizer::HandleWillAccept()
         auto clickRecognizer = AceType::DynamicCast<ClickRecognizer>(this);
         CHECK_NULL_VOID(clickRecognizer);
         GestureEvent gestureEventInfo = clickRecognizer->GetGestureEventInfo();
+        gestureEventInfo.SetGestureTypeName(GestureTypeName::TAP_GESTURE);
         ClickInfo clickInfo = clickRecognizer->GetClickInfo();
         UIObserverHandler::GetInstance().NotifyWillClick(gestureEventInfo, clickInfo, node);
     }
@@ -537,6 +565,7 @@ void NGGestureRecognizer::HandleDidAccept()
         auto clickRecognizer = AceType::DynamicCast<ClickRecognizer>(this);
         CHECK_NULL_VOID(clickRecognizer);
         GestureEvent gestureEventInfo = clickRecognizer->GetGestureEventInfo();
+        gestureEventInfo.SetGestureTypeName(GestureTypeName::TAP_GESTURE);
         ClickInfo clickInfo = clickRecognizer->GetClickInfo();
         UIObserverHandler::GetInstance().NotifyDidClick(gestureEventInfo, clickInfo, node);
     }
@@ -719,6 +748,11 @@ bool NGGestureRecognizer::AboutToAddCurrentFingers(const TouchEvent& event)
 {
     bool isInAttachedNode = IsInAttachedNode(event, !AceType::InstanceOf<ClickRecognizer>(this));
     if (!isInAttachedNode) {
+        return false;
+    }
+    if (!CheckNeedAddCurrentFingerInfo(event)) {
+        TAG_LOGI(AceLogTag::ACE_GESTURE,
+            "Recognizer don't add cid:%{public}d for %{public}s", event.id, extraInfo_.c_str());
         return false;
     }
     if (fingersId_.find(event.id) != fingersId_.end()) {
@@ -1014,6 +1048,9 @@ std::string TransStateChangeReason(StateChangeReason reason)
 
 void NGGestureRecognizer::LogStateChange(RefereeState oldState, RefereeState newState, StateChangeReason reason)
 {
+    if (oldState == newState) {
+        return;
+    }
     auto node = GetAttachedNode().Upgrade();
     std::string nodeTag = node ? node->GetTag() : "Unknown";
     std::string gestureType = AceType::TypeName(this);
@@ -1049,7 +1086,6 @@ void NGGestureRecognizer::OnPending()
     lastRefereeState_ = refereeState_;
     refereeState_ = RefereeState::PENDING;
     NotifyManagerStateChange(RefereeState::PENDING);
-    SendPendingMsg();
 }
 
 void NGGestureRecognizer::OnBlocked()

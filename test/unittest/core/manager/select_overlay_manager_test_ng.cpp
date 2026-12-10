@@ -135,6 +135,27 @@ private:
     WeakPtr<FrameNode> host_;
 };
 
+class EmulateTouchPattern : public Pattern, public SelectOverlayClient {
+    DECLARE_ACE_TYPE(EmulateTouchPattern, Pattern, SelectOverlayClient);
+
+public:
+    explicit EmulateTouchPattern(bool emulateTouch) : emulateTouch_(emulateTouch) {}
+    ~EmulateTouchPattern() override = default;
+
+    bool GetEmulateTouchFromMouseEvent() const override
+    {
+        return emulateTouch_;
+    }
+
+    bool BetweenSelectedPosition(const Offset&) override
+    {
+        return false;
+    }
+
+private:
+    bool emulateTouch_ = false;
+};
+
 void SelectOverlayManagerTestNg::SetUpTestSuite()
 {
     MockPipelineContext::SetUp();
@@ -1032,6 +1053,70 @@ HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEvent14, TestSize.Level1)
     selectOverlayManager_->DestroySelectOverlay(true);
     auto children = root_->GetChildren();
     EXPECT_TRUE(children.empty());
+}
+
+/**
+ * @tc.name: HandleGlobalEventWithEmulateTouch001
+ * @tc.desc: A mouse click down keeps the select overlay alive when the caller
+ *           pattern enables emulateTouchFromMouseEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEventWithEmulateTouch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a select overlay hosted by an emulate-touch pattern
+     */
+    SelectOverlayInfo selectOverlayInfo;
+    selectOverlayInfo.singleLineHeight = NODE_ID;
+    auto root = AceType::MakeRefPtr<FrameNode>(ROOT_TAG, -1, AceType::MakeRefPtr<Pattern>(), true);
+    auto selectOverlayManager = AceType::MakeRefPtr<SelectOverlayManager>(root);
+    auto emulatePattern = AceType::MakeRefPtr<EmulateTouchPattern>(true);
+    WeakPtr<SelectionHost> selectionHost = emulatePattern;
+    ASSERT_NE(selectionHost.Upgrade(), nullptr);
+    auto proxy = selectOverlayManager->CreateAndShowSelectOverlay(selectOverlayInfo, selectionHost);
+    ASSERT_NE(proxy, nullptr);
+    EXPECT_FALSE(root->GetChildren().empty());
+    /**
+     * @tc.steps: step2. call HandleGlobalEvent with a mouse down event
+     * @tc.expected: the overlay is kept and not destroyed as an outside click
+     */
+    TouchEvent touchPoint;
+    touchPoint.type = TouchType::DOWN;
+    touchPoint.sourceType = SourceType::MOUSE;
+    selectOverlayManager->HandleGlobalEvent(touchPoint, ROOT_OFFSET);
+    EXPECT_FALSE(root->GetChildren().empty());
+}
+
+/**
+ * @tc.name: HandleGlobalEventWithEmulateTouch002
+ * @tc.desc: A mouse click down outside the overlay closes the overlay when the
+ *           caller pattern disables emulateTouchFromMouseEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectOverlayManagerTestNg, HandleGlobalEventWithEmulateTouch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a select overlay hosted by a non-emulate-touch pattern
+     */
+    SelectOverlayInfo selectOverlayInfo;
+    selectOverlayInfo.singleLineHeight = NODE_ID;
+    auto root = AceType::MakeRefPtr<FrameNode>(ROOT_TAG, -1, AceType::MakeRefPtr<Pattern>(), true);
+    auto selectOverlayManager = AceType::MakeRefPtr<SelectOverlayManager>(root);
+    auto emulatePattern = AceType::MakeRefPtr<EmulateTouchPattern>(false);
+    WeakPtr<SelectionHost> selectionHost = emulatePattern;
+    ASSERT_NE(selectionHost.Upgrade(), nullptr);
+    auto proxy = selectOverlayManager->CreateAndShowSelectOverlay(selectOverlayInfo, selectionHost);
+    ASSERT_NE(proxy, nullptr);
+    EXPECT_FALSE(root->GetChildren().empty());
+    /**
+     * @tc.steps: step2. call HandleGlobalEvent with a mouse down event
+     * @tc.expected: the overlay is destroyed as a click outside the overlay area
+     */
+    TouchEvent touchPoint;
+    touchPoint.type = TouchType::DOWN;
+    touchPoint.sourceType = SourceType::MOUSE;
+    selectOverlayManager->HandleGlobalEvent(touchPoint, ROOT_OFFSET);
+    EXPECT_TRUE(root->GetChildren().empty());
 }
 
 /**

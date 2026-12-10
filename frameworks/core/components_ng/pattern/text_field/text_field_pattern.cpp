@@ -54,6 +54,7 @@
 #include "core/components/text_field/textfield_theme.h"
 #include "core/components_ng/base/inspector_filter.h"
 #include "core/components_ng/base/observer_handler.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/event/state_style_manager.h"
 #include "core/event/mouse_event.h"
@@ -64,6 +65,7 @@
 #include "core/components_ng/pattern/text_field/text_field_free_scroller.h"
 #include "core/components_ng/pattern/text_field/text_field_layout_property.h"
 #include "core/components_ng/pattern/text_field/text_field_type_utils.h"
+#include "ui/properties/ui_material_enums.h"
 #include "core/components_ng/render/drawing.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
 #include "core/components_ng/pattern/ui_extension/dynamic_component/dynamic_component_manager.h"
@@ -6166,6 +6168,8 @@ bool TextFieldPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     textFieldTheme_ = textFieldTheme;
     CHECK_NULL_RETURN(textFieldTheme, result);
 
+    UpdateVibrancyModeIfNeeded();
+
     if (host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX)) {
         result = OnThemeScopeUpdateColor(textFieldLayoutProperty, paintProperty, textFieldTheme);
     }
@@ -10368,6 +10372,18 @@ void TextFieldPattern::OnColorConfigurationUpdate()
         OnThemeScopeUpdateColor(layoutProperty, paintProperty, textFieldTheme);
     }
     host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+    UpdateVibrancyModeIfNeeded();
+}
+
+void TextFieldPattern::UpdateVibrancyModeIfNeeded()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
+        ViewAbstract::SetVibrancyMode(AceType::RawPtr(host), VibrancyMode::AUTO);
+    }
 }
 
 bool TextFieldPattern::IsReachedBoundary(float offset, Axis axis)

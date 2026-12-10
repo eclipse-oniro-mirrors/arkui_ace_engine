@@ -194,6 +194,20 @@ public:
     // OnContextMenuUpdate uses a custom (menuItemId, options) signature, so it is stored on
     // WebPattern directly rather than via ACE_WEB_EVENT_PROPERTY.
 
+public:
+    // Private protocol callback: receives the drag start that the web kernel
+    // initiates, which was never delivered to apps before. Kept out of the
+    // public .d.ts on purpose, so the legacy .onDragStart semantics stay intact.
+    void SetOnWebDragStart(OnDragStartFunc&& onWebDragStart)
+    {
+        onWebDragStart_ = std::move(onWebDragStart);
+    }
+
+    const OnDragStartFunc& GetOnWebDragStart() const
+    {
+        return onWebDragStart_;
+    }
+
 private:
     std::function<void(KeyEventInfo& keyEventInfo)> propOnKeyEvent_;
     std::function<void(MouseInfo& info)> propOnMouseEvent_;
@@ -207,6 +221,7 @@ private:
     std::function<bool(const std::shared_ptr<BaseEventInfo>& info)> onPromptImpl_;
     std::function<bool(const std::shared_ptr<BaseEventInfo>& info)> onBeforeUnloadImpl_;
     std::function<bool(KeyEventInfo& keyEventInfo)> propOnPreKeyEvent_;
+    OnDragStartFunc onWebDragStart_;
 
     ACE_DISALLOW_COPY_AND_MOVE(WebEventHub);
 };

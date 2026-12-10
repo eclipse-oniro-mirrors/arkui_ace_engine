@@ -55,17 +55,16 @@ void GridContainerInfo::BuildColumnWidth(double width)
         }
     }
     containerWidth_ = width;
-    double dipScale = GridSystemManager::GetInstance().GetDipScale();
     // if not define the prop, use system grid define
     int32_t columns = GetValue(columns_, systemGridInfo.columns, UNDEFINED_INT);
     if (columns == 0) {
         return;
     }
-    double gutterWidth = GetValue(gutterWidth_, systemGridInfo.gutter, UNDEFINED_DIMENSION).ConvertToPx(dipScale);
-    double marginLeft = GetValue(marginLeft_, systemGridInfo.margin, UNDEFINED_DIMENSION).ConvertToPx(dipScale);
-    double marginRight = GetValue(marginRight_, systemGridInfo.margin, UNDEFINED_DIMENSION).ConvertToPx(dipScale);
-    double padding = GetValue(paddingLeft_, Dimension(), UNDEFINED_DIMENSION).ConvertToPx(dipScale) +
-                     GetValue(paddingRight_, Dimension(), UNDEFINED_DIMENSION).ConvertToPx(dipScale);
+    double gutterWidth = GetValue(gutterWidth_, systemGridInfo.gutter, UNDEFINED_DIMENSION).ConvertToPx();
+    double marginLeft = GetValue(marginLeft_, systemGridInfo.margin, UNDEFINED_DIMENSION).ConvertToPx();
+    double marginRight = GetValue(marginRight_, systemGridInfo.margin, UNDEFINED_DIMENSION).ConvertToPx();
+    double padding = GetValue(paddingLeft_, Dimension(), UNDEFINED_DIMENSION).ConvertToPx() +
+                     GetValue(paddingRight_, Dimension(), UNDEFINED_DIMENSION).ConvertToPx();
 
     columnWidth_ = (width - marginLeft - marginRight - padding - (columns - 1) * gutterWidth) / columns;
 }

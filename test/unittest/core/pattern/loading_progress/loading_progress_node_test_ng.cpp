@@ -892,4 +892,109 @@ HWTEST_F(LoadingProgressNodeTestNg, LoadingProgressNodeTest016, TestSize.Level1)
      */
     EXPECT_EQ(false, isUsed);
 }
+
+/**
+ * @tc.name: VisibilityCallbackTracksAreaAndWindow001
+ * @tc.desc: Entering the visible area while the window is hidden starts the spinner only when the window reopens.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressNodeTestNg, VisibilityCallbackTracksAreaAndWindow001, TestSize.Level1)
+{
+    auto node = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(node, nullptr);
+    auto pattern = node->GetPattern<LoadingProgressPattern>();
+    auto eventHub = node->GetEventHub<EventHub>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(eventHub, nullptr);
+    auto paintMethod = pattern->CreateNodePaintMethod();
+    ASSERT_NE(paintMethod, nullptr);
+    auto modifier = AceType::DynamicCast<LoadingProgressModifier>(paintMethod->GetContentModifier(nullptr));
+    ASSERT_NE(modifier, nullptr);
+    auto callback = eventHub->GetVisibleAreaCallback(false).callback;
+    ASSERT_TRUE(callback);
+
+    pattern->OnWindowHide();
+    callback(true, 1.0);
+    EXPECT_FALSE(modifier->GetVisible());
+    pattern->OnWindowShow();
+    EXPECT_TRUE(modifier->GetVisible());
+    callback(false, 0.0);
+    EXPECT_FALSE(modifier->GetVisible());
+}
+
+/**
+ * @tc.name: SetEnableLoadingOnVisibleNode001
+ * @tc.desc: Toggling the node-level loading property stops and restarts the visible spinner.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressNodeTestNg, SetEnableLoadingOnVisibleNode001, TestSize.Level1)
+{
+    auto node = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(node, nullptr);
+    auto pattern = node->GetPattern<LoadingProgressPattern>();
+    auto eventHub = node->GetEventHub<EventHub>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(eventHub, nullptr);
+    auto paintMethod = pattern->CreateNodePaintMethod();
+    ASSERT_NE(paintMethod, nullptr);
+    auto modifier = AceType::DynamicCast<LoadingProgressModifier>(paintMethod->GetContentModifier(nullptr));
+    ASSERT_NE(modifier, nullptr);
+    auto callback = eventHub->GetVisibleAreaCallback(false).callback;
+    ASSERT_TRUE(callback);
+    callback(true, 1.0);
+    ASSERT_TRUE(modifier->GetVisible());
+    EXPECT_TRUE(LoadingProgressModelNG::GetEnableLoading(AceType::RawPtr(node)));
+
+    LoadingProgressModelNG::SetEnableLoading(AceType::RawPtr(node), false);
+    node->MarkModifyDone();
+    EXPECT_FALSE(LoadingProgressModelNG::GetEnableLoading(AceType::RawPtr(node)));
+    EXPECT_FALSE(modifier->GetVisible());
+
+    LoadingProgressModelNG::SetEnableLoading(AceType::RawPtr(node), true);
+    node->MarkModifyDone();
+    EXPECT_TRUE(LoadingProgressModelNG::GetEnableLoading(AceType::RawPtr(node)));
+    EXPECT_TRUE(modifier->GetVisible());
+}
+
+/**
+ * @tc.name: ForegroundParseFailureRetainsRenderedColor001
+ * @tc.desc: A parsing failure retains the previous rendered color until a valid foreground value is accepted.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressNodeTestNg, ForegroundParseFailureRetainsRenderedColor001, TestSize.Level1)
+{
+    auto node = LoadingProgressModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(node, nullptr);
+    auto pattern = node->GetPattern<LoadingProgressPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintMethod = pattern->CreateNodePaintMethod();
+    ASSERT_NE(paintMethod, nullptr);
+    auto modifier = AceType::DynamicCast<LoadingProgressModifier>(paintMethod->GetContentModifier(nullptr));
+    ASSERT_NE(modifier, nullptr);
+    PaintWrapper wrapper(node->GetRenderContext(), node->GetGeometryNode(),
+        node->GetPaintProperty<LoadingProgressPaintProperty>());
+    auto pipeline = MockPipelineContext::GetCurrent();
+    auto previousThemeManager = pipeline->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto progressTheme = AceType::MakeRefPtr<ProgressTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(progressTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(progressTheme));
+    pipeline->SetThemeManager(themeManager);
+
+    LoadingProgressModelNG::SetColor(AceType::RawPtr(node), COLOR_DEFAULT);
+    paintMethod->UpdateContentModifier(&wrapper);
+    EXPECT_EQ(modifier->color_->Get(), LinearColor(COLOR_DEFAULT));
+
+    LoadingProgressModelNG::SetForegroundColorParseFailed(AceType::RawPtr(node), true);
+    LoadingProgressModelNG::SetColor(AceType::RawPtr(node), Color::GREEN);
+    EXPECT_EQ(LoadingProgressModelNG::GetColor(AceType::RawPtr(node)), Color::GREEN.GetValue());
+    paintMethod->UpdateContentModifier(&wrapper);
+    EXPECT_EQ(modifier->color_->Get(), LinearColor(COLOR_DEFAULT));
+
+    LoadingProgressModelNG::SetForegroundColorParseFailed(AceType::RawPtr(node), false);
+    paintMethod->UpdateContentModifier(&wrapper);
+    pipeline->SetThemeManager(previousThemeManager);
+    EXPECT_EQ(modifier->color_->Get(), LinearColor(Color::GREEN));
+}
+
 } // namespace OHOS::Ace::NG

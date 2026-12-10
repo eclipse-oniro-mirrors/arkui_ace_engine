@@ -45,9 +45,7 @@ void SequencedRecognizer::SendCallbackMsg(const std::unique_ptr<GestureEventFunc
     }
     if (callback && *callback) {
         GestureEvent info;
-        // callback may be overwritten in its invoke so we copy it first
-        auto callbackFunction = *callback;
-        callbackFunction(info);
+        (*callback)(info);
     }
 }
 
@@ -62,6 +60,11 @@ void SequencedRecognizer::OnRejected()
         auto recognizer = *iter;
         if (recognizer) {
             if (recognizer->IsBridgeMode()) {
+                ++iter;
+                continue;
+            }
+            if (recognizer->IsEscapedToManager()) {
+                ++iter;
                 continue;
             }
             recognizer->OnRejected();
@@ -221,21 +224,7 @@ bool SequencedRecognizer::HandleEvent(const TouchEvent& point)
             SendTouchEventToNextRecognizer(curRecognizer);
         }
     }
-    switch (point.type) {
-        case TouchType::DOWN:
-            if (touchPoints_.size() == 1 && curRecognizer->IsAllowedType(point.sourceTool)) {
-                deadlineTimer_.Cancel();
-            }
-            [[fallthrough]];
-        case TouchType::MOVE:
-        case TouchType::UP:
-        case TouchType::CANCEL:
-            curRecognizer->HandleEvent(point);
-            AddGestureProcedure(point, curRecognizer);
-            break;
-        default:
-            break;
-    }
+    DispatchToCurrentRecognizer(point, curRecognizer);
 
     if (point.type == TouchType::UP) {
         StopLongPressRepeatTimer(point.id);
@@ -353,8 +342,10 @@ bool SequencedRecognizer::CheckBetweenTwoLongPressRecognizer(int32_t currentInde
     std::advance(iterBefore, currentIndex - 1);
     auto iterAfter = recognizers_.begin();
     std::advance(iterAfter, currentIndex);
-    return AceType::InstanceOf<LongPressRecognizer>(*iterBefore) &&
-           AceType::InstanceOf<LongPressRecognizer>(*iterAfter);
+    if (AceType::InstanceOf<LongPressRecognizer>(*iterBefore) && AceType::InstanceOf<LongPressRecognizer>(*iterAfter)) {
+        return true;
+    }
+    return false;
 }
 
 void SequencedRecognizer::SendTouchEventToNextRecognizer(
@@ -379,6 +370,46 @@ void SequencedRecognizer::SendTouchEventToNextRecognizer(
         }
         curRecognizer->HandleEvent(item.second);
         AddGestureProcedure(item.second, curRecognizer);
+    }
+}
+
+void SequencedRecognizer::SendCancelToSucceedRecognizers(const TouchEvent& point)
+{
+    if (currentIndex_ < 0 || currentIndex_ >= static_cast<int32_t>(recognizers_.size())) {
+        return;
+    }
+    auto iter = recognizers_.begin();
+    std::advance(iter, currentIndex_);
+    for (auto seqIter = std::next(iter); seqIter != recognizers_.end(); ++seqIter) {
+        if (*seqIter && (*seqIter)->GetRefereeState() == RefereeState::SUCCEED &&
+            (*seqIter)->CheckTouchId(point.id)) {
+            (*seqIter)->HandleEvent(point);
+            AddGestureProcedure(point, *seqIter);
+        }
+    }
+}
+
+void SequencedRecognizer::DispatchToCurrentRecognizer(
+    const TouchEvent& point, const RefPtr<NGGestureRecognizer>& curRecognizer)
+{
+    switch (point.type) {
+        case TouchType::DOWN:
+            if (touchPoints_.size() == 1 && curRecognizer->IsAllowedType(point.sourceTool)) {
+                deadlineTimer_.Cancel();
+            }
+            [[fallthrough]];
+        case TouchType::MOVE:
+        case TouchType::UP:
+            curRecognizer->HandleEvent(point);
+            AddGestureProcedure(point, curRecognizer);
+            break;
+        case TouchType::CANCEL:
+            curRecognizer->HandleEvent(point);
+            AddGestureProcedure(point, curRecognizer);
+            SendCancelToSucceedRecognizers(point);
+            break;
+        default:
+            break;
     }
 }
 

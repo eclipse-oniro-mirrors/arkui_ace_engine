@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/pattern/symbol/symbol_effect_options.h"
 #include "core/components_ng/pattern/symbol/symbol_model_ng.h"
 #include "core/interfaces/native/implementation/color_shader_style_peer_impl.h"
@@ -23,6 +24,7 @@
 #include "core/interfaces/native/utility/ace_engine_types.h"
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/validators.h"
+#include "interfaces/inner_api/ace_kit/include/ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace {
 enum class TextFontWeight {
@@ -432,6 +434,14 @@ void SetSymbolShadowImpl(Ark_NativePointer node,
     auto shadowOptions = Converter::OptConvertPtr<SymbolShadow>(value);
     SymbolModelStatic::SetSymbolShadow(frameNode, shadowOptions);
 }
+void SetVibrancyModeImpl(Ark_NativePointer node,
+                         const Opt_VibrancyMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<VibrancyMode>(value);
+    ViewAbstract::SetVibrancyMode(frameNode, convValue.value_or(VibrancyMode::DISABLED));
+}
 
 void SetFontWeight1Impl(Ark_NativePointer node,
                         const Opt_Union_I32_FontWeight_ResourceStr* value,
@@ -520,6 +530,7 @@ const GENERATED_ArkUISymbolGlyphModifier* GetSymbolGlyphStaticModifier()
         SymbolGlyphAttributeModifier::SetMaxFontScaleImpl,
         SymbolGlyphAttributeModifier::SetShaderStyleImpl,
         SymbolGlyphAttributeModifier::SetSymbolShadowImpl,
+        SymbolGlyphAttributeModifier::SetVibrancyModeImpl,
         SymbolGlyphAttributeModifier::SetFontWeight1Impl,
         SymbolGlyphAttributeModifier::SetSymbolEffect1Impl,
         SymbolGlyphAttributeModifier::SetSymbolEffect2Impl,

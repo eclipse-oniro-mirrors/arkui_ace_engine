@@ -966,4 +966,64 @@ HWTEST_F(ParallelStageTestFourNg, PushPageNeedOperationInSplitMode004, TestSize.
     EXPECT_EQ(stageNode->GetChildIndex(detail), 0);
 }
 
+/**
+ * @tc.name: InitLoadCallbackTest001
+ * @tc.desc: Test InitLoadCallback registers load callback only once:
+ *           after the first InitLoadCallback, IsLoadCallbackInitializationNeeded becomes false and
+ *           a second InitLoadCallback does not overwrite the registered callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParallelStageTestFourNg, InitLoadCallbackTest001, TestSize.Level1)
+{
+    RefPtr<FrameNode> stageNode;
+    RefPtr<ParallelStagePattern> stagePattern;
+    auto stageManager = CreateParallelStageManager(stageNode, stagePattern);
+    ASSERT_NE(stageManager, nullptr);
+    ASSERT_NE(stagePattern, nullptr);
+
+    // flag is initialized to true => load callback initialization is needed at first
+    EXPECT_TRUE(stageManager->IsLoadCallbackInitializationNeeded());
+
+    bool firstCalled = false;
+    bool secondCalled = false;
+    stageManager->InitLoadCallback([&firstCalled]() { firstCalled = true; });
+    EXPECT_FALSE(stageManager->IsLoadCallbackInitializationNeeded());
+
+    // second InitLoadCallback is ignored because initialization already happened
+    stageManager->InitLoadCallback([&secondCalled]() { secondCalled = true; });
+    EXPECT_FALSE(stageManager->IsLoadCallbackInitializationNeeded());
+
+    // trigger the callback stored in the stage pattern: only the first one is invoked
+    stagePattern->CreateRelatedPageOrPlaceHolderIfNeeded();
+    EXPECT_TRUE(firstCalled);
+    EXPECT_FALSE(secondCalled);
+}
+
+/**
+ * @tc.name: CreateRelatedPageOrPlaceHolderCallbackTest001
+ * @tc.desc: Test SetCreateRelatedPageOrPlaceHolderCallback + CreateRelatedPageOrPlaceHolderIfNeeded:
+ *           without a callback CreateRelatedPageOrPlaceHolderIfNeeded is a no-op;
+ *           with a callback each invocation runs the callback exactly once.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParallelStageTestFourNg, CreateRelatedPageOrPlaceHolderCallbackTest001, TestSize.Level1)
+{
+    RefPtr<FrameNode> stageNode;
+    RefPtr<ParallelStagePattern> stagePattern;
+    auto stageManager = CreateParallelStageManager(stageNode, stagePattern);
+    ASSERT_NE(stageManager, nullptr);
+    ASSERT_NE(stagePattern, nullptr);
+
+    // no callback set: invocation is a no-op, no crash
+    int32_t callCount = 0;
+    stagePattern->CreateRelatedPageOrPlaceHolderIfNeeded();
+    EXPECT_EQ(callCount, 0);
+
+    // callback set: each invocation runs it once
+    stagePattern->SetCreateRelatedPageOrPlaceHolderCallback([&callCount]() { callCount++; });
+    stagePattern->CreateRelatedPageOrPlaceHolderIfNeeded();
+    EXPECT_EQ(callCount, 1);
+    stagePattern->CreateRelatedPageOrPlaceHolderIfNeeded();
+    EXPECT_EQ(callCount, 2);
+}
 } // namespace OHOS::Ace::NG

@@ -21115,6 +21115,12 @@ bool IsNodeAttributeSupported(int32_t nodeType, int32_t attribute, int32_t attri
         case NODE_TEXT_MAX_FONT_SIZE:
         case NODE_TEXT_MIN_FONT_SIZE:
         case NODE_TEXT_TEXT_SHADOW:
+        case NODE_XCOMPONENT_ID:
+        case NODE_XCOMPONENT_TYPE:
+        case NODE_XCOMPONENT_SURFACE_SIZE:
+        case NODE_XCOMPONENT_SURFACE_RECT:
+        case NODE_XCOMPONENT_ENABLE_ANALYZER:
+        case NODE_XCOMPONENT_BUFFER_QUEUE_SIZE:
             return true;
         default:
             return false;
@@ -24367,12 +24373,109 @@ void ResetRefreshAttribute(ArkUI_NodeHandle node, int32_t subTypeId)
     }
 }
 
+int32_t SetWaterFlowEdgeNode(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item, bool isHeader)
+{
+    CHECK_NULL_RETURN(item, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(item->object, ERROR_CODE_PARAM_INVALID);
+    auto edgeNode = reinterpret_cast<ArkUI_NodeHandle>(item->object);
+    CHECK_NULL_RETURN(edgeNode, ERROR_CODE_PARAM_INVALID);
+    CHECK_NULL_RETURN(edgeNode->uiNodeHandle, ERROR_CODE_PARAM_INVALID);
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    auto setter = modifier ? (isHeader ? modifier->setWaterFlowHeader : modifier->setWaterFlowEdgeFooter) : nullptr;
+    if (!setter) {
+        return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
+    }
+    setter(node->uiNodeHandle, edgeNode->uiNodeHandle);
+    return ERROR_CODE_NO_ERROR;
+}
+
+int32_t SetWaterFlowEdgeHeader(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    return SetWaterFlowEdgeNode(node, item, true);
+}
+
+int32_t SetWaterFlowEdgeFooter(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    return SetWaterFlowEdgeNode(node, item, false);
+}
+
+const ArkUI_AttributeItem* GetWaterFlowEdgeNode(ArkUI_NodeHandle node, bool isHeader)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    auto getter = modifier ? (isHeader ? modifier->getWaterFlowHeader : modifier->getWaterFlowEdgeFooter) : nullptr;
+    if (!getter) {
+        return nullptr;
+    }
+    g_attributeItem.object = GetArkUINode(getter(node->uiNodeHandle));
+    return &g_attributeItem;
+}
+
+const ArkUI_AttributeItem* GetWaterFlowEdgeHeader(ArkUI_NodeHandle node)
+{
+    return GetWaterFlowEdgeNode(node, true);
+}
+
+const ArkUI_AttributeItem* GetWaterFlowEdgeFooter(ArkUI_NodeHandle node)
+{
+    return GetWaterFlowEdgeNode(node, false);
+}
+
+void ResetWaterFlowEdgeHeader(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (modifier && modifier->resetWaterFlowHeader) {
+        modifier->resetWaterFlowHeader(node->uiNodeHandle);
+    }
+}
+
+void ResetWaterFlowEdgeFooter(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (modifier && modifier->resetWaterFlowEdgeFooter) {
+        modifier->resetWaterFlowEdgeFooter(node->uiNodeHandle);
+    }
+}
+
+int32_t SetWaterFlowSticky(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    auto actualSize = CheckAttributeItemArray(item, REQUIRED_ONE_PARAM);
+    if (actualSize < 0 || !InRegion(NUM_0, NUM_3, item->value[NUM_0].i32)) {
+        return ERROR_CODE_PARAM_INVALID;
+    }
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (!modifier || !modifier->setWaterFlowSticky) {
+        return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
+    }
+    modifier->setWaterFlowSticky(node->uiNodeHandle, item->value[NUM_0].i32);
+    return ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetWaterFlowSticky(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (!modifier || !modifier->getWaterFlowSticky) {
+        return nullptr;
+    }
+    g_numberValues[NUM_0].i32 = modifier->getWaterFlowSticky(node->uiNodeHandle);
+    g_attributeItem.size = REQUIRED_ONE_PARAM;
+    return &g_attributeItem;
+}
+
+void ResetWaterFlowSticky(ArkUI_NodeHandle node)
+{
+    auto* modifier = GetFullImpl()->getNodeModifiers()->getWaterFlowModifier();
+    if (modifier && modifier->resetWaterFlowSticky) {
+        modifier->resetWaterFlowSticky(node->uiNodeHandle);
+    }
+}
+
 int32_t SetWaterFlowAttribute(ArkUI_NodeHandle node, int32_t subTypeId, const ArkUI_AttributeItem* item)
 {
     static Setter* setters[] = { SetLayoutDirection, SetColumnsTemplate, SetRowsTemplate, SetWaterFlowColumnsGap,
         SetWaterFlowRowsGap, SetWaterFlowSectionOption, SetWaterFlowNodeAdapter, SetWaterFlowCachedCount,
         SetWaterFlowFooter, SetWaterFlowScrollToIndex, SetItemConstraintSize, SetWaterFlowLayoutMode,
-        SetWaterFlowSyncLoad, SetColumnsTemplateItemFillPolicy, SetWaterFlowSupportLazyLoadingEmptyBranch };
+        SetWaterFlowSyncLoad, SetColumnsTemplateItemFillPolicy, SetWaterFlowSupportLazyLoadingEmptyBranch,
+        SetWaterFlowEdgeHeader, SetWaterFlowEdgeFooter, SetWaterFlowSticky };
     if (static_cast<uint32_t>(subTypeId) >= sizeof(setters) / sizeof(Setter*)) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "waterFlow node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return ERROR_CODE_NATIVE_IMPL_TYPE_NOT_SUPPORTED;
@@ -24385,7 +24488,8 @@ void ResetWaterFlowAttribute(ArkUI_NodeHandle node, int32_t subTypeId)
     static Resetter* resetters[] = { ResetLayoutDirection, ResetColumnsTemplate, ResetRowsTemplate,
         ResetWaterFlowColumnsGap, ResetWaterFlowRowsGap, ResetWaterFlowSectionOption, ResetWaterFlowNodeAdapter,
         ResetWaterFlowCachedCount, ResetWaterFlowFooter, nullptr, ResetItemConstraintSize, ResetWaterFlowLayoutMode,
-        ResetWaterFlowSyncLoad, ResetColumnsTemplateItemFillPolicy, ResetWaterFlowSupportLazyLoadingEmptyBranch };
+        ResetWaterFlowSyncLoad, ResetColumnsTemplateItemFillPolicy, ResetWaterFlowSupportLazyLoadingEmptyBranch,
+        ResetWaterFlowEdgeHeader, ResetWaterFlowEdgeFooter, ResetWaterFlowSticky };
     if (static_cast<uint32_t>(subTypeId) >= sizeof(resetters) / sizeof(Resetter*)) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "waterFlow node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return;
@@ -24398,7 +24502,8 @@ const ArkUI_AttributeItem* GetWaterFlowAttribute(ArkUI_NodeHandle node, int32_t 
     static Getter* getters[] = { GetLayoutDirection, GetColumnsTemplate, GetRowsTemplate, GetWaterFlowColumnsGap,
         GetWaterFlowRowsGap, GetWaterFlowSectionOption, GetWaterFlowNodeAdapter, GetWaterFlowCachedCount, nullptr,
         nullptr, GetItemConstraintSize, GetWaterFlowLayoutMode, GetWaterFlowSyncLoad, GetColumnsTemplateItemFillPolicy,
-        GetWaterFlowSupportLazyLoadingEmptyBranch };
+        GetWaterFlowSupportLazyLoadingEmptyBranch, GetWaterFlowEdgeHeader, GetWaterFlowEdgeFooter,
+        GetWaterFlowSticky };
     if (static_cast<uint32_t>(subTypeId) >= sizeof(getters) / sizeof(Getter*)) {
         TAG_LOGE(AceLogTag::ACE_NATIVE_NODE, "waterFlow node attribute: %{public}d NOT IMPLEMENT", subTypeId);
         return nullptr;

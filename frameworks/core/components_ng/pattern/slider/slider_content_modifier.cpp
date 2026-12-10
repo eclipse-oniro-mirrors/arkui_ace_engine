@@ -15,7 +15,6 @@
 
 #include "core/components_ng/pattern/slider/slider_content_modifier.h"
 
-#include "base/geometry/shape.h"
 #include "core/components/common/properties/animation_option.h"
 #include "core/components_ng/pattern/slider/slider_paint_property.h"
 #include "core/components_ng/pattern/slider/slider_pattern.h"
@@ -35,9 +34,9 @@ constexpr float COLOR_HEAD_ROOM_DEFAULT_VALUE = 1.0f;
 constexpr float HALF = 0.5f;
 constexpr float SPRING_MOTION_RESPONSE = 0.314f;
 constexpr float SPRING_MOTION_DAMPING_FRACTION = 0.95f;
+constexpr int32_t STEPS_MIN_NUMBER = 2;
 constexpr double DEFAULT_SCALE_VALUE = 1.0;
 constexpr float MAX_BLOCK_SCALE_FOR_MATERIAL = 3.0f;
-constexpr int32_t STEPS_MIN_NUMBER = 2;
 
 const ArkUIPathCustomModifier* GetPathCustomModifier()
 {
@@ -50,8 +49,8 @@ const ArkUIPathCustomModifier* GetPathCustomModifier()
     return cachedCustomModifier;
 }
 } // namespace
-SliderContentModifier::SliderContentModifier(const Parameters& parameters,
-    UpdateImageCenterCallback updateImageCenterCallback, const RefPtr<SliderTheme>& theme)
+SliderContentModifier::SliderContentModifier(
+    const Parameters& parameters, UpdateImageCenterCallback updateImageCenterCallback, const RefPtr<SliderTheme>& theme)
     : updateImageCenterCallback_(std::move(updateImageCenterCallback)),
       boardColor_(AceType::MakeRefPtr<AnimatablePropertyColor>(LinearColor(Color::TRANSPARENT)))
 {
@@ -394,20 +393,21 @@ void SliderContentModifier::AddStepPoint(float startX, float startY, float endX,
 
     auto stepsLengthX = (endX - startX) * stepRatio;
     auto stepsLengthY = (endY - startY) * stepRatio;
+
     int numberOfSteps = std::max(static_cast<int>(std::round((endX - startX) / stepsLengthX) + 1),
         static_cast<int>(std::round((endY - startY) / stepsLengthY) + 1));
     if (numberOfSteps <= STEPS_MIN_NUMBER && hasPrefix_ && hasSuffix_) {
         // If there are less than or equal to 2 steps, skip drawing
         canvas.DetachBrush();
         return;
-     }
+    }
 
     if (reverse_) {
         int32_t stepIndex = 0;
         while (GreatOrEqual(endX, startX) && GreatOrEqual(endY, startY)) {
-        DrawStepPoint(endX, endY, stepIndex, canvas, numberOfSteps);
+            DrawStepPoint(endX, endY, stepIndex, canvas, numberOfSteps);
             if (NearEqual(endX, startX) && NearEqual(endY, startY)) {
-                    return;
+                return;
             }
             endX -= stepsLengthX;
             endY -= stepsLengthY;
@@ -421,7 +421,7 @@ void SliderContentModifier::AddStepPoint(float startX, float startY, float endX,
     } else {
         int32_t stepIndex = 0;
         while (LessOrEqual(startX, endX) && LessOrEqual(startY, endY)) {
-        DrawStepPoint(startX, startY, stepIndex, canvas, numberOfSteps);
+            DrawStepPoint(startX, startY, stepIndex, canvas, numberOfSteps);
             if (NearEqual(startX, endX) && NearEqual(startY, endY)) {
                 return;
             }
@@ -446,8 +446,8 @@ void SliderContentModifier::DrawStepPoint(float x, float y, int32_t index, RSCan
     if (GreatNotEqual(stepSize, trackThickness)) {
         stepSize = trackThickness;
     }
-    int noneModeSteps = numberOfSteps - noneModeNum;
-    int insetModeSteps = numberOfSteps - insetModeNum;
+    int32_t noneModeSteps = numberOfSteps - noneModeNum;
+    int32_t insetModeSteps = numberOfSteps - insetModeNum;
     auto model = static_cast<SliderModel::SliderMode>(sliderMode_->Get());
     if (model == SliderModel::SliderMode::NONE) {
         if (index == 1 && hasPrefix_) {

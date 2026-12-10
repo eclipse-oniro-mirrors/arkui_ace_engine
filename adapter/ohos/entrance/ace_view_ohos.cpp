@@ -21,6 +21,7 @@
 #include "core/common/transform/input_compatible_manager.h"
 #include "core/event/focus_axis_event.h"
 #include "core/event/event_info_convertor.h"
+#include "core/event/touch_pad_event.h"
 
 #include <algorithm>
 
@@ -186,6 +187,13 @@ void AceViewOhos::DispatchTouchEvent(const RefPtr<AceViewOhos>& view,
         view->ProcessFocusAxisEvent(pointerEvent);
     }
 
+    if (pointerEvent->GetSourceType() == MMI::PointerEvent::SOURCE_TYPE_TOUCHPAD_RAW) {
+        if (pointerEvent->HasTouchpadRawExt()) {
+            view->ProcessTouchPadEvent(pointerEvent, node);
+        }
+        return;
+    }
+
     if (pointerEvent->GetSourceType() == MMI::PointerEvent::SOURCE_TYPE_MOUSE) {
         int32_t toolType = MMI::PointerEvent::TOOL_TYPE_MOUSE;
         if (!GetPointerEventToolType(pointerEvent, toolType)) {
@@ -319,6 +327,11 @@ void AceViewOhos::RegisterTouchEventCallback(TouchEventCallback&& callback)
     touchEventCallback_ = std::move(callback);
 }
 
+void AceViewOhos::RegisterTouchPadEventCallback(TouchPadEventCallback&& callback)
+{
+    touchPadEventCallback_ = std::move(callback);
+}
+
 void AceViewOhos::EnableTouchpadRawEvent(bool enabled)
 {
     MMI::InputManager::GetInstance()->EnableTouchpadRawEvent(enabled);
@@ -423,6 +436,20 @@ void AceViewOhos::ProcessTouchEvent(const std::shared_ptr<MMI::PointerEvent>& po
     }
     CHECK_NULL_VOID(touchEventCallback_);
     touchEventCallback_(touchPoint, markProcess, node);
+}
+
+void AceViewOhos::ProcessTouchPadEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent,
+    const RefPtr<OHOS::Ace::NG::FrameNode>& node)
+{
+    if (!pointerEvent) {
+        TAG_LOGE(AceLogTag::ACE_INPUTTRACKING, "ProcessTouchPadEvent pointerEvent is null return.");
+        return;
+    }
+    TouchPadEvent touchPadEvent;
+    ConvertTouchPadEvent(pointerEvent, touchPadEvent);
+    // The existing touch path owns completion acknowledgement for this PointerEvent.
+    CHECK_NULL_VOID(touchPadEventCallback_);
+    touchPadEventCallback_(touchPadEvent, node);
 }
 
 void AceViewOhos::ProcessDragEvent(const std::shared_ptr<MMI::PointerEvent>& pointerEvent,

@@ -207,7 +207,11 @@ bool FocusEventHandler::HandleCustomEventDispatch(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEvent(const FocusEvent& event)
 {
-    if (!IsCurrentFocus()) {
+    // Injected events act on the window's retained focus chain regardless of the
+    // window activation state: PC injection targets this window directly (never
+    // routed through the window focus), so the current-focus prerequisite does not
+    // apply to them. The guard keeps protecting real input.
+    if (!event.event.isInjected && !IsCurrentFocus()) {
         TAG_LOGI(AceLogTag::ACE_FOCUS,
             "node: %{public}s/%{public}d not current focus, cannot handle key event",
             GetFrameName().c_str(), GetFrameId());
@@ -245,7 +249,7 @@ bool FocusEventHandler::OnFocusEvent(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEventScope(const FocusEvent& event)
 {
-    ACE_DCHECK(IsCurrentFocus());
+    ACE_DCHECK(IsCurrentFocus() || event.event.isInjected);
     auto lastFocusNode = lastWeakFocusNode_.Upgrade();
     if (lastFocusNode && lastFocusNode->OnFocusEvent(event)) {
         TAG_LOGD(AceLogTag::ACE_FOCUS,
@@ -260,7 +264,7 @@ bool FocusEventHandler::OnFocusEventScope(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEventNode(const FocusEvent& focusEvent)
 {
-    ACE_DCHECK(IsCurrentFocus());
+    ACE_DCHECK(IsCurrentFocus() || focusEvent.event.isInjected);
 
     bool ret = false;
     if (focusEvent.event.eventType == UIInputEventType::KEY) {
@@ -435,18 +439,16 @@ bool FocusEventHandler::OnClick(const KeyEvent& event)
     if (onClickCallback) {
         auto info = GestureEvent();
         info.SetTimeStamp(event.timeStamp);
-        auto geometryNode = GetGeometryNode();
-        CHECK_NULL_RETURN(geometryNode, false);
-        auto rect = geometryNode->GetFrameRect();
-        auto centerToWindow = Offset((rect.Left() + rect.Right()) / 2, (rect.Top() + rect.Bottom()) / 2);
-        auto centerToNode = Offset((rect.Right() - rect.Left()) / 2, (rect.Bottom() - rect.Top()) / 2);
+        auto node = GetFrameNode();
+        CHECK_NULL_RETURN(node, false);
+        auto rectToWindow = node->GetTransformRectRelativeToWindow();
+        auto centerToNode = Offset(rectToWindow.Width() / 2, rectToWindow.Height() / 2);
+        auto centerToWindow = Offset(rectToWindow.Center().GetX(), rectToWindow.Center().GetY());
         info.SetGlobalLocation(centerToWindow);
         info.SetLocalLocation(centerToNode);
         info.SetSourceDevice(event.sourceType);
         info.SetDeviceId(event.deviceId);
         info.SetInputEventType(InputEventType::KEYBOARD);
-        auto node = GetFrameNode();
-        CHECK_NULL_RETURN(node, false);
         auto pipelineContext = node->GetContextRefPtr();
         if (pipelineContext) {
             auto windowOffset = pipelineContext->GetCurrentWindowRect().GetOffset() + centerToWindow;

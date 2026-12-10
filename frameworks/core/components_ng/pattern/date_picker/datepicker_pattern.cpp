@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/date_picker/datepicker_pattern.h"
+#include "base/i18n/date_time_localization.h"
 
 #include <algorithm>
 #include <functional>
@@ -34,6 +35,7 @@
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components/theme/icon_theme.h"
 #include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/event/focus_hub.h"
 #include "core/components_ng/pattern/button/button_layout_property.h"
 #include "core/components_ng/pattern/date_picker/bridge/datepicker_util.h"
 #include "core/components_ng/pattern/date_picker/datepicker_column_pattern.h"
@@ -41,6 +43,7 @@
 #include "core/components_ng/pattern/date_picker/picker_change_event.h"
 #include "core/components_ng/pattern/date_picker/picker_data.h"
 #include "core/components_ng/pattern/date_picker/picker_theme.h"
+#include "core/components_ng/pattern/picker_utils/picker_focus_color_utils.h"
 #include "core/components_ng/pattern/picker_utils/picker_layout_property.h"
 #include "core/components_ng/pattern/picker_utils/picker_layout_utils.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
@@ -822,6 +825,18 @@ bool DatePickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
         return result;
     }
     host->SetNeedCallChildrenUpdate(false);
+    auto context = host->GetContext();
+    CHECK_NULL_RETURN(context, result);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, themeScopeId);
+    auto focusHub = host->GetFocusHub();
+    if (focusColor != Color() && focusHub && focusHub->GetPaintColor() != focusColor) {
+        focusHub->SetPaintColor(focusColor);
+        if (focusHub->IsCurrentFocus()) {
+            focusHub->PaintFocusState();
+        }
+        result = true;
+    }
+
     auto pickerProperty = host->GetLayoutProperty<DataPickerRowLayoutProperty>();
     CHECK_NULL_RETURN(pickerProperty, result);
     // The following three attributes will be affected by withTheme.
@@ -834,6 +849,28 @@ bool DatePickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     FREE_NODE_CHECK(host, OnThemeScopeUpdate);
     OnModifyDone();
     return result;
+}
+
+void DatePickerPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    auto focusColor = PickerFocusColorUtils::ResolvePickerFocusColor(context, host->GetThemeScopeId());
+    if (focusColor == Color()) {
+        return;
+    }
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_VOID(focusHub);
+    if (focusHub->GetPaintColor() == focusColor) {
+        return;
+    }
+    focusHub->SetPaintColor(focusColor);
+    if (focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState();
+    }
 }
 
 void DatePickerPattern::UpdateTitleTextColor(
@@ -2956,7 +2993,7 @@ LunarDate DatePickerPattern::SolarToLunar(const PickerDate& date) const
     result.year = date.GetYear();
     result.month = date.GetMonth();
     result.day = date.GetDay();
-    return Localization::GetInstance()->GetLunarDate(result);
+    return DateTimeLocalization::GetLunarDate(result);
 }
 
 PickerDate DatePickerPattern::LunarToSolar(const LunarDate& date) const
@@ -2993,7 +3030,7 @@ void DatePickerPattern::Init()
     solarMonthDays_.clear();
     lunarMonths_.clear();
     lunarDays_.clear();
-    localizedMonths_ = Localization::GetInstance()->GetMonths(true);
+    localizedMonths_ = DateTimeLocalization::GetMonths(true);
 
     inited_ = true;
     Localization::GetInstance()->SetOnChange([]() { inited_ = false; });
@@ -3011,7 +3048,7 @@ const std::string& DatePickerPattern::GetYear(uint32_t year)
         DateTime date;
         date.year = year;
         auto& dateYear = years_[index];
-        dateYear = Localization::GetInstance()->FormatDateTime(date, "y");
+        dateYear = DateTimeLocalization::FormatDateTime(date, "y");
         return dateYear;
     }
     return it->second; // index in [0, 200]
@@ -3032,7 +3069,7 @@ const std::string& DatePickerPattern::GetSolarMonth(uint32_t month)
         } else {
             DateTime date;
             date.month = month - 1; // W3C's month start from 0 to 11
-            dateMonth = Localization::GetInstance()->FormatDateTime(date, "M");
+            dateMonth = DateTimeLocalization::FormatDateTime(date, "M");
         }
         return dateMonth;
     }
@@ -3051,7 +3088,7 @@ const std::string& DatePickerPattern::GetSolarDay(uint32_t day)
         auto& dateDay = solarDays_[index];
         DateTime date;
         date.day = day;
-        dateDay = Localization::GetInstance()->FormatDateTime(date, "d");
+        dateDay = DateTimeLocalization::FormatDateTime(date, "d");
         return dateDay;
     }
     return it->second; // index in [0,30]
@@ -3074,7 +3111,7 @@ const std::string& DatePickerPattern::GetSolarMonthDay(uint32_t month, uint32_t 
         // "MMMd" lets ICU pick the locale's own month-day pattern (separator + field
         // order), e.g. "M月d日" for zh, "MMM d" for en, "d. MMM" for de. This avoids
         // hardcoding a language list to decide the separator.
-        value = Localization::GetInstance()->FormatDateTime(date, "MMMd");
+        value = DateTimeLocalization::FormatDateTime(date, "MMMd");
         return value;
     }
     return it->second;
@@ -3090,7 +3127,7 @@ const std::string& DatePickerPattern::GetLunarMonth(uint32_t month, bool isLeap)
     auto it = lunarMonths_.find(index - 1);
     if (it == lunarMonths_.end()) {
         auto& dateMonth = lunarMonths_[index - 1];
-        dateMonth = Localization::GetInstance()->GetLunarMonth(month, isLeap);
+        dateMonth = DateTimeLocalization::GetLunarMonth(month, isLeap);
         return dateMonth;
     }
     return it->second; // index in [0,23]
@@ -3106,7 +3143,7 @@ const std::string& DatePickerPattern::GetLunarDay(uint32_t day)
     auto it = lunarDays_.find(index);
     if (it == lunarDays_.end()) {
         auto& dateDay = lunarDays_[index];
-        dateDay = Localization::GetInstance()->GetLunarDay(day);
+        dateDay = DateTimeLocalization::GetLunarDay(day);
         return dateDay;
     }
     return it->second; // index in [0,29]

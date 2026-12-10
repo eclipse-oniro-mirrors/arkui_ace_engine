@@ -13,14 +13,19 @@
  * limitations under the License.
  */
 #include <gtest/gtest.h>
+#include <cstdint>
+
 #include "modifier_test_base.h"
 #include "modifiers_test_utils.h"
 #include "core/components_ng/pattern/symbol/symbol_model_ng.h"
 #include "core/interfaces/native/implementation/symbol_effect_peer.h"
 #include "core/interfaces/native/utility/peer_utils.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "interfaces/inner_api/ace_kit/include/ui/properties/ui_material_enums.h"
 #include "arkoala_api_generated.h"
 #include "generated/type_helpers.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1036,6 +1041,127 @@ HWTEST_F(SymbolGlyphModifierTest, setEnableDeviceFontWeightCategoryTestReset, Te
     ASSERT_TRUE(configsStr.has_value());
     auto result = GetAttrValue<bool>(configsStr.value(), ATTRIBUTE_ENABLE_DEVICE_FONT_WEIGHT_CATEGORY_NAME);
     EXPECT_THAT(result, Eq(true));
+}
+
+/**
+ * @tc.name: SetVibrancyMode_001
+ * @tc.desc: Verify all four static vibrancy modes on EXQUISITE and GENTLE devices.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyMode_001, TestSize.Level1)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    const std::vector<std::pair<Ark_VibrancyMode, VibrancyMode>> modes = {
+        { ARK_VIBRANCY_MODE_DISABLED, VibrancyMode::DISABLED },
+        { ARK_VIBRANCY_MODE_AUTO, VibrancyMode::AUTO },
+        { ARK_VIBRANCY_MODE_BRIGHTEN, VibrancyMode::BRIGHTEN },
+        { ARK_VIBRANCY_MODE_DARKEN, VibrancyMode::DARKEN },
+    };
+    for (const auto level : { UiMaterialLevel::EXQUISITE, UiMaterialLevel::GENTLE }) {
+        g_uiMaterialLevel = level;
+        for (const auto& [input, expected] : modes) {
+            auto value = Converter::ArkValue<Opt_VibrancyMode>(input);
+            modifier_->setVibrancyMode(node_, &value);
+            EXPECT_TRUE(renderContext->HasVibrancyMode());
+            EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), expected);
+        }
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode_002
+ * @tc.desc: Verify undefined and null reset a previously enabled effect; null nodes are safe.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyMode_002, TestSize.Level2)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto enabled = Converter::ArkValue<Opt_VibrancyMode>(ARK_VIBRANCY_MODE_BRIGHTEN);
+    auto undefined = Converter::ArkValue<Opt_VibrancyMode>();
+    modifier_->setVibrancyMode(node_, &enabled);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+    modifier_->setVibrancyMode(node_, &undefined);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    modifier_->setVibrancyMode(node_, &enabled);
+    modifier_->setVibrancyMode(node_, nullptr);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    EXPECT_NO_FATAL_FAILURE(modifier_->setVibrancyMode(nullptr, &enabled));
+    EXPECT_NO_FATAL_FAILURE(modifier_->setVibrancyMode(nullptr, nullptr));
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode_003
+ * @tc.desc: Verify invalid enum values disable a previously enabled effect without narrowing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyMode_003, TestSize.Level2)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto enabled = Converter::ArkValue<Opt_VibrancyMode>(ARK_VIBRANCY_MODE_DARKEN);
+    for (const auto invalid : { -1, 4, 256, 257, INT32_MIN, INT32_MAX }) {
+        modifier_->setVibrancyMode(node_, &enabled);
+        auto value = Converter::ArkValue<Opt_VibrancyMode>(static_cast<Ark_VibrancyMode>(invalid));
+        modifier_->setVibrancyMode(node_, &value);
+        EXPECT_EQ(renderContext->GetVibrancyModeValue(VibrancyMode::AUTO), VibrancyMode::DISABLED);
+    }
+    g_uiMaterialLevel = backupLevel;
+}
+
+/**
+ * @tc.name: SetVibrancyMode_004
+ * @tc.desc: Verify SMOOTH devices ignore setters and resets without changing render state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SymbolGlyphModifierTest, SetVibrancyMode_004, TestSize.Level1)
+{
+    ASSERT_NE(modifier_->setVibrancyMode, nullptr);
+    auto frameNode = reinterpret_cast<FrameNode*>(node_);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    auto backupLevel = g_uiMaterialLevel;
+    g_uiMaterialLevel = UiMaterialLevel::SMOOTH;
+    auto enabled = Converter::ArkValue<Opt_VibrancyMode>(ARK_VIBRANCY_MODE_BRIGHTEN);
+    auto undefined = Converter::ArkValue<Opt_VibrancyMode>();
+    renderContext->ResetVibrancyMode();
+    modifier_->setVibrancyMode(node_, &enabled);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+    modifier_->setVibrancyMode(node_, &undefined);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+    modifier_->setVibrancyMode(node_, nullptr);
+    EXPECT_FALSE(renderContext->HasVibrancyMode());
+
+    renderContext->UpdateVibrancyMode(VibrancyMode::DARKEN);
+    modifier_->setVibrancyMode(node_, &enabled);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(), VibrancyMode::DARKEN);
+    modifier_->setVibrancyMode(node_, &undefined);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(), VibrancyMode::DARKEN);
+    modifier_->setVibrancyMode(node_, nullptr);
+    EXPECT_EQ(renderContext->GetVibrancyModeValue(), VibrancyMode::DARKEN);
+    g_uiMaterialLevel = backupLevel;
 }
 
 } // namespace OHOS::Ace::NG
