@@ -1138,4 +1138,138 @@ HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostSystemExplicitDispa
     envManager->UnregisterExplicitReader(AceType::RawPtr(customNode));
 }
 
+/**
+ * @tc.name: EnvironmentManagerHostKeyIsolation024
+ * @tc.desc: A reader registered for one key of a scope receives that key's updates and
+ *           removals only; other keys of the same scope do not dispatch to it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostKeyIsolation024, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto envManager = context->GetEnvironmentManager();
+    ASSERT_NE(envManager, nullptr);
+
+    auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(owner, nullptr);
+    const std::string firstKey = "arkui.host.custom.first";
+    const std::string secondKey = "arkui.host.custom.second";
+    ASSERT_TRUE(envManager->SetCustomEnvValue(owner, firstKey, std::any(CUSTOM_ENV_TEST_VALUE)));
+    ASSERT_TRUE(envManager->SetCustomEnvValue(owner, secondKey, std::any(CUSTOM_ENV_TEST_VALUE_INNER)));
+
+    auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "isolatedReader");
+    ASSERT_NE(reader, nullptr);
+    owner->AddChild(reader);
+    auto callbackCount = std::make_shared<int32_t>(0);
+    auto receivedValue = std::make_shared<std::optional<std::any>>();
+    reader->SetOnCustomEnvUpdateFunc(
+        [callbackCount, receivedValue](const std::string& key, const std::optional<std::any>& value) {
+            ++(*callbackCount);
+            *receivedValue = value;
+        });
+
+    std::any queryResult;
+    ASSERT_TRUE(envManager->FindCustomEnvValueByKey(reader, firstKey, queryResult));
+    ExpectAnyString(queryResult, CUSTOM_ENV_TEST_VALUE);
+
+    EXPECT_TRUE(envManager->SetCustomEnvValue(owner, firstKey, std::any(CUSTOM_ENV_TEST_VALUE_UPDATED)));
+    EXPECT_EQ(*callbackCount, 1);
+    ASSERT_TRUE(receivedValue->has_value());
+    ExpectAnyString(receivedValue->value(), CUSTOM_ENV_TEST_VALUE_UPDATED);
+
+    EXPECT_TRUE(envManager->SetCustomEnvValue(owner, secondKey, std::any(CUSTOM_ENV_TEST_VALUE_UPDATED)));
+    EXPECT_EQ(*callbackCount, 1);
+
+    EXPECT_TRUE(envManager->RemoveCustomEnvValue(owner, firstKey));
+    EXPECT_EQ(*callbackCount, 2);
+    EXPECT_FALSE(receivedValue->has_value());
+
+    reader->SetOnCustomEnvUpdateFunc(std::function<void(const std::string&, const std::optional<std::any>&)>());
+}
+
+/**
+ * @tc.name: EnvironmentManagerHostInnerScopeUncover025
+ * @tc.desc: A covering inner scope shields its readers from outer updates; removing the
+ *           inner value notifies the reader empty and migrates it back to the outer scope.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostInnerScopeUncover025, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto envManager = context->GetEnvironmentManager();
+    ASSERT_NE(envManager, nullptr);
+
+    auto outer = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+    auto inner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(outer, nullptr);
+    ASSERT_NE(inner, nullptr);
+    outer->AddChild(inner);
+    ASSERT_TRUE(envManager->SetSystemEnvValue(
+        outer, ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
+
+    auto reader = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "uncoverReader");
+    ASSERT_NE(reader, nullptr);
+    inner->AddChild(reader);
+    auto callbackCount = std::make_shared<int32_t>(0);
+    auto receivedValue = std::make_shared<std::optional<SystemEnvValue>>();
+    reader->SetOnSystemEnvUpdateFunc(
+        [callbackCount, receivedValue](const std::string& key, const std::optional<SystemEnvValue>& value) {
+            ++(*callbackCount);
+            *receivedValue = value;
+        });
+
+    ASSERT_TRUE(envManager->SetSystemEnvValue(
+        inner, ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::RTL)));
+    SystemEnvValue queryResult;
+    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, queryResult));
+    ASSERT_TRUE(queryResult.GetDirection().has_value());
+    EXPECT_EQ(queryResult.GetDirection().value(), TextDirection::RTL);
+
+    EXPECT_TRUE(envManager->SetSystemEnvValue(
+        outer, ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::LTR)));
+    EXPECT_EQ(*callbackCount, 0);
+
+    EXPECT_TRUE(envManager->RemoveSystemEnvValue(inner, ENV_KEY_DIRECTION));
+    EXPECT_EQ(*callbackCount, 1);
+    EXPECT_FALSE(receivedValue->has_value());
+
+    ASSERT_TRUE(envManager->FindSystemEnvValueByKey(reader, ENV_KEY_DIRECTION, queryResult));
+    ASSERT_TRUE(queryResult.GetDirection().has_value());
+    EXPECT_EQ(queryResult.GetDirection().value(), TextDirection::LTR);
+    EXPECT_TRUE(envManager->SetSystemEnvValue(
+        outer, ENV_KEY_DIRECTION, SystemEnvValue::FromDirection(TextDirection::RTL)));
+    EXPECT_EQ(*callbackCount, 2);
+    ASSERT_TRUE(receivedValue->has_value());
+
+    reader->SetOnSystemEnvUpdateFunc(std::function<void(const std::string&, const std::optional<SystemEnvValue>&)>());
+}
+
+/**
+ * @tc.name: EnvironmentManagerHostUnregisterUnreadReader026
+ * @tc.desc: UnregisterExplicitReader on a node that never read any env value leaves no
+ *           record and keeps the scope usable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EnvironmentManagerHostTestNg, EnvironmentManagerHostUnregisterUnreadReader026, TestSize.Level1)
+{
+    auto context = MockPipelineContext::GetCurrentContext();
+    ASSERT_NE(context, nullptr);
+    auto envManager = context->GetEnvironmentManager();
+    ASSERT_NE(envManager, nullptr);
+
+    auto owner = WithEnvNode::GetOrCreateWithEnvNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(owner, nullptr);
+
+    auto stranger = CustomNode::CreateCustomNode(ElementRegister::GetInstance()->MakeUniqueId(), "unreadReader");
+    ASSERT_NE(stranger, nullptr);
+    owner->AddChild(stranger);
+
+    envManager->UnregisterExplicitReader(AceType::RawPtr(stranger));
+
+    EXPECT_TRUE(envManager->SetCustomEnvValue(owner, CUSTOM_ENV_TEST_KEY, std::any(CUSTOM_ENV_TEST_VALUE)));
+    EXPECT_TRUE(envManager->RemoveCustomEnvValue(owner, CUSTOM_ENV_TEST_KEY));
+}
+
 } // namespace OHOS::Ace::NG
