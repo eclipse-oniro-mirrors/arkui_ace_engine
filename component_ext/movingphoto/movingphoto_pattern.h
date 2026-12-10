@@ -303,6 +303,7 @@ private:
     RefPtr<FrameNode> GetTempNode();
     void StopAnimation(bool isZoomIn = true);
     void StopAnimationCallback();
+    void GetStartPlayPosition(int32_t& position, SeekMode& mode);
     void StartAutoPlay();
     void StartRepeatPlay();
     void SetAutoPlayPeriod(int64_t startTime, int64_t endTime);
@@ -374,6 +375,7 @@ private:
     bool isPrepareMode_ = false;
     bool isPendingPrepare_ = false;
     std::function<void()> pendingSeekCallback_;
+    bool isStopAnimSeekPending_ = false;
 
     PlaybackStatus currentPlayStatus_ = PlaybackStatus::NONE;
     PlaybackMode autoAndRepeatLevel_ = PlaybackMode::NONE;

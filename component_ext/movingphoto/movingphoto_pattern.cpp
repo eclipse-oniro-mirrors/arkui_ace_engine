@@ -782,6 +782,7 @@ void MovingPhotoPattern::ResetMediaPlayer()
     CHECK_NULL_VOID(mediaPlayer_);
     isPrepared_ = false;
     isStopAnimation_ = false;
+    isStopAnimSeekPending_ = false;
     ContainerScope scope(instanceId_);
     auto context = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(context);
@@ -1096,7 +1097,7 @@ bool MovingPhotoPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& d
     auto video = AceType::DynamicCast<FrameNode>(movingPhoto->GetVideo(childCount - 1));
     CHECK_NULL_RETURN(video, false);
     video->GetRenderContext()->SetClipToBounds(true);
-    if (currentPlayStatus_ != PlaybackStatus::STARTED) {
+    if (currentPlayStatus_ != PlaybackStatus::STARTED && isPrepareMode_ != true) {
         video->GetRenderContext()->UpdateOpacity(0.0);
     }
     return false;
@@ -2262,6 +2263,7 @@ void MovingPhotoPattern::StopAnimation(bool isZoomIn)
     isStopAnimation_ = false;
     startAnimationFlag_ = false;
     if (historyAutoAndRepeatLevel_ == PlaybackMode::REPEAT) {
+        isStopAnimSeekPending_ = true;
         StopAnimationCallback();
         return;
     }
@@ -2297,6 +2299,7 @@ void MovingPhotoPattern::StopAnimation(bool isZoomIn)
         CHECK_NULL_VOID(movingPhoto);
         movingPhoto->StopAnimationCallback();
     });
+    isStopAnimSeekPending_ = true;
     AnimationUtils::Animate(option, [imageRsContext, videoRsContext]() {
             videoRsContext->UpdateOpacity(0.0);
             imageRsContext->UpdateTransformScale({NORMAL_SCALE, NORMAL_SCALE});
@@ -2304,12 +2307,27 @@ void MovingPhotoPattern::StopAnimation(bool isZoomIn)
         }, option.GetOnFinishEvent());
 }
 
-void MovingPhotoPattern::StopAnimationCallback()
+void MovingPhotoPattern::GetStartPlayPosition(int32_t& position, SeekMode& mode)
 {
     if (autoPlayPeriodStartTime_ >= 0) {
-        Seek(static_cast<int32_t>(autoPlayPeriodStartTime_ / US_CONVERT), SeekMode::SEEK_CLOSEST);
+        position = static_cast<int32_t>(autoPlayPeriodStartTime_ / US_CONVERT);
+        mode = SeekMode::SEEK_CLOSEST;
     } else {
-        Seek(0);
+        position = 0;
+        mode = SeekMode::SEEK_PREVIOUS_SYNC;
+    }
+}
+
+void MovingPhotoPattern::StopAnimationCallback()
+{
+    if (isStopAnimSeekPending_) {
+        isStopAnimSeekPending_ = false;
+        int32_t position = 0;
+        SeekMode mode = SeekMode::SEEK_PREVIOUS_SYNC;
+        GetStartPlayPosition(position, mode);
+        Seek(position, mode);
+    } else {
+        TAG_LOGI(AceLogTag::ACE_MOVING_PHOTO, "StopAnimation skip seek, playback has started");
     }
     TAG_LOGI(AceLogTag::ACE_MOVING_PHOTO, "StopAnimation OnFinishEvent:%{public}d.", autoAndRepeatLevel_);
     if (needUpdateImageNode_) {
@@ -2494,10 +2512,23 @@ void MovingPhotoPattern::Start()
     }
 
     auto platformTask = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::BACKGROUND);
+    bool needSeekToStart = isStopAnimSeekPending_ && currentPlayStatus_ != PlaybackStatus::STOPPED &&
+        currentPlayStatus_ != PlaybackStatus::ERROR;
+    int32_t startPosition = 0;
+    SeekMode mode = SeekMode::SEEK_PREVIOUS_SYNC;
+    if (needSeekToStart) {
+        isStopAnimSeekPending_ = false;
+        GetStartPlayPosition(startPosition, mode);
+        TAG_LOGW(AceLogTag::ACE_MOVING_PHOTO, "seek to start position before play");
+    }
+
     platformTask.PostTask(
-        [weak = WeakClaim(RawPtr(mediaPlayer_))] {
+        [weak = WeakClaim(RawPtr(mediaPlayer_)), needSeekToStart, startPosition, mode] {
             auto mediaPlayer = weak.Upgrade();
             CHECK_NULL_VOID(mediaPlayer);
+            if (needSeekToStart) {
+                mediaPlayer->Seek(startPosition, mode);
+            }
             mediaPlayer->Play();
         },
         "ArkUIMovingPhotoStartPlay");

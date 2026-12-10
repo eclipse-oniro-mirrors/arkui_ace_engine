@@ -1607,4 +1607,27 @@ HWTEST_F(MovingphotoTestNg, MovingPhotoPatternTest041, TestSize.Level1)
     pattern->OnMediaPlayerSeekDone();
     EXPECT_FALSE(static_cast<bool>(pattern->pendingSeekCallback_));
 }
+
+/**
+ * @tc.name: MovingPhotoPatternTest042
+ * @tc.desc: Test MovingPhotoPattern OnDirtyLayoutWrapperSwap
+ * @tc.type: FUNC
+ */
+HWTEST_F(MovingphotoTestNg, MovingPhotoPatternTest042, TestSize.Level1)
+{
+    auto frameNode = CreateMovingPhotoNode(g_testProperty);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<MovingPhotoPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    DirtySwapConfig config;
+    config.skipMeasure = true;
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto movingPhotoLayoutProperty = frameNode->GetLayoutProperty<MovingPhotoLayoutProperty>();
+    ASSERT_NE(movingPhotoLayoutProperty, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(frameNode, geometryNode, movingPhotoLayoutProperty);
+    layoutWrapper->skipMeasureContent_ = true;
+    EXPECT_FALSE(pattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config));
+}
+
 } //namespace OHOS::Ace::NG
