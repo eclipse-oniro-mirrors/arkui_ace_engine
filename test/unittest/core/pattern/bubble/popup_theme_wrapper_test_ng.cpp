@@ -46,32 +46,34 @@ public:
  */
 HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme001, TestSize.Level1)
 {
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: create PopupThemeWrapper";
+    /**
+     * @tc.steps: step1. Create a PopupThemeWrapper and a TokenColors palette, then set
+     * FONT_EMPHASIZE to RED and FONT_PRIMARY to GREEN.
+     * @tc.expected: The wrapper and palette are created successfully and token colors are stored.
+     */
     auto wrapper = AceType::MakeRefPtr<PopupThemeWrapper>();
     ASSERT_NE(wrapper, nullptr);
 
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: create TokenColors palette";
     auto tokenColors = AceType::MakeRefPtr<TokenColors>();
     ASSERT_NE(tokenColors, nullptr);
     const Color buttonFont = Color::RED;
     const Color fontPrimary = Color::GREEN;
     tokenColors->SetColor(static_cast<uint32_t>(TokenColors::FONT_EMPHASIZE), buttonFont);
     tokenColors->SetColor(static_cast<uint32_t>(TokenColors::FONT_PRIMARY), fontPrimary);
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: set FONT_EMPHASIZE and FONT_PRIMARY tokens";
 
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: build TokenTheme with palette in LIGHT mode";
+    /**
+     * @tc.steps: step2. Build a TokenTheme carrying the palette in LIGHT color mode and
+     * apply it to the wrapper with ApplyTokenTheme.
+     * @tc.expected: The button font color and font primary color of the wrapper equal the
+     * token values set in step1.
+     */
     auto tokenTheme = AceType::MakeRefPtr<TokenTheme>(1);
     ASSERT_NE(tokenTheme, nullptr);
     tokenTheme->SetColors(tokenColors);
     tokenTheme->SetColorMode(ColorMode::LIGHT);
 
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: apply TokenTheme to wrapper";
     wrapper->ApplyTokenTheme(*tokenTheme);
 
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: button font color matches token: "
-                     << (wrapper->GetButtonFontColor() == buttonFont);
-    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: font primary color matches token: "
-                     << (wrapper->GetFontPrimaryColor() == fontPrimary);
     EXPECT_EQ(wrapper->GetButtonFontColor(), buttonFont);
     EXPECT_EQ(wrapper->GetFontPrimaryColor(), fontPrimary);
 }
