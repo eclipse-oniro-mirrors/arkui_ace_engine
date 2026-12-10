@@ -204,7 +204,10 @@ if (!is_host_product) {
   ace_unittest("force_split_manager_test_ng") {
     module_name = "TextSet-Text"
     type = "new"
-    sources = [ "force_split_manager_test_ng.cpp" ]
+    sources = [
+      "force_split_manager_tdd_test_ng.cpp",
+      "force_split_manager_test_ng.cpp",
+    ]
   }
 }
 
