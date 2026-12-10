@@ -46,6 +46,11 @@ public:
  */
 HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme001, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create a PopupThemeWrapper and a TokenColors palette, then set
+     * FONT_EMPHASIZE to RED and FONT_PRIMARY to GREEN.
+     * @tc.expected: The wrapper and palette are created successfully and token colors are stored.
+     */
     auto wrapper = AceType::MakeRefPtr<PopupThemeWrapper>();
     ASSERT_NE(wrapper, nullptr);
 
@@ -56,6 +61,12 @@ HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme001, TestSize.L
     tokenColors->SetColor(static_cast<uint32_t>(TokenColors::FONT_EMPHASIZE), buttonFont);
     tokenColors->SetColor(static_cast<uint32_t>(TokenColors::FONT_PRIMARY), fontPrimary);
 
+    /**
+     * @tc.steps: step2. Build a TokenTheme carrying the palette in LIGHT color mode and
+     * apply it to the wrapper with ApplyTokenTheme.
+     * @tc.expected: The button font color and font primary color of the wrapper equal the
+     * token values set in step1.
+     */
     auto tokenTheme = AceType::MakeRefPtr<TokenTheme>(1);
     ASSERT_NE(tokenTheme, nullptr);
     tokenTheme->SetColors(tokenColors);

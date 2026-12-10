@@ -1315,8 +1315,8 @@ bool RadioPattern::ReportOnChangeEvent(int32_t nodeId, bool isChecked, bool forc
         "ReportOnChangeEvent radio report: %{public}s!", value->ToString().c_str());
     UiSessionManager::GetInstance()->ReportComponentChangeEvent(nodeId, "event", value->ToString(),
         ComponentEventType::COMPONENT_EVENT_SELECT);
-    return true;
 #endif
+    return true;
 }
 
 bool RadioPattern::IsJsonValid(const std::unique_ptr<JsonValue>& json)
