@@ -44,6 +44,14 @@
 #include "core/components_ng/pattern/menu/wrapper/menu_wrapper_pattern.h"
 #include "test/mock/frameworks/core/event/mock_event_info_convertor.h"
 
+// ==== t3-round1-includes BEGIN ====
+#include "gmock/gmock.h"
+#include "core/components/text_overlay/text_overlay_theme.h"
+#include "core/components_ng/pattern/select_content_overlay/select_content_overlay_pattern.h"
+#include "test/mock/frameworks/core/common/mock_theme_manager.h"
+// ==== t3-round1-includes END ====
+
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -3104,4 +3112,581 @@ HWTEST_F(SelectOverlayManagerTestNg, HideHandle001, TestSize.Level1)
     content->HideHandle();
     EXPECT_NE(content->handleNode_.Upgrade(), nullptr);
 }
+
+// ==== t3-round1 tests BEGIN ====
+
+class T3TextOverlayTheme : public TextOverlayTheme {};
+
+namespace {
+RefPtr<ThemeManager> T3InstallTheme()
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    auto oldManager = pipeline->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto theme = AceType::MakeRefPtr<T3TextOverlayTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(theme));
+    pipeline->SetThemeManager(themeManager);
+    return oldManager;
+}
+
+void T3RestoreTheme(const RefPtr<ThemeManager>& oldManager)
+{
+    MockPipelineContext::GetCurrent()->SetThemeManager(oldManager);
+}
+
+RefPtr<SelectContentOverlayPattern> T3CreatePattern(SelectOverlayManagerTestNg* fixture, SelectOverlayMode mode)
+{
+    SelectOverlayInfo info;
+    info.isUseOverlayNG = true;
+    auto sp = std::make_shared<SelectOverlayInfo>(info);
+    auto frameNode = SelectOverlayNode::CreateSelectOverlayNode(sp, mode);
+    if (!frameNode) {
+        return nullptr;
+    }
+    fixture->root_->AddChild(frameNode);
+    return frameNode->GetPattern<SelectContentOverlayPattern>();
+}
+} // namespace
+
+/**
+ * @tc.name: ContentR1UpdateMenuIsShow001
+ * @tc.desc: test UpdateMenuIsShow early return when menu show state unchanged
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L29 if-true arm (menuIsShow equal)
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMenuIsShow001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_FALSE(pattern->info_->menuInfo.menuIsShow);
+    pattern->UpdateMenuIsShow(false);
+    EXPECT_FALSE(pattern->info_->menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMenuIsShow002
+ * @tc.desc: test UpdateMenuIsShow show menu with AI menu option changed
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L29 false + L36 false + L40 true arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMenuIsShow002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.isShowAIMenuOptionChanged = true;
+    pattern->UpdateMenuIsShow(true, false, false, false);
+    EXPECT_TRUE(pattern->info_->menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMenuIsShow003
+ * @tc.desc: test UpdateMenuIsShow hide menu with DeleteHotAreas and new animation
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L36 true + L40 useNewAnimation true + L45 false arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMenuIsShow003, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.menuIsShow = true;
+    pattern->UpdateMenuIsShow(false, true, true, true);
+    EXPECT_FALSE(pattern->info_->menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMenuIsShow004
+ * @tc.desc: test UpdateMenuIsShow show menu without AI change falls to else toolbar
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L40 isShowAIMenuOptionChanged false arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMenuIsShow004, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->UpdateMenuIsShow(true, false, false, false);
+    EXPECT_TRUE(pattern->info_->menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMenuInfo001
+ * @tc.desc: test UpdateMenuInfo with icon changed and unchanged
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L53-L57 function body
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMenuInfo001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    SelectMenuInfo menuInfo;
+    menuInfo.menuBuilder = []() {};
+    pattern->UpdateMenuInfo(menuInfo);
+    EXPECT_NE(pattern->info_->menuInfo.menuBuilder, nullptr);
+    auto plain = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(plain, nullptr);
+    SelectMenuInfo same;
+    plain->UpdateMenuInfo(same);
+    EXPECT_EQ(plain->info_->menuInfo.menuBuilder, nullptr);
+}
+
+/**
+ * @tc.name: ContentR1UpdateIsShowHandleLine001
+ * @tc.desc: test UpdateIsShowHandleLine equal early return and normal update
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L61 lhs true and lhs false + rhs false arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateIsShowHandleLine001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_TRUE(pattern->info_->isHandleLineShow);
+    pattern->UpdateIsShowHandleLine(true);
+    EXPECT_TRUE(pattern->info_->isHandleLineShow);
+    pattern->UpdateIsShowHandleLine(false);
+    EXPECT_FALSE(pattern->info_->isHandleLineShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateIsShowHandleLine002
+ * @tc.desc: test UpdateIsShowHandleLine early return when dragging single handle
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L61 IsDraggingSingleHandle true arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateIsShowHandleLine002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->isSingleHandle = true;
+    pattern->firstHandleDrag_ = true;
+    pattern->UpdateIsShowHandleLine(false);
+    EXPECT_TRUE(pattern->info_->isHandleLineShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateIsSingleHandle001
+ * @tc.desc: test UpdateIsSingleHandle both equal and changed paths
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L72 both arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateIsSingleHandle001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->UpdateIsSingleHandle(true);
+    EXPECT_TRUE(pattern->info_->isSingleHandle);
+    pattern->UpdateIsSingleHandle(true);
+    EXPECT_TRUE(pattern->info_->isSingleHandle);
+}
+
+/**
+ * @tc.name: ContentR1RestartHiddenHandleTask001
+ * @tc.desc: test RestartHiddenHandleTask when not dragging
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L83 false arm + CancelHiddenHandleTask body
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1RestartHiddenHandleTask001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->RestartHiddenHandleTask(true);
+    EXPECT_FALSE(pattern->isHiddenHandle_);
+}
+
+/**
+ * @tc.name: ContentR1RestartHiddenHandleTask002
+ * @tc.desc: test RestartHiddenHandleTask early return when dragging
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L83 true arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1RestartHiddenHandleTask002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->isSingleHandle = true;
+    pattern->secondHandleDrag_ = true;
+    pattern->RestartHiddenHandleTask(false);
+    EXPECT_FALSE(pattern->isHiddenHandle_);
+}
+
+/**
+ * @tc.name: ContentR1CancelHiddenHandleTask001
+ * @tc.desc: test CancelHiddenHandleTask full body
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L90-L105 function body
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1CancelHiddenHandleTask001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->CancelHiddenHandleTask();
+    EXPECT_FALSE(pattern->isHiddenHandle_);
+}
+
+/**
+ * @tc.name: ContentR1GetSelectMenuInfo001
+ * @tc.desc: test GetSelectMenuInfo returns current menu info
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L107-L110 function body
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1GetSelectMenuInfo001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.menuIsShow = true;
+    auto menuInfo = pattern->GetSelectMenuInfo();
+    EXPECT_TRUE(menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1CheckHandleReverse001
+ * @tc.desc: test CheckHandleReverse with external callback and reverse change notify
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L118 true + L125 true + L127 true arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1CheckHandleReverse001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    bool called = false;
+    pattern->info_->checkHandleReverse = [&called](const RectF& first, const RectF& second) {
+        called = true;
+        return true;
+    };
+    bool notified = false;
+    pattern->info_->onHandleReverse = [&notified](bool reversed) { notified = true; };
+    pattern->CheckHandleReverse();
+    EXPECT_TRUE(called);
+    EXPECT_TRUE(notified);
+    EXPECT_TRUE(pattern->info_->handleReverse);
+}
+
+/**
+ * @tc.name: ContentR1CheckHandleReverse002
+ * @tc.desc: test CheckHandleReverse same line case compares left
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L120 true arm + IsHandleInSameLine L144 true arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1CheckHandleReverse002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->firstHandle.paintRect = RectF(10.0f, 0.0f, 10.0f, 10.0f);
+    pattern->info_->secondHandle.paintRect = RectF(5.0f, 5.0f, 10.0f, 10.0f);
+    pattern->CheckHandleReverse();
+    EXPECT_TRUE(pattern->info_->handleReverse);
+}
+
+/**
+ * @tc.name: ContentR1CheckHandleReverse003
+ * @tc.desc: test CheckHandleReverse different line no reverse no change
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L120 false + L125 false arms + L144 second cond false
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1CheckHandleReverse003, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->firstHandle.paintRect = RectF(0.0f, 0.0f, 10.0f, 10.0f);
+    pattern->info_->secondHandle.paintRect = RectF(0.0f, 20.0f, 10.0f, 10.0f);
+    pattern->CheckHandleReverse();
+    EXPECT_FALSE(pattern->info_->handleReverse);
+}
+
+/**
+ * @tc.name: ContentR1CheckHandleReverse004
+ * @tc.desc: test CheckHandleReverse first handle below second reverses by top
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp IsHandleInSameLine L137 true arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1CheckHandleReverse004, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->firstHandle.paintRect = RectF(0.0f, 20.0f, 10.0f, 10.0f);
+    pattern->info_->secondHandle.paintRect = RectF(0.0f, 0.0f, 10.0f, 10.0f);
+    pattern->CheckHandleReverse();
+    EXPECT_TRUE(pattern->info_->handleReverse);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMouseHotZone001
+ * @tc.desc: test UpdateMouseHotZone custom menu with double handles builds menu region
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L167 both true arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMouseHotZone001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.menuBuilder = []() {};
+    pattern->UpdateMouseHotZone();
+    EXPECT_NE(pattern->info_->menuInfo.menuBuilder, nullptr);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMouseHotZone002
+ * @tc.desc: test UpdateMouseHotZone without custom menu skips body
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L167 IsCustomMenu false arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMouseHotZone002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->UpdateMouseHotZone();
+    EXPECT_EQ(pattern->info_->menuInfo.menuBuilder, nullptr);
+}
+
+/**
+ * @tc.name: ContentR1UpdateMouseHotZone003
+ * @tc.desc: test UpdateMouseHotZone custom menu with single handle skips body
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L167 isSingleHandle true arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateMouseHotZone003, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.menuBuilder = []() {};
+    pattern->info_->isSingleHandle = true;
+    pattern->UpdateMouseHotZone();
+    EXPECT_TRUE(pattern->info_->isSingleHandle);
+}
+
+/**
+ * @tc.name: ContentR1UpdateHandleHotZone001
+ * @tc.desc: test UpdateHandleHotZone routes to mouse hot zone when using mouse
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L153 isUsingMouse true arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateHandleHotZone001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->isUsingMouse = true;
+    pattern->info_->menuInfo.menuBuilder = []() {};
+    pattern->UpdateHandleHotZone();
+    EXPECT_TRUE(pattern->info_->isUsingMouse);
+}
+
+/**
+ * @tc.name: ContentR1UpdateHandleHotZone002
+ * @tc.desc: test UpdateHandleHotZone embed handle level falls to base hot zone
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L157 OVERLAY false arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateHandleHotZone002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->handleLevelMode = HandleLevelMode::EMBED;
+    pattern->UpdateHandleHotZone();
+    EXPECT_EQ(pattern->info_->handleLevelMode, HandleLevelMode::EMBED);
+}
+
+/**
+ * @tc.name: ContentR1UpdateHandleHotZone003
+ * @tc.desc: test UpdateHandleHotZone routes to point hot zone with paint points
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L157/L158 true arms + UpdateHandleHotZoneWithPoint L219 false
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateHandleHotZone003, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    auto oldManager = T3InstallTheme();
+    pattern->info_->firstHandle.isPaintHandleWithPoints = true;
+    pattern->UpdateHandleHotZone();
+    EXPECT_TRUE(pattern->info_->firstHandle.isPaintHandleWithPoints);
+    T3RestoreTheme(oldManager);
+}
+
+/**
+ * @tc.name: ContentR1UpdateHandleHotZoneWithPoint001
+ * @tc.desc: test UpdateHandleHotZoneWithPoint single handle picks visible handle
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L191 true + L192 all four arms + L251/L252 ternaries
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateHandleHotZoneWithPoint001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    auto oldManager = T3InstallTheme();
+    pattern->info_->isSingleHandle = true;
+    pattern->info_->firstHandle.isShow = false;
+    pattern->info_->secondHandle.isShow = true;
+    EXPECT_TRUE(pattern->UpdateHandleHotZoneWithPoint());
+    pattern->info_->secondHandle.isShow = false;
+    EXPECT_TRUE(pattern->UpdateHandleHotZoneWithPoint());
+    pattern->info_->firstHandle.isShow = true;
+    EXPECT_TRUE(pattern->UpdateHandleHotZoneWithPoint());
+    T3RestoreTheme(oldManager);
+}
+
+/**
+ * @tc.name: ContentR1UpdateHandleHotZoneWithPoint002
+ * @tc.desc: test UpdateHandleHotZoneWithPoint double handles with custom menu
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L191 false + L219 true arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateHandleHotZoneWithPoint002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    auto oldManager = T3InstallTheme();
+    pattern->info_->menuInfo.menuBuilder = []() {};
+    EXPECT_TRUE(pattern->UpdateHandleHotZoneWithPoint());
+    T3RestoreTheme(oldManager);
+}
+
+/**
+ * @tc.name: ContentR1UpdateViewPort001
+ * @tc.desc: test UpdateViewPort with handle only mode adds render flag
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L262 true arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateViewPort001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->UpdateViewPort(RectF(0.0f, 0.0f, 100.0f, 100.0f));
+    EXPECT_TRUE(pattern->info_->ancestorViewPort.has_value());
+}
+
+/**
+ * @tc.name: ContentR1UpdateViewPort002
+ * @tc.desc: test UpdateViewPort with all mode and empty viewport
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L262 false arm
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateViewPort002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::ALL);
+    ASSERT_NE(pattern, nullptr);
+    pattern->UpdateViewPort(std::nullopt);
+    EXPECT_FALSE(pattern->info_->ancestorViewPort.has_value());
+}
+
+/**
+ * @tc.name: ContentR1UpdateSelectArea001
+ * @tc.desc: test UpdateSelectArea hides menu when area empty and menu shown
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L271 both true arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateSelectArea001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.menuIsShow = true;
+    pattern->UpdateSelectArea(RectF());
+    EXPECT_FALSE(pattern->info_->menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1UpdateSelectArea002
+ * @tc.desc: test UpdateSelectArea keeps menu when area not empty or menu hidden
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L271 false arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1UpdateSelectArea002, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    pattern->info_->menuInfo.menuIsShow = true;
+    pattern->UpdateSelectArea(RectF(0.0f, 0.0f, 10.0f, 10.0f));
+    EXPECT_TRUE(pattern->info_->menuInfo.menuIsShow);
+    pattern->info_->menuInfo.menuIsShow = false;
+    pattern->UpdateSelectArea(RectF());
+    EXPECT_FALSE(pattern->info_->menuInfo.menuIsShow);
+}
+
+/**
+ * @tc.name: ContentR1SetHandleCircleIsShow001
+ * @tc.desc: test SetHandleCircleIsShow first and second handle with both change states
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L278 ternary both + L279 both arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1SetHandleCircleIsShow001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_TRUE(pattern->info_->firstHandle.isCircleShow);
+    pattern->SetHandleCircleIsShow(true, false);
+    EXPECT_FALSE(pattern->info_->firstHandle.isCircleShow);
+    pattern->SetHandleCircleIsShow(true, false);
+    EXPECT_FALSE(pattern->info_->firstHandle.isCircleShow);
+    pattern->info_->secondHandle.isCircleShow = false;
+    pattern->SetHandleCircleIsShow(false, true);
+    EXPECT_TRUE(pattern->info_->secondHandle.isCircleShow);
+}
+
+/**
+ * @tc.name: ContentR1SetIsHandleLineShow001
+ * @tc.desc: test SetIsHandleLineShow change and no-change paths
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L289 both arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1SetIsHandleLineShow001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_TRUE(pattern->info_->isHandleLineShow);
+    pattern->SetIsHandleLineShow(false);
+    EXPECT_FALSE(pattern->info_->isHandleLineShow);
+    pattern->SetIsHandleLineShow(false);
+    EXPECT_FALSE(pattern->info_->isHandleLineShow);
+}
+
+/**
+ * @tc.name: ContentR1IsDraggingSingleHandle001
+ * @tc.desc: test IsDraggingSingleHandle all drag state combinations
+ * @tc.type: FUNC
+ * @tc.target: select_content_overlay_pattern.cpp L299 all four arms
+ */
+HWTEST_F(SelectOverlayManagerTestNg, ContentR1IsDraggingSingleHandle001, TestSize.Level1)
+{
+    Init();
+    auto pattern = T3CreatePattern(this, SelectOverlayMode::HANDLE_ONLY);
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_FALSE(pattern->IsDraggingSingleHandle());
+    pattern->info_->isSingleHandle = true;
+    EXPECT_FALSE(pattern->IsDraggingSingleHandle());
+    pattern->firstHandleDrag_ = true;
+    EXPECT_TRUE(pattern->IsDraggingSingleHandle());
+    pattern->firstHandleDrag_ = false;
+    pattern->secondHandleDrag_ = true;
+    EXPECT_TRUE(pattern->IsDraggingSingleHandle());
+}
+
+// ==== t3-round1 tests END ====
+
 } // namespace OHOS::Ace::NG

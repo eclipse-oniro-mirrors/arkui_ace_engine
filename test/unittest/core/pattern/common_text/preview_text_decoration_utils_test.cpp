@@ -611,4 +611,182 @@ HWTEST_F(PreviewTextDecorationUtilsTest, DrawDashLineUnderline_DetachesCallerBru
     params.startOffset = 0.0f;
     DrawPreviewTextUnderline(canvas, params);
 }
+
+// ==== t4-round1 tests BEGIN ====
+
+/**
+ * @tc.name: PvR1DashZeroUnit001
+ * @tc.desc: DrawDashLineUnderline returns early when dipScale is zero
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewTextDecorationUtilsTest, PvR1DashZeroUnit001, TestSize.Level1)
+{
+    auto pipeline = AceType::DynamicCast<MockPipelineContext>(PipelineBase::GetCurrentContext());
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetDipScale(0.0);
+
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawLine(_, _)).Times(0);
+    EXPECT_CALL(canvas, DetachPen()).Times(0);
+    EXPECT_CALL(canvas, AttachPen(_)).Times(0);
+    EXPECT_CALL(canvas, DetachBrush()).Times(0);
+
+    PreviewDecorationParams params;
+    params.left = TEST_LEFT;
+    params.right = TEST_RIGHT;
+    params.bottom = TEST_BOTTOM;
+    params.underlineWidth = TEST_UNDERLINE_WIDTH;
+    params.underlineStyle = PreviewTextStyle::DASH_LINE;
+    params.isLast = true;
+    params.color = RSColor(TEST_COLOR_R, TEST_COLOR_G, TEST_COLOR_B, TEST_COLOR_A);
+    params.startOffset = 0.0f;
+
+    DrawPreviewTextUnderline(canvas, params);
+
+    pipeline->SetDipScale(1.0);
+}
+
+/**
+ * @tc.name: PvR1WavyPartialRemainder001
+ * @tc.desc: BuildWavyPath appends trailing partial wave when width not multiple
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewTextDecorationUtilsTest, PvR1WavyPartialRemainder001, TestSize.Level1)
+{
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawPath(_)).Times(AtLeast(1));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+
+    PreviewDecorationParams params;
+    params.left = 10.0f;
+    params.right = 30.0f;
+    params.bottom = TEST_BOTTOM;
+    params.underlineWidth = TEST_UNDERLINE_WIDTH;
+    params.underlineStyle = PreviewTextStyle::WAVY;
+    params.isLast = true;
+    params.color = RSColor(TEST_COLOR_R, TEST_COLOR_G, TEST_COLOR_B, TEST_COLOR_A);
+    params.startOffset = 0.0f;
+
+    DrawPreviewTextUnderline(canvas, params);
+}
+
+/**
+ * @tc.name: PvR1DashNegativeOffset001
+ * @tc.desc: DrawDashLineUnderline normalizes negative startOffset phase
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewTextDecorationUtilsTest, PvR1DashNegativeOffset001, TestSize.Level1)
+{
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawLine(_, _)).Times(AtLeast(1));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+
+    PreviewDecorationParams params;
+    params.left = TEST_LEFT;
+    params.right = TEST_RIGHT;
+    params.bottom = TEST_BOTTOM;
+    params.underlineWidth = TEST_UNDERLINE_WIDTH;
+    params.underlineStyle = PreviewTextStyle::DASH_LINE;
+    params.isLast = true;
+    params.color = RSColor(TEST_COLOR_R, TEST_COLOR_G, TEST_COLOR_B, TEST_COLOR_A);
+    params.startOffset = -1.0f;
+
+    DrawPreviewTextUnderline(canvas, params);
+}
+
+/**
+ * @tc.name: PvR1DashPartialFirst001
+ * @tc.desc: DrawDashLineUnderline draws leading partial dash for phase in dash
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewTextDecorationUtilsTest, PvR1DashPartialFirst001, TestSize.Level1)
+{
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawLine(_, _)).Times(AtLeast(1));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+
+    PreviewDecorationParams params;
+    params.left = TEST_LEFT;
+    params.right = TEST_RIGHT;
+    params.bottom = TEST_BOTTOM;
+    params.underlineWidth = TEST_UNDERLINE_WIDTH;
+    params.underlineStyle = PreviewTextStyle::DASH_LINE;
+    params.isLast = true;
+    params.color = RSColor(TEST_COLOR_R, TEST_COLOR_G, TEST_COLOR_B, TEST_COLOR_A);
+    params.startOffset = 2.0f;
+
+    DrawPreviewTextUnderline(canvas, params);
+}
+
+/**
+ * @tc.name: PvR1DashTinySeg001
+ * @tc.desc: DrawDashLineUnderline skips segment shorter than epsilon width
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewTextDecorationUtilsTest, PvR1DashTinySeg001, TestSize.Level1)
+{
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawLine(_, _)).Times(0);
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+
+    PreviewDecorationParams params;
+    params.left = 10.0f;
+    params.right = 10.0005f;
+    params.bottom = TEST_BOTTOM;
+    params.underlineWidth = TEST_UNDERLINE_WIDTH;
+    params.underlineStyle = PreviewTextStyle::DASH_LINE;
+    params.isLast = true;
+    params.color = RSColor(TEST_COLOR_R, TEST_COLOR_G, TEST_COLOR_B, TEST_COLOR_A);
+    params.startOffset = 2.0f;
+
+    DrawPreviewTextUnderline(canvas, params);
+}
+
+// ==== t4-round2 cases BEGIN ====
+
+/**
+ * @tc.name: PvR2WavyExactMultiple001
+ * @tc.desc: BuildWavyPath omits trailing partial wave when width is wave multiple
+ * @tc.type: FUNC
+ */
+HWTEST_F(PreviewTextDecorationUtilsTest, PvR2WavyExactMultiple001, TestSize.Level1)
+{
+    auto pipeline = AceType::DynamicCast<MockPipelineContext>(PipelineBase::GetCurrentContext());
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetDipScale(1.0);
+
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawPath(_)).Times(AtLeast(1));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+
+    float halfWave = (16.0f / 18.0f) * 2.0f;
+    PreviewDecorationParams params;
+    params.left = 10.0f;
+    params.right = 10.0f + 12 * halfWave;
+    params.bottom = TEST_BOTTOM;
+    params.underlineWidth = TEST_UNDERLINE_WIDTH;
+    params.underlineStyle = PreviewTextStyle::WAVY;
+    params.isLast = true;
+    params.color = RSColor(TEST_COLOR_R, TEST_COLOR_G, TEST_COLOR_B, TEST_COLOR_A);
+    params.startOffset = 0.0f;
+
+    DrawPreviewTextUnderline(canvas, params);
+
+    pipeline->SetDipScale(1.0);
+}
+
+// ==== t4-round2 cases END ====
+
+// ==== t4-round1 tests END ====
+
 } // namespace OHOS::Ace::NG

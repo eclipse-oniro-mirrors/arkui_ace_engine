@@ -33,6 +33,12 @@
 #include "core/components_ng/pattern/text_drag/text_drag_pattern.h"
 #include "core/components_ng/render/canvas_image.h"
 #include "core/components_ng/render/drawing_forward.h"
+// ==== t2-round1-includes BEGIN ====
+#include "base/utils/system_properties.h"
+#include "core/common/ace_application_info.h"
+#include "core/components_v2/inspector/inspector_constants.h"
+#include "test/mock/frameworks/core/common/mock_container.h"
+// ==== t2-round1-includes END ====
 
 using namespace testing;
 using namespace testing::ext;
@@ -949,4 +955,718 @@ HWTEST_F(TextDragTestNg, GetLastBoxRect009, TestSize.Level1)
 
     EXPECT_TRUE(result.IsEmpty());
 }
+
+class TestTextOverlayTheme : public TextOverlayTheme {};
+
+namespace {
+constexpr int32_t T2_API_VERSION_BELOW_TWELVE = 11;
+constexpr int32_t T2_API_VERSION_TWELVE = 12;
+constexpr int32_t T2_NODE_ID_BASE = 92000;
+
+void T2SetApiVersion(int32_t version)
+{
+    auto container = MockContainer::Current();
+    if (container) {
+        container->SetApiTargetVersion(version);
+    }
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(version);
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(version);
+}
+
+RefPtr<TextDragPattern> T2MakeAttachedDragPattern(int32_t nodeId)
+{
+    auto node = FrameNode::GetOrCreateFrameNode(V2::TEXTDRAG_ETS_TAG, nodeId,
+        []() { return AceType::MakeRefPtr<TextDragPattern>(); });
+    return node->GetPattern<TextDragPattern>();
+}
+} // namespace
+
+/**
+ * @tc.name: TextDragR1PaintMethodUpdateHandleInfo001
+ * @tc.desc: Test UpdateHandleInfo with api version below 12, modifier uses theme handle color.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_paint_method.cpp L42 if-true arm (GreatOrEqualTargetAPIVersion false)
+ */
+HWTEST_F(TextDragTestNg, TextDragR1PaintMethodUpdateHandleInfo001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    auto oldManager = pipeline->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto overlayTheme = AceType::MakeRefPtr<TestTextOverlayTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(overlayTheme));
+    pipeline->SetThemeManager(themeManager);
+    T2SetApiVersion(T2_API_VERSION_BELOW_TWELVE);
+
+    auto pattern = T2MakeAttachedDragPattern(T2_NODE_ID_BASE + 1);
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(10.0f, 10.0f, 100.0f, 50.0f);
+    pattern->textDragData_ = data;
+    TextDragInfo info;
+    info.handleColor = Color(0xFF123456);
+    info.firstHandle = RectF(0.0f, 0.0f, 8.0f, 20.0f);
+    info.secondHandle = RectF(50.0f, 30.0f, 8.0f, 20.0f);
+    pattern->UpdateHandleAnimationInfo(info);
+
+    auto paintMethod = pattern->CreateNodePaintMethod();
+    auto modifier = pattern->GetOverlayModifier();
+    EXPECT_NE(paintMethod, nullptr);
+    EXPECT_NE(modifier, nullptr);
+    EXPECT_EQ(modifier->handleColor_->Get(), overlayTheme->GetHandleColor());
+    EXPECT_EQ(modifier->innerHandleColor_->Get(), overlayTheme->GetHandleColorInner());
+
+    pipeline->SetThemeManager(oldManager);
+    T2SetApiVersion(T2_API_VERSION_TWELVE);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintHandle001
+ * @tc.desc: Test PaintHandle returns early when not animating.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L190 !isAnimating_ true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintHandle001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(0);
+    modifier.SetAnimateFlag(false);
+    modifier.PaintHandle(mockCanvas, RectF(0.0f, 0.0f, 20.0f, 40.0f), true, 0.0f, 0.0f);
+    EXPECT_FALSE(modifier.IsAnimating());
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintHandle002
+ * @tc.desc: Test PaintHandle returns early when type is DEFAULT while animating.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L190 type_==DEFAULT true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintHandle002, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(0);
+    modifier.SetAnimateFlag(true);
+    modifier.type_ = DragAnimType::DEFAULT;
+    modifier.PaintHandle(mockCanvas, RectF(0.0f, 0.0f, 20.0f, 40.0f), true, 0.0f, 0.0f);
+    EXPECT_TRUE(modifier.IsAnimating());
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintHandle003
+ * @tc.desc: Test PaintHandle returns early when handle opacity is zero.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L193 NearZero(handleOpacity) true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintHandle003, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(0);
+    modifier.SetAnimateFlag(true);
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetHandleOpacity(0.0f);
+    modifier.PaintHandle(mockCanvas, RectF(0.0f, 0.0f, 20.0f, 40.0f), true, 0.0f, 0.0f);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintHandle004
+ * @tc.desc: Test PaintHandle returns early when handle rect width is zero.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L193 NearZero(handleRect.Width()) true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintHandle004, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(0);
+    modifier.SetAnimateFlag(true);
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetHandleOpacity(1.0f);
+    modifier.PaintHandle(mockCanvas, RectF(0.0f, 0.0f, 0.0f, 40.0f), true, 0.0f, 0.0f);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintHandle005
+ * @tc.desc: Test PaintHandle draws first handle ring and hold line.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L203 isFirstHandle true arm + PaintHandleRing/PaintHandleHold
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintHandle005, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(1);
+    EXPECT_CALL(mockCanvas, Restore()).Times(1);
+    modifier.SetAnimateFlag(true);
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetHandleOpacity(1.0f);
+    modifier.SetHandleRadius(10.0f);
+    modifier.SetInnerHandleRadius(5.0f);
+    modifier.SetHandleColor(Color::RED);
+    modifier.SetInnerHandleColor(Color::BLUE);
+    modifier.SetBackgroundOffset(4.0f);
+    modifier.PaintHandle(mockCanvas, RectF(0.0f, 0.0f, 20.0f, 40.0f), true, 10.0f, 5.0f);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintHandle006
+ * @tc.desc: Test PaintHandle draws second handle ring and hold line.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L203 isFirstHandle false arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintHandle006, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(1);
+    EXPECT_CALL(mockCanvas, Restore()).Times(1);
+    modifier.SetAnimateFlag(true);
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetHandleOpacity(1.0f);
+    modifier.SetHandleRadius(10.0f);
+    modifier.SetInnerHandleRadius(5.0f);
+    modifier.SetHandleColor(Color::RED);
+    modifier.SetInnerHandleColor(Color::BLUE);
+    modifier.SetBackgroundOffset(4.0f);
+    modifier.PaintHandle(mockCanvas, RectF(0.0f, 0.0f, 20.0f, 40.0f), false, 10.0f, 5.0f);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintSelBackground001
+ * @tc.desc: Test PaintSelBackground returns early when type is DEFAULT.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L267 type_==DEFAULT true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintSelBackground001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(0);
+    modifier.PaintSelBackground(mockCanvas, pattern);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintSelBackground002
+ * @tc.desc: Test PaintSelBackground returns early when selected background opacity is zero.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L267 NearZero(selectedBackgroundOpacity) true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintSelBackground002, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetSelectedBackgroundOpacity(0.0f);
+    modifier.PaintSelBackground(mockCanvas, pattern);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintSelBackground003
+ * @tc.desc: Test PaintSelBackground generates sel background path when animating with offset.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L271 isAnimating_ true arm + L272 !NearZero(offset) true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintSelBackground003, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(10.0f, 10.0f, 295.0f, 150.0f);
+    data.oneLineSelected_ = true;
+    pattern->textDragData_ = data;
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetSelectedBackgroundOpacity(0.6f);
+    modifier.SetSelectedColor(0xFF112233);
+    modifier.SetAnimateFlag(true);
+    modifier.SetBackgroundOffset(30.0f);
+    EXPECT_TRUE(modifier.IsAnimating());
+    modifier.PaintSelBackground(mockCanvas, pattern);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintSelBackground004
+ * @tc.desc: Test PaintSelBackground uses stored path when not animating (offset zero).
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L271 isAnimating_ false arm + L272 !NearZero(offset) false arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintSelBackground004, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(10.0f, 10.0f, 295.0f, 150.0f);
+    data.oneLineSelected_ = true;
+    pattern->textDragData_ = data;
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetSelectedBackgroundOpacity(0.6f);
+    modifier.SetSelectedColor(0xFF112233);
+    modifier.SetAnimateFlag(false);
+    auto storedPath = pattern->GetSelBackgroundPath();
+    EXPECT_NE(storedPath, nullptr);
+    modifier.PaintSelBackground(mockCanvas, pattern);
+    EXPECT_EQ(pattern->GetSelBackgroundPath(), storedPath);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintBackground001
+ * @tc.desc: Test PaintBackground uses dragBackgroundColor_ when it has value.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L157 dragBackgroundColor_.has_value() true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintBackground001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    RSPath path;
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(0);
+    modifier.SetSelectedDragPreviewColor(Color(0xFF112233));
+    modifier.PaintBackground(path, mockCanvas, pattern);
+    EXPECT_TRUE(modifier.dragBackgroundColor_.has_value());
+}
+
+/**
+ * @tc.name: TextDragR1ModifierOnDraw001
+ * @tc.desc: Test onDraw with default type, no paragraph, no handles.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierOnDraw001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    TextDragData data(RectF(0.0f, 0.0f, 100.0f, 50.0f), 100.0f, 50.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(10.0f, 10.0f, 60.0f, 30.0f);
+    pattern->textDragData_ = data;
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(2);
+    EXPECT_CALL(mockCanvas, Restore()).Times(2);
+    DrawingContext context { mockCanvas, 100.0f, 50.0f };
+    modifier.onDraw(context);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierOnDraw002
+ * @tc.desc: Test onDraw full floating animation path with paragraph and both handles.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L291 true arm + L300 true arm + L309/L315 true arms + PaintImage loop
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierOnDraw002, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(60.0f, 10.0f, 295.0f, 150.0f);
+    data.oneLineSelected_ = false;
+    pattern->textDragData_ = data;
+    pattern->SetLastLineHeight(18.0f);
+    pattern->Initialize(paragraph_, data);
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    EXPECT_CALL(mockCanvas, Save()).Times(5);
+    EXPECT_CALL(mockCanvas, Restore()).Times(6);
+    EXPECT_CALL(*paragraph_, Paint(An<RSCanvas&>(), _, _)).Times(1);
+    modifier.type_ = DragAnimType::FLOATING;
+    modifier.SetAnimateFlag(true);
+    modifier.SetHandleOpacity(1.0f);
+    modifier.SetSelectedBackgroundOpacity(0.6f);
+    modifier.SetBackgroundOffset(30.0f);
+    modifier.SetFirstHandle(RectF(10.0f, 10.0f, 8.0f, 20.0f));
+    modifier.SetSecondHandle(RectF(50.0f, 40.0f, 8.0f, 20.0f));
+    modifier.SetIsFirstHandleAnimated(true);
+    modifier.SetIsSecondHandleAnimated(true);
+    DrawingContext context { mockCanvas, 300.0f, 200.0f };
+    modifier.onDraw(context);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierPaintImage001
+ * @tc.desc: Test PaintImage iterates image children and skips non-image pattern child.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L331 loop arms + L335 imageChild true/false arms
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierPaintImage001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    auto imageNode = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG, T2_NODE_ID_BASE + 11,
+        []() { return AceType::MakeRefPtr<ImagePattern>(); });
+    auto plainNode = FrameNode::GetOrCreateFrameNode(V2::TEXTDRAG_ETS_TAG, T2_NODE_ID_BASE + 12,
+        []() { return AceType::MakeRefPtr<TextDragPattern>(); });
+    std::list<RefPtr<FrameNode>> children = { imageNode, plainNode };
+    std::vector<RectF> rects = { RectF(10.0f, 10.0f, 20.0f, 20.0f), RectF(40.0f, 10.0f, 20.0f, 20.0f) };
+    pattern->InitSpanImageLayout(children, rects);
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    MockCanvas mockCanvas;
+    modifier.PaintImage(mockCanvas);
+    EXPECT_EQ(pattern->GetImageChildren().size(), 2);
+}
+
+/**
+ * @tc.name: TextDragR1ModifierStartFloatingAnimate001
+ * @tc.desc: Test StartFloatingAnimate with null pattern and hidden handles.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L71 IsHandlesShow false arm + L83/L84 pattern/host null arms
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierStartFloatingAnimate001, TestSize.Level1)
+{
+    WeakPtr<OHOS::Ace::NG::Pattern> nullWeak;
+    TextDragOverlayModifier modifier(nullWeak);
+    modifier.UpdateHandlesShowFlag(false);
+    modifier.StartFloatingAnimate();
+    EXPECT_TRUE(modifier.IsAnimating());
+}
+
+/**
+ * @tc.name: TextDragR1ModifierStartFloatingAnimate002
+ * @tc.desc: Test StartFloatingAnimate with attached pattern and shown handles.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L71 IsHandlesShow true arm + L83/L84 pattern/host true arms
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierStartFloatingAnimate002, TestSize.Level1)
+{
+    auto pattern = T2MakeAttachedDragPattern(T2_NODE_ID_BASE + 31);
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    modifier.UpdateHandlesShowFlag(true);
+    modifier.StartFloatingAnimate();
+    EXPECT_TRUE(modifier.IsAnimating());
+}
+
+/**
+ * @tc.name: TextDragR1ModifierSetAnimateFlag001
+ * @tc.desc: Test SetAnimateFlag toggles animating state and resets animating paragraph.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_overlay_modifier.cpp L360 !isAnimating_ true arm (ResetAnimatingParagraph)
+ */
+HWTEST_F(TextDragTestNg, TextDragR1ModifierSetAnimateFlag001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TextDragPattern>();
+    WeakPtr<OHOS::Ace::NG::Pattern> weak(pattern);
+    TextDragOverlayModifier modifier(weak);
+    modifier.SetAnimateFlag(true);
+    EXPECT_TRUE(modifier.IsAnimating());
+    modifier.SetAnimateFlag(false);
+    EXPECT_FALSE(modifier.IsAnimating());
+}
+
+/**
+ * @tc.name: TextDragR1GetFirstBoxRectFallback001
+ * @tc.desc: Test GetFirstBoxRect returns front box when no box reaches visible area.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L48 false arm + L52 return boxes.front()
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GetFirstBoxRectFallback001, TestSize.Level1)
+{
+    std::vector<RectF> boxes = { RectF(10.0f, 10.0f, 20.0f, 30.0f) };
+    RectF contentRect(0.0f, 100.0f, 200.0f, 100.0f);
+    auto result = TextDragPattern::GetFirstBoxRect(boxes, contentRect, 0.0f);
+    EXPECT_EQ(result, boxes.front());
+}
+
+/**
+ * @tc.name: TextDragR1GetLastBoxRectTie001
+ * @tc.desc: Test GetLastBoxRect updates result when consecutive boxes share same bottom.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L84 ==true arm + L85 + L86 false arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GetLastBoxRectTie001, TestSize.Level1)
+{
+    SystemProperties::SetDevicePhysicalHeight(1000);
+    std::vector<RectF> boxes = {
+        RectF(10.0f, 10.0f, 20.0f, 30.0f),
+        RectF(30.0f, 10.0f, 40.0f, 30.0f)
+    };
+    RectF contentRect(0.0f, 0.0f, 100.0f, 40.0f);
+    auto result = TextDragPattern::GetLastBoxRect(boxes, contentRect, 0.0f);
+    EXPECT_EQ(result, boxes[1]);
+}
+
+/**
+ * @tc.name: TextDragR1GetLastBoxRectExceed001
+ * @tc.desc: Test GetLastBoxRect returns preBox when box exceeds content bottom.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L74/L76 isBoxExceedContent true arms + L78 return preBox
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GetLastBoxRectExceed001, TestSize.Level1)
+{
+    SystemProperties::SetDevicePhysicalHeight(1000);
+    std::vector<RectF> boxes = {
+        RectF(0.0f, 0.0f, 10.0f, 30.0f),
+        RectF(0.0f, 45.0f, 10.0f, 5.0f)
+    };
+    RectF contentRect(0.0f, 0.0f, 100.0f, 40.0f);
+    auto result = TextDragPattern::GetLastBoxRect(boxes, contentRect, 0.0f);
+    EXPECT_EQ(result, boxes[0]);
+}
+
+/**
+ * @tc.name: TextDragR1GetLastBoxRectDisplayInfo001
+ * @tc.desc: Test GetLastBoxRect uses container display info height path.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L64 container && displayInfo true arm + L65
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GetLastBoxRectDisplayInfo001, TestSize.Level1)
+{
+    auto container = MockContainer::Current();
+    auto displayInfo = AceType::MakeRefPtr<DisplayInfo>();
+    if (container) {
+        container->SetDisplayInfo(displayInfo);
+    }
+    std::vector<RectF> boxes = {
+        RectF(10.0f, 10.0f, 20.0f, 30.0f),
+        RectF(30.0f, 10.0f, 40.0f, 30.0f)
+    };
+    RectF contentRect(0.0f, 0.0f, 100.0f, 40.0f);
+    auto result = TextDragPattern::GetLastBoxRect(boxes, contentRect, 0.0f);
+    EXPECT_EQ(result, boxes[1]);
+    if (container) {
+        container->SetDisplayInfo(AceType::MakeRefPtr<DisplayInfo>());
+    }
+}
+
+/**
+ * @tc.name: TextDragR1DropBlankLines001
+ * @tc.desc: Test DropBlankLines removes blank boxes from both front and back.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L155/L158 while true arms (blank pop/erase)
+ */
+HWTEST_F(TextDragTestNg, TextDragR1DropBlankLines001, TestSize.Level1)
+{
+    std::vector<RectF> boxes = {
+        RectF(0.0f, 0.0f, 0.0f, 10.0f),
+        RectF(5.0f, 5.0f, 10.0f, 10.0f),
+        RectF(20.0f, 5.0f, 0.0f, 10.0f)
+    };
+    TextDragPattern::DropBlankLines(boxes);
+    EXPECT_EQ(boxes.size(), 1);
+    EXPECT_EQ(boxes[0], RectF(5.0f, 5.0f, 10.0f, 10.0f));
+}
+
+/**
+ * @tc.name: TextDragR1CreateDragNodeFgColor001
+ * @tc.desc: Test CreateDragNode propagates foreground color and strategy from host.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L103/L106 true arms + L104/L107
+ */
+HWTEST_F(TextDragTestNg, TextDragR1CreateDragNodeFgColor001, TestSize.Level1)
+{
+    MockParagraphExpectCallParas params = {
+        .heightValue = std::make_optional(EXPECT_MOCK_HEIGHT),
+        .longestLineValue = std::make_optional(EXPECT_MOCK_LONGEST_LINE),
+        .maxWidthValue = std::make_optional(EXPECT_MOCK_MAX_TEXT_WIDTH),
+        .lineCountValue = std::make_optional(EXPECT_MOCK_LINE_COUNT),
+        .textWidthValue = std::make_optional(EXPECT_MOCK_TEXT_WIDTH),
+    };
+    SetMockParagraphExpectCallParas(params);
+    std::vector<RectF> rects = {
+        RectF(80.0f, 80.0f, 50.0f, 20.0f),
+        RectF(80.0f, 100.0f, 60.0f, 20.0f)
+    };
+    EXPECT_CALL(*paragraph_, GetRectsForRange(_, _, _)).WillRepeatedly(SetArgReferee<2>(rects));
+    const TextProperty textProperty = {
+        .fontSizeValue = std::make_optional(FONT_SIZE_VALUE),
+        .textAlignValue = std::make_optional(TextAlign::START),
+        .maxLinesValue = std::make_optional(1),
+        .lineHeightValue = std::make_optional(LINE_HEIGHT_VALUE),
+    };
+    CreateTextWithDragNode(TEXT_CONTENT1, textProperty);
+    frameNode_->GetRenderContext()->UpdateForegroundColor(Color::RED);
+    frameNode_->GetRenderContext()->UpdateForegroundColorStrategy(static_cast<ForegroundColorStrategy>(1));
+    auto dragNode = TextDragPattern::CreateDragNode(frameNode_);
+    EXPECT_NE(dragNode, nullptr);
+    EXPECT_EQ(dragNode->GetRenderContext()->GetForegroundColor().value(), Color::RED);
+    EXPECT_EQ(dragNode->GetRenderContext()->GetForegroundColorStrategy().value(),
+        static_cast<ForegroundColorStrategy>(1));
+}
+
+/**
+ * @tc.name: TextDragR1CreateDragNodeNull001
+ * @tc.desc: Test CreateDragNode returns nullptr for null host node.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L95 hostNode null early return + L129 exit edge
+ */
+HWTEST_F(TextDragTestNg, TextDragR1CreateDragNodeNull001, TestSize.Level1)
+{
+    EXPECT_EQ(TextDragPattern::CreateDragNode(nullptr), nullptr);
+}
+
+/**
+ * @tc.name: TextDragR1CreateDragNodeOneLineNarrow001
+ * @tc.desc: Test CreateDragNode widens narrow one-line selection to min drag width.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L187 true arm + L188 true arm (min width adjust)
+ */
+HWTEST_F(TextDragTestNg, TextDragR1CreateDragNodeOneLineNarrow001, TestSize.Level1)
+{
+    MockParagraphExpectCallParas params = {
+        .heightValue = std::make_optional(EXPECT_MOCK_HEIGHT),
+        .longestLineValue = std::make_optional(EXPECT_MOCK_LONGEST_LINE),
+        .maxWidthValue = std::make_optional(EXPECT_MOCK_MAX_TEXT_WIDTH),
+        .lineCountValue = std::make_optional(EXPECT_MOCK_LINE_COUNT),
+        .textWidthValue = std::make_optional(EXPECT_MOCK_TEXT_WIDTH),
+    };
+    SetMockParagraphExpectCallParas(params);
+    std::vector<RectF> rects = { RectF(80.0f, 80.0f, 10.0f, 20.0f) };
+    EXPECT_CALL(*paragraph_, GetRectsForRange(_, _, _)).WillRepeatedly(SetArgReferee<2>(rects));
+    const TextProperty textProperty = {
+        .fontSizeValue = std::make_optional(FONT_SIZE_VALUE),
+        .textAlignValue = std::make_optional(TextAlign::START),
+        .maxLinesValue = std::make_optional(1),
+        .lineHeightValue = std::make_optional(LINE_HEIGHT_VALUE),
+    };
+    CreateTextWithDragNode(TEXT_CONTENT1, textProperty);
+    auto dragNode = TextDragPattern::CreateDragNode(frameNode_);
+    EXPECT_NE(dragNode, nullptr);
+    EXPECT_GT(dragPattern_->GetFrameWidth(), 10.0f);
+}
+
+/**
+ * @tc.name: TextDragR1GenerateClipPath001
+ * @tc.desc: Test GenerateClipPath multi-line with contentLeft on attached host, cached on second call.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L262 host true arm + L269 contentLeft true arm + L275 false arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GenerateClipPath001, TestSize.Level1)
+{
+    auto pattern = T2MakeAttachedDragPattern(T2_NODE_ID_BASE + 21);
+    TextDragData data(RectF(10.0f, 20.0f, 100.0f, 50.0f), 100.0f, 50.0f, 20.0f, 18.0f);
+    data.selectPosition_ = SelectPositionInfo(8.0f, 25.0f, 60.0f, 45.0f);
+    data.contentLeft_ = 5.0f;
+    data.oneLineSelected_ = false;
+    pattern->textDragData_ = data;
+    pattern->SetLastLineHeight(18.0f);
+    auto path = pattern->GetClipPath();
+    EXPECT_NE(path, nullptr);
+    EXPECT_EQ(pattern->GetClipPath(), path);
+}
+
+/**
+ * @tc.name: TextDragR1GenerateClipPath002
+ * @tc.desc: Test GenerateClipPath one-line selection without contentLeft.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L269 nullopt arm + L275 OneLineSelected true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GenerateClipPath002, TestSize.Level1)
+{
+    TextDragPattern pattern;
+    TextDragData data(RectF(10.0f, 20.0f, 100.0f, 50.0f), 100.0f, 50.0f, 20.0f, 18.0f);
+    data.selectPosition_ = SelectPositionInfo(8.0f, 25.0f, 60.0f, 45.0f);
+    data.oneLineSelected_ = true;
+    pattern.textDragData_ = data;
+    auto path = pattern.GetClipPath();
+    EXPECT_NE(path, nullptr);
+}
+
+/**
+ * @tc.name: TextDragR1GenerateBackgroundPath001
+ * @tc.desc: Test GenerateBackgroundPath multi-line, end folded (textEnd-radius < endX+radius).
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L299 host true arm + L351 true arm + L359 false arm + CalculateLineAndArc
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GenerateBackgroundPath001, TestSize.Level1)
+{
+    SystemProperties::SetDeviceType(DeviceType::PHONE);
+    auto pattern = T2MakeAttachedDragPattern(T2_NODE_ID_BASE + 22);
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(60.0f, 10.0f, 295.0f, 150.0f);
+    data.oneLineSelected_ = false;
+    pattern->textDragData_ = data;
+    pattern->SetLastLineHeight(18.0f);
+    auto path = pattern->GenerateBackgroundPath(5.0f, 0.5f);
+    EXPECT_NE(path, nullptr);
+}
+
+/**
+ * @tc.name: TextDragR1GenerateBackgroundPath002
+ * @tc.desc: Test GenerateBackgroundPath multi-line, start folded (startX-radius < textStart+radius).
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L351 false arm + L359 true arm + CalculateLineAndArc else-side arms
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GenerateBackgroundPath002, TestSize.Level1)
+{
+    SystemProperties::SetDeviceType(DeviceType::PHONE);
+    auto pattern = T2MakeAttachedDragPattern(T2_NODE_ID_BASE + 23);
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(10.0f, 10.0f, 100.0f, 150.0f);
+    data.oneLineSelected_ = false;
+    pattern->textDragData_ = data;
+    pattern->SetLastLineHeight(18.0f);
+    auto path = pattern->GenerateBackgroundPath(5.0f);
+    EXPECT_NE(path, nullptr);
+}
+
+/**
+ * @tc.name: TextDragR1GenerateSelBackgroundPath001
+ * @tc.desc: Test GetSelBackgroundPath generates on attached host and caches result.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L312 host true arm + CalculateLine L424 loop arms
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GenerateSelBackgroundPath001, TestSize.Level1)
+{
+    auto pattern = T2MakeAttachedDragPattern(T2_NODE_ID_BASE + 24);
+    TextDragData data(RectF(0.0f, 0.0f, 300.0f, 200.0f), 300.0f, 200.0f, 20.0f, 20.0f);
+    data.selectPosition_ = SelectPositionInfo(60.0f, 10.0f, 295.0f, 150.0f);
+    data.oneLineSelected_ = false;
+    pattern->textDragData_ = data;
+    pattern->SetLastLineHeight(18.0f);
+    auto path = pattern->GetSelBackgroundPath();
+    EXPECT_NE(path, nullptr);
+    EXPECT_EQ(pattern->GetSelBackgroundPath(), path);
+}
+
+/**
+ * @tc.name: TextDragR1GetDragCornerRadius001
+ * @tc.desc: Test GetDragCornerRadius returns 2in1 radius for TWO_IN_ONE device and default otherwise.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L442 deviceType==TWO_IN_ONE true arm
+ */
+HWTEST_F(TextDragTestNg, TextDragR1GetDragCornerRadius001, TestSize.Level1)
+{
+    TextDragPattern pattern;
+    SystemProperties::SetDeviceType(DeviceType::TWO_IN_ONE);
+    EXPECT_EQ(pattern.GetDragCornerRadius().Value(), TEXT_DRAG_RADIUS_2IN1.Value());
+    SystemProperties::SetDeviceType(DeviceType::PHONE);
+    EXPECT_EQ(pattern.GetDragCornerRadius().Value(), TEXT_DRAG_RADIUS.Value());
+}
+
+/**
+ * @tc.name: TextDragR1OnDetachFromMainTree001
+ * @tc.desc: Test OnDetachFromMainTree resets animating paragraph and fires registered callback.
+ * @tc.type: FUNC
+ * @tc.target: text_drag_pattern.cpp L452 onDetachFromMainTree_ callback invocation
+ */
+HWTEST_F(TextDragTestNg, TextDragR1OnDetachFromMainTree001, TestSize.Level1)
+{
+    TextDragPattern pattern;
+    bool callbackFired = false;
+    pattern.SetOnDetachFromMainTree([&callbackFired]() { callbackFired = true; });
+    pattern.OnDetachFromMainTree();
+    EXPECT_TRUE(callbackFired);
+}
+
+// ==== t2-round1 tests END ====
+
 } // namespace OHOS::Ace::NG

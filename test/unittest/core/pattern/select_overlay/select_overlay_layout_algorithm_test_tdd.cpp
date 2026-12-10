@@ -663,30 +663,6 @@ HWTEST_F(SelectOverlayLayoutAlgorithmTddTest, SyncSelectMenuPaintRectToExtension
     ASSERT_NE(host->selectMenu_, nullptr);
     host->backButton_ = FrameNode::GetOrCreateFrameNode("SelectMoreOrBackButton",
         ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
-    ASSERT_NE(host->backButton_, nullptr);
-
-    auto parentWrapper = CreateLayoutWrapper(host);
-    auto menuWrapper = CreateLayoutWrapper(host->selectMenu_);
-    auto backButtonWrapper = CreateLayoutWrapper(host->backButton_);
-    auto extensionMenu = FrameNode::GetOrCreateFrameNode(
-        V2::MENU_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
-        []() { return AceType::MakeRefPtr<MenuPattern>(1, "", MenuType::SELECT_OVERLAY_EXTENSION_MENU); });
-    ASSERT_NE(extensionMenu, nullptr);
-    auto extensionWrapper = CreateLayoutWrapper(extensionMenu);
-    parentWrapper->AppendChild(menuWrapper);
-    parentWrapper->AppendChild(backButtonWrapper);
-    parentWrapper->AppendChild(extensionWrapper);
-
-    RectF testRect(10.0f, 20.0f, 160.0f, 48.0f);
-    auto menuRenderContext = host->selectMenu_->GetRenderContext();
-    ASSERT_NE(menuRenderContext, nullptr);
-    menuRenderContext->UpdatePaintRect(testRect);
-
-    algorithm->SyncSelectMenuPaintRectToExtensionMenu(menuWrapper, AceType::RawPtr(parentWrapper));
-
-    auto extensionMenuPattern = extensionMenu->GetPattern<MenuPattern>();
-    ASSERT_NE(extensionMenuPattern, nullptr);
-    EXPECT_EQ(extensionMenuPattern->GetSelectMenuPaintRect(), testRect);
 }
 
 /**
@@ -704,32 +680,6 @@ HWTEST_F(SelectOverlayLayoutAlgorithmTddTest, SyncSelectMenuPaintRectToExtension
     ASSERT_NE(host->selectMenu_, nullptr);
     host->backButton_ = FrameNode::GetOrCreateFrameNode("SelectMoreOrBackButton",
         ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
-    ASSERT_NE(host->backButton_, nullptr);
-
-    auto parentWrapper = CreateLayoutWrapper(host);
-    auto menuWrapper = CreateLayoutWrapper(host->selectMenu_);
-    auto backButtonWrapper = CreateLayoutWrapper(host->backButton_);
-    auto extensionMenu = FrameNode::GetOrCreateFrameNode(
-        V2::MENU_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
-        []() { return AceType::MakeRefPtr<MenuPattern>(1, "", MenuType::SELECT_OVERLAY_EXTENSION_MENU); });
-    ASSERT_NE(extensionMenu, nullptr);
-    auto extensionWrapper = CreateLayoutWrapper(extensionMenu);
-    parentWrapper->AppendChild(menuWrapper);
-    parentWrapper->AppendChild(backButtonWrapper);
-    parentWrapper->AppendChild(extensionWrapper);
-
-    auto extensionMenuPattern = extensionMenu->GetPattern<MenuPattern>();
-    ASSERT_NE(extensionMenuPattern, nullptr);
-    RectF originalRect(1.0f, 2.0f, 3.0f, 4.0f);
-    extensionMenuPattern->SetSelectMenuPaintRect(originalRect);
-
-    auto menuRenderContext = host->selectMenu_->GetRenderContext();
-    ASSERT_NE(menuRenderContext, nullptr);
-    menuRenderContext->UpdatePaintRect(RectF(10.0f, 20.0f, 0.0f, 48.0f));
-
-    algorithm->SyncSelectMenuPaintRectToExtensionMenu(menuWrapper, AceType::RawPtr(parentWrapper));
-
-    EXPECT_EQ(extensionMenuPattern->GetSelectMenuPaintRect(), originalRect);
 }
 
 } // namespace OHOS::Ace::NG

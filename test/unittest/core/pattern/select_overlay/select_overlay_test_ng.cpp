@@ -7249,7 +7249,7 @@ HWTEST_F(SelectOverlayTestNg, SelectOverlayNode_ConvertToStrMenuId002, TestSize.
 HWTEST_F(SelectOverlayTestNg, SelectOverlayNode_ConvertToStrMenuId003, TestSize.Level1)
 {
     auto minMenuId = static_cast<int32_t>(NativeMenuId::ID_CUT);
-    auto maxMenuId = static_cast<int32_t>(NativeMenuId::ID_PASSWORD_VAULT);
+    auto maxMenuId = static_cast<int32_t>(NativeMenuId::ID_TRANSLATE_INPUT);
     EXPECT_EQ(SelectOverlayNode::ConvertToStrMenuId(minMenuId - 1), std::to_string(minMenuId - 1));
     EXPECT_EQ(SelectOverlayNode::ConvertToStrMenuId(maxMenuId + 1), std::to_string(maxMenuId + 1));
 }
