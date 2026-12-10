@@ -4310,8 +4310,8 @@
       "OHOS::Ace::BoxComponent::SetBackDecoration(OHOS::Ace::RefPtr<OHOS::Ace::Decoration> const&)";
       "OHOS::Ace::BoxComponent::SetColor(OHOS::Ace::Color const&, OHOS::Ace::AnimationOption const&)";
       "OHOS::Ace::BoxComponent::SetFrontDecoration(OHOS::Ace::RefPtr<OHOS::Ace::Decoration> const&)";
-      "OHOS::Ace::CallbackLogger::CallbackLogger(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, unsigned int)";
-      "OHOS::Ace::CallbackLogger::CallbackLogger(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, unsigned long)";
+      "OHOS::Ace::CallbackLogger::CallbackLogger(char const*, unsigned int, bool)";
+      "OHOS::Ace::CallbackLogger::CallbackLogger(char const*, unsigned long, bool)";
       "OHOS::Ace::CallbackLogger::~CallbackLogger()";
       "OHOS::Ace::Color::FromFloat(double, double, double, double, double)";
       "OHOS::Ace::ColorInverter::Invert(OHOS::Ace::Color, int, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";

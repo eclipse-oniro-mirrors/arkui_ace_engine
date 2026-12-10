@@ -1024,6 +1024,7 @@ void SystemProperties::ReadSystemParametersCallOnce()
     std::call_once(getSysPropertiesFlag_, []() {
         developerModeOn_ = IsDeveloperModeOn();
         debugEnabled_ = IsDebugEnabled();
+        SetCallbackDebugEnabled(debugEnabled_);
         eventBenchMarkEnabled_ = IsEventBenchMarkEnabled();
         debugFlags_ = GetDebugFlags();
         multiInstanceEnabled_ = IsMultiInstanceEnabled();

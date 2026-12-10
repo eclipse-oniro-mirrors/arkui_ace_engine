@@ -82,7 +82,7 @@ ArkUI_Int32 StartDrag(ArkUIDragAction* dragAction)
         outInfo.status = status;
         outInfo.dragEvent = &dragEvent;
         CHECK_NULL_VOID(listener);
-        LOG_CALLBACK("OH_ArkUI_DragAction_RegisterStatusListener", listener);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_DragAction_RegisterStatusListener", listener);
         listener(&outInfo, userData);
     };
     internalDragAction->callback = callbacks;

@@ -112,7 +112,8 @@ void ParseLeadingMargin(SpanParagraphStyle& spanParagraphStyle, const ArkUIParag
                 auto onDrawLeadingMargin =
                     reinterpret_cast<void (*)(ArkUIDrawingContext*, ArkUILeadingMarginSpanDrawInfo*)>(func);
                 if (onDrawLeadingMargin) {
-                    LOG_CALLBACK("OH_ArkUI_ParagraphStyle_RegisterOnDrawLeadingMarginCallback", onDrawLeadingMargin);
+                    LOG_CALLBACK_DEBUG("OH_ArkUI_ParagraphStyle_RegisterOnDrawLeadingMarginCallback",
+                        onDrawLeadingMargin);
                     onDrawLeadingMargin(&drawContext, &info);
                 }
         };
@@ -120,7 +121,7 @@ void ParseLeadingMargin(SpanParagraphStyle& spanParagraphStyle, const ArkUIParag
             float disntance = 0.0f;
             auto onGetLeadingMargin = reinterpret_cast<float(*)()>(func);
             if (onGetLeadingMargin) {
-                LOG_CALLBACK("OH_ArkUI_ParagraphStyle_RegisterOnGetLeadingMarginCallback", onGetLeadingMargin);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_ParagraphStyle_RegisterOnGetLeadingMarginCallback", onGetLeadingMargin);
                 disntance = onGetLeadingMargin();
             }
             return CalcDimension(disntance, DimensionUnit::VP);
@@ -403,7 +404,7 @@ RefPtr<SpanBase> ParseCustomSpan(const ArkUICustomSpan& customSpan, int32_t star
             CHECK_NULL_RETURN(onMeasureFunc, metrics);
             ArkUICustomSpanMetrics* arkuiCustomSpanMetrics {};
             {
-                LOG_CALLBACK("OH_ArkUI_CustomSpan_RegisterOnMeasureCallback", onMeasureFunc);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_CustomSpan_RegisterOnMeasureCallback", onMeasureFunc);
                 arkuiCustomSpanMetrics = onMeasureFunc(customSpanMeasureInfo.fontSize);
             }
             CHECK_NULL_RETURN(arkuiCustomSpanMetrics, metrics);
@@ -424,7 +425,7 @@ RefPtr<SpanBase> ParseCustomSpan(const ArkUICustomSpan& customSpan, int32_t star
         drawInfo.optionsLineTop = customSpanOptions.lineTop;
         drawInfo.optionsLineBottom = customSpanOptions.lineBottom;
         drawInfo.optionsBaseLine = customSpanOptions.baseline;
-        LOG_CALLBACK("OH_ArkUI_CustomSpan_RegisterOnDrawCallback", onDrawFunc);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_CustomSpan_RegisterOnDrawCallback", onDrawFunc);
         onDrawFunc(&drawContext, &drawInfo);
     };
     auto result = AceType::MakeRefPtr<NapiCustomSpan>(onMeasureCallback, onDrawCallback, start, start + length);

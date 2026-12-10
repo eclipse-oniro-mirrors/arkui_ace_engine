@@ -713,7 +713,7 @@ void XComponentPatternV2::UpdateOnFrameEvent(void(*callback)(void*, uint64_t, ui
         CHECK_NULL_VOID(callback);
         CHECK_NULL_VOID(arkuiNode);
         CHECK_NULL_VOID(displaySyncData);
-        LOG_CALLBACK("OH_ArkUI_XComponent_RegisterOnFrameCallback", callback);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_XComponent_RegisterOnFrameCallback", callback);
         callback(arkuiNode, displaySyncData->GetTimestamp(), displaySyncData->GetTargetTimestamp());
     });
     TAG_LOGD(AceLogTag::ACE_XCOMPONENT, "Id: %{public}" PRIu64 " RegisterOnFrame",

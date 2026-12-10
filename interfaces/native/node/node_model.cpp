@@ -1035,7 +1035,7 @@ void HandleNodeEvent(ArkUI_NodeEvent* event)
         TriggerNodeEvent(event, eventListenersSet);
     }
     if (g_eventReceiver) {
-        LOG_CALLBACK("ArkUI_NativeNodeAPI_1.registerNodeEventReceiver", g_eventReceiver);
+        LOG_CALLBACK_DEBUG("ArkUI_NativeNodeAPI_1.registerNodeEventReceiver", g_eventReceiver);
         g_eventReceiver(event);
     }
 }
@@ -1055,7 +1055,7 @@ void TriggerNodeEvent(ArkUI_NodeEvent* event, std::set<void (*)(ArkUI_NodeEvent*
     // Use the copy for iteration and callbacks
     for (const auto& eventListener : listenersCopy) {
         {
-            LOG_CALLBACK("ArkUI_NativeNodeAPI_1.addNodeEventReceiver", eventListener);
+            LOG_CALLBACK_DEBUG("ArkUI_NativeNodeAPI_1.addNodeEventReceiver", eventListener);
             eventListener(event);
         }
         if (!IsValidArkUINode(event->node)) {
@@ -1154,7 +1154,7 @@ void TriggerNodeCommonEvent(ArkUI_NodeEvent* event, int32_t eventType,
         } else if (eventType == NODE_EVENT_ON_AREA_CHANGE) {
             source = "OH_ArkUI_NativeModule_RegisterCommonAreaApproximateChangeEvent";
         }
-        LOG_CALLBACK(source, eventListener);
+        LOG_CALLBACK_DEBUG(source, eventListener);
         (*eventListener)(event);
     }
 }

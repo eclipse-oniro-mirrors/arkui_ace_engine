@@ -1152,7 +1152,7 @@ void HandleGestureEvent(ArkUINodeEvent* event)
     }
     uiEvent->usePXUnit = true;
     {
-        LOG_CALLBACK("ArkUI_NativeGestireAPI_1.setGestureEventTarget", extraData->targetReceiver);
+        LOG_CALLBACK_DEBUG("ArkUI_NativeGestireAPI_1.setGestureEventTarget", extraData->targetReceiver);
         extraData->targetReceiver(gestureEvent, extraData->extraParam);
     }
     delete uiEvent;
