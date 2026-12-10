@@ -46,34 +46,32 @@ public:
  */
 HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Create a PopupThemeWrapper and a TokenColors palette, then set
-     * FONT_EMPHASIZE to RED and FONT_PRIMARY to GREEN.
-     * @tc.expected: The wrapper and palette are created successfully and token colors are stored.
-     */
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: create PopupThemeWrapper";
     auto wrapper = AceType::MakeRefPtr<PopupThemeWrapper>();
     ASSERT_NE(wrapper, nullptr);
 
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: create TokenColors palette";
     auto tokenColors = AceType::MakeRefPtr<TokenColors>();
     ASSERT_NE(tokenColors, nullptr);
     const Color buttonFont = Color::RED;
     const Color fontPrimary = Color::GREEN;
     tokenColors->SetColor(static_cast<uint32_t>(TokenColors::FONT_EMPHASIZE), buttonFont);
     tokenColors->SetColor(static_cast<uint32_t>(TokenColors::FONT_PRIMARY), fontPrimary);
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: set FONT_EMPHASIZE and FONT_PRIMARY tokens";
 
-    /**
-     * @tc.steps: step2. Build a TokenTheme carrying the palette in LIGHT color mode and
-     * apply it to the wrapper with ApplyTokenTheme.
-     * @tc.expected: The button font color and font primary color of the wrapper equal the
-     * token values set in step1.
-     */
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: build TokenTheme with palette in LIGHT mode";
     auto tokenTheme = AceType::MakeRefPtr<TokenTheme>(1);
     ASSERT_NE(tokenTheme, nullptr);
     tokenTheme->SetColors(tokenColors);
     tokenTheme->SetColorMode(ColorMode::LIGHT);
 
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: apply TokenTheme to wrapper";
     wrapper->ApplyTokenTheme(*tokenTheme);
 
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: button font color matches token: "
+                     << (wrapper->GetButtonFontColor() == buttonFont);
+    GTEST_LOG_(INFO) << "PopupThemeWrapper_ApplyTokenTheme001: font primary color matches token: "
+                     << (wrapper->GetFontPrimaryColor() == fontPrimary);
     EXPECT_EQ(wrapper->GetButtonFontColor(), buttonFont);
     EXPECT_EQ(wrapper->GetFontPrimaryColor(), fontPrimary);
 }
@@ -85,23 +83,12 @@ HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme001, TestSize.L
  */
 HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme002, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Record the wrapper's focus color and button font color before
-     * applying any token theme.
-     * @tc.expected: The wrapper is created successfully and initial colors are recorded.
-     */
     auto wrapper = AceType::MakeRefPtr<PopupThemeWrapper>();
     ASSERT_NE(wrapper, nullptr);
 
     const Color focusBefore = wrapper->GetFocusColor();
     const Color buttonFontBefore = wrapper->GetButtonFontColor();
 
-    /**
-     * @tc.steps: step2. Build a TokenTheme without any color palette and apply it to
-     * the wrapper with ApplyTokenTheme.
-     * @tc.expected: ApplyTokenTheme does nothing without a palette, so the focus color and
-     * button font color stay equal to the values recorded in step1.
-     */
     auto tokenTheme = AceType::MakeRefPtr<TokenTheme>(2);
     ASSERT_NE(tokenTheme, nullptr);
     tokenTheme->SetColorMode(ColorMode::LIGHT);
@@ -119,19 +106,9 @@ HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_ApplyTokenTheme002, TestSize.L
  */
 HWTEST_F(PopupThemeWrapperTest, PopupThemeWrapper_Registration001, TestSize.Level1)
 {
-    /**
-     * @tc.steps: step1. Build a wrapper through WrapperBuilder with a null base theme.
-     * @tc.expected: The builder returns a non-null wrapper object.
-     */
     PopupThemeWrapper::WrapperBuilder builder;
     auto wrapper = builder.BuildWrapper(nullptr);
     ASSERT_NE(wrapper, nullptr);
-
-    /**
-     * @tc.steps: step2. Cast the built wrapper to PopupThemeWrapper and PopupTheme.
-     * @tc.expected: Both dynamic casts succeed, which proves the built object carries the
-     * TokenThemeWrapper interface required by INV-3.
-     */
     auto popupWrapper = AceType::DynamicCast<PopupThemeWrapper>(wrapper);
     ASSERT_NE(popupWrapper, nullptr);
     auto popupTheme = AceType::DynamicCast<PopupTheme>(wrapper);
