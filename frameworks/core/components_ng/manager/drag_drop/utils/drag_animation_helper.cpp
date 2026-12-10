@@ -15,6 +15,7 @@
 #include "core/common/ace_engine.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
 #include "core/components_ng/manager/drag_drop/utils/drag_animation_helper.h"
+#include "core/components_ng/base/modifier.h"
 
 #include "core/components_ng/manager/drag_drop/drag_drop_controller_func_wrapper.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_func_wrapper.h"
@@ -215,14 +216,14 @@ void DragAnimationHelper::PlayNodeResetAnimation(const RefPtr<DragEventActuator>
     CHECK_NULL_VOID(actuator);
     auto frameNode = actuator->GetFrameNode();
     CHECK_NULL_VOID(frameNode);
-    auto context = frameNode->GetContextRefPtr();
-    CHECK_NULL_VOID(context);
     bool defaultAnimationBeforeLifting = frameNode->GetDragPreviewOption().defaultAnimationBeforeLifting;
     if (!defaultAnimationBeforeLifting) {
         return;
     }
     auto frameContext = frameNode->GetRenderContext();
     CHECK_NULL_VOID(frameContext);
+    auto context = frameNode->GetContextRefPtr();
+    CHECK_NULL_VOID(context);
     auto layoutProperty = frameNode->GetLayoutProperty();
     if (layoutProperty) {
         layoutProperty->UpdateVisibility(VisibleType::VISIBLE);
@@ -1125,12 +1126,9 @@ void DragAnimationHelper::MountPixelMap(const RefPtr<OverlayManager>& manager,
     columnNode->MarkDirtyNode(NG::PROPERTY_UPDATE_MEASURE);
     columnNode->MarkModifyDone();
     columnNode->SetActive(true);
-    auto imageContext = data.imageNode->GetRenderContext();
-    if (imageContext) {
-        imageContext->MarkUiFirstNode(false);
-    }
     auto renderContext = columnNode->GetRenderContext();
     if (renderContext) {
+        renderContext->MarkUiFirstNode(false);
         renderContext->UpdatePosition(OffsetT<Dimension>(Dimension(0.0f), Dimension(0.0f)));
     }
     MarkDirtyNode(columnNode);
