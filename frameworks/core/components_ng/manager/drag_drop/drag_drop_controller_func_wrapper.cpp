@@ -15,6 +15,7 @@
 #include "core/components_ng/manager/drag_drop/drag_drop_controller_func_wrapper.h"
 
 #include "base/image/pixel_map.h"
+#include "base/subwindow/subwindow_manager.h"
 #include "core/common/ace_engine.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -353,7 +354,7 @@ RefPtr<FrameNode> DragControllerFuncWrapper::CreateGatherNode(std::vector<Gather
     gatherNodeChildrenInfo.clear();
     int iterationCount = GATHER_COUNT;
     auto frameOffset = GetOriginNodeOffset(data, asyncCtxData);
-    // ingnore first pixmap
+    // ignore first pixmap
     if (asyncCtxData.pixelMapList.size() < MIN_EFFECTIVE_PIXELMAP_COUNT) {
         TAG_LOGI(AceLogTag::ACE_DRAG, "Create empty gather node success");
         return stackNode;
