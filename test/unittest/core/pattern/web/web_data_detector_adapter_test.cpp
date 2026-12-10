@@ -346,18 +346,28 @@ HWTEST_F(WebDataDetectorAdapterTest, SendRequestToAI_001, TestSize.Level0)
 {
 #ifdef OHOS_STANDARD_SYSTEM
     auto adapter = AceType::MakeRefPtr<WebDataDetectorAdapter>(AceType::WeakClaim(AceType::RawPtr(g_webPattern)));
+    ASSERT_NE(adapter, nullptr);
+    auto pipeline = PipelineContext::GetCurrentContextSafelyWithCheck();
+    ASSERT_NE(pipeline, nullptr);
+    auto mockTaskExecutor = AceType::DynamicCast<MockTaskExecutor>(pipeline->GetTaskExecutor());
+    ASSERT_NE(mockTaskExecutor, nullptr);
     std::string requestId = "1";
     std::string sep = "\n";
     NodeData data1 { "1/1", "abc@huawei.com" };
     DataDetectorRequestData req { requestId, { data1 } };
     adapter->SetRequestContext(requestId, std::move(req));
 
+    // Inspect the prepared request before the mock callback removes its context.
+    const bool previousDelayRun = mockTaskExecutor->delayRun_;
+    mockTaskExecutor->delayRun_ = true;
     adapter->SendRequestToAI(requestId);
+    mockTaskExecutor->delayRun_ = previousDelayRun;
+
     auto requestContext = adapter->GetRequestContext(requestId);
-    EXPECT_NE(requestContext, nullptr);
+    ASSERT_NE(requestContext, nullptr);
 
     EXPECT_EQ(requestContext->requestId, requestId);
-    EXPECT_EQ(requestContext->nodes.size(), 1);
+    ASSERT_EQ(requestContext->nodes.size(), 1);
     EXPECT_EQ(requestContext->nodes[0].text, "abc@huawei.com");
 
     EXPECT_EQ(requestContext->detectIds, (std::vector<size_t> { 0 }));
