@@ -59,6 +59,7 @@
 namespace OHOS::Ace::NG {
 namespace {
 constexpr char BRAND_COLOR_KEY[] = "ohos.application.brandColor";
+constexpr char EXTENSION_TRANSPARENT_NAME[] = "extension_node_transparent";
 constexpr char PROHIBIT_NESTING_FAIL_NAME[] = "Prohibit_Nesting_SecurityUIExtensionComponent";
 constexpr char PROHIBIT_NESTING_FAIL_MESSAGE[] =
     "Prohibit nesting securityUIExtensionComponent in securityUIExtensionAbility";
@@ -769,12 +770,7 @@ void SecurityUIExtensionPattern::FireOnErrorCallback(
     PlatformPattern::FireOnErrorCallback(code, name, message);
     SetEventProxyFlag(static_cast<int32_t>(EventProxyFlag::EVENT_NONE));
     if (sessionWrapper_ && sessionWrapper_->IsSessionValid()) {
-        auto host = GetHost();
-        if (host && contentNode_) {
-            host->RemoveChild(contentNode_);
-            host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-        }
-        if (name.compare("extension_node_transparent") != 0) {
+        if (name.compare(EXTENSION_TRANSPARENT_NAME) != 0) {
             sessionWrapper_->NotifyDestroy(false);
             sessionWrapper_->DestroySession();
         }
