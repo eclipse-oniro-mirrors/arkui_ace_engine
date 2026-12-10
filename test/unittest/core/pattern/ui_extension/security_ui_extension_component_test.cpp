@@ -568,8 +568,14 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorValidSess
     pattern->sessionWrapper_ = wrapper;
 
     /**
-     * @tc.steps: step2. Test onError
+     * @tc.steps: step2. mount a content node on the host and set the onError callback
      */
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    pattern->contentNode_ = FrameNode::CreateFrameNode(V2::UI_EXTENSION_SURFACE_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    host->AddChild(pattern->contentNode_);
+    ASSERT_EQ(host->TotalChildCount(), 1);
     auto onError =
         [](int32_t code, const std::string& name, const std::string& message) {
             EXPECT_EQ(code, CODE);
@@ -581,13 +587,14 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorValidSess
     /**
      * @tc.steps: step3. FireOnErrorCallback with a non-transparent error name
      * @tc.expected: NotifyDestroy is called once with isHandleError false, DestroySession is called once,
-     *               and the state changes to NONE.
+     *               the content node is removed from the host, and the state changes to NONE.
      */
     pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
     pattern->FireOnErrorCallback(CODE, NAME, MSG);
     EXPECT_EQ(wrapper->notifyDestroyCount_, 1);
     EXPECT_FALSE(wrapper->lastIsHandleError_);
     EXPECT_EQ(wrapper->destroySessionCount_, 1);
+    EXPECT_EQ(host->TotalChildCount(), 0);
     EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
 #endif
 }
@@ -609,14 +616,26 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorTranspare
     pattern->sessionWrapper_ = wrapper;
 
     /**
-     * @tc.steps: step2. FireOnErrorCallback with the transparent error name
-     * @tc.expected: NotifyDestroy is not called, DestroySession is still called once,
-     *               and the state changes to NONE.
+     * @tc.steps: step2. mount a content node on the host
+     */
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    pattern->contentNode_ = FrameNode::CreateFrameNode(V2::UI_EXTENSION_SURFACE_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    host->AddChild(pattern->contentNode_);
+    ASSERT_EQ(host->TotalChildCount(), 1);
+
+    /**
+     * @tc.steps: step3. FireOnErrorCallback with the transparent error name
+     * @tc.expected: neither NotifyDestroy nor DestroySession is called, the session stays valid,
+     *               the content node is removed from the host, and the state changes to NONE.
      */
     pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
     pattern->FireOnErrorCallback(0, "extension_node_transparent", MSG);
     EXPECT_EQ(wrapper->notifyDestroyCount_, 0);
-    EXPECT_EQ(wrapper->destroySessionCount_, 1);
+    EXPECT_EQ(wrapper->destroySessionCount_, 0);
+    EXPECT_TRUE(wrapper->IsSessionValid());
+    EXPECT_EQ(host->TotalChildCount(), 0);
     EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
 #endif
 }
@@ -639,13 +658,25 @@ HWTEST_F(SecurityUIExtensionComponentTestNg, SecurityUIExtensionOnErrorInvalidSe
     pattern->sessionWrapper_ = wrapper;
 
     /**
-     * @tc.steps: step2. FireOnErrorCallback with an invalid session
-     * @tc.expected: NotifyDestroy and DestroySession are not called, and the state changes to NONE.
+     * @tc.steps: step2. mount a content node on the host
+     */
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    pattern->contentNode_ = FrameNode::CreateFrameNode(V2::UI_EXTENSION_SURFACE_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    host->AddChild(pattern->contentNode_);
+    ASSERT_EQ(host->TotalChildCount(), 1);
+
+    /**
+     * @tc.steps: step3. FireOnErrorCallback with an invalid session
+     * @tc.expected: NotifyDestroy and DestroySession are not called, the content node stays on the host,
+     *               and the state changes to NONE.
      */
     pattern->state_ = SecurityUIExtensionPattern::AbilityState::FOREGROUND;
     pattern->FireOnErrorCallback(CODE, NAME, MSG);
     EXPECT_EQ(wrapper->notifyDestroyCount_, 0);
     EXPECT_EQ(wrapper->destroySessionCount_, 0);
+    EXPECT_EQ(host->TotalChildCount(), 1);
     EXPECT_EQ(pattern->state_, SecurityUIExtensionPattern::AbilityState::NONE);
 
     /**
