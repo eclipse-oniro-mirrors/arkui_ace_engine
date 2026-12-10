@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "BindSheetCenterLarge"
+    },
+    {
+      "name": "CenterLargeExample1",
+      "value": "CenterLarge基础显示"
+    },
+    {
+      "name": "CenterLargeExample2",
+      "value": "CenterLarge设置backgroundColor背板颜色"
+    },
+    {
+      "name": "CenterLargeExample3",
+      "value": "CenterLarge生命周期回调"
+    },
+    {
+      "name": "CenterLargeExample4",
+      "value": "CenterLarge shouldDismiss交互式关闭"
+    },
+    {
+      "name": "CenterLargeExample5",
+      "value": "CenterLarge onWillDismiss关闭原因拦截"
+    },
+    {
+      "name": "CenterLargeExample6",
+      "value": "CenterLarge onTypeDidChange回调验证"
+    },
+    {
+      "name": "CenterLargeExample7",
+      "value": "CenterLarge blurStyle模糊背景"
+    },
+    {
+      "name": "CenterLargeExample8",
+      "value": "CenterLarge动态切换preferType场景"
+    },
+    {
+      "name": "CenterLargeExample9",
+      "value": "CenterLarge与智感握姿adaptToHandedness"
+    },
+    {
+      "name": "CenterLargeExample10",
+      "value": "CenterLarge综合示例_多接口组合"
+    },
+    {
+      "name": "CenterLargeExample11",
+      "value": "CenterLarge与title/shadow/border属性组合"
+    },
+    {
+      "name": "CenterLargeExample12",
+      "value": "CenterLarge与width自定义宽度组合"
+    }
+  ]
+}
