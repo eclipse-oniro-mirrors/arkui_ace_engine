@@ -3026,6 +3026,12 @@ UIContentErrorCode UIContentImpl::CommonInitialize(
         [](const auto& metaDataItem) {
             return metaDataItem.name == "configTextStyleOptimizeFlagInArkUI" && metaDataItem.value == "true";
         });
+    // Only keep the metadata flag when fallbackLineSpacing style optimize is disabled;
+    // otherwise force configTextStyleOptimizeFlag to false.
+    auto fontManager = pipeline->GetFontManager();
+    if (fontManager && fontManager->GetFallbackLineSpacingStyleOptimizeFlag()) {
+        configTextStyleOptimizeFlag = false;
+    }
     pipeline->SetConfigTextStyleOptimizeFlag(configTextStyleOptimizeFlag);
     bool hasPreviewTextOption = std::any_of(metaData.begin(), metaData.end(),
         [pipelineWeak = AceType::WeakClaim(AceType::RawPtr(pipeline))](const auto& metaDataItem) {
