@@ -34,16 +34,13 @@
 #include "base/json/json_util.h"
 #include "core/pipeline/base/element_register.h"
 
-namespace OHOS::Ace::NG {
-class InspectorFilter;
-}
-
 namespace OHOS::Ace {
 class IconTheme;
 class SelectTheme;
 } // namespace OHOS::Ace
 
 namespace OHOS::Ace::NG {
+class InspectorFilter;
 class TextLayoutProperty;
 
 class SelectPattern : public Pattern {
@@ -229,7 +226,7 @@ public:
     {
         menuSystemMaterial_ = menuSystemMaterial;
     }
-
+ 
     RefPtr<UiMaterial> GetMenuSystemMaterial() const
     {
         return menuSystemMaterial_;
@@ -319,8 +316,8 @@ public:
     void UpdateOptionCustomProperties(const RefPtr<NG::FrameNode>& optionNode);
     void UpdateSelectedOptionCustomProperties(const RefPtr<NG::FrameNode>& optionNode);
     void ResetLastSelectedOptionFlags(const RefPtr<NG::FrameNode>& optionNode);
-    void ACE_FORCE_EXPORT UpdateOptionFontFromPattern(const RefPtr<NG::FrameNode>& optionNode);
-    void ACE_FORCE_EXPORT UpdateSelectedOptionFontFromPattern(const RefPtr<NG::FrameNode>& optionNode);
+    ACE_FORCE_EXPORT void UpdateOptionFontFromPattern(const RefPtr<NG::FrameNode>& optionNode);
+    ACE_FORCE_EXPORT void UpdateSelectedOptionFontFromPattern(const RefPtr<NG::FrameNode>& optionNode);
     void SetMenuOutline(const MenuParam& menuParam);
     void UpdateComponentColor(const Color& color, const SelectColorType selectColorType);
     void SetColorByUser(const RefPtr<FrameNode>& host, const RefPtr<SelectTheme>& theme);

@@ -139,14 +139,14 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg001, TestSize.Level1)
     eventHub->MarkModifyDone();
     /**
      * @tc.steps: step3. Get EventHub's properties.
-     * @tc.expected: These properties are null when GetEventHub functions have not been invoked.
+     * @tc.expected: These properties are null when GetOrCreateEventHub functions have not been invoked.
      */
     EXPECT_EQ(eventHub->GetGestureEventHub(), nullptr);
     EXPECT_EQ(eventHub->GetInputEventHub(), nullptr);
     EXPECT_EQ(eventHub->GetOnDragStart(), nullptr);
 
     /**
-     * @tc.steps: step4. Invoke GetEventHub functions.
+     * @tc.steps: step4. Invoke GetOrCreateEventHub functions.
      * @tc.expected: These eventHub properties are not null.
      */
     eventHub->GetOrCreateGestureEventHub();
@@ -720,9 +720,18 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg042, TestSize.Level1)
  */
 HWTEST_F(DialogModelTestNg, DialogModelTestNg043, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Save the global flag and simulate a color-mode
+     *            config change (dark mode switching) in progress.
+     */
     auto isConfigChangePerform = g_isConfigChangePerform;
     g_isConfigChangePerform = true;
 
+    /**
+     * @tc.steps: step2. Create a custom content node and mark all
+     *            invert-color flags as set without providing any colors.
+     * @tc.expected: The content node created successfully.
+     */
     auto contentNode = FrameNode::CreateFrameNode(V2::BLANK_ETS_TAG, 100, AceType::MakeRefPtr<Pattern>());
     ASSERT_NE(contentNode, nullptr);
     HasInvertColor hasInvertColor {
@@ -738,6 +747,10 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg043, TestSize.Level1)
         .hasEffectOptionInactiveColor = true,
     };
 
+    /**
+     * @tc.steps: step3. Create a dialog with customStyle and hasInvertColor flags.
+     * @tc.expected: The dialog node created successfully.
+     */
     DialogProperties props {
         .customStyle = true,
         .hasInvertColor = hasInvertColor,
@@ -745,6 +758,14 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg043, TestSize.Level1)
     auto dialogNode = DialogView::CreateDialogNode(props, contentNode);
     ASSERT_NE(dialogNode, nullptr);
 
+    /**
+     * @tc.steps: step4. Check the render properties of the content column.
+     * @tc.expected: For a customStyle dialog, BuildCustomChild skips
+     *               UpdateContentRenderContext and AddColorModeChangeCallback
+     *               returns early without registering invert-color callbacks,
+     *               so the background, border, blur and effect colors keep
+     *               the default transparent value during config change.
+     */
     auto contentColumn = AceType::DynamicCast<FrameNode>(dialogNode->GetFirstChild());
     auto contentRenderContext = contentColumn->GetRenderContext();
     auto resBgColor = contentRenderContext->GetBackgroundColor();
@@ -753,13 +774,17 @@ HWTEST_F(DialogModelTestNg, DialogModelTestNg043, TestSize.Level1)
     auto resBorderColor = contentRenderContext->GetBorderColor();
     EXPECT_EQ(resBorderColor->topColor->ColorToString(), "#00000000");
 
-    
+
     auto resBlurStyleOption = contentRenderContext->GetBackBlurStyle();
     EXPECT_EQ(resBlurStyleOption->inactiveColor.ColorToString(), "#00000000");
 
     auto resEffectOption = contentRenderContext->GetBackgroundEffect();
     EXPECT_EQ(resEffectOption->color.ColorToString(), "#00000000");
     EXPECT_EQ(resEffectOption->inactiveColor.ColorToString(), "#00000000");
+
+    /**
+     * @tc.steps: step5. Restore the global config-change flag.
+     */
     g_isConfigChangePerform = isConfigChangePerform;
 }
 

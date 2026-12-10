@@ -42,12 +42,12 @@
 #include "core/components_ng/pattern/button/button_model_static.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
 #include "core/components_ng/pattern/button/toggle_button_pattern.h"
+#include "core/components_ng/pattern/stage/stage_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/text/text_styles.h"
 #include "core/event/touch_event.h"
 #include "core/pipeline_ng/ui_task_scheduler.h"
-#include "core/components_ng/pattern/stage/stage_pattern.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -146,7 +146,7 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg001, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -178,7 +178,7 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg002, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -210,7 +210,7 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg003, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -351,7 +351,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg007, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -380,7 +379,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg008, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -413,7 +411,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg009, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -446,7 +443,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg010, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -479,7 +475,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg011, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -512,7 +507,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg012, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -545,7 +539,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg013, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -579,7 +572,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg014, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -632,7 +624,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg015, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -674,7 +665,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg016, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */
@@ -707,7 +697,6 @@ HWTEST_F(ButtonStaticTestNg, ButtonStaticTestNg017, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::BUTTON_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
     /**
      * @tc.steps: step2. create button layoutProperty.
      */

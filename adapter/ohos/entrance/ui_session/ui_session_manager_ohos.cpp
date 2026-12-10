@@ -2935,15 +2935,18 @@ void UiSessionManagerOhos::RegisterPipeLineExeAppAIFunction(
 void UiSessionManagerOhos::ExeAppAIFunction(const std::string& funcName, const std::string& params,
     const sptr<IRemoteObject>& remoteObj, int32_t nodeId)
 {
+    static constexpr uint32_t AI_CALL_ENV_INVALID = 4;
     ExeAppAIFunctionFunction pipelineExeAppAIFunctionCallback;
     {
         std::lock_guard<std::mutex> lock(pipelineExeAppAIFunctionCallbackMutex_);
         pipelineExeAppAIFunctionCallback = pipelineExeAppAIFunctionCallback_;
     }
-    if (pipelineExeAppAIFunctionCallback) {
-        auto [result, data] = pipelineExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
-        SendExeAppAIFunctionResult(result, data);
+    if (!pipelineExeAppAIFunctionCallback) {
+        LOGW("ExeAppAIFunction no pipeline callback");
+        SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+        return;
     }
+    pipelineExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
 }
 
 void UiSessionManagerOhos::SendExeAppAIFunctionResult(uint32_t result, const std::string& data)

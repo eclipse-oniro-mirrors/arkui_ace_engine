@@ -23,6 +23,9 @@ test_sources = [
   "container_picker_pattern_test_two.cpp",
   "container_picker_resource_test.cpp",
   "container_picker_model_test.cpp",
+  "container_picker_model_static_test.cpp",
+  "$ace_root/frameworks/core/components_ng/pattern/container_picker/container_picker_model_static.cpp",
+  "$ace_root/test/mock/adapter/ohos/osal/mock_system_properties.cpp",
   "container_picker_supplement_test.cpp",
 ]
 

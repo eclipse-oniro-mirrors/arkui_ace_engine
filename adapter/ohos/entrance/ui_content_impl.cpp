@@ -185,6 +185,7 @@
 #include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/components_ng/render/adapter/rosen_render_context.h"
 #include "core/image/image_file_cache.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #ifdef FORM_SUPPORTED
 #include "core/common/form_manager.h"
@@ -870,6 +871,38 @@ void AvoidAreasUpdateOnDynamicComponent(const RefPtr<NG::PipelineContext>& conte
     dynamicComponentManager->SetAvoidArea(avoidAreas);
 }
 
+void NotifyArkWebTransformHint(RefPtr<Platform::AceContainer> container, const ViewportConfig& config,
+    OHOS::Rosen::WindowSizeChangeReason reason, const std::shared_ptr<OHOS::Rosen::RSTransaction>& transaction)
+{
+    if (reason != OHOS::Rosen::WindowSizeChangeReason::ROTATION) {
+        return;
+    }
+    CHECK_NULL_VOID(container);
+    auto pipelineContext = container->GetPipelineContext();
+    CHECK_NULL_VOID(pipelineContext);
+    auto context = AceType::DynamicCast<NG::PipelineContext>(pipelineContext);
+    CHECK_NULL_VOID(context);
+    auto taskExecutor = pipelineContext->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+
+    auto instanceId = container->GetInstanceId();
+    auto transform = config.TransformHint();
+
+    auto callback = [weakContext = WeakPtr(context), instanceId, transform, transaction]() {
+        auto context = weakContext.Upgrade();
+        CHECK_NULL_VOID(context);
+        ContainerScope scope(instanceId);
+        ACE_SCOPED_TRACE("ArkWebTransformHintChangeCallback(%d)", transform);
+        context->GetArkWebTransformManager()->OnTransformHintChanged(transform, transaction);
+    };
+
+    if (taskExecutor->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
+        callback();
+    } else {
+        taskExecutor->PostTask(std::move(callback), TaskExecutor::TaskType::UI, "NotifyArkWebTransformHint");
+    }
+}
+
 std::map<NG::SafeAreaAvoidType, NG::SafeAreaInsets> UpdateSafeArea(const RefPtr<PipelineBase>& pipelineContext,
     const std::map<OHOS::Rosen::AvoidAreaType, OHOS::Rosen::AvoidArea>& avoidAreas,
     OHOS::Rosen::WindowSizeChangeReason reason)
@@ -1381,11 +1414,16 @@ UIContentImpl::UIContentImpl(OHOS::AppExecFwk::Ability* ability)
 
 UIContentImpl::~UIContentImpl()
 {
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId_, nullptr);
     UnSubscribeEventsPassThroughMode();
     ProcessDestructCallbacks();
     DestroyUIDirector();
     DestroyCallback();
+}
+
+sptr<IRemoteObject> UIContentImpl::GetRemoteObj()
+{
+    static sptr<UIContentServiceStubImpl> instance = new (std::nothrow) UIContentServiceStubImpl();
+    return instance;
 }
 
 void UIContentImpl::DestroyUIDirector()
@@ -1523,7 +1561,11 @@ void UIContentImpl::RunFormPage()
         instanceId_, startUrl_.c_str(),
         formData_.size());
     // run page.
-    Platform::AceContainer::RunPage(instanceId_, startUrl_, formData_, false);
+    UIContentErrorCode error = Platform::AceContainer::RunPage(instanceId_, startUrl_, formData_, false);
+    if (error != UIContentErrorCode::NO_ERRORS) {
+        LOGE("[%{public}s][%{public}s][%{public}d]: RunPage failed, resultCode: %{public}d, startUrl: %{public}s",
+            bundleName_.c_str(), moduleName_.c_str(), instanceId_, static_cast<int32_t>(error), startUrl_.c_str());
+    }
     auto distributedUI = std::make_shared<NG::DistributedUI>();
     uiManager_ = std::make_unique<DistributedUIManager>(instanceId_, distributedUI);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
@@ -3468,7 +3510,6 @@ void UIContentImpl::UnActiveWindow()
 
 void UIContentImpl::Destroy()
 {
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId_, nullptr);
     LOGI("[%{public}s][%{public}s][%{public}d]: window destroy", bundleName_.c_str(), moduleName_.c_str(), instanceId_);
     auto container = AceEngine::Get().GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
@@ -4443,6 +4484,7 @@ void UIContentImpl::UpdateViewportConfigWithAnimation(const ViewportConfig& conf
     ContainerScope scope(instanceId_);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
+    NotifyArkWebTransformHint(container, config, reason, rsTransaction);
     container->SetCurrentDisplayOrientation(static_cast<DisplayOrientation>(config.Orientation()));
     auto pipelineContext = container->GetPipelineContext();
     auto context = AceType::DynamicCast<NG::PipelineContext>(pipelineContext);
@@ -7174,24 +7216,21 @@ void UIContentImpl::InitInspectorWindowSnapshotCallback()
     }
 }
 
-void UIContentImpl::InitUIExtensionPersistentIdQuery(const WeakPtr<TaskExecutor>& taskExecutor)
+void UIContentImpl::InitUIExtensionPersistentIdQuery()
 {
-    CHECK_NULL_VOID(instance_);
-    auto container = Container::GetContainer(instanceId_);
-    CHECK_NULL_VOID(container);
-    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
-    CHECK_NULL_VOID(pipeline);
-    instance_->SetInstanceId(instanceId_);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId_,
-        [weakExecutor = taskExecutor, weakPipeline = WeakPtr<NG::PipelineContext>(pipeline)](
-            int32_t componentNodeId, int32_t& persistentId) -> int32_t {
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
+        [](int32_t componentNodeId, int32_t& persistentId) -> int32_t {
             persistentId = -1;
-            auto executor = weakExecutor.Upgrade();
+            auto container = Container::GetFocused();
+            CHECK_NULL_RETURN(container, FAILED);
+            auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+            CHECK_NULL_RETURN(pipeline, FAILED);
+            auto executor = pipeline->GetTaskExecutor();
             CHECK_NULL_RETURN(executor, FAILED);
             // A timed-out task may outlive the IPC stack. Never capture its output by reference.
             auto result = std::make_shared<std::pair<int32_t, int32_t>>(FAILED, -1);
             bool executed = executor->PostSyncTaskTimeout(
-                [weakPipeline, componentNodeId, result]() {
+                [weakPipeline = WeakPtr<NG::PipelineContext>(pipeline), componentNodeId, result]() {
                     ResolveUIExtensionPersistentIdOnUI(weakPipeline, componentNodeId, result);
                 },
                 TaskExecutor::TaskType::UI, DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS,
@@ -7206,7 +7245,7 @@ void UIContentImpl::InitUIExtensionPersistentIdQuery(const WeakPtr<TaskExecutor>
 
 void UIContentImpl::InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& taskExecutor)
 {
-    InitUIExtensionPersistentIdQuery(taskExecutor);
+    InitUIExtensionPersistentIdQuery();
     InitInspectorWindowSnapshotCallback();
     const int32_t GET_INSPECTOR_TREE_TIMEOUT_TIME = 1500;
     auto reportCollectionError = [](const char* reason, const char* phase) {
@@ -8197,22 +8236,28 @@ UIContentErrorCode UIContentImpl::InitializeByNameWithAniStorage(
 
 void UIContentImpl::RegisterExeAppAIFunction(const WeakPtr<TaskExecutor>& taskExecutor)
 {
+    static constexpr uint32_t AI_CALL_ENV_INVALID = 4;
     auto exeAppAIFunctionCallback = [weakTaskExecutor = taskExecutor](
         const std::string& funcName, const std::string& params, const sptr<IRemoteObject>& remoteObj,
-        int32_t nodeId) ->
-        std::pair<uint32_t, std::string> {
-        static constexpr uint32_t AI_CALL_ENV_INVALID = 4;
+        int32_t nodeId) {
         auto taskExecutor = weakTaskExecutor.Upgrade();
-        CHECK_NULL_RETURN(taskExecutor, std::make_pair(AI_CALL_ENV_INVALID, ""));
-        std::pair<uint32_t, std::string> result = { AI_CALL_ENV_INVALID, "" };
-        taskExecutor->PostSyncTask(
-            [funcName, params, remoteObj, nodeId, &result]() {
-                auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
-                CHECK_NULL_VOID(pipeline);
-                result = pipeline->ExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
-            },
-            TaskExecutor::TaskType::UI, "UiSessionExeAppAIFunction");
-        return result;
+        if (!taskExecutor) {
+            UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+            return;
+        }
+        auto task = [funcName, params, remoteObj, nodeId]() {
+            auto pipeline = NG::PipelineContext::GetCurrentContextSafely();
+            if (!pipeline) {
+                UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+                return;
+            }
+            auto [result, data] = pipeline->ExeAppAIFunctionCallback(funcName, params, remoteObj, nodeId);
+            UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(result, data);
+        };
+        if (!taskExecutor->PostTask(std::move(task), TaskExecutor::TaskType::UI, "UiSessionExeAppAIFunction")) {
+            LOGW("ExeAppAIFunction post task to UI failed");
+            UiSessionManager::GetInstance()->SendExeAppAIFunctionResult(AI_CALL_ENV_INVALID, "");
+        }
     };
     UiSessionManager::GetInstance()->RegisterPipeLineExeAppAIFunction(exeAppAIFunctionCallback);
 }

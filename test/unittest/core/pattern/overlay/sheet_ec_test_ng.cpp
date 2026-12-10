@@ -800,12 +800,18 @@ HWTEST_F(SheetECTestNg, SheetECWrapperPattern002, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECUpdateSheetRender001, TestSize.Level1)
 {
     auto targetNode = CreateTargetNode();
+
     auto stageNode = FrameNode::CreateFrameNode(
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
+
     stageNode->MountToParent(rootNode);
+
     targetNode->MountToParent(stageNode);
+
     rootNode->MarkDirtyNode();
+
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
     sheetStyle.showDragBar = true;
@@ -1169,19 +1175,14 @@ HWTEST_F(SheetECTestNg, SheetECIsSheetBottom001, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECIsSheetBottom002, TestSize.Level1)
 {
     auto pattern = AceType::MakeRefPtr<SheetPresentationPattern>(100, "Button", nullptr);
-
     pattern->sheetType_ = SheetType::SHEET_BOTTOM;
     EXPECT_TRUE(pattern->IsSheetBottomStyle());
-
     pattern->sheetType_ = SheetType::SHEET_BOTTOMLANDSPACE;
-
     auto backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
     AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     EXPECT_TRUE(pattern->IsSheetBottomStyle());
-
     AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
     EXPECT_FALSE(pattern->IsSheetBottomStyle());
-
     AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
 }
 

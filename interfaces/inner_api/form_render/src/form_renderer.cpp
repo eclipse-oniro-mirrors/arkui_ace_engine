@@ -59,7 +59,7 @@ FormRenderer::~FormRenderer()
 
 void FormRenderer::PreInitUIContent(const OHOS::AAFwk::Want& want, const OHOS::AppExecFwk::FormJsInfo& formJsInfo)
 {
-    HILOG_WARN("InitUIContent width = %{public}f , height = %{public}f, borderWidth = %{public}f,"
+    HILOG_WARN("PreInitUIContent width = %{public}f , height = %{public}f, borderWidth = %{public}f,"
         " formViewScale = %{public}f. formJsInfo.formData.size = %{public}zu."
         " formJsInfo.imageDataMap.size = %{public}zu, formId: %{public}" PRId64, width_, height_, borderWidth_,
         formViewScale_, formJsInfo.formData.size(), formJsInfo.imageDataMap.size(), formJsInfo.formId);
@@ -108,14 +108,14 @@ void FormRenderer::SetUIContentProperty(const OHOS::AAFwk::Want &want)
     backgroundColor_ = want.GetStringParam(OHOS::AppExecFwk::Constants::PARAM_FORM_TRANSPARENCY_KEY);
     if (renderingMode_ == AppExecFwk::Constants::RenderingMode::SINGLE_COLOR || enableBlurBackground_ ||
         deleteBackgroundImage_) {
-        HILOG_INFO("InitUIContent SetFormBackgroundColor #00FFFFFF");
+        HILOG_INFO("RunFormPageInner SetFormBackgroundColor #00FFFFFF");
         uiContent_->SetFormBackgroundColor(TRANSPARENT_COLOR);
     } else if (!backgroundColor_.empty()) {
         uiContent_->SetFormBackgroundColor(backgroundColor_);
     }
 
-    HILOG_INFO("InitUIContent renderingMode_:%{public}d, enableBlurBackground_:%{public}d, formLocation_:%{public}d, "
-        "deleteBackgroundImage_:%{public}d, backgroundColor_:%{public}s",
+    HILOG_INFO("RunFormPageInner renderingMode_:%{public}d, enableBlurBackground_:%{public}d, "
+        "formLocation_:%{public}d, deleteBackgroundImage_:%{public}d, backgroundColor_:%{public}s",
         static_cast<int32_t>(renderingMode_),
         static_cast<int32_t>(enableBlurBackground_),
         static_cast<int32_t>(formLocation_),

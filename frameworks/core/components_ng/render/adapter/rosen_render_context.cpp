@@ -6296,9 +6296,9 @@ void RosenRenderContext::OnFrontColorFilterEffectUpdate(const std::vector<float>
     if (matrix.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
         Rosen::Drawing::ColorMatrix colorMatrix;
         colorMatrix.SetArray(matrix.data());
-        rsNode_->SetColorMatrix(std::optional<Rosen::Drawing::ColorMatrix>(colorMatrix));
+        rsNode_->SetCoverageNGFilter(Rosen::RSNGFilterHelper::CreateNGColorEffectFilter(colorMatrix));
     } else {
-        rsNode_->SetColorMatrix(std::nullopt);
+        rsNode_->SetCoverageNGFilter(nullptr);
     }
     RequestNextFrame();
 }

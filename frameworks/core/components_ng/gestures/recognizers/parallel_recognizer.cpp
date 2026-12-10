@@ -53,6 +53,9 @@ void ParallelRecognizer::OnRejected()
             if (recognizer->IsBridgeMode()) {
                 continue;
             }
+            if (recognizer->IsEscapedToManager()) {
+                continue;
+            }
             recognizer->OnRejected();
             recognizer->OnRejectBridgeObj();
         }

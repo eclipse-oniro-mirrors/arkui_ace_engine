@@ -11288,7 +11288,7 @@ ArkUI_Int32 SetOnTouchTestDoneCallback(ArkUINodeHandle node, void* userData,
         ArkUIGestureRecognizerHandleArray recognizerArray = nullptr;
         auto count = static_cast<int32_t>(recognizers.size());
         if (count <= 0) {
-            LOG_CALLBACK("OH_ArkUI_SetTouchTestDoneCallback", touchTestDone);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_SetTouchTestDoneCallback", touchTestDone);
             touchTestDone(&arkUIGestureEvent, recognizerArray, count, userData);
             return;
         }
@@ -11302,7 +11302,7 @@ ArkUI_Int32 SetOnTouchTestDoneCallback(ArkUINodeHandle node, void* userData,
             index++;
         }
         {
-            LOG_CALLBACK("OH_ArkUI_SetTouchTestDoneCallback", touchTestDone);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_SetTouchTestDoneCallback", touchTestDone);
             touchTestDone(&arkUIGestureEvent, recognizerArray, count, userData);
         }
         delete[] recognizerArray;

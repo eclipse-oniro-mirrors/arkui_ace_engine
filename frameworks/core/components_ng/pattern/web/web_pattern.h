@@ -1678,6 +1678,7 @@ private:
     void UpdateSlideOffset();
     void ClearKeyEventByKeyCode(int32_t keyCode);
     void SetRotation(uint32_t rotation);
+    void SendRotationToGpuProcess(uint32_t rotation, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction);
     Color GetSystemColor() const;
     void UpdateTransformHintChangedCallbackId(std::optional<int32_t> id)
     {
@@ -1687,6 +1688,16 @@ private:
     bool HasTransformHintChangedCallbackId()
     {
         return transformHintChangedCallbackId_.has_value();
+    }
+
+    void ReregisterArkWebTransformHintCallback(const RefPtr<PipelineContext>& pipeline);
+    void UpdateArkWebTransformHintChangedCallbackId(std::optional<int32_t> id)
+    {
+        arkWebTransformHintChangedCallbackId_ = id;
+    }
+    bool HasArkWebTransformHintChangedCallbackId()
+    {
+        return arkWebTransformHintChangedCallbackId_.has_value();
     }
 
     void JsonNodePutDefaultValue(std::unique_ptr<OHOS::Ace::JsonValue>& jsonNode,
@@ -1741,7 +1752,11 @@ private:
     std::optional<std::string> customScheme_;
     RefPtr<WebController> webController_;
     std::optional<int32_t> transformHintChangedCallbackId_;
+    std::optional<int32_t> arkWebTransformHintChangedCallbackId_;
+    WeakPtr<PipelineContext> transformHintPipeline_;
     uint32_t rotation_ = 0;
+    std::optional<uint32_t> arkWebRotation_;
+    bool delegateCompositingEnabled_ = false;
     SetWebIdCallback setWebIdCallback_ = nullptr;
     SetWebDetachCallback setWebDetachCallback_ = nullptr;
     OnMediaCastEnterCallback onMediaCastEnterCallback_ = nullptr;

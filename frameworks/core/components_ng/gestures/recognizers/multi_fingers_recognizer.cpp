@@ -35,15 +35,6 @@ MultiFingersRecognizer::MultiFingersRecognizer(int32_t fingers, bool isLimitFing
     isLimitFingerCount_ = isLimitFingerCount;
 }
 
-void MultiFingersRecognizer::ReleaseTouchEventPayload(TouchEvent& event)
-{
-    std::vector<TouchEvent>().swap(event.history);
-    std::vector<KeyCode>().swap(event.pressedKeyCodes_);
-    std::list<std::string>().swap(event.childTouchTestList);
-    std::vector<TouchPoint>().swap(event.pointers);
-    event.pointerEvent.reset();
-}
-
 namespace {
 bool CheckRefereeState(RefereeState refereeState)
 {
@@ -83,12 +74,14 @@ void MultiFingersRecognizer::UpdateFingerListInfo()
             continue;
         }
         PointF localPoint(point.second.x, point.second.y);
-        TransformForRecognizer(localPoint, GetAttachedNode(), false, isPostEventResult_, point.second.postEventNodeId);
+        TransformForRecognizer(
+            localPoint, GetAttachedNode(), false, isPostEventResult_, point.second.postEventNodeId);
         auto originalId = point.second.GetOriginalReCovertId();
         auto currentTimeStamp = point.second.GetTimeStamp().time_since_epoch().count();
+
         auto it = latestTimeStamps.find(originalId);
         if (it == latestTimeStamps.end() || static_cast<uint64_t>(currentTimeStamp) > it->second) {
-            latestTimeStamps[originalId] = currentTimeStamp;
+            latestTimeStamps[originalId] = static_cast<uint64_t>(currentTimeStamp);
             auto frameNodeWeak = GetAttachedNode();
             auto localOffset = Offset(localPoint.GetX(), localPoint.GetY());
             auto computeCurrentLocal = [frameNodeWeak, isPost = isPostEventResult_, postId =
@@ -100,6 +93,7 @@ void MultiFingersRecognizer::UpdateFingerListInfo()
                 NGGestureRecognizer::Transform(currentLocalPoint, frameNodeWeak, true, isPost, postId);
                 return Offset(currentLocalPoint.GetX(), currentLocalPoint.GetY());
             };
+
             FingerInfo fingerInfo = { originalId, point.second.operatingHand,
                 point.second.GetOffset(), Offset(localPoint.GetX(), localPoint.GetY()), point.second.GetScreenOffset(),
                 point.second.GetGlobalDisplayOffset(), point.second.sourceType,

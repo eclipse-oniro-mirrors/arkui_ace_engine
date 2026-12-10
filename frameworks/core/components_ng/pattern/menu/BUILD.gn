@@ -72,11 +72,6 @@ build_component_ng("menu_pattern_ng") {
   ]
 
   ark_sources = [
-    "bridge/inner_modifier/menu_inner_modifier.cpp",
-    "bridge/inner_modifier/menu_item_group_inner_modifier.cpp",
-    "bridge/inner_modifier/menu_item_inner_modifier.cpp",
-    "bridge/inner_modifier/menu_manager_inner_modifier.cpp",
-    "bridge/inner_modifier/menu_view_inner_modifier.cpp",
     "bridge/menu/arkts_native_menu_bridge.cpp",
     "bridge/menu/menu_dynamic_modifier.cpp",
     "bridge/menu/menu_dynamic_module.cpp",
@@ -86,21 +81,28 @@ build_component_ng("menu_pattern_ng") {
     "bridge/menu_item_group/arkts_native_menu_item_group_bridge.cpp",
     "bridge/menu_item_group/menu_item_group_dynamic_modifier.cpp",
     "bridge/menu_item_group/menu_item_group_dynamic_module.cpp",
-    "bridge/menu/menu_static_context_menu_accessor.cpp",
+    "bridge/inner_modifier/menu_inner_modifier.cpp",
+    "bridge/inner_modifier/menu_view_inner_modifier.cpp",
+    "bridge/inner_modifier/menu_manager_inner_modifier.cpp",
+    "bridge/inner_modifier/menu_item_inner_modifier.cpp",
+    "bridge/inner_modifier/menu_item_group_inner_modifier.cpp",
     "bridge/menu/menu_static_modifier.cpp",
-    "bridge/menu_item/menu_item_static_configuration_accessor.cpp",
+    "bridge/menu/menu_static_context_menu_accessor.cpp",
     "bridge/menu_item/menu_item_static_modifier.cpp",
+    "bridge/menu_item/menu_item_static_configuration_accessor.cpp",
     "bridge/menu_item_group/menu_item_group_static_modifier.cpp",
   ]
 
   if (!build_ohos_sdk) {
     if (!is_arkui_x) {
-      deps = [ "${ace_root}/interfaces/inner_api/ui_session:ui_session" ]
+      deps = [
+        "${ace_root}/interfaces/inner_api/ui_session:ui_session",
+      ]
     }
     if (is_ohos_standard_system) {
       external_deps = [
-        "ability_base:want",
         "accessibility:accessibility_common",
+        "ability_base:want",
       ]
       if (defined(global_parts_info) &&
           defined(global_parts_info.hiviewdfx_api_metrics)) {
@@ -109,3 +111,5 @@ build_component_ng("menu_pattern_ng") {
     }
   }
 }
+
+

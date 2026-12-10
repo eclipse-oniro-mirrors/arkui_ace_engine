@@ -22,6 +22,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <optional>
 
 #include "base/utils/macros.h"
 
@@ -94,6 +95,7 @@ constexpr uint32_t APP_DOMAIN = 0xC0D0;
 
 #define LOG_FUNCTION() LOGD("function track: %{public}s", __FUNCTION__)
 #define LOG_CALLBACK(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback))
+#define LOG_CALLBACK_DEBUG(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback), true)
 
 #define LOGF_ABORT(fmt, ...)      \
     do {                          \
@@ -300,15 +302,22 @@ private:
 
 ACE_FORCE_EXPORT bool LogBacktrace(size_t maxFrameNums = 256);
 
+ACE_FORCE_EXPORT void SetCallbackDebugEnabled(bool enabled);
+
 class ACE_FORCE_EXPORT CallbackLogger final {
 public:
-    CallbackLogger(const std::string& funcName, uintptr_t callback);
+    CallbackLogger(const std::string& funcName, uintptr_t callback, bool checkDebug = false)
+        : CallbackLogger(funcName.c_str(), callback, checkDebug) {}
+    CallbackLogger(const char* funcName, uintptr_t callback, bool checkDebug = false);
     ~CallbackLogger();
     CallbackLogger(const CallbackLogger&) = delete;
     CallbackLogger& operator=(const CallbackLogger&) = delete;
 private:
-    std::string msg_;
-    uintptr_t lastObjAddr_ = 0;
+    void Initialize(const char* funcName, uintptr_t callback);
+
+    std::optional<uintptr_t> lastObjAddr_;
+    static constexpr size_t MAX_MSG_LEN = 256;
+    char msgBuf_[MAX_MSG_LEN] {};
 };
 } // namespace OHOS::Ace
 

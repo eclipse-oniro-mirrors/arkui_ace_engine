@@ -391,10 +391,7 @@ public:
 
     void PreLayout() override;
 
-    sptr<IRemoteObject> GetRemoteObj() override
-    {
-        return instance_;
-    }
+    sptr<IRemoteObject> GetRemoteObj() override;
 
     void SetStatusBarItemColor(uint32_t color) override;
 
@@ -448,7 +445,7 @@ public:
     void RegisterSelectTextCallback(const WeakPtr<TaskExecutor>& taskExecutor);
     void SetupGetImagesByIdCallback(const WeakPtr<TaskExecutor>& taskExecutor);
     void InitInspectorWindowSnapshotCallback();
-    void InitUIExtensionPersistentIdQuery(const WeakPtr<TaskExecutor>& taskExecutor);
+    void InitUIExtensionPersistentIdQuery();
     void InitUISessionManagerCallbacks(const WeakPtr<TaskExecutor>& taskExecutor);
     void InitSendCommandFunctionsCallbacks(const WeakPtr<TaskExecutor>& taskExecutor);
     bool SendUIExtProprty(uint32_t code, const AAFwk::Want& data,
@@ -610,7 +607,6 @@ protected:
     std::vector<std::string> registerComponents_;
 
     sptr<IRemoteObject> parentToken_ = nullptr;
-    sptr<UIContentServiceStubImpl> instance_ = new (std::nothrow) UIContentServiceStubImpl();
     bool isUIExtensionSubWindow_ = false;
     bool isUIExtensionAbilityProcess_ = false;
     bool isUIExtensionAbilityHost_ = false;

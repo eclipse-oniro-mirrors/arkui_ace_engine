@@ -1030,6 +1030,7 @@ private:
     bool isFloatingTopBar_ = false;
     // Adaptive tab item layout: current applied tier (-1 = none, 0 = vertical, 1/2/3 = horizontal tiers).
     int32_t adaptiveTabItemLayoutMode_ = -1;
+    bool hasSetVibrancyMode_ = false;
     ColorMode colorInvertColorMode_ = ColorMode::COLOR_MODE_UNDEFINED;
     bool tabBarClickHandled_ = false;
 

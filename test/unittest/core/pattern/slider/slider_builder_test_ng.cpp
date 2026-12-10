@@ -101,6 +101,8 @@ void SliderBuilderTestNg::SetSliderContentModifier(SliderContentModifier& slider
     sliderContentModifier.SetStepSize(SLIDER_CONTENT_MODIFIER_STEP_SIZE);
     sliderContentModifier.SetStepColor(TEST_COLOR);
     sliderContentModifier.SetStepRatio(SLIDER_CONTENT_MODIFIER_STEP_RATIO);
+    sliderContentModifier.SetBackgroundSize(POINTF_START, POINTF_END);
+    sliderContentModifier.SetSelectColor(SliderModelNG::CreateSolidGradient(TEST_COLOR));
     SizeF blockSize;
     sliderContentModifier.SetBlockSize(blockSize);
 }

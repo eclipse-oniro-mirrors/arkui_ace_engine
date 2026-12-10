@@ -283,7 +283,8 @@ public:
         MultiImageQueryErrorCode arkUIErrorCode) override;
     void SendArkWebImagesById(int32_t windowId, const std::map<int32_t, std::map<int32_t,
             std::shared_ptr<Media::PixelMap>>>& webImages, MultiImageQueryErrorCode arkWebErrorCode) override;
-    void RegisterExeAppAIFunction(const std::function<void(uint32_t, std::string)>& finishCallback);
+    bool RegisterExeAppAIFunction(const std::function<void(uint32_t, std::string)>& finishCallback);
+    void UnregisterExeAppAIFunction();
     void SendExeAppAIFunctionResult(uint32_t result, const std::string& data) override;
     void SendContentChange(ChangeType type, const std::string& simpleTree) override;
     void RegisterContentChangeCallback(
@@ -310,6 +311,8 @@ public:
     void SetEventHandler(std::shared_ptr<AppExecFwk::EventHandler> eventHandler);
 
     void PostGetInspectorTreeCallbackRemoveTask(int32_t timeout);
+    void PostExeAppAIFunctionCallbackRemoveTask(
+        int32_t timeout = DEFAULT_EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT_MS);
     void PostPageTranslateCallbackRemoveTask(int32_t timeout = DEFAULT_PAGE_TRANSLATE_CALLBACK_TIMEOUT_MS);
     void PostPageTranslateResultWatchdogTask(int32_t nodeId, int64_t version,
         int32_t timeout = DEFAULT_PAGE_TRANSLATE_CALLBACK_TIMEOUT_MS);
@@ -318,6 +321,8 @@ public:
 private:
     void HandleInspectorTreeCallbackTimeout();
     void CancelGetInspectorTreeCallbackTimeoutTaskLocked();
+    void HandleExeAppAIFunctionCallbackTimeout();
+    void CancelExeAppAIFunctionCallbackTimeoutTaskLocked();
     void HandleNavigationQueryCallbackTimeout();
     void CancelNavigationQueryCallbackTimeoutTaskLocked();
     void HandleLazyForEachQueryCallbackTimeout();
@@ -368,6 +373,7 @@ private:
         MultiImageQueryErrorCode)> getImagesByIdArkUIFinishCallback_;
     std::function<void(int32_t, const std::map<int32_t, std::map<int32_t, std::shared_ptr<Media::PixelMap>>>&,
         MultiImageQueryErrorCode)> getImagesByIdArkWebFinishCallback_;
+    std::mutex exeAppAIFunctionCallbackMutex_;
     std::function<void(uint32_t, std::string)> exeAppAIFunctionCallback_;
     std::function<void(ChangeType type, const std::string& simpleTree)> contentChangeCallback_;
     std::function<void(std::vector<std::string>)> getStateMgmtInfoCallback_;

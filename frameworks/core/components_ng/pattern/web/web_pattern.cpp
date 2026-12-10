@@ -137,6 +137,7 @@
 #include "core/interfaces/native/node/menu_modifier.h"
 #include "core/pipeline/container_window_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "common_event_manager.h"
 #include "frameworks/base/utils/system_properties.h"
 #include "frameworks/core/components_ng/base/ui_node.h"
@@ -147,6 +148,7 @@
 #include "web_statusbar_click.h"
 #include "web_pattern.h"
 #include "nweb_handler.h"
+#include "nweb_helper.h"
 #include "nweb_color_chooser.h"
 #include "web_util.h"
 #include "nweb_hisysevent.h"
@@ -1717,6 +1719,7 @@ void WebPattern::OnAttachToMainTree()
     }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
     auto pipeline = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
     auto frontend = pipeline->GetFrontend();
@@ -1751,6 +1754,33 @@ void WebPattern::OnDetachFromMainTree()
     if (!accessibilityProperty->HasAccessibilitySamePage()) {
         accessibilityManager->ReleasePageEvent(host, true, false);
     }
+}
+
+void WebPattern::ReregisterArkWebTransformHintCallback(const RefPtr<PipelineContext>& pipeline)
+{
+    if (!delegateCompositingEnabled_) {
+        return;
+    }
+    CHECK_NULL_VOID(pipeline);
+    auto oldPipeline = transformHintPipeline_.Upgrade();
+    if (oldPipeline == pipeline) {
+        return;
+    }
+    if (oldPipeline && HasArkWebTransformHintChangedCallbackId()) {
+        auto callbackId = arkWebTransformHintChangedCallbackId_.value_or(-1);
+        TAG_LOGI(AceLogTag::ACE_WEB, "Moved across pipelines old callbackId = %{public}d", callbackId);
+        oldPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(callbackId);
+    }
+    auto callbackId = pipeline->GetArkWebTransformManager()->RegisterTransformHintChangedCallback(
+        [weak = WeakClaim(this)](uint32_t transform, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            auto pattern = weak.Upgrade();
+            if (pattern) {
+                pattern->SendRotationToGpuProcess(transform, rsTransaction);
+            }
+        });
+    transformHintPipeline_ = pipeline;
+    UpdateArkWebTransformHintChangedCallbackId(callbackId);
+    TAG_LOGI(AceLogTag::ACE_WEB, "ReregisterArkWebTransformHintCallback callbackId = %{public}d", callbackId);
 }
 
 void WebPattern::OnAttachToFrameNode()
@@ -1795,6 +1825,7 @@ void WebPattern::OnAttachToFrameNode()
         }
     });
     UpdateTransformHintChangedCallbackId(callbackId);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     pipeline->RegisterListenerForTranslate(WeakClaim(RawPtr(host)));
     EventRecorder::Get().OnAttachWeb(host);
@@ -1819,6 +1850,15 @@ void WebPattern::OnDetachFromFrameNode(FrameNode* frameNode)
     if (HasTransformHintChangedCallbackId()) {
         pipeline->UnregisterTransformHintChangedCallback(transformHintChangedCallbackId_.value_or(-1));
     }
+    if (delegateCompositingEnabled_ && HasArkWebTransformHintChangedCallbackId()) {
+        auto regPipeline = transformHintPipeline_.Upgrade();
+        if (regPipeline) {
+            regPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(
+                arkWebTransformHintChangedCallbackId_.value_or(-1));
+        }
+        transformHintPipeline_ = nullptr;
+        UpdateArkWebTransformHintChangedCallbackId(std::nullopt);
+    }
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     if (UiSessionManager::GetInstance()->GetWebFocusRegistered()) {
         TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::OnDetachFromFrameNode, unregister event report callback");
@@ -1841,6 +1881,46 @@ void WebPattern::SetRotation(uint32_t rotation)
     renderSurface_->SetTransformHint(rotation);
     CHECK_NULL_VOID(delegate_);
     delegate_->SetTransformHint(rotation);
+}
+
+void WebPattern::SendRotationToGpuProcess(uint32_t rotation, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction)
+{
+    ACE_SCOPED_TRACE("SendRotationToGpuProcess, id: %d, info: [ %d, %d, %d, %d ]",
+        static_cast<int32_t>(GetWebSurfaceNodeId()), rotation_, rotation, rsTransaction != nullptr, isVisible_);
+    if (arkWebRotation_.has_value() && arkWebRotation_.value() == rotation) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rotation: %{public}d", rotation);
+        return;
+    }
+    arkWebRotation_ = rotation;
+
+    if (rsTransaction == nullptr) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rsTransaction is nullptr");
+        return;
+    }
+
+    if (!isVisible_) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess invisible");
+        return;
+    }
+
+    if (delegate_ == nullptr) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess failed delegate_ is empty");
+        return;
+    }
+
+    static const bool isEnabled = delegate_->IsNWebEx();
+    if (!isEnabled) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess nwebEx is false");
+        return;
+    }
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    bool isFullScreen = (pipeline != nullptr) && pipeline->GetArkWebTransformManager()->IsFullScreen();
+    TAG_LOGI(AceLogTag::ACE_WEB, "DelegateTag rotation: %{public}d, isFullScreen: %{public}d, nodeId: %{public}" PRIu64,
+        rotation, isFullScreen, GetWebSurfaceNodeId());
+    if (isFullScreen) {
+        OHOS::NWeb::NWebHelper::Instance().SendRotationToGpuProcess(GetWebSurfaceNodeId(), rsTransaction);
+    }
 }
 
 void WebPattern::RegisterRecoverable()
@@ -10904,6 +10984,7 @@ void WebPattern::InitMagnifier()
     if (!magnifierController_) {
         magnifierController_ = MakeRefPtr<MagnifierController>(WeakClaim(this));
     }
+    delegateCompositingEnabled_ = OHOS::system::GetBoolParameter("web.delegatedCompositing.enable", false);
 }
 
 void WebPattern::InitializeAccessibility()

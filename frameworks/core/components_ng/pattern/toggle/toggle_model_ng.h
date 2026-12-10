@@ -99,7 +99,7 @@ public:
     static void CreateWithResourceObj(
         FrameNode* node, const ToggleDimensionType toggleDimensionType, const RefPtr<ResourceObject>& resObj);
     static void CreateWithResourceObj(
-        const FrameNode* node, const ToggleColorType toggleColorType, const RefPtr<ResourceObject>& resObj);
+        FrameNode* node, const ToggleColorType toggleColorType, const RefPtr<ResourceObject>& resObj);
 
 private:
     static void ReCreateFrameNode(

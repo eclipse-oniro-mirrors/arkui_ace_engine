@@ -27,6 +27,7 @@
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "core/components_ng/pattern/web/web_pattern.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "frameworks/compatible/components/input/textinput_composed_element.h"
 #undef private
 #undef protected
@@ -34,6 +35,8 @@
 
 #include "core/components/web/resource/web_delegate.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "parameters.h"
+#include "render_service_client/core/transaction/rs_transaction.h"
 #include "frameworks/core/components/text_overlay/text_overlay_theme.h"
 #include "frameworks/core/components_ng/pattern/web/web_model_ng.h"
 
@@ -917,4 +920,399 @@ public:
     ~FullScreenExitHandlerMock() = default;
     void ExitFullScreen() {};
 };
+
+/**
+ * @tc.name: ReregisterArkWebTransformHintCallbackNullPipeline
+ * @tc.desc: Test ReregisterArkWebTransformHintCallback returns early when pipeline is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, ReregisterArkWebTransformHintCallbackNullPipeline, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    // Delegated compositing is disabled by default (the system parameter is not set in
+    // the test environment), enable it so the null-pipeline check is actually reached.
+    webPattern->delegateCompositingEnabled_ = true;
+    webPattern->ReregisterArkWebTransformHintCallback(nullptr);
+    EXPECT_FALSE(webPattern->transformHintPipeline_.Upgrade());
+    EXPECT_FALSE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+}
+
+/**
+ * @tc.name: ReregisterArkWebTransformHintCallbackSamePipeline
+ * @tc.desc: Test ReregisterArkWebTransformHintCallback keeps the callback when the same pipeline is passed twice.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, ReregisterArkWebTransformHintCallbackSamePipeline, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->callbackId_ = 0;
+    pipeline->GetArkWebTransformManager()->transformHint_ = 0;
+
+    webPattern->delegateCompositingEnabled_ = true;
+    webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+    EXPECT_EQ(webPattern->transformHintPipeline_.Upgrade(), pipeline);
+    EXPECT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+    EXPECT_EQ(webPattern->arkWebTransformHintChangedCallbackId_.value_or(-1), 1);
+    EXPECT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+
+    // Same pipeline: re-registration must be skipped, so the callback id and map size stay unchanged.
+    webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+    EXPECT_EQ(webPattern->arkWebTransformHintChangedCallbackId_.value_or(-1), 1);
+    EXPECT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+
+    // Invoking the registered callback promotes the weak pattern and forwards the rotation.
+    // (Rotation notify goes through ArkWebTransformManager, so the stored
+    // callback is invoked directly here.)
+    auto storedCallbackId = webPattern->arkWebTransformHintChangedCallbackId_.value_or(-1);
+    auto callbackIter = pipeline->GetArkWebTransformManager()->callbackMap_.find(storedCallbackId);
+    ASSERT_NE(callbackIter, pipeline->GetArkWebTransformManager()->callbackMap_.end());
+    callbackIter->second(90, nullptr);
+    EXPECT_EQ(webPattern->arkWebRotation_, 90u);
+
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->transformHint_ = 0;
+}
+
+/**
+ * @tc.name: ReregisterArkWebTransformHintCallbackMovePipeline
+ * @tc.desc: Test ReregisterArkWebTransformHintCallback unregisters from the old pipeline and registers on the new one.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, ReregisterArkWebTransformHintCallbackMovePipeline, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    auto oldPipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    auto newPipeline = AceType::MakeRefPtr<MockPipelineContext>();
+    ASSERT_NE(oldPipeline, nullptr);
+    ASSERT_NE(newPipeline, nullptr);
+    oldPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    oldPipeline->GetArkWebTransformManager()->callbackId_ = 0;
+    newPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    newPipeline->GetArkWebTransformManager()->callbackId_ = 0;
+    webPattern->delegateCompositingEnabled_ = true;
+
+    webPattern->ReregisterArkWebTransformHintCallback(oldPipeline);
+    EXPECT_EQ(oldPipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    EXPECT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+
+    // Moving to a different pipeline unregisters the old callback before registering the new one.
+    webPattern->ReregisterArkWebTransformHintCallback(newPipeline);
+    EXPECT_TRUE(oldPipeline->GetArkWebTransformManager()->callbackMap_.empty());
+    EXPECT_EQ(newPipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    EXPECT_EQ(webPattern->transformHintPipeline_.Upgrade(), newPipeline);
+    EXPECT_EQ(webPattern->arkWebTransformHintChangedCallbackId_.value_or(-1), 1);
+
+    // When the stored callback id is empty, the old pipeline must not be unregistered again.
+    oldPipeline->GetArkWebTransformManager()->callbackMap_[7] = [](uint32_t,
+        const std::shared_ptr<Rosen::RSTransaction>&) {};
+    webPattern->UpdateArkWebTransformHintChangedCallbackId(std::nullopt);
+    webPattern->ReregisterArkWebTransformHintCallback(oldPipeline);
+    EXPECT_EQ(oldPipeline->GetArkWebTransformManager()->callbackMap_.size(), 2u);
+    EXPECT_EQ(webPattern->transformHintPipeline_.Upgrade(), oldPipeline);
+
+    oldPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    newPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+}
+
+/**
+ * @tc.name: ReregisterArkWebTransformHintCallbackPatternExpired
+ * @tc.desc: Test the registered callback does nothing after the WebPattern is released.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, ReregisterArkWebTransformHintCallbackPatternExpired, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->callbackId_ = 0;
+
+    {
+        auto webPattern = AceType::MakeRefPtr<WebPattern>();
+        ASSERT_NE(webPattern, nullptr);
+        webPattern->delegateCompositingEnabled_ = true;
+        webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+        EXPECT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+        EXPECT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+        // The callback only holds a weak reference, releasing the pattern keeps the registration.
+    }
+
+    // Branch: the weak upgrade fails inside the callback, no rotation is forwarded and no crash happens.
+    // (Rotation notify goes through ArkWebTransformManager, so the stored
+    // callback is invoked directly here.)
+    for (auto&& [id, callback] : pipeline->GetArkWebTransformManager()->callbackMap_) {
+        callback(90, nullptr);
+    }
+    EXPECT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->transformHint_ = 0;
+}
+
+/**
+ * @tc.name: ReregisterArkWebTransformHintCallbackOldPipelineExpired
+ * @tc.desc: Test ReregisterArkWebTransformHintCallback skips the unregister when the previous
+ *           pipeline already expired and registers on the new pipeline without crashing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, ReregisterArkWebTransformHintCallbackOldPipelineExpired, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->delegateCompositingEnabled_ = true;
+    auto newPipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(newPipeline, nullptr);
+    newPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    newPipeline->GetArkWebTransformManager()->callbackId_ = 0;
+
+    {
+        auto oldPipeline = AceType::MakeRefPtr<MockPipelineContext>();
+        ASSERT_NE(oldPipeline, nullptr);
+        oldPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+        oldPipeline->GetArkWebTransformManager()->callbackId_ = 0;
+        webPattern->ReregisterArkWebTransformHintCallback(oldPipeline);
+        EXPECT_EQ(oldPipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+        EXPECT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+        // The old pipeline is destroyed here while the pattern still keeps its weak
+        // reference and the registered callback id.
+    }
+
+    // Branch: the expired old pipeline cannot be unregistered, the new pipeline is registered instead.
+    webPattern->ReregisterArkWebTransformHintCallback(newPipeline);
+    EXPECT_EQ(newPipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    EXPECT_EQ(webPattern->transformHintPipeline_.Upgrade(), newPipeline);
+    EXPECT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+
+    newPipeline->GetArkWebTransformManager()->callbackMap_.clear();
+}
+
+/**
+ * @tc.name: OnDetachFromFrameNodeUnregisterArkWebTransformHint
+ * @tc.desc: Test OnDetachFromFrameNode unregisters the ArkWeb transform hint callback from the
+ *           recorded pipeline and resets the callback id and weak pipeline reference.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, OnDetachFromFrameNodeUnregisterArkWebTransformHint, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->callbackId_ = 0;
+
+    webPattern->delegateCompositingEnabled_ = true;
+    webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+    ASSERT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    ASSERT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+
+    // A delegate is required: OnDetachFromFrameNode returns early without one.
+    webPattern->delegate_ = AceType::MakeRefPtr<WebDelegate>(WeakPtr<PipelineBase>(), nullptr, "web", 0);
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    auto pattern = AceType::MakeRefPtr<Pattern>();
+    FrameNode node("exampleTag", 1, pattern, true, false);
+    webPattern->OnDetachFromFrameNode(&node);
+
+    EXPECT_TRUE(pipeline->GetArkWebTransformManager()->callbackMap_.empty());
+    EXPECT_FALSE(webPattern->transformHintPipeline_.Upgrade());
+    EXPECT_FALSE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+}
+
+/**
+ * @tc.name: SendRotationToGpuProcessEarlyReturn
+ * @tc.desc: Test SendRotationToGpuProcess early return branches for same rotation,
+ *           null transaction and invisible state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, SendRotationToGpuProcessEarlyReturn, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    // Branch: rotation is unchanged, the method returns before updating any state.
+    webPattern->arkWebRotation_ = 90;
+    webPattern->SendRotationToGpuProcess(90, nullptr);
+    EXPECT_EQ(webPattern->arkWebRotation_, 90u);
+
+    // Branch: rotation changed but the transaction is null, rotation is still cached.
+    webPattern->arkWebRotation_ = 0;
+    webPattern->SendRotationToGpuProcess(180, nullptr);
+    EXPECT_EQ(webPattern->arkWebRotation_, 180u);
+
+    // Branch: non-null transaction but the web is invisible.
+    auto rsTransaction = std::make_shared<Rosen::RSTransaction>();
+    ASSERT_NE(rsTransaction, nullptr);
+    webPattern->isVisible_ = false;
+    webPattern->delegate_ = nullptr;
+    webPattern->SendRotationToGpuProcess(270, rsTransaction);
+    EXPECT_EQ(webPattern->arkWebRotation_, 270u);
+    EXPECT_FALSE(webPattern->delegate_);
+
+    // Branch: visible web with a non-null transaction but a null delegate.
+    webPattern->isVisible_ = true;
+    webPattern->SendRotationToGpuProcess(0, rsTransaction);
+    EXPECT_EQ(webPattern->arkWebRotation_, 0u);
+    EXPECT_FALSE(webPattern->delegate_);
+
+    // Branch: delegate exists but delegated compositing is disabled by default.
+    webPattern->delegate_ = AceType::MakeRefPtr<WebDelegate>(WeakPtr<PipelineBase>(), nullptr, "web", 0);
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    webPattern->SendRotationToGpuProcess(90, rsTransaction);
+    EXPECT_EQ(webPattern->arkWebRotation_, 90u);
+    webPattern->delegate_ = nullptr;
+}
+
+/**
+ * @tc.name: DelegateCompositingEnabledReadFromSystemParameter
+ * @tc.desc: Test the WebPattern constructor (through InitMagnifier) initializes
+ *           delegateCompositingEnabled_ from the web.delegatedCompositing.enable
+ *           system parameter instead of OnAttachToMainTree.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, DelegateCompositingEnabledReadFromSystemParameter, TestSize.Level1)
+{
+    // Start from a known state and check the default disabled flag.
+    ASSERT_TRUE(OHOS::system::SetParameter("web.delegatedCompositing.enable", "false"));
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    EXPECT_FALSE(webPattern->delegateCompositingEnabled_);
+
+    // Parameter enabled at construction time: InitMagnifier in the constructor reads it.
+    ASSERT_TRUE(OHOS::system::SetParameter("web.delegatedCompositing.enable", "true"));
+    auto enabledPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(enabledPattern, nullptr);
+    EXPECT_TRUE(enabledPattern->delegateCompositingEnabled_);
+
+    // A later InitMagnifier call re-reads the current parameter value.
+    ASSERT_TRUE(OHOS::system::SetParameter("web.delegatedCompositing.enable", "false"));
+    enabledPattern->InitMagnifier();
+    EXPECT_FALSE(enabledPattern->delegateCompositingEnabled_);
+}
+
+/**
+ * @tc.name: OnDetachFromFrameNodeSkipArkWebCleanupWhenDisabled
+ * @tc.desc: Test OnDetachFromFrameNode skips the ArkWeb transform hint callback cleanup
+ *           when delegated compositing is disabled, keeping the registration and state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, OnDetachFromFrameNodeSkipArkWebCleanupWhenDisabled, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->callbackId_ = 0;
+
+    // Register while the feature is enabled, then disable it before detaching.
+    webPattern->delegateCompositingEnabled_ = true;
+    webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+    ASSERT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    ASSERT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+
+    webPattern->delegateCompositingEnabled_ = false;
+    webPattern->delegate_ = AceType::MakeRefPtr<WebDelegate>(WeakPtr<PipelineBase>(), nullptr, "web", 0);
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    auto pattern = AceType::MakeRefPtr<Pattern>();
+    FrameNode node("exampleTag", 1, pattern, true, false);
+    webPattern->OnDetachFromFrameNode(&node);
+
+    // The cleanup branch is skipped: the callback stays registered and the state is kept.
+    EXPECT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    EXPECT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+    EXPECT_EQ(webPattern->transformHintPipeline_.Upgrade(), pipeline);
+
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+}
+
+/**
+ * @tc.name: SendRotationToGpuProcessFirstRotationIsRecorded
+ * @tc.desc: Test the very first rotation is always recorded even when it equals 0, because
+ *           arkWebRotation_ is std::optional and an unset value never matches the input.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, SendRotationToGpuProcessFirstRotationIsRecorded, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    EXPECT_FALSE(webPattern->arkWebRotation_.has_value());
+
+    // The first rotation 0 must not be skipped by the dedup branch.
+    webPattern->SendRotationToGpuProcess(0, nullptr);
+    EXPECT_TRUE(webPattern->arkWebRotation_.has_value());
+    EXPECT_EQ(webPattern->arkWebRotation_.value(), 0u);
+
+    // Once recorded, the same rotation is deduplicated and the cached value is kept.
+    webPattern->SendRotationToGpuProcess(0, nullptr);
+    EXPECT_EQ(webPattern->arkWebRotation_.value(), 0u);
+}
+
+/**
+ * @tc.name: ArkWebTransformManagerNotifiesRegisteredWebPattern
+ * @tc.desc: Test OnTransformHintChanged on the manager drives the callback registered by
+ *           WebPattern and routes the rotation into SendRotationToGpuProcess.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, ArkWebTransformManagerNotifiesRegisteredWebPattern, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->callbackId_ = 0;
+    pipeline->GetArkWebTransformManager()->transformHint_ = 0;
+
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->delegateCompositingEnabled_ = true;
+    webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+    ASSERT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+    ASSERT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+
+    // Notifying through the manager entry delivers the rotation to the web pattern.
+    pipeline->GetArkWebTransformManager()->OnTransformHintChanged(90, nullptr);
+    EXPECT_EQ(webPattern->arkWebRotation_, 90u);
+    EXPECT_EQ(pipeline->GetArkWebTransformManager()->transformHint_, 90u);
+
+    pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+    pipeline->GetArkWebTransformManager()->transformHint_ = 0;
+}
+
+/**
+ * @tc.name: OnDetachFromFrameNodeArkWebPipelineExpired
+ * @tc.desc: Test OnDetachFromFrameNode still clears the local callback state when the registered
+ *           pipeline has already been released.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternNewBranchTestUT, OnDetachFromFrameNodeArkWebPipelineExpired, TestSize.Level1)
+{
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    {
+        auto pipeline = AceType::MakeRefPtr<MockPipelineContext>();
+        ASSERT_NE(pipeline, nullptr);
+        pipeline->GetArkWebTransformManager()->callbackMap_.clear();
+        pipeline->GetArkWebTransformManager()->callbackId_ = 0;
+        webPattern->delegateCompositingEnabled_ = true;
+        webPattern->ReregisterArkWebTransformHintCallback(pipeline);
+        ASSERT_EQ(pipeline->GetArkWebTransformManager()->callbackMap_.size(), 1u);
+        ASSERT_TRUE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+        ASSERT_EQ(webPattern->transformHintPipeline_.Upgrade(), pipeline);
+    } // the pipeline is released here, only the weak reference remains
+
+    auto pattern = AceType::MakeRefPtr<Pattern>();
+    FrameNode node("exampleTag", 1, pattern, true, false);
+    webPattern->OnDetachFromFrameNode(&node);
+
+    // The unregister is skipped but the local state is still cleaned up.
+    EXPECT_FALSE(webPattern->arkWebTransformHintChangedCallbackId_.has_value());
+    EXPECT_EQ(webPattern->transformHintPipeline_.Upgrade(), nullptr);
+}
 } // namespace OHOS::Ace::NG

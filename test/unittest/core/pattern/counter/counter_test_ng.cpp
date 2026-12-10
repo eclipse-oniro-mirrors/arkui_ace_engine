@@ -35,7 +35,10 @@
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/counter/counter_model_ng.h"
 #include "core/components_ng/pattern/counter/counter_model_static.h"
+#include "core/components_ng/pattern/counter/counter_pattern.h"
 #include "core/components_ng/pattern/counter/counter_theme_wrapper.h"
+#include "core/components_ng/event/gesture_event_hub.h"
+#include "core/components_ng/event/click_event.h"
 #include "core/interfaces/arkoala/arkoala_api.h"
 #include "frameworks/core/components_ng/pattern/text/text_pattern.h"
 #include "frameworks/core/interfaces/arkoala/arkoala_api.h"
@@ -1463,5 +1466,229 @@ HWTEST_F(CounterTestNg, CounterLayoutAlgorithmMeasureTest005, TestSize.Level1)
     // Height should be set from parentIdealSize (MATCH_PARENT)
     auto frameSize = geometryNode->GetFrameSize();
     EXPECT_EQ(frameSize.Height(), 100.0f);
+}
+
+/**
+ * @tc.name: CounterLayoutDirectionRtlMeasureAndLayout
+ * @tc.desc: Measure and Layout with RTL layout direction arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterLayoutDirectionRtlMeasureAndLayout, TestSize.Level1)
+{
+    Create([](CounterModelNG model) {
+        model.SetWidth(300.0_vp);
+        model.SetHeight(40.0_vp);
+    });
+
+    auto counterLayoutAlgorithm = pattern_->CreateLayoutAlgorithm();
+    ASSERT_NE(counterLayoutAlgorithm, nullptr);
+    layoutProperty_->UpdateLayoutDirection(TextDirection::RTL);
+
+    LayoutConstraintF parentConstraint;
+    parentConstraint.parentIdealSize = OptionalSizeF(500.0f, 100.0f);
+    parentConstraint.percentReference = SizeF(500.0f, 100.0f);
+    parentConstraint.maxSize = SizeF(1000.0f, 1000.0f);
+    parentConstraint.minSize = SizeF(0.0f, 0.0f);
+    layoutProperty_->UpdateLayoutConstraint(parentConstraint);
+
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(counterLayoutAlgorithm));
+
+    counterLayoutAlgorithm->Measure(AccessibilityManager::RawPtr(layoutWrapper));
+    counterLayoutAlgorithm->Layout(AccessibilityManager::RawPtr(layoutWrapper));
+    auto frameSize = geometryNode->GetFrameSize();
+    EXPECT_EQ(frameSize.Width(), 300.0f);
+    EXPECT_EQ(frameSize.Height(), 40.0f);
+}
+
+/**
+ * @tc.name: CounterNodeGroupGuardArms
+ * @tc.desc: GetOrCreateCounterNode without creator, AddChildToGroup/DeleteChildFromGroup guard arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterNodeGroupGuardArms, TestSize.Level1)
+{
+    // no patternCreator: falls back to base Pattern (creator-null arm)
+    auto plainNode = CounterNode::GetOrCreateCounterNode("Counter", 2000, nullptr);
+    ASSERT_NE(plainNode, nullptr);
+    EXPECT_EQ(plainNode->GetPattern<CounterPattern>(), nullptr);
+    // DeleteChildFromGroup with null CounterPattern: pattern null guard
+    plainNode->DeleteChildFromGroup();
+
+    // real CounterPattern, contentId_ unset: HasContentNode false guard
+    auto creator = [] { return AceType::MakeRefPtr<CounterPattern>(); };
+    auto realNode = CounterNode::GetOrCreateCounterNode("Counter", 2002, creator);
+    ASSERT_NE(realNode, nullptr);
+    EXPECT_NE(realNode->GetPattern<CounterPattern>(), nullptr);
+    realNode->DeleteChildFromGroup();
+
+    // AddChildToGroup: GetContentId lazily allocates id with no matching child, contentNode null guard
+    auto child = AceType::MakeRefPtr<FrameNode>(FRAME_ITEM_ETS_TAG, 2001, AceType::MakeRefPtr<Pattern>());
+    realNode->AddChildToGroup(child);
+
+    // contentId_ now set: passes HasContentNode, still no matching child, contentNode null guard
+    realNode->DeleteChildFromGroup();
+}
+
+/**
+ * @tc.name: CounterModelNGStaticSetterFamily
+ * @tc.desc: Static FrameNode setters for sizes and callbacks plus null node guards.
+ *           Static enable setters are covered by CounterModelNGSetEnableIncTest001 family above;
+ *           static background setters are covered by CounterModelNgColorFamilyBattery001.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterModelNGStaticSetterFamily, TestSize.Level1)
+{
+    Create();
+    auto* rawNode = AceType::RawPtr(frameNode_);
+
+    CounterModelNG::SetHeight(rawNode, 50.0_vp);
+    CounterModelNG::SetWidth(rawNode, 120.0_vp);
+    const auto& calcConstraint = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcConstraint, nullptr);
+    EXPECT_EQ(calcConstraint->selfIdealSize->Width()->dimension_, 120.0_vp);
+    EXPECT_EQ(calcConstraint->selfIdealSize->Height()->dimension_, 50.0_vp);
+
+    int32_t incCount = 0;
+    int32_t decCount = 0;
+    CounterModelNG::SetOnInc(rawNode, [&incCount]() { incCount++; });
+    CounterModelNG::SetOnDec(rawNode, [&decCount]() { decCount++; });
+    auto addId = pattern_->GetAddId();
+    auto addNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildAtIndex(frameNode_->GetChildIndexById(addId)));
+    ASSERT_NE(addNode, nullptr);
+    auto addGestureHub = addNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(addGestureHub, nullptr);
+    EXPECT_NE(addGestureHub->clickEventActuator_, nullptr);
+    CounterModelNG::SetOnInc(rawNode, nullptr);
+    CounterModelNG::SetOnDec(rawNode, nullptr);
+    EXPECT_EQ(incCount, 0);
+    EXPECT_EQ(decCount, 0);
+
+    // null frameNode guard arms
+    CounterModelNG::SetEnableDec(nullptr, false);
+    CounterModelNG::SetEnableInc(nullptr, false);
+    CounterModelNG::SetHeight(nullptr, 50.0_vp);
+    CounterModelNG::SetWidth(nullptr, 120.0_vp);
+    CounterModelNG::SetBackgroundColor(nullptr, Color::RED);
+    CounterModelNG::SetBackgroundColor(nullptr, std::nullopt);
+    CounterModelNG::ResetBackgroundColor(nullptr);
+    CounterModelNG::SetOnInc(nullptr, nullptr);
+    CounterModelNG::SetOnDec(nullptr, nullptr);
+}
+
+/**
+ * @tc.name: CounterInjectionWithWiredClick
+ * @tc.desc: Injection validation succeeds and OnInjectionEvent fires wired onInc/onDec callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterInjectionWithWiredClick, TestSize.Level1)
+{
+    int32_t incCount = 0;
+    int32_t decCount = 0;
+    Create([&incCount, &decCount](CounterModelNG model) {
+        model.SetOnInc([&incCount]() { incCount++; });
+        model.SetOnDec([&decCount]() { decCount++; });
+    });
+
+    auto result = pattern_->OnInjectionEventWithResult(R"({"cmd":"setCounterOnInc"})");
+    EXPECT_TRUE(result.success);
+    EXPECT_EQ(result.errorType, CommandErrorType::NONE);
+    pattern_->OnInjectionEvent(R"({"cmd":"setCounterOnInc"})");
+    pattern_->OnInjectionEvent(R"({"cmd":"setCounterOnDec"})");
+    EXPECT_GE(incCount, 1);
+    EXPECT_GE(decCount, 1);
+}
+
+/**
+ * @tc.name: CounterCreateWithResourceObjFamily
+ * @tc.desc: CreateWithResourceObj static dispatch including unsupported type and null resource object.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterCreateWithResourceObjFamily, TestSize.Level1)
+{
+    Create();
+    auto* rawNode = AceType::RawPtr(frameNode_);
+    bool bgSetBefore = frameNode_->GetRenderContext()->GetBackgroundColor().has_value();
+    const auto& calcBefore = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    bool idealSizeSetBefore = calcBefore && calcBefore->selfIdealSize.has_value();
+
+    CounterModelNG::CreateWithResourceObj(rawNode, JsCounterResourceType::Height, nullptr);
+    CounterModelNG::CreateWithResourceObj(rawNode, JsCounterResourceType::Width, nullptr);
+    CounterModelNG::CreateWithResourceObj(rawNode, JsCounterResourceType::BackgroundColor, nullptr);
+    CounterModelNG::CreateWithResourceObj(
+        rawNode, static_cast<JsCounterResourceType>(99), nullptr);
+    // no main frame node in view stack: GetMainFrameNode null guard arm
+    CounterModelNG model;
+    model.CreateWithResourceObj(JsCounterResourceType::Height, nullptr);
+
+    // null resource object keeps properties untouched
+    EXPECT_EQ(frameNode_->GetRenderContext()->GetBackgroundColor().has_value(), bgSetBefore);
+    const auto& calcAfter = frameNode_->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcAfter, nullptr);
+    EXPECT_EQ(calcAfter->selfIdealSize.has_value(), idealSizeSetBefore);
+}
+
+/**
+ * @tc.name: CounterMeasureSelfIdealSizeArms
+ * @tc.desc: Measure with selfIdealSize set covers has-value arms for frame size.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterMeasureSelfIdealSizeArms, TestSize.Level1)
+{
+    Create();
+    auto counterLayoutAlgorithm = pattern_->CreateLayoutAlgorithm();
+    ASSERT_NE(counterLayoutAlgorithm, nullptr);
+
+    LayoutConstraintF parentConstraint;
+    parentConstraint.selfIdealSize = OptionalSizeF(SizeF(200.0f, 100.0f));
+    parentConstraint.parentIdealSize = OptionalSizeF(500.0f, 100.0f);
+    parentConstraint.percentReference = SizeF(500.0f, 100.0f);
+    parentConstraint.maxSize = SizeF(1000.0f, 1000.0f);
+    parentConstraint.minSize = SizeF(0.0f, 0.0f);
+    layoutProperty_->UpdateLayoutConstraint(parentConstraint);
+
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(counterLayoutAlgorithm));
+    counterLayoutAlgorithm->Measure(AceType::RawPtr(layoutWrapper));
+    auto frameSize = geometryNode->GetFrameSize();
+    EXPECT_EQ(frameSize.Width(), 200.0f);
+    EXPECT_EQ(frameSize.Height(), 100.0f);
+}
+
+/**
+ * @tc.name: CounterClickCallbackInvocationArms
+ * @tc.desc: Static SetOnInc/SetOnDec callbacks wired then invoked through the click event.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CounterTestNg, CounterClickCallbackInvocationArms, TestSize.Level1)
+{
+    int32_t incCount = 0;
+    int32_t decCount = 0;
+    Create();
+    auto* rawNode = AceType::RawPtr(frameNode_);
+    CounterModelNG::SetOnInc(rawNode, [&incCount]() { incCount++; });
+    CounterModelNG::SetOnDec(rawNode, [&decCount]() { decCount++; });
+
+    auto addId = pattern_->GetAddId();
+    auto subId = pattern_->GetSubId();
+    auto addNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildAtIndex(frameNode_->GetChildIndexById(addId)));
+    auto subNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildAtIndex(frameNode_->GetChildIndexById(subId)));
+    ASSERT_NE(addNode, nullptr);
+    ASSERT_NE(subNode, nullptr);
+
+    GestureEvent event;
+    auto addClick = addNode->GetOrCreateGestureEventHub()->GetClickEvent();
+    ASSERT_TRUE(addClick);
+    addClick(event);
+    EXPECT_EQ(incCount, 1);
+
+    auto subClick = subNode->GetOrCreateGestureEventHub()->GetClickEvent();
+    ASSERT_TRUE(subClick);
+    subClick(event);
+    EXPECT_EQ(decCount, 1);
 }
 } // namespace OHOS::Ace::NG

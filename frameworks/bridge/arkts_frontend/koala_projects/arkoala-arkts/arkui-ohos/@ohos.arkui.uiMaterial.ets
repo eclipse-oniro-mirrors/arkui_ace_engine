@@ -15,6 +15,7 @@
 
 import { ArkUIAniModule } from 'arkui.ani';
 import { ResourceColor } from '/arkui/component/units';
+import { ThemeColorMode } from 'arkui/component/common';
 import { ImmersiveHelper, ImmersiveOptionsInner, LightEffectOptionsInner } from "arkui/component/idlize"
 
 namespace uiMaterial {
@@ -71,6 +72,7 @@ namespace uiMaterial {
         applyShadow?: boolean,
         interactive?: boolean,
         lightEffect?: LightEffectOptions | null,
+        colorMode?: ThemeColorMode,
         colorBlendMode?: MaterialColorBlendMode,
     }
     class Cleaner {
@@ -132,6 +134,8 @@ namespace uiMaterial {
                     applyShadow: options_cast.applyShadow,
                     interactive: options_cast.interactive,
                     lightEffect: ImmersiveMaterial.ConvertLightEffectOptions(options_cast.lightEffect),
+                    colorMode: (options_cast.colorMode === undefined) ? undefined :
+                        (options_cast.colorMode as ThemeColorMode).valueOf(),
                     colorBlendMode: (options_cast.colorBlendMode === undefined) ? undefined :
                         (options_cast.colorBlendMode as MaterialColorBlendMode).valueOf(),
                 } as ImmersiveOptionsInner;

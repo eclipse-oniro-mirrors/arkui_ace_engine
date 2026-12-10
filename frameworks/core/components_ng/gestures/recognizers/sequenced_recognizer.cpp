@@ -45,9 +45,7 @@ void SequencedRecognizer::SendCallbackMsg(const std::unique_ptr<GestureEventFunc
     }
     if (callback && *callback) {
         GestureEvent info;
-        // callback may be overwritten in its invoke so we copy it first
-        auto callbackFunction = *callback;
-        callbackFunction(info);
+        (*callback)(info);
     }
 }
 
@@ -62,6 +60,11 @@ void SequencedRecognizer::OnRejected()
         auto recognizer = *iter;
         if (recognizer) {
             if (recognizer->IsBridgeMode()) {
+                ++iter;
+                continue;
+            }
+            if (recognizer->IsEscapedToManager()) {
+                ++iter;
                 continue;
             }
             recognizer->OnRejected();
@@ -339,8 +342,10 @@ bool SequencedRecognizer::CheckBetweenTwoLongPressRecognizer(int32_t currentInde
     std::advance(iterBefore, currentIndex - 1);
     auto iterAfter = recognizers_.begin();
     std::advance(iterAfter, currentIndex);
-    return AceType::InstanceOf<LongPressRecognizer>(*iterBefore) &&
-           AceType::InstanceOf<LongPressRecognizer>(*iterAfter);
+    if (AceType::InstanceOf<LongPressRecognizer>(*iterBefore) && AceType::InstanceOf<LongPressRecognizer>(*iterAfter)) {
+        return true;
+    }
+    return false;
 }
 
 void SequencedRecognizer::SendTouchEventToNextRecognizer(

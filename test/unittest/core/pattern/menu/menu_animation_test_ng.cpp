@@ -362,18 +362,18 @@ HWTEST_F(MenuAnimationTestNg, InitPreviewMenuAnimationInfo002, TestSize.Level1)
     ASSERT_NE(menuWrapperNode, nullptr);
     auto menuWrapperPattern = menuWrapperNode->GetPattern<MenuWrapperPattern>();
     ASSERT_NE(menuWrapperPattern, nullptr);
-
+ 
     auto pipeline = menuWrapperNode->GetContextWithCheck();
     ASSERT_NE(pipeline, nullptr);
     auto menuTheme = AceType::MakeRefPtr<MenuTheme>();
     ASSERT_NE(menuTheme, nullptr);
-
+ 
     auto menuNode = menuWrapperPattern->GetMenu();
     ASSERT_NE(menuNode, nullptr);
     auto menuPattern = menuNode->GetPattern<MenuPattern>();
     ASSERT_NE(menuPattern, nullptr);
     menuPattern->targetSize_ = SizeF(TARGET_SIZE_WIDTH, TARGET_SIZE_HEIGHT);
-
+ 
     menuWrapperPattern->hasTransitionEffect_ = false;
     menuPattern->isShowHoverImage_ = true;
     menuPattern->previewMode_ = MenuPreviewMode::IMAGE;

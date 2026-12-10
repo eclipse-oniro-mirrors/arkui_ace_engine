@@ -685,6 +685,7 @@ RefPtr<FrameNode> BuildControlButtonForCj(
     auto renderContext = buttonNode->GetRenderContext();
     CHECK_NULL_RETURN(renderContext, nullptr);
     renderContext->UpdateBackgroundColor(theme->GetControlBtnColor(isCloseButton, ControlBtnColorType::NORMAL));
+    buttonModifier->updateBackgroundColorFlagByUserToLayoutProp(buttonHandle, true);
 
     SetupButtonClickEvent(buttonNode, std::move(clickCallback), buttonKey);
     buttonNode->SetDraggable(canDrag);

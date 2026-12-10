@@ -1224,7 +1224,7 @@ HWTEST_F(CustomMenuItemPatternTestNg, CustomMenuItemPatternTestNg_OnTouchHorizon
 
 /**
  * @tc.name: CustomMenuItemPatternTestNg_OnTouchHorizontalSwipeWithVerticalJitterStillClick001
- * @tc.desc: Test CustomMenuItem OnTouch treats a predominantly horizontal swipe (offsetX > offsetY) as a click
+ * @tc.desc: Test CustomMenuItem OnTouch treats a predominantly horizontal swipe (dx > dy) as a click
  *           even when the vertical jitter exceeds DEFAULT_CLICK_DISTANCE, because the child Button's
  *           ClickRecognizer (using response-region hit testing) still fires in this case and OnTouch
  *           must stay aligned. Reproduces the field scenario where a horizontal swipe with hand jitter
@@ -1259,7 +1259,7 @@ HWTEST_F(CustomMenuItemPatternTestNg,
     info.touches_.emplace_back(locationInfo);
     pattern->OnTouch(info);
 
-    // Horizontal swipe with vertical jitter beyond DEFAULT_CLICK_DISTANCE: offsetX (70) > offsetY (20) > 15.
+    // Horizontal swipe with vertical jitter beyond DEFAULT_CLICK_DISTANCE: dx (70) > dy (20) > 15.
     // The gesture is predominantly horizontal, so movedOutOfRegion_ must NOT be set.
     info.touches_.pop_front();
     locationInfo.SetTouchType(TouchType::MOVE);

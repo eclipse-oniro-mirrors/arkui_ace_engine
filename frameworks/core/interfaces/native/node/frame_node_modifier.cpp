@@ -751,7 +751,7 @@ ArkUI_Int32 SetDrawCompleteEvent(ArkUINodeHandle node, void* userData, void* onD
         if (!func) {
             return;
         }
-        LOG_CALLBACK("OH_ArkUI_RegisterDrawCallbackOnNodeHandle", func);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_RegisterDrawCallbackOnNodeHandle", func);
         func(userData);
     };
     ViewAbstract::SetDrawCompleteEvent(frameNode, std::move(onDrawCallBack));
@@ -776,7 +776,7 @@ ArkUI_Int32 SetLayoutEvent(ArkUINodeHandle node, void* userData, void* onLayout)
         if (!func) {
             return;
         }
-        LOG_CALLBACK("OH_ArkUI_RegisterLayoutCallbackOnNodeHandle", func);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_RegisterLayoutCallbackOnNodeHandle", func);
         func(userData);
     };
     ViewAbstract::SetLayoutEvent(frameNode, std::move(onLayoutCallBack));

@@ -43,6 +43,7 @@
 #include "core/components_ng/pattern/calendar/calendar_paint_method.h"
 #include "core/components_ng/pattern/calendar/calendar_paint_property.h"
 #include "core/components_ng/pattern/calendar/calendar_pattern.h"
+#include "core/components_ng/token_theme/token_theme_storage.h"
 #include "core/components_ng/pattern/swiper/swiper_layout_property.h"
 #include "core/components_ng/pattern/swiper/swiper_paint_property.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
@@ -1682,5 +1683,181 @@ HWTEST_F(CalendarMonthTestNg, ChangeVirtualNodeContentTest002, TestSize.Level1)
 
     auto buttonAccessibilityProperty = buttonNode->GetAccessibilityProperty<AccessibilityProperty>();
     ASSERT_NE(buttonAccessibilityProperty, nullptr);
+}
+
+/**
+ * @tc.name: ResolveCalendarTheme_FreezesWhenScopedColorMode001
+ * @tc.desc: ResolveCalendarTheme freezes theme when API26+ dialog with scoped color mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarMonthTestNg, ResolveCalendarTheme_FreezesWhenScopedColorMode001, TestSize.Level1)
+{
+    constexpr int32_t testScopeId = 42;
+    constexpr int32_t testTokenThemeId = 10001;
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::CALENDAR_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<CalendarMonthPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CalendarMonthPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->SetCalendarDialogFlag(true);
+    frameNode->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    frameNode->SetThemeScopeId(testScopeId);
+
+    auto tokenTheme = AceType::MakeRefPtr<TokenTheme>(testTokenThemeId);
+    tokenTheme->SetColorMode(ColorMode::DARK);
+    TokenThemeStorage::GetInstance()->CacheSet(tokenTheme);
+    TokenThemeStorage::GetInstance()->StoreThemeScope(testScopeId, testTokenThemeId);
+
+    EXPECT_FALSE(pattern->hasFrozenTheme_);
+    auto result = pattern->ResolveCalendarTheme();
+    EXPECT_NE(result, nullptr);
+    EXPECT_TRUE(pattern->hasFrozenTheme_);
+    EXPECT_EQ(pattern->frozenTheme_, result);
+
+    TokenThemeStorage::GetInstance()->RemoveThemeScope(testScopeId);
+    frameNode->SetThemeScopeId(0);
+}
+
+/**
+ * @tc.name: ResolveCalendarTheme_ReturnsFrozenTheme001
+ * @tc.desc: ResolveCalendarTheme returns cached frozenTheme_ on subsequent calls.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarMonthTestNg, ResolveCalendarTheme_ReturnsFrozenTheme001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::CALENDAR_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<CalendarMonthPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CalendarMonthPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto frozenTheme = AceType::MakeRefPtr<CalendarTheme>();
+    frozenTheme->GetCalendarTheme().weekColor = Color::RED;
+    pattern->frozenTheme_ = frozenTheme;
+    pattern->hasFrozenTheme_ = true;
+
+    auto result = pattern->ResolveCalendarTheme();
+    EXPECT_EQ(result, frozenTheme);
+}
+
+/**
+ * @tc.name: ResolveCalendarTheme_NoFreezeWhenNotDialog001
+ * @tc.desc: ResolveCalendarTheme does not freeze when isCalendarDialog_ is false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarMonthTestNg, ResolveCalendarTheme_NoFreezeWhenNotDialog001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::CALENDAR_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<CalendarMonthPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CalendarMonthPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->SetCalendarDialogFlag(false);
+    frameNode->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+
+    auto result = pattern->ResolveCalendarTheme();
+    EXPECT_NE(result, nullptr);
+    EXPECT_FALSE(pattern->hasFrozenTheme_);
+}
+
+/**
+ * @tc.name: ResolveCalendarTheme_NoFreezeWhenNoScopeId001
+ * @tc.desc: ResolveCalendarTheme does not freeze when themeScopeId is 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarMonthTestNg, ResolveCalendarTheme_NoFreezeWhenNoScopeId001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::CALENDAR_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<CalendarMonthPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CalendarMonthPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->SetCalendarDialogFlag(true);
+    frameNode->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    frameNode->SetThemeScopeId(0);
+
+    auto result = pattern->ResolveCalendarTheme();
+    EXPECT_NE(result, nullptr);
+    EXPECT_FALSE(pattern->hasFrozenTheme_);
+}
+
+/**
+ * @tc.name: OnAttachToMainTree_PreWarmsFrozenTheme001
+ * @tc.desc: OnAttachToMainTree calls ResolveCalendarTheme to pre-warm frozen theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CalendarMonthTestNg, OnAttachToMainTree_PreWarmsFrozenTheme001, TestSize.Level1)
+{
+    constexpr int32_t testScopeId = 43;
+    constexpr int32_t testTokenThemeId = 10002;
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<CalendarTheme>()));
+
+    auto* stack = ViewStackProcessor::GetInstance();
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        V2::CALENDAR_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<CalendarMonthPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CalendarMonthPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->SetCalendarDialogFlag(true);
+    frameNode->apiVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX);
+    frameNode->SetThemeScopeId(testScopeId);
+
+    auto tokenTheme = AceType::MakeRefPtr<TokenTheme>(testTokenThemeId);
+    tokenTheme->SetColorMode(ColorMode::DARK);
+    TokenThemeStorage::GetInstance()->CacheSet(tokenTheme);
+    TokenThemeStorage::GetInstance()->StoreThemeScope(testScopeId, testTokenThemeId);
+
+    EXPECT_FALSE(pattern->hasFrozenTheme_);
+    pattern->OnAttachToMainTree();
+    EXPECT_TRUE(pattern->hasFrozenTheme_);
+
+    TokenThemeStorage::GetInstance()->RemoveThemeScope(testScopeId);
+    frameNode->SetThemeScopeId(0);
 }
 } // namespace OHOS::Ace::NG

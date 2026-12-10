@@ -67,7 +67,7 @@ HWTEST_F(GridRowMultiThreadTestNG, MultiThreadLifecycleCallbackTest001, TestSize
     // Simulate calling OnDetachFromMainTreeMultiThread.
     pattern->OnDetachFromMainTreeMultiThread();
 
-    // Verify that the callback is unregistered (check if callbackId_ has been reset)
+    // Verify that callbackId_ still has value (not reset by OnDetachFromMainTreeMultiThread)
     /**
      * @tc.expected: pattern->callbackId_ has value
      */
@@ -164,12 +164,12 @@ HWTEST_F(GridRowMultiThreadTestNG, THREAD_SAFE_NODE_CHECK_MacroTest001, TestSize
 
     // Call OnDetachFromMainTree (the main thread version).
     pattern->OnDetachFromMainTree(); // This will call OnDetachFromMainTreeMultiThread
-    EXPECT_TRUE(pattern->callbackId_.has_value()); // Verify that the callback is unregistered
+    EXPECT_TRUE(pattern->callbackId_.has_value()); // Verify that callbackId_ still has value
 
     // Call OnDetachFromFrameNode (the main thread version).
     pattern->OnDetachFromFrameNode(frameNode.GetRawPtr());
 
-    // The state should remain unregistered
+    // The state should remain registered
     /**
      * @tc.expected: pattern->callbackId_ has value
      */

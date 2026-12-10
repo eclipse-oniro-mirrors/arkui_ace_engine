@@ -23,6 +23,7 @@
 
 #include <cstring>
 #include <memory>
+#include <mutex>
 
 #include "event_converter.h"
 #include "interfaces/native/event/ui_input_event_impl.h"
@@ -293,6 +294,32 @@ bool InitialFullImpl()
 
 std::set<ArkUI_NodeHandle> g_nodeSet;
 
+std::mutex g_allNodeSetMutex;
+std::set<ArkUI_NodeHandle> g_allNodeSet;
+
+void RegisterAllArkUINode(ArkUI_NodeHandle node)
+{
+    CHECK_NULL_VOID(node);
+    std::lock_guard<std::mutex> lock(g_allNodeSetMutex);
+    g_allNodeSet.emplace(node);
+}
+
+void UnregisterAllArkUINode(ArkUI_NodeHandle node)
+{
+    CHECK_NULL_VOID(node);
+    std::lock_guard<std::mutex> lock(g_allNodeSetMutex);
+    g_allNodeSet.erase(node);
+}
+
+bool IsValidAllArkUINode(ArkUI_NodeHandle nodePtr)
+{
+    if (!nodePtr) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(g_allNodeSetMutex);
+    return g_allNodeSet.count(nodePtr) > 0;
+}
+
 bool IsValidArkUINode(ArkUI_NodeHandle nodePtr)
 {
     if (!nodePtr) {
@@ -338,6 +365,7 @@ ArkUI_NodeHandle CreateNode(ArkUI_NodeType type)
         .type = type, .uiNodeHandle = uiNode, .cNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
     impl->getExtendedAPI()->setAttachNodePtr(uiNode, reinterpret_cast<void*>(arkUINode));
     g_nodeSet.emplace(arkUINode);
+    RegisterAllArkUINode(arkUINode);
     return arkUINode;
 }
 
@@ -393,6 +421,7 @@ void DisposeNode(ArkUI_NodeHandle nativePtr)
     impl->getBasicAPI()->disposeNode(nativePtr->uiNodeHandle);
     DisposeNativeSource(nativePtr);
     g_nodeSet.erase(nativePtr);
+    UnregisterAllArkUINode(nativePtr);
     // Prevent the invalidation store from being optimized away before deallocation.
     volatile uint32_t* magic = &nativePtr->magic;
     *magic = ARKUI_NODE_MAGIC_INVALID;
@@ -918,7 +947,7 @@ int32_t GetNativeNodeEventType(ArkUINodeEvent* innerEvent, bool isCommonEvent)
 {
     int32_t invalidType = -1;
     auto* nodePtr = reinterpret_cast<ArkUI_NodeHandle>(innerEvent->extraParam);
-    if (!IsValidArkUINode(nodePtr) && !(isCommonEvent && nodePtr)) {
+    if (!IsValidArkUINode(nodePtr) && !(isCommonEvent && IsValidAllArkUINode(nodePtr))) {
         return invalidType;
     }
     if (isCommonEvent ? !nodePtr->extraCommonData : !nodePtr->extraData) {
@@ -1006,7 +1035,7 @@ void HandleNodeEvent(ArkUI_NodeEvent* event)
         TriggerNodeEvent(event, eventListenersSet);
     }
     if (g_eventReceiver) {
-        LOG_CALLBACK("ArkUI_NativeNodeAPI_1.registerNodeEventReceiver", g_eventReceiver);
+        LOG_CALLBACK_DEBUG("ArkUI_NativeNodeAPI_1.registerNodeEventReceiver", g_eventReceiver);
         g_eventReceiver(event);
     }
 }
@@ -1026,7 +1055,7 @@ void TriggerNodeEvent(ArkUI_NodeEvent* event, std::set<void (*)(ArkUI_NodeEvent*
     // Use the copy for iteration and callbacks
     for (const auto& eventListener : listenersCopy) {
         {
-            LOG_CALLBACK("ArkUI_NativeNodeAPI_1.addNodeEventReceiver", eventListener);
+            LOG_CALLBACK_DEBUG("ArkUI_NativeNodeAPI_1.addNodeEventReceiver", eventListener);
             eventListener(event);
         }
         if (!IsValidArkUINode(event->node)) {
@@ -1125,7 +1154,7 @@ void TriggerNodeCommonEvent(ArkUI_NodeEvent* event, int32_t eventType,
         } else if (eventType == NODE_EVENT_ON_AREA_CHANGE) {
             source = "OH_ArkUI_NativeModule_RegisterCommonAreaApproximateChangeEvent";
         }
-        LOG_CALLBACK(source, eventListener);
+        LOG_CALLBACK_DEBUG(source, eventListener);
         (*eventListener)(event);
     }
 }
@@ -1800,6 +1829,7 @@ ArkUI_NodeHandle GetArkUINode(ArkUINodeHandle node)
         .type = -1, .uiNodeHandle = node, .cNode = false, .magic = ARKUI_NODE_MAGIC_VALID });
     arkUINode->type = GetNodeTypeByTag(arkUINode);
     impl->getExtendedAPI()->setAttachNodePtr((arkUINode)->uiNodeHandle, reinterpret_cast<void*>(arkUINode));
+    RegisterAllArkUINode(arkUINode);
     return reinterpret_cast<ArkUI_NodeHandle>(arkUINode);
 }
 
@@ -1929,6 +1959,7 @@ void RegisterBindNativeNode(ArkUI_NodeHandle node)
 {
     CHECK_NULL_VOID(node);
     g_nodeSet.emplace(node);
+    RegisterAllArkUINode(node);
 }
 
 bool MakeCommonEventMap(ArkUI_NodeHandle node, ArkUI_NodeEventType eventType, void* userData,

@@ -21,6 +21,7 @@
 #include "render_service_client/core/ui_effect/property/include/rs_ui_shader_base.h"
 #include "test/unittest/core/rosen/rosen_render_context_test.h"
 
+#include "base/image/image_color_filter.h"
 #include "core/components/common/properties/blend_mode.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
 
@@ -84,6 +85,15 @@ Rosen::Vector4f GetBackgroundPointLightPosition(const RefPtr<RosenRenderContext>
         return emptyPosition;
     }
     return position->Get();
+}
+
+std::vector<float> MakeColorMatrix(int size)
+{
+    std::vector<float> matrix(size);
+    if (size == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        matrix[0] = 1.0f;
+    }
+    return matrix;
 }
 } // namespace
 
@@ -229,6 +239,30 @@ HWTEST_F(RosenRenderContextTest, RosenRenderContextTestTwo007, TestSize.Level1)
     context->UpdateVibrancyMode(VibrancyMode::BRIGHTEN);
     EXPECT_TRUE(context->HasVibrancyMode());
     EXPECT_TRUE(HasForegroundNGBlender(context));
+}
+
+/**
+ * @tc.name: RosenRenderContextTestTwo008
+ * @tc.desc: OnFrontColorFilterEffectUpdate test, different branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RosenRenderContextTest, RosenRenderContextTestTwo008, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(
+        VIBRANCY_TEST_NODE_TAG, VIBRANCY_TEST_NODE_ID, []() { return AceType::MakeRefPtr<PagePattern>(nullptr); });
+    auto context = InitRosenRenderContext(frameNode);
+    ASSERT_NE(context, nullptr);
+    ASSERT_NE(context->GetRSNode(), nullptr);
+    auto matrix1 = MakeColorMatrix(0);
+    auto matrix2 = MakeColorMatrix(Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE);
+    // set a matrix with incorrect size.
+    context->UpdateFrontColorFilterEffect(matrix1);
+    // set a matrix with correct size.
+    context->UpdateFrontColorFilterEffect(matrix2);
+    auto getValueOpt = context->GetFrontColorFilterEffect();
+    ASSERT_TRUE(getValueOpt.has_value());
+    ASSERT_EQ((*getValueOpt).size(), matrix2.size());
+    EXPECT_TRUE(NearEqual((*getValueOpt)[0], matrix2[0]));
 }
 
 /**

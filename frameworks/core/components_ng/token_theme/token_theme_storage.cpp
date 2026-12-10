@@ -126,6 +126,9 @@ const RefPtr<TokenTheme>& TokenThemeStorage::GetDefaultTheme()
 const RefPtr<TokenTheme>& TokenThemeStorage::GetDefaultThemeWithInstance(int32_t instanceId)
 {
     std::lock_guard<std::mutex> lock(instanceBrandColorMutex_);
+    if (instanceId == 0) {
+        return GetDefaultTheme();
+    }
     if (instanceDefaultThemerMap_.find(instanceId) != instanceDefaultThemerMap_.end()) {
         return instanceDefaultThemerMap_[instanceId];
     }
@@ -379,18 +382,12 @@ void TokenThemeStorage::StoreInstanceBrandColor(int32_t instanceId, const BrandC
 void TokenThemeStorage::UpdateInstanceDefaultTheme(int32_t instanceId)
 {
     std::lock_guard<std::mutex> lock(instanceBrandColorMutex_);
-    auto it = instanceDefaultThemerMap_.find(instanceId);
-    if (it == instanceDefaultThemerMap_.end()) {
-        TAG_LOGD(AceLogTag::ACE_THEME, "UpdateInstanceDefaultTheme skip, no instance theme: %{public}d", instanceId);
-        return;
-    }
-
     ContainerScope scope(instanceId);
     auto theme = CreateSystemTokenTheme(CheckLocalAndSystemColorMode());
     if (theme) {
-        it->second = theme;
+        instanceDefaultThemerMap_[instanceId] = theme;
     } else {
-        instanceDefaultThemerMap_.erase(it);
+        instanceDefaultThemerMap_.erase(instanceId);
     }
     TAG_LOGI(AceLogTag::ACE_THEME, "UpdateInstanceDefaultTheme instanceId: %{public}d, rebuilt: %{public}d",
         instanceId, theme != nullptr);

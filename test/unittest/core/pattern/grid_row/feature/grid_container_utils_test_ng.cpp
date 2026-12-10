@@ -121,7 +121,7 @@ HWTEST_F(GridContainerUtilsTestNG, InheritGridColumnsTest02, TestSize.Level0)
 }
 
 /**
- * @tc.name: InheritGridColumnsTest02
+ * @tc.name: InheritGridColumnsTest03
  * @tc.desc: Test InheritGridColumns()
  * @tc.type: FUNC
  */

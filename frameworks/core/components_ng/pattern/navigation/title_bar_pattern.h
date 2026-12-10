@@ -469,7 +469,7 @@ public:
     void UpdateMenuIconEffect(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
     void UpdateMenuMaterial(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
     void UpdateMenuBrightnessEffect(const RefPtr<UINode>& menuNode, bool forceUpdate = false);
-    void UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode);
+    void UpdateMenuVibrancyMode(const RefPtr<UINode>& menuNode, VibrancyMode mode);
     void MarkMenuUIEffectNeedUpdate();
     RefPtr<UiMaterial> GetCurrentMaterial();
     enum class TitleBarAreaType {
@@ -602,6 +602,7 @@ private:
     void UpdateMenuMaterialInner(const RefPtr<UINode>& menuNode, const RefPtr<UiMaterial>& material);
     void UpdateTitleTextUIEffect();
     void UpdateVibrancyMode();
+    VibrancyMode ResolveVibrancyMode(VibrancyMode mode, TitleBarAreaType areaType);
     RefPtr<UiMaterial> GetOrCreateDefaultMaterial();
     void CreateBrightnessEffectIfNeeded();
     void UpdateTitleBarUIEffectForColorModeChange();
@@ -727,6 +728,7 @@ private:
     bool needUpdateMenuEffect_ = false;
     bool needUpdateMenuMaterial_ = false;
     bool needUpdateMenuBrightness_ = false;
+    bool needUpdateVibrancyMode_ = false;
     std::optional<int32_t> transparencyListenerId_;
     RefPtr<FrameNode> backBtnAndTextColorPickerNode_;
     RefPtr<FrameNode> menuColorPickerNode_;

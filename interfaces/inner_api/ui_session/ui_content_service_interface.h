@@ -47,6 +47,7 @@ using SendCommandFinishCallback = std::function<void(const std::string&)>;
 constexpr int32_t DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS = 1500;
 constexpr int32_t DEFAULT_PAGE_TRANSLATE_CALLBACK_TIMEOUT_MS = 5000;
 constexpr int32_t DEFAULT_SEND_COMMAND_CALLBACK_TIMEOUT_MS = 5000;
+constexpr int32_t DEFAULT_EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT_MS = 5000;
 
 class ACE_FORCE_EXPORT IUiContentService : public OHOS::IRemoteBroker {
 public:
@@ -522,11 +523,11 @@ public:
     }
 
     /**
-     * Query the live UIExtension session belonging to this UIContent.
+     * Query the live UIExtension session belonging to the focused UIContent in this process.
      * @param componentNodeId UIExtensionComponent node ID from the host inspector tree.
      * @param persistentId Session persistent ID on success; -1 on failure.
      * @return NO_ERROR on success, PARAM_INVALID for an invalid/foreign component,
-     *         FAILED if the session or UIContent is unavailable, or REPLY_ERROR for IPC failure.
+     *         FAILED if the session or focused UIContent is unavailable, or REPLY_ERROR for IPC failure.
      * This synchronous SA-only query does not require Connect and never forwards commands.
      */
     virtual int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)

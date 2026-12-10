@@ -57,6 +57,8 @@ constexpr float FIRST_ITEM_WIDTH = 100.0f;
 constexpr float FIRST_ITEM_HEIGHT = 50.0f;
 constexpr float AGE_FONT_SIZE_SCALE = 1.75f;
 constexpr float PERCENT_HALF = 0.5f;
+constexpr Dimension UNDEFINED_FONT_BADGE_SIZE = 12.0_vp;
+constexpr float UNDEFINED_FONT_BORDER_WIDTH = 2.0f;
 } // namespace
 
 class BadgeLayoutAlgorithmTestNg : public TestNG {
@@ -75,6 +77,7 @@ public:
 protected:
     std::pair<RefPtr<FrameNode>, RefPtr<LayoutWrapperNode>> CreateChild(const LayoutConstraintF& childLayoutConstraint);
     void CreateFrameNodeAndBadgeModelNG(const Dimension badgeCircleSize);
+    RefPtr<LayoutWrapperNode> CreateBadgeWithUndefinedFont(const std::string& value);
 
     RefPtr<FrameNode> frameNode_;
     RefPtr<BadgePattern> pattern_;
@@ -1905,4 +1908,80 @@ HWTEST_F(BadgeLayoutAlgorithmTestNg, BadgeLayoutAlgorithmTestNg044, TestSize.Lev
     EXPECT_EQ(result.GetX(), badgeCircleDiameter - textWidth - adjustOffset);
     EXPECT_EQ(result.GetY(), -adjustOffset);
 }
+
+RefPtr<LayoutWrapperNode> BadgeLayoutAlgorithmTestNg::CreateBadgeWithUndefinedFont(const std::string& value)
+{
+    BadgeParameters parameters;
+    parameters.badgeValue = value;
+    parameters.badgeFontSize = Dimension(-1.0, DimensionUnit::VP);
+    parameters.badgeCircleSize = UNDEFINED_FONT_BADGE_SIZE;
+    parameters.badgeBorderWidth = Dimension(UNDEFINED_FONT_BORDER_WIDTH, DimensionUnit::PX);
+    BadgeModelNG::CreateModel(parameters, true, false);
+    GetInstance();
+
+    auto wrapper = AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_,
+        AceType::MakeRefPtr<GeometryNode>(), layoutProperty_);
+    layoutProperty_->UpdateLayoutConstraint(LayoutConstraintF());
+    layoutProperty_->UpdateContentConstraint();
+    auto constraint = layoutProperty_->CreateChildConstraint();
+    auto [contentNode, contentWrapper] = CreateChild(constraint);
+    auto [textNode, textWrapper] = CreateChild(constraint);
+    contentNode->MountToParent(frameNode_);
+    textNode->MountToParent(frameNode_);
+    wrapper->AppendChild(contentWrapper);
+    wrapper->AppendChild(textWrapper);
+    textNode->GetLayoutProperty<TextLayoutProperty>()->UpdateContent(value);
+    textWrapper->GetGeometryNode()->SetContentSize(SizeF(40.0f, 50.0f));
+    textWrapper->GetLayoutAlgorithm()->SetSkipMeasure();
+    textWrapper->GetLayoutAlgorithm()->SetSkipLayout();
+    return wrapper;
+}
+
+/**
+ * @tc.name: LayoutSingleGlyphWithUndefinedFont001
+ * @tc.desc: An omitted font size keeps the single-character badge at the configured circle diameter.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeLayoutAlgorithmTestNg, LayoutSingleGlyphWithUndefinedFont001, TestSize.Level1)
+{
+    auto wrapper = CreateBadgeWithUndefinedFont("A");
+    auto algorithm = pattern_->CreateLayoutAlgorithm();
+    algorithm->Measure(AceType::RawPtr(wrapper));
+    auto text = wrapper->GetOrCreateChildByIndex(1);
+    ASSERT_NE(text, nullptr);
+    auto constraint = text->GetLayoutProperty()->GetLayoutConstraint();
+    ASSERT_TRUE(constraint.has_value());
+    auto diameter = UNDEFINED_FONT_BADGE_SIZE.ConvertToPx();
+    EXPECT_EQ(constraint->selfIdealSize, OptionalSizeF(diameter, diameter));
+
+    algorithm->Layout(AceType::RawPtr(wrapper));
+    auto radius = text->GetHostNode()->GetRenderContext()->GetBorderRadius();
+    ASSERT_TRUE(radius.has_value());
+    EXPECT_EQ(radius->radiusTopLeft, Dimension(diameter / 2 + UNDEFINED_FONT_BORDER_WIDTH));
+}
+
+/**
+ * @tc.name: LayoutMultipleGlyphsWithUndefinedFont001
+ * @tc.desc: A longer label expands horizontally and keeps the rounding radius of the configured circle.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BadgeLayoutAlgorithmTestNg, LayoutMultipleGlyphsWithUndefinedFont001, TestSize.Level1)
+{
+    auto wrapper = CreateBadgeWithUndefinedFont("AB");
+    auto algorithm = pattern_->CreateLayoutAlgorithm();
+    algorithm->Measure(AceType::RawPtr(wrapper));
+    auto text = wrapper->GetOrCreateChildByIndex(1);
+    ASSERT_NE(text, nullptr);
+    auto constraint = text->GetLayoutProperty()->GetLayoutConstraint();
+    ASSERT_TRUE(constraint.has_value());
+    auto diameter = UNDEFINED_FONT_BADGE_SIZE.ConvertToPx();
+    EXPECT_EQ(constraint->selfIdealSize.Height(), diameter);
+    EXPECT_GT(constraint->selfIdealSize.Width().value_or(0.0f), diameter);
+
+    algorithm->Layout(AceType::RawPtr(wrapper));
+    auto radius = text->GetHostNode()->GetRenderContext()->GetBorderRadius();
+    ASSERT_TRUE(radius.has_value());
+    EXPECT_EQ(radius->radiusTopLeft, Dimension(diameter / 2 + UNDEFINED_FONT_BORDER_WIDTH));
+}
+
 } // namespace OHOS::Ace::NG
