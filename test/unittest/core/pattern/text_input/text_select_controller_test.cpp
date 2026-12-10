@@ -314,4 +314,67 @@ HWTEST_F(TextSelectControllerTest, UpdateSelectWithBlank001, TestSize.Level1)
     textSelectController->UpdateSelectWithBlank(localOffset);
     EXPECT_EQ(refPattern->textRect_.width_, 1);
 }
+
+class TextSelectControllerTddTest : public TextInputBases {
+};
+
+/**
+ * @tc.name: GetHandleTextAffinity001
+ * @tc.desc: Test GetHandleTextAffinity with selection ending at newline character
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextSelectControllerTddTest, GetHandleTextAffinity001, TestSize.Level1)
+{
+    CreateTextField("a\nb", "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    WeakPtr<Pattern> pattern = pattern_;
+    auto textSelectController = AceType::MakeRefPtr<TextSelectController>(pattern);
+    ASSERT_NE(textSelectController, nullptr);
+    textSelectController->pattern_ = pattern_;
+    textSelectController->contentController_ = AceType::MakeRefPtr<ContentController>(pattern_);
+    ASSERT_NE(textSelectController->contentController_, nullptr);
+    textSelectController->contentController_->content_ = u"a\nb";
+    textSelectController->firstHandleInfo_.index = 0;
+    textSelectController->secondHandleInfo_.index = 2;
+
+    auto affinity = textSelectController->GetHandleTextAffinity(2, TextAffinity::UPSTREAM);
+    EXPECT_EQ(affinity, TextAffinity::DOWNSTREAM);
+
+    textSelectController->firstHandleInfo_.index = 0;
+    textSelectController->secondHandleInfo_.index = 1;
+    auto affinityNoNewline = textSelectController->GetHandleTextAffinity(1, TextAffinity::UPSTREAM);
+    EXPECT_EQ(affinityNoNewline, TextAffinity::UPSTREAM);
+}
+
+/**
+ * @tc.name: IsSelectedLineBreak001
+ * @tc.desc: Test IsSelectedLineBreak with single-character newline selection
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextSelectControllerTddTest, IsSelectedLineBreak001, TestSize.Level1)
+{
+    CreateTextField("a\nb", "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    WeakPtr<Pattern> pattern = pattern_;
+    auto textSelectController = AceType::MakeRefPtr<TextSelectController>(pattern);
+    ASSERT_NE(textSelectController, nullptr);
+    textSelectController->pattern_ = pattern_;
+    textSelectController->contentController_ = AceType::MakeRefPtr<ContentController>(pattern_);
+    ASSERT_NE(textSelectController->contentController_, nullptr);
+    textSelectController->contentController_->content_ = u"a\nb";
+
+    textSelectController->firstHandleInfo_.index = 1;
+    textSelectController->secondHandleInfo_.index = 2;
+    EXPECT_TRUE(textSelectController->IsSelectedLineBreak());
+
+    textSelectController->firstHandleInfo_.index = 0;
+    textSelectController->secondHandleInfo_.index = 1;
+    EXPECT_FALSE(textSelectController->IsSelectedLineBreak());
+
+    textSelectController->firstHandleInfo_.index = 0;
+    textSelectController->secondHandleInfo_.index = 2;
+    EXPECT_FALSE(textSelectController->IsSelectedLineBreak());
+}
+
+
 } // namespace OHOS::Ace::NG

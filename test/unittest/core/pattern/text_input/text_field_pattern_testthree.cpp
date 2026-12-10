@@ -14,6 +14,7 @@
  */
 
 #include "test/mock/frameworks/core/common/mock_container.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "core/accessibility/accessibility_manager.h"
 #include "test/mock/frameworks/core/components_ng/render/mock_paragraph.h"
@@ -1584,4 +1585,157 @@ HWTEST_F(TextFieldPatternTestThree, CleanNodeCreateImageSourceInfoNonSvg001, Tes
     auto info = cleanNodeArea->CreateImageSourceInfo();
     EXPECT_EQ(info.GetSrc(), "/test/icon.png");
 }
+
+class TextFieldPatternReportTest : public TextInputBases {
+};
+
+/**
+ * @tc.name: IsCloseKeyboard001
+ * @tc.desc: Test IsCloseKeyboard when manager has no continue feature
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, IsCloseKeyboard001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    auto manager = AceType::DynamicCast<TextFieldManagerNG>(
+        MockPipelineContext::GetCurrent()->GetTextFieldManager());
+    ASSERT_NE(manager, nullptr);
+    manager->continueFeature_ = false;
+    pattern_->customKeyboardBuilder_ = []() {};
+    pattern_->isCustomKeyboardAttached_ = true;
+    EXPECT_TRUE(pattern_->IsCloseKeyboard(manager));
+
+    pattern_->isCustomKeyboardAttached_ = false;
+    EXPECT_FALSE(pattern_->IsCloseKeyboard(manager));
+
+    pattern_->isCustomKeyboardAttached_ = true;
+    pattern_->customKeyboardBuilder_ = nullptr;
+    pattern_->customKeyboard_ = nullptr;
+    EXPECT_FALSE(pattern_->IsCloseKeyboard(manager));
+}
+
+/**
+ * @tc.name: IsCloseKeyboard002
+ * @tc.desc: Test IsCloseKeyboard when manager has continue feature
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, IsCloseKeyboard002, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    auto manager = AceType::DynamicCast<TextFieldManagerNG>(
+        MockPipelineContext::GetCurrent()->GetTextFieldManager());
+    ASSERT_NE(manager, nullptr);
+    manager->continueFeature_ = true;
+    pattern_->customKeyboardBuilder_ = []() {};
+    pattern_->isCustomKeyboardAttached_ = true;
+
+    pattern_->blurReason_ = BlurReason::WINDOW_BLUR;
+    EXPECT_TRUE(pattern_->IsCloseKeyboard(manager));
+
+    pattern_->blurReason_ = BlurReason::VIEW_SWITCH;
+    EXPECT_TRUE(pattern_->IsCloseKeyboard(manager));
+
+    pattern_->blurReason_ = BlurReason::FOCUS_SWITCH;
+    EXPECT_FALSE(pattern_->IsCloseKeyboard(manager));
+}
+
+/**
+ * @tc.name: GetPageTextForReport001
+ * @tc.desc: Test GetPageTextForReport with input included and non-password text
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, GetPageTextForReport001, TestSize.Level1)
+{
+    CreateTextField("hello", "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    EXPECT_EQ(pattern_->GetPageTextForReport(true), "hello");
+}
+
+/**
+ * @tc.name: GetPageTextForReport002
+ * @tc.desc: Test GetPageTextForReport with empty text
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, GetPageTextForReport002, TestSize.Level1)
+{
+    CreateTextField("", "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    EXPECT_EQ(pattern_->GetPageTextForReport(true), "");
+}
+
+/**
+ * @tc.name: GetPageTextForReport003
+ * @tc.desc: Test GetPageTextForReport in password mode
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, GetPageTextForReport003, TestSize.Level1)
+{
+    CreateTextField("secret", "", [](TextFieldModelNG model) {
+        model.SetType(TextInputType::VISIBLE_PASSWORD);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    EXPECT_EQ(pattern_->GetPageTextForReport(true), "");
+}
+
+
+
+/**
+ * @tc.name: ProcessFocusStyleForTV001
+ * @tc.desc: Test ProcessFocusStyleForTV with non-window-blur and non-drag-select focus reason
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, ProcessFocusStyleForTV001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        model.SetInputStyle(InputStyle::INLINE);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    pattern_->blurReason_ = BlurReason::FOCUS_SWITCH;
+    pattern_->requestFocusReason_ = RequestFocusReason::CLICK;
+    pattern_->ProcessFocusStyleForTV();
+    EXPECT_TRUE(pattern_->inlineSelectAllFlag_);
+
+    pattern_->blurReason_ = BlurReason::WINDOW_BLUR;
+    pattern_->ProcessFocusStyleForTV();
+    EXPECT_FALSE(pattern_->inlineSelectAllFlag_);
+}
+
+/**
+ * @tc.name: ProcessFocusStyleForTV002
+ * @tc.desc: Test ProcessFocusStyleForTV with drag-select focus reason
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, ProcessFocusStyleForTV002, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        model.SetInputStyle(InputStyle::INLINE);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    pattern_->blurReason_ = BlurReason::FOCUS_SWITCH;
+    pattern_->requestFocusReason_ = RequestFocusReason::DRAG_SELECT;
+    pattern_->ProcessFocusStyleForTV();
+    EXPECT_FALSE(pattern_->inlineSelectAllFlag_);
+}
+
+/**
+ * @tc.name: CheckAutoSave001
+ * @tc.desc: Test CheckAutoSave with user name type and changed autofill text value
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternReportTest, CheckAutoSave001, TestSize.Level1)
+{
+    CreateTextField("hello", "", [](TextFieldModelNG model) {
+        model.SetType(TextInputType::USER_NAME);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    pattern_->lastAutoFillTextValue_ = "other";
+    EXPECT_TRUE(pattern_->CheckAutoSave());
+
+    pattern_->lastAutoFillTextValue_ = "hello";
+    EXPECT_FALSE(pattern_->CheckAutoSave());
+}
+
+
 } // namespace OHOS::Ace::NG
