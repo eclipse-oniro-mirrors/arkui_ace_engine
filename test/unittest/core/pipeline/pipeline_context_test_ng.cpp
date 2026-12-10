@@ -3813,5 +3813,29 @@ HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback009, TestSize.Level
     EXPECT_EQ(received2, 42u);
     context_->RemoveHostWindowInfoChangedCallback(id2);
 }
+
+/**
+ * @tc.name: HostWindowInfoChangedCallback010
+ * @tc.desc: Test Flush with same hostWindowId and focusWindowId as last time.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PipelineContextTestNg, HostWindowInfoChangedCallback010, TestSize.Level1)
+{
+    ASSERT_NE(context_, nullptr);
+    uint32_t received1 = 0;
+    uint32_t received2 = 0;
+    int32_t callbackId = context_->AddHostWindowInfoChangedCallback(
+        [&received1, &received2](uint32_t hostWindowId, uint32_t focusWindowId) {
+            received1 = hostWindowId;
+            received2 = focusWindowId;
+        });
+    context_->FlushHostWindowInfoChangedCallback(500u, 600u);
+    EXPECT_EQ(received1, 500u);
+    EXPECT_EQ(received2, 600u);
+    context_->FlushHostWindowInfoChangedCallback(500u, 600u);
+    EXPECT_EQ(received1, 500u);
+    EXPECT_EQ(received2, 600u);
+    context_->RemoveHostWindowInfoChangedCallback(callbackId);
+}
 } // namespace NG
 } // namespace OHOS::Ace

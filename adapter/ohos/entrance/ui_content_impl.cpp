@@ -4829,30 +4829,44 @@ void UIContentImpl::SetHostParams(const OHOS::AAFwk::WantParams& params)
     uIExtensionContainerHandler->SetHostParams(hostWindowInfo_.hostWantParams);
 }
 
-void UIContentImpl::UpdateHostWindowInfo(uint32_t hostWindowId)
+void UIContentImpl::UpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId)
 {
     TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT,
-        "[%{public}s][%{public}s][%{public}d]: UpdateHostWindowInfo, hostWindowId=%{public}u",
-        bundleName_.c_str(), moduleName_.c_str(), instanceId_, hostWindowId);
+        "[%{public}s][%{public}s][%{public}d]: UpdateHostWindowInfo, hostWindowId=%{public}u, focusWindowId=%{public}u",
+        bundleName_.c_str(), moduleName_.c_str(), instanceId_, hostWindowId, focusWindowId);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
     CHECK_NULL_VOID(container);
     auto taskExecutor = container->GetTaskExecutor();
     CHECK_NULL_VOID(taskExecutor);
     taskExecutor->PostTask(
-        [this, hostWindowId]() {
-            hostWindowInfo_.focusWindowId = hostWindowId;
-            auto realHostWindowId = window_->GetRealParentId();
-            hostWindowInfo_.realHostWindowId = realHostWindowId != 0 ?
-                realHostWindowId : hostWindowInfo_.realHostWindowId;
-            auto container = Platform::AceContainer::GetContainer(instanceId_);
-            CHECK_NULL_VOID(container);
-            container->SetFocusWindowId(hostWindowId);
-            container->SetRealHostWindowId(hostWindowInfo_.realHostWindowId);
-            auto pipeline = container->GetPipelineContext();
-            CHECK_NULL_VOID(pipeline);
-            pipeline->FlushHostWindowInfoChangedCallback(
-                hostWindowInfo_.realHostWindowId, hostWindowInfo_.focusWindowId);
+        [instanceId = instanceId_, hostWindowId, focusWindowId]() {
+            auto uiContent = UIContent::GetUIContent(instanceId);
+            CHECK_NULL_VOID(uiContent);
+            auto uiContentImpl = reinterpret_cast<UIContentImpl*>(uiContent);
+            CHECK_NULL_VOID(uiContentImpl);
+            uiContentImpl->InternalUpdateHostWindowInfo(hostWindowId, focusWindowId);
         }, TaskExecutor::TaskType::UI, "ArkUIUpdateHostWindowInfo");
+}
+
+void UIContentImpl::InternalUpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId)
+{
+    if (hostWindowId == hostWindowInfo_.realHostWindowId && focusWindowId == hostWindowInfo_.focusWindowId) {
+        TAG_LOGI(AceLogTag::ACE_UIEXTENSIONCOMPONENT,
+            "[%{public}s][%{public}s][%{public}d]: InternalUpdateHostWindowInfo skipped,"
+            " hostWindowId and focusWindowId not changed",
+            bundleName_.c_str(), moduleName_.c_str(), instanceId_);
+        return;
+    }
+    hostWindowInfo_.realHostWindowId = hostWindowId;
+    hostWindowInfo_.focusWindowId = focusWindowId;
+    auto container = Platform::AceContainer::GetContainer(instanceId_);
+    CHECK_NULL_VOID(container);
+    container->SetFocusWindowId(hostWindowInfo_.focusWindowId);
+    container->SetRealHostWindowId(hostWindowInfo_.realHostWindowId);
+    auto pipeline = container->GetPipelineContext();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->FlushHostWindowInfoChangedCallback(
+        hostWindowInfo_.realHostWindowId, hostWindowInfo_.focusWindowId);
 }
 
 void UIContentImpl::SetUIExtensionDensityFollowHost(OHOS::Rosen::DpiFollowStrategy dpiFollowStrategy)

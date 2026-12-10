@@ -447,15 +447,15 @@ int32_t SecuritySessionWrapperImpl::GetCallerPersistentId()
 int32_t SecuritySessionWrapperImpl::GetWindowSceneId()
 {
     auto pattern = hostPattern_.Upgrade();
-    CHECK_NULL_RETURN(pattern, 0);
+    CHECK_NULL_RETURN(pattern, INVALID_WINDOW_ID);
     auto hostWindowNode = WindowSceneHelper::FindWindowScene(pattern->GetHost());
-    CHECK_NULL_RETURN(hostWindowNode, 0);
+    CHECK_NULL_RETURN(hostWindowNode, INVALID_WINDOW_ID);
     auto hostNode = AceType::DynamicCast<FrameNode>(hostWindowNode);
-    CHECK_NULL_RETURN(hostNode, 0);
+    CHECK_NULL_RETURN(hostNode, INVALID_WINDOW_ID);
     auto hostPattern = hostNode->GetPattern<SystemWindowScene>();
-    CHECK_NULL_RETURN(hostPattern, 0);
+    CHECK_NULL_RETURN(hostPattern, INVALID_WINDOW_ID);
     auto hostSession = hostPattern->GetSession();
-    CHECK_NULL_RETURN(hostSession, 0);
+    CHECK_NULL_RETURN(hostSession, INVALID_WINDOW_ID);
     return hostSession->GetPersistentId();
 }
 
@@ -499,6 +499,7 @@ void SecuritySessionWrapperImpl::UpdateInstanceId(int32_t instanceId)
     }
 
     PLATFORM_LOGI("Update patternInstanceId %{public}d to %{public}d.", patternInstanceId_, instanceId);
+    instanceId_ = instanceId;
     patternInstanceId_ = instanceId;
     if (IsSessionValid()) {
         NotifyExtensionParentChanged();
@@ -506,7 +507,7 @@ void SecuritySessionWrapperImpl::UpdateInstanceId(int32_t instanceId)
     PLATFORM_LOGI("Update instanceId success.");
 }
 
-void SecuritySessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId)
+void SecuritySessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId)
 {
     CHECK_NULL_VOID(session_);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
@@ -547,14 +548,17 @@ void SecuritySessionWrapperImpl::NotifyExtensionParentChanged()
     CHECK_NULL_VOID(container);
     auto pipeline = AceType::DynamicCast<PipelineContext>(container->GetPipelineContext());
     CHECK_NULL_VOID(pipeline);
-    auto newHostWindowId = static_cast<uint32_t>(pipeline->GetRealHostWindowId());
-    auto focusWindowId = static_cast<uint32_t>(pipeline->GetFocusWindowId());
+    auto newHostWindowId = static_cast<uint32_t>(pipeline->GetFocusWindowId());
     int32_t windowSceneId = GetWindowSceneId();
     if (container->IsSceneBoardWindow() && windowSceneId != INVALID_WINDOW_ID) {
-        focusWindowId = static_cast<uint32_t>(windowSceneId);
+        newHostWindowId = static_cast<uint32_t>(windowSceneId);
     }
-    UpdateExtensionParent(newHostWindowId, focusWindowId);
+    UpdateExtensionParent(newHostWindowId);
     ReDispatchWantParams();
+    auto pattern = hostPattern_.Upgrade();
+    if (pattern) {
+        pattern->DispatchDisplayArea(true);
+    }
 }
 
 void SecuritySessionWrapperImpl::UpdateWindowSceneId()

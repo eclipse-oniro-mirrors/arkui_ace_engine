@@ -46,7 +46,7 @@ public:
     int32_t GetSessionId() const override;
     const std::shared_ptr<AAFwk::Want> GetWant() override;
     void UpdateInstanceId(int32_t instanceId) override;
-    void UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId) override;
+    void UpdateExtensionParent(uint32_t newHostWindowId) override;
     void NotifyExtensionParentChanged() override;
     void UpdateWindowSceneId() override;
 
