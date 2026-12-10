@@ -1093,3 +1093,151 @@ HWTEST_F(PatternLockPatternTestNg, PatternLockPatternTest025, TestSize.Level1)
     EXPECT_EQ(capturedResult.size(), 2);
 }
 }
+
+namespace OHOS::Ace::NG {
+
+/**
+ * @tc.name: PatternLockOnColorConfigBattery001
+ * @tc.desc: OnColorConfigurationUpdate with SetByUser flags and touch/reset guards with modifier states
+ * @tc.target: patternlock_pattern.cpp:1048:3
+ * @tc.target: patternlock_pattern.cpp:1052:1
+ * @tc.target: patternlock_pattern.cpp:1056:1
+ * @tc.target: patternlock_pattern.cpp:1060:1
+ * @tc.target: patternlock_pattern.cpp:1063:3
+ * @tc.target: patternlock_pattern.cpp:495:1
+ * @tc.target: patternlock_pattern.cpp:469:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockPatternTestNg, PatternLockOnColorConfigBattery001, TestSize.Level1)
+{
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(paintProperty_, nullptr);
+
+    // ===== 靶点 patternlock_pattern.cpp:1048/1052/1056/1060/1063 (colors all set by user) =====
+    paintProperty_->UpdatePathColorSetByUser(true);
+    paintProperty_->UpdateRegularColorSetByUser(true);
+    paintProperty_->UpdateActiveColorSetByUser(true);
+    paintProperty_->UpdateSelectedColorSetByUser(true);
+    paintProperty_->UpdateActiveCircleColorSetByUser(true);
+    auto pathColorBefore = paintProperty_->GetPathColorValue(Color::BLACK);
+    g_isConfigChangePerform = true;
+    pattern_->OnColorConfigurationUpdate();
+    g_isConfigChangePerform = false;
+    EXPECT_EQ(paintProperty_->GetPathColorValue(Color::BLACK).GetValue(), pathColorBefore.GetValue());
+
+    // ===== 靶点 patternlock_pattern.cpp:495 (touch down guard, auto reset disabled) =====
+    pattern_->autoReset_ = false;
+    pattern_->choosePoint_.emplace_back(1, 1);
+    pattern_->isMoveEventValid_ = false;
+    TouchLocationInfo locationInfo(0);
+    pattern_->OnTouchDown(locationInfo);
+    EXPECT_FALSE(pattern_->choosePoint_.empty());
+
+    // ===== 靶点 patternlock_pattern.cpp:469 (handle reset with null modifier) =====
+    pattern_->patternLockModifier_ = nullptr;
+    pattern_->autoReset_ = true;
+    pattern_->HandleReset();
+    EXPECT_TRUE(pattern_->choosePoint_.empty());
+}
+} // namespace OHOS::Ace::NG
+
+namespace OHOS::Ace::NG {
+
+/**
+ * @tc.name: PatternLockTouchAndColorBattery002
+ * @tc.desc: touch dispatch with multi fingers and OnColorConfigurationUpdate with unset-by-user colors
+ * @tc.target: patternlock_pattern.cpp:1048:3
+ * @tc.target: patternlock_pattern.cpp:1052:1
+ * @tc.target: patternlock_pattern.cpp:1056:1
+ * @tc.target: patternlock_pattern.cpp:1060:1
+ * @tc.target: patternlock_pattern.cpp:1063:3
+ * @tc.target: patternlock_pattern.cpp:298:1
+ * @tc.target: patternlock_pattern.cpp:299:1
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockPatternTestNg, PatternLockTouchAndColorBattery002, TestSize.Level1)
+{
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(paintProperty_, nullptr);
+
+    // ===== 靶点 patternlock_pattern.cpp:1048/1052/1056/1060/1063 (colors set by user but unset flag) =====
+    paintProperty_->UpdatePathColorSetByUser(false);
+    paintProperty_->UpdateRegularColorSetByUser(false);
+    paintProperty_->UpdateActiveColorSetByUser(false);
+    paintProperty_->UpdateSelectedColorSetByUser(false);
+    paintProperty_->UpdateActiveCircleColorSetByUser(false);
+    auto colorThemeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto colorTheme = AceType::MakeRefPtr<V2::PatternLockTheme>();
+    EXPECT_CALL(*colorThemeManager, GetTheme(_)).WillRepeatedly(Return(colorTheme));
+    EXPECT_CALL(*colorThemeManager, GetTheme(_, _)).WillRepeatedly(Return(colorTheme));
+    MockPipelineContext::GetCurrent()->SetThemeManager(colorThemeManager);
+    g_isConfigChangePerform = true;
+    pattern_->OnColorConfigurationUpdate();
+    g_isConfigChangePerform = false;
+    EXPECT_TRUE(paintProperty_->HasPathColor());
+
+    // ===== 靶点 patternlock_pattern.cpp:298/299 (multi finger dispatch with mismatch) =====
+    pattern_->patternLockModifier_ = AceType::MakeRefPtr<PatternLockModifier>(nullptr);
+    pattern_->fingerId_ = 1;
+    pattern_->isMoveEventValid_ = true;
+    Offset offset(150.0, 150.0);
+    TouchLocationInfo otherFinger(2);
+    otherFinger.SetLocalLocation(offset);
+    otherFinger.SetTouchType(TouchType::DOWN);
+    TouchLocationInfo mainFinger(1);
+    mainFinger.SetLocalLocation(offset);
+    mainFinger.SetTouchType(TouchType::UP);
+    TouchEventInfo multiTouchEvent("onMultiTouch");
+    multiTouchEvent.AddChangedTouchLocationInfo(std::move(otherFinger));
+    multiTouchEvent.AddChangedTouchLocationInfo(std::move(mainFinger));
+    pattern_->HandleTouchEvent(multiTouchEvent);
+    EXPECT_EQ(pattern_->fingerId_, -1);
+}
+
+/**
+ * @tc.name: PatternLockVirtualNodeBattery003
+ * @tc.desc: touch down full path with null modifier and virtual node with zero radius scale theme
+ * @tc.target: patternlock_pattern.cpp:507:0
+ * @tc.target: patternlock_pattern.cpp:211:0
+ * @tc.target: patternlock_pattern.cpp:226:0
+ * @tc.target: patternlock_pattern.cpp:230:1
+ * @tc.target: patternlock_pattern.cpp:331:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockPatternTestNg, PatternLockVirtualNodeBattery003, TestSize.Level1)
+{
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+
+    // ===== 靶点 patternlock_pattern.cpp:211/507 (touch down full path with null modifier) =====
+    pattern_->patternLockModifier_ = nullptr;
+    pattern_->choosePoint_.clear();
+    pattern_->isMoveEventValid_ = false;
+    pattern_->autoReset_ = true;
+    TouchLocationInfo downInfo(1);
+    downInfo.SetLocalLocation(Offset(150.0, 150.0));
+    downInfo.SetTouchType(TouchType::DOWN);
+    TouchEventInfo downEvent("onTouchDownRound2");
+    downEvent.AddChangedTouchLocationInfo(std::move(downInfo));
+    pattern_->HandleTouchEvent(downEvent);
+    EXPECT_EQ(pattern_->fingerId_, 1);
+
+    // ===== 靶点 patternlock_pattern.cpp:226 (modify virtual node with empty node vec) =====
+    pattern_->textAccessibilityNodeVec_.clear();
+    pattern_->ModifyAccessibilityVirtualNode();
+
+    // ===== 靶点 patternlock_pattern.cpp:230/331 (zero background radius scale theme) =====
+    pattern_->textAccessibilityNodeVec_.push_back(nullptr);
+    auto zeroScaleThemeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto zeroScaleTheme = AceType::MakeRefPtr<V2::PatternLockTheme>();
+    zeroScaleTheme->backgroundCircleRadius_ = Dimension(0.0f);
+    zeroScaleTheme->circleRadius_ = Dimension(6.0f);
+    EXPECT_CALL(*zeroScaleThemeManager, GetTheme(_)).WillRepeatedly(Return(zeroScaleTheme));
+    MockPipelineContext::GetCurrent()->SetThemeManager(zeroScaleThemeManager);
+    float handleRadius = 0.0f;
+    EXPECT_FALSE(pattern_->GetHandleCircleRadius(handleRadius));
+    pattern_->ModifyAccessibilityVirtualNode();
+}
+} // namespace OHOS::Ace::NG
