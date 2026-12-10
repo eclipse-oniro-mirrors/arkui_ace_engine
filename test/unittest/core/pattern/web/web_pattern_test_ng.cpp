@@ -58,6 +58,7 @@ enum PictureInPictureState {
     PIP_STATE_NONE,
     PIP_STATE_UPDATE_SURFACE,
     PIP_STATE_PAGE_CLOSE,
+    PIP_STATE_ABOUT_TO_STOP = 99,
 };
 
 enum PictureInPictureCallback {
@@ -4134,6 +4135,38 @@ HWTEST_F(WebPatternTestNg, PipLifecycleCallbackPip_010, TestSize.Level1)
     ASSERT_EQ(ret, true);
     PipLifecycleCallback(0, ABOUT_TO_STOP, 0);
     PipLifecycleCallback(0, STOPPED, 0);
+#endif
+}
+
+/**
+ * @tc.name: PipAboutToStopEvent_001
+ * @tc.desc: The ABOUT_TO_STOP lifecycle state is forwarded as the out-of-band
+ *           PIP_STATE_ABOUT_TO_STOP (99) event with the session's routing ids.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, PipAboutToStopEvent_001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    ResetSentPipEvents();
+    WebPattern webPattern;
+    bool init = false;
+    uint32_t pipController = 0;
+    napi_env env = nullptr;
+    PipInfo info{0, 1, 5, 6, 7, PIP_WIDTH, PIP_HEIGHT};
+    bool ret = webPattern.CreatePip(PIP_STATE_ENTER, env, init, pipController, info);
+    ASSERT_EQ(ret, true);
+    auto delegateMock = AceType::MakeRefPtr<WebDelegateMock>(
+        PipelineContext::GetCurrentContext(), nullptr, "", Container::CurrentId());
+    webPattern.delegate_ = delegateMock;
+    PipLifecycleCallback(999, ABOUT_TO_START, 0); // reset g_currentControllerIdStop guard
+    PipLifecycleCallback(0, ABOUT_TO_STOP, 0);
+    const auto& events = GetSentPipEvents();
+    ASSERT_EQ(events.size(), 1);
+    EXPECT_EQ(events[0][0], 5); // delegate id
+    EXPECT_EQ(events[0][1], 6); // child id
+    EXPECT_EQ(events[0][2], 7); // frame routing id
+    EXPECT_EQ(events[0][3], PIP_STATE_ABOUT_TO_STOP); // event value 99
+    ResetSentPipEvents();
 #endif
 }
 
