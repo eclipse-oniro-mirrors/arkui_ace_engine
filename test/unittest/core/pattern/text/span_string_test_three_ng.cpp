@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "test/mock/frameworks/base/image/mock_pixel_map.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
@@ -1284,6 +1285,142 @@ HWTEST_F(SpanStringTestThreeNg, DecodeTlvExtOversizedLength, TestSize.Level1)
     decode(std::numeric_limits<int32_t>::max());
     EXPECT_EQ(callbackCount, 1);
     AceEngine::Get().RemoveContainer(instanceId);
+}
+
+/**
+ * @tc.name: TlvReadMixedFieldsFromOffset
+ * @tc.desc: Read consecutive byte and integer fields from a nonzero offset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvReadMixedFieldsFromOffset, TestSize.Level1)
+{
+    constexpr uint8_t first = 0x21;
+    constexpr uint8_t last = 0x42;
+    constexpr int32_t number = 128;
+    std::vector<uint8_t> buffer;
+    TLVUtil::WriteUint8(buffer, TLV_END);
+    int32_t cursor = static_cast<int32_t>(buffer.size());
+    TLVUtil::WriteUint8(buffer, first);
+    const auto integerStart = static_cast<int32_t>(buffer.size());
+    TLVUtil::WriteInt32(buffer, number);
+    const auto lastFieldStart = static_cast<int32_t>(buffer.size());
+    TLVUtil::WriteUint8(buffer, last);
+
+    EXPECT_EQ(TLVUtil::ReadUint8(buffer, cursor), first);
+    EXPECT_EQ(cursor, integerStart);
+    EXPECT_EQ(TLVUtil::ReadInt32(buffer, cursor), number);
+    EXPECT_EQ(cursor, lastFieldStart);
+    EXPECT_EQ(TLVUtil::ReadUint8(buffer, cursor), last);
+    EXPECT_EQ(cursor, static_cast<int32_t>(buffer.size()));
+}
+
+/**
+ * @tc.name: TlvReadPixelMapKeepsNextRecord
+ * @tc.desc: A serialized PixelMap consumes its complete record and preserves the next field.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvReadPixelMapKeepsNextRecord, TestSize.Level1)
+{
+    constexpr size_t payloadSize = 128;
+    constexpr int32_t followingValue = 23;
+    auto mock = AceType::MakeRefPtr<MockPixelMap>();
+    EXPECT_CALL(*mock, EncodeTlv(_)).WillOnce([](std::vector<uint8_t>& payload) {
+        payload.resize(payloadSize);
+        return true;
+    });
+    RefPtr<PixelMap> pixelMap = mock;
+    std::vector<uint8_t> buffer;
+    TLVUtil::WritePixelMap(buffer, pixelMap);
+    const auto nextOffset = static_cast<int32_t>(buffer.size());
+    TLVUtil::WriteInt32(buffer, followingValue);
+
+    int32_t cursor = 0;
+    EXPECT_NE(TLVUtil::ReadPixelMap(buffer, cursor), nullptr);
+    EXPECT_EQ(cursor, nextOffset);
+    EXPECT_EQ(TLVUtil::ReadInt32(buffer, cursor), followingValue);
+    EXPECT_EQ(cursor, static_cast<int32_t>(buffer.size()));
+}
+
+/**
+ * @tc.name: TlvRoundTripPreservesStyledStringMode
+ * @tc.desc: Decode the serialized mode flag after Unicode text for both boolean values.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvRoundTripPreservesStyledStringMode, TestSize.Level1)
+{
+    const std::u16string text = u"A\u4E2D\U0001F642B";
+    for (bool fromStyledString : { false, true }) {
+        auto source = AceType::MakeRefPtr<SpanString>(text);
+        source->isFromStyledStringMode = fromStyledString;
+        std::vector<uint8_t> buffer;
+        ASSERT_TRUE(source->EncodeTlv(buffer));
+
+        auto decoded = SpanString::DecodeTlv(buffer);
+        ASSERT_NE(decoded, nullptr);
+        EXPECT_EQ(decoded->GetU16string(), text);
+        EXPECT_EQ(decoded->isFromStyledStringMode, fromStyledString);
+    }
+}
+
+/**
+ * @tc.name: TlvRoundTripAdjacentFontSpans
+ * @tc.desc: Recover the separate ranges and font attributes of adjacent serialized text spans.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvRoundTripAdjacentFontSpans, TestSize.Level1)
+{
+    constexpr int32_t split = 3;
+    const std::u16string text = u"abcde";
+    auto source = AceType::MakeRefPtr<SpanString>(text);
+    source->AddSpan(CreateSpan(0, split));
+    source->AddSpan(CreateSpan2(split, source->GetLength()));
+    std::vector<uint8_t> buffer;
+    ASSERT_TRUE(source->EncodeTlv(buffer));
+
+    auto decoded = SpanString::DecodeTlv(buffer);
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(decoded->GetU16string(), text);
+    const auto spans = decoded->GetSpans(0, decoded->GetLength(), SpanType::Font);
+    ASSERT_EQ(spans.size(), 2u);
+    auto first = AceType::DynamicCast<FontSpan>(spans.front());
+    auto second = AceType::DynamicCast<FontSpan>(spans.back());
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    EXPECT_EQ(first->GetStartIndex(), 0);
+    EXPECT_EQ(first->GetEndIndex(), split);
+    EXPECT_EQ(second->GetStartIndex(), split);
+    EXPECT_EQ(second->GetEndIndex(), decoded->GetLength());
+    EXPECT_EQ(first->GetFont().fontColor, testFont1.fontColor);
+    EXPECT_EQ(second->GetFont().fontColor, testFont2.fontColor);
+    EXPECT_EQ(first->GetFont().fontWeight, testFont1.fontWeight);
+    EXPECT_EQ(second->GetFont().fontWeight, testFont2.fontWeight);
+}
+
+/**
+ * @tc.name: TlvRoundTripPreservesInlineImagePosition
+ * @tc.desc: Decode a serialized inline image between text runs without shifting its range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanStringTestThreeNg, TlvRoundTripPreservesInlineImagePosition, TestSize.Level1)
+{
+    constexpr int32_t imageStart = 3;
+    auto option = GetImageOption("src/icon.png");
+    auto source = AceType::MakeRefPtr<MutableSpanString>(option);
+    source->InsertString(0, u"pre");
+    source->InsertString(imageStart + 1, u"post");
+    std::vector<uint8_t> buffer;
+    ASSERT_TRUE(source->EncodeTlv(buffer));
+
+    auto decoded = SpanString::DecodeTlv(buffer);
+    ASSERT_NE(decoded, nullptr);
+    EXPECT_EQ(decoded->GetU16string(), source->GetU16string());
+    const auto images = decoded->GetSpans(0, decoded->GetLength(), SpanType::Image);
+    ASSERT_EQ(images.size(), 1u);
+    auto image = AceType::DynamicCast<ImageSpan>(images.front());
+    ASSERT_NE(image, nullptr);
+    EXPECT_EQ(image->GetStartIndex(), imageStart);
+    EXPECT_EQ(image->GetEndIndex(), imageStart + 1);
+    EXPECT_EQ(image->GetImageSpanOptions().image, option.image);
 }
 
 /**
