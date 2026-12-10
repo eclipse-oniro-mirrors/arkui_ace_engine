@@ -530,12 +530,13 @@ void LayoutInspector::SendEmpty3DSnapJson()
     BackgroundTaskExecutor::GetInstance().PostTask(std::move(sendTask));
 }
 
-std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG::FrameNode>& node)
+std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG::FrameNode>& node,
+    const std::function<std::chrono::steady_clock::time_point()>& now)
 {
     std::vector<PixelMapPair> snapInfos;
     // Rosen::INVALID_NODEID, capture starts from the first child.
     uint64_t stopNodeId = 0;
-    const auto startTime = std::chrono::steady_clock::now();
+    const auto startTime = now();
     for (uint32_t round = 1; round <= MAX_SOLO_CAPTURE_ROUNDS; round++) {
         auto result = NG::ComponentSnapshot::GetSoloNode(node, stopNodeId);
         snapInfos.insert(snapInfos.end(),
@@ -554,7 +555,7 @@ std::vector<PixelMapPair> LayoutInspector::GetSoloNodeSnapshots(const RefPtr<NG:
         if (!resumable) {
             break;
         }
-        auto elapsed = std::chrono::steady_clock::now() - startTime;
+        auto elapsed = now() - startTime;
         if (elapsed >= MAX_SOLO_CAPTURE_DURATION) {
             TAG_LOGW(AceLogTag::ACE_LAYOUT_INSPECTOR,
                 "Solo node capture elapsed %{public}lldms exceeds budget, return collected size:%{public}zu",

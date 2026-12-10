@@ -18,6 +18,8 @@
 #include "core/common/layout_inspector.h"
 #include <memory>
 #include "pixel_map.h"
+#include "common/rs_common_def.h"
+#include "core/components_ng/render/adapter/component_snapshot.h"
 using namespace testing;
 using namespace OHOS::Ace;
 using namespace std;
@@ -27,7 +29,27 @@ namespace Global::Resource {
 class ResConfig;
 }
 
+namespace OHOS::Ace::NG {
+// Defined in mock_component_snapshot.cpp for the solo capture resume tests.
+void SetSoloNodeMockResults(std::vector<ComponentSnapshot::SoloNodeSnapshotResult> results);
+const std::vector<uint64_t>& GetSoloNodeMockReceivedStopNodeIds();
+}
+
 namespace OHOS::Ace {
+namespace {
+NG::ComponentSnapshot::SoloNodeSnapshotResult MakeSoloResult(Rosen::CaptureError errorCode, uint64_t stopNodeId,
+    const std::vector<uint64_t>& nodeIds)
+{
+    NG::ComponentSnapshot::SoloNodeSnapshotResult result;
+    result.errorCode = static_cast<int32_t>(errorCode);
+    result.stopNodeId = stopNodeId;
+    for (auto nodeId : nodeIds) {
+        result.pixelMapIdPairVector.emplace_back(nodeId, std::make_shared<Media::PixelMap>());
+    }
+    return result;
+}
+} // namespace
+
 class LayoutInspectorTest : public testing::Test {
 public:
 };
@@ -187,5 +209,155 @@ HWTEST_F(LayoutInspectorTest, AppendJsStateProfilerStatusCallback001, TestSize.L
     EXPECT_EQ(callCount2, 1);
 
     LayoutInspector::SetJsStateProfilerStatusCallback(nullptr);
+}
+/**
+ * @tc.name: GetSoloNodeSnapshots001
+ * @tc.desc: Test GetSoloNodeSnapshots returns the round result when capture finishes
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots001, TestSize.Level1)
+{
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 1, 2 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(snapInfos.size(), 2);
+    if (snapInfos.size() == 2) {
+        EXPECT_EQ(snapInfos[0].first, 1);
+        EXPECT_EQ(snapInfos[1].first, 2);
+    }
+    const auto& calls = NG::GetSoloNodeMockReceivedStopNodeIds();
+    EXPECT_EQ(calls.size(), 1);
+    if (calls.size() == 1) {
+        // Rosen::INVALID_NODEID, capture starts from the first child.
+        EXPECT_EQ(calls[0], 0);
+    }
+}
+
+/**
+ * @tc.name: GetSoloNodeSnapshots002
+ * @tc.desc: Test GetSoloNodeSnapshots resumes from the stop node on capture timeout
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots002, TestSize.Level1)
+{
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 5, { 1, 2 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 5, 6 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(snapInfos.size(), 4);
+    const auto& calls = NG::GetSoloNodeMockReceivedStopNodeIds();
+    EXPECT_EQ(calls.size(), 2);
+    if (calls.size() == 2) {
+        EXPECT_EQ(calls[0], 0);
+        EXPECT_EQ(calls[1], 5);
+    }
+}
+
+/**
+ * @tc.name: GetSoloNodeSnapshots003
+ * @tc.desc: Test GetSoloNodeSnapshots resumes from the stop node on memory limit
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots003, TestSize.Level1)
+{
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_MEMORY_LIMIT_EXCEEDED, 7, { 1 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_MEMORY_LIMIT_EXCEEDED, 9, { 7, 8 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 9 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(snapInfos.size(), 4);
+    const auto& calls = NG::GetSoloNodeMockReceivedStopNodeIds();
+    EXPECT_EQ(calls.size(), 3);
+    if (calls.size() == 3) {
+        EXPECT_EQ(calls[0], 0);
+        EXPECT_EQ(calls[1], 7);
+        EXPECT_EQ(calls[2], 9);
+    }
+}
+
+/**
+ * @tc.name: GetSoloNodeSnapshots004
+ * @tc.desc: Test GetSoloNodeSnapshots stops on non-resumable errors with partial results
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots004, TestSize.Level1)
+{
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_NO_NODE, 5, { 1 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 9 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(snapInfos.size(), 1);
+    EXPECT_EQ(NG::GetSoloNodeMockReceivedStopNodeIds().size(), 1);
+}
+
+/**
+ * @tc.name: GetSoloNodeSnapshots005
+ * @tc.desc: Test GetSoloNodeSnapshots is bounded by the max resume rounds
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots005, TestSize.Level1)
+{
+    constexpr uint32_t expectedRounds = 5;
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    for (uint32_t i = 0; i < expectedRounds + 2; i++) {
+        results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 100 + i, { i }));
+    }
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(NG::GetSoloNodeMockReceivedStopNodeIds().size(), expectedRounds);
+    EXPECT_EQ(snapInfos.size(), expectedRounds);
+}
+
+/**
+ * @tc.name: GetSoloNodeSnapshots006
+ * @tc.desc: Test GetSoloNodeSnapshots stops resuming when the elapsed budget is exceeded
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots006, TestSize.Level1)
+{
+    // Fake clock: each read advances 30s, so startTime is 30s and elapsed reaches 60s
+    // in the second round, beyond the 40s budget.
+    uint32_t clockCalls = 0;
+    auto fakeNow = [&clockCalls]() {
+        ++clockCalls;
+        return std::chrono::steady_clock::time_point() + std::chrono::seconds(clockCalls * 30);
+    };
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 5, { 1 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 6, { 2 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 3 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr, fakeNow);
+    // Round 1 done (30s elapsed, within budget, resume), round 2 done (60s elapsed,
+    // beyond budget, stop before round 3).
+    EXPECT_EQ(snapInfos.size(), 2);
+    EXPECT_EQ(NG::GetSoloNodeMockReceivedStopNodeIds().size(), 2);
+}
+
+/**
+ * @tc.name: GetSoloNodeSnapshots007
+ * @tc.desc: Test GetSoloNodeSnapshots stops when a resumable error has no stop node
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, GetSoloNodeSnapshots007, TestSize.Level1)
+{
+    std::vector<NG::ComponentSnapshot::SoloNodeSnapshotResult> results;
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_TIMEOUT, 0, { 1 }));
+    results.push_back(MakeSoloResult(Rosen::CaptureError::CAPTURE_OK, 0, { 2 }));
+    NG::SetSoloNodeMockResults(std::move(results));
+
+    auto snapInfos = LayoutInspector::GetSoloNodeSnapshots(nullptr);
+    EXPECT_EQ(snapInfos.size(), 1);
+    EXPECT_EQ(NG::GetSoloNodeMockReceivedStopNodeIds().size(), 1);
 }
 } // namespace OHOS::Ace::NG
