@@ -61,7 +61,7 @@ Video 组件采用 Pattern + Model + Controller + 状态机 架构：`VideoPatte
 | Modifier API (Dynamic) | `<OH_ROOT>/interface/sdk-js/api/arkui/VideoModifier.d.ts` | 动态 Modifier 声明 |
 | Modifier API (Static) | `<OH_ROOT>/interface/sdk-js/api/arkui/VideoModifier.static.d.ets` | 静态 Modifier 声明 |
 | 公开 NDK 节点枚举 | `interfaces/native/native_node.h` | 未定义 `ARKUI_NODE_VIDEO`，不要按公开 `ArkUI_NodeType` 路由 Video |
-| 生成态 arkoala/CAPI 接口 | `frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `GENERATED_ARKUI_VIDEO`、`GENERATED_ArkUIVideoModifier`、`VideoController`/`VideoControllerAsync` accessor 声明 |
+| 生成态 arkoala/CAPI 接口 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `GENERATED_ARKUI_VIDEO`、`GENERATED_ArkUIVideoModifier`、`VideoController`/`VideoControllerAsync` accessor 声明 |
 | Native modifier / accessor 实现 | `frameworks/core/interfaces/native/node/video_modifier.cpp`、`frameworks/core/interfaces/native/implementation/video_modifier.cpp`、`video_controller_accessor.cpp`、`video_controller_async_accessor.cpp` | 动态模块委托、生成态 modifier 和 controller peer/accessor 实现 |
 
 API 检索建议：
@@ -96,7 +96,7 @@ Video 组件已完成组件动态模块化：`adapter/ohos/osal/dynamic_module_h
 | **Peer / Accessor（Peer 层）** | `frameworks/core/interfaces/native/implementation/video_controller_peer_impl.cpp`、`video_controller_async_peer_impl.cpp`、`video_controller_accessor.cpp`、`video_controller_async_accessor.cpp` | 静态 ArkTS / 生成态 controller peer 与 accessor 实现 |
 | **前端 Modifier（ArkTS 侧）** | `frameworks/bridge/declarative_frontend/ark_modifier/src/video_modifier.ts` | ArkTS `VideoModifier` 类定义 |
 | **公开 C API / NDK 节点** | `interfaces/native/native_node.h` | 无 `ARKUI_NODE_VIDEO`，无 `interfaces/native/node/video_native_impl.*` |
-| **生成态 arkoala/CAPI** | `frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | 存在 `GENERATED_ARKUI_VIDEO` 和 Video modifier/controller accessor，测试位于 `test/unittest/capi/` |
+| **生成态 arkoala/CAPI** | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | 存在 `GENERATED_ARKUI_VIDEO` 和 Video modifier/controller accessor，测试位于 `test/unittest/capi/` |
 
 
 ### 外部依赖入口

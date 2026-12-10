@@ -21,7 +21,7 @@ ArkTS `AttributeModifier<T>` 的实现在 ark_component TS 层（`ArkComponent.t
 | **动态分发（主角）** | `frameworks/bridge/declarative_frontend/ark_component/src/ArkComponent.ts` | `applyUIAttributesInit` 按方法存在性 OR 状态位→`setSupportedUIState`；`applyUIAttributes` getUIState→按位调 6 个 apply |
 | 静态分发 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/typedNode/ArkCommonModifier.ets` | `applyUIAttributes`/`applyUIAttributesUpdate`，UI_STATE_* 常量 |
 | 原生状态机 | `getUINativeModule().setSupportedUIState/getUIState` | 注册/查询 UI 状态位掩码 |
-| C-API 类型 | `frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `Ark_AttributeModifier` peer、`Ark_AttributeModifierState` 枚举 |
+| C-API 类型 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `Ark_AttributeModifier` peer、`Ark_AttributeModifierState` 枚举 |
 | C-API 实现 | `frameworks/core/interfaces/native/implementation/*_modifier.cpp` | GeneratedModifier `*AttributeModifier::SetXxxImpl` 每属性 setter |
 | 命令式类(边界) | `frameworks/bridge/declarative_frontend/ark_modifier/src/*_modifier.ts` | 命令式 Modifier 实现 AttributeModifier（属 04-05-06） |
 

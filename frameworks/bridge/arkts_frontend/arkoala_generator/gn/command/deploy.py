@@ -26,6 +26,8 @@ Arguments:
     --stamp        Path to stamp file created on successful completion
     --native-dest  Optional out-of-tree root for native header deployment, mirroring
                    the ace_engine "frameworks/..." hierarchy under it
+    --ace-root     Path to the ace_engine source root; required together with
+                   --native-dest to resolve the mirrored "frameworks/..." layout
 
 Ignore format (relative paths from source directory):
     {
@@ -208,7 +210,7 @@ def log_file_diff(src, dst):
         print(line.rstrip('\n'))
 
 
-def native_dest_path(entry, config_dir, native_dest=None):
+def native_dest_path(entry, config_dir, native_dest=None, ace_root=None):
     """
     Resolve deployment destination for a native (C/C++) config entry.
 
@@ -217,34 +219,41 @@ def native_dest_path(entry, config_dir, native_dest=None):
     <native_dest>/<path relative to the ace_engine root>, mirroring the
     "frameworks/..." hierarchy out of tree so that consumers can keep resolving
     the same "core/interfaces/..." include paths from the deployment root.
+    ace_root must be passed explicitly (e.g. via --ace-root) whenever
+    native_dest is used; the layout is not inferred from the config location.
     """
     cfg_path = Path(os.path.abspath(config_dir))
     dst = Path(os.path.normpath(str(cfg_path / entry['to'])))
     if not native_dest:
         return dst
-    # generation_config lives at
-    # <ace_root>/frameworks/bridge/arkts_frontend/arkoala_generator/generation_config
-    ace_root = cfg_path.parents[4]
-    return Path(os.path.abspath(native_dest)) / dst.relative_to(ace_root)
+    if not ace_root:
+        raise ValueError("--ace-root is required when --native-dest is used")
+    root = Path(os.path.abspath(str(ace_root)))
+    return Path(os.path.abspath(native_dest)) / dst.relative_to(root)
 
 
-def copy_native_files(out_dir, config_dir, native_list, native_dest=None):
+def copy_native_files(out_dir, config_dir, native_list, native_dest=None, ace_root=None):
     """
     Copy native (C/C++) files from generator output to ace_engine tree.
 
     Each entry has 'from' (relative to out_dir) and 'to' (relative to config_dir).
     When native_dest is set, files are deployed under that root instead,
     mirroring the ace_engine "frameworks/..." hierarchy out of tree.
+
+    Returns False when any configured source is missing: with no in-tree copy
+    to fall back on, a missing header would only surface later as a hard to
+    locate compile error, so fail idlize_install early instead.
     """
     out_path = Path(out_dir)
 
     copied = 0
+    missing = []
     for entry in native_list:
         src = out_path / entry['from']
-        dst = native_dest_path(entry, config_dir, native_dest)
+        dst = native_dest_path(entry, config_dir, native_dest, ace_root)
 
         if not src.exists():
-            print(f"  Skipped (not found): {entry['from']}")
+            missing.append(entry['from'])
             continue
 
         if src.name == 'arkoala_api_generated.h':
@@ -255,8 +264,28 @@ def copy_native_files(out_dir, config_dir, native_list, native_dest=None):
         print(f"  Copied native: {entry['from']} -> {entry['to']}")
         copied += 1
 
+    if missing:
+        for rel in missing:
+            print(f"Error: native source not found: {rel}")
+        return False
+
     print(f"\nNative files: {copied} copied, {len(native_list) - copied} skipped")
     return True
+
+
+def is_inside_git_worktree(path):
+    """
+    Return True when path is located inside a git worktree.
+
+    Deployments into an out-of-tree mirror (outside any git worktree) must not
+    write a .gitignore: it would be dead weight there and would still be walked
+    by annotate.py when it scans the mirror as an extra input root.
+    """
+    current = Path(path).absolute()
+    for parent in [current] + list(current.parents):
+        if (parent / '.git').exists():
+            return True
+    return False
 
 
 def generate_gitignore(dst_dir, ignore_list):
@@ -319,12 +348,14 @@ def write_deployment_depfile(path, target, args, ignore_list, native_list):
     if args.config:
         for entry in native_list:
             source = Path(args.source) / entry["from"]
-            # Missing optional native mappings keep their existing skip policy.
+            # copy_native_files already failed the run on missing sources;
+            # keep the guard so the depfile stays robust in isolation.
             if source.is_file():
                 dependencies.add(source.absolute())
                 dependencies.add(
                     native_dest_path(entry, str(Path(args.config).parent),
-                                     getattr(args, "native_dest", None)))
+                                     getattr(args, "native_dest", None),
+                                     getattr(args, "ace_root", None)))
 
     def escape(value):
         if "\n" in value or "\r" in value:
@@ -381,6 +412,12 @@ def main():
         help='Out-of-tree root for native header deployment, mirroring the '
              'ace_engine "frameworks/..." hierarchy (keeps the source tree clean)'
     )
+    parser.add_argument(
+        '--ace-root',
+        required=False,
+        help='Path to the ace_engine source root; required together with '
+             '--native-dest to resolve the mirrored "frameworks/..." layout'
+    )
     args = parser.parse_args()
 
     print("=" * 60)
@@ -403,16 +440,20 @@ def main():
         config_dir = str(Path(args.config).parent)
         print()
         success = copy_native_files(args.source, config_dir, native_list,
-                                    args.native_dest) and success
+                                    args.native_dest, args.ace_root) and success
     elif native_list:
         print("\nWarning: native entries found but --config not provided, skipping native copy")
 
-    # Generate .gitignore for the destination directory
-    generate_gitignore(args.destination, ignore_list)
+    # Generate .gitignore for in-tree destinations only; an out-of-tree mirror
+    # is outside any git worktree and the file would be useless there (and is
+    # still walked by annotate.py as an extra input root).
+    if is_inside_git_worktree(args.destination):
+        generate_gitignore(args.destination, ignore_list)
 
     if success:
         native_files = [
-            native_dest_path(entry, str(Path(args.config).parent), args.native_dest)
+            native_dest_path(entry, str(Path(args.config).parent), args.native_dest,
+                             args.ace_root)
             for entry in native_list
         ] if args.config else []
         managed_files = [file for file in Path(args.destination).rglob('*') if file.is_file()]

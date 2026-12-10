@@ -65,7 +65,7 @@ Marquee 组件**已完成组件化改造**，属性解析统一在 `pattern/marq
 | node_modifier 委托层 | `frameworks/core/interfaces/native/node/marquee_modifier.cpp` | 通过 `DynamicModuleHelper` 转发到动态模块 |
 | 前端 Modifier（ArkTS 侧） | `frameworks/bridge/declarative_frontend/ark_modifier/src/marquee_modifier.ts` | ArkTS `MarqueeModifier` 类（未暴露 onStop） |
 | 内部 API struct | `frameworks/core/interfaces/arkoala/arkoala_api.h` | `ArkUIMarqueeModifier` 函数指针 struct 定义 |
-| 生成 API struct | `frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `GENERATED_ArkUIMarqueeModifier`、`Ark_MarqueeOptions` 定义 |
+| 生成 API struct | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | `GENERATED_ArkUIMarqueeModifier`、`Ark_MarqueeOptions` 定义 |
 
 ### 外部依赖入口
 

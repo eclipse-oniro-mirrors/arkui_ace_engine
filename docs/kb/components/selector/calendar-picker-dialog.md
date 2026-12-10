@@ -32,7 +32,7 @@ CalendarPickerDialog 已完成组件化改造，动态模块名为 `CalendarPick
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@internal/component/ets/calendar_picker.d.ts` | CalendarPickerDialog、CalendarDialogOptions 和回调声明 |
 | Static API | `<OH_ROOT>/interface/sdk-js/api/arkui/component/calendarPicker.static.d.ets` | Static ArkTS CalendarPickerDialog 声明 |
-| 内部 Static 接口 | `frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | 生成的运行时接口声明；不是公开 NDK API |
+| 内部 Static 接口 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/core/interfaces/native/generated/interface/arkoala_api_generated.h` | 生成的运行时接口声明；非对外公开 API |
 
 API 检索建议：在 SDK 文件中搜索 `CalendarPickerDialog`、`CalendarDialogOptions`、`CalendarPickerDialog.show` 和具体回调名。
 

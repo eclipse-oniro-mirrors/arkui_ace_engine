@@ -15,18 +15,32 @@ import("//build/config/components/ets_frontend/ets2abc_config.gni")
 import("//build/ohos.gni")
 import("//foundation/arkui/ace_engine/idlize_config.gni")
 
-node_version = "v18.20.1"
+# Node 16 rather than 18: the ohos-sdk gate pool runs Ubuntu 18.04 hosts
+# (glibc 2.27) where node 18 binaries fail to start (GLIBC_2.28 not found),
+# and prebuilts ships node-v16.20.2 for linux-x64. Generation output was
+# verified byte-identical between node 16.20.2 and 18.20.1.
+node_version = "v16.20.2"
 host_arch = "${host_os}-${host_cpu}"
 
 if (ohos_indep_compiler_enable) {
   libarkts_path = "//binarys/developtools/ace_ets2bundle/innerapis/ohos_ets_libarkts_pack_prebuilt/clang_x64/libs/libarkts.tgz"
   pandasdk_path = "//binarys/developtools/ace_ets2bundle/innerapis/panda_sdk/clang_x64/libs/panda_sdk.tgz"
 } else {
-  if (current_os == "linux") {
-    libarkts_root_path = root_out_dir
+  # libarkts and the panda sdk are produced by the host ets2bundle build
+  # (ohos_ets_libarkts_deps selects the host toolchain). Resolve their
+  # location from that toolchain's output root so the paths stay correct when
+  # this generator is instantiated from non-default toolchains, such as mingw
+  # for the ohos-sdk windows libraries.
+  if (host_toolchain == toolchain_mac) {
+    _libarkts_tc = toolchain_mac
+  } else if (host_toolchain == toolchain_win) {
+    _libarkts_tc = toolchain_win
   } else {
-    libarkts_root_path = "$root_out_dir/clang_x64"
+    _libarkts_tc = toolchain_linux
   }
+  libarkts_root_path = get_label_info(
+          "//developtools/ace_ets2bundle/ets1.2:ohos_ets_libarkts(${_libarkts_tc})",
+          "root_out_dir")
   libarkts_path =
       "$libarkts_root_path/obj/developtools/ace_ets2bundle/ets1.2/libarkts.tgz"
   pandasdk_path = "$libarkts_root_path/obj/developtools/ace_ets2bundle/ets1.2/libarkts/panda-sdk/panda_sdk.tgz"
@@ -138,63 +152,82 @@ action("runner_gen_code") {
   ]
 }
 
-if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
-  config("idlize_gen_config") {
-    # Normal compilation input, rather than an order-only dependency. A real
-    # deployed native header change must rebuild consumers in this invocation.
-    inputs = [ "$target_out_dir/idlize_native_signature" ]
-    include_dirs = [
-      # Bare includes ("arkoala_api_generated.h", "callback_kind.h") resolve
-      # from the generator bridges output.
-      "$idlize_gen_bridges_output_path",
-      # Path-prefixed includes ("core/interfaces/native/...") resolve from the
-      # out-of-tree deployment mirror written by idlize_install --native-dest.
-      "$idlize_gen_output_path/deployed/frameworks",
-      # Relative includes from utility headers ("generated/converter_generated.h").
-      "$idlize_gen_output_path/deployed/frameworks/core/interfaces/native/utility",
-    ]
-  }
-  action("idlize_install") {
-    script = "gn/command/deploy.py"
-    depfile = "$target_gen_dir/idlize_install.d"
-    args = [
-      "--source",
-      rebase_path(idlize_gen_output_path),
-      "--destination",
-      rebase_path(
-          # Managed Modifier.ets files are deployed to an out-of-tree mirror,
-          # consumed by annotate.py as an extra input root, so generated .ets
-          # never land in the ace_engine source tree.
-          "$idlize_gen_output_path/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated"),
-      "--config",
-      rebase_path("./generation_config/instructive-config.json"),
-      "--stamp",
-      rebase_path("$target_out_dir/idlize_install_stamp"),
-      "--native-stamp",
-      rebase_path("$target_out_dir/idlize_native_signature"),
-      "--native-dest",
-      rebase_path("$idlize_gen_output_path/deployed"),
-      "--depfile",
-      rebase_path(depfile, root_build_dir),
-    ]
-    deps = [ ":runner_gen_code" ]
-    public_deps = [ ":runner_gen_code" ]
-    outputs = [
-      "$target_out_dir/idlize_install_stamp",
-      "$target_out_dir/idlize_native_signature",
-    ]
-  }
-} else {
-  # dummy dep for native build. Bridges must not be built in that until problem
-  # with node 18 is resolved in ohos-sdk and YZ CIs.
-  group("idlize_install") {
-    deps = []
-  }
+# The idlizer actions pin node from prebuilts (see --node-bin-path in
+# runner_gen_code), so they also run for ohos-sdk and arkui-x builds. The mingw
+# and other sdk toolchains then resolve the deployed native headers through
+# idlize_gen's public config.
+config("idlize_gen_config") {
+  # Normal compilation input, rather than an order-only dependency. A real
+  # deployed native header change must rebuild consumers in this invocation.
+  inputs = [ "$target_out_dir/idlize_native_signature" ]
+  include_dirs = [
+    # Bare includes ("arkoala_api_generated.h", "callback_kind.h") resolve
+    # from the generator bridges output.
+    "$idlize_gen_bridges_output_path",
+
+    # Path-prefixed includes ("core/interfaces/native/...") resolve from the
+    # out-of-tree deployment mirror written by idlize_install --native-dest.
+    "$idlize_gen_output_path/deployed/frameworks",
+
+    # Relative includes from utility headers ("generated/converter_generated.h").
+    "$idlize_gen_output_path/deployed/frameworks/core/interfaces/native/utility",
+  ]
+}
+
+# Include-only variant of idlize_gen_config: same search paths, no inputs, so
+# GN does not require consumers to hold a generator dependency edge. Used by
+# ace_unittest_config, whose consumers (including CI-generated per-directory
+# unittest targets) cannot all depend on idlize_gen; they build after the
+# generator has run as an early dependency of the ace targets.
+config("idlize_gen_include_only_config") {
+  include_dirs = [
+    # Bare includes ("arkoala_api_generated.h", "callback_kind.h") resolve
+    # from the generator bridges output.
+    "$idlize_gen_bridges_output_path",
+
+    # Path-prefixed includes ("core/interfaces/native/...") resolve from the
+    # out-of-tree deployment mirror written by idlize_install --native-dest.
+    "$idlize_gen_output_path/deployed/frameworks",
+
+    # Relative includes from utility headers ("generated/converter_generated.h").
+    "$idlize_gen_output_path/deployed/frameworks/core/interfaces/native/utility",
+  ]
+}
+
+action("idlize_install") {
+  script = "gn/command/deploy.py"
+  depfile = "$target_gen_dir/idlize_install.d"
+  args = [
+    "--source",
+    rebase_path(idlize_gen_output_path),
+    "--destination",
+    rebase_path(
+        # Managed Modifier.ets files are deployed to an out-of-tree mirror,
+        # consumed by annotate.py as an extra input root, so generated .ets
+        # never land in the ace_engine source tree.
+        "$idlize_gen_output_path/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated"),
+    "--config",
+    rebase_path("./generation_config/instructive-config.json"),
+    "--stamp",
+    rebase_path("$target_out_dir/idlize_install_stamp"),
+    "--native-stamp",
+    rebase_path("$target_out_dir/idlize_native_signature"),
+    "--native-dest",
+    rebase_path("$idlize_gen_output_path/deployed"),
+    "--ace-root",
+    rebase_path("//foundation/arkui/ace_engine"),
+    "--depfile",
+    rebase_path(depfile, root_build_dir),
+  ]
+  deps = [ ":runner_gen_code" ]
+  public_deps = [ ":runner_gen_code" ]
+  outputs = [
+    "$target_out_dir/idlize_install_stamp",
+    "$target_out_dir/idlize_native_signature",
+  ]
 }
 
 source_set("idlize_gen") {
   public_deps = [ ":idlize_install" ]
-  if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
-    public_configs = [ ":idlize_gen_config" ]
-  }
+  public_configs = [ ":idlize_gen_config" ]
 }

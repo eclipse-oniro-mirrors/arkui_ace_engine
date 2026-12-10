@@ -100,7 +100,14 @@ config("ace_coverage_config") {
 config("ace_unittest_config") {
   visibility = [ "./../../*" ]
 
-  configs = [ ":ace_circle_config" ]
+  configs = [
+    ":ace_circle_config",
+
+    # Unittest TUs include the idlize deployed native headers that moved out
+    # of tree; include-only so consumers without a generator dep edge stay
+    # GN-clean (ordering rides on the generator running early in the build).
+    "//foundation/arkui/ace_engine/frameworks/bridge/arkts_frontend/arkoala_generator:idlize_gen_include_only_config",
+  ]
 
   include_dirs = [
     "$ace_root",
@@ -1011,7 +1018,12 @@ ohos_static_library("ace_components_mock") {
     "$ace_root/test/unittest/core/pattern/test_ng.cpp",
     "$ace_root/test/unittest/core/pipeline/mock_input_method_manager.cpp",
   ]
-  deps = [ "$ace_root/test/unittest:ace_unittest_log" ]
+  deps = [
+    "$ace_root/test/unittest:ace_unittest_log",
+
+    # Provides idlize_gen_config so deployed native headers resolve out of tree.
+    "$ace_root/frameworks/bridge/arkts_frontend/arkoala_generator:idlize_gen",
+  ]
   external_deps = [
     "googletest:gmock",
     "googletest:gtest_main",
@@ -1972,6 +1984,10 @@ ohos_static_library("ace_components_pattern") {
     ]
   }
 
+  deps = [
+    # Provides idlize_gen_config so deployed native headers resolve out of tree.
+    "$ace_root/frameworks/bridge/arkts_frontend/arkoala_generator:idlize_gen",
+  ]
   external_deps = [
     "bounds_checking_function:libsec_static",
     "c_utils:utils",

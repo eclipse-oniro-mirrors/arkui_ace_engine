@@ -43,6 +43,10 @@ action("ui2abc_annotate") {
     rebase_path(
         "$idlize_gen_output_path/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos"),
   ]
+
+  # Keep the out-of-tree input root produced before this action runs, so a
+  # standalone build never reads a partially (or not yet) deployed mirror.
+  deps = [ "../../arkoala_generator:idlize_gen" ]
 }
 action("ui2abc_process") {
   outputs = [ "$target_out_dir/ets" ]

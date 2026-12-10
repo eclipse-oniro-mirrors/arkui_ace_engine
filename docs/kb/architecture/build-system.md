@@ -34,7 +34,7 @@
 | NAPI 模块清单 | `interfaces/napi/kits/napi_lib.gni` | common_napi_libs 模块字符串数组 |
 | NAPI 入口 | `interfaces/napi/kits/BUILD.gn` | 遍历 common_napi_libs 按平台实例化 ace_napi_lib |
 | ANI 包入口 | `interfaces/ets/BUILD.gn` | ace_ani_package group 聚合 ANI 库和资源 |
-| 静态 ArkTS 生成 | `frameworks/bridge/arkts_frontend/arkoala_generator/BUILD.gn` | idlize_gen source_set、SDK patch、IDL 生成 |
+| 静态 ArkTS 生成 | `frameworks/bridge/arkts_frontend/arkoala_generator/BUILD.gn` | idlize_gen source_set、SDK patch、IDL 生成；idlize_install 将生成物部署至 out 镜像 `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed`（保持 frameworks/ 层级），源码树不再落任何生成物 |
 | 静态 ABC 生成 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/BUILD.gn` | components_compile_abc → components.abc |
 | 单测入口 | `test/unittest/BUILD.gn` | unittest/linux_unittest/linux_unittest_capi |
 | 单测模板 | `test/unittest/ace_unittest.gni` | ace_unittest 模板（组件/pipeline 等类型注入） |
@@ -101,7 +101,7 @@
 - 主库聚合断点：`build/BUILD.gn` → libace_static_* 遍历 → `ace_lib.gni` base/bridge/core 选择
 - 分离引擎库断点：`build/BUILD.gn` engine_config → `ace_bridge_engine` 模板 → `libace_engine_*`
 - 组件库断点：`adapter/ohos/build/BUILD.gn` component_modules → arkui_* shared_library per module
-- 生成链断点：`arkoala_generator/BUILD.gn` idlize_gen → `koala_projects/BUILD.gn` components_compile_abc
+- 生成链断点：`arkoala_generator/BUILD.gn` idlize_gen（idlize_install 部署生成物至 out 镜像）→ `koala_projects/BUILD.gn` components_compile_abc
 
 ## 相关主题
 

@@ -60,7 +60,7 @@ ColumnSplit **已完成组件化改造**：统一 Bridge、Dynamic/Static modifi
 | Dynamic Module | `frameworks/core/components_ng/pattern/linear_split/bridge/column_split_dynamic_module.cpp`、`frameworks/core/components_ng/pattern/linear_split/bridge/column_split_dynamic_module.h` | `ColumnSplitDynamicModule` 注册 Bridge 并导出 Dynamic、Static 和 CJ modifier |
 | node modifier 委托层 | `frameworks/core/interfaces/native/node/column_split_modifier.cpp` | 通过 `DynamicModuleHelper` 加载共享组件模块并缓存内部 modifier |
 | Static 接口聚合 | `frameworks/core/interfaces/native/implementation/column_split_modifier.cpp` | Static 生成接口到组件模块中 Static modifier 的委托入口 |
-| Static ArkTS 组件 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/component/columnSplit.ets` | Static peer、组件创建和属性下发入口；该文件由生成流程维护 |
+| Static ArkTS 组件 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/component/columnSplit.ets` | Static peer、组件创建和属性下发入口；该文件由生成流程维护 |
 
 组件化产物：`libarkui_linearsplit.z.so`。该共享库同时承载 ColumnSplit 与 RowSplit，不能据组件名推断为独立 `libarkui_columnsplit.z.so`。
 

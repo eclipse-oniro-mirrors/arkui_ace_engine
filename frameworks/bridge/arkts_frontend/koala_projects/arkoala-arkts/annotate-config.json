@@ -13,6 +13,5 @@
 		"./arkui-ohos/build/**/*.ts",
 		"./arkui-ohos/src/stateManagement/tools/ts/*.ts"
 	],
-	"fileExtension": ".ats",
-	"commonMethodSrc": "./arkui-ohos/generated/component/common.ets"
+	"fileExtension": ".ats"
 }

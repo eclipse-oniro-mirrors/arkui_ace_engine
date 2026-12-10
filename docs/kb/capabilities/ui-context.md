@@ -43,7 +43,7 @@ UIContext 是 ArkUI 引擎的核心上下文入口能力，为 ArkTS 和 C API �
 | 静态版 UIContext IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-iuicontext.idl` | 静态版 IUIContext IDL 定义 |
 | 静态版 UIContext 文本工具 IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-uicontext-text-utils.idl` | 静态版 MeasureUtils/Font 相关 IDL |
 | 静态版 UIContext UIObserver IDL | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-uicontext-uiobserver.idl` | 静态版 UIObserver 相关 IDL |
-| 静态版 Generated 桥接 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ets` | IDL 生成的静态桥接胶水代码（自动生成，勿手动修改） |
+| 静态版 Generated 桥接 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ets` | IDL 生成的静态桥接胶水代码（自动生成，勿手动修改） |
 | 静态版 ComponentContent Transfer | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/handwritten/transfer/UIContextTransfer.ets` | ComponentContent/PeerNode 转移机制 |
 | 静态版 Inner API 类型 | `frameworks/bridge/arkts_frontend/koala_projects/inner_api/arkui/base/UIContextUtil.d.ets` | UIContextUtil 的 .d.ets 类型声明 |
 | 静态版 ANI Modifier（通用方法） | `frameworks/core/interfaces/native/ani/common_ani_modifier.cpp` | UIContext 通用方法的 ANI 原生实现（1409 行）；Sync_InstanceId/Restore_InstanceId/isAvailable/IsEasySplit/getWindowWidthBreakpoint/FreezeUINode 等 |
@@ -130,7 +130,7 @@ UIContext.vp2px/px2vp → globalThis.vp2px/px2vp（JS 引擎内置）
 |--------|----------|------|
 | IDL 定义 | `frameworks/bridge/arkts_frontend/arkoala_generator/arkui_extra_idl/arkui-iuicontext.idl` | IUIContext IDL；定义 UIContext 接口、getXxx 工厂方法签名、直接方法签名 |
 | IDL 补充 | `arkui-uicontext-text-utils.idl` + `arkui-uicontext-uiobserver.idl`（同目录） | MeasureUtils/Font 和 UIObserver 的 IDL 补充 |
-| Generated 桥接 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ets` | IDL 生成的静态桥接胶水代码；import UIContext + extractors |
+| Generated 桥接 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/framework/ohos.arkui.UIContext.ets` | IDL 生成的静态桥接胶水代码；import UIContext + extractors |
 | Handwritten 主类 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/@ohos.arkui.UIContext.ts` | 手写 UIContext 类；所有 getXxx 工厂方法 + 直接方法 + isAvailable/setResourceManagerCacheMaxCountForHSP 等 |
 | Impl 子对象 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextImpl.ets` | 所有子对象 Impl 类；每个方法 Sync_InstanceId + ArkUIAniModule._Xxx_yyy + Restore_InstanceId |
 | UIContextUtil 路由守卫 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/base/UIContextUtil.ets` | availableInstanceIds_ 集合管理；isAvailable()；Sync_InstanceId/Restore_InstanceId 原语 |

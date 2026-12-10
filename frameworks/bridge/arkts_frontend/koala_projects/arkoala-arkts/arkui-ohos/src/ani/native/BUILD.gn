@@ -52,6 +52,9 @@ ohos_shared_library("arkoala_native_ani") {
 
   deps = [
     ":ani_utils_common",
+
+    # Provides idlize_gen_config so deployed native headers resolve out of tree.
+    "$ace_root/frameworks/bridge/arkts_frontend/arkoala_generator:idlize_gen",
     "$ace_root/interfaces/inner_api/drawable_descriptor",
   ]
   if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {

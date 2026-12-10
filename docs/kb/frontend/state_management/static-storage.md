@@ -31,7 +31,7 @@
 | 互操作存储桥（V1） | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/stateManagement/interop/interopStorage.ts` | `InteropStorageBase`/`InteropAppStorageBase`/`InteropAppStorage` — 静态侧半桥，经 `bindStaticLocalStorage`/`bindStaticAppStorage` 注册到动态侧 |
 | 互操作存储桥（V2） | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/stateManagement/interop/interopStorageV2.ts` | `InteropAppStorageV2` — 经 `bindStaticAppStorageV2` 注册到动态侧；`connect` 静态 miss 时回退动态存储 |
 | ANI 原生桥 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/src/ani/native/stateMgmt/stateMgmt_module.cpp` | `PersistentStorage_{Get,Set,Has,Clear,Delete}` + `Env_{ColorMode,FontScale,FontWeightScale,AccessibilityEnabled,LayoutDirection,LanguageCode}` 共 11 个原生方法 |
-| 自动生成后端 | `frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/stateManagement/internal.ets` | `EnvironmentBackend`/`PersistentStorageBackend` — `ArkUIGeneratedNativeModule._EnvironmentBackend_*`/`_PersistentStorageBackend_*`（ANI 替代路径） |
+| 自动生成后端 | `out/<product>/gen/foundation/arkui/ace_engine/idlize_gen/deployed/frameworks/bridge/arkts_frontend/koala_projects/arkoala-arkts/arkui-ohos/generated/stateManagement/internal.ets` | `EnvironmentBackend`/`PersistentStorageBackend` — `ArkUIGeneratedNativeModule._EnvironmentBackend_*`/`_PersistentStorageBackend_*`（ANI 替代路径） |
 
 ### 关键机制锚点
 

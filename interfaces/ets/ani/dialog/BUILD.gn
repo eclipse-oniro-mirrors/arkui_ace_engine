@@ -20,6 +20,9 @@ ohos_shared_library("dialog_ani") {
   shlib_type = "ani"
   deps = [
     "$ace_root/build:libace_compatible",
+
+    # Provides idlize_gen_config so deployed native headers resolve out of tree.
+    "$ace_root/frameworks/bridge/arkts_frontend/arkoala_generator:idlize_gen",
     "$ace_root/frameworks/core:ace_container_scope",
     "//foundation/arkui/ace_engine/interfaces/ets/ani/utils:ani_utils",
   ]

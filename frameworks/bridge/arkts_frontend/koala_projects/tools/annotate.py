@@ -27,7 +27,6 @@ class Config:
         self.baseUrl = "."
         self.fileExtension = None
         self.memoTypeImport = None
-        self.commonMethodSrc = ""
 
 class BraceCounter:
     def __init__(self):
@@ -105,6 +104,22 @@ def get_matching_files_in_root(patterns, input_dir, root_dir):
     return matched
 
 
+def collect_input_files(scan_root, all_files):
+    """
+    Accumulate files under scan_root into all_files, keyed by scan-root-relative path.
+
+    Extracted from main() so the collection loop nesting stays within the
+    supported function depth.
+    """
+    for root, _, files in os.walk(scan_root):
+        for file in files:
+            full_path = os.path.join(root, file)
+            rel_path = os.path.relpath(full_path, scan_root)
+            if rel_path in all_files:
+                print(f"Warning: {rel_path} found in multiple input roots, using {full_path}")
+            all_files[rel_path] = (full_path, rel_path)
+
+
 def main(options: Config, extra_input_roots=None):
     extra_roots = [os.path.abspath(root) for root in (extra_input_roots or [])]
     os.chdir(options.baseUrl)
@@ -118,13 +133,7 @@ def main(options: Config, extra_input_roots=None):
     # 若主根残留同名旧文件，额外根（更新）优先并告警。
     all_files = {}
     for scan_root in [input_dir] + extra_roots:
-        for root, _, files in os.walk(scan_root):
-            for file in files:
-                full_path = os.path.join(root, file)
-                rel_path = os.path.relpath(full_path, scan_root)
-                if rel_path in all_files:
-                    print(f"Warning: {rel_path} found in multiple input roots, using {full_path}")
-                all_files[rel_path] = (full_path, rel_path)
+        collect_input_files(scan_root, all_files)
 
     include_files = get_matching_files(options.include, ".")
     exclude_files = get_matching_files(options.exclude, ".")
@@ -137,30 +146,31 @@ def main(options: Config, extra_input_roots=None):
     for full_path, rel_path in all_files.values():
         abs_path = os.path.abspath(full_path)
 
-        # 判断是否include且不在exclude里
-        if abs_path in include_files and abs_path not in exclude_files:
-            with open(full_path, "r", encoding="utf-8") as f:
-                text = f.read()
-            new_text = convert_memo(text, memoImport, options.memoTypeImport)
-
-            output_file = os.path.join(output_dir, rel_path)
-            if options.fileExtension:
-                base, _ = os.path.splitext(output_file)
-                output_file = base + options.fileExtension
-
-            if os.path.exists(output_file):
-                with open(output_file, "r", encoding="utf-8") as f:
-                    old_text = f.read()
-                if old_text == new_text:
-                    # 内容没变不写文件
-                    continue
-
-            print(f"Writing to: {output_file}")
-            os.makedirs(os.path.dirname(output_file), exist_ok=True)
-            with open(output_file, "w", encoding="utf-8") as f:
-                f.write(new_text)
-        else:
+        # 判断是否include且不在exclude里；不匹配则提前跳过，避免循环体嵌套过深
+        if abs_path not in include_files or abs_path in exclude_files:
             print(f"Skipped (not in include or excluded): {rel_path}")
+            continue
+
+        with open(full_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        new_text = convert_memo(text, memoImport, options.memoTypeImport)
+
+        output_file = os.path.join(output_dir, rel_path)
+        if options.fileExtension:
+            base, _ = os.path.splitext(output_file)
+            output_file = base + options.fileExtension
+
+        if os.path.exists(output_file):
+            with open(output_file, "r", encoding="utf-8") as f:
+                old_text = f.read()
+            if old_text == new_text:
+                # 内容没变不写文件
+                continue
+
+        print(f"Writing to: {output_file}")
+        os.makedirs(os.path.dirname(output_file), exist_ok=True)
+        with open(output_file, "w", encoding="utf-8") as f:
+            f.write(new_text)
 
 if __name__ == "__main__":
     import sys
