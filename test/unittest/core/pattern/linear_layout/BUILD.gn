@@ -20,6 +20,7 @@ test_sources = [
   "linear_layout_test_min.cpp",
   "linear_layout_test_core.cpp",
   "linear_layout_branch_coverage_test_ng.cpp",
+  "linear_layout_static_coverage_test_ng.cpp",
 ]
 
 if (is_host_product) {

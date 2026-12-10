@@ -25,6 +25,10 @@ flex_test_sources = [
   "old_cases/flex_wrap_layout_algorithm_test.cpp",
   "flex_match_parent_test_ng.cpp",
   "flex_test_core.cpp",
+  "flex_model_static_coverage_test_ng.cpp",
+  "flex_model_ng_coverage_test_ng.cpp",
+  "flex_layout_algorithm_coverage_test_ng.cpp",
+  "wrap_layout_algorithm_coverage_test_ng.cpp",
 ]
 
 if (is_host_product) {

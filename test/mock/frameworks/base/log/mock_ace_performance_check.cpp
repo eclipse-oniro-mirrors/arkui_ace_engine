@@ -19,6 +19,9 @@
 #include "base/log/ace_performance_check.h"
 
 namespace OHOS::Ace {
+namespace {
+bool g_performanceCheckEnabled = false;
+}
 int32_t AceChecker::pageNodes_ = 0;
 int32_t AceChecker::pageDepth_ = 0;
 int32_t AceChecker::nodeChildren_ = 0;
@@ -42,7 +45,13 @@ void AceScopedPerformanceCheck::ReportAllRecord() {}
 
 bool AceChecker::IsPerformanceCheckEnabled()
 {
-    return false;
+    return g_performanceCheckEnabled;
+}
+
+void AceChecker::SetPerformanceCheckStatus(bool status, const std::string& message)
+{
+    g_performanceCheckEnabled = status;
+    (void)message;
 }
 
 void AceChecker::NotifyCaution(const std::string& tag) {}

@@ -113,7 +113,10 @@ ace_unittest("measure_utils_test_ng") {
     type = "host_components"
   }
   module_name = "CommonProperties-LayoutAndBorder"
-  sources = [ "measure_utils_test_ng.cpp" ]
+  sources = [
+    "measure_utils_test_ng.cpp",
+    "measure_utils_coverage_test_ng.cpp",
+  ]
 }
 
 ace_unittest("property_test_ng") {

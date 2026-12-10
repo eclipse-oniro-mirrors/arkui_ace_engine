@@ -50,6 +50,7 @@ layout_wrapper_sources = [
   "layout_wrapper_test_ng_first_part.cpp",
   "layout_wrapper_test_ng_second_part.cpp",
   "layout_wrapper_testtwo_ng.cpp",
+  "layout_wrapper_coverage_test_ng.cpp",
   "layout_test_min.cpp",
   "layout_test_core.cpp",
 ]

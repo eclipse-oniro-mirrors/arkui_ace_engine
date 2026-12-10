@@ -519,3 +519,12 @@ group("core_manager_unittest") {
     ]
   }
 }
+
+if (is_host_product) {
+  ace_unittest("environment_manager_host_test_ng") {
+    type = "host_components"
+    module_name = "Pipeline"
+    sources = [ "environment_manager_host_test_ng.cpp" ]
+    cflags = [ "-fno-access-control" ]
+  }
+}

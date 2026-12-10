@@ -522,6 +522,11 @@ void SystemProperties::SetStateManagerEnabled(bool stateManagerEnable)
     stateManagerEnable_.store(stateManagerEnable);
 }
 
+void SystemProperties::SetDebugBoundaryEnabled(bool debugBoundaryEnabled)
+{
+    debugBoundaryEnabled_.store(debugBoundaryEnabled);
+}
+
 void SystemProperties::SetFaultInjectEnabled(bool faultInjectEnable)
 {
     faultInjectEnabled_ = faultInjectEnable;

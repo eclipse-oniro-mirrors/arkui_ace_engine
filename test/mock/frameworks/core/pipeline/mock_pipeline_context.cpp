@@ -1637,6 +1637,7 @@ void PipelineContext::InitManagers()
     formEventMgr_ = MakeRefPtr<FormEventManager>();
     formGestureMgr_ = MakeRefPtr<FormGestureManager>();
     frameRateManager_ = MakeRefPtr<FrameRateManager>();
+    environmentManager_ = MakeRefPtr<EnvironmentManager>();
     taihangOptimizer_ = std::make_shared<TaihangOptimizer>();
 }
 
