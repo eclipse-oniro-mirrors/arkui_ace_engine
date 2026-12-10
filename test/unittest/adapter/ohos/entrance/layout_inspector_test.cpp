@@ -1,5 +1,5 @@
-/*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+/**
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -24,10 +24,6 @@ using namespace testing;
 using namespace OHOS::Ace;
 using namespace std;
 using namespace testing::ext;
-
-namespace Global::Resource {
-class ResConfig;
-}
 
 namespace OHOS::Ace::NG {
 // Defined in mock_component_snapshot.cpp for the solo capture resume tests.
