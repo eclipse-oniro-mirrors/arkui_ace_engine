@@ -126,6 +126,52 @@ Design 文档：`specs/05-ui-components/02-navigation-components/01-navigation/d
 - 事件关键字：grep `NavigationEventHub`、`NavBarEventHub`、`BarItemEventHub`
 - 布局关键字：grep `NavigationLayoutAlgorithm`、`NavBarLayoutAlgorithm`、`TitleBarLayoutAlgorithm`
 
+## NavigationBar（NavBar）
+
+### 定位
+
+NavigationBar（内部称 NavBar）是 Navigation 在分栏/堆叠模式下的**导航栏子区域**，承载标题栏（TitleBar）、工具栏（Toolbar）和菜单项（BarItem）。NavBar 不是独立 SDK 组件，而是 Navigation 内部根据 `mode` 属性（Stack/Split/Auto）自动创建的 FrameNode 子树，由 `NavBarNode` + `NavBarPattern` + `NavBarLayoutProperty` + `NavBarLayoutAlgorithm` 构成。
+
+### 与 NavDestination/TitleBar 的关系
+
+| 概念 | 角色 | 关系 |
+|------|------|------|
+| NavBar | Navigation 的导航栏区域（分栏模式的左侧/堆叠模式的首页栏） | `NavBarNode` 继承 `NavDestinationNodeBase`，是 Navigation 的子节点 |
+| NavDestination | Navigation 推入的目标页面 | 与 NavBar 平级，共享 `NavDestinationPatternBase` 基类 |
+| TitleBar | NavBar 内的标题栏子组件 | 由 `TitleBarPattern` 实现，挂载在 NavBar 子树中 |
+| Toolbar | NavBar 内的工具栏子组件 | 由 `ToolBarPattern` 实现，挂载在 NavBar 子树中 |
+
+### 源码入口
+
+| 关注点 | 稳定路径 | 说明 |
+|--------|----------|------|
+| NavBar 节点 | `frameworks/core/components_ng/pattern/navigation/nav_bar_node.h` | `NavBarNode` 继承 `NavDestinationNodeBase`，支持转场动画和分栏 |
+| NavBar Pattern | `frameworks/core/components_ng/pattern/navigation/nav_bar_pattern.h` | `NavBarPattern` 继承 `NavDestinationPatternBase`，布局属性创建和匹配 |
+| NavBar 布局属性 | `frameworks/core/components_ng/pattern/navigation/nav_bar_layout_property.h` | `NavBarLayoutProperty`（含 `titleMode`） |
+| NavBar 布局算法 | `frameworks/core/components_ng/pattern/navigation/nav_bar_layout_algorithm.h` | `NavBarLayoutAlgorithm`（Measure/Layout + 自适应布局） |
+| NavBar 事件 | `frameworks/core/components_ng/pattern/navigation/nav_bar_event_hub.h` | NavBar 事件回调 |
+| NavBar 主题 | `frameworks/core/components_ng/pattern/navigation/navigation_bar_theme_wrapper.h` | `NavigationBarThemeWrapper` 主题包装 |
+| TitleBar Pattern | `frameworks/core/components_ng/pattern/navigation/title_bar_pattern.cpp` | 标题栏核心行为 |
+| TitleBar 布局算法 | `frameworks/core/components_ng/pattern/navigation/title_bar_layout_algorithm.cpp` | 标题栏布局计算 |
+| Toolbar Pattern | `frameworks/core/components_ng/pattern/navigation/tool_bar_pattern.cpp` | 工具栏核心行为 |
+| Toolbar 布局算法 | `frameworks/core/components_ng/pattern/navigation/tool_bar_layout_algorithm.cpp` | 工具栏布局计算 |
+| 标题工具 | `frameworks/core/components_ng/pattern/navigation/navigation_title_util.h` | 菜单按钮创建、标题栏辅助 |
+
+### 模式切换与属性链路
+
+- **mode 切换**：Navigation `mode` 属性（`NavigationMode.Stack`/`Split`/`Auto`）决定 NavBar 的显示/隐藏与布局区域。切换时 `NavigationPattern` 重建 NavBar 子树，触发 `NavBarLayoutAlgorithm` 重新 Measure/Layout。
+- **hideNavBar**：Navigation `hideNavBar` 属性为 `true` 时隐藏 NavBar 区域，`NavBarNode` 的可见性由 `NavigationPattern` 控制。
+- **navBarWidth/navBarPosition**：分栏模式下控制 NavBar 的宽度和位置（左/右），通过 `NavigationLayoutProperty` 传递给 `NavigationLayoutAlgorithm`，在 NavBar 子区域布局时应用。
+- **titleMode**：NavBar 的 `titleMode`（`NavigationTitleMode.Mini`/`Full`/`Free`）控制标题栏高度模式，通过 `NavBarLayoutProperty::propTitleMode_` 传递给 `TitleBarLayoutAlgorithm`。
+- **NavigationBarOptions**：`navigation_options.h` 中的 `NavigationBarOptions` 结构体定义了 NavBar 的 paddingStart/paddingEnd 等属性。
+
+### TDD 测试落点
+
+| 测试 | 路径 | 说明 |
+|------|------|------|
+| NavBar Pattern 测试 | `test/unittest/core/pattern/navigation/` | NavBar、TitleBar、Toolbar、BarItem Pattern 测试 |
+| 布局测试 | `test/unittest/core/pattern/navigation/` | NavBar 布局算法、模式切换测试 |
+
 ## 相关主题
 
 - [NavDestination](navdestination.md)

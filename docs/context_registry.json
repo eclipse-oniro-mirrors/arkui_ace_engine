@@ -1938,6 +1938,8 @@
         "NavRouter",
         "NavigationStack",
         "NavBar",
+        "NavigationBar",
+        "navigation_bar",
         "TitleBar",
         "Toolbar",
         "路由栈",
@@ -2014,7 +2016,8 @@
         "Tabs组件",
         "标签页组件",
         "标签容器",
-        "TabsPattern"
+        "TabsPattern",
+        "tabs"
       ],
       "kb": "docs/kb/components/container/tabs.md",
       "spec_domain": "specs/05-ui-components/03-scroll-container-components/09-tabs-tab-content",
@@ -3253,7 +3256,8 @@
       "aliases": [
         "ContentSlot",
         "内容插槽",
-        "占位插槽组件"
+        "占位插槽组件",
+        "custom_node"
       ],
       "kb": "docs/kb/components/custom-node/content-slot.md",
       "spec_domain": "specs/05-ui-components/16-custom-placeholder-components/02-content-slot",
@@ -3919,7 +3923,8 @@
         "自定义测量/布局",
         "CustomLayout",
         "onMeasure",
-        "onLayout"
+        "onLayout",
+        "custom_node"
       ],
       "kb": "docs/kb/capabilities/custom-measure-layout.md",
       "spec_domain": "specs/07-frontend/03-custom-components/05-custom-measure-layout",
@@ -6473,6 +6478,7 @@
       "keywords": [
         "C++ 绑定",
         "JSI",
+        "jsi",
         "stateMgmt.abc",
         "JSViewPartialUpdate",
         "ViewFunctions",
@@ -6532,6 +6538,8 @@
         "Environment",
         "AppStorageV2",
         "PersistenceV2",
+        "RecoverableStorage",
+        "recoverable_storage",
         "IStorage",
         "DataCoder",
         "PersistenceV2Impl",
@@ -6554,6 +6562,7 @@
         "i_storage": "frameworks/bridge/declarative_frontend/state_mgmt/src/lib/common/i_storage.ts",
         "i_environment_backend": "frameworks/bridge/declarative_frontend/state_mgmt/src/lib/common/i_environment_backend.ts",
         "v2_persistence": "frameworks/bridge/declarative_frontend/state_mgmt/src/lib/sdk/v2_persistence.ts",
+        "recoverable_storage": "frameworks/bridge/declarative_frontend/state_mgmt/src/lib/sdk/recoverable_storage.ts",
         "v2_data_coder": "frameworks/bridge/declarative_frontend/state_mgmt/src/lib/v2/v2_data_coder/",
         "js_local_storage": "frameworks/bridge/declarative_frontend/jsview/js_local_storage.cpp",
         "js_persistent": "frameworks/bridge/declarative_frontend/jsview/js_persistent.cpp",
@@ -11087,7 +11096,8 @@
         "UIExtensionComponent组件",
         "UIExtension嵌入组件",
         "UIExtension组件",
-        "UIExtensionPattern"
+        "UIExtensionPattern",
+        "ui_extension"
       ],
       "kb": "docs/kb/components/container/ui-extension-component.md",
       "spec_domain": "specs/05-ui-components/12-embedded-display-components/03-ui-extension-component",
@@ -13074,6 +13084,49 @@
         "focus_manager": "frameworks/core/components_ng/manager/focus/focus_manager.cpp",
         "scroll_pattern": "frameworks/core/components_ng/pattern/scroll/scroll_pattern.cpp"
       }
+    },
+    {
+      "id": "EditableTitleBar",
+      "name": "EditableTitleBar",
+      "name_cn": "可编辑标题栏组件",
+      "kind": "component",
+      "category": "container",
+      "keywords": [
+        "EditableTitleBar",
+        "可编辑标题栏",
+        "标题栏",
+        "title bar",
+        "editable",
+        "EditableTitleBarMenuItem",
+        "EditableTitleBarOptions",
+        "EditableLeftIconType",
+        "高级组件"
+      ],
+      "aliases": [
+        "EditableTitleBar组件",
+        "可编辑标题栏",
+        "editable_title_bar",
+        "@ohos.arkui.advanced.EditableTitleBar"
+      ],
+      "kb": "docs/kb/components/container/editable-title-bar.md",
+      "spec_status": "active",
+      "source_paths": {
+        "source_v1": "advanced_ui_component/editabletitlebar/source/editabletitlebar.ets",
+        "interface_v1": "advanced_ui_component/editabletitlebar/interfaces/editabletitlebar.cpp",
+        "js_v1": "advanced_ui_component/editabletitlebar/interfaces/editabletitlebar.js",
+        "source_v2": "advanced_ui_component/editabletitlebarv2/source/editabletitlebarv2.ets",
+        "interface_v2": "advanced_ui_component/editabletitlebarv2/interfaces/editabletitlebarv2.cpp",
+        "js_v2": "advanced_ui_component/editabletitlebarv2/interfaces/editabletitlebarv2.js",
+        "static_v1": "advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBar.ets",
+        "static_v2": "advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.EditableTitleBarV2.ets"
+      },
+      "api_paths": {
+        "dynamic": "<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.advanced.EditableTitleBar.d.ts",
+        "static": "<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.advanced.EditableTitleBar.static.d.ets"
+      },
+      "test_paths": [],
+      "status": "active",
+      "last_verified": "2026-12-11"
     }
   ]
 }
