@@ -3529,7 +3529,8 @@ void TextFieldPattern::HandleSingleClickEvent(GestureEvent& info, bool firstGetF
             break;
         }
         if (isRepeatClickCaret) {
-            if (IsAccessibilityClick()) {
+            // a delegated accessibility click event should not trigger the overlay
+            if (info.IsFromAccessibility() || IsAccessibilityClick()) {
                 break;
             }
             ProcessOverlay({ .animation = true });

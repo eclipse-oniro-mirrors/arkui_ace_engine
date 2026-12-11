@@ -1018,6 +1018,83 @@ HWTEST_F(TextFieldPatternTestEight, HandleSingleClickEvent001, TestSize.Level0)
 }
 
 /**
+ * @tc.name: HandleSingleClickEvent002
+ * @tc.desc: test HandleSingleClickEvent with a click delegated from accessibility on caret twice
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternTestEight, HandleSingleClickEvent002, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. Initialize text input and focus the caret at index 0.
+     */
+    CreateTextField(DEFAULT_TEXT);
+    GetFocus();
+    pattern_->SetCaretPosition(0);
+    pattern_->contentRect_ = RectF(0.0f, 0.0f, 100.0f, 50.0f);
+
+    /**
+     * @tc.steps: step2. Click the caret twice with the accessibility delegated flag.
+     * @tc.expected: the select overlay is not shown, the close branch is taken.
+     */
+    pattern_->contentController_->lastReportSelectionText_ = "selected";
+    GestureEvent info;
+    info.SetIsFromAccessibility(true);
+    pattern_->HandleSingleClickEvent(info, false);
+    EXPECT_EQ(pattern_->contentController_->lastReportSelectionText_, "");
+}
+
+/**
+ * @tc.name: HandleSingleClickEvent003
+ * @tc.desc: test HandleSingleClickEvent with a normal click on caret twice
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternTestEight, HandleSingleClickEvent003, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. Initialize text input and focus the caret at index 0.
+     */
+    CreateTextField(DEFAULT_TEXT);
+    GetFocus();
+    pattern_->SetCaretPosition(0);
+    pattern_->contentRect_ = RectF(0.0f, 0.0f, 100.0f, 50.0f);
+
+    /**
+     * @tc.steps: step2. Click the caret twice without the accessibility delegated flag.
+     * @tc.expected: the select overlay is shown, the close branch is not taken.
+     */
+    pattern_->contentController_->lastReportSelectionText_ = "selected";
+    GestureEvent info;
+    pattern_->HandleSingleClickEvent(info, false);
+    EXPECT_EQ(pattern_->contentController_->lastReportSelectionText_, "selected");
+}
+
+/**
+ * @tc.name: HandleSingleClickEvent004
+ * @tc.desc: test HandleSingleClickEvent with accessibility focus on the text field itself
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldPatternTestEight, HandleSingleClickEvent004, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. Initialize text input and focus the caret at index 0.
+     */
+    CreateTextField(DEFAULT_TEXT);
+    GetFocus();
+    pattern_->SetCaretPosition(0);
+    pattern_->contentRect_ = RectF(0.0f, 0.0f, 100.0f, 50.0f);
+
+    /**
+     * @tc.steps: step2. Click the caret twice while accessibility focus is on the node.
+     * @tc.expected: the select overlay is not shown, the close branch is taken.
+     */
+    pattern_->contentController_->lastReportSelectionText_ = "selected";
+    accessibilityProperty_->SetAccessibilityFocusState(true);
+    GestureEvent info;
+    pattern_->HandleSingleClickEvent(info, false);
+    EXPECT_EQ(pattern_->contentController_->lastReportSelectionText_, "");
+}
+
+/**
  * @tc.name: StopTwinkling001
  * @tc.desc: test StopTwinkling
  * @tc.type: FUNC
