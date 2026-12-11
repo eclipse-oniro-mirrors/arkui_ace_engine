@@ -2820,6 +2820,7 @@ void ImagePattern::OnDpiConfigurationUpdate()
 void ImagePattern::OnColorConfigurationUpdate()
 {
     OnConfigurationUpdate();
+    UpdateVibrancyModeIfNeeded();
     if (!SystemProperties::ConfigChangePerform()) {
         return;
     }
@@ -2856,6 +2857,7 @@ bool ImagePattern::OnThemeScopeUpdate(int32_t themeScopeId)
     isFullyInitializedFromTheme_ = false;
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
+    UpdateVibrancyModeIfNeeded();
     auto imageLayoutProperty = GetLayoutProperty<ImageLayoutProperty>();
     CHECK_NULL_RETURN(imageLayoutProperty, false);
     if (imageLayoutProperty->GetImageSourceInfo().has_value()) {
@@ -2866,6 +2868,20 @@ bool ImagePattern::OnThemeScopeUpdate(int32_t themeScopeId)
         return true;
     }
     return false;
+}
+
+void ImagePattern::UpdateVibrancyModeIfNeeded()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto renderContext = host->GetRenderContext();
+    CHECK_NULL_VOID(renderContext);
+    if (renderContext->HasVibrancyMode() && renderContext->GetVibrancyModeValue() == VibrancyMode::AUTO) {
+        if (SystemProperties::GetUiMaterialLevel() == UiMaterialLevel::SMOOTH) {
+            return;
+        }
+        renderContext->UpdateVibrancyMode(VibrancyMode::AUTO);
+    }
 }
 
 void ImagePattern::OnConfigurationUpdate()
