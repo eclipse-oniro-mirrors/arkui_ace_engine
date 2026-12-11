@@ -162,6 +162,7 @@ void ReportAgentDeny(const NG::AgentGestureState& state)
     result.tag = state.denyTag;
     result.bundleName = AceApplicationInfo::GetInstance().GetPackageName();
     result.allowed = false;
+    result.reason = NG::AGENT_DENY_REASON_COMPONENT_MODE;
     InputManager::ReportAgentInputDecision(result);
 }
 
@@ -4263,28 +4264,6 @@ TouchDelegateHdl EventManager::UpdateTouchDelegate(const int32_t touchId, const 
     return handler;
 }
 
-void EventManager::UnregisterTouchDelegate(TouchDelegateHdl handler)
-{
-    if (handler.touchId < 0) {
-        LOGI("Unaviliable touchId is %{public}d", handler.touchId);
-        return;
-    }
-    auto iter = touchDelegatesMap_.find(handler.touchId);
-    if (iter == touchDelegatesMap_.end()) {
-        LOGI("touchId not found in delegateMap");
-        return;
-    }
-    TouchDelegates delegates = iter->second;
-    auto item = delegates.begin();
-    for (item = delegates.begin(); item != delegates.end();) {
-        if (item == handler.iter) {
-            item = delegates.erase(item);
-            LOGI("UnregisterTouchDelegate successful");
-            break;
-        }
-    }
-}
-
 void EventManager::UnregisterTouchDelegate(int32_t touchId)
 {
     auto iter = touchDelegatesMap_.find(touchId);
@@ -4611,7 +4590,8 @@ NG::RelaxedCommandResult CommandExecutionResult(NG::ExecutionState state, bool p
     auto result = pcCommand ? PcCommandError(type) : NG::RelaxedCommandResult::Error(type);
     if (pcCommand && state == NG::ExecutionState::TARGET_NOT_FOUND) {
         // Special-component failure contract: attach the placeholder hit payload
-        // (nodeId + component-local offset) for the SEC_UEC_FAILED result shape.
+        // (nodeId + component-local offset, plus the move destination for drag-class
+        // commands) for the SEC_UEC_FAILED result shape.
         NG::SpecialComponentHitInfo info;
         NG::BaseExecutor::ConsumeSpecialComponentHit(info);
         if (info.hit) {
@@ -4619,6 +4599,9 @@ NG::RelaxedCommandResult CommandExecutionResult(NG::ExecutionState state, bool p
             result.specialNodeId = info.nodeId;
             result.specialOffsetX = info.offsetX;
             result.specialOffsetY = info.offsetY;
+            result.specialHasTo = info.hasTo;
+            result.specialToX = info.toX;
+            result.specialToY = info.toY;
         }
     }
     return result;

@@ -698,6 +698,7 @@
       "OHOS::Ace::Framework::ViewStackProcessor::Pop()";
       "OHOS::Ace::Framework::ViewStackProcessor::Push(OHOS::Ace::RefPtr<OHOS::Ace::Component> const&, bool)";
       "OHOS::Ace::g_DOMAIN_CONTENTS_MAP";
+      "OHOS::Ace::GetDomainContents(OHOS::Ace::AceLogTag)";
       "OHOS::Ace::GestureRecognizer::AddToReferee(unsigned int, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&)";
       "OHOS::Ace::GestureRecognizer::AddToReferee(unsigned long, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&)";
       "OHOS::Ace::GestureRecognizer::BatchAdjudicate(std::__h::set<unsigned int, std::__h::less<unsigned int>, std::__h::allocator<unsigned int>> const&, OHOS::Ace::RefPtr<OHOS::Ace::GestureRecognizer> const&, OHOS::Ace::GestureDisposal)";
@@ -4309,8 +4310,8 @@
       "OHOS::Ace::BoxComponent::SetBackDecoration(OHOS::Ace::RefPtr<OHOS::Ace::Decoration> const&)";
       "OHOS::Ace::BoxComponent::SetColor(OHOS::Ace::Color const&, OHOS::Ace::AnimationOption const&)";
       "OHOS::Ace::BoxComponent::SetFrontDecoration(OHOS::Ace::RefPtr<OHOS::Ace::Decoration> const&)";
-      "OHOS::Ace::CallbackLogger::CallbackLogger(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, unsigned int)";
-      "OHOS::Ace::CallbackLogger::CallbackLogger(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, unsigned long)";
+      "OHOS::Ace::CallbackLogger::CallbackLogger(char const*, unsigned int, bool)";
+      "OHOS::Ace::CallbackLogger::CallbackLogger(char const*, unsigned long, bool)";
       "OHOS::Ace::CallbackLogger::~CallbackLogger()";
       "OHOS::Ace::Color::FromFloat(double, double, double, double, double)";
       "OHOS::Ace::ColorInverter::Invert(OHOS::Ace::Color, int, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";

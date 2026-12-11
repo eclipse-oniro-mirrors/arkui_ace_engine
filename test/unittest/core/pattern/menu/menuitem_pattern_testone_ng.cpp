@@ -1513,7 +1513,7 @@ HWTEST_F(MenuItemPatternTestOneNg, UpdateOptionStyle001, TestSize.Level1)
     EXPECT_EQ(itemPattern->fontColor_.value(), COLOR_SRC);
     itemPattern->UpdateOptionStyle();
 
-    EXPECT_EQ(itemPattern->fontColor_.value(), COLOR_DES);
+    EXPECT_EQ(itemPattern->fontColor_.value(), selectPattern->optionFont_.FontColor.value());
 }
 
 /**
@@ -1570,16 +1570,16 @@ HWTEST_F(MenuItemPatternTestOneNg, ReportEvent001, TestSize.Level1)
     ASSERT_NE(itemNode, nullptr);
     auto itemPattern = itemNode->GetPattern<MenuItemPattern>();
     ASSERT_NE(itemPattern, nullptr);
-
+ 
     auto selectId = ElementRegister::GetInstance()->MakeUniqueId();
     auto menuNode = FrameNode::GetOrCreateFrameNode(V2::MENU_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         [selectId]() { return AceType::MakeRefPtr<MenuPattern>(selectId, V2::SELECT_ETS_TAG, MenuType::MENU); });
     ASSERT_NE(menuNode, nullptr);
-
+ 
     itemPattern->SetMenu(menuNode);
     itemPattern->ReportEvent();
 }
-
+ 
 /**
  * @tc.name: ReportEvent002
  * @tc.desc: Testing the ReportEvent002 method has a parent container.
@@ -1595,12 +1595,12 @@ HWTEST_F(MenuItemPatternTestOneNg, ReportEvent002, TestSize.Level1)
     ASSERT_NE(itemNode, nullptr);
     auto itemPattern = itemNode->GetPattern<MenuItemPattern>();
     ASSERT_NE(itemPattern, nullptr);
-
+ 
     auto selectId = ElementRegister::GetInstance()->MakeUniqueId();
     auto menuNode = FrameNode::GetOrCreateFrameNode(V2::MENU_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         [selectId]() { return AceType::MakeRefPtr<MenuPattern>(selectId, V2::SELECT_ETS_TAG, MenuType::MENU); });
     ASSERT_NE(menuNode, nullptr);
-
+ 
     itemPattern->SetMenu(menuNode);
     itemPattern->isOptionPattern_ = true;
     itemPattern->ReportEvent();

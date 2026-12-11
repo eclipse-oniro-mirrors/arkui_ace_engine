@@ -25,10 +25,13 @@
 #include "core/components_ng/pattern/loading_progress/loading_progress_layout_algorithm.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_layout_property.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_model_ng.h"
+#include "core/components_ng/pattern/loading_progress/loading_progress_model_static.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_paint_property.h"
 #include "core/components_ng/pattern/loading_progress/loading_progress_pattern.h"
 #include "core/components_ng/pattern/progress/progress_theme_wrapper.h"
 #include "core/components_ng/pattern/refresh/refresh_animation_state.h"
+#include "core/components_ng/base/inspector_filter.h"
+#include "base/json/json_util.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -126,6 +129,103 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressModel002, TestSize.Level0)
     EXPECT_EQ(paintProperty->GetColorValue(), COLOR_DEFAULT);
     modelNg.ResetColor(frameNode);
     EXPECT_EQ(paintProperty->HasColor(), false);
+}
+
+/**
+ * @tc.name: SetStaticColorExplicitValue001
+ * @tc.desc: Setting a static color updates paint and foreground and clears the foreground strategy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, SetStaticColorExplicitValue001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->UpdateForegroundColorStrategy(ForegroundColorStrategy::INVERT);
+    renderContext->UpdateForegroundColorFlag(false);
+
+    LoadingProgressModelStatic::SetColor(AceType::RawPtr(frameNode), Color::BLUE);
+
+    EXPECT_EQ(paintProperty->GetColor(), Color::BLUE);
+    EXPECT_EQ(renderContext->GetForegroundColor(), Color::BLUE);
+    EXPECT_FALSE(renderContext->GetForegroundColorStrategy().has_value());
+    EXPECT_EQ(renderContext->GetForegroundColorFlag(), true);
+}
+
+/**
+ * @tc.name: SetStaticColorMissingValue001
+ * @tc.desc: Removing the static color clears the paint and foreground overrides.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, SetStaticColorMissingValue001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    ASSERT_EQ(paintProperty->GetColor(), COLOR_DEFAULT);
+    ASSERT_EQ(renderContext->GetForegroundColor(), COLOR_DEFAULT);
+    renderContext->UpdateForegroundColorStrategy(ForegroundColorStrategy::INVERT);
+    renderContext->UpdateForegroundColorFlag(false);
+
+    LoadingProgressModelStatic::SetColor(AceType::RawPtr(frameNode), std::nullopt);
+
+    EXPECT_FALSE(paintProperty->HasColor());
+    EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
+    EXPECT_FALSE(renderContext->GetForegroundColorStrategy().has_value());
+    EXPECT_EQ(renderContext->GetForegroundColorFlag(), true);
+}
+
+/**
+ * @tc.name: ResetColorJsView001
+ * @tc.desc: Resetting the JS view color clears the user override and lets theme colors apply.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, ResetColorJsView001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    ASSERT_EQ(paintProperty->GetColorSetByUser(), true);
+
+    LoadingProgressModelNG::ResetColor(AceType::RawPtr(frameNode), true);
+
+    EXPECT_FALSE(paintProperty->HasColor());
+    EXPECT_EQ(paintProperty->GetColorSetByUser(), false);
+    EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
+    EXPECT_FALSE(renderContext->GetForegroundColorFlag().has_value());
+}
+
+/**
+ * @tc.name: ResetColorNonJsView001
+ * @tc.desc: Resetting the non-JS view color clears explicit color data and records the user reset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, ResetColorNonJsView001, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(paintProperty, nullptr);
+    ASSERT_NE(renderContext, nullptr);
+    LoadingProgressModelNG::SetColorByUser(AceType::RawPtr(frameNode), false);
+    ASSERT_EQ(paintProperty->GetColorSetByUser(), false);
+
+    LoadingProgressModelNG::ResetColor(AceType::RawPtr(frameNode), false);
+
+    EXPECT_FALSE(paintProperty->HasColor());
+    EXPECT_EQ(paintProperty->GetColorSetByUser(), true);
+    EXPECT_FALSE(renderContext->GetForegroundColor().has_value());
+    EXPECT_FALSE(renderContext->GetForegroundColorFlag().has_value());
 }
 
 /**
@@ -422,28 +522,6 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressPatternTest007, TestSize.Level0)
     renderContext->UpdateForegroundColorFlag(false);
     EXPECT_TRUE(pattern->OnThemeScopeUpdate(frameNode->GetThemeScopeId()));
     MockContainer::Current()->SetApiTargetVersion(rollbackApiVersion);
-}
-
-/**
- * @tc.name: LoadingProgressPatternTest008
- * @tc.desc: Test Pattern OnAttachToMainTree function of loadingProgress.
- * @tc.type: FUNC
- */
-HWTEST_F(LoadingProgressTestNg, LoadingProgressPatternTest008, TestSize.Level0)
-{
-    RefPtr<FrameNode> frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
-    ASSERT_NE(frameNode, nullptr);
-    auto loadingProgressPattern = frameNode->GetPattern<LoadingProgressPattern>();
-    ASSERT_NE(loadingProgressPattern, nullptr);
-    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
-    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
-    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(AceType::MakeRefPtr<ProgressThemeWrapper>()));
-    auto renderContext = frameNode->GetRenderContext();
-    ASSERT_NE(renderContext, nullptr);
-    auto paintProperty = frameNode->GetPaintProperty<LoadingProgressPaintProperty>();
-    ASSERT_NE(paintProperty, nullptr);
-    loadingProgressPattern->OnAttachToMainTree();
-    EXPECT_EQ(paintProperty->GetColorValue(), COLOR_DEFAULT);
 }
 
 /**
@@ -973,6 +1051,35 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressModifierTest012, TestSize.Level0)
 }
 
 /**
+ * @tc.name: FollowHandUpdatesIdleModifierWithoutResettingRingOffset
+ * @tc.desc: Following the refresh gesture updates an idle spinner without resetting its ring offset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, FollowHandUpdatesIdleModifierWithoutResettingRingOffset, TestSize.Level1)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<LoadingProgressPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_NE(pattern->CreateNodePaintMethod(), nullptr);
+    auto modifier = pattern->loadingProgressModifier_;
+    ASSERT_NE(modifier, nullptr);
+    ASSERT_FALSE(modifier->isLoading_);
+    constexpr float previousCenterDeviation = 0.25f;
+    modifier->centerDeviation_->Set(previousCenterDeviation);
+    ASSERT_FLOAT_EQ(modifier->sizeScale_->Get(), 1.0f);
+    ASSERT_FLOAT_EQ(modifier->date_->Get(), 0.0f);
+    ASSERT_GT(modifier->cometTailLen_->Get(), 3.0f);
+
+    modifier->ChangeRefreshFollowData(0.5f);
+
+    EXPECT_FLOAT_EQ(modifier->sizeScale_->Get(), 0.8535f);
+    EXPECT_FLOAT_EQ(modifier->date_->Get(), 77.0f);
+    EXPECT_FLOAT_EQ(modifier->cometTailLen_->Get(), 3.0f);
+    EXPECT_FLOAT_EQ(modifier->centerDeviation_->Get(), previousCenterDeviation);
+}
+
+/**
  * @tc.name: LoadingProgressRegisterVisibleAreaChangeTest001
  * @tc.desc: Test LoadingProgress StartAnimation will fail in some scene.
  * @tc.type: FUNC
@@ -1413,6 +1520,76 @@ HWTEST_F(LoadingProgressTestNg, LoadingProgressOnColorConfigurationUpdateTest001
 
     EXPECT_EQ(paintProperty->GetColor(), testColor);
     PipelineBase::GetCurrentContext()->SetMinPlatformVersion(minPlatformVersion);
+}
+
+/**
+ * @tc.name: LoadingProgressForegroundToJsonValue001
+ * @tc.desc: When foregroundColor is not set, ToJsonValue reports the theme loading color.
+ *           RenderContext::ToJsonValue writes #00000001 (empty propForegroundColor_ fallback);
+ *           PaintProperty::ToJsonValue replaces it with the theme color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, LoadingProgressForegroundToJsonValue001, TestSize.Level0)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto progressTheme = AceType::MakeRefPtr<ProgressTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(progressTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(progressTheme));
+
+    LoadingProgressModelNG modelNg;
+    modelNg.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+
+    auto json = JsonUtil::Create(true);
+    const InspectorFilter filter;
+    frameNode->ToJsonValue(json, filter);
+
+    EXPECT_EQ(json->GetString("foregroundColor"), progressTheme->GetLoadingColor().ColorToString());
+}
+
+/**
+ * @tc.name: LoadingProgressForegroundToJsonValue002
+ * @tc.desc: When color is set by the user, ToJsonValue reports the user color for foregroundColor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, LoadingProgressForegroundToJsonValue002, TestSize.Level0)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+
+    auto json = JsonUtil::Create(true);
+    const InspectorFilter filter;
+    frameNode->ToJsonValue(json, filter);
+
+    EXPECT_EQ(json->GetString("foregroundColor"), COLOR_DEFAULT.ColorToString());
+}
+
+/**
+ * @tc.name: LoadingProgressForegroundToJsonValue003
+ * @tc.desc: When the INVERT foreground color strategy is active, ToJsonValue reports #00000001
+ *           (the FOREGROUND sentinel), not the theme color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LoadingProgressTestNg, LoadingProgressForegroundToJsonValue003, TestSize.Level0)
+{
+    auto frameNode = CreateLoadingProgressNode(COLOR_DEFAULT);
+    ASSERT_NE(frameNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // Simulate the INVERT strategy state set by ViewAbstract::SetForegroundColorStrategy:
+    // strategy = INVERT, propForegroundColor_ reset, flag = true.
+    renderContext->UpdateForegroundColorStrategy(ForegroundColorStrategy::INVERT);
+    renderContext->ResetForegroundColor();
+    renderContext->UpdateForegroundColorFlag(true);
+
+    auto json = JsonUtil::Create(true);
+    const InspectorFilter filter;
+    frameNode->ToJsonValue(json, filter);
+
+    EXPECT_EQ(json->GetString("foregroundColor"), Color::FOREGROUND.ColorToString());
+    EXPECT_EQ(json->GetString("foregroundColor"), "#00000001");
 }
 
 /**

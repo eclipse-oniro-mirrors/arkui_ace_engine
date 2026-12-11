@@ -119,7 +119,6 @@ HWTEST_F(DragDropInitiatingStateMachineTestNG, DragDropInitiatingStateMachineTes
      * @tc.expected: step2. the currentState_ is READY.
      */
     machine->currentState_ = static_cast<int32_t>(DragDropInitiatingStatus::READY);
-    EXPECT_EQ(machine->currentState_, static_cast<int32_t>(DragDropInitiatingStatus::READY));
     machine->TransMenuShow(false);
     EXPECT_EQ(machine->currentState_, static_cast<int32_t>(DragDropInitiatingStatus::READY));
     /**
@@ -127,7 +126,6 @@ HWTEST_F(DragDropInitiatingStateMachineTestNG, DragDropInitiatingStateMachineTes
      * @tc.expected: step3. the currentState_ is IDLE.
      */
     machine->currentState_ = static_cast<int32_t>(DragDropInitiatingStatus::LIFTING);
-    EXPECT_EQ(machine->currentState_, static_cast<int32_t>(DragDropInitiatingStatus::LIFTING));
     machine->TransMenuShow(false);
     EXPECT_EQ(machine->currentState_, static_cast<int32_t>(DragDropInitiatingStatus::IDLE));
 }

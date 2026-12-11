@@ -154,7 +154,7 @@ void ParseGestureStyleLonPress(const OH_ArkUI_GestureStyle& gestureStyle, ArkUIG
         uiEvent->inputEvent = gestureEvent->eventData.rawPointerEvent;
         gestureEvent->eventData.rawPointerEvent = uiEvent;
         {
-            LOG_CALLBACK("OH_ArkUI_GestureStyle_RegisterOnLongPressCallback", longPressFunc);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_GestureStyle_RegisterOnLongPressCallback", longPressFunc);
             longPressFunc(gestureEvent);
         }
         delete uiEvent;
@@ -179,7 +179,7 @@ ArkUIGestureStyle ConvertToOriginGestureStyle(const OH_ArkUI_GestureStyle& gestu
             uiEvent.inputEvent = &(event.clickEvent);
             uiEvent.apiVersion = event.apiVersion;
             nodeEvent.origin = &uiEvent;
-            LOG_CALLBACK("OH_ArkUI_GestureStyle_RegisterOnClickCallback", clickFunc);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_GestureStyle_RegisterOnClickCallback", clickFunc);
             clickFunc(&nodeEvent);
         };
     }
@@ -199,7 +199,7 @@ ArkUIGestureStyle ConvertToOriginGestureStyle(const OH_ArkUI_GestureStyle& gestu
         uiEvent.inputEvent = &(event.touchEvent);
         uiEvent.apiVersion = event.apiVersion;
         nodeEvent.origin = &uiEvent;
-        LOG_CALLBACK("OH_ArkUI_GestureStyle_RegisterOnTouchCallback", touchFunc);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_GestureStyle_RegisterOnTouchCallback", touchFunc);
         touchFunc(&nodeEvent);
     };
     return originStyle;

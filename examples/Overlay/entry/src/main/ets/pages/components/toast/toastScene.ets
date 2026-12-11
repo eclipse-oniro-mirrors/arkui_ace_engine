@@ -47,6 +47,12 @@ struct ToastScene {
   @State logMessages: string[] = []
   @State activeToastCount: number = 0
   @State toastHistory: ToastInfo[] = []
+  @State managedToastIds: number[] = []
+  @State batchToastIds: number[] = []
+  @State perfTestRunning: boolean = false
+  @State perfTestCount: number = 0
+  @State perfTestResult: string = ''
+  @State openPerfIds: number[] = []
 
   private addLog(message: string) {
     let timestamp = new Date().toLocaleTimeString()
@@ -1132,6 +1138,7 @@ struct ToastScene {
     .borderRadius(8)
   }
 
+  @State openToastId: number = -1
   @Builder
   OpenToastSection() {
     Column({ space: 12 }) {
@@ -1145,7 +1152,6 @@ struct ToastScene {
         .fontColor('#666666')
         .width('100%')
 
-      @State openToastId: number = -1
 
       Button('openToast - 10秒显示')
         .width('100%')
@@ -1255,8 +1261,6 @@ struct ToastScene {
         .fontSize(12)
         .fontColor('#666666')
         .width('100%')
-
-      @State managedToastIds: number[] = []
 
       Button('打开一个可管理的 Toast')
         .width('100%')
@@ -1532,8 +1536,6 @@ struct ToastScene {
         .fontColor('#666666')
         .width('100%')
 
-      @State batchToastIds: number[] = []
-
       Row({ space: 8 }) {
         Button('批量打开5个')
           .layoutWeight(1)
@@ -1665,10 +1667,6 @@ struct ToastScene {
         .fontColor('#666666')
         .width('100%')
 
-      @State perfTestRunning: boolean = false
-      @State perfTestCount: number = 0
-      @State perfTestResult: string = ''
-
       Text(`已显示: ${this.perfTestCount}`)
         .fontSize(12)
         .fontColor('#666666')
@@ -1776,8 +1774,6 @@ struct ToastScene {
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
         .width('100%')
-
-      @State openPerfIds: number[] = []
 
       Row({ space: 8 }) {
         Button('openToast x10')

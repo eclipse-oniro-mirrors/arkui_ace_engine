@@ -126,7 +126,14 @@ bool PressAndMoveExecutor::CheckDenyOnce()
         // IsDenied already recorded the verdict-matched state (security gate or caller policy).
         return false;
     }
-    if (DetectSpecialComponentHit(point.GetX(), point.GetY())) {
+    // The final UP/RELEASE event carries the (clamped) move destination; the special-component
+    // contract reports it alongside the press offset so the caller sees the full from->to drag.
+    // Both event vectors are non-empty by construction (the constructor always appends the
+    // press, eight interpolated moves and the final release), so front()/back() are safe.
+    const auto toPoint = inputType_ == MoveInputType::TOUCH
+        ? PointF(touchEvents_.back().x, touchEvents_.back().y)
+        : PointF(mouseEvents_.back().x, mouseEvents_.back().y);
+    if (DetectSpecialComponentHit(point.GetX(), point.GetY(), toPoint)) {
         return false;
     }
     return true;

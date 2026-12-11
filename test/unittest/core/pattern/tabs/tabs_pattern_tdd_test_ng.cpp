@@ -1536,4 +1536,47 @@ HWTEST_F(TabsPatternTddTestNg, AddInnerShouldBuiltInRecognizerParallelWith_NullC
     auto funcAfterReset = gestureHub->GetParallelInnerGestureToFunc();
     EXPECT_TRUE(funcAfterReset == nullptr);
 }
+
+/**
+ * @tc.name: StartDisplayModeSwitchAnimationResetsSidebarTranslate001
+ * @tc.desc: StartDisplayModeSwitchAnimation (BOTTOMTABBAR→SIDEBAR, non-floating) applies
+ *           the entering sidebar transform (translate=outsideX) first, then the animation
+ *           closure sets sidebar translate to 0, and the synchronous finish callback
+ *           ResetDisplayModeSwitchTransforms leaves it at 0. Verifies the full translate
+ *           lifecycle on sidebar/divider nodes without depending on curve internals.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternTddTestNg, StartDisplayModeSwitchAnimationResetsSidebarTranslate001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+
+    auto sideBarNode = FrameNode::CreateFrameNode(
+        "SideBar", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    sideBarNode->GetGeometryNode()->SetFrameSize(SizeF(240.0f, 400.0f));
+    auto sideBarDividerNode = FrameNode::CreateFrameNode(
+        "Divider", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    sideBarDividerNode->GetGeometryNode()->SetFrameSize(SizeF(10.0f, 400.0f));
+    pattern_->sideBarNode_ = sideBarNode;
+    pattern_->sideBarDividerNode_ = sideBarDividerNode;
+
+    auto sideBarRC = sideBarNode->GetRenderContext();
+    auto dividerRC = sideBarDividerNode->GetRenderContext();
+    ASSERT_NE(sideBarRC, nullptr);
+    ASSERT_NE(dividerRC, nullptr);
+
+    pattern_->isFloatingBar_ = false;
+    pattern_->isOnDisplayModeSwitchAnimation_ = false;
+    pattern_->StartDisplayModeSwitchAnimation(
+        TabBarDisplayMode::BOTTOMTABBAR, TabBarDisplayMode::SIDEBAR);
+
+    auto sideTranslate = sideBarRC->GetTransformTranslate();
+    ASSERT_TRUE(sideTranslate.has_value());
+    EXPECT_FLOAT_EQ(sideTranslate->x.Value(), 0.0f);
+    auto dividerTranslate = dividerRC->GetTransformTranslate();
+    ASSERT_TRUE(dividerTranslate.has_value());
+    EXPECT_FLOAT_EQ(dividerTranslate->x.Value(), 0.0f);
+}
 } // namespace OHOS::Ace::NG

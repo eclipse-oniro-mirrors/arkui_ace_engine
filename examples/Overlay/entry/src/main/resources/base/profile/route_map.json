@@ -271,16 +271,6 @@
       "buildFunction": "OverlayManagerHitBuilder"
     },
     {
-      "name": "OverlayManagerScene",
-      "pageSourceFile": "src/main/ets/pages/components/overlay/overlayManagerDemo.ets",
-      "buildFunction": "OverlayManagerSceneBuilder"
-    },
-    {
-      "name": "OverlayManagerBasicApi",
-      "pageSourceFile": "src/main/ets/pages/components/overlay/overlayManagerDemo.ets",
-      "buildFunction": "OverlayManagerBasicApiBuilder"
-    },
-    {
       "name": "PopupIndex",
       "pageSourceFile": "src/main/ets/pages/components/popup/Index.ets",
       "buildFunction": "PopupIndexBuilder"
@@ -536,6 +526,16 @@
       "buildFunction": "ToastSceneBuilder"
     },
     {
+      "name": "AdaptToHandedness",
+      "pageSourceFile": "src/main/ets/pages/components/dialog/adaptToHandedness.ets",
+      "buildFunction": "AdaptToHandednessBuilder"
+    },
+    {
+      "name": "DialogPresenter",
+      "pageSourceFile": "src/main/ets/pages/components/dialog/dialogPresenter.ets",
+      "buildFunction": "DialogPresenterBuilder"
+    },
+    {
       "name": "ActionSheetAdvanced",
       "pageSourceFile": "src/main/ets/pages/components/dialog/actionSheetAdvanced.ets",
       "buildFunction": "ActionSheetAdvancedBuilder"
@@ -604,6 +604,21 @@
       "name": "PopupArrowStyleTest",
       "pageSourceFile": "src/main/ets/pages/components/popup/popupArrowStyleTest.ets",
       "buildFunction": "PopupArrowStyleBuilder"
+    },
+    {
+      "name": "PopupStyleConsoleTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupStyleConsoleTest.ets",
+      "buildFunction": "PopupStyleConsoleBuilder"
+    },
+    {
+      "name": "PopupSceneTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupSceneTest.ets",
+      "buildFunction": "PopupSceneBuilder"
+    },
+    {
+      "name": "PopupBehaviorTest",
+      "pageSourceFile": "src/main/ets/pages/components/popup/popupBehaviorTest.ets",
+      "buildFunction": "PopupBehaviorBuilder"
     }
   ]
 }

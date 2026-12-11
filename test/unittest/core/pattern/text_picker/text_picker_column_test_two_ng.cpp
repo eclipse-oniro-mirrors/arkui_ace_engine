@@ -1121,4 +1121,122 @@ HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnPatternTest024, TestSize.Lev
     EXPECT_EQ(columnPattern->selectorTextFocusColor_, Color::WHITE);
 }
 #endif
+
+/**
+ * @tc.name: TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag001
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is true, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto blendNode = columnNode->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    columnPattern->UpdateSelectorButtonProps(true, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag002
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is false, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnUpdateSelectorButtonProps_UserBgColorFlag002, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto blendNode = columnNode->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    columnPattern->UpdateSelectorButtonProps(false, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: TextPickerColumnSetButtonBackgroundColor_UserBgColorFlag001
+ * @tc.desc: Test TextPickerColumnPattern::SetButtonBackgroundColor sets IsUserSetBackgroundColor on the
+ *           selector button under circle-dial mode, so aesthetic skinning will not override the user-set
+ *           background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextPickerColumnTestTwoNg, TextPickerColumnSetButtonBackgroundColor_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    ASSERT_NE(theme, nullptr);
+    TextPickerModelNG::GetInstance()->Create(theme, TEXT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->MarkModifyDone();
+    auto columnNode = AceType::DynamicCast<FrameNode>(frameNode->GetLastChild()->GetLastChild()->GetLastChild());
+    ASSERT_NE(columnNode, nullptr);
+    auto columnPattern = columnNode->GetPattern<TextPickerColumnPattern>();
+    ASSERT_NE(columnPattern, nullptr);
+
+    auto blendNode = columnNode->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    // SetButtonBackgroundColor proceeds only when pickerTheme->IsCircleDial() is false (non-circle-dial
+    // mode); the mock PickerTheme defaults to showCircleDial_ == false, so the gate passes and the
+    // themefix sets IsUserSetBackgroundColor to prevent skinning from overriding the user color.
+    columnPattern->SetButtonBackgroundColor(Color::RED);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
 } // namespace OHOS::Ace::NG

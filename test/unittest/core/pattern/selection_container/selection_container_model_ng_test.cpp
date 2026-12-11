@@ -31,6 +31,8 @@
 #include "core/components_ng/pattern/selection_container/selection_container_layout_property.h"
 #include "core/components_ng/pattern/selection_container/selection_container_model_ng.h"
 #include "core/components_ng/pattern/selection_container/selection_container_event_hub.h"
+#include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -520,10 +522,114 @@ HWTEST_F(SelectionContainerModelNGTest, NullFrameNodeTest002, TestSize.Level1)
 HWTEST_F(SelectionContainerModelNGTest, NullFrameNodeTest003, TestSize.Level1)
 {
     auto originalValue = pattern_->GetEnableHapticFeedback();
-    
+
     SelectionContainerModelNG::SetEnableHapticFeedback(nullptr, false);
-    
+
     EXPECT_EQ(pattern_->GetEnableHapticFeedback(), originalValue);
+}
+
+/**
+ * @tc.name: StaticSetterNullNodeArms
+ * @tc.desc: All static FrameNode setters with null frameNode guard arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerModelNGTest, StaticSetterNullNodeArms, TestSize.Level1)
+{
+    auto hapticBefore = pattern_->GetEnableHapticFeedback();
+    SelectionContainerModelNG::CloseSelectionMenu(nullptr);
+    SelectionContainerModelNG::ClearTextSelection(nullptr);
+    SelectionContainerModelNG::SetCopyOption(nullptr, CopyOptions::Distributed);
+    SelectionContainerModelNG::ResetCopyOption(nullptr);
+    SelectionContainerModelNG::SetEnableHapticFeedback(nullptr, false);
+    SelectionContainerModelNG::ResetEnableHapticFeedback(nullptr);
+    SelectionContainerModelNG::SetTextJoinStyle(nullptr, SelectionContainerTextJoinStyle::NEWLINE);
+    SelectionContainerModelNG::ResetTextJoinStyle(nullptr);
+    SelectionContainerModelNG::SetCaretColor(nullptr, TEST_CARET_COLOR);
+    SelectionContainerModelNG::ResetCaretColor(nullptr);
+    SelectionContainerModelNG::SetSelectedBackgroundColor(nullptr, TEST_SELECTED_BG_COLOR);
+    SelectionContainerModelNG::ResetSelectedBackgroundColor(nullptr);
+    SelectionContainerModelNG::SetOnWillCopy(nullptr, nullptr);
+    SelectionContainerModelNG::SetOnCopy(nullptr, nullptr);
+    SelectionContainerModelNG::SetOnTextSelectionChange(nullptr, nullptr);
+    SelectionContainerModelNG::SetSelectionMenuOptions(nullptr, nullptr, nullptr, nullptr);
+    SelectionContainerModelNG::SetSelectionMenuItemClickWithTextCallback(nullptr, nullptr);
+    std::function<void()> nullBuilder;
+    SelectMenuParam menuParam;
+    SelectionContainerModelNG::BindSelectionMenu(
+        nullptr, TextSpanType::TEXT, TextResponseType::LONG_PRESS, nullBuilder, menuParam);
+    // null-node guards leave fixture pattern untouched
+    EXPECT_EQ(pattern_->GetEnableHapticFeedback(), hapticBefore);
+}
+
+/**
+ * @tc.name: StaticSetterPlainNodeArms
+ * @tc.desc: Static FrameNode setters on a node with base pattern and null layout property guard arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerModelNGTest, StaticSetterPlainNodeArms, TestSize.Level1)
+{
+    auto plainNode = FrameNode::CreateFrameNode("PlainNode", TEST_NODE_ID + 1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(plainNode, nullptr);
+    // plain node holds a base pattern, never a SelectionContainerPattern
+    EXPECT_EQ(plainNode->GetPattern<SelectionContainerPattern>(), nullptr);
+    // null layout property: ACE_UPDATE/RESET null-cast guard arms (safe: no static-cast OOB)
+    plainNode->layoutProperty_ = nullptr;
+    SelectionContainerModelNG::SetCopyOption(AceType::RawPtr(plainNode), CopyOptions::Distributed);
+    SelectionContainerModelNG::ResetCopyOption(AceType::RawPtr(plainNode));
+    SelectionContainerModelNG::SetCaretColor(AceType::RawPtr(plainNode), TEST_CARET_COLOR);
+    SelectionContainerModelNG::ResetCaretColor(AceType::RawPtr(plainNode));
+    SelectionContainerModelNG::SetSelectedBackgroundColor(AceType::RawPtr(plainNode), TEST_SELECTED_BG_COLOR);
+    SelectionContainerModelNG::ResetSelectedBackgroundColor(AceType::RawPtr(plainNode));
+    // base pattern: pattern null guard arms
+    SelectionContainerModelNG::CloseSelectionMenu(AceType::RawPtr(plainNode));
+    SelectionContainerModelNG::ClearTextSelection(AceType::RawPtr(plainNode));
+    SelectionContainerModelNG::SetEnableHapticFeedback(AceType::RawPtr(plainNode), true);
+    SelectionContainerModelNG::ResetEnableHapticFeedback(AceType::RawPtr(plainNode));
+    SelectionContainerModelNG::SetTextJoinStyle(AceType::RawPtr(plainNode), SelectionContainerTextJoinStyle::NEWLINE);
+    SelectionContainerModelNG::ResetTextJoinStyle(AceType::RawPtr(plainNode));
+    // base event hub: null guard arms
+    SelectionContainerModelNG::SetOnWillCopy(AceType::RawPtr(plainNode), nullptr);
+    SelectionContainerModelNG::SetOnCopy(AceType::RawPtr(plainNode), nullptr);
+    SelectionContainerModelNG::SetOnTextSelectionChange(AceType::RawPtr(plainNode), nullptr);
+    // pattern-based setters: null pattern guard arms
+    SelectionContainerModelNG::SetSelectionMenuOptions(AceType::RawPtr(plainNode), nullptr, nullptr, nullptr);
+    SelectionContainerModelNG::SetSelectionMenuItemClickWithTextCallback(AceType::RawPtr(plainNode), nullptr);
+    std::function<void()> nullBuilder;
+    SelectMenuParam menuParam;
+    SelectionContainerModelNG::BindSelectionMenu(
+        AceType::RawPtr(plainNode), TextSpanType::TEXT, TextResponseType::LONG_PRESS, nullBuilder, menuParam);
+    // guard arms do not crash and leave the plain node pattern-less
+    EXPECT_EQ(plainNode->GetPattern<SelectionContainerPattern>(), nullptr);
+}
+
+/**
+ * @tc.name: StaticSetterFixtureNullCallbackArms
+ * @tc.desc: Fixture-node static setters with null callback arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerModelNGTest, StaticSetterFixtureNullCallbackArms, TestSize.Level1)
+{
+    SelectionContainerModelNG::SetOnWillCopy(AceType::RawPtr(frameNode_), nullptr);
+    SelectionContainerModelNG::SetOnCopy(AceType::RawPtr(frameNode_), nullptr);
+    SelectionContainerModelNG::SetOnTextSelectionChange(AceType::RawPtr(frameNode_), nullptr);
+    // null onWillCopy callback keeps copy allowed by default
+    EXPECT_TRUE(pattern_->FireOnWillCopy(u"test"));
+    EXPECT_NE(frameNode_, nullptr);
+}
+
+/**
+ * @tc.name: CreateWithViewStackArms
+ * @tc.desc: Static Create with an active view stack covers builder and registration arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerModelNGTest, CreateWithViewStackArms, TestSize.Level1)
+{
+    SelectionContainerModelNG::Create();
+    auto topNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(topNode, nullptr);
+    EXPECT_EQ(topNode->GetTag(), V2::SELECTION_CONTAINER_ETS_TAG);
+    EXPECT_NE(topNode->GetPattern<SelectionContainerPattern>(), nullptr);
+    ViewStackProcessor::GetInstance()->Finish();
 }
 
 } // namespace OHOS::Ace::NG

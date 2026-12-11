@@ -19,20 +19,15 @@
 #include <vector>
 
 #include "base/geometry/dimension.h"
-#include "core/components/common/properties/blur_style_option.h"
-#include "core/components/common/properties/color.h"
-#include "core/components/common/properties/haptic_feedback_mode.h"
-#include "core/components/common/properties/modal_mode.h"
-#include "core/components/common/properties/menu_preview_animation_options.h"
 #include "core/components/common/properties/placement.h"
 #include "core/components/common/properties/ui_material.h"
 #include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/property/border_property.h"
 #include "core/components_ng/property/measure_property.h"
 #include "core/components_ng/property/transition_property.h"
+#include "core/components/common/properties/decoration.h"
 
 namespace OHOS::Ace {
-class UiMaterial;
 enum class DistortionMode : int32_t;
 enum class EdgeLightMode : int32_t;
 }
@@ -164,16 +159,16 @@ struct ACE_FORCE_EXPORT MenuParam {
     std::optional<AvailableLayoutAreaMode> availableLayoutAreaMode;
     std::optional<MenuKeyboardAvoidMode> keyboardAvoidMode;
     std::optional<Dimension> minKeyboardAvoidDistance;
+    RefPtr<UiMaterial> systemMaterial = nullptr;
+    std::optional<DistortionMode> distortionMode;
+    std::optional<EdgeLightMode> edgeLightMode;
     std::optional<Dimension> targetSpace;
     std::optional<OffsetF> targetOffset;
     std::optional<SizeF> targetSize;
-    RefPtr<UiMaterial> systemMaterial;
     std::optional<std::vector<float>> colorFilterEffect;
     std::optional<DisplayMode> scrollBar;
     std::optional<Dimension> maxHeight;
     std::optional<MenuGridStyleOptions> gridStyle;
-    std::optional<DistortionMode> distortionMode;
-    std::optional<EdgeLightMode> edgeLightMode;
     bool isDarkMode = false;
     bool isWithTheme = false;
     bool reuse = true;
@@ -191,14 +186,6 @@ struct ACE_FORCE_EXPORT MenuParam {
             return;
         }
         resMap_[key] = { resObj, std::move(updateFunc) };
-    }
-
-    void AddResourceNoUpdate(const std::string& key, const RefPtr<ResourceObject>& resObj)
-    {
-        if (resObj == nullptr) {
-            return;
-        }
-        resMap_[key] = { resObj, std::move(nullptr) };
     }
 
     const RefPtr<ResourceObject> GetResource(const std::string& key) const

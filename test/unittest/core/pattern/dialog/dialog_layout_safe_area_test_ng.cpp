@@ -18,6 +18,12 @@
 // avoidance fix). Verifies that left/right safe-area insets shrink the
 // horizontal layout span and shift the dialog into the safe region when the
 // window is in landscape, while preserving prior behavior when insets are zero.
+// Related: SubwindowOhos::MarkDirtyDialogSafeArea drives the re-measure
+// trigger that feeds these branches on rotation / safe-area sync. When
+// multiple dialogs share one subwindow root (mounted via
+// OverlayManager::MountToParentWithService), every child must be marked
+// dirty, not only the last one; otherwise the lower dialog keeps a stale
+// layout and the safe-area shift above never re-runs for it.
 
 #include "gtest/gtest.h"
 #include "ui/base/geometry/ng/size_t.h"

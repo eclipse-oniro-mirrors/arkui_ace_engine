@@ -479,11 +479,13 @@ Gradient CreateSolidGradient(Ark_ResourceColor* color)
 void ContentModifierSliderImpl(
     Ark_NativePointer node, const Ark_Object* contentModifier, const SliderModifierBuilder* builder)
 {
-    auto frameNode = reinterpret_cast<FrameNode*>(node);
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(contentModifier);
+    CHECK_NULL_VOID(builder);
     auto objectKeeper = std::make_shared<ObjectKeeper>(*contentModifier);
     auto builderFunc = [arkBuilder = CallbackHelper(*builder), node, frameNode, objectKeeper](
-                           const SliderConfiguration& config) -> RefPtr<FrameNode> {
+        const SliderConfiguration& config) -> RefPtr<FrameNode> {
         Ark_ContentModifier contentModifier = (*objectKeeper).get();
         Ark_SliderConfiguration arkConfig;
         arkConfig.contentModifier = contentModifier;
@@ -500,9 +502,7 @@ void ContentModifierSliderImpl(
 
         auto boxNode = GeneratedApiImpl::GetContentNode(node);
         if (boxNode == nullptr) {
-            auto elementRegister = ElementRegister::GetInstance();
-            CHECK_NULL_RETURN(elementRegister, nullptr);
-            boxNode = CommonViewModelNG::CreateFrameNode(elementRegister->MakeUniqueId());
+            boxNode = CommonViewModelNG::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
             GeneratedApiImpl::SetContentNode(node, boxNode);
         }
         arkBuilder.BuildAsync([boxNode](const RefPtr<UINode>& uiNode) mutable {

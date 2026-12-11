@@ -11157,6 +11157,17 @@ void WebDelegate::OnMediaCastEnter()
     }
 }
 
+void WebDelegate::OnCloseMediaCastPicker()
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebDelegate::OnCloseMediaCastPicker");
+    auto webPattern = webPattern_.Upgrade();
+    CHECK_NULL_VOID(webPattern);
+    auto onCloseMediaCastPickerCallback = webPattern->GetOnCloseMediaCastPickerCallback();
+    if (onCloseMediaCastPickerCallback) {
+        onCloseMediaCastPickerCallback();
+    }
+}
+
 void WebDelegate::SetForceEnableZoom(bool isEnabled)
 {
     CHECK_NULL_VOID(nweb_);

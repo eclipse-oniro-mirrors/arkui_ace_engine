@@ -357,7 +357,7 @@ int64_t GetDebugFlags()
 
 bool IsContainerDeleteFlag()
 {
-    return (system::GetParameter("persist.container.delete", "false") == "true");
+    return (system::GetParameter("persist.container.delete", "true") == "true");
 }
 
 bool IsMultiInstanceEnabled()
@@ -1024,6 +1024,7 @@ void SystemProperties::ReadSystemParametersCallOnce()
     std::call_once(getSysPropertiesFlag_, []() {
         developerModeOn_ = IsDeveloperModeOn();
         debugEnabled_ = IsDebugEnabled();
+        SetCallbackDebugEnabled(debugEnabled_);
         eventBenchMarkEnabled_ = IsEventBenchMarkEnabled();
         debugFlags_ = GetDebugFlags();
         multiInstanceEnabled_ = IsMultiInstanceEnabled();

@@ -222,6 +222,7 @@ HWTEST_F(SmartGestureExecutorGetDescriptionTest, GetDescription_DifferentTrigger
 
 HWTEST_F(SmartGestureExecutorExecuteStepTest, SmartGestureManager_HandleTriggerFailed, TestSize.Level1)
 {
+    mockPipelineContext_->SetEventManager(AceType::MakeRefPtr<EventManager>());
     auto smartGestureManager = AceType::MakeRefPtr<SmartGestureManager>(
         WeakPtr<PipelineContext>(mockPipelineContext_));
 

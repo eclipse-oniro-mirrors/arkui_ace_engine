@@ -329,6 +329,13 @@ void UIExtensionPattern::OnAttachContext(PipelineContext *context)
     AddWindowStateChangedCallback();
     RegisterAvoidInfoChangeListener(instanceId_);
     RegisterBrandColorChangeListener();
+    // Compensate foreground when re-attaching while visible: must run after instanceId_ is
+    // rebound and the window scene id is refreshed so NotifyForeground resolves the correct
+    // host window; must run before the ARK_TS block below, whose CHECK may return early.
+    if (!isMoving && state_ == AbilityState::BACKGROUND && context->GetOnShow() && IsVisibleWithAncestors()) {
+        UIEXT_LOGI("The node is visible when OnAttachContext, compensate foreground.");
+        NotifyForeground();
+    }
     /* only for 1.2 begin */
     if (context->GetFrontendType() == FrontendType::ARK_TS) {
         auto wantWrap = GetWantWrap();
@@ -418,13 +425,29 @@ void UIExtensionPattern::RegisterUIExtensionManagerEvent(int32_t instanceId)
     UIEXT_LOGI("RegisterUIExtensionManagerEvent");
 }
 
+bool UIExtensionPattern::IsVisibleWithAncestors() const
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    if (!host->IsVisible()) {
+        return false;
+    }
+    for (RefPtr<UINode> ancestor = host->GetParent(); ancestor; ancestor = ancestor->GetParent()) {
+        auto frameNode = AceType::DynamicCast<FrameNode>(ancestor);
+        if (frameNode && !frameNode->IsVisible()) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void UIExtensionPattern::OnDetachContext(PipelineContext *context)
 {
     hasAttachContext_ = false;
     CHECK_NULL_VOID(context);
     auto instanceId = context->GetInstanceId();
     if (instanceId != instanceId_) {
-        UIEXT_LOGW("InstanceId(%{public}d) is inconsistent with the exist Id(%{public}d),",
+        UIEXT_LOGW("InstanceId(%{public}d) is inconsistent with the exist Id(%{public}d).",
             instanceId, instanceId_);
         return;
     }
@@ -433,6 +456,10 @@ void UIExtensionPattern::OnDetachContext(PipelineContext *context)
     UIEXT_LOGI("OnDetachContext instanceId: %{public}d, isMoving: %{public}d,"
         " isOnDetachContext: %{public}d.", instanceId, isMoving, hasDetachContext_);
     if (!isMoving && !hasDetachContext_) {
+        if (IsForeground() && !IsVisibleWithAncestors()) {
+            UIEXT_LOGI("The node is invisible when OnDetachContext, compensate background.");
+            NotifyBackground();
+        }
         UnRegisterEvent(instanceId);
     }
 }
@@ -1867,16 +1894,18 @@ DpiFollowStrategy UIExtensionPattern::GetEffectiveDpiFollowStrategy()
 {
     ContainerScope scope(instanceId_);
     auto context = PipelineBase::GetCurrentContext();
-    DpiFollowStrategy hostDpiFollowStrategy =
-        context ? context->GetUIExtensionDensityFollowHost() : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    DpiFollowStrategy fallbackDpiFollowStrategy =
+        (context && context->GetUIExtensionDensityFollowHost() == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL)
+            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
+            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
     // Developer-configured strategy takes precedence (even when it is the default value,
-    // i.e. an explicit opt-out); when not configured at all, fall back to the strategy
-    // saved from UIContent::SetUIExtensionDensityFollowHost.
-    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : hostDpiFollowStrategy;
+    // i.e. an explicit opt-out); when not configured at all, honor the host strategy only
+    // when it is FOLLOW_HOST_DPI_ALL, otherwise FOLLOW_UI_EXTENSION_ABILITY_DPI.
+    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : fallbackDpiFollowStrategy;
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
-               "hostDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
-        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_, static_cast<int32_t>(hostDpiFollowStrategy),
-        static_cast<int32_t>(effectiveStrategy), instanceId_);
+               "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
+        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
+        static_cast<int32_t>(fallbackDpiFollowStrategy), static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
 

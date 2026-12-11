@@ -84,7 +84,7 @@ import {
     isFollowingSystemFontScale: boolean = false;
     onTipClick?: () => void = undefined;
     onActionTextClick?: () => void = undefined;
-    private callbackId: number = 0;
+    private callbackId: number | undefined = undefined;
     private envCallback: EnvironmentCallbackEntry = new EnvironmentCallbackEntry(this)
     applicationContext: ApplicationContext = new ApplicationContext()
   
@@ -241,13 +241,14 @@ import {
     }
   
     aboutToDisappear(): void {
-      if (this.callbackId) {
+      if (this.callbackId !== undefined) {
         let context: UIContext = this.getUIContext();
         if (context.getHostContext() !== undefined) {
-          this.applicationContext.offEnvironment(this.callbackId.toInt(), (err: BusinessError<void> | null): void => {
+          this.applicationContext.offEnvironment(this.callbackId!.toInt(), (err: BusinessError<void> | null): void => {
             hilog.info(0x0000, 'testTag', `applicationContext off environment err: code ${err?.code}`);
           })
         }
+        this.callbackId = undefined;
       }
     }
   

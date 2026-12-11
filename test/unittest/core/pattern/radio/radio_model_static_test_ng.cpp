@@ -104,7 +104,7 @@ HWTEST_F(RadioStaticTestNg, RadioStaticTestNg001, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::RADIO_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create radio paintProperty.
      */
@@ -137,7 +137,7 @@ HWTEST_F(RadioStaticTestNg, RadioStaticTestNg002, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::RADIO_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create radio paintProperty.
      */
@@ -170,7 +170,7 @@ HWTEST_F(RadioStaticTestNg, RadioStaticTestNg003, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::RADIO_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create radio paintProperty.
      */
@@ -203,7 +203,7 @@ HWTEST_F(RadioStaticTestNg, RadioStaticTestNg004, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::RADIO_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create radio paintProperty.
      */
@@ -236,7 +236,7 @@ HWTEST_F(RadioStaticTestNg, RadioStaticTestNg005, TestSize.Level1)
     ASSERT_NE(node, nullptr);
     EXPECT_EQ(node->GetTag(), V2::RADIO_ETS_TAG);
     auto frameNode = AceType::RawPtr(node);
-    ASSERT_NE(frameNode, nullptr);
+    ASSERT_NE(node, nullptr);
     /**
      * @tc.steps: step2. create radio paintProperty.
      */

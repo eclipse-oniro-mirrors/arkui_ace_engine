@@ -96,11 +96,14 @@ class ArkNavDestinationComponent extends ArkComponent implements NavDestinationA
       NavDestinationToolBarConfigurationModifier, configuration);
     return this;
   }
-  backButtonIcon(value: ResourceStr | undefined, text?: ResourceStr): this {
+  backButtonIcon(value: ResourceStr | undefined, text?: ResourceStr, options?: any): this {
     let config: ArkNavBackButton = new ArkNavBackButton();
     config.text = value;
     if (!isNull(text)) {
       config.text = text;
+    }
+    if (!isNull(options)) {
+      config.options = options;
     }
     modifierWithKey(this._modifiersWithKeys, NavDestinationBackButtonIconModifier.identity,
       NavDestinationBackButtonIconModifier, config);
@@ -377,7 +380,7 @@ class NavDestinationBackButtonIconModifier extends ModifierWithKey<ArkNavBackBut
     if (reset) {
       getUINativeModule().navDestination.resetBackButtonIcon(node);
     } else {
-      getUINativeModule().navDestination.setBackButtonIcon(node, this.value.icon, this.value.text);
+      getUINativeModule().navDestination.setBackButtonIcon(node, this.value.icon, this.value.text, this.value.options);
     }
   }
 }

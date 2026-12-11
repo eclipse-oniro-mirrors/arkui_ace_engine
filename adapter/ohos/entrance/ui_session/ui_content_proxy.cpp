@@ -1506,9 +1506,13 @@ int32_t UIContentServiceProxy::ExeAppAIFunction(
     const std::string& funcName, const std::string& params, const sptr<IRemoteObject>& remoteObj, int32_t nodeId,
     const std::function<void(uint32_t, std::string)>& finishCallback)
 {
+    if (finishCallback == nullptr) {
+        LOGW("ExeAppAIFunction finishCallback is nullptr");
+        return PARAM_INVALID;
+    }
     MessageParcel data;
     MessageParcel reply;
-    MessageOption option;
+    MessageOption option(MessageOption::TF_ASYNC);
     if (!data.WriteInterfaceToken(GetDescriptor())) {
         LOGW("ExeAppAIFunction write interface token failed");
         return FAILED;
@@ -1530,12 +1534,17 @@ int32_t UIContentServiceProxy::ExeAppAIFunction(
         LOGW("ExeAppAIFunction is nullptr,connect is not execute");
         return FAILED;
     }
-    report_->RegisterExeAppAIFunction(finishCallback);
+    if (!report_->RegisterExeAppAIFunction(finishCallback)) {
+        LOGW("ExeAppAIFunction register callback failed, previous request is still pending");
+        return LAST_UNFINISH;
+    }
     int32_t sendRequestErrorCode = Remote()->SendRequest(EXE_APP_AI_FUNCTION, data, reply, option);
     if (sendRequestErrorCode != ERR_NONE) {
         LOGW("ExeAppAIFunction send request failed, errorCode is %{public}d", sendRequestErrorCode);
+        report_->UnregisterExeAppAIFunction();
         return REPLY_ERROR;
     }
+    report_->PostExeAppAIFunctionCallbackRemoveTask();
     return NO_ERROR;
 }
 

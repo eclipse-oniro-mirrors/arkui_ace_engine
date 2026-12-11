@@ -42,18 +42,19 @@ bool IsSpecialComponentTag(const std::string& tag)
 
 thread_local SpecialComponentHitInfo BaseExecutor::specialComponentHit_;
 
-bool BaseExecutor::DetectSpecialComponentHit(double x, double y)
+bool BaseExecutor::DetectSpecialComponentHit(double x, double y, const std::optional<PointF>& to)
 {
     FrameNodeFinder finder(context_, [](const RefPtr<NGGestureRecognizer>&) { return true; });
     for (const auto& node : finder.FindAtRawNodes(static_cast<float>(x), static_cast<float>(y))) {
-        if (node && IsSpecialComponentTag(node->GetTag()) && HandleSpecialComponentHit(node, x, y)) {
+        if (node && IsSpecialComponentTag(node->GetTag()) && HandleSpecialComponentHit(node, x, y, to)) {
             return true;
         }
     }
     return false;
 }
 
-bool BaseExecutor::HandleSpecialComponentHit(const RefPtr<FrameNode>& node, double x, double y)
+bool BaseExecutor::HandleSpecialComponentHit(
+    const RefPtr<FrameNode>& node, double x, double y, const std::optional<PointF>& to)
 {
     if (!node) {
         return false;
@@ -80,6 +81,15 @@ bool BaseExecutor::HandleSpecialComponentHit(const RefPtr<FrameNode>& node, doub
     info.nodeId = node->GetId();
     info.offsetX = localPoint.GetX();
     info.offsetY = localPoint.GetY();
+    if (to) {
+        // Drag-class commands report the move destination in the same component-local
+        // space, so the caller can reconstruct the blocked from->to gesture.
+        PointF toPoint(to->GetX(), to->GetY());
+        NGGestureRecognizer::Transform(toPoint, node);
+        info.hasTo = true;
+        info.toX = toPoint.GetX();
+        info.toY = toPoint.GetY();
+    }
     specialComponentHit_ = info;
     SetFailureState(ExecutionState::TARGET_NOT_FOUND);
     WorkflowDumper::GetInstance().AddLog("Hit special component placeholder node " + node->ToString());

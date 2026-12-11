@@ -25,6 +25,7 @@
 namespace OHOS::NWeb {
 class NWebAccessibilityNodeInfo;
 class NWebAgentManager;
+class NWeb;
 }
 namespace OHOS::Ace {
 void SetReturnStatus(const std::string& status);
@@ -69,6 +70,8 @@ size_t GetMockDocumentStartScriptItemsSize();
 void ResetMockDocumentStartScriptItemsByOrder();
 bool HasMockDocumentStartScriptItemsByOrder();
 size_t GetMockDocumentStartScriptItemsByOrderSize();
+void SetMockNWeb(const std::shared_ptr<OHOS::NWeb::NWeb>& nweb);
+void ResetMockNWeb();
 } // namespace OHOS::Ace
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_WEB_MOCK_WEB_DELEGATE_H

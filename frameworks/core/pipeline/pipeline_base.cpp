@@ -379,6 +379,12 @@ void PipelineBase::UpdateFontWeightScale()
     }
 }
 
+void PipelineBase::UpdateConfigTextStyleOptimizeFlag()
+{
+    configTextStyleOptimizeFlag_ = rawConfigTextStyleOptimizeFlag_ &&
+        (fontManager_ && fontManager_->GetFallbackLineSpacingStyleOptimizeFlag());
+}
+
 void PipelineBase::SetTextFieldManager(const RefPtr<ManagerInterface>& manager)
 {
     textFieldManager_ = manager;

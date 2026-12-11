@@ -50,7 +50,13 @@ CustomNodeBase::~CustomNodeBase()
 bool CustomNodeBase::FireTriggerLifecycleFunc(int32_t eventId)
 {
     ACE_SCOPED_TRACE("FireTriggerLifecycleFunc, eventId = [%d], name = [%s]", eventId, GetJSViewName().c_str());
-    return triggerLifecycleFunc_ && triggerLifecycleFunc_(eventId);
+    if (!triggerLifecycleFunc_) {
+        return false;
+    }
+    // Snapshot before invoking: the callback may re-enter and clear/replace
+    // triggerLifecycleFunc_ mid-call; a local copy keeps this invocation safe.
+    auto callback = triggerLifecycleFunc_;
+    return callback(eventId);
 }
 
 void CustomNodeBase::FireOnAppear()
@@ -453,7 +459,13 @@ void CustomNodeBase::SetHasNodeUpdateFunc(std::function<bool(int32_t)>&& hasNode
 
 bool CustomNodeBase::FireHasNodeUpdateFunc(ElementIdType id)
 {
-    return hasNodeUpdateFunc_ && hasNodeUpdateFunc_(id);
+    if (!hasNodeUpdateFunc_) {
+        return false;
+    }
+    // Snapshot before invoking: the callback may re-enter and clear/replace
+    // hasNodeUpdateFunc_ mid-call; a local copy keeps this invocation safe.
+    auto callback = hasNodeUpdateFunc_;
+    return callback(id);
 }
 
 void CustomNodeBase::SetRecycleFunction(std::function<void(RefPtr<CustomNodeBase>)>&& recycleCustomNode)

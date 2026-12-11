@@ -482,6 +482,7 @@ void StepperPattern::CreateArrowlessRightButtonNode(int32_t index, bool isDisabl
         buttonModifier->setComponentButtonType(buttonHandle, ComponentButtonType::STEPPER);
         buttonModifier->setFocusBorderColor(buttonHandle, stepperTheme->GetFocusColor());
         buttonNode->GetRenderContext()->UpdateBackgroundColor(Color::TRANSPARENT);
+        buttonModifier->updateBackgroundColorFlagByUserToLayoutProp(buttonHandle, true);
         buttonModifier->updateTypeToLayoutProp(buttonHandle, ButtonType::NORMAL);
         buttonNode->GetLayoutProperty()->UpdateMeasureType(MeasureType::MATCH_CONTENT);
         buttonModifier->updateBorderRadiusToLayoutProp(buttonHandle, BorderRadiusProperty(stepperTheme->GetRadius()));

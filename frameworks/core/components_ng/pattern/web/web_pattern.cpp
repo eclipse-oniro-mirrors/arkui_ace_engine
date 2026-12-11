@@ -137,6 +137,7 @@
 #include "core/interfaces/native/node/menu_modifier.h"
 #include "core/pipeline/container_window_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "common_event_manager.h"
 #include "frameworks/base/utils/system_properties.h"
 #include "frameworks/core/components_ng/base/ui_node.h"
@@ -147,6 +148,7 @@
 #include "web_statusbar_click.h"
 #include "web_pattern.h"
 #include "nweb_handler.h"
+#include "nweb_helper.h"
 #include "nweb_color_chooser.h"
 #include "web_util.h"
 #include "nweb_hisysevent.h"
@@ -877,7 +879,7 @@ WebPattern::WebPattern()
     renderMode_ = RenderMode::ASYNC_RENDER;
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -889,7 +891,7 @@ WebPattern::WebPattern(const std::string& webSrc, const RefPtr<WebController>& w
     InitMagnifier();
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -902,7 +904,7 @@ WebPattern::WebPattern(const std::string& webSrc, const SetWebIdCallback& setWeb
     InitMagnifier();
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -1717,6 +1719,7 @@ void WebPattern::OnAttachToMainTree()
     }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
     auto pipeline = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
     auto frontend = pipeline->GetFrontend();
@@ -1751,6 +1754,33 @@ void WebPattern::OnDetachFromMainTree()
     if (!accessibilityProperty->HasAccessibilitySamePage()) {
         accessibilityManager->ReleasePageEvent(host, true, false);
     }
+}
+
+void WebPattern::ReregisterArkWebTransformHintCallback(const RefPtr<PipelineContext>& pipeline)
+{
+    if (!delegateCompositingEnabled_) {
+        return;
+    }
+    CHECK_NULL_VOID(pipeline);
+    auto oldPipeline = transformHintPipeline_.Upgrade();
+    if (oldPipeline == pipeline) {
+        return;
+    }
+    if (oldPipeline && HasArkWebTransformHintChangedCallbackId()) {
+        auto callbackId = arkWebTransformHintChangedCallbackId_.value_or(-1);
+        TAG_LOGI(AceLogTag::ACE_WEB, "Moved across pipelines old callbackId = %{public}d", callbackId);
+        oldPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(callbackId);
+    }
+    auto callbackId = pipeline->GetArkWebTransformManager()->RegisterTransformHintChangedCallback(
+        [weak = WeakClaim(this)](uint32_t transform, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            auto pattern = weak.Upgrade();
+            if (pattern) {
+                pattern->SendRotationToGpuProcess(transform, rsTransaction);
+            }
+        });
+    transformHintPipeline_ = pipeline;
+    UpdateArkWebTransformHintChangedCallbackId(callbackId);
+    TAG_LOGI(AceLogTag::ACE_WEB, "ReregisterArkWebTransformHintCallback callbackId = %{public}d", callbackId);
 }
 
 void WebPattern::OnAttachToFrameNode()
@@ -1795,6 +1825,7 @@ void WebPattern::OnAttachToFrameNode()
         }
     });
     UpdateTransformHintChangedCallbackId(callbackId);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     pipeline->RegisterListenerForTranslate(WeakClaim(RawPtr(host)));
     EventRecorder::Get().OnAttachWeb(host);
@@ -1819,6 +1850,15 @@ void WebPattern::OnDetachFromFrameNode(FrameNode* frameNode)
     if (HasTransformHintChangedCallbackId()) {
         pipeline->UnregisterTransformHintChangedCallback(transformHintChangedCallbackId_.value_or(-1));
     }
+    if (delegateCompositingEnabled_ && HasArkWebTransformHintChangedCallbackId()) {
+        auto regPipeline = transformHintPipeline_.Upgrade();
+        if (regPipeline) {
+            regPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(
+                arkWebTransformHintChangedCallbackId_.value_or(-1));
+        }
+        transformHintPipeline_ = nullptr;
+        UpdateArkWebTransformHintChangedCallbackId(std::nullopt);
+    }
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     if (UiSessionManager::GetInstance()->GetWebFocusRegistered()) {
         TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::OnDetachFromFrameNode, unregister event report callback");
@@ -1841,6 +1881,46 @@ void WebPattern::SetRotation(uint32_t rotation)
     renderSurface_->SetTransformHint(rotation);
     CHECK_NULL_VOID(delegate_);
     delegate_->SetTransformHint(rotation);
+}
+
+void WebPattern::SendRotationToGpuProcess(uint32_t rotation, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction)
+{
+    ACE_SCOPED_TRACE("SendRotationToGpuProcess, id: %d, info: [ %d, %d, %d, %d ]",
+        static_cast<int32_t>(GetWebSurfaceNodeId()), rotation_, rotation, rsTransaction != nullptr, isVisible_);
+    if (arkWebRotation_.has_value() && arkWebRotation_.value() == rotation) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rotation: %{public}d", rotation);
+        return;
+    }
+    arkWebRotation_ = rotation;
+
+    if (rsTransaction == nullptr) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rsTransaction is nullptr");
+        return;
+    }
+
+    if (!isVisible_) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess invisible");
+        return;
+    }
+
+    if (delegate_ == nullptr) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess failed delegate_ is empty");
+        return;
+    }
+
+    static const bool isEnabled = delegate_->IsNWebEx();
+    if (!isEnabled) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess nwebEx is false");
+        return;
+    }
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    bool isFullScreen = (pipeline != nullptr) && pipeline->GetArkWebTransformManager()->IsFullScreen();
+    TAG_LOGI(AceLogTag::ACE_WEB, "DelegateTag rotation: %{public}d, isFullScreen: %{public}d, nodeId: %{public}" PRIu64,
+        rotation, isFullScreen, GetWebSurfaceNodeId());
+    if (isFullScreen) {
+        OHOS::NWeb::NWebHelper::Instance().SendRotationToGpuProcess(GetWebSurfaceNodeId(), rsTransaction);
+    }
 }
 
 void WebPattern::RegisterRecoverable()
@@ -3152,6 +3232,10 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
             UdmfClient::GetInstance()->SetTagProperty(aceUnifiedData, "records_to_entries_data_format");
         }
         info->SetData(aceUnifiedData);
+        // Keep the data and its readiness flag paired, as DragDropManager::DoDropAction does: ArkTS
+        // DragEvent.getData() only reads the local data when this flag is set (the udKey does not
+        // exist yet at drag start), so a missing flag would make onWebDragStart observe undefined.
+        info->SetIsGetDataSuccess(true);
         HandleOnDragEnter(info);
         return dragDropInfo;
     }
@@ -3451,9 +3535,56 @@ bool WebPattern::NotifyStartDragTask(bool isDelayed)
     return true;
 }
 
+void WebPattern::InitDragEventWithUserOnDragStart(const RefPtr<GestureEventHub>& gestureHub,
+    const RefPtr<WebEventHub>& eventHub, EventHub::OnDragStartFunc&& userWebDragStartFunc)
+{
+    // Private protocol path (onWebDragStart): do not disable the inner drag, allow
+    // Chromium drag data to pass through. Force the component non-draggable here
+    // (clears the app's .draggable(true) customerSet too), otherwise the generic
+    // drag actuator would drag the whole Web component up before the kernel pushes
+    // drag data. NotifyStartDragTask re-arms draggable on the kernel callback.
+    isDisableDrag_ = false;
+    auto frameNode = GetHost();
+    CHECK_NULL_VOID(frameNode);
+    frameNode->SetDraggable(false);
+    gestureHub->InitDragDropEvent();
+    InitWebEventHubDragDropEnd(eventHub);   // keep the drag end handling
+    InitWebEventHubDragMove(eventHub);      // keep the drag move handling
+    // Register the inner onDragStart/onDragEnter (establish the kernel-side enter session,
+    // set isDragging_/isW3cDragEvent_ and send DRAG_ENTER to the kernel).
+    InitWebEventHubDragDropStart(eventHub);
+    // Wrap the user's onWebDragStart around the inner callback: run the inner one first (generate
+    // the pixelMap, write the UDMF data, send DRAG_ENTER), then run the user callback (returning
+    // its customNode/extraInfo), and let the user's result take precedence.
+    auto innerOnDragStartFunc = eventHub->GetOnDragStart();
+    auto chainedOnDragStart =
+        [userFunc = std::move(userWebDragStartFunc), innerFunc = std::move(innerOnDragStartFunc)](
+            const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams) -> NG::DragDropInfo {
+        NG::DragDropInfo result;
+        if (innerFunc) {
+            result = innerFunc(info, extraParams);
+        }
+        if (!userFunc) {
+            return result;
+        }
+        auto userResult = userFunc(info, extraParams);
+        if (!userResult.customNode && !userResult.pixelMap && userResult.extraInfo.empty()) {
+            return result;
+        }
+        result.extraInfo = userResult.extraInfo;
+        result.pixelMap = userResult.pixelMap ? userResult.pixelMap : result.pixelMap;
+        result.customNode = userResult.customNode;
+        return result;
+    };
+    eventHub->SetOnDragStart(std::move(chainedOnDragStart));
+    CHECK_NULL_VOID(delegate_);
+    delegate_->SetEnableDrag(GetEnableDrag().value_or(true));  // enable Chromium drag
+    isWebDragStartInited_ = true;
+}
+
 void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
 {
-    if (dragEvent_) {
+    if (dragEvent_ || isWebDragStartInited_) {
         return;
     }
 
@@ -3462,6 +3593,24 @@ void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
     auto eventHub = host->GetEventHub<WebEventHub>();
     CHECK_NULL_VOID(eventHub);
 
+    // The private protocol callback onWebDragStart opts into the new delivery:
+    // chain it after the framework-internal HandleOnDragStart so kernel-initiated
+    // and short drags both reach the app. It lives in a WebEventHub-dedicated
+    // slot; when the public .onDragStart is also registered, the inner registration
+    // below replaces it, so onWebDragStart takes precedence (warned here).
+    auto userWebDragStartFunc = eventHub->GetOnWebDragStart();
+    if (userWebDragStartFunc) {
+        if (eventHub->GetOnDragStart()) {
+            TAG_LOGW(AceLogTag::ACE_WEB,
+                "DragDrop both onDragStart and onWebDragStart are registered, onWebDragStart takes precedence");
+        }
+        InitDragEventWithUserOnDragStart(gestureHub, eventHub, std::move(userWebDragStartFunc));
+        return;
+    }
+
+    // Legacy public .onDragStart keeps its original semantics: registering it
+    // disables the web drag entirely (no drag recognizer installed, kernel drag
+    // cancelled in NotifyStartDragTask).
     auto userOnDragStartFunc = eventHub->GetOnDragStart();
     if (userOnDragStartFunc) {
         isDisableDrag_ = true;
@@ -4984,6 +5133,82 @@ void WebPattern::OnAttachContext(PipelineContext *context)
     InitSurfaceDensityCallback(pipelineContext);
     pipeline_ = WeakClaim(context);
     InitEventAfterUpdate();
+    RegisterHostWindowInfoChangedCallback(pipelineContext);
+}
+
+void WebPattern::RegisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback");
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ != -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback already registered");
+        return; // already registered
+    }
+    auto container = Container::GetContainer(pipelineContext->GetInstanceId());
+    CHECK_NULL_VOID(container);
+    if (!container->IsUIExtensionWindow()) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback normal apps keep zero overhead");
+        return; // normal apps keep zero overhead
+    }
+    auto weak = WeakClaim(this);
+    hostWindowInfoCallbackId_ = pipelineContext->AddHostWindowInfoChangedCallback(
+        [weak](uint32_t hostWindowId, uint32_t focusWindowId) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->OnHostWindowInfoChanged(hostWindowId, focusWindowId);
+        });
+    TAG_LOGI(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback id: %{public}d, instanceId: %{public}d",
+        hostWindowInfoCallbackId_, pipelineContext->GetInstanceId());
+}
+
+void WebPattern::UnregisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ == -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback already unregistered");
+        return;
+    }
+    pipelineContext->RemoveHostWindowInfoChangedCallback(hostWindowInfoCallbackId_);
+    hostWindowInfoCallbackId_ = -1;
+    // Forget the synced ids as well: the pattern instance may outlive the NWeb across component
+    // reuse (RecycleNode) / detach-re-attach. Stale ids would make the dedup in
+    // OnHostWindowInfoChanged swallow the first notification for a rebuilt NWeb.
+    lastSyncedHostWindowId_ = 0;
+    lastSyncedFocusWindowId_ = 0;
+    TAG_LOGI(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback");
+}
+
+void WebPattern::OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t focusWindowId)
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged, hostWindowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    CHECK_NULL_VOID(delegate_);
+    if (hostWindowId == 0) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged invalid windowId: %{public}u", hostWindowId);
+        return;
+    }
+    // focusWindowId == 0 means "no focus window" upstream: UIContentImpl guards 0 before
+    // SetFocusWindowId, so 0 is passed through as-is instead of falling back to the host id.
+    if (hostWindowId == lastSyncedHostWindowId_ && focusWindowId == lastSyncedFocusWindowId_) {
+        TAG_LOGW(AceLogTag::ACE_WEB,
+            "OnHostWindowInfoChanged already synced, windowId: %{public}u, focusWindowId: %{public}u",
+            hostWindowId, focusWindowId);
+        return;
+    }
+    auto nweb = delegate_->GetNweb();
+    if (nweb == nullptr) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged nweb is null, windowId: %{public}u not synced",
+            hostWindowId);
+        return;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged set windowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    nweb->SetWindowId(hostWindowId);
+    if (focusWindowId != 0) {
+        nweb->SetFocusWindowId(focusWindowId);
+    }
+    lastSyncedHostWindowId_ = hostWindowId;
+    lastSyncedFocusWindowId_ = focusWindowId;
 }
 
 void WebPattern::OnDetachContext(PipelineContext *contextPtr)
@@ -4996,6 +5221,7 @@ void WebPattern::OnDetachContext(PipelineContext *contextPtr)
     int32_t nodeId = host->GetId();
     UninitializeAccessibility();
     UnInitSurfaceDensityCallback(context);
+    UnregisterHostWindowInfoChangedCallback(context);
     if (!offlineWebInited_) {
         context->RemoveWindowStateChangedCallback(nodeId);
     }
@@ -5532,35 +5758,32 @@ void WebPattern::RegisterWebDomNativeInterface()
         WEB_NATIVE_OBJ_DOM,
         {WEB_NATIVE_FUNC_INIT, WEB_NATIVE_FUNC_INCR, WEB_NATIVE_FUNC_SCROLL},
         {
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom init");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom init");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom init parmas size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom init parmas size error");
                     return;
                 }
-                pattern->webDomDocument_->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom update");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom update");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom update size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom update size error");
                     return;
                 }
-                pattern->webDomDocument_->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom scroll");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom scroll");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom scroll size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom scroll size error");
                     return;
                 }
-                pattern->webDomDocument_->UpdateScrollInfoFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->UpdateScrollInfoFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
         },
         true, "", false);
@@ -10758,6 +10981,7 @@ void WebPattern::InitMagnifier()
     if (!magnifierController_) {
         magnifierController_ = MakeRefPtr<MagnifierController>(WeakClaim(this));
     }
+    delegateCompositingEnabled_ = OHOS::system::GetBoolParameter("web.delegatedCompositing.enable", false);
 }
 
 void WebPattern::InitializeAccessibility()

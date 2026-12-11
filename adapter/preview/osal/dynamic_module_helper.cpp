@@ -136,7 +136,7 @@ DynamicModule* DynamicModuleHelper::GetDynamicModule(const std::string& name)
         { "GridRow", "gridlayout" },
         { "GridContainer", "gridlayout" },
         {"SymbolGlyph", "symbol"},
-        {"Richeditor", "richeditor"},
+        {"Richeditor", "textfield"},
         { "LoadingProgress", "loadingprogress" },
         { "Menu", "menu" },
         { "MenuItem", "menu" },

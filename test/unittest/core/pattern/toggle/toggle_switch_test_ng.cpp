@@ -1341,14 +1341,14 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersion26, TestSize.Level1
     int32_t backupApiVersion = container->GetApiTargetVersion();
     container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
     EXPECT_TRUE(Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_TWENTY_SIX));
-
+ 
     /**
      * @tc.steps: step2. Create switch frame node via CreateSwitchFrameNode
      */
     constexpr int32_t TEST_NODE_ID = 1001;
     constexpr bool TEST_IS_ON = true;
     auto frameNode = ToggleModelNG::CreateSwitchFrameNode(TEST_NODE_ID, TEST_IS_ON);
-
+ 
     /**
      * @tc.steps: step3. Verify frame node is created successfully
      * @tc.expected: frameNode is not null, has correct tag and pattern
@@ -1357,7 +1357,7 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersion26, TestSize.Level1
     EXPECT_EQ(frameNode->GetTag(), V2::TOGGLE_ETS_TAG);
     auto pattern = frameNode->GetPattern<SwitchPattern>();
     ASSERT_NE(pattern, nullptr);
-
+ 
     /**
      * @tc.steps: step4. Verify material was attempted to be set
      * When MaterialUtils::IsMaterialEnabled() returns true in the runtime,
@@ -1365,10 +1365,10 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersion26, TestSize.Level1
      * In test environment, the actual material state depends on the mock.
      */
     EXPECT_NE(frameNode, nullptr);
-
+ 
     container->SetApiTargetVersion(backupApiVersion);
 }
-
+ 
 /**
  * @tc.name: CreateSwitchFrameNode_ApiVersionBelow26
  * @tc.desc: Test CreateSwitchFrameNode does not set material when API < VERSION_TWENTY_SIX
@@ -1384,14 +1384,14 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersionBelow26, TestSize.L
     int32_t backupApiVersion = container->GetApiTargetVersion();
     container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
     EXPECT_FALSE(Container::GreatOrEqualAPIVersion(PlatformVersion::VERSION_TWENTY_SIX));
-
+ 
     /**
      * @tc.steps: step2. Create switch frame node via CreateSwitchFrameNode
      */
     constexpr int32_t TEST_NODE_ID = 2001;
     constexpr bool TEST_IS_ON = false;
     auto frameNode = ToggleModelNG::CreateSwitchFrameNode(TEST_NODE_ID, TEST_IS_ON);
-
+ 
     /**
      * @tc.steps: step3. Verify frame node is created successfully without material
      * @tc.expected: frameNode is not null, but no system material should be set
@@ -1400,15 +1400,15 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersionBelow26, TestSize.L
     EXPECT_EQ(frameNode->GetTag(), V2::TOGGLE_ETS_TAG);
     auto pattern = frameNode->GetPattern<SwitchPattern>();
     ASSERT_NE(pattern, nullptr);
-
+ 
     auto renderContext = frameNode->GetRenderContext();
     ASSERT_NE(renderContext, nullptr);
     auto material = renderContext->GetSystemMaterial();
     EXPECT_EQ(material, nullptr);
-
+ 
     container->SetApiTargetVersion(backupApiVersion);
 }
-
+ 
 /**
  * @tc.name: CreateSwitchFrameNode_ApiVersion26_IsOnFalse
  * @tc.desc: Test CreateSwitchFrameNode with isOn=false and API >= 26
@@ -1423,14 +1423,14 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersion26_IsOnFalse, TestS
     ASSERT_NE(container, nullptr);
     int32_t backupApiVersion = container->GetApiTargetVersion();
     container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
-
+ 
     /**
      * @tc.steps: step2. Create switch frame node with isOn=false
      */
     constexpr int32_t TEST_NODE_ID = 3001;
     constexpr bool TEST_IS_ON = false;
     auto frameNode = ToggleModelNG::CreateSwitchFrameNode(TEST_NODE_ID, TEST_IS_ON);
-
+ 
     /**
      * @tc.steps: step3. Verify frame node and isOn state
      * @tc.expected: frameNode is not null and material initialization is independent of isOn
@@ -1438,7 +1438,7 @@ HWTEST_F(ToggleSwitchTestNg, CreateSwitchFrameNode_ApiVersion26_IsOnFalse, TestS
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<SwitchPattern>();
     ASSERT_NE(pattern, nullptr);
-
+ 
     container->SetApiTargetVersion(backupApiVersion);
 }
 

@@ -1252,6 +1252,7 @@ HWTEST_F(MenuExpandTestNg, MenuExpandTestNg021, TestSize.Level1)
     BorderRadiusProperty borderRadius;
     borderRadius.SetRadius(Dimension(0.1));
     menuLayoutProperty->UpdateBorderRadius(borderRadius);
+    menuPattern->DuplicateMenuNode(menuNode, menuParam);
     EXPECT_TRUE(menuLayoutProperty->GetBorderRadius().has_value());
 }
 

@@ -15,7 +15,6 @@
 
 #include "gtest/gtest.h"
 #include "ui/base/geometry/ng/size_t.h"
-
 #define private public
 #define protected public
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
@@ -23,6 +22,7 @@
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
+#include "core/common/display_info_utils.h"
 #include "core/common/recorder/event_recorder.h"
 #include "core/components/button/button_theme.h"
 #include "core/components/dialog/dialog_properties.h"
@@ -1074,10 +1074,12 @@ HWTEST_F(DialogLayoutTestNg, DialogViewTest001, TestSize.Level1)
  */
 HWTEST_F(DialogLayoutTestNg, CustomDialogControllerModelTest001, TestSize.Level1)
 {
-    DialogProperties props { .type = DialogType::ACTION_SHEET,
+    DialogProperties props {
+        .type = DialogType::ACTION_SHEET,
         .title = "dialog test",
         .content = "dialog content test",
-        .dialogLevelMode = LevelMode::EMBEDDED };
+        .dialogLevelMode = LevelMode::EMBEDDED
+    };
     CustomDialogControllerModelNG controllerModel;
     controllerModel.SetOpenDialogWithNode(props, nullptr);
 }
@@ -1111,7 +1113,6 @@ HWTEST_F(DialogLayoutTestNg, CustomDialogControllerModelTest002, TestSize.Level1
     CustomDialogControllerModelNG controllerModel;
     controllerModel.SetCloseDialogForNDK(dialogNode.rawPtr_);
 }
-
 /**
  * @tc.name: DialogLayoutAlgorithmGetEmbeddedDialogOffsetY
  * @tc.desc: Test DialogLayoutAlgorithm::GetEmbeddedDialogOffsetY function
@@ -1383,6 +1384,40 @@ HWTEST_F(DialogLayoutTestNg, DialogLayoutAlgorithmUpdateSafeArea, TestSize.Level
     displayInfo->currentFoldCreaseRegion_.emplace_back(Rect(10.0f, 10.0f, 10.0f, 10.0f));
     EXPECT_FALSE(displayInfo->GetCurrentFoldCreaseRegion().empty());
     dialogLayoutAlgorithm.UpdateSafeArea(frameNode);
+}
+
+/**
+ * @tc.name: DialogLayoutDisplayInfoUtilsNotFoldable
+ * @tc.desc: Test DisplayInfoUtils::GetCurrentFoldCreaseRegion on a non-foldable display
+ *           (mock DisplayManager::IsFoldable() returns false). The crease region must
+ *           stay empty on every query so dialog hover-mode layout paths get an empty
+ *           region silently, and the full display refresh must keep working.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogLayoutTestNg, DialogLayoutDisplayInfoUtilsNotFoldable, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a fresh DisplayInfoUtils whose caches are unset.
+     */
+    auto displayInfoUtils = AceType::MakeRefPtr<DisplayInfoUtils>();
+    ASSERT_NE(displayInfoUtils, nullptr);
+
+    /**
+     * @tc.steps: step2. query the fold crease region on the non-foldable mock display.
+     * @tc.expected: the region is empty and stays empty on repeated queries.
+     */
+    EXPECT_TRUE(displayInfoUtils->GetCurrentFoldCreaseRegion().empty());
+    EXPECT_TRUE(displayInfoUtils->GetCurrentFoldCreaseRegion().empty());
+
+    /**
+     * @tc.steps: step3. run the full display refresh used by dialog layout paths.
+     * @tc.expected: the refresh returns a valid DisplayInfo, the foldable state is
+     *               propagated as false and the crease region stays empty.
+     */
+    auto displayInfo = displayInfoUtils->GetDisplayInfo();
+    ASSERT_NE(displayInfo, nullptr);
+    EXPECT_FALSE(displayInfo->GetIsFoldable());
+    EXPECT_TRUE(displayInfo->GetCurrentFoldCreaseRegion().empty());
 }
 
 /**

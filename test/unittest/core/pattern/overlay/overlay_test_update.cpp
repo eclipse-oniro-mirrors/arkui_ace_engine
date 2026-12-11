@@ -108,7 +108,7 @@ const Dimension NORMAL_FONT_SIZE = 10.0_fp;
 const Dimension SELECT_FONT_SIZE = 15.0_fp;
 constexpr float KEYBOARD_HEIGHT = 600.0f;
 
-RefPtr<Theme> GetTheme(ThemeType type)
+RefPtr<Theme> GetThemeByType(ThemeType type)
 {
     if (type == DragBarTheme::TypeId()) {
         return AceType::MakeRefPtr<DragBarTheme>();
@@ -163,10 +163,10 @@ void OverlayTestUpdate::SetUpTestCase()
     MockContainer::Current()->pipelineContext_ = MockPipelineContext::GetCurrentContext();
     MockPipelineContext::GetCurrentContext()->SetMinPlatformVersion((int32_t)PlatformVersion::VERSION_ELEVEN);
     EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly([](ThemeType type) -> RefPtr<Theme> {
-        return GetTheme(type);
+        return GetThemeByType(type);
     });
     EXPECT_CALL(*themeManager, GetTheme(_, _))
-        .WillRepeatedly([](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> { return GetTheme(type); });
+        .WillRepeatedly([](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> { return GetThemeByType(type); });
     MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
 }
 void OverlayTestUpdate::TearDownTestCase()

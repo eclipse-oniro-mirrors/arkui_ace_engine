@@ -60,6 +60,7 @@ test_sources = [
   "menuitemgroup_test_two_ng.cpp",
   "menuwrapper_test_ng.cpp",
   "menuwrapper_test_two_ng.cpp",
+  "menuwrapper_test_three_ng.cpp",
   "submenu_test_ng.cpp",
   "menu_test_core.cpp",
   "menu_patternMore_test_four_ng.cpp",

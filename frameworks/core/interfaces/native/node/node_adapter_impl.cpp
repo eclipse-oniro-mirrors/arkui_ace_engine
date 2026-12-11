@@ -62,7 +62,7 @@ void NativeLazyForEachBuilder::RegisterDataChangeListener(const RefPtr<V2::DataC
     if (receiver_ == HandleInternalAdapterEvent) {
         receiver_(&event);
     } else {
-        LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
         receiver_(&event);
     }
 }
@@ -84,7 +84,7 @@ void NativeLazyForEachBuilder::RegisterDataChangeListenerHandler()
     if (receiver_ == HandleInternalAdapterEvent) {
         receiver_(&event);
     } else {
-        LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
         receiver_(&event);
     }
 }
@@ -99,7 +99,7 @@ void NativeLazyForEachBuilder::UnregisterDataChangeListener(V2::DataChangeListen
     if (receiver_ == HandleInternalAdapterEvent) {
         receiver_(&event);
     } else {
-        LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
         receiver_(&event);
     }
 }
@@ -119,7 +119,7 @@ LazyForEachChild NativeLazyForEachBuilder::OnGetChildByIndex(
     if (receiver_ == HandleInternalAdapterEvent) {
         receiver_(&getIdevent);
     } else {
-        LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
         receiver_(&getIdevent);
     }
     std::string idStr = std::to_string(getIdevent.idSet ? getIdevent.id : index);
@@ -136,7 +136,7 @@ LazyForEachChild NativeLazyForEachBuilder::OnGetChildByIndex(
             if (receiver_ == HandleInternalAdapterEvent) {
                 receiver_(&getIdevent);
             } else {
-                LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
                 receiver_(&getIdevent);
             }
         }
@@ -150,7 +150,7 @@ LazyForEachChild NativeLazyForEachBuilder::OnGetChildByIndex(
     if (receiver_ == HandleInternalAdapterEvent) {
         receiver_(&getChildEvent);
     } else {
-        LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
         receiver_(&getChildEvent);
     }
     if (getChildEvent.nodeSet) {
@@ -181,7 +181,7 @@ void NativeLazyForEachBuilder::OnItemDeleted(UINode* node, const std::string& ke
     if (receiver_ == HandleInternalAdapterEvent) {
         receiver_(&event);
     } else {
-        LOG_CALLBACK("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_NodeAdapter_RegisterEventReceiver", receiver_);
         receiver_(&event);
     }
 }

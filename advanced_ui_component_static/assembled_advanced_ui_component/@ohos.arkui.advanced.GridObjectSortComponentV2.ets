@@ -381,11 +381,12 @@ export struct GridObjectSortComponentV2 {
     this.menuSwitch = false;
     this.selected = this.copySelected;
     this.unSelected = this.copyUnSelected;
-    if (this.callbackId) {
+    if (this.callbackId !== undefined) {
       this.applicationContext.offEnvironment(this.callbackId!.toInt(),
         (err: BusinessError<void> | null): void => {
           hilog.info(0x0000, 'testTag', `applicationContext off environment err: code ${err?.code}`);
         })
+      this.callbackId = undefined;
     }
   }
 

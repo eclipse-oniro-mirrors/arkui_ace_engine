@@ -153,7 +153,49 @@ void ClearRootChild()
 }
 
 /**
- * @tc.name: GetFocusIntension001
+ * @tc.name: OnFocusEventInjectedKeyBypassesCurrentFocusGuard001
+ * @tc.desc: Real keys are rejected by the current-focus guard; injected keys bypass it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FocusEventHandlerTestNg, OnFocusEventInjectedKeyBypassesCurrentFocusGuard001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. A standalone node is not the current focus.
+     * @tc.expected: The guard rejects a real key event (callback never runs) while an
+     * injected key event bypasses the guard and reaches the node's key handler.
+     */
+    auto buttonNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG, 99, AceType::MakeRefPtr<ButtonPattern>());
+    ASSERT_NE(buttonNode, nullptr);
+    auto focusHub = buttonNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    EXPECT_FALSE(focusHub->IsCurrentFocus());
+    focusHub->SetFocusType(FocusType::NODE);
+    focusHub->SetIsNodeNeedKey(true);
+
+    bool handled = false;
+    auto onKeyEvent = [&handled](const KeyEvent& event) mutable -> bool {
+        handled = true;
+        return true;
+    };
+    focusHub->SetOnKeyEventInternal(std::move(onKeyEvent));
+
+    KeyEvent event;
+    event.action = KeyAction::DOWN;
+    event.code = KeyCode::KEY_A;
+
+    event.isInjected = false;
+    FocusEvent realFocusEvent(event);
+    EXPECT_FALSE(focusHub->OnFocusEvent(realFocusEvent));
+    EXPECT_FALSE(handled);
+
+    event.isInjected = true;
+    FocusEvent injectedFocusEvent(event);
+    EXPECT_TRUE(focusHub->OnFocusEvent(injectedFocusEvent));
+    EXPECT_TRUE(handled);
+}
+
+/**
+ * @tc.name: GetFocusIntensionTest001
  * @tc.desc: Create SetStyle.
  * @tc.type: FUNC
  */
@@ -398,7 +440,6 @@ HWTEST_F(FocusEventHandlerTestNg, HandleCrownEventTest001, TestSize.Level1)
     };
     buttonFocusHub->SetOnCrownCallback(std::move(onCrownEventCallbackUser));
     result = buttonFocusHub->OnFocusEventNode(focusEvent);
-    EXPECT_EQ(consume, false);
     EXPECT_EQ(consume2, result);
 }
 

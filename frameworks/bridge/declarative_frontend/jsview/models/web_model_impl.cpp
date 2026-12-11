@@ -15,6 +15,7 @@
 
 #include "bridge/declarative_frontend/jsview/models/web_model_impl.h"
 
+#include "base/log/log_wrapper.h"
 #include "bridge/declarative_frontend/view_stack_processor.h"
 #include "core/components/focusable/focusable_component.h"
 
@@ -551,6 +552,14 @@ void WebModelImpl::SetOnDragStart(
         return info;
     };
     webComponent->SetOnDragStartId(onDragStartId);
+}
+
+void WebModelImpl::SetOnWebDragStart(
+    std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>&, const std::string&)>&&)
+{
+    // The private onWebDragStart protocol is only implemented by the NG WebPattern.
+    // The legacy WebComponent pipeline keeps its original behavior.
+    TAG_LOGW(AceLogTag::ACE_WEB, "onWebDragStart is only supported by the NG pipeline, ignored in legacy pipeline");
 }
 
 void WebModelImpl::SetOnDragEnter(

@@ -18,8 +18,6 @@
 #include "base/utils/multi_thread.h"
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components/select/select_theme.h"
-#include "core/components_ng/pattern/menu/bridge/inner_modifier/menu_inner_modifier.h"
-#include "core/components_ng/pattern/menu/bridge/inner_modifier/menu_view_inner_modifier.h"
 #include "core/components_ng/pattern/menu/menu_pattern.h"
 #include "core/components_ng/pattern/menu/menu_view.h"
 #include "core/components_ng/pattern/select/select_layout_property.h"
@@ -1397,15 +1395,13 @@ void SelectModelNG::SetMenuSystemMaterial(const RefPtr<UiMaterial>& menuSystemMa
     CHECK_NULL_VOID(frameNode);
     SetMenuSystemMaterial(frameNode, menuSystemMaterial);
 }
-
+ 
 void SelectModelNG::SetMenuSystemMaterial(FrameNode* frameNode, const RefPtr<UiMaterial>& menuSystemMaterial)
 {
     CHECK_NULL_VOID(frameNode);
-    if (menuSystemMaterial) {
-        auto pattern = ViewStackProcessor::GetInstance()->GetMainFrameNodePattern<SelectPattern>(frameNode);
-        CHECK_NULL_VOID(pattern);
-        pattern->SetMenuSystemMaterial(menuSystemMaterial);
-    }
+    auto pattern = ViewStackProcessor::GetInstance()->GetMainFrameNodePattern<SelectPattern>(frameNode);
+    CHECK_NULL_VOID(pattern);
+    pattern->SetMenuSystemMaterial(menuSystemMaterial);
 }
 
 void SelectModelNG::SetMenuBackgroundBlurStyleOptions(const std::optional<BlurStyleOption>& blurStyleOption)

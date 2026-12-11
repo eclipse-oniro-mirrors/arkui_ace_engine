@@ -793,6 +793,41 @@ HWTEST_F(TextFieldTestNgFour, ChangeTextCallbackTest032, TestSize.Level1)
     EXPECT_EQ(pattern_->GetTextValue().compare(""), 0);
 }
 
+#ifdef CROSS_PLATFORM
+/**
+ * @tc.name: HandleOnCutSelectAllCollapseHandles
+ * @tc.desc: After select all and cut, the content is empty. Both selection handles must collapse to the
+ *           caret position instead of keeping the old text head/tail rects, otherwise the next select
+ *           overlay update paints two stale handle lines at both ends of the text field.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldTestNgFour, HandleOnCutSelectAllCollapseHandles, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Initialize textInput and select all.
+     */
+    CreateTextField();
+    GetFocus();
+    pattern_->InitEditingValueText(u"openharmony");
+    pattern_->HandleOnSelectAll(true);
+    auto controller = pattern_->GetTextSelectController();
+    ASSERT_NE(controller, nullptr);
+    EXPECT_TRUE(pattern_->IsSelected());
+
+    /**
+     * @tc.steps: step2. Cut the selected text so the content becomes empty.
+     * @tc.expected: selection is cleared and both handle rects collapse onto the caret.
+     */
+    pattern_->HandleOnCut();
+    EXPECT_TRUE(pattern_->GetTextUtf16Value().empty());
+    EXPECT_FALSE(pattern_->IsSelected());
+    auto firstHandleRect = controller->GetFirstHandleRect();
+    auto secondHandleRect = controller->GetSecondHandleRect();
+    EXPECT_FLOAT_EQ(firstHandleRect.Left(), secondHandleRect.Left());
+    EXPECT_FLOAT_EQ(firstHandleRect.Top(), secondHandleRect.Top());
+}
+#endif
+
 /**
  * @tc.name: ChangeTextCallbackTest033
  * @tc.desc: test for callback SetOnWillChange

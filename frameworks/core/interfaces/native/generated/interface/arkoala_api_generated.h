@@ -3195,6 +3195,8 @@ typedef struct Ark_NavDestinationTransition Ark_NavDestinationTransition;
 typedef struct Opt_NavDestinationTransition Opt_NavDestinationTransition;
 typedef struct Ark_NavigationAnimatedTransition Ark_NavigationAnimatedTransition;
 typedef struct Opt_NavigationAnimatedTransition Opt_NavigationAnimatedTransition;
+typedef struct Ark_NavigationBackButtonOptions Ark_NavigationBackButtonOptions;
+typedef struct Opt_NavigationBackButtonOptions Opt_NavigationBackButtonOptions;
 typedef struct Ark_NavigationCommonTitle Ark_NavigationCommonTitle;
 typedef struct Opt_NavigationCommonTitle Opt_NavigationCommonTitle;
 typedef struct Ark_NavigationMenuItem Ark_NavigationMenuItem;
@@ -7317,6 +7319,7 @@ typedef enum Ark_SheetType {
     ARK_SHEET_TYPE_POPUP = 2,
     ARK_SHEET_TYPE_SIDE = 3,
     ARK_SHEET_TYPE_CONTENT_COVER = 4,
+    ARK_SHEET_TYPE_CENTER_LARGE = 5,
 } Ark_SheetType;
 typedef struct Opt_SheetType {
     Ark_Tag tag;
@@ -20897,6 +20900,7 @@ typedef struct Ark_NavigationMenuItem {
     Opt_Union_String_Resource icon;
     Opt_SymbolGlyphModifier symbolIcon;
     Opt_Boolean isEnabled;
+    Opt_ResourceColor materialColor;
     Opt_synthetic_Callback_Void action;
 } Ark_NavigationMenuItem;
 typedef struct Opt_NavigationMenuItem {
@@ -22449,6 +22453,7 @@ typedef struct Ark_ImmersiveOptionsInner {
     Opt_Boolean applyShadow;
     Opt_Boolean interactive;
     Opt_LightEffectOptionsInner lightEffect;
+    Opt_Int32 colorMode;
     Opt_Int32 colorBlendMode;
 } Ark_ImmersiveOptionsInner;
 typedef struct Opt_ImmersiveOptionsInner {

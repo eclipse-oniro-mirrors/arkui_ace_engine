@@ -810,13 +810,14 @@ HWTEST_F(SessionWrapperImplNewTestNg, SessionWrapperImplNewDpiWhitelist001, Test
 
     /**
      * @tc.steps: step5. developer strategy not configured, host strategy replaced with FOLLOW_HOST_DPI
-     * @tc.expected: saved value is replaced by the passed one and becomes the effective strategy
+     * @tc.expected: non-FOLLOW_HOST_DPI_ALL host strategy is ignored and the default applies
      */
     pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
     pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
     sessionWrapper->CreateSession(want, config);
-    EXPECT_EQ(pattern->GetSessionViewportConfig().dpiFollowStrategy_, DpiFollowStrategy::FOLLOW_HOST_DPI);
-    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(pattern->GetSessionViewportConfig().dpiFollowStrategy_,
+        DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
     EXPECT_EQ(pattern->GetDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
 
     /**

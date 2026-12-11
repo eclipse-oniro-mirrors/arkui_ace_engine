@@ -77,7 +77,12 @@ public:
     void SyncPrimaryActionNode(const RefPtr<FrameNode>& node);
     void AddPrimaryActionNode(const RefPtr<FrameNode>& node);
     void RemovePrimaryActionNode(int32_t nodeId);
-    bool GetSmartAutoInActive()
+    void SetSmartAutoInActive(bool active)
+    {
+        autoInActive_ = active;
+    }
+
+    bool GetSmartAutoInActive() const
     {
         return autoInActive_;
     }

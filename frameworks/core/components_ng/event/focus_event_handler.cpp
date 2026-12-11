@@ -207,7 +207,11 @@ bool FocusEventHandler::HandleCustomEventDispatch(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEvent(const FocusEvent& event)
 {
-    if (!IsCurrentFocus()) {
+    // Injected events act on the window's retained focus chain regardless of the
+    // window activation state: PC injection targets this window directly (never
+    // routed through the window focus), so the current-focus prerequisite does not
+    // apply to them. The guard keeps protecting real input.
+    if (!event.event.isInjected && !IsCurrentFocus()) {
         TAG_LOGI(AceLogTag::ACE_FOCUS,
             "node: %{public}s/%{public}d not current focus, cannot handle key event",
             GetFrameName().c_str(), GetFrameId());
@@ -245,7 +249,7 @@ bool FocusEventHandler::OnFocusEvent(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEventScope(const FocusEvent& event)
 {
-    ACE_DCHECK(IsCurrentFocus());
+    ACE_DCHECK(IsCurrentFocus() || event.event.isInjected);
     auto lastFocusNode = lastWeakFocusNode_.Upgrade();
     if (lastFocusNode && lastFocusNode->OnFocusEvent(event)) {
         TAG_LOGD(AceLogTag::ACE_FOCUS,
@@ -260,7 +264,7 @@ bool FocusEventHandler::OnFocusEventScope(const FocusEvent& event)
 
 bool FocusEventHandler::OnFocusEventNode(const FocusEvent& focusEvent)
 {
-    ACE_DCHECK(IsCurrentFocus());
+    ACE_DCHECK(IsCurrentFocus() || focusEvent.event.isInjected);
 
     bool ret = false;
     if (focusEvent.event.eventType == UIInputEventType::KEY) {

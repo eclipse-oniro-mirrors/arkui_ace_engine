@@ -65,7 +65,7 @@ public:
             const SecurityAuthInfo& securityAuth)>;
     using RelaxedCommandFunction =
         std::function<void(const std::string& command, const SecurityAuthInfo& securityAuth)>;
-    using ExeAppAIFunctionFunction = std::function<std::pair<uint32_t, std::string>(
+    using ExeAppAIFunctionFunction = std::function<void(
         const std::string&, const std::string&, const sptr<IRemoteObject>&, int32_t)>;
     using GetHitTestInfoFunction = std::function<void(InteractionParamConfig config)>;
     using GetStateMgmtInfoFunction = std::function<void(const std::string& componentName,
@@ -114,17 +114,13 @@ public:
     static UiSessionManager* GetInstance();
     using UIExtensionPersistentIdQuery = std::function<int32_t(int32_t, int32_t&)>;
 
-    void SaveUIExtensionPersistentIdQuery(int32_t instanceId, UIExtensionPersistentIdQuery query)
+    void SaveUIExtensionPersistentIdQuery(UIExtensionPersistentIdQuery query)
     {
         std::lock_guard<std::mutex> lock(uiExtensionQueryMutex_);
-        if (query) {
-            uiExtensionQueries_[instanceId] = std::move(query);
-        } else {
-            uiExtensionQueries_.erase(instanceId);
-        }
+        uiExtensionQuery_ = std::move(query);
     }
 
-    int32_t GetUIExtensionPersistentId(int32_t instanceId, int32_t componentNodeId, int32_t& persistentId)
+    int32_t GetUIExtensionPersistentId(int32_t componentNodeId, int32_t& persistentId)
     {
         persistentId = -1;
         if (componentNodeId < 0) {
@@ -133,11 +129,10 @@ public:
         UIExtensionPersistentIdQuery query;
         {
             std::lock_guard<std::mutex> lock(uiExtensionQueryMutex_);
-            auto iter = uiExtensionQueries_.find(instanceId);
-            if (iter == uiExtensionQueries_.end()) {
-                return FAILED;
-            }
-            query = iter->second;
+            query = uiExtensionQuery_;
+        }
+        if (!query) {
+            return FAILED;
         }
         int32_t sessionId = -1;
         int32_t result = query(componentNodeId, sessionId);
@@ -498,7 +493,7 @@ protected:
     PageTranslateResultFunction sendArkUIPageTranslateResultFunction_;
     std::mutex arkUIPageTranslateFunctionMutex_;
     std::mutex uiExtensionQueryMutex_;
-    std::map<int32_t, UIExtensionPersistentIdQuery> uiExtensionQueries_;
+    UIExtensionPersistentIdQuery uiExtensionQuery_;
     RelaxedCommandFunction relaxedCommandFunction_ = nullptr;
     std::mutex relaxedCommandFunctionMutex_;
     PageSceneDetectFunction pageSceneDetectFunction_;

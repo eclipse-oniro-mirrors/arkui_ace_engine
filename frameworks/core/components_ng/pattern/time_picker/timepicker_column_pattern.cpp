@@ -828,6 +828,7 @@ void TimePickerColumnPattern::UpdateSelectorButtonProps(bool haveFocus, bool nee
         borderColor.SetColor(buttonDefaultBorderColor_);
     }
     layoutProperty->UpdateBorderWidth(borderWidth);
+    layoutProperty->UpdateIsUserSetBackgroundColor(true);
     renderContext->UpdateBorderColor(borderColor);
     renderContext->UpdateBackgroundColor(buttonBgColor_);
 

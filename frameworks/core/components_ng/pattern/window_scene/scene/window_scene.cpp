@@ -13,9 +13,11 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <unordered_map>
 #include "core/components_ng/pattern/window_scene/scene/window_scene.h"
 
+#include "base/perfmonitor/perf_interfaces.h"
 #include "session_manager/include/scene_session_manager.h"
 
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -408,6 +410,69 @@ void WindowScene::OnBoundsChanged(const Rosen::Vector4f& bounds)
     }
 }
 
+void WindowScene::ReportStartingWindowAnimationEnd()
+{
+    CHECK_NULL_VOID(session_);
+    // The starting window exit animation only runs in cold-start scenarios, and this is the cold-start report
+    // entry point; the atomic flag ensures concurrent callbacks report only once.
+    if (startingWindowAnimationReported_.exchange(true)) {
+        return;
+    }
+    auto bundleName = session_->GetSessionInfo().bundleName_;
+    if (bundleName.empty()) {
+        TAG_LOGW(AceLogTag::ACE_WINDOW_SCENE,
+            "NotifySplashExitTime skipped, bundleName is empty, sessionId:%{public}d",
+            session_->GetPersistentId());
+        return;
+    }
+
+    // Use a system_clock (CLOCK_REALTIME) millisecond timestamp, with type int64_t.
+    int64_t splashExitTime = std::chrono::duration_cast<
+        std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    PerfInterfaces::NotifySplashExitTime(bundleName, splashExitTime);
+}
+
+bool WindowScene::StartWindowExitAnimation(bool isAbilityHook)
+{
+    const auto& config =
+        Rosen::SceneSessionManager::GetInstance().GetWindowSceneConfig().startingWindowAnimationConfig_;
+    if (!config.enabled_ || !session_->NeedStartingWindowExitAnimation()) {
+        return true;
+    }
+    auto context = GetContextByDisableDelegator(isAbilityHook, true);
+    CHECK_NULL_RETURN(context, false);
+    context->SetMarkNodeGroup(true);
+    context->SetOpacity(config.opacityStart_);
+    RefPtr<Curve> curve = Curves::LINEAR;
+    auto iter = curveMap.find(config.curve_);
+    if (iter != curveMap.end()) {
+        curve = iter->second;
+    }
+    auto effect = AceType::MakeRefPtr<ChainedOpacityEffect>(config.opacityEnd_);
+    effect->SetAnimationOption(std::make_shared<AnimationOption>(curve, config.duration_));
+    context->UpdateChainedTransition(effect);
+    AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
+    // Reset the report flag each time the starting window exit animation begins.
+    startingWindowAnimationReported_ = false;
+    context->SetTransitionUserCallback(
+        [weakThis = WeakClaim(this), weakSession = wptr(session_)](bool) {
+            AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
+            auto session = weakSession.promote();
+            CHECK_NULL_VOID(session);
+            // Report the animation completion time when the starting window exit animation ends; this must be placed
+            // before the IsPcWindow early return, otherwise non-PC windows such as phones will not report.
+            auto windowScene = weakThis.Upgrade();
+            if (windowScene) {
+                windowScene->ReportStartingWindowAnimationEnd();
+            }
+            CHECK_EQUAL_VOID(session->GetSystemConfig().IsPcWindow(), false);
+            auto leashSurfaceNode = session->GetLeashWinSurfaceNode();
+            CHECK_NULL_VOID(leashSurfaceNode);
+            leashSurfaceNode->SetUIFirstSwitch(Rosen::RSUIFirstSwitch::NONE);
+        });
+    return true;
+}
+
 void WindowScene::BufferAvailableCallback()
 {
     bool isAbilityHook = session_->GetSessionInfo().reuseDelegatorWindow;
@@ -449,31 +514,8 @@ void WindowScene::BufferAvailableCallback()
                 leashSurfaceNode->SetUIFirstSwitch(Rosen::RSUIFirstSwitch::FORCE_DISABLE);
             }
         }
-        const auto& config =
-            Rosen::SceneSessionManager::GetInstance().GetWindowSceneConfig().startingWindowAnimationConfig_;
-        if (config.enabled_ && self->session_->NeedStartingWindowExitAnimation()) {
-            auto context = self->GetContextByDisableDelegator(isAbilityHook, true);
-            CHECK_NULL_VOID(context);
-            context->SetMarkNodeGroup(true);
-            context->SetOpacity(config.opacityStart_);
-            RefPtr<Curve> curve = Curves::LINEAR;
-            auto iter = curveMap.find(config.curve_);
-            if (iter != curveMap.end()) {
-                curve = iter->second;
-            }
-            auto effect = AceType::MakeRefPtr<ChainedOpacityEffect>(config.opacityEnd_);
-            effect->SetAnimationOption(std::make_shared<AnimationOption>(curve, config.duration_));
-            context->UpdateChainedTransition(effect);
-            AceAsyncTraceBeginCommercial(0, "StartingWindowExitAnimation");
-            context->SetTransitionUserCallback([weakSession = wptr(self->session_)](bool) {
-                AceAsyncTraceEndCommercial(0, "StartingWindowExitAnimation");
-                auto session = weakSession.promote();
-                CHECK_NULL_VOID(session);
-                CHECK_EQUAL_VOID(session->GetSystemConfig().IsPcWindow(), false);
-                auto leashSurfaceNode = session->GetLeashWinSurfaceNode();
-                CHECK_NULL_VOID(leashSurfaceNode);
-                leashSurfaceNode->SetUIFirstSwitch(Rosen::RSUIFirstSwitch::NONE);
-            });
+        if (!self->StartWindowExitAnimation(isAbilityHook)) {
+            return;
         }
 
         auto host = self->GetHost();

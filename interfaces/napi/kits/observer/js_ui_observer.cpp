@@ -1000,12 +1000,8 @@ napi_value ObserverProcess::ProcessWillClickRegister(napi_env env, napi_callback
         auto context = argv[PARAM_INDEX_ONE];
         if (context) {
             auto listener = std::make_shared<UIObserverListener>(env, argv[PARAM_INDEX_TWO]);
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::RegisterWillClickCallback(env, context, listener);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::RegisterWillClickCallback(uiContextInstanceId, listener);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::RegisterWillClickCallback(uiContextInstanceId, listener);
         }
     }
 
@@ -1028,12 +1024,8 @@ napi_value ObserverProcess::ProcessWillClickUnRegister(napi_env env, napi_callba
             if (!context) {
                 return nullptr;
             }
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterWillClickCallback(env, context, nullptr);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterWillClickCallback(uiContextInstanceId, nullptr);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterWillClickCallback(uiContextInstanceId, nullptr);
         }
     }
 
@@ -1041,12 +1033,8 @@ napi_value ObserverProcess::ProcessWillClickUnRegister(napi_env env, napi_callba
         MatchValueType(env, argv[PARAM_INDEX_TWO], napi_function)) {
         napi_value context = argv[PARAM_INDEX_ONE];
         if (context) {
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterWillClickCallback(env, context, argv[PARAM_INDEX_TWO]);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterWillClickCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterWillClickCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
         }
     }
 
@@ -1072,12 +1060,8 @@ napi_value ObserverProcess::ProcessDidClickRegister(napi_env env, napi_callback_
         auto context = argv[PARAM_INDEX_ONE];
         if (context) {
             auto listener = std::make_shared<UIObserverListener>(env, argv[PARAM_INDEX_TWO]);
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::RegisterDidClickCallback(env, context, listener);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::RegisterDidClickCallback(uiContextInstanceId, listener);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::RegisterDidClickCallback(uiContextInstanceId, listener);
         }
     }
 
@@ -1100,12 +1084,8 @@ napi_value ObserverProcess::ProcessDidClickUnRegister(napi_env env, napi_callbac
             if (!context) {
                 return nullptr;
             }
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterDidClickCallback(env, context, nullptr);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterDidClickCallback(uiContextInstanceId, nullptr);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterDidClickCallback(uiContextInstanceId, nullptr);
         }
     }
 
@@ -1113,12 +1093,8 @@ napi_value ObserverProcess::ProcessDidClickUnRegister(napi_env env, napi_callbac
         MatchValueType(env, argv[PARAM_INDEX_TWO], napi_function)) {
         napi_value context = argv[PARAM_INDEX_ONE];
         if (context) {
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterDidClickCallback(env, context, argv[PARAM_INDEX_TWO]);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterDidClickCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterDidClickCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
         }
     }
 
@@ -1252,12 +1228,8 @@ napi_value ObserverProcess::ProcessBeforePanStartRegister(napi_env env, napi_cal
         auto context = argv[PARAM_INDEX_ONE];
         if (context) {
             auto listener = std::make_shared<UIObserverListener>(env, argv[PARAM_INDEX_TWO]);
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::RegisterBeforePanStartCallback(env, context, listener);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::RegisterBeforePanStartCallback(uiContextInstanceId, listener);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::RegisterBeforePanStartCallback(uiContextInstanceId, listener);
         }
     }
 
@@ -1280,12 +1252,8 @@ napi_value ObserverProcess::ProcessBeforePanStartUnRegister(napi_env env, napi_c
             if (!context) {
                 return nullptr;
             }
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterBeforePanStartCallback(env, context, nullptr);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterBeforePanStartCallback(uiContextInstanceId, nullptr);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterBeforePanStartCallback(uiContextInstanceId, nullptr);
         }
     }
 
@@ -1293,12 +1261,8 @@ napi_value ObserverProcess::ProcessBeforePanStartUnRegister(napi_env env, napi_c
         MatchValueType(env, argv[PARAM_INDEX_TWO], napi_function)) {
         napi_value context = argv[PARAM_INDEX_ONE];
         if (context) {
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterBeforePanStartCallback(env, context, argv[PARAM_INDEX_TWO]);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterBeforePanStartCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterBeforePanStartCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
         }
     }
 
@@ -1324,12 +1288,8 @@ napi_value ObserverProcess::ProcessBeforePanEndRegister(napi_env env, napi_callb
         auto context = argv[PARAM_INDEX_ONE];
         if (context) {
             auto listener = std::make_shared<UIObserverListener>(env, argv[PARAM_INDEX_TWO]);
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::RegisterBeforePanEndCallback(env, context, listener);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::RegisterBeforePanEndCallback(uiContextInstanceId, listener);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::RegisterBeforePanEndCallback(uiContextInstanceId, listener);
         }
     }
 
@@ -1352,12 +1312,8 @@ napi_value ObserverProcess::ProcessBeforePanEndUnRegister(napi_env env, napi_cal
             if (!context) {
                 return nullptr;
             }
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterBeforePanEndCallback(env, context, nullptr);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterBeforePanEndCallback(uiContextInstanceId, nullptr);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterBeforePanEndCallback(uiContextInstanceId, nullptr);
         }
     }
 
@@ -1365,12 +1321,8 @@ napi_value ObserverProcess::ProcessBeforePanEndUnRegister(napi_env env, napi_cal
         MatchValueType(env, argv[PARAM_INDEX_TWO], napi_function)) {
         napi_value context = argv[PARAM_INDEX_ONE];
         if (context) {
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterBeforePanEndCallback(env, context, argv[PARAM_INDEX_TWO]);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterBeforePanEndCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterBeforePanEndCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
         }
     }
 
@@ -1396,12 +1348,8 @@ napi_value ObserverProcess::ProcessAfterPanStartRegister(napi_env env, napi_call
         auto context = argv[PARAM_INDEX_ONE];
         if (context) {
             auto listener = std::make_shared<UIObserverListener>(env, argv[PARAM_INDEX_TWO]);
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::RegisterAfterPanStartCallback(env, context, listener);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::RegisterAfterPanStartCallback(uiContextInstanceId, listener);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::RegisterAfterPanStartCallback(uiContextInstanceId, listener);
         }
     }
 
@@ -1424,12 +1372,8 @@ napi_value ObserverProcess::ProcessAfterPanStartUnRegister(napi_env env, napi_ca
             if (!context) {
                 return nullptr;
             }
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterAfterPanStartCallback(env, context, nullptr);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterAfterPanStartCallback(uiContextInstanceId, nullptr);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterAfterPanStartCallback(uiContextInstanceId, nullptr);
         }
     }
 
@@ -1437,12 +1381,8 @@ napi_value ObserverProcess::ProcessAfterPanStartUnRegister(napi_env env, napi_ca
         MatchValueType(env, argv[PARAM_INDEX_TWO], napi_function)) {
         napi_value context = argv[PARAM_INDEX_ONE];
         if (context) {
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterAfterPanStartCallback(env, context, argv[PARAM_INDEX_TWO]);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterAfterPanStartCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterAfterPanStartCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
         }
     }
 
@@ -1468,12 +1408,8 @@ napi_value ObserverProcess::ProcessAfterPanEndRegister(napi_env env, napi_callba
         auto context = argv[PARAM_INDEX_ONE];
         if (context) {
             auto listener = std::make_shared<UIObserverListener>(env, argv[PARAM_INDEX_TWO]);
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::RegisterAfterPanEndCallback(env, context, listener);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::RegisterAfterPanEndCallback(uiContextInstanceId, listener);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::RegisterAfterPanEndCallback(uiContextInstanceId, listener);
         }
     }
 
@@ -1496,12 +1432,8 @@ napi_value ObserverProcess::ProcessAfterPanEndUnRegister(napi_env env, napi_call
             if (!context) {
                 return nullptr;
             }
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterAfterPanEndCallback(env, context, nullptr);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterAfterPanEndCallback(uiContextInstanceId, nullptr);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterAfterPanEndCallback(uiContextInstanceId, nullptr);
         }
     }
 
@@ -1509,12 +1441,8 @@ napi_value ObserverProcess::ProcessAfterPanEndUnRegister(napi_env env, napi_call
         MatchValueType(env, argv[PARAM_INDEX_TWO], napi_function)) {
         napi_value context = argv[PARAM_INDEX_ONE];
         if (context) {
-            if (IsUIAbilityContext(env, context)) {
-                UIObserver::UnRegisterAfterPanEndCallback(env, context, argv[PARAM_INDEX_TWO]);
-            } else {
-                auto uiContextInstanceId = GetUIContextInstanceId(env, context);
-                UIObserver::UnRegisterAfterPanEndCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
-            }
+            auto uiContextInstanceId = GetUIContextInstanceId(env, context);
+            UIObserver::UnRegisterAfterPanEndCallback(uiContextInstanceId, argv[PARAM_INDEX_TWO]);
         }
     }
 

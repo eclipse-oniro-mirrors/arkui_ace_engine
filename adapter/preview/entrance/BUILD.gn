@@ -29,6 +29,9 @@ ohos_source_set("preview_entrance_source") {
     if (defined(config.defines)) {
       defines += config.defines
     }
+    if (ace_engine_feature_enable_material_customized) {
+      defines += [ "ACE_ENGINE_IMMERSIVE_MATERIAL_CUSTOMIZED" ]
+    }
     if (defined(config.cflags_cc)) {
       cflags_cc += config.cflags_cc
     }

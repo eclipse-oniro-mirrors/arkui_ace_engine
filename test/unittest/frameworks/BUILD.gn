@@ -24,6 +24,7 @@ group("frameworks_unittest") {
     ]
   } else {
     deps += [
+      "base/log:callback_logger_test",
       "base/perfmonitor:perf_monitor_test",
       "base/ressched:ressched_report_test",
       "core/common:color_inverter_test",

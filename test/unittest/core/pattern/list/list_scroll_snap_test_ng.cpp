@@ -1074,4 +1074,252 @@ HWTEST_F(ListScrollSnapTestNg, SnapCurrentOffsetIncludesPendingDelta, TestSize.L
     EXPECT_NEAR(pattern_->GetTotalOffset(), 100.0f, 0.5f);
 }
 
+
+/**
+ * @tc.name: ProviderReleaseAtStartAimingOutSkipsChain
+ * @tc.desc: A provider release resting at the range start and aiming out of it declines the
+ *           two-stage chain: nothing is parked, neither provider callback runs, and the
+ *           release defers to the default friction pipeline like built-in alignment.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderReleaseAtStartAimingOutSkipsChain, TestSize.Level1)
+{
+    CreateEqualItems();
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    // Resting at the start, aiming past it (drag-frame sign: positive velocity is backward).
+    SnapAnimationOptions options = {
+        .snapDelta = 50.0f,
+        .animationVelocity = 500.0f,
+    };
+    EXPECT_FALSE(pattern_->StartSnapAnimation(options)); // deferred to the friction pipeline
+    pattern_->GetScrollable()->FlushPendingItemSnapKickoff(); // nothing was parked
+    EXPECT_EQ(approachCalls, 0);
+    EXPECT_EQ(snapCalls, 0);
+    FinishSnapAnimation();
+    EXPECT_EQ(approachCalls, 0);
+    EXPECT_EQ(snapCalls, 0);
+}
+
+/**
+ * @tc.name: ProviderReleaseAtEndAimingOutSkipsChain
+ * @tc.desc: The mirror case at the range end: a provider release resting at the end and aiming
+ *           out of it also declines the chain without consulting the provider.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderReleaseAtEndAimingOutSkipsChain, TestSize.Level1)
+{
+    CreateEqualItems();
+    DragStart(frameNode_, Offset());
+    DragUpdate(-(MAX_OFFSET + 20.0f));
+    DragEnd(0.0f);
+    FlushUITasks();
+    // Let every animation the positioning drag started finish before the release under
+    // test, so a stale running state cannot suppress the edge spring.
+    for (int32_t tick = 0; tick < 20 && !MockAnimationManager::GetInstance().AllFinished(); ++tick) {
+        MockAnimationManager::GetInstance().Tick();
+        snapExecutor_->RunPending();
+        FlushUITasks();
+    }
+    ASSERT_TRUE(MockAnimationManager::GetInstance().AllFinished());
+    ASSERT_NEAR(pattern_->GetTotalOffset(), MAX_OFFSET, 1.0f);
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    SnapAnimationOptions options = {
+        .snapDelta = -50.0f,
+        .animationVelocity = -500.0f,
+    };
+    EXPECT_FALSE(pattern_->StartSnapAnimation(options)); // deferred like the start edge
+    pattern_->GetScrollable()->FlushPendingItemSnapKickoff(); // nothing was parked
+    EXPECT_EQ(approachCalls, 0);
+    EXPECT_EQ(snapCalls, 0);
+    FinishSnapAnimation();
+    EXPECT_EQ(approachCalls, 0);
+    EXPECT_EQ(snapCalls, 0);
+}
+
+/**
+ * @tc.name: ProviderReleaseAtStartAimingInwardStillConsultsProvider
+ * @tc.desc: The boundary guard only declines outward releases: from the range start aiming into
+ *           the content the two-stage chain still starts and both callbacks still run.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderReleaseAtStartAimingInwardStillConsultsProvider, TestSize.Level1)
+{
+    CreateEqualItems();
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    SnapAnimationOptions options = {
+        .snapDelta = -50.0f,
+        .animationVelocity = -500.0f,
+    };
+    ASSERT_TRUE(pattern_->StartSnapAnimation(options));
+    pattern_->GetScrollable()->FlushPendingItemSnapKickoff();
+    EXPECT_EQ(approachCalls, 1);
+    FinishSnapAnimation();
+    EXPECT_EQ(snapCalls, 1);
+}
+
+/**
+ * @tc.name: ProviderSettleReentryBypassesBoundaryGuard
+ * @tc.desc: The guard only matches fresh releases: a friction-stop settle re-entry (marked with
+ *           fromItemSnapFlingStop) still parks the chain and consults the provider.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderSettleReentryBypassesBoundaryGuard, TestSize.Level1)
+{
+    CreateEqualItems();
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    SnapAnimationOptions options = {
+        .snapDelta = -50.0f,
+        .animationVelocity = -500.0f,
+        .fromItemSnapFlingStop = true,
+    };
+    ASSERT_TRUE(pattern_->StartSnapAnimation(options));
+    pattern_->GetScrollable()->FlushPendingItemSnapKickoff();
+    EXPECT_EQ(approachCalls, 1);
+    FinishSnapAnimation();
+    EXPECT_EQ(snapCalls, 1);
+}
+
+/**
+ * @tc.name: ProviderSettleReentryOutOfBoundaryDeclinesChain
+ * @tc.desc: A friction-stop settle re-entry that lands outside the scroll range must not
+ *           park a fresh provider chain: the stop stays with the friction pipeline and
+ *           the edge spring, and the provider is not consulted.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderSettleReentryOutOfBoundaryDeclinesChain, TestSize.Level1)
+{
+    CreateEqualItems();
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    // Over-scrolled past the range start: a settle re-entry arriving here belongs to the
+    // friction pipeline's stop, not to a fresh chain.
+    DragStart(frameNode_, Offset());
+    DragUpdate(20.0f);
+    SnapAnimationOptions options = {
+        .snapDelta = 50.0f,
+        .animationVelocity = 500.0f,
+        .fromItemSnapFlingStop = true,
+    };
+    EXPECT_FALSE(pattern_->StartSnapAnimation(options));
+    pattern_->GetScrollable()->FlushPendingItemSnapKickoff(); // nothing was parked
+    EXPECT_EQ(approachCalls, 0);
+    FinishSnapAnimation();
+    EXPECT_EQ(snapCalls, 0);
+}
+
+/**
+ * @tc.name: ProviderSteeredReleaseBypassesBoundaryGuard
+ * @tc.desc: Axis-steered entries (snapDirection set) keep their own semantics: the boundary
+ *           guard does not decline them and the provider chain still starts.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderSteeredReleaseBypassesBoundaryGuard, TestSize.Level1)
+{
+    CreateEqualItems();
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    SnapAnimationOptions options = {
+        .snapDelta = -50.0f,
+        .animationVelocity = -500.0f,
+        .snapDirection = SnapDirection::FORWARD,
+    };
+    ASSERT_TRUE(pattern_->StartSnapAnimation(options));
+    pattern_->GetScrollable()->FlushPendingItemSnapKickoff();
+    EXPECT_EQ(approachCalls, 1);
+    FinishSnapAnimation();
+    EXPECT_EQ(snapCalls, 1);
+}
+
+/**
+ * @tc.name: AlignReleaseAtStartAimingOutDefersToFriction
+ * @tc.desc: The built-in alignment branch is untouched: from the range start aiming out it
+ *           answers "not handled" so the caller starts the friction fling.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, AlignReleaseAtStartAimingOutDefersToFriction, TestSize.Level1)
+{
+    CreateEqualItems();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    SnapAnimationOptions options = {
+        .snapDelta = 50.0f,
+        .animationVelocity = 500.0f,
+    };
+    EXPECT_FALSE(pattern_->StartSnapAnimation(options));
+    EXPECT_FALSE(pattern_->GetScrollable()->IsSnapAnimationRunning());
+}
+
+/**
+ * @tc.name: ProviderFlingReleaseAtTopNeverConsultsProvider
+ * @tc.desc: End to end through the gesture pipeline: releasing from rest at the range start
+ *           with an outward fling velocity animates the edge bounce without ever asking the
+ *           provider for an approach or a snap target.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ListScrollSnapTestNg, ProviderFlingReleaseAtTopNeverConsultsProvider, TestSize.Level1)
+{
+    CreateEqualItems();
+    int32_t approachCalls = 0;
+    int32_t snapCalls = 0;
+    SetStrategy(MakeProvider([&snapCalls](double) {
+        ++snapCalls;
+        return 100.0;
+    }, [&approachCalls](double, double decay) {
+        ++approachCalls;
+        return decay;
+    }));
+    DragStart(frameNode_, Offset());
+    DragEnd(1500.0f);
+    EXPECT_FALSE(MockAnimationManager::GetInstance().AllFinished()); // a motion started
+    FinishSnapAnimation();
+    EXPECT_EQ(approachCalls, 0);
+    EXPECT_EQ(snapCalls, 0);
+}
+
 } // namespace OHOS::Ace::NG
+

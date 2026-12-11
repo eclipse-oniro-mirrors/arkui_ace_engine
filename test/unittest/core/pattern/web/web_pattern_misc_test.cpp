@@ -1439,7 +1439,7 @@ HWTEST_F(WebPatternMiscTest, DumpSimplifyInfoOnlyForParamConfig001, TestSize.Lev
 #ifdef OHOS_STANDARD_SYSTEM
     auto webPattern = CreateWebPattern();
     ASSERT_NE(webPattern, nullptr);
-    webPattern->webDomDocument_ = std::make_unique<WebDomDocument>();
+    webPattern->webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     std::shared_ptr<JsonValue> json = JsonUtil::Create(true);
     ASSERT_NE(json, nullptr);
     ParamConfig config;
@@ -1457,7 +1457,7 @@ HWTEST_F(WebPatternMiscTest, DumpSimplifyInfoOnlyForParamConfig002, TestSize.Lev
 #ifdef OHOS_STANDARD_SYSTEM
     auto webPattern = CreateWebPattern();
     ASSERT_NE(webPattern, nullptr);
-    webPattern->webDomDocument_ = std::make_unique<WebDomDocument>();
+    webPattern->webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     std::shared_ptr<JsonValue> json = JsonUtil::Create(true);
     ASSERT_NE(json, nullptr);
     ParamConfig config;
@@ -1476,7 +1476,7 @@ HWTEST_F(WebPatternMiscTest, AddExtraInfoWithParamConfig001, TestSize.Level1)
 #ifdef OHOS_STANDARD_SYSTEM
     auto webPattern = CreateWebPattern();
     ASSERT_NE(webPattern, nullptr);
-    webPattern->webDomDocument_ = std::make_unique<WebDomDocument>();
+    webPattern->webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     std::shared_ptr<JsonValue> json = JsonUtil::Create(true);
     ASSERT_NE(json, nullptr);
     ParamConfig config;
@@ -1493,7 +1493,7 @@ HWTEST_F(WebPatternMiscTest, AddExtraInfoWithParamConfig002, TestSize.Level1)
 #ifdef OHOS_STANDARD_SYSTEM
     auto webPattern = CreateWebPattern();
     ASSERT_NE(webPattern, nullptr);
-    webPattern->webDomDocument_ = std::make_unique<WebDomDocument>();
+    webPattern->webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     std::shared_ptr<JsonValue> json = JsonUtil::Create(true);
     ASSERT_NE(json, nullptr);
     ParamConfig config;

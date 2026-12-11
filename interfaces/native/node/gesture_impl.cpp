@@ -314,6 +314,7 @@ ArkUI_NodeHandle OH_ArkUI_TouchRecognizer_GetNodeHandle(const ArkUI_TouchRecogni
     ArkUI_Node* arkUINode = new ArkUI_Node({
         .type = -1, .uiNodeHandle = node, .cNode = false, .magic = ARKUI_NODE_MAGIC_VALID });
     impl->getExtendedAPI()->setAttachNodePtr((arkUINode)->uiNodeHandle, reinterpret_cast<void*>(arkUINode));
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(arkUINode);
     return reinterpret_cast<ArkUI_NodeHandle>(arkUINode);
 }
 
@@ -1151,7 +1152,7 @@ void HandleGestureEvent(ArkUINodeEvent* event)
     }
     uiEvent->usePXUnit = true;
     {
-        LOG_CALLBACK("ArkUI_NativeGestireAPI_1.setGestureEventTarget", extraData->targetReceiver);
+        LOG_CALLBACK_DEBUG("ArkUI_NativeGestireAPI_1.setGestureEventTarget", extraData->targetReceiver);
         extraData->targetReceiver(gestureEvent, extraData->extraParam);
     }
     delete uiEvent;

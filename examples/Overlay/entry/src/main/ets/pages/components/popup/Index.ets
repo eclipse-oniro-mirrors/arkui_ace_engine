@@ -76,6 +76,9 @@ export struct PopupIndex {
     { name: 'PopupOpenUpdateTest', path: 'PopupOpenUpdateTest' },
     { name: 'PopupInteractiveTest', path: 'PopupInteractiveTest' },
     { name: 'PopupArrowStyleTest', path: 'PopupArrowStyleTest' },
+    { name: 'PopupStyleConsoleTest', path: 'PopupStyleConsoleTest' },
+    { name: 'PopupSceneTest', path: 'PopupSceneTest' },
+    { name: 'PopupBehaviorTest', path: 'PopupBehaviorTest' },
   ]
 
   build() {

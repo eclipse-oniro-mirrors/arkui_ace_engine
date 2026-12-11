@@ -100,6 +100,8 @@ private:
     void WireDenySeam();
     // Production deny fallback: an active security context plus a DENY-marked node at the
     // injection point refuses the injection (audited via ReportDeniedCommand).
+    // Keyboard-class commands (no injection point) reuse the shared
+    // IsFocusedTargetDenied gate directly from the wired deny closure.
     bool ProductionDenyPolicy(double x, double y);
     std::string ExecutionStateToString(ExecutionState state);
     std::string ExecutorsToString(const std::vector<std::unique_ptr<BaseExecutor>>& executors);

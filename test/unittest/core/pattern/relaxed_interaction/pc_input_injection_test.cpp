@@ -38,6 +38,9 @@
 #include "core/components_ng/relaxed_interaction/parsers/wheel_scroll_command_parser.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_manager.h"
 #include "core/components_ng/relaxed_interaction/utils/relaxed_event_factory.h"
+#include "core/components_ng/event/focus_hub.h"
+#include "core/components_ng/manager/focus/focus_manager.h"
+#include "core/event/blur_reason.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/pattern/command/ui_command_security_gate.h"
 #include "core/components_v2/inspector/inspector_constants.h"
@@ -83,6 +86,7 @@ HWTEST_F(PcInputInjectionParserTest, PressKeyParser_RejectsInvalidHoldTime, Test
 {
     PressKeyCommandParser parser(Context());
     EXPECT_TRUE(parser.Parse(Parse(R"({"action_info":{"key":"enter", "hold_ms":100.5}})")).empty());
+    EXPECT_TRUE(parser.Parse(Parse(R"({"action_info":{"key":"enter", "hold_ms":-1}})")).empty());
     EXPECT_TRUE(parser.Parse(Parse(R"({"action_info":{"key":"enter", "hold_ms":5001}})")).empty());
 }
 
@@ -279,7 +283,10 @@ HWTEST_F(PcInputInjectionParserTest, WheelScrollParser_ParsesActionInfoAndModifi
 
 HWTEST_F(PcInputInjectionParserTest, WheelScrollParser_ParsesTopLevelCoordinates, TestSize.Level1)
 {
+    // Coordinates are optional (spec AC-3.1: absent = window center), so a delta-only
+    // form parses; a bare top-level x/y carries no coordinates object and also defaults.
     WheelScrollCommandParser parser(Context());
+    EXPECT_EQ(parser.Parse(Parse(R"({"action_info":{"delta":-1}})")).size(), 1U);
     auto executors = parser.Parse(Parse(R"({"action_info":{"delta":-1, "x":12.5, "y":30}})"));
     ASSERT_EQ(executors.size(), 1U);
     EXPECT_EQ(executors.front()->GetType(), WHEEL_SCROLL_EXECUTOR);
@@ -705,6 +712,8 @@ protected:
 HWTEST_F(PcWheelCoordinateTest, WheelExecutor_UsesRootCenterOnlyWhenCoordinatesOmitted, TestSize.Level1)
 {
     WheelScrollCommandParser parser { WeakPtr<PipelineContext>(context_) };
+    // Coordinates are optional (spec AC-3.1): a delta-only command keeps the
+    // window-center default; explicit coordinates are clipped into the root rect.
     auto implicit = parser.Parse(Parse(R"({"action_info":{"delta":120}})"));
     ASSERT_EQ(implicit.size(), 1U);
     PointF observed;
@@ -741,22 +750,6 @@ HWTEST_F(PcWheelCoordinateTest, WheelExecutor_UsesRootCenterOnlyWhenCoordinatesO
     EXPECT_FLOAT_EQ(observed.GetY(), 64.0f);
 }
 
-HWTEST_F(PcWheelCoordinateTest, WheelExecutor_RejectsMissingTargetForImplicitPoint, TestSize.Level1)
-{
-    context_->GetRootElement()->GetGeometryNode()->SetFrameSize(SizeF(0.0f, 0.0f));
-    WheelInput input;
-    input.delta = 120;
-    WheelScrollExecutor executor(WeakPtr<PipelineContext>(context_), input);
-    size_t checked = 0;
-    executor.SetDenyCallback([&checked](const std::optional<PointF>&, const RelaxedCommandIdentity&) {
-        ++checked;
-        return RelaxedDenyVerdict::ALLOW;
-    }, {});
-    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
-    EXPECT_EQ(executor.GetFailureState(), ExecutionState::TARGET_NOT_FOUND);
-    EXPECT_EQ(checked, 0U);
-}
-
 HWTEST_F(PcWheelCoordinateTest, MouseClick_ClipsOffWindowCoordinatesIntoWindowRect, TestSize.Level1)
 {
     ClickInput input;
@@ -775,6 +768,24 @@ HWTEST_F(PcWheelCoordinateTest, MouseClick_ClipsOffWindowCoordinatesIntoWindowRe
     // The injected press lands on the nearest in-window point, not the raw off-window one.
     EXPECT_FLOAT_EQ(observed.GetX(), 10.0f);
     EXPECT_FLOAT_EQ(observed.GetY(), 20.0f);
+}
+
+HWTEST_F(PcWheelCoordinateTest, WheelExecutor_RejectsMissingTargetForImplicitPoint, TestSize.Level1)
+{
+    // Spec AC-3.3: no valid window rect for an implicit (window-center) point means
+    // no target - the scroll fails without emitting axis events.
+    context_->GetRootElement()->GetGeometryNode()->SetFrameSize(SizeF(0.0f, 0.0f));
+    WheelInput input;
+    input.delta = 120;
+    WheelScrollExecutor executor(WeakPtr<PipelineContext>(context_), input);
+    size_t checked = 0;
+    executor.SetDenyCallback([&checked](const std::optional<PointF>&, const RelaxedCommandIdentity&) {
+        ++checked;
+        return RelaxedDenyVerdict::ALLOW;
+    }, {});
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
+    EXPECT_EQ(executor.GetFailureState(), ExecutionState::TARGET_NOT_FOUND);
+    EXPECT_EQ(checked, 0U);
 }
 
 HWTEST_F(PcInputInjectionParserTest, WheelExecutor_DistinguishesMissingContext, TestSize.Level1)
@@ -1116,15 +1127,17 @@ HWTEST_F(PcInputInjectionParserTest, PressKey_NormalCompletionClearsPressedCodes
     EXPECT_FALSE(eventManager->IsKeyInPressed(KeyCode::KEY_A));
 }
 
-HWTEST_F(PcInputInjectionParserTest, PressKey_ReportsFailureWhenNoEventHandled, TestSize.Level1)
+HWTEST_F(PcInputInjectionParserTest, PressKey_SucceedsWhenNoEventHandled, TestSize.Level1)
 {
-    // Emulate a pipeline that swallows every key event: the sequence must report failure
-    // instead of a silent success (key_executor uses the same handled-based semantics).
+    // Injection success reports delivery; application consumption is not required.
     auto context = AceType::MakeRefPtr<PcRecoveryContext>();
     context->keyHandled = false;
     KeyInput input {{KeyCode::KEY_A}, 0};
     PressKeyExecutor executor(context, input);
-    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::FAILED);
+    EXPECT_EQ(executor.ExecuteStep(), ExecutorResult::SUCCESS);
+    // Success never touches the failure state: the field keeps the base-executor
+    // default (FAILED = no explicit failure classification recorded), which also
+    // proves the success path recorded no deny / target classification.
     EXPECT_EQ(executor.GetFailureState(), ExecutionState::FAILED);
     ASSERT_EQ(context->keys.size(), 2U);
     EXPECT_EQ(context->keys.front().action, KeyAction::DOWN);
@@ -1195,6 +1208,9 @@ HWTEST_F(PcInputInjectionParserTest, PcExecutors_ReportUnavailableContextWithout
 namespace {
 constexpr size_t TOUCH_INPUT = 0;
 constexpr size_t AXIS_INPUT = 2;
+// Index of the press_key entry within PC_ENTRY_COMMANDS (click / wheel_scroll /
+// press_and_move / press_key).
+constexpr size_t PRESS_KEY_COMMAND = 3;
 constexpr int32_t REAL_TOUCH_EVENT_ID = 23;
 
 const std::vector<std::string> PC_ENTRY_COMMANDS = {
@@ -1269,6 +1285,60 @@ protected:
             event.isInjected = injected;
             events_->HandleRelaxedInteractionKey(event);
         }
+    }
+
+    // One production-gate combination of the three factors (needSecurityAuth x DENY
+    // marking x control permission): focuses a (optionally DENY-marked) node, arms the
+    // mock permission and security context per the given factors, drives a PC press_key
+    // and reports the observed verdict through `denied`. The per-combination
+    // expectations (verdict-mapped error, injected keys, fence report count) are
+    // asserted here; the mock permission/reporter state is saved and restored around
+    // the combination so the standalone matrix cases stay order-independent.
+    void RunDenyGateCombination(bool needAuth, bool denyMarked, bool permissionHeld, bool& denied)
+    {
+        const bool savedGranted = MockInputManager::controlComponentPermissionGranted;
+        const auto savedCache = MockInputManager::controlComponentPermissionCache;
+        const auto savedReporter = MockInputManager::agentInputReporter;
+        denied = needAuth && denyMarked && permissionHeld;
+        Reset();
+        MockInputManager::controlComponentPermissionGranted = permissionHeld;
+        MockInputManager::controlComponentPermissionCache.reset();
+        int32_t reportCount = 0;
+        MockInputManager::agentInputReporter = [&reportCount](const NG::AgentInputResult& result) {
+            EXPECT_FALSE(result.allowed);
+            ++reportCount;
+        };
+        auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 9100, AceType::MakeRefPtr<Pattern>());
+        if (denyMarked) {
+            frameNode->SetAgentControlMode(AgentControlMode::DENY);
+        }
+        auto focusManager = context_->GetOrCreateFocusManager();
+        ASSERT_NE(focusManager, nullptr);
+        focusManager->FocusSwitchingStart(frameNode->GetOrCreateFocusHub(), SwitchingStartReason::DEFAULT);
+        focusManager->ReportFocusSwitching(FocusReason::DEFAULT);
+        if (needAuth) {
+            NG::UiCommandSecurityGate::SetContext(NG::CommandSecurityContext { true, 234 });
+        } else {
+            NG::UiCommandSecurityGate::ClearContext();
+        }
+        Submit(PC_ENTRY_COMMANDS[PRESS_KEY_COMMAND]);
+        Flush();
+        if (needAuth && denyMarked && permissionHeld) {
+            ASSERT_EQ(results_.size(), 1U);
+            EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::CONTROL_DENIED);
+            EXPECT_EQ(results_.front().errorMessage, "control denied by policy");
+            EXPECT_TRUE(context_->keys.empty());
+            EXPECT_EQ(reportCount, 1);
+        } else {
+            EXPECT_TRUE(results_.empty());
+            ASSERT_EQ(context_->keys.size(), 1U);
+            EXPECT_EQ(context_->keys.front().code, KeyCode::KEY_A);
+            EXPECT_EQ(reportCount, 0);
+        }
+        NG::UiCommandSecurityGate::ClearContext();
+        MockInputManager::agentInputReporter = savedReporter;
+        MockInputManager::controlComponentPermissionGranted = savedGranted;
+        MockInputManager::controlComponentPermissionCache = savedCache;
     }
 
     RefPtr<PcRecoveryContext> context_;
@@ -1632,6 +1702,235 @@ HWTEST_F(PcCommandEntryTest, StandardEntry_TimeoutAndMalformedArgumentsReturnFix
     EXPECT_EQ(context_->keys.back().action, KeyAction::UP);
 }
 
+// The production deny gate for keyboard-class commands is the AND of three factors:
+// needSecurityAuth, a DENY-marked focused node, and the control permission held.
+// The matrix is split into one case per combination (AuthOn/Off x MarkOn/Off x
+// PermOn/Off); the fence count asserted per case is the ReportDeniedCommand
+// invocation count (agent input reporter), not the caller-policy consultation count.
+// Only the all-factors case refuses and audits; every other case injects with no report.
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOff_MarkOff_PermOff_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(false, false, false, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOff_MarkOff_PermOn_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(false, false, true, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOff_MarkOn_PermOff_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(false, true, false, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOff_MarkOn_PermOn_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(false, true, true, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOn_MarkOff_PermOff_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(true, false, false, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOn_MarkOff_PermOn_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(true, false, true, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOn_MarkOn_PermOff_Allows, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(true, true, false, denied);
+    EXPECT_FALSE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenyGate_AuthOn_MarkOn_PermOn_Denies, TestSize.Level1)
+{
+    bool denied = false;
+    RunDenyGateCombination(true, true, true, denied);
+    EXPECT_TRUE(denied);
+}
+
+HWTEST_F(PcCommandEntryTest, DenySeam_CallerAllowFallsThroughToFocusedNodeGate, TestSize.Level1)
+{
+    // Keyboard-class commands carry no injection point: the production gate probes the
+    // focused node, so a caller ALLOW does not bypass a DENY-marked focused entry.
+    const bool savedGranted = MockInputManager::controlComponentPermissionGranted;
+    const auto savedCache = MockInputManager::controlComponentPermissionCache;
+    const auto savedReporter = MockInputManager::agentInputReporter;
+    MockInputManager::controlComponentPermissionGranted = true;
+    MockInputManager::controlComponentPermissionCache.reset();
+    int32_t reportCount = 0;
+    MockInputManager::agentInputReporter = [&reportCount](const NG::AgentInputResult& result) {
+        EXPECT_FALSE(result.allowed);
+        ++reportCount;
+    };
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 9100, AceType::MakeRefPtr<Pattern>());
+    frameNode->SetAgentControlMode(AgentControlMode::DENY);
+    auto focusManager = context_->GetOrCreateFocusManager();
+    ASSERT_NE(focusManager, nullptr);
+    focusManager->FocusSwitchingStart(frameNode->GetOrCreateFocusHub(), SwitchingStartReason::DEFAULT);
+    focusManager->ReportFocusSwitching(FocusReason::DEFAULT);
+    NG::UiCommandSecurityGate::SetContext(NG::CommandSecurityContext { true, 234 });
+    manager_->SetDenyCallback(
+        [](const std::optional<PointF>&, const RelaxedCommandIdentity&) { return RelaxedDenyVerdict::ALLOW; });
+    Submit(PC_ENTRY_COMMANDS[3]);
+    Flush();
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::CONTROL_DENIED);
+    EXPECT_EQ(results_.front().errorMessage, "control denied by policy");
+    EXPECT_TRUE(context_->keys.empty());
+    EXPECT_EQ(reportCount, 1);
+    NG::UiCommandSecurityGate::ClearContext();
+    MockInputManager::agentInputReporter = savedReporter;
+    MockInputManager::controlComponentPermissionGranted = savedGranted;
+    MockInputManager::controlComponentPermissionCache = savedCache;
+}
+
+HWTEST_F(PcCommandEntryTest, DenySeam_FocusedNodeWithoutDenyMarkingAllowsPressKey, TestSize.Level1)
+{
+    // Focused node without the DENY marking (or no focused node at all): the
+    // focused-node probe allows and the injection proceeds.
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 9101, AceType::MakeRefPtr<Pattern>());
+    auto focusManager = context_->GetOrCreateFocusManager();
+    ASSERT_NE(focusManager, nullptr);
+    focusManager->FocusSwitchingStart(frameNode->GetOrCreateFocusHub(), SwitchingStartReason::DEFAULT);
+    focusManager->ReportFocusSwitching(FocusReason::DEFAULT);
+    NG::UiCommandSecurityGate::SetContext(NG::CommandSecurityContext { true, 234 });
+    manager_->SetDenyCallback(
+        [](const std::optional<PointF>&, const RelaxedCommandIdentity&) { return RelaxedDenyVerdict::ALLOW; });
+    Submit(PC_ENTRY_COMMANDS[3]);
+    Flush();
+    // hold_ms = 1000 keeps the workflow running after the first frame, with the
+    // DOWN already dispatched.
+    EXPECT_TRUE(results_.empty());
+    ASSERT_EQ(context_->keys.size(), 1U);
+    EXPECT_EQ(context_->keys.front().code, KeyCode::KEY_A);
+    NG::UiCommandSecurityGate::ClearContext();
+}
+
+HWTEST_F(PcCommandEntryTest, DenySeam_ReplacesCallerPolicyOnReinstall, TestSize.Level1)
+{
+    // SetDenyCallback installs the latest caller policy while the composed closure
+    // stays wired: the first policy refuses after exactly one consultation, the
+    // reinstalled allow is consulted once more and lets the command fall through to
+    // the (inactive) production gate.
+    size_t consultations = 0;
+    manager_->SetDenyCallback([&consultations](
+        const std::optional<PointF>&, const RelaxedCommandIdentity&) {
+        ++consultations;
+        return RelaxedDenyVerdict::CONTROL_DENIED;
+    });
+    Submit(PC_ENTRY_COMMANDS[3]);
+    Flush();
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::CONTROL_DENIED);
+    EXPECT_TRUE(context_->keys.empty());
+    EXPECT_EQ(consultations, 1U);
+    Reset();
+    consultations = 0;
+    manager_->SetDenyCallback([&consultations](
+        const std::optional<PointF>&, const RelaxedCommandIdentity&) {
+        ++consultations;
+        return RelaxedDenyVerdict::ALLOW;
+    });
+    Submit(PC_ENTRY_COMMANDS[3]);
+    Flush();
+    EXPECT_TRUE(results_.empty());
+    ASSERT_EQ(context_->keys.size(), 1U);
+    EXPECT_EQ(consultations, 1U);
+}
+
+HWTEST_F(PcCommandEntryTest, InterruptMatrix_PointerInputNeverInterruptsPressKey, TestSize.Level1)
+{
+    // PC-entry conflict matrix: real pointer input (touch / mouse / axis) must not
+    // interrupt a running press_key (key-class); only real key input does, completing
+    // the PC workflow synchronously with USER_ACTION_PRIORITY.
+    Submit(PC_ENTRY_COMMANDS[3]);
+    Flush();
+    ASSERT_TRUE(manager_->HasPendingWorkflow());
+    EXPECT_TRUE(results_.empty());
+    RealInput(TOUCH_INPUT);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    EXPECT_TRUE(results_.empty());
+    RealInput(1); // real mouse PRESS
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    EXPECT_TRUE(results_.empty());
+    RealInput(AXIS_INPUT);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    EXPECT_TRUE(results_.empty());
+    KeyEvent realKey(KeyCode::KEY_B, KeyAction::DOWN);
+    events_->HandleRelaxedInteractionKey(realKey);
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::USER_ACTION_PRIORITY);
+    EXPECT_EQ(results_.front().errorMessage, "interrupted by user action");
+    EXPECT_FALSE(manager_->HasPendingWorkflow());
+}
+
+HWTEST_F(PcCommandEntryTest, PressKey_HoldMsRangeBoundary, TestSize.Level1)
+{
+    // Out-of-range holds are rejected up front; the inclusive bounds are accepted.
+    Submit(R"({"cmd":{"type":"press_key","action_info":{"key":"a","hold_ms":-1}}})");
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::INVALID_PARAM);
+    EXPECT_EQ(results_.front().errorMessage, "invalid command argument");
+    Reset();
+    Submit(R"({"cmd":{"type":"press_key","action_info":{"key":"a","hold_ms":5001}}})");
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::INVALID_PARAM);
+    EXPECT_EQ(results_.front().errorMessage, "invalid command argument");
+    Reset();
+    // Inclusive upper bound: the declared hold keeps the workflow running.
+    Submit(R"({"cmd":{"type":"press_key","action_info":{"key":"a","hold_ms":5000}}})");
+    Flush();
+    EXPECT_TRUE(results_.empty());
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    manager_->Clear();
+    Reset();
+    // Inclusive lower bound: hold_ms = 0 dispatches DOWN and UP in one step.
+    Submit(R"({"cmd":{"type":"press_key","action_info":{"key":"a","hold_ms":0}}})");
+    Flush();
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::NONE);
+    ASSERT_EQ(context_->keys.size(), 2U);
+}
+
+HWTEST_F(PcCommandEntryTest, PointerCommands_ValidateCoordinatesWhenPresent, TestSize.Level1)
+{
+    // click requires numeric coordinates (missing object / non-numeric component ->
+    // INVALID_PARAM); wheel_scroll coordinates are optional (spec AC-3.1: absent =
+    // window center) but strictly validated when present (AC-3.2).
+    const std::vector<std::string> malformed = {
+        R"({"cmd":{"type":"click","action_info":{}}})",
+        R"({"cmd":{"type":"click","action_info":{"coordinates":{}}}})",
+        R"({"cmd":{"type":"click","action_info":{"coordinates":{"x1":"bad","y1":20}}}})",
+        R"({"cmd":{"type":"wheel_scroll","action_info":{"delta":120,"coordinates":{}}}})",
+        R"({"cmd":{"type":"wheel_scroll","action_info":{"delta":120,"coordinates":{"x1":10,"y1":"bad"}}}})",
+    };
+    for (const auto& command : malformed) {
+        Reset();
+        Submit(command);
+        ASSERT_EQ(results_.size(), 1U) << command;
+        EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::INVALID_PARAM) << command;
+        EXPECT_EQ(results_.front().errorMessage, "invalid command argument") << command;
+        EXPECT_TRUE(context_->touches.empty()) << command;
+        EXPECT_TRUE(context_->mice.empty()) << command;
+    }
+}
+
 HWTEST_F(PcInputInjectionParserTest, PressKeyParser_HomeMapsToKeyboardMoveHome, TestSize.Level1)
 {
     // Keyboard Home is KEY_MOVE_HOME: KEY_HOME (1) is the system Home key that the
@@ -1667,8 +1966,9 @@ HWTEST_F(PcInputInjectionParserTest, PressKey_CancelCompensationUpKeepsIntention
 
 HWTEST_F(PcInputInjectionParserTest, PressKeyExecutor_DenyWithoutPointKeepsDefaultBehavior, TestSize.Level1)
 {
-    // press_key carries no injection point (std::nullopt): the production gate skips the
-    // spatial probe and (without a caller policy) the sequence must complete normally.
+    // press_key carries no injection point (std::nullopt): without a caller policy and
+    // without a DENY-marked focused node, the focused-node probe allows and the
+    // sequence must complete normally.
     auto context = AceType::MakeRefPtr<PcRecoveryContext>();
     KeyInput input {{KeyCode::KEY_A}, 0};
     PressKeyExecutor executor(context, input);
@@ -1765,6 +2065,29 @@ HWTEST_F(PcInputInjectionParserTest, SpecialComponent_NodeHitProducesContractPay
     // Default-matrix node keeps the input coordinates after the transform.
     EXPECT_FLOAT_EQ(info.offsetX, 100.0f);
     EXPECT_FLOAT_EQ(info.offsetY, 200.0f);
+    // Single-point commands (no destination passed) keep the established payload shape.
+    EXPECT_FALSE(info.hasTo);
+    NG::BaseExecutor::ClearSpecialComponentHit();
+}
+
+HWTEST_F(PcInputInjectionParserTest, SpecialComponent_NodeHitCarriesMoveDestination, TestSize.Level1)
+{
+    // press_and_move fails on a UEC/DC placeholder hit: the payload carries both the press
+    // offset (from) and the move destination (to), converted by the same node transform.
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::UI_EXTENSION_COMPONENT_ETS_TAG, 4321, AceType::MakeRefPtr<Pattern>());
+    SimulateTouchExecutor executor(WeakPtr<PipelineContext>(), PointF(0.0f, 0.0f));
+    EXPECT_TRUE(executor.HandleSpecialComponentHit(frameNode, 100.0, 200.0, PointF(300.0, 400.0)));
+    EXPECT_EQ(executor.GetFailureState(), NG::ExecutionState::TARGET_NOT_FOUND);
+    NG::SpecialComponentHitInfo info;
+    NG::BaseExecutor::ConsumeSpecialComponentHit(info);
+    EXPECT_TRUE(info.hit);
+    EXPECT_EQ(info.nodeId, 4321);
+    EXPECT_FLOAT_EQ(info.offsetX, 100.0f);
+    EXPECT_FLOAT_EQ(info.offsetY, 200.0f);
+    EXPECT_TRUE(info.hasTo);
+    EXPECT_FLOAT_EQ(info.toX, 300.0f);
+    EXPECT_FLOAT_EQ(info.toY, 400.0f);
     NG::BaseExecutor::ClearSpecialComponentHit();
 }
 
@@ -1790,6 +2113,56 @@ HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DeniedNodeReportsSecurityW
     frameNode->SetAgentControlMode(AgentControlMode::DENY);
     SimulateTouchExecutor executor(WeakPtr<PipelineContext>(), PointF(0.0f, 0.0f));
     EXPECT_TRUE(executor.HandleSpecialComponentHit(frameNode, 100.0, 200.0));
+    EXPECT_EQ(executor.GetFailureState(), NG::ExecutionState::SECURITY_DENIED);
+    NG::SpecialComponentHitInfo info;
+    NG::BaseExecutor::ConsumeSpecialComponentHit(info);
+    EXPECT_FALSE(info.hit);
+    EXPECT_EQ(reportCount, 1);
+    NG::UiCommandSecurityGate::ClearContext();
+    MockInputManager::agentInputReporter = savedReporter;
+    MockInputManager::controlComponentPermissionGranted = savedGranted;
+    MockInputManager::controlComponentPermissionCache = savedCache;
+}
+
+HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DynamicComponentNodeHitProducesContractPayload, TestSize.Level1)
+{
+    // DC (DynamicComponent) placeholder hit: the check returns true, records
+    // TARGET_NOT_FOUND and stashes the contract payload like the UEC side.
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::DYNAMIC_COMPONENT_ETS_TAG, 8765, AceType::MakeRefPtr<Pattern>());
+    SimulateTouchExecutor executor(WeakPtr<PipelineContext>(), PointF(0.0f, 0.0f));
+    EXPECT_TRUE(executor.HandleSpecialComponentHit(frameNode, 50.0, 60.0));
+    EXPECT_EQ(executor.GetFailureState(), NG::ExecutionState::TARGET_NOT_FOUND);
+    NG::SpecialComponentHitInfo info;
+    NG::BaseExecutor::ConsumeSpecialComponentHit(info);
+    EXPECT_TRUE(info.hit);
+    EXPECT_EQ(info.nodeId, 8765);
+    EXPECT_FLOAT_EQ(info.offsetX, 50.0f);
+    EXPECT_FLOAT_EQ(info.offsetY, 60.0f);
+    EXPECT_FALSE(info.hasTo);
+    NG::BaseExecutor::ClearSpecialComponentHit();
+}
+
+HWTEST_F(PcInputInjectionParserTest, SpecialComponent_DeniedDynamicComponentReportsSecurity, TestSize.Level1)
+{
+    // DC hit under an active security gate: the security refusal precedes the
+    // special-component contract (return true, SECURITY_DENIED, no payload, audited).
+    const bool savedGranted = MockInputManager::controlComponentPermissionGranted;
+    const auto savedCache = MockInputManager::controlComponentPermissionCache;
+    const auto savedReporter = MockInputManager::agentInputReporter;
+    MockInputManager::controlComponentPermissionGranted = true;
+    MockInputManager::controlComponentPermissionCache.reset();
+    int32_t reportCount = 0;
+    MockInputManager::agentInputReporter = [&reportCount](const NG::AgentInputResult& result) {
+        EXPECT_FALSE(result.allowed);
+        ++reportCount;
+    };
+    NG::UiCommandSecurityGate::SetContext(NG::CommandSecurityContext { true, 234 });
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::DYNAMIC_COMPONENT_ETS_TAG, 9102, AceType::MakeRefPtr<Pattern>());
+    frameNode->SetAgentControlMode(AgentControlMode::DENY);
+    SimulateTouchExecutor executor(WeakPtr<PipelineContext>(), PointF(0.0f, 0.0f));
+    EXPECT_TRUE(executor.HandleSpecialComponentHit(frameNode, 50.0, 60.0));
     EXPECT_EQ(executor.GetFailureState(), NG::ExecutionState::SECURITY_DENIED);
     NG::SpecialComponentHitInfo info;
     NG::BaseExecutor::ConsumeSpecialComponentHit(info);

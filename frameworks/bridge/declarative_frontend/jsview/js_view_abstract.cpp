@@ -9900,6 +9900,11 @@ void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args, NG::Sh
 void JSViewAbstract::ParseBindSheetBorderRadius(const JSRef<JSVal>& args,
     NG::SheetStyle& sheetStyle, RefPtr<ResourceObject>& resourceObj)
 {
+    // An unset optional property arrives as undefined/null; keep the default
+    // radius silently instead of reporting a type error.
+    if (args->IsUndefined() || args->IsNull()) {
+        return;
+    }
     if (!args->IsObject() && !args->IsNumber() && !args->IsString()) {
         TAG_LOGE(AceLogTag::ACE_SHEET, "radius is not correct type");
         return;
@@ -12992,6 +12997,7 @@ void JSViewAbstract::SetDragPreviewOptionApply(const JSCallbackInfo& info, NG::D
                                modifier = std::move(modifierObj)](WeakPtr<NG::FrameNode> frameNode) {
                 JAVASCRIPT_EXECUTION_SCOPE_WITH_CHECK(execCtx);
                 auto node = frameNode.Upgrade();
+                CHECK_NULL_VOID(node);
                 JSRef<JSVal> params[SECOND_INDEX];
                 params[0] = modifier;
                 params[1] = JSRef<JSVal>::Make(panda::NativePointerRef::New(execCtx.vm_, AceType::RawPtr(node)));

@@ -410,6 +410,7 @@ private:
     void DispatchFocusState(bool focusState);
     void LogoutModalUIExtension();
     bool IsMoving();
+    bool IsVisibleWithAncestors() const;
     void UnRegisterEvent(int32_t instanceId);
     void UnRegisterPipelineEvent(int32_t instanceId);
     void UnRegisterPipelineEvent(

@@ -69,7 +69,26 @@ RefPtr<NodePaintMethod> CalendarMonthPattern::CreateNodePaintMethod()
     params.endDate = endDate_;
     params.markToday = markToday_;
     params.disabledDateRange = disabledDateRange_;
-    return MakeRefPtr<CalendarPaintMethod>(obtainedMonth_, calendarDay_, params, isCalendarDialog_, host);
+    return MakeRefPtr<CalendarPaintMethod>(obtainedMonth_, calendarDay_, params, isCalendarDialog_, host,
+        ResolveCalendarTheme());
+}
+
+RefPtr<CalendarTheme> CalendarMonthPattern::ResolveCalendarTheme()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, nullptr);
+    if (hasFrozenTheme_) {
+        return frozenTheme_;
+    }
+    RefPtr<CalendarTheme> theme = host->GetTheme<CalendarTheme>(true);
+    const bool isTargetApi26Plus = host->GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY_SIX);
+    const bool isExplicitScopedColorMode = isCalendarDialog_ && host->GetThemeScopeId() != 0 &&
+        host->GetLocalColorMode() != ColorMode::COLOR_MODE_UNDEFINED;
+    if (isTargetApi26Plus && isExplicitScopedColorMode) {
+        frozenTheme_ = theme;
+        hasFrozenTheme_ = true;
+    }
+    return theme;
 }
 
 void CalendarMonthPattern::SetCalendarDay(const CalendarDay& calendarDay)
@@ -121,6 +140,16 @@ void CalendarMonthPattern::OnAttachToFrameNode()
     CHECK_NULL_VOID(host);
     host->GetRenderContext()->SetClipToFrame(true);
     InitFoldState();
+}
+
+void CalendarMonthPattern::OnAttachToMainTree()
+{
+    Pattern::OnAttachToMainTree();
+    // Capture the frozen theme palette early (API26+ explicit scoped color mode) while the theme scope
+    // mapping is still alive, including month pages not rendered yet - e.g. adjacent months of a dialog,
+    // whose first theme resolution may otherwise happen after the scope mapping is removed (see WithThemeNode
+    // dtor when a rebuilt Navigation title replace the WithTheme node).
+    ResolveCalendarTheme();
 }
 
 void CalendarMonthPattern::OnDetachFromFrameNode(FrameNode* frameNode)
@@ -370,7 +399,7 @@ void CalendarMonthPattern::OnColorConfigurationUpdate()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    RefPtr<CalendarTheme> theme = host->GetTheme<CalendarTheme>(true);
+    RefPtr<CalendarTheme> theme = ResolveCalendarTheme();
     CHECK_NULL_VOID(theme);
     auto swiperNode = host->GetParent();
     CHECK_NULL_VOID(swiperNode);
@@ -893,6 +922,7 @@ RefPtr<FrameNode> CalendarMonthPattern::AddButtonNodeIntoVirtual(const CalendarD
     auto buttonHandle = buttonModifier->createFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
     auto buttonNode = AceType::Claim(reinterpret_cast<FrameNode*>(buttonHandle));
     CHECK_NULL_RETURN(buttonNode, nullptr);
+    buttonNode->DecRefCount();
     auto buttonAccessibilityProperty = buttonNode->GetAccessibilityProperty<AccessibilityProperty>();
     CHECK_NULL_RETURN(buttonAccessibilityProperty, nullptr);
     auto host = GetHost();

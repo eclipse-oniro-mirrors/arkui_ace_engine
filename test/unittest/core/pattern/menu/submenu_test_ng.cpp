@@ -1067,7 +1067,7 @@ HWTEST_F(SubMenuTestNg, GetSubMenuPosition002, TestSize.Level1)
     pipelineContext->windowModal_ = WindowModal::NORMAL;
     SubMenuLayoutAlgorithm subMenuLayoutAlgorithm;
     menuItemNode->geometryNode_->SetFrameSize(SizeF(TWENTY, TWENTY));
-
+ 
     EXPECT_FLOAT_EQ(subMenuLayoutAlgorithm.GetSubMenuPosition(menuItemNode, SubMenuExpandingMode::EMBEDDED).x_, TWENTY);
 }
 
@@ -1491,10 +1491,10 @@ HWTEST_F(SubMenuTestNg, MenuVerticalPan001, TestSize.Level1)
 }
 
 /**
- * @tc.name: UiMaterialTheme
- * @tc.desc: Verify UiMaterialTheme001.
- * @tc.type: FUNC
- */
+* @tc.name: UiMaterialTheme
+* @tc.desc: Verify UiMaterialTheme001.
+* @tc.type: FUNC
+*/
 HWTEST_F(SubMenuTestNg, UiMaterialTheme001, TestSize.Level1)
 {
     auto frameNode = FrameNode::CreateFrameNode(V2::MENU_ITEM_ETS_TAG, 4, AceType::MakeRefPtr<MenuItemPattern>());

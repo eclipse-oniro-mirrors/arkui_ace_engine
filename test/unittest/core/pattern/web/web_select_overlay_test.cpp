@@ -49,6 +49,7 @@
 #include "core/components_ng/pattern/select_overlay/select_overlay_pattern.h"
 #include "core/components_ng/pattern/select_overlay/select_overlay_property.h"
 #include "core/components_ng/pattern/text/base_text_select_overlay.h"
+#include "test/mock/frameworks/core/event/mock_event_info_convertor.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 
 using namespace testing;
@@ -1951,7 +1952,10 @@ void WebSelectOverlayTest::TearDownTestCase()
 #endif
 }
 void WebSelectOverlayTest::SetUp() {}
-void WebSelectOverlayTest::TearDown() {}
+void WebSelectOverlayTest::TearDown()
+{
+    MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(false);
+}
 
 /**
  * @tc.name: CaretColorUpdatesOuterHandleOnly
@@ -7604,6 +7608,83 @@ HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_005, TestSize.Level1)
     auto webPattern = frameNode->GetPattern<WebPattern>();
     ASSERT_NE(webPattern, nullptr);
 
+    WebSelectOverlay overlay(webPattern);
+    auto callback = std::make_shared<RecordingCancelCallback>();
+    overlay.quickMenuCallback_ = callback;
+    overlay.isShowHandle_ = true;
+
+    overlay.OnHandleGlobalTouchEvent(SourceType::TOUCH, TouchType::UP, true);
+    EXPECT_TRUE(callback->cancelled);
+#endif
+}
+
+/**
+ * @tc.name: OnHandleGlobalTouchEvent_006
+ * @tc.desc: With the xcomponentAndWebOnly mouse-to-touch mode enabled, a mouse
+ *           click down keeps the quick menu selection untouched.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_006, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    class RecordingCancelCallback final : public NWebQuickMenuCallback {
+    public:
+        void Continue(int32_t, MenuEventFlags) override {}
+        void Cancel() override
+        {
+            cancelled = true;
+        }
+        bool cancelled = false;
+    };
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(true);
+    WebSelectOverlay overlay(webPattern);
+    auto callback = std::make_shared<RecordingCancelCallback>();
+    overlay.quickMenuCallback_ = callback;
+    overlay.isShowHandle_ = true;
+
+    overlay.OnHandleGlobalTouchEvent(SourceType::MOUSE, TouchType::DOWN, true);
+    EXPECT_FALSE(callback->cancelled);
+    EXPECT_TRUE(overlay.IsShowHandle());
+#endif
+}
+
+/**
+ * @tc.name: OnHandleGlobalTouchEvent_007
+ * @tc.desc: With the xcomponentAndWebOnly mouse-to-touch mode enabled, a touch
+ *           up still cancels the quick menu selection.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebSelectOverlayTest, OnHandleGlobalTouchEvent_007, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    class RecordingCancelCallback final : public NWebQuickMenuCallback {
+    public:
+        void Continue(int32_t, MenuEventFlags) override {}
+        void Cancel() override
+        {
+            cancelled = true;
+        }
+        bool cancelled = false;
+    };
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    MockEventInfoConvertor::SetMouse2TouchEventXcomponentAndWebOnly(true);
     WebSelectOverlay overlay(webPattern);
     auto callback = std::make_shared<RecordingCancelCallback>();
     overlay.quickMenuCallback_ = callback;

@@ -15,6 +15,9 @@
 
 #include "bridge/declarative_frontend/jsview/js_persistent.h"
 
+#include <atomic>
+
+#include "base/log/log_wrapper.h"
 #include "base/memory/referenced.h"
 #include "core/common/ace_engine.h"
 #include "core/common/container.h"
@@ -24,6 +27,19 @@
 namespace OHOS::Ace::Framework {
 constexpr int32_t DATA_REQUIRED_ARGS = 2;
 constexpr int32_t ARGS_AREAMODE = 2;
+
+namespace {
+void LogStorageUnavailable()
+{
+    // Share one warning across operations so release builds retain a diagnostic without flooding logs.
+    static std::atomic<bool> hasLoggedWarning { false };
+    if (!hasLoggedWarning.exchange(true, std::memory_order_relaxed)) {
+        TAG_LOGW(AceLogTag::ACE_STATE_MGMT, "no storage available");
+    } else {
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT, "no storage available");
+    }
+}
+} // namespace
 
 void JSPersistent::JSBind(BindingTarget globalObj)
 {
@@ -74,7 +90,7 @@ void JSPersistent::Set(const JSCallbackInfo& args)
     }
     std::string value = serializedValue->ToString(args.GetVm())->ToString(args.GetVm());
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        LOGW("no storage available");
+        LogStorageUnavailable();
         return;
     }
     StorageProxy::GetInstance()->GetStorage(areaMode)->SetString(key, value);
@@ -96,7 +112,7 @@ void JSPersistent::Get(const JSCallbackInfo& args)
     }
     auto storage = StorageProxy::GetInstance()->GetStorage(areaMode);
     if (!storage) {
-        LOGW("no storage available");
+        LogStorageUnavailable();
         return;
     }
     std::string key = args[0]->ToString();
@@ -127,7 +143,7 @@ void JSPersistent::Has(const JSCallbackInfo& args)
     }
     std::string key = args[0]->ToString();
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        LOGW("no storage available");
+        LogStorageUnavailable();
         return;
     }
     std::string value = StorageProxy::GetInstance()->GetStorage(areaMode)->GetString(key);
@@ -151,7 +167,7 @@ void JSPersistent::Delete(const JSCallbackInfo& args)
     }
 
     if (!StorageProxy::GetInstance()->GetStorage(areaMode)) {
-        LOGW("no storage available");
+        LogStorageUnavailable();
         return;
     }
     StorageProxy::GetInstance()->GetStorage(areaMode)->Delete(key);
@@ -165,7 +181,7 @@ void JSPersistent::Clear(const JSCallbackInfo& args)
     return;
 #endif
     if (!StorageProxy::GetInstance()->GetStorage()) {
-        LOGW("no storage available");
+        LogStorageUnavailable();
         return;
     }
     StorageProxy::GetInstance()->GetStorage()->Clear();

@@ -48,7 +48,6 @@ RefPtr<Container> GetPageTextContainer(int32_t instanceId)
     return container;
 }
 
-#ifndef CROSS_PLATFORM
 enum class InputOwner { NONE, ATOMIC_SEARCH, COUNTER };
 
 struct PageTextContext {
@@ -380,10 +379,12 @@ bool AppendPageText(int32_t instanceId, const RefPtr<PipelineContext>& pipeline,
 {
     bool first = true;
     PageTextScan scan(instanceId, pipeline);
+#ifndef CROSS_PLATFORM
     auto manager = pipeline->GetUiTranslateManagerImpl();
     if (manager) {
         manager->ForEachArkUITranslateFrameNode([&scan](const WeakPtr<FrameNode>& node) { scan.AddFrame(node); });
     }
+#endif
     scan.Scan();
     for (const auto& [id, frame] : scan.frames) {
         const auto nodeInstanceId = frame->GetInstanceId();
@@ -408,7 +409,6 @@ bool AppendPageText(int32_t instanceId, const RefPtr<PipelineContext>& pipeline,
     return true;
 }
 
-#endif
 } // namespace
 
 int32_t CollectPageText(int32_t instanceId, char** data, uint32_t* size, const char** reason)
@@ -429,9 +429,7 @@ int32_t CollectPageText(int32_t instanceId, char** data, uint32_t* size, const c
     *reason = "Page text serialization, allocation or size check failed.";
     PageTextJson json;
     bool success = json.Append("{\"schemaVersion\":1,\"texts\":[");
-#ifndef CROSS_PLATFORM
     success = success && AppendPageText(instanceId, pipeline, json);
-#endif
     if (!success || !json.Append("]}")) {
         *reason = json.GetError();
         return ARKUI_ERROR_CODE_INTERNAL_ERROR;

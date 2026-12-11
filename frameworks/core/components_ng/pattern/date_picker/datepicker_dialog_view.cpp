@@ -1461,6 +1461,7 @@ void DatePickerDialogView::CreateLunarswitchNode(const RefPtr<FrameNode>& conten
     CHECK_NULL_VOID(rawFramNode);
     auto checkbox = AceType::Claim(rawFramNode);
     CHECK_NULL_VOID(checkbox);
+    checkbox->DecRefCount();
     checkboxModifier->setCheckboxOnChange(
         reinterpret_cast<ArkUINodeHandle>(rawFramNode), reinterpret_cast<void*>(&changeEvent));
     UpdateCheckboxPaintProperty(rawFramNode, isLunar, checkboxSettingData);

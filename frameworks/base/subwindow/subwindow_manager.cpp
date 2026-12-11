@@ -381,7 +381,7 @@ void SubwindowManager::HideMenuNG(bool showPreviewAnimation, bool startDrag)
     if (subwindow) {
         subwindow->HideMenuNG(showPreviewAnimation, startDrag);
     } else {
-        TAG_LOGI(AceLogTag::ACE_SUB_WINDOW, "hide menu ng exit, window not exist");
+        TAG_LOGD(AceLogTag::ACE_SUB_WINDOW, "hide menu ng exit, window not exist");
     }
 }
 

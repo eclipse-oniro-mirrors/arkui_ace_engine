@@ -155,6 +155,15 @@ void RepeatVirtualScroll2Caches::RemoveNode(RIDType rid)
 {
     TAG_LOGD(AceLogTag::ACE_REPEAT, "RemoveNode(rid : %{public}d)", static_cast<int32_t>(rid));
 
+    // A removed rid must never be resumed by the deadline time-slicing restore
+    // (RestoreL2CacheByIndex resume path): dropping the resume point here prevents the
+    // next restore round from discharging a stale resume onto the queue head index and
+    // silently skipping its restore (reachable when a re-entrant CleanCache purges the
+    // node currently being built, or any clearCache lands between two restore rounds).
+    if (restoringRid_ == rid) {
+        restoringRid_ = 0;
+    }
+
     DropFromL1ByRid(rid);
 
     const auto iter = cacheItem4Rid_.find(rid);

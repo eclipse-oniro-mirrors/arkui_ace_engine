@@ -53,7 +53,6 @@ constexpr int32_t TOUCH_CURVE_DURATION = 1000;
 constexpr float LIGHT_EFFECT_POSITION_Z = 80.0f;
 constexpr float LIGHT_EFFECT_INTENSITY = 3.0f;
 constexpr uint32_t LIGHT_ILLUMINATED = 3; // ILLUMINATED_TYPE_BORDER_CONTENT
-constexpr uint32_t LIGHT_UNILLUMINATED = 0; // ILLUMINATED_TYPE_NONE
 constexpr Dimension ILLUMINATED_BORDER_WIDTH = 0.5_vp;
 
 // color breakpoints
@@ -427,7 +426,14 @@ bool ControlInteractionBase::IsInteractiveEnabled(RefPtr<FrameNode>& targetNode)
 
 bool ControlInteractionBase::IsLightEffectEnabled(RefPtr<FrameNode>& targetNode)
 {
-    return GetLightEffectOptions(targetNode) != nullptr;
+    if (GetLightEffectOptions(targetNode) == nullptr) {
+        return false;
+    }
+    auto renderContext = targetNode->GetRenderContext();
+    CHECK_NULL_RETURN(renderContext, false);
+    // A point light has priority over the material interaction light: once the PointLight property
+    // group exists (set via .pointLight() or the external SetLight path), the light effect is disabled.
+    return !renderContext->GetPointLight();
 }
 
 void ControlInteractionBase::InitLightEffect(RefPtr<FrameNode>& targetNode)
@@ -435,8 +441,12 @@ void ControlInteractionBase::InitLightEffect(RefPtr<FrameNode>& targetNode)
     CHECK_NULL_VOID(targetNode);
     auto renderContext = targetNode->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    renderContext->UpdateLightIlluminated(LIGHT_ILLUMINATED);
-    renderContext->UpdateIlluminatedBorderWidth(ILLUMINATED_BORDER_WIDTH);
+    if (renderContext->GetPointLight()) {
+        return;
+    }
+    renderContext->SetBackgroundLightIlluminated(LIGHT_ILLUMINATED);
+    renderContext->SetBackgroundLightBorderWidth(ILLUMINATED_BORDER_WIDTH);
+    renderContext->SubmitBackgroundPointLight();
 }
 
 void ControlInteractionBase::UninitLightEffect(FrameNode* targetNode)
@@ -448,20 +458,7 @@ void ControlInteractionBase::UninitLightEffect(FrameNode* targetNode)
     if (!config.has_value() || !config->lightEffectOptions) {
         return;
     }
-    if (renderContext->GetLightColor().has_value()) {
-        renderContext->ResetLightColor();
-    }
-    if (renderContext->GetLightIlluminated().has_value()) {
-        renderContext->UpdateLightIlluminated(LIGHT_UNILLUMINATED);
-        renderContext->ResetLightIlluminated();
-    }
-    if (renderContext->GetLightIntensity().has_value()) {
-        renderContext->UpdateLightIntensity(0.0f);
-        renderContext->ResetLightIntensity();
-    }
-    if (renderContext->GetLightPosition().has_value()) {
-        renderContext->ResetLightPosition();
-    }
+    renderContext->ClearBackgroundPointLight();
 }
 
 void ControlInteractionBase::UpdateLightPositionAndColor(RefPtr<FrameNode>& targetNode, float x, float y)
@@ -485,8 +482,8 @@ void ControlInteractionBase::UpdateLightPositionAndColor(RefPtr<FrameNode>& targ
         lightColor = params.color;
     }
 
-    renderContext->UpdateLightIntensity(intensity);
-    renderContext->UpdateLightPosition(
+    renderContext->SetBackgroundLightIntensity(intensity);
+    renderContext->SetBackgroundLightPosition(
         TranslateOptions(
             Dimension(Dimension(x).ConvertToVp(), DimensionUnit::VP),
             Dimension(Dimension(y).ConvertToVp(), DimensionUnit::VP),
@@ -495,8 +492,9 @@ void ControlInteractionBase::UpdateLightPositionAndColor(RefPtr<FrameNode>& targ
         ResourceParseUtilsBase::ParseResColorWithColorMode(
             lightEffectOptions->colorResObj, lightEffectOptions->color.value(), colorMode);
     }
-    renderContext->UpdateLightColor(lightEffectOptions->color.has_value() ? lightEffectOptions->color.value()
-                                                                          : lightColor);
+    renderContext->SetBackgroundLightColor(lightEffectOptions->color.has_value() ? lightEffectOptions->color.value()
+                                                                                 : lightColor);
+    renderContext->SubmitBackgroundPointLight();
 }
 
 void ControlInteractionBase::ResetLightPositionAndColor(RefPtr<FrameNode>& targetNode)
@@ -506,13 +504,9 @@ void ControlInteractionBase::ResetLightPositionAndColor(RefPtr<FrameNode>& targe
     CHECK_NULL_VOID(lightEffectOptions);
     auto renderContext = targetNode->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    if (renderContext->GetLightColor().has_value()) {
-        renderContext->ResetLightColor();
-    }
-    if (renderContext->GetLightPosition().has_value()) {
-        renderContext->ResetLightPosition();
-    }
-    renderContext->UpdateLightIntensity(0.0f);
+    // actually, position and color are not set to RS.
+    renderContext->SetBackgroundLightIntensity(0.0f);
+    renderContext->SubmitBackgroundPointLight();
 }
 
 LightEffectParams ControlInteractionBase::GetLightEffectParamsBySize(float widthVp, float heightVp, ColorMode colorMode)

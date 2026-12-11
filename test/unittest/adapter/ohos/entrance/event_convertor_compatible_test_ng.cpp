@@ -284,6 +284,23 @@ HWTEST_F(EventConvertorCompatibleTestNg, ConvertMouseToTouchIfNeeded006, TestSiz
 }
 
 /**
+ * @tc.name: ConvertMouseToTouchIfNeeded007
+ * @tc.desc: mouse2TouchEventMode="xcomponentAndWebOnly" (MATCHED) rejects mouse
+ *           actions without a touch mapping (default switch branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventConvertorCompatibleTestNg, ConvertMouseToTouchIfNeeded007, TestSize.Level1)
+{
+    FeatureManager::GetInstance().SetFeatureParamForTest(MULTI_MODAL_INPUT_OPTIONS,
+        MakeMouse2TouchConfig(MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY), FeatureManager::SUCCESS);
+    MouseInfo mouseInfo;
+    mouseInfo.SetButton(MouseButton::LEFT_BUTTON);
+    mouseInfo.SetAction(MouseAction::NONE);
+    TouchEventInfo touchEventInfo("touchEvent");
+    EXPECT_FALSE(EventInfoConvertor::ConvertMouseToTouchIfNeeded(mouseInfo, touchEventInfo));
+}
+
+/**
  * @tc.name: IsTouchEventNeedAbandoned001
  * @tc.desc: mouse2TouchEventMode="xcomponentAndWebOnly" (MATCHED) abandons a
  *           mouse-sourced simulated touch event on XComponent.
@@ -351,6 +368,22 @@ HWTEST_F(EventConvertorCompatibleTestNg, IsMouse2TouchEventXcomponentAndWebOnly0
     FeatureManager::GetInstance().SetFeatureParamForTest(
         MULTI_MODAL_INPUT_OPTIONS, MakeMouse2TouchConfig("otherMode"), FeatureManager::SUCCESS);
     EXPECT_FALSE(EventInfoConvertor::IsMouse2TouchEventXcomponentAndWebOnly());
+}
+
+/**
+ * @tc.name: IsCompatibleFromFeatureManager001
+ * @tc.desc: A non-JSON multiModalInputOptions value is reported as NOT_FOUND,
+ *           including on the cached second query.
+ * @tc.type: FUNC
+ */
+HWTEST_F(EventConvertorCompatibleTestNg, IsCompatibleFromFeatureManager001, TestSize.Level1)
+{
+    FeatureManager::GetInstance().SetFeatureParamForTest(
+        MULTI_MODAL_INPUT_OPTIONS, "not-a-json", FeatureManager::SUCCESS);
+    EXPECT_EQ(EventInfoConvertor::IsCompatibleFromFeatureManager(MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY),
+        EventInfoConvertor::Mouse2TouchEventModeResult::NOT_FOUND);
+    EXPECT_EQ(EventInfoConvertor::IsCompatibleFromFeatureManager(MOUSE_2_TOUCH_EVENT_MODE_XCOMPONENT_AND_WEB_ONLY),
+        EventInfoConvertor::Mouse2TouchEventModeResult::NOT_FOUND);
 }
 
 } // namespace OHOS::Ace::NG

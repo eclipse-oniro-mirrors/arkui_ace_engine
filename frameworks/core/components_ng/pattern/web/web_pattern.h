@@ -236,6 +236,7 @@ public:
     using WebNodeInfoCallback = const std::function<void(std::shared_ptr<JsonValue>& jsonNodeArray, int32_t webId)>;
     using TextBlurCallback = std::function<void(int64_t, const std::string)>;
     using OnMediaCastEnterCallback = std::function<void()>;
+    using OnCloseMediaCastPickerCallback = std::function<void()>;
     using OnContextMenuUpdateCallback =
         std::function<void(WebContextMenuItemId menuItemId, const WebContextMenuOptions& options)>;
     using WebComponentClickCallback = std::function<void(int64_t, const std::string)>;
@@ -451,6 +452,16 @@ public:
     OnMediaCastEnterCallback GetOnMediaCastEnterCallback()
     {
         return onMediaCastEnterCallback_;
+    }
+
+    void SetOnCloseMediaCastPickerCallback(OnCloseMediaCastPickerCallback&& callback)
+    {
+        onCloseMediaCastPickerCallback_ = std::move(callback);
+    }
+
+    OnCloseMediaCastPickerCallback GetOnCloseMediaCastPickerCallback()
+    {
+        return onCloseMediaCastPickerCallback_;
     }
 
     void SetOnContextMenuUpdateCallback(OnContextMenuUpdateCallback&& callback)
@@ -1018,6 +1029,9 @@ public:
     }
     void OnAttachContext(PipelineContext *context) override;
     void OnDetachContext(PipelineContext *context) override;
+    void RegisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext);
+    void UnregisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext);
+    void OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t focusWindowId);
     void SetUpdateInstanceIdCallback(std::function<void(int32_t)> &&callback);
     Rosen::NodeId GetWebSurfaceNodeId() const
     {
@@ -1477,6 +1491,8 @@ private:
     void HandleCancelFling();
     void HandleDragMove(const GestureEvent& event);
     void InitDragEvent(const RefPtr<GestureEventHub>& gestureHub);
+    void InitDragEventWithUserOnDragStart(const RefPtr<GestureEventHub>& gestureHub,
+        const RefPtr<WebEventHub>& eventHub, EventHub::OnDragStartFunc&& userWebDragStartFunc);
     void HandleDragStart(int32_t x, int32_t y);
     void HandleDragEnd(int32_t x, int32_t y);
     void HandleDragCancel();
@@ -1662,6 +1678,7 @@ private:
     void UpdateSlideOffset();
     void ClearKeyEventByKeyCode(int32_t keyCode);
     void SetRotation(uint32_t rotation);
+    void SendRotationToGpuProcess(uint32_t rotation, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction);
     Color GetSystemColor() const;
     void UpdateTransformHintChangedCallbackId(std::optional<int32_t> id)
     {
@@ -1671,6 +1688,16 @@ private:
     bool HasTransformHintChangedCallbackId()
     {
         return transformHintChangedCallbackId_.has_value();
+    }
+
+    void ReregisterArkWebTransformHintCallback(const RefPtr<PipelineContext>& pipeline);
+    void UpdateArkWebTransformHintChangedCallbackId(std::optional<int32_t> id)
+    {
+        arkWebTransformHintChangedCallbackId_ = id;
+    }
+    bool HasArkWebTransformHintChangedCallbackId()
+    {
+        return arkWebTransformHintChangedCallbackId_.has_value();
     }
 
     void JsonNodePutDefaultValue(std::unique_ptr<OHOS::Ace::JsonValue>& jsonNode,
@@ -1725,10 +1752,15 @@ private:
     std::optional<std::string> customScheme_;
     RefPtr<WebController> webController_;
     std::optional<int32_t> transformHintChangedCallbackId_;
+    std::optional<int32_t> arkWebTransformHintChangedCallbackId_;
+    WeakPtr<PipelineContext> transformHintPipeline_;
     uint32_t rotation_ = 0;
+    std::optional<uint32_t> arkWebRotation_;
+    bool delegateCompositingEnabled_ = false;
     SetWebIdCallback setWebIdCallback_ = nullptr;
     SetWebDetachCallback setWebDetachCallback_ = nullptr;
     OnMediaCastEnterCallback onMediaCastEnterCallback_ = nullptr;
+    OnCloseMediaCastPickerCallback onCloseMediaCastPickerCallback_ = nullptr;
     OnContextMenuUpdateCallback onContextMenuUpdateCallback_ = nullptr;
     PermissionClipboardCallback permissionClipboardCallback_ = nullptr;
     OnOpenAppLinkCallback onOpenAppLinkCallback_ = nullptr;
@@ -1756,6 +1788,9 @@ private:
     bool selectTemporarilyHidden_ = false;
     bool selectTemporarilyHiddenByScroll_ = false;
     bool nodeAttach_ = false;
+    int32_t hostWindowInfoCallbackId_ = -1;
+    uint32_t lastSyncedHostWindowId_ = 0;
+    uint32_t lastSyncedFocusWindowId_ = 0;
     RefPtr<SelectOverlayProxy> selectOverlayProxy_ = nullptr;
     RefPtr<WebSelectOverlay> webSelectOverlay_ = nullptr;
     RefPtr<WebPaintProperty> webPaintProperty_ = nullptr;
@@ -1781,6 +1816,10 @@ private:
     bool isReceivedArkDrag_ = false;
     bool isW3cDragEvent_ = false;
     bool isDragStartFromWeb_ = false;
+    // One-shot guard for the private onWebDragStart path: dragEvent_ is intentionally
+    // not created there, so InitDragEvent needs a separate flag to avoid re-running
+    // the whole init on every OnModifyDone.
+    bool isWebDragStartInited_ = false;
     bool isNeedMouseMoveOnDragEnd_ = false;
     RefPtr<AccessibilitySessionAdapter> accessibilitySessionAdapter_;
 
@@ -2009,7 +2048,7 @@ private:
     std::mutex pipNativeWindowMutex_;
     int showMagnifierFingerId_ = -1;
 
-    std::unique_ptr<WebDomDocument> webDomDocument_;
+    RefPtr<WebDomDocument> webDomDocument_;
     bool useSemiSamePage_ {false};  // is true mean SemiSamePage has been used
     // Directional lock properties
     bool isDirectionalLockEnabled_ = true;

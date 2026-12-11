@@ -151,7 +151,7 @@ export struct ExceptionPromptV2 {
   isFollowingSystemFontScale: boolean = false;
   @Event onTipClick?: () => void = undefined;
   @Event onActionTextClick?: () => void = undefined;
-  private callbackId: number = 0;
+  private callbackId: number | undefined = undefined;
   private envCallback: EnvironmentCallbackEntry = new EnvironmentCallbackEntry(this)
   applicationContext: ApplicationContext = new ApplicationContext()
 
@@ -309,14 +309,15 @@ export struct ExceptionPromptV2 {
   }
 
   aboutToDisappear(): void {
-    if (this.callbackId) {
+    if (this.callbackId !== undefined) {
       let context: UIContext = this.getUIContext();
       if (context.getHostContext() !== undefined) {
-        this.applicationContext.offEnvironment(this.callbackId.toInt(),
+        this.applicationContext.offEnvironment(this.callbackId!.toInt(),
           (err: BusinessError<void> | null): void => {
             hilog.info(0x0000, 'testTag', `applicationContext off environment err: code ${err?.code}`);
           })
       }
+      this.callbackId = undefined;
     }
   }
 

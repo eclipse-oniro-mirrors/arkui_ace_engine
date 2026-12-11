@@ -331,8 +331,8 @@ void ParseJsSelectBackgroundColor(
             nativeNode, colorRom, menuBackgroundColorRawPtr);
         return;
     }
-    GetArkUINodeModifiers()->getSelectModifier()->setJsSelectBackgroundColor(
-        nativeNode, backgroundColor.GetValue(), menuBackgroundColorRawPtr);
+    GetArkUINodeModifiers()->getSelectModifier()->setSelectBackgroundColorWithColorSpacePtr(
+        nativeNode, backgroundColor.GetValue(), backgroundColor.GetColorSpace(), menuBackgroundColorRawPtr);
 }
 
 void ParseJsFontColor(

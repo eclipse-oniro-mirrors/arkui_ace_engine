@@ -437,8 +437,6 @@ public:
 
     TouchDelegateHdl UpdateTouchDelegate(const int32_t touchId, const RefPtr<NG::TouchDelegate>& delegater);
 
-    void UnregisterTouchDelegate(TouchDelegateHdl handler);
-
     void UnregisterTouchDelegate(int32_t touchId);
 
     void DelegateTouchEvent(const TouchEvent& point);

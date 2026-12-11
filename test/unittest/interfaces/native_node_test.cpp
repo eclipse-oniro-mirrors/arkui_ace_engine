@@ -91,6 +91,13 @@ void SupportedUIStatesChangeCallback(int32_t currentStates, void* userData)
     (void)currentStates;
     (void)userData;
 }
+
+void AllNodeSetDummyCommonEventCallback(ArkUI_NodeEvent* event)
+{
+    (void)event;
+}
+
+constexpr int32_t INVALID_NODE_EVENT_TYPE = -1;
 } // namespace
 
 /**
@@ -15923,5 +15930,99 @@ HWTEST_F(NativeNodeTest, DragAndDropInfo_GetDragEvent_NullInfo, TestSize.Level1)
 {
     auto result = OH_ArkUI_DragAndDropInfo_GetDragEvent(nullptr);
     EXPECT_EQ(result, nullptr);
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest001
+ * @tc.desc: Test RegisterAllArkUINode/UnregisterAllArkUINode/IsValidAllArkUINode helper paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest001, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(nullptr));
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(nullptr);
+    OHOS::Ace::NodeModel::UnregisterAllArkUINode(nullptr);
+
+    ArkUI_Node rawNode = {};
+    rawNode.magic = ARKUI_NODE_MAGIC_VALID;
+    ArkUI_NodeHandle handle = &rawNode;
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(handle));
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(handle);
+    EXPECT_TRUE(OHOS::Ace::NodeModel::IsValidAllArkUINode(handle));
+    OHOS::Ace::NodeModel::UnregisterAllArkUINode(handle);
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(handle));
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest002
+ * @tc.desc: Test create/dispose pairing registers and unregisters in the all-node set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest002, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    EXPECT_TRUE(OHOS::Ace::NodeModel::IsValidAllArkUINode(node));
+    EXPECT_TRUE(OHOS::Ace::NodeModel::IsValidArkUINode(node));
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(node));
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidArkUINode(node));
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest003
+ * @tc.desc: Test disposed (dangling) pointer is blocked by the common-event dispatch gate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest003, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    ArkUINodeEvent innerEvent = {};
+    innerEvent.extraParam = reinterpret_cast<ArkUI_Int64>(node);
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, true);
+    EXPECT_EQ(type, INVALID_NODE_EVENT_TYPE);
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest004
+ * @tc.desc: Test enum-event dispatch path (isCommonEvent=false) is unchanged for disposed pointer.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest004, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    ArkUINodeEvent innerEvent = {};
+    innerEvent.extraParam = reinterpret_cast<ArkUI_Int64>(node);
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, false);
+    EXPECT_EQ(type, INVALID_NODE_EVENT_TYPE);
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest005
+ * @tc.desc: Test a live node passes the common-event dispatch gate and returns the registered type.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest005, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    EXPECT_TRUE(OHOS::Ace::NodeModel::MakeCommonEventMap(
+        node, ArkUI_NodeEventType::NODE_ON_SIZE_CHANGE, nullptr, AllNodeSetDummyCommonEventCallback));
+    ArkUINodeEvent innerEvent = {};
+    innerEvent.extraParam = reinterpret_cast<ArkUI_Int64>(node);
+    innerEvent.kind = COMPONENT_ASYNC_EVENT;
+    innerEvent.componentAsyncEvent.subKind = ON_SIZE_CHANGE;
+    auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, true);
+    EXPECT_EQ(type, static_cast<int32_t>(ArkUI_NodeEventType::NODE_ON_SIZE_CHANGE));
+    OHOS::Ace::NodeModel::DisposeNode(node);
 }
 } // namespace OHOS::Ace

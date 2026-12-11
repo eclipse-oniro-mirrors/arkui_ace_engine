@@ -3028,6 +3028,7 @@ void TabBarPattern::UpdateVibrancyModeForIndex(int32_t index)
 {
     UpdateVibrancyModeForIndexHDS(index);
     if (!IsFloatingBar()) {
+        ClearVibrancyMode();
         return;
     }
     auto tabBarNode = GetHost();
@@ -3037,8 +3038,12 @@ void TabBarPattern::UpdateVibrancyModeForIndex(int32_t index)
     auto tabsLayoutProperty = parent->GetLayoutProperty<TabsLayoutProperty>();
     CHECK_NULL_VOID(tabsLayoutProperty);
     auto barStyle = tabsLayoutProperty->GetBarFloatingStyle();
-    auto mode = (barStyle.has_value() && barStyle->vibrancyMode.has_value()) ? barStyle->vibrancyMode.value()
-                                                                             : VibrancyMode::DISABLED;
+    auto vibrancyMode = barStyle.has_value() ? barStyle->vibrancyMode : std::nullopt;
+    auto hasSetVibrancyMode = vibrancyMode.has_value();
+    if (!hasSetVibrancyMode_ && !hasSetVibrancyMode) {
+        return;
+    }
+    auto mode = vibrancyMode.value_or(VibrancyMode::DISABLED);
     auto childCount = tabBarNode->TotalChildCount();
     for (int32_t i = 0; i < childCount; i++) {
         auto childNode = AceType::DynamicCast<FrameNode>(tabBarNode->GetChildAtIndex(i));
@@ -3051,11 +3056,15 @@ void TabBarPattern::UpdateVibrancyModeForIndex(int32_t index)
             ViewAbstract::SetVibrancyMode(AceType::RawPtr(childNode), VibrancyMode::DISABLED);
         }
     }
+    hasSetVibrancyMode_ = hasSetVibrancyMode;
 }
 
 void TabBarPattern::ClearVibrancyMode()
 {
     ClearVibrancyModeHDS();
+    if (!hasSetVibrancyMode_) {
+        return;
+    }
     auto tabBarNode = GetHost();
     CHECK_NULL_VOID(tabBarNode);
     auto childCount = tabBarNode->TotalChildCount();
@@ -3065,6 +3074,7 @@ void TabBarPattern::ClearVibrancyMode()
             ViewAbstract::SetVibrancyMode(AceType::RawPtr(childNode), VibrancyMode::DISABLED);
         }
     }
+    hasSetVibrancyMode_ = false;
 }
 
 void TabBarPattern::UpdateSymbolStats(int32_t index, int32_t preIndex)

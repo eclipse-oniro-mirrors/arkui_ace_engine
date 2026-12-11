@@ -625,7 +625,12 @@ void SheetPresentationPattern::SetSheetBorderWidth(bool isPartialUpdate)
     auto sheetStyle = layoutProperty->GetSheetStyleValue();
     auto renderContext = host->GetRenderContext();
     CHECK_NULL_VOID(renderContext);
-    renderContext->SetClipToBounds(true);
+    if (sheetStyle.colorFilterEffect.has_value() &&
+        sheetStyle.colorFilterEffect.value().size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        renderContext->SetClipToFrame(true);
+    } else {
+        renderContext->SetClipToBounds(true);
+    }
     if (sheetStyle.systemMaterial) {
         return;
     }
@@ -3521,6 +3526,13 @@ void SheetPresentationPattern::FireOnTypeDidChange()
     if (IsSheetBottomStyle() || sheetType == SheetType::SHEET_BOTTOM_OFFSET) {
         sheetType = SheetType::SHEET_BOTTOM;
     }
+    auto layoutProperty = GetLayoutProperty<SheetPresentationProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    auto sheetStyle = layoutProperty->GetSheetStyleValue(SheetStyle());
+    if (sheetType == SheetType::SHEET_CENTER &&
+        sheetStyle.sheetType.value_or(SheetType::SHEET_BOTTOM) == SheetType::SHEET_CENTER_LARGE) {
+        sheetType = SheetType::SHEET_CENTER_LARGE;
+    }
     if (preType_ == sheetType) {
         return;
     }
@@ -3931,6 +3943,11 @@ void SheetPresentationPattern::GetCurrentScrollHeight()
 void SheetPresentationPattern::UpdateSheetWhenSheetTypeChanged()
 {
     auto sheetType = GetSheetTypeFromSheetManager();
+    // The effective type of SHEET_CENTER_LARGE is SHEET_CENTER, which only takes effect on the default
+    // width and height in the layout algorithm, all other behaviors are the same as SHEET_CENTER.
+    if (sheetType == SheetType::SHEET_CENTER_LARGE) {
+        sheetType = SheetType::SHEET_CENTER;
+    }
     if (sheetType_ != sheetType) {
         // It can only be MarkOuterBorder When the SheetType switches and the sheetType_ was SHEET_POPUP
         if (sheetType_ == SheetType::SHEET_POPUP) {
@@ -4642,6 +4659,11 @@ void SheetPresentationPattern::SendMessagesAfterTransitionOut(FrameNode* sheetNo
 void SheetPresentationPattern::UpdateSheetType()
 {
     auto sheetType = GetSheetTypeFromSheetManager();
+    // The effective type of SHEET_CENTER_LARGE is SHEET_CENTER, which only takes effect on the default
+    // width and height in the layout algorithm, all other behaviors are the same as SHEET_CENTER.
+    if (sheetType == SheetType::SHEET_CENTER_LARGE) {
+        sheetType = SheetType::SHEET_CENTER;
+    }
     if (sheetType_ != sheetType) {
         // It can only be MarkOuterBorder When the SheetType switches and the sheetType_ was SHEET_POPUP
         if (sheetType_ == SheetType::SHEET_POPUP) {

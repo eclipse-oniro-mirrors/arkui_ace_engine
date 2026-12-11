@@ -59,6 +59,7 @@
 namespace OHOS::Ace::NG {
 namespace {
 constexpr char BRAND_COLOR_KEY[] = "ohos.application.brandColor";
+constexpr char EXTENSION_TRANSPARENT_NAME[] = "extension_node_transparent";
 constexpr char PROHIBIT_NESTING_FAIL_NAME[] = "Prohibit_Nesting_SecurityUIExtensionComponent";
 constexpr char PROHIBIT_NESTING_FAIL_MESSAGE[] =
     "Prohibit nesting securityUIExtensionComponent in securityUIExtensionAbility";
@@ -769,7 +770,10 @@ void SecurityUIExtensionPattern::FireOnErrorCallback(
     PlatformPattern::FireOnErrorCallback(code, name, message);
     SetEventProxyFlag(static_cast<int32_t>(EventProxyFlag::EVENT_NONE));
     if (sessionWrapper_ && sessionWrapper_->IsSessionValid()) {
-        sessionWrapper_->DestroySession();
+        if (name.compare(EXTENSION_TRANSPARENT_NAME) != 0) {
+            sessionWrapper_->NotifyDestroy(false);
+            sessionWrapper_->DestroySession();
+        }
     }
 }
 
@@ -844,16 +848,18 @@ DpiFollowStrategy SecurityUIExtensionPattern::GetEffectiveDpiFollowStrategy()
 {
     ContainerScope scope(instanceId_);
     auto context = PipelineBase::GetCurrentContext();
-    DpiFollowStrategy hostDpiFollowStrategy =
-        context ? context->GetUIExtensionDensityFollowHost() : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    DpiFollowStrategy fallbackDpiFollowStrategy =
+        (context && context->GetUIExtensionDensityFollowHost() == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL)
+            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
+            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
     // Developer-configured strategy takes precedence (even when it is the default value,
-    // i.e. an explicit opt-out); when not configured at all, fall back to the strategy
-    // saved from UIContent::SetUIExtensionDensityFollowHost.
-    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : hostDpiFollowStrategy;
+    // i.e. an explicit opt-out); when not configured at all, honor the host strategy only
+    // when it is FOLLOW_HOST_DPI_ALL, otherwise FOLLOW_UI_EXTENSION_ABILITY_DPI.
+    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : fallbackDpiFollowStrategy;
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
-               "hostDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
-        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_, static_cast<int32_t>(hostDpiFollowStrategy),
-        static_cast<int32_t>(effectiveStrategy), instanceId_);
+               "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
+        static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
+        static_cast<int32_t>(fallbackDpiFollowStrategy), static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
 

@@ -5598,6 +5598,13 @@ void TextFieldPattern::HandleLeftMouseMoveEvent(MouseInfo& info)
         selectController_->UpdateSecondHandleInfoByMouseOffset(info.GetLocalLocation()); // 更新时上报事件
     }
     showSelect_ = true;
+#ifdef CROSS_PLATFORM
+    if (IsSelected()) {
+        // Mouse drag selection must request the double-handle overlay; otherwise a later overlay update can
+        // keep painting the single handle while the selection is still active.
+        SetIsSingleHandle(false);
+    }
+#endif
     auto tmpHost = GetHost();
     CHECK_NULL_VOID(tmpHost);
     tmpHost->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
@@ -14910,11 +14917,11 @@ void TextFieldPattern::ResetPageTranslate()
 
 void TextFieldPattern::ReportPageTranslatePlaceholderDrawn()
 {
-#ifndef CROSS_PLATFORM
     if (!GetTextUtf16Value().empty()) {
         return;
     }
     lastDrawnPageTranslateContent_ = GetPlaceHolder();
+#ifndef CROSS_PLATFORM
     auto text = GetPageTranslateTextForReport();
     if (text.empty()) {
         return;
@@ -14934,7 +14941,9 @@ void TextFieldPattern::OnPlaceholderSourceTextChanged()
 #ifndef CROSS_PLATFORM
     bool hasTranslateState = pageTranslatedContent_.has_value() ||
         !lastDrawnPageTranslateContent_.empty();
+#endif
     lastDrawnPageTranslateContent_.clear();
+#ifndef CROSS_PLATFORM
     ResetPageTranslate();
     CHECK_NULL_VOID(hasTranslateState);
     auto host = GetHost();

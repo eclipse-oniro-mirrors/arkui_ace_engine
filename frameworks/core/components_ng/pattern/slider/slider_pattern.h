@@ -184,6 +184,9 @@ public:
     void ToJsonValue(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const override;
     void DumpInfo() override;
     void DumpInfo(std::unique_ptr<JsonValue>& json) override;
+    void DumpGradientColor(const std::string& key, const std::optional<Gradient>& gradient);
+    void DumpGradientColorJson(const std::string& key, const std::optional<Gradient>& gradient,
+        std::unique_ptr<JsonValue>& json);
     void DumpSimplifyInfoOnlyForParamConfig(
         std::shared_ptr<JsonValue>& json, ParamConfig config = ParamConfig()) override;
 

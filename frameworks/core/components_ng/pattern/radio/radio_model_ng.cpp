@@ -14,11 +14,12 @@
  */
 
 #include "core/components_ng/pattern/radio/radio_model_ng.h"
+#include "core/components_ng/event/state_style_manager.h"
 
 #include "core/common/resource/resource_parse_utils.h"
 #include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_stack_processor.h"
-#include "core/components_ng/event/state_style_manager.h"
+#include "core/components/checkable/checkable_theme.h"
 #include "core/components_ng/pattern/radio/radio_pattern.h"
 
 namespace OHOS::Ace::NG {
@@ -342,6 +343,21 @@ void RadioModelNG::SetRadioOptions(FrameNode* frameNode, const std::string& valu
     ACE_UPDATE_NODE_PAINT_PROPERTY(RadioPaintProperty, RadioIndicator, indicator, frameNode);
 }
 
+void RadioModelNG::SetIsUserSetMargin(bool isUserSet)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_VOID(frameNode);
+    SetIsUserSetMargin(frameNode, isUserSet);
+}
+ 
+void RadioModelNG::SetIsUserSetMargin(FrameNode* frameNode, bool isUserSet)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = frameNode->GetPattern<RadioPattern>();
+    CHECK_NULL_VOID(pattern);
+    pattern->SetIsUserSetMargin(isUserSet);
+}
+
 void RadioModelNG::CreateWithColorResourceObj(const RefPtr<ResourceObject>& resObj,
     const RadioColorType radioColorType)
 {
@@ -386,21 +402,6 @@ std::string RadioModelNG::ColorTypeToString(const RadioColorType radioColorType)
             return "";
     }
     return "Unknown";
-}
-
-void RadioModelNG::SetIsUserSetMargin(bool isUserSet)
-{
-    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
-    CHECK_NULL_VOID(frameNode);
-    SetIsUserSetMargin(frameNode, isUserSet);
-}
-
-void RadioModelNG::SetIsUserSetMargin(FrameNode* frameNode, bool isUserSet)
-{
-    CHECK_NULL_VOID(frameNode);
-    auto pattern = frameNode->GetPattern<RadioPattern>();
-    CHECK_NULL_VOID(pattern);
-    pattern->SetIsUserSetMargin(isUserSet);
 }
 
 void RadioModelNG::SetUncheckedBorderColorByJSRadioTheme(bool flag)

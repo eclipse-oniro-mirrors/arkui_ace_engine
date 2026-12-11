@@ -800,12 +800,18 @@ HWTEST_F(SheetECTestNg, SheetECWrapperPattern002, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECUpdateSheetRender001, TestSize.Level1)
 {
     auto targetNode = CreateTargetNode();
+
     auto stageNode = FrameNode::CreateFrameNode(
         V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+
     auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
+
     stageNode->MountToParent(rootNode);
+
     targetNode->MountToParent(stageNode);
+
     rootNode->MarkDirtyNode();
+
     SheetStyle sheetStyle;
     sheetStyle.sheetHeight.sheetMode = SheetMode::MEDIUM;
     sheetStyle.showDragBar = true;
@@ -1169,19 +1175,14 @@ HWTEST_F(SheetECTestNg, SheetECIsSheetBottom001, TestSize.Level1)
 HWTEST_F(SheetECTestNg, SheetECIsSheetBottom002, TestSize.Level1)
 {
     auto pattern = AceType::MakeRefPtr<SheetPresentationPattern>(100, "Button", nullptr);
-
     pattern->sheetType_ = SheetType::SHEET_BOTTOM;
     EXPECT_TRUE(pattern->IsSheetBottomStyle());
-
     pattern->sheetType_ = SheetType::SHEET_BOTTOMLANDSPACE;
-
     auto backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
     AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
     EXPECT_TRUE(pattern->IsSheetBottomStyle());
-
     AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
     EXPECT_FALSE(pattern->IsSheetBottomStyle());
-
     AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
 }
 
@@ -1698,10 +1699,11 @@ HWTEST_F(SheetECTestNg, SheetECSheetTypeEnum001, TestSize.Level1)
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_POPUP), 2);
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_SIDE), 3);
     EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_CONTENT_COVER), 4);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOMLANDSPACE), 5);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_FREE_WINDOW), 6);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_OFFSET), 7);
-    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_MINIMIZE), 8);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_CENTER_LARGE), 5);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOMLANDSPACE), 6);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_FREE_WINDOW), 7);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_BOTTOM_OFFSET), 8);
+    EXPECT_EQ(static_cast<int32_t>(SheetType::SHEET_MINIMIZE), 9);
 }
 
 /**

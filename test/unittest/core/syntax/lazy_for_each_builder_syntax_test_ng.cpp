@@ -32,6 +32,7 @@
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/syntax/lazy_for_each_model_ng.h"
 #include "core/components_ng/syntax/lazy_for_each_node.h"
+#include "core/components_ng/syntax/lazy_for_each_utils.h"
 #include "core/components_ng/syntax/lazy_layout_wrapper_builder.h"
 #include "core/components_ng/base/inspector.h"
 
@@ -3008,6 +3009,7 @@ HWTEST_F(LazyForEachSyntaxTestNg, LazyForEachTryTriggleAdditionalLayout001, Test
 {
     auto lazyForEachNode = CreateLazyForEachNode();
     ASSERT_NE(lazyForEachNode, nullptr);
+    LazyForEachUtils::SetEnableLazyForEachAdditionalLayout(true);
 
     lazyForEachNode->childrenDepth_ = 0;
     lazyForEachNode->DoSetActiveChildRange(0, 0, 0, 0, false);

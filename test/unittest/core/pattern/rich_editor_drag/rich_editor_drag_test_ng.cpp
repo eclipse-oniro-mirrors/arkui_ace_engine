@@ -46,6 +46,7 @@
 #include "base/view_data/ace_auto_fill_type.h"
 #include "core/components_ng/pattern/text_field/auto_fill_controller.h"
 #include "core/components_ng/pattern/text/paragraph_manager.h"
+#include "core/components_ng/render/text_effect.h"
 
 #define private public
 #define protected public
@@ -1817,4 +1818,42 @@ HWTEST_F(RichEditorDragTestNG, OnDragNodeFloating001, TestSize.Level1)
  * @tc.name: CreateNewLineRect002
  * @tc.desc: Test CreateNewLineRect with mocked paragraph cursor metrics
  */
+
+/**
+ * @tc.name: RichEditorDragOverlayModifierTextEffectOnDraw
+ * @tc.desc: Test onDraw with text effect set on host pattern; image-span variant is covered by
+ *           RichEditorDragOverlayModifierTestNG001.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RichEditorDragTestNG, RichEditorDragOverlayModifierTextEffectOnDraw, TestSize.Level0)
+{
+    auto richEditorNode = FrameNode::GetOrCreateFrameNode(
+        V2::RICH_EDITOR_ETS_TAG, 1, []() { return AceType::MakeRefPtr<RichEditorPattern>(); });
+    ASSERT_NE(richEditorNode, nullptr);
+    TextDragInfo info;
+    auto dragNode = RichEditorDragPattern::CreateDragNode(richEditorNode, info);
+    ASSERT_NE(dragNode, nullptr);
+    auto dragPattern = dragNode->GetPattern<RichEditorDragPattern>();
+    ASSERT_NE(dragPattern, nullptr);
+    auto richEditorPattern = richEditorNode->GetPattern<RichEditorPattern>();
+    ASSERT_NE(richEditorPattern, nullptr);
+    richEditorPattern->textEffect_ = TextEffect::CreateTextEffect();
+
+    WeakPtr<RichEditorDragPattern> pattern = std::move(dragPattern);
+    WeakPtr<TextPattern> hostPattern = std::move(richEditorPattern);
+    auto dragOverlayModifier = AceType::MakeRefPtr<RichEditorDragOverlayModifier>(pattern, hostPattern);
+    ASSERT_NE(dragOverlayModifier, nullptr);
+
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, Save()).Times(AtLeast(1));
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+
+    DrawingContext context { rsCanvas, 50.0f, 50.0f };
+    dragOverlayModifier->onDraw(context);
+    dragOverlayModifier->isAnimating_ = true;
+    dragOverlayModifier->onDraw(context);
+}
 } // namespace OHOS::Ace::NG

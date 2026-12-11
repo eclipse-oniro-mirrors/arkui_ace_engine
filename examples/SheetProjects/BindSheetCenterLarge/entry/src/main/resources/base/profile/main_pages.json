@@ -1,0 +1,18 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/centerLargeExamples/Index",
+    "pages/centerLargeExamples/Example1",
+    "pages/centerLargeExamples/Example2",
+    "pages/centerLargeExamples/Example3",
+    "pages/centerLargeExamples/Example4",
+    "pages/centerLargeExamples/Example5",
+    "pages/centerLargeExamples/Example6",
+    "pages/centerLargeExamples/Example7",
+    "pages/centerLargeExamples/Example8",
+    "pages/centerLargeExamples/Example9",
+    "pages/centerLargeExamples/Example10",
+    "pages/centerLargeExamples/Example11",
+    "pages/centerLargeExamples/Example12"
+  ]
+}

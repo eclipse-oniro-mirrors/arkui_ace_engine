@@ -4873,4 +4873,351 @@ HWTEST_F(ContainerPickerPatternTest,
     EXPECT_TRUE(textProps[2]->HasFontWeight());
     EXPECT_EQ(textProps[2]->GetFontWeight().value(), FontWeight::W600);
 }
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsLoop_DisplayCountGreaterOrEqual001
+ * @tc.desc: Test IsLoop returns false when displayCount >= totalItemCount regardless of canLoop.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsLoop_DisplayCountGreaterOrEqual001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ContainerPickerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateCanLoop(true);
+    pattern->totalItemCount_ = 3;
+    pattern->displayCount_ = 5;
+    EXPECT_FALSE(pattern->IsLoop());
+    pattern->displayCount_ = 3;
+    EXPECT_FALSE(pattern->IsLoop());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsLoop_HostIsNull001
+ * @tc.desc: Test IsLoop returns false when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsLoop_HostIsNull001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->totalItemCount_ = 10;
+    pattern->displayCount_ = 5;
+    EXPECT_FALSE(pattern->IsLoop());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_GetRealTotalItemCount_HostIsNull001
+ * @tc.desc: Test GetRealTotalItemCount returns 0 when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_GetRealTotalItemCount_HostIsNull001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetRealTotalItemCount(), 0);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsEnableHaptic_PropsIsNull001
+ * @tc.desc: Test IsEnableHaptic returns true when layout property is null (host exists but no props).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsEnableHaptic_PropsIsNull001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto props = frameNode->GetLayoutProperty<ContainerPickerLayoutProperty>();
+    ASSERT_NE(props, nullptr);
+    props->UpdateEnableHapticFeedback(false);
+    EXPECT_FALSE(pattern->IsEnableHaptic());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfBoundary_LoopTrue001
+ * @tc.desc: Test IsOutOfBoundary returns false when isLoop_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfBoundary_LoopTrue001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    CreateItemPosition();
+    EXPECT_FALSE(pattern->IsOutOfBoundary(251.0f));
+    EXPECT_FALSE(pattern->IsOutOfBoundary(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfBoundary_EmptyItemPosition001
+ * @tc.desc: Test IsOutOfBoundary returns false when itemPosition is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfBoundary_EmptyItemPosition001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    EXPECT_FALSE(pattern->IsOutOfBoundary(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfStart_LoopTrue001
+ * @tc.desc: Test IsOutOfStart returns false when isLoop_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfStart_LoopTrue001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    CreateItemPosition();
+    EXPECT_FALSE(pattern->IsOutOfStart(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfStart_EmptyItemPosition001
+ * @tc.desc: Test IsOutOfStart returns false when itemPosition is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfStart_EmptyItemPosition001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    EXPECT_FALSE(pattern->IsOutOfStart(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfStart_NonFirstItem001
+ * @tc.desc: Test IsOutOfStart returns false when begin index is not 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfStart_NonFirstItem001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    pattern->itemPosition_[2] = { 100.0f, 200.0f, nullptr };
+    EXPECT_FALSE(pattern->IsOutOfStart(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfEnd_LoopTrue001
+ * @tc.desc: Test IsOutOfEnd returns false when isLoop_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfEnd_LoopTrue001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    CreateItemPosition();
+    EXPECT_FALSE(pattern->IsOutOfEnd(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfEnd_EmptyItemPosition001
+ * @tc.desc: Test IsOutOfEnd returns false when itemPosition is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfEnd_EmptyItemPosition001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    EXPECT_FALSE(pattern->IsOutOfEnd(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfEnd_NonLastItem001
+ * @tc.desc: Test IsOutOfEnd returns false when rbegin index is not totalItemCount - 1.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfEnd_NonLastItem001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    pattern->itemPosition_[2] = { 100.0f, 200.0f, nullptr };
+    EXPECT_FALSE(pattern->IsOutOfEnd(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_ShortestDistance_ZeroItems001
+ * @tc.desc: Test ShortestDistanceBetweenCurrentAndTarget returns 0 when totalItemCount <= 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_ShortestDistance_ZeroItems001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->totalItemCount_ = 0;
+    pattern->pickerItemHeight_ = 100.0f;
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(2), 0.0f);
+    pattern->totalItemCount_ = -1;
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(2), 0.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_ShortestDistance_NonLoop001
+ * @tc.desc: Test ShortestDistanceBetweenCurrentAndTarget in non-loop mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_ShortestDistance_NonLoop001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->totalItemCount_ = 5;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->selectedIndex_ = 1;
+    pattern->isLoop_ = false;
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(3), 200.0f);
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(0), -100.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontSize_MixedUnits001
+ * @tc.desc: Test LinearFontSize with mixed LPX and FP units and percent at FONT_SIZE_PERCENT boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_LinearFontSize_MixedUnits001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    Dimension startLpx(10.0, DimensionUnit::LPX);
+    Dimension endFp(20.0, DimensionUnit::FP);
+    auto result = pattern->LinearFontSize(startLpx, endFp, 0.5);
+    EXPECT_EQ(result.Unit(), DimensionUnit::PX);
+    Dimension startFp(10.0, DimensionUnit::FP);
+    Dimension endLpx(20.0, DimensionUnit::LPX);
+    auto result2 = pattern->LinearFontSize(startFp, endLpx, 0.5);
+    EXPECT_EQ(result2.Unit(), DimensionUnit::FP);
+    auto resultBoundary = pattern->LinearFontSize(startFp, endFp, 1.0);
+    EXPECT_FLOAT_EQ(resultBoundary.Value(), 20.0);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeight_Descending001
+ * @tc.desc: Test LinearFontWeight with descending weights (start > end).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_LinearFontWeight_Descending001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W900, FontWeight::W100, 0.0), FontWeight::W900);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W900, FontWeight::W100, 1.0), FontWeight::W100);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W900, FontWeight::W100, 0.5), FontWeight::W500);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::BOLD, FontWeight::REGULAR, 0.5), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateResetOffset_UpDirection001
+ * @tc.desc: Test CalculateResetOffset with negative totalOffset (UP direction).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateResetOffset_UpDirection001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->pickerItemHeight_ = 100.0f;
+    float resetOffset = pattern->CalculateResetOffset(-30.0f);
+    EXPECT_FLOAT_EQ(resetOffset, -30.0f);
+    float resetOffset2 = pattern->CalculateResetOffset(-70.0f);
+    EXPECT_FLOAT_EQ(resetOffset2, 30.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateResetOffset_DownDirection001
+ * @tc.desc: Test CalculateResetOffset with positive totalOffset (DOWN direction).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateResetOffset_DownDirection001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->pickerItemHeight_ = 100.0f;
+    float resetOffset = pattern->CalculateResetOffset(30.0f);
+    EXPECT_FLOAT_EQ(resetOffset, 30.0f);
+    float resetOffset2 = pattern->CalculateResetOffset(70.0f);
+    EXPECT_FLOAT_EQ(resetOffset2, -30.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateResetOffset_ExactHalf001
+ * @tc.desc: Test CalculateResetOffset when distance is exactly half of pickerItemHeight.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateResetOffset_ExactHalf001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->pickerItemHeight_ = 100.0f;
+    float resetOffset = pattern->CalculateResetOffset(50.0f);
+    EXPECT_FLOAT_EQ(resetOffset, 0.0f);
+    float resetOffset2 = pattern->CalculateResetOffset(-50.0f);
+    EXPECT_FLOAT_EQ(resetOffset2, 0.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateMiddleLineOffset_EmptyItemPosition001
+ * @tc.desc: Test CalculateMiddleLineOffset with empty itemPosition.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateMiddleLineOffset_EmptyItemPosition001,
+    TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    pattern->itemPosition_.clear();
+    float offset = pattern->CalculateMiddleLineOffset();
+    EXPECT_FLOAT_EQ(offset, -250.0f);
+}
 } // namespace OHOS::Ace::NG

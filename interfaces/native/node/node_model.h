@@ -150,6 +150,9 @@ ArkUI_NodeHandle CreateNode(ArkUI_NodeType type);
 void DisposeNativeSource(ArkUI_NodeHandle nativePtr);
 void DisposeNode(ArkUI_NodeHandle nativePtr);
 bool IsValidArkUINode(ArkUI_NodeHandle nodePtr);
+void RegisterAllArkUINode(ArkUI_NodeHandle node);
+void UnregisterAllArkUINode(ArkUI_NodeHandle node);
+bool IsValidAllArkUINode(ArkUI_NodeHandle nodePtr);
 
 int32_t AddChild(ArkUI_NodeHandle parentNode, ArkUI_NodeHandle childNode);
 int32_t RemoveChild(ArkUI_NodeHandle parentNode, ArkUI_NodeHandle childNode);

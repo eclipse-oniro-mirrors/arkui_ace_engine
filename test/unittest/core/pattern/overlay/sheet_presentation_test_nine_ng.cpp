@@ -35,6 +35,8 @@
 #include "core/components_ng/pattern/sheet/sheet_theme.h"
 #include "core/components_ng/pattern/sheet/bridge/sheet_pattern_inner_modifier.h"
 #include "core/components/common/properties/ui_material.h"
+#include "core/components_ng/pattern/sheet/sheet_presentation_layout_algorithm.h"
+#include "core/components_ng/pattern/sheet/sheet_manager.h"
 #include "core/components_ng/pattern/sheet/sheet_view.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
 #include "base/image/image_color_filter.h"
@@ -406,6 +408,493 @@ HWTEST_F(SheetPresentationTestNineNg, UpdateColorFilterEffect002, TestSize.Level
     EXPECT_FALSE(renderContext->HasFrontColorFilterEffect());
     auto value = renderContext->GetFrontColorFilterEffect();
     EXPECT_FALSE(value.has_value());
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: IsCenterLargeStyle001
+ * @tc.desc: IsCenterLargeStyle returns true when sheetStyle_.sheetType is SHEET_CENTER_LARGE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, IsCenterLargeStyle001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER_LARGE;
+    /**
+     * @tc.steps: step1. Set sheetStyle_.sheetType to SHEET_CENTER_LARGE.
+     * @tc.expected: IsCenterLargeStyle returns true.
+     */
+    EXPECT_TRUE(algo->IsCenterLargeStyle());
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: IsCenterLargeStyle002
+ * @tc.desc: IsCenterLargeStyle returns false when sheetStyle_.sheetType is SHEET_CENTER.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, IsCenterLargeStyle002, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER;
+    /**
+     * @tc.steps: step1. Set sheetStyle_.sheetType to SHEET_CENTER (not SHEET_CENTER_LARGE).
+     * @tc.expected: IsCenterLargeStyle returns false.
+     */
+    EXPECT_FALSE(algo->IsCenterLargeStyle());
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: IsCenterLargeStyle003
+ * @tc.desc: IsCenterLargeStyle returns false when sheetStyle_.sheetType has no value.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, IsCenterLargeStyle003, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    /**
+     * @tc.steps: step1. Leave sheetStyle_.sheetType without value.
+     * @tc.expected: IsCenterLargeStyle returns false.
+     */
+    EXPECT_FALSE(algo->IsCenterLargeStyle());
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: GetWidthByScreenSizeTypeCenterLarge001
+ * @tc.desc: GetWidthByScreenSizeType returns sheetMaxWidth_*0.85 for SHEET_CENTER_LARGE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, GetWidthByScreenSizeTypeCenterLarge001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        sheetNode, sheetNode->GetGeometryNode(), sheetNode->GetLayoutProperty());
+
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetMaxWidth_ = 1000.0f;
+    algo->sheetType_ = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER_LARGE;
+    algo->sheetStyle_.width.reset();
+
+    /**
+     * @tc.steps: step1. Call GetWidthByScreenSizeType with SHEET_CENTER_LARGE sheetStyle.
+     * @tc.expected: width equals sheetMaxWidth_ * SHEET_CENTER_LARGE_RATIO (1000*0.85=850).
+     */
+    float width = algo->GetWidthByScreenSizeType(1200.0f, Referenced::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(width, 1000.0f * SHEET_CENTER_LARGE_RATIO);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: GetWidthByScreenSizeTypeCenterLarge002
+ * @tc.desc: GetWidthByScreenSizeType returns GetCenterDefaultWidth for SHEET_CENTER (not LARGE).
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, GetWidthByScreenSizeTypeCenterLarge002, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        sheetNode, sheetNode->GetGeometryNode(), sheetNode->GetLayoutProperty());
+
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetMaxWidth_ = 1000.0f;
+    algo->sheetType_ = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.width.reset();
+
+    /**
+     * @tc.steps: step1. Call GetWidthByScreenSizeType with SHEET_CENTER (not LARGE).
+     * @tc.expected: width equals GetCenterDefaultWidth, not sheetMaxWidth_*ratio.
+     */
+    float width = algo->GetWidthByScreenSizeType(1200.0f, Referenced::RawPtr(layoutWrapper));
+    float expectedDefault = algo->GetCenterDefaultWidth(sheetNode);
+    EXPECT_FLOAT_EQ(width, expectedDefault);
+    EXPECT_NE(width, 1000.0f * SHEET_CENTER_LARGE_RATIO);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: GetHeightBySheetStyleCenterLarge001
+ * @tc.desc: GetHeightBySheetStyle returns sheetMaxHeight_*0.85 for SHEET_CENTER_LARGE with MEDIUM/LARGE mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, GetHeightBySheetStyleCenterLarge001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        sheetNode, sheetNode->GetGeometryNode(), sheetNode->GetLayoutProperty());
+
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetMaxHeight_ = 1000.0f;
+    algo->sheetType_ = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER_LARGE;
+    algo->sheetStyle_.sheetHeight.sheetMode = SheetMode::LARGE;
+    algo->sheetStyle_.sheetHeight.height.reset();
+
+    /**
+     * @tc.steps: step1. Call GetHeightBySheetStyle with SHEET_CENTER_LARGE and isMediumOrLargeMode=true.
+     * @tc.expected: height equals sheetMaxHeight_ * SHEET_CENTER_LARGE_RATIO (1000*0.85=850).
+     */
+    float height = algo->GetHeightBySheetStyle(2000.0f, 1200.0f, Referenced::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(height, 1000.0f * SHEET_CENTER_LARGE_RATIO);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: GetHeightBySheetStyleCenterLarge002
+ * @tc.desc: GetHeightBySheetStyle returns SHEET_BIG_WINDOW_HEIGHT for SHEET_CENTER with MEDIUM/LARGE mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, GetHeightBySheetStyleCenterLarge002, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        sheetNode, sheetNode->GetGeometryNode(), sheetNode->GetLayoutProperty());
+
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetMaxHeight_ = 1000.0f;
+    algo->sheetType_ = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetHeight.sheetMode = SheetMode::LARGE;
+    algo->sheetStyle_.sheetHeight.height.reset();
+
+    /**
+     * @tc.steps: step1. Call GetHeightBySheetStyle with SHEET_CENTER (not LARGE) and isMediumOrLargeMode=true.
+     * @tc.expected: height equals SHEET_BIG_WINDOW_HEIGHT.ConvertToPx(), not sheetMaxHeight_*ratio.
+     */
+    float height = algo->GetHeightBySheetStyle(2000.0f, 1200.0f, Referenced::RawPtr(layoutWrapper));
+    float expectedBigWindow = SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
+    EXPECT_FLOAT_EQ(height, expectedBigWindow);
+    EXPECT_NE(height, 1000.0f * SHEET_CENTER_LARGE_RATIO);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: GetHeightBySheetStyleCenterLarge003
+ * @tc.desc: GetHeightBySheetStyle returns sheetMaxHeight_*0.85 for SHEET_CENTER_LARGE in else branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, GetHeightBySheetStyleCenterLarge003, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        sheetNode, sheetNode->GetGeometryNode(), sheetNode->GetLayoutProperty());
+
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetMaxHeight_ = 1000.0f;
+    algo->sheetType_ = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER_LARGE;
+    algo->sheetStyle_.sheetHeight.sheetMode = SheetMode::AUTO;
+    algo->sheetStyle_.sheetHeight.height.reset();
+
+    /**
+     * @tc.steps: step1. Call GetHeightBySheetStyle with SHEET_CENTER_LARGE and no height/mode (else branch).
+     * @tc.expected: height equals sheetMaxHeight_ * SHEET_CENTER_LARGE_RATIO (1000*0.85=850).
+     */
+    float height = algo->GetHeightBySheetStyle(2000.0f, 1200.0f, Referenced::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(height, 1000.0f * SHEET_CENTER_LARGE_RATIO);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: GetHeightBySheetStyleCenterLarge004
+ * @tc.desc: GetHeightBySheetStyle returns SHEET_BIG_WINDOW_HEIGHT for SHEET_CENTER in else branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, GetHeightBySheetStyleCenterLarge004, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(
+        sheetNode, sheetNode->GetGeometryNode(), sheetNode->GetLayoutProperty());
+
+    SheetPopupInfo popupInfo;
+    auto algo = AceType::MakeRefPtr<SheetPresentationLayoutAlgorithm>(SheetType::SHEET_CENTER, popupInfo);
+    ASSERT_NE(algo, nullptr);
+    algo->sheetMaxHeight_ = 1000.0f;
+    algo->sheetType_ = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetType = SheetType::SHEET_CENTER;
+    algo->sheetStyle_.sheetHeight.sheetMode = SheetMode::AUTO;
+    algo->sheetStyle_.sheetHeight.height.reset();
+
+    /**
+     * @tc.steps: step1. Call GetHeightBySheetStyle with SHEET_CENTER (not LARGE) and no height/mode (else branch).
+     * @tc.expected: height equals SHEET_BIG_WINDOW_HEIGHT.ConvertToPx(), not sheetMaxHeight_*ratio.
+     */
+    float height = algo->GetHeightBySheetStyle(2000.0f, 1200.0f, Referenced::RawPtr(layoutWrapper));
+    float expectedBigWindow = SHEET_BIG_WINDOW_HEIGHT.ConvertToPx();
+    EXPECT_FLOAT_EQ(height, expectedBigWindow);
+    EXPECT_NE(height, 1000.0f * SHEET_CENTER_LARGE_RATIO);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateSheetTypeCenterLarge001
+ * @tc.desc: UpdateSheetType converts SHEET_CENTER_LARGE to SHEET_CENTER.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateSheetTypeCenterLarge001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto container = Container::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto windowManager = pipeline->GetWindowManager();
+    ASSERT_NE(windowManager, nullptr);
+    windowManager->SetWidthBreakpointCallback([]() { return WidthBreakpoint::WIDTH_LG; });
+    windowManager->SetHeightBreakpointCallback([]() { return HeightBreakpoint::HEIGHT_LG; });
+
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = AceType::DynamicCast<SheetPresentationProperty>(sheetNode->GetLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+
+    SheetStyle sheetStyle;
+    sheetStyle.sheetType = SheetType::SHEET_CENTER_LARGE;
+    layoutProperty->propSheetStyle_ = sheetStyle;
+    pattern->sheetType_ = SheetType::SHEET_BOTTOM;
+
+    /**
+     * @tc.steps: step1. Set sheetStyle.sheetType to SHEET_CENTER_LARGE and call UpdateSheetType.
+     * @tc.expected: sheetType_ becomes SHEET_CENTER (converted from SHEET_CENTER_LARGE).
+     */
+    pattern->UpdateSheetType();
+    EXPECT_EQ(pattern->sheetType_, SheetType::SHEET_CENTER);
+
+    windowManager->SetWidthBreakpointCallback(nullptr);
+    windowManager->SetHeightBreakpointCallback(nullptr);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateSheetTypeCenterLarge002
+ * @tc.desc: UpdateSheetType does not change sheetType_ when type stays SHEET_CENTER.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateSheetTypeCenterLarge002, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto container = Container::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto windowManager = pipeline->GetWindowManager();
+    ASSERT_NE(windowManager, nullptr);
+    windowManager->SetWidthBreakpointCallback([]() { return WidthBreakpoint::WIDTH_LG; });
+    windowManager->SetHeightBreakpointCallback([]() { return HeightBreakpoint::HEIGHT_LG; });
+
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = AceType::DynamicCast<SheetPresentationProperty>(sheetNode->GetLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+
+    SheetStyle sheetStyle;
+    sheetStyle.sheetType = SheetType::SHEET_CENTER_LARGE;
+    layoutProperty->propSheetStyle_ = sheetStyle;
+    pattern->sheetType_ = SheetType::SHEET_CENTER;
+
+    /**
+     * @tc.steps: step1. Set sheetStyle.sheetType to SHEET_CENTER_LARGE but sheetType_ already SHEET_CENTER.
+     * @tc.expected: sheetType_ stays SHEET_CENTER, typeChanged_ stays false (no type switch).
+     */
+    pattern->UpdateSheetType();
+    EXPECT_EQ(pattern->sheetType_, SheetType::SHEET_CENTER);
+    EXPECT_FALSE(pattern->typeChanged_);
+
+    windowManager->SetWidthBreakpointCallback(nullptr);
+    windowManager->SetHeightBreakpointCallback(nullptr);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateSheetWhenSheetTypeChangedCenterLarge001
+ * @tc.desc: UpdateSheetWhenSheetTypeChanged converts SHEET_CENTER_LARGE to SHEET_CENTER.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateSheetWhenSheetTypeChangedCenterLarge001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto container = Container::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto windowManager = pipeline->GetWindowManager();
+    ASSERT_NE(windowManager, nullptr);
+    windowManager->SetWidthBreakpointCallback([]() { return WidthBreakpoint::WIDTH_LG; });
+    windowManager->SetHeightBreakpointCallback([]() { return HeightBreakpoint::HEIGHT_LG; });
+
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = AceType::DynamicCast<SheetPresentationProperty>(sheetNode->GetLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+
+    SheetStyle sheetStyle;
+    sheetStyle.sheetType = SheetType::SHEET_CENTER_LARGE;
+    layoutProperty->propSheetStyle_ = sheetStyle;
+    pattern->sheetType_ = SheetType::SHEET_BOTTOM;
+
+    /**
+     * @tc.steps: step1. Set sheetStyle.sheetType to SHEET_CENTER_LARGE and call UpdateSheetWhenSheetTypeChanged.
+     * @tc.expected: sheetType_ becomes SHEET_CENTER (converted from SHEET_CENTER_LARGE).
+     */
+    pattern->UpdateSheetWhenSheetTypeChanged();
+    EXPECT_EQ(pattern->sheetType_, SheetType::SHEET_CENTER);
+
+    windowManager->SetWidthBreakpointCallback(nullptr);
+    windowManager->SetHeightBreakpointCallback(nullptr);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateSheetWhenSheetTypeChangedCenterLarge002
+ * @tc.desc: UpdateSheetWhenSheetTypeChanged does not change when type stays SHEET_CENTER.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, UpdateSheetWhenSheetTypeChangedCenterLarge002, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto container = Container::Current();
+    ASSERT_NE(container, nullptr);
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto windowManager = pipeline->GetWindowManager();
+    ASSERT_NE(windowManager, nullptr);
+    windowManager->SetWidthBreakpointCallback([]() { return WidthBreakpoint::WIDTH_LG; });
+    windowManager->SetHeightBreakpointCallback([]() { return HeightBreakpoint::HEIGHT_LG; });
+
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = AceType::DynamicCast<SheetPresentationProperty>(sheetNode->GetLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+
+    SheetStyle sheetStyle;
+    sheetStyle.sheetType = SheetType::SHEET_CENTER_LARGE;
+    layoutProperty->propSheetStyle_ = sheetStyle;
+    pattern->sheetType_ = SheetType::SHEET_CENTER;
+
+    /**
+     * @tc.steps: step1. Set sheetStyle.sheetType to SHEET_CENTER_LARGE but sheetType_ already SHEET_CENTER.
+     * @tc.expected: sheetType_ stays SHEET_CENTER, typeChanged_ stays false (no type switch).
+     */
+    pattern->UpdateSheetWhenSheetTypeChanged();
+    EXPECT_EQ(pattern->sheetType_, SheetType::SHEET_CENTER);
+    EXPECT_FALSE(pattern->typeChanged_);
+
+    windowManager->SetWidthBreakpointCallback(nullptr);
+    windowManager->SetHeightBreakpointCallback(nullptr);
+    SheetPresentationTestNineNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: FireOnTypeDidChangeCenterLarge001
+ * @tc.desc: FireOnTypeDidChange restores SHEET_CENTER_LARGE when sheetType_ is SHEET_CENTER and sheetStyle is
+ * CENTER_LARGE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestNineNg, FireOnTypeDidChangeCenterLarge001, TestSize.Level1)
+{
+    SheetPresentationTestNineNg::SetUpTestCase();
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "SheetPresentation", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto pattern = sheetNode->GetPattern<SheetPresentationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = AceType::DynamicCast<SheetPresentationProperty>(sheetNode->GetLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+
+    SheetStyle sheetStyle;
+    sheetStyle.sheetType = SheetType::SHEET_CENTER_LARGE;
+    layoutProperty->propSheetStyle_ = sheetStyle;
+    pattern->sheetType_ = SheetType::SHEET_CENTER;
+    pattern->preType_ = -1;
+
+    /**
+     * @tc.steps: step1. Set sheetType_ to SHEET_CENTER and sheetStyle.sheetType to SHEET_CENTER_LARGE.
+     * @tc.expected: preType_ equals SHEET_CENTER_LARGE after FireOnTypeDidChange.
+     */
+    pattern->FireOnTypeDidChange();
+    EXPECT_EQ(pattern->preType_, static_cast<int32_t>(SheetType::SHEET_CENTER_LARGE));
     SheetPresentationTestNineNg::TearDownTestCase();
 }
 } // namespace OHOS::Ace::NG

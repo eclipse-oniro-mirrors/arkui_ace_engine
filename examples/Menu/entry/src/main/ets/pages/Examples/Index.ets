@@ -90,6 +90,9 @@ struct Index {
     { title: '示例59：bindContextMenuByResponseType', url: 'pages/Examples/MenuBindContextMenuByResponseType' },
     { title: '示例60：bindContextMenuWithResponse', url: 'pages/Examples/MenuBindContextMenuWithResponse' },
     { title: '示例61：Menu文档示例移植(29个示例)', url: 'pages/MenuDocExamples/Index' },
+    { title: '示例62：systemMaterial系统材质', url: 'pages/Examples/MenuSystemMaterialDemo' },
+    { title: '示例63：distortionMode扭曲模式', url: 'pages/Examples/MenuDistortionModeDemo' },
+    { title: '示例64：edgeLightMode边缘光效', url: 'pages/Examples/MenuEdgeLightModeDemo' },
   ]
 
   build() {

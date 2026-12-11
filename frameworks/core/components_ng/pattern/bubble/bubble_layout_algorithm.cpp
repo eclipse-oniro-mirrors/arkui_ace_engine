@@ -922,6 +922,20 @@ void BubbleLayoutAlgorithm::InitBubbleArrow(const RefPtr<BubbleLayoutProperty>& 
     if (!enableArrow_) {
         height = BUBBLE_MIN_ARROW_HEIGHT;
     }
+    auto rPx = ARROW_RADIUS.ConvertToPx();
+    auto wPx = width.ConvertToPx();
+    auto hPx = height.ConvertToPx();
+    auto diffH = hPx - rPx;
+    auto sideP2 = wPx / HALF;
+    auto sideEnd = wPx - rPx;
+    if (std::pow(sideP2, DOUBLE) + std::pow(diffH, DOUBLE) <= std::pow(rPx, DOUBLE) ||
+        std::pow(sideEnd, DOUBLE) + std::pow(diffH, DOUBLE) <= std::pow(rPx, DOUBLE)) {
+        TAG_LOGW(AceLogTag::ACE_OVERLAY,
+            "Arrow size is too small, width: %{public}s, height: %{public}s, use default size",
+            width.ToString().c_str(), height.ToString().c_str());
+        width = DEFAULT_BUBBLE_ARROW_WIDTH;
+        height = DEFAULT_BUBBLE_ARROW_HEIGHT;
+    }
     CalculateArrowPoint(height, width, layoutWrapper);
     arrowHeight_ = height.ConvertToPx();
     scaledBubbleSpacing_ = arrowHeight_;
@@ -1138,7 +1152,7 @@ void BubbleLayoutAlgorithm::InitWrapperRect(
         }
     }
 }
-
+ 
 void BubbleLayoutAlgorithm::UpdateScrollHeight(LayoutWrapper* layoutWrapper)
 {
     auto bubbleNode = layoutWrapper->GetHostNode();
@@ -1151,18 +1165,17 @@ void BubbleLayoutAlgorithm::UpdateScrollHeight(LayoutWrapper* layoutWrapper)
     auto buttonRowNode = AceType::DynamicCast<FrameNode>(lastColumnNode->GetLastChild());
     CHECK_NULL_VOID(buttonRowNode);
 
+    if (buttonRowNode->GetChildren().empty()) {
+        return;
+    }
+    const auto& lastChildren = lastColumnNode->GetChildren();
+    buttonRowSize_ = buttonRowNode->GetGeometryNode()->GetFrameSize();
     auto columnProperty = lastColumnNode->GetLayoutProperty();
     CHECK_NULL_VOID(columnProperty);
     if (GreatNotEqual(popupMaxWidth_, 0.0f) && GreatNotEqual(popupMaxHeight_, 0.0f)) {
         columnProperty->UpdateCalcMaxSize(
             CalcSize(NG::CalcLength(Dimension(popupMaxWidth_)), NG::CalcLength(Dimension(popupMaxHeight_))));
     }
-    if (buttonRowNode->GetChildren().empty()) {
-        return;
-    }
-    const auto& lastChildren = lastColumnNode->GetChildren();
-    buttonRowSize_ = buttonRowNode->GetGeometryNode()->GetFrameSize();
-    
     for (const auto& uinode : lastChildren) {
         if (uinode->GetTag() == V2::SCROLL_ETS_TAG) {
             auto scrollNode = AceType::DynamicCast<FrameNode>(uinode);
@@ -4159,6 +4172,9 @@ std::shared_ptr<OHOS::Rosen::RSNGShapeBase> BubbleLayoutAlgorithm::GetBubbleSDFS
         return CreateSDFRRectShape();
     }
 
+    auto rrectShape = CreateSDFRRectShape();
+    CHECK_NULL_RETURN(rrectShape, nullptr);
+
     float arrowOffset = GetArrowOffset(arrowPlacement_) +
         bubbleArrowHeight_.ConvertToPx();
     Placement arrowBuildplacement = Placement::NONE;
@@ -4192,10 +4208,10 @@ std::shared_ptr<OHOS::Rosen::RSNGShapeBase> BubbleLayoutAlgorithm::CreateSDFRRec
         OHOS::Rosen::RSNGEffectType::SDF_RRECT_SHAPE);
     auto rrectShape = std::static_pointer_cast<OHOS::Rosen::RSNGSDFRRectShape>(shape0);
     CHECK_NULL_RETURN(rrectShape, nullptr);
-
+ 
     float radiusPx = borderRadius_.ConvertToPx();
     OHOS::Rosen::Vector4 cornerRadii(radiusPx, radiusPx, radiusPx, radiusPx);
-
+ 
     // Set the corner where arrow is attached to 0 (sharp corner)
     switch (arrowBuildplacement) {
         case Placement::TOP:
@@ -4229,7 +4245,7 @@ std::shared_ptr<OHOS::Rosen::RSNGShapeBase> BubbleLayoutAlgorithm::CreateSDFRRec
         default:
             break;
     }
-
+ 
     OHOS::Rosen::RRect rrect(
         OHOS::Rosen::RectF(
             childOffset_.GetX(),
@@ -4240,7 +4256,7 @@ std::shared_ptr<OHOS::Rosen::RSNGShapeBase> BubbleLayoutAlgorithm::CreateSDFRRec
         cornerRadii
     );
     rrectShape->Setter<OHOS::Rosen::SDFRRectShapeRRectTag>(rrect);
-
+ 
     return shape0;
 }
 #endif

@@ -1179,4 +1179,49 @@ HWTEST_F(TabsSidebarTestNg, SidebarInitialIndexFromFixedIndex001, TestSize.Level
      */
     EXPECT_EQ(tabListPattern->GetCurrentIndex(), 2);
 }
+
+/**
+ * @tc.name: SidebarTitleBarTest001
+ * @tc.desc: Switching titleBar from empty to icon+text, icon is placed before text and
+ *           icon-text spacing (margin.end) equals TITLE_BAR_ICON_TEXT_PADDING.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsSidebarTestNg, SidebarTitleBarTest001, TestSize.Level1)
+{
+    RefPtr<FrameNode> sideBarNode;
+    RefPtr<TabsSideBarPattern> pattern;
+    SetupSideBarPattern(sideBarNode, pattern);
+    ASSERT_NE(pattern, nullptr);
+
+    /**
+     * @tc.steps: step1. Switch from empty titleBar to icon+text
+     */
+    TabsSidebarTitleBarOptions options;
+    options.icon = std::string("icon.png");
+    options.text = std::string("title");
+    options.isNull = false;
+    pattern->SetSidebarTitleBarOptions(options);
+    pattern->UpdateTitleBarContent();
+
+    /**
+     * @tc.expected: icon node and text node are created, icon is mounted before text
+     */
+    ASSERT_NE(pattern->titleBarIconNode_, nullptr);
+    ASSERT_NE(pattern->titleBarTextNode_, nullptr);
+    const auto& children = pattern->titleBarRowNode_->GetChildren();
+    ASSERT_EQ(children.size(), 2u);
+    EXPECT_EQ(children.front(), pattern->titleBarIconNode_);
+    EXPECT_EQ(children.back(), pattern->titleBarTextNode_);
+
+    /**
+     * @tc.expected: icon margin.end equals TITLE_BAR_ICON_TEXT_PADDING when text exists
+     */
+    auto iconProp = pattern->titleBarIconNode_->GetLayoutProperty();
+    ASSERT_NE(iconProp, nullptr);
+    const auto& margin = iconProp->GetMarginProperty();
+    ASSERT_NE(margin, nullptr);
+    ASSERT_TRUE(margin->end.has_value());
+    EXPECT_FLOAT_EQ(margin->end->GetDimension().Value(), 12.0f);
+    EXPECT_EQ(margin->end->GetDimension().Unit(), DimensionUnit::VP);
+}
 } // namespace OHOS::Ace::NG

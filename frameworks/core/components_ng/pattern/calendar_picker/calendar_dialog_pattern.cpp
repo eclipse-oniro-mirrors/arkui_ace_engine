@@ -1384,6 +1384,9 @@ void CalendarDialogPattern::HandleEntryLayoutChange()
         pipeline->AddAfterRenderTask([weak = WeakClaim(this), entryNode, dialogNode]() {
             auto node = weak.Upgrade();
             CHECK_NULL_VOID(node);
+            if (!entryNode->IsOnMainTree()) {
+                return;
+            }
             auto pattern = entryNode->GetPattern<CalendarPickerPattern>();
             CHECK_NULL_VOID(pattern);
             node->dialogOffset_ = pattern->CalculateDialogOffset();
