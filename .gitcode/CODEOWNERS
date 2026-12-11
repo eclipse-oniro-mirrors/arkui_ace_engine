@@ -4010,6 +4010,7 @@ test/unittest/core/manager/navigation_manager_test_ng.cpp @arkui_navigation
 test/unittest/core/manager/safe_area_manager_test_ng.cpp @arkuilayout1
 test/unittest/core/manager/scroll_placeholder_manager_test_ng.cpp @arkuiscroll
 test/unittest/core/manager/component_tree_query_test_ng.cpp @arkuiscroll
+test/unittest/core/manager/select_overlay_manager_test_ng.cpp @huawei_g_five
 test/unittest/core/pattern/animator/ @arkui_navigation
 test/unittest/core/pattern/app_bar/ @arkui_framework_xnode
 test/unittest/core/pattern/arc_list/ @arkuiscroll
