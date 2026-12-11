@@ -14910,11 +14910,11 @@ void TextFieldPattern::ResetPageTranslate()
 
 void TextFieldPattern::ReportPageTranslatePlaceholderDrawn()
 {
-#ifndef CROSS_PLATFORM
     if (!GetTextUtf16Value().empty()) {
         return;
     }
     lastDrawnPageTranslateContent_ = GetPlaceHolder();
+#ifndef CROSS_PLATFORM
     auto text = GetPageTranslateTextForReport();
     if (text.empty()) {
         return;
@@ -14934,7 +14934,9 @@ void TextFieldPattern::OnPlaceholderSourceTextChanged()
 #ifndef CROSS_PLATFORM
     bool hasTranslateState = pageTranslatedContent_.has_value() ||
         !lastDrawnPageTranslateContent_.empty();
+#endif
     lastDrawnPageTranslateContent_.clear();
+#ifndef CROSS_PLATFORM
     ResetPageTranslate();
     CHECK_NULL_VOID(hasTranslateState);
     auto host = GetHost();
