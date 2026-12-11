@@ -14,3 +14,14 @@
 # Define output path for generated code
 idlize_gen_output_path = "$root_gen_dir/foundation/arkui/ace_engine/idlize_gen"
 idlize_gen_bridges_output_path = "$idlize_gen_output_path/sig/arkoala-arkts/framework/native/src/generated"
+
+declare_args() {
+  # Suffix of the ArkTS files written by idlize: "ets" or "ats".
+  # "ats" is not enabled yet: the deployment configuration
+  # (generation_config/instructive-config.json) and the ArkTS build of
+  # koala_projects/arkoala-arkts still assume .ets files.
+  idlize_arkts_extension = "ets"
+}
+
+assert(idlize_arkts_extension == "ets" || idlize_arkts_extension == "ats",
+       "idlize_arkts_extension must be \"ets\" or \"ats\"")
