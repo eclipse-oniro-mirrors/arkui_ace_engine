@@ -64,7 +64,7 @@ public:
             return nullptr;
         }
         auto arkTsFrontend = AceType::DynamicCast<ArktsFrontend>(frontend);
-        if (frontend == nullptr) {
+        if (arkTsFrontend == nullptr) {
             TAG_LOGE(AceLogTag::ACE_LAYOUT_INSPECTOR, "inspector-ani can not convert to arkts frontend.");
             return nullptr;
         }
@@ -133,9 +133,8 @@ public:
         } else {
             auto iter = FindCbList(cb, eventType, env);
             if (iter != fnList.end()) {
-                auto& deleteRef = *iter;
+                env->GlobalReference_Delete(*iter);
                 fnList.erase(iter);
-                env->GlobalReference_Delete(deleteRef);
             }
         }
         if (fnList.empty()) {
