@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <limits>
+
 #include "gtest/gtest.h"
 
 #define protected public
@@ -144,8 +146,8 @@ HWTEST_F(NavDestinationNodeBaseTddTestNg, NavDestAdjustLayoutConstraint001, Test
     navDestination->rotateAngle_ = ROTATION_90;
     navDestination->SetPageViewportConfig(AceType::MakeRefPtr<PageViewportConfig>());
     result = navDestination->AdjustLayoutConstarintIfNeeded(origin);
-    EXPECT_FLOAT_EQ(result.maxSize.Width(), infinity<float>());
-    EXPECT_FLOAT_EQ(result.maxSize.Height(), infinity<float>());
+    EXPECT_FLOAT_EQ(result.maxSize.Width(), std::numeric_limits<float>::infinity());
+    EXPECT_FLOAT_EQ(result.maxSize.Height(), std::numeric_limits<float>::infinity());
 }
 
 /**

@@ -114,7 +114,7 @@ HWTEST_F(TitleBarMultiThreadTddTestNg, TitleBarDetachFromMainTreeMultiThread001,
     // Node creation goes through OnAttachToFrameNode, which registers a half-fold
     // hover callback on the pipeline.
     ASSERT_TRUE(pattern->HasHalfFoldHoverChangedCallbackId());
-    EXPECT_EQ(pipeline->halfFoldHoverChangedCallbackMap_.size(), 1u)
+    EXPECT_EQ(pipeline->halfFoldHoverChangedCallbackMap_.size(), 1u);
 
     // Detach unregisters the registered callback from the pipeline.
     pattern->OnDetachFromMainTreeMultiThread();
