@@ -920,6 +920,14 @@ void TextSelectController::SetCaretRectAtEmptyValue()
 {
     caretInfo_.rect = CalculateEmptyValueCaretRect();
     caretInfo_.originalRect = CalculateEmptyValueCaretRect(caretInfo_.originalRect.Width());
+#ifdef CROSS_PLATFORM
+    // When the content becomes empty (e.g. select all then cut) the first/second handle rects must be
+    // collapsed onto the caret too. Otherwise they keep the last valid positions (the old text head and
+    // tail) and a later select overlay update paints two stale handle lines at both ends of the field.
+    auto handleRect = CalculateEmptyValueCaretRect(SelectHandleInfo::GetDefaultLineWidth().ConvertToPx());
+    firstHandleInfo_.rect = handleRect;
+    secondHandleInfo_.rect = handleRect;
+#endif
 }
 
 void TextSelectController::UpdateCaretOriginalRect(const OffsetF& offset)

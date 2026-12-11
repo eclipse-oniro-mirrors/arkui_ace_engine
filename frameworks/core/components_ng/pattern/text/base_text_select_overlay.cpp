@@ -49,11 +49,24 @@ void BaseTextSelectOverlay::ProcessOverlay(const OverlayRequest& request)
     }
     isSuperFoldDisplayDevice_ = SystemProperties::IsSuperFoldDisplayDevice();
     isAutoFillPaste = false;
-    auto checkClipboard = [weak = WeakClaim(this), request](bool hasData, bool isAutoFill) {
+#ifdef CROSS_PLATFORM
+    auto isUsingMouse = isUsingMouse_;
+    auto checkClipboard = [weak = WeakClaim(this), request, isUsingMouse]
+#else
+    auto checkClipboard = [weak = WeakClaim(this), request]
+#endif
+    (bool hasData, bool isAutoFill) {
         TAG_LOGI(AceLogTag::ACE_TEXT, "HasData callback from clipboard, hasData:%{public}d, isAutoFill:%{public}d",
             hasData, isAutoFill);
         auto overlay = weak.Upgrade();
         CHECK_NULL_VOID(overlay);
+#ifdef CROSS_PLATFORM
+        // Cross-platform: the clipboard callback may run after the mouse RELEASE handler has reset
+        // usingMouse to false. Restore the value captured at request time, otherwise the menu is built as
+        // a touch menu (menuType = TOUCH_MENU): selecting all from a right-click menu would keep the menu
+        // open and the selection handles would be painted in mouse mode.
+        overlay->SetUsingMouse(isUsingMouse);
+#endif
         overlay->isAutoFillPaste = isAutoFill;
         overlay->ShowSelectOverlay(request, hasData);
     };
