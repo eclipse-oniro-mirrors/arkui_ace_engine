@@ -124,6 +124,7 @@ group("core_common_unittest") {
   } else {
     deps += [
       ":common_test",
+      "focus_animation_manager:focus_animation_manager_test",
       "force_split:force_split_utils_test",
       "form:form_manager_test",
       "ime:ime_test",
