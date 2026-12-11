@@ -1724,7 +1724,7 @@ void WebDelegate::SetPipNativeWindow(int delegate_id,
 void WebDelegate::SendPipEvent(int delegate_id,
     int child_id, int frame_routing_id, int event)
 {
-+    g_sentPipEvents.push_back({delegate_id, child_id, frame_routing_id, event});
+    g_sentPipEvents.push_back({delegate_id, child_id, frame_routing_id, event});
 }
 
 void WebDelegate::UpdateSingleHandleVisible(bool isVisible) {}
