@@ -22,6 +22,7 @@
 #include "core/components_ng/syntax/if_else_node.h"
 #include "core/components_ng/syntax/lazy_for_each_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "base/utils/system_properties.h"
 namespace OHOS::Ace::NG {
@@ -355,7 +356,7 @@ void ScrollableUtils::UpdateCachedItemDecodeState(const RefPtr<UINode>& root, bo
 {
     CHECK_NULL_VOID(root);
     auto frameNode = AceType::DynamicCast<FrameNode>(root);
-    if (frameNode) {
+    if (frameNode && frameNode->GetTag() == V2::IMAGE_ETS_TAG) {
         auto pattern = frameNode->GetPattern<ImagePattern>();
         if (pattern) {
             pattern->SetDecodeCacheActive(active);

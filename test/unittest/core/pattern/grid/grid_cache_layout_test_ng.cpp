@@ -25,6 +25,7 @@
 #include "core/components_ng/pattern/grid/irregular/grid_irregular_layout_algorithm.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/components_ng/pattern/scrollable/scrollable_utils.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 #include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 
 namespace OHOS::Ace::NG {
@@ -2961,6 +2962,44 @@ HWTEST_F(GridCacheLayoutTestNg, GridUpdateCachedItemDecodeState001, TestSize.Lev
     ScrollableUtils::UpdateCachedItemDecodeState(parent, false);
     EXPECT_FALSE(parentPattern->decodeCacheActive_);
     EXPECT_FALSE(childPattern->decodeCacheActive_);
+}
+
+/**
+ * @tc.name: GridUpdateCachedItemDecodeState_NonImageTagSkipped001
+ * @tc.desc: Test UpdateCachedItemDecodeState only updates nodes whose tag is Image and
+ *           skips self-drawn nodes reusing ImagePattern with a different tag.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridCacheLayoutTestNg, GridUpdateCachedItemDecodeState_NonImageTagSkipped001, TestSize.Level1)
+{
+    auto parent = CreateImageFrameNode();
+    ASSERT_NE(parent, nullptr);
+    auto imageChild = CreateImageFrameNode();
+    ASSERT_NE(imageChild, nullptr);
+    auto selfDrawnNode = FrameNode::CreateFrameNode(V2::BACK_BUTTON_IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ImagePattern>());
+    ASSERT_NE(selfDrawnNode, nullptr);
+    auto nestedImage = CreateImageFrameNode();
+    ASSERT_NE(nestedImage, nullptr);
+    selfDrawnNode->AddChild(nestedImage);
+    parent->AddChild(imageChild);
+    parent->AddChild(selfDrawnNode);
+
+    auto parentPattern = parent->GetPattern<ImagePattern>();
+    ASSERT_NE(parentPattern, nullptr);
+    auto imageChildPattern = imageChild->GetPattern<ImagePattern>();
+    ASSERT_NE(imageChildPattern, nullptr);
+    auto selfDrawnPattern = selfDrawnNode->GetPattern<ImagePattern>();
+    ASSERT_NE(selfDrawnPattern, nullptr);
+    auto nestedImagePattern = nestedImage->GetPattern<ImagePattern>();
+    ASSERT_NE(nestedImagePattern, nullptr);
+
+    ScrollableUtils::UpdateCachedItemDecodeState(parent, false);
+
+    EXPECT_FALSE(parentPattern->decodeCacheActive_);
+    EXPECT_FALSE(imageChildPattern->decodeCacheActive_);
+    EXPECT_TRUE(selfDrawnPattern->decodeCacheActive_);
+    EXPECT_FALSE(nestedImagePattern->decodeCacheActive_);
 }
 
 /**
