@@ -33,7 +33,6 @@ generate_static_abc("assembled_advanced_ets_abc") {
       "./@ohos.arkui.advanced.ExceptionPrompt.ets",
       "./@ohos.arkui.advanced.ExceptionPromptV2.ets",
       "./@ohos.arkui.advanced.Filter.ets",
-      "./@ohos.arkui.advanced.FilterV2.ets",
       "./@ohos.arkui.advanced.GridObjectSortComponent.ets",
       "./@ohos.arkui.advanced.GridObjectSortComponentV2.ets",
       "./@ohos.arkui.advanced.ProgressButton.ets",
