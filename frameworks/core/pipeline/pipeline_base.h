@@ -1337,7 +1337,7 @@ public:
     }
 
     // Refresh configTextStyleOptimizeFlag_ from the raw metadata flag: keep the raw value
-    // only when the FontManager fallbackLineSpacing style optimize flag is false, otherwise
+    // only when the FontManager fallbackLineSpacing style optimize flag is true, otherwise
     // force false. Triggered whenever FontManager updates its language style optimize flags.
     void UpdateConfigTextStyleOptimizeFlag();
 
