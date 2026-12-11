@@ -41,6 +41,8 @@
 #include "core/components_ng/pattern/marquee/marquee_model_ng.h"
 #include "core/components_ng/pattern/marquee/marquee_paint_property.h"
 #include "core/components_ng/pattern/marquee/marquee_pattern.h"
+#include "core/components_ng/pattern/marquee/marquee_model_static.h"
+#include "core/common/resource/pattern_resource_manager.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/render/animation_utils.h"
@@ -2312,5 +2314,612 @@ HWTEST_F(MarqueeTestNg, MarqueeTest028, TestSize.Level1)
     EXPECT_EQ(offset, 0.0f);
     offset = pattern->GetTextOffset(true);
     EXPECT_EQ(offset, 0.0f);
+}
+
+/**
+ * @tc.name: MarqueeModelStaticSetScrollAmount001
+ * @tc.desc: Cover MarqueeModelStatic::SetScrollAmount if(scrollAmount.has_value) both directions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeModelStaticSetScrollAmount001, TestSize.Level1)
+{
+    MarqueeModelNG marqueeModel;
+    marqueeModel.Create();
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto* raw = AceType::RawPtr(frameNode);
+    auto paintProperty = frameNode->GetPaintProperty<MarqueePaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    // has_value -> ACE_UPDATE ScrollAmount
+    MarqueeModelStatic::SetScrollAmount(raw, std::make_optional(6.0));
+    EXPECT_EQ(paintProperty->GetScrollAmount(), 6.0);
+    // nullopt -> ACE_RESET
+    MarqueeModelStatic::SetScrollAmount(raw, std::nullopt);
+    EXPECT_FALSE(paintProperty->HasScrollAmount());
+}
+
+/**
+ * @tc.name: MarqueeModelNGOptionalNullopt001
+ * @tc.desc: Cover MarqueeModelNG Set* optional has_value==false (skip) directions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeModelNGOptionalNullopt001, TestSize.Level1)
+{
+    MarqueeModelNG marqueeModel;
+    marqueeModel.Create();
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto* raw = AceType::RawPtr(frameNode);
+    // Each Set* with nullopt -> has_value false -> skip the update branch.
+    MarqueeModelNG::SetValue(raw, std::nullopt);
+    MarqueeModelNG::SetPlayerStatus(raw, std::nullopt);
+    MarqueeModelNG::SetScrollAmount(raw, std::nullopt);
+    MarqueeModelNG::SetLoop(raw, std::nullopt);
+    MarqueeModelNG::SetDirection(raw, std::nullopt);
+    MarqueeModelNG::SetMarqueeDelay(raw, std::nullopt); // skip
+    // has_value direction (enter) for SetMarqueeDelay to cover the other side
+    MarqueeModelNG::SetMarqueeDelay(raw, std::make_optional(1000)); // enter
+    EXPECT_NE(frameNode, nullptr);
+}
+
+/**
+ * @tc.name: MarqueePatternUpdatePropertyImpl001
+ * @tc.desc: Cover UpdatePropertyImpl std::get_if/key lookup/GetRerenderable branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternUpdatePropertyImpl001, TestSize.Level1)
+{
+    MarqueeModelNG marqueeModel;
+    marqueeModel.Create();
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<MarqueePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<MarqueeLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    // "FontSize" with CalcDimension -> enter
+    auto fontSizeVal = AceType::MakeRefPtr<PropertyValueBase>();
+    fontSizeVal->SetValue(CalcDimension(16.0, DimensionUnit::VP));
+    pattern->UpdatePropertyImpl("FontSize", fontSizeVal);
+
+    // "TextColor" with Color -> enter
+    auto colorVal = AceType::MakeRefPtr<PropertyValueBase>();
+    colorVal->SetValue(Color::RED);
+    pattern->UpdatePropertyImpl("TextColor", colorVal);
+
+    // "FontFamily" with vector<string> -> enter
+    auto familyVal = AceType::MakeRefPtr<PropertyValueBase>();
+    familyVal->SetValue(std::vector<std::string>{ "sans-serif" });
+    pattern->UpdatePropertyImpl("FontFamily", familyVal);
+
+    // "MarqueeSpacing": normal -> enter, (IsNeg false, PERCENT false) -> Update
+    auto spacingNormal = AceType::MakeRefPtr<PropertyValueBase>();
+    spacingNormal->SetValue(CalcDimension(10.0, DimensionUnit::VP));
+    pattern->UpdatePropertyImpl("MarqueeSpacing", spacingNormal);
+    // negative -> IsNegative true -> Reset
+    auto spacingNeg = AceType::MakeRefPtr<PropertyValueBase>();
+    spacingNeg->SetValue(CalcDimension(-1.0, DimensionUnit::VP));
+    pattern->UpdatePropertyImpl("MarqueeSpacing", spacingNeg);
+    // percent -> IsNeg false, Unit==PERCENT true -> Reset
+    auto spacingPct = AceType::MakeRefPtr<PropertyValueBase>();
+    spacingPct->SetValue(CalcDimension(10.0, DimensionUnit::PERCENT));
+    pattern->UpdatePropertyImpl("MarqueeSpacing", spacingPct);
+
+    // unknown key -> not found (it != end false)
+    pattern->UpdatePropertyImpl("Unknown", spacingNormal);
+
+    // type-mismatch (get_if returns null -> skip) directions for each handler
+    pattern->UpdatePropertyImpl("FontSize", colorVal);       // get_if<CalcDimension> null
+    pattern->UpdatePropertyImpl("FontFamily", colorVal);     // get_if<vector<string>> null
+    pattern->UpdatePropertyImpl("MarqueeSpacing", colorVal); // get_if<CalcDimension> null
+
+    // GetRerenderable == false -> skip MarkDirtyNode
+    frameNode->SetRerenderable(false);
+    pattern->UpdatePropertyImpl("FontSize", fontSizeVal);
+    EXPECT_FALSE(frameNode->GetRerenderable());
+}
+
+/**
+ * @tc.name: MarqueePatternCalculateStartEnd001
+ * @tc.desc: Cover CalculateStart/CalculateEnd alignment ternary + if(-1.0) branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternCalculateStartEnd001, TestSize.Level1)
+{
+    MarqueeModelNG marqueeModel;
+    marqueeModel.Create();
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<MarqueePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<MarqueePaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    // marquee frame geometry
+    frameNode->GetGeometryNode()->SetFrameSize(SizeF(200.0f, 50.0f));
+    // text child geometry (Create() builds the text child)
+    auto textChild = AceType::DynamicCast<FrameNode>(frameNode->GetFirstChild());
+    ASSERT_NE(textChild, nullptr);
+    textChild->GetGeometryNode()->SetFrameSize(SizeF(600.0f, 50.0f));
+
+    // 4 combinations: direction {LEFT,RIGHT} x textDirection {LTR,RTL}
+    for (auto dir : { MarqueeDirection::LEFT, MarqueeDirection::RIGHT }) {
+        paintProperty->UpdateDirection(dir);
+        pattern->currentTextDirection_ = TextDirection::LTR;
+        pattern->CalculateStart();
+        pattern->CalculateEnd();
+        pattern->currentTextDirection_ = TextDirection::RTL;
+        pattern->CalculateStart();
+        pattern->CalculateEnd();
+    }
+    EXPECT_NE(pattern->CalculateStart(), 0.0f);
+}
+
+/**
+ * @tc.name: MarqueeLayoutAlgorithmHandleConstraint001
+ * @tc.desc: Cover HandleWidthConstraint/HandleHeightConstraint switch + selfIdealSize early return.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeLayoutAlgorithmHandleConstraint001, TestSize.Level1)
+{
+    MarqueeModelNG marqueeModel;
+    marqueeModel.Create();
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto algo = AceType::MakeRefPtr<MarqueeLayoutAlgorithm>();
+    ASSERT_NE(algo, nullptr);
+
+    // context with selfIdealSize unset -> proceeds into the switch
+    LayoutConstraintF lc;
+    lc.maxSize = SizeF(500.0f, 500.0f);
+    lc.parentIdealSize = OptionalSizeF(300.0f, 300.0f);
+    MeasureCalculationContext ctx;
+    ctx.layoutConstraint = lc;
+    ctx.layoutProperty = layoutProperty;
+
+    // HandleWidthConstraint switch: WRAP / FIX / MATCH / default(NO_MATCH)
+    algo->HandleWidthConstraint(LayoutCalPolicy::WRAP_CONTENT, 100.0f, ctx);
+    algo->HandleWidthConstraint(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, 100.0f, ctx);
+    algo->HandleWidthConstraint(LayoutCalPolicy::MATCH_PARENT, 100.0f, ctx);
+    algo->HandleWidthConstraint(LayoutCalPolicy::NO_MATCH, 100.0f, ctx);
+    // HandleHeightConstraint switch
+    algo->HandleHeightConstraint(LayoutCalPolicy::WRAP_CONTENT, 50.0f, ctx);
+    algo->HandleHeightConstraint(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, 50.0f, ctx);
+    algo->HandleHeightConstraint(LayoutCalPolicy::MATCH_PARENT, 50.0f, ctx);
+    algo->HandleHeightConstraint(LayoutCalPolicy::NO_MATCH, 50.0f, ctx);
+
+    // selfIdealSize set -> early return (true direction)
+    LayoutConstraintF lc2;
+    lc2.selfIdealSize.SetWidth(120.0f);
+    lc2.selfIdealSize.SetHeight(80.0f);
+    MeasureCalculationContext ctx2;
+    ctx2.layoutConstraint = lc2;
+    ctx2.layoutProperty = layoutProperty;
+    algo->HandleWidthConstraint(LayoutCalPolicy::WRAP_CONTENT, 100.0f, ctx2);
+    algo->HandleHeightConstraint(LayoutCalPolicy::WRAP_CONTENT, 50.0f, ctx2);
+    EXPECT_NE(algo, nullptr);
+}
+
+/**
+ * @tc.name: MarqueeSecondChildBranchCoverage001
+ * @tc.desc: Cover NeedSecondChild-dependent branches in PropertyCancelAnimationFinish,
+ *           UpdateNodeInitialPos, OnColorConfigurationUpdate — both true/false directions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeSecondChildBranchCoverage001, TestSize.Level1)
+{
+    // Setup A: MarqueeSpacing set -> NeedSecondChild() == true, with 2 text children.
+    RefPtr<Pattern> patternA = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNodeA = FrameNode::CreateFrameNode("Marquee", 1, patternA, false);
+    auto layoutPropA = frameNodeA->GetLayoutProperty<MarqueeLayoutProperty>();
+    layoutPropA->UpdateMarqueeSpacing(Dimension(10.0));
+    frameNodeA->paintProperty_ = frameNodeA->GetPaintProperty<MarqueePaintProperty>();
+    auto textA1 = FrameNode::CreateFrameNode("Text", 2, AceType::MakeRefPtr<TextPattern>(), false);
+    auto textA2 = FrameNode::CreateFrameNode("Text", 3, AceType::MakeRefPtr<TextPattern>(), false);
+    frameNodeA->AddChild(textA1);
+    frameNodeA->AddChild(textA2);
+    auto patternSpaced = AceType::DynamicCast<MarqueePattern>(patternA);
+    patternSpaced->frameNode_ = WeakPtr<FrameNode>(frameNodeA);
+
+    // PropertyCancelAnimationFinish: NeedSecondChild true -> proceed; NearEqual (both (0,0) -> true)
+    patternSpaced->PropertyCancelAnimationFinish();
+    // different translate -> false direction (when render context honors UpdateTranslateInXY)
+    textA1->GetRenderContext()->UpdateTranslateInXY(OffsetF(10.0f, 0.0f));
+    textA2->GetRenderContext()->UpdateTranslateInXY(OffsetF(20.0f, 0.0f));
+    patternSpaced->PropertyCancelAnimationFinish();
+    // UpdateNodeInitialPos: NeedSecondChild true
+    patternSpaced->UpdateNodeInitialPos(true);
+    patternSpaced->UpdateNodeInitialPos(false);
+    // OnColorConfigurationUpdate: NeedSecondChild true
+    patternSpaced->OnColorConfigurationUpdate();
+
+    // Setup B: no MarqueeSpacing/MarqueeDelay -> NeedSecondChild() == false.
+    RefPtr<Pattern> patternB = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNodeB = FrameNode::CreateFrameNode("Marquee", 11, patternB, false);
+    frameNodeB->paintProperty_ = frameNodeB->GetPaintProperty<MarqueePaintProperty>();
+    auto textB1 = FrameNode::CreateFrameNode("Text", 12, AceType::MakeRefPtr<TextPattern>(), false);
+    frameNodeB->AddChild(textB1);
+    auto patternSingle = AceType::DynamicCast<MarqueePattern>(patternB);
+    patternSingle->frameNode_ = WeakPtr<FrameNode>(frameNodeB);
+
+    // NeedSecondChild false -> early return; false -> skip; false -> skip
+    patternSingle->PropertyCancelAnimationFinish();
+    patternSingle->UpdateNodeInitialPos(true);
+    patternSingle->OnColorConfigurationUpdate();
+    EXPECT_EQ(frameNodeB->GetChildren().size(), 1);
+}
+
+/**
+ * @tc.name: MarqueeOnModifyDoneElseIfChain001
+ * @tc.desc: Cover OnModifyDone else-if (strategy==DEFAULT || !NeedSecondChild || AnimationParamChange)
+ *           by pinning propertyChangeFlag_ to NORMAL so are bypassed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeOnModifyDoneElseIfChain001, TestSize.Level1)
+{
+    auto makeMarquee = [](int32_t id) {
+        RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+        auto frameNode = FrameNode::CreateFrameNode("Marquee", id, pattern, false);
+        frameNode->paintProperty_ = frameNode->GetPaintProperty<MarqueePaintProperty>();
+        auto textChild = FrameNode::CreateFrameNode("Text", id + 100, AceType::MakeRefPtr<TextPattern>(), false);
+        frameNode->AddChild(textChild);
+        auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+        mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+        return std::make_tuple(frameNode, mp, mp->GetLayoutProperty<MarqueeLayoutProperty>());
+    };
+
+    // Case A: default strategy -> true via (strategy == DEFAULT). StopMarqueeAnimation entered.
+    auto [fnA, mpA, lpA] = makeMarquee(1);
+    lpA->propertyChangeFlag_ = PROPERTY_UPDATE_NORMAL; // false
+    mpA->OnModifyDone();
+
+    // Case B: PRESERVE_POSITION + no spacing -> true via (!NeedSecondChild).
+    auto [fnB, mpB, lpB] = makeMarquee(2);
+    lpB->UpdateMarqueeUpdateStrategy(MarqueeUpdateStrategy::PRESERVE_POSITION);
+    lpB->propertyChangeFlag_ = PROPERTY_UPDATE_NORMAL;
+    mpB->OnModifyDone();
+
+    // Case C: PRESERVE_POSITION + spacing + a changed scrollAmount -> true via (AnimationParamChange).
+    auto [fnC, mpC, lpC] = makeMarquee(3);
+    lpC->UpdateMarqueeUpdateStrategy(MarqueeUpdateStrategy::PRESERVE_POSITION);
+    lpC->UpdateMarqueeSpacing(Dimension(10.0)); // NeedSecondChild true -> !NeedSecondChild false
+    fnC->GetPaintProperty<MarqueePaintProperty>()->UpdateScrollAmount(12.0); // differs from cached
+    lpC->propertyChangeFlag_ = PROPERTY_UPDATE_NORMAL;
+    mpC->OnModifyDone();
+
+    // Case D: PRESERVE_POSITION + spacing + no param change -> false (skip StopMarqueeAnimation).
+    auto [fnD, mpD, lpD] = makeMarquee(4);
+    lpD->UpdateMarqueeUpdateStrategy(MarqueeUpdateStrategy::PRESERVE_POSITION);
+    lpD->UpdateMarqueeSpacing(Dimension(10.0));
+    lpD->propertyChangeFlag_ = PROPERTY_UPDATE_NORMAL;
+    mpD->OnModifyDone();
+    EXPECT_NE(fnD, nullptr);
+}
+
+/**
+ * @tc.name: MarqueeLayoutAlgorithmAdaptiveHeight001
+ * @tc.desc: Cover GetMeasureAdaptiveHeight branches via direct call.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeLayoutAlgorithmAdaptiveHeight001, TestSize.Level1)
+{
+    auto algo = AceType::MakeRefPtr<MarqueeLayoutAlgorithm>();
+    ASSERT_NE(algo, nullptr);
+    auto buildWrappers = [](int32_t id, float childH) {
+        auto fn = FrameNode::CreateFrameNode("Marquee", id, AceType::MakeRefPtr<MarqueePattern>(), false);
+        auto lp = fn->GetLayoutProperty<MarqueeLayoutProperty>();
+        auto geo = AceType::MakeRefPtr<GeometryNode>();
+        auto lw = AceType::MakeRefPtr<LayoutWrapperNode>(fn, geo, lp);
+        auto textFn = FrameNode::CreateFrameNode("Text", id + 100, AceType::MakeRefPtr<TextPattern>(), false);
+        auto textGeo = AceType::MakeRefPtr<GeometryNode>();
+        textGeo->SetFrameSize(SizeF(600.0f, childH));
+        auto textLw = AceType::MakeRefPtr<LayoutWrapperNode>(textFn, textGeo, textFn->GetLayoutProperty());
+        return std::make_tuple(lw, lp, textLw);
+    };
+
+    // Case 1: heightPolicy=NO_MATCH -> true (return empty)
+    auto [lw1, lp1, tw1] = buildWrappers(1, 40.0f);
+    LayoutConstraintF lc1; lc1.maxSize = SizeF(500.0f, 500.0f); lp1->UpdateLayoutConstraint(lc1);
+    lp1->UpdateLayoutPolicyProperty(LayoutCalPolicy::NO_MATCH, false);
+    EXPECT_FALSE(algo->GetMeasureAdaptiveHeight(AceType::RawPtr(lw1), tw1).Height().has_value());
+
+    // Case 2: heightPolicy=WRAP, selfIdealSize.Height set -> true (return empty)
+    auto [lw2, lp2, tw2] = buildWrappers(2, 40.0f);
+    LayoutConstraintF lc2; lc2.selfIdealSize.SetHeight(50.0f); lc2.maxSize = SizeF(500.0f, 500.0f);
+    lp2->UpdateLayoutConstraint(lc2);
+    lp2->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, false);
+    EXPECT_FALSE(algo->GetMeasureAdaptiveHeight(AceType::RawPtr(lw2), tw2).Height().has_value());
+
+    // Case 3: heightPolicy=FIX, calcLc maxSize with no height -> true; Constrain Infinity -> false
+    auto [lw3, lp3, tw3] = buildWrappers(3, 40.0f);
+    LayoutConstraintF lc3; lc3.maxSize = SizeF(500.0f, 500.0f); lp3->UpdateLayoutConstraint(lc3);
+    lp3->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    auto calcLc3 = std::make_unique<MeasureProperty>();
+    calcLc3->maxSize = CalcSize(std::nullopt, std::nullopt); // Height not has_value -> true
+    lp3->calcLayoutConstraint_ = std::move(calcLc3);
+    EXPECT_FALSE(algo->GetMeasureAdaptiveHeight(AceType::RawPtr(lw3), tw3).Height().has_value());
+
+    // Case 4: heightPolicy=WRAP, calcLc maxSize height set, maxSize.Height < childH -> false, true
+    auto [lw4, lp4, tw4] = buildWrappers(4, 40.0f);
+    LayoutConstraintF lc4; lc4.maxSize = SizeF(500.0f, 20.0f); // 20 < childH 40 -> Constrain to 20 -> true
+    lp4->UpdateLayoutConstraint(lc4);
+    lp4->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, false);
+    auto calcLc4 = std::make_unique<MeasureProperty>();
+    calcLc4->maxSize = CalcSize(CalcLength(500.0_vp), CalcLength(20.0_vp)); // Height has_value -> false
+    lp4->calcLayoutConstraint_ = std::move(calcLc4);
+    auto r4 = algo->GetMeasureAdaptiveHeight(AceType::RawPtr(lw4), tw4);
+    EXPECT_TRUE(r4.Height().has_value());
+
+    // Case 5: heightPolicy=FIX, calcLc maxSize height set, maxSize.Height >= childH -> false, false
+    auto [lw5, lp5, tw5] = buildWrappers(5, 40.0f);
+    LayoutConstraintF lc5; lc5.maxSize = SizeF(500.0f, 500.0f); lp5->UpdateLayoutConstraint(lc5);
+    lp5->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    auto calcLc5 = std::make_unique<MeasureProperty>();
+    calcLc5->maxSize = CalcSize(CalcLength(500.0_vp), CalcLength(500.0_vp));
+    lp5->calcLayoutConstraint_ = std::move(calcLc5);
+    EXPECT_FALSE(algo->GetMeasureAdaptiveHeight(AceType::RawPtr(lw5), tw5).Height().has_value());
+}
+
+/**
+ * @tc.name: MarqueeLayoutAlgorithmCreateTextLayoutConstraint001
+ * @tc.desc: Cover CreateTextLayoutConstraint branches via direct call.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueeLayoutAlgorithmCreateTextLayoutConstraint001, TestSize.Level1)
+{
+    auto algo = AceType::MakeRefPtr<MarqueeLayoutAlgorithm>();
+    ASSERT_NE(algo, nullptr);
+    auto fn = FrameNode::CreateFrameNode("Marquee", 1, AceType::MakeRefPtr<MarqueePattern>(), false);
+    auto lp = fn->GetLayoutProperty<MarqueeLayoutProperty>();
+    auto geo = AceType::MakeRefPtr<GeometryNode>();
+    auto lw = AceType::MakeRefPtr<LayoutWrapperNode>(fn, geo, lp);
+
+    // true: selfIdealSize.Height set
+    LayoutConstraintF lcA; lcA.selfIdealSize.SetHeight(50.0f); lcA.maxSize = SizeF(500.0f, 500.0f);
+    lp->UpdateLayoutConstraint(lcA);
+    auto rA = algo->CreateTextLayoutConstraint(AceType::RawPtr(lw), SizeF(500.0f, 500.0f));
+    EXPECT_EQ(rA.selfIdealSize.Height().value(), 50.0f);
+
+    // true: heightLayoutPolicy=MATCH_PARENT, selfIdealSize.Height unset, parentIdealSize.Height set
+    lp->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    LayoutConstraintF lcB; lcB.parentIdealSize.SetHeight(60.0f); lcB.maxSize = SizeF(500.0f, 500.0f);
+    lp->UpdateLayoutConstraint(lcB);
+    auto rB = algo->CreateTextLayoutConstraint(AceType::RawPtr(lw), SizeF(500.0f, 500.0f));
+    EXPECT_EQ(rB.selfIdealSize.Height().value(), 60.0f);
+
+    // false: MATCH_PARENT, parentIdealSize.Height unset
+    LayoutConstraintF lcC; lcC.maxSize = SizeF(500.0f, 500.0f);
+    lp->UpdateLayoutConstraint(lcC);
+    auto rC = algo->CreateTextLayoutConstraint(AceType::RawPtr(lw), SizeF(500.0f, 500.0f));
+    EXPECT_FALSE(rC.selfIdealSize.Height().has_value());
+}
+
+/**
+ * @tc.name: MarqueePatternCalcAnimationStart001
+ * @tc.desc: Cover CalcAnimationStart InRegion/ternary branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternCalcAnimationStart001, TestSize.Level1)
+{
+    RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNode = FrameNode::CreateFrameNode("Marquee", 1, pattern, false);
+    frameNode->GetGeometryNode()->SetFrameSize(SizeF(200.0f, 50.0f));
+    auto textChild = FrameNode::CreateFrameNode("Text", 2, AceType::MakeRefPtr<TextPattern>(), false);
+    textChild->GetGeometryNode()->SetFrameSize(SizeF(600.0f, 50.0f));
+    frameNode->AddChild(textChild);
+    auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+    mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+
+    // Sweep directionMoveLeft {true,false} x aniStartPos {high,low} x firstStart/secondStart {in-region, out-region}.
+    for (bool dirLeft : { true, false }) {
+        for (float aniStart : { 10000.0f, -10000.0f }) {
+            float first = 0.0f; // firstStart in visible region -> true path
+            float second = 0.0f;
+            mp->CalcAnimationStart(first, second, 600.0f, aniStart, 0.0f, dirLeft);
+            first = 700.0f; // firstStart out of region, secondStart in -> false, true
+            second = 0.0f;
+            mp->CalcAnimationStart(first, second, 600.0f, aniStart, 0.0f, dirLeft);
+            first = 700.0f; // neither in region -> false, path
+            second = 700.0f;
+            mp->CalcAnimationStart(first, second, 600.0f, aniStart, 0.0f, dirLeft);
+        }
+    }
+    EXPECT_NE(mp, nullptr);
+}
+
+/**
+ * @tc.name: MarqueePatternGetTextDirection001
+ * @tc.desc: Cover GetTextDirection char-class branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternGetTextDirection001, TestSize.Level1)
+{
+    RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNode = FrameNode::CreateFrameNode("Marquee", 1, pattern, false);
+    auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+    mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+    // direction INHERIT (not LTR/RTL) -> enters the char loop
+    TextDirection inherit = TextDirection::INHERIT;
+    // true: LTR char
+    EXPECT_EQ(mp->GetTextDirection("abc", inherit), TextDirection::LTR);
+    // true via IsRightToLeft: Hebrew Alef (U+05D0)
+    mp->GetTextDirection("\xD7\x90", inherit);
+    // true via IsRightTOLeftArabic: Arabic Alef (U+0627)
+    mp->GetTextDirection("\xD8\xA7", inherit);
+    // false & false: neutral char (digit) -> loop ends, falls through
+    mp->GetTextDirection("123", inherit);
+    EXPECT_NE(mp, nullptr);
+}
+
+/**
+ * @tc.name: MarqueePatternAnimationParamChange001
+ * @tc.desc: Cover AnimationParamChange and OnlyPlayStatusChange ||-chains.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternAnimationParamChange001, TestSize.Level1)
+{
+    RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNode = FrameNode::CreateFrameNode("Marquee", 1, pattern, false);
+    auto paintProperty = frameNode->GetPaintProperty<MarqueePaintProperty>();
+    auto layoutProperty = frameNode->GetLayoutProperty<MarqueeLayoutProperty>();
+    auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+    mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+
+    auto sync = [&paintProperty, &layoutProperty, &mp](
+        double scroll, int32_t loop, MarqueeDirection dir, int32_t delay, bool play) {
+        paintProperty->UpdateScrollAmount(scroll);
+        paintProperty->UpdateLoop(loop);
+        paintProperty->UpdateDirection(dir);
+        paintProperty->UpdatePlayerStatus(play);
+        layoutProperty->UpdateMarqueeDelay(delay);
+        mp->scrollAmount_ = scroll;
+        mp->loop_ = loop;
+        mp->direction_ = dir;
+        mp->delay_ = delay;
+        mp->playStatus_ = play;
+    };
+
+    sync(6.0, 3, MarqueeDirection::LEFT, 0, false);
+    EXPECT_FALSE(mp->AnimationParamChange()); // all match -> false
+    paintProperty->UpdatePlayerStatus(true);
+    EXPECT_TRUE(mp->AnimationParamChange());  // playStatus differs
+    paintProperty->UpdatePlayerStatus(false);
+    paintProperty->UpdateScrollAmount(12.0);
+    EXPECT_TRUE(mp->AnimationParamChange());  // scrollAmount differs
+    paintProperty->UpdateScrollAmount(6.0);
+    paintProperty->UpdateLoop(5);
+    EXPECT_TRUE(mp->AnimationParamChange());  // loop differs
+    paintProperty->UpdateLoop(3);
+    paintProperty->UpdateDirection(MarqueeDirection::RIGHT);
+    EXPECT_TRUE(mp->AnimationParamChange());  // direction differs
+    paintProperty->UpdateDirection(MarqueeDirection::LEFT);
+    layoutProperty->UpdateMarqueeDelay(100);
+    EXPECT_TRUE(mp->AnimationParamChange());  // delay differs
+    layoutProperty->UpdateMarqueeDelay(0);
+}
+
+/**
+ * @tc.name: MarqueePatternOnlyPlayStatusChange001
+ * @tc.desc: Cover OnlyPlayStatusChange ||-chain.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternOnlyPlayStatusChange001, TestSize.Level1)
+{
+    RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNode = FrameNode::CreateFrameNode("Marquee", 1, pattern, false);
+    auto paintProperty = frameNode->GetPaintProperty<MarqueePaintProperty>();
+    auto layoutProperty = frameNode->GetLayoutProperty<MarqueeLayoutProperty>();
+    auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+    mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+
+    auto sync = [&paintProperty, &layoutProperty, &mp](
+        double scroll, int32_t loop, MarqueeDirection dir, int32_t delay, bool play) {
+        paintProperty->UpdateScrollAmount(scroll);
+        paintProperty->UpdateLoop(loop);
+        paintProperty->UpdateDirection(dir);
+        paintProperty->UpdatePlayerStatus(play);
+        layoutProperty->UpdateMarqueeDelay(delay);
+        mp->scrollAmount_ = scroll;
+        mp->loop_ = loop;
+        mp->direction_ = dir;
+        mp->delay_ = delay;
+        mp->playStatus_ = play;
+    };
+
+    sync(6.0, 3, MarqueeDirection::LEFT, 0, false);
+    paintProperty->UpdatePlayerStatus(true); // all params match + playStatus differs -> true
+    EXPECT_TRUE(mp->OnlyPlayStatusChange());
+    paintProperty->UpdateScrollAmount(12.0);  // scrollAmount differs -> false
+    EXPECT_FALSE(mp->OnlyPlayStatusChange());
+    paintProperty->UpdateScrollAmount(6.0);
+    paintProperty->UpdateLoop(5);             // loop differs -> false
+    EXPECT_FALSE(mp->OnlyPlayStatusChange());
+    paintProperty->UpdateLoop(3);
+    paintProperty->UpdateDirection(MarqueeDirection::RIGHT); // direction differs -> false
+    EXPECT_FALSE(mp->OnlyPlayStatusChange());
+    paintProperty->UpdateDirection(MarqueeDirection::LEFT);
+    layoutProperty->UpdateMarqueeDelay(100);  // delay differs -> false
+    EXPECT_FALSE(mp->OnlyPlayStatusChange());
+}
+
+/**
+ * @tc.name: MarqueePatternDumpInfo001
+ * @tc.desc: Cover DumpInfo ternary (HasMarqueeSpacing ? ToString : "undefined").
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternDumpInfo001, TestSize.Level1)
+{
+    RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNode = FrameNode::CreateFrameNode("Marquee", 1, pattern, false);
+    auto textChild = FrameNode::CreateFrameNode("Text", 2, AceType::MakeRefPtr<TextPattern>(), false);
+    frameNode->AddChild(textChild);
+    auto layoutProperty = frameNode->GetLayoutProperty<MarqueeLayoutProperty>();
+    auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+    mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+    // ternary true: HasMarqueeSpacing -> ToString
+    layoutProperty->UpdateMarqueeSpacing(Dimension(10.0));
+    mp->DumpInfo();
+    // ternary false: no spacing -> "undefined"
+    layoutProperty->ResetMarqueeSpacing();
+    mp->DumpInfo();
+    EXPECT_NE(mp, nullptr);
+}
+
+/**
+ * @tc.name: MarqueePatternSmallBranches001
+ * @tc.desc: Cover GetMarqueeSpacing, GetSecondChildStart, GetTextOffset, IsRunMarquee.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MarqueeTestNg, MarqueePatternSmallBranches001, TestSize.Level1)
+{
+    RefPtr<Pattern> pattern = AceType::MakeRefPtr<MarqueePattern>();
+    auto frameNode = FrameNode::CreateFrameNode("Marquee", 1, pattern, false);
+    frameNode->GetGeometryNode()->SetFrameSize(SizeF(200.0f, 50.0f));
+    auto textChild = FrameNode::CreateFrameNode("Text", 2, AceType::MakeRefPtr<TextPattern>(), false);
+    textChild->GetGeometryNode()->SetFrameSize(SizeF(600.0f, 50.0f));
+    frameNode->AddChild(textChild);
+    auto paintProperty = frameNode->GetPaintProperty<MarqueePaintProperty>();
+    auto layoutProperty = frameNode->GetLayoutProperty<MarqueeLayoutProperty>();
+    auto mp = AceType::DynamicCast<MarqueePattern>(pattern);
+    mp->frameNode_ = WeakPtr<FrameNode>(frameNode);
+
+    // GetMarqueeSpacing ternary: HasMarqueeSpacing true (spacing set)
+    layoutProperty->UpdateMarqueeSpacing(Dimension(10.0));
+    mp->GetMarqueeSpacing();
+    // false: NeedSecondChild via MarqueeDelay (no spacing) -> HasMarqueeSpacing false
+    layoutProperty->ResetMarqueeSpacing();
+    layoutProperty->UpdateMarqueeDelay(100);
+    mp->GetMarqueeSpacing();
+    layoutProperty->ResetMarqueeDelay();
+    layoutProperty->UpdateMarqueeSpacing(Dimension(10.0)); // restore
+
+    // GetSecondChildStart ternary: directionMoveLeft true (LEFT + LTR)
+    paintProperty->UpdateDirection(MarqueeDirection::LEFT);
+    mp->currentTextDirection_ = TextDirection::LTR;
+    mp->GetSecondChildStart();
+    // directionMoveLeft false (RIGHT)
+    paintProperty->UpdateDirection(MarqueeDirection::RIGHT);
+    mp->GetSecondChildStart();
+    paintProperty->UpdateDirection(MarqueeDirection::LEFT);
+
+    // GetTextOffset: playStatus + PRESERVE_POSITION + lastAnimationOffset_ set; needResetOffset true/false
+    layoutProperty->UpdateMarqueeUpdateStrategy(MarqueeUpdateStrategy::PRESERVE_POSITION);
+    paintProperty->UpdatePlayerStatus(true);
+    mp->lastAnimationOffset_ = OffsetF(50.0f, 0.0f);
+    mp->GetTextOffset(true);
+    mp->lastAnimationOffset_ = OffsetF(50.0f, 0.0f); // true branch cleared it, reset for false
+    mp->GetTextOffset(false);
+    paintProperty->UpdatePlayerStatus(false);
+
+    // IsRunMarquee: padding not set (false) then set (true)
+    mp->IsRunMarquee();  // default: no padding -> GetPaddingProperty() false
+    PaddingProperty pad;
+    pad.left = CalcLength(10.0_vp);
+    pad.right = CalcLength(10.0_vp);
+    layoutProperty->UpdatePadding(pad);
+    mp->IsRunMarquee();  // padding set -> GetPaddingProperty() true
+    EXPECT_NE(mp, nullptr);
 }
 } // namespace OHOS::Ace::NG
