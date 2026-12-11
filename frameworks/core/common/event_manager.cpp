@@ -4264,28 +4264,6 @@ TouchDelegateHdl EventManager::UpdateTouchDelegate(const int32_t touchId, const 
     return handler;
 }
 
-void EventManager::UnregisterTouchDelegate(TouchDelegateHdl handler)
-{
-    if (handler.touchId < 0) {
-        LOGI("Unaviliable touchId is %{public}d", handler.touchId);
-        return;
-    }
-    auto iter = touchDelegatesMap_.find(handler.touchId);
-    if (iter == touchDelegatesMap_.end()) {
-        LOGI("touchId not found in delegateMap");
-        return;
-    }
-    TouchDelegates delegates = iter->second;
-    auto item = delegates.begin();
-    for (item = delegates.begin(); item != delegates.end();) {
-        if (item == handler.iter) {
-            item = delegates.erase(item);
-            LOGI("UnregisterTouchDelegate successful");
-            break;
-        }
-    }
-}
-
 void EventManager::UnregisterTouchDelegate(int32_t touchId)
 {
     auto iter = touchDelegatesMap_.find(touchId);

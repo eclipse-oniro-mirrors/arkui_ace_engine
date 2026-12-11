@@ -358,11 +358,6 @@ void EventManager::UnregisterTouchDelegate(int32_t touchId)
     (void)touchId;
 }
 
-void EventManager::UnregisterTouchDelegate(TouchDelegateHdl handler)
-{
-    (void)handler;
-}
-
 void EventManager::DelegateTouchEvent(const TouchEvent& point)
 {
     (void)point;
