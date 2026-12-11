@@ -1156,6 +1156,9 @@ HWTEST_F(DialogPatternTestFourNg, CallOnWillDismissNoCallback001, TestSize.Level
  */
 HWTEST_F(DialogPatternTestFourNg, SetOnWillDismissRelease001, TestSize.Level1)
 {
+    // called must outlive frameNode: the destructor of DialogPattern triggers onWillDismissRelease_,
+    // which writes called after the test body scope ends (stack-use-after-scope under ASan).
+    bool called = false;
     auto dialogTheme = AceType::MakeRefPtr<DialogTheme>();
     ASSERT_NE(dialogTheme, nullptr);
     RefPtr<FrameNode> frameNode = FrameNode::CreateFrameNode(
@@ -1164,8 +1167,6 @@ HWTEST_F(DialogPatternTestFourNg, SetOnWillDismissRelease001, TestSize.Level1)
     auto pattern = frameNode->GetPattern<DialogPattern>();
     ASSERT_NE(pattern, nullptr);
 
-
-    bool called = false;
     auto callback = [&called]() { called = true; };
     pattern->SetOnWillDismissRelease(callback);
     EXPECT_NE(pattern->onWillDismissRelease_, nullptr);
