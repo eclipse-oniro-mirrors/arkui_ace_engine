@@ -94,6 +94,18 @@ void TextFieldSelectOverlay::UpdatePattern(const OverlayRequest& request)
         selectController->MoveCaretToContentRect(selectController->GetCaretIndex());
     } else if (!IsSingleHandle() && !isRequestSelectAll) {
         auto rects = pattern->GetTextBoxes();
+#ifdef CROSS_PLATFORM
+        // Empty content can never show two handles: the previous select-all state may have left
+        // isSingleHandle_ as false after the text was fully cleared (select all then cut). Force the single
+        // handle here, otherwise the overlay keeps requesting two handles and their stale head/tail rects
+        // are painted as two carets.
+        if (pattern->GetTextUtf16Value().empty() && !pattern->GetIsPreviewText()) {
+            SetIsSingleHandle(true);
+            selectController->UpdateCaretIndex(selectController->GetFirstHandleIndex());
+            selectController->UpdateCaretOffset();
+            return;
+        }
+#endif
         if (!isSelectedLineBreak && !rects.empty() && NearEqual(rects.size(), 1) && NearZero(rects[0].Width())) {
             SetIsSingleHandle(true);
             selectController->UpdateCaretIndex(selectController->GetFirstHandleIndex());
