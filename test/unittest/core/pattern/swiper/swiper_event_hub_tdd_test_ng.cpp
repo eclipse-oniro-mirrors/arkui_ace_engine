@@ -18,7 +18,7 @@
 
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
-#include "test/mock/framework/core/pipeline/mock_pipeline_context.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 namespace OHOS::Ace::NG {
 namespace {
