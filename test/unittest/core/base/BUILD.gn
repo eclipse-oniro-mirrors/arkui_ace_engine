@@ -195,6 +195,7 @@ if (is_host_product) {
       "view_abstract_model_static_test_two_ng.cpp",
       "view_abstract_model_static_test_three_ng.cpp",
       "view_abstract_model_static_test_four_ng.cpp",
+      "view_abstract_model_static_test_five_ng.cpp",
       "view_abstract_spatial_effect_test_ng.cpp",
     ]
   }
@@ -206,6 +207,7 @@ if (is_host_product) {
       "view_abstract_model_static_test_two_ng.cpp",
       "view_abstract_model_static_test_three_ng.cpp",
       "view_abstract_model_static_test_four_ng.cpp",
+      "view_abstract_model_static_test_five_ng.cpp",
       "view_abstract_spatial_effect_test_ng.cpp",
     ]
   }
