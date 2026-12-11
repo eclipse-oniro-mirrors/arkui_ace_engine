@@ -104,13 +104,18 @@ constexpr uint32_t MASK_COLOR_DARK = 0x99000000;
 const RefPtr<Curve> FOLLOW_HAND_ANIMATION_CURVE = AceType::MakeRefPtr<InterpolatingSpring>(0.0, 1.0, 224.0, 25.0);
 constexpr int32_t FOLLOW_HAND_ANIMATION_PART2_DELAY = 150;
 
+// Trail-optimized translate spring for the floating sidebar (configurable trail parameters,
+// per HDS tabs reference: progressThreshold 0.98 / responseDecayFactor 0.8)
+constexpr float TRAIL_PROGRESS_THRESHOLD = 0.98f;
+constexpr float TRAIL_RESPONSE_DECAY_FACTOR = 0.8f;
 // Display mode switch animation constants.
 // Per spec: sidebar/divider translate uses spring stiffness 228 / damping 30;
 // floatingTabbar scale+opacity uses spring stiffness 228 / damping 20;
 // the bottom→sidebar floatingTabbar phase-1 (scale 100%→95%/105%) is a 200ms tween.
 // Spring velocity/mass follow the existing InterpolatingSpring convention (0.0, 1.0).
-const RefPtr<InterpolatingSpring> DISPLAY_MODE_TRANSLATE_CURVE =
-    AceType::MakeRefPtr<InterpolatingSpring>(0.0f, 1.0f, 228.0f, 30.0f);
+const RefPtr<TrailOptimizedInterpolatingSpring> DISPLAY_MODE_TRANSLATE_CURVE =
+    AceType::MakeRefPtr<TrailOptimizedInterpolatingSpring>(0.0f, 1.0f, 228.0f, 30.0f,
+    TrailOptimization { TRAIL_PROGRESS_THRESHOLD, TRAIL_RESPONSE_DECAY_FACTOR });
 const RefPtr<InterpolatingSpring> DISPLAY_MODE_FLOATING_CURVE =
     AceType::MakeRefPtr<InterpolatingSpring>(0.0f, 1.0f, 228.0f, 20.0f);
 constexpr int32_t DISPLAY_MODE_FLOATING_PHASE2_DELAY = 200; // ms — phase2 starts after this delay, overlapping phase1
