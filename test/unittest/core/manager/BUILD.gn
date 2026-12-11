@@ -54,6 +54,7 @@ ace_unittest("drag_drop_func_wrapper_test_ng") {
   sources = [
     "./drag_drop/drag_drop_func_wrapper_test_ng_base.cpp",
     "./drag_drop/drag_drop_func_wrapper_test_ng_coverage.cpp",
+    "./drag_drop/drag_drop_func_wrapper_test_ng_coverage2.cpp",
   ]
 }
 
