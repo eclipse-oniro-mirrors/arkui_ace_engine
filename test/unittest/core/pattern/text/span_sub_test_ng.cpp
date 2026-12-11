@@ -17,6 +17,7 @@
 
 #include "core/components_ng/pattern/image/image_model_ng.h"
 #include "core/components_ng/pattern/text/span_model_ng.h"
+#include "core/components_ng/pattern/text/span/span_object.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1583,4 +1584,185 @@ HWTEST_F(SpanTestNg, ImageSpanSetBaselineOffset027, TestSize.Level1)
     EXPECT_TRUE(layoutProperty->HasBaselineOffset());
     EXPECT_EQ(layoutProperty->GetBaselineOffset(), Dimension(10000.0, DimensionUnit::LPX));
 }
+
+// ===================== round5 G4: span_object.cpp ToString/equality/subspan/mutate batteries =====================
+/**
+ * @tc.name: SpanObjectToStringBattery001
+ * @tc.desc: Cover FontSpan/LineSpacingSpan/DecorationSpan ToString optional-field sweep arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanTestNg, SpanObjectToStringBattery001, TestSize.Level1)
+{
+    // ===== 靶点 span_object.cpp:236-278 FontSpan::ToString 全字段 =====
+    Font font;
+    font.fontColor = Color::FromRGB(11, 22, 33);
+    font.fontFamiliesNG = std::vector<std::string> { "cursive" };
+    font.fontSize = Dimension(20.0, DimensionUnit::FP);
+    font.fontStyle = Ace::FontStyle::ITALIC;
+    font.fontWeight = FontWeight::W700;
+    font.strokeWidth = Dimension(1.0, DimensionUnit::VP);
+    font.strokeColor = Color::FromRGB(1, 2, 3);
+    font.superscript = SuperscriptStyle::SUPERSCRIPT;
+    font.variableFontWeight = 400;
+    font.enableVariableFontWeight = true;
+    font.enableDeviceFontWeightCategory = false;
+    font.strokeJoinStyle = StrokeJoinStyle::ROUND_JOIN;
+    FontVariation variation;
+    variation.axis = "wght";
+    variation.value = 300.0f;
+    variation.isNormalized = true;
+    font.fontVariations = FONT_VARIATIONS_LIST { variation };
+    auto fullSpan = AceType::MakeRefPtr<FontSpan>(font, 0, 5);
+    std::string fullText = fullSpan->ToString();
+    EXPECT_NE(fullText.find("FontColor"), std::string::npos);
+    EXPECT_NE(fullText.find("cursive"), std::string::npos);
+    EXPECT_NE(fullText.find("wght"), std::string::npos);
+    // ===== 靶点 span_object.cpp:236-278 FontSpan::ToString 缺省字段 =====
+    auto bareSpan = AceType::MakeRefPtr<FontSpan>(Font(), 0, 5);
+    EXPECT_EQ(bareSpan->ToString(), "FontSpan [0:5]");
+    // ===== 靶点 span_object.cpp:284/286 FontVariationsToString =====
+    FontVariation noNormalized;
+    noNormalized.axis = "ital";
+    noNormalized.value = 1.0f;
+    Font noNormFont = font;
+    noNormFont.fontVariations = FONT_VARIATIONS_LIST { noNormalized };
+    auto noNormSpan = AceType::MakeRefPtr<FontSpan>(noNormFont, 0, 5);
+    EXPECT_NE(noNormSpan->ToString().find("ital"), std::string::npos);
+    // ===== 靶点 span_object.cpp:1434/1438 LineSpacingSpan::ToString =====
+    LineSpacingOptions spacingOptions;
+    spacingOptions.onlyBetweenLines = true;
+    auto spacingSpan = AceType::MakeRefPtr<LineSpacingSpan>(Dimension(10.0, DimensionUnit::PX), spacingOptions, 0, 5);
+    EXPECT_NE(spacingSpan->ToString().find("onlyBetweenLines:true"), std::string::npos);
+    auto noOptionSpan = AceType::MakeRefPtr<LineSpacingSpan>(Dimension(10.0, DimensionUnit::PX), std::nullopt, 0, 5);
+    EXPECT_NE(noOptionSpan->ToString().find("onlyBetweenLines:false"), std::string::npos);
+    // ===== 靶点 span_object.cpp:500-504 DecorationSpan::ToString =====
+    auto decorationSpan = AceType::MakeRefPtr<DecorationSpan>(std::vector<TextDecoration> { TextDecoration::UNDERLINE },
+        Color::RED, TextDecorationStyle::SOLID, std::nullopt, 0, 5, nullptr);
+    EXPECT_NE(decorationSpan->ToString().find("type"), std::string::npos);
+    auto bareDecoration = AceType::MakeRefPtr<DecorationSpan>(std::vector<TextDecoration> { TextDecoration::NONE },
+        std::nullopt, std::nullopt, std::nullopt, 0, 5, nullptr);
+    EXPECT_NE(bareDecoration->ToString().find("None"), std::string::npos);
+}
+
+/**
+ * @tc.name: SpanObjectEqualityBattery001
+ * @tc.desc: Cover LineSpacingSpan/GestureSpan/NapiGestureSpan/NapiParagraphStyleSpan IsAttributesEqual arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanTestNg, SpanObjectEqualityBattery001, TestSize.Level1)
+{
+    auto fontAsOther = AceType::MakeRefPtr<FontSpan>(Font(), 0, 5);
+    // ===== 靶点 span_object.cpp:1443/1448 LineSpacingSpan::IsAttributesEqual =====
+    LineSpacingOptions options;
+    options.onlyBetweenLines = true;
+    auto spacingA = AceType::MakeRefPtr<LineSpacingSpan>(Dimension(10.0, DimensionUnit::PX), options, 0, 5);
+    auto spacingB = AceType::MakeRefPtr<LineSpacingSpan>(Dimension(10.0, DimensionUnit::PX), options, 6, 10);
+    auto spacingOther = AceType::MakeRefPtr<LineSpacingSpan>(Dimension(20.0, DimensionUnit::PX), std::nullopt, 0, 5);
+    EXPECT_TRUE(spacingA->IsAttributesEqual(spacingB));
+    EXPECT_FALSE(spacingA->IsAttributesEqual(spacingOther));
+    EXPECT_FALSE(spacingA->IsAttributesEqual(fontAsOther));
+    // ===== 靶点 span_object.cpp:697 GestureSpan::IsAttributesEqual =====
+    auto gesture = AceType::MakeRefPtr<GestureSpan>(GestureStyle(), 0, 10);
+    auto gestureSub = gesture->GetSubSpan(0, 3);
+    auto gestureOther = AceType::MakeRefPtr<GestureSpan>(GestureStyle(), 6, 10);
+    EXPECT_TRUE(gesture->IsAttributesEqual(gestureSub));
+    EXPECT_FALSE(gesture->IsAttributesEqual(gestureOther));
+    EXPECT_FALSE(gesture->IsAttributesEqual(fontAsOther));
+    // ===== 靶点 span_object.cpp:764-768 NapiGestureSpan::IsAttributesEqual =====
+    auto napiA = AceType::MakeRefPtr<NapiGestureSpan>(GestureStyle(), 0, 10);
+    napiA->onNapiClick_ = reinterpret_cast<void*>(1);
+    auto napiSub = napiA->GetSubSpan(0, 3);
+    auto napiOther = AceType::MakeRefPtr<NapiGestureSpan>(GestureStyle(), 6, 10);
+    napiOther->onNapiLongPress_ = reinterpret_cast<void*>(2);
+    EXPECT_TRUE(napiA->IsAttributesEqual(napiSub));
+    EXPECT_FALSE(napiA->IsAttributesEqual(napiOther));
+    EXPECT_FALSE(napiA->IsAttributesEqual(fontAsOther));
+    // ===== 靶点 span_object.cpp:1250/1253 NapiParagraphStyleSpan::IsAttributesEqual =====
+    auto paraA = AceType::MakeRefPtr<NapiParagraphStyleSpan>(SpanParagraphStyle(), 0, 10);
+    auto paraB = AceType::MakeRefPtr<NapiParagraphStyleSpan>(SpanParagraphStyle(), 6, 10);
+    auto paraOther = AceType::MakeRefPtr<NapiParagraphStyleSpan>(SpanParagraphStyle(), 6, 10);
+    paraOther->onNapiDrawLeadingMargin_ = reinterpret_cast<void*>(3);
+    EXPECT_TRUE(paraA->IsAttributesEqual(paraB));
+    EXPECT_FALSE(paraA->IsAttributesEqual(paraOther));
+    EXPECT_FALSE(paraA->IsAttributesEqual(fontAsOther));
+}
+
+/**
+ * @tc.name: SpanObjectSubSpanBattery001
+ * @tc.desc: Cover GetSubSpan of Gesture/NapiGesture/NapiCustom/NapiParagraphStyle spans and SetPixelMap.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanTestNg, SpanObjectSubSpanBattery001, TestSize.Level1)
+{
+    // ===== 靶点 span_object.cpp:683/689 GestureSpan::GetSubSpan =====
+    auto gesture = AceType::MakeRefPtr<GestureSpan>(GestureStyle(), 0, 10);
+    auto gestureSub = AceType::DynamicCast<GestureSpan>(gesture->GetSubSpan(2, 6));
+    ASSERT_NE(gestureSub, nullptr);
+    EXPECT_EQ(gestureSub->GetStartIndex(), 2);
+    gesture->GetSubSpan(6, 8);
+    // ===== 靶点 span_object.cpp:750-759 NapiGestureSpan::GetSubSpan =====
+    auto napi = AceType::MakeRefPtr<NapiGestureSpan>(GestureStyle(), 0, 10);
+    auto napiSub = AceType::DynamicCast<NapiGestureSpan>(napi->GetSubSpan(2, 6));
+    ASSERT_NE(napiSub, nullptr);
+    EXPECT_EQ(napiSub->GetStartIndex(), 2);
+    napi->GetSubSpan(6, 8);
+    // ===== 靶点 span_object.cpp:1054-1064 NapiCustomSpan::GetSubSpan =====
+    auto custom = AceType::MakeRefPtr<NapiCustomSpan>(std::nullopt, std::nullopt, 0, 10);
+    EXPECT_EQ(custom->GetSubSpan(2, 6), nullptr);
+    auto customSub = AceType::DynamicCast<NapiCustomSpan>(custom->GetSubSpan(2, 3));
+    ASSERT_NE(customSub, nullptr);
+    EXPECT_EQ(customSub->GetStartIndex(), 2);
+    // ===== 靶点 span_object.cpp:1224 ParagraphStyleSpan::SetPixelMap =====
+    auto noMargin = AceType::MakeRefPtr<ParagraphStyleSpan>(SpanParagraphStyle(), 0, 10);
+    noMargin->SetPixelMap(nullptr);
+    SpanParagraphStyle paraWithMargin;
+    paraWithMargin.leadingMargin = LeadingMargin();
+    auto withMargin = AceType::MakeRefPtr<ParagraphStyleSpan>(paraWithMargin, 0, 10);
+    withMargin->SetPixelMap(nullptr);
+    EXPECT_FALSE(withMargin->GetParagraphStyle().leadingMargin->pixmap);
+    // ===== 靶点 span_object.cpp:1240/1245 NapiParagraphStyleSpan::GetSubSpan =====
+    auto para = AceType::MakeRefPtr<NapiParagraphStyleSpan>(SpanParagraphStyle(), 0, 10);
+    auto paraSub = AceType::DynamicCast<NapiParagraphStyleSpan>(para->GetSubSpan(2, 6));
+    ASSERT_NE(paraSub, nullptr);
+    EXPECT_EQ(paraSub->GetStartIndex(), 2);
+}
+
+/**
+ * @tc.name: SpanObjectMutateBattery001
+ * @tc.desc: Cover DecorationSpan add/remove decoration type and TextShadowSpan remove span style arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SpanTestNg, SpanObjectMutateBattery001, TestSize.Level1)
+{
+    // ===== 靶点 span_object.cpp:359/363 DecorationSpan::AddTextDecorationType =====
+    auto decoration = AceType::MakeRefPtr<DecorationSpan>(std::vector<TextDecoration> { TextDecoration::NONE },
+        std::nullopt, std::nullopt, std::nullopt, 0, 5, nullptr);
+    decoration->AddTextDecorationType(TextDecoration::UNDERLINE);
+    EXPECT_EQ(decoration->GetTextDecorationTypes().size(), 1u);
+    EXPECT_EQ(decoration->GetTextDecorationTypes()[0], TextDecoration::UNDERLINE);
+    decoration->AddTextDecorationType(TextDecoration::OVERLINE);
+    EXPECT_EQ(decoration->GetTextDecorationTypes().size(), 2u);
+    decoration->AddTextDecorationType(TextDecoration::UNDERLINE);
+    decoration->AddTextDecorationType(TextDecoration::NONE);
+    EXPECT_EQ(decoration->GetTextDecorationTypes().size(), 2u);
+    // ===== 靶点 span_object.cpp:348/352 DecorationSpan::RemoveTextDecorationType =====
+    decoration->RemoveTextDecorationType(TextDecoration::LINE_THROUGH);
+    EXPECT_EQ(decoration->GetTextDecorationTypes().size(), 2u);
+    decoration->RemoveTextDecorationType(TextDecoration::UNDERLINE);
+    EXPECT_EQ(decoration->GetTextDecorationTypes().size(), 1u);
+    EXPECT_EQ(decoration->GetTextDecorationTypes()[0], TextDecoration::OVERLINE);
+    // ===== 靶点 span_object.cpp:840-850 TextShadowSpan::RemoveSpanStyle =====
+    auto shadowSpan = AceType::MakeRefPtr<TextShadowSpan>(std::vector<Shadow> { Shadow() }, 0, 5);
+    auto spanItem = AceType::MakeRefPtr<SpanItem>();
+    spanItem->fontStyle->UpdateTextShadow(std::vector<Shadow> { Shadow() });
+    shadowSpan->ApplyToSpanItem(spanItem, SpanOperation::REMOVE);
+    EXPECT_FALSE(spanItem->fontStyle->GetTextShadow().has_value());
+    auto noShadowItem = AceType::MakeRefPtr<SpanItem>();
+    shadowSpan->ApplyToSpanItem(noShadowItem, SpanOperation::REMOVE);
+    auto noStyleItem = AceType::MakeRefPtr<SpanItem>();
+    noStyleItem->fontStyle = nullptr;
+    shadowSpan->ApplyToSpanItem(noStyleItem, SpanOperation::REMOVE);
+    shadowSpan->ApplyToSpanItem(nullptr, SpanOperation::REMOVE);
+}
+
 } // namespace OHOS::Ace::NG

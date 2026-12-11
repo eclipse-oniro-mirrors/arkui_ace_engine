@@ -1744,6 +1744,8 @@ RefPtr<PipelineBase> PipelineBase::GetCurrentContextSafelyWithCheck()
     return NG::MockPipelineContext::GetCurrent();
 }
 
+void PipelineBase::UpdateConfigTextStyleOptimizeFlag() {}
+
 double PipelineBase::GetCurrentDensity()
 {
     auto pipelineContext = NG::MockPipelineContext::GetCurrentContext();

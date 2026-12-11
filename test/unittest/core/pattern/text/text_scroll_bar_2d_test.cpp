@@ -23,6 +23,7 @@
 #include "core/components_ng/pattern/list/list_pattern.h"
 #include "core/components_ng/pattern/scrollable/scrollable_pattern.h"
 #include "core/components_ng/pattern/text/text_scroll_bar_2d.h"
+#include "core/components_ng/pattern/text/text_free_scroll_controller.h"
 
 namespace OHOS::Ace::NG {
 using namespace testing;
@@ -1184,4 +1185,195 @@ HWTEST_F(TextScrollBar2DTest, GetHorizontalModifier001, TestSize.Level1)
     auto modifier = textScrollBar2D->GetHorizontalModifier();
     ASSERT_NE(modifier, nullptr);
 }
+/**
+ * @tc.name: FreeScrollPanUpdateBattery001
+ * @tc.desc: Cover cold pan start/update arms of TextFreeScrollController.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextScrollBar2DTest, FreeScrollPanUpdateBattery001, TestSize.Level1)
+{
+    SetupMockHostNode();
+    mockScrollablePattern_->SetFriction(0.6);
+    auto controller = AceType::MakeRefPtr<TextFreeScrollController>(weakPattern_);
+    float scrolledOffset = -1.f;
+    controller->SetOnScrollCallback(
+        [&scrolledOffset](float offset, int32_t source, bool isVertical) { scrolledOffset = offset; });
+    // ===== 靶点 text_free_scroll_controller.cpp:177 HandlePanStart =====
+    GestureEvent event;
+    controller->HandlePanStart(event, true);
+    EXPECT_EQ(controller->verticalState_, State::DRAG);
+    controller->HandlePanStart(event, false);
+    EXPECT_EQ(controller->horizontalState_, State::DRAG);
+    // ===== 靶点 text_free_scroll_controller.cpp:185/186/191 HandlePanUpdate =====
+    GestureEvent wheelEvent;
+    wheelEvent.SetInputEventType(InputEventType::AXIS);
+    wheelEvent.SetDelta(Offset(10.f, 10.f));
+    controller->HandlePanUpdate(wheelEvent, true);
+    EXPECT_EQ(controller->verticalState_, State::WHEEL);
+    GestureEvent touchEvent;
+    touchEvent.SetInputEventType(InputEventType::TOUCH_SCREEN);
+    touchEvent.SetDelta(Offset(10.f, 10.f));
+    std::list<FingerInfo> fingers;
+    fingers.emplace_back();
+    fingers.emplace_back();
+    touchEvent.SetFingerList(fingers);
+    controller->HandlePanUpdate(touchEvent, true);
+    EXPECT_FLOAT_EQ(scrolledOffset, 5.f);
+    GestureEvent singleEvent;
+    singleEvent.SetInputEventType(InputEventType::TOUCH_SCREEN);
+    singleEvent.SetDelta(Offset(10.f, 10.f));
+    std::list<FingerInfo> oneFinger;
+    oneFinger.emplace_back();
+    singleEvent.SetFingerList(oneFinger);
+    controller->HandlePanUpdate(singleEvent, false);
+    EXPECT_FLOAT_EQ(scrolledOffset, 10.f);
+}
+
+/**
+ * @tc.name: FreeScrollPanEndMouseBattery001
+ * @tc.desc: Cover cold pan end and mouse wheel frame arms of TextFreeScrollController.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextScrollBar2DTest, FreeScrollPanEndMouseBattery001, TestSize.Level1)
+{
+    SetupMockHostNode();
+    mockScrollablePattern_->SetFriction(0.6);
+    auto controller = AceType::MakeRefPtr<TextFreeScrollController>(weakPattern_);
+    bool ended = false;
+    controller->SetOnScrollEndCallback([&ended](bool isVertical) { ended = true; });
+    // ===== 靶点 text_free_scroll_controller.cpp:200/205/206 HandlePanEndOrCancel =====
+    GestureEvent touchEvent;
+    touchEvent.SetInputEventType(InputEventType::TOUCH_SCREEN);
+    Velocity velocity;
+    velocity.SetOffsetPerSecond(Offset(300.0, 300.0));
+    touchEvent.SetVelocity(velocity);
+    controller->HandlePanEndOrCancel(touchEvent, true);
+    EXPECT_FALSE(ended);
+    EXPECT_EQ(controller->verticalState_, State::FLING);
+    ended = false;
+    velocity.SetOffsetPerSecond(Offset(0.0, 0.0));
+    touchEvent.SetVelocity(velocity);
+    controller->HandlePanEndOrCancel(touchEvent, false);
+    EXPECT_TRUE(ended);
+    GestureEvent wheelEvent;
+    wheelEvent.SetInputEventType(InputEventType::AXIS);
+    controller->HandlePanEndOrCancel(wheelEvent, true);
+    EXPECT_TRUE(ended);
+    // ===== 靶点 text_free_scroll_controller.cpp:177/335/345/357 wheel animator =====
+    controller->TriggerMouseAnimation(10.f, true);
+    controller->TriggerMouseAnimation(10.f, false);
+    EXPECT_FALSE(controller->mouseWheelScrollIsVertical_);
+    controller->HandlePanStart(touchEvent, true);
+    EXPECT_EQ(controller->verticalState_, State::DRAG);
+    controller->HandlePanStart(wheelEvent, true);
+    EXPECT_EQ(controller->verticalState_, State::DRAG);
+    // ===== 靶点 text_free_scroll_controller.cpp:335/337/69/75 mouse frame =====
+    controller->HandleMouseAnimationFrame(15.f);
+    controller->TriggerMouseAnimation(10.f, true);
+    EXPECT_TRUE(controller->mouseWheelScrollIsVertical_);
+    controller->HandleMouseAnimationFrame(16.f);
+}
+
+/**
+ * @tc.name: FreeScrollFlingStopBattery001
+ * @tc.desc: Cover cold fling/stop/touch-down state arms of TextFreeScrollController.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextScrollBar2DTest, FreeScrollFlingStopBattery001, TestSize.Level1)
+{
+    SetupMockHostNode();
+    mockScrollablePattern_->SetFriction(0.6);
+    auto controller = AceType::MakeRefPtr<TextFreeScrollController>(weakPattern_);
+    // ===== 靶点 text_free_scroll_controller.cpp:213/220/221/223/54 Fling =====
+    controller->Fling(200.f, true);
+    EXPECT_EQ(controller->verticalState_, State::IDLE);
+    controller->UpdateCurrentOffset(OffsetF(100.f, 100.f));
+    controller->Fling(300.f, true);
+    EXPECT_EQ(controller->verticalState_, State::FLING);
+    controller->horizontalState_ = State::IDLE;
+    controller->Fling(300.f, false);
+    EXPECT_EQ(controller->horizontalState_, State::FLING);
+    // default friction -1 -> theme null -> zero friction early return
+    auto coldPattern = CreateMockScrollablePattern();
+    auto coldController = AceType::MakeRefPtr<TextFreeScrollController>(coldPattern);
+    coldController->UpdateCurrentOffset(OffsetF(50.f, 50.f));
+    coldController->Fling(300.f, true);
+    EXPECT_EQ(coldController->verticalState_, State::IDLE);
+    // ===== 靶点 text_free_scroll_controller.cpp:313 StopScrollAnimation =====
+    controller->StopScrollAnimation(true);
+    EXPECT_EQ(controller->verticalState_, State::IDLE);
+    controller->verticalState_ = State::DRAG;
+    controller->StopScrollAnimation(true);
+    EXPECT_EQ(controller->verticalState_, State::DRAG);
+    controller->horizontalState_ = State::FLING;
+    controller->StopScrollAnimation(false);
+    EXPECT_EQ(controller->horizontalState_, State::IDLE);
+    // ===== 靶点 text_free_scroll_controller.cpp:299 HandleTouchDown =====
+    controller->verticalState_ = State::FLING;
+    controller->horizontalState_ = State::DRAG;
+    controller->HandleTouchDown();
+    EXPECT_EQ(controller->verticalState_, State::FLING);
+    controller->verticalState_ = State::FLING;
+    controller->horizontalState_ = State::FLING;
+    controller->HandleTouchDown();
+    EXPECT_EQ(controller->verticalState_, State::IDLE);
+    EXPECT_EQ(controller->horizontalState_, State::IDLE);
+    controller->verticalState_ = State::DRAG;
+    controller->horizontalState_ = State::DRAG;
+    controller->HandleTouchDown();
+    EXPECT_EQ(controller->verticalState_, State::DRAG);
+}
+
+/**
+ * @tc.name: FreeScrollOffsetUpdateBattery001
+ * @tc.desc: Cover cold HandleOffsetUpdate arms incl. vsync diff bounds and velocity stop.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextScrollBar2DTest, FreeScrollOffsetUpdateBattery001, TestSize.Level1)
+{
+    SetupMockHostNode();
+    mockScrollablePattern_->SetFriction(0.6);
+    auto controller = AceType::MakeRefPtr<TextFreeScrollController>(weakPattern_);
+    float scrolledOffset = -1.f;
+    controller->SetOnScrollCallback(
+        [&scrolledOffset](float offset, int32_t source, bool isVertical) { scrolledOffset = offset; });
+    MockPipelineContext::GetCurrent()->SetVsyncTime(0);
+    // ===== 靶点 text_free_scroll_controller.cpp:247/248 near-equal stop =====
+    controller->verticalState_ = State::FLING;
+    controller->flingFinalPos_ = 100.f;
+    controller->HandleOffsetUpdate(100.f, true);
+    EXPECT_EQ(controller->verticalState_, State::IDLE);
+    // ===== 靶点 text_free_scroll_controller.cpp:255 vsync diff bounds =====
+    controller->verticalState_ = State::FLING;
+    controller->flingFinalPos_ = 1000000000.f;
+    controller->lastVsyncTime_ = 0;
+    controller->lastPosition_ = 50.f;
+    controller->HandleOffsetUpdate(60.f, true);
+    EXPECT_EQ(controller->verticalState_, State::FLING);
+    controller->lastVsyncTime_ = 0;
+    controller->lastPosition_ = 50.f;
+    MockPipelineContext::GetCurrent()->SetVsyncTime(200000000ULL);
+    controller->HandleOffsetUpdate(70.f, true);
+    controller->lastVsyncTime_ = 0;
+    controller->lastPosition_ = 50.f;
+    MockPipelineContext::GetCurrent()->SetVsyncTime(2000000ULL);
+    controller->HandleOffsetUpdate(60.f, true);
+    EXPECT_EQ(controller->verticalState_, State::FLING);
+    // ===== 靶点 text_free_scroll_controller.cpp:257 velocity near-zero stop =====
+    controller->lastVsyncTime_ = 0;
+    controller->lastPosition_ = 60.f;
+    MockPipelineContext::GetCurrent()->SetVsyncTime(2000000ULL);
+    controller->HandleOffsetUpdate(60.f, true);
+    EXPECT_EQ(controller->verticalState_, State::IDLE);
+    // ===== 靶点 text_free_scroll_controller.cpp:264/265 wheel/idle/horizontal =====
+    controller->verticalState_ = State::WHEEL;
+    controller->HandleOffsetUpdate(60.f, true);
+    EXPECT_FLOAT_EQ(scrolledOffset, 60.f);
+    controller->verticalState_ = State::IDLE;
+    controller->HandleOffsetUpdate(60.f, true);
+    controller->horizontalState_ = State::WHEEL;
+    controller->HandleOffsetUpdate(60.f, false);
+    EXPECT_FLOAT_EQ(scrolledOffset, 60.f);
+}
+
 } // namespace OHOS::Ace::NG

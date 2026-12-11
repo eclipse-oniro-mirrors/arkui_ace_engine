@@ -65,7 +65,8 @@ public:
 
 /**
  * @tc.name: StrokeWidthColorModelFamilyBattery001
- * @tc.desc: Test stroke width and color property family set/get/reset round trips on search frame node.
+ * @tc.desc: Test SearchModelNG::SetStrokeWidth/GetStrokeWidth and SetStrokeColor/GetStrokeColor/ResetStrokeColor round
+ * trips on search frame node.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, StrokeWidthColorModelFamilyBattery001, TestSize.Level1)
@@ -106,7 +107,8 @@ HWTEST_F(SearchTestFiveNg, StrokeWidthColorModelFamilyBattery001, TestSize.Level
 
 /**
  * @tc.name: StrokeJoinStyleModelFamilyBattery001
- * @tc.desc: Test stroke join style property family round trips on search text field child.
+ * @tc.desc: Test SearchModelNG::SetStrokeJoinStyle instance and static entries writing stroke join style to the search
+ * text field child.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, StrokeJoinStyleModelFamilyBattery001, TestSize.Level1)
@@ -139,7 +141,8 @@ HWTEST_F(SearchTestFiveNg, StrokeJoinStyleModelFamilyBattery001, TestSize.Level1
 
 /**
  * @tc.name: ShaderStyleModelFamilyBattery001
- * @tc.desc: Test shader style property family set/reset round trips on search text field child.
+ * @tc.desc: Test SearchModelNG::SetColorShaderStyle and SetGradientShaderStyle/SetGradientStyle mutually reset each
+ * other on the search text field child.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ShaderStyleModelFamilyBattery001, TestSize.Level1)
@@ -191,7 +194,8 @@ HWTEST_F(SearchTestFiveNg, ShaderStyleModelFamilyBattery001, TestSize.Level1)
 
 /**
  * @tc.name: SelectedDragPreviewFamilyBattery001
- * @tc.desc: Test selected drag preview style property family set/get/reset round trips.
+ * @tc.desc: Test SearchModelNG::SetSelectedDragPreviewStyle/GetSelectedDragPreviewStyle/ResetSelectedDragPreviewStyle
+ * round trips on the search text field child.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, SelectedDragPreviewFamilyBattery001, TestSize.Level1)
@@ -236,7 +240,8 @@ HWTEST_F(SearchTestFiveNg, SelectedDragPreviewFamilyBattery001, TestSize.Level1)
 
 /**
  * @tc.name: SearchGradientResetModelFamilyBattery001
- * @tc.desc: Test post-scope gradient reset clears pre-set shader styles on search text field child.
+ * @tc.desc: Test SearchModelNG::ResetSearchGradient clears both gradient and color shader styles pre-set via
+ * SetGradientStyle/SetColorShaderStyle.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, SearchGradientResetModelFamilyBattery001, TestSize.Level1)
@@ -286,7 +291,7 @@ HWTEST_F(SearchTestFiveNg, SearchGradientResetModelFamilyBattery001, TestSize.Le
 
 /**
  * @tc.name: ShaderStyleFreshResetModelFamilyBattery001
- * @tc.desc: Test in-scope shader style reset on fresh node where no shader style was ever set.
+ * @tc.desc: Test SearchModelNG::ResetGradientShaderStyle on a fresh node where no shader style was ever set.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ShaderStyleFreshResetModelFamilyBattery001, TestSize.Level1)
@@ -323,7 +328,8 @@ HWTEST_F(SearchTestFiveNg, ShaderStyleFreshResetModelFamilyBattery001, TestSize.
 
 /**
  * @tc.name: TextDirectionModelFamilyBattery001
- * @tc.desc: Test text direction property family set/reset round trips on search text field child.
+ * @tc.desc: Test SearchModelNG::SetTextDirection/GetTextDirection/ResetTextDirection round trips; reset falls back to
+ * TextDirection::INHERIT.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, TextDirectionModelFamilyBattery001, TestSize.Level1)
@@ -380,7 +386,8 @@ HWTEST_F(SearchTestFiveNg, TextDirectionModelFamilyBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusFullRadiusBattery001
- * @tc.desc: Test full XY-corner border radius round trip and resolved flag on search frame node.
+ * @tc.desc: Test SearchModelNG::SetBorderRadius keeps full XY-corner radius and UpdateBorderRadiusFlagByUser writes
+ * resolved corner flags.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusFullRadiusBattery001, TestSize.Level1)
@@ -434,7 +441,8 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusFullRadiusBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusStartEndStateBattery001
- * @tc.desc: Test start/end corner border radius round trip and resolved flag under LTR state.
+ * @tc.desc: Test SearchModelNG::SetBorderRadius maps start/end corners to left/right under LTR and
+ * UpdateBorderRadiusFlagByUser writes the resolved flag.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusStartEndStateBattery001, TestSize.Level1)
@@ -484,7 +492,8 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusStartEndStateBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusRtlResolutionBattery001
- * @tc.desc: Test start/end corner radius resolution and flag under RTL layout direction.
+ * @tc.desc: Test SearchModelNG::SetBorderRadius maps start/end corners to right/left under RTL direction and writes the
+ * resolved radius flag.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusRtlResolutionBattery001, TestSize.Level1)
@@ -547,7 +556,8 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusRtlResolutionBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusLtrFinalStateBattery001
- * @tc.desc: Test start/end corner radius resolution and flag under LTR layout direction.
+ * @tc.desc: Test SearchModelNG::SetBorderRadius keeps start/end corners under LTR direction and writes the resolved
+ * radius flag by user.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusLtrFinalStateBattery001, TestSize.Level1)
@@ -609,7 +619,8 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusLtrFinalStateBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusFlagEffectBattery001
- * @tc.desc: Test resolved radius flag state after the final LTR SetBorderRadius call.
+ * @tc.desc: Test SearchModelNG::SetBorderRadius resolved radius flag state persists after the final LTR resolution
+ * call.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusFlagEffectBattery001, TestSize.Level1)
@@ -669,7 +680,7 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusFlagEffectBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusMirrorBackLtrBattery001
- * @tc.desc: Test back border radius mirror with pre-set start/end radius under LTR state.
+ * @tc.desc: Test SearchModelNG::SetBackBorderRadius mirrors the front radius to the back corners under LTR state.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusMirrorBackLtrBattery001, TestSize.Level1)
@@ -706,7 +717,8 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusMirrorBackLtrBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BorderRadiusMirrorBackRtlBattery001
- * @tc.desc: Test back border radius mirror and static resolution under RTL state.
+ * @tc.desc: Test SearchModelNG::SetBackBorderRadius radius mirror under RTL and the following static SetBorderRadius
+ * resolution.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BorderRadiusMirrorBackRtlBattery001, TestSize.Level1)
@@ -764,7 +776,8 @@ HWTEST_F(SearchTestFiveNg, BorderRadiusMirrorBackRtlBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BackgroundColorModelFamilyBattery001
- * @tc.desc: Test background color property family set/get/reset round trips on search frame node.
+ * @tc.desc: Test SearchModelNG::SetBackgroundColor writes TRANSPARENT into child paint property plus
+ * ResetBackgroundColor/ResetBackgroundColorStatic and selected background round trips.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BackgroundColorModelFamilyBattery001, TestSize.Level1)
@@ -825,7 +838,8 @@ HWTEST_F(SearchTestFiveNg, BackgroundColorModelFamilyBattery001, TestSize.Level1
 
 /**
  * @tc.name: CaretColorModelFamilyBattery001
- * @tc.desc: Test caret color property family set/get/reset round trips on search text field child.
+ * @tc.desc: Test SearchModelNG::SetCaretColor/ResetCaretColor round trips and caret color flag by user on the search
+ * text field child.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, CaretColorModelFamilyBattery001, TestSize.Level1)
@@ -860,7 +874,8 @@ HWTEST_F(SearchTestFiveNg, CaretColorModelFamilyBattery001, TestSize.Level1)
 
 /**
  * @tc.name: DividerColorModelFamilyBattery001
- * @tc.desc: Test divider color property family set/get/reset round trips on search divider child.
+ * @tc.desc: Test SearchModelNG::SetDividerColor/ResetDividerColor round trips on the search divider child and the
+ * divider color set-by-user flag.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, DividerColorModelFamilyBattery001, TestSize.Level1)
@@ -898,7 +913,8 @@ HWTEST_F(SearchTestFiveNg, DividerColorModelFamilyBattery001, TestSize.Level1)
 
 /**
  * @tc.name: BackgroundResetFreshModelFamilyBattery001
- * @tc.desc: Test background color resets on fresh node where background color was never set.
+ * @tc.desc: Test SearchModelNG::ResetBackgroundColor and ResetBackgroundColorStatic on a fresh node where background
+ * color was never set.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, BackgroundResetFreshModelFamilyBattery001, TestSize.Level1)
@@ -938,7 +954,8 @@ HWTEST_F(SearchTestFiveNg, BackgroundResetFreshModelFamilyBattery001, TestSize.L
 
 /**
  * @tc.name: SelectDetectEnableModelFamilyBattery001
- * @tc.desc: Test select detect enable property family set/get/reset round trips via search model.
+ * @tc.desc: Test SearchModelNG::SetSelectDetectEnable/GetSelectDetectEnable/ResetSelectDetectEnable round trips; reset
+ * restores the default true and null frameNode is guarded.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, SelectDetectEnableModelFamilyBattery001, TestSize.Level1)
@@ -983,7 +1000,8 @@ HWTEST_F(SearchTestFiveNg, SelectDetectEnableModelFamilyBattery001, TestSize.Lev
 
 /**
  * @tc.name: TextFieldLayoutFlagFamiliesBattery001
- * @tc.desc: Test include font padding, fallback line spacing and line thickness scale property families round trips.
+ * @tc.desc: Test SearchModelNG::SetIncludeFontPadding, SetFallbackLineSpacing and SetLineThicknessScale write user
+ * flags to the search text field child.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, TextFieldLayoutFlagFamiliesBattery001, TestSize.Level1)
@@ -1023,7 +1041,8 @@ HWTEST_F(SearchTestFiveNg, TextFieldLayoutFlagFamiliesBattery001, TestSize.Level
 
 /**
  * @tc.name: TextColorAndBackgroundColorFamiliesBattery001
- * @tc.desc: Test text color reset and background color set round trips on search text field child.
+ * @tc.desc: Test SearchModelNG::SetTextColor/ResetTextColor round trips and SetBackgroundColor writing TRANSPARENT into
+ * the child paint property.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, TextColorAndBackgroundColorFamiliesBattery001, TestSize.Level1)
@@ -1080,7 +1099,8 @@ HWTEST_F(SearchTestFiveNg, TextColorAndBackgroundColorFamiliesBattery001, TestSi
 
 /**
  * @tc.name: SymbolIconAndKeyboardAppearanceFamiliesBattery001
- * @tc.desc: Test search/cancel symbol icon setters and keyboard appearance config on search frame node.
+ * @tc.desc: Test SearchModelNG::SetSearchSymbolIcon/SetCancelSymbolIcon register symbol callbacks and
+ * SetKeyboardAppearanceConfig with null guard.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, SymbolIconAndKeyboardAppearanceFamiliesBattery001, TestSize.Level1)
@@ -1133,7 +1153,8 @@ HWTEST_F(SearchTestFiveNg, SymbolIconAndKeyboardAppearanceFamiliesBattery001, Te
 
 /**
  * @tc.name: DefaultIconFamiliesBattery001
- * @tc.desc: Test search and cancel default icon setters reset the icon color set by user flags.
+ * @tc.desc: Test SearchModelNG::SetSearchDefaultIcon/SetCancelDefaultIcon reset the icon color set-by-user flags to
+ * false.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, DefaultIconFamiliesBattery001, TestSize.Level1)
@@ -1171,7 +1192,8 @@ HWTEST_F(SearchTestFiveNg, DefaultIconFamiliesBattery001, TestSize.Level1)
 
 /**
  * @tc.name: LineThicknessScaleEmptyChildrenBizIf001
- * @tc.desc: Test SetLineThicknessScale with a frame node that has no children returns early without crash.
+ * @tc.desc: Test SearchModelNG::SetLineThicknessScale with a frame node that has no children returns early without
+ * crash.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, LineThicknessScaleEmptyChildrenBizIf001, TestSize.Level1)
@@ -1191,7 +1213,8 @@ HWTEST_F(SearchTestFiveNg, LineThicknessScaleEmptyChildrenBizIf001, TestSize.Lev
 
 /**
  * @tc.name: CallbackSetterOuterFamiliesBattery001
- * @tc.desc: Test on-will-copy/on-will-cut/on-cut and on-change-event callback outer setters via search model.
+ * @tc.desc: Test SearchModelNG::SetOnWillCopy/SetOnWillCut/SetOnCut and SetOnChangeEvent register callbacks on the
+ * search text field event hub.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, CallbackSetterOuterFamiliesBattery001, TestSize.Level1)
@@ -1238,7 +1261,8 @@ HWTEST_F(SearchTestFiveNg, CallbackSetterOuterFamiliesBattery001, TestSize.Level
 
 /**
  * @tc.name: ImeAndMenuCallbackFamiliesBattery001
- * @tc.desc: Test on-will-attach-ime and on-prepare-menu callback update setters on search frame node.
+ * @tc.desc: Test SearchModelNG::SetOnWillAttachIME and OnPrepareMenuCallbackUpdate register callbacks on the search
+ * frame node.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ImeAndMenuCallbackFamiliesBattery001, TestSize.Level1)
@@ -1271,7 +1295,8 @@ HWTEST_F(SearchTestFiveNg, ImeAndMenuCallbackFamiliesBattery001, TestSize.Level1
 
 /**
  * @tc.name: ResetColorFrameNodeFamiliesBattery001
- * @tc.desc: Test text color and caret color reset via frame node static entries of search model.
+ * @tc.desc: Test SearchModelNG::ResetTextColor and ResetCaretColor clear user-set colors and their by-user flags via
+ * frame node static entries.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ResetColorFrameNodeFamiliesBattery001, TestSize.Level1)
@@ -1317,7 +1342,8 @@ HWTEST_F(SearchTestFiveNg, ResetColorFrameNodeFamiliesBattery001, TestSize.Level
 
 /**
  * @tc.name: MarginPreviewAndResObjFamiliesBattery001
- * @tc.desc: Test user margin promotion, drag preview options and resource object removal on search frame node.
+ * @tc.desc: Test SearchModelNG::SetUserMargin promotion, SetDragPreviewOptions and RemoveResObj on the search frame
+ * node.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, MarginPreviewAndResObjFamiliesBattery001, TestSize.Level1)
@@ -1358,7 +1384,8 @@ HWTEST_F(SearchTestFiveNg, MarginPreviewAndResObjFamiliesBattery001, TestSize.Le
 
 /**
  * @tc.name: SelectDetectAndShaderResetFamiliesBattery001
- * @tc.desc: Test no-arg select detect enable reset and gradient shader style reset via search model.
+ * @tc.desc: Test SearchModelNG::ResetSelectDetectEnable restores the default true and ResetGradientShaderStyle clears
+ * both shader styles.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, SelectDetectAndShaderResetFamiliesBattery001, TestSize.Level1)
@@ -1404,7 +1431,8 @@ HWTEST_F(SearchTestFiveNg, SelectDetectAndShaderResetFamiliesBattery001, TestSiz
 
 /**
  * @tc.name: MultiThreadModelColdFamiliesBattery001
- * @tc.desc: Test multi-thread create text field/divider and context update paths on search node.
+ * @tc.desc: Test SearchModelNG::CreateTextFieldMultiThread value-equality branches, TextFieldUpdateContextMultiThread
+ * and CreateDividerMultiThread paths.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, MultiThreadModelColdFamiliesBattery001, TestSize.Level1)
@@ -1453,7 +1481,8 @@ HWTEST_F(SearchTestFiveNg, MultiThreadModelColdFamiliesBattery001, TestSize.Leve
 
 /**
  * @tc.name: PatternUpdateColorResourceColdBattery001
- * @tc.desc: Test color Update*Resource sinks via pattern direct calls.
+ * @tc.desc: Test SearchPattern::UpdateFontColorResource/UpdateCaretColorResource/UpdateStrokeColorResource and other
+ * color Update*Resource sinks.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, PatternUpdateColorResourceColdBattery001, TestSize.Level1)
@@ -1506,7 +1535,8 @@ HWTEST_F(SearchTestFiveNg, PatternUpdateColorResourceColdBattery001, TestSize.Le
 
 /**
  * @tc.name: PatternUpdateTextResourceColdBattery001
- * @tc.desc: Test text/font Update*Resource sinks and OnColorModeChange via pattern direct calls.
+ * @tc.desc: Test SearchPattern::UpdateMinFontSizeResource/UpdateMaxFontScaleResource text sinks and OnColorModeChange
+ * via direct pattern calls.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, PatternUpdateTextResourceColdBattery001, TestSize.Level1)
@@ -1550,7 +1580,7 @@ HWTEST_F(SearchTestFiveNg, PatternUpdateTextResourceColdBattery001, TestSize.Lev
 
 /**
  * @tc.name: UpdatePropertyImplIconFontHandlerBattery001
- * @tc.desc: Test UpdatePropertyImpl handler-map dispatch for icon and font property keys.
+ * @tc.desc: Test SearchPattern::UpdatePropertyImpl handler-map dispatch for icon and font property keys.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, UpdatePropertyImplIconFontHandlerBattery001, TestSize.Level1)
@@ -1607,7 +1637,7 @@ HWTEST_F(SearchTestFiveNg, UpdatePropertyImplIconFontHandlerBattery001, TestSize
 
 /**
  * @tc.name: UpdatePropertyImplTextStyleHandlerBattery001
- * @tc.desc: Test UpdatePropertyImpl handler-map dispatch for text style property keys.
+ * @tc.desc: Test SearchPattern::UpdatePropertyImpl handler-map dispatch for text style property keys.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, UpdatePropertyImplTextStyleHandlerBattery001, TestSize.Level1)
@@ -1663,7 +1693,9 @@ HWTEST_F(SearchTestFiveNg, UpdatePropertyImplTextStyleHandlerBattery001, TestSiz
 
 /**
  * @tc.name: ModelStaticIconDirectionSettersBattery001
- * @tc.desc: Test SearchModelStatic icon/direction/divider/line setters on search frame node.
+ * @tc.desc: Test
+ * SearchModelStatic::SetSearchDefaultIcon/SetAutoCapitalizationMode/SetSearchImageIcon/SetTextDirection/
+ * SetLineThicknessScale setters on search frame node.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ModelStaticIconDirectionSettersBattery001, TestSize.Level1)
@@ -1718,7 +1750,8 @@ HWTEST_F(SearchTestFiveNg, ModelStaticIconDirectionSettersBattery001, TestSize.L
 
 /**
  * @tc.name: ModelStaticSymbolStrokeSettersBattery001
- * @tc.desc: Test SearchModelStatic menu/symbol/drag-preview/stroke setters on search frame node.
+ * @tc.desc: Test SearchModelStatic::SetSelectionMenuOptions/SetSelectedDragPreviewStyle/SetStrokeWidth/SetStrokeColor
+ * and symbol icon setters on search frame node.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ModelStaticSymbolStrokeSettersBattery001, TestSize.Level1)
@@ -1771,7 +1804,8 @@ HWTEST_F(SearchTestFiveNg, ModelStaticSymbolStrokeSettersBattery001, TestSize.Le
 
 /**
  * @tc.name: ModelStaticImeKeyboardSettersBattery001
- * @tc.desc: Test SearchModelStatic IME/detector/custom-keyboard setters on search frame node.
+ * @tc.desc: Test SearchModelStatic::SetOnWillAttachIME/SetEnableSelectedDataDetector/SetCustomKeyboardWithNode setters
+ * on search frame node.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ModelStaticImeKeyboardSettersBattery001, TestSize.Level1)
@@ -1817,7 +1851,8 @@ HWTEST_F(SearchTestFiveNg, ModelStaticImeKeyboardSettersBattery001, TestSize.Lev
 
 /**
  * @tc.name: ModelNgFrameNodeVariantBattery001
- * @tc.desc: Test will-cut/change-event wrapped lambdas by firing them and GetOrCreateSearchNode tag branches.
+ * @tc.desc: Test SearchModelNG::SetOnWillCut/SetOnChangeEvent wrapped lambdas fire through the event hub and
+ * GetOrCreateSearchNode search/non-search tag branches.
  * @tc.type: FUNC
  */
 HWTEST_F(SearchTestFiveNg, ModelNgFrameNodeVariantBattery001, TestSize.Level1)
