@@ -4311,4 +4311,47 @@ HWTEST_F(FrameNodeTestNg, FrameNodeAdoptedCompensation006, TestSize.Level1)
     EXPECT_FLOAT_EQ(scale.x, 1.0f);
     EXPECT_FLOAT_EQ(scale.y, 1.0f);
 }
+
+/**
+ * @tc.name: FireFrameNodeDestructorCallback001
+ * @tc.desc: Test destructor callback which resets itself while it is executing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FireFrameNodeDestructorCallback001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(
+        "destructorCallback", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto nodeId = frameNode->GetId();
+    auto* rawNode = AceType::RawPtr(frameNode);
+    int32_t callbackNodeId = -1;
+    bool secondCallbackExecuted = false;
+    auto callback = [rawNode, &callbackNodeId, &secondCallbackExecuted](int32_t id) {
+        rawNode->SetFrameNodeDestructorCallback([&secondCallbackExecuted](int32_t) { secondCallbackExecuted = true; });
+        callbackNodeId = id;
+    };
+    frameNode->SetFrameNodeDestructorCallback(std::move(callback));
+
+    frameNode = nullptr;
+    EXPECT_EQ(callbackNodeId, nodeId);
+    EXPECT_FALSE(secondCallbackExecuted);
+}
+
+/**
+ * @tc.name: FireFrameNodeDestructorCallback002
+ * @tc.desc: Test destructor callback cleared by SetFrameNodeDestructorCallback with nullptr.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FrameNodeTestNg, FireFrameNodeDestructorCallback002, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(
+        "destructorCallback", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    bool callbackExecuted = false;
+    frameNode->SetFrameNodeDestructorCallback([&callbackExecuted](int32_t) { callbackExecuted = true; });
+    frameNode->SetFrameNodeDestructorCallback(nullptr);
+
+    frameNode = nullptr;
+    EXPECT_FALSE(callbackExecuted);
+}
 } // namespace OHOS::Ace::NG
