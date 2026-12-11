@@ -153,6 +153,17 @@ ace_unittest("post_event_manager_test_ng") {
 manager_test_sources = [
   "$ace_root/test/mock/frameworks/core/event/mock_event_info_convertor.cpp",
   "select_overlay_manager_test_ng.cpp",
+  "select_overlay_manager_testeight_ng.cpp",
+  "select_overlay_manager_testeleven_ng.cpp",
+  "select_overlay_manager_testfive_ng.cpp",
+  "select_overlay_manager_testfour_ng.cpp",
+  "select_overlay_manager_testnine_ng.cpp",
+  "select_overlay_manager_testseven_ng.cpp",
+  "select_overlay_manager_testsix_ng.cpp",
+  "select_overlay_manager_testten_ng.cpp",
+  "select_overlay_manager_testthirteen_ng.cpp",
+  "select_overlay_manager_testthree_ng.cpp",
+  "select_overlay_manager_testtwelve_ng.cpp",
   "select_overlay_manager_testtwo_ng.cpp",
 ]
 
@@ -352,8 +363,8 @@ if (is_host_product) {
       # "$ace_root/frameworks/core/components_ng/pattern/date_picker/picker_theme.cpp",
       "$ace_root/frameworks/core/components/checkable/checkable_theme.cpp",
       "$ace_root/frameworks/core/components/dialog/dialog_theme.cpp",
-      "$ace_root/frameworks/core/components/progress/progress_theme.cpp",
       "$ace_root/frameworks/core/components/navigation_bar/navigation_bar_theme.cpp",
+      "$ace_root/frameworks/core/components/progress/progress_theme.cpp",
       "$ace_root/frameworks/core/components/swiper/swiper_indicator_theme.cpp",
       "$ace_root/frameworks/core/components/tab_bar/tab_theme.cpp",
       "$ace_root/frameworks/core/components/theme/app_theme.cpp",
@@ -485,9 +496,9 @@ ace_unittest("page_scene_rule_manager_test_ng") {
     "$ace_root/frameworks/core/components_ng/dump_utils/dump_util.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/developer_response_observer.cpp",
     "$ace_root/frameworks/core/components_ng/manager/page_scene/page_scene_rule_manager.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/page_scene/split_scene_recognizer.cpp",
     "page_scene_rule_manager_test_ng.cpp",
     "page_scene_rule_response_test_ng.cpp",
-    "$ace_root/frameworks/core/components_ng/manager/page_scene/split_scene_recognizer.cpp",
     "split_scene_recognizer_test.cpp",
   ]
 }
