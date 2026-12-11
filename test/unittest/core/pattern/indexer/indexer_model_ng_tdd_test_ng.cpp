@@ -27,7 +27,7 @@ constexpr FontWeight TEST_FONT_WEIGHT = FontWeight::BOLD;
 
 class IndexerModelTddTestNg : public IndexerTestNg {
 public:
-    static RefPtr<FrameNode> CreateStaticIndexer(std::vector<std::string>& arrayValue, int32_t selected, bool isArc)
+    RefPtr<FrameNode> CreateStaticIndexer(std::vector<std::string>& arrayValue, int32_t selected, bool isArc)
     {
         ResetElmtId();
         ViewStackProcessor::GetInstance()->StartGetAccessRecordingFor(GetElmtId());
@@ -104,8 +104,8 @@ HWTEST_F(IndexerModelTddTestNg, IndexerSetSelectedFont001, TestSize.Level1)
     ASSERT_NE(layoutProperty, nullptr);
 
     // Font size set: applied to the selected font style.
-    auto fontSize = TEST_FONT_SIZE;
-    auto fontWeight = TEST_FONT_WEIGHT;
+    std::optional<Dimension> fontSize = TEST_FONT_SIZE;
+    std::optional<FontWeight> fontWeight = TEST_FONT_WEIGHT;
     std::optional<std::vector<std::string>> fontFamily;
     std::optional<OHOS::Ace::FontStyle> fontStyle;
     IndexerModelNG::SetSelectedFont(AceType::RawPtr(frameNode_), fontSize, fontWeight, fontFamily, fontStyle);
@@ -135,8 +135,8 @@ HWTEST_F(IndexerModelTddTestNg, IndexerSetPopupFont001, TestSize.Level1)
     auto layoutProperty = frameNode_->GetLayoutProperty<IndexerLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
 
-    auto fontSize = TEST_FONT_SIZE;
-    auto fontWeight = TEST_FONT_WEIGHT;
+    std::optional<Dimension> fontSize = TEST_FONT_SIZE;
+    std::optional<FontWeight> fontWeight = TEST_FONT_WEIGHT;
     std::optional<std::vector<std::string>> fontFamily;
     std::optional<OHOS::Ace::FontStyle> fontStyle;
     IndexerModelNG::SetPopupFont(AceType::RawPtr(frameNode_), fontSize, fontWeight, fontFamily, fontStyle);
@@ -165,8 +165,8 @@ HWTEST_F(IndexerModelTddTestNg, IndexerSetFont001, TestSize.Level1)
     auto layoutProperty = frameNode_->GetLayoutProperty<IndexerLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
 
-    auto fontSize = TEST_FONT_SIZE;
-    auto fontWeight = TEST_FONT_WEIGHT;
+    std::optional<Dimension> fontSize = TEST_FONT_SIZE;
+    std::optional<FontWeight> fontWeight = TEST_FONT_WEIGHT;
     std::optional<std::vector<std::string>> fontFamily;
     std::optional<OHOS::Ace::FontStyle> fontStyle;
     IndexerModelNG::SetFont(AceType::RawPtr(frameNode_), fontSize, fontWeight, fontFamily, fontStyle);

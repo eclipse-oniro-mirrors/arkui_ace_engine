@@ -111,9 +111,13 @@ HWTEST_F(TitleBarMultiThreadTddTestNg, TitleBarDetachFromMainTreeMultiThread001,
     auto pattern = titleBarNode->GetPattern<TitleBarPattern>();
     ASSERT_NE(pattern, nullptr);
 
-    // Without a registered id: no unregister happens, no crash.
+    // Node creation goes through OnAttachToFrameNode, which registers a half-fold
+    // hover callback on the pipeline.
+    ASSERT_TRUE(pattern->HasHalfFoldHoverChangedCallbackId());
+    EXPECT_EQ(pipeline->halfFoldHoverChangedCallbackMap_.size(), 1u)
+
+    // Detach unregisters the registered callback from the pipeline.
     pattern->OnDetachFromMainTreeMultiThread();
-    EXPECT_FALSE(pattern->HasHalfFoldHoverChangedCallbackId());
     EXPECT_TRUE(pipeline->halfFoldHoverChangedCallbackMap_.empty());
 
     // With a registered id: the callback is removed from the pipeline.

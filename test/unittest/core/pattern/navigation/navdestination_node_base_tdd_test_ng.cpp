@@ -144,8 +144,8 @@ HWTEST_F(NavDestinationNodeBaseTddTestNg, NavDestAdjustLayoutConstraint001, Test
     navDestination->rotateAngle_ = ROTATION_90;
     navDestination->SetPageViewportConfig(AceType::MakeRefPtr<PageViewportConfig>());
     result = navDestination->AdjustLayoutConstarintIfNeeded(origin);
-    EXPECT_FLOAT_EQ(result.maxSize.Width(), std::numeric_limits<float>::infinity());
-    EXPECT_FLOAT_EQ(result.maxSize.Height(), std::numeric_limits<float>::infinity());
+    EXPECT_FLOAT_EQ(result.maxSize.Width(), infinity<float>());
+    EXPECT_FLOAT_EQ(result.maxSize.Height(), infinity<float>());
 }
 
 /**
@@ -250,7 +250,7 @@ HWTEST_F(NavDestinationNodeBaseTddTestNg, NavDestCalcTranslateForSlideTransition
 
     // Exit downwards with 270 degree rotation: swapped height is used.
     navDestination->rotateAngle_ = ROTATION_270;
-    translate = navDestination->CalcTranslateForSlideTransition(paintRect, false, true, true);
+    translate = navDestination->CalcTranslateForSlideTransition(paintRect, false, false, true);
     EXPECT_EQ(translate, OffsetF(0.0f, TEST_WIDTH));
 }
 

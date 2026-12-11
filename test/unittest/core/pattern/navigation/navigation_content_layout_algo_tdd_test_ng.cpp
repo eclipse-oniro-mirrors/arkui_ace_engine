@@ -93,7 +93,7 @@ void AppendNavDestination(
     parentWrapper->AppendChild(wrapper);
 }
 
-void UpdateHostLayoutConstraint(const RefPtr<FrameNode>& host, float width, float height)
+void UpdateWrapperLayoutConstraint(const RefPtr<LayoutWrapper>& wrapper, float width, float height)
 {
     LayoutConstraintF constraint;
     constraint.selfIdealSize.SetWidth(width);
@@ -104,8 +104,9 @@ void UpdateHostLayoutConstraint(const RefPtr<FrameNode>& host, float width, floa
     constraint.maxSize.SetHeight(height);
     constraint.percentReference.SetWidth(width);
     constraint.percentReference.SetHeight(height);
-    host->GetLayoutProperty()->UpdateLayoutConstraint(constraint);
-    host->GetLayoutProperty()->UpdateContentConstraint();
+    auto layoutProperty = wrapper->GetLayoutProperty();
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
 }
 } // namespace
 
@@ -139,7 +140,7 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentMeasureForceMeasurePropert
     ASSERT_NE(navigation, nullptr);
     auto layoutWrapper = navigation->CreateLayoutWrapper();
     ASSERT_NE(layoutWrapper, nullptr);
-    UpdateHostLayoutConstraint(navigation, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+    UpdateWrapperLayoutConstraint(layoutWrapper, CONTAINER_WIDTH, CONTAINER_HEIGHT);
 
     // Force-measure navdestination with a title bar: both property flags get updated.
     auto navDest = CreateNavDestination(true);
@@ -190,7 +191,7 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentMeasureSkipInvalidChildren
     ASSERT_NE(navigation, nullptr);
     auto layoutWrapper = navigation->CreateLayoutWrapper();
     ASSERT_NE(layoutWrapper, nullptr);
-    UpdateHostLayoutConstraint(navigation, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+    UpdateWrapperLayoutConstraint(layoutWrapper, CONTAINER_WIDTH, CONTAINER_HEIGHT);
 
     // Plain frame node child: skipped entirely, no layout constraint applied.
     auto plainChild = FrameNode::CreateFrameNode(
@@ -222,11 +223,11 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentMeasureSkipInvalidChildren
     EXPECT_EQ(visibleProbe->measureCount_, 1);
     EXPECT_EQ(invisibleProbe->measureCount_, 0);
     // The invisible child still receives the parent constraint.
-    auto constraint = invisibleDest->GetLayoutProperty()->GetLayoutConstraint();
+    auto constraint = invisibleWrapper->GetLayoutProperty()->GetLayoutConstraint();
     ASSERT_TRUE(constraint.has_value());
     EXPECT_FLOAT_EQ(constraint->maxSize.Width(), CONTAINER_WIDTH);
     // The plain child is not a NavDestination, so no constraint is written.
-    EXPECT_FALSE(plainChild->GetLayoutProperty()->GetLayoutConstraint().has_value());
+    EXPECT_FALSE(plainWrapper->GetLayoutProperty()->GetLayoutConstraint().has_value());
 }
 
 /**
@@ -241,7 +242,7 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentMeasureNoChild001, TestSiz
     auto layoutWrapper = navigation->CreateLayoutWrapper();
     ASSERT_NE(layoutWrapper, nullptr);
     ASSERT_EQ(layoutWrapper->GetTotalChildCount(), 0);
-    UpdateHostLayoutConstraint(navigation, CONTAINER_WIDTH, CONTAINER_HEIGHT);
+    UpdateWrapperLayoutConstraint(layoutWrapper, CONTAINER_WIDTH, CONTAINER_HEIGHT);
 
     NavigationContentLayoutAlgorithm algorithm;
     algorithm.Measure(AceType::RawPtr(layoutWrapper));
@@ -262,7 +263,7 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentLayoutAlignment001, TestSi
     ASSERT_NE(navigation, nullptr);
     auto layoutWrapper = navigation->CreateLayoutWrapper();
     ASSERT_NE(layoutWrapper, nullptr);
-    auto geometryNode = navigation->GetGeometryNode();
+    auto geometryNode = layoutWrapper->GetGeometryNode();
     ASSERT_NE(geometryNode, nullptr);
     geometryNode->SetFrameSize(SizeF(CONTAINER_WIDTH, CONTAINER_HEIGHT));
     geometryNode->SetContentSize(SizeF(CHILD_WIDTH, CHILD_HEIGHT));
@@ -295,7 +296,7 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentLayoutAlignment001, TestSi
     EXPECT_EQ(visibleDest->GetGeometryNode()->GetMarginFrameOffset(), OffsetF(260.0f, 150.0f));
     EXPECT_EQ(invisibleDest->GetGeometryNode()->GetMarginFrameOffset(), OffsetF(999.0f, 999.0f));
     EXPECT_EQ(plainChild->GetGeometryNode()->GetMarginFrameOffset(), OffsetF(888.0f, 888.0f));
-    auto content = geometryNode->GetContent();
+    const auto& content = geometryNode->GetContent();
     ASSERT_NE(content, nullptr);
     EXPECT_EQ(content->GetRect().GetOffset(), OffsetF(260.0f, 150.0f));
 }
@@ -309,21 +310,19 @@ HWTEST_F(NavigationContentLayoutAlgoTddTestNg, ContentLayoutPositionAlignment001
 {
     auto navigation = CreateNavigationHost();
     ASSERT_NE(navigation, nullptr);
-    auto layoutWrapper = navigation->CreateLayoutWrapper();
-    ASSERT_NE(layoutWrapper, nullptr);
-    auto geometryNode = navigation->GetGeometryNode();
-    ASSERT_NE(geometryNode, nullptr);
-    geometryNode->SetFrameSize(SizeF(CONTAINER_WIDTH, CONTAINER_HEIGHT));
-
     auto layoutProperty = navigation->GetLayoutProperty();
     ASSERT_NE(layoutProperty, nullptr);
-    auto positionProperty = layoutProperty->GetPositionProperty();
-    ASSERT_NE(positionProperty, nullptr);
-    positionProperty->UpdateAlignment(Alignment::TOP_START);
+    layoutProperty->UpdateAlignment(Alignment::TOP_LEFT);
     PaddingProperty padding;
     padding.left = CalcLength(PADDING_LEFT);
     padding.top = CalcLength(PADDING_TOP);
     layoutProperty->UpdatePadding(padding);
+
+    auto layoutWrapper = navigation->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto geometryNode = layoutWrapper->GetGeometryNode();
+    ASSERT_NE(geometryNode, nullptr);
+    geometryNode->SetFrameSize(SizeF(CONTAINER_WIDTH,CONTAINER_HEIGHT));
 
     auto visibleDest = CreateNavDestination(true);
     ASSERT_NE(visibleDest, nullptr);

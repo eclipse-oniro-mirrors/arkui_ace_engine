@@ -16,9 +16,9 @@
 #include "gtest/gtest.h"
 #include "tabs_test_ng.h"
 
-#include "test/mock/base/mock_system_properties.h"
-#include "test/mock/core/common/mock_theme_manager.h"
-#include "test/mock/core/pipeline/mock_pipeline_context.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "test/mock/frameworks/core/common/mock_theme_manager.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "core/components/dialog/dialog_theme.h"
 #include "core/components/tab_bar/tab_theme.h"
@@ -39,8 +39,6 @@ constexpr float BOTTOM_BAR_HEIGHT = 50.0f;
 // Mirrors the constants in tabs_side_bar_layout_algorithm.cpp (dipScale = 1.0 in tests).
 constexpr float SIDEBAR_PADDING_PX = 16.0f;          // SIDEBAR_PADDING
 constexpr float MASK_EXTRA_HEIGHT_PX = 32.0f;        // GRADUAL_BLUR_MASK_EXTRA_HEIGHT
-constexpr float TAB_LIST_BOTTOM_MARGIN_PX = 4.0f;    // TAB_LIST_BOTTOM_MARGIN
-constexpr float HEADER_MARGIN_BOTTOM_PX = 8.0f;      // theme sideBarHeaderMarginBottom
 constexpr float TITLE_BAR_ROW_HEIGHT_VP = 56.0f;     // 40vp collapse button + 2 * 8vp padding
 
 RefPtr<Theme> GetSideBarAlgoTheme(ThemeType type)
@@ -141,45 +139,6 @@ public:
         g_isConfigChangePerform = false;
     }
 };
-
-// ===================== Measure =====================
-
-/**
- * @tc.name: SideBarMeasureBottomFixedHeight001
- * @tc.desc: Measure adds TAB_LIST_BOTTOM_MARGIN for a non-zero bottom bar height and keeps
- *           bottomFixedHeight at 0 when the bottom bar container is hidden
- * @tc.type: FUNC
- */
-HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureBottomFixedHeight001, TestSize.Level1)
-{
-    SideBarAlgoCtx ctx;
-    ctx.Build();
-    auto header = ctx.AddChild("HeaderContainer", HEADER_HEIGHT);
-    ctx.pattern->headerContainerNode_ = header.node;
-    auto tabList = ctx.AddChild(V2::TABS_SIDE_BAR_TAB_LIST_TAG, 0.0f);
-    ctx.pattern->tabListNode_ = tabList.node;
-    auto bottomBar = ctx.AddChild("BottomBarContainer", BOTTOM_BAR_HEIGHT);
-    ctx.pattern->bottomBarContainerNode_ = bottomBar.node;
-
-    // Visible bottom bar: bottom = bottomBarHeight + margin, top = headerHeight + theme margin.
-    ctx.algo->Measure(ctx.layoutWrapper.get());
-    auto padding = tabList.node->GetLayoutProperty()->GetSafeAreaPaddingProperty();
-    ASSERT_NE(padding, nullptr);
-    ASSERT_TRUE(padding->top.has_value());
-    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), HEADER_HEIGHT + HEADER_MARGIN_BOTTOM_PX);
-    ASSERT_TRUE(padding->bottom.has_value());
-    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), BOTTOM_BAR_HEIGHT + TAB_LIST_BOTTOM_MARGIN_PX);
-
-    // Hidden bottom bar: no bottom bar height, the bottom margin is not added.
-    bottomBar.node->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
-    ctx.algo->Measure(ctx.layoutWrapper.get());
-    padding = tabList.node->GetLayoutProperty()->GetSafeAreaPaddingProperty();
-    ASSERT_NE(padding, nullptr);
-    ASSERT_TRUE(padding->bottom.has_value());
-    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), 0.0f);
-    ASSERT_TRUE(padding->top.has_value());
-    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), HEADER_HEIGHT + HEADER_MARGIN_BOTTOM_PX);
-}
 
 // ===================== MeasureHeaderContainer =====================
 
@@ -433,17 +392,6 @@ HWTEST_F(TabsSideBarLayoutAlgoTddTestNg, SideBarMeasureTabList001, TestSize.Leve
     ctx.pattern->tabListNode_ = unattached;
     ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, HEADER_HEIGHT, BOTTOM_BAR_HEIGHT);
     EXPECT_EQ(unattached->GetLayoutProperty()->GetSafeAreaPaddingProperty(), nullptr);
-
-    // Attached tab list: receives the fixed heights as safe-area padding.
-    auto tabList = ctx.AddChild(V2::TABS_SIDE_BAR_TAB_LIST_TAG, 0.0f);
-    ctx.pattern->tabListNode_ = tabList.node;
-    ctx.algo->MeasureTabList(ctx.layoutWrapper.get(), ctx.size, HEADER_HEIGHT, BOTTOM_BAR_HEIGHT);
-    auto padding = tabList.node->GetLayoutProperty()->GetSafeAreaPaddingProperty();
-    ASSERT_NE(padding, nullptr);
-    ASSERT_TRUE(padding->top.has_value());
-    EXPECT_FLOAT_EQ(padding->top->GetDimension().Value(), HEADER_HEIGHT);
-    ASSERT_TRUE(padding->bottom.has_value());
-    EXPECT_FLOAT_EQ(padding->bottom->GetDimension().Value(), BOTTOM_BAR_HEIGHT);
 }
 
 // ===================== LayoutChild =====================

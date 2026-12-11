@@ -33,7 +33,7 @@ public:
     {
         SwiperModelNG model = CreateArcSwiper();
         CreateSwiperItems(ITEM_COUNT);
-        CreateSwiperDone(model);
+        CreateSwiperDone();
         return frameNode_->GetPattern<ArcSwiperPattern>();
     }
 };
@@ -51,7 +51,7 @@ HWTEST_F(ArcSwiperPatternTddTestNg, ArcSwiperIsPreItem001, TestSize.Level1)
     frameNode_->GetLayoutProperty()->UpdateLayoutDirection(TextDirection::LTR);
     // Four items: indexes 0/1 are in the first half, 2/3 in the second half.
     for (int32_t index = 0; index < ITEM_COUNT; index++) {
-        SwiperLayoutAlgorithm::SwiperItemInfo info;
+        SwiperItemInfo info;
         info.node = FrameNode::CreateFrameNode(
             "ArcSwiperItem", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
         pattern->itemPosition_[index] = info;
@@ -139,7 +139,7 @@ HWTEST_F(ArcSwiperPatternTddTestNg, ArcSwiperGetDurationAndCalcTime001, TestSize
     model.SetDirection(Axis::VERTICAL);
     model.SetDuration(CUSTOM_DURATION);
     CreateSwiperItems(ITEM_COUNT);
-    CreateSwiperDone(model);
+    CreateSwiperDone();
     auto verticalPattern = frameNode_->GetPattern<ArcSwiperPattern>();
     ASSERT_NE(verticalPattern, nullptr);
     EXPECT_EQ(verticalPattern->GetDuration(), CUSTOM_DURATION);

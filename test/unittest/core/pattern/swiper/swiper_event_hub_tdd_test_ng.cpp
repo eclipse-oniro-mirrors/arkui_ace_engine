@@ -18,6 +18,7 @@
 
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/pattern/swiper/swiper_pattern.h"
+#include "test/mock/framework/core/pipeline/mock_pipeline_context.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -93,7 +94,7 @@ HWTEST_F(SwiperEventHubTddTestNg, EventHubFireScrollStateChangedEvent001, TestSi
 
     // No event set: early return, nothing recorded.
     int32_t firedState = -1;
-    eventHub->FireScrollStateChangedEvent(ScrollState::SCROLLING);
+    eventHub->FireScrollStateChangedEvent(ScrollState::SCROLL);
     EXPECT_EQ(firedState, -1);
 
     // Valid event: fired with the scroll state as int32.
@@ -246,7 +247,7 @@ HWTEST_F(SwiperEventHubTddTestNg, EventHubNotifySwiperObserver001, TestSize.Leve
 {
     SwiperModelNG model = CreateSwiper();
     CreateSwiperItems(3);
-    CreateSwiperDone(model);
+    CreateSwiperDone();
     auto eventHub = frameNode_->GetEventHub<SwiperEventHub>();
     ASSERT_NE(eventHub, nullptr);
     auto pattern = frameNode_->GetPattern<SwiperPattern>();

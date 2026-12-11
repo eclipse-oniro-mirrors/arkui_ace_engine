@@ -232,15 +232,15 @@ HWTEST_F(ForceSplitManagerTddTestNg, TddSetDragStoppedRatio001, TestSize.Level1)
     manager->squareSplitRatio_ = 0.0f;
     manager->splitRatio_ = TEST_RATIO; // avoid triggering OnForceSplitRatioUpdate
     manager->SetDragStoppedRatio(TEST_RATIO);
-    EXPECT_FLOAT_EQ(manager->wideSplitRatio_, TEST_RATIO);
-    EXPECT_FLOAT_EQ(manager->squareSplitRatio_, 0.0f);
+    EXPECT_FLOAT_EQ(manager->wideSplitRatio_.value_or(-1.0f), TEST_RATIO);
+    EXPECT_FLOAT_EQ(manager->squareSplitRatio_.value_or(-1.0f), 0.0f);
 
     // Square mode draggable: the square ratio is stored.
     manager->mode_ = ForceSplitMode::SQUARE_SPLIT;
     manager->squareSplitIsDraggable_ = true;
     manager->squareSplitRatio_ = 0.0f;
     manager->SetDragStoppedRatio(TEST_OTHER_RATIO);
-    EXPECT_FLOAT_EQ(manager->squareSplitRatio_, TEST_OTHER_RATIO);
+    EXPECT_FLOAT_EQ(manager->squareSplitRatio_.value_or(-1.0f), TEST_OTHER_RATIO);
 
     // Neither mode draggable: no ratio is stored.
     manager->mode_ = ForceSplitMode::WIDE_SPLIT;
@@ -248,7 +248,7 @@ HWTEST_F(ForceSplitManagerTddTestNg, TddSetDragStoppedRatio001, TestSize.Level1)
     manager->squareSplitIsDraggable_ = false;
     manager->wideSplitRatio_ = 0.0f;
     manager->SetDragStoppedRatio(0.9f);
-    EXPECT_FLOAT_EQ(manager->wideSplitRatio_, 0.0f);
+    EXPECT_FLOAT_EQ(manager->wideSplitRatio_.value_or(-1.0f), 0.0f);
 }
 
 /**
@@ -267,7 +267,9 @@ HWTEST_F(ForceSplitManagerTddTestNg, TddCreateDragMaskNode001, TestSize.Level1)
     EXPECT_EQ(maskNode->GetTag(), "ForceSplitDragMask");
     auto layoutProperty = maskNode->GetLayoutProperty<StackLayoutProperty>();
     ASSERT_NE(layoutProperty, nullptr);
-    EXPECT_EQ(layoutProperty->GetAlignmentValue(Alignment::CENTER), Alignment::TOP_LEFT);
+    const auto& positionProperty = layoutProperty->GetPositionProperty();
+    ASSERT_NE(positionProperty, nullptr);
+    EXPECT_EQ(positionProperty->GetAlignment().value_or(Alignment::CENTER), Alignment::TOP_LEFT);
     const auto& expandOpts = layoutProperty->GetSafeAreaExpandOpts();
     ASSERT_NE(expandOpts, nullptr);
     EXPECT_EQ(expandOpts->edges, SAFE_AREA_EDGE_ALL);

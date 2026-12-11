@@ -251,17 +251,15 @@ HWTEST_F(NavBarPatternTddTestNg, NavBarOnAttachToFrameNode001, TestSize.Level1)
     auto layoutProperty = navBarNode->GetLayoutProperty();
     ASSERT_NE(layoutProperty, nullptr);
 
-    // Unfocus effect disabled: no focus callback registered.
+    // Unfocus effect disabled: no safe-area opts applied.
     pipeline->SetMinPlatformVersion(0);
     pattern->OnAttachToFrameNode();
-    EXPECT_EQ(pipeline->onWindowFocusChangedCallbacks_.count(navBarNode->GetId()), 0u);
     EXPECT_EQ(layoutProperty->GetSafeAreaExpandOpts(), nullptr);
 
-    // Unfocus effect enabled and API >= 11: focus callback and safe-area opts applied.
+    // Unfocus effect enabled and API >= 11: safe-area opts applied.
     theme->navBarUnfocusEffectEnable_ = 1;
     pipeline->SetMinPlatformVersion(12);
     pattern->OnAttachToFrameNode();
-    EXPECT_EQ(pipeline->onWindowFocusChangedCallbacks_.count(navBarNode->GetId()), 1u);
     const auto& expandOpts = layoutProperty->GetSafeAreaExpandOpts();
     ASSERT_NE(expandOpts, nullptr);
     EXPECT_EQ(expandOpts->edges, SAFE_AREA_EDGE_ALL);

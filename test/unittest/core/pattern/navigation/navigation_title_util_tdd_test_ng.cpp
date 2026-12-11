@@ -25,6 +25,7 @@
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/image/image_layout_property.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
+#include "core/components_ng/pattern/linear_layout/linear_layout_property.h" 
 #include "core/components_ng/pattern/navigation/navigation_title_util.h"
 #include "core/components_ng/pattern/navigation/title_bar_node.h"
 #include "core/components_ng/pattern/navigation/title_bar_pattern.h"
@@ -123,7 +124,7 @@ HWTEST_F(NavigationTitleUtilTddTestNg, TitleUtilCreateBarItemIconNode001, TestSi
     auto imageLayoutProperty = iconNode->GetLayoutProperty<ImageLayoutProperty>();
     ASSERT_NE(imageLayoutProperty, nullptr);
     EXPECT_TRUE(imageLayoutProperty->GetImageSourceInfoValue(ImageSourceInfo()).IsValid());
-    auto calcLayout = imageLayoutProperty->GetCalcLayoutConstraint();
+    const auto& calcLayout = imageLayoutProperty->GetCalcLayoutConstraint();
     ASSERT_NE(calcLayout, nullptr);
     ASSERT_TRUE(calcLayout->selfIdealSize.has_value());
     EXPECT_TRUE(calcLayout->selfIdealSize->Width().has_value());
@@ -159,14 +160,14 @@ HWTEST_F(NavigationTitleUtilTddTestNg, TitleUtilCreateOrUpdateSubtitle001, TestS
     auto subtitle = AceType::DynamicCast<FrameNode>(titleBarNode->GetSubtitle());
     ASSERT_NE(subtitle, nullptr);
     EXPECT_EQ(subtitle->GetTag(), V2::TEXT_ETS_TAG);
-    EXPECT_EQ(subtitle->GetLayoutProperty<TextLayoutProperty>()->GetContentValue(""), "subtitle");
+    EXPECT_EQ(subtitle->GetLayoutProperty<TextLayoutProperty>()->GetContentValue(u""), u"subtitle");
 
     // Existing subtitle: content updated in place.
     titleInfo.subtitle = "newSubtitle";
     NavigationTitleUtil::CreateOrUpdateSubtitle(titleBarNode, titleInfo);
     subtitle = AceType::DynamicCast<FrameNode>(titleBarNode->GetSubtitle());
     ASSERT_NE(subtitle, nullptr);
-    EXPECT_EQ(subtitle->GetLayoutProperty<TextLayoutProperty>()->GetContentValue(""), "newSubtitle");
+    EXPECT_EQ(subtitle->GetLayoutProperty<TextLayoutProperty>()->GetContentValue(u""), u"newSubtitle");
 
     // hasSubTitle false: subtitle removed.
     titleInfo.hasSubTitle = false;
