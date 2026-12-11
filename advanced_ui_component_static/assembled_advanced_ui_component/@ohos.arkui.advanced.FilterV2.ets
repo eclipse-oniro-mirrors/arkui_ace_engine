@@ -978,7 +978,7 @@ export struct FilterV2 {
   }
 
   aboutToDisappear(): void {
-    if (this.callbackId) {
+    if (this.callbackId !== undefined) {
       let context: UIContext = this.getUIContext();
       if (context.getHostContext() !== undefined) {
         this.applicationContext.offEnvironment(this.callbackId!.toInt(),
