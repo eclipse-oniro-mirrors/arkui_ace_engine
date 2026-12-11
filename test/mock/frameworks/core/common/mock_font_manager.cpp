@@ -17,6 +17,7 @@
 #include "core/common/font_loader.h"
 #include "core/common/font_change_observer.h"
 #include "core/common/font_manager.h"
+#include "core/pipeline/pipeline_base.h"
 
 namespace OHOS::Ace {
 std::string FontManager::appCustomFont_ = "";
@@ -113,7 +114,15 @@ std::string FontManager::GetAppCustomFont() const
 void FontManager::StartAbilityOnInstallAppInStore(const std::string& appName) const {}
 void FontManager::OnPreviewMenuOptionClick(TextDataDetectType type, const std::string& content) {}
 void FontManager::StartAbilityOnCalendar(const std::map<std::string, std::string>& params) const {}
-void FontManager::UpdateStyleOptimizeFlagInCurrentLanguage() {}
+void FontManager::UpdateStyleOptimizeFlagInCurrentLanguage()
+{
+    // Mirror the real implementation: refresh the pipeline configTextStyleOptimizeFlag
+    // after the style optimize flags are updated. The flag values themselves are set
+    // directly on the mock instance by tests.
+    auto context = PipelineBase::GetCurrentContextSafelyWithCheck();
+    CHECK_NULL_VOID(context);
+    context->UpdateConfigTextStyleOptimizeFlag();
+}
 
 bool FontManager::GetFallbackLineSpacingStyleOptimizeFlag()
 {
