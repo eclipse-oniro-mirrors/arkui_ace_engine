@@ -305,7 +305,7 @@ bool UINode::MarkRemoving()
 
 bool UINode::MaybeRelease()
 {
-    return {};
+    return Referenced::MaybeRelease();
 }
 
 void UINode::MountToParent(
