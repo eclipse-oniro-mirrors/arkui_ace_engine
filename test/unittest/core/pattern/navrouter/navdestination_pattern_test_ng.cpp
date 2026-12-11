@@ -2107,4 +2107,1619 @@ HWTEST_F(NavDestinationPatternTestNg, GetJSViewNameTest008, TestSize.Level1)
     auto jsViewNames = navDestinationPattern->GetJSViewName();
     EXPECT_TRUE(jsViewNames.empty());
 }
+
+/**
+ * @tc.name: NotifyFullScreenOverlayRequestChange001
+ * @tc.desc: Branch: if (previousRequest == currentRequest) = true, return directly
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, NotifyFullScreenOverlayRequestChange001, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    PropertyChangeFlag flagBefore = navigationLayoutProperty->GetPropertyChangeFlag();
+
+    navDestinationPattern->NotifyFullScreenOverlayRequestChange(std::nullopt, std::nullopt);
+    EXPECT_EQ(navigationLayoutProperty->GetPropertyChangeFlag(), flagBefore);
+}
+
+/**
+ * @tc.name: NotifyFullScreenOverlayRequestChange002
+ * @tc.desc: Branch: if (!navigationNode) = true, return directly
+ *           Condition: GetNavigationNode() = nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, NotifyFullScreenOverlayRequestChange002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    ASSERT_EQ(navDestinationPattern->GetNavigationNode(), nullptr);
+
+    navDestinationPattern->NotifyFullScreenOverlayRequestChange(std::nullopt, true);
+    EXPECT_EQ(navDestinationPattern->GetNavigationNode(), nullptr);
+}
+
+/**
+ * @tc.name: NotifyFullScreenOverlayRequestChange003
+ * @tc.desc: Branch: if (!navigationNode) = false
+ *           Branch: if (overlayNode) = false
+ *           Branch: if (navigationContentNode) = true
+ *           Branch: if (!isCurFullscreenOverlay) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, NotifyFullScreenOverlayRequestChange003, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navigationContentNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(navigationContentNode, nullptr);
+    navigationNode->SetContentNode(navigationContentNode);
+    ASSERT_EQ(navigationNode->GetOverlayNode(), nullptr);
+    auto contentLayoutProperty = navigationContentNode->GetLayoutProperty();
+    ASSERT_NE(contentLayoutProperty, nullptr);
+    contentLayoutProperty->UpdateVisibility(VisibleType::GONE);
+
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+
+    // Empty navigation stack, GetTopDestination() returns nullptr and isCurFullscreenOverlay is false.
+    navDestinationPattern->NotifyFullScreenOverlayRequestChange(std::nullopt, true);
+    EXPECT_EQ(contentLayoutProperty->GetVisibilityValue(VisibleType::GONE), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: GetBackButtonState001
+ * @tc.desc: Branch: if (index == 0 && ((GetNavigationMode() == SPLIT && !IsFullScreenOverlay()) ||
+ *           GetHideNavBarValue(false))) = true
+ *           Condition: GetNavigationMode() = SPLIT, IsFullScreenOverlay() = false, index = 0
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState001, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    navigationPattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    EXPECT_FALSE(navDestinationPattern->GetBackButtonState());
+}
+
+/**
+ * @tc.name: GetBackButtonState002
+ * @tc.desc: Branch: if (index == 0 && ((GetNavigationMode() == SPLIT && !IsFullScreenOverlay()) ||
+ *           GetHideNavBarValue(false))) = true
+ *           Condition: GetNavigationMode() != SPLIT, GetHideNavBarValue(false) = true, index = 0
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState002, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    navigationLayoutProperty->propHideNavBar_ = true;
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    EXPECT_FALSE(navDestinationPattern->GetBackButtonState());
+}
+
+/**
+ * @tc.name: GetBackButtonState003
+ * @tc.desc: Branch: if (index == 0 && ((GetNavigationMode() == SPLIT && !IsFullScreenOverlay()) ||
+ *           GetHideNavBarValue(false))) = false
+ *           Condition: GetNavigationMode() = SPLIT, IsFullScreenOverlay() = true
+ *           Branch: CHECK_NULL_RETURN(titleNode, showBackButton), titleNode = nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState003, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    navigationPattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->SetIsFullScreenOverlay(true);
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    EXPECT_TRUE(navDestinationPattern->GetBackButtonState());
+}
+
+/**
+ * @tc.name: GetBackButtonState004
+ * @tc.desc: Branch: if (IsForceSplitSuccess() && IsForceSplitUseNavBar() && index == 0) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState004, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    navigationPattern->forceSplitSuccess_ = true;
+    navigationPattern->SetForceSplitUseNavBar(true);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    EXPECT_FALSE(navDestinationPattern->GetBackButtonState());
+}
+
+/**
+ * @tc.name: GetBackButtonState005
+ * @tc.desc: Branch: if (isCustomTitle) = true, return showBackButton directly
+ *           Condition: GetPrevTitleIsCustomValue(false) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState005, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->propPrevTitleIsCustom_ = true;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    EXPECT_TRUE(navDestinationPattern->GetBackButtonState());
+}
+
+/**
+ * @tc.name: GetBackButtonState006
+ * @tc.desc: Branch: if (titleBarPattern->IsFontSizeSettedByDeveloper()) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState006, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->isFontSizeSettedByDeveloper_ = true;
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    EXPECT_TRUE(navDestinationPattern->GetBackButtonState());
+}
+
+/**
+ * @tc.name: GetBackButtonState007
+ * @tc.desc: Branch: if (titleBarPattern->IsFontSizeSettedByDeveloper()) = false
+ *           Branch: titleNode is valid, theme is valid, font size adapt path:
+ *           if (targetFontSize == currentFontSize) = false, UpdateAdaptMaxFontSize
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, GetBackButtonState007, TestSize.Level1)
+{
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly([](ThemeType type) -> RefPtr<Theme> {
+        if (type == NavigationBarTheme::TypeId()) {
+            return AceType::MakeRefPtr<NavigationBarTheme>();
+        }
+        return nullptr;
+    });
+    EXPECT_CALL(*themeManager, GetTheme(_, _))
+        .WillRepeatedly([](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> {
+            if (type == NavigationBarTheme::TypeId()) {
+                return AceType::MakeRefPtr<NavigationBarTheme>();
+            }
+            return nullptr;
+        });
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto oldThemeManager = pipeline->GetThemeManager();
+    pipeline->SetThemeManager(themeManager);
+
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("Page1");
+    navDestinationPattern->SetCustomNode(navDestinationNode);
+    navDestinationNode->parent_ = navigationNode;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(titleNode, nullptr);
+    titleBarNode->SetTitle(titleNode);
+    auto textLayoutProperty = titleNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    navigationStack->navPathList_.emplace_back(std::make_pair("Page1", navDestinationNode));
+
+    auto theme = NavigationGetTheme();
+    ASSERT_NE(theme, nullptr);
+    // showBackButton is true, targetFontSize is GetTitleFontSizeMin()
+    EXPECT_TRUE(navDestinationPattern->GetBackButtonState());
+    EXPECT_EQ(textLayoutProperty->GetAdaptMaxFontSize().value_or(Dimension(0.0, DimensionUnit::FP)),
+        theme->GetTitleFontSizeMin());
+
+    pipeline->SetThemeManager(oldThemeManager);
+}
+
+/**
+ * @tc.name: CheckIfOrientationChanged001
+ * @tc.desc: Branch: if (hostNode->GetNavDestinationMode() == NavDestinationMode::DIALOG) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfOrientationChanged001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navDestinationNode->SetOrientation(Orientation::HORIZONTAL);
+    navDestinationPattern->isFirstTimeCheckOrientation_ = true;
+
+    navDestinationPattern->CheckIfOrientationChanged();
+    EXPECT_TRUE(navDestinationPattern->isFirstTimeCheckOrientation_);
+    EXPECT_FALSE(navDestinationNode->GetPreOrientation().has_value());
+}
+
+/**
+ * @tc.name: CheckIfOrientationChanged002
+ * @tc.desc: Branch: if (isFirstTimeCheckOrientation_) = true, record preOrientation and return
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfOrientationChanged002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetOrientation(Orientation::HORIZONTAL);
+    navDestinationPattern->isFirstTimeCheckOrientation_ = true;
+
+    navDestinationPattern->CheckIfOrientationChanged();
+    EXPECT_FALSE(navDestinationPattern->isFirstTimeCheckOrientation_);
+    EXPECT_EQ(navDestinationNode->GetPreOrientation().value_or(Orientation::UNSPECIFIED), Orientation::HORIZONTAL);
+}
+
+/**
+ * @tc.name: CheckIfOrientationChanged003
+ * @tc.desc: Branch: if (curOri == preOri) = false
+ *           Branch: navigationNode_ is null, CHECK_NULL_RETURN(navigationNode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfOrientationChanged003, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->isFirstTimeCheckOrientation_ = false;
+    navDestinationNode->SetPreOrientation(Orientation::HORIZONTAL);
+    navDestinationNode->SetOrientation(Orientation::VERTICAL);
+
+    navDestinationPattern->CheckIfOrientationChanged();
+    EXPECT_EQ(navDestinationNode->GetPreOrientation().value_or(Orientation::UNSPECIFIED), Orientation::VERTICAL);
+}
+
+/**
+ * @tc.name: CheckIfOrientationChanged004
+ * @tc.desc: Branch: if (!navigationPattern->IsPageLevelConfigEnabled() || !navigationPattern->IsFullPageNavigation())
+ *           = true, conditions are not met
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfOrientationChanged004, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckOrientation_ = false;
+    navDestinationNode->SetPreOrientation(Orientation::HORIZONTAL);
+    navDestinationNode->SetOrientation(Orientation::VERTICAL);
+
+    navDestinationPattern->CheckIfOrientationChanged();
+    EXPECT_EQ(navDestinationNode->GetPreOrientation().value_or(Orientation::UNSPECIFIED), Orientation::VERTICAL);
+}
+
+/**
+ * @tc.name: CheckIfOrientationChanged005
+ * @tc.desc: Branch: if (hostNode->IsOnAnimation()) = false
+ *           Branch: windowMgr->SetRequestedOrientation is called
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfOrientationChanged005, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->AttachToFrameNode(navigationNode);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto mockContainer = MockContainer::Current();
+    ASSERT_NE(mockContainer, nullptr);
+    int32_t oldVersion = mockContainer->GetApiTargetVersion();
+    mockContainer->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINETEEN));
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    navigationLayoutProperty->propUsrNavigationMode_ = NavigationMode::STACK;
+    navigationPattern->isFullPageNavigation_ = true;
+    auto pageNode = FrameNode::GetOrCreateFrameNode(V2::PAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    navigationPattern->pageNode_ = pageNode;
+    auto context = navigationNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto manager = context->GetWindowManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsPcOrPadFreeMultiWindowModeCallback([]() { return false; });
+    manager->SetIsFullScreenWindowCallback([]() { return true; });
+    mockContainer->SetIsUIExtensionWindow(false);
+    EXPECT_CALL(*mockContainer, IsMainWindow()).WillRepeatedly(Return(true));
+    std::optional<Orientation> requestedOrientation = Orientation::UNSPECIFIED;
+    manager->SetSetRequestedOrientationCallback(
+        [&requestedOrientation](std::optional<Orientation> orientation, bool needAnimation) {
+            requestedOrientation = orientation;
+        });
+
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckOrientation_ = false;
+    navDestinationNode->SetPreOrientation(Orientation::HORIZONTAL);
+    navDestinationNode->SetOrientation(Orientation::VERTICAL);
+
+    navDestinationPattern->CheckIfOrientationChanged();
+    EXPECT_EQ(requestedOrientation.value_or(Orientation::UNSPECIFIED), Orientation::VERTICAL);
+    mockContainer->SetApiTargetVersion(oldVersion);
+}
+
+/**
+ * @tc.name: CheckIfStatusBarConfigChanged001
+ * @tc.desc: Branch: if (hostNode->GetNavDestinationMode() == NavDestinationMode::DIALOG) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfStatusBarConfigChanged001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navDestinationNode->SetStatusBarConfig(std::make_pair(true, true));
+    navDestinationPattern->isFirstTimeCheckStatusBarConfig_ = true;
+
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_TRUE(navDestinationPattern->isFirstTimeCheckStatusBarConfig_);
+    EXPECT_FALSE(navDestinationNode->GetPreStatusBarConfig().has_value());
+}
+
+/**
+ * @tc.name: CheckIfStatusBarConfigChanged002
+ * @tc.desc: Branch: if (isFirstTimeCheckStatusBarConfig_) = true, record preConfig and return
+ *           Branch: if (curConfig == preConfig) = true, return directly on second call
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfStatusBarConfigChanged002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetStatusBarConfig(std::make_pair(true, true));
+    navDestinationPattern->isFirstTimeCheckStatusBarConfig_ = true;
+
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_FALSE(navDestinationPattern->isFirstTimeCheckStatusBarConfig_);
+    EXPECT_TRUE(navDestinationNode->GetPreStatusBarConfig().has_value());
+    EXPECT_EQ(navDestinationNode->GetPreStatusBarConfig().value().first, true);
+    // second call with same config, curConfig == preConfig, return directly
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_EQ(navDestinationNode->GetPreStatusBarConfig().value().first, true);
+}
+
+/**
+ * @tc.name: CheckIfStatusBarConfigChanged003
+ * @tc.desc: Branch: if (curConfig == preConfig) = false
+ *           Branch: navigationNode_ is null, CHECK_NULL_RETURN(navigationNode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfStatusBarConfigChanged003, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->isFirstTimeCheckStatusBarConfig_ = false;
+    navDestinationNode->SetPreStatusBarConfig(std::make_pair(true, true));
+    navDestinationNode->SetStatusBarConfig(std::make_pair(false, false));
+
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_EQ(navDestinationNode->GetPreStatusBarConfig().value().first, false);
+    EXPECT_EQ(navDestinationNode->GetPreStatusBarConfig().value().second, false);
+}
+
+/**
+ * @tc.name: CheckIfStatusBarConfigChanged004
+ * @tc.desc: Branch: if (!navigationPattern->IsPageLevelConfigEnabled() || !navigationPattern->IsFullPageNavigation())
+ *           = true, conditions are not met
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfStatusBarConfigChanged004, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckStatusBarConfig_ = false;
+    navDestinationNode->SetPreStatusBarConfig(std::make_pair(true, true));
+    navDestinationNode->SetStatusBarConfig(std::make_pair(false, false));
+
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_EQ(navDestinationNode->GetPreStatusBarConfig().value().first, false);
+}
+
+/**
+ * @tc.name: CheckIfStatusBarConfigChanged005
+ * @tc.desc: Branch: if (!navigationPattern->IsPageLevelConfigEnabled() || !navigationPattern->IsFullPageNavigation())
+ *           = false
+ *           Branch: if (curConfig.has_value()) = true, mgr->SetWindowSystemBarEnabled is called
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfStatusBarConfigChanged005, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->AttachToFrameNode(navigationNode);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto mockContainer = MockContainer::Current();
+    ASSERT_NE(mockContainer, nullptr);
+    int32_t oldVersion = mockContainer->GetApiTargetVersion();
+    mockContainer->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINETEEN));
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    navigationLayoutProperty->propUsrNavigationMode_ = NavigationMode::STACK;
+    navigationPattern->isFullPageNavigation_ = true;
+    auto pageNode = FrameNode::GetOrCreateFrameNode(V2::PAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    navigationPattern->pageNode_ = pageNode;
+    auto context = navigationNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto manager = context->GetWindowManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsPcOrPadFreeMultiWindowModeCallback([]() { return false; });
+    manager->SetIsFullScreenWindowCallback([]() { return true; });
+    mockContainer->SetIsUIExtensionWindow(false);
+    EXPECT_CALL(*mockContainer, IsMainWindow()).WillRepeatedly(Return(true));
+    SystemBarType barType = SystemBarType::NAVIGATION_INDICATOR;
+    std::optional<bool> enabled = std::nullopt;
+    manager->SetWindowSetSystemBarEnabledCallback(
+        [&barType, &enabled](SystemBarType type, std::optional<bool> isEnabled, std::optional<bool> needAnimation) {
+            barType = type;
+            enabled = isEnabled;
+            return true;
+        });
+
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckStatusBarConfig_ = false;
+    navDestinationNode->SetPreStatusBarConfig(std::make_pair(true, true));
+    navDestinationNode->SetStatusBarConfig(std::make_pair(false, false));
+
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_EQ(barType, SystemBarType::STATUS);
+    EXPECT_EQ(enabled.value_or(true), false);
+    mockContainer->SetApiTargetVersion(oldVersion);
+}
+
+/**
+ * @tc.name: CheckIfStatusBarConfigChanged006
+ * @tc.desc: Branch: if (curConfig.has_value()) = false, enable and animated stay nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfStatusBarConfigChanged006, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->AttachToFrameNode(navigationNode);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto mockContainer = MockContainer::Current();
+    ASSERT_NE(mockContainer, nullptr);
+    int32_t oldVersion = mockContainer->GetApiTargetVersion();
+    mockContainer->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINETEEN));
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    navigationLayoutProperty->propUsrNavigationMode_ = NavigationMode::STACK;
+    navigationPattern->isFullPageNavigation_ = true;
+    auto pageNode = FrameNode::GetOrCreateFrameNode(V2::PAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    navigationPattern->pageNode_ = pageNode;
+    auto context = navigationNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto manager = context->GetWindowManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsPcOrPadFreeMultiWindowModeCallback([]() { return false; });
+    manager->SetIsFullScreenWindowCallback([]() { return true; });
+    mockContainer->SetIsUIExtensionWindow(false);
+    EXPECT_CALL(*mockContainer, IsMainWindow()).WillRepeatedly(Return(true));
+    SystemBarType barType = SystemBarType::NAVIGATION_INDICATOR;
+    std::optional<bool> enabled = true;
+    manager->SetWindowSetSystemBarEnabledCallback(
+        [&barType, &enabled](SystemBarType type, std::optional<bool> isEnabled, std::optional<bool> needAnimation) {
+            barType = type;
+            enabled = isEnabled;
+            return true;
+        });
+
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckStatusBarConfig_ = false;
+    navDestinationNode->SetPreStatusBarConfig(std::make_pair(true, true));
+    navDestinationNode->SetStatusBarConfig(std::nullopt);
+
+    navDestinationPattern->CheckIfStatusBarConfigChanged();
+    EXPECT_EQ(barType, SystemBarType::STATUS);
+    EXPECT_FALSE(enabled.has_value());
+    mockContainer->SetApiTargetVersion(oldVersion);
+}
+
+
+/**
+ * @tc.name: CheckIfNavigationIndicatorConfigChagned001
+ * @tc.desc: Branch: if (hostNode->GetNavDestinationMode() == NavDestinationMode::DIALOG) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfNavigationIndicatorConfigChagned001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    navDestinationNode->SetNavigationIndicatorConfig(false);
+    navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_ = true;
+
+    navDestinationPattern->CheckIfNavigationIndicatorConfigChagned();
+    EXPECT_TRUE(navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_);
+    EXPECT_FALSE(navDestinationNode->GetPreNavigationIndicatorConfig().has_value());
+}
+
+/**
+ * @tc.name: CheckIfNavigationIndicatorConfigChagned002
+ * @tc.desc: Branch: if (isFirstTimeCheckNavigationIndicatorConfig_) = true, record preConfig and return
+ *           Branch: if (curConfig == preConfig) = true, return directly on second call
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfNavigationIndicatorConfigChagned002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetNavigationIndicatorConfig(false);
+    navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_ = true;
+
+    navDestinationPattern->CheckIfNavigationIndicatorConfigChagned();
+    EXPECT_FALSE(navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_);
+    EXPECT_TRUE(navDestinationNode->GetPreNavigationIndicatorConfig().has_value());
+    EXPECT_EQ(navDestinationNode->GetPreNavigationIndicatorConfig().value(), false);
+    // second call with same config, curConfig == preConfig, return directly
+    navDestinationPattern->CheckIfNavigationIndicatorConfigChagned();
+    EXPECT_EQ(navDestinationNode->GetPreNavigationIndicatorConfig().value(), false);
+}
+
+/**
+ * @tc.name: CheckIfNavigationIndicatorConfigChagned003
+ * @tc.desc: Branch: if (curConfig == preConfig) = false
+ *           Branch: navigationNode_ is null, CHECK_NULL_RETURN(navigationNode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfNavigationIndicatorConfigChagned003, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_ = false;
+    navDestinationNode->SetPreNavigationIndicatorConfig(true);
+    navDestinationNode->SetNavigationIndicatorConfig(false);
+
+    navDestinationPattern->CheckIfNavigationIndicatorConfigChagned();
+    EXPECT_EQ(navDestinationNode->GetPreNavigationIndicatorConfig().value(), false);
+}
+
+/**
+ * @tc.name: CheckIfNavigationIndicatorConfigChagned004
+ * @tc.desc: Branch: if (!navigationPattern->IsPageLevelConfigEnabled() || !navigationPattern->IsFullPageNavigation())
+ *           = false
+ *           Branch: if (curConfig.has_value()) = true, mgr->SetWindowSystemBarEnabled is called
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfNavigationIndicatorConfigChagned004, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->AttachToFrameNode(navigationNode);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto mockContainer = MockContainer::Current();
+    ASSERT_NE(mockContainer, nullptr);
+    int32_t oldVersion = mockContainer->GetApiTargetVersion();
+    mockContainer->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINETEEN));
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    navigationLayoutProperty->propUsrNavigationMode_ = NavigationMode::STACK;
+    navigationPattern->isFullPageNavigation_ = true;
+    auto pageNode = FrameNode::GetOrCreateFrameNode(V2::PAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    navigationPattern->pageNode_ = pageNode;
+    auto context = navigationNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto manager = context->GetWindowManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsPcOrPadFreeMultiWindowModeCallback([]() { return false; });
+    manager->SetIsFullScreenWindowCallback([]() { return true; });
+    mockContainer->SetIsUIExtensionWindow(false);
+    EXPECT_CALL(*mockContainer, IsMainWindow()).WillRepeatedly(Return(true));
+    SystemBarType barType = SystemBarType::STATUS;
+    std::optional<bool> enabled = std::nullopt;
+    manager->SetWindowSetSystemBarEnabledCallback(
+        [&barType, &enabled](SystemBarType type, std::optional<bool> isEnabled, std::optional<bool> needAnimation) {
+            barType = type;
+            enabled = isEnabled;
+            return true;
+        });
+
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_ = false;
+    navDestinationNode->SetPreNavigationIndicatorConfig(true);
+    navDestinationNode->SetNavigationIndicatorConfig(false);
+
+    navDestinationPattern->CheckIfNavigationIndicatorConfigChagned();
+    EXPECT_EQ(barType, SystemBarType::NAVIGATION_INDICATOR);
+    EXPECT_EQ(enabled.value_or(true), false);
+    mockContainer->SetApiTargetVersion(oldVersion);
+}
+
+/**
+ * @tc.name: CheckIfNavigationIndicatorConfigChagned005
+ * @tc.desc: Branch: if (curConfig.has_value()) = false, enable stays nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CheckIfNavigationIndicatorConfigChagned005, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->AttachToFrameNode(navigationNode);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto mockContainer = MockContainer::Current();
+    ASSERT_NE(mockContainer, nullptr);
+    int32_t oldVersion = mockContainer->GetApiTargetVersion();
+    mockContainer->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINETEEN));
+    auto navigationLayoutProperty = navigationNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(navigationLayoutProperty, nullptr);
+    navigationLayoutProperty->propUsrNavigationMode_ = NavigationMode::STACK;
+    navigationPattern->isFullPageNavigation_ = true;
+    auto pageNode = FrameNode::GetOrCreateFrameNode(V2::PAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    navigationPattern->pageNode_ = pageNode;
+    auto context = navigationNode->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto manager = context->GetWindowManager();
+    ASSERT_NE(manager, nullptr);
+    manager->SetIsPcOrPadFreeMultiWindowModeCallback([]() { return false; });
+    manager->SetIsFullScreenWindowCallback([]() { return true; });
+    mockContainer->SetIsUIExtensionWindow(false);
+    EXPECT_CALL(*mockContainer, IsMainWindow()).WillRepeatedly(Return(true));
+    SystemBarType barType = SystemBarType::STATUS;
+    std::optional<bool> enabled = true;
+    manager->SetWindowSetSystemBarEnabledCallback(
+        [&barType, &enabled](SystemBarType type, std::optional<bool> isEnabled, std::optional<bool> needAnimation) {
+            barType = type;
+            enabled = isEnabled;
+            return true;
+        });
+
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationPattern->isFirstTimeCheckNavigationIndicatorConfig_ = false;
+    navDestinationNode->SetPreNavigationIndicatorConfig(true);
+    navDestinationNode->SetNavigationIndicatorConfig(std::nullopt);
+
+    navDestinationPattern->CheckIfNavigationIndicatorConfigChagned();
+    EXPECT_EQ(barType, SystemBarType::NAVIGATION_INDICATOR);
+    EXPECT_FALSE(enabled.has_value());
+    mockContainer->SetApiTargetVersion(oldVersion);
+}
+
+
+/**
+ * @tc.name: OnDirtyLayoutWrapperSwap001
+ * @tc.desc: Branch: CHECK_NULL_RETURN(navDestinationContext_, false), navDestinationContext_ = nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDirtyLayoutWrapperSwap001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto layoutWrapper = navDestinationNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    DirtySwapConfig config;
+
+    EXPECT_FALSE(navDestinationPattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config));
+}
+
+/**
+ * @tc.name: OnDirtyLayoutWrapperSwap002
+ * @tc.desc: Branch: if (hostNode->GetNavDestinationType() == NavDestinationType::PROXY) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDirtyLayoutWrapperSwap002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->SetNavDestinationType(NavDestinationType::PROXY);
+    auto navDestinationContext = AceType::MakeRefPtr<NavDestinationContext>();
+    navDestinationPattern->SetNavDestinationContext(navDestinationContext);
+    auto layoutWrapper = navDestinationNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    DirtySwapConfig config;
+
+    EXPECT_FALSE(navDestinationPattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config));
+}
+
+/**
+ * @tc.name: OnDirtyLayoutWrapperSwap003
+ * @tc.desc: Branch: if (!currentDestSize.has_value() || currentDestSize.value() != curSize) = true
+ *           Branch: if (GetVisibilityValue(INVISIBLE) == VISIBLE) = true, NotifyNavDestinationSizeChange
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDirtyLayoutWrapperSwap003, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    auto navDestinationContext = AceType::MakeRefPtr<NavDestinationContext>();
+    navDestinationPattern->SetNavDestinationContext(navDestinationContext);
+    auto geometryNode = navDestinationNode->GetGeometryNode();
+    ASSERT_NE(geometryNode, nullptr);
+    geometryNode->SetFrameSize(SizeF(600.0f, 600.0f));
+    auto layoutWrapper = navDestinationNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    DirtySwapConfig config;
+
+    EXPECT_FALSE(navDestinationPattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config));
+    auto currentSize = navDestinationContext->GetCurrentSize();
+    EXPECT_TRUE(currentSize.has_value());
+    EXPECT_EQ(currentSize.value(), SizeF(600.0f, 600.0f));
+    EXPECT_EQ(navDestinationPattern->lastSizeChangeNotifyId_, 1);
+}
+
+/**
+ * @tc.name: OnDirtyLayoutWrapperSwap004
+ * @tc.desc: Branch: if (GetVisibilityValue(INVISIBLE) == VISIBLE) = false, needNotifySizeChangeWhenVisible_ = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDirtyLayoutWrapperSwap004, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navDestinationContext = AceType::MakeRefPtr<NavDestinationContext>();
+    navDestinationPattern->SetNavDestinationContext(navDestinationContext);
+    auto layoutProperty = navDestinationNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateVisibility(VisibleType::INVISIBLE);
+    auto geometryNode = navDestinationNode->GetGeometryNode();
+    ASSERT_NE(geometryNode, nullptr);
+    geometryNode->SetFrameSize(SizeF(600.0f, 600.0f));
+    auto layoutWrapper = navDestinationNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    DirtySwapConfig config;
+
+    EXPECT_FALSE(navDestinationPattern->OnDirtyLayoutWrapperSwap(layoutWrapper, config));
+    EXPECT_TRUE(navDestinationPattern->needNotifySizeChangeWhenVisible_);
+    EXPECT_EQ(navDestinationPattern->lastSizeChangeNotifyId_, 0);
+}
+
+/**
+ * @tc.name: NotifyNavDestinationSizeChange001
+ * @tc.desc: Branch: task notifyId < lastSizeChangeNotifyId_, return directly
+ *           Branch: task notifyId >= lastSizeChangeNotifyId_, notify to UIObserverHandler
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, NotifyNavDestinationSizeChange001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->lastSizeChangeNotifyId_ = 5;
+
+    // notifyId less than lastSizeChangeNotifyId_, task returns directly
+    navDestinationPattern->NotifyNavDestinationSizeChange(SizeF(100.0f, 100.0f), 3);
+    EXPECT_EQ(navDestinationPattern->lastSizeChangeNotifyId_, 5);
+
+    // notifyId not less than lastSizeChangeNotifyId_, notify executed with no observer registered
+    navDestinationPattern->NotifyNavDestinationSizeChange(SizeF(100.0f, 100.0f), 5);
+    EXPECT_EQ(navDestinationPattern->lastSizeChangeNotifyId_, 5);
+}
+
+/**
+ * @tc.name: OnActive001
+ * @tc.desc: Branch: if (navDestinationLayoutProperty->GetHideTitleBar().value_or(false)) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnActive001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarLayoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    ASSERT_NE(titleBarLayoutProperty, nullptr);
+    auto navDestinationLayoutProperty = navDestinationNode->GetLayoutProperty<NavDestinationLayoutProperty>();
+    ASSERT_NE(navDestinationLayoutProperty, nullptr);
+    navDestinationLayoutProperty->propHideTitleBar_ = true;
+
+    navDestinationPattern->OnActive();
+    EXPECT_EQ(titleBarLayoutProperty->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
+}
+
+/**
+ * @tc.name: OnActive002
+ * @tc.desc: Branch: if (navDestinationLayoutProperty->GetHideTitleBar().value_or(false)) = false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnActive002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarLayoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    ASSERT_NE(titleBarLayoutProperty, nullptr);
+    auto navDestinationLayoutProperty = navDestinationNode->GetLayoutProperty<NavDestinationLayoutProperty>();
+    ASSERT_NE(navDestinationLayoutProperty, nullptr);
+    navDestinationLayoutProperty->propHideTitleBar_ = false;
+
+    navDestinationPattern->OnActive();
+    EXPECT_EQ(titleBarLayoutProperty->GetVisibilityValue(VisibleType::GONE), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: OnVisibleChange001
+ * @tc.desc: Branch: if (!isVisible || !needNotifySizeChangeWhenVisible_) = true
+ *           Condition: isVisible = false, needNotifySizeChangeWhenVisible_ = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnVisibleChange001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navDestinationContext = AceType::MakeRefPtr<NavDestinationContext>();
+    navDestinationPattern->SetNavDestinationContext(navDestinationContext);
+    navDestinationPattern->needNotifySizeChangeWhenVisible_ = true;
+
+    navDestinationPattern->OnVisibleChange(false);
+    EXPECT_TRUE(navDestinationPattern->needNotifySizeChangeWhenVisible_);
+    EXPECT_EQ(navDestinationPattern->lastSizeChangeNotifyId_, 0);
+}
+
+/**
+ * @tc.name: OnVisibleChange002
+ * @tc.desc: Branch: if (!isVisible || !needNotifySizeChangeWhenVisible_) = false
+ *           InVisible -> Visible, NotifyNavDestinationSizeChange is called
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnVisibleChange002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navDestinationContext = AceType::MakeRefPtr<NavDestinationContext>();
+    navDestinationPattern->SetNavDestinationContext(navDestinationContext);
+    navDestinationPattern->needNotifySizeChangeWhenVisible_ = true;
+
+    navDestinationPattern->OnVisibleChange(true);
+    EXPECT_FALSE(navDestinationPattern->needNotifySizeChangeWhenVisible_);
+    EXPECT_EQ(navDestinationPattern->lastSizeChangeNotifyId_, 1);
+}
+
+/**
+ * @tc.name: OverlayOnBackPressed001
+ * @tc.desc: Branch: CHECK_NULL_RETURN(overlayManager_, false), overlayManager_ = nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OverlayOnBackPressed001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->DeleteOverlayManager();
+    ASSERT_EQ(navDestinationPattern->GetOverlayManager(), nullptr);
+
+    EXPECT_FALSE(navDestinationPattern->OverlayOnBackPressed());
+}
+
+/**
+ * @tc.name: OverlayOnBackPressed002
+ * @tc.desc: Branch: CHECK_NULL_RETURN(overlayManager_, false) = false
+ *           Branch: if (overlayManager_->IsCurrentNodeProcessRemoveOverlay(GetHost(), false)) = false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OverlayOnBackPressed002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->CreateOverlayManager(true);
+    ASSERT_NE(navDestinationPattern->GetOverlayManager(), nullptr);
+
+    EXPECT_FALSE(navDestinationPattern->OverlayOnBackPressed());
+    EXPECT_NE(navDestinationPattern->GetOverlayManager(), nullptr);
+}
+
+/**
+ * @tc.name: UpdateBackgroundColor001
+ * @tc.desc: Branch: if (hostNode->GetRerenderable()) = true
+ *           Branch: if (IsUserDefinedBgColor()) = true, return directly
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, UpdateBackgroundColor001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetIsUserDefinedBgColor(true);
+    auto renderContext = AceType::DynamicCast<MockRenderContext>(navDestinationNode->GetRenderContext());
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->UpdateBackgroundColor(Color::RED);
+
+    navDestinationPattern->UpdateBackgroundColor();
+    EXPECT_EQ(renderContext->GetBackgroundColor().value_or(Color::TRANSPARENT), Color::RED);
+}
+
+/**
+ * @tc.name: UpdateBackgroundColor002
+ * @tc.desc: Branch: if (IsUserDefinedBgColor()) = false
+ *           Branch: if (hostNode->GetNavDestinationMode() == NavDestinationMode::DIALOG) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, UpdateBackgroundColor002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetIsUserDefinedBgColor(false);
+    navDestinationNode->SetNavDestinationMode(NavDestinationMode::DIALOG);
+    auto renderContext = AceType::DynamicCast<MockRenderContext>(navDestinationNode->GetRenderContext());
+    ASSERT_NE(renderContext, nullptr);
+
+    navDestinationPattern->UpdateBackgroundColor();
+    EXPECT_EQ(renderContext->GetBackgroundColor().value_or(Color::RED), Color::TRANSPARENT);
+}
+
+/**
+ * @tc.name: UpdateBackgroundColor003
+ * @tc.desc: Branch: if (hostNode->GetNavDestinationMode() == NavDestinationMode::DIALOG) = false
+ *           Branch: theme is nullptr, return directly
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, UpdateBackgroundColor003, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetIsUserDefinedBgColor(false);
+    auto renderContext = AceType::DynamicCast<MockRenderContext>(navDestinationNode->GetRenderContext());
+    ASSERT_NE(renderContext, nullptr);
+
+    navDestinationPattern->UpdateBackgroundColor();
+    EXPECT_FALSE(renderContext->GetBackgroundColor().has_value());
+}
+
+/**
+ * @tc.name: CallSavedStateToJS001
+ * @tc.desc: Branch: CHECK_NULL_VOID(navigation), navigation node is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CallSavedStateToJS001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    ASSERT_EQ(navDestinationPattern->GetNavigationNode(), nullptr);
+
+    navDestinationPattern->CallSavedStateToJS("savedState");
+    EXPECT_EQ(navDestinationPattern->GetNavigationNode(), nullptr);
+}
+
+/**
+ * @tc.name: CallSavedStateToJS002
+ * @tc.desc: Branch: if (hostNode && hostNode->IsHomeDestination()) = true, SaveHomeDestinationState
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CallSavedStateToJS002, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationNode->SetIsHomeDestination(true);
+
+    navDestinationPattern->CallSavedStateToJS("savedState");
+    EXPECT_TRUE(navDestinationNode->IsHomeDestination());
+}
+
+/**
+ * @tc.name: CallSavedStateToJS003
+ * @tc.desc: Branch: if (hostNode && hostNode->IsHomeDestination()) = false, SaveStateToJsCallback
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CallSavedStateToJS003, TestSize.Level1)
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetNavigationNode(navigationNode);
+    navDestinationNode->SetIsHomeDestination(false);
+    navDestinationPattern->SetName("Page1");
+
+    navDestinationPattern->CallSavedStateToJS("savedState");
+    EXPECT_FALSE(navDestinationNode->IsHomeDestination());
+}
+
+/**
+ * @tc.name: MountTitleBarMenu001
+ * @tc.desc: Branch: if (GetMenuNodeOperationValue(NONE) == ChildNodeOperation::REPLACE) = true, RemoveChild
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, MountTitleBarMenu001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->propMenuNodeOperation_ = ChildNodeOperation::REPLACE;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto menuNode = FrameNode::CreateFrameNode(V2::NAVIGATION_MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(menuNode, nullptr);
+    titleBarNode->SetMenu(menuNode);
+
+    bool needRunTitleBarAnimation = false;
+    navDestinationPattern->MountTitleBar(navDestinationNode, needRunTitleBarAnimation);
+    EXPECT_EQ(titleBarNode->GetMenu(), menuNode);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperationValue(ChildNodeOperation::REPLACE), ChildNodeOperation::NONE);
+}
+
+/**
+ * @tc.name: MountTitleBarMenu002
+ * @tc.desc: Branch: if (GetPrevMenuIsCustomValue(false)) = true
+ *           Branch: if (GetMenuNodeOperationValue(NONE) == NONE) = false, custom menu is remounted
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, MountTitleBarMenu002, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->propPrevMenuIsCustom_ = true;
+    navDestinationNode->propMenuNodeOperation_ = ChildNodeOperation::ADD;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto menuNode = FrameNode::CreateFrameNode(V2::NAVIGATION_MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(menuNode, nullptr);
+    navDestinationNode->SetMenu(menuNode);
+    ASSERT_EQ(titleBarNode->GetMenu(), nullptr);
+
+    bool needRunTitleBarAnimation = false;
+    navDestinationPattern->MountTitleBar(navDestinationNode, needRunTitleBarAnimation);
+    EXPECT_EQ(titleBarNode->GetMenu(), menuNode);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperationValue(ChildNodeOperation::NONE), ChildNodeOperation::NONE);
+}
+
+/**
+ * @tc.name: MountTitleBarMenu003
+ * @tc.desc: Branch: if (GetPrevMenuIsCustomValue(false)) = true
+ *           Branch: if (GetMenuNodeOperationValue(NONE) == NONE) = true, return directly
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, MountTitleBarMenu003, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->propPrevMenuIsCustom_ = true;
+    navDestinationNode->propMenuNodeOperation_ = ChildNodeOperation::NONE;
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+
+    bool needRunTitleBarAnimation = false;
+    navDestinationPattern->MountTitleBar(navDestinationNode, needRunTitleBarAnimation);
+    EXPECT_EQ(titleBarNode->GetMenu(), nullptr);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperationValue(ChildNodeOperation::ADD), ChildNodeOperation::NONE);
+}
+
+/**
+ * @tc.name: MountTitleBarMenu004
+ * @tc.desc: Branch: if (GetPrevMenuIsCustomValue(false)) = false
+ *           Branch: if (navDestinationPattern->HasMenuNodeId()) = true, CreateMenuItems returns nullptr
+ *           BuildMenu returns early and landscape menu is not set
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, MountTitleBarMenu004, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationNode->propPrevMenuIsCustom_ = false;
+    navDestinationPattern->SetMenuNodeId(1500);
+    ASSERT_TRUE(navDestinationPattern->HasMenuNodeId());
+    navDestinationNode->titleBarNode_ = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+
+    bool needRunTitleBarAnimation = false;
+    navDestinationPattern->MountTitleBar(navDestinationNode, needRunTitleBarAnimation);
+    EXPECT_EQ(navDestinationNode->GetLandscapeMenu(), nullptr);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperationValue(ChildNodeOperation::NONE), ChildNodeOperation::NONE);
+}
+
+/**
+ * @tc.name: OnLanguageConfigurationUpdate001
+ * @tc.desc: Branch: if (isRightToLeft_ == AceApplicationInfo::GetInstance().IsRightToLeft()) = true, return directly
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnLanguageConfigurationUpdate001, TestSize.Level1)
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    bool oldIsRightToLeft = AceApplicationInfo::GetInstance().IsRightToLeft();
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    navDestinationPattern->isRightToLeft_ = true;
+
+    navDestinationPattern->OnLanguageConfigurationUpdate();
+    EXPECT_TRUE(navDestinationPattern->isRightToLeft_);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = oldIsRightToLeft;
+}
+
+/**
+ * @tc.name: CloseLongPressDialog003
+ * @tc.desc: Branch: if (backButtonDialogNode) = false
+ *           Branch: if (menuItemDialogNode) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, CloseLongPressDialog003, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navDestinationNode->titleBarNode_ = titleBarNode;
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->dialogNode_ = nullptr;
+    auto menuItemDialogNode = NavDestinationPatternTestNg::CreateDialogNode();
+    int32_t menuItemDialogNodeId = menuItemDialogNode->GetId();
+    titleBarPattern->largeFontPopUpDialogNode_ = AceType::WeakClaim(AceType::RawPtr(menuItemDialogNode));
+    auto pipelineContext = navDestinationNode->GetContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto overlayManager = pipelineContext->GetOverlayManager();
+    ASSERT_NE(overlayManager, nullptr);
+    overlayManager->CheckDialogInnerManager();
+    auto dialogInnerManager = AceType::DynamicCast<DialogInnerManager>(overlayManager->dialogInnerManager_);
+    ASSERT_NE(dialogInnerManager, nullptr);
+    dialogInnerManager->dialogMap_.emplace(menuItemDialogNodeId, menuItemDialogNode);
+
+    navDestinationPattern->CloseLongPressDialog();
+    EXPECT_EQ(dialogInnerManager->dialogMap_.find(menuItemDialogNodeId), dialogInnerManager->dialogMap_.end());
+    EXPECT_EQ(titleBarPattern->GetBackButtonDialogNode(), nullptr);
+    EXPECT_EQ(titleBarPattern->GetLargeFontPopUpDialogNode(), nullptr);
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateTitleAndToolBarHiddenOffset003
+ * @tc.desc: Branch: if (EnableTitleBarSwipe(nodeBase)) = true
+ *           Branch: if (EnableToolBarSwipe(nodeBase)) = false
+ *           Condition: hideTitleBar = false, hideToolBar = true
+ *           Branch: offset exceeds threshold, StartHideOrShowBarInner hide animation is executed synchronously
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, UpdateTitleAndToolBarHiddenOffset003, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    navDestinationNode->titleBarNode_ = titleBarNode;
+    auto toolBarNode = NavToolbarNode::GetOrCreateToolbarNode(V2::TOOL_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavToolbarPattern>(); });
+    navDestinationNode->toolBarNode_ = toolBarNode;
+    auto navDestinationLayoutProperty = navDestinationNode->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    navDestinationLayoutProperty->propHideTitleBar_ = false;
+    navDestinationLayoutProperty->propHideToolBar_ = true;
+    auto titleBarRenderContext = AceType::DynamicCast<MockRenderContext>(titleBarNode->GetRenderContext());
+    ASSERT_NE(titleBarRenderContext, nullptr);
+    titleBarRenderContext->UpdateTransformTranslate({ 0.0f, 0.0f, 0.0f });
+    titleBarRenderContext->UpdatePaintRect(RectF(0.0f, 0.0f, 500.0f, 400.0f));
+    titleBarRenderContext->UpdateOpacity(1.0f);
+    auto toolBarRenderContext = AceType::DynamicCast<MockRenderContext>(toolBarNode->GetRenderContext());
+    ASSERT_NE(toolBarRenderContext, nullptr);
+    toolBarRenderContext->UpdateTransformTranslate({ 0.0f, 50.0f, 0.0f });
+    toolBarRenderContext->UpdatePaintRect(RectF(0.0f, 0.0f, 500.0f, 400.0f));
+    toolBarRenderContext->UpdateOpacity(1.0f);
+
+    // offset(50) exceeds threshold(26), titleBar hide animation is executed and finishes synchronously
+    navDestinationPattern->UpdateTitleAndToolBarHiddenOffset(50.0f);
+    EXPECT_FLOAT_EQ(titleBarRenderContext->GetOpacity().value_or(0.0f), 0.0f);
+    EXPECT_FLOAT_EQ(toolBarRenderContext->GetOpacity().value_or(0.0f), 1.0f);
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: OnAttachToMainTreeMultiThreadApiVersion001
+ * @tc.desc: Branch: if (Container::GreatOrEqualAPITargetVersion(VERSION_ELEVEN)) = false, API target version < 11
+ *           Branch: if (memoryManager) = true, AddRecyclePageNode is called
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnAttachToMainTreeMultiThreadApiVersion001, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto pattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto pipelineContext = navDestinationNode->GetContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto size = pipelineContext->onWindowStateChangedCallbacks_.size();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    int32_t oldVersion = pipeline->GetMinPlatformVersion();
+    int32_t oldContainerVersion = MockContainer::Current()->GetApiTargetVersion();
+    pipeline->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TEN));
+    ASSERT_NE(pipeline->GetMemoryManager(), nullptr);
+
+    pattern->OnAttachToMainTreeMultiThread();
+    EXPECT_EQ(pipelineContext->onWindowStateChangedCallbacks_.size(), size);
+    EXPECT_EQ(pipelineContext->onWindowStateChangedCallbacks_.count(navDestinationNode->GetId()), 1);
+    EXPECT_EQ(host->GetLayoutProperty()->GetSafeAreaExpandOpts(), nullptr);
+    pipeline->SetMinPlatformVersion(oldVersion);
+    MockContainer::Current()->SetApiTargetVersion(oldContainerVersion);
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: OnAttachToMainTreeMultiThreadApiVersion002
+ * @tc.desc: Branch: if (Container::GreatOrEqualAPITargetVersion(VERSION_ELEVEN)) = true, safe area opts is updated
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnAttachToMainTreeMultiThreadApiVersion002, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto pattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    auto pipelineContext = navDestinationNode->GetContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto size = pipelineContext->onWindowStateChangedCallbacks_.size();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    int32_t oldVersion = pipeline->GetMinPlatformVersion();
+    int32_t oldContainerVersion = MockContainer::Current()->GetApiTargetVersion();
+    pipeline->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+
+    pattern->OnAttachToMainTreeMultiThread();
+    EXPECT_EQ(pipelineContext->onWindowStateChangedCallbacks_.size(), size);
+    EXPECT_EQ(pipelineContext->onWindowStateChangedCallbacks_.count(navDestinationNode->GetId()), 1);
+    const auto& opts = host->GetLayoutProperty()->GetSafeAreaExpandOpts();
+    ASSERT_NE(opts, nullptr);
+    EXPECT_EQ(opts->type, SAFE_AREA_TYPE_SYSTEM | SAFE_AREA_TYPE_CUTOUT);
+    EXPECT_EQ(opts->edges, SAFE_AREA_EDGE_ALL);
+    pipeline->SetMinPlatformVersion(oldVersion);
+    MockContainer::Current()->SetApiTargetVersion(oldContainerVersion);
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: OnDetachFromMainTreeMultiThread001
+ * @tc.desc: Branch: if (!host->IsHomeDestination() && host->GetNavDestinationType() != RELATED) = true, return
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDetachFromMainTreeMultiThread001, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto pattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto host = AceType::DynamicCast<NavDestinationGroupNode>(pattern->GetHost());
+    ASSERT_NE(host, nullptr);
+    host->SetIsHomeDestination(false);
+    host->SetNavDestinationType(NavDestinationType::DETAIL);
+    pattern->backupStyle_ = AceType::MakeRefPtr<MockSystemBarStyle>();
+    pattern->currStyle_ = AceType::MakeRefPtr<MockSystemBarStyle>();
+    auto pipelineContext = navDestinationNode->GetContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto size = pipelineContext->onWindowStateChangedCallbacks_.size();
+
+    pattern->OnDetachFromMainTreeMultiThread();
+    EXPECT_FALSE(pattern->backupStyle_.has_value());
+    EXPECT_FALSE(pattern->currStyle_.has_value());
+    EXPECT_EQ(size, pipelineContext->onWindowStateChangedCallbacks_.size());
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: OnDetachFromMainTreeMultiThread002
+ * @tc.desc: Branch: if (!host->IsHomeDestination() && host->GetNavDestinationType() != RELATED) = false
+ *           Branch: navigationNode_ is null, CHECK_NULL_VOID(navigationNode)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDetachFromMainTreeMultiThread002, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto pattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto host = AceType::DynamicCast<NavDestinationGroupNode>(pattern->GetHost());
+    ASSERT_NE(host, nullptr);
+    host->SetIsHomeDestination(false);
+    host->SetNavDestinationType(NavDestinationType::RELATED);
+    ASSERT_EQ(pattern->GetNavigationNode(), nullptr);
+    auto pipelineContext = navDestinationNode->GetContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto size = pipelineContext->onWindowStateChangedCallbacks_.size();
+
+    pattern->OnDetachFromMainTreeMultiThread();
+    EXPECT_EQ(pattern->GetNavigationNode(), nullptr);
+    EXPECT_EQ(size, pipelineContext->onWindowStateChangedCallbacks_.size());
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: OnDetachFromMainTreeMultiThread003
+ * @tc.desc: Branch: navigationNode_ is valid, NotifyDestinationLifecycle is called
+ *           Branch: pipeline callbacks are removed and memoryManager removes recycle page node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternTestNg, OnDetachFromMainTreeMultiThread003, TestSize.Level1)
+{
+    NavDestinationPatternTestNg::SetUpTestCase();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto pattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetNavigationNode(navigationNode);
+    auto host = AceType::DynamicCast<NavDestinationGroupNode>(pattern->GetHost());
+    ASSERT_NE(host, nullptr);
+    host->SetIsHomeDestination(false);
+    host->SetNavDestinationType(NavDestinationType::RELATED);
+    auto pipelineContext = navDestinationNode->GetContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    ASSERT_NE(pipeline->GetMemoryManager(), nullptr);
+    pattern->OnAttachToMainTreeMultiThread();
+    auto size = pipelineContext->onWindowStateChangedCallbacks_.size();
+    ASSERT_GT(size, 0);
+
+    pattern->OnDetachFromMainTreeMultiThread();
+    EXPECT_EQ(size - 1, pipelineContext->onWindowStateChangedCallbacks_.size());
+    NavDestinationPatternTestNg::TearDownTestCase();
+}
 } // namespace OHOS::Ace::NG

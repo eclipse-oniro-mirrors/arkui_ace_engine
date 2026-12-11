@@ -65,6 +65,51 @@ const std::string FRAME_ITEM_ETS_TAG = "FrameItem";
 const std::string NAVDES_GROUP_NODE =  "navdestination_group_node";
 const std::string NAVIGATION_MENU_ETS_TAG = "NavigationMenu";
 const CalcDimension DEFAULT_PADDING = 24.0_vp;
+
+// Branch-test environment: pipeline + container wired together so NavigationGetTheme() (which resolves
+// the pipeline through Container::Current()->GetPipelineContext()) can find the mock theme manager.
+void SetUpTitleBarBranchEnvironment(RefPtr<NavigationBarTheme>& navigationTheme)
+{
+    MockPipelineContext::SetUp();
+    MockContainer::SetUp(MockPipelineContext::GetCurrent());
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    navigationTheme = AceType::MakeRefPtr<NavigationBarTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(navigationTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(navigationTheme));
+}
+
+void TearDownTitleBarBranchEnvironment()
+{
+    MockContainer::TearDown();
+    MockPipelineContext::TearDown();
+}
+
+// Creates the main title child with text and color, then sizes the title bar for JSON serialization.
+void SetTitleBarMainTitle(const RefPtr<TitleBarNode>& titleBarNode, const Color& titleColor)
+{
+    auto titleNode = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    titleNode->GetLayoutProperty<TextLayoutProperty>()->UpdateContent(TITLE_BAR_TEXT);
+    titleNode->GetLayoutProperty<TextLayoutProperty>()->UpdateTextColor(titleColor);
+    titleBarNode->SetTitle(titleNode);
+    titleBarNode->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 50.0f));
+}
+
+// Creates the back button child with border width and border color, returns the applied border color.
+BorderColorProperty SetupTitleBarBackButton(const RefPtr<TitleBarNode>& titleBarNode)
+{
+    auto backButton = FrameNode::GetOrCreateFrameNode(V2::BACK_BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    titleBarNode->SetBackButton(backButton);
+    BorderWidthProperty borderWidth;
+    borderWidth.leftDimen = Dimension(1.0);
+    backButton->GetLayoutProperty()->UpdateBorderWidth(borderWidth);
+    BorderColorProperty borderColor;
+    borderColor.SetColor(Color::RED);
+    backButton->GetRenderContext()->UpdateBorderColor(borderColor);
+    return borderColor;
+}
 } // namespace
 
 class TitleBarTestNg : public testing::Test {
@@ -213,7 +258,7 @@ HWTEST_F(TitleBarTestNg, GetTempTitleBarHeight002, TestSize.Level1)
     auto titleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(titleGeometryNode, nullptr);
     auto titleHeight = titleGeometryNode->GetFrameSize().Height();
-    frameNode = AceType::DynamicCast<FrameNode>(subtitleNode);
+    frameNode = subtitleNode;
     ASSERT_NE(frameNode, nullptr);
     auto subtitleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(subtitleGeometryNode, nullptr);
@@ -314,7 +359,7 @@ HWTEST_F(TitleBarTestNg, GetTempTitleBarHeight003, TestSize.Level1)
     auto titleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(titleGeometryNode, nullptr);
     auto titleHeight = titleGeometryNode->GetFrameSize().Height();
-    frameNode = AceType::DynamicCast<FrameNode>(subtitleNode);
+    frameNode = subtitleNode;
     ASSERT_NE(frameNode, nullptr);
     auto subtitleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(subtitleGeometryNode, nullptr);
@@ -419,7 +464,7 @@ HWTEST_F(TitleBarTestNg, GetTempTitleBarHeight004, TestSize.Level1)
     auto titleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(titleGeometryNode, nullptr);
     auto titleHeight = titleGeometryNode->GetFrameSize().Height();
-    frameNode = AceType::DynamicCast<FrameNode>(subtitleNode);
+    frameNode = subtitleNode;
     ASSERT_NE(frameNode, nullptr);
     auto subtitleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(subtitleGeometryNode, nullptr);
@@ -547,7 +592,7 @@ HWTEST_F(TitleBarTestNg, GetTempTitleOffsetY002, TestSize.Level1)
     auto titleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(titleGeometryNode, nullptr);
     auto titleHeight = titleGeometryNode->GetFrameSize().Height();
-    frameNode = AceType::DynamicCast<FrameNode>(subtitleNode);
+    frameNode = subtitleNode;
     ASSERT_NE(frameNode, nullptr);
     auto subtitleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(subtitleGeometryNode, nullptr);
@@ -651,7 +696,7 @@ HWTEST_F(TitleBarTestNg, GetTempTitleOffsetY003, TestSize.Level1)
     auto titleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(titleGeometryNode, nullptr);
     auto titleHeight = titleGeometryNode->GetFrameSize().Height();
-    frameNode = AceType::DynamicCast<FrameNode>(subtitleNode);
+    frameNode = subtitleNode;
     ASSERT_NE(frameNode, nullptr);
     auto subtitleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(subtitleGeometryNode, nullptr);
@@ -757,7 +802,7 @@ HWTEST_F(TitleBarTestNg, GetTempTitleOffsetY004, TestSize.Level1)
     auto titleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(titleGeometryNode, nullptr);
     auto titleHeight = titleGeometryNode->GetFrameSize().Height();
-    frameNode = AceType::DynamicCast<FrameNode>(subtitleNode);
+    frameNode = subtitleNode;
     ASSERT_NE(frameNode, nullptr);
     auto subtitleGeometryNode = frameNode->GetGeometryNode();
     ASSERT_NE(subtitleGeometryNode, nullptr);
@@ -2914,5 +2959,364 @@ HWTEST_F(TitleBarTestNg, OnAttachToMainTree001, TestSize.Level1)
     sheetNode->AddChild(titleBarNode);
     titleBarNode->OnAttachToMainTree(false);
     EXPECT_TRUE(titleBarNode->isParentModalOrSheet_);
+}
+
+// ===================== Branch coverage tests for title_bar_node / title_bar_pattern =====================
+
+/**
+ * @tc.name: TitleBarNodeUpdateJsonValueBranch001
+ * @tc.desc: Branch: mainTitleNode != nullptr and visibility is VISIBLE in SetTitleJsonValue;
+ *           Branch: parent is NavDestinationNodeBase with PrevMenuIsCustom false in SetMenuJsonValue;
+ *           Branch: backButton != nullptr, visibility is VISIBLE, borderWidth != nullptr and
+ *           borderColor has value in UpdateJsonValue.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, TitleBarNodeUpdateJsonValueBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment with title, menu and back button.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpTitleBarBranchEnvironment(navigationTheme);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    Color titleColor(0xE6000000);
+    SetTitleBarMainTitle(titleBarNode, titleColor);
+
+    CreateNavBar();
+    auto menuNode = FrameNode::GetOrCreateFrameNode(TITLE_BAR_NODE_MENU,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(menuNode, nullptr);
+    titleBarNode->SetMenu(menuNode);
+    titleBarNode->SetParent(navBarNode_);
+    BorderColorProperty borderColor = SetupTitleBarBackButton(titleBarNode);
+
+    /**
+     * @tc.steps: step2. call UpdateJsonValue.
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    InspectorFilter filter;
+    titleBarNode->UpdateJsonValue(json, filter);
+    ASSERT_NE(json, nullptr);
+
+    /**
+     * @tc.steps: step3. check serialized values.
+     * @tc.expected: titleFont, menuIcon and backButton are all serialized with expected attributes.
+     */
+    auto titleFontJson = json->GetValue("titleFont");
+    EXPECT_TRUE(titleFontJson != nullptr);
+    if (titleFontJson) {
+        EXPECT_EQ(titleFontJson->GetString("titlePrimaryColor"), titleColor.ColorToString());
+        EXPECT_DOUBLE_EQ(titleFontJson->GetDouble("titleBarHeight"), 50.0);
+    }
+    EXPECT_TRUE(json->GetValue("menuIcon") != nullptr);
+    auto backButtonJson = json->GetValue("backButton");
+    EXPECT_TRUE(backButtonJson != nullptr);
+    if (backButtonJson) {
+        EXPECT_FALSE(backButtonJson->GetString("iconWidth").empty());
+        EXPECT_EQ(backButtonJson->GetString("iconColor"), borderColor.ToString());
+    }
+
+    DestroyTitleBarObject();
+    TearDownTitleBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: TitleBarNodeSetTitleJsonValueBranch001
+ * @tc.desc: Branch: titleBarLayoutProperty visibility is not VISIBLE in SetTitleJsonValue.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, TitleBarNodeSetTitleJsonValueBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment with an invisible title.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpTitleBarBranchEnvironment(navigationTheme);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleNode = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(titleNode, nullptr);
+    titleBarNode->SetTitle(titleNode);
+    auto titleBarLayoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    ASSERT_NE(titleBarLayoutProperty, nullptr);
+    titleBarLayoutProperty->UpdateVisibility(VisibleType::INVISIBLE);
+
+    /**
+     * @tc.steps: step2. call SetTitleJsonValue.
+     * @tc.expected: nothing is serialized because the title bar is invisible.
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    InspectorFilter filter;
+    titleBarNode->SetTitleJsonValue(json, filter);
+    ASSERT_NE(json, nullptr);
+    EXPECT_TRUE(json->GetValue("titleFont")->IsNull());
+
+    TearDownTitleBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: TitleBarNodeSetMenuJsonValueBranch001
+ * @tc.desc: Branch: parent->GetPrevMenuIsCustomValue(false) = true in SetMenuJsonValue;
+ *           Branch: menu_ == nullptr in SetMenuJsonValue.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, TitleBarNodeSetMenuJsonValueBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment with a menu and a custom-menu nav bar parent.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpTitleBarBranchEnvironment(navigationTheme);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    CreateNavBar();
+    auto menuNode = FrameNode::GetOrCreateFrameNode(TITLE_BAR_NODE_MENU,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(menuNode, nullptr);
+    titleBarNode->SetMenu(menuNode);
+    titleBarNode->SetParent(navBarNode_);
+    navBarNode_->UpdatePrevMenuIsCustom(true);
+
+    /**
+     * @tc.steps: step2. call SetMenuJsonValue with custom menu.
+     * @tc.expected: nothing is serialized for a custom menu.
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create(true);
+    InspectorFilter filter;
+    titleBarNode->SetMenuJsonValue(json, filter);
+    ASSERT_NE(json, nullptr);
+    EXPECT_TRUE(json->GetValue("menuIcon")->IsNull());
+
+    /**
+     * @tc.steps: step3. call SetMenuJsonValue without a menu on a fresh node.
+     * @tc.expected: nothing is serialized.
+     */
+    auto titleBarNode2 = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode2, nullptr);
+    std::unique_ptr<JsonValue> json2 = JsonUtil::Create(true);
+    titleBarNode2->SetMenuJsonValue(json2, filter);
+    EXPECT_TRUE(json2->GetValue("menuIcon")->IsNull());
+
+    DestroyTitleBarObject();
+    TearDownTitleBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: TitleBarNodeDestructorBranch001
+ * @tc.desc: Branch: backButtonDialog != nullptr and menuItemDialog != nullptr in ~TitleBarNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, TitleBarNodeDestructorBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create a title bar with dialog nodes.
+     */
+    MockPipelineContext::SetUp();
+    auto titleBarNode = AceType::MakeRefPtr<TitleBarNode>(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto backButtonDialogNode = FrameNode::GetOrCreateFrameNode(V2::DIALOG_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(backButtonDialogNode, nullptr);
+    auto menuDialogNode = FrameNode::GetOrCreateFrameNode(V2::DIALOG_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(menuDialogNode, nullptr);
+    titleBarPattern->SetBackButtonDialogNode(backButtonDialogNode);
+    titleBarPattern->SetLargeFontPopUpDialogNode(menuDialogNode);
+
+    /**
+     * @tc.steps: step2. release the last reference to trigger the destructor.
+     * @tc.expected: the destructor runs with both dialog nodes and closes them through the overlay
+     *               manager; the nodes survive because the test keeps references.
+     */
+    WeakPtr<TitleBarNode> weakTitleBarNode = titleBarNode;
+    titleBarNode = nullptr;
+    EXPECT_TRUE(weakTitleBarNode.Upgrade() == nullptr);
+    EXPECT_NE(backButtonDialogNode, nullptr);
+    EXPECT_NE(menuDialogNode, nullptr);
+
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: TitleBarNodeOnAttachToMainTreeBranch001
+ * @tc.desc: Branch: parent tag is MODAL_PAGE_TAG in OnAttachToMainTree;
+ *           Branch: parent chain contains no modal or sheet page in OnAttachToMainTree.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, TitleBarNodeOnAttachToMainTreeBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a title bar under a modal page node.
+     */
+    MockPipelineContext::SetUp();
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto modalNode = FrameNode::CreateFrameNode(V2::MODAL_PAGE_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(modalNode, nullptr);
+    modalNode->AddChild(titleBarNode);
+    EXPECT_FALSE(titleBarNode->isParentModalOrSheet_);
+
+    /**
+     * @tc.steps: step2. attach to main tree.
+     * @tc.expected: the modal page parent chain marks the title bar as modal/sheet child.
+     */
+    titleBarNode->OnAttachToMainTree(false);
+    EXPECT_TRUE(titleBarNode->isParentModalOrSheet_);
+
+    /**
+     * @tc.steps: step3. create a title bar under a plain parent node.
+     */
+    auto plainTitleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(plainTitleBarNode, nullptr);
+    auto plainParentNode = FrameNode::CreateFrameNode("Column",
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(plainParentNode, nullptr);
+    plainParentNode->AddChild(plainTitleBarNode);
+
+    /**
+     * @tc.steps: step4. attach to main tree.
+     * @tc.expected: a non-modal parent chain keeps the flag false.
+     */
+    plainTitleBarNode->OnAttachToMainTree(false);
+    EXPECT_FALSE(plainTitleBarNode->isParentModalOrSheet_);
+
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: TitleBarNodeOnDetachFromMainTreeBranch001
+ * @tc.desc: Branch: menuBarChangeListenerId_ != -1 in OnDetachFromMainTree;
+ *           Branch: menuBarChangeListenerId_ == -1 in OnDetachFromMainTree.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, TitleBarNodeOnDetachFromMainTreeBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a title bar with a registered menu bar change listener.
+     */
+    MockPipelineContext::SetUp();
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    titleBarNode->menuBarChangeListenerId_ = 5;
+    titleBarNode->isParentModalOrSheet_ = true;
+
+    /**
+     * @tc.steps: step2. detach from main tree.
+     * @tc.expected: the modal/sheet flag is reset.
+     */
+    titleBarNode->OnDetachFromMainTree(false, nullptr);
+    EXPECT_FALSE(titleBarNode->isParentModalOrSheet_);
+
+    /**
+     * @tc.steps: step3. detach a title bar without a listener.
+     */
+    auto plainTitleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(plainTitleBarNode, nullptr);
+    plainTitleBarNode->isParentModalOrSheet_ = true;
+    plainTitleBarNode->OnDetachFromMainTree(false, nullptr);
+    EXPECT_FALSE(plainTitleBarNode->isParentModalOrSheet_);
+
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: GetOrCreateTitleBarNodeBranch002
+ * @tc.desc: Branch: GetFrameNode(tag, nodeId) returns an existing node in GetOrCreateTitleBarNode;
+ *           Branch: patternCreator == nullptr.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, GetOrCreateTitleBarNodeBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a title bar node with a null pattern creator.
+     */
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG, nodeId, nullptr);
+    ASSERT_NE(titleBarNode, nullptr);
+
+    /**
+     * @tc.steps: step2. get or create the node again with the same tag and id.
+     * @tc.expected: the existing node is returned instead of creating a new one.
+     */
+    auto titleBarNodeAgain = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG, nodeId, nullptr);
+    ASSERT_NE(titleBarNodeAgain, nullptr);
+    EXPECT_EQ(titleBarNodeAgain, titleBarNode);
+}
+
+/**
+ * @tc.name: IsChildEmptyBranch002
+ * @tc.desc: Branch: menu_ != nullptr with/without children in IsChildEmpty;
+ *           Branch: backButton_ != nullptr and subtitle_ != nullptr in IsChildEmpty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarTestNg, IsChildEmptyBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a title bar with an empty menu.
+     */
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), nullptr);
+    ASSERT_NE(titleBarNode, nullptr);
+    EXPECT_TRUE(titleBarNode->IsChildEmpty());
+
+    /**
+     * @tc.steps: step2. set a menu without children.
+     * @tc.expected: the title bar is still considered empty.
+     */
+    auto menuNode = FrameNode::GetOrCreateFrameNode(TITLE_BAR_NODE_MENU,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(menuNode, nullptr);
+    titleBarNode->SetMenu(menuNode);
+    EXPECT_TRUE(titleBarNode->IsChildEmpty());
+
+    /**
+     * @tc.steps: step3. add a child to the menu.
+     * @tc.expected: the title bar is not empty any more.
+     */
+    auto menuChildNode = FrameNode::GetOrCreateFrameNode(TITLE_BAR_NODE_MENU,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(menuChildNode, nullptr);
+    menuNode->AddChild(menuChildNode);
+    EXPECT_FALSE(titleBarNode->IsChildEmpty());
+
+    /**
+     * @tc.steps: step4. set a back button on a fresh node.
+     * @tc.expected: the title bar is not empty.
+     */
+    auto backButtonTitleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), nullptr);
+    ASSERT_NE(backButtonTitleBarNode, nullptr);
+    auto backButton = FrameNode::GetOrCreateFrameNode(V2::BACK_BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<Pattern>(); });
+    ASSERT_NE(backButton, nullptr);
+    backButtonTitleBarNode->SetBackButton(backButton);
+    EXPECT_FALSE(backButtonTitleBarNode->IsChildEmpty());
+
+    /**
+     * @tc.steps: step5. set a subtitle on a fresh node.
+     * @tc.expected: the title bar is not empty.
+     */
+    auto subtitleTitleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), nullptr);
+    ASSERT_NE(subtitleTitleBarNode, nullptr);
+    auto subtitleNode = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(subtitleNode, nullptr);
+    subtitleTitleBarNode->SetSubtitle(subtitleNode);
+    EXPECT_FALSE(subtitleTitleBarNode->IsChildEmpty());
 }
 } // namespace OHOS::Ace::NG

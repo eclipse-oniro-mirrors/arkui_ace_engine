@@ -175,7 +175,7 @@ HWTEST_F(NavigationPatternTestCore, ContentChangeNavigationPopFallbackTest001, T
             // With Home selected, do not switch to the unused NavBar when Home is absent.
             navigation->customHomeDestination_.Reset();
         }
-        RefPtr<FrameNode> dumpNode = i == 0 ? navBar : (i == 1 ? home : AceType::DynamicCast<FrameNode>(navigation));
+        RefPtr<FrameNode> dumpNode = i == 0 ? navBar : (i == 1 ? home : RefPtr<FrameNode>(navigation));
         auto tree = JsonUtil::CreateSharedPtrJson(true);
         dumpNode->DumpSimplifyTreeWithParamConfig(0, tree, false, { false, false, false });
         EXPECT_CALL(*mock, ReportContentChangeEvent(ChangeType::PAGE_START,

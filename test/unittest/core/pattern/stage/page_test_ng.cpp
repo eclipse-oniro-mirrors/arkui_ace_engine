@@ -17,6 +17,7 @@
 #define private public
 #define protected public
 
+#include "bridge/declarative_frontend/ng/entry_page_info.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
@@ -725,4 +726,177 @@ HWTEST_F(PageTestNg, PageLifecycleTest004, TestSize.Level1)
     EXPECT_TRUE($g_gpageOneIndex == 1);
     EXPECT_TRUE($g_gpageTwoIndex == 0);
 }
+
+// ===================== Branch coverage tests for page_pattern.cpp / stage_manager.cpp =====================
+
+/**
+ * @tc.name: PageRecordPageEvent001
+ * @tc.desc: Branch: RecordPageEvent reached from the page show/hide lifecycle with
+ *           an EntryPageInfo, page param switch on and recorder switch off.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageTestNg, PageRecordPageEvent001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page pattern holding an EntryPageInfo.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto entryPageInfo =
+        AceType::MakeRefPtr<EntryPageInfo>(1, "pages/pageOne", "pages/pageOne", "{\"k\":\"v\"}");
+    ASSERT_NE(entryPageInfo, nullptr);
+    auto pattern = AceType::MakeRefPtr<PagePattern>(entryPageInfo);
+    auto pageNode = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 1, pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    pattern->MarkRenderDone();
+
+    /**
+     * @tc.steps: step2. Fire the page show lifecycle.
+     * @tc.expected: Branch: RecordPageEvent(true) with entryPageInfo != nullptr,
+     *                   show time is recorded.
+     */
+    pattern->OnShow();
+    EXPECT_TRUE(pattern->IsOnShow());
+    EXPECT_GT(entryPageInfo->GetShowTime(), 0);
+
+    /**
+     * @tc.steps: step3. Fire the page hide lifecycle.
+     * @tc.expected: Branch: RecordPageEvent(false) with GetShowTime() > 0,
+     *                   duration is computed.
+     */
+    pattern->OnHide();
+    EXPECT_FALSE(pattern->IsOnShow());
+
+    /**
+     * @tc.steps: step4. Enable the page param recorder switch and fire lifecycle again.
+     * @tc.expected: Branch: IsPageParamRecordEnable() == true.
+     */
+    std::vector<bool> switches(static_cast<int32_t>(Recorder::EventCategory::CATEGORY_END), false);
+    switches[static_cast<int32_t>(Recorder::EventCategory::CATEGORY_PAGE)] = true;
+    switches[static_cast<int32_t>(Recorder::EventCategory::CATEGORY_PAGE_PARAM)] = true;
+    Recorder::EventRecorder::Get().UpdateEventSwitch(switches);
+    pattern->OnShow();
+    pattern->OnHide();
+
+    /**
+     * @tc.steps: step5. Disable the page recorder switch.
+     * @tc.expected: Branch: IsPageRecordEnable() == false => early return, show time
+     *                   is not touched.
+     */
+    std::vector<bool> offSwitches(static_cast<int32_t>(Recorder::EventCategory::CATEGORY_END), false);
+    Recorder::EventRecorder::Get().UpdateEventSwitch(offSwitches);
+    entryPageInfo->SetShowTime(0);
+    pattern->RecordPageEvent(true);
+    EXPECT_EQ(entryPageInfo->GetShowTime(), 0);
+    pattern->RecordPageEvent(false);
+
+    /**
+     * @tc.steps: step6. Restore the default recorder switches.
+     */
+    std::vector<bool> defaultSwitches(static_cast<int32_t>(Recorder::EventCategory::CATEGORY_END), false);
+    defaultSwitches[static_cast<int32_t>(Recorder::EventCategory::CATEGORY_PAGE)] = true;
+    Recorder::EventRecorder::Get().UpdateEventSwitch(defaultSwitches);
 }
+
+/**
+ * @tc.name: PageStartTransitionCustomSlide001
+ * @tc.desc: Branch: pop transition with a custom slide effect runs the custom
+ *           TriggerPageTransition path and the synchronous finish callbacks
+ *           (FinishOutPage removal / FinishInPage reset).
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageTestNg, PageStartTransitionCustomSlide001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage with src/dest pages attached to main tree.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(V2::STAGE_ETS_TAG, 0, AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    auto srcPattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "src", "src"));
+    auto srcPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 1, srcPattern);
+    auto destPattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "dest", "dest"));
+    auto destPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 2, destPattern);
+    srcPage->MountToParent(stageNode);
+    destPage->MountToParent(stageNode);
+    srcPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    destPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    EXPECT_EQ(stageNode->GetChildren().size(), 2);
+
+    /**
+     * @tc.steps: step2. Register a custom exit transition with slide effect.
+     */
+    int32_t userCallbackCount = 0;
+    PageTransitionOption option;
+    auto effect = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::EXIT, option);
+    effect->SetSlideEffect(SlideEffect::LEFT);
+    effect->SetUserCallback([&userCallbackCount](RouteType routeType, const float& value) { userCallbackCount++; });
+    srcPattern->AddPageTransition(effect);
+
+    /**
+     * @tc.steps: step3. Start the pop transition through the stage manager.
+     * @tc.expected: Branch: custom path (user callback + slide effect), the mock
+     *                   animation runs the finish synchronously: FinishOutPage removes
+     *                   the src page (EXIT_POP) and FinishInPage resets the dest state.
+     */
+    pipeline->GetStageManager()->StartTransition(srcPage, destPage, RouteType::POP);
+    EXPECT_GE(userCallbackCount, 1);
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+    EXPECT_EQ(stageNode->GetChildren().front(), destPage);
+    EXPECT_FALSE(destPattern->GetPageInTransition());
+    EXPECT_FALSE(pipeline->GetStageManager()->stageInTrasition_);
+}
+
+/**
+ * @tc.name: PageTransitionEventHubEnabled001
+ * @tc.desc: Branch: FirePageTransition event hub enabled state with api target
+ *           version >= VERSION_EIGHTEEN (only the EXIT_POP page is disabled).
+ * @tc.type: FUNC
+ */
+HWTEST_F(PageTestNg, PageTransitionEventHubEnabled001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage with src/dest pages attached to main tree.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(V2::STAGE_ETS_TAG, 0, AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    auto srcPattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "src", "src"));
+    auto srcPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 1, srcPattern);
+    auto destPattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "dest", "dest"));
+    auto destPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 2, destPattern);
+    srcPage->MountToParent(stageNode);
+    destPage->MountToParent(stageNode);
+    srcPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    destPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step2. Raise the api target version and start a pop transition.
+     * @tc.expected: Branch: GreatOrEqualAPITargetVersion(VERSION_EIGHTEEN) and
+     *                   EXIT_POP => only the out page event hub is disabled; the
+     *                   ENTER_POP page stays enabled. FinishOutPage/FinishInPage skip
+     *                   FocusViewHide/FocusViewShow on the same version check.
+     */
+    const int32_t apiVersionBak = MockContainer::Current()->GetApiTargetVersion();
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
+    // Register a custom exit effect so the out-page hub state can be observed at transition
+    // start: the default transition may finish synchronously in the mock environment and
+    // re-enable the hub in FinishOutPage.
+    PageTransitionOption transitionOption;
+    auto exitEffect = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::EXIT, transitionOption);
+    bool srcHubEnabledAtTransitionStart = true;
+    exitEffect->SetUserCallback([&srcHubEnabledAtTransitionStart, &srcPage](
+                                    RouteType routeType, const float& value) {
+        srcHubEnabledAtTransitionStart = srcPage->GetEventHub<EventHub>()->IsEnabled();
+    });
+    srcPattern->AddPageTransition(exitEffect);
+    pipeline->GetStageManager()->StartTransition(srcPage, destPage, RouteType::POP);
+    EXPECT_FALSE(srcHubEnabledAtTransitionStart);
+    EXPECT_TRUE(destPage->GetEventHub<EventHub>()->IsEnabled());
+    srcPattern->ClearPageTransitionEffect();
+    MockContainer::Current()->SetApiTargetVersion(apiVersionBak);
+}
+} // namespace OHOS::Ace::NG

@@ -96,9 +96,8 @@ void NavDestinationResultTest::MockPipelineContextGetTheme()
 
 RefPtr<NavDestinationGroupNode> NavDestinationResultTest::CreateNavDestinationNode(const std::string& name)
 {
-    auto navDestinationGroupNode = AceType::DynamicCast<NavDestinationGroupNode>(
-        NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG, 101,
-        []() { return AceType::MakeRefPtr<NavDestinationPattern>(); }));
+    auto navDestinationGroupNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG, 101,
+        []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
     EXPECT_FALSE(navDestinationGroupNode == nullptr);
     auto pattern = navDestinationGroupNode->GetPattern<NavDestinationPattern>();
     EXPECT_FALSE(pattern == nullptr);

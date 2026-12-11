@@ -19,9 +19,14 @@
 #define private public
 #define protected public
 
+#include "bridge/declarative_frontend/ng/entry_page_info.h"
+#include "core/components_ng/pattern/container_modal/container_modal_pattern.h"
+#include "test/mock/frameworks/core/common/mock_frontend.h"
+
 #include "interfaces/inner_api/ui_session/ui_session_manager.h"
 #include "test/mock/interfaces/inner_api/ui_session/mock_ui_session_manager.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
+#include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "core/common/ace_engine.h"
@@ -70,6 +75,17 @@ const float ROW_HEIGHT = 120.0f;
 const SizeF CONTAINER_SIZE { RK356_WIDTH, RK356_HEIGHT };
 int32_t flag = 0;
 std::function<void()> FLAG_FUNC = []() { flag++; };
+constexpr int32_t TEST_STATIC_PAGE_INDEX = 5;
+
+// MockFrontend based frontend that reports a fixed page index for the static
+// (ArkTS) page index query.
+class TestArkTsFrontend : public MockFrontend {
+public:
+    int32_t GetCurrentPageIndex() const override
+    {
+        return TEST_STATIC_PAGE_INDEX;
+    }
+};
 } // namespace
 
 RefPtr<LayoutWrapperNode> CreatChildlayoutWrapper()
@@ -1879,5 +1895,1227 @@ HWTEST_F(StageTestNg, MovePageToFront, TestSize.Level1)
 
     stageManager.MovePageToFront(firstNode);
     EXPECT_EQ(stageManager.animationSrcPage_, stageManager.srcPageNode_);
+}
+
+// ===================== Branch coverage tests for page_pattern.cpp / stage_manager.cpp =====================
+
+/**
+ * @tc.name: PagePatternSlideTransitionEffect001
+ * @tc.desc: Branch: all direction cases of PagePattern::SlideTransitionEffect in
+ *           left-to-right and right-to-left layout modes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternSlideTransitionEffect001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a PagePattern without host (SlideTransitionEffect
+     *                   only computes the translate offset).
+     */
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    ASSERT_NE(pattern, nullptr);
+    const RectF rect(10.0f, 20.0f, 100.0f, 200.0f);
+    const bool rtlBak = AceApplicationInfo::GetInstance().IsRightToLeft();
+
+    /**
+     * @tc.steps: step2. Call SlideTransitionEffect for every slide direction.
+     * @tc.expected: Branch: SlideEffect::LEFT / RIGHT / TOP / BOTTOM / START / END / NONE.
+     */
+    TranslateOptions slideLeft;
+    pattern->SlideTransitionEffect(SlideEffect::LEFT, rect, slideLeft);
+    EXPECT_EQ(slideLeft.x, Dimension(-rect.Width()));
+
+    TranslateOptions slideRight;
+    pattern->SlideTransitionEffect(SlideEffect::RIGHT, rect, slideRight);
+    EXPECT_EQ(slideRight.x, Dimension(rect.Width()));
+
+    TranslateOptions slideBottom;
+    pattern->SlideTransitionEffect(SlideEffect::BOTTOM, rect, slideBottom);
+    EXPECT_EQ(slideBottom.y, Dimension(rect.Height()));
+
+    TranslateOptions slideTop;
+    pattern->SlideTransitionEffect(SlideEffect::TOP, rect, slideTop);
+    EXPECT_EQ(slideTop.y, Dimension(-rect.Height()));
+
+    // Branch: SlideEffect::START / END with IsRightToLeft() == false
+    AceApplicationInfo::GetInstance().isRightToLeft_ = false;
+    TranslateOptions startLtr;
+    pattern->SlideTransitionEffect(SlideEffect::START, rect, startLtr);
+    EXPECT_EQ(startLtr.x, Dimension(-rect.Width()));
+    TranslateOptions endLtr;
+    pattern->SlideTransitionEffect(SlideEffect::END, rect, endLtr);
+    EXPECT_EQ(endLtr.x, Dimension(rect.Width()));
+
+    // Branch: SlideEffect::START / END with IsRightToLeft() == true
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    TranslateOptions startRtl;
+    pattern->SlideTransitionEffect(SlideEffect::START, rect, startRtl);
+    EXPECT_EQ(startRtl.x, Dimension(rect.Width()));
+    TranslateOptions endRtl;
+    pattern->SlideTransitionEffect(SlideEffect::END, rect, endRtl);
+    EXPECT_EQ(endRtl.x, Dimension(-rect.Width()));
+
+    // Branch: SlideEffect::NONE keeps the default translate.
+    TranslateOptions slideNone;
+    pattern->SlideTransitionEffect(SlideEffect::NONE, rect, slideNone);
+    EXPECT_EQ(slideNone.x, Dimension(0.0f));
+    EXPECT_EQ(slideNone.y, Dimension(0.0f));
+
+    AceApplicationInfo::GetInstance().isRightToLeft_ = rtlBak;
+}
+
+/**
+ * @tc.name: PagePatternGetPageTransitionEffect001
+ * @tc.desc: Branch: PagePattern::GetPageTransitionEffect with slide effect, with
+ *           translate effect and without both.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternGetPageTransitionEffect001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a PagePattern attached to a page node.
+     */
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    ASSERT_NE(pattern, nullptr);
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+
+    PageTransitionOption option;
+    /**
+     * @tc.steps: step2. Call GetPageTransitionEffect with a slide effect.
+     * @tc.expected: Branch: transition->GetSlideEffect().has_value() == true.
+     */
+    auto slideTransition = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::ENTER_POP, option);
+    slideTransition->SetSlideEffect(SlideEffect::LEFT);
+    auto slideResult = pattern->GetPageTransitionEffect(slideTransition);
+    ASSERT_NE(slideResult, nullptr);
+    EXPECT_EQ(slideResult->GetPageTransitionType(), PageTransitionType::ENTER_POP);
+    ASSERT_TRUE(slideResult->GetTranslateEffect().has_value());
+    EXPECT_TRUE(slideResult->GetPageTransitionRectF().has_value());
+    EXPECT_TRUE(slideResult->GetDefaultPageTransitionRectF().has_value());
+
+    /**
+     * @tc.steps: step3. Call GetPageTransitionEffect with a translate effect.
+     * @tc.expected: Branch: transition->GetTranslateEffect().has_value() == true.
+     */
+    auto translateTransition = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::ENTER_PUSH, option);
+    translateTransition->SetTranslateEffect(TranslateOptions(10.0f, 20.0f, 0.0f));
+    auto translateResult = pattern->GetPageTransitionEffect(translateTransition);
+    ASSERT_NE(translateResult, nullptr);
+    ASSERT_TRUE(translateResult->GetTranslateEffect().has_value());
+
+    /**
+     * @tc.steps: step4. Call GetPageTransitionEffect without slide/translate.
+     * @tc.expected: Branch: both has_value() == false, translate stays default.
+     */
+    auto plainTransition = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::EXIT_PUSH, option);
+    auto plainResult = pattern->GetPageTransitionEffect(plainTransition);
+    ASSERT_NE(plainResult, nullptr);
+    ASSERT_TRUE(plainResult->GetTranslateEffect().has_value());
+    EXPECT_EQ(plainResult->GetTranslateEffect().value().x, Dimension(0.0f));
+}
+
+/**
+ * @tc.name: PagePatternTriggerPageTransition001
+ * @tc.desc: Branch: custom transition path of TriggerPageTransition when the found
+ *           effect has a user callback.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternTriggerPageTransition001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page node with PagePattern and attach it to main tree.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step2. Register a transition effect with slide and user callback.
+     */
+    int32_t userCallbackCount = 0;
+    PageTransitionOption option;
+    auto effect = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::ENTER, option);
+    effect->SetSlideEffect(SlideEffect::LEFT);
+    effect->SetUserCallback([&userCallbackCount](RouteType routeType, const float& value) { userCallbackCount++; });
+    pattern->AddPageTransition(effect);
+
+    /**
+     * @tc.steps: step3. Call TriggerPageTransition.
+     * @tc.expected: Branch: effect && effect->GetUserCallback() == true (custom path),
+     *                   TriggerDefaultTransition(nullptr, type) => isCustomTransition_ == true,
+     *                   mock animation triggers the finish callback synchronously.
+     */
+    pattern->TriggerPageTransition(nullptr, PageTransitionType::ENTER_POP);
+    EXPECT_GE(userCallbackCount, 1);
+    EXPECT_TRUE(pattern->isCustomTransition_);
+    EXPECT_EQ(pattern->pageTransitionFinish_, nullptr);
+}
+
+/**
+ * @tc.name: PagePatternTriggerPageTransition002
+ * @tc.desc: Branch: default transition path of TriggerPageTransition and every
+ *           GetDefaultPageTransition type in LTR/RTL modes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternTriggerPageTransition002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page node without any custom transition effect.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    const bool rtlBak = AceApplicationInfo::GetInstance().IsRightToLeft();
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step2. Trigger a default enter-push transition with a finish callback.
+     * @tc.expected: Branch: no user callback => TriggerDefaultTransition(non-null onFinish)
+     *                   => isCustomTransition_ == false, mock animation runs the finish
+     *                   callback synchronously.
+     */
+    int32_t finishCount = 0;
+    std::function<void()> onFinish = [&finishCount]() { finishCount++; };
+    AceApplicationInfo::GetInstance().isRightToLeft_ = false;
+    pattern->TriggerPageTransition(onFinish, PageTransitionType::ENTER_PUSH);
+    EXPECT_FALSE(pattern->isCustomTransition_);
+    EXPECT_EQ(finishCount, 1);
+    EXPECT_EQ(pattern->pageTransitionFinish_, nullptr);
+
+    /**
+     * @tc.steps: step3. Trigger the remaining default transition types in LTR.
+     * @tc.expected: Branch: GetDefaultPageTransition(ENTER_POP) and (EXIT_PUSH) with
+     *                   IsRightToLeft() == false.
+     */
+    pattern->TriggerPageTransition(nullptr, PageTransitionType::ENTER_POP);
+    pattern->TriggerPageTransition(nullptr, PageTransitionType::EXIT_PUSH);
+
+    /**
+     * @tc.steps: step3.5. Trigger with a type that is neither enter nor exit.
+     * @tc.expected: Branch: TriggerDefaultTransition returns early, the finish
+     *                   callback stays pending.
+     */
+    pattern->TriggerPageTransition(nullptr, PageTransitionType::NONE);
+    EXPECT_NE(pattern->pageTransitionFinish_, nullptr);
+
+    /**
+     * @tc.steps: step4. Trigger all types again in RTL mode.
+     * @tc.expected: Branch: UpdateEnterPushEffect / UpdateDefaultEnterPopEffect /
+     *                   UpdateExitPushEffect with IsRightToLeft() == true.
+     */
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    pattern->TriggerPageTransition(onFinish, PageTransitionType::ENTER_PUSH);
+    EXPECT_EQ(finishCount, 2);
+    pattern->TriggerPageTransition(nullptr, PageTransitionType::ENTER_POP);
+    pattern->TriggerPageTransition(nullptr, PageTransitionType::EXIT_PUSH);
+
+    AceApplicationInfo::GetInstance().isRightToLeft_ = rtlBak;
+}
+
+/**
+ * @tc.name: PagePatternRecordPageEvent001
+ * @tc.desc: Branch: RecordPageEvent recorder switch on/off and show/hide event types.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternRecordPageEvent001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create patterns with EntryPageInfo and plain PageInfo.
+     */
+    auto entryPageInfo = AceType::MakeRefPtr<EntryPageInfo>(1, "pages/index", "pages/index", "{\"k\":\"v\"}");
+    ASSERT_NE(entryPageInfo, nullptr);
+    auto entryPattern = AceType::MakeRefPtr<PagePattern>(entryPageInfo);
+    ASSERT_NE(entryPattern, nullptr);
+    auto plainPattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "url", "path"));
+    ASSERT_NE(plainPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. Record show/hide with recorder enabled (default switches).
+     * @tc.expected: Branch: IsPageRecordEnable() == true, isShow == true/false,
+     *                   entryPageInfo != nullptr (SetShowTime / duration path) and
+     *                   entryPageInfo == nullptr for the plain page info.
+     */
+    entryPattern->RecordPageEvent(true);
+    EXPECT_GT(entryPageInfo->GetShowTime(), 0);
+    entryPattern->RecordPageEvent(false);
+    plainPattern->RecordPageEvent(true);
+    plainPattern->RecordPageEvent(false);
+
+    /**
+     * @tc.steps: step3. Enable the page param switch and record again.
+     * @tc.expected: Branch: IsPageParamRecordEnable() == true.
+     */
+    std::vector<bool> switches(static_cast<int32_t>(Recorder::EventCategory::CATEGORY_END), false);
+    switches[static_cast<int32_t>(Recorder::EventCategory::CATEGORY_PAGE)] = true;
+    switches[static_cast<int32_t>(Recorder::EventCategory::CATEGORY_PAGE_PARAM)] = true;
+    Recorder::EventRecorder::Get().UpdateEventSwitch(switches);
+    entryPattern->RecordPageEvent(true);
+    // Branch: entryPageInfo->GetShowTime() == 0 keeps duration 0.
+    entryPageInfo->SetShowTime(0);
+    entryPattern->RecordPageEvent(false);
+
+    /**
+     * @tc.steps: step4. Disable the page recorder switch.
+     * @tc.expected: Branch: IsPageRecordEnable() == false => early return.
+     */
+    std::vector<bool> offSwitches(static_cast<int32_t>(Recorder::EventCategory::CATEGORY_END), false);
+    Recorder::EventRecorder::Get().UpdateEventSwitch(offSwitches);
+    entryPageInfo->SetShowTime(0);
+    entryPattern->RecordPageEvent(true);
+    EXPECT_EQ(entryPageInfo->GetShowTime(), 0);
+    entryPattern->RecordPageEvent(false);
+
+    /**
+     * @tc.steps: step5. Restore the default recorder switches.
+     */
+    std::vector<bool> defaultSwitches(static_cast<int32_t>(Recorder::EventCategory::CATEGORY_END), false);
+    defaultSwitches[static_cast<int32_t>(Recorder::EventCategory::CATEGORY_PAGE)] = true;
+    Recorder::EventRecorder::Get().UpdateEventSwitch(defaultSwitches);
+}
+
+/**
+ * @tc.name: PagePatternRestoreInfo001
+ * @tc.desc: Branch: SetRestoreInfo json parsing branches and GetComponentInfo.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternRestoreInfo001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a PagePattern.
+     */
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    ASSERT_NE(pattern, nullptr);
+
+    /**
+     * @tc.steps: step2. Set a non-array restore info.
+     * @tc.expected: Branch: values->IsArray() == false => nothing restored.
+     */
+    pattern->SetRestoreInfo("{\"componentId\":\"a\"}");
+    std::string info;
+    EXPECT_FALSE(pattern->GetComponentInfo("a", info));
+
+    /**
+     * @tc.steps: step3. Set an array with invalid/valid items.
+     * @tc.expected: Branch: item !IsObject / !Contains(componentId) / !Contains(info)
+     *                   are skipped, valid item is restored.
+     */
+    pattern->SetRestoreInfo("[\"str\", 5, {\"info\":\"i\"}, {\"componentId\":\"id3\"},"
+        " {\"componentId\":\"id4\",\"info\":\"info4\"}]");
+    EXPECT_FALSE(pattern->GetComponentInfo("id3", info));
+    EXPECT_TRUE(pattern->GetComponentInfo("id4", info));
+    EXPECT_EQ(info, "info4");
+    // Branch: restored info is erased after the first read.
+    EXPECT_FALSE(pattern->GetComponentInfo("id4", info));
+
+    /**
+     * @tc.steps: step4. Set a fully valid restore info.
+     * @tc.expected: Branch: valid item inserted and read back.
+     */
+    pattern->SetRestoreInfo("[{\"componentId\":\"id5\",\"info\":\"info5\"}]");
+    EXPECT_TRUE(pattern->GetComponentInfo("id5", info));
+    EXPECT_EQ(info, "info5");
+}
+
+/**
+ * @tc.name: PagePatternOnWindowSizeChanged001
+ * @tc.desc: Branch: OnWindowSizeChanged reason / in-transition / custom-transition checks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternOnWindowSizeChanged001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page node attached to main tree.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step2. Call OnWindowSizeChanged with a non-rotation reason.
+     * @tc.expected: Branch: type != WindowSizeChangeReason::ROTATION => early return.
+     */
+    pattern->SetPageInTransition(true);
+    pattern->OnWindowSizeChanged(100, 200, WindowSizeChangeReason::RESIZE);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+
+    /**
+     * @tc.steps: step3. Call with rotation reason while page is not in transition.
+     * @tc.expected: Branch: !isPageInTransition_ => early return.
+     */
+    pattern->SetPageInTransition(false);
+    pattern->OnWindowSizeChanged(100, 200, WindowSizeChangeReason::ROTATION);
+    EXPECT_FALSE(pattern->GetPageInTransition());
+
+    /**
+     * @tc.steps: step4. Call during a custom transition.
+     * @tc.expected: Branch: isCustomTransition_ => early return.
+     */
+    pattern->SetPageInTransition(true);
+    pattern->isCustomTransition_ = true;
+    pattern->OnWindowSizeChanged(100, 200, WindowSizeChangeReason::ROTATION);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+
+    /**
+     * @tc.steps: step5. Call during a default transition.
+     * @tc.expected: Branch: rotation aborts the stage animation and fires the
+     *                   page transition finish callback.
+     */
+    pattern->isCustomTransition_ = false;
+    pattern->pageTransitionFinish_ = std::make_shared<std::function<void()>>(nullptr);
+    pattern->OnWindowSizeChanged(100, 200, WindowSizeChangeReason::ROTATION);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+    EXPECT_EQ(pattern->pageTransitionFinish_, nullptr);
+}
+
+/**
+ * @tc.name: PagePatternVisibleChange001
+ * @tc.desc: Branch: OnVisibleChange / NotifyRouterPageSizeChange / BeforeSyncGeometryProperties.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternVisibleChange001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page node with a known frame size.
+     */
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 200.0f));
+
+    /**
+     * @tc.steps: step2. Call OnVisibleChange(false).
+     * @tc.expected: Branch: !isVisible => early return.
+     */
+    pattern->OnVisibleChange(false);
+    EXPECT_FALSE(pattern->needNotifySizeChangeWhenVisible_);
+
+    /**
+     * @tc.steps: step3. Call OnVisibleChange(true) with pending size notification.
+     * @tc.expected: Branch: needNotifySizeChangeWhenVisible_ == true =>
+     *                   NotifyRouterPageSizeChange and flag reset.
+     */
+    pattern->needNotifySizeChangeWhenVisible_ = true;
+    pattern->OnVisibleChange(true);
+    EXPECT_FALSE(pattern->needNotifySizeChangeWhenVisible_);
+
+    /**
+     * @tc.steps: step4. Call NotifyRouterPageSizeChange directly.
+     */
+    pattern->NotifyRouterPageSizeChange();
+
+    /**
+     * @tc.steps: step5. Call BeforeSyncGeometryProperties with skipping config.
+     * @tc.expected: Branch: config.skipLayout / config.skipMeasure => early return.
+     */
+    DirtySwapConfig config;
+    config.skipLayout = true;
+    config.skipMeasure = false;
+    pattern->BeforeSyncGeometryProperties(config);
+
+    /**
+     * @tc.steps: step6. Call without the dynamic page size callback.
+     * @tc.expected: Branch: dynamicPageSizeCallback_ == nullptr => early return.
+     */
+    config.skipLayout = false;
+    pattern->BeforeSyncGeometryProperties(config);
+
+    /**
+     * @tc.steps: step7. Install the callback and call again.
+     * @tc.expected: Branch: dynamicPageSizeCallback_ invoked with the frame size.
+     */
+    SizeF reportedSize;
+    pattern->SetDynamicPageSizeCallback([&reportedSize](const SizeF& size) { reportedSize = size; });
+    pattern->BeforeSyncGeometryProperties(config);
+    EXPECT_EQ(reportedSize, SizeF(100.0f, 200.0f));
+}
+
+/**
+ * @tc.name: PagePatternAttachDetach001
+ * @tc.desc: Branch: OnAttachToMainTree / SetPageIndexForStatic / OnAttachToFrameNode /
+ *           OnDetachFromFrameNode / OnDetachFromMainTree / ContentChangeByDetaching.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternAttachDetach001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage node and a page node.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    auto pageInfo = AceType::MakeRefPtr<PageInfo>(1, "url", "path");
+    auto pattern = AceType::MakeRefPtr<PagePattern>(pageInfo);
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(stageNode, nullptr);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->MountToParent(stageNode);
+
+    int32_t disposeCount = 0;
+    pattern->SetOnNodeDisposeCallback([&disposeCount]() { disposeCount++; });
+
+    /**
+     * @tc.steps: step2. Attach the page node to the main tree.
+     * @tc.expected: Branch: OnAttachToMainTree with null delegate => SetPageIndexForStatic,
+     *                   state becomes ABOUT_TO_APPEAR.
+     */
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    EXPECT_EQ(pattern->GetPageState(), RouterPageState::ABOUT_TO_APPEAR);
+    EXPECT_EQ(pageInfo->GetPageIndex(), -1);
+
+    /**
+     * @tc.steps: step3. Call OnAttachToFrameNode directly.
+     * @tc.expected: Branch: measure type updated to MATCH_PARENT.
+     */
+    pattern->OnAttachToFrameNode();
+    EXPECT_EQ(pageNode->GetLayoutProperty()->GetMeasureType(), MeasureType::MATCH_PARENT);
+
+    /**
+     * @tc.steps: step4. Call OnDetachFromFrameNode directly.
+     */
+    pattern->OnDetachFromFrameNode(AceType::RawPtr(pageNode));
+
+    /**
+     * @tc.steps: step5. Remove the page node from the stage node.
+     * @tc.expected: Branch: OnDetachFromMainTree fires the dispose callback and sets
+     *                   ABOUT_TO_DISAPPEAR; ContentChangeByDetaching runs.
+     */
+    stageNode->RemoveChild(pageNode);
+    EXPECT_EQ(pattern->GetPageState(), RouterPageState::ABOUT_TO_DISAPPEAR);
+    EXPECT_EQ(disposeCount, 1);
+
+    /**
+     * @tc.steps: step6. Call ContentChangeByDetaching directly.
+     */
+    pattern->ContentChangeByDetaching(AceType::RawPtr(pipeline));
+}
+
+/**
+ * @tc.name: PagePatternSetPageIndexForStatic001
+ * @tc.desc: Branch: SetPageIndexForStatic with null / ARK_TS / non-ARK_TS frontend.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternSetPageIndexForStatic001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a PagePattern.
+     */
+    auto pageInfo = AceType::MakeRefPtr<PageInfo>(1, "url", "path");
+    auto pattern = AceType::MakeRefPtr<PagePattern>(pageInfo);
+    ASSERT_NE(pattern, nullptr);
+
+    /**
+     * @tc.steps: step2. Call SetPageIndexForStatic without a frontend.
+     * @tc.expected: Branch: container->GetFrontend() == nullptr => early return.
+     */
+    pattern->SetPageIndexForStatic();
+    EXPECT_EQ(pageInfo->GetPageIndex(), -1);
+
+    /**
+     * @tc.steps: step3. Set an ARK_TS mock frontend.
+     * @tc.expected: Branch: delegate->GetType() == FrontendType::ARK_TS => page index set.
+     */
+    auto frontend = AceType::MakeRefPtr<TestArkTsFrontend>();
+    ASSERT_NE(frontend, nullptr);
+    frontend->type_ = FrontendType::ARK_TS;
+    RefPtr<Frontend> baseFrontend = frontend;
+    ON_CALL(*MockContainer::Current(), GetFrontend()).WillByDefault(Return(baseFrontend));
+    pattern->SetPageIndexForStatic();
+    EXPECT_EQ(pageInfo->GetPageIndex(), TEST_STATIC_PAGE_INDEX);
+
+    /**
+     * @tc.steps: step4. Change the frontend type to JS.
+     * @tc.expected: Branch: delegate->GetType() != FrontendType::ARK_TS => early return.
+     */
+    frontend->type_ = FrontendType::JS;
+    pageInfo->SetPageIndex(-1);
+    pattern->SetPageIndexForStatic();
+    EXPECT_EQ(pageInfo->GetPageIndex(), -1);
+
+    /**
+     * @tc.steps: step5. Restore the mock frontend default.
+     */
+    ON_CALL(*MockContainer::Current(), GetFrontend()).WillByDefault(Return(nullptr));
+}
+
+/**
+ * @tc.name: PagePatternRemoveJsChildImmediately001
+ * @tc.desc: Branch: RemoveJsChildImmediately guard branches and the delayed destroy path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternRemoveJsChildImmediately001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage, a page holding the pattern and a js page.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    auto jsPage = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "url2", "path2")));
+    ASSERT_NE(pageNode, nullptr);
+    ASSERT_NE(jsPage, nullptr);
+    pageNode->MountToParent(stageNode);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    jsPage->MountToParent(stageNode);
+    jsPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    const int32_t apiVersionBak = MockContainer::Current()->GetApiTargetVersion();
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
+
+    /**
+     * @tc.steps: step2. Call with the custom node delete switch off.
+     * @tc.expected: Branch: !context->IsCustomNodeDeleteInTransition() => early return.
+     */
+    pattern->RemoveJsChildImmediately(jsPage, PageTransitionType::EXIT_POP);
+    EXPECT_FALSE(jsPage->IsInDestroying());
+
+    /**
+     * @tc.steps: step3. Enable the switch and call with a non EXIT_POP type.
+     * @tc.expected: Branch: transactionType != EXIT_POP => early return.
+     */
+    pipeline->SetIsCustomNodeDeleteInTransition(true);
+    pattern->RemoveJsChildImmediately(jsPage, PageTransitionType::EXIT_PUSH);
+    EXPECT_FALSE(jsPage->IsInDestroying());
+
+    /**
+     * @tc.steps: step4. Register an effect with user callback.
+     * @tc.expected: Branch: effect && effect->GetUserCallback() => early return.
+     */
+    PageTransitionOption option;
+    auto effect = AceType::MakeRefPtr<PageTransitionEffect>(PageTransitionType::EXIT, option);
+    effect->SetUserCallback([](RouteType routeType, const float& value) {});
+    pattern->AddPageTransition(effect);
+    pattern->RemoveJsChildImmediately(jsPage, PageTransitionType::EXIT_POP);
+    EXPECT_FALSE(jsPage->IsInDestroying());
+    pattern->ClearPageTransitionEffect();
+
+    /**
+     * @tc.steps: step5. Add a web child node to the js page.
+     * @tc.expected: Branch: page->HasSkipNode() == true => early return.
+     */
+    auto webNode = FrameNode::CreateFrameNode(
+        V2::WEB_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    jsPage->AddChild(webNode);
+    pattern->RemoveJsChildImmediately(jsPage, PageTransitionType::EXIT_POP);
+    EXPECT_FALSE(jsPage->IsInDestroying());
+    stageNode->RemoveChild(jsPage);
+
+    /**
+     * @tc.steps: step6. Call with a fresh page and a real task executor.
+     * @tc.expected: Branch: the delayed task is posted; the mock task executor runs it
+     *                   synchronously so the js child is set destroying.
+     */
+    auto freshPage = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(3, "url3", "path3")));
+    freshPage->MountToParent(stageNode);
+    freshPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    auto taskExecutorBak = MockContainer::Current()->GetTaskExecutor();
+    MockContainer::Current()->SetTaskExecutor(AceType::MakeRefPtr<MockTaskExecutor>());
+    pattern->RemoveJsChildImmediately(freshPage, PageTransitionType::EXIT_POP);
+    MockContainer::Current()->SetTaskExecutor(taskExecutorBak);
+    EXPECT_TRUE(freshPage->IsInDestroying());
+
+    /**
+     * @tc.steps: step7. Restore global state.
+     */
+    pipeline->SetIsCustomNodeDeleteInTransition(false);
+    MockContainer::Current()->SetApiTargetVersion(apiVersionBak);
+}
+
+/**
+ * @tc.name: PagePatternFinishOutPage001
+ * @tc.desc: Branch: FinishOutPage animation id / transition type / remove paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternFinishOutPage001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage and a page mounted on it.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(stageNode, nullptr);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->MountToParent(stageNode);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    pattern->SetAnimationId(10);
+
+    /**
+     * @tc.steps: step2. Call with a mismatched animation id.
+     * @tc.expected: Branch: animationId_ != animationId => early return.
+     */
+    pattern->SetPageInTransition(true);
+    pattern->FinishOutPage(999, PageTransitionType::EXIT_PUSH);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+
+    /**
+     * @tc.steps: step3. Call with an invalid transition type.
+     * @tc.expected: Branch: type is neither EXIT_PUSH nor EXIT_POP => early return.
+     */
+    pattern->FinishOutPage(10, PageTransitionType::ENTER_PUSH);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+
+    /**
+     * @tc.steps: step4. Call with EXIT_PUSH and isNeedRemove_ == false.
+     * @tc.expected: Branch: hide state path, page stays in the stage.
+     */
+    pattern->FinishOutPage(10, PageTransitionType::EXIT_PUSH);
+    EXPECT_FALSE(pattern->GetPageInTransition());
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+
+    /**
+     * @tc.steps: step5. Mark the page destroying and call with EXIT_POP.
+     * @tc.expected: Branch: outPage->IsInDestroying() is reset; EXIT_POP removes the
+     *                   page from the stage.
+     */
+    pageNode->SetDestroying();
+    EXPECT_TRUE(pageNode->IsInDestroying());
+    pattern->SetPageInTransition(true);
+    pattern->FinishOutPage(10, PageTransitionType::EXIT_POP);
+    EXPECT_EQ(stageNode->GetChildren().size(), 0);
+}
+
+/**
+ * @tc.name: PagePatternFinishInPage001
+ * @tc.desc: Branch: FinishInPage animation id / transition type / full path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternFinishInPage001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage and a page mounted on it.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(stageNode, nullptr);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->MountToParent(stageNode);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    pattern->SetAnimationId(20);
+
+    /**
+     * @tc.steps: step2. Call with a mismatched animation id.
+     * @tc.expected: Branch: animationId_ != animationId => early return.
+     */
+    pattern->SetPageInTransition(true);
+    pattern->FinishInPage(999, PageTransitionType::ENTER_PUSH);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+
+    /**
+     * @tc.steps: step3. Call with an invalid transition type.
+     * @tc.expected: Branch: type is neither ENTER_PUSH nor ENTER_POP => early return.
+     */
+    pattern->FinishInPage(20, PageTransitionType::EXIT_POP);
+    EXPECT_TRUE(pattern->GetPageInTransition());
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+
+    /**
+     * @tc.steps: step4. Call with a valid enter type.
+     * @tc.expected: Branch: full path resets the transition state.
+     */
+    pattern->FinishInPage(20, PageTransitionType::ENTER_PUSH);
+    EXPECT_FALSE(pattern->GetPageInTransition());
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+}
+
+/**
+ * @tc.name: PagePatternFocus001
+ * @tc.desc: Branch: GetNextFocusNode early returns and GetScopeFocusAlgorithm fallbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, PagePatternFocus001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page node attached to main tree.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step2. Call GetNextFocusNode with an empty current focus node.
+     * @tc.expected: Branch: currentFocusNode.Upgrade() == nullptr => return nullptr.
+     */
+    WeakPtr<FocusHub> emptyFocus;
+    auto next = pattern->GetNextFocusNode(FocusStep::UP, emptyFocus);
+    EXPECT_EQ(next.Upgrade(), nullptr);
+
+    /**
+     * @tc.steps: step3. Call GetNextFocusNode with the page focus hub.
+     * @tc.expected: Branch: root container is not a ContainerModal node => return nullptr.
+     */
+    auto focusHub = pageNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    WeakPtr<FocusHub> current(focusHub);
+    next = pattern->GetNextFocusNode(FocusStep::UP, current);
+    EXPECT_EQ(next.Upgrade(), nullptr);
+    next = pattern->GetNextFocusNode(FocusStep::TAB, current);
+    EXPECT_EQ(next.Upgrade(), nullptr);
+
+    /**
+     * @tc.steps: step4. Call GetScopeFocusAlgorithm without a container modal child.
+     * @tc.expected: Branch: container tag mismatch => default algorithm returned.
+     */
+    auto algorithm = pattern->GetScopeFocusAlgorithm();
+    EXPECT_TRUE(algorithm.isVertical);
+    EXPECT_TRUE(algorithm.isLeftToRight);
+    EXPECT_EQ(algorithm.scopeType, ScopeType::OTHERS);
+    EXPECT_EQ(algorithm.getNextFocusNode, nullptr);
+
+    /**
+     * @tc.steps: step5. Add a container modal node without toolbar as root child.
+     * @tc.expected: Branch: pattern found but GetIsHaveToolBar() == false => default
+     *                   algorithm returned.
+     */
+    auto containerModalNode = FrameNode::CreateFrameNode(V2::CONTAINER_MODAL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ContainerModalPattern>());
+    ASSERT_NE(containerModalNode, nullptr);
+    pipeline->rootNode_->children_.push_front(containerModalNode);
+    auto algorithmWithModal = pattern->GetScopeFocusAlgorithm();
+    EXPECT_EQ(algorithmWithModal.getNextFocusNode, nullptr);
+    pipeline->rootNode_->children_.pop_front();
+}
+
+/**
+ * @tc.name: StageManagerAbortAnimation001
+ * @tc.desc: Branch: base StageManager::AbortAnimation with registered and null animations.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerAbortAnimation001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Get the base StageManager instance of the mock pipeline.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageManager = pipeline->GetStageManager();
+    ASSERT_NE(stageManager, nullptr);
+    stageManager->AbortAnimation();
+    EXPECT_TRUE(stageManager->pushAnimations_.empty());
+    EXPECT_TRUE(stageManager->popAnimations_.empty());
+
+    /**
+     * @tc.steps: step2. Prepare two pages mounted on a stage node.
+     */
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    auto srcPage = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "src", "src")));
+    auto destPage = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "dest", "dest")));
+    ASSERT_NE(stageNode, nullptr);
+    srcPage->MountToParent(stageNode);
+    destPage->MountToParent(stageNode);
+    srcPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    destPage->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step3. Start a push transition.
+     * @tc.expected: Branch: animations registered on the stage manager.
+     */
+    stageManager->StartTransition(srcPage, destPage, RouteType::PUSH);
+    EXPECT_FALSE(stageManager->pushAnimations_.empty());
+    EXPECT_FALSE(stageManager->popAnimations_.empty());
+
+    /**
+     * @tc.steps: step4. Call AbortAnimation.
+     * @tc.expected: Branch: non-empty lists with valid animations are stopped and cleared.
+     */
+    stageManager->AbortAnimation();
+    EXPECT_TRUE(stageManager->pushAnimations_.empty());
+    EXPECT_TRUE(stageManager->popAnimations_.empty());
+
+    /**
+     * @tc.steps: step5. Insert null animations and call AbortAnimation again.
+     * @tc.expected: Branch: null entries are skipped, lists are cleared.
+     */
+    stageManager->pushAnimations_.emplace_back(nullptr);
+    stageManager->popAnimations_.emplace_back(nullptr);
+    stageManager->AbortAnimation();
+    EXPECT_TRUE(stageManager->pushAnimations_.empty());
+    EXPECT_TRUE(stageManager->popAnimations_.empty());
+}
+
+/**
+ * @tc.name: StageManagerSyncPageSafeArea001
+ * @tc.desc: Branch: SyncPageSafeArea with/without pages and transition state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerSyncPageSafeArea001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create an empty StageManager.
+     */
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    StageManager stageManager(stageNode);
+
+    /**
+     * @tc.steps: step2. Call SyncPageSafeArea on the empty stage.
+     * @tc.expected: Branch: GetLastPageWithTransition() == nullptr => early return.
+     */
+    stageManager.SyncPageSafeArea(true);
+    stageManager.SyncPageSafeArea(false);
+    EXPECT_EQ(stageNode->GetChildren().size(), 0);
+
+    /**
+     * @tc.steps: step3. Add two pages to the stage.
+     */
+    auto firstPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 1,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "first", "first")));
+    auto secondPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 2,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "second", "second")));
+    stageNode->AddChild(firstPage);
+    stageNode->AddChild(secondPage);
+    stageManager.SetSrcPage(firstPage);
+
+    /**
+     * @tc.steps: step4. Call SyncPageSafeArea with both arguments.
+     * @tc.expected: Branch: last page marked dirty with LAYOUT/MEASURE, overlay managers
+     *                   are null so MarkDirtyOverlay returns early.
+     */
+    stageManager.SyncPageSafeArea(true);
+    stageManager.SyncPageSafeArea(false);
+    EXPECT_EQ(stageNode->GetChildren().size(), 2);
+
+    /**
+     * @tc.steps: step5. Mark the stage in transition and call again.
+     * @tc.expected: Branch: GetPrevPageWithTransition() returns the src page.
+     */
+    stageManager.SetStageInTrasition(true);
+    stageManager.SyncPageSafeArea(true);
+    stageManager.SetStageInTrasition(false);
+    EXPECT_EQ(stageNode->GetChildren().size(), 2);
+}
+
+/**
+ * @tc.name: StageManagerCheckPageFocus001
+ * @tc.desc: Branch: CheckPageFocus with no page / api version branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerCheckPageFocus001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a StageManager without pages.
+     */
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    StageManager stageManager(stageNode);
+
+    /**
+     * @tc.steps: step2. Call CheckPageFocus on the empty stage.
+     * @tc.expected: Branch: pageNode == nullptr => return true.
+     */
+    EXPECT_TRUE(stageManager.CheckPageFocus());
+
+    /**
+     * @tc.steps: step3. Add a page and call again.
+     * @tc.expected: Branch: api target version < 18 => GetLastPage, focus hub exists but
+     *                   is not the current focus => return false.
+     */
+    auto pageNode = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 1,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path")));
+    stageNode->AddChild(pageNode);
+    EXPECT_FALSE(stageManager.CheckPageFocus());
+
+    /**
+     * @tc.steps: step4. Raise the api target version.
+     * @tc.expected: Branch: GreatOrEqualAPITargetVersion(VERSION_EIGHTEEN) =>
+     *                   GetLastPageWithTransition path.
+     */
+    const int32_t apiVersionBak = MockContainer::Current()->GetApiTargetVersion();
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
+    EXPECT_FALSE(stageManager.CheckPageFocus());
+    MockContainer::Current()->SetApiTargetVersion(apiVersionBak);
+}
+
+/**
+ * @tc.name: StageManagerReportCapiPop001
+ * @tc.desc: Branch: ReportCapiPopWithoutTransition early returns via PopPage.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerReportCapiPop001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a stage with two pages.
+     */
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    StageManager stageManager(stageNode);
+    auto firstPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 1,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "first", "first")));
+    auto secondPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 2,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(2, "second", "second")));
+    stageManager.PushPage(firstPage);
+    stageManager.PushPage(secondPage);
+
+    /**
+     * @tc.steps: step2. Pop without a src page set.
+     * @tc.expected: Branch: outPage == nullptr => ReportCapiPopWithoutTransition returns.
+     */
+    EXPECT_TRUE(stageManager.PopPage(firstPage, true, false));
+    EXPECT_EQ(stageNode->GetChildren().size(), 2);
+
+    /**
+     * @tc.steps: step3. Pop with src page equal to the in page.
+     * @tc.expected: Branch: outPage == inPage => ReportCapiPopWithoutTransition returns.
+     */
+    stageManager.SetSrcPage(firstPage);
+    EXPECT_TRUE(stageManager.PopPage(firstPage, true, false));
+    EXPECT_EQ(stageNode->GetChildren().size(), 1);
+
+    /**
+     * @tc.steps: step4. Pop without showing the next page.
+     * @tc.expected: Branch: inPage == nullptr => ReportCapiPopWithoutTransition returns.
+     */
+    stageManager.SetSrcPage(secondPage);
+    EXPECT_TRUE(stageManager.PopPage(nullptr, false, false));
+    EXPECT_EQ(stageNode->GetChildren().size(), 0);
+
+    /**
+     * @tc.steps: step5. Push a fresh page and pop it with an unattached in page.
+     * @tc.expected: Branch: context == nullptr or no capi subscription =>
+     *                   ReportCapiPopWithoutTransition returns without reporting.
+     */
+    auto fourthPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 4,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(4, "fourth", "fourth")));
+    stageManager.PushPage(fourthPage);
+    stageManager.SetSrcPage(fourthPage);
+    auto detachedPage = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 3,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(3, "third", "third")));
+    EXPECT_TRUE(stageManager.PopPage(detachedPage, true, false));
+    EXPECT_EQ(stageNode->GetChildren().size(), 0);
+}
+
+/**
+ * @tc.name: StageManagerPageChangeCloseKeyboard001
+ * @tc.desc: Branch: PageChangeCloseKeyboard container id and scene board window branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerPageChangeCloseKeyboard001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a StageManager.
+     */
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    StageManager stageManager(stageNode);
+    const int32_t currentIdBak = Container::CurrentId();
+
+    /**
+     * @tc.steps: step2. Call with the default container id.
+     * @tc.expected: Branch: Container::CurrentId() != CONTAINER_ID_DIVIDE_SIZE.
+     */
+    stageManager.PageChangeCloseKeyboard();
+
+    /**
+     * @tc.steps: step3. Set the divide size as current container id.
+     * @tc.expected: Branch: CurrentId == CONTAINER_ID_DIVIDE_SIZE and
+     *                   IsSceneBoardWindow() == false => keyboard closed.
+     */
+    Container::UpdateCurrent(CONTAINER_ID_DIVIDE_SIZE);
+    stageManager.PageChangeCloseKeyboard();
+    EXPECT_FALSE(MockContainer::Current()->IsSceneBoardWindow());
+
+    /**
+     * @tc.steps: step4. Mark the container as scene board window.
+     * @tc.expected: Branch: IsSceneBoardWindow() == true => keyboard not closed.
+     */
+    MockContainer::Current()->SetIsSceneBoardWindow(true);
+    stageManager.PageChangeCloseKeyboard();
+    EXPECT_TRUE(MockContainer::Current()->IsSceneBoardWindow());
+
+    /**
+     * @tc.steps: step5. Restore global state.
+     */
+    MockContainer::Current()->SetIsSceneBoardWindow(false);
+    Container::UpdateCurrent(currentIdBak);
+}
+
+/**
+ * @tc.name: StageManagerGetPagePath001
+ * @tc.desc: Branch: GetPagePath with null page / page without pattern / valid page.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerGetPagePath001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a StageManager.
+     */
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    StageManager stageManager(stageNode);
+
+    /**
+     * @tc.steps: step2. Call with a null page node.
+     * @tc.expected: Branch: pageNode == nullptr => empty path.
+     */
+    EXPECT_EQ(stageManager.GetPagePath(nullptr), "");
+
+    /**
+     * @tc.steps: step3. Call with a node that has no PagePattern.
+     * @tc.expected: Branch: pattern == nullptr => empty path.
+     */
+    auto plainNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, 1, AceType::MakeRefPtr<StagePattern>());
+    EXPECT_EQ(stageManager.GetPagePath(plainNode), "");
+
+    /**
+     * @tc.steps: step4. Call with a page node.
+     * @tc.expected: Branch: page info path is returned.
+     */
+    auto pageNode = FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, 2,
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "myUrl", "myPath")));
+    EXPECT_EQ(stageManager.GetPagePath(pageNode), "myPath");
+}
+
+/**
+ * @tc.name: StageManagerFirePageShow001
+ * @tc.desc: Branch: FirePageShow needFocus true/false and unrendered page.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerFirePageShow001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page mounted on a stage.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->MountToParent(stageNode);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+
+    /**
+     * @tc.steps: step2. Fire show before the page is rendered.
+     * @tc.expected: Branch: !isRenderDone_ => OnShow returns early.
+     */
+    StageManager::FirePageShow(pageNode, PageTransitionType::NONE, true);
+    EXPECT_FALSE(pattern->IsOnShow());
+
+    /**
+     * @tc.steps: step3. Mark render done and fire show with focus.
+     * @tc.expected: Branch: needFocus == true => FocusViewShow + OnShow executed.
+     */
+    pattern->MarkRenderDone();
+    StageManager::FirePageShow(pageNode, PageTransitionType::NONE, true);
+    EXPECT_TRUE(pattern->IsOnShow());
+
+    /**
+     * @tc.steps: step4. Reset the show state and fire show without focus.
+     * @tc.expected: Branch: needFocus == false => OnShow still executed.
+     */
+    pattern->isOnShow_ = false;
+    StageManager::FirePageShow(pageNode, PageTransitionType::NONE, false);
+    EXPECT_TRUE(pattern->IsOnShow());
+}
+
+/**
+ * @tc.name: StageManagerUpdateColorModeForPage001
+ * @tc.desc: Branch: UpdateColorModeForPage config change switch / null page / color states.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StageTestNg, StageManagerUpdateColorModeForPage001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a page attached to main tree.
+     */
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto stageNode = FrameNode::CreateFrameNode(
+        V2::STAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<StagePattern>());
+    ASSERT_NE(stageNode, nullptr);
+    StageManager stageManager(stageNode);
+    auto pattern = AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, "url", "path"));
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AttachToMainTree(false, AceType::RawPtr(pipeline));
+    pageNode->SetActive(true);
+
+    /**
+     * @tc.steps: step2. Call with the config change perform disabled.
+     * @tc.expected: Branch: SystemProperties::ConfigChangePerform() == false => no change.
+     */
+    stageManager.UpdateColorModeForPage(pageNode);
+    EXPECT_FALSE(pageNode->CheckIsDarkMode());
+
+    /**
+     * @tc.steps: step3. Enable config change perform. NOTE: the mock switch is one-way,
+     *                   so this test is intentionally the last one of the suite.
+     */
+    SystemProperties::SetConfigChangePerform();
+
+    /**
+     * @tc.steps: step4. Call with a null page.
+     * @tc.expected: Branch: page == nullptr => early return.
+     */
+    stageManager.UpdateColorModeForPage(nullptr);
+
+    /**
+     * @tc.steps: step5. Call with matching color modes.
+     * @tc.expected: Branch: page->CheckIsDarkMode() == colorMode => early return.
+     */
+    stageManager.UpdateColorModeForPage(pageNode);
+    EXPECT_FALSE(pageNode->CheckIsDarkMode());
+
+    /**
+     * @tc.steps: step6. Set the page to dark mode and call again.
+     * @tc.expected: Branch: color mismatch => NotifyColorModeChange resets the page to
+     *                   the pipeline color mode and marks it rerenderable.
+     */
+    pageNode->SetDarkMode(true);
+    stageManager.UpdateColorModeForPage(pageNode);
+    EXPECT_FALSE(pageNode->CheckIsDarkMode());
+    EXPECT_TRUE(pageNode->GetRerenderable());
 }
 } // namespace OHOS::Ace::NG
