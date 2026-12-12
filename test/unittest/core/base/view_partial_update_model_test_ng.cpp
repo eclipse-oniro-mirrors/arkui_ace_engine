@@ -590,11 +590,15 @@ HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg019, TestSize
 
     /**
      * @tc.steps: step2. call StartMemOpt with valid node
-     * @tc.expected: customNode->StartMemOpt() called, no crash
+     * @tc.expected: customNode->StartMemOpt() called, runningMemOpt_ set to true
      */
     NodeInfoPU info;
     RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    ASSERT_TRUE(customNode);
     testModel.StartMemOpt(customNode);
+    auto node = AceType::DynamicCast<CustomNode>(customNode);
+    ASSERT_TRUE(node);
+    EXPECT_TRUE(node->runningMemOpt_);
 }
 
 /**
@@ -614,11 +618,18 @@ HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg020, TestSize
 
     /**
      * @tc.steps: step2. call RequestProgressiveRelease with valid node
-     * @tc.expected: customNode->CleanCache() called, no crash
+     * @tc.expected: customNode->CleanCache(false, false) called,
+     *               needCleanCacheOnIdle_ set to true, hasPreparedProgressiveRelease_ set to true
      */
     NodeInfoPU info;
     RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    ASSERT_TRUE(customNode);
     testModel.RequestProgressiveRelease(customNode);
+    auto node = AceType::DynamicCast<CustomNode>(customNode);
+    ASSERT_TRUE(node);
+    EXPECT_TRUE(node->needCleanCacheOnIdle_);
+    EXPECT_TRUE(node->hasPreparedProgressiveRelease_);
+    EXPECT_FALSE(node->stopMemOptAfterRelease_);
 }
 
 } // namespace OHOS::Ace::NG

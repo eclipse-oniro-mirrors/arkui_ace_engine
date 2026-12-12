@@ -339,8 +339,9 @@ HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg010, TestSize.Level1)
     while (!instance->elementsStack_.empty()) {
         instance->elementsStack_.pop();
     }
+    size_t stackSize = instance->elementsStack_.size();
     instance->FlushImplicitAnimation();
-    SUCCEED();
+    EXPECT_EQ(instance->elementsStack_.size(), stackSize);
 }
 
 /**
@@ -355,9 +356,10 @@ HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg011, TestSize.Level1)
         instance->elementsStack_.pop();
     }
     instance->SetVisualState(VisualState::SELECTED);
+    EXPECT_EQ(instance->GetVisualState(), 8);
     instance->Push(FRAME_NODE_ROOT);
     instance->SetVisualState(VisualState::NORMAL);
-    SUCCEED();
+    EXPECT_EQ(instance->GetVisualState(), 0);
     instance->ClearVisualState();
     instance->Finish();
 }
@@ -375,8 +377,8 @@ HWTEST_F(ViewStackProcessorTestNg, ViewStackProcessorTestNg012, TestSize.Level1)
     }
     instance->Push(FRAME_NODE_ROOT);
     instance->SetVisualState(VisualState::NORMAL);
-    instance->IsCurrentVisualStateProcess();
-    SUCCEED();
+    bool result = instance->IsCurrentVisualStateProcess();
+    EXPECT_TRUE(result);
     instance->ClearVisualState();
     instance->Finish();
 }
