@@ -675,6 +675,7 @@ ace_unittest("session_wrapper_impl_test_new_ng") {
     "$ace_root/test/unittest/core/pattern/ui_extension/mock/mock_rosen_window.cpp",
     "$ace_root/test/unittest/core/pattern/ui_extension/mock/mock_security_session_wrapper_impl.cpp",
     "session_wrapper_impl_test_new_ng.cpp",
+    "session_wrapper_impl_tdd_test.cpp",
   ]
   if (is_ohos_standard_system) {
     defines = [
@@ -759,6 +760,7 @@ ace_unittest("security_session_wrapper_impl_test_ng") {
     "$ace_root/test/unittest/core/pattern/ui_extension/mock/mock_extension_session.cpp",
     "$ace_root/test/unittest/core/pattern/ui_extension/mock/mock_rosen_render_context.cpp",
     "security_session_wrapper_impl_test_ng.cpp",
+    "security_session_wrapper_impl_tdd_test.cpp",
   ]
   if (is_ohos_standard_system) {
     defines = [
