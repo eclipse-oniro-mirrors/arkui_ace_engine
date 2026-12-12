@@ -182,9 +182,10 @@ ace_unittest("view_abstract_model_test_ng") {
   module_name = "Animation-Frame"
   type = "new"
   sources = [
+    "view_abstract_model_test_four_ng.cpp",
     "view_abstract_model_test_ng.cpp",
-    "view_abstract_model_test_two_ng.cpp",
     "view_abstract_model_test_three_ng.cpp",
+    "view_abstract_model_test_two_ng.cpp",
   ]
 }
 
