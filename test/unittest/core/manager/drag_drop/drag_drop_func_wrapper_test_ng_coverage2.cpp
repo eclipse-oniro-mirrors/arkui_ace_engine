@@ -38,7 +38,9 @@
 #include "core/components_ng/event/event_hub.h"
 #include "core/components_ng/event/gesture_event_hub.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_func_wrapper.h"
+#include "core/components_ng/manager/drag_drop/drag_drop_global_controller.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
+#include "core/components_ng/pattern/overlay/overlay_manager.h"
 #include "core/components_ng/pattern/pattern.h"
 
 using namespace testing;
@@ -47,6 +49,8 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 constexpr int32_t TEST_CONTAINER_ID = 100;
+// Child container id reported by the menu subwindow mock, see ScopedMenuSubwindow.
+constexpr int32_t MENU_CHILD_CONTAINER_ID = 101;
 constexpr float NODE_WIDTH = 100.0f;
 constexpr float NODE_HEIGHT = 80.0f;
 
@@ -54,6 +58,38 @@ RefPtr<FrameNode> CreatePlainFrameNode(const std::string& tag = V2::TEXT_ETS_TAG
 {
     return FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
         AceType::MakeRefPtr<Pattern>(), false);
+}
+
+// Registers a menu subwindow for the current container and unregisters it on scope exit, so the
+// process wide SubwindowManager singleton is left as it was found.
+class ScopedMenuSubwindow {
+public:
+    explicit ScopedMenuSubwindow(const RefPtr<Subwindow>& subwindow)
+    {
+        SubwindowManager::GetInstance()->AddSubwindow(
+            Container::CurrentId(), SubwindowType::TYPE_MENU, subwindow);
+    }
+
+    ~ScopedMenuSubwindow()
+    {
+        auto manager = SubwindowManager::GetInstance();
+        manager->RemoveSubwindow(Container::CurrentId(), SubwindowType::TYPE_MENU);
+        // AddSubwindow also indexes the subwindow by its child container id, and the public remover
+        // ignores ids below MIN_SUBCONTAINER_ID, so drop that index entry here.
+        manager->instanceSubwindowMap_.erase(MENU_CHILD_CONTAINER_ID);
+    }
+};
+
+RefPtr<DragDropManager> GetCurrentDragDropManager()
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    if (!pipeline) {
+        return nullptr;
+    }
+    if (!pipeline->GetDragDropManager()) {
+        pipeline->dragDropManager_ = AceType::MakeRefPtr<DragDropManager>();
+    }
+    return pipeline->GetDragDropManager();
 }
 } // namespace
 
@@ -273,8 +309,12 @@ HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, GetThumbnailPixelMapAsyncCoverage,
     eventHub->AttachHost(frameNode);
     auto gestureHub = frameNode->GetOrCreateGestureEventHub();
     ASSERT_NE(gestureHub, nullptr);
-    // render context has no async snapshot task on host -> fails the create call
+    ASSERT_NE(gestureHub->GetFrameNode(), nullptr);
+    ASSERT_NE(frameNode->GetRenderContext(), nullptr);
+    // the host render context cannot create the async snapshot task, so no pixel map is set
     DragDropFuncWrapper::GetThumbnailPixelMapAsync(gestureHub);
+    EXPECT_EQ(gestureHub->GetPixelMap(), nullptr);
+    EXPECT_EQ(gestureHub->GetDragPreviewPixelMap(), nullptr);
 }
 
 /**
@@ -367,13 +407,18 @@ HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, GetPaintRectFamilyCoverage, TestSi
     EXPECT_EQ(rect, RectF());
     offset = DragDropFuncWrapper::GetFrameNodeOffsetToScreen(frameNode);
     EXPECT_EQ(offset, OffsetF());
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // no parent and no window offset: both variants write the given offset as the node position
     DragDropFuncWrapper::UpdateNodePositionToScreen(frameNode, OffsetF(5.0f, 6.0f));
-    DragDropFuncWrapper::UpdateNodePositionToWindow(frameNode, OffsetF(5.0f, 6.0f));
+    EXPECT_EQ(renderContext->GetPosition(), OffsetT<Dimension>(Dimension(5.0f), Dimension(6.0f)));
+    DragDropFuncWrapper::UpdateNodePositionToWindow(frameNode, OffsetF(7.0f, 8.0f));
+    EXPECT_EQ(renderContext->GetPosition(), OffsetT<Dimension>(Dimension(7.0f), Dimension(8.0f)));
 }
 
 /**
  * @tc.name: UpdatePositionFromFrameNodeCoverage
- * @tc.desc: Cover UpdatePositionFromFrameNode guards.
+ * @tc.desc: Cover UpdatePositionFromFrameNode guard and target placement.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, UpdatePositionFromFrameNodeCoverage, TestSize.Level1)
@@ -385,21 +430,29 @@ HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, UpdatePositionFromFrameNodeCoverag
     auto frameNode = CreatePlainFrameNode();
     ASSERT_NE(targetNode, nullptr);
     ASSERT_NE(frameNode, nullptr);
+    auto renderContext = targetNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    // guard: a null source node leaves the target position untouched
+    DragDropFuncWrapper::UpdatePositionFromFrameNode(targetNode, nullNode, 1.0f, 2.0f);
+    EXPECT_EQ(renderContext->GetPosition(), std::nullopt);
+
+    // the source node has an empty paint rect, so its center is (0, 0) and the target is placed at
+    // the center minus half of the given size
     DragDropFuncWrapper::UpdatePositionFromFrameNode(targetNode, frameNode, 1.0f, 2.0f);
+    EXPECT_EQ(renderContext->GetPosition(), OffsetT<Dimension>(Dimension(-0.5f), Dimension(-1.0f)));
 }
 
 /**
  * @tc.name: CheckInSceneBoardWindowCoverage
- * @tc.desc: Cover CheckInSceneBoardWindow with and without a current container.
+ * @tc.desc: Cover CheckInSceneBoardWindow with and without a scene board window and as a sub container.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, CheckInSceneBoardWindowCoverage, TestSize.Level1)
 {
     MockContainer::SetUp();
     auto container = MockContainer::Current();
-    if (!container) {
-        return;
-    }
+    ASSERT_NE(container, nullptr);
     container->SetIsSceneBoardWindow(false);
     container->isSubContainer_ = false;
     EXPECT_FALSE(DragDropFuncWrapper::CheckInSceneBoardWindow());
@@ -413,66 +466,159 @@ HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, CheckInSceneBoardWindowCoverage, T
 
 /**
  * @tc.name: RecordMenuWrapperNodeForDragCoverage
- * @tc.desc: Cover RecordMenuWrapperNodeForDrag guard branches without subwindow.
+ * @tc.desc: Cover RecordMenuWrapperNodeForDrag without and with a menu subwindow.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, RecordMenuWrapperNodeForDragCoverage, TestSize.Level1)
 {
-    // no subwindow for the current container -> early return, must not crash
+    auto dragDropManager = GetCurrentDragDropManager();
+    ASSERT_NE(dragDropManager, nullptr);
+    dragDropManager->SetMenuWrapperNode(nullptr);
+
+    // guard: no menu subwindow for the current container, nothing is recorded
+    auto menuSubwindow = SubwindowManager::GetInstance()->GetSubwindowByType(
+        Container::CurrentId(), SubwindowType::TYPE_MENU);
+    ASSERT_EQ(menuSubwindow, nullptr);
     DragDropFuncWrapper::RecordMenuWrapperNodeForDrag(1);
+    EXPECT_EQ(dragDropManager->GetMenuWrapperNode(), nullptr);
+
+    // with a menu subwindow, the first MenuWrapper child of the overlay root node is recorded
+    auto rootNode = CreatePlainFrameNode();
+    auto menuWrapperNode = CreatePlainFrameNode(V2::MENU_WRAPPER_ETS_TAG);
+    ASSERT_NE(rootNode, nullptr);
+    ASSERT_NE(menuWrapperNode, nullptr);
+    rootNode->AddChild(menuWrapperNode);
+    auto overlayManager = AceType::MakeRefPtr<OverlayManager>(rootNode);
+    ASSERT_NE(overlayManager, nullptr);
+
+    auto subwindow = AceType::MakeRefPtr<testing::NiceMock<MockSubwindow>>();
+    ASSERT_NE(subwindow, nullptr);
+    ON_CALL(*subwindow, GetChildContainerId()).WillByDefault(testing::Return(MENU_CHILD_CONTAINER_ID));
+    ON_CALL(*subwindow, GetOverlayManager()).WillByDefault(testing::Return(overlayManager));
+    {
+        ScopedMenuSubwindow menuSubwindowGuard(subwindow);
+        DragDropFuncWrapper::RecordMenuWrapperNodeForDrag(1);
+        EXPECT_EQ(dragDropManager->GetMenuWrapperNode(), menuWrapperNode);
+    }
+    dragDropManager->SetMenuWrapperNode(nullptr);
 }
 
 /**
  * @tc.name: SetMenuSubWindowTouchableCoverage
- * @tc.desc: Cover SetMenuSubWindowTouchable guard branch without subwindow.
+ * @tc.desc: Cover SetMenuSubWindowTouchable without and with a menu subwindow.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, SetMenuSubWindowTouchableCoverage, TestSize.Level1)
 {
+    // guard: no menu subwindow for the current container, there is nothing to forward the state to
+    auto menuSubwindow = SubwindowManager::GetInstance()->GetSubwindowByType(
+        Container::CurrentId(), SubwindowType::TYPE_MENU);
+    ASSERT_EQ(menuSubwindow, nullptr);
     DragDropFuncWrapper::SetMenuSubWindowTouchable(true);
     DragDropFuncWrapper::SetMenuSubWindowTouchable(false);
+
+    // with a menu subwindow, the touchable state is forwarded unchanged
+    auto subwindow = AceType::MakeRefPtr<testing::NiceMock<MockSubwindow>>();
+    ASSERT_NE(subwindow, nullptr);
+    ON_CALL(*subwindow, GetChildContainerId()).WillByDefault(testing::Return(MENU_CHILD_CONTAINER_ID));
+    EXPECT_CALL(*subwindow, SetWindowTouchable(true)).Times(1);
+    EXPECT_CALL(*subwindow, SetWindowTouchable(false)).Times(1);
+    {
+        ScopedMenuSubwindow menuSubwindowGuard(subwindow);
+        DragDropFuncWrapper::SetMenuSubWindowTouchable(true);
+        DragDropFuncWrapper::SetMenuSubWindowTouchable(false);
+    }
 }
 
 /**
  * @tc.name: HandleBackPressHideMenuCoverage
- * @tc.desc: Cover HandleBackPressHideMenu guard branches.
+ * @tc.desc: Cover HandleBackPressHideMenu raising the drag node clean flag.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, HandleBackPressHideMenuCoverage, TestSize.Level1)
 {
-    // without a main pipeline the call returns early and must not crash
+    // in unit tests the main pipeline lookup resolves to the mock pipeline
+    auto mainPipeline = PipelineContext::GetMainPipelineContext();
+    ASSERT_NE(mainPipeline, nullptr);
+    auto dragDropManager = mainPipeline->GetDragDropManager();
+    ASSERT_NE(dragDropManager, nullptr);
+    dragDropManager->SetIsDragNodeNeedClean(false);
+
     DragDropFuncWrapper::HandleBackPressHideMenu();
+
+    // the drag node clean flag is raised before the container of the main pipeline is looked up
+    EXPECT_TRUE(dragDropManager->IsDragNodeNeedClean());
+    dragDropManager->SetIsDragNodeNeedClean(false);
 }
 
 /**
  * @tc.name: SetDragStartRequestStatusCoverage
- * @tc.desc: Cover SetDragStartRequestStatus guard branch without pipeline.
+ * @tc.desc: Cover SetDragStartRequestStatus forwarding to the drag drop manager of the current pipeline.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, SetDragStartRequestStatusCoverage, TestSize.Level1)
 {
-    DragDropFuncWrapper::SetDragStartRequestStatus(DragStartRequestStatus::READY);
+    auto& controller = DragDropGlobalController::GetInstance();
+    DragStartRequestStatus originalStatus = controller.GetDragStartRequestStatus();
+    controller.SetAsyncDragCallback(nullptr);
+
     DragDropFuncWrapper::SetDragStartRequestStatus(DragStartRequestStatus::WAITING);
+    EXPECT_EQ(controller.GetDragStartRequestStatus(), DragStartRequestStatus::WAITING);
+
+    // without a pending async drag callback, READY is not applied
+    DragDropFuncWrapper::SetDragStartRequestStatus(DragStartRequestStatus::READY);
+    EXPECT_EQ(controller.GetDragStartRequestStatus(), DragStartRequestStatus::WAITING);
+
+    int32_t asyncDragCallbackCount = 0;
+    controller.SetAsyncDragCallback([&asyncDragCallbackCount]() { ++asyncDragCallbackCount; });
+    DragDropFuncWrapper::SetDragStartRequestStatus(DragStartRequestStatus::READY);
+    EXPECT_EQ(controller.GetDragStartRequestStatus(), DragStartRequestStatus::READY);
+    EXPECT_EQ(asyncDragCallbackCount, 1);
+
+    controller.SetAsyncDragCallback(nullptr);
+    controller.SetDragStartRequestStatus(originalStatus);
 }
 
 /**
  * @tc.name: SetExtraInfoCoverage
- * @tc.desc: Cover SetExtraInfo guard branch for unknown container id.
+ * @tc.desc: Cover SetExtraInfo forwarding the extra info to the drag drop manager.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, SetExtraInfoCoverage, TestSize.Level1)
 {
+    auto dragDropManager = GetCurrentDragDropManager();
+    ASSERT_NE(dragDropManager, nullptr);
+    dragDropManager->ClearExtraInfo();
+
     DragDropFuncWrapper::SetExtraInfo(TEST_CONTAINER_ID, "extra");
+    // read the member directly: a unit test mock replaces DragDropManager::GetExtraInfo with an empty string
+    EXPECT_EQ(dragDropManager->extraInfo_, "extra");
+
+    dragDropManager->ClearExtraInfo();
 }
 
 /**
  * @tc.name: SetDraggingPointerAndPressedStateCoverage
- * @tc.desc: Cover SetDraggingPointerAndPressedState guard branch.
+ * @tc.desc: Cover SetDraggingPointerAndPressedState updating the dragging pointer and pressed state.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, SetDraggingPointerAndPressedStateCoverage, TestSize.Level1)
 {
-    DragDropFuncWrapper::SetDraggingPointerAndPressedState(1, TEST_CONTAINER_ID);
+    constexpr int32_t POINTER_ID = 1;
+    constexpr int32_t PREVIOUS_POINTER_ID = 5;
+    auto dragDropManager = GetCurrentDragDropManager();
+    ASSERT_NE(dragDropManager, nullptr);
+    dragDropManager->SetDraggingPointer(PREVIOUS_POINTER_ID);
+    dragDropManager->SetDraggingPressedState(false);
+
+    DragDropFuncWrapper::SetDraggingPointerAndPressedState(POINTER_ID, TEST_CONTAINER_ID);
+    EXPECT_TRUE(dragDropManager->IsSameDraggingPointer(POINTER_ID));
+    EXPECT_FALSE(dragDropManager->IsSameDraggingPointer(PREVIOUS_POINTER_ID));
+    EXPECT_TRUE(dragDropManager->IsDraggingPressed(POINTER_ID));
+    EXPECT_FALSE(dragDropManager->IsDraggingPressed(PREVIOUS_POINTER_ID));
+
+    dragDropManager->SetDraggingPointer(-1);
+    dragDropManager->SetDraggingPressedState(false);
 }
 
 /**
@@ -537,7 +683,7 @@ HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, IsGlobalStatusSuitableForDraggingC
 
 /**
  * @tc.name: ApplyNewestOptionExecutedFromModifierCoverage
- * @tc.desc: Cover ApplyNewestOptionExecutedFromModifierToNode with plain options.
+ * @tc.desc: Cover ApplyNewestOptionExecutedFromModifierToNode with default, unfilled shadow and full options.
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, ApplyNewestOptionExecutedFromModifierCoverage, TestSize.Level1)
@@ -546,17 +692,42 @@ HWTEST_F(DragDropFuncWrapperTestNgCoverageV2, ApplyNewestOptionExecutedFromModif
     auto targetNode = CreatePlainFrameNode();
     ASSERT_NE(holderNode, nullptr);
     ASSERT_NE(targetNode, nullptr);
+    auto renderContext = targetNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
     DragPreviewOption emptyOption;
     holderNode->SetDragPreviewOptions(emptyOption);
-    // default option: no blurbg/shadow/borderRadius/material branches, opacity update only
+    // the options are read from the target node: defaults only apply the opacity
     DragDropFuncWrapper::ApplyNewestOptionExecutedFromModifierToNode(holderNode, targetNode);
+    ASSERT_TRUE(renderContext->GetOpacity().has_value());
+    EXPECT_DOUBLE_EQ(renderContext->GetOpacity().value(), 1.0);
+    EXPECT_FALSE(renderContext->GetBackShadow().has_value());
+    EXPECT_FALSE(renderContext->GetBorderRadius().has_value());
+    EXPECT_FALSE(renderContext->GetClipEdge().value_or(false));
+
+    // an unfilled shadow is set after the lifting animation, so it is not written to the node
+    DragPreviewOption shadowOption;
+    auto unfilledShadow = Shadow::CreateShadow(ShadowStyle::OuterDefaultXS);
+    unfilledShadow.SetIsFilled(false);
+    shadowOption.options.shadow = unfilledShadow;
+    targetNode->SetDragPreviewOptions(shadowOption);
+    DragDropFuncWrapper::ApplyNewestOptionExecutedFromModifierToNode(holderNode, targetNode);
+    EXPECT_FALSE(renderContext->GetBackShadow().has_value());
 
     DragPreviewOption fullOption;
     fullOption.options.opacity = 0.5f;
-    fullOption.options.shadow = Shadow::CreateShadow(ShadowStyle::OuterDefaultXS);
+    auto filledShadow = Shadow::CreateShadow(ShadowStyle::OuterDefaultXS);
+    filledShadow.SetIsFilled(true);
+    fullOption.options.shadow = filledShadow;
     fullOption.options.borderRadius = BorderRadiusProperty(1.0_vp);
     targetNode->SetDragPreviewOptions(fullOption);
     DragDropFuncWrapper::ApplyNewestOptionExecutedFromModifierToNode(holderNode, targetNode);
+    ASSERT_TRUE(renderContext->GetOpacity().has_value());
+    EXPECT_DOUBLE_EQ(renderContext->GetOpacity().value(), 0.5);
+    ASSERT_TRUE(renderContext->GetBackShadow().has_value());
+    EXPECT_DOUBLE_EQ(renderContext->GetBackShadow().value().GetBlurRadius(), filledShadow.GetBlurRadius());
+    EXPECT_TRUE(renderContext->GetBorderRadius().has_value());
+    EXPECT_TRUE(renderContext->GetClipEdge().value_or(false));
 }
 
 /**
