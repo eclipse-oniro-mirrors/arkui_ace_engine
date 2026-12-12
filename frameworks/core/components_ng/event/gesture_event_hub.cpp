@@ -1129,12 +1129,13 @@ const RefPtr<T> GestureEventHub::GetAccessibilityRecognizer()
     return nullptr;
 }
 
-bool GestureEventHub::ActClick(std::shared_ptr<JsonValue> secComphandle)
+bool GestureEventHub::ActClick(std::shared_ptr<JsonValue> secComphandle, bool isFromAccessibility)
 {
     auto host = GetFrameNode();
     CHECK_NULL_RETURN(host, false);
     GestureEventFunc click;
     GestureEvent info;
+    info.SetIsFromAccessibility(isFromAccessibility);
     std::chrono::microseconds microseconds(GetMicroTickCount());
     TimeStamp time(microseconds);
     info.SetTimeStamp(time);

@@ -207,7 +207,7 @@ public:
     bool IsUserClickable() const;
     bool IsAccessibilityClickable();
     bool IsAccessibilityLongClickable();
-    bool ActClick(std::shared_ptr<JsonValue> secComphandle = nullptr);
+    bool ActClick(std::shared_ptr<JsonValue> secComphandle = nullptr, bool isFromAccessibility = false);
     void CheckClickActuator();
     // Set by user define, which will replace old one.
     void SetUserOnClick(GestureEventFunc&& clickEvent,

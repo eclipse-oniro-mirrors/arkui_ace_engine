@@ -2722,7 +2722,8 @@ bool ActClick(RefPtr<NG::FrameNode>& frameNode, const NG::SecCompEnhanceEvent& s
     auto gesture = eventHub->GetGestureEventHub();
     CHECK_NULL_RETURN(gesture, false);
     HandleWillClickAccept(frameNode);
-    bool result = gesture->ActClick();
+    // Preserve the action source when a group delegates the click to its controller.
+    bool result = gesture->ActClick(nullptr, true);
     HandleDidClickAccept(frameNode);
     auto accessibilityProperty = frameNode->GetAccessibilityProperty<NG::AccessibilityProperty>();
     CHECK_NULL_RETURN(accessibilityProperty, result);

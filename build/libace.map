@@ -1677,7 +1677,7 @@
       "OHOS::Ace::NG::GeneratedModifier::CanvasRendererPeerImpl::SetDensity()";
       "OHOS::Ace::NG::GeneratedModifier::CanvasRendererPeerImpl::MakePath2D()";
       "OHOS::Ace::NG::GestureEventHub::~GestureEventHub()";
-      "OHOS::Ace::NG::GestureEventHub::ActClick(std::__h::shared_ptr<OHOS::Ace::JsonValue>)";
+      "OHOS::Ace::NG::GestureEventHub::ActClick(std::__h::shared_ptr<OHOS::Ace::JsonValue>, bool)";
       "OHOS::Ace::NG::GestureEventHub::AddClickAfterEvent(OHOS::Ace::RefPtr<OHOS::Ace::NG::ClickEvent> const&)";
       "OHOS::Ace::NG::GestureEventHub::AddClickEvent(OHOS::Ace::RefPtr<OHOS::Ace::NG::ClickEvent> const&)";
       "OHOS::Ace::NG::GestureEventHub::AddPanEvent(OHOS::Ace::RefPtr<OHOS::Ace::NG::PanEvent> const&, OHOS::Ace::PanDirection, int, OHOS::Ace::Dimension, double)";
