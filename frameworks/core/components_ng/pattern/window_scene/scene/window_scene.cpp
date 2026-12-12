@@ -137,6 +137,26 @@ bool WindowScene::IsMainSessionRecent()
     return false;
 }
 
+bool WindowScene::IsUIExtensionHideNonSecureWindow()
+{
+    CHECK_NULL_RETURN(session_, false);
+    auto selfPid = session_->GetPersistentId();
+    auto selfSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(selfPid);
+    if (!selfSceneSession) {
+        return false;
+    }
+    // 通过服务端会话父子关系取直接父主窗，不依赖 FrameNode 父节点遍历。
+    int32_t mainPid = selfSceneSession->GetParentPersistentId();
+    if (mainPid < 0) {
+        return false;
+    }
+    auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(mainPid);
+    if (!mainSceneSession) {
+        return false;
+    }
+    return !mainSceneSession->GetExtInfosWithHideNonSecureWindowFlag().empty();
+}
+
 void WindowScene::SubWindowAttachToFrameNode(sptr<Rosen::Session>& session)
 {
     CHECK_NULL_VOID(session);
@@ -171,6 +191,12 @@ void WindowScene::OnAttachToMainTree()
         "OnAttachToMainTree id:%{public}d, nodeId:%{public}d, type:%{public}d, name:%{public}s",
         session_->GetPersistentId(), host->GetId(), session_->GetWindowType(), windowName.c_str());
     bool mainSessionRecent = IsMainSessionRecent();
+    bool hideByUIExtension = IsUIExtensionHideNonSecureWindow();
+    if (hideByUIExtension && !mainSessionRecent) {
+        TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
+            "keep sub window hidden by UIExtension id:%{public}d", session_->GetPersistentId());
+        return;
+    }
     surfaceNode->SetVisible(!mainSessionRecent);
     session_->NotifyForceHideChange(mainSessionRecent);
 }
@@ -587,6 +613,9 @@ void WindowScene::SetSubSessionVisible()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(session_->GetPersistentId());
+    bool hideByUIExtension =
+        mainSceneSession && !mainSceneSession->GetExtInfosWithHideNonSecureWindowFlag().empty();
     for (auto& weakSubSession : weakSubSessions_) {
         auto subSession = weakSubSession.promote();
         if (subSession) {
@@ -594,6 +623,11 @@ void WindowScene::SetSubSessionVisible()
             TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
                 "SetSubSessionVisible id:%{public}d, nodeId:%{public}d, name:%{public}s",
                 subSession->GetPersistentId(), host->GetId(), subSession->GetSessionInfo().bundleName_.c_str());
+            if (hideByUIExtension) {
+                TAG_LOGI(AceLogTag::ACE_WINDOW_SCENE,
+                    "skip SetSubSessionVisible because UIExtension is modal");
+                continue;
+            }
             if (surfaceNode) {
                 surfaceNode->SetVisible(true);
             }

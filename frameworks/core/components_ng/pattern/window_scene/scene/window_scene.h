@@ -82,6 +82,7 @@ private:
     void SubWindowAttachToFrameNode(sptr<Rosen::Session>& session);
     void SetSubSessionVisible();
     bool IsMainSessionRecent();
+    bool IsUIExtensionHideNonSecureWindow();
     void InsertSurfaceNodeId(uint64_t nodeId);
     void ClearSurfaceNodeId(uint64_t nodeId);
     bool CheckPrelaunchForBufferAvailableCallback(CancelableCallback<void()>& task,
