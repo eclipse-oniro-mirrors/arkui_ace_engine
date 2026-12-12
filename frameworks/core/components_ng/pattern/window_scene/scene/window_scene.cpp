@@ -145,7 +145,7 @@ bool WindowScene::IsUIExtensionHideNonSecureWindow()
     if (!selfSceneSession) {
         return false;
     }
-    // 通过服务端会话父子关系取直接父主窗，不依赖 FrameNode 父节点遍历。
+    // Get the direct parent main window via the server-side session relation, not traversing FrameNode parents.
     int32_t mainPid = selfSceneSession->GetParentPersistentId();
     if (mainPid < 0) {
         return false;
