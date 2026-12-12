@@ -39,6 +39,8 @@ def parse_args():
                         help="Path to the Node.js bin directory")
     parser.add_argument("--idl-files", required=True,
                         help="IDL files for generation")
+    parser.add_argument("--arkts-extension", default="ets", choices=["ets", "ats"],
+                        help="Suffix of the generated ArkTS files (default: ets)")
     return parser.parse_args()
 
 def main():
@@ -155,6 +157,10 @@ def main():
         "--no-arkgen-dummy-impl",
         "--output", output_dir
     ]
+    # Pass the option only when it is not the default, so that the command
+    # stays compatible with bundle versions that predate --arkts-extension.
+    if args.arkts_extension != "ets":
+        cmd += ["--arkts-extension", args.arkts_extension]
 
     print(f"Step 5: Generation. Running command: {' '.join(cmd)}")
 

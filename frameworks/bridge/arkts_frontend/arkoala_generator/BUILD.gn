@@ -105,6 +105,8 @@ action("runner_gen_code") {
         "//prebuilts/build-tools/common/nodejs/node-${node_version}-${host_arch}/bin"),
     "--idl-files",
     rebase_path("./arkui_extra_idl/"),
+    "--arkts-extension",
+    idlize_arkts_extension,
   ]
   inputs = [
     "generation_config/arkgen-config.json",
