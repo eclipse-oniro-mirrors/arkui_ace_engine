@@ -3704,6 +3704,7 @@
       "OHOS::Ace::SymbolShadow OHOS::Ace::NG::Converter::Convert<OHOS::Ace::SymbolShadow, Ark_ShadowOptions>(Ark_ShadowOptions const&)";
       "OHOS::Ace::SystemGridInfo::ToString() const";
       "OHOS::Ace::SystemProperties::ConfigChangePerform()";
+      "OHOS::Ace::SystemProperties::debugAutoUIEnabled_";
       "OHOS::Ace::SystemProperties::debugBoundaryEnabled_";
       "OHOS::Ace::SystemProperties::debugEnabled_";
       "OHOS::Ace::SystemProperties::debugFlags_";
