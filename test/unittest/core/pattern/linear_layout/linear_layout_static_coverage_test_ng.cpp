@@ -163,5 +163,19 @@ HWTEST_F(LinearLayoutBaseTestNG, LinearModelNgStaticNullResetArms005, TestSize.L
     RowModelNGStatic::SetJustifyContent(nullptr, emptyAlign);
     RowModelNGStatic::SetAlignItems(nullptr, emptyAlign);
     RowModelNGStatic::SetIsReverse(nullptr, emptyReverse);
+
+    // the reset arm on a real node collapses the property back to default
+    auto columnNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(columnNode, nullptr);
+    auto layoutProperty = columnNode->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    std::optional<Dimension> space = Dimension(LINEAR_TEST_SPACE, DimensionUnit::VP);
+    ColumnModelNGStatic::SetSpace(AceType::RawPtr(columnNode), space);
+    EXPECT_EQ(layoutProperty->GetSpaceValue(Dimension(0.0)).Value(), LINEAR_TEST_SPACE);
+    ColumnModelNGStatic::SetSpace(AceType::RawPtr(columnNode), emptySpace);
+    EXPECT_EQ(layoutProperty->GetSpaceValue(Dimension(0.0)).Value(), 0.0);
 }
 } // namespace OHOS::Ace::NG

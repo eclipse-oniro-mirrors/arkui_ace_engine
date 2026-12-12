@@ -114,6 +114,15 @@ HWTEST_F(FlexBaseTestNG, FlexModelNgSetterWithoutFrame004, TestSize.Level1)
     model.SetWrapAlignment(WrapAlignment::END);
     model.SetMainSpace(Dimension(FLEX_TEST_MAIN_SPACE, DimensionUnit::VP));
     model.SetCrossSpace(Dimension(FLEX_TEST_CROSS_SPACE, DimensionUnit::VP));
+
+    // frame-less calls are safe no-ops; a later scoped setter still applies
+    auto wrapNode = CreateFlexWrapRow([](FlexModelNG model) {
+        model.SetAlignItems(static_cast<int32_t>(WrapAlignment::SPACE_AROUND));
+    });
+    ASSERT_NE(wrapNode, nullptr);
+    auto wrapLayoutProperty = wrapNode->GetLayoutProperty<FlexLayoutProperty>();
+    ASSERT_NE(wrapLayoutProperty, nullptr);
+    EXPECT_EQ(wrapLayoutProperty->GetCrossAlignmentValue(WrapAlignment::START), WrapAlignment::Center);
 }
 
 /**
@@ -454,6 +463,17 @@ HWTEST_F(FlexBaseTestNG, FlexModelNgStaticApiNullNode015, TestSize.Level1)
     FlexModelNGStatic::SetWrapCrossAlignment(nullptr, wrapAlign);
     FlexModelNGStatic::SetFlexAlignContent(nullptr, wrapAlign);
     FlexModelNGStatic::SetFlexDirection(nullptr, direction);
+
+    // the same setters take effect on a real frame node
+    auto flexNode = CreateFlexRow(nullptr);
+    ASSERT_NE(flexNode, nullptr);
+    auto* node = AceType::RawPtr(flexNode);
+    FlexModelNGStatic::SetMainAxisAlign(node, align);
+    FlexModelNGStatic::SetFlexDirection(node, direction);
+    auto layoutProperty = flexNode->GetLayoutProperty<FlexLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_EQ(layoutProperty->GetMainAxisAlignValue(FlexAlign::FLEX_START), FlexAlign::CENTER);
+    EXPECT_EQ(layoutProperty->GetFlexDirectionValue(FlexDirection::ROW), FlexDirection::COLUMN);
 }
 
 /**
@@ -474,5 +494,22 @@ HWTEST_F(FlexBaseTestNG, FlexModelNgStaticNullResetArms016, TestSize.Level1)
     FlexModelNGStatic::SetWrapCrossAlignment(nullptr, emptyWrapAlign);
     FlexModelNGStatic::SetFlexAlignContent(nullptr, emptyWrapAlign);
     FlexModelNGStatic::SetFlexDirection(nullptr, emptyDirection);
+
+    // the reset arm collapses values previously set on a real node
+    auto flexNode = CreateFlexRow([](FlexModelNG model) {
+        model.SetMainAxisAlign(FlexAlign::CENTER);
+        model.SetDirection(FlexDirection::ROW_REVERSE);
+    });
+    ASSERT_NE(flexNode, nullptr);
+    auto* node = AceType::RawPtr(flexNode);
+    auto layoutProperty = flexNode->GetLayoutProperty<FlexLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_EQ(layoutProperty->GetMainAxisAlignValue(FlexAlign::FLEX_START), FlexAlign::CENTER);
+    EXPECT_EQ(layoutProperty->GetFlexDirectionValue(FlexDirection::ROW), FlexDirection::ROW_REVERSE);
+
+    FlexModelNGStatic::SetMainAxisAlign(node, emptyAlign);
+    FlexModelNGStatic::SetFlexDirection(node, emptyDirection);
+    EXPECT_EQ(layoutProperty->GetMainAxisAlignValue(FlexAlign::FLEX_START), FlexAlign::FLEX_START);
+    EXPECT_EQ(layoutProperty->GetFlexDirectionValue(FlexDirection::ROW), FlexDirection::ROW);
 }
 } // namespace OHOS::Ace::NG

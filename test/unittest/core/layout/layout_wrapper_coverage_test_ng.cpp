@@ -18,6 +18,7 @@
 #include "layout_wrapper_test_ng.h"
 
 #include "base/log/ace_checker.h"
+#include "base/log/performance_check_types.h"
 #include "core/components_ng/layout/safe_area_inset_wrapper.h"
 #include "core/components_ng/manager/safe_area/safe_area_manager.h"
 #include "core/components_ng/property/safe_area_inset_property.h"
@@ -446,6 +447,18 @@ HWTEST_F(LayoutWrapperCoverageNg, PerfLayouts012, TestSize.Level0)
     commonChild->MountToParent(commonPair.first);
     commonPair.second->AddNodeFlexLayouts();
     commonPair.second->AddNodeLayoutTime(5);
+
+    // flex ancestor path lands on the first child of the common view host
+    PerformanceCheckNodeMap nodeMap;
+    commonPair.first->SetBuildByJs(true);
+    commonChild->SetBuildByJs(true);
+    commonPair.first->GetPerformanceCheckData(nodeMap);
+    auto itHost = nodeMap.find(commonPair.first->GetId());
+    ASSERT_NE(itHost, nodeMap.end());
+    EXPECT_EQ(itHost->second.layoutTime, 5);
+    auto itChild = nodeMap.find(commonChild->GetId());
+    ASSERT_NE(itChild, nodeMap.end());
+    EXPECT_EQ(itChild->second.flexLayouts, 1);
     SetPerformanceCheckEnabledForTest(false);
 }
 
@@ -1045,6 +1058,24 @@ HWTEST_F(LayoutWrapperCoverageNg, NodeFlexLayoutsAndTime007, TestSize.Level0)
         hostD, AceType::MakeRefPtr<GeometryNode>(), hostD->GetLayoutProperty());
     wrapperD->AddNodeFlexLayouts();
     wrapperD->AddNodeLayoutTime(300);
+
+    // flex layouts are recorded for direct flex children and js view parents only
+    PerformanceCheckNodeMap nodeMap;
+    hostA->SetBuildByJs(true);
+    jsView->SetBuildByJs(true);
+    hostD->SetBuildByJs(true);
+    hostA->GetPerformanceCheckData(nodeMap);
+    auto itA = nodeMap.find(hostA->GetId());
+    ASSERT_NE(itA, nodeMap.end());
+    EXPECT_EQ(itA->second.flexLayouts, 1);
+    EXPECT_EQ(itA->second.layoutTime, 100);
+    // jsView itself is the nearest FrameNode ancestor of hostB (JS_VIEW != FLEX_ETS_TAG),
+    // so LayoutWrapper::AddNodeFlexLayouts returns early and jsView keeps zero flexLayouts.
+    jsView->GetPerformanceCheckData(nodeMap);
+    auto itD = nodeMap.find(hostD->GetId());
+    ASSERT_NE(itD, nodeMap.end());
+    EXPECT_EQ(itD->second.flexLayouts, 0);
+    EXPECT_EQ(itD->second.layoutTime, 300);
     SetPerformanceCheckEnabledForTest(false);
 }
 

@@ -30,6 +30,7 @@ using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::Ace::NG {
+class MeasureUtilsCoverageTest : public testing::Test {};
 namespace {
 constexpr float PERCENT_REFERENCE = 100.0f;
 constexpr int32_t API_VERSION_TWELVE = 12;
@@ -71,7 +72,7 @@ PaddingProperty MakePadding(const CalcLength& value)
  * @tc.desc: Test ConvertToPaddingPropertyF with round and nonNegative matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingBattery001, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsPaddingBattery001, TestSize.Level1)
 {
     ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
     auto scale = ScaleProperty::CreateScaleProperty();
@@ -121,7 +122,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingBattery001, TestSize.Level1)
  * @tc.desc: Test ConvertWithResidueToPaddingPropertyF with residue and nonNegative matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingResidueBattery002, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsPaddingResidueBattery002, TestSize.Level1)
 {
     auto scale = ScaleProperty::CreateScaleProperty();
     PaddingProperty padding = MakePadding(PADDING_LENGTH_PX);
@@ -158,7 +159,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingResidueBattery002, TestSize.
  * @tc.desc: Test ConvertToBorderWidthPropertyF with value precision matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderWidthBattery003, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsBorderWidthBattery003, TestSize.Level1)
 {
     ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
     auto scale = ScaleProperty::CreateScaleProperty();
@@ -194,7 +195,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderWidthBattery003, TestSize.Lev
  * @tc.desc: Test UpdatePaddingPropertyF and size adjustment helpers.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsUpdatePaddingBattery004, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsUpdatePaddingBattery004, TestSize.Level1)
 {
     auto scale = ScaleProperty::CreateScaleProperty();
     PaddingProperty padding;
@@ -236,7 +237,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsUpdatePaddingBattery004, TestSize.L
  * @tc.desc: Test AdjacentExpandToRect with matching and mismatching edges.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsAdjacentExpandBattery005, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsAdjacentExpandBattery005, TestSize.Level1)
 {
     RectF frameRect(0.0f, 0.0f, 100.0f, 100.0f);
     RectF sameRect(0.0f, 0.0f, 100.0f, 100.0f);
@@ -259,7 +260,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsAdjacentExpandBattery005, TestSize.
  * @tc.desc: Test main/cross axis size helpers for both axes.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsAxisHelpersBattery006, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsAxisHelpersBattery006, TestSize.Level1)
 {
     SizeF size { 30.0f, 40.0f };
     OffsetF offset { 5.0f, 6.0f };
@@ -296,7 +297,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsAxisHelpersBattery006, TestSize.Lev
  * @tc.desc: Test UpdateOptionSizeByMaxOrMinCalcLayoutConstraint with max and min matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcConstraintBattery007, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsCalcConstraintBattery007, TestSize.Level1)
 {
     CalcSize maxWidth { CalcLength(30.0, DimensionUnit::PX), CalcLength(30.0, DimensionUnit::PX) };
     CalcSize minWidth { CalcLength(60.0, DimensionUnit::PX), CalcLength(60.0, DimensionUnit::PX) };
@@ -343,7 +344,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcConstraintBattery007, TestSize.
  * @tc.desc: Drive UpdateConstraintByRawConstraint and ApplyConstraint through CreateIdealSizeByPercentRef.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsRawConstraintBattery008, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsRawConstraintBattery008, TestSize.Level1)
 {
     auto rawConstraint = std::make_unique<MeasureProperty>();
     rawConstraint->minSize = CalcSize { CalcLength(30.0, DimensionUnit::PX), std::nullopt };
@@ -384,7 +385,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsRawConstraintBattery008, TestSize.L
  * @tc.desc: Test CreateIdealSizeByPercentRef with measure type matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeByPercentRefBattery009, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeByPercentRefBattery009, TestSize.Level1)
 {
     LayoutConstraintF layoutConstraint;
     layoutConstraint.maxSize = SizeF(200.0f, 200.0f);
@@ -430,7 +431,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeByPercentRefBattery009, Te
  * @tc.desc: Test CreateIdealSize with match parent variants and usingMaxSize.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCreateIdealSizeBattery010, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsCreateIdealSizeBattery010, TestSize.Level1)
 {
     LayoutConstraintF layoutConstraint;
     layoutConstraint.maxSize = SizeF(200.0f, 200.0f);
@@ -466,7 +467,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCreateIdealSizeBattery010, TestSize
  * @tc.desc: Test CalcLayoutPolicySingleSide with width/height match and constraint matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicyBattery011, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicyBattery011, TestSize.Level1)
 {
     auto scale = ScaleProperty::CreateScaleProperty();
     LayoutConstraintF parentConstraint;
@@ -535,7 +536,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicyBattery011, TestSiz
  * @tc.desc: Test UpdateSingleSideByMaxOrMinCalcLayoutConstraint with edge matrix.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsSingleSideConstraintBattery012, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsSingleSideConstraintBattery012, TestSize.Level1)
 {
     auto scale = ScaleProperty::CreateScaleProperty();
     LayoutConstraintF parentConstraint;
@@ -569,7 +570,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsSingleSideConstraintBattery012, Tes
  * @tc.desc: Test ConvertToCalcPaddingProperty with calc, negative and normal dimensions.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcPaddingBattery013, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsCalcPaddingBattery013, TestSize.Level1)
 {
     auto result = ConvertToCalcPaddingProperty(CalcDimension(10.0, DimensionUnit::VP),
         CalcDimension(-10.0, DimensionUnit::VP), CalcDimension(5.0, DimensionUnit::CALC),
@@ -606,7 +607,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcPaddingBattery013, TestSize.Lev
  * @tc.desc: Test width and height breakpoint calculation for all tiers.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBreakpointBattery014, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsBreakpointBattery014, TestSize.Level1)
 {
     WidthLayoutBreakPoint breakpoints(320.0, 600.0, 840.0, 1440.0, 2000.0);
     EXPECT_EQ(GetCalcWidthBreakpoint(breakpoints, 1.0, 100.0), WidthBreakpoint::WIDTH_XS);
@@ -647,7 +648,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBreakpointBattery014, TestSize.Leve
  * @tc.desc: Partially-set borders take the no-value rounding arms; calc failures fall back to zero.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPartialBorderAndCalcFail005, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsPartialBorderAndCalcFail005, TestSize.Level1)
 {
     ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
     auto scale = ScaleProperty::CreateScaleProperty();
@@ -705,7 +706,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPartialBorderAndCalcFail005, TestSi
  *           breakpoint ladders cover every negative-threshold and default arm.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderRoundingAndBreakpoints009, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsBorderRoundingAndBreakpoints009, TestSize.Level1)
 {
     ApiTargetVersionGuard apiGuard(12);
     ScaleProperty scale { 1.0f, 1.0f, 1.0f };
@@ -758,7 +759,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderRoundingAndBreakpoints009, Te
  *           on every side.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcPaddingVariants010, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsCalcPaddingVariants010, TestSize.Level1)
 {
     // positive calc dimensions keep their calc payload
     auto positiveCalc = ConvertToCalcPaddingProperty(CalcDimension("100"), CalcDimension("200"),
@@ -794,7 +795,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcPaddingVariants010, TestSize.Le
  *           keep the self value and skip the parent/percent fallback.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeSelfAxis011, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeSelfAxis011, TestSize.Level1)
 {
     LayoutConstraintF selfConstraint;
     selfConstraint.maxSize = SizeF(200.0f, 200.0f);
@@ -823,7 +824,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsIdealSizeSelfAxis011, TestSize.Leve
  *           four sides for both the optional and default border width conversions.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderSideMatrix012, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsBorderSideMatrix012, TestSize.Level1)
 {
     ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
     auto scale = ScaleProperty::CreateScaleProperty();
@@ -878,7 +879,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsBorderSideMatrix012, TestSize.Level
  *           gate and floors fractional values with the pixel rounding gate.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingDefaultClamp013, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsPaddingDefaultClamp013, TestSize.Level1)
 {
     ApiTargetVersionGuard versionGuard(API_VERSION_TWELVE);
     auto scale = ScaleProperty::CreateScaleProperty();
@@ -914,7 +915,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPaddingDefaultClamp013, TestSize.Le
  *           references reject percent values and every converter falls back to its default.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsConvertToPxFail014, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsConvertToPxFail014, TestSize.Level1)
 {
     ScaleProperty zeroScale { 0.0f, 0.0f, 0.0f };
 
@@ -942,7 +943,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsConvertToPxFail014, TestSize.Level1
  *           and the max and min single side clamps.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicySingleSide015, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicySingleSide015, TestSize.Level1)
 {
     LayoutConstraintF parentConstraint;
     parentConstraint.percentReference = SizeF(300.0f, 300.0f);
@@ -1018,7 +1019,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsCalcLayoutPolicySingleSide015, Test
  *           non-negative gate stays closed.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPartialCalcArms016, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsPartialCalcArms016, TestSize.Level1)
 {
     LayoutConstraintF parentConstraint;
     parentConstraint.percentReference = SizeF(300.0f, 300.0f);
@@ -1107,7 +1108,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsPartialCalcArms016, TestSize.Level1
  *           directions and absent frame sides take the converted values directly.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, MeasureUtilsOptionSizeMaxMin017, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, MeasureUtilsOptionSizeMaxMin017, TestSize.Level1)
 {
     // pixel max sizes clamp the present frame sides
     OptionalSizeF frame;
@@ -1165,7 +1166,7 @@ HWTEST(MeasureUtilsCoverageTest, MeasureUtilsOptionSizeMaxMin017, TestSize.Level
  *           min-only constraints and single-axis max/min sizes.
  * @tc.type: FUNC
  */
-HWTEST(MeasureUtilsCoverageTest, CalcLayoutPolicySingleSideMatrix018, TestSize.Level1)
+HWTEST_F(MeasureUtilsCoverageTest, CalcLayoutPolicySingleSideMatrix018, TestSize.Level1)
 {
     auto scale = ScaleProperty::CreateScaleProperty();
     LayoutConstraintF parentConstraint;
