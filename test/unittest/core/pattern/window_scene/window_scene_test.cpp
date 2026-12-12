@@ -1865,4 +1865,290 @@ HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetForwardsBundleNa
     EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
 }
 
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow_NullSession
+ * @tc.desc: IsUIExtensionHideNonSecureWindow returns false when session_ is null
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NullSession, TestSize.Level1)
+{
+    sptr<Rosen::Session> nullSession = nullptr;
+    auto windowScene = AceType::MakeRefPtr(nullSession);
+    ASSERT_NE(windowScene, nullptr);
+    EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow_NoSelfSceneSession
+ * @tc.desc: IsUIExtensionHideNonSecureWindow returns false when the self scene session is not found
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NoSelfSceneSession, TestSize.Level1)
+{
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = "NoSelfSceneSession",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto session = ssm_->RequestSceneSession(sessionInfo);
+    ASSERT_NE(session, nullptr);
+    ssm_->sceneSessionMap_.erase(session->GetPersistentId());
+
+    auto windowScene = AceType::MakeRefPtr(session);
+    ASSERT_NE(windowScene, nullptr);
+    EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow_NegativeParentId
+ * @tc.desc: IsUIExtensionHideNonSecureWindow returns false when parent persistent id is negative
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NegativeParentId, TestSize.Level1)
+{
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = "NegativeParentId",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto session = ssm_->RequestSceneSession(sessionInfo);
+    ASSERT_NE(session, nullptr);
+    auto sceneSession = ssm_->GetSceneSession(session->GetPersistentId());
+    ASSERT_NE(sceneSession, nullptr);
+    sceneSession->SetParentPersistentId(-1);
+
+    auto windowScene = AceType::MakeRefPtr(session);
+    ASSERT_NE(windowScene, nullptr);
+    EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow_NoParentSceneSession
+ * @tc.desc: IsUIExtensionHideNonSecureWindow returns false when the parent scene session is not found
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NoParentSceneSession, TestSize.Level1)
+{
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = "NoParentSceneSession",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto session = ssm_->RequestSceneSession(sessionInfo);
+    ASSERT_NE(session, nullptr);
+    auto sceneSession = ssm_->GetSceneSession(session->GetPersistentId());
+    ASSERT_NE(sceneSession, nullptr);
+    sceneSession->SetParentPersistentId(0x7FFFFFFF);
+
+    auto windowScene = AceType::MakeRefPtr(session);
+    ASSERT_NE(windowScene, nullptr);
+    EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: IsUIExtensionHideNonSecureWindow_ParentExtInfos
+ * @tc.desc: IsUIExtensionHideNonSecureWindow returns false for empty parent ext infos and true
+ *           after the hide non secure window flag is set
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_ParentExtInfos, TestSize.Level1)
+{
+    Rosen::SessionInfo parentInfo = {
+        .abilityName_ = "ParentAbility",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto parentSession = ssm_->RequestSceneSession(parentInfo);
+    ASSERT_NE(parentSession, nullptr);
+    auto parentPersistentId = parentSession->GetPersistentId();
+
+    Rosen::SessionInfo childInfo = {
+        .abilityName_ = "ChildAbility",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto childSession = ssm_->RequestSceneSession(childInfo);
+    ASSERT_NE(childSession, nullptr);
+    auto childSceneSession = ssm_->GetSceneSession(childSession->GetPersistentId());
+    ASSERT_NE(childSceneSession, nullptr);
+    childSceneSession->SetParentPersistentId(parentPersistentId);
+    auto parentSceneSession = ssm_->GetSceneSession(parentPersistentId);
+    ASSERT_NE(parentSceneSession, nullptr);
+
+    auto windowScene = AceType::MakeRefPtr(childSession);
+    ASSERT_NE(windowScene, nullptr);
+    EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
+
+    Rosen::UIExtensionTokenInfo tokenInfo;
+    tokenInfo.persistentId = 4321;
+    parentSceneSession->AddExtensionTokenInfo(tokenInfo);
+    parentSceneSession->UpdateExtWindowFlags(4321, Rosen::ExtensionWindowFlags(1),
+        Rosen::ExtensionWindowFlags(1));
+    EXPECT_TRUE(windowScene->IsUIExtensionHideNonSecureWindow());
+}
+
+/**
+ * @tc.name: OnAttachToMainTree_HideByUIExtensionSkipsVisible
+ * @tc.desc: OnAttachToMainTree returns early and keeps the surface invisible when the child window
+ *           is hidden by UIExtension and the main session is not recent
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, OnAttachToMainTree_HideByUIExtensionSkipsVisible, TestSize.Level1)
+{
+    Rosen::SessionInfo parentInfo = {
+        .abilityName_ = "OnAttachParent",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto parentSession = ssm_->RequestSceneSession(parentInfo);
+    ASSERT_NE(parentSession, nullptr);
+    auto parentPersistentId = parentSession->GetPersistentId();
+    auto parentSceneSession = ssm_->GetSceneSession(parentPersistentId);
+    ASSERT_NE(parentSceneSession, nullptr);
+    Rosen::UIExtensionTokenInfo tokenInfo;
+    tokenInfo.persistentId = 4322;
+    parentSceneSession->AddExtensionTokenInfo(tokenInfo);
+    parentSceneSession->UpdateExtWindowFlags(4322, Rosen::ExtensionWindowFlags(1),
+        Rosen::ExtensionWindowFlags(1));
+
+    Rosen::SessionInfo childInfo = {
+        .abilityName_ = "OnAttachChild",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+        .windowType_ = static_cast<uint32_t>(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW),
+    };
+    auto childSession = ssm_->RequestSceneSession(childInfo);
+    ASSERT_NE(childSession, nullptr);
+    auto childSceneSession = ssm_->GetSceneSession(childSession->GetPersistentId());
+    ASSERT_NE(childSceneSession, nullptr);
+    childSceneSession->SetParentPersistentId(parentPersistentId);
+
+    auto windowScene = AceType::MakeRefPtr(childSession);
+    ASSERT_NE(windowScene, nullptr);
+    auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
+    windowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(frameNode));
+    ASSERT_NE(windowScene->GetHost(), nullptr);
+    Rosen::RSSurfaceNodeConfig config = {
+        .SurfaceNodeName = "HideByUIExtensionSurfaceNode"
+    };
+    childSession->surfaceNode_ = Rosen::RSSurfaceNode::Create(config);
+    ASSERT_NE(childSession->surfaceNode_, nullptr);
+    childSession->surfaceNode_->SetVisible(false);
+
+    windowScene->OnAttachToMainTree();
+    EXPECT_FALSE(childSession->surfaceNode_->GetStagingProperties().GetVisible());
+}
+
+/**
+ * @tc.name: OnAttachToMainTree_NormalPathSetsVisible
+ * @tc.desc: OnAttachToMainTree follows the original path and sets the surface visible when the window
+ *           is not hidden by UIExtension and the main session is not recent
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, OnAttachToMainTree_NormalPathSetsVisible, TestSize.Level1)
+{
+    Rosen::SessionInfo childInfo = {
+        .abilityName_ = "NormalAttachChild",
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+        .windowType_ = static_cast<uint32_t>(Rosen::WindowType::WINDOW_TYPE_APP_SUB_WINDOW),
+    };
+    auto childSession = ssm_->RequestSceneSession(childInfo);
+    ASSERT_NE(childSession, nullptr);
+    auto windowScene = AceType::MakeRefPtr(childSession);
+    ASSERT_NE(windowScene, nullptr);
+    auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
+    windowScene->frameNode_ = AceType::WeakClaim(AceType::RawPtr(frameNode));
+    ASSERT_NE(windowScene->GetHost(), nullptr);
+    Rosen::RSSurfaceNodeConfig config = {
+        .SurfaceNodeName = "NormalSurfaceNode"
+    };
+    childSession->surfaceNode_ = Rosen::RSSurfaceNode::Create(config);
+    ASSERT_NE(childSession->surfaceNode_, nullptr);
+    childSession->surfaceNode_->SetVisible(false);
+
+    windowScene->OnAttachToMainTree();
+    EXPECT_TRUE(childSession->surfaceNode_->GetStagingProperties().GetVisible());
+}
+
+/**
+ * @tc.name: SetSubSessionVisible_SkipWhenHideByUIExtension
+ * @tc.desc: SetSubSessionVisible skips setting sub sessions visible when the main scene session has
+ *           the hide non secure window flag
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, SetSubSessionVisible_SkipWhenHideByUIExtension, TestSize.Level1)
+{
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    auto mainSceneSession = ssm_->GetSceneSession(windowScene->session_->GetPersistentId());
+    ASSERT_NE(mainSceneSession, nullptr);
+    Rosen::UIExtensionTokenInfo tokenInfo;
+    tokenInfo.persistentId = 4323;
+    mainSceneSession->AddExtensionTokenInfo(tokenInfo);
+    mainSceneSession->UpdateExtWindowFlags(4323, Rosen::ExtensionWindowFlags(1),
+        Rosen::ExtensionWindowFlags(1));
+
+    Rosen::SessionInfo subSessionInfo = {
+        .abilityName_ = "HideByUIExtensionSubAbility",
+        .bundleName_ = "SUB_BUNDLE_NAME",
+        .moduleName_ = "SUB_MODULE_NAME",
+    };
+    auto subSession = ssm_->RequestSceneSession(subSessionInfo);
+    ASSERT_NE(subSession, nullptr);
+    Rosen::RSSurfaceNodeConfig config = {
+        .SurfaceNodeName = "HideByUIExtensionSubSurfaceNode"
+    };
+    subSession->surfaceNode_ = Rosen::RSSurfaceNode::Create(config);
+    ASSERT_NE(subSession->surfaceNode_, nullptr);
+    subSession->surfaceNode_->SetVisible(false);
+    windowScene->weakSubSessions_.push_back(subSession);
+
+    windowScene->SetSubSessionVisible();
+    EXPECT_FALSE(subSession->surfaceNode_->GetStagingProperties().GetVisible());
+}
+
+/**
+ * @tc.name: SetSubSessionVisible_NormalWhenMainSessionMissing
+ * @tc.desc: SetSubSessionVisible follows the original path and sets sub sessions visible when the main
+ *           scene session is not found
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, SetSubSessionVisible_NormalWhenMainSessionMissing, TestSize.Level1)
+{
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    ssm_->sceneSessionMap_.erase(windowScene->session_->GetPersistentId());
+
+    Rosen::SessionInfo subSessionInfo = {
+        .abilityName_ = "NoMainSceneSessionSubAbility",
+        .bundleName_ = "SUB_BUNDLE_NAME",
+        .moduleName_ = "SUB_MODULE_NAME",
+    };
+    auto subSession = ssm_->RequestSceneSession(subSessionInfo);
+    ASSERT_NE(subSession, nullptr);
+    Rosen::RSSurfaceNodeConfig config = {
+        .SurfaceNodeName = "NoMainSceneSessionSubSurfaceNode"
+    };
+    subSession->surfaceNode_ = Rosen::RSSurfaceNode::Create(config);
+    ASSERT_NE(subSession->surfaceNode_, nullptr);
+    subSession->surfaceNode_->SetVisible(false);
+    windowScene->weakSubSessions_.push_back(subSession);
+
+    windowScene->SetSubSessionVisible();
+    EXPECT_TRUE(subSession->surfaceNode_->GetStagingProperties().GetVisible());
+}
+
 } // namespace OHOS::Ace::NG
