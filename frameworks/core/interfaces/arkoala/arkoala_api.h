@@ -51,10 +51,10 @@ class SymbolEffectOptions;
 extern "C" {
 #endif
 
-#define ARKUI_FULL_API_VERSION 146
+#define ARKUI_FULL_API_VERSION 147
 // When changing ARKUI_BASIC_API_VERSION, ARKUI_FULL_API_VERSION must be
 // increased as well.
-#define ARKUI_NODE_API_VERSION 146
+#define ARKUI_NODE_API_VERSION 147
 
 #define ARKUI_BASIC_API_VERSION 8
 #define ARKUI_EXTENDED_API_VERSION 8
@@ -11031,6 +11031,7 @@ struct ArkUIStyledStringAPI {
     void (*getReplacementStyledString)(const ArkUITextEditorChangeEvent* event,
         ArkUI_StyledString_Descriptor* descriptor);
     void (*getPreviewStyledString)(const ArkUITextEditorChangeEvent* event, ArkUI_StyledString_Descriptor* descriptor);
+    ArkUI_Int32 (*copyResizableLattice)(const void* source, void* destination);
 };
 
 typedef enum {

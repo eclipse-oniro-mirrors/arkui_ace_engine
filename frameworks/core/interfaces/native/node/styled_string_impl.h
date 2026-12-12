@@ -22,5 +22,6 @@ typedef struct ArkUIStyledStringAPI ArkUIStyledStringAPI;
 namespace OHOS::Ace::StyledStringAdapter {
 const ArkUIStyledStringAPI* GetStyledStringAPI();
 void DestroySpanString(ArkUI_StyledString_Descriptor* descriptor);
+ArkUI_Int32 CopyResizableLattice(const void* source, void* destination);
 } // namespace OHOS::Ace::StyledStringAdapter
 #endif // FRAMEWORKS_INTERFACE_INNER_API_NATIVE_NODE_STYLED_STRING_IMPL_H
