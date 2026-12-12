@@ -510,7 +510,8 @@ void SelectionContainerPattern::OnSelectionMenuOptionsUpdate(const NG::OnCreateM
             if (!pattern->onMenuItemClickWithText_) {
                 return false;
             }
-            return pattern->onMenuItemClickWithText_(
+            auto callbackCopy = pattern->onMenuItemClickWithText_;
+            return callbackCopy(
                 menuItemParam, pattern->GetSelectionTextForMenuItemClick(menuItemParam));
         };
     }
@@ -1127,19 +1128,22 @@ void SelectionContainerPattern::OnHandleSelectionMenuCallback(
     switch (callbackId) {
         case SelectionMenuCalblackId::MENU_SHOW:
             if (menuParams->onMenuShowWithText) {
-                menuParams->onMenuShowWithText(selectedText);
+                auto callbackCopy = menuParams->onMenuShowWithText;
+                callbackCopy(selectedText);
                 return;
             }
             break;
         case SelectionMenuCalblackId::MENU_HIDE:
             if (menuParams->onMenuHideWithText) {
-                menuParams->onMenuHideWithText(selectedText);
+                auto callbackCopy = menuParams->onMenuHideWithText;
+                callbackCopy(selectedText);
                 return;
             }
             break;
         case SelectionMenuCalblackId::MENU_APPEAR:
             if (menuParams->onAppearWithText) {
-                menuParams->onAppearWithText(selectedText);
+                auto callbackCopy = menuParams->onAppearWithText;
+                callbackCopy(selectedText);
                 return;
             }
             break;

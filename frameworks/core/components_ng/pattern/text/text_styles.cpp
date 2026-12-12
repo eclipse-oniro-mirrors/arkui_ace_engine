@@ -192,6 +192,7 @@ void CreateTextStyleUsingTheme(const RefPtr<TextLayoutProperty>& property, const
     TextStyle& textStyle, bool isSymbol, const RefPtr<Pattern>& pattern)
 {
     CHECK_NULL_VOID(textTheme);
+    CHECK_NULL_VOID(property);
     auto& fontStyle = property->GetFontStyle();
     auto& textLineStyle = property->GetTextLineStyle();
     auto& symbolStyle = property->GetSymbolStyle();
@@ -209,6 +210,7 @@ void UpdateTextStyleFromProperty(const RefPtr<TextLayoutProperty>& property, con
     TextStyle& textStyle, const RefPtr<Pattern>& pattern)
 {
     CHECK_NULL_VOID(textTheme);
+    CHECK_NULL_VOID(property);
     auto& fontStyle = property->GetFontStyle();
     auto& textLineStyle = property->GetTextLineStyle();
 

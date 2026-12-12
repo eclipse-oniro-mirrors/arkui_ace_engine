@@ -1273,5 +1273,150 @@ HWTEST_F(SelectionContainerPatternTestNg, OnSelectionMenuOptionsUpdate002, TestS
     EXPECT_NE(pattern_->selectionSelectOverlay_, nullptr);
 }
 
+/**
+ * @tc.name: EventHubCallbacksSelfResetSafe001
+ * @tc.desc: Test SelectionContainerEventHub callbacks stay safe when resetting themselves during invocation.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, EventHubCallbacksSelfResetSafe001, TestSize.Level1)
+{
+    auto eventHub = containerNode_->GetEventHub<SelectionContainerEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+
+    EXPECT_TRUE(eventHub->FireOnWillCopy(SCT_TEST_SELECTION_TEXT1));
+
+    auto willCopyToken = std::make_shared<int32_t>(42);
+    int32_t willCopyCount = 0;
+    std::u16string capturedWillCopy;
+    eventHub->SetOnWillCopy([eventHub, willCopyToken, &willCopyCount, &capturedWillCopy](const std::u16string& value) {
+        eventHub->SetOnWillCopy(nullptr);
+        ++willCopyCount;
+        capturedWillCopy = value;
+        return *willCopyToken == 42 ? false : true;
+    });
+    EXPECT_FALSE(eventHub->FireOnWillCopy(SCT_TEST_SELECTION_TEXT1));
+    EXPECT_EQ(willCopyCount, 1);
+    EXPECT_EQ(capturedWillCopy, SCT_TEST_SELECTION_TEXT1);
+    EXPECT_TRUE(eventHub->FireOnWillCopy(SCT_TEST_SELECTION_TEXT2));
+    EXPECT_EQ(willCopyCount, 1);
+
+    auto copyToken = std::make_shared<std::u16string>(u"alive");
+    int32_t copyCount = 0;
+    std::u16string capturedCopy;
+    eventHub->SetOnCopy([eventHub, copyToken, &copyCount, &capturedCopy](const std::u16string& value) {
+        eventHub->SetOnCopy(nullptr);
+        ++copyCount;
+        capturedCopy = value + *copyToken;
+    });
+    eventHub->FireOnCopy(SCT_TEST_SELECTION_TEXT1);
+    EXPECT_EQ(copyCount, 1);
+    EXPECT_EQ(capturedCopy, SCT_TEST_SELECTION_TEXT1 + u"alive");
+    eventHub->FireOnCopy(SCT_TEST_SELECTION_TEXT2);
+    EXPECT_EQ(copyCount, 1);
+
+    auto selectionToken = std::make_shared<int32_t>(7);
+    int32_t selectionCount = 0;
+    size_t capturedSize = 0;
+    eventHub->SetOnTextSelectionChange(
+        [eventHub, selectionToken, &selectionCount, &capturedSize](const std::vector<std::u16string>& texts) {
+            eventHub->SetOnTextSelectionChange(nullptr);
+            ++selectionCount;
+            capturedSize = texts.size() + static_cast<size_t>(*selectionToken);
+        });
+    eventHub->FireOnTextSelectionChange({ SCT_TEST_SELECTION_TEXT1, SCT_TEST_SELECTION_TEXT2 });
+    EXPECT_EQ(selectionCount, 1);
+    EXPECT_EQ(capturedSize, 9);
+    eventHub->FireOnTextSelectionChange({ SCT_TEST_SELECTION_TEXT1 });
+    EXPECT_EQ(selectionCount, 1);
+}
+
+/**
+ * @tc.name: OnHandleSelectionMenuCallbackSelfResetSafe001
+ * @tc.desc: Test OnHandleSelectionMenuCallback copies menu callbacks before invocation when self-resetting.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, OnHandleSelectionMenuCallbackSelfResetSafe001, TestSize.Level1)
+{
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetSelectionSpanType(TextSpanType::TEXT);
+    pattern_->RegisterChild(child1_);
+
+    auto menuParams = std::make_shared<SelectionMenuParams>(
+        TextSpanType::TEXT, std::function<void()>(), nullptr, nullptr, TextResponseType::NONE);
+    auto showToken = std::make_shared<std::u16string>(u"-show");
+    auto hideToken = std::make_shared<std::u16string>(u"-hide");
+    auto appearToken = std::make_shared<std::u16string>(u"-appear");
+    std::u16string showResult;
+    std::u16string hideResult;
+    std::u16string appearResult;
+
+    menuParams->onMenuShowWithText = [menuParams, showToken, &showResult](const std::u16string& text) {
+        menuParams->onMenuShowWithText = nullptr;
+        showResult = text + *showToken;
+    };
+    menuParams->onMenuHideWithText = [menuParams, hideToken, &hideResult](const std::u16string& text) {
+        menuParams->onMenuHideWithText = nullptr;
+        hideResult = text + *hideToken;
+    };
+    menuParams->onAppearWithText = [menuParams, appearToken, &appearResult](const std::u16string& text) {
+        menuParams->onAppearWithText = nullptr;
+        appearResult = text + *appearToken;
+    };
+
+    pattern_->OnHandleSelectionMenuCallback(SelectionMenuCalblackId::MENU_SHOW, menuParams);
+    pattern_->OnHandleSelectionMenuCallback(SelectionMenuCalblackId::MENU_HIDE, menuParams);
+    pattern_->OnHandleSelectionMenuCallback(SelectionMenuCalblackId::MENU_APPEAR, menuParams);
+
+    EXPECT_EQ(showResult, SCT_TEST_SELECTION_TEXT1 + u"-show");
+    EXPECT_EQ(hideResult, SCT_TEST_SELECTION_TEXT1 + u"-hide");
+    EXPECT_EQ(appearResult, SCT_TEST_SELECTION_TEXT1 + u"-appear");
+    EXPECT_EQ(menuParams->onMenuShowWithText, nullptr);
+    EXPECT_EQ(menuParams->onMenuHideWithText, nullptr);
+    EXPECT_EQ(menuParams->onAppearWithText, nullptr);
+}
+
+/**
+ * @tc.name: OnSelectionMenuOptionsUpdateClickSelfResetSafe001
+ * @tc.desc: Test wrapped onMenuItemClickWithText_ copies callback safely when resetting itself during click.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SelectionContainerPatternTestNg, OnSelectionMenuOptionsUpdateClickSelfResetSafe001, TestSize.Level1)
+{
+    child1_->SetSelectionText(SCT_TEST_SELECTION_TEXT1);
+    child1_->SetSelectionSpanType(TextSpanType::TEXT);
+    pattern_->RegisterChild(child1_);
+
+    auto clickToken = std::make_shared<int32_t>(1);
+    int32_t clickCount = 0;
+    std::u16string clickedText;
+    pattern_->SetSelectionMenuItemClickWithTextCallback(
+        [pattern = pattern_, clickToken, &clickCount, &clickedText](
+            const MenuItemParam& param, const std::u16string& text) {
+            pattern->SetSelectionMenuItemClickWithTextCallback(nullptr);
+            clickCount += *clickToken;
+            clickedText = text;
+            return true;
+        });
+
+    OnCreateMenuCallback onCreateMenuCallback = [](const std::vector<MenuItemParam>& params) {
+        return std::vector<MenuOptionsParam>();
+    };
+    OnMenuItemClickCallback onMenuItemClick = [](const MenuItemParam& param) { return false; };
+    OnPrepareMenuCallback onPrepareMenuCallback = [](const std::vector<MenuItemParam>& params) {
+        return std::vector<MenuOptionsParam>();
+    };
+    pattern_->OnSelectionMenuOptionsUpdate(
+        std::move(onCreateMenuCallback), std::move(onMenuItemClick), std::move(onPrepareMenuCallback));
+
+    ASSERT_NE(pattern_->selectionSelectOverlay_, nullptr);
+    ASSERT_TRUE(pattern_->selectionSelectOverlay_->onMenuItemClick_);
+    MenuItemParam menuItemParam;
+    EXPECT_TRUE(pattern_->selectionSelectOverlay_->onMenuItemClick_(menuItemParam));
+    EXPECT_EQ(clickCount, 1);
+    EXPECT_EQ(clickedText, SCT_TEST_SELECTION_TEXT1);
+    EXPECT_FALSE(pattern_->selectionSelectOverlay_->onMenuItemClick_(menuItemParam));
+    EXPECT_EQ(clickCount, 1);
+}
+
 } // namespace OHOS::Ace::NG
 
