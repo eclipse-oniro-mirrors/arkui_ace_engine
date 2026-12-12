@@ -39,7 +39,8 @@ public:
     bool FireOnWillCopy(const std::u16string& value)
     {
         if (onWillCopy_) {
-            return onWillCopy_(value);
+            auto callbackCopy = onWillCopy_;
+            return callbackCopy(value);
         }
         return true;
     }
@@ -52,7 +53,8 @@ public:
     void FireOnCopy(const std::u16string& value)
     {
         if (onCopy_) {
-            onCopy_(value);
+            auto callbackCopy = onCopy_;
+            callbackCopy(value);
         }
     }
 
@@ -64,7 +66,8 @@ public:
     void FireOnTextSelectionChange(const std::vector<std::u16string>& selectedTexts)
     {
         if (onTextSelectionChange_) {
-            onTextSelectionChange_(selectedTexts);
+            auto callbackCopy = onTextSelectionChange_;
+            callbackCopy(selectedTexts);
         }
     }
 
