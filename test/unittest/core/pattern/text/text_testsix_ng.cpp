@@ -1284,7 +1284,7 @@ HWTEST_F(TextTestSixNg, FontRegisterCallbackWithoutDefaultFontChanged001, TestSi
     FontManager::isDefaultFontChanged_ = false;
 
     TextStyle textStyle;
-    textStyle.SetFontFamilies({ "HarmonyOS Sans", "WeatherCardFont" });
+    textStyle.SetFontFamilies({ "Sans", "WeatherCardFont" });
 
     pipeline->fontManager_ = nullptr;
     textLayoutAlgorithm->FontRegisterCallback(frameNode, textStyle);
@@ -1331,7 +1331,7 @@ HWTEST_F(TextTestSixNg, TextPatternGetFontInJson001, TestSize.Level1)
     layoutProperty->UpdateFontWeight(Ace::FontWeight::W600);
     layoutProperty->UpdateVariableFontWeight(550);
     layoutProperty->UpdateEnableVariableFontWeight(true);
-    layoutProperty->UpdateFontFamily({ "WeatherFont", "HarmonyOS Sans" });
+    layoutProperty->UpdateFontFamily({ "WeatherFont", "Sans" });
 
     auto afterJson = JsonUtil::ParseJsonString(pattern->GetFontInJson());
     ASSERT_NE(afterJson, nullptr);
@@ -1339,7 +1339,7 @@ HWTEST_F(TextTestSixNg, TextPatternGetFontInJson001, TestSize.Level1)
     EXPECT_EQ(afterJson->GetString("size"), "18.00fp");
     EXPECT_EQ(afterJson->GetString("variableFontWeight"), "550");
     EXPECT_EQ(afterJson->GetString("enableVariableFontWeight"), "true");
-    EXPECT_EQ(afterJson->GetString("family"), "WeatherFont,HarmonyOS Sans");
+    EXPECT_EQ(afterJson->GetString("family"), "WeatherFont,Sans");
     pipeline->SetThemeManager(oldThemeManager);
 }
 
