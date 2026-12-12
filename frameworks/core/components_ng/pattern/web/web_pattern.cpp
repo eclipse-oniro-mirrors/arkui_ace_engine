@@ -1896,7 +1896,6 @@ bool WebPattern::OnSaveData(std::string& data)
 
 void WebPattern::RestoreWebState()
 {
-    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::RestoreWebState: WebId %{public}d", GetWebId());
     if (isUrlLoaded_) {
         TAG_LOGD(AceLogTag::ACE_WEB, "WebPattern::RestoreWebState GetRestoreInfo isUrlLoaded failed");
         return;
@@ -1904,9 +1903,10 @@ void WebPattern::RestoreWebState()
     CHECK_NULL_VOID(delegate_);
     std::string result;
     if (!GetRestoreInfo(result)) {
-        TAG_LOGE(AceLogTag::ACE_WEB, "WebPattern::RestoreWebState GetRestoreInfo failed, WebId %{public}d", GetWebId());
+        TAG_LOGD(AceLogTag::ACE_WEB, "WebPattern::RestoreWebState GetRestoreInfo failed, WebId %{public}d", GetWebId());
         return;
     }
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::RestoreWebState: WebId %{public}d", GetWebId());
     if (result.size() > MAX_WEB_STATE_SIZE * 2) { // base64 is ~4/3 of raw size
         TAG_LOGE(AceLogTag::ACE_WEB, "WebPattern::RestoreWebState: base64 data too large: %{public}zu", result.size());
         return;
