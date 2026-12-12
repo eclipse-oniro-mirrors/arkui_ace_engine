@@ -35,6 +35,10 @@
 #include "core/event/touch_event.h"
 #include "test/mock/frameworks/core/common/mock_font_manager.h"
 #include "core/common/font_loader.h"
+#include "core/common/resource/pattern_resource_manager.h"
+#include "base/utils/system_properties.h"
+#include "core/components_ng/event/gesture_event_hub.h"
+#include "core/components_ng/pattern/hyperlink/hyperlink_model_static.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #undef private
 #undef protected
@@ -809,5 +813,388 @@ HWTEST_F(HyperlinkTestNg, OnInjectionEvent001, TestSize.Level1)
     jsonCommand = "";
     result = hyperlinkPattern->OnInjectionEvent(jsonCommand);
     EXPECT_EQ(result, RET_FAILED);
+}
+
+/**
+ * @tc.name: HyperlinkCreateEmptyContent001
+ * @tc.desc: Cover SetTextStyle ternary branch where content is empty (use address).
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, HyperlinkCreateEmptyContent001, TestSize.Level1)
+{
+    SetThemeInCreate();
+    HyperlinkModelNG hyperlinkModelNG;
+    // empty content -> content.empty() ? address : content takes the address path
+    hyperlinkModelNG.Create(HYPERLINK_ADDRESS, std::string());
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto prop = frameNode->GetLayoutProperty<HyperlinkLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    EXPECT_TRUE(prop->HasContent());
+}
+
+/**
+ * @tc.name: SetDraggableAlreadyDraggable001
+ * @tc.desc: Cover SetDraggable when frameNode is already draggable (skip InitDragDropEvent).
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, SetDraggableAlreadyDraggable001, TestSize.Level1)
+{
+    SetThemeInCreate();
+    HyperlinkModelNG hyperlinkModelNG;
+    hyperlinkModelNG.Create(HYPERLINK_ADDRESS, HYPERLINK_CONTENT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    // SetDraggable(bool): first call enters InitDragDropEvent; second (already draggable) skips.
+    hyperlinkModelNG.SetDraggable(true);
+    hyperlinkModelNG.SetDraggable(true);
+    // SetDraggable(FrameNode*, bool): same already-draggable branch.
+    hyperlinkModelNG.SetDraggable(frameNode, true);
+    hyperlinkModelNG.SetDraggable(frameNode, true);
+    EXPECT_TRUE(frameNode->IsDraggable());
+}
+
+/**
+ * @tc.name: InitInputEventPatternExpired001
+ * @tc.desc: Cover onHover/onMouse lambda branch where the weak pattern has expired.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, InitInputEventPatternExpired001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto hyperlinkPattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    auto eventHub = frameNode->GetEventHub<EventHub>();
+    auto inputHub = AceType::MakeRefPtr<InputEventHub>(eventHub);
+    hyperlinkPattern->InitInputEvent(inputHub);
+    auto hoverCb = hyperlinkPattern->onHoverEvent_->onHoverCallback_;
+    auto mouseCb = hyperlinkPattern->onMouseEvent_->onMouseCallback_;
+    ASSERT_TRUE(hoverCb);
+    ASSERT_TRUE(mouseCb);
+    // Release all strong refs so the captured WeakClaim(this) expires.
+    inputHub.Reset();
+    hyperlinkPattern.Reset();
+    frameNode.Reset();
+    // Now pattern == nullptr inside the lambda -> if(pattern) false branch, must not crash.
+    hoverCb(false);
+    MouseInfo mouseInfo;
+    mouseCb(mouseInfo);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: TouchPreventDefaultAlreadyTrue001
+ * @tc.desc: Cover touchAfterTask branch where IsPreventDefault true but isTouchPreventDefault_ already true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, TouchPreventDefaultAlreadyTrue001, TestSize.Level1)
+{
+    HyperlinkModelNG hyperlinkModelNG;
+    hyperlinkModelNG.Create(HYPERLINK_ADDRESS, HYPERLINK_CONTENT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    pattern->InitTouchEvent(gestureHub);
+    pattern->isTouchPreventDefault_ = true;
+    TouchEventInfo touchInfo("onTouch");
+    TouchLocationInfo touchDownInfo(1);
+    touchDownInfo.SetTouchType(TouchType::DOWN);
+    touchInfo.SetPreventDefault(true);
+    touchInfo.SetSourceDevice(SourceType::TOUCH);
+    touchInfo.AddTouchLocationInfo(std::move(touchDownInfo));
+    pattern->onTouchEvent_->callback_(touchInfo);
+    EXPECT_TRUE(pattern->isTouchPreventDefault_);
+}
+
+/**
+ * @tc.name: OnTouchUpWhileLinked001
+ * @tc.desc: Cover OnTouchEvent UP branch where isLinked_ is true (skip color reset).
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, OnTouchUpWhileLinked001, TestSize.Level1)
+{
+    auto hyperlinkNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(hyperlinkNode, nullptr);
+    auto textLayoutProperty = hyperlinkNode->GetLayoutProperty<HyperlinkLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateAddress(HYPERLINK_ADDRESS);
+    auto hyperlinkPattern = hyperlinkNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto theme = pipeline->GetTheme<HyperlinkTheme>();
+    ASSERT_NE(theme, nullptr);
+    theme->textColor_ = Color::RED;
+    theme->textUnSelectedDecoration_ = TextDecoration::UNDERLINE;
+    auto hyperlinkLayoutProperty = hyperlinkNode->GetLayoutProperty<HyperlinkLayoutProperty>();
+    ASSERT_NE(hyperlinkLayoutProperty, nullptr);
+    hyperlinkLayoutProperty->UpdateTextColor(Color::BLACK);
+    hyperlinkPattern->isLinked_ = true;
+    TouchEventInfo touchEventInfo("");
+    TouchLocationInfo touchInfo(1);
+    touchInfo.SetTouchType(TouchType::UP);
+    touchEventInfo.changedTouches_.clear();
+    touchEventInfo.changedTouches_.emplace_back(touchInfo);
+    hyperlinkPattern->OnTouchEvent(touchEventInfo);
+    // isLinked_ stays true (UP branch with !isLinked_ == false skips the color reset).
+    EXPECT_TRUE(hyperlinkPattern->isLinked_);
+}
+
+/**
+ * @tc.name: ClickPreventDefaultTouchAlreadyTrue001
+ * @tc.desc: Cover clickAfterCallback branch where !IsPreventDefault but isTouchPreventDefault_ already true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, ClickPreventDefaultTouchAlreadyTrue001, TestSize.Level1)
+{
+    HyperlinkModelNG hyperlinkModelNG;
+    hyperlinkModelNG.Create(HYPERLINK_ADDRESS, HYPERLINK_CONTENT);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    pattern->InitClickEvent(gestureHub);
+    pattern->isTouchPreventDefault_ = true;
+    GestureEvent clickInfo;
+    clickInfo.SetPreventDefault(false);
+    clickInfo.SetSourceDevice(SourceType::TOUCH);
+    pattern->clickListener_->operator()(clickInfo);
+    EXPECT_FALSE(pattern->isTouchPreventDefault_);
+}
+
+/**
+ * @tc.name: OnMouseEventInRegion001
+ * @tc.desc: Cover OnMouseEvent else branch (point inside region) and the || short-circuit at.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, OnMouseEventInRegion001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto hyperlinkPattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // Large paint rect so the test point falls inside the default response region.
+    RectF paintRect(0.0f, 0.0f, 1000.0f, 1000.0f);
+    renderContext->UpdatePaintRect(paintRect);
+    // In the host mock the Rosen RSNode is null, so GetPaintRectWithTransform() returns an empty
+    // rect and IsPaintRectWithTransformValid() is always true (=> always out-of-region). Seed the
+    // cached matrix info with a non-zero paintRectWithTransform and pin the cache so it is not
+    // refreshed, which lets IsOutOfTouchTestRegion return false (point inside region).
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetVsyncTime(1000);
+    frameNode->cacheMatrixInfo_.paintRectWithTransform = paintRect;
+    frameNode->cacheMatrixInfo_.revertMatrix = Matrix4::CreateIdentity();
+    frameNode->isTransformNotChanged_ = true;
+    frameNode->prePaintRect_ = paintRect;
+    frameNode->getCacheNanoTime_ = 1000;
+    // Point inside region -> IsOutOfTouchTestRegion false -> else branch (HAND_POINTING),
+    // which evaluates (action == WINDOW_LEAVE || action == CANCEL) for all three actions.
+    MouseInfo mouseInfo;
+    mouseInfo.SetLocalLocation(Offset(50.0, 50.0));
+    mouseInfo.SetAction(MouseAction::WINDOW_LEAVE);
+    hyperlinkPattern->OnMouseEvent(mouseInfo);
+    mouseInfo.SetAction(MouseAction::CANCEL);
+    hyperlinkPattern->OnMouseEvent(mouseInfo);
+    mouseInfo.SetAction(MouseAction::MOVE);
+    hyperlinkPattern->OnMouseEvent(mouseInfo);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: UpdatePropertyImplTypeCoverage001
+ * @tc.desc: Cover UpdatePropertyImpl type-mismatch branches (get_if<Color>/<string> null and non-null,
+ *           and GetRerenderable false).
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, UpdatePropertyImplTypeCoverage001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto hyperlinkPattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    auto prop = frameNode->GetLayoutProperty<HyperlinkLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+
+    // "Color" with a real Color value -> std::get_if<Color> non-null -> enter if body.
+    auto colorValue = AceType::MakeRefPtr<PropertyValueBase>();
+    colorValue->SetValue(Color::RED);
+    frameNode->shouldRerender_ = true;
+    hyperlinkPattern->UpdatePropertyImpl("Color", colorValue);
+    EXPECT_EQ(prop->GetTextColor().value_or(Color::BLACK), Color::RED);
+
+    // "Content"/"Address" with a non-string value (Color) -> std::get_if<std::string> null -> skip.
+    auto nonStringValue = AceType::MakeRefPtr<PropertyValueBase>();
+    nonStringValue->SetValue(Color::RED);
+    prop->UpdateContent(u"keep");
+    hyperlinkPattern->UpdatePropertyImpl("Content", nonStringValue);
+    EXPECT_EQ(prop->GetContent().value_or(u""), u"keep");
+    prop->UpdateAddress("keepaddr");
+    hyperlinkPattern->UpdatePropertyImpl("Address", nonStringValue);
+    EXPECT_EQ(prop->GetAddress().value_or(""), "keepaddr");
+
+    // GetRerenderable() false -> skip MarkDirtyNode; also re-enter Content/Address with a string value.
+    frameNode->shouldRerender_ = false;
+    auto strValue = AceType::MakeRefPtr<PropertyValueBase>();
+    strValue->SetValue(std::string("x"));
+    hyperlinkPattern->UpdatePropertyImpl("Content", strValue);
+    hyperlinkPattern->UpdatePropertyImpl("Address", strValue);
+    EXPECT_FALSE(frameNode->shouldRerender_);
+}
+
+/**
+ * @tc.name: OnInjectionEventJsonNull001
+ * @tc.desc: Cover OnInjectionEvent branch where json is non-null but IsNull is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, OnInjectionEventJsonNull001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto hyperlinkPattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    // "null" parses to a non-null JsonObject whose IsNull() returns true.
+    int32_t result = hyperlinkPattern->OnInjectionEvent("null");
+    EXPECT_EQ(result, RET_FAILED);
+}
+
+/**
+ * @tc.name: OnInjectionEventUnknownCmdDebugToggle001
+ * @tc.desc: Cover TAG_LOGD internal JudgeLevel(DEBUG) branch by toggling debugEnabled_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, OnInjectionEventUnknownCmdDebugToggle001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto hyperlinkPattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    auto saved = SystemProperties::GetDebugEnabled();
+    // JudgeLevel(DEBUG) == true -> PRINT_LOG body executes.
+    SystemProperties::debugEnabled_ = true;
+    EXPECT_EQ(hyperlinkPattern->OnInjectionEvent(R"({"cmd":"unknown"})"), RET_FAILED);
+    // JudgeLevel(DEBUG) == false -> PRINT_LOG body skipped.
+    SystemProperties::debugEnabled_ = false;
+    EXPECT_EQ(hyperlinkPattern->OnInjectionEvent(R"({"cmd":"unknown"})"), RET_FAILED);
+    SystemProperties::debugEnabled_ = saved;
+}
+
+/**
+ * @tc.name: OnAttachToMainTreeMultiThreadFontManager001
+ * @tc.desc: Cover OnAttachToMainTreeMultiThread if(fontManager) both directions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, OnAttachToMainTreeMultiThreadFontManager001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::GetOrCreateFrameNode(V2::HYPERLINK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<HyperlinkPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    auto hyperlinkPattern = frameNode->GetPattern<HyperlinkPattern>();
+    ASSERT_NE(hyperlinkPattern, nullptr);
+    // with fontManager -> enter if (AddFontNodeNG)
+    MockPipelineContext::GetCurrent()->fontManager_ = AceType::MakeRefPtr<MockFontManager>();
+    hyperlinkPattern->OnAttachToMainTreeMultiThread();
+    EXPECT_TRUE(MockPipelineContext::GetCurrent()->fontManager_);
+    // without fontManager -> skip if
+    MockPipelineContext::GetCurrent()->fontManager_.Reset();
+    hyperlinkPattern->OnAttachToMainTreeMultiThread();
+    EXPECT_FALSE(MockPipelineContext::GetCurrent()->fontManager_);
+}
+
+/**
+ * @tc.name: HyperlinkModelStaticCreateFrameNode001
+ * @tc.desc: Exercise HyperlinkModelStatic::CreateFrameNode (static frontend model).
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, HyperlinkModelStaticCreateFrameNode001, TestSize.Level1)
+{
+    auto frameNode = HyperlinkModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetTag(), V2::HYPERLINK_ETS_TAG);
+    EXPECT_NE(frameNode->GetPattern<HyperlinkPattern>(), nullptr);
+}
+
+/**
+ * @tc.name: HyperlinkModelStaticSetColor001
+ * @tc.desc: Cover SetColor if(value.has_value) both directions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, HyperlinkModelStaticSetColor001, TestSize.Level1)
+{
+    SetThemeInCreate();
+    auto frameNode = HyperlinkModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(frameNode, nullptr);
+    auto prop = frameNode->GetLayoutProperty<HyperlinkLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    // has_value == true -> HyperlinkModelNG::SetColor
+    HyperlinkModelStatic::SetColor(frameNode.GetRawPtr(), Color::RED);
+    EXPECT_EQ(prop->GetTextColor().value_or(Color::BLACK), Color::RED);
+    // has_value == false -> ACE_RESET_NODE_LAYOUT_PROPERTY / RESET_RENDER_CONTEXT
+    HyperlinkModelStatic::SetColor(frameNode.GetRawPtr(), std::nullopt);
+    EXPECT_FALSE(prop->HasTextColor());
+}
+
+/**
+ * @tc.name: HyperlinkModelStaticSetTextStyle001
+ * @tc.desc: Cover SetTextStyle ternary (!content.has_value || content.value.empty) all paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, HyperlinkModelStaticSetTextStyle001, TestSize.Level1)
+{
+    SetThemeInCreate();
+    auto frameNode = HyperlinkModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(frameNode, nullptr);
+    auto prop = frameNode->GetLayoutProperty<HyperlinkLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    // content == nullopt -> !has_value true -> use address
+    HyperlinkModelStatic::SetTextStyle(frameNode.GetRawPtr(), "addressA", std::nullopt);
+    EXPECT_EQ(prop->GetContent().value_or(u""), u"addressA");
+    EXPECT_EQ(prop->GetAddress().value_or(""), "addressA");
+    // content == "" -> has_value true but empty -> use address
+    HyperlinkModelStatic::SetTextStyle(frameNode.GetRawPtr(), "addressB", std::string(""));
+    EXPECT_EQ(prop->GetContent().value_or(u""), u"addressB");
+    // content non-empty -> use content
+    HyperlinkModelStatic::SetTextStyle(frameNode.GetRawPtr(), "addressC", std::string("contentC"));
+    EXPECT_EQ(prop->GetContent().value_or(u""), u"contentC");
+    EXPECT_EQ(prop->GetAddress().value_or(""), "addressC");
+}
+
+/**
+ * @tc.name: HyperlinkModelStaticSetDraggable001
+ * @tc.desc: Cover SetDraggable if(draggable && !IsDraggable) all paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HyperlinkTestNg, HyperlinkModelStaticSetDraggable001, TestSize.Level1)
+{
+    SetThemeInCreate();
+    auto frameNode = HyperlinkModelStatic::CreateFrameNode(ElementRegister::GetInstance()->MakeUniqueId());
+    ASSERT_NE(frameNode, nullptr);
+    // Pre-create the event/gesture hubs: SetDraggable() uses GetEventHub/GetGestureEventHub
+    // (non-creating getters) and would otherwise early-return before SetDraggable(draggable).
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    // draggable=true, not yet draggable -> enter InitDragDropEvent
+    HyperlinkModelStatic::SetDraggable(frameNode.GetRawPtr(), true);
+    EXPECT_TRUE(frameNode->IsDraggable());
+    // draggable=true, already draggable -> !IsDraggable() false -> skip InitDragDropEvent
+    HyperlinkModelStatic::SetDraggable(frameNode.GetRawPtr(), true);
+    EXPECT_TRUE(frameNode->IsDraggable());
+    // draggable=false -> short-circuit -> skip
+    HyperlinkModelStatic::SetDraggable(frameNode.GetRawPtr(), false);
+    EXPECT_FALSE(frameNode->IsDraggable());
 }
 } // namespace OHOS::Ace::NG
