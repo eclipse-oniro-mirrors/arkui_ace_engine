@@ -85,6 +85,7 @@ if (is_host_product) {
       "tabs_floating_bar_test_ng.cpp",
       "tabs_layout_algo_tdd2_test_ng.cpp",
       "tabs_layout_algo_tdd_test_ng.cpp",
+      "tabs_side_bar_layout_algo_tdd_test_ng.cpp",
       "tabs_layout_test_ng.cpp",
       "tabs_model_lazy_child_nodes_test_ng.cpp",
       "tabs_model_res_tdd_test_ng.cpp",
