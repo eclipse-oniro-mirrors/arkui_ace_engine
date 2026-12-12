@@ -151,6 +151,41 @@ ErrCode UIServiceMgrClientIdl::ReportMaterialStatisticEvents(
     return doms->ReportMaterialStatisticEvents(appInfo, events);
 }
 
+ErrCode UIServiceMgrClientIdl::PickColorForResult(
+    int32_t x, int32_t y, bool showValue, const sptr<IColorPickerCallback>& colorCallback)
+{
+    LOGI("pickforresult client enter, x: %{public}d, y: %{public}d, showValue: %{public}d", x, y,
+        static_cast<int32_t>(showValue));
+    if (colorCallback == nullptr) {
+        LOGW("pickforresult client colorCallback is null");
+        return UI_SERVICE_CALLBACK_INVALID;
+    }
+    if (remoteObject_ == nullptr) {
+        ErrCode err = Connect();
+        if (err != ERR_OK) {
+            LOGW("pickforresult client fail to connect UIMgrService");
+            return UI_SERVICE_NOT_CONNECTED;
+        }
+    }
+    LOGI("pickforresult client connected to UIMgrService");
+    sptr<IUIServiceMgrNew> doms = iface_cast<IUIServiceMgrNew>(remoteObject_);
+    if (doms == nullptr) {
+        LOGW("pickforresult client fail to get IUIServiceMgrNew proxy");
+        return GET_UI_SERVICE_FAILED;
+    }
+    int32_t funcResult = 0;
+    ErrCode errCode = doms->PickColorForResult(x, y, showValue, colorCallback, funcResult);
+    LOGI("pickforresult client proxy call ret: %{public}d, funcResult: %{public}d", errCode, funcResult);
+    if (errCode != ERR_OK) {
+        // IPC level failure, the request never reached the service.
+        return errCode;
+    }
+    // Business result: 0 means the request was accepted and the outcome is
+    // delivered asynchronously through OnColorPicked, non-zero is the business
+    // error code the service rejected the call with.
+    return funcResult;
+}
+
 /**
  * Connect ui_service manager service.
  *

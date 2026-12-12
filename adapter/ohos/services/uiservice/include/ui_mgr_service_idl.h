@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ARKUI_ACE_ENGINE_ADAPTER_OHOS_SERVICES_UISERVICE_UI_MGR_SERVICE_IDL_H
 #define FOUNDATION_ARKUI_ACE_ENGINE_ADAPTER_OHOS_SERVICES_UISERVICE_UI_MGR_SERVICE_IDL_H
 
+#include <chrono>
 #include <memory>
 #include <singleton.h>
 #include <thread_ex.h>
@@ -24,7 +25,6 @@
 #include "element_name.h"
 #include "event_handler.h"
 #include "event_runner.h"
-#include "iremote_object.h"
 
 #include "system_ability.h"
 #include "ui_service_mgr_new_stub.h"
@@ -35,6 +35,8 @@ namespace Ace {
 using EventRunner = OHOS::AppExecFwk::EventRunner;
 using EventHandler = OHOS::AppExecFwk::EventHandler;
 enum class UIServiceRunningState { STATE_NOT_START, STATE_RUNNING };
+
+class PickColorOverlay;
 
 class UIMgrServiceIdl : public SystemAbility,
                         public UIServiceMgrNewStub,
@@ -61,6 +63,9 @@ public:
     int32_t ReportMaterialStatisticEvents(
         const AppInfoParcel& appInfo, const std::vector<MaterialStatisticEventInfoParcel>& events) override;
 
+    int32_t PickColorForResult(int32_t x, int32_t y, bool showValue,
+        const sptr<IColorPickerCallback>& colorCallback, int32_t& funcResult) override;
+
     int32_t OnRemoteRequest(uint32_t code, MessageParcel& data, MessageParcel& reply, MessageOption& option) override;
 
 private:
@@ -71,6 +76,11 @@ private:
     bool CheckCallBackFromMap(const std::string& key);
     int32_t HandleRegister(const AAFwk::Want& want,  const sptr<IUIServiceNew>& uiService);
     int32_t HandleUnregister(const AAFwk::Want& want);
+    void HandlePickColorForResult(int32_t x, int32_t y, bool showValue,
+        const sptr<IColorPickerCallback>& colorCallback);
+    void HandlePickColorTimeout(const std::shared_ptr<PickColorOverlay>& overlay);
+    void FinishPickColorRequest(const std::shared_ptr<PickColorOverlay>& overlay, int32_t errCode, int32_t color,
+        int32_t colorSpace, float brightness, int64_t timestamp);
 
     std::string GetCallBackKeyStr(const AAFwk::Want& want);
     std::shared_ptr<EventRunner> eventLoop_;
@@ -79,6 +89,9 @@ private:
 
     std::map<std::string, sptr<IUIServiceNew>> callbackMap_;
     std::recursive_mutex uiMutex_;
+
+    std::shared_ptr<PickColorOverlay> pendingPickColorOverlay_;
+    sptr<IColorPickerCallback> pendingPickColorCallback_;
 };
 }  // namespace Ace
 }  // namespace OHOS

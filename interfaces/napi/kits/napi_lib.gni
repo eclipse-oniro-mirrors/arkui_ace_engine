@@ -51,6 +51,7 @@ if (!is_arkui_x) {
   common_napi_libs += [
     "arkui/container_utils",
     "arkui/color_sampler",
+    "arkui/color_picker_controller",
   ]
 }
 

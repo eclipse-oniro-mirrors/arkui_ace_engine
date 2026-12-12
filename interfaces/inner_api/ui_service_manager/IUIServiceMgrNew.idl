@@ -15,6 +15,7 @@
 
 sequenceable want..OHOS.AAFwk.Want;
 interface OHOS.Ace.IUIServiceNew;
+interface OHOS.Ace.IColorPickerCallback;
 sequenceable UiServiceStatisticEvent..OHOS.Ace.StatisticEventInfoParcel;
 sequenceable UiServiceStatisticEvent..OHOS.Ace.AppInfoParcel;
 sequenceable UiServiceStatisticEvent..OHOS.Ace.MaterialStatisticEventInfoParcel;
@@ -27,4 +28,5 @@ interface OHOS.Ace.IUIServiceMgrNew {
     [oneway] void ReturnRequest([in] Want want, [in] String resource, [in] String dataStr, [in] String extraData);
     [oneway] void ReportStatisticEvents([in] AppInfoParcel appInfo, [in] List<StatisticEventInfoParcel> events);
     [oneway] void ReportMaterialStatisticEvents([in] AppInfoParcel appInfo, [in] List<MaterialStatisticEventInfoParcel> events);
+    int PickColorForResult([in] int x, [in] int y, [in] boolean showValue, [in] IColorPickerCallback colorCallback);
 }

@@ -19,6 +19,7 @@
 #include <mutex>
 
 #include "dialog_callback.h"
+#include "icolor_picker_callback.h"
 #include "iu_i_service_new.h"
 #include "iu_i_service_mgr_new.h"
 #include "iremote_object.h"
@@ -62,6 +63,19 @@ public:
 
     ErrCode ReportMaterialStatisticEvents(
         const AppInfoParcel& appInfo, const std::vector<MaterialStatisticEventInfoParcel>& events);
+
+    /**
+     * Request ui service to pick a color from the current screen at the given position.
+     * The final color is returned asynchronously via IColorPickerCallback::OnColorPicked.
+     *
+     * @param x X coordinate of the initial color picker position, in px.
+     * @param y Y coordinate of the initial color picker position, in px.
+     * @param showValue Whether to display the RGB value tag on the color ring.
+     * @param colorCallback Callback used to receive the picked color, must not be null.
+     * @return Returns ERR_OK if the request is accepted by ui service, others on failure.
+     */
+    ErrCode PickColorForResult(int32_t x, int32_t y, bool showValue,
+        const sptr<IColorPickerCallback>& colorCallback);
 
 private:
     /**
