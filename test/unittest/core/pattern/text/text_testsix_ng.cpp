@@ -14,6 +14,8 @@
  */
 
 #include "gtest/gtest.h"
+#include "test/mock/frameworks/core/common/mock_font_manager.h"
+#include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/components_ng/render/mock_paragraph.h"
 #include "test/mock/frameworks/core/components_ng/render/mock_texteffect.h"
 #include "text_base.h"
@@ -1020,7 +1022,7 @@ HWTEST_F(TextTestSixNg, TextPatternResetAISelected001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1028,7 +1030,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call IsAskCeliaSupported and verify result
+     * @tc.steps: step2. Call IsAskCeliaSupported and verify result.
      */
     bool result = pattern->IsAskCeliaSupported();
     EXPECT_FALSE(result);
@@ -1042,7 +1044,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1050,7 +1052,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call HandleOnCopy
+     * @tc.steps: step2. Call HandleOnCopy.
      */
     pattern->HandleOnCopy();
     EXPECT_NE(pattern, nullptr);
@@ -1064,7 +1066,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1072,7 +1074,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call HandleOnAskCelia
+     * @tc.steps: step2. Call HandleOnAskCelia.
      */
     pattern->HandleOnAskCelia();
     EXPECT_NE(pattern, nullptr);
@@ -1086,7 +1088,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
 HWTEST_F(TextTestSixNg, TextPatternHandleAIMenuOption001, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Create TextPattern and FrameNode
+     * @tc.steps: step1. Create TextPattern and FrameNode.
      */
     auto pattern = AceType::MakeRefPtr<TextPattern>();
     auto frameNode = FrameNode::CreateFrameNode("Test", 1, pattern);
@@ -1094,7 +1096,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleAIMenuOption001, TestSize.Level1)
     pattern->frameNode_ = hostNode;
 
     /**
-     * @tc.steps: step2. Call HandleAIMenuOption with test option
+     * @tc.steps: step2. Call HandleAIMenuOption with test option.
      */
     pattern->HandleAIMenuOption("test_option");
     EXPECT_NE(pattern, nullptr);
@@ -1210,5 +1212,247 @@ HWTEST_F(TextTestSixNg, TextPatternShowAIEntityMenuForCancel004, TestSize.Level1
      */
     pattern->ShowAIEntityMenuForCancel();
     EXPECT_NE(pattern, nullptr);
+}
+
+/**
+ * @tc.name: FontRegisterCallbackWithDefaultFontChanged001
+ * @tc.desc: Test FontRegisterCallback marks custom font when default theme font changes in normal and form render
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, FontRegisterCallbackWithDefaultFontChanged001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->CreateModifier();
+    ASSERT_NE(pattern->contentMod_, nullptr);
+    auto textLayoutAlgorithm = AceType::DynamicCast<TextLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    ASSERT_NE(textLayoutAlgorithm, nullptr);
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+
+    auto oldFontManager = pipeline->fontManager_;
+    auto oldDefaultChanged = FontManager::isDefaultFontChanged_;
+    auto oldFormRender = pipeline->IsFormRender();
+    pipeline->fontManager_ = AceType::MakeRefPtr<MockFontManager>();
+    FontManager::isDefaultFontChanged_ = true;
+
+    TextStyle textStyle;
+    textStyle.SetFontFamilies({ "ThemeFontFamily" });
+
+    EXPECT_FALSE(pattern->GetIsCustomFont());
+    EXPECT_FALSE(pattern->contentMod_->isCustomFont_);
+    pipeline->SetIsFormRender(true);
+    textLayoutAlgorithm->FontRegisterCallback(frameNode, textStyle);
+    EXPECT_TRUE(pattern->GetIsCustomFont());
+    EXPECT_TRUE(pattern->contentMod_->isCustomFont_);
+
+    pattern->SetIsCustomFont(false);
+    pattern->contentMod_->SetIsCustomFont(false);
+    pipeline->SetIsFormRender(false);
+    textLayoutAlgorithm->FontRegisterCallback(frameNode, textStyle);
+    EXPECT_TRUE(pattern->GetIsCustomFont());
+    EXPECT_TRUE(pattern->contentMod_->isCustomFont_);
+
+    pipeline->SetIsFormRender(oldFormRender);
+    FontManager::isDefaultFontChanged_ = oldDefaultChanged;
+    pipeline->fontManager_ = oldFontManager;
+}
+
+/**
+ * @tc.name: FontRegisterCallbackWithoutDefaultFontChanged001
+ * @tc.desc: Test FontRegisterCallback keeps custom font false when default font unchanged or fontManager null
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, FontRegisterCallbackWithoutDefaultFontChanged001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->CreateModifier();
+    ASSERT_NE(pattern->contentMod_, nullptr);
+    auto textLayoutAlgorithm = AceType::DynamicCast<TextLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    ASSERT_NE(textLayoutAlgorithm, nullptr);
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+
+    auto oldFontManager = pipeline->fontManager_;
+    auto oldDefaultChanged = FontManager::isDefaultFontChanged_;
+    auto oldFormRender = pipeline->IsFormRender();
+    FontManager::isDefaultFontChanged_ = false;
+
+    TextStyle textStyle;
+    textStyle.SetFontFamilies({ "Sans", "WeatherCardFont" });
+
+    pipeline->fontManager_ = nullptr;
+    textLayoutAlgorithm->FontRegisterCallback(frameNode, textStyle);
+    EXPECT_FALSE(pattern->GetIsCustomFont());
+    EXPECT_FALSE(pattern->contentMod_->isCustomFont_);
+
+    pipeline->fontManager_ = AceType::MakeRefPtr<MockFontManager>();
+    pipeline->SetIsFormRender(true);
+    textLayoutAlgorithm->FontRegisterCallback(frameNode, textStyle);
+    EXPECT_FALSE(pattern->GetIsCustomFont());
+    EXPECT_FALSE(pattern->contentMod_->isCustomFont_);
+
+    pipeline->SetIsFormRender(oldFormRender);
+    FontManager::isDefaultFontChanged_ = oldDefaultChanged;
+    pipeline->fontManager_ = oldFontManager;
+}
+
+/**
+ * @tc.name: TextPatternGetFontInJson001
+ * @tc.desc: Test TextPattern GetFontInJson serializes updated font family, size, weight, and style
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, TextPatternGetFontInJson001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto pipeline = frameNode->GetContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto oldThemeManager = pipeline->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    pipeline->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<TextTheme>()));
+
+    auto beforeJson = JsonUtil::ParseJsonString(pattern->GetFontInJson());
+    ASSERT_NE(beforeJson, nullptr);
+    EXPECT_EQ(beforeJson->GetString("enableVariableFontWeight"), "false");
+
+    layoutProperty->UpdateItalicFontStyle(Ace::FontStyle::ITALIC);
+    layoutProperty->UpdateFontSize(Dimension(18.0, DimensionUnit::FP));
+    layoutProperty->UpdateFontWeight(Ace::FontWeight::W600);
+    layoutProperty->UpdateVariableFontWeight(550);
+    layoutProperty->UpdateEnableVariableFontWeight(true);
+    layoutProperty->UpdateFontFamily({ "WeatherFont", "Sans" });
+
+    auto afterJson = JsonUtil::ParseJsonString(pattern->GetFontInJson());
+    ASSERT_NE(afterJson, nullptr);
+    EXPECT_EQ(afterJson->GetString("style"), "FontStyle.Italic");
+    EXPECT_EQ(afterJson->GetString("size"), "18.00fp");
+    EXPECT_EQ(afterJson->GetString("variableFontWeight"), "550");
+    EXPECT_EQ(afterJson->GetString("enableVariableFontWeight"), "true");
+    EXPECT_EQ(afterJson->GetString("family"), "WeatherFont,Sans");
+    pipeline->SetThemeManager(oldThemeManager);
+}
+
+/**
+ * @tc.name: CreateTextStyleUsingThemeWithFontProperties001
+ * @tc.desc: Test CreateTextStyleUsingTheme applies theme fallbacks and overrides font properties cleanly
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, CreateTextStyleUsingThemeWithFontProperties001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    auto textTheme = AceType::MakeRefPtr<TextTheme>();
+    TextStyle themeStyle;
+    themeStyle.SetFontSize(Dimension(14.0, DimensionUnit::FP));
+    themeStyle.SetFontWeight(Ace::FontWeight::W400);
+    themeStyle.SetFontStyle(Ace::FontStyle::NORMAL);
+    themeStyle.SetLetterSpacing(Dimension(1.0, DimensionUnit::FP));
+    textTheme->textStyle_ = themeStyle;
+
+    TextStyle fallbackResult;
+    CreateTextStyleUsingTheme(layoutProperty, textTheme, fallbackResult, false);
+    EXPECT_EQ(fallbackResult.GetFontSize(), Dimension(14.0, DimensionUnit::FP));
+    EXPECT_EQ(fallbackResult.GetFontWeight(), Ace::FontWeight::W400);
+    EXPECT_EQ(fallbackResult.GetFontStyle(), Ace::FontStyle::NORMAL);
+    EXPECT_EQ(fallbackResult.GetLetterSpacing(), Dimension(1.0, DimensionUnit::FP));
+
+    layoutProperty->UpdateFontSize(Dimension(22.0, DimensionUnit::FP));
+    layoutProperty->UpdateFontWeight(Ace::FontWeight::W700);
+    layoutProperty->UpdateItalicFontStyle(Ace::FontStyle::ITALIC);
+    layoutProperty->UpdateLetterSpacing(Dimension(3.0, DimensionUnit::FP));
+    layoutProperty->UpdateVariableFontWeight(600);
+    layoutProperty->UpdateEnableVariableFontWeight(true);
+    layoutProperty->UpdateEnableDeviceFontWeightCategory(true);
+
+    TextStyle overrideResult;
+    CreateTextStyleUsingTheme(layoutProperty, textTheme, overrideResult, false);
+    EXPECT_EQ(overrideResult.GetFontSize(), Dimension(22.0, DimensionUnit::FP));
+    EXPECT_EQ(overrideResult.GetFontWeight(), Ace::FontWeight::W700);
+    EXPECT_EQ(overrideResult.GetFontStyle(), Ace::FontStyle::ITALIC);
+    EXPECT_EQ(overrideResult.GetLetterSpacing(), Dimension(3.0, DimensionUnit::FP));
+    EXPECT_EQ(overrideResult.GetVariableFontWeight(), 600);
+    EXPECT_TRUE(overrideResult.GetEnableVariableFontWeight());
+    EXPECT_TRUE(overrideResult.GetEnableDeviceFontWeightCategory());
+}
+
+/**
+ * @tc.name: UpdateTextStyleFromPropertyDimensionToPx001
+ * @tc.desc: Test UpdateTextStyleFromProperty converts font and line dimensions to px while keeping percent
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, UpdateTextStyleFromPropertyDimensionToPx001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto textTheme = AceType::MakeRefPtr<TextTheme>();
+
+    layoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::PX));
+    layoutProperty->UpdateLetterSpacing(Dimension(2.0, DimensionUnit::PX));
+    layoutProperty->UpdateLineHeight(Dimension(1.5, DimensionUnit::PERCENT));
+    layoutProperty->UpdateBaselineOffset(Dimension(4.0, DimensionUnit::PX));
+    layoutProperty->UpdateTextIndent(Dimension(8.0, DimensionUnit::PX));
+
+    TextStyle textStyle;
+    UpdateTextStyleFromProperty(layoutProperty, textTheme, textStyle, pattern);
+    EXPECT_EQ(textStyle.GetFontSize().Unit(), DimensionUnit::PX);
+    EXPECT_DOUBLE_EQ(textStyle.GetFontSize().Value(), 16.0);
+    EXPECT_EQ(textStyle.GetLetterSpacing().Unit(), DimensionUnit::PX);
+    EXPECT_DOUBLE_EQ(textStyle.GetLetterSpacing().Value(), 2.0);
+    EXPECT_EQ(textStyle.GetLineHeight().Unit(), DimensionUnit::PERCENT);
+    EXPECT_DOUBLE_EQ(textStyle.GetLineHeight().Value(), 1.5);
+    EXPECT_EQ(textStyle.GetBaselineOffset().Unit(), DimensionUnit::PX);
+    EXPECT_DOUBLE_EQ(textStyle.GetBaselineOffset().Value(), 4.0);
+    EXPECT_EQ(textStyle.GetTextIndent().Unit(), DimensionUnit::PX);
+    EXPECT_DOUBLE_EQ(textStyle.GetTextIndent().Value(), 8.0);
+}
+
+/**
+ * @tc.name: TextPatternFontNodeTrackingAndColorReset001
+ * @tc.desc: Test FontManager node tracking and TextPattern UpdateFontColor and ResetCustomFontColor
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, TextPatternFontNodeTrackingAndColorReset001, TestSize.Level1)
+{
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto fontManager = AceType::MakeRefPtr<MockFontManager>();
+
+    EXPECT_TRUE(fontManager->fontNodesNG_.empty());
+    fontManager->AddFontNodeNG(frameNode);
+    EXPECT_EQ(fontManager->fontNodesNG_.size(), 1);
+    fontManager->AddFontNodeNG(frameNode);
+    EXPECT_EQ(fontManager->fontNodesNG_.size(), 1);
+    fontManager->RemoveFontNodeNG(frameNode);
+    EXPECT_TRUE(fontManager->fontNodesNG_.empty());
+
+    pattern->textStyle_ = TextStyle();
+    pattern->textStyle_->SetTextColor(Color::BLACK);
+    pattern->UpdateFontColor(Color::RED);
+    EXPECT_EQ(pattern->textStyle_->GetTextColor(), Color::RED);
+
+    pattern->SetIsCustomFont(true);
+    EXPECT_TRUE(pattern->GetIsCustomFont());
+    pattern->SetIsCustomFont(false);
+    EXPECT_FALSE(pattern->GetIsCustomFont());
 }
 } // namespace OHOS::Ace::NG
