@@ -21,25 +21,32 @@
 namespace OHOS {
 namespace Rosen {
 class MockDataHandler : public IDataHandler {
+public:
+    // A test may inject results and read back the consumer callback registered by the session wrapper.
+    DataHandlerErr sendResult = DataHandlerErr::OK;
+    DataHandlerErr registerResult = DataHandlerErr::OK;
+    DataConsumeCallback consumerCallback;
+
     DataHandlerErr SendDataSync(
         SubSystemId subSystemId, uint32_t customId, const AAFwk::Want& toSend, AAFwk::Want& reply) override
     {
-        return DataHandlerErr::OK;
+        return sendResult;
     }
 
     DataHandlerErr SendDataSync(SubSystemId subSystemId, uint32_t customId, const AAFwk::Want& toSend) override
     {
-        return DataHandlerErr::OK;
+        return sendResult;
     }
 
     DataHandlerErr SendDataAsync(SubSystemId subSystemId, uint32_t customId, const AAFwk::Want& toSend) override
     {
-        return DataHandlerErr::OK;
+        return sendResult;
     }
 
     DataHandlerErr RegisterDataConsumer(SubSystemId subSystemId, DataConsumeCallback&& callback) override
     {
-        return DataHandlerErr::OK;
+        consumerCallback = std::move(callback);
+        return registerResult;
     }
 
     void UnregisterDataConsumer(SubSystemId subSystemId) override {}

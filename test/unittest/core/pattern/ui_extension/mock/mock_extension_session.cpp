@@ -45,7 +45,9 @@ ExtensionSession::~ExtensionSession()
 
 std::shared_ptr<IDataHandler> ExtensionSession::GetExtensionDataHandler() const
 {
-    return std::make_shared<OHOS::Rosen::MockDataHandler>();
+    // One handler for all sessions, so a test can read back the consumer callback registered by a wrapper.
+    static auto dataHandler = std::make_shared<OHOS::Rosen::MockDataHandler>();
+    return dataHandler;
 }
 
 sptr<ExtensionSession::ExtensionSessionEventCallback> ExtensionSession::GetExtensionSessionEventCallback()
