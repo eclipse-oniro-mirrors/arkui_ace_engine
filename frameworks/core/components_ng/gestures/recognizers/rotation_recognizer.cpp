@@ -424,6 +424,7 @@ void RotationRecognizer::GetGestureEventInfo(GestureEvent& info)
     }
     SetGestureEventCurrentLocalLocation(info, touchPoint);
     info.SetForce(touchPoint.force);
+    info.SetPointerId(inputEventType_ == InputEventType::AXIS ? lastAxisEvent_.id : touchPoint.id);
     if (touchPoint.tiltX.has_value()) {
         info.SetTiltX(touchPoint.tiltX.value());
     }

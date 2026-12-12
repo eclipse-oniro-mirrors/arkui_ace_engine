@@ -647,6 +647,7 @@ GestureEvent ClickRecognizer::GetGestureEventInfo()
     info.SetGlobalDisplayLocation(touchPoint.GetGlobalDisplayOffset());
     info.SetSourceDevice(deviceType_);
     info.SetDeviceId(deviceId_);
+    info.SetPointerId(touchPoint.id);
     info.SetTarget(GetEventTarget().value_or(EventTarget()));
     info.SetForce(touchPoint.force);
     auto frameNode = GetAttachedNode().Upgrade();

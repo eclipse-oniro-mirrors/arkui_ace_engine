@@ -497,6 +497,7 @@ void PinchRecognizer::GetGestureEventInfo(GestureEvent& info)
     SetGestureEventCurrentLocalLocation(info, touchPoint);
     info.SetDeviceId(deviceId_);
     info.SetSourceDevice(deviceType_);
+    info.SetPointerId(inputEventType_ == InputEventType::AXIS ? lastAxisEvent_.id : lastTouchEvent_.id);
     info.SetTarget(GetEventTarget().value_or(EventTarget()));
     info.SetGestureTypeName(GestureTypeName::PINCH_GESTURE);
     info.SetForce(lastTouchEvent_.force);

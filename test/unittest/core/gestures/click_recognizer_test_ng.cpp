@@ -3087,4 +3087,23 @@ HWTEST_F(ClickRecognizerTestNg, ClickRecognizerTriggerGestureJudgeCallbackDispos
     auto result = clickRecognizer->TriggerGestureJudgeCallback();
     EXPECT_EQ(result, GestureJudgeResult::CONTINUE);
 }
+
+/**
+ * @tc.name: ClickRecognizerGetGestureEventInfoPointerId001
+ * @tc.desc: Test ClickRecognizer GetGestureEventInfo sets pointerId from touch event id
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClickRecognizerTestNg, ClickRecognizerGetGestureEventInfoPointerId001, TestSize.Level1)
+{
+    RefPtr<ClickRecognizer> clickRecognizer = AceType::MakeRefPtr<ClickRecognizer>(FINGER_NUMBER, COUNT);
+    TouchEvent touchEvent;
+    touchEvent.id = TEST_EVENT_ID;
+    touchEvent.x = DEFAULT_DOUBLE_100;
+    touchEvent.y = DEFAULT_DOUBLE_100;
+    touchEvent.sourceType = SourceType::TOUCH;
+    clickRecognizer->touchPoints_[touchEvent.id] = touchEvent;
+
+    GestureEvent info = clickRecognizer->GetGestureEventInfo();
+    EXPECT_EQ(info.GetPointerId(), TEST_EVENT_ID);
+}
 } // namespace OHOS::Ace::NG
