@@ -117,12 +117,12 @@ HWTEST_F(FlexBaseTestNG, FlexModelNgSetterWithoutFrame004, TestSize.Level1)
 
     // frame-less calls are safe no-ops; a later scoped setter still applies
     auto wrapNode = CreateFlexWrapRow([](FlexModelNG model) {
-        model.SetAlignItems(static_cast<int32_t>(WrapAlignment::SPACE_AROUND));
+        model.SetAlignItems(static_cast<int32_t>(WrapAlignment::CENTER));
     });
     ASSERT_NE(wrapNode, nullptr);
     auto wrapLayoutProperty = wrapNode->GetLayoutProperty<FlexLayoutProperty>();
     ASSERT_NE(wrapLayoutProperty, nullptr);
-    EXPECT_EQ(wrapLayoutProperty->GetCrossAlignmentValue(WrapAlignment::START), WrapAlignment::Center);
+    EXPECT_EQ(wrapLayoutProperty->GetCrossAlignmentValue(WrapAlignment::START), WrapAlignment::CENTER);
 }
 
 /**

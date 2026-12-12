@@ -1072,6 +1072,13 @@ HWTEST_F(LayoutWrapperCoverageNg, NodeFlexLayoutsAndTime007, TestSize.Level0)
     // jsView itself is the nearest FrameNode ancestor of hostB (JS_VIEW != FLEX_ETS_TAG),
     // so LayoutWrapper::AddNodeFlexLayouts returns early and jsView keeps zero flexLayouts.
     jsView->GetPerformanceCheckData(nodeMap);
+    auto itJs = nodeMap.find(jsView->GetId());
+    ASSERT_NE(itJs, nodeMap.end());
+    EXPECT_EQ(itJs->second.flexLayouts, 0);
+    
+    // flex early-return does not gate AddNodeLayoutTime: it records on the host itself,
+    // so hostD without flex ancestor still keeps its layout time; flexLayouts stays zero.
+    hostD->GetPerformanceCheckData(nodeMap);
     auto itD = nodeMap.find(hostD->GetId());
     ASSERT_NE(itD, nodeMap.end());
     EXPECT_EQ(itD->second.flexLayouts, 0);
