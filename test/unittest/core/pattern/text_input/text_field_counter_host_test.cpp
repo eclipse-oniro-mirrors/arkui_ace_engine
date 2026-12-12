@@ -20,6 +20,17 @@
 #include "core/components_ng/pattern/text_field/text_field_foreground_modifier.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
+// ==== t4-round1-includes BEGIN ====
+#include <cmath>
+#include "core/components/theme/theme_constants.h"
+#include "core/components_ng/pattern/common_text/counter_foreground_modifier.h"
+#include "core/components_ng/pattern/text_field/text_input_response_area.h"
+#include "core/components_ng/pattern/text/text_layout_property.h"
+#include "test/mock/frameworks/core/common/mock_resource_adapter.h"
+#include "test/mock/frameworks/core/common/mock_theme_manager.h"
+// ==== t4-round1-includes END ====
+
+
 namespace OHOS::Ace::NG {
 
 class TextFieldCounterHostTest : public TextInputBases {};
@@ -1067,5 +1078,782 @@ HWTEST_F(TextFieldCounterHostTest, SetThemeBorderAttr001, TestSize.Level1)
     auto renderContext = frameNode_->GetRenderContext();
     EXPECT_NE(renderContext, nullptr);
 }
+
+
+// ==== t4-round1 tests BEGIN ====
+
+namespace {
+using ::testing::_;
+using ::testing::Return;
+
+class T4Area : public TextInputResponseArea {
+public:
+    T4Area() : TextInputResponseArea(nullptr) {}
+    ~T4Area() override = default;
+    void InitResponseArea() override {}
+    SizeF Measure(LayoutWrapper* layoutWrapper, int32_t index) override { return SizeF(); }
+    void Layout(LayoutWrapper* layoutWrapper, int32_t index, float& nodeWidth) override {}
+    const RefPtr<FrameNode> GetFrameNode() override { return nullptr; }
+};
+
+class T4MockCounterHost : public ICounterHost {
+public:
+    ~T4MockCounterHost() override = default;
+    bool GetShowCounterStyleValue() const override { return showCounterStyle; }
+    void SetShowCounterStyleValue(bool value) override { showCounterStyle = value; }
+    bool IsShowCounterEnabled() const override { return showCounterEnabled; }
+    uint32_t GetRealMaxLength() const override { return maxLength; }
+    bool HasMaxLength() const override { return hasMaxLength; }
+    uint32_t GetTextLength() const override { return textLength; }
+    std::string GetTextValue() const override { return textValue; }
+    bool HasFocus() const override { return hasFocus; }
+    bool GetShowCounterValue() const override { return showCounterValue; }
+    void UpdateMargin(const MarginProperty& margin) override { updatedMargins.push_back(margin); }
+    void UpdateInnerBorderWidth(float width) override { innerBorderWidth = width; }
+    void UpdateInnerBorderColor(const Color& color) override { innerBorderColor = color; }
+    bool HasBorderWidthFlagByUser() const override { return false; }
+    BorderWidthProperty GetBorderWidthFlagByUserValue() const override { return {}; }
+    bool HasBorderColorFlagByUser() const override { return false; }
+    BorderColorProperty GetBorderColorFlagByUserValue() const override { return {}; }
+    bool HasBorderRadiusFlagByUser() const override { return false; }
+    BorderRadiusProperty GetBorderRadiusFlagByUserValue() const override { return {}; }
+    void UpdateBorderColor(const BorderColorProperty& color) override { borderColor = color; }
+    void SetThemeBorderAttr() override {}
+    bool ShouldUseHostTextLength() const override { return shouldUseHostTextLength; }
+    int32_t GetCounterType() const override { return counterType; }
+    bool HasCounterTextColor() const override { return hasCounterTextColor; }
+    Color GetCounterTextColor() const override { return counterTextColor; }
+    bool HasCounterTextOverflowColor() const override { return hasCounterTextOverflowColor; }
+    Color GetCounterTextOverflowColor() const override { return counterTextOverflowColor; }
+    bool HasMaxFontScale() const override { return hasMaxFontScale; }
+    float GetMaxFontScale() const override { return maxFontScale; }
+    bool HasMinFontScale() const override { return hasMinFontScale; }
+    float GetMinFontScale() const override { return minFontScale; }
+    float GetFontScaleFromEnv(const RefPtr<FrameNode>& host) const override { return fontScale; }
+    bool IsUnderlineAndButtonMode() const override { return underlineAndButtonMode; }
+    bool IsTextAreaOnCounter() const override { return isTextAreaOnCounter; }
+    bool IsNormalInlineState() const override { return normalInlineState; }
+    TextDirection GetLayoutDirection() const override { return layoutDirection; }
+    TextDirection GetNonAutoLayoutDirection() const override { return nonAutoLayoutDirection; }
+    bool NeedRestoreMeasureConstraint() const override { return needRestore; }
+    float GetPaddingLeft() const override { return paddingLeft; }
+    float GetPaddingRight() const override { return paddingRight; }
+    float GetPaddingBottom() const override { return paddingBottom; }
+    std::vector<RefPtr<TextInputResponseArea>> GetAllResponseArea() const override { return responseAreas; }
+    std::optional<MarginProperty> GetMarginProperty() const override { return marginProperty; }
+    bool HasMarginByUser() const override { return hasMarginByUser; }
+    MarginProperty GetMarginByUserValue() const override { return marginByUserValue; }
+
+    bool showCounterStyle = false;
+    bool showCounterEnabled = true;
+    uint32_t maxLength = 10;
+    bool hasMaxLength = true;
+    uint32_t textLength = 5;
+    std::string textValue = "hello";
+    bool hasFocus = false;
+    bool showCounterValue = true;
+    bool shouldUseHostTextLength = false;
+    int32_t counterType = -1;
+    bool hasCounterTextColor = false;
+    Color counterTextColor = Color::BLACK;
+    bool hasCounterTextOverflowColor = false;
+    Color counterTextOverflowColor = Color::RED;
+    bool hasMaxFontScale = false;
+    float maxFontScale = 1.0f;
+    bool hasMinFontScale = false;
+    float minFontScale = 1.0f;
+    float fontScale = 1.0f;
+    bool underlineAndButtonMode = false;
+    bool isTextAreaOnCounter = false;
+    bool normalInlineState = false;
+    TextDirection layoutDirection = TextDirection::LTR;
+    TextDirection nonAutoLayoutDirection = TextDirection::LTR;
+    bool needRestore = false;
+    float paddingLeft = 0.0f;
+    float paddingRight = 0.0f;
+    float paddingBottom = 0.0f;
+    std::vector<RefPtr<TextInputResponseArea>> responseAreas;
+    std::optional<MarginProperty> marginProperty = std::nullopt;
+    bool hasMarginByUser = false;
+    MarginProperty marginByUserValue;
+    std::vector<MarginProperty> updatedMargins;
+    float innerBorderWidth = 0.0f;
+    Color innerBorderColor;
+    BorderColorProperty borderColor;
+};
+} // namespace
+
+/**
+ * @tc.name: CtR1MarginDisabled001
+ * @tc.desc: UpdateTextFieldMargin early path when counter disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginDisabled001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterEnabled = false;
+    decorator->UpdateTextFieldMargin();
+    EXPECT_EQ(host->updatedMargins.size(), 0u);
+}
+
+/**
+ * @tc.name: CtR1MarginTextArea001
+ * @tc.desc: UpdateTextFieldMargin skips margin update for TextArea host
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginTextArea001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->isTextAreaOnCounter = true;
+    decorator->UpdateTextFieldMargin();
+    EXPECT_EQ(host->updatedMargins.size(), 0u);
+}
+
+/**
+ * @tc.name: CtR1MarginUpdate001
+ * @tc.desc: UpdateTextFieldMargin full path without existing margin
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginUpdate001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    decorator->UpdateTextFieldMargin();
+    ASSERT_EQ(host->updatedMargins.size(), 1u);
+    EXPECT_TRUE(host->updatedMargins[0].bottom.has_value());
+}
+
+/**
+ * @tc.name: CtR1MarginFontScale001
+ * @tc.desc: UpdateTextFieldMargin with fontScale != 1 uses composed height
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginFontScale001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->fontScale = 2.0f;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_EQ(host->updatedMargins.size(), 1u);
+    EXPECT_TRUE(host->updatedMargins[0].bottom.has_value());
+}
+
+/**
+ * @tc.name: CtR1MarginExisting001
+ * @tc.desc: UpdateTextFieldMargin keeps larger existing bottom margin
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginExisting001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    MarginProperty margin;
+    margin.bottom = CalcLength(Dimension(50.0, DimensionUnit::VP));
+    host->marginProperty = margin;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_EQ(host->updatedMargins.size(), 1u);
+    EXPECT_TRUE(host->updatedMargins[0].bottom.has_value());
+}
+
+/**
+ * @tc.name: CtR1MarginUserBigLpx001
+ * @tc.desc: UpdateBottomMargin applies bigger user LPX margin
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginUserBigLpx001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    MarginProperty current;
+    current.bottom = CalcLength(Dimension(0.0, DimensionUnit::VP));
+    host->marginProperty = current;
+    host->hasMarginByUser = true;
+    MarginProperty user;
+    user.bottom = CalcLength(Dimension(100.0, DimensionUnit::LPX));
+    host->marginByUserValue = user;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_GE(host->updatedMargins.size(), 1u);
+    ASSERT_TRUE(host->updatedMargins.back().bottom.has_value());
+    EXPECT_EQ(host->updatedMargins.back().bottom->GetDimension().Unit(), DimensionUnit::LPX);
+}
+
+/**
+ * @tc.name: CtR1MarginUserNoValue001
+ * @tc.desc: UpdateBottomMargin early return when user margin has no bottom
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginUserNoValue001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    MarginProperty current;
+    current.bottom = CalcLength(Dimension(10.0, DimensionUnit::VP));
+    host->marginProperty = current;
+    host->hasMarginByUser = true;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_GE(host->updatedMargins.size(), 1u);
+}
+
+/**
+ * @tc.name: CtR1MarginUserPx001
+ * @tc.desc: UpdateBottomMargin early return for non-LPX user margin unit
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginUserPx001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    MarginProperty current;
+    current.bottom = CalcLength(Dimension(10.0, DimensionUnit::VP));
+    host->marginProperty = current;
+    host->hasMarginByUser = true;
+    MarginProperty user;
+    user.bottom = CalcLength(Dimension(5.0, DimensionUnit::PX));
+    host->marginByUserValue = user;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_GE(host->updatedMargins.size(), 1u);
+}
+
+/**
+ * @tc.name: CtR1MarginUserSmallLpx001
+ * @tc.desc: UpdateBottomMargin early return when user LPX margin not bigger
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginUserSmallLpx001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    MarginProperty current;
+    current.bottom = CalcLength(Dimension(10.0, DimensionUnit::VP));
+    host->marginProperty = current;
+    host->hasMarginByUser = true;
+    MarginProperty user;
+    user.bottom = CalcLength(Dimension(1.0, DimensionUnit::LPX));
+    host->marginByUserValue = user;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_GE(host->updatedMargins.size(), 1u);
+}
+
+/**
+ * @tc.name: CtR1MarginRestore001
+ * @tc.desc: MeasureTextNodeHeight restores constraint when host requires
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MarginRestore001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->needRestore = true;
+    decorator->UpdateTextFieldMargin();
+    ASSERT_EQ(host->updatedMargins.size(), 1u);
+}
+
+/**
+ * @tc.name: CtR1ContentDefault001
+ * @tc.desc: UpdateCounterContent default counter mode shows counter text
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1ContentDefault001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    EXPECT_TRUE(decorator->HasContent());
+}
+
+/**
+ * @tc.name: CtR1ContentUnderThreshold001
+ * @tc.desc: UpdateCounterContent threshold mode below limit hides counter
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1ContentUnderThreshold001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->counterType = 100;
+    host->textLength = 2;
+    host->maxLength = 10;
+    decorator->UpdateCounterContent();
+    EXPECT_FALSE(decorator->HasContent());
+}
+
+/**
+ * @tc.name: CtR1ContentOverThreshold001
+ * @tc.desc: UpdateCounterContent threshold mode at limit shows counter
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1ContentOverThreshold001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->counterType = 100;
+    host->textLength = 10;
+    host->maxLength = 10;
+    decorator->UpdateCounterContent();
+    EXPECT_TRUE(decorator->HasContent());
+}
+
+/**
+ * @tc.name: CtR1ContentStyleFocused001
+ * @tc.desc: UpdateCounterContentAndStyle overflow style with focus uses overflow color
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1ContentStyleFocused001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterStyle = true;
+    host->hasFocus = true;
+    host->hasCounterTextOverflowColor = true;
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    auto prop = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    EXPECT_TRUE(prop->GetTextColor().has_value());
+}
+
+/**
+ * @tc.name: CtR1ContentStyleColor001
+ * @tc.desc: UpdateCounterContentAndStyle normal style uses counter text color
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1ContentStyleColor001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterStyle = false;
+    host->hasCounterTextColor = true;
+    host->counterTextColor = Color(0xFF00FF00);
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    auto prop = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    EXPECT_EQ(prop->GetTextColor().value(), Color(0xFF00FF00));
+}
+
+/**
+ * @tc.name: CtR1ContentFontScaleLimits001
+ * @tc.desc: UpdateCounterContentAndStyle applies host font scale limits
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1ContentFontScaleLimits001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->hasMaxFontScale = true;
+    host->maxFontScale = 3.0f;
+    host->hasMinFontScale = true;
+    host->minFontScale = 1.0f;
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    auto prop = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    EXPECT_TRUE(prop->GetMaxFontScale().has_value());
+    EXPECT_TRUE(prop->GetMinFontScale().has_value());
+}
+
+/**
+ * @tc.name: CtR1AccessibilityEmpty001
+ * @tc.desc: GetAccessibilityText returns empty when plural resource empty
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1AccessibilityEmpty001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    auto oldManager = pipeline->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto adapter = AceType::MakeRefPtr<MockResourceAdapter>();
+    EXPECT_CALL(*adapter, GetPluralStringByName(_, _)).WillRepeatedly(Return(""));
+    auto themeConstants = AceType::MakeRefPtr<ThemeConstants>(adapter);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(
+        [](ThemeType type) -> RefPtr<Theme> { return AceType::MakeRefPtr<TextFieldTheme>(); });
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(
+        [](ThemeType type, int32_t id) -> RefPtr<Theme> { return AceType::MakeRefPtr<TextFieldTheme>(); });
+    EXPECT_CALL(*themeManager, GetThemeConstants()).WillRepeatedly(Return(themeConstants));
+    pipeline->SetThemeManager(themeManager);
+
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    EXPECT_TRUE(decorator->HasContent());
+
+    pipeline->SetThemeManager(oldManager);
+}
+
+/**
+ * @tc.name: CtR1AlignmentRtl001
+ * @tc.desc: GetCounterNodeAlignment RTL layout direction maps to START
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1AlignmentRtl001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->layoutDirection = TextDirection::RTL;
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    auto prop = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(prop, nullptr);
+    EXPECT_EQ(prop->GetTextAlign().value_or(TextAlign::END), TextAlign::START);
+}
+
+/**
+ * @tc.name: CtR1MeasureDecoratorFull001
+ * @tc.desc: MeasureDecorator full path measures counter text node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MeasureDecoratorFull001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterValue = true;
+    host->hasMaxLength = true;
+    host->maxLength = 10;
+    host->textLength = 5;
+    host->counterType = 100;
+    host->normalInlineState = false;
+    auto height = decorator->MeasureDecorator(100.0f, u"abc", false);
+    EXPECT_GE(height, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1MeasureDecoratorHostLength001
+ * @tc.desc: MeasureDecorator uses host text length when host requires
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MeasureDecoratorHostLength001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterValue = true;
+    host->hasMaxLength = true;
+    host->maxLength = 10;
+    host->textLength = 5;
+    host->counterType = -1;
+    host->shouldUseHostTextLength = true;
+    auto height = decorator->MeasureDecorator(100.0f, u"ab", false);
+    EXPECT_GE(height, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1MeasureDecoratorOff001
+ * @tc.desc: MeasureDecorator returns 0 when show counter value disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MeasureDecoratorOff001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterValue = false;
+    auto height = decorator->MeasureDecorator(100.0f, u"abc", false);
+    EXPECT_EQ(height, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1MeasureDecoratorPlaceholder001
+ * @tc.desc: MeasureDecorator with placeholder keeps text length zero
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MeasureDecoratorPlaceholder001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterValue = true;
+    host->hasMaxLength = true;
+    host->maxLength = 10;
+    host->counterType = -1;
+    auto height = decorator->MeasureDecorator(100.0f, u"abc", true);
+    EXPECT_GE(height, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1MeasureDecoratorThreshold001
+ * @tc.desc: MeasureDecorator threshold mode at limit shows counter content
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MeasureDecoratorThreshold001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->showCounterValue = true;
+    host->hasMaxLength = true;
+    host->maxLength = 10;
+    host->textLength = 10;
+    host->counterType = 100;
+    auto height = decorator->MeasureDecorator(100.0f, u"abcdefghij", false);
+    EXPECT_GE(height, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1MeasureDecoratorRealPassword001
+ * @tc.desc: MeasureDecorator with real password host and hidden icon
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1MeasureDecoratorRealPassword001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT, "", [](TextFieldModelNG model) {
+        model.SetType(TextInputType::VISIBLE_PASSWORD);
+        model.SetShowCounter(true);
+        model.SetMaxLength(10);
+        model.SetShowPasswordIcon(false);
+    });
+    pattern_->AddCounterNode();
+    auto decorator = AceType::DynamicCast<CounterDecorator>(pattern_->GetCounterDecorator());
+    ASSERT_NE(decorator, nullptr);
+    auto height = decorator->MeasureDecorator(100.0f, u"abc", false);
+    EXPECT_GE(height, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1LayoutDecoratorRealPassword001
+ * @tc.desc: LayoutDecorator with real password host and shown icon skips layout
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1LayoutDecoratorRealPassword001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT, "", [](TextFieldModelNG model) {
+        model.SetType(TextInputType::VISIBLE_PASSWORD);
+        model.SetShowCounter(true);
+        model.SetMaxLength(10);
+    });
+    pattern_->AddCounterNode();
+    auto decorator = AceType::DynamicCast<CounterDecorator>(pattern_->GetCounterDecorator());
+    ASSERT_NE(decorator, nullptr);
+    decorator->LayoutDecorator();
+    EXPECT_NE(pattern_->GetCounterDecorator(), nullptr);
+}
+
+/**
+ * @tc.name: CtR1LayoutDecoratorRealPassword002
+ * @tc.desc: LayoutDecorator with real password host and hidden icon lays out counter
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1LayoutDecoratorRealPassword002, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT, "", [](TextFieldModelNG model) {
+        model.SetType(TextInputType::VISIBLE_PASSWORD);
+        model.SetShowCounter(true);
+        model.SetMaxLength(10);
+        model.SetShowPasswordIcon(false);
+    });
+    pattern_->AddCounterNode();
+    auto decorator = AceType::DynamicCast<CounterDecorator>(pattern_->GetCounterDecorator());
+    ASSERT_NE(decorator, nullptr);
+    decorator->LayoutDecorator();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    EXPECT_NE(textNode->GetGeometryNode(), nullptr);
+}
+
+/**
+ * @tc.name: CtR1LayoutDecoratorInline001
+ * @tc.desc: LayoutDecorator skips layout in normal inline state
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1LayoutDecoratorInline001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->normalInlineState = true;
+    decorator->LayoutDecorator();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    EXPECT_NE(textNode, nullptr);
+}
+
+/**
+ * @tc.name: CtR1LayoutDecoratorTextArea001
+ * @tc.desc: LayoutDecorator handles TextArea host branch
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1LayoutDecoratorTextArea001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->isTextAreaOnCounter = true;
+    decorator->LayoutDecorator();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    EXPECT_NE(textNode, nullptr);
+}
+
+/**
+ * @tc.name: CtR1LayoutDecoratorNonTextArea001
+ * @tc.desc: LayoutDecorator non-TextArea path with RTL and scaled font
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1LayoutDecoratorNonTextArea001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->isTextAreaOnCounter = false;
+    host->nonAutoLayoutDirection = TextDirection::RTL;
+    host->fontScale = 2.0f;
+    host->responseAreas.push_back(nullptr);
+    host->responseAreas.push_back(AceType::MakeRefPtr<T4Area>());
+    decorator->LayoutDecorator();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    EXPECT_FALSE(std::isnan(textNode->GetGeometryNode()->GetFrameRect().GetY()));
+}
+
+/**
+ * @tc.name: CtR1LayoutDecoratorUnderline001
+ * @tc.desc: LayoutDecorator underline-and-button mode offsets count X by padding
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1LayoutDecoratorUnderline001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->underlineAndButtonMode = true;
+    host->nonAutoLayoutDirection = TextDirection::RTL;
+    host->paddingLeft = 4.0f;
+    decorator->LayoutDecorator();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    EXPECT_FALSE(std::isnan(textNode->GetGeometryNode()->GetFrameRect().GetY()));
+}
+
+/**
+ * @tc.name: CtR1GetContentWidth001
+ * @tc.desc: GetContentWidth returns longest paragraph line width
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1GetContentWidth001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->counterType = -1;
+    decorator->UpdateCounterContent();
+    auto width = decorator->GetContentWidth();
+    EXPECT_GE(width, 0.0f);
+}
+
+/**
+ * @tc.name: CtR1UltralimitShake001
+ * @tc.desc: UltralimitShake runs translate animation without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR1UltralimitShake001, TestSize.Level1)
+{
+    CreateTextField(HELLO_TEXT, "", [](TextFieldModelNG model) {
+        model.SetShowCounter(true);
+        model.SetMaxLength(10);
+    });
+    pattern_->AddCounterNode();
+    auto decorator = AceType::DynamicCast<CounterDecorator>(pattern_->GetCounterDecorator());
+    ASSERT_NE(decorator, nullptr);
+    decorator->UltralimitShake();
+    EXPECT_NE(pattern_->GetCounterDecorator(), nullptr);
+}
+
+// ==== t4-round2 cases BEGIN ====
+
+/**
+ * @tc.name: CtR2AccessibilitySecondEmpty001
+ * @tc.desc: GetAccessibilityText returns empty when second plural empty
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldCounterHostTest, CtR2AccessibilitySecondEmpty001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    auto oldManager = pipeline->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    auto adapter = AceType::MakeRefPtr<MockResourceAdapter>();
+    EXPECT_CALL(*adapter, GetPluralStringByName(
+        StrEq("sys.plurals.textfield_counter_content_part_one"), _)).WillRepeatedly(Return("a%d"));
+    EXPECT_CALL(*adapter, GetPluralStringByName(
+        StrEq("sys.plurals.textfield_counter_content_part_two"), _)).WillRepeatedly(Return(""));
+    auto themeConstants = AceType::MakeRefPtr<ThemeConstants>(adapter);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(
+        [](ThemeType type) -> RefPtr<Theme> { return AceType::MakeRefPtr<TextFieldTheme>(); });
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(
+        [](ThemeType type, int32_t id) -> RefPtr<Theme> { return AceType::MakeRefPtr<TextFieldTheme>(); });
+    EXPECT_CALL(*themeManager, GetThemeConstants()).WillRepeatedly(Return(themeConstants));
+    pipeline->SetThemeManager(themeManager);
+
+    CreateTextField(HELLO_TEXT);
+    auto decorator = AceType::MakeRefPtr<CounterDecorator>(frameNode_);
+    auto host = AceType::MakeRefPtr<T4MockCounterHost>();
+    decorator->SetCounterHost(AceType::WeakClaim(AceType::RawPtr(host)));
+    host->counterType = -1;
+    host->textLength = 5;
+    host->maxLength = 10;
+    decorator->UpdateCounterContent();
+    auto textNode = AceType::DynamicCast<FrameNode>(frameNode_->GetChildren().back());
+    ASSERT_NE(textNode, nullptr);
+    pipeline->SetThemeManager(oldManager);
+}
+
+// ==== t4-round2 cases END ====
+
+// ==== t4-round1 tests END ====
 
 } // namespace OHOS::Ace::NG

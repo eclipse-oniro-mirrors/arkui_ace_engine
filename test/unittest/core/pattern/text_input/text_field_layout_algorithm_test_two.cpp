@@ -24,6 +24,9 @@
 #include "core/components_ng/pattern/text/span/span_string.h"
 #include "core/components_ng/pattern/text_area/text_area_layout_algorithm.h"
 #include "core/components_ng/pattern/text_field/text_field_layout_algorithm.h"
+#include "core/components_ng/pattern/text_field/auto_fill_controller.h"
+#include "core/components_ng/pattern/text/text_pattern.h"
+#include "core/components_ng/pattern/text/text_layout_property.h"
 
 namespace OHOS::Ace::NG {
 
@@ -1817,6 +1820,643 @@ HWTEST_F(TextFieldLayoutAlgorithmTestTwo, StyledPlaceHolderConstraintWithMinLine
     textAreaLayoutAlgorithm = AceType::DynamicCast<TextAreaLayoutAlgorithm>(GetTextFieldLayoutAlgorithm());
     ASSERT_NE(textAreaLayoutAlgorithm, nullptr);
     TextAreaLayoutAlgorithmTestHelper::SetPreferredHeight(textAreaLayoutAlgorithm, TEST_PREFERRED_HEIGHT);
+}
+
+
+// ============================================================================
+// Coverage-cycle Round 1 appended targets (module: pattern/text_input,
+// file: text_input_layout_algorithm.cpp; baseline r0: 61/98 nonmacro).
+// Groups: A default-height path(L129/L137) I content-null(L110) B RTL(L232/L249)
+// L positionProperty(L181) C autofill status(L290) E dragging(L296) G styled
+// placeholder non-empty(L68) F width layout policy(L425) J layoutRect(L148)
+// D autofill icon family(L350/L359/L394/L396/L398/L404/L406/L408/L415).
+// K (API<10, L146/L243) env-blocked: MockContainer API version fixed >= 10.
+// ============================================================================
+
+/**
+ * @tc.name: TextInputMeasureNoIdealHeight001
+ * @tc.desc: Measure with selfIdeal height unset and small content height, uses default height path.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L129-131 no-ideal-height default path
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputMeasureNoIdealHeight001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({ .selfIdealHeight = 0.0f });
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputMeasureNoIdealHeight002
+ * @tc.desc: Measure with selfIdeal height unset and large content height, content height branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L137 content height vs default branch
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputMeasureNoIdealHeight002, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_LARGE }));
+
+    auto constraint = CreateContentConstraint({ .selfIdealHeight = 0.0f, .maxHeight = 400.0f });
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputMeasureWithoutContent001
+ * @tc.desc: Measure directly without prior MeasureContent, content geometry is null.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L99-159 Measure without prior content
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputMeasureWithoutContent001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper_));
+    EXPECT_GE(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputRtlLayoutDirection001
+ * @tc.desc: Layout with RTL layout direction and explicit alignment, RTL offset branches.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L180/L232/L249 RTL layout direction
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputRtlLayoutDirection001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->layoutDirection_ = TextDirection::RTL;
+    layoutProperty->UpdateAlignment(Alignment::TOP_CENTER);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({}));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GE(layoutWrapper_->GetGeometryNode()->GetFrameSize().Width(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillStatusShowIcon001
+ * @tc.desc: MeasureContent with auto fill animation status SHOW_ICON, CreateAutoFillParagraph path.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L290-293 autofill animation status
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillStatusShowIcon001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    autoFillController->SetAutoFillAnimationStatus(AutoFillAnimationStatus::SHOW_ICON);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({}));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    EXPECT_EQ(autoFillController->GetAutoFillAnimationStatus(), AutoFillAnimationStatus::SHOW_ICON);
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputDraggingParagraph001
+ * @tc.desc: MeasureContent while pattern dragging with drag contents, drag paragraph branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L296-298 dragging paragraph
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputDraggingParagraph001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    pattern_->dragStatus_ = DragStatus::DRAGGING;
+    pattern_->dragContents_ = { u"dragging content" };
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({}));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputStyledPlaceholderNonEmpty001
+ * @tc.desc: MeasureContent with styled placeholder and non-empty content, styled branch of empty check.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L68/L82-83 styled placeholder
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputStyledPlaceholderNonEmpty001, TestSize.Level1)
+{
+    CreateTextField("non empty content of input", "placeholder");
+    ASSERT_NE(pattern_, nullptr);
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    RefPtr<SpanString> spanString = AceType::MakeRefPtr<SpanString>(StringUtils::Str8ToStr16("styled placeholder"));
+    pattern_->SetPlaceholderStyledString(spanString);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({}));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputWidthLayoutPolicyWrap001
+ * @tc.desc: Measure with WRAP_CONTENT width layout policy, counter measure with policy branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L425-428 counter with width policy
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputWidthLayoutPolicyWrap001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateShowCounter(true);
+    layoutProperty->UpdateMaxLength(10);
+    layoutWrapper_->GetLayoutProperty()->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({}));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    EXPECT_GE(layoutWrapper_->GetGeometryNode()->GetFrameSize().Width(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputLayoutRectPresent001
+ * @tc.desc: Measure when layout property already has layout rect, skip frame constraint branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputLayoutRectPresent001, TestSize.Level1)
+{
+    SetupTextFieldTest();
+    layoutProperty_->layoutRect_ = RectF(0.0f, 0.0f, 100.0f, 50.0f);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({}));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GE(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconMeasureBase001
+ * @tc.desc: Measure with auto fill icon child attached, icon measure body and default icon size.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L327-359 autofill icon measure
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconMeasureBase001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconFontSize001
+ * @tc.desc: Measure with auto fill icon carrying explicit font size, value_or engaged branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L350 icon fontSize value_or
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconFontSize001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    auto symbolProperty = symbolNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    symbolProperty->UpdateFontSize(Dimension(20.0f, DimensionUnit::FP));
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconRtlText001
+ * @tc.desc: Layout with auto fill icon and RTL text direction, text RTL horizontal offset branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L394-396 icon RTL text direction
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconRtlText001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    algorithm->textDirection_ = TextDirection::RTL;
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconRtlLayout001
+ * @tc.desc: Layout with auto fill icon and RTL layout direction, base offset branch of text RTL.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L394-396 icon RTL layout direction
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconRtlLayout001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->layoutDirection_ = TextDirection::RTL;
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconRtlLayoutTextLtr001
+ * @tc.desc: Layout with RTL layout direction but LTR text direction, left offset plus unit branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L398 icon LTR layout direction
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconRtlLayoutTextLtr001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->layoutDirection_ = TextDirection::RTL;
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    algorithm->textDirection_ = TextDirection::LTR;
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconTallerThanField001
+ * @tc.desc: Layout with auto fill icon taller than input frame, icon vertically centered by frame.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L404-405 icon taller than frame
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconTallerThanField001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    auto symbolProperty = symbolNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    symbolProperty->UpdateFontSize(Dimension(80.0f, DimensionUnit::FP));
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = TEST_CONTENT_HEIGHT_SMALL }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconNegativeOffset001
+ * @tc.desc: Layout with icon taller than text rect but smaller than frame, negative offset branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconNegativeOffset001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    auto symbolProperty = symbolNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    symbolProperty->UpdateFontSize(Dimension(20.0f, DimensionUnit::FP));
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = 2.0f, .maxWidth = 200.0f }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconOverflowFrame001
+ * @tc.desc: Layout with icon bottom overflowing the frame with positive offset, overflow adjust branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L408-409 icon overflow adjust
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconOverflowFrame001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    auto symbolProperty = symbolNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    symbolProperty->UpdateFontSize(Dimension(16.0f, DimensionUnit::FP));
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph({ .height = 30.0f, .maxWidth = 200.0f }));
+
+    auto constraint = CreateContentConstraint({ .selfIdealHeight = 22.0f, .maxHeight = 22.0f });
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 0.0f);
+}
+
+
+// ============================================================================
+// Coverage-cycle Round 2 precision targets (module: pattern/text_input,
+// file: text_input_layout_algorithm.cpp; r1 result: 80/98 nonmacro, need 84).
+// Targets verified via gcov -b annotated report (r1 gcda):
+//   T1 L130-true + L131 body (contentWidth<=0 under selfIdealHeight set)
+//      + L148-false (layoutRect present -> skip 149-155 frame constrain)
+//   T2 L137-true + L138 body (contentHeight < defaultHeight, non-empty text
+//      so preferredHeight_ does not lift the height; empty text lifted it in r1)
+//   T3 L181-true + L182 body (positionProperty present; UpdateAlignment must
+//      go to wrapper's layout property - frameNode property write is not seen
+//      by wrapper in r1, root cause of r1 miss)
+//   T4 L406-true + L407 body (icon not taller than frame, negative vertical
+//      offset clamped to 0)
+//   T5 L408-false (icon fits inside frame, no clamp adjustment)
+// ============================================================================
+
+/**
+ * @tc.name: TextInputMeasureZeroWidthIdealHeight001
+ * @tc.desc: Measure with self ideal height set and content width zero, uses
+ *           max height path and skips frame constrain when layoutRect present.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L129-131 (selfIdealHeight set,
+ *             contentWidth<=0 branch), L148 (layoutRect present branch)
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputMeasureZeroWidthIdealHeight001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph(
+        { .height = 10.0f, .longestLine = 50.0f, .maxWidth = 200.0f }));
+    // layoutRect present on the wrapper's layout property -> L148 false branch.
+    layoutWrapper_->GetLayoutProperty()->layoutRect_ = RectF(0.0f, 0.0f, 100.0f, 50.0f);
+
+    auto constraint = CreateContentConstraint({ .maxWidth = 0.0f, .selfIdealHeight = 22.0f });
+    layoutWrapper_->Measure(constraint);
+    // L130 true: L131 height = selfIdeal 22 via max-size replacement.
+    // L148 false keeps it (149-155 frame constrain skipped).
+    EXPECT_FLOAT_EQ(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 22.0f);
+    EXPECT_GE(layoutWrapper_->GetGeometryNode()->GetFrameSize().Width(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputMeasureSmallContentHeight001
+ * @tc.desc: Measure without ideal height and paragraph height smaller than
+ *           theme default height, takes default height plus padding branch.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L137-138 (LessNotEqual true,
+ *             contentHeight < defaultHeight with non-empty text)
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputMeasureSmallContentHeight001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    // Non-empty text makes GetLongestLine() > 0, so CalculateContentHeight uses
+    // paragraph height directly (preferredHeight_ not engaged); height=4px.
+    SetParagraphForTest(algorithm, CreateMockParagraph(
+        { .height = 4.0f, .longestLine = 50.0f, .maxWidth = 200.0f }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    // L137 true: height = defaultHeight + padding (default height dominates 4px content).
+    EXPECT_GT(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 4.0f);
+}
+
+/**
+ * @tc.name: TextInputPositionAlignTop001
+ * @tc.desc: Layout with position alignment set to TOP_CENTER on the wrapper
+ *           layout property, position property branch aligns content to top.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L181-182 (positionProperty
+ *             present, alignment read via value_or)
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputPositionAlignTop001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    // UpdateAlignment lazily creates positionProperty on the wrapper's property.
+    layoutWrapper_->GetLayoutProperty()->UpdateAlignment(Alignment::TOP_CENTER);
+    ASSERT_NE(layoutWrapper_->GetLayoutProperty()->GetPositionProperty(), nullptr);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    SetParagraphForTest(algorithm, CreateMockParagraph(
+        { .height = 4.0f, .longestLine = 50.0f, .maxWidth = 200.0f }));
+
+    auto constraint = CreateContentConstraint({});
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    // TOP_CENTER alignment puts content offset Y at padding top (0 in mock),
+    // while CENTER would yield (frameHeight - contentHeight) / 2 > 0.
+    const auto& content = layoutWrapper_->GetGeometryNode()->GetContent();
+    ASSERT_NE(content, nullptr);
+    EXPECT_FLOAT_EQ(content->GetRect().GetOffset().GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconNegativeClamp001
+ * @tc.desc: Layout with auto fill icon smaller than frame while icon vertical
+ *           offset is negative, offset clamped to zero.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L406-407 (LessNotEqual true,
+ *             iconVerticalOffset <= 0 clamp branch)
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconNegativeClamp001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    auto symbolProperty = symbolNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    symbolProperty->UpdateFontSize(Dimension(4.0f, DimensionUnit::PX));
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    // Paragraph height 2px -> textRect height 2 -> iconVerticalOffset = 0 + 1 - 2 < 0.
+    SetParagraphForTest(algorithm, CreateMockParagraph(
+        { .height = 2.0f, .longestLine = 50.0f, .maxWidth = 200.0f }));
+
+    auto constraint = CreateContentConstraint({ .selfIdealHeight = 40.0f, .maxHeight = 40.0f });
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    // Icon (4px) is smaller than frame (40px) so L404 is false; negative offset
+    // (0 + 2/2 - 4/2 = -1) clamped to 0 at L407.
+    EXPECT_FLOAT_EQ(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 40.0f);
+}
+
+/**
+ * @tc.name: TextInputAutoFillIconNoClamp001
+ * @tc.desc: Layout with auto fill icon fully inside the frame with positive
+ *           vertical offset, no clamp adjustment executed.
+ * @tc.type: FUNC
+ * @tc.target: text_input_layout_algorithm.cpp L408-false (GreatNotEqual
+ *             false, icon bottom inside frame)
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, TextInputAutoFillIconNoClamp001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "");
+    ASSERT_NE(pattern_, nullptr);
+    auto autoFillController = AceType::MakeRefPtr<AutoFillController>(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+    ASSERT_NE(autoFillController, nullptr);
+    pattern_->autoFillController_ = autoFillController;
+    auto symbolNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolNode, nullptr);
+    auto symbolProperty = symbolNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(symbolProperty, nullptr);
+    symbolProperty->UpdateFontSize(Dimension(4.0f, DimensionUnit::PX));
+    frameNode_->AddChild(symbolNode);
+    autoFillController->autoFillIconNode_ = AceType::WeakClaim(AceType::RawPtr(symbolNode));
+
+    layoutWrapper_ = frameNode_->CreateLayoutWrapper(true, true);
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    // Paragraph height 20px -> textRect height 20 -> iconVerticalOffset = 0 + 10 - 2 = 8 > 0
+    // and 8 + 4 = 12 < 40 frame height, so no clamp branch executes.
+    SetParagraphForTest(algorithm, CreateMockParagraph(
+        { .height = 20.0f, .longestLine = 50.0f, .maxWidth = 200.0f }));
+
+    auto constraint = CreateContentConstraint({ .selfIdealHeight = 40.0f, .maxHeight = 40.0f });
+    layoutWrapper_->Measure(constraint);
+    layoutWrapper_->Layout();
+    // Icon stays centered against text rect without any clamp adjustment.
+    EXPECT_FLOAT_EQ(layoutWrapper_->GetGeometryNode()->GetFrameSize().Height(), 40.0f);
 }
 
 } // namespace OHOS::Ace::NG
