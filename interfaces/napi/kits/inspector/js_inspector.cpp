@@ -24,10 +24,21 @@ constexpr uint8_t PARA_COUNT = 2;
 constexpr double JS_INT32_MAX = static_cast<double>(INT32_MAX);
 constexpr double JS_INT32_MIN = 0.0;
 constexpr double EPSILON = 1e-9;
+constexpr napi_type_tag COMPONENT_OBSERVER_TYPE_TAG = { 0x5A3C7E1F9B4D6C2E, 0x0D2B4F6A8C1E3F5A };
 } // namespace
 
 static ComponentObserver* GetObserver(napi_env env, napi_value thisVar)
 {
+    napi_valuetype thisType = napi_undefined;
+    napi_typeof(env, thisVar, &thisType);
+    if (thisType != napi_object) {
+        return nullptr;
+    }
+    bool isComponentObserver = false;
+    napi_check_object_type_tag(env, thisVar, &COMPONENT_OBSERVER_TYPE_TAG, &isComponentObserver);
+    if (!isComponentObserver) {
+        return nullptr;
+    }
     ComponentObserver* observer = nullptr;
     napi_unwrap(env, thisVar, (void**)&observer);
     if (!observer) {
@@ -547,6 +558,7 @@ void ComponentObserver::NapiSerializer(napi_env& env, napi_value& result)
             }
         },
         nullptr, nullptr);
+    napi_type_tag_object(env, result, &COMPONENT_OBSERVER_TYPE_TAG);
 
     FunctionOn(env, result, "on");
     FunctionOff(env, result, "off");

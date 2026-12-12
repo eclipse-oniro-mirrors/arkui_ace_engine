@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_BRIDGE_COMMON_ACCESSIBILITY_JS_ACCESSIBILITY_MANAGER_H
 #define FOUNDATION_ACE_FRAMEWORKS_BRIDGE_COMMON_ACCESSIBILITY_JS_ACCESSIBILITY_MANAGER_H
 
+#include <atomic>
 #include <optional>
 #include <map>
 #include <unordered_map>
@@ -593,6 +594,7 @@ public:
 
     bool IsScreenReaderEnabled() override;
     bool IsSelectReaderEnabled() override;
+    void SetScreenReaderState(bool isEnabled);
     WeakPtr<NG::WebPattern> GetWebPatternBySurfaceId(const std::string& surfaceId) override;
     // Own-map lookup with a main-AM fallback for subAMs.
     WeakPtr<NG::WebPattern> GetWebPatternBySurfaceIdWithMainFallback(const std::string& surfaceId);
@@ -1227,9 +1229,9 @@ private:
     float scaleX_ = 1.0f;
     float scaleY_ = 1.0f;
     int64_t currentFocusNodeId_ = -1;
-    bool isScreenReaderEnabled_ = false;
     int64_t currentFocusVirtualNodeParentId_ = -1;
-    bool isScreenReaderEnabledInitialized_ = false;
+    enum class ScreenReaderState : int32_t { UNINITIALIZED = 0, DISABLED = 1, ENABLED = 2 };
+    std::atomic<ScreenReaderState> screenReaderState_ { ScreenReaderState::UNINITIALIZED };
     bool isSelectReaderEnabled_ = false;
     bool isSelectReaderEnabledInitialized_ = false;
 

@@ -16,6 +16,9 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
+#include <atomic>
+#include <thread>
+
 #define private public
 #define protected public
 
@@ -924,6 +927,110 @@ HWTEST_F(JsAccessibilityManagerTestThree, IsScreenReaderEnabled001, TestSize.Lev
     EXPECT_FALSE(isEnabled);
 
     GTEST_LOG_(INFO) << "JsAccessibilityManagerTestThree-end IsScreenReaderEnabled001";
+}
+
+/**
+ * @tc.name: IsScreenReaderEnabled002
+ * @tc.desc: Test IsScreenReaderEnabled returns the state published by the screen reader state observer
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestThree, IsScreenReaderEnabled002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestThree-begin IsScreenReaderEnabled002";
+
+    /**
+     * @tc.steps: step1. construct jsAccessibilityManager and subscribe screen reader state observer
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    ASSERT_NE(jsAccessibilityManager, nullptr);
+    auto context = MockPipelineContext::GetCurrentContext();
+    jsAccessibilityManager->SetPipelineContext(context);
+
+    uint32_t eventType = AccessibilityStateEventType::EVENT_SCREEN_READER_STATE_CHANGED;
+    jsAccessibilityManager->SubscribeStateObserver(eventType);
+    auto observer = jsAccessibilityManager->stateObserver_[eventType];
+    ASSERT_NE(observer, nullptr);
+
+    /**
+     * @tc.steps: step2. screen reader turned on
+     * @tc.expected: IsScreenReaderEnabled returns the published state
+     */
+    observer->OnStateChanged(true);
+    EXPECT_TRUE(jsAccessibilityManager->IsScreenReaderEnabled());
+
+    /**
+     * @tc.steps: step3. screen reader turned off after turned on
+     * @tc.expected: IsScreenReaderEnabled returns false, the state is refreshed by the observer
+     */
+    observer->OnStateChanged(false);
+    EXPECT_FALSE(jsAccessibilityManager->IsScreenReaderEnabled());
+
+    /**
+     * @tc.steps: step4. screen reader turned on again
+     * @tc.expected: IsScreenReaderEnabled returns true again
+     */
+    observer->OnStateChanged(true);
+    EXPECT_TRUE(jsAccessibilityManager->IsScreenReaderEnabled());
+
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestThree-end IsScreenReaderEnabled002";
+}
+
+/**
+ * @tc.name: IsScreenReaderEnabled003
+ * @tc.desc: Test IsScreenReaderEnabled is data-race free when a non-UI thread (as the web engine callback
+ *           thread) reads the state while the observer broadcasts state changes on the UI thread
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsAccessibilityManagerTestThree, IsScreenReaderEnabled003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestThree-begin IsScreenReaderEnabled003";
+
+    /**
+     * @tc.steps: step1. construct jsAccessibilityManager and subscribe screen reader state observer
+     */
+    auto jsAccessibilityManager = AceType::MakeRefPtr<Framework::JsAccessibilityManager>();
+    ASSERT_NE(jsAccessibilityManager, nullptr);
+    auto context = MockPipelineContext::GetCurrentContext();
+    jsAccessibilityManager->SetPipelineContext(context);
+
+    uint32_t eventType = AccessibilityStateEventType::EVENT_SCREEN_READER_STATE_CHANGED;
+    jsAccessibilityManager->SubscribeStateObserver(eventType);
+    auto observer = jsAccessibilityManager->stateObserver_[eventType];
+    ASSERT_NE(observer, nullptr);
+
+    /**
+     * @tc.steps: step2. publish an initial state so that readers never enter the lazy-init query
+     */
+    observer->OnStateChanged(false);
+    ASSERT_FALSE(jsAccessibilityManager->IsScreenReaderEnabled());
+
+    /**
+     * @tc.steps: step3. a reader thread keeps querying while the observer broadcasts state changes
+     * @tc.expected: the concurrent read and write are race free (verified by ThreadSanitizer)
+     */
+    std::atomic<bool> stop { false };
+    std::thread reader([&jsAccessibilityManager, &stop]() {
+        while (!stop.load()) {
+            jsAccessibilityManager->IsScreenReaderEnabled();
+        }
+    });
+    constexpr int32_t broadcastCount = 200;
+    for (int32_t i = 0; i < broadcastCount; ++i) {
+        observer->OnStateChanged((i % 2) == 0);
+    }
+    stop.store(true);
+    reader.join();
+
+    /**
+     * @tc.steps: step4. publish a definite state after the concurrent phase
+     * @tc.expected: readers observe exactly the last published state
+     */
+    observer->OnStateChanged(false);
+    EXPECT_FALSE(jsAccessibilityManager->IsScreenReaderEnabled());
+    observer->OnStateChanged(true);
+    EXPECT_TRUE(jsAccessibilityManager->IsScreenReaderEnabled());
+
+    GTEST_LOG_(INFO) << "JsAccessibilityManagerTestThree-end IsScreenReaderEnabled003";
 }
 
 /**

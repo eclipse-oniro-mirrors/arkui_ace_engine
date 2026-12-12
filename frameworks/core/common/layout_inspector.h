@@ -16,6 +16,7 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMMON_LAYOUT_INSPECTOR_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMMON_LAYOUT_INSPECTOR_H
 
+#include <atomic>
 #include <mutex>
 #include <shared_mutex>
 
@@ -93,6 +94,7 @@ private:
     static std::mutex recMutex_;
     static ProfilerStatusCallback jsStateProfilerStatusCallback_;
     static RsProfilerNodeMountCallback rsProfilerNodeMountCallback_;
+    static std::atomic<bool> rsProfilerNodeMountEnabled_;
     static bool isUseStageModel_;
     static std::once_flag loadFlag;
     static void* handlerConnectServerSo;

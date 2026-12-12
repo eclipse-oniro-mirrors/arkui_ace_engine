@@ -13,6 +13,10 @@
  * limitations under the License.
  */
 #include "gtest/gtest.h"
+
+#include <atomic>
+#include <thread>
+
 #define protected public
 #define private public
 #include "core/common/layout_inspector.h"
@@ -187,5 +191,77 @@ HWTEST_F(LayoutInspectorTest, AppendJsStateProfilerStatusCallback001, TestSize.L
     EXPECT_EQ(callCount2, 1);
 
     LayoutInspector::SetJsStateProfilerStatusCallback(nullptr);
+}
+
+/**
+ * @tc.name: RsProfilerNodeMountCallback001
+ * @tc.desc: Test GetRsProfilerNodeMountCallback returns nullptr by default, the published callback after
+ *           Set with a valid callback, and nullptr again after Set(nullptr)
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, RsProfilerNodeMountCallback001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. no recording is active
+     * @tc.expected: returns nullptr
+     */
+    LayoutInspector::SetRsProfilerNodeMountCallback(nullptr);
+    EXPECT_FALSE(static_cast<bool>(LayoutInspector::GetRsProfilerNodeMountCallback()));
+
+    /**
+     * @tc.steps: step2. recording starts and a callback is published
+     * @tc.expected: the returned copy is invocable
+     */
+    int32_t callCount = 0;
+    LayoutInspector::SetRsProfilerNodeMountCallback([&callCount](FrameNodeInfo) { callCount++; });
+    auto callback = LayoutInspector::GetRsProfilerNodeMountCallback();
+    ASSERT_TRUE(static_cast<bool>(callback));
+    FrameNodeInfo info;
+    callback(info);
+    EXPECT_EQ(callCount, 1);
+
+    /**
+     * @tc.steps: step3. recording stops
+     * @tc.expected: returns nullptr
+     */
+    LayoutInspector::SetRsProfilerNodeMountCallback(nullptr);
+    EXPECT_FALSE(static_cast<bool>(LayoutInspector::GetRsProfilerNodeMountCallback()));
+}
+
+/**
+ * @tc.name: RsProfilerNodeMountCallback002
+ * @tc.desc: Test Get/Set RsProfilerNodeMountCallback are race free when the UI thread copies the callback
+ *           while the connect-server thread starts and stops recording repeatedly
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutInspectorTest, RsProfilerNodeMountCallback002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. a reader thread keeps copying the callback while recording is toggled
+     * @tc.expected: the concurrent copy and assignment never crash (data-race free under ThreadSanitizer)
+     */
+    std::atomic<bool> stop { false };
+    std::thread reader([&stop]() {
+        while (!stop.load()) {
+            auto callback = LayoutInspector::GetRsProfilerNodeMountCallback();
+            if (callback) {
+                FrameNodeInfo info;
+                callback(info);
+            }
+        }
+    });
+    constexpr int32_t toggleCount = 100;
+    for (int32_t i = 0; i < toggleCount; ++i) {
+        LayoutInspector::SetRsProfilerNodeMountCallback([](FrameNodeInfo) {});
+        LayoutInspector::SetRsProfilerNodeMountCallback(nullptr);
+    }
+    stop.store(true);
+    reader.join();
+
+    /**
+     * @tc.steps: step2. recording is stopped after the concurrent phase
+     * @tc.expected: readers observe the stopped state
+     */
+    EXPECT_FALSE(static_cast<bool>(LayoutInspector::GetRsProfilerNodeMountCallback()));
 }
 } // namespace OHOS::Ace::NG
