@@ -99,7 +99,7 @@ public:
 
     void SetNeedOperationInSplitModeWithFullScreen(bool needOperationInSplitMode)
     {
-        needOperationInSplitMode_ = needOperationInSplitMode;
+        needOperationInSplitModeWithFullScreen_ = needOperationInSplitMode;
     }
 
     bool IsTopFullScreenPage() const override

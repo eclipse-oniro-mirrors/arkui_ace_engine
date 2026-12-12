@@ -92,7 +92,7 @@ void ParallelPagePattern::InitOnTouchEvent()
         if (!stageManager->IsSplitMode()) {
             return;
         }
-        auto forceSplitMgr = AceType::DynamicCast<ForceSplitManager>(pipeline->GetForceSplitManager());
+        auto forceSplitMgr = pipeline->GetForceSplitManager();
         if (forceSplitMgr && !forceSplitMgr->ConsumeNavigationColumnRecorded()) {
             auto touchedColumn = stageManager->GetPageColumnType(host);
             TAG_LOGD(AceLogTag::ACE_ROUTER, "page touched, record column type: %{public}d, pageId: %{public}d",
