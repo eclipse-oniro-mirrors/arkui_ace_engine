@@ -1236,8 +1236,7 @@ HWTEST_F(NavigationPatternTestEightNg, HandleForceSplitTransitionWithoutAnimatio
     navContentNode->AddChild(newTop);
 
     context.pattern->isSecondaryPushToPrimaryScene_ = true;
-    context.pattern->splitPushExitNode_ =
-        WeakPtr<NavDestinationNodeBase>(AceType::DynamicCast<NavDestinationNodeBase>(pushExitNode));
+    context.pattern->splitPushExitNode_ = WeakPtr<NavDestinationNodeBase>(pushExitNode);
     EXPECT_TRUE(context.pattern->HandleForceSplitTransitionWithoutAnimation(context.navNode, preTop, newTop));
     EXPECT_FALSE(context.pattern->isSecondaryPushToPrimaryScene_);
     EXPECT_EQ(pushExitNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
@@ -1247,8 +1246,7 @@ HWTEST_F(NavigationPatternTestEightNg, HandleForceSplitTransitionWithoutAnimatio
     auto popEnterNode = CreateNavDestinationNode("PopEnter", -1);
     navContentNode->AddChild(preTop);
     context.pattern->isPrimaryPopToSecondaryScene_ = true;
-    context.pattern->splitPopEnterNode_ =
-        WeakPtr<NavDestinationNodeBase>(AceType::DynamicCast<NavDestinationNodeBase>(popEnterNode));
+    context.pattern->splitPopEnterNode_ = WeakPtr<NavDestinationNodeBase>(popEnterNode);
     EXPECT_TRUE(context.pattern->HandleForceSplitTransitionWithoutAnimation(context.navNode, preTop, newTop));
     EXPECT_FALSE(context.pattern->isPrimaryPopToSecondaryScene_);
     EXPECT_EQ(popEnterNode->GetTransitionType(), PageTransitionType::ENTER_POP);
@@ -1445,8 +1443,8 @@ HWTEST_F(NavigationPatternTestEightNg, SplitDisplayStackSyncTest001, TestSize.Le
     context.pattern->SetTouchedSecondaryColumnDestination(detailA);
 
     auto scenario = context.pattern->BuildSplitDisplaySyncScenario(
-        std::make_optional(std::make_pair(PAGE02, AceType::DynamicCast<UINode>(detailA))),
-        std::make_optional(std::make_pair(PAGE03, AceType::DynamicCast<UINode>(detailB))));
+        std::make_optional(std::make_pair(PAGE02, detailA)),
+        std::make_optional(std::make_pair(PAGE03, detailB)));
 
     EXPECT_TRUE(scenario.isSecondaryPushToPrimaryScene);
 
@@ -1454,8 +1452,8 @@ HWTEST_F(NavigationPatternTestEightNg, SplitDisplayStackSyncTest001, TestSize.Le
     EXPECT_TRUE(context.pattern->isSecondaryPushToPrimaryScene_);
 
     context.pattern->AdjustNodeForStackSyncWhenSplitDisplay(
-        std::make_optional(std::make_pair(PAGE02, AceType::DynamicCast<UINode>(detailA))),
-        std::make_optional(std::make_pair(PAGE03, AceType::DynamicCast<UINode>(detailB))));
+        std::make_optional(std::make_pair(PAGE02, detailA)),
+        std::make_optional(std::make_pair(PAGE03, detailB)));
 
     EXPECT_FALSE(context.pattern->primaryNodes_.empty());
 
@@ -1485,7 +1483,7 @@ HWTEST_F(NavigationPatternTestEightNg, PageViewportAndSystemBarTest001, TestSize
     preNode->SetOrientation(Orientation::VERTICAL);
     curNode->SetOrientation(Orientation::HORIZONTAL);
     context.pattern->preVisibleNodes_ = {
-        WeakPtr<NavDestinationNodeBase>(AceType::DynamicCast<NavDestinationNodeBase>(preNode))
+        WeakPtr<NavDestinationNodeBase>(preNode)
     };
     AddDestinationToStack(context, PAGE01, curNode);
 
@@ -1526,7 +1524,7 @@ HWTEST_F(NavigationPatternTestEightNg, ForceSplitAdjustConstraintTypeTest001, Te
 
     auto moveNode = CreateNavDestinationNode("Move", 0);
     ASSERT_NE(moveNode, nullptr);
-    auto moveNodeBase = AceType::DynamicCast<NavDestinationNodeBase>(moveNode);
+    RefPtr<NavDestinationNodeBase> moveNodeBase = moveNode;
     ASSERT_NE(moveNodeBase, nullptr);
 
     context.pattern->forceSplitSuccess_ = false;
@@ -1780,8 +1778,8 @@ HWTEST_F(NavigationPatternTestEightNg, UpdateColorModeForNodesTest001, TestSize.
     auto destination = CreateNavDestinationNode("ColorMode", 0);
     AddDestinationToStack(context, PAGE01, destination);
     context.navNode->lastStandardIndex_ = 0;
-    context.pattern->UpdateColorModeForNodes(std::make_optional(std::make_pair(PAGE01,
-        AceType::DynamicCast<UINode>(destination))));
+    context.pattern->UpdateColorModeForNodes(
+        std::make_optional(std::make_pair(PAGE01, destination)));
     context.pattern->UpdateColorModeForNodes(std::nullopt);
     SUCCEED();
 }

@@ -66,6 +66,19 @@ struct TestParameters {
     NG::BarItem menuItem;
     std::vector<NG::BarItem> menuItems;
 };
+
+// Frame size of the branch-test toolbar item so FindChildByPosition() can resolve it.
+constexpr double TOOL_BAR_ITEM_WIDTH = 100.0;
+constexpr double TOOL_BAR_ITEM_HEIGHT = 50.0;
+
+// Node + pattern combination used by the toolbar branch tests below.
+struct ToolBarBranchNodes {
+    RefPtr<FrameNode> containerNode;
+    RefPtr<NavToolbarNode> toolbarNode;
+    RefPtr<NavToolbarPattern> toolbarPattern;
+    RefPtr<FrameNode> toolBarItemNode;
+    RefPtr<BarItemNode> barItemNode;
+};
 } // namespace
 class ToolBarTestNg : public testing::Test {
 public:
@@ -73,6 +86,9 @@ public:
     static void SetUpTestSuite();
     static void TearDownTestSuite();
     static void MockPipelineContextGetTheme();
+    static void SetUpToolBarBranchEnvironment(RefPtr<NavigationBarTheme>& navigationTheme);
+    static void TearDownToolBarBranchEnvironment();
+    static void CreateToolBarBranchNodes(ToolBarBranchNodes& nodes);
     void CreateNavBar();
     void CreateTitlebar();
     void CreateToolbar();
@@ -113,6 +129,54 @@ void ToolBarTestNg::TearDownTestSuite()
     MockContainer::TearDown();
 
     buttonTheme_ = nullptr;
+}
+
+// Branch-test environment: pipeline + container wired together so NavigationGetTheme() (which resolves
+// the pipeline through Container::Current()->GetPipelineContext()) can find the mock theme manager.
+void ToolBarTestNg::SetUpToolBarBranchEnvironment(RefPtr<NavigationBarTheme>& navigationTheme)
+{
+    SetUpTestSuite();
+    MockContainer::SetUp(MockPipelineContext::GetCurrent());
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    navigationTheme = AceType::MakeRefPtr<NavigationBarTheme>();
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(
+        [navigationTheme](ThemeType type) -> RefPtr<Theme> {
+            if (type == ButtonTheme::TypeId()) {
+                return buttonTheme_;
+            }
+            return navigationTheme;
+        });
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(navigationTheme));
+}
+
+void ToolBarTestNg::TearDownToolBarBranchEnvironment()
+{
+    MockContainer::TearDown();
+    TearDownTestSuite();
+}
+
+// Creates a toolbar whose container holds a hit-testable toolBarItem; the barItem is the first child of
+// the toolBarItem so both FindChildByPosition() and GetFirstChild() resolve to non-null nodes.
+void ToolBarTestNg::CreateToolBarBranchNodes(ToolBarBranchNodes& nodes)
+{
+    nodes.containerNode = FrameNode::GetOrCreateFrameNode("Container",
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(false); });
+    nodes.toolbarNode = NavToolbarNode::GetOrCreateToolbarNode("Toolbar",
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavToolbarPattern>(); });
+    nodes.toolbarNode->SetToolbarContainerNode(nodes.containerNode);
+    nodes.toolbarPattern = nodes.toolbarNode->GetPattern<NavToolbarPattern>();
+    nodes.toolBarItemNode = FrameNode::GetOrCreateFrameNode(V2::BAR_ITEM_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    nodes.toolBarItemNode->isActive_ = true;
+    auto geometryNode = nodes.toolBarItemNode->GetGeometryNode();
+    geometryNode->SetFrameWidth(TOOL_BAR_ITEM_WIDTH);
+    geometryNode->SetFrameHeight(TOOL_BAR_ITEM_HEIGHT);
+    nodes.containerNode->children_.emplace_front(nodes.toolBarItemNode);
+    nodes.barItemNode = BarItemNode::GetOrCreateBarItemNode(V2::BAR_ITEM_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<BarItemPattern>(); });
+    nodes.toolBarItemNode->AddChild(nodes.barItemNode);
 }
 
 void ToolBarTestNg::SetUp()
@@ -1932,5 +1996,459 @@ HWTEST_F(ToolBarTestNg, NavToolbarOnThemeScopeUpdateWithChildren001, TestSize.Le
 
     auto result = navToolbarPattern->OnThemeScopeUpdate(0);
     EXPECT_FALSE(result);
+}
+
+// ===================== Branch coverage tests for tool_bar_layout_algorithm.cpp =====================
+
+/**
+ * @tc.name: ToolBarPatternHandleLongPressEventBranch001
+ * @tc.desc: Branch: FindChildByPosition(x, y) != nullptr in HandleLongPressEvent;
+ *           Branch: DynamicCast<BarItemNode>(toolBarItem->GetFirstChild()) != nullptr in HandleLongPressEvent;
+ *           Branch: if (barItemNode->IsMoreItemNode()) = true in ShowDialogWithNode;
+ *           Branch: if (GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) = true in ShowDialogWithNode;
+ *           Branch: if (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_NINETEEN)) = true in
+ *           HandleLongPressEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, ToolBarPatternHandleLongPressEventBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment with api version 12 and container api version below 19.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
+
+    /**
+     * @tc.steps: step2. create toolbar with a hit-testable more barItem carrying a symbol icon child.
+     */
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+    nodes.barItemNode->SetIsMoreItemNode(true);
+    auto symbolIconNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolIconNode, nullptr);
+    nodes.barItemNode->AddChild(symbolIconNode);
+
+    /**
+     * @tc.steps: step3. call HandleLongPressEvent.
+     * @tc.expected: the barItem is found, moveIndex_ is recorded; dialog is not created because the mock
+     *               theme manager does not provide AgingAdapationDialogTheme.
+     */
+    GestureEvent info;
+    nodes.toolbarPattern->HandleLongPressEvent(info);
+    EXPECT_EQ(nodes.toolbarPattern->moveIndex_, 0);
+    EXPECT_EQ(nodes.toolbarPattern->dialogNode_, nullptr);
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: ToolBarPatternHandleLongPressEventBranch002
+ * @tc.desc: Branch: if (barItemNode->IsMoreItemNode()) = true and
+ *           if (GreatOrEqualTargetAPIVersion(PlatformVersion::VERSION_TWELVE)) = false in ShowDialogWithNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, ToolBarPatternHandleLongPressEventBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment with api version below 12.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+
+    /**
+     * @tc.steps: step2. create toolbar with a hit-testable more barItem.
+     */
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+    nodes.barItemNode->SetIsMoreItemNode(true);
+
+    /**
+     * @tc.steps: step3. call HandleLongPressEvent.
+     * @tc.expected: the api-below-12 branch of ShowDialogWithNode is taken, no dialog is created.
+     */
+    GestureEvent info;
+    nodes.toolbarPattern->HandleLongPressEvent(info);
+    EXPECT_EQ(nodes.toolbarPattern->moveIndex_, 0);
+    EXPECT_EQ(nodes.toolbarPattern->dialogNode_, nullptr);
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: ToolBarPatternHandleLongPressEventBranch003
+ * @tc.desc: Branch: if (textNode != nullptr) = true and if (!textValue.value().empty()) = true and
+ *           if (imageNode != nullptr) = false in ShowDialogWithNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, ToolBarPatternHandleLongPressEventBranch003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. set a text node with non-empty content and no icon node on the barItem.
+     */
+    auto textNode = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateContent("toolBarItemText");
+    nodes.barItemNode->SetTextNode(textNode);
+
+    /**
+     * @tc.steps: step3. call HandleLongPressEvent.
+     * @tc.expected: the message comes from the text node and falls back to the default image source info.
+     */
+    GestureEvent info;
+    nodes.toolbarPattern->HandleLongPressEvent(info);
+    EXPECT_EQ(nodes.toolbarPattern->moveIndex_, 0);
+    EXPECT_EQ(nodes.toolbarPattern->dialogNode_, nullptr);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: ToolBarPatternHandleLongPressEventBranch004
+ * @tc.desc: Branch: if (textNode != nullptr) = false and
+ *           if (imageNode->GetTag() == V2::SYMBOL_ETS_TAG) = true in ShowDialogWithNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, ToolBarPatternHandleLongPressEventBranch004, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. set a symbol icon node without text node on the barItem.
+     */
+    auto symbolIconNode = FrameNode::GetOrCreateFrameNode(V2::SYMBOL_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(symbolIconNode, nullptr);
+    nodes.barItemNode->SetIconNode(symbolIconNode);
+
+    /**
+     * @tc.steps: step3. call HandleLongPressEvent.
+     * @tc.expected: the symbol branch of ShowDialogWithNode is taken, no dialog is created.
+     */
+    GestureEvent info;
+    nodes.toolbarPattern->HandleLongPressEvent(info);
+    EXPECT_EQ(nodes.toolbarPattern->moveIndex_, 0);
+    EXPECT_EQ(nodes.toolbarPattern->dialogNode_, nullptr);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: ToolBarPatternHandleLongPressEventBranch005
+ * @tc.desc: Branch: if (!textValue.value().empty()) = false and
+ *           if (imageNode->GetTag() == V2::SYMBOL_ETS_TAG) = false in ShowDialogWithNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, ToolBarPatternHandleLongPressEventBranch005, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. set an empty text node and an image icon node on the barItem.
+     */
+    auto textNode = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateContent("");
+    nodes.barItemNode->SetTextNode(textNode);
+    auto imageIconNode = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ImagePattern>(); });
+    ASSERT_NE(imageIconNode, nullptr);
+    auto imageLayoutProperty = imageIconNode->GetLayoutProperty<ImageLayoutProperty>();
+    ASSERT_NE(imageLayoutProperty, nullptr);
+    imageLayoutProperty->UpdateImageSourceInfo(ImageSourceInfo("toolBarItemIcon"));
+    nodes.barItemNode->SetIconNode(imageIconNode);
+
+    /**
+     * @tc.steps: step3. call HandleLongPressEvent.
+     * @tc.expected: the image branch of ShowDialogWithNode is taken, no dialog is created.
+     */
+    GestureEvent info;
+    nodes.toolbarPattern->HandleLongPressEvent(info);
+    EXPECT_EQ(nodes.toolbarPattern->moveIndex_, 0);
+    EXPECT_EQ(nodes.toolbarPattern->dialogNode_, nullptr);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: InitDragEventApiVersionNineteenBranch001
+ * @tc.desc: Branch: if (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_NINETEEN)) = false in
+ *           InitDragEvent and UpdateBarItemBackgroundColor;
+ *           Branch: if (toolBarPattern->moveIndex_ != index) = true in InitDragEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, InitDragEventApiVersionNineteenBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment with container api version 19.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINETEEN));
+    ToolBarTestNg::buttonTheme_->clickedColor_ = Color::GREEN;
+
+    /**
+     * @tc.steps: step2. create toolbar with two hit-testable items and an open dialog.
+     */
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+    auto toolBarItem2Node = FrameNode::GetOrCreateFrameNode(V2::BAR_ITEM_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(toolBarItem2Node, nullptr);
+    toolBarItem2Node->isActive_ = true;
+    auto geometryNode2 = toolBarItem2Node->GetGeometryNode();
+    geometryNode2->SetFrameWidth(TOOL_BAR_ITEM_WIDTH);
+    geometryNode2->SetFrameHeight(TOOL_BAR_ITEM_HEIGHT);
+    geometryNode2->SetFrameOffset(OffsetF(200.0f, 0.0f));
+    nodes.containerNode->children_.emplace_back(toolBarItem2Node);
+    auto barItem2Node = BarItemNode::GetOrCreateBarItemNode(V2::BAR_ITEM_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<BarItemPattern>(); });
+    ASSERT_NE(barItem2Node, nullptr);
+    toolBarItem2Node->AddChild(barItem2Node);
+    auto dialogNode = FrameNode::GetOrCreateFrameNode(V2::DIALOG_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(false); });
+    ASSERT_NE(dialogNode, nullptr);
+    nodes.toolbarPattern->dialogNode_ = dialogNode;
+    nodes.toolbarPattern->moveIndex_ = 0;
+    auto firstItemRenderContext = nodes.toolBarItemNode->GetRenderContext();
+    ASSERT_NE(firstItemRenderContext, nullptr);
+    firstItemRenderContext->UpdateBackgroundColor(Color::BLUE);
+
+    /**
+     * @tc.steps: step3. trigger the drag action update on the second item.
+     */
+    auto gestureHub = nodes.containerNode->GetOrCreateGestureEventHub();
+    nodes.toolbarPattern->InitDragEvent(gestureHub);
+    ASSERT_NE(gestureHub->GetDragEventActuator(), nullptr);
+    ASSERT_NE(gestureHub->GetDragEventActuator()->userCallback_, nullptr);
+    auto actionUpdate = gestureHub->GetDragEventActuator()->userCallback_->GetActionUpdateEventFunc();
+    ASSERT_NE(actionUpdate, nullptr);
+    GestureEvent info;
+    info.globalLocation_.deltaX_ = 250.0f;
+    info.globalLocation_.deltaY_ = 10.0f;
+    actionUpdate(info);
+
+    /**
+     * @tc.steps: step4. check results.
+     * @tc.expected: with api version 19, the clicked color is not applied; the dialog is closed by
+     *               HandleLongPressActionEnd and the first item background is reset to transparent.
+     */
+    EXPECT_EQ(nodes.toolbarPattern->dialogNode_, nullptr);
+    EXPECT_EQ(nodes.toolbarPattern->moveIndex_, 1);
+    EXPECT_EQ(firstItemRenderContext->GetBackgroundColor(), Color::TRANSPARENT);
+    EXPECT_NE(firstItemRenderContext->GetBackgroundColor(), ToolBarTestNg::buttonTheme_->clickedColor_);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: SetBackgroundEffectBranch001
+ * @tc.desc: Branch: if (effectOption.policy == BlurStyleActivePolicy::FOLLOWS_WINDOW_ACTIVE_STATE) = true and
+ *           if (renderContext->GetBackBlurStyle().has_value()) = true in SetBackgroundEffect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, SetBackgroundEffectBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. set toolbar options with blur style and background effect options.
+     */
+    NavigationToolbarOptions opt;
+    opt.bgOptions.color = FRONT_COLOR;
+    BlurStyleOption blurStyleOption;
+    blurStyleOption.blurStyle = BlurStyle::NO_MATERIAL;
+    opt.bgOptions.blurStyleOption = blurStyleOption;
+    EffectOption effectOption;
+    effectOption.policy = BlurStyleActivePolicy::FOLLOWS_WINDOW_ACTIVE_STATE;
+    effectOption.color = Color::RED;
+    opt.bgOptions.effectOption = effectOption;
+    nodes.toolbarPattern->SetToolbarOptions(opt);
+
+    /**
+     * @tc.steps: step3. check the render context.
+     * @tc.expected: the blur style set by SetBackgroundBlurStyle is reset by SetBackgroundEffect and the
+     *               background effect option is stored.
+     */
+    auto renderContext = nodes.toolbarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->GetBackBlurStyle().has_value(), false);
+    auto backgroundEffect = renderContext->GetBackgroundEffect();
+    ASSERT_EQ(backgroundEffect.has_value(), true);
+    EXPECT_EQ(backgroundEffect.value().policy, BlurStyleActivePolicy::FOLLOWS_WINDOW_ACTIVE_STATE);
+    EXPECT_EQ(backgroundEffect.value().color, Color::RED);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: SetBackgroundEffectBranch002
+ * @tc.desc: Branch: if (effectOption.policy == BlurStyleActivePolicy::FOLLOWS_WINDOW_ACTIVE_STATE) = false and
+ *           if (renderContext->GetBackBlurStyle().has_value()) = false in SetBackgroundEffect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, SetBackgroundEffectBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. set toolbar options with background effect only (default policy is ALWAYS_ACTIVE).
+     */
+    NavigationToolbarOptions opt;
+    opt.bgOptions.color = FRONT_COLOR;
+    EffectOption effectOption;
+    effectOption.policy = BlurStyleActivePolicy::ALWAYS_ACTIVE;
+    effectOption.saturation = 0.5f;
+    opt.bgOptions.effectOption = effectOption;
+    nodes.toolbarPattern->SetToolbarOptions(opt);
+
+    /**
+     * @tc.steps: step3. check the render context.
+     * @tc.expected: the background effect option is stored and no blur style is set.
+     */
+    auto renderContext = nodes.toolbarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->GetBackBlurStyle().has_value(), false);
+    auto backgroundEffect = renderContext->GetBackgroundEffect();
+    ASSERT_EQ(backgroundEffect.has_value(), true);
+    EXPECT_EQ(backgroundEffect.value().policy, BlurStyleActivePolicy::ALWAYS_ACTIVE);
+    EXPECT_EQ(backgroundEffect.value().saturation, 0.5f);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: SetBackgroundEffectBranch003
+ * @tc.desc: Branch: if (renderContext->GetBackBlurRadius().has_value()) = true in SetBackgroundEffect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, SetBackgroundEffectBranch003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+
+    /**
+     * @tc.steps: step2. preset the back blur radius on the render context and set toolbar options.
+     */
+    auto renderContext = nodes.toolbarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->GetOrCreateBackground()->propBlurRadius = Dimension(1.0);
+    ASSERT_EQ(renderContext->GetBackBlurRadius().has_value(), true);
+    NavigationToolbarOptions opt;
+    opt.bgOptions.color = FRONT_COLOR;
+    EffectOption effectOption;
+    effectOption.policy = BlurStyleActivePolicy::FOLLOWS_WINDOW_ACTIVE_STATE;
+    opt.bgOptions.effectOption = effectOption;
+    nodes.toolbarPattern->SetToolbarOptions(opt);
+
+    /**
+     * @tc.steps: step3. check the render context.
+     * @tc.expected: the background effect option is stored; the mock render context does not implement
+     *               UpdateBackBlurRadius so the preset radius is kept.
+     */
+    auto backgroundEffect = renderContext->GetBackgroundEffect();
+    ASSERT_EQ(backgroundEffect.has_value(), true);
+    EXPECT_EQ(backgroundEffect.value().policy, BlurStyleActivePolicy::FOLLOWS_WINDOW_ACTIVE_STATE);
+    EXPECT_EQ(renderContext->GetBackBlurRadius().has_value(), true);
+
+    TearDownToolBarBranchEnvironment();
+}
+
+/**
+ * @tc.name: NavToolbarOnColorConfigurationUpdateBranch001
+ * @tc.desc: Branch: if (options_.bgOptions.color.has_value()) = true in UpdateBackgroundStyle triggered
+ *           through OnColorConfigurationUpdate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToolBarTestNg, NavToolbarOnColorConfigurationUpdateBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. set up environment and create toolbar.
+     */
+    RefPtr<NavigationBarTheme> navigationTheme;
+    SetUpToolBarBranchEnvironment(navigationTheme);
+    ToolBarBranchNodes nodes;
+    CreateToolBarBranchNodes(nodes);
+    ASSERT_NE(nodes.toolbarPattern, nullptr);
+    auto renderContext = nodes.toolbarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    /**
+     * @tc.steps: step2. set toolbar options with background color.
+     */
+    NavigationToolbarOptions opt;
+    opt.bgOptions.color = FRONT_COLOR;
+    nodes.toolbarPattern->SetToolbarOptions(opt);
+    EXPECT_EQ(renderContext->GetBackgroundColor(), FRONT_COLOR);
+
+    /**
+     * @tc.steps: step3. change the color option and call OnColorConfigurationUpdate.
+     * @tc.expected: the new background color is applied to the render context.
+     */
+    nodes.toolbarPattern->options_.bgOptions.color = Color::GREEN;
+    nodes.toolbarPattern->OnColorConfigurationUpdate();
+    EXPECT_EQ(renderContext->GetBackgroundColor(), Color::GREEN);
+
+    TearDownToolBarBranchEnvironment();
 }
 } // namespace OHOS::Ace::NG

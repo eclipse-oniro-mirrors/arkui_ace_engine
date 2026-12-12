@@ -36,6 +36,8 @@
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/property/measure_property.h"
 #include "core/components_ng/manager/navigation/navigation_manager.h"
+#include "core/common/ace_engine.h"
+#include "core/common/container_scope.h"
 
 #undef private
 #undef protected
@@ -53,6 +55,16 @@ public:
     void TearDown() override;
     RefPtr<NavigationGroupNode> CreateNavigationNode();
     RefPtr<FrameNode> CreateChildNode(const std::string& tag);
+    RefPtr<FrameNode> CreateAndAddChild(const RefPtr<NavigationGroupNode>& hostNode, const std::string& tag);
+    RefPtr<LayoutWrapperNode> CreateLayoutWrapper(
+        const RefPtr<NavigationGroupNode>& hostNode, float width, float height);
+    RefPtr<GeometryNode> AppendChildWrapper(const RefPtr<LayoutWrapperNode>& layoutWrapper,
+        const RefPtr<FrameNode>& childNode, float width, float height);
+    void SetupSplitLayoutProperty(const RefPtr<NavigationGroupNode>& hostNode);
+    void SetupSplitPattern(const RefPtr<NavigationGroupNode>& hostNode);
+    void SetupForceSplitPattern(const RefPtr<NavigationGroupNode>& hostNode, bool forceSplitUseNavBar);
+    void SetupAlgorithmSplitSizes(const RefPtr<NavigationLayoutAlgorithm>& algorithm,
+        float navBarWidth, float contentWidth);
 };
 
 void NavigationLayoutAlgorithmTest::SetUpTestSuite()
@@ -100,6 +112,74 @@ RefPtr<FrameNode> NavigationLayoutAlgorithmTest::CreateChildNode(const std::stri
     auto childNode = FrameNode::CreateFrameNode(
         tag, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
     return childNode;
+}
+
+RefPtr<FrameNode> NavigationLayoutAlgorithmTest::CreateAndAddChild(
+    const RefPtr<NavigationGroupNode>& hostNode, const std::string& tag)
+{
+    auto childNode = CreateChildNode(tag);
+    hostNode->AddChild(childNode);
+    return childNode;
+}
+
+RefPtr<LayoutWrapperNode> NavigationLayoutAlgorithmTest::CreateLayoutWrapper(
+    const RefPtr<NavigationGroupNode>& hostNode, float width, float height)
+{
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    geometryNode->SetFrameSize(SizeF(width, height));
+    return AceType::MakeRefPtr<LayoutWrapperNode>(
+        hostNode, geometryNode, hostNode->GetLayoutProperty<NavigationLayoutProperty>());
+}
+
+RefPtr<GeometryNode> NavigationLayoutAlgorithmTest::AppendChildWrapper(const RefPtr<LayoutWrapperNode>& layoutWrapper,
+    const RefPtr<FrameNode>& childNode, float width, float height)
+{
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    geometryNode->SetFrameSize(SizeF(width, height));
+    layoutWrapper->AppendChild(
+        AceType::MakeRefPtr<LayoutWrapperNode>(childNode, geometryNode, childNode->GetLayoutProperty()));
+    return geometryNode;
+}
+
+void NavigationLayoutAlgorithmTest::SetupSplitLayoutProperty(const RefPtr<NavigationGroupNode>& hostNode)
+{
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    layoutProperty->UpdateUsrNavigationMode(NavigationMode::SPLIT);
+}
+
+void NavigationLayoutAlgorithmTest::SetupSplitPattern(const RefPtr<NavigationGroupNode>& hostNode)
+{
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+}
+
+void NavigationLayoutAlgorithmTest::SetupForceSplitPattern(
+    const RefPtr<NavigationGroupNode>& hostNode, bool forceSplitUseNavBar)
+{
+    SetupSplitPattern(hostNode);
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    pattern->forceSplitSuccess_ = true;
+    pattern->forceSplitUseNavBar_ = forceSplitUseNavBar;
+}
+
+void NavigationLayoutAlgorithmTest::SetupAlgorithmSplitSizes(const RefPtr<NavigationLayoutAlgorithm>& algorithm,
+    float navBarWidth, float contentWidth)
+{
+    algorithm->realNavBarWidth_ = navBarWidth;
+    algorithm->realDividerWidth_ = 1.0f;
+    algorithm->primaryNodeSize_ = SizeF(navBarWidth, 1000.0f);
+    algorithm->contentSize_ = SizeF(contentWidth, 1000.0f);
+    algorithm->navBarSize_ = SizeF(navBarWidth, 1000.0f);
+    algorithm->dividerSize_ = SizeF(1.0f, 1000.0f);
 }
 
 /**
@@ -2634,5 +2714,656 @@ HWTEST_F(NavigationLayoutAlgorithmTest, LayoutSplitPlaceholderContentNonEmptySta
     ASSERT_NE(stack, nullptr);
     stack->navPathList_.emplace_back(std::make_pair("page1", nullptr));
     algorithm->Layout(layoutWrapper.GetRawPtr());
+}
+
+/**
+ * @tc.name: MeasureForceSplitSuccessNotUseNavBar001
+ * @tc.desc: Test Measure with forceSplit success and forceSplitUseNavBar false.
+ *           Branch: navigation_layout_algorithm.cpp L1102/L1111 true side, SizeCalculationForForceSplit +
+ *           MeasureNavBarOrHomeDestination + MeasurePrimaryContentNode + MeasureForceSplitPlaceHolderNode +
+ *           MeasureRelatedPageNode + MeasureDragBar(forceSplit) + ReCalcNavigationSize.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, MeasureForceSplitSuccessNotUseNavBar001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto navBarNode = AceType::MakeRefPtr<NavDestinationNodeBase>(
+        "navBar", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    navBarNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    hostNode->AddChild(navBarNode);
+    hostNode->navBarNode_ = navBarNode;
+    auto dragBarNode = CreateAndAddChild(hostNode, "dragBar");
+    hostNode->SetDragBarNode(dragBarNode);
+    auto dragBarItemNode = CreateChildNode("dragBarItem");
+    dragBarNode->AddChild(dragBarItemNode);
+    auto dividerNode = CreateAndAddChild(hostNode, "divider");
+    hostNode->dividerNode_ = dividerNode;
+    auto primaryContentNode = CreateAndAddChild(hostNode, "primaryContent");
+    hostNode->SetPrimaryContentNode(primaryContentNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "forceSplitPH");
+    hostNode->SetForceSplitPlaceHolderNode(placeHolderNode);
+    auto relatedPageNode = CreateAndAddChild(hostNode, "relatedPage");
+    hostNode->SetRelatedPageDestNode(relatedPageNode);
+    SetupSplitLayoutProperty(hostNode);
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 0.0f, 0.0f);
+    AppendChildWrapper(layoutWrapper, navBarNode, 500.0f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, dividerNode, 1.0f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, dragBarNode, 12.0f, 48.0f);
+    AppendChildWrapper(layoutWrapper, primaryContentNode, 499.5f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, placeHolderNode, 499.5f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, relatedPageNode, 499.5f, 1000.0f);
+    SetupForceSplitPattern(hostNode, false);
+    algorithm->Measure(layoutWrapper.GetRawPtr());
+    EXPECT_FLOAT_EQ(algorithm->dividerSize_.Width(), 1.0f);
+    EXPECT_FLOAT_EQ(algorithm->navBarSize_.Width() + algorithm->contentSize_.Width() +
+        algorithm->realDividerWidth_, 1000.0f);
+    EXPECT_FLOAT_EQ(algorithm->realNavBarWidth_, 500.0f);
+    EXPECT_FLOAT_EQ(algorithm->realNavBarHeight_, 1000.0f);
+    EXPECT_FLOAT_EQ(layoutWrapper->GetGeometryNode()->GetFrameSize().Width(), 1000.0f);
+    const auto& itemCalc = dragBarItemNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(itemCalc, nullptr);
+    ASSERT_TRUE(itemCalc->selfIdealSize.has_value());
+    EXPECT_EQ(itemCalc->selfIdealSize.value(), CalcSize(CalcLength(2.0_vp), CalcLength(24.0_vp)));
+    MockPipelineContext::GetCurrent()->taskScheduler_->afterLayoutTasks_.clear();
+}
+
+/**
+ * @tc.name: MeasureForceSplitSuccessUseNavBar001
+ * @tc.desc: Test Measure with forceSplit success and forceSplitUseNavBar true.
+ *           Branch: navigation_layout_algorithm.cpp L1102 false side (with IsForceSplitSuccess true),
+ *           SizeCalculation -> SizeCalculationSplit forceSplitUseNavBar branch, L1111 true side,
+ *           MeasureForceSplitPlaceHolderNode invisible branch, MeasureRelatedPageNode invisible branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, MeasureForceSplitSuccessUseNavBar001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto dividerNode = CreateAndAddChild(hostNode, "divider");
+    hostNode->dividerNode_ = dividerNode;
+    auto primaryContentNode = CreateAndAddChild(hostNode, "primaryContent");
+    hostNode->SetPrimaryContentNode(primaryContentNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "forceSplitPH");
+    placeHolderNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    hostNode->SetForceSplitPlaceHolderNode(placeHolderNode);
+    auto relatedPageNode = CreateAndAddChild(hostNode, "relatedPage");
+    relatedPageNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    hostNode->SetRelatedPageDestNode(relatedPageNode);
+    SetupSplitLayoutProperty(hostNode);
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 0.0f, 0.0f);
+    AppendChildWrapper(layoutWrapper, dividerNode, 1.0f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, primaryContentNode, 499.5f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, placeHolderNode, 499.5f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, relatedPageNode, 499.5f, 1000.0f);
+    SetupForceSplitPattern(hostNode, true);
+    algorithm->Measure(layoutWrapper.GetRawPtr());
+    EXPECT_FLOAT_EQ(algorithm->dividerSize_.Width(), 1.0f);
+    EXPECT_FLOAT_EQ(algorithm->realDividerWidth_, 1.0f);
+    EXPECT_FLOAT_EQ(algorithm->realNavBarWidth_, 499.5f);
+    EXPECT_FLOAT_EQ(algorithm->realContentWidth_, 499.5f);
+    EXPECT_FLOAT_EQ(algorithm->primaryNodeSize_.Width(), 499.5f);
+    EXPECT_FLOAT_EQ(algorithm->navBarSize_.Width(), 499.5f);
+    EXPECT_FLOAT_EQ(layoutWrapper->GetGeometryNode()->GetFrameSize().Width(), 1000.0f);
+    MockPipelineContext::GetCurrent()->taskScheduler_->afterLayoutTasks_.clear();
+}
+
+/**
+ * @tc.name: LayoutForceSplitSuccessNotUseNavBar001
+ * @tc.desc: Test Layout with forceSplit success and forceSplitUseNavBar false.
+ *           Branch: navigation_layout_algorithm.cpp L1213/L1245 true side, LayoutContent forceSplit branch,
+ *           LayoutPrimaryContentNode, LayoutForceSplitPlaceHolderNode, LayoutRelatedPageNode,
+ *           LayoutSplitPalceholderContent valid combination.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, LayoutForceSplitSuccessNotUseNavBar001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto navBarNode = CreateAndAddChild(hostNode, "navBar");
+    navBarNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    hostNode->navBarNode_ = navBarNode;
+    auto dividerNode = CreateAndAddChild(hostNode, "divider");
+    hostNode->dividerNode_ = dividerNode;
+    auto dragBarNode = CreateAndAddChild(hostNode, "dragBar");
+    hostNode->SetDragBarNode(dragBarNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "splitPlaceholder");
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto contentNode = CreateAndAddChild(hostNode, "content");
+    hostNode->contentNode_ = contentNode;
+    auto primaryContentNode = CreateAndAddChild(hostNode, "primaryContent");
+    hostNode->SetPrimaryContentNode(primaryContentNode);
+    auto forceSplitPlaceHolderNode = CreateAndAddChild(hostNode, "forceSplitPH");
+    hostNode->SetForceSplitPlaceHolderNode(forceSplitPlaceHolderNode);
+    auto relatedPageNode = CreateAndAddChild(hostNode, "relatedPage");
+    hostNode->SetRelatedPageDestNode(relatedPageNode);
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 1000.0f, 1000.0f);
+    auto navBarGeoNode = AppendChildWrapper(layoutWrapper, navBarNode, 500.0f, 1000.0f);
+    auto dividerGeoNode = AppendChildWrapper(layoutWrapper, dividerNode, 1.0f, 1000.0f);
+    auto dragBarGeoNode = AppendChildWrapper(layoutWrapper, dragBarNode, 12.0f, 48.0f);
+    auto placeHolderGeoNode = AppendChildWrapper(layoutWrapper, placeHolderNode, 499.0f, 1000.0f);
+    auto contentGeoNode = AppendChildWrapper(layoutWrapper, contentNode, 499.0f, 1000.0f);
+    auto primaryGeoNode = AppendChildWrapper(layoutWrapper, primaryContentNode, 500.0f, 1000.0f);
+    auto forceSplitPlaceHolderGeoNode = AppendChildWrapper(layoutWrapper, forceSplitPlaceHolderNode, 499.0f, 1000.0f);
+    auto relatedGeoNode = AppendChildWrapper(layoutWrapper, relatedPageNode, 499.0f, 1000.0f);
+    SetupAlgorithmSplitSizes(algorithm, 500.0f, 499.0f);
+    SetupForceSplitPattern(hostNode, false);
+    algorithm->Layout(layoutWrapper.GetRawPtr());
+    EXPECT_FLOAT_EQ(primaryGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(navBarGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(dividerGeoNode->GetMarginFrameOffset().GetX(), 500.0f);
+    EXPECT_FLOAT_EQ(placeHolderGeoNode->GetMarginFrameOffset().GetX(), 501.0f);
+    EXPECT_FLOAT_EQ(contentGeoNode->GetMarginFrameOffset().GetX(), 501.0f);
+    EXPECT_FLOAT_EQ(forceSplitPlaceHolderGeoNode->GetMarginFrameOffset().GetX(), 501.0f);
+    EXPECT_FLOAT_EQ(relatedGeoNode->GetMarginFrameOffset().GetX(), 501.0f);
+    EXPECT_FLOAT_EQ(dragBarGeoNode->GetMarginFrameOffset().GetX(), 494.0f);
+    EXPECT_FLOAT_EQ(dragBarGeoNode->GetMarginFrameOffset().GetY(), 476.0f);
+}
+
+/**
+ * @tc.name: LayoutForceSplitSuccessUseNavBarDividerDisabled001
+ * @tc.desc: Test Layout with forceSplit success, forceSplitUseNavBar true and divider disabled.
+ *           Branch: navigation_layout_algorithm.cpp L1213 false side (IsForceSplitSuccess true),
+ *           L1227 true side, L1234 false side (divider disabled), L1245 true side.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, LayoutForceSplitSuccessUseNavBarDividerDisabled001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto navigationMgr = pipeline->GetNavigationManager();
+    ASSERT_NE(navigationMgr, nullptr);
+    bool backupDividerDisabled = navigationMgr->IsDividerDisabled();
+    navigationMgr->SetDividerDisabled(true);
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto navBarNode = CreateAndAddChild(hostNode, "navBar");
+    hostNode->navBarNode_ = navBarNode;
+    auto dragBarNode = CreateAndAddChild(hostNode, "dragBar");
+    hostNode->SetDragBarNode(dragBarNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "splitPlaceholder");
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto contentNode = CreateAndAddChild(hostNode, "content");
+    hostNode->contentNode_ = contentNode;
+    auto primaryContentNode = CreateAndAddChild(hostNode, "primaryContent");
+    hostNode->SetPrimaryContentNode(primaryContentNode);
+    auto forceSplitPlaceHolderNode = CreateAndAddChild(hostNode, "forceSplitPH");
+    hostNode->SetForceSplitPlaceHolderNode(forceSplitPlaceHolderNode);
+    auto relatedPageNode = CreateAndAddChild(hostNode, "relatedPage");
+    hostNode->SetRelatedPageDestNode(relatedPageNode);
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 1000.0f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, navBarNode, 500.0f, 1000.0f);
+    AppendChildWrapper(layoutWrapper, dragBarNode, 12.0f, 48.0f);
+    auto placeHolderGeoNode = AppendChildWrapper(layoutWrapper, placeHolderNode, 499.0f, 1000.0f);
+    auto contentGeoNode = AppendChildWrapper(layoutWrapper, contentNode, 499.0f, 1000.0f);
+    auto primaryGeoNode = AppendChildWrapper(layoutWrapper, primaryContentNode, 500.0f, 1000.0f);
+    auto forceSplitPlaceHolderGeoNode = AppendChildWrapper(layoutWrapper, forceSplitPlaceHolderNode, 499.0f, 1000.0f);
+    auto relatedGeoNode = AppendChildWrapper(layoutWrapper, relatedPageNode, 499.0f, 1000.0f);
+    SetupAlgorithmSplitSizes(algorithm, 500.0f, 499.0f);
+    SetupForceSplitPattern(hostNode, true);
+    algorithm->Layout(layoutWrapper.GetRawPtr());
+    // divider disabled, so divider width keeps 0 and content is placed at primary node width.
+    EXPECT_FLOAT_EQ(primaryGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(placeHolderGeoNode->GetMarginFrameOffset().GetX(), 500.0f);
+    EXPECT_FLOAT_EQ(contentGeoNode->GetMarginFrameOffset().GetX(), 500.0f);
+    EXPECT_FLOAT_EQ(forceSplitPlaceHolderGeoNode->GetMarginFrameOffset().GetX(), 500.0f);
+    EXPECT_FLOAT_EQ(relatedGeoNode->GetMarginFrameOffset().GetX(), 500.0f);
+    navigationMgr->SetDividerDisabled(backupDividerDisabled);
+}
+
+/**
+ * @tc.name: LayoutNavBarOrHomeDestinationRightToLeft001
+ * @tc.desc: Test Layout in RTL with START navBarPosition, SPLIT mode and empty stack.
+ *           Branch: navigation_layout_algorithm.cpp LayoutNavBarOrHomeDestination L230 true side (RTL),
+ *           LayoutDivider L258 RTL side, LayoutSplitPalceholderContent L401 true side (isNavBarInRight),
+ *           LayoutDragBar L172 true side (isNavBarInRight).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, LayoutNavBarOrHomeDestinationRightToLeft001, TestSize.Level1)
+{
+    bool isRightToLeftBackup = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto navBarNode = CreateAndAddChild(hostNode, "navBar");
+    hostNode->navBarNode_ = navBarNode;
+    auto dividerNode = CreateAndAddChild(hostNode, "divider");
+    hostNode->dividerNode_ = dividerNode;
+    auto dragBarNode = CreateAndAddChild(hostNode, "dragBar");
+    hostNode->SetDragBarNode(dragBarNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "splitPlaceholder");
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto contentNode = CreateAndAddChild(hostNode, "content");
+    hostNode->contentNode_ = contentNode;
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 1000.0f, 1000.0f);
+    auto navBarGeoNode = AppendChildWrapper(layoutWrapper, navBarNode, 300.0f, 1000.0f);
+    auto dividerGeoNode = AppendChildWrapper(layoutWrapper, dividerNode, 1.0f, 1000.0f);
+    auto dragBarGeoNode = AppendChildWrapper(layoutWrapper, dragBarNode, 12.0f, 48.0f);
+    auto placeHolderGeoNode = AppendChildWrapper(layoutWrapper, placeHolderNode, 499.0f, 800.0f);
+    auto contentGeoNode = AppendChildWrapper(layoutWrapper, contentNode, 499.0f, 1000.0f);
+    SetupAlgorithmSplitSizes(algorithm, 300.0f, 499.0f);
+    SetupSplitPattern(hostNode);
+    algorithm->Layout(layoutWrapper.GetRawPtr());
+    EXPECT_FLOAT_EQ(navBarGeoNode->GetMarginFrameOffset().GetX(), 700.0f);
+    EXPECT_FLOAT_EQ(dividerGeoNode->GetMarginFrameOffset().GetX(), 699.0f);
+    EXPECT_FLOAT_EQ(placeHolderGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(dragBarGeoNode->GetMarginFrameOffset().GetX(), 694.0f);
+    EXPECT_FLOAT_EQ(dragBarGeoNode->GetMarginFrameOffset().GetY(), 476.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = isRightToLeftBackup;
+}
+
+/**
+ * @tc.name: LayoutNavBarPositionEndLTR001
+ * @tc.desc: Test Layout with END navBarPosition in LTR, SPLIT mode and empty stack.
+ *           Branch: navigation_layout_algorithm.cpp LayoutNavBarOrHomeDestination L230 true side (END),
+ *           LayoutDivider L254 END side, LayoutSplitPalceholderContent L401 true side (END),
+ *           LayoutContent L313 true side (navBar at end), LayoutDragBar L172 true side (END).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, LayoutNavBarPositionEndLTR001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto navBarNode = CreateAndAddChild(hostNode, "navBar");
+    hostNode->navBarNode_ = navBarNode;
+    auto dividerNode = CreateAndAddChild(hostNode, "divider");
+    hostNode->dividerNode_ = dividerNode;
+    auto dragBarNode = CreateAndAddChild(hostNode, "dragBar");
+    hostNode->SetDragBarNode(dragBarNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "splitPlaceholder");
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto contentNode = CreateAndAddChild(hostNode, "content");
+    hostNode->contentNode_ = contentNode;
+    hostNode->GetLayoutProperty<NavigationLayoutProperty>()->UpdateNavBarPosition(NavBarPosition::END);
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 1000.0f, 1000.0f);
+    auto navBarGeoNode = AppendChildWrapper(layoutWrapper, navBarNode, 200.0f, 1000.0f);
+    auto dividerGeoNode = AppendChildWrapper(layoutWrapper, dividerNode, 1.0f, 1000.0f);
+    auto dragBarGeoNode = AppendChildWrapper(layoutWrapper, dragBarNode, 12.0f, 48.0f);
+    auto placeHolderGeoNode = AppendChildWrapper(layoutWrapper, placeHolderNode, 499.0f, 800.0f);
+    auto contentGeoNode = AppendChildWrapper(layoutWrapper, contentNode, 499.0f, 1000.0f);
+    SetupAlgorithmSplitSizes(algorithm, 200.0f, 499.0f);
+    SetupSplitPattern(hostNode);
+    algorithm->Layout(layoutWrapper.GetRawPtr());
+    EXPECT_FLOAT_EQ(navBarGeoNode->GetMarginFrameOffset().GetX(), 800.0f);
+    EXPECT_FLOAT_EQ(dividerGeoNode->GetMarginFrameOffset().GetX(), 799.0f);
+    EXPECT_FLOAT_EQ(placeHolderGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(contentGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(dragBarGeoNode->GetMarginFrameOffset().GetX(), 794.0f);
+}
+
+/**
+ * @tc.name: LayoutNavBarOrHomeDestinationHideNavBarSplitReturnZero001
+ * @tc.desc: Test Layout with END navBarPosition, hideNavBar true and SPLIT mode.
+ *           Branch: navigation_layout_algorithm.cpp LayoutNavBarOrHomeDestination L230 false side
+ *           (isHideNavBar blocks) and L240 true side (returns 0.0f width).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, LayoutNavBarOrHomeDestinationHideNavBarSplitReturnZero001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto navBarNode = CreateAndAddChild(hostNode, "navBar");
+    hostNode->navBarNode_ = navBarNode;
+    auto dividerNode = CreateAndAddChild(hostNode, "divider");
+    hostNode->dividerNode_ = dividerNode;
+    auto dragBarNode = CreateAndAddChild(hostNode, "dragBar");
+    hostNode->SetDragBarNode(dragBarNode);
+    auto placeHolderNode = CreateAndAddChild(hostNode, "splitPlaceholder");
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto contentNode = CreateAndAddChild(hostNode, "content");
+    hostNode->contentNode_ = contentNode;
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    layoutProperty->UpdateNavBarPosition(NavBarPosition::END);
+    layoutProperty->UpdateHideNavBar(true);
+    auto layoutWrapper = CreateLayoutWrapper(hostNode, 1000.0f, 1000.0f);
+    auto navBarGeoNode = AppendChildWrapper(layoutWrapper, navBarNode, 300.0f, 1000.0f);
+    auto dividerGeoNode = AppendChildWrapper(layoutWrapper, dividerNode, 1.0f, 1000.0f);
+    auto dragBarGeoNode = AppendChildWrapper(layoutWrapper, dragBarNode, 12.0f, 48.0f);
+    auto placeHolderGeoNode = AppendChildWrapper(layoutWrapper, placeHolderNode, 499.0f, 800.0f);
+    auto contentGeoNode = AppendChildWrapper(layoutWrapper, contentNode, 499.0f, 1000.0f);
+    SetupAlgorithmSplitSizes(algorithm, 300.0f, 499.0f);
+    SetupSplitPattern(hostNode);
+    algorithm->Layout(layoutWrapper.GetRawPtr());
+    // navBar is hidden in SPLIT mode, LayoutNavBarOrHomeDestination returns 0.0f width.
+    EXPECT_FLOAT_EQ(navBarGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(dividerGeoNode->GetMarginFrameOffset().GetX(), 999.0f);
+    EXPECT_FLOAT_EQ(dragBarGeoNode->GetMarginFrameOffset().GetX(), 994.0f);
+    EXPECT_FLOAT_EQ(contentGeoNode->GetMarginFrameOffset().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: MeasureSplitPlaceholderNonEmptyStack001
+ * @tc.desc: Test MeasureSplitPlaceholder with non-empty navigation stack in SPLIT mode.
+ *           Branch: navigation_layout_algorithm.cpp L109 stack-empty sub-branch false side.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, MeasureSplitPlaceholderNonEmptyStack001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto placeHolderNode = CreateChildNode("splitPlaceholder");
+    hostNode->AddChild(placeHolderNode);
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    layoutProperty->UpdateUsrNavigationMode(NavigationMode::SPLIT);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    auto placeHolderGeoNode = AceType::MakeRefPtr<GeometryNode>();
+    placeHolderGeoNode->SetFrameSize(SizeF(500.0f, 800.0f));
+    layoutWrapper->AppendChild(AceType::MakeRefPtr<LayoutWrapperNode>(
+        placeHolderNode, placeHolderGeoNode, placeHolderNode->GetLayoutProperty()));
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    stack->navPathList_.emplace_back(std::make_pair("page1", nullptr));
+    algorithm->Measure(layoutWrapper.GetRawPtr());
+    EXPECT_EQ(placeHolderNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
+    MockPipelineContext::GetCurrent()->taskScheduler_->afterLayoutTasks_.clear();
+}
+
+/**
+ * @tc.name: MeasureSplitPlaceholderStackMode001
+ * @tc.desc: Test MeasureSplitPlaceholder with STACK navigation mode and empty stack.
+ *           Branch: navigation_layout_algorithm.cpp L109 navigation-mode sub-branch false side.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, MeasureSplitPlaceholderStackMode001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto placeHolderNode = CreateChildNode("splitPlaceholder");
+    hostNode->AddChild(placeHolderNode);
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    layoutProperty->UpdateUsrNavigationMode(NavigationMode::STACK);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    auto placeHolderGeoNode = AceType::MakeRefPtr<GeometryNode>();
+    placeHolderGeoNode->SetFrameSize(SizeF(500.0f, 800.0f));
+    layoutWrapper->AppendChild(AceType::MakeRefPtr<LayoutWrapperNode>(
+        placeHolderNode, placeHolderGeoNode, placeHolderNode->GetLayoutProperty()));
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetNavigationMode(NavigationMode::STACK);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    algorithm->Measure(layoutWrapper.GetRawPtr());
+    EXPECT_EQ(placeHolderNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
+    MockPipelineContext::GetCurrent()->taskScheduler_->afterLayoutTasks_.clear();
+}
+
+/**
+ * @tc.name: MeasureSplitPlaceholderHideNavBarAutoHeight001
+ * @tc.desc: Test MeasureSplitPlaceholder with hideNavBar true and auto height constraint.
+ *           Branch: navigation_layout_algorithm.cpp L109 hideNavBar sub-branch false side combined
+ *           with auto height ideal size.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, MeasureSplitPlaceholderHideNavBarAutoHeight001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto placeHolderNode = CreateChildNode("splitPlaceholder");
+    hostNode->AddChild(placeHolderNode);
+    hostNode->SetPlaceholderContentNode(placeHolderNode);
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->calcLayoutConstraint_ = std::make_unique<MeasureProperty>();
+    layoutProperty->calcLayoutConstraint_->selfIdealSize = CalcSize(CalcLength(1000.0f), CalcLength("auto"));
+    layoutProperty->UpdateContentConstraint();
+    layoutProperty->UpdateUsrNavigationMode(NavigationMode::SPLIT);
+    layoutProperty->UpdateHideNavBar(true);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    auto placeHolderGeoNode = AceType::MakeRefPtr<GeometryNode>();
+    placeHolderGeoNode->SetFrameSize(SizeF(500.0f, 800.0f));
+    layoutWrapper->AppendChild(AceType::MakeRefPtr<LayoutWrapperNode>(
+        placeHolderNode, placeHolderGeoNode, placeHolderNode->GetLayoutProperty()));
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    algorithm->Measure(layoutWrapper.GetRawPtr());
+    EXPECT_EQ(placeHolderNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::GONE);
+    MockPipelineContext::GetCurrent()->taskScheduler_->afterLayoutTasks_.clear();
+}
+
+/**
+ * @tc.name: MeasureFitScrollFullWindowInfiniteSize001
+ * @tc.desc: Test Measure with infinite ideal size so FitScrollFullWindow replaces it with root size.
+ *           Branch: navigation_layout_algorithm.cpp L417/L420 true side (infinite width/height).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, MeasureFitScrollFullWindowInfiniteSize001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    double backupRootWidth = pipeline->GetRootWidth();
+    double backupRootHeight = pipeline->GetRootHeight();
+    pipeline->SetRootSize(600.0, 400.0);
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(Infinity<float>(), Infinity<float>());
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    algorithm->Measure(layoutWrapper.GetRawPtr());
+    EXPECT_EQ(pattern->GetNavigationSize(), SizeF(600.0f, 400.0f));
+    MockPipelineContext::GetCurrent()->taskScheduler_->afterLayoutTasks_.clear();
+    pipeline->SetRootSize(backupRootWidth, backupRootHeight);
+}
+
+/**
+ * @tc.name: UpdateNavigationModeModeSwitchAnimation001
+ * @tc.desc: Test UpdateNavigationMode with mode change animation enabled and run the after layout task.
+ *           Branch: navigation_layout_algorithm.cpp after-layout lambda L684 true side
+ *           (doModeSwitchAnimationInAnotherTask), SwitchModeWithAnimation entry L428-433/L461-478.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, UpdateNavigationModeModeSwitchAnimation001, TestSize.Level1)
+{
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    MockContainer::SetUp(pipeline);
+    AceEngine::Get().AddContainer(0, MockContainer::Current());
+    ContainerScope containerScope(0);
+    // Queue after-layout tasks instead of executing them immediately so the
+    // mode switch task can be inspected before it runs.
+    const auto previousFlush = pipeline->UseFlushUITasks();
+    pipeline->SetUseFlushUITasks(true);
+    pipeline->taskScheduler_->afterLayoutTasks_.clear();
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(2560.0f, 2340.0f);
+    constraint.maxSize = SizeF(2560.0f, 2340.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateContentConstraint();
+    layoutProperty->UpdateUsrNavigationMode(NavigationMode::SPLIT);
+    layoutProperty->UpdateEnableModeChangeAnimation(true);
+    pattern->SetNavigationMode(NavigationMode::STACK);
+    pattern->SetNavigationModeChange(false);
+    hostNode->SetDoingModeSwitchAnimationFlag(false);
+    hostNode->SetNeedSetInvisible(true);
+    SizeF frameSize(2560.0f, 2340.0f);
+    algorithm->UpdateNavigationMode(layoutProperty, frameSize, hostNode);
+    ASSERT_EQ(pipeline->taskScheduler_->afterLayoutTasks_.size(), 1u);
+    auto modeSwitchTask = pipeline->taskScheduler_->afterLayoutTasks_.front();
+    pipeline->taskScheduler_->afterLayoutTasks_.clear();
+    modeSwitchTask();
+    // SwitchModeWithAnimation ran: animation flag set, needSetInvisible reset and mode not applied yet.
+    EXPECT_TRUE(hostNode->IsOnModeSwitchAnimation());
+    EXPECT_FALSE(hostNode->GetNeedSetInvisible());
+    EXPECT_EQ(pattern->GetNavigationMode(), NavigationMode::STACK);
+    EXPECT_FALSE(pattern->GetNavigationModeChange());
+    // The mock Animate fires the finish event synchronously (once as the finish
+    // callback argument and once via the option) while the property callback
+    // returns early without a divider node, so no animation is left in flight.
+    EXPECT_LE(hostNode->GetModeSwitchAnimationCnt(), 0);
+    pipeline->taskScheduler_->afterLayoutTasks_.clear();
+    pipeline->SetUseFlushUITasks(previousFlush);
+    AceEngine::Get().RemoveContainer(0);
+    MockContainer::SetUp();
+}
+
+/**
+ * @tc.name: ReCalcNavigationSizeLayoutPolicyWrap001
+ * @tc.desc: Test ReCalcNavigationSize with height and width WRAP_CONTENT layout policy and empty stack.
+ *           Branch: navigation_layout_algorithm.cpp L1308/L1310 true side (layoutPolicy wrap).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, ReCalcNavigationSizeLayoutPolicyWrap001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    constraint.percentReference = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, false);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, true);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    algorithm->realNavBarWidth_ = 500.0f;
+    algorithm->realNavBarHeight_ = 300.0f;
+    SizeF size(1000.0f, 1000.0f);
+    algorithm->ReCalcNavigationSize(layoutWrapper.GetRawPtr(), size);
+    EXPECT_FLOAT_EQ(geometryNode->GetFrameSize().Width(), 500.0f);
+    EXPECT_FLOAT_EQ(geometryNode->GetFrameSize().Height(), 300.0f);
+}
+
+/**
+ * @tc.name: ReCalcNavigationSizeLayoutPolicyFixSplitMode001
+ * @tc.desc: Test ReCalcNavigationSize with FIX_AT_IDEAL_SIZE/WRAP_CONTENT policy, SPLIT mode and
+ *           non-empty stack. Branch: navigation_layout_algorithm.cpp L1308/L1310 true side with
+ *           SetNavigationHeight/SetNavigationWidth SPLIT branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, ReCalcNavigationSizeLayoutPolicyFixSplitMode001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    stack->navPathList_.emplace_back(std::make_pair("page1", nullptr));
+    pattern->SetNavigationMode(NavigationMode::SPLIT);
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    constraint.percentReference = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, true);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    algorithm->realNavBarWidth_ = 500.0f;
+    algorithm->realNavBarHeight_ = 300.0f;
+    algorithm->realContentWidth_ = 400.0f;
+    algorithm->realContentHeight_ = 800.0f;
+    algorithm->realDividerWidth_ = 1.0f;
+    SizeF size(1000.0f, 1000.0f);
+    algorithm->ReCalcNavigationSize(layoutWrapper.GetRawPtr(), size);
+    EXPECT_FLOAT_EQ(geometryNode->GetFrameSize().Width(), 901.0f);
+    EXPECT_FLOAT_EQ(geometryNode->GetFrameSize().Height(), 800.0f);
+}
+
+/**
+ * @tc.name: ReCalcNavigationSizeLayoutPolicyWidthOnly001
+ * @tc.desc: Test ReCalcNavigationSize with only width WRAP_CONTENT policy.
+ *           Branch: navigation_layout_algorithm.cpp L1308 false side, L1310 true side.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationLayoutAlgorithmTest, ReCalcNavigationSizeLayoutPolicyWidthOnly001, TestSize.Level1)
+{
+    auto algorithm = AceType::MakeRefPtr<NavigationLayoutAlgorithm>();
+    auto hostNode = CreateNavigationNode();
+    ASSERT_NE(hostNode, nullptr);
+    auto pattern = hostNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto stack = AceType::DynamicCast<MockNavigationStack>(pattern->GetNavigationStack());
+    ASSERT_NE(stack, nullptr);
+    stack->navPathList_.clear();
+    auto layoutProperty = hostNode->GetLayoutProperty<NavigationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(1000.0f, 1000.0f);
+    constraint.maxSize = SizeF(1000.0f, 1000.0f);
+    constraint.percentReference = SizeF(1000.0f, 1000.0f);
+    layoutProperty->UpdateLayoutConstraint(constraint);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, true);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(hostNode, geometryNode, layoutProperty);
+    algorithm->realNavBarWidth_ = 500.0f;
+    algorithm->realNavBarHeight_ = 300.0f;
+    SizeF size(1000.0f, 1000.0f);
+    algorithm->ReCalcNavigationSize(layoutWrapper.GetRawPtr(), size);
+    EXPECT_FLOAT_EQ(geometryNode->GetFrameSize().Width(), 500.0f);
+    EXPECT_FLOAT_EQ(geometryNode->GetFrameSize().Height(), 1000.0f);
 }
 } // namespace OHOS::Ace::NG

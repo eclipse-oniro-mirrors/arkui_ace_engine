@@ -24,6 +24,7 @@
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
 #include "core/components_ng/pattern/navigation/title_bar_pattern.h"
 #include "core/components_ng/pattern/navrouter/navdestination_model_ng.h"
+#include "test/unittest/core/pattern/navrouter/mock_navdestination_scrollable_processor.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -67,15 +68,6 @@ void NavDestinationModelTestNg::TearDownTestCase()
     MockContainer::TearDown();
     MockPipelineContext::TearDown();
 }
-
-class MockNavDestinationScrollableProcessor : public NavDestinationScrollableProcessor {
-    DECLARE_ACE_TYPE(MockNavDestinationScrollableProcessor, NavDestinationScrollableProcessor);
-
-    MOCK_METHOD0(UpdateBindingRelation, void());
-    MOCK_METHOD1(SetNodeId, void(int32_t id));
-    MOCK_METHOD1(SetNavDestinationPattern, void(WeakPtr<NavDestinationPattern> pattern));
-    MOCK_METHOD0(UnbindAllScrollers, void());
-};
 
 /**
  * @tc.name: SetHideBackButton001
@@ -2426,5 +2418,907 @@ HWTEST_F(NavDestinationModelTestNg, SetFreeze001, TestSize.Level1)
     
     navdestinationModel.SetFreeze(true, true);
     EXPECT_TRUE(renderContext->propFreeze_);
+}
+
+/**
+ * @tc.name: SetOnWillAppearTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test SetOnWillAppear(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillAppearTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool willAppearFired = false;
+    auto willAppear = [&willAppearFired]() { willAppearFired = true; };
+    NavDestinationModelNG::SetOnWillAppear(AceType::RawPtr(navDestinationNode), std::move(willAppear));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillAppear_, nullptr);
+    eventHub->onWillAppear_();
+    EXPECT_TRUE(willAppearFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnWillAppear(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillAppearTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test member SetOnWillAppear with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillAppearTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool willAppearFired = false;
+    auto willAppear = [&willAppearFired]() { willAppearFired = true; };
+    navdestinationModel.SetOnWillAppear(std::move(willAppear));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillAppear_, nullptr);
+    eventHub->onWillAppear_();
+    EXPECT_TRUE(willAppearFired);
+    navdestinationModel.SetOnWillAppear(nullptr);
+    EXPECT_EQ(eventHub->onWillAppear_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillDisAppearTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test SetOnWillDisAppear(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillDisAppearTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool willDisAppearFired = false;
+    auto willDisAppear = [&willDisAppearFired]() { willDisAppearFired = true; };
+    NavDestinationModelNG::SetOnWillDisAppear(AceType::RawPtr(navDestinationNode), std::move(willDisAppear));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillDisAppear_, nullptr);
+    eventHub->onWillDisAppear_();
+    EXPECT_TRUE(willDisAppearFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnWillDisAppear(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillDisAppearTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test member SetOnWillDisAppear with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillDisAppearTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool willDisAppearFired = false;
+    auto willDisAppear = [&willDisAppearFired]() { willDisAppearFired = true; };
+    navdestinationModel.SetOnWillDisAppear(std::move(willDisAppear));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillDisAppear_, nullptr);
+    eventHub->onWillDisAppear_();
+    EXPECT_TRUE(willDisAppearFired);
+    navdestinationModel.SetOnWillDisAppear(nullptr);
+    EXPECT_EQ(eventHub->onWillDisAppear_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillShowTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test SetOnWillShow(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillShowTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool willShowFired = false;
+    auto willShow = [&willShowFired]() { willShowFired = true; };
+    NavDestinationModelNG::SetOnWillShow(AceType::RawPtr(navDestinationNode), std::move(willShow));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillShow_, nullptr);
+    eventHub->onWillShow_();
+    EXPECT_TRUE(willShowFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnWillShow(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillShowTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test member SetOnWillShow with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillShowTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool willShowFired = false;
+    auto willShow = [&willShowFired]() { willShowFired = true; };
+    navdestinationModel.SetOnWillShow(std::move(willShow));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillShow_, nullptr);
+    eventHub->onWillShow_();
+    EXPECT_TRUE(willShowFired);
+    navdestinationModel.SetOnWillShow(nullptr);
+    EXPECT_EQ(eventHub->onWillShow_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillHideTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test SetOnWillHide(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillHideTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool willHideFired = false;
+    auto willHide = [&willHideFired]() { willHideFired = true; };
+    NavDestinationModelNG::SetOnWillHide(AceType::RawPtr(navDestinationNode), std::move(willHide));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillHide_, nullptr);
+    eventHub->onWillHide_();
+    EXPECT_TRUE(willHideFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnWillHide(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnWillHideTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test member SetOnWillHide with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnWillHideTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool willHideFired = false;
+    auto willHide = [&willHideFired]() { willHideFired = true; };
+    navdestinationModel.SetOnWillHide(std::move(willHide));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onWillHide_, nullptr);
+    eventHub->onWillHide_();
+    EXPECT_TRUE(willHideFired);
+    navdestinationModel.SetOnWillHide(nullptr);
+    EXPECT_EQ(eventHub->onWillHide_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnActiveTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(eventHub) = false
+ *           Test SetOnActive(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnActiveTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool onActiveFired = false;
+    auto onActive = [&onActiveFired](int32_t reason) { onActiveFired = true; };
+    NavDestinationModelNG::SetOnActive(AceType::RawPtr(navDestinationNode), std::move(onActive));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onActive_, nullptr);
+    eventHub->onActive_(0);
+    EXPECT_TRUE(onActiveFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnActive(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnActiveTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(eventHub) = false
+ *           Test member SetOnActive with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnActiveTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool onActiveFired = false;
+    auto onActive = [&onActiveFired](int32_t reason) { onActiveFired = true; };
+    navdestinationModel.SetOnActive(std::move(onActive));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onActive_, nullptr);
+    eventHub->onActive_(0);
+    EXPECT_TRUE(onActiveFired);
+    navdestinationModel.SetOnActive(nullptr);
+    EXPECT_EQ(eventHub->onActive_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnInactiveTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(eventHub) = false
+ *           Test SetOnInactive(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnInactiveTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool onInactiveFired = false;
+    auto onInactive = [&onInactiveFired](int32_t reason) { onInactiveFired = true; };
+    NavDestinationModelNG::SetOnInactive(AceType::RawPtr(navDestinationNode), std::move(onInactive));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onInactive_, nullptr);
+    eventHub->onInactive_(0);
+    EXPECT_TRUE(onInactiveFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnInactive(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnInactiveTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(eventHub) = false
+ *           Test member SetOnInactive with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnInactiveTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool onInactiveFired = false;
+    auto onInactive = [&onInactiveFired](int32_t reason) { onInactiveFired = true; };
+    navdestinationModel.SetOnInactive(std::move(onInactive));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onInactive_, nullptr);
+    eventHub->onInactive_(0);
+    EXPECT_TRUE(onInactiveFired);
+    navdestinationModel.SetOnInactive(nullptr);
+    EXPECT_EQ(eventHub->onInactive_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnNewParamTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(eventHub) = false
+ *           Test SetOnNewParam(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnNewParamTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool onNewParamFired = false;
+    auto onNewParam = [&onNewParamFired](napi_value param) { onNewParamFired = true; };
+    NavDestinationModelNG::SetOnNewParam(AceType::RawPtr(navDestinationNode), std::move(onNewParam));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onNewParamCallback_, nullptr);
+    eventHub->onNewParamCallback_(nullptr);
+    EXPECT_TRUE(onNewParamFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnNewParam(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnNewParamTest002
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(eventHub) = false
+ *           Test member SetOnNewParam with null and non-null callbacks.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnNewParamTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    bool onNewParamFired = false;
+    auto onNewParam = [&onNewParamFired](napi_value param) { onNewParamFired = true; };
+    navdestinationModel.SetOnNewParam(std::move(onNewParam));
+    auto eventHub = frameNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onNewParamCallback_, nullptr);
+    eventHub->onNewParamCallback_(nullptr);
+    EXPECT_TRUE(onNewParamFired);
+    navdestinationModel.SetOnNewParam(nullptr);
+    EXPECT_EQ(eventHub->onNewParamCallback_, nullptr);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnPopTest001
+ * @tc.desc: Branch: if (!onPop) = false, CHECK_NULL_VOID(navDestination) = false,
+ *           CHECK_NULL_VOID(pattern) = false, CHECK_NULL_VOID(context) = false,
+ *           CHECK_NULL_VOID(navPathInfo) = false
+ *           Test SetOnPop(FrameNode*, callback) with valid frameNode and full context.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnPopTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navDestinationContext = AceType::MakeRefPtr<NG::NavDestinationContext>();
+    auto navPathInfo = AceType::MakeRefPtr<NavPathInfo>(PAGE01, false);
+    navDestinationContext->SetNavPathInfo(navPathInfo);
+    navDestinationPattern->SetNavDestinationContext(navDestinationContext);
+    std::string popName = "";
+    auto onPop = [&popName](const RefPtr<NavPathInfo>& info) { popName = info->GetName(); };
+    NavDestinationModelNG::SetOnPop(AceType::RawPtr(navDestinationNode), std::move(onPop));
+    EXPECT_EQ(popName, PAGE01);
+    // Branch: if (!onPop) = true, null callback returns directly.
+    NavDestinationModelNG::SetOnPop(AceType::RawPtr(navDestinationNode), nullptr);
+    // Branch: CHECK_NULL_VOID(navDestination) = true with null frameNode, callback not invoked.
+    bool nullNodeCallbackFired = false;
+    auto onPopNullNode = [&nullNodeCallbackFired](const RefPtr<NavPathInfo>&) { nullNodeCallbackFired = true; };
+    NavDestinationModelNG::SetOnPop(nullptr, std::move(onPopNullNode));
+    EXPECT_FALSE(nullNodeCallbackFired);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnBackPressedTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test SetOnBackPressed(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnBackPressedTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool onBackPressedFired = false;
+    auto onBackPressed = [&onBackPressedFired]() {
+        onBackPressedFired = true;
+        return true;
+    };
+    NavDestinationModelNG::SetOnBackPressed(AceType::RawPtr(navDestinationNode), std::move(onBackPressed));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onBackPressedEvent_, nullptr);
+    EXPECT_TRUE(eventHub->onBackPressedEvent_());
+    EXPECT_TRUE(onBackPressedFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnBackPressed(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnReadyTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationEventHub) = false
+ *           Test SetOnReady(FrameNode*, callback) with valid frameNode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetOnReadyTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    bool onReadyFired = false;
+    auto onReady = [&onReadyFired](RefPtr<NavDestinationContext>) { onReadyFired = true; };
+    NavDestinationModelNG::SetOnReady(AceType::RawPtr(navDestinationNode), std::move(onReady));
+    auto eventHub = navDestinationNode->GetEventHub<NavDestinationEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    ASSERT_NE(eventHub->onReadyEvent_, nullptr);
+    eventHub->onReadyEvent_(nullptr);
+    EXPECT_TRUE(onReadyFired);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetOnReady(nullptr, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetBackButtonMaterialColor001
+ * @tc.desc: Branch: if (SystemProperties::ConfigChangePerform() && resObj) = false and = true
+ *           Test member SetBackButtonMaterialColor with valid color, nullopt and resObj.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetBackButtonMaterialColor001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+
+    // Branch: if (SystemProperties::ConfigChangePerform() && resObj) = false, color is set directly.
+    navdestinationModel.SetBackButtonMaterialColor(Color::BLACK, nullptr);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::optional<Color>(Color::BLACK));
+    navdestinationModel.SetBackButtonMaterialColor(std::nullopt, nullptr);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::nullopt);
+    // Branch: if (SystemProperties::ConfigChangePerform() && resObj) = true, resObj registered.
+    g_isConfigChangePerform = true;
+    RefPtr<ResourceObject> resObj = AceType::MakeRefPtr<ResourceObject>(BUNDLE_NAME, MODULE_NAME, 0);
+    navdestinationModel.SetBackButtonMaterialColor(Color::RED, resObj);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::optional<Color>(Color::RED));
+    // Update func: mock ParseResColor fails, color falls back to nullopt.
+    titleBarPattern->OnColorModeChange(1);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::nullopt);
+    g_isConfigChangePerform = false;
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetBackButtonMaterialColor101
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false,
+ *           if (SystemProperties::ConfigChangePerform() && resObj) = false and = true
+ *           Test static SetBackButtonMaterialColor(FrameNode*, color, resObj).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetBackButtonMaterialColor101, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    navDestinationNode->titleBarNode_ = titleBarNode;
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+
+    // Branch: if (SystemProperties::ConfigChangePerform() && resObj) = false, color is set directly.
+    NavDestinationModelNG::SetBackButtonMaterialColor(AceType::RawPtr(navDestinationNode), Color::BLACK, nullptr);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::optional<Color>(Color::BLACK));
+    // Branch: if (SystemProperties::ConfigChangePerform() && resObj) = true, resObj registered.
+    g_isConfigChangePerform = true;
+    RefPtr<ResourceObject> resObj = AceType::MakeRefPtr<ResourceObject>(BUNDLE_NAME, MODULE_NAME, 0);
+    NavDestinationModelNG::SetBackButtonMaterialColor(AceType::RawPtr(navDestinationNode), Color::RED, resObj);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::optional<Color>(Color::RED));
+    // Update func: mock ParseResColor fails, color falls back to nullopt.
+    titleBarPattern->OnColorModeChange(1);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::nullopt);
+    g_isConfigChangePerform = false;
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetBackButtonMaterialColor(nullptr, Color::BLACK, nullptr);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetFullScreenOverlayTest001
+ * @tc.desc: Branch: if (fullScreenOverlay.has_value()) = true and = false
+ *           Test member and static SetFullScreenOverlay.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetFullScreenOverlayTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto layoutProperty = navDestinationNode->GetLayoutPropertyPtr<NavDestinationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    // Member version delegates to static version with stack main frame node.
+    navdestinationModel.SetFullScreenOverlay(true);
+    EXPECT_TRUE(layoutProperty->HasFullScreenOverlay());
+    EXPECT_TRUE(layoutProperty->GetFullScreenOverlayValue(false));
+    // Branch: if (fullScreenOverlay.has_value()) = false, reset property.
+    navdestinationModel.SetFullScreenOverlay(std::nullopt);
+    EXPECT_FALSE(layoutProperty->HasFullScreenOverlay());
+    // Static FrameNode* version, set false value.
+    NavDestinationModelNG::SetFullScreenOverlay(navDestinationNode, false);
+    EXPECT_TRUE(layoutProperty->HasFullScreenOverlay());
+    EXPECT_FALSE(layoutProperty->GetFullScreenOverlayValue(true));
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelNG::SetFullScreenOverlay(nullptr, true);
+    EXPECT_FALSE(layoutProperty->GetFullScreenOverlayValue(true));
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetToolbarMorebuttonOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false, CHECK_NULL_VOID(navDestinationGroupNode) = false
+ *           Test member SetToolbarMorebuttonOptions with valid stack frame node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetToolbarMorebuttonOptions001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto toolBarNode = AceType::DynamicCast<NavToolbarNode>(navDestinationNode->GetToolBarNode());
+    ASSERT_NE(toolBarNode, nullptr);
+
+    MoreButtonOptions opt;
+    opt.bgOptions.color = Color::RED;
+    navdestinationModel.SetToolbarMorebuttonOptions(std::move(opt));
+    // Options are applied on the toolbar pattern, toolbar node keeps attached to navdestination.
+    EXPECT_EQ(navDestinationNode->GetToolBarNode()->GetId(), toolBarNode->GetId());
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: UpdateBindingWithScrollableTest001
+ * @tc.desc: Branch: CHECK_NULL_VOID(callback) = false, CHECK_NULL_VOID(frameNode) = false,
+ *           CHECK_NULL_VOID(node) = false, CHECK_NULL_VOID(pattern) = false
+ *           Test static UpdateBindingWithScrollable(FrameNode*, callback).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, UpdateBindingWithScrollableTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto processor = AceType::MakeRefPtr<MockNavDestinationScrollableProcessor>();
+    navDestinationPattern->SetScrollableProcessor(processor);
+    bool callbackFired = false;
+    RefPtr<NavDestinationScrollableProcessor> receivedProcessor = nullptr;
+    auto callback = [&callbackFired, &receivedProcessor](
+                        const RefPtr<NavDestinationScrollableProcessor>& received) {
+        callbackFired = true;
+        receivedProcessor = received;
+    };
+    NavDestinationModelNG::UpdateBindingWithScrollable(AceType::RawPtr(navDestinationNode), std::move(callback));
+    EXPECT_TRUE(callbackFired);
+    EXPECT_EQ(receivedProcessor, processor);
+    // Branch: CHECK_NULL_VOID(callback) = true, null callback returns directly.
+    NavDestinationModelNG::UpdateBindingWithScrollable(AceType::RawPtr(navDestinationNode), nullptr);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    auto nullNodeCallback = [](const RefPtr<NavDestinationScrollableProcessor>&) {};
+    NavDestinationModelNG::UpdateBindingWithScrollable(nullptr, std::move(nullNodeCallback));
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetFreezeTest002
+ * @tc.desc: Branch: if (!isValid) = true and = false
+ *           Test static SetFreeze(FrameNode*, freeze, isValid).
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetFreezeTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    renderContext->UpdateFreeze(false);
+
+    // Branch: if (!isValid) = false, freeze is applied.
+    NavDestinationModelNG::SetFreeze(navDestinationNode, true, true);
+    EXPECT_TRUE(renderContext->propFreeze_.value());
+    EXPECT_TRUE(navDestinationNode->isUserSetFreeze_);
+    // Branch: if (!isValid) = true, freeze is reset and user-set flag is false.
+    NavDestinationModelNG::SetFreeze(navDestinationNode, true, false);
+    EXPECT_FALSE(renderContext->propFreeze_.value());
+    EXPECT_FALSE(navDestinationNode->isUserSetFreeze_);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetHideBackButtonTest001
+ * @tc.desc: Branch: if (!navDestinationLayoutProperty->HasHideBackButton() ||
+ *           (hideBackButton != navDestinationLayoutProperty->GetHideBackButtonValue())) = true
+ *           Condition: !HasHideBackButton() = true, new node without property set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetHideBackButtonTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto navDestinationLayoutProperty = navDestinationNode->GetLayoutPropertyPtr<NavDestinationLayoutProperty>();
+    ASSERT_NE(navDestinationLayoutProperty, nullptr);
+    EXPECT_FALSE(navDestinationLayoutProperty->HasHideBackButton());
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->SetNeedResetMainTitleProperty(false);
+    titleBarPattern->SetNeedResetSubTitleProperty(false);
+
+    navdestinationModel.SetHideBackButton(true);
+    EXPECT_TRUE(titleBarPattern->shouldResetMainTitleProperty_);
+    EXPECT_TRUE(titleBarPattern->shouldResetSubTitleProperty_);
+    EXPECT_TRUE(navDestinationLayoutProperty->GetHideBackButtonValue(false));
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetCustomMenu001
+ * @tc.desc: Branch: if (navDestinationGroupNode->GetMenu()) = false -> ADD;
+ *           if (customMenu->GetId() == navDestinationGroupNode->GetMenu()->GetId()) = true -> NONE;
+ *           different id -> REPLACE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, SetCustomMenu001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto customNode1 = FrameNode::GetOrCreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    auto customNode2 = FrameNode::GetOrCreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(customNode1, nullptr);
+    ASSERT_NE(customNode2, nullptr);
+
+    // Branch: if (navDestinationGroupNode->GetMenu()) = false, add new custom menu.
+    navdestinationModel.SetCustomMenu(customNode1);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperation(), ChildNodeOperation::ADD);
+    EXPECT_TRUE(navDestinationNode->GetPrevMenuIsCustomValue(false));
+    // Branch: if (customMenu->GetId() == GetMenu()->GetId()) = true, operation keeps NONE.
+    navDestinationNode->UpdateMenuNodeOperation(ChildNodeOperation::ADD);
+    navdestinationModel.SetCustomMenu(customNode1);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperation(), ChildNodeOperation::NONE);
+    // Branch: id not equal, replace previous custom menu.
+    navdestinationModel.SetCustomMenu(customNode2);
+    EXPECT_EQ(navDestinationNode->GetMenuNodeOperation(), ChildNodeOperation::REPLACE);
+    EXPECT_EQ(navDestinationNode->GetMenu()->GetId(), customNode2->GetId());
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: ParseTitleHeight002
+ * @tc.desc: Branch: if (heightValue == NG::TITLE_MAIN_WITH_SUB) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, ParseTitleHeight002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->AddResCache("navDestination.title.customtitle", "MainWithSub");
+
+    CalcDimension height = NavDestinationModelNG::ParseTitleHeight(titleBarNode, nullptr);
+    EXPECT_EQ(height, DOUBLE_LINE_TITLEBAR_HEIGHT);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: ParseTitleHeight003
+ * @tc.desc: Branch: if (heightValue == NG::TITLE_MAIN_WITH_SUB) = false,
+ *           if (heightValue == NG::TITLE_MAIN) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, ParseTitleHeight003, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->AddResCache("navDestination.title.customtitle", "MainOnly");
+
+    CalcDimension height = NavDestinationModelNG::ParseTitleHeight(titleBarNode, nullptr);
+    EXPECT_EQ(height, SINGLE_LINE_TITLEBAR_HEIGHT);
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: ParseTitleHeight004
+ * @tc.desc: Branch: if (heightValue == NG::TITLE_MAIN_WITH_SUB) = false,
+ *           if (heightValue == NG::TITLE_MAIN) = false,
+ *           if (heightString.empty()) = false, height parsed from cached string.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, ParseTitleHeight004, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->AddResCache("navDestination.title.customtitle", "100vp");
+
+    CalcDimension height = NavDestinationModelNG::ParseTitleHeight(titleBarNode, nullptr);
+    EXPECT_EQ(height, CalcDimension(Dimension(100.0, DimensionUnit::VP)));
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateBackButtonTest001
+ * @tc.desc: Branch: if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE)) = true,
+ *           if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE) && IsNeedSymbol()) = true,
+ *           CreateSymbolBackButton creates symbol child on back button.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, CreateBackButtonTest001, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    APIVersionGuard apiVersionGuard(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    ASSERT_EQ(backButton->GetChildren().size(), 1);
+    EXPECT_EQ(backButton->GetChildAtIndex(0)->GetTag(), V2::SYMBOL_ETS_TAG);
+    auto backButtonFrameNode = AceType::DynamicCast<FrameNode>(backButton);
+    ASSERT_NE(backButtonFrameNode, nullptr);
+    const auto& calcLayoutConstraint = backButtonFrameNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcLayoutConstraint, nullptr);
+    ASSERT_TRUE(calcLayoutConstraint->selfIdealSize.has_value());
+    EXPECT_EQ(calcLayoutConstraint->selfIdealSize->Width().value(), CalcLength(Dimension()));
+    EXPECT_EQ(calcLayoutConstraint->selfIdealSize->Height().value(), CalcLength(Dimension()));
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateBackButtonTest002
+ * @tc.desc: Branch: if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE)) = true,
+ *           if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE) && IsNeedSymbol()) = false,
+ *           CreateImageBackButton creates image child on back button.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, CreateBackButtonTest002, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    APIVersionGuard apiVersionGuard(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    bool backupIsNeedSymbol = g_isNeedSymbol;
+    g_isNeedSymbol = false;
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    ASSERT_EQ(backButton->GetChildren().size(), 1);
+    EXPECT_EQ(backButton->GetChildAtIndex(0)->GetTag(), V2::BACK_BUTTON_IMAGE_ETS_TAG);
+    g_isNeedSymbol = backupIsNeedSymbol;
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateBackButtonTest003
+ * @tc.desc: Branch: if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE)) = false,
+ *           back button uses default size, transparent background and image child.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelTestNg, CreateBackButtonTest003, TestSize.Level1)
+{
+    NavDestinationModelTestNg::SetUpTestCase();
+    APIVersionGuard apiVersionGuard(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    NavDestinationModelNG navdestinationModel;
+    navdestinationModel.Create();
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    ASSERT_EQ(backButton->GetChildren().size(), 1);
+    EXPECT_EQ(backButton->GetChildAtIndex(0)->GetTag(), V2::BACK_BUTTON_IMAGE_ETS_TAG);
+    auto backButtonFrameNode = AceType::DynamicCast<FrameNode>(backButton);
+    ASSERT_NE(backButtonFrameNode, nullptr);
+    const auto& calcLayoutConstraint = backButtonFrameNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcLayoutConstraint, nullptr);
+    ASSERT_TRUE(calcLayoutConstraint->selfIdealSize.has_value());
+    EXPECT_EQ(calcLayoutConstraint->selfIdealSize->Width().value(), CalcLength(BACK_BUTTON_SIZE));
+    EXPECT_EQ(calcLayoutConstraint->selfIdealSize->Height().value(), CalcLength(BACK_BUTTON_SIZE));
+    auto renderContext = backButtonFrameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->propBackgroundColor_, Color::TRANSPARENT);
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    ViewStackProcessor::GetInstance()->ClearStack();
+    NavDestinationModelTestNg::TearDownTestCase();
 }
 } // namespace OHOS::Ace::NG

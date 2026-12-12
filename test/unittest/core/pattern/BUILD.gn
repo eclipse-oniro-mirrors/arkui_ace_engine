@@ -209,7 +209,7 @@ group("core_pattern_unittest") {
       "menu:menu_test_ng",
       "movingphoto:movingphoto_test_ng",
 
-      # "navigation:navigation_test_ng",
+      "navigation:navigation_test_ng",
       "navigator:navigator_test_ng",
 
       # "navrouter:navdestination_test_ng",

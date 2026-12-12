@@ -76,6 +76,35 @@ void ThemeManagerSetTime(RefPtr<MockThemeManager>& themeManager)
     EXPECT_CALL(*themeManager, GetTheme(_)).Times(0);
     EXPECT_CALL(*themeManager, GetTheme(_, _)).Times(0);
 }
+
+// NavigationStack subclass that lets PushInPIP take the MoveIndexToTop branch: GetJsIndexFromNativeIndex
+// is virtual on NavigationStack and returns -1 in the base implementation.
+class NavBarTestNgJsIndexStack : public NavigationStack {
+    DECLARE_ACE_TYPE(NavBarTestNgJsIndexStack, NavigationStack);
+public:
+    NavBarTestNgJsIndexStack() = default;
+    ~NavBarTestNgJsIndexStack() override = default;
+
+    int32_t GetJsIndexFromNativeIndex(int32_t index) override
+    {
+        return jsIndex_;
+    }
+
+    void MoveIndexToTop(int32_t index) override
+    {
+        moveIndexToTopCount_++;
+    }
+
+    int32_t jsIndex_ = 1;
+    int32_t moveIndexToTopCount_ = 0;
+};
+
+RefPtr<NavDestinationGroupNode> CreateNavDestinationForBranch()
+{
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    return navDestinationNode;
+}
 } // namespace
 
 class NavBarTestNg : public testing::Test {
@@ -1914,5 +1943,317 @@ HWTEST_F(NavBarTestNg, OnDetachFromMainTreeMultiThread, TestSize.Level1)
      * @tc.expected: OnDetachFromMainTreeMultiThread is called.
      */
     navBarpattern_->OnDetachFromMainTree(); // call OnAttachToMainTreeMultiThread
+}
+
+// ===================== Branch coverage tests for inner_navigation_controller =====================
+
+/**
+ * @tc.name: InnerNavigationControllerPushInPIPBranch001
+ * @tc.desc: Branch: GetFromCacheNode(handle) has value in PushInPIP;
+ *           Branch: for loop finds the pip node and jsIndex < 0 so Push is called;
+ *           Branch: ReOrderCache puts the pip node at the front of cacheNodes_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, InnerNavigationControllerPushInPIPBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create navigation pattern with a stack whose top is another node.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("BackButton", 33, AceType::MakeRefPtr<NavigationPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto navigationPattern = frameNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->navigationStack_ = navigationStack;
+
+    /**
+     * @tc.steps: step2. create nav destination nodes, the pip node is in cacheNodes_ and in the stack.
+     */
+    auto pipNode = CreateNavDestinationForBranch();
+    ASSERT_NE(pipNode, nullptr);
+    auto topNode = CreateNavDestinationForBranch();
+    ASSERT_NE(topNode, nullptr);
+    NavPathList navPathList;
+    navPathList.emplace_back(std::make_pair("pagePip", pipNode));
+    navPathList.emplace_back(std::make_pair("pageTop", topNode));
+    navigationStack->SetNavPathList(navPathList);
+    NavPathList cacheNodes;
+    cacheNodes.emplace_back(std::make_pair("pageTop", topNode));
+    cacheNodes.emplace_back(std::make_pair("pagePip", pipNode));
+    navigationStack->cacheNodes_ = cacheNodes;
+    int32_t handle = pipNode->GetId();
+    ASSERT_NE(handle, 0);
+
+    /**
+     * @tc.steps: step3. call PushInPIP with the pip node handle.
+     */
+    auto innerNavigationController = navigationPattern->navigationController_;
+    ASSERT_NE(innerNavigationController, nullptr);
+    innerNavigationController->PushInPIP(handle);
+
+    /**
+     * @tc.steps: step4. check results.
+     * @tc.expected: ReOrderCache moved the pip node to the front of the cache nodes and it stays cached.
+     */
+    EXPECT_EQ(navigationStack->cacheNodes_.size(), 2);
+    EXPECT_EQ(navigationStack->cacheNodes_.front().second, pipNode);
+    EXPECT_EQ(navigationStack->GetFromCacheNode(handle).has_value(), true);
+    EXPECT_EQ(navigationStack->GetAllNavDestinationNodes().size(), 2);
+}
+
+/**
+ * @tc.name: InnerNavigationControllerPushInPIPBranch002
+ * @tc.desc: Branch: findPipNode is true and jsIndex >= 0 so MoveIndexToTop is called in PushInPIP.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, InnerNavigationControllerPushInPIPBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create navigation pattern with a js-index stack.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("BackButton", 33, AceType::MakeRefPtr<NavigationPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto navigationPattern = frameNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavBarTestNgJsIndexStack>();
+    navigationStack->jsIndex_ = 1;
+    navigationPattern->navigationStack_ = navigationStack;
+
+    /**
+     * @tc.steps: step2. create nav destination nodes, the pip node is in cacheNodes_ and in the stack.
+     */
+    auto pipNode = CreateNavDestinationForBranch();
+    ASSERT_NE(pipNode, nullptr);
+    auto topNode = CreateNavDestinationForBranch();
+    ASSERT_NE(topNode, nullptr);
+    NavPathList navPathList;
+    navPathList.emplace_back(std::make_pair("pagePip", pipNode));
+    navPathList.emplace_back(std::make_pair("pageTop", topNode));
+    navigationStack->SetNavPathList(navPathList);
+    NavPathList cacheNodes;
+    cacheNodes.emplace_back(std::make_pair("pageTop", topNode));
+    cacheNodes.emplace_back(std::make_pair("pagePip", pipNode));
+    navigationStack->cacheNodes_ = cacheNodes;
+    int32_t handle = pipNode->GetId();
+    ASSERT_NE(handle, 0);
+
+    /**
+     * @tc.steps: step3. call PushInPIP with the pip node handle.
+     */
+    auto innerNavigationController = navigationPattern->navigationController_;
+    ASSERT_NE(innerNavigationController, nullptr);
+    innerNavigationController->PushInPIP(handle);
+
+    /**
+     * @tc.steps: step4. check results.
+     * @tc.expected: MoveIndexToTop is called because the js index is not negative.
+     */
+    EXPECT_EQ(navigationStack->moveIndexToTopCount_, 1);
+    EXPECT_EQ(navigationStack->cacheNodes_.front().second, pipNode);
+}
+
+/**
+ * @tc.name: InnerNavigationControllerPushInPIPBranch003
+ * @tc.desc: Branch: findPipNode is false so Push(cacheNode->first) is called in PushInPIP.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, InnerNavigationControllerPushInPIPBranch003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create navigation pattern with a stack.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("BackButton", 33, AceType::MakeRefPtr<NavigationPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto navigationPattern = frameNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->navigationStack_ = navigationStack;
+
+    /**
+     * @tc.steps: step2. the pip node is only cached, it is not part of the nav path list.
+     */
+    auto pipNode = CreateNavDestinationForBranch();
+    ASSERT_NE(pipNode, nullptr);
+    auto topNode = CreateNavDestinationForBranch();
+    ASSERT_NE(topNode, nullptr);
+    NavPathList navPathList;
+    navPathList.emplace_back(std::make_pair("pageTop", topNode));
+    navigationStack->SetNavPathList(navPathList);
+    NavPathList cacheNodes;
+    cacheNodes.emplace_back(std::make_pair("pageTop", topNode));
+    cacheNodes.emplace_back(std::make_pair("pagePip", pipNode));
+    navigationStack->cacheNodes_ = cacheNodes;
+    int32_t handle = pipNode->GetId();
+    ASSERT_NE(handle, 0);
+
+    /**
+     * @tc.steps: step3. call PushInPIP with the pip node handle.
+     */
+    auto innerNavigationController = navigationPattern->navigationController_;
+    ASSERT_NE(innerNavigationController, nullptr);
+    innerNavigationController->PushInPIP(handle);
+
+    /**
+     * @tc.steps: step4. check results.
+     * @tc.expected: the pip node is not found in the stack so the push-by-name branch runs and the cache
+     *               is reordered with the pip node first.
+     */
+    EXPECT_EQ(navigationStack->cacheNodes_.front().second, pipNode);
+    EXPECT_EQ(navigationStack->GetAllNavDestinationNodes().size(), 1);
+}
+
+/**
+ * @tc.name: InnerNavigationControllerSetInPIPModeBranch001
+ * @tc.desc: Branch: if (cacheNode.has_value()) = true in SetInPIPMode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, InnerNavigationControllerSetInPIPModeBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create navigation pattern with a stack.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("BackButton", 33, AceType::MakeRefPtr<NavigationPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto navigationPattern = frameNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->navigationStack_ = navigationStack;
+
+    /**
+     * @tc.steps: step2. put the node in the cache before setting pip mode.
+     */
+    auto pipNode = CreateNavDestinationForBranch();
+    ASSERT_NE(pipNode, nullptr);
+    NavPathList cacheNodes;
+    cacheNodes.emplace_back(std::make_pair("pagePip", pipNode));
+    navigationStack->cacheNodes_ = cacheNodes;
+    int32_t handle = pipNode->GetId();
+    ASSERT_NE(handle, 0);
+
+    /**
+     * @tc.steps: step3. call SetInPIPMode with the cached node handle.
+     */
+    auto innerNavigationController = navigationPattern->navigationController_;
+    ASSERT_NE(innerNavigationController, nullptr);
+    innerNavigationController->SetInPIPMode(handle);
+
+    /**
+     * @tc.steps: step4. check results.
+     * @tc.expected: the node is already in the cache so SetInPIPMode returns early without touching the
+     *               nav path list.
+     */
+    EXPECT_EQ(navigationStack->cacheNodes_.size(), 1);
+    EXPECT_TRUE(navigationStack->GetAllNavDestinationNodes().empty());
+}
+
+/**
+ * @tc.name: InnerNavigationControllerSetInPIPModeBranch002
+ * @tc.desc: Branch: the loop matches the handle on a NavDestinationGroupNode so AddCacheNode succeeds
+ *           in SetInPIPMode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, InnerNavigationControllerSetInPIPModeBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create navigation pattern with a stack.
+     */
+    auto frameNode = FrameNode::CreateFrameNode("BackButton", 33, AceType::MakeRefPtr<NavigationPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto navigationPattern = frameNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->navigationStack_ = navigationStack;
+
+    /**
+     * @tc.steps: step2. put the nav destination node into the nav path list, keep the cache empty.
+     */
+    auto pipNode = CreateNavDestinationForBranch();
+    ASSERT_NE(pipNode, nullptr);
+    NavPathList navPathList;
+    navPathList.emplace_back(std::make_pair("pagePip", pipNode));
+    navigationStack->SetNavPathList(navPathList);
+    EXPECT_TRUE(navigationStack->cacheNodes_.empty());
+    EXPECT_FALSE(pipNode->IsCacheNode());
+    int32_t handle = pipNode->GetId();
+    ASSERT_NE(handle, 0);
+
+    /**
+     * @tc.steps: step3. call SetInPIPMode with the node handle.
+     */
+    auto innerNavigationController = navigationPattern->navigationController_;
+    ASSERT_NE(innerNavigationController, nullptr);
+    innerNavigationController->SetInPIPMode(handle);
+
+    /**
+     * @tc.steps: step4. check results.
+     * @tc.expected: the node is added into the cache and marked as a cache node.
+     */
+    EXPECT_EQ(navigationStack->cacheNodes_.size(), 1);
+    EXPECT_EQ(navigationStack->cacheNodes_.front().second, pipNode);
+    EXPECT_TRUE(pipNode->IsCacheNode());
+    EXPECT_EQ(navigationStack->GetFromCacheNode(handle).has_value(), true);
+}
+
+/**
+ * @tc.name: NavigationEventHubFireNavBarStateChangeBranch001
+ * @tc.desc: Branch: if (isVisible_.has_value()) = false (first fire) with onNavBarStateChangeEvent_ set
+ *           in FireNavBarStateChangeEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, NavigationEventHubFireNavBarStateChangeBranch001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a navigation group node and get its event hub.
+     */
+    auto navigationGroupNode = NavigationGroupNode::GetOrCreateGroupNode(NAVIGATION_GROUP_NODE,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationGroupNode, nullptr);
+    auto navigationEventHub = navigationGroupNode->GetEventHub<NavigationEventHub>();
+    ASSERT_NE(navigationEventHub, nullptr);
+    bool isSelected = false;
+    auto onChange = [&isSelected](bool select) { isSelected = select; };
+    navigationEventHub->SetOnNavBarStateChange(std::move(onChange));
+
+    /**
+     * @tc.steps: step2. fire the first state change.
+     * @tc.expected: isVisible_ is nullopt so the else branch runs and the event fires immediately.
+     */
+    navigationEventHub->FireNavBarStateChangeEvent(true);
+    EXPECT_EQ(isSelected, true);
+    EXPECT_EQ(navigationEventHub->isVisible_, true);
+
+    /**
+     * @tc.steps: step3. fire a changed value again.
+     * @tc.expected: the has_value branch runs and the event fires for the changed value.
+     */
+    navigationEventHub->FireNavBarStateChangeEvent(false);
+    EXPECT_EQ(isSelected, false);
+    EXPECT_EQ(navigationEventHub->isVisible_, false);
+}
+
+/**
+ * @tc.name: NavigationEventHubFireNavBarStateChangeBranch002
+ * @tc.desc: Branch: if (isVisible_.has_value()) = false (first fire) without onNavBarStateChangeEvent_ in
+ *           FireNavBarStateChangeEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavBarTestNg, NavigationEventHubFireNavBarStateChangeBranch002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a navigation group node and get its event hub without state change event.
+     */
+    auto navigationGroupNode = NavigationGroupNode::GetOrCreateGroupNode(NAVIGATION_GROUP_NODE,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationGroupNode, nullptr);
+    auto navigationEventHub = navigationGroupNode->GetEventHub<NavigationEventHub>();
+    ASSERT_NE(navigationEventHub, nullptr);
+    navigationEventHub->SetOnNavBarStateChange(nullptr);
+
+    /**
+     * @tc.steps: step2. fire the first state change.
+     * @tc.expected: no callback is registered but isVisible_ is still recorded.
+     */
+    navigationEventHub->FireNavBarStateChangeEvent(false);
+    EXPECT_EQ(navigationEventHub->isVisible_, false);
 }
 } // namespace OHOS::Ace::NG

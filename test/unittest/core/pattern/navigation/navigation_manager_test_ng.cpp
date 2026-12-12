@@ -14,6 +14,7 @@
  */
 
 #include <optional>
+#include <sstream>
 
 #include "gtest/gtest.h"
 #include "mock_navigation_route.h"
@@ -24,6 +25,8 @@
 #include "core/components_ng/pattern/navigation/nav_bar_pattern.h"
 #include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
+#include "core/components_ng/manager/force_split/force_split_manager.h"
+#include "base/log/dump_log.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "test/mock/frameworks/core/components_ng/render/mock_render_context.h"
@@ -83,8 +86,8 @@ std::string BuildSequentialRestoreInfo(const std::string& navigationId, int32_t 
         primary->Put("launchMode", static_cast<int32_t>(LaunchMode::MOVE_TO_TOP_SINGLETON));
         navPathArray->Put(primary);
     }
-    const int32_t PAGE_COUNT_TWO = 2;
-    if (pageCount >= PAGE_COUNT_TWO) {
+    const int32_t pageCountTwo = 2;
+    if (pageCount >= pageCountTwo) {
         auto secondary = JsonUtil::Create(true);
         secondary->Put("name", PAGE2.c_str());
         secondary->Put("param", PARAM2.c_str());
@@ -93,8 +96,8 @@ std::string BuildSequentialRestoreInfo(const std::string& navigationId, int32_t 
         secondary->Put("launchMode", static_cast<int32_t>(LaunchMode::NEW_INSTANCE));
         navPathArray->Put(secondary);
     }
-    const int32_t PAGE_COUNT_THREE = 3;
-    if (pageCount >= PAGE_COUNT_THREE) {
+    const int32_t pageCountThree = 3;
+    if (pageCount >= pageCountThree) {
         auto ignored = JsonUtil::Create(true);
         ignored->Put("name", "Page3");
         ignored->Put("param", "Param3");
@@ -105,6 +108,28 @@ std::string BuildSequentialRestoreInfo(const std::string& navigationId, int32_t 
     }
     root->Put("navPathArray", navPathArray);
     return root->ToString();
+}
+
+constexpr int32_t TEST_INVALID_NODE_ID = -1;
+const std::string NAVIGATION_ID2 = "Navigation2";
+const std::string MISMATCH_NAVIGATION_ID = "MismatchNavigation";
+
+RefPtr<FrameNode> CreateFrameNodeByTag(const std::string& tag)
+{
+    return FrameNode::CreateFrameNode(
+        tag, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>(), true);
+}
+
+RefPtr<NavDestinationGroupNode> CreateNavDestinationNode()
+{
+    return NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+}
+
+RefPtr<FrameNode> CreatePageNodeWithUrl(const std::string& url)
+{
+    return FrameNode::CreateFrameNode(V2::PAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>(1, url, url)), true);
 }
 } // namespace
 
@@ -2207,8 +2232,8 @@ HWTEST_F(NavigationManagerTestNg, IsTargetForceSplitNav007, TestSize.Level1)
     */
     NavigationManagerTestNg::SetUpTestSuite();
 
-    const std::string TARGET_NAV_ID = "TargetNavigation001";
-    const std::string CURRENT_NAV_ID = "DifferentNavigation002";
+    const std::string targetNavId = "TargetNavigation001";
+    const std::string currentNavId = "DifferentNavigation002";
 
     auto navigationGroupNode = NavigationGroupNode::GetOrCreateGroupNode(
         V2::NAVIGATION_VIEW_ETS_TAG,
@@ -2220,7 +2245,7 @@ HWTEST_F(NavigationManagerTestNg, IsTargetForceSplitNav007, TestSize.Level1)
     /**
     * @tc.steps: step2. Set inspector ID different from target
     */
-    navigationGroupNode->propInspectorId_ = CURRENT_NAV_ID;
+    navigationGroupNode->propInspectorId_ = currentNavId;
 
     auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
     auto navigationPattern = navigationGroupNode->GetPattern<NavigationPattern>();
@@ -2246,7 +2271,7 @@ HWTEST_F(NavigationManagerTestNg, IsTargetForceSplitNav007, TestSize.Level1)
     /**
     * @tc.steps: step4. Set target navigation ID to different value
     */
-    navigationManager->SetForceSplitNavigationId(TARGET_NAV_ID);
+    navigationManager->SetForceSplitNavigationId(targetNavId);
 
     /**
     * @tc.steps: step5. Call GetIsTargetForceSplitNav
@@ -2439,6 +2464,1339 @@ HWTEST_F(NavigationManagerTestNg, IsTargetForceSplitNav010, TestSize.Level1)
 
     EXPECT_EQ(navigationPattern->GetIsTargetForceSplitNav(), false);
 
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+// ===================== Branch coverage tests for navigation_manager.cpp (supplement) =====================
+
+/**
+ * @tc.name: OnDumpInfo001
+ * @tc.desc: Branch: curNode->GetTag() == V2::NAVIGATION_VIEW_ETS_TAG = true (cast success)
+ *           Branch: curNode->GetTag() == V2::NAVDESTINATION_VIEW_ETS_TAG = true (cast success)
+ *           Branch: curNode->GetTag() == V2::NAVBAR_ETS_TAG = true (cast success)
+ *           Branch: parent->GetTag() == V2::PRIMARY_CONTENT_NODE_ETS_TAG = true,
+ *                   stack.top()->GetTag() != V2::NAVDESTINATION_VIEW_ETS_TAG = true (separator printed)
+ *           Branch: parent->GetTag() == V2::PRIMARY_CONTENT_NODE_ETS_TAG = false (no separator)
+ *           Branch: stack.top()->GetTag() != V2::NAVDESTINATION_VIEW_ETS_TAG = false (no separator)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnDumpInfo001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+
+    auto navigationGroupNode = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navigationGroupNode, nullptr);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navigationGroupNode->AddChild(navBarNode);
+    // parent is navigation node: primary content parent condition = false side
+    auto destDirect = CreateNavDestinationNode();
+    navigationGroupNode->AddChild(destDirect);
+    auto contentNode = CreateFrameNodeByTag(V2::PRIMARY_CONTENT_NODE_ETS_TAG);
+    navigationGroupNode->AddChild(contentNode);
+    auto destOne = CreateNavDestinationNode();
+    auto destTwo = CreateNavDestinationNode();
+    contentNode->AddChild(destOne);
+    contentNode->AddChild(destTwo);
+    // plain node behind destinations: separator condition of destTwo hits true side
+    contentNode->AddChild(CreateFrameNodeByTag(V2::TEXT_ETS_TAG));
+    root->AddChild(navigationGroupNode);
+
+    auto dumpStream = std::make_unique<std::ostringstream>();
+    std::ostringstream* rawStream = dumpStream.get();
+    DumpLog::GetInstance().SetDumpFile(std::move(dumpStream));
+    navigationManager->OnDumpInfo();
+    std::string dumpContent = rawStream->str();
+    DumpLog::GetInstance().Reset();
+
+    EXPECT_NE(dumpContent.find("Navigation number"), std::string::npos);
+    EXPECT_NE(dumpContent.find("|-> Navigation ID"), std::string::npos);
+    EXPECT_NE(dumpContent.find("NavBar"), std::string::npos);
+    EXPECT_NE(dumpContent.find("----------------------------------------------------------"), std::string::npos);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnDumpInfo002
+ * @tc.desc: Branch: CHECK_NULL_VOID(navigation) = true
+ *           Condition: node with NAVIGATION tag is not NavigationGroupNode, cast fails, dump returns early
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnDumpInfo002, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    root->AddChild(CreateFrameNodeByTag(V2::NAVIGATION_VIEW_ETS_TAG));
+
+    auto dumpStream = std::make_unique<std::ostringstream>();
+    std::ostringstream* rawStream = dumpStream.get();
+    DumpLog::GetInstance().SetDumpFile(std::move(dumpStream));
+    navigationManager->OnDumpInfo();
+    std::string dumpContent = rawStream->str();
+    DumpLog::GetInstance().Reset();
+
+    EXPECT_NE(dumpContent.find("Navigation number: 0"), std::string::npos);
+    EXPECT_EQ(dumpContent.find("|-> Navigation ID"), std::string::npos);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnDumpInfo003
+ * @tc.desc: Branch: CHECK_NULL_VOID(navDestination) = true
+ *           Condition: node with NAVDESTINATION tag is not NavDestinationGroupNode, cast fails, dump returns early
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnDumpInfo003, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    root->AddChild(CreateFrameNodeByTag(V2::NAVDESTINATION_VIEW_ETS_TAG));
+
+    auto dumpStream = std::make_unique<std::ostringstream>();
+    std::ostringstream* rawStream = dumpStream.get();
+    DumpLog::GetInstance().SetDumpFile(std::move(dumpStream));
+    navigationManager->OnDumpInfo();
+    std::string dumpContent = rawStream->str();
+    DumpLog::GetInstance().Reset();
+
+    EXPECT_NE(dumpContent.find("Navigation number: 0"), std::string::npos);
+    EXPECT_EQ(dumpContent.find("NavBar"), std::string::npos);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnDumpInfo004
+ * @tc.desc: Branch: CHECK_NULL_VOID(navBar) = true
+ *           Condition: node with NAVBAR tag is not NavBarNode, cast fails, dump returns early
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnDumpInfo004, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    root->AddChild(CreateFrameNodeByTag(V2::NAVBAR_ETS_TAG));
+
+    auto dumpStream = std::make_unique<std::ostringstream>();
+    std::ostringstream* rawStream = dumpStream.get();
+    DumpLog::GetInstance().SetDumpFile(std::move(dumpStream));
+    navigationManager->OnDumpInfo();
+    std::string dumpContent = rawStream->str();
+    DumpLog::GetInstance().Reset();
+
+    EXPECT_NE(dumpContent.find("Navigation number: 0"), std::string::npos);
+    EXPECT_EQ(dumpContent.find("| [/]{ NavBar"), std::string::npos);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnDumpInfo005
+ * @tc.desc: Branch: if (!(*it)) = true in children reverse-iteration loop
+ *           Condition: children list contains a null entry, dump skips it without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnDumpInfo005, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    auto navigationGroupNode = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navigationGroupNode, nullptr);
+    root->AddChild(navigationGroupNode);
+    RefPtr<UINode> nullChild;
+    navigationGroupNode->children_.push_back(nullChild);
+
+    auto dumpStream = std::make_unique<std::ostringstream>();
+    std::ostringstream* rawStream = dumpStream.get();
+    DumpLog::GetInstance().SetDumpFile(std::move(dumpStream));
+    navigationManager->OnDumpInfo();
+    std::string dumpContent = rawStream->str();
+    DumpLog::GetInstance().Reset();
+
+    EXPECT_NE(dumpContent.find("Navigation number: 1"), std::string::npos);
+    EXPECT_NE(dumpContent.find("|-> Navigation ID"), std::string::npos);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnDumpInfo006
+ * @tc.desc: Branch: if (!rootNode) = true
+ *           Condition: pipeline root element is null, dump returns early before printing
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnDumpInfo006, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    ASSERT_NE(pipelineContext->GetRootElement(), nullptr);
+    // reset root element to hit the invalid root node branch
+    pipelineContext->rootNode_.Reset();
+
+    auto dumpStream = std::make_unique<std::ostringstream>();
+    std::ostringstream* rawStream = dumpStream.get();
+    DumpLog::GetInstance().SetDumpFile(std::move(dumpStream));
+    navigationManager->OnDumpInfo();
+    std::string dumpContent = rawStream->str();
+    DumpLog::GetInstance().Reset();
+
+    EXPECT_EQ(dumpContent.find("Navigation number"), std::string::npos);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireOverlayLifecycle001
+ * @tc.desc: Branch: CHECK_NULL_VOID(node) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireOverlayLifecycle001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+
+    navigationManager->FireOverlayLifecycle(nullptr, static_cast<int32_t>(ON_ACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::OVERLAY));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireOverlayLifecycle002
+ * @tc.desc: Branch: CHECK_NULL_VOID(node) = false
+ *           Branch: if (lifecycle == NavDestinationLifecycle::ON_ACTIVE) = true (lower ON_INACTIVE)
+ *           Branch: tag == V2::MODAL_PAGE_TAG = true in FireLowerLayerLifecycle
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireOverlayLifecycle002, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    // modal page sits below the node, loop hits modal page before any dialog check
+    auto modalPageNode = CreateFrameNodeByTag(V2::MODAL_PAGE_TAG);
+    auto topNode = CreateFrameNodeByTag(V2::TEXT_ETS_TAG);
+    root->AddChild(modalPageNode);
+    root->AddChild(topNode);
+
+    navigationManager->FireOverlayLifecycle(topNode, static_cast<int32_t>(ON_ACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::OVERLAY));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireOverlayLifecycle003
+ * @tc.desc: Branch: if (lifecycle == NavDestinationLifecycle::ON_INACTIVE) = true (lower ON_ACTIVE)
+ *           Branch: node->GetTag() == V2::SHEET_PAGE_TAG = true in FireLowerLayerLifecycle
+ *           Branch: curNode = node->GetParent() (sheetWrapper) is used to locate layer index
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireOverlayLifecycle003, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    auto modalPageNode = CreateFrameNodeByTag(V2::MODAL_PAGE_TAG);
+    root->AddChild(modalPageNode);
+    auto sheetWrapperNode = CreateFrameNodeByTag(V2::SHEET_WRAPPER_TAG);
+    auto sheetPageNode = CreateFrameNodeByTag(V2::SHEET_PAGE_TAG);
+    sheetWrapperNode->AddChild(sheetPageNode);
+    root->AddChild(sheetWrapperNode);
+
+    navigationManager->FireOverlayLifecycle(sheetPageNode, static_cast<int32_t>(ON_INACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::SHEET));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireLowerLayerLifecycle001
+ * @tc.desc: Branch: curNode == nullptr, curNodeIndex = root children size
+ *           Branch: !child = true in the loop (null child entry is skipped)
+ *           Branch: tag == V2::SHEET_WRAPPER_TAG = true, fire lifecycle on sheetWrapper child
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireLowerLayerLifecycle001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    auto sheetWrapperNode = CreateFrameNodeByTag(V2::SHEET_WRAPPER_TAG);
+    auto sheetContentNode = CreateFrameNodeByTag(V2::SHEET_PAGE_TAG);
+    sheetWrapperNode->AddChild(sheetContentNode);
+    root->AddChild(sheetWrapperNode);
+    // inject a null child to cover the null-child skip branch of the lower-layer loop
+    RefPtr<UINode> nullChild;
+    root->children_.push_back(nullChild);
+
+    navigationManager->FireLowerLayerLifecycle(nullptr, static_cast<int32_t>(ON_ACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::SHEET));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireLowerLayerLifecycle002
+ * @tc.desc: Branch: IsOverlayValid(child) = true, overlay with visible child blocks lifecycle
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireLowerLayerLifecycle002, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    auto overlayNode = CreateFrameNodeByTag(V2::OVERLAY_ETS_TAG);
+    auto overlayChildNode = CreateFrameNodeByTag(V2::TEXT_ETS_TAG);
+    overlayChildNode->layoutProperty_->UpdateVisibility(VisibleType::VISIBLE);
+    overlayNode->AddChild(overlayChildNode);
+    root->AddChild(overlayNode);
+
+    navigationManager->FireLowerLayerLifecycle(nullptr, static_cast<int32_t>(ON_ACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::OVERLAY));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireLowerLayerLifecycle003
+ * @tc.desc: Branch: curNode is the first root child, loop not entered
+ *           Branch: CHECK_NULL_VOID(lastPage) = true, stage node has no page child
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireLowerLayerLifecycle003, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    auto stageNode = AceType::DynamicCast<FrameNode>(root->GetChildAtIndex(0));
+    ASSERT_NE(stageNode, nullptr);
+
+    navigationManager->FireLowerLayerLifecycle(stageNode, static_cast<int32_t>(ON_ACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::OVERLAY));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireLowerLayerLifecycle004
+ * @tc.desc: Branch: CHECK_NULL_VOID(lastPage) = false, last page of stage fires lifecycle
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireLowerLayerLifecycle004, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    auto root = pipelineContext->GetRootElement();
+    ASSERT_NE(root, nullptr);
+    auto stageNode = AceType::DynamicCast<FrameNode>(root->GetChildAtIndex(0));
+    ASSERT_NE(stageNode, nullptr);
+    auto pageNode = CreateFrameNodeByTag(V2::PAGE_ETS_TAG);
+    stageNode->AddChild(pageNode);
+
+    navigationManager->FireLowerLayerLifecycle(stageNode, static_cast<int32_t>(ON_ACTIVE),
+        static_cast<int32_t>(NavDestinationActiveReason::OVERLAY));
+
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: TryFindNewTargetNavigationDeep001
+ * @tc.desc: Branch: !IsForceSplitSupported(false) || existForceSplitNav.first || targetNavigationMap_.empty()
+ *           = false (search proceeds)
+ *           Branch: preNodeDepth.has_value() = false (first entry)
+ *           Branch: isTargetNav first clause (!id.has_value() && !depth.has_value()) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, TryFindNewTargetNavigationDeep001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    navigationManager->existForceSplitNav_ = { false, TEST_INVALID_NODE_ID };
+    navigationManager->SetForceSplitNavigationId(std::nullopt);
+    navigationManager->SetForceSplitNavigationDepth(std::nullopt);
+    navigationManager->currNestedDepth_ = 0;
+
+    auto pageNode = CreatePageNodeWithUrl("PageUrl");
+    auto navigationNode = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->pageNode_ = pageNode;
+    navigationNode->SetDepth(0);
+    navigationManager->AttachNavigation(navigationNode);
+
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(true);
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    navigationPattern->SetIsTargetForceSplitNav(false);
+
+    navigationManager->TryFindNewTargetNavigation();
+
+    EXPECT_TRUE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, navigationNode->GetId());
+    EXPECT_TRUE(navigationPattern->GetIsTargetForceSplitNav());
+    navigationManager->targetNavigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: TryFindNewTargetNavigationDeep002
+ * @tc.desc: Branch: preNodeDepth.has_value() && preNodeDepth.value() < pair.first.depth = true (nested depth++)
+ *           Branch: isTargetNav depth clause (depth.has_value() && depth == curNavDepth) = true
+ *           Branch: isTargetNav = false on outer navigation (continue loop)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, TryFindNewTargetNavigationDeep002, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    navigationManager->existForceSplitNav_ = { false, TEST_INVALID_NODE_ID };
+    navigationManager->SetForceSplitNavigationId(std::nullopt);
+    navigationManager->SetForceSplitNavigationDepth(1);
+    navigationManager->currNestedDepth_ = 0;
+
+    auto pageNode = CreatePageNodeWithUrl("PageUrl");
+    auto navOuter = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    auto navInner = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navOuter, nullptr);
+    ASSERT_NE(navInner, nullptr);
+    auto patternOuter = navOuter->GetPattern<NavigationPattern>();
+    auto patternInner = navInner->GetPattern<NavigationPattern>();
+    ASSERT_NE(patternOuter, nullptr);
+    ASSERT_NE(patternInner, nullptr);
+    patternOuter->pageNode_ = pageNode;
+    patternInner->pageNode_ = pageNode;
+    // nested navigation: inner depth = outer depth + 1
+    navOuter->SetDepth(0);
+    navOuter->AddChild(navInner);
+    navigationManager->AttachNavigation(navOuter);
+    navigationManager->AttachNavigation(navInner);
+
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(true);
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    patternOuter->SetIsTargetForceSplitNav(false);
+    patternInner->SetIsTargetForceSplitNav(false);
+
+    navigationManager->TryFindNewTargetNavigation();
+
+    // outer is not target (curNavDepth 0 != 1), inner is target (nested depth 1 == 1)
+    EXPECT_TRUE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, navInner->GetId());
+    EXPECT_FALSE(patternOuter->GetIsTargetForceSplitNav());
+    EXPECT_TRUE(patternInner->GetIsTargetForceSplitNav());
+    navigationManager->targetNavigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: TryFindNewTargetNavigationDeep003
+ * @tc.desc: Branch: isTargetNav id clause (id.has_value() && id == inspectorId) = true
+ *           Branch: isTargetNav = false when inspectorId mismatch (continue loop)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, TryFindNewTargetNavigationDeep003, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    navigationManager->existForceSplitNav_ = { false, TEST_INVALID_NODE_ID };
+    navigationManager->SetForceSplitNavigationId("InnerNavigation");
+    navigationManager->SetForceSplitNavigationDepth(std::nullopt);
+    navigationManager->currNestedDepth_ = 0;
+
+    auto pageNode = CreatePageNodeWithUrl("PageUrl");
+    auto navOuter = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    auto navInner = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navOuter, nullptr);
+    ASSERT_NE(navInner, nullptr);
+    auto patternOuter = navOuter->GetPattern<NavigationPattern>();
+    auto patternInner = navInner->GetPattern<NavigationPattern>();
+    ASSERT_NE(patternOuter, nullptr);
+    ASSERT_NE(patternInner, nullptr);
+    patternOuter->pageNode_ = pageNode;
+    patternInner->pageNode_ = pageNode;
+    navOuter->propInspectorId_ = "OuterNavigation";
+    navInner->propInspectorId_ = "InnerNavigation";
+    navOuter->SetDepth(0);
+    navOuter->AddChild(navInner);
+    navigationManager->AttachNavigation(navOuter);
+    navigationManager->AttachNavigation(navInner);
+
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(true);
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    patternOuter->SetIsTargetForceSplitNav(false);
+    patternInner->SetIsTargetForceSplitNav(false);
+
+    navigationManager->TryFindNewTargetNavigation();
+
+    // outer id mismatch (skipped), inner id matches target id
+    EXPECT_TRUE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, navInner->GetId());
+    EXPECT_FALSE(patternOuter->GetIsTargetForceSplitNav());
+    EXPECT_TRUE(patternInner->GetIsTargetForceSplitNav());
+    navigationManager->targetNavigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: TryFindNewTargetNavigationDeep004
+ * @tc.desc: Branch: CHECK_NULL_CONTINUE(navigationNode) = true (expired weak entry)
+ *           Branch: CHECK_NULL_CONTINUE(navPattern) = true (non-NavigationPattern pattern)
+ *           Branch: !navPattern->GetNavBasePageNode() = true (continue without page node)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, TryFindNewTargetNavigationDeep004, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+    navigationManager->targetNavigationMap_.clear();
+    navigationManager->existForceSplitNav_ = { false, TEST_INVALID_NODE_ID };
+    navigationManager->SetForceSplitNavigationId(std::nullopt);
+    navigationManager->SetForceSplitNavigationDepth(std::nullopt);
+    navigationManager->currNestedDepth_ = 0;
+
+    // entry with null weak pointer
+    navigationManager->targetNavigationMap_.emplace(
+        NavigationManager::TargetNavigationKey(888001, 0), WeakPtr<FrameNode>());
+    // entry whose pattern is not NavigationPattern
+    int32_t plainNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto plainNav = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG, plainNodeId,
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(plainNav, nullptr);
+    auto realPattern = plainNav->GetPattern<NavigationPattern>();
+    ASSERT_NE(realPattern, nullptr);
+    // keep a stack on the real pattern so node destruction stays safe after pattern restore
+    realPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    plainNav->pattern_ = AceType::MakeRefPtr<Pattern>();
+    navigationManager->targetNavigationMap_.emplace(
+        NavigationManager::TargetNavigationKey(plainNodeId, 1), WeakPtr<FrameNode>(plainNav));
+    // entry without base page node
+    auto noPageNav = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(noPageNav, nullptr);
+    navigationManager->targetNavigationMap_.emplace(
+        NavigationManager::TargetNavigationKey(noPageNav->GetId(), 2), WeakPtr<FrameNode>(noPageNav));
+    // valid entry
+    auto pageNode = CreatePageNodeWithUrl("PageUrl");
+    auto validNav = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(validNav, nullptr);
+    auto validPattern = validNav->GetPattern<NavigationPattern>();
+    ASSERT_NE(validPattern, nullptr);
+    validPattern->pageNode_ = pageNode;
+    navigationManager->targetNavigationMap_.emplace(
+        NavigationManager::TargetNavigationKey(validNav->GetId(), 3), WeakPtr<FrameNode>(validNav));
+
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(true);
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+
+    navigationManager->TryFindNewTargetNavigation();
+
+    // first three entries are skipped, the valid navigation becomes target
+    EXPECT_TRUE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, validNav->GetId());
+    // restore real pattern so node destruction stays safe
+    plainNav->pattern_ = realPattern;
+    navigationManager->targetNavigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: TryFindNewTargetNavigationDeep005
+ * @tc.desc: Branch: !IsForceSplitSupported(false) = true (early return)
+ *           Branch: existForceSplitNav.first = true (early return)
+ *           Branch: targetNavigationMap_.empty() = true (early return)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, TryFindNewTargetNavigationDeep005, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+
+    auto pageNode = CreatePageNodeWithUrl("PageUrl");
+    auto navigationNode = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navigationNode, nullptr);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->pageNode_ = pageNode;
+
+    // force split not supported
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(false);
+    navigationManager->targetNavigationMap_.clear();
+    navigationManager->AttachNavigation(navigationNode);
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    navigationManager->TryFindNewTargetNavigation();
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_FALSE(navigationPattern->GetIsTargetForceSplitNav());
+
+    // a force split navigation already exists
+    forceSplitMgr->SetForceSplitSupported(true);
+    navigationManager->SetExistForceSplitNav(true, 12345);
+    navigationManager->TryFindNewTargetNavigation();
+    EXPECT_TRUE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, 12345);
+    EXPECT_FALSE(navigationPattern->GetIsTargetForceSplitNav());
+
+    // no navigation in the map
+    navigationManager->targetNavigationMap_.clear();
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    navigationManager->TryFindNewTargetNavigation();
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_FALSE(navigationPattern->GetIsTargetForceSplitNav());
+    navigationManager->targetNavigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnRouterTransition001
+ * @tc.desc: Branch: if (!existForceSplitNav_.first) = true, callback returns early
+ *           Branch: CHECK_NULL_VOID(navNode) = true (force split node id not registered)
+ *           Branch: CHECK_NULL_VOID(targetPage) = true (no base page node on navigation)
+ *           Branch: CHECK_NULL_VOID(targetPagePattern) = true (page node without PagePattern)
+ *           Entry: NavigationManager constructor callback fired via FireNavigateChangeCallback(isRouter=true)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnRouterTransition001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    NavigateChangeInfo from = { .name = "fromPage", .isSplit = false };
+    NavigateChangeInfo to = { .name = "toPage", .isSplit = false };
+
+    // existForceSplitNav is false: callback returns at the first guard
+    navigationManager->SetExistForceSplitNav(false, TEST_INVALID_NODE_ID);
+    navigationManager->FireNavigateChangeCallback(from, to, true);
+    EXPECT_FALSE(navigationManager->GetExistForceSplitNav().first);
+
+    // force split node id does not exist: navNode is null, returns early
+    navigationManager->SetExistForceSplitNav(true, 999999);
+    navigationManager->FireNavigateChangeCallback(from, to, true);
+    EXPECT_TRUE(navigationManager->GetExistForceSplitNav().first);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, 999999);
+
+    // navigation has no base page node: targetPage is null, returns early
+    int32_t noPageNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto noPageNavigation = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        noPageNodeId, []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(noPageNavigation, nullptr);
+    auto noPagePattern = noPageNavigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(noPagePattern, nullptr);
+    noPagePattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    navigationManager->SetExistForceSplitNav(true, noPageNodeId);
+    navigationManager->FireNavigateChangeCallback(from, to, true);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, noPageNodeId);
+
+    // base page node has no PagePattern: targetPagePattern is null, returns early
+    auto plainPageNode = CreateFrameNodeByTag(V2::PAGE_ETS_TAG);
+    noPagePattern->pageNode_ = plainPageNode;
+    navigationManager->FireNavigateChangeCallback(from, to, true);
+    EXPECT_EQ(navigationManager->GetExistForceSplitNav().second, noPageNodeId);
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnRouterTransition002
+ * @tc.desc: Branch: if (!existForceSplitNav_.first) = false, full chain with url == newTopUrl
+ *           Branch: SetNavigationForceSplitEnableInternal(url == newTopUrl) with equal urls
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnRouterTransition002, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+
+    int32_t navigationNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navigationGroupNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        navigationNodeId, []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationGroupNode, nullptr);
+    auto navigationPattern = navigationGroupNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    navigationPattern->pageNode_ = CreatePageNodeWithUrl("RouterPageUrl");
+    navigationManager->SetExistForceSplitNav(true, navigationNodeId);
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(true);
+
+    NavigateChangeInfo from = { .name = "fromPage", .isSplit = false };
+    NavigateChangeInfo to = { .name = "RouterPageUrl", .isSplit = false };
+    navigationManager->FireNavigateChangeCallback(from, to, true);
+
+    // urls are equal: internal disable flag keeps false
+    EXPECT_FALSE(forceSplitMgr->GetDisableNavForceSplitInternal());
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: OnRouterTransition003
+ * @tc.desc: Branch: SetNavigationForceSplitEnableInternal(url == newTopUrl) with different urls
+ *           Condition: url != newTopUrl, internal disable flag becomes true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, OnRouterTransition003, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+
+    int32_t navigationNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navigationGroupNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        navigationNodeId, []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationGroupNode, nullptr);
+    auto navigationPattern = navigationGroupNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    auto pageNode = CreatePageNodeWithUrl("RouterPageUrl");
+    navigationPattern->pageNode_ = pageNode;
+    navigationManager->SetExistForceSplitNav(true, navigationNodeId);
+    forceSplitMgr->SetIsRouter(false);
+    forceSplitMgr->SetForceSplitSupported(true);
+
+    NavigateChangeInfo from = { .name = "fromPage", .isSplit = false };
+    NavigateChangeInfo to = { .name = "OtherPageUrl", .isSplit = false };
+    navigationManager->FireNavigateChangeCallback(from, to, true);
+
+    // urls are different: navigation force split is disabled internally
+    EXPECT_TRUE(forceSplitMgr->GetDisableNavForceSplitInternal());
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: RestoreNavdestinationToNavigationStack001
+ * @tc.desc: Branch: navigationMap_.empty() = true, return false
+ *           Branch: !navigationNode = true (navigationId not found), return false
+ *           Branch: !pattern = true (pattern is not NavigationPattern), return false
+ *           Branch: !navigationStack = true (no navigation stack), return false
+ *           Branch: all guards pass, CallPushDestinationInner called, return true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, RestoreNavdestinationToNavigationStack001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+    NavdestinationRecoveryInfo recoveryInfo(PAGE1, PARAM1, 0);
+
+    // guard 1: no navigation in current page
+    EXPECT_FALSE(navigationManager->RestoreNavdestinationToNavigationStack(NAVIGATION_ID1, recoveryInfo));
+
+    // guard 2: navigationId not found
+    auto navigationNode = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->curId_ = NAVIGATION_ID1;
+    navigationManager->AddNavigation(1, navigationNode);
+    EXPECT_FALSE(navigationManager->RestoreNavdestinationToNavigationStack("WrongNavigationId", recoveryInfo));
+
+    // guard 3: navigation pattern is null
+    int32_t plainNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto plainNav = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG, plainNodeId,
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(plainNav, nullptr);
+    auto realPattern = plainNav->GetPattern<NavigationPattern>();
+    ASSERT_NE(realPattern, nullptr);
+    // keep a stack on the real pattern so node destruction stays safe after pattern restore
+    realPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    plainNav->pattern_ = AceType::MakeRefPtr<Pattern>();
+    plainNav->curId_ = NAVIGATION_ID2;
+    navigationManager->AddNavigation(1, plainNav);
+    EXPECT_FALSE(navigationManager->RestoreNavdestinationToNavigationStack(NAVIGATION_ID2, recoveryInfo));
+    plainNav->pattern_ = realPattern;
+
+    // guard 4: navigation stack is null
+    int32_t noStackNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto noStackNav = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG, noStackNodeId,
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(noStackNav, nullptr);
+    noStackNav->curId_ = "NoStackNavigation";
+    navigationManager->AddNavigation(1, noStackNav);
+    EXPECT_FALSE(navigationManager->RestoreNavdestinationToNavigationStack("NoStackNavigation", recoveryInfo));
+    // give the pattern a stack after the guard check so node destruction stays safe
+    auto noStackPattern = noStackNav->GetPattern<NavigationPattern>();
+    ASSERT_NE(noStackPattern, nullptr);
+    noStackPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+
+    // success side: destination is pushed into the live stack
+    auto mockStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto stackNavigation = CreateNavigationNode(mockStack);
+    ASSERT_NE(stackNavigation, nullptr);
+    stackNavigation->curId_ = "StackNavigation";
+    navigationManager->AddNavigation(1, stackNavigation);
+    mockStack->recoveryPushCalls_.clear();
+    EXPECT_TRUE(navigationManager->RestoreNavdestinationToNavigationStack("StackNavigation", recoveryInfo));
+    ASSERT_EQ(mockStack->recoveryPushCalls_.size(), 1);
+    EXPECT_EQ(mockStack->recoveryPushCalls_[0].name, PAGE1);
+    navigationManager->navigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: ParseNavdestinationRecoveryInfo001
+ * @tc.desc: Branch: !navdestinationJson || !navdestinationJson->IsObject() = true
+ *           Condition: primary navPathArray item is not a json object, sequential restore aborts
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, ParseNavdestinationRecoveryInfo001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+
+    navigationManager->RestoreNavDestinationInfo("{\"navPathArray\":[\"InvalidItem\"]}", true);
+
+    EXPECT_TRUE(navigationManager->navigationRecoveryInfo_.empty());
+    EXPECT_TRUE(navigationManager->pendingSequentialRecoveryInfo_.empty());
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: ParsePrimaryRecoveryInfo001
+ * @tc.desc: Branch: navigationId.empty() = true (primary entry without navigationId)
+ *           Expected: primary page still stored under empty navigationId key
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, ParsePrimaryRecoveryInfo001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+
+    auto rootJson = JsonUtil::Create(true);
+    auto navPathArray = JsonUtil::CreateArray(true);
+    auto primaryJson = JsonUtil::Create(true);
+    primaryJson->Put("name", PAGE1.c_str());
+    primaryJson->Put("mode", 0);
+    navPathArray->Put(primaryJson);
+    rootJson->Put("navPathArray", navPathArray);
+    navigationManager->RestoreNavDestinationInfo(rootJson->ToString(), true);
+
+    ASSERT_EQ(navigationManager->navigationRecoveryInfo_.count(""), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[""].size(), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[""][0].name, PAGE1);
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(""), 0);
+    navigationManager->navigationRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: ParseSecondaryRecoveryInfo001
+ * @tc.desc: Branch: arraySize <= SECONDARY_NAV_PATH_INDEX = true, no secondary page
+ *           Expected: pending sequential info is cleared, only primary is stored
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, ParseSecondaryRecoveryInfo001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+
+    auto navDestinationInfo = BuildSequentialRestoreInfo(NAVIGATION_ID1, 1);
+    navigationManager->RestoreNavDestinationInfo(navDestinationInfo, true);
+
+    ASSERT_EQ(navigationManager->navigationRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[NAVIGATION_ID1].size(), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[NAVIGATION_ID1][0].name, PAGE1);
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(NAVIGATION_ID1), 0);
+    navigationManager->navigationRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: ParseSecondaryRecoveryInfo002
+ * @tc.desc: Branch: !secondaryInfo.has_value() = true
+ *           Condition: secondary navPathArray item is not a json object, primary only is restored
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, ParseSecondaryRecoveryInfo002, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+
+    auto rootJson = JsonUtil::Create(true);
+    auto navPathArray = JsonUtil::CreateArray(true);
+    auto primaryJson = JsonUtil::Create(true);
+    primaryJson->Put("name", PAGE1.c_str());
+    primaryJson->Put("navigationId", NAVIGATION_ID1.c_str());
+    navPathArray->Put(primaryJson);
+    navPathArray->Put(JsonUtil::ParseJsonString("\"InvalidSecondary\""));
+    rootJson->Put("navPathArray", navPathArray);
+    navigationManager->RestoreNavDestinationInfo(rootJson->ToString(), true);
+
+    ASSERT_EQ(navigationManager->navigationRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[NAVIGATION_ID1].size(), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[NAVIGATION_ID1][0].name, PAGE1);
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(NAVIGATION_ID1), 0);
+    navigationManager->navigationRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: ParseSecondaryRecoveryInfo003
+ * @tc.desc: Branch: !secondaryNavigationId.empty() && secondaryNavigationId != navigationId = true (mismatch)
+ *           Expected: mismatch is tolerated, secondary page is still kept pending
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, ParseSecondaryRecoveryInfo003, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+
+    auto rootJson = JsonUtil::Create(true);
+    auto navPathArray = JsonUtil::CreateArray(true);
+    auto primaryJson = JsonUtil::Create(true);
+    primaryJson->Put("name", PAGE1.c_str());
+    primaryJson->Put("navigationId", NAVIGATION_ID1.c_str());
+    auto secondaryJson = JsonUtil::Create(true);
+    secondaryJson->Put("name", PAGE2.c_str());
+    secondaryJson->Put("navigationId", MISMATCH_NAVIGATION_ID.c_str());
+    navPathArray->Put(primaryJson);
+    navPathArray->Put(secondaryJson);
+    rootJson->Put("navPathArray", navPathArray);
+    navigationManager->RestoreNavDestinationInfo(rootJson->ToString(), true);
+
+    ASSERT_EQ(navigationManager->navigationRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_[NAVIGATION_ID1].size(), 1);
+    ASSERT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    EXPECT_TRUE(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].secondaryInfo.has_value());
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].secondaryInfo->name, PAGE2);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: ParseSecondaryRecoveryInfo004
+ * @tc.desc: Branch: !secondaryNavigationId.empty() = false (empty secondary navigationId)
+ *           Expected: no mismatch handling, secondary page is kept pending
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, ParseSecondaryRecoveryInfo004, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+
+    auto rootJson = JsonUtil::Create(true);
+    auto navPathArray = JsonUtil::CreateArray(true);
+    auto primaryJson = JsonUtil::Create(true);
+    primaryJson->Put("name", PAGE1.c_str());
+    primaryJson->Put("navigationId", NAVIGATION_ID1.c_str());
+    auto secondaryJson = JsonUtil::Create(true);
+    secondaryJson->Put("name", PAGE2.c_str());
+    secondaryJson->Put("navigationId", "");
+    navPathArray->Put(primaryJson);
+    navPathArray->Put(secondaryJson);
+    rootJson->Put("navPathArray", navPathArray);
+    navigationManager->RestoreNavDestinationInfo(rootJson->ToString(), true);
+
+    ASSERT_EQ(navigationManager->navigationRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    ASSERT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    EXPECT_TRUE(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].secondaryInfo.has_value());
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].secondaryInfo->name, PAGE2);
+    navigationManager->navigationRecoveryInfo_.clear();
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: GetNavigationRecoveryInfo001
+ * @tc.desc: Branch: navigationRecoveryInfo_.find(navigationId) == end() = true (not hit, return empty)
+ *           Branch: entry hit, info returned and erased from the map
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, GetNavigationRecoveryInfo001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationRecoveryInfo_.clear();
+
+    // not hit
+    auto missInfo = navigationManager->GetNavigationRecoveryInfo("UnknownNavigationId");
+    EXPECT_TRUE(missInfo.empty());
+
+    // store one navigation recovery info
+    auto allNavigationInfo = JsonUtil::CreateArray(true);
+    auto navigationInfo = JsonUtil::Create(true);
+    navigationInfo->Put("id", NAVIGATION_ID1.c_str());
+    auto allNavdestinationInfo = JsonUtil::CreateArray(true);
+    auto navdestinationInfo = JsonUtil::Create(true);
+    navdestinationInfo->Put("name", PAGE1.c_str());
+    navdestinationInfo->Put("param", PARAM1.c_str());
+    navdestinationInfo->Put("mode", 0);
+    allNavdestinationInfo->Put(navdestinationInfo);
+    navigationInfo->Put("stack", allNavdestinationInfo);
+    allNavigationInfo->Put(navigationInfo);
+    navigationManager->StorageNavigationRecoveryInfo(std::move(allNavigationInfo));
+
+    // first get hits and erases
+    auto hitInfo = navigationManager->GetNavigationRecoveryInfo(NAVIGATION_ID1);
+    ASSERT_EQ(hitInfo.size(), 1);
+    EXPECT_EQ(hitInfo[0].name, PAGE1);
+    EXPECT_EQ(hitInfo[0].param, PARAM1);
+    EXPECT_EQ(navigationManager->navigationRecoveryInfo_.count(NAVIGATION_ID1), 0);
+
+    // second get misses
+    auto againInfo = navigationManager->GetNavigationRecoveryInfo(NAVIGATION_ID1);
+    EXPECT_TRUE(againInfo.empty());
+    navigationManager->navigationRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: UpdatePendingSequentialRecoveryInfo001
+ * @tc.desc: Branch: !secondaryInfo.has_value() = true, pending info of navigationId is erased
+ *           Branch: secondaryInfo.has_value() = true, pending info is stored
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, UpdatePendingSequentialRecoveryInfo001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+    NavdestinationRecoveryInfo primaryInfo(PAGE1, PARAM1, 0);
+    NavdestinationRecoveryInfo secondaryInfo(PAGE2, PARAM2, 0);
+
+    // no secondary: existing pending info is cleared
+    navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1] = { primaryInfo, secondaryInfo };
+    navigationManager->UpdatePendingSequentialRecoveryInfo(NAVIGATION_ID1, primaryInfo, std::nullopt);
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(NAVIGATION_ID1), 0);
+
+    // with secondary: pending info is stored
+    navigationManager->UpdatePendingSequentialRecoveryInfo(NAVIGATION_ID1, primaryInfo, secondaryInfo);
+    ASSERT_EQ(navigationManager->pendingSequentialRecoveryInfo_.count(NAVIGATION_ID1), 1);
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].primaryInfo.name, PAGE1);
+    EXPECT_TRUE(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].secondaryInfo.has_value());
+    EXPECT_EQ(navigationManager->pendingSequentialRecoveryInfo_[NAVIGATION_ID1].secondaryInfo->name, PAGE2);
+    navigationManager->pendingSequentialRecoveryInfo_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: FireNavigationUpdateCallback001
+ * @tc.desc: Branch: if (func) = true (valid callback is invoked)
+ *           Branch: if (func) = false (null callback is skipped)
+ *           Branch: updateCallbacks_ is swapped empty after fire
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, FireNavigationUpdateCallback001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->updateCallbacks_.clear();
+
+    bool callbackFired = false;
+    navigationManager->AddNavigationUpdateCallback([&callbackFired]() { callbackFired = true; });
+    navigationManager->updateCallbacks_.push_back(nullptr);
+
+    navigationManager->FireNavigationUpdateCallback();
+
+    EXPECT_TRUE(callbackFired);
+    EXPECT_TRUE(navigationManager->updateCallbacks_.empty());
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: GetTopNavDestinationInfo004
+ * @tc.desc: Branch: navigation node upgrades and pattern is valid, top navdestination json is returned
+ *           Branch: needParam = true adds param field to the json
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, GetTopNavDestinationInfo004, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+
+    auto navigationGroupNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationGroupNode, nullptr);
+    navigationGroupNode->curId_ = NAVIGATION_ID1;
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    auto navigationPattern = navigationGroupNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationStack(navigationStack);
+    auto navDestination = CreateNavDestinationNode();
+    ASSERT_NE(navDestination, nullptr);
+    auto navDestinationPattern = navDestination->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName(PAGE1);
+    navigationStack->GetAllNavDestinationNodes().push_back({ PAGE1, navDestination });
+    navigationManager->AddNavigation(1, navigationGroupNode);
+
+    std::string res = navigationManager->GetTopNavDestinationInfo(1, false, false);
+    EXPECT_NE(res, "{}");
+    EXPECT_NE(res.find(PAGE1), std::string::npos);
+    EXPECT_NE(res.find(NAVIGATION_ID1), std::string::npos);
+
+    std::string resWithParam = navigationManager->GetTopNavDestinationInfo(1, false, true);
+    EXPECT_NE(resWithParam, "{}");
+    EXPECT_NE(resWithParam.find("param"), std::string::npos);
+    navigationManager->navigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: GetTopNavDestinationInfo005
+ * @tc.desc: Branch: !navigationNode = true (expired weak entry, continue)
+ *           Branch: !pattern = true (pattern is not NavigationPattern, continue)
+ *           Branch: valid navigation found at lower index, json is returned
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, GetTopNavDestinationInfo005, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->navigationMap_.clear();
+
+    // index 0: valid navigation with top navdestination
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    auto validNavigation = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(validNavigation, nullptr);
+    validNavigation->curId_ = NAVIGATION_ID1;
+    auto validPattern = validNavigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(validPattern, nullptr);
+    validPattern->SetNavigationStack(navigationStack);
+    auto navDestination = CreateNavDestinationNode();
+    ASSERT_NE(navDestination, nullptr);
+    auto navDestinationPattern = navDestination->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName(PAGE1);
+    navigationStack->GetAllNavDestinationNodes().push_back({ PAGE1, navDestination });
+    navigationManager->AddNavigation(1, validNavigation);
+
+    // index 1: navigation whose pattern is not NavigationPattern
+    int32_t plainNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto plainNav = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG, plainNodeId,
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(plainNav, nullptr);
+    auto realPattern = plainNav->GetPattern<NavigationPattern>();
+    ASSERT_NE(realPattern, nullptr);
+    // keep a stack on the real pattern so node destruction stays safe after pattern restore
+    realPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    plainNav->pattern_ = AceType::MakeRefPtr<Pattern>();
+    plainNav->curId_ = NAVIGATION_ID2;
+    navigationManager->AddNavigation(1, plainNav);
+
+    // index 2: navigation with expired weak reference
+    auto expiredNavigation = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(expiredNavigation, nullptr);
+    // keep a stack on the pattern so node destruction stays safe
+    auto expiredPattern = expiredNavigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(expiredPattern, nullptr);
+    expiredPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    expiredNavigation->curId_ = "ExpiredNavigation";
+    navigationManager->AddNavigation(1, expiredNavigation);
+    navigationManager->navigationMap_[1][2].navigationNode = WeakPtr<FrameNode>();
+
+    std::string res = navigationManager->GetTopNavDestinationInfo(1, false, false);
+    EXPECT_NE(res, "{}");
+    EXPECT_NE(res.find(PAGE1), std::string::npos);
+    plainNav->pattern_ = realPattern;
+    navigationManager->navigationMap_.clear();
+    NavigationManagerTestNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: AddRecoverableNavigation001
+ * @tc.desc: Branch: CHECK_NULL_RETURN(navigation, false) = true (null node)
+ *           Branch: !navigation->CanRecovery() = true (not recoverable)
+ *           Branch: id != navigation->GetCurId() = true (id mismatch)
+ *           Branch: all checks pass, node is stored in recoverableNavigationMap_
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationManagerTestNg, AddRecoverableNavigation001, TestSize.Level1)
+{
+    NavigationManagerTestNg::SetUpTestSuite();
+    auto pipelineContext = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto navigationManager = pipelineContext->GetNavigationManager();
+    ASSERT_NE(navigationManager, nullptr);
+    navigationManager->recoverableNavigationMap_.clear();
+
+    // null node
+    EXPECT_FALSE(navigationManager->AddRecoverableNavigation(NAVIGATION_ID1, nullptr));
+    // node is not a NavigationGroupNode
+    RefPtr<AceType> plainNode = CreateFrameNodeByTag(V2::TEXT_ETS_TAG);
+    ASSERT_NE(plainNode, nullptr);
+    EXPECT_FALSE(navigationManager->AddRecoverableNavigation(NAVIGATION_ID1, plainNode));
+    // not recoverable
+    auto navigationNode = CreateNavigationNode(AceType::MakeRefPtr<MockNavigationStack>());
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->curId_ = NAVIGATION_ID1;
+    EXPECT_FALSE(navigationManager->AddRecoverableNavigation(NAVIGATION_ID1, navigationNode));
+    EXPECT_TRUE(navigationManager->recoverableNavigationMap_.empty());
+    // id mismatch
+    navigationNode->SetRecoverable(true);
+    EXPECT_FALSE(navigationManager->AddRecoverableNavigation(NAVIGATION_ID2, navigationNode));
+    EXPECT_TRUE(navigationManager->recoverableNavigationMap_.empty());
+    // success
+    EXPECT_TRUE(navigationManager->AddRecoverableNavigation(NAVIGATION_ID1, navigationNode));
+    EXPECT_EQ(navigationManager->recoverableNavigationMap_.size(), 1);
+    navigationManager->recoverableNavigationMap_.clear();
     NavigationManagerTestNg::TearDownTestSuite();
 }
 } // namespace OHOS::Ace::NG

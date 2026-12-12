@@ -39,6 +39,8 @@
 #include "core/components_ng/pattern/navigation/title_bar_node.h"
 #include "core/components_ng/pattern/navigation/tool_bar_node.h"
 #include "core/components_ng/pattern/pattern.h"
+#include "core/components_ng/pattern/text/text_pattern.h"
+#include "test/mock/frameworks/core/animation/mock_animation_manager.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -75,6 +77,97 @@ constexpr int32_t ANIMATION_COUNT_ONE = 1;
 
 // Offset constants
 constexpr float TITLE_BAR_OFFSET_Y = 10.0f;
+
+// TitleBarNode with a real TitleBarPattern, required by scroll-effect branches.
+RefPtr<TitleBarNode> CreateTitleBarNodeWithTitleBarPattern()
+{
+    auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        nodeId, []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    node->InitializePatternAndContext();
+    return node;
+}
+
+// Configure scrollEffectOptions on the titleBar pattern (same construction pattern
+// as title_bar_pattern_two_test_ng.cpp).
+void SetupScrollEffectOptionsOnTitleBar(const RefPtr<TitleBarPattern>& titleBarPattern,
+    ScrollEffectType scrollEffectType, const std::optional<CalcDimension>& startOffset,
+    const std::optional<CalcDimension>& endOffset)
+{
+    CHECK_NULL_VOID(titleBarPattern);
+    ScrollEffectOptions scrollEffectOptions;
+    scrollEffectOptions.scrollEffectType = scrollEffectType;
+    scrollEffectOptions.blurEffectiveStartOffset = startOffset;
+    scrollEffectOptions.blurEffectiveEndOffset = endOffset;
+    titleBarPattern->options_.bgOptions.scrollEffectOptions = scrollEffectOptions;
+}
+
+// Node + pattern + titleBar(with TitleBarPattern) combination for scroll-effect branches.
+struct ScrollEffectTitleBarContext {
+    RefPtr<NavDestinationNodeBase> node;
+    RefPtr<NavDestinationPatternBase> pattern;
+    RefPtr<TitleBarNode> titleBarNode;
+    RefPtr<TitleBarPattern> titleBarPattern;
+};
+
+// titleBarNode parented under a NavBarNode whose hideTitleBar property is controllable,
+// used to drive TitleBarPattern::IsHidden() to the requested side.
+struct HiddenTitleBarContext {
+    RefPtr<NavBarNode> navBarNode;
+    RefPtr<TitleBarNode> titleBarNode;
+    RefPtr<TitleBarPattern> titleBarPattern;
+};
+
+HiddenTitleBarContext CreateTitleBarUnderNavBar(bool hideTitleBar)
+{
+    HiddenTitleBarContext context;
+    auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    context.navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG, nodeId,
+        []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    context.titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    CHECK_NULL_RETURN(context.navBarNode && context.titleBarNode, context);
+    context.titleBarPattern = context.titleBarNode->GetPattern<TitleBarPattern>();
+    context.navBarNode->SetTitleBarNode(context.titleBarNode);
+    context.navBarNode->AddChild(context.titleBarNode);
+    auto navBarLayoutProperty = context.navBarNode->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    if (navBarLayoutProperty) {
+        navBarLayoutProperty->UpdateHideTitleBar(hideTitleBar);
+    }
+    return context;
+}
+
+// Plain frame node used as titleBar main title / subtitle child.
+RefPtr<FrameNode> CreatePlainTextNode(const std::string& tag)
+{
+    auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = FrameNode::CreateFrameNode(tag, nodeId, AceType::MakeRefPtr<TextPattern>());
+    node->InitializePatternAndContext();
+    return node;
+}
+
+// Set up original/scrollEffect/current bg styles with distinguishable opacity values.
+void SetupDistinctTitleBarBgStyles(const RefPtr<TitleBarPattern>& titleBarPattern,
+    double originalOpacity, double scrollEffectOpacity, double currentOpacity)
+{
+    CHECK_NULL_VOID(titleBarPattern);
+    NavigationTitleBarStyle originalStyle;
+    originalStyle.backgroundStyle.opacity = originalOpacity;
+    NavigationTitleBarStyle scrollEffectStyle;
+    scrollEffectStyle.backgroundStyle.opacity = scrollEffectOpacity;
+    NavigationTitleBarStyle currentStyle;
+    currentStyle.backgroundStyle.opacity = currentOpacity;
+    titleBarPattern->SetOriginalTitleBarBgStyle(originalStyle);
+    titleBarPattern->SetScrollEffectTitleBarBgStyle(scrollEffectStyle);
+    titleBarPattern->SetCurrentTitleBarBgStyle(currentStyle);
+}
+
+// Set up parse offsets (PX units, density independent) on the titleBar pattern.
+void SetupParseOffsets(const RefPtr<TitleBarPattern>& titleBarPattern, float startPx, float endPx)
+{
+    CHECK_NULL_VOID(titleBarPattern);
+    titleBarPattern->SetParseStartOffset(Dimension(startPx, DimensionUnit::PX));
+    titleBarPattern->SetParseEndOffset(Dimension(endPx, DimensionUnit::PX));
+}
 } // namespace
 
 class MockNavDestinationPatternBase : public NavDestinationPatternBase {
@@ -111,6 +204,7 @@ public:
     static RefPtr<NavigationGroupNode> CreateNavigationGroupNode();
     static RefPtr<NavDestinationGroupNode> CreateNavDestinationGroupNode();
     static RefPtr<NavBarNode> CreateNavBarNode();
+    static ScrollEffectTitleBarContext CreateScrollEffectTitleBarContext();
     static void SetupLayoutPropertyWithSafeArea(const RefPtr<NavDestinationNodeBase>& node);
 };
 
@@ -202,6 +296,18 @@ void NavDestinationPatternBaseTestNg::SetupLayoutPropertyWithSafeArea(
         .edges = SAFE_AREA_EDGE_ALL
     };
     layoutProperty->UpdateSafeAreaExpandOpts(opts);
+}
+
+ScrollEffectTitleBarContext NavDestinationPatternBaseTestNg::CreateScrollEffectTitleBarContext()
+{
+    ScrollEffectTitleBarContext context;
+    context.node = CreateNavDestinationNode();
+    context.titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    CHECK_NULL_RETURN(context.node && context.titleBarNode, context);
+    context.node->SetTitleBarNode(context.titleBarNode);
+    context.pattern = context.node->GetPattern<NavDestinationPatternBase>();
+    context.titleBarPattern = context.titleBarNode->GetPattern<TitleBarPattern>();
+    return context;
 }
 
 /**
@@ -2032,6 +2138,1772 @@ HWTEST_F(NavDestinationPatternBaseTestNg, InitOnTouchEvent010, TestSize.Level1)
      * @tc.steps: step3. Verify homeNodeTouched is set to false.
      */
     EXPECT_EQ(navPattern->IsHomeNodeTouched(), std::optional<bool>(false));
+}
+
+// ===================== Scroll effect chain / bar animation branch tests =====================
+
+/**
+ * @tc.name: ParseScrollOffsetValue001
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarNode) = true
+ *           Condition: titleBarNode is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->ParseScrollOffsetValue(nullptr);
+
+    EXPECT_FALSE(titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_FALSE(titleBarPattern->GetParseEndOffset().has_value());
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue002
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBarNode pattern is not TitleBarPattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    EXPECT_EQ(titleBarNode->GetPattern<TitleBarPattern>(), nullptr);
+
+    pattern->ParseScrollOffsetValue(titleBarNode);
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue003
+ * @tc.desc: Branch: if (!scrollEffectOptionsOpt.has_value()) = true
+ *           Condition: scrollEffectOptions is nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    EXPECT_FALSE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_FALSE(context.titleBarPattern->GetParseEndOffset().has_value());
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue004
+ * @tc.desc: Branch: if (blurEffectiveStartOffset.has_value()) = true
+ *           Branch: if (GreatOrEqual(startOffsetValue, 0.0f)) = true
+ *           Branch: if (blurEffectiveEndOffset.has_value()) = true
+ *           Branch: if (GreatOrEqual(endOffsetValue, 0.0f)) = true
+ *           Branch: if (!blurEffectiveEndOffset.has_value() || LessNotEqual(endOffset, startOffset)
+ *                     || !endOffsetValid) = false
+ *           Branch: if (scrollEffectType == ScrollEffectType::COMMON_BLUR) not reached (valid end)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 10.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), 100.0, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue005
+ * @tc.desc: Branch: valid start/end offsets with GRADUAL_BLUR type
+ *           Branch: if (!blurEffectiveEndOffset.has_value() || ...) = false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue005, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::GRADUAL_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 10.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), 100.0, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue006
+ * @tc.desc: Branch: if (GreatOrEqual(startOffsetValue, 0.0f)) = false (negative start)
+ *           Branch: if (GreatOrEqual(endOffsetValue, 0.0f)) = false (negative end, endOffsetValid=false)
+ *           Branch: if (!... || ... || !endOffsetValid) = true
+ *           Branch: if (scrollEffectType == ScrollEffectType::COMMON_BLUR) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue006, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(-5.0, DimensionUnit::PX), CalcDimension(-3.0, DimensionUnit::PX));
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    float expectedEnd = static_cast<float>(Dimension(8.0, DimensionUnit::VP).ConvertToPx());
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 0.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), expectedEnd, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue007
+ * @tc.desc: Branch: if (blurEffectiveEndOffset.has_value()) = false (nullopt end)
+ *           Branch: if (!blurEffectiveEndOffset.has_value() || ...) = true (first condition true)
+ *           Branch: if (scrollEffectType == ScrollEffectType::COMMON_BLUR) = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue007, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(50.0, DimensionUnit::PX), std::nullopt);
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    float expectedEnd = 50.0 + static_cast<float>(Dimension(8.0, DimensionUnit::VP).ConvertToPx());
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 50.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), expectedEnd, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue008
+ * @tc.desc: Branch: if (LessNotEqual(endOffset, startOffset)) = true (end < start, both valid)
+ *           Branch: if (scrollEffectType == ScrollEffectType::COMMON_BLUR) = false (GRADUAL_BLUR)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue008, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::GRADUAL_BLUR,
+        CalcDimension(100.0, DimensionUnit::PX), CalcDimension(50.0, DimensionUnit::PX));
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    float expectedEnd = 100.0 + static_cast<float>(Dimension(56.0, DimensionUnit::VP).ConvertToPx());
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 100.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), expectedEnd, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: ParseScrollOffsetValue009
+ * @tc.desc: Branch: if (blurEffectiveStartOffset.has_value()) = false (nullopt start, offset 0)
+ *           Branch: if (!blurEffectiveEndOffset.has_value() || ...) = false (valid end > start)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ParseScrollOffsetValue009, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        std::nullopt, CalcDimension(100.0, DimensionUnit::PX));
+
+    context.pattern->ParseScrollOffsetValue(context.titleBarNode);
+
+    ASSERT_TRUE(context.titleBarPattern->GetParseStartOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseStartOffset().value().ConvertToPx(), 0.0, FLOAT_EPSILON);
+    ASSERT_TRUE(context.titleBarPattern->GetParseEndOffset().has_value());
+    EXPECT_NEAR(context.titleBarPattern->GetParseEndOffset().value().ConvertToPx(), 100.0, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(hostNode) = true
+ *           Condition: pattern has no host node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetHost(), nullptr);
+
+    pattern->UpdateTitleBarOptions(10.0f);
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions002
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarNode) = true
+ *           Condition: host node has no titleBar node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(node->GetTitleBarNode(), nullptr);
+
+    pattern->UpdateTitleBarOptions(10.0f);
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions003
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBar node pattern is not TitleBarPattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions003, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    EXPECT_EQ(titleBarNode->GetPattern<TitleBarPattern>(), nullptr);
+
+    pattern->UpdateTitleBarOptions(10.0f);
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions004
+ * @tc.desc: Branch: if (!titlebarOptions.bgOptions.scrollEffectOptions.has_value()) = true
+ *           Condition: scrollEffectOptions is nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.titleBarPattern->SetScrollScale(0.5);
+
+    context.pattern->UpdateTitleBarOptions(50.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.5, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions005
+ * @tc.desc: Branch: if (GreatNotEqual(currentOffset, startOffset) && LessNotEqual(currentOffset, endOffset))
+ *                     = true
+ *           Branch: NearZero(endOffset - startOffset) = false
+ *           Condition: currentOffset inside (startOffset, endOffset)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions005, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    SetupParseOffsets(context.titleBarPattern, 10.0f, 100.0f);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+
+    context.pattern->UpdateTitleBarOptions(50.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), (50.0 - 10.0) / (100.0 - 10.0), FLOAT_EPSILON);
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    // middle branch applies the current style, original/scrollEffect styles are not applied
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.9, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions006
+ * @tc.desc: Branch: if (LessOrEqual(currentOffset, startOffset) && !IsTitleBarStyleStartUpdate()) = true
+ *           Condition: currentOffset below startOffset, start style not yet updated
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions006, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    SetupParseOffsets(context.titleBarPattern, 10.0f, 100.0f);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+
+    context.pattern->UpdateTitleBarOptions(5.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.0, FLOAT_EPSILON);
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    // start branch applies the original bg style
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.3, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions007
+ * @tc.desc: Branch: if (GreatOrEqual(currentOffset, endOffset) && !IsTitleBarStyleEndUpdate()) = true
+ *           Condition: currentOffset above endOffset, end style not yet updated
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions007, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    SetupParseOffsets(context.titleBarPattern, 10.0f, 100.0f);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+
+    context.pattern->UpdateTitleBarOptions(150.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 1.0, FLOAT_EPSILON);
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    // end branch applies the scrollEffect bg style
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.7, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions008
+ * @tc.desc: Branch: if (LessOrEqual(currentOffset, startOffset) && !IsTitleBarStyleStartUpdate()) = false
+ *           Branch: if (GreatOrEqual(currentOffset, endOffset) && !IsTitleBarStyleEndUpdate()) = false
+ *           Condition: start style already updated, current below start and below end
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions008, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    SetupParseOffsets(context.titleBarPattern, 10.0f, 100.0f);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+    context.titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    context.titleBarPattern->SetScrollScale(0.5);
+
+    context.pattern->UpdateTitleBarOptions(5.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.5, FLOAT_EPSILON);
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.9, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions009
+ * @tc.desc: Branch: if (GreatOrEqual(currentOffset, endOffset) && !IsTitleBarStyleEndUpdate()) = false
+ *           Condition: end style already updated, current above end
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions009, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    SetupParseOffsets(context.titleBarPattern, 10.0f, 100.0f);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+    context.titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    context.titleBarPattern->SetScrollScale(0.5);
+
+    context.pattern->UpdateTitleBarOptions(150.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.5, FLOAT_EPSILON);
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.9, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarOptions010
+ * @tc.desc: Branch: GetParseStartOffset().has_value() = false / GetParseEndOffset().has_value() = false
+ *           Branch: if (LessOrEqual(currentOffset, startOffset) && !IsTitleBarStyleStartUpdate()) = true
+ *           Condition: parse offsets unset (both 0), currentOffset equals 0
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarOptions010, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        std::nullopt, std::nullopt);
+
+    context.pattern->UpdateTitleBarOptions(0.0f);
+
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), 0.0, FLOAT_EPSILON);
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarStartOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBarPattern is nullptr, style update flags stay unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarStartOptions001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarStartOptions(nullptr);
+
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarStartOptions002
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarNode) = true (titleBarPattern has no host)
+ *           Condition: style update flags are set, then early return before style application
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarStartOptions002, TestSize.Level1)
+{
+    auto titleBarPattern = AceType::MakeRefPtr<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarStartOptions(titleBarPattern);
+
+    // flags are set before the host check, host missing returns before style application
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarStartOptions003
+ * @tc.desc: Branch: isCustomTitle = false (no NavBar parent)
+ *           Branch: if (!isCustomTitle && bgStyle.titleShadow.has_value() && mainTitleNode) = true
+ *           Branch: if (!isCustomTitle && bgStyle.subTitleShadow.has_value() && subtitleNode) = true
+ *           Condition: non-custom title with shadows set and title/subtitle nodes present
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarStartOptions003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    auto titleNode = CreatePlainTextNode("TestMainTitle");
+    ASSERT_NE(titleNode, nullptr);
+    auto subtitleNode = CreatePlainTextNode("TestSubTitle");
+    ASSERT_NE(subtitleNode, nullptr);
+    context.titleBarNode->SetTitle(titleNode);
+    context.titleBarNode->SetSubtitle(subtitleNode);
+    NavigationTitleBarStyle bgStyle;
+    bgStyle.titleShadow = std::vector<Shadow> { Shadow() };
+    bgStyle.subTitleShadow = std::vector<Shadow> { Shadow() };
+    context.titleBarPattern->SetOriginalTitleBarBgStyle(bgStyle);
+
+    context.pattern->UpdateTitleBarStartOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarStartOptions004
+ * @tc.desc: Branch: if (!isCustomTitle && bgStyle.titleShadow.has_value() && mainTitleNode) = false
+ *           Branch: if (!isCustomTitle && bgStyle.subTitleShadow.has_value() && subtitleNode) = false
+ *           Condition: shadows set but title/subtitle nodes are null
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarStartOptions004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    NavigationTitleBarStyle bgStyle;
+    bgStyle.titleShadow = std::vector<Shadow> { Shadow() };
+    bgStyle.subTitleShadow = std::vector<Shadow> { Shadow() };
+    context.titleBarPattern->SetOriginalTitleBarBgStyle(bgStyle);
+
+    context.pattern->UpdateTitleBarStartOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarStartOptions005
+ * @tc.desc: Branch: isCustomTitle = true (parent NavDestinationNodeBase with PrevTitleIsCustom)
+ *           Branch: if (!isCustomTitle && ...) = false on both shadow branches
+ *           Condition: custom title skips text shadow update
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarStartOptions005, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    context.node->UpdatePrevTitleIsCustom(true);
+    auto titleNode = CreatePlainTextNode("TestMainTitle");
+    ASSERT_NE(titleNode, nullptr);
+    context.titleBarNode->SetTitle(titleNode);
+    NavigationTitleBarStyle bgStyle;
+    bgStyle.titleShadow = std::vector<Shadow> { Shadow() };
+    context.titleBarPattern->SetOriginalTitleBarBgStyle(bgStyle);
+
+    context.pattern->UpdateTitleBarStartOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarStartOptions006
+ * @tc.desc: Branch: if (!isCustomTitle && bgStyle.titleShadow.has_value() && mainTitleNode) = false
+ *           Condition: no shadows configured on original bg style
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarStartOptions006, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    auto titleNode = CreatePlainTextNode("TestMainTitle");
+    ASSERT_NE(titleNode, nullptr);
+    context.titleBarNode->SetTitle(titleNode);
+
+    context.pattern->UpdateTitleBarStartOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarEndOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBarPattern is nullptr, style update flags stay unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarEndOptions001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarEndOptions(nullptr);
+
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarEndOptions002
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarNode) = true (titleBarPattern has no host)
+ *           Condition: style update flags are set, then early return before style application
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarEndOptions002, TestSize.Level1)
+{
+    auto titleBarPattern = AceType::MakeRefPtr<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarEndOptions(titleBarPattern);
+
+    // flags are set before the host check, host missing returns before style application
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_FALSE(titleBarPattern->IsTitleBarStyleStartUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarEndOptions003
+ * @tc.desc: Branch: isCustomTitle = false (no NavBar parent)
+ *           Branch: if (!isCustomTitle && bgStyle.titleShadow.has_value() && mainTitleNode) = true
+ *           Branch: if (!isCustomTitle && bgStyle.subTitleShadow.has_value() && subtitleNode) = true
+ *           Condition: non-custom title with scrollEffect style shadows and title/subtitle nodes
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarEndOptions003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    auto titleNode = CreatePlainTextNode("TestMainTitle");
+    ASSERT_NE(titleNode, nullptr);
+    auto subtitleNode = CreatePlainTextNode("TestSubTitle");
+    ASSERT_NE(subtitleNode, nullptr);
+    context.titleBarNode->SetTitle(titleNode);
+    context.titleBarNode->SetSubtitle(subtitleNode);
+    NavigationTitleBarStyle bgStyle;
+    bgStyle.titleShadow = std::vector<Shadow> { Shadow() };
+    bgStyle.subTitleShadow = std::vector<Shadow> { Shadow() };
+    context.titleBarPattern->SetScrollEffectTitleBarBgStyle(bgStyle);
+
+    context.pattern->UpdateTitleBarEndOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarEndOptions004
+ * @tc.desc: Branch: if (!isCustomTitle && bgStyle.titleShadow.has_value() && mainTitleNode) = false
+ *           Branch: if (!isCustomTitle && bgStyle.subTitleShadow.has_value() && subtitleNode) = false
+ *           Condition: shadows set but title/subtitle nodes are null
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarEndOptions004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    NavigationTitleBarStyle bgStyle;
+    bgStyle.titleShadow = std::vector<Shadow> { Shadow() };
+    bgStyle.subTitleShadow = std::vector<Shadow> { Shadow() };
+    context.titleBarPattern->SetScrollEffectTitleBarBgStyle(bgStyle);
+
+    context.pattern->UpdateTitleBarEndOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarEndOptions005
+ * @tc.desc: Branch: isCustomTitle = true (parent NavDestinationNodeBase with PrevTitleIsCustom)
+ *           Branch: if (!isCustomTitle && ...) = false on both shadow branches
+ *           Condition: custom title skips text shadow update
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarEndOptions005, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    context.node->UpdatePrevTitleIsCustom(true);
+    auto titleNode = CreatePlainTextNode("TestMainTitle");
+    ASSERT_NE(titleNode, nullptr);
+    context.titleBarNode->SetTitle(titleNode);
+    NavigationTitleBarStyle bgStyle;
+    bgStyle.titleShadow = std::vector<Shadow> { Shadow() };
+    context.titleBarPattern->SetScrollEffectTitleBarBgStyle(bgStyle);
+
+    context.pattern->UpdateTitleBarEndOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarEndOptions006
+ * @tc.desc: Branch: if (!isCustomTitle && bgStyle.titleShadow.has_value() && mainTitleNode) = false
+ *           Condition: no shadows configured on scrollEffect bg style
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarEndOptions006, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    auto titleNode = CreatePlainTextNode("TestMainTitle");
+    ASSERT_NE(titleNode, nullptr);
+    context.titleBarNode->SetTitle(titleNode);
+
+    context.pattern->UpdateTitleBarEndOptions(context.titleBarPattern);
+
+    EXPECT_TRUE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+}
+
+/**
+ * @tc.name: SetTitleBarOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBarPattern is nullptr, current bg style stays unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, SetTitleBarOptions001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    SetupDistinctTitleBarBgStyles(titleBarPattern, 0.3, 0.7, 0.9);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    NavigationTitleBarStyle newStyle;
+    newStyle.backgroundStyle.opacity = 0.5;
+
+    pattern->SetTitleBarOptions(nullptr, newStyle);
+
+    EXPECT_NEAR(titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.9, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: SetTitleBarOptions002
+ * @tc.desc: Branch: if (titleBarPattern->IsHidden()) = true
+ *           Condition: titleBar hidden under NavBar with hideTitleBar=true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, SetTitleBarOptions002, TestSize.Level1)
+{
+    auto context = CreateTitleBarUnderNavBar(true);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    NavigationTitleBarStyle newStyle;
+    newStyle.backgroundStyle.opacity = 0.5;
+
+    pattern->SetTitleBarOptions(context.titleBarPattern, newStyle);
+
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.9, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: SetTitleBarOptions003
+ * @tc.desc: Branch: if (titleBarPattern->IsHidden()) = false
+ *           Condition: titleBar not hidden, bg style is applied
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, SetTitleBarOptions003, TestSize.Level1)
+{
+    auto context = CreateTitleBarUnderNavBar(false);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupDistinctTitleBarBgStyles(context.titleBarPattern, 0.3, 0.7, 0.9);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    NavigationTitleBarStyle newStyle;
+    newStyle.backgroundStyle.opacity = 0.5;
+
+    pattern->SetTitleBarOptions(context.titleBarPattern, newStyle);
+
+    EXPECT_NEAR(context.titleBarPattern->GetCurrentTitleBarBgStyle().backgroundStyle.opacity, 0.5, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: UpdateTitleBarGradientOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBarPattern is nullptr, style update flags stay unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarGradientOptions001, TestSize.Level1)
+{
+    auto titleBarNode = CreateTitleBarNodeWithTitleBarPattern();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarGradientOptions(nullptr, 50.0f, 10.0f, 100.0f);
+
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_TRUE(titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarGradientOptions002
+ * @tc.desc: Branch: if (titleBarPattern->IsHidden()) = false
+ *           Condition: titleBar not hidden, style update flags reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarGradientOptions002, TestSize.Level1)
+{
+    auto context = CreateTitleBarUnderNavBar(false);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    context.titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarGradientOptions(context.titleBarPattern, 50.0f, 10.0f, 100.0f);
+
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: UpdateTitleBarGradientOptions003
+ * @tc.desc: Branch: if (titleBarPattern->IsHidden()) = true
+ *           Condition: titleBar hidden under NavBar, early return after flags reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarGradientOptions003, TestSize.Level1)
+{
+    auto context = CreateTitleBarUnderNavBar(true);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.titleBarPattern->SetIsTitleBarStyleStartUpdate(true);
+    context.titleBarPattern->SetIsTitleBarStyleEndUpdate(true);
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->UpdateTitleBarGradientOptions(context.titleBarPattern, 50.0f, 10.0f, 100.0f);
+
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleStartUpdate());
+    EXPECT_FALSE(context.titleBarPattern->IsTitleBarStyleEndUpdate());
+}
+
+/**
+ * @tc.name: OnContentScrollUpdate001
+ * @tc.desc: Branch: CHECK_NULL_VOID(hostNode) = true
+ *           Condition: pattern has no host, currentScrollOffset_ still recorded
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnContentScrollUpdate001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetHost(), nullptr);
+
+    pattern->OnContentScrollUpdate(20.0, 50.0, true);
+
+    EXPECT_NEAR(pattern->currentScrollOffset_, 50.0, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: OnContentScrollUpdate002
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBar node pattern is not TitleBarPattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnContentScrollUpdate002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    EXPECT_EQ(titleBarNode->GetPattern<TitleBarPattern>(), nullptr);
+
+    pattern->OnContentScrollUpdate(20.0, 50.0, true);
+
+    EXPECT_NEAR(pattern->currentScrollOffset_, 50.0, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: OnContentScrollUpdate003
+ * @tc.desc: Branch: if (isFling && GreatNotEqual(absOffset, 10.0)) = true
+ *           Condition: fling with offset larger than disable threshold, then titleBar
+ *           options updated with current scroll offset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnContentScrollUpdate003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    SetupScrollEffectOptionsOnTitleBar(context.titleBarPattern, ScrollEffectType::COMMON_BLUR,
+        CalcDimension(10.0, DimensionUnit::PX), CalcDimension(100.0, DimensionUnit::PX));
+    SetupParseOffsets(context.titleBarPattern, 10.0f, 100.0f);
+
+    context.pattern->OnContentScrollUpdate(20.0, 50.0, true);
+
+    EXPECT_TRUE(context.titleBarPattern->IsFlinging());
+    EXPECT_NEAR(context.pattern->currentScrollOffset_, 50.0, FLOAT_EPSILON);
+    // currentOffset 50 is inside (10, 100): middle branch applies scroll scale
+    EXPECT_NEAR(context.titleBarPattern->GetScrollScale(), (50.0 - 10.0) / (100.0 - 10.0), FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: OnContentScrollUpdate004
+ * @tc.desc: Branch: if (isFling && GreatNotEqual(absOffset, 10.0)) = false
+ *           Branch: if (!isFling || LessNotEqual(absOffset, 9.0)) = true / false
+ *           Condition: non fling, small fling and in-between fling offsets
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, OnContentScrollUpdate004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+
+    // !isFling -> SetIsFlinging(false)
+    context.pattern->OnContentScrollUpdate(20.0, 50.0, false);
+    EXPECT_FALSE(context.titleBarPattern->IsFlinging());
+
+    // isFling && absOffset > 10 -> SetIsFlinging(true)
+    context.pattern->OnContentScrollUpdate(20.0, 50.0, true);
+    EXPECT_TRUE(context.titleBarPattern->IsFlinging());
+
+    // isFling && absOffset <= 9 -> SetIsFlinging(false)
+    context.pattern->OnContentScrollUpdate(5.0, 50.0, true);
+    EXPECT_FALSE(context.titleBarPattern->IsFlinging());
+
+    // flinging restored, then offset between 9 and 10 keeps the state unchanged
+    context.pattern->OnContentScrollUpdate(20.0, 50.0, true);
+    EXPECT_TRUE(context.titleBarPattern->IsFlinging());
+    context.pattern->OnContentScrollUpdate(9.5, 50.0, true);
+    EXPECT_TRUE(context.titleBarPattern->IsFlinging());
+}
+
+/**
+ * @tc.name: IsScrollEffectEnabled001
+ * @tc.desc: Branch: CHECK_NULL_RETURN(hostNode, false) = true
+ *           Condition: pattern has no host node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, IsScrollEffectEnabled001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetHost(), nullptr);
+
+    EXPECT_FALSE(pattern->IsScrollEffectEnabled());
+}
+
+/**
+ * @tc.name: IsScrollEffectEnabled002
+ * @tc.desc: Branch: CHECK_NULL_RETURN(titleBarNode, false) = true
+ *           Branch: CHECK_NULL_RETURN(titleBarPattern, false) = true
+ *           Condition: host without titleBar, then titleBar without TitleBarPattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, IsScrollEffectEnabled002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(node->GetTitleBarNode(), nullptr);
+    EXPECT_FALSE(pattern->IsScrollEffectEnabled());
+
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    EXPECT_EQ(titleBarNode->GetPattern<TitleBarPattern>(), nullptr);
+    EXPECT_FALSE(pattern->IsScrollEffectEnabled());
+}
+
+/**
+ * @tc.name: IsScrollEffectEnabled003
+ * @tc.desc: Branch: return titleBarPattern->IsScrollEffectEnabled()
+ *           Condition: delegates to the TitleBarPattern flag (false and true)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, IsScrollEffectEnabled003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+
+    context.titleBarPattern->isScrollEffectEnabled_ = false;
+    EXPECT_FALSE(context.pattern->IsScrollEffectEnabled());
+
+    context.titleBarPattern->isScrollEffectEnabled_ = true;
+    EXPECT_TRUE(context.pattern->IsScrollEffectEnabled());
+}
+
+/**
+ * @tc.name: InitScrollEffectOptions001
+ * @tc.desc: Branch: CHECK_NULL_VOID(hostNode) = true
+ *           Condition: pattern has no host node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, InitScrollEffectOptions001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetHost(), nullptr);
+
+    pattern->InitScrollEffectOptions();
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: InitScrollEffectOptions002
+ * @tc.desc: Branch: CHECK_NULL_VOID(titleBarPattern) = true
+ *           Condition: titleBar node pattern is not TitleBarPattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, InitScrollEffectOptions002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    EXPECT_EQ(titleBarNode->GetPattern<TitleBarPattern>(), nullptr);
+
+    pattern->InitScrollEffectOptions();
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: InitScrollEffectOptions003
+ * @tc.desc: Branch: all null checks passed, scrollEffectOptions nullopt
+ *           Condition: titleBar pattern flag is disabled by TitleBarPattern::InitScrollEffectOptions
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, InitScrollEffectOptions003, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    ASSERT_NE(context.titleBarPattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    context.titleBarPattern->isScrollEffectEnabled_ = true;
+    EXPECT_TRUE(context.titleBarPattern->IsScrollEffectEnabled());
+
+    context.pattern->InitScrollEffectOptions();
+
+    EXPECT_FALSE(context.titleBarPattern->IsScrollEffectEnabled());
+}
+
+/**
+ * @tc.name: StartAnimation001
+ * @tc.desc: Branch: if (needRunTitleBarAnimation) = true
+ *           Branch: if (needRunToolBarAnimation) = false
+ *           Condition: only titleBar animation started, entry added to barAnimations_
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, StartAnimation001, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_EQ(pattern->GetTitleBarAnimationCount(), 0);
+    ASSERT_EQ(pattern->GetToolBarAnimationCount(), 0);
+    ASSERT_TRUE(pattern->barAnimations_.empty());
+
+    MockAnimationManager::Enable(true);
+    pattern->StartAnimation(true, false, false, false);
+    MockAnimationManager::Enable(false);
+    MockAnimationManager::GetInstance().Reset();
+
+    EXPECT_EQ(pattern->GetTitleBarAnimationCount(), 1);
+    EXPECT_EQ(pattern->GetToolBarAnimationCount(), 0);
+    EXPECT_EQ(pattern->barAnimations_.size(), 1u);
+}
+
+/**
+ * @tc.name: StartAnimation002
+ * @tc.desc: Branch: if (needRunTitleBarAnimation) = false
+ *           Branch: if (needRunToolBarAnimation) = true
+ *           Condition: only toolBar animation started
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, StartAnimation002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_EQ(pattern->GetTitleBarAnimationCount(), 0);
+    ASSERT_EQ(pattern->GetToolBarAnimationCount(), 0);
+    ASSERT_TRUE(pattern->barAnimations_.empty());
+
+    MockAnimationManager::Enable(true);
+    pattern->StartAnimation(false, false, true, false);
+    MockAnimationManager::Enable(false);
+    MockAnimationManager::GetInstance().Reset();
+
+    EXPECT_EQ(pattern->GetTitleBarAnimationCount(), 0);
+    EXPECT_EQ(pattern->GetToolBarAnimationCount(), 1);
+    EXPECT_EQ(pattern->barAnimations_.size(), 1u);
+}
+
+/**
+ * @tc.name: HandleTitleBarAndToolBarAnimation008
+ * @tc.desc: Branch: after layout task executed: if (pattern->IsNeedHideToolBarForNavWidth()) = false
+ *           Branch: if (needRunTitleBarAnimation && !hideTitleBar && titleBarNode
+ *                     && pattern->GetTitleBarAnimationCount() == 0) = true
+ *           Branch: if (needRunToolBarAnimation && !hideToolBar && toolBarNode
+ *                     && pattern->GetToolBarAnimationCount() == 0) = true
+ *           Condition: flush after layout task, bars translated and StartAnimation executed
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, HandleTitleBarAndToolBarAnimation008, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    auto toolBarNode = CreateToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    auto toolBarDividerNode = CreateToolBarDividerNode();
+    ASSERT_NE(toolBarDividerNode, nullptr);
+    node->SetToolBarNode(toolBarNode);
+    node->SetToolBarDividerNode(toolBarDividerNode);
+    pattern->SetTitleBarHeight(DEFAULT_TITLE_BAR_HEIGHT);
+    pattern->SetToolBarHeight(DEFAULT_TOOL_BAR_HEIGHT);
+    pattern->SetToolBarDividerHeight(OPACITY_FULL);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateHideTitleBar(false);
+    layoutProperty->UpdateHideToolBar(false);
+
+    pattern->HandleTitleBarAndToolBarAnimation(node, true, true);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->taskScheduler_->FlushAfterLayoutTask();
+
+    // StartAnimation executed inside the after layout task; the mock animation runs and finishes
+    // synchronously, so the counts return to zero and the bars settle in the shown state.
+    EXPECT_EQ(pattern->GetTitleBarAnimationCount(), 0);
+    EXPECT_EQ(pattern->GetToolBarAnimationCount(), 0);
+    EXPECT_EQ(pattern->barAnimations_.size(), 1u);
+
+    auto renderContext = titleBarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_NEAR(renderContext->GetTranslateXYProperty().GetY(), 0.0f, FLOAT_EPSILON);
+    EXPECT_NEAR(renderContext->GetOpacityValue(OPACITY_FULL), OPACITY_FULL, FLOAT_EPSILON);
+
+    auto toolBarRenderContext = toolBarNode->GetRenderContext();
+    ASSERT_NE(toolBarRenderContext, nullptr);
+    EXPECT_NEAR(toolBarRenderContext->GetTranslateXYProperty().GetY(), 0.0f, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetOpacityValue(OPACITY_FULL), OPACITY_FULL, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: HandleTitleBarAndToolBarAnimation009
+ * @tc.desc: Branch: after layout task: if (pattern->IsNeedHideToolBarForNavWidth()) = true
+ *           Branch: if (!(needRunToolBarAnimation || needRunTitleBarAnimation)) = true
+ *           Condition: hide toolBar for nav width resets toolBar animation in the task
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, HandleTitleBarAndToolBarAnimation009, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto toolBarNode = CreateToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    node->SetToolBarNode(toolBarNode);
+    pattern->SetIsNeedHideToolBarForNavWidth(true);
+    EXPECT_TRUE(pattern->IsNeedHideToolBarForNavWidth());
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateHideToolBar(false);
+
+    pattern->HandleTitleBarAndToolBarAnimation(node, false, true);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->taskScheduler_->FlushAfterLayoutTask();
+
+    // task resets needRunToolBarAnimation and returns before StartAnimation
+    EXPECT_EQ(pattern->GetToolBarAnimationCount(), 0);
+    EXPECT_TRUE(pattern->barAnimations_.empty());
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::NONE), BarTranslateState::NONE);
+}
+
+/**
+ * @tc.name: AbortBarAnimation001
+ * @tc.desc: Branch: for loop over barAnimations_ with entry = true
+ *           Branch: if (pair.second) = false (animation is null in host test env)
+ *           Condition: abort clears recorded animations
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, AbortBarAnimation001, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+
+    pattern->StartAnimation(true, false, false, false);
+    ASSERT_EQ(pattern->barAnimations_.size(), 1u);
+
+    pattern->AbortBarAnimation();
+
+    EXPECT_TRUE(pattern->barAnimations_.empty());
+}
+
+/**
+ * @tc.name: AbortBarAnimation002
+ * @tc.desc: Branch: for loop over barAnimations_ = false (empty map)
+ *           Condition: abort with no recorded animations
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, AbortBarAnimation002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_TRUE(pattern->barAnimations_.empty());
+
+    pattern->AbortBarAnimation();
+
+    EXPECT_TRUE(pattern->barAnimations_.empty());
+    EXPECT_EQ(pattern->GetTitleBarAnimationCount(), 0);
+    EXPECT_EQ(pattern->GetToolBarAnimationCount(), 0);
+}
+
+/**
+ * @tc.name: NavBarPatternOnWindowSizeChanged001
+ * @tc.desc: Branch: if (preWidth_.has_value() && preWidth_.value() != width) = false (no pre width)
+ *           Branch: if (preWidth_.has_value() && preWidth_.value() != width) = true
+ *           Branch: AbortBarAnimation loop with empty map and with null entry
+ *           Branch: same width -> no abort
+ *           Condition: width change triggers abort of recorded bar animations
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, NavBarPatternOnWindowSizeChanged001, TestSize.Level1)
+{
+    auto navBarNode = CreateNavBarNode();
+    ASSERT_NE(navBarNode, nullptr);
+    auto navBarPattern = navBarNode->GetPattern<NavBarPattern>();
+    ASSERT_NE(navBarPattern, nullptr);
+
+    // first change: no preWidth recorded, no abort
+    navBarPattern->OnWindowSizeChanged(100, 100, WindowSizeChangeReason::RESIZE);
+    EXPECT_EQ(navBarPattern->preWidth_.value_or(-1), 100);
+
+    // width change with empty animation map: abort loop not taken
+    navBarPattern->OnWindowSizeChanged(200, 200, WindowSizeChangeReason::RESIZE);
+    EXPECT_EQ(navBarPattern->preWidth_.value_or(-1), 200);
+    EXPECT_TRUE(navBarPattern->barAnimations_.empty());
+
+    // record an animation, then change width: abort clears the map
+    navBarPattern->StartAnimation(true, false, true, false);
+    ASSERT_EQ(navBarPattern->barAnimations_.size(), 1u);
+    navBarPattern->OnWindowSizeChanged(100, 100, WindowSizeChangeReason::RESIZE);
+    EXPECT_TRUE(navBarPattern->barAnimations_.empty());
+
+    // same width: no abort, recorded animation is kept
+    navBarPattern->StartAnimation(true, false, false, false);
+    ASSERT_EQ(navBarPattern->barAnimations_.size(), 1u);
+    navBarPattern->OnWindowSizeChanged(100, 100, WindowSizeChangeReason::RESIZE);
+    EXPECT_EQ(navBarPattern->barAnimations_.size(), 1u);
+}
+
+/**
+ * @tc.name: BarAnimationPropertyCallback002
+ * @tc.desc: Branch: if (needRunTitleBarAnimation && titleBarNode) = true with hideTitle = true
+ *           Condition: titleBar hiding -> translate state TRANSLATE_HEIGHT, offset -height, opacity 0
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, BarAnimationPropertyCallback002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    pattern->SetTitleBarHeight(DEFAULT_TITLE_BAR_HEIGHT);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    pattern->BarAnimationPropertyCallback(true, true, false, false);
+
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::TRANSLATE_ZERO),
+        BarTranslateState::TRANSLATE_HEIGHT);
+    auto renderContext = titleBarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_NEAR(renderContext->GetTranslateXYProperty().GetY(), -DEFAULT_TITLE_BAR_HEIGHT, FLOAT_EPSILON);
+    EXPECT_NEAR(renderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: BarAnimationPropertyCallback003
+ * @tc.desc: Branch: if (needRunTitleBarAnimation && titleBarNode) = true with hideTitle = false
+ *           Branch: if (needRunToolBarAnimation && toolBarNode) = true with hideTool = false
+ *           Branch: transition property callback truth change (hideTitle/hideTool false -> true)
+ *           Condition: both bars showing, then both hiding
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, BarAnimationPropertyCallback003, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    auto toolBarNode = CreateToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    auto toolBarDividerNode = CreateToolBarDividerNode();
+    ASSERT_NE(toolBarDividerNode, nullptr);
+    node->SetToolBarNode(toolBarNode);
+    node->SetToolBarDividerNode(toolBarDividerNode);
+    pattern->SetTitleBarHeight(DEFAULT_TITLE_BAR_HEIGHT);
+    pattern->SetToolBarHeight(DEFAULT_TOOL_BAR_HEIGHT);
+    pattern->SetToolBarDividerHeight(OPACITY_FULL);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    // both bars showing
+    pattern->BarAnimationPropertyCallback(true, false, true, false);
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::TRANSLATE_HEIGHT),
+        BarTranslateState::TRANSLATE_ZERO);
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::TRANSLATE_HEIGHT),
+        BarTranslateState::TRANSLATE_ZERO);
+    auto renderContext = titleBarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_NEAR(renderContext->GetTranslateXYProperty().GetY(), 0.0f, FLOAT_EPSILON);
+    EXPECT_NEAR(renderContext->GetOpacityValue(OPACITY_TRANSPARENT), OPACITY_FULL, FLOAT_EPSILON);
+    auto toolBarRenderContext = toolBarNode->GetRenderContext();
+    ASSERT_NE(toolBarRenderContext, nullptr);
+    EXPECT_NEAR(toolBarRenderContext->GetTranslateXYProperty().GetY(), 0.0f, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetOpacityValue(OPACITY_TRANSPARENT), OPACITY_FULL, FLOAT_EPSILON);
+
+    // truth change: both bars hiding
+    pattern->BarAnimationPropertyCallback(true, true, true, true);
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::TRANSLATE_ZERO),
+        BarTranslateState::TRANSLATE_HEIGHT);
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::TRANSLATE_ZERO),
+        BarTranslateState::TRANSLATE_HEIGHT);
+    EXPECT_NEAR(renderContext->GetTranslateXYProperty().GetY(), -DEFAULT_TITLE_BAR_HEIGHT, FLOAT_EPSILON);
+    EXPECT_NEAR(renderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetTranslateXYProperty().GetY(),
+        DEFAULT_TOOL_BAR_HEIGHT + OPACITY_FULL, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: BarAnimationPropertyCallback004
+ * @tc.desc: Branch: if (needRunTitleBarAnimation && titleBarNode) = false (not requested)
+ *           Branch: if (needRunToolBarAnimation && toolBarNode) = true with hideTool = true
+ *           Condition: only toolBar hiding, titleBar translate state untouched
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, BarAnimationPropertyCallback004, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto toolBarNode = CreateToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    auto toolBarDividerNode = CreateToolBarDividerNode();
+    ASSERT_NE(toolBarDividerNode, nullptr);
+    node->SetToolBarNode(toolBarNode);
+    node->SetToolBarDividerNode(toolBarDividerNode);
+    pattern->SetToolBarHeight(DEFAULT_TOOL_BAR_HEIGHT);
+    pattern->SetToolBarDividerHeight(OPACITY_FULL);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    pattern->BarAnimationPropertyCallback(false, false, true, true);
+
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::NONE), BarTranslateState::NONE);
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::TRANSLATE_ZERO),
+        BarTranslateState::TRANSLATE_HEIGHT);
+    auto toolBarRenderContext = toolBarNode->GetRenderContext();
+    ASSERT_NE(toolBarRenderContext, nullptr);
+    EXPECT_NEAR(toolBarRenderContext->GetTranslateXYProperty().GetY(),
+        DEFAULT_TOOL_BAR_HEIGHT + OPACITY_FULL, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+    auto dividerRenderContext = toolBarDividerNode->GetRenderContext();
+    ASSERT_NE(dividerRenderContext, nullptr);
+    EXPECT_NEAR(dividerRenderContext->GetTranslateXYProperty().GetY(),
+        DEFAULT_TOOL_BAR_HEIGHT + OPACITY_FULL, FLOAT_EPSILON);
+    EXPECT_NEAR(dividerRenderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: BarAnimationPropertyCallback005
+ * @tc.desc: Branch: if (needRunTitleBarAnimation && titleBarNode) = true with hideTitle = true
+ *           Branch: if (needRunToolBarAnimation && toolBarNode) = true with hideTool = false
+ *           Condition: mixed combination, titleBar hiding while toolBar showing
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, BarAnimationPropertyCallback005, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    auto toolBarNode = CreateToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    node->SetToolBarNode(toolBarNode);
+    pattern->SetTitleBarHeight(DEFAULT_TITLE_BAR_HEIGHT);
+    pattern->SetToolBarHeight(DEFAULT_TOOL_BAR_HEIGHT);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    pattern->BarAnimationPropertyCallback(true, true, true, false);
+
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::TRANSLATE_ZERO),
+        BarTranslateState::TRANSLATE_HEIGHT);
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::TRANSLATE_HEIGHT),
+        BarTranslateState::TRANSLATE_ZERO);
+    auto renderContext = titleBarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_NEAR(renderContext->GetTranslateXYProperty().GetY(), -DEFAULT_TITLE_BAR_HEIGHT, FLOAT_EPSILON);
+    EXPECT_NEAR(renderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+    auto toolBarRenderContext = toolBarNode->GetRenderContext();
+    ASSERT_NE(toolBarRenderContext, nullptr);
+    EXPECT_NEAR(toolBarRenderContext->GetTranslateXYProperty().GetY(), 0.0f, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetOpacityValue(OPACITY_TRANSPARENT), OPACITY_FULL, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: BarAnimationPropertyCallback006
+ * @tc.desc: Branch: hideTitle = false / hideTool = true combination
+ *           Condition: titleBar showing while toolBar hiding
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, BarAnimationPropertyCallback006, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    auto toolBarNode = CreateToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    node->SetToolBarNode(toolBarNode);
+    pattern->SetTitleBarHeight(DEFAULT_TITLE_BAR_HEIGHT);
+    pattern->SetToolBarHeight(DEFAULT_TOOL_BAR_HEIGHT);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    pattern->BarAnimationPropertyCallback(true, false, true, true);
+
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::TRANSLATE_HEIGHT),
+        BarTranslateState::TRANSLATE_ZERO);
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::TRANSLATE_ZERO),
+        BarTranslateState::TRANSLATE_HEIGHT);
+    auto renderContext = titleBarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_NEAR(renderContext->GetTranslateXYProperty().GetY(), 0.0f, FLOAT_EPSILON);
+    EXPECT_NEAR(renderContext->GetOpacityValue(OPACITY_TRANSPARENT), OPACITY_FULL, FLOAT_EPSILON);
+    auto toolBarRenderContext = toolBarNode->GetRenderContext();
+    ASSERT_NE(toolBarRenderContext, nullptr);
+    EXPECT_NEAR(toolBarRenderContext->GetTranslateXYProperty().GetY(), DEFAULT_TOOL_BAR_HEIGHT, FLOAT_EPSILON);
+    EXPECT_NEAR(toolBarRenderContext->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: BarAnimationPropertyCallback007
+ * @tc.desc: Branch: if (needRunTitleBarAnimation && titleBarNode) = false (titleBarNode null)
+ *           Branch: if (needRunToolBarAnimation && toolBarNode) = false (toolBarNode null)
+ *           Condition: both animations requested but bar nodes are missing
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, BarAnimationPropertyCallback007, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(node->GetTitleBarNode(), nullptr);
+    EXPECT_EQ(node->GetToolBarNode(), nullptr);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    pattern->BarAnimationPropertyCallback(true, true, true, true);
+
+    EXPECT_EQ(layoutProperty->GetTitleBarTranslateStateValue(BarTranslateState::NONE), BarTranslateState::NONE);
+    EXPECT_EQ(layoutProperty->GetToolBarTranslateStateValue(BarTranslateState::NONE), BarTranslateState::NONE);
+    EXPECT_EQ(pattern->GetTitleBarAnimationCount(), 0);
+    EXPECT_EQ(pattern->GetToolBarAnimationCount(), 0);
+}
+
+/**
+ * @tc.name: UpdateHideBarProperty001
+ * @tc.desc: Branch: if ((titleBarStyle_.value_or(...) == BarStyle::SAFE_AREA_PADDING &&
+ *                     isHideTitlebar_ != layoutProperty->GetHideTitleBarValue(false)) || ...) = true
+ *           Condition: SAFE_AREA_PADDING titleBar with changed hide value
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateHideBarProperty001, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    pattern->SetTitleBarStyle(BarStyle::SAFE_AREA_PADDING);
+    layoutProperty->UpdateHideTitleBar(true);
+    layoutProperty->UpdateHideToolBar(false);
+    pattern->UpdateSafeAreaPaddingChanged(false);
+
+    pattern->UpdateHideBarProperty();
+
+    EXPECT_TRUE(pattern->IsSafeAreaPaddingChanged());
+    EXPECT_TRUE(pattern->isHideTitlebar_);
+    EXPECT_FALSE(pattern->GetToolbarHideStatus());
+}
+
+/**
+ * @tc.name: UpdateHideBarProperty002
+ * @tc.desc: Branch: SAFE_AREA_PADDING condition = false on second call
+ *           Condition: hide value already synced, no safe area padding change
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateHideBarProperty002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    pattern->SetTitleBarStyle(BarStyle::SAFE_AREA_PADDING);
+    layoutProperty->UpdateHideTitleBar(true);
+    layoutProperty->UpdateHideToolBar(false);
+
+    // first call syncs the hide value and marks the padding change
+    pattern->UpdateHideBarProperty();
+    EXPECT_TRUE(pattern->IsSafeAreaPaddingChanged());
+
+    // second call: hide value unchanged -> no padding change
+    pattern->UpdateSafeAreaPaddingChanged(false);
+    pattern->UpdateHideBarProperty();
+    EXPECT_FALSE(pattern->IsSafeAreaPaddingChanged());
+}
+
+/**
+ * @tc.name: UpdateHideBarProperty003
+ * @tc.desc: Branch: (toolBarStyle_.value_or(...) == BarStyle::SAFE_AREA_PADDING &&
+ *                     isHideToolbar_ != layoutProperty->GetHideToolBarValue(false)) = true
+ *           Condition: SAFE_AREA_PADDING toolBar with changed hide value
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateHideBarProperty003, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    pattern->SetToolBarStyle(BarStyle::SAFE_AREA_PADDING);
+    layoutProperty->UpdateHideTitleBar(false);
+    layoutProperty->UpdateHideToolBar(true);
+    pattern->UpdateSafeAreaPaddingChanged(false);
+
+    pattern->UpdateHideBarProperty();
+
+    EXPECT_TRUE(pattern->IsSafeAreaPaddingChanged());
+    EXPECT_FALSE(pattern->isHideTitlebar_);
+    EXPECT_TRUE(pattern->GetToolbarHideStatus());
+}
+
+/**
+ * @tc.name: UpdateHideBarProperty004
+ * @tc.desc: Branch: whole SAFE_AREA_PADDING condition = false
+ *           Condition: standard styles with changed hide values, no padding change
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateHideBarProperty004, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    pattern->SetTitleBarStyle(BarStyle::STANDARD);
+    pattern->SetToolBarStyle(BarStyle::STANDARD);
+    layoutProperty->UpdateHideTitleBar(true);
+    layoutProperty->UpdateHideToolBar(true);
+    pattern->UpdateSafeAreaPaddingChanged(false);
+
+    pattern->UpdateHideBarProperty();
+
+    EXPECT_FALSE(pattern->IsSafeAreaPaddingChanged());
+    EXPECT_TRUE(pattern->isHideTitlebar_);
+    EXPECT_TRUE(pattern->GetToolbarHideStatus());
+}
+
+/**
+ * @tc.name: ExpandContentSafeAreaIfNeeded001
+ * @tc.desc: Branch: if (opts && contentNode) = true
+ *           Condition: safe area expand opts propagated to the content node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ExpandContentSafeAreaIfNeeded001, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    SetupLayoutPropertyWithSafeArea(node);
+    auto contentNode = CreatePlainTextNode("TestContent");
+    ASSERT_NE(contentNode, nullptr);
+    node->SetContentNode(contentNode);
+    ASSERT_EQ(contentNode->GetLayoutProperty()->GetSafeAreaExpandOpts(), nullptr);
+
+    pattern->ExpandContentSafeAreaIfNeeded();
+
+    const auto& contentOpts = contentNode->GetLayoutProperty()->GetSafeAreaExpandOpts();
+    ASSERT_NE(contentOpts, nullptr);
+    EXPECT_EQ(contentOpts->type, SAFE_AREA_TYPE_SYSTEM | SAFE_AREA_TYPE_CUTOUT);
+    EXPECT_EQ(contentOpts->edges, SAFE_AREA_EDGE_ALL);
+}
+
+/**
+ * @tc.name: ExpandContentSafeAreaIfNeeded002
+ * @tc.desc: Branch: if (opts && contentNode) = false (no opts)
+ *           Condition: no safe area expand opts on the layout property
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ExpandContentSafeAreaIfNeeded002, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto contentNode = CreatePlainTextNode("TestContent");
+    ASSERT_NE(contentNode, nullptr);
+    node->SetContentNode(contentNode);
+    auto layoutProperty = node->GetLayoutProperty<NavDestinationLayoutPropertyBase>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_EQ(layoutProperty->GetSafeAreaExpandOpts(), nullptr);
+
+    pattern->ExpandContentSafeAreaIfNeeded();
+
+    EXPECT_EQ(contentNode->GetLayoutProperty()->GetSafeAreaExpandOpts(), nullptr);
+}
+
+/**
+ * @tc.name: ExpandContentSafeAreaIfNeeded003
+ * @tc.desc: Branch: if (opts && contentNode) = false (no content node)
+ *           Condition: opts present but content node missing
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ExpandContentSafeAreaIfNeeded003, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    SetupLayoutPropertyWithSafeArea(node);
+    EXPECT_EQ(node->GetContentNode(), nullptr);
+
+    pattern->ExpandContentSafeAreaIfNeeded();
+
+    EXPECT_EQ(node->GetContentNode(), nullptr);
+}
+
+/**
+ * @tc.name: ExpandContentSafeAreaIfNeeded004
+ * @tc.desc: Branch: CHECK_NULL_VOID(hostNode) = true
+ *           Condition: pattern has no host node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, ExpandContentSafeAreaIfNeeded004, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<MockNavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetHost(), nullptr);
+
+    pattern->ExpandContentSafeAreaIfNeeded();
+
+    SUCCEED();
+}
+
+/**
+ * @tc.name: UpdateTitleBarTranslateAndOpacity004
+ * @tc.desc: Branch: if (renderContext) = false
+ *           Condition: titleBar render context temporarily null, no crash, state restored
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, UpdateTitleBarTranslateAndOpacity004, TestSize.Level1)
+{
+    auto node = CreateNavDestinationNode();
+    auto pattern = node->GetPattern<NavDestinationPatternBase>();
+    ASSERT_NE(pattern, nullptr);
+    auto titleBarNode = CreateTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    node->SetTitleBarNode(titleBarNode);
+    auto renderContext = titleBarNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    // null out the render context to hit the false side, then restore it
+    titleBarNode->renderContext_ = nullptr;
+    pattern->UpdateTitleBarTranslateAndOpacity(true, titleBarNode, DEFAULT_TITLE_BAR_HEIGHT);
+    titleBarNode->renderContext_ = renderContext;
+
+    // restored context works and the update is applied
+    pattern->UpdateTitleBarTranslateAndOpacity(true, titleBarNode, DEFAULT_TITLE_BAR_HEIGHT);
+    auto offset = titleBarNode->GetRenderContext()->GetTranslateXYProperty();
+    EXPECT_NEAR(offset.GetY(), -DEFAULT_TITLE_BAR_HEIGHT, FLOAT_EPSILON);
+    EXPECT_NEAR(titleBarNode->GetRenderContext()->GetOpacityValue(OPACITY_FULL), OPACITY_TRANSPARENT, FLOAT_EPSILON);
+}
+
+/**
+ * @tc.name: MarkSafeAreaPaddingChangedWithCheckTitleBar004
+ * @tc.desc: Branch: if (titleBarNode && NavigationTitleUtil::CalculateTitlebarOffset(titleBarNode)
+ *                     != titleBarOffsetY_) = true
+ *           Condition: equal heights but titleBar offset differs from recorded value
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, MarkSafeAreaPaddingChangedWithCheckTitleBar004, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    context.pattern->SetTitleBarStyle(BarStyle::SAFE_AREA_PADDING);
+    context.pattern->SetTitleBarHeight(TITLE_BAR_HEIGHT_LARGE);
+    context.pattern->SetTitleBarOffsetY(TITLE_BAR_OFFSET_Y);
+    context.pattern->UpdateSafeAreaPaddingChanged(false);
+
+    // same height, calculated offset (0.0) differs from recorded titleBarOffsetY_ (10.0)
+    context.pattern->MarkSafeAreaPaddingChangedWithCheckTitleBar(TITLE_BAR_HEIGHT_LARGE);
+
+    EXPECT_TRUE(context.pattern->IsSafeAreaPaddingChanged());
+}
+
+/**
+ * @tc.name: MarkSafeAreaPaddingChangedWithCheckTitleBar005
+ * @tc.desc: Branch: if (titleBarNode && CalculateTitlebarOffset(titleBarNode) != titleBarOffsetY_) = false
+ *           Condition: equal heights and matching titleBar offset, no padding change
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationPatternBaseTestNg, MarkSafeAreaPaddingChangedWithCheckTitleBar005, TestSize.Level1)
+{
+    auto context = CreateScrollEffectTitleBarContext();
+    ASSERT_NE(context.pattern, nullptr);
+    context.node->AddChild(context.titleBarNode);
+    context.pattern->SetTitleBarStyle(BarStyle::SAFE_AREA_PADDING);
+    context.pattern->SetTitleBarHeight(TITLE_BAR_HEIGHT_LARGE);
+    context.pattern->SetTitleBarOffsetY(0.0f);
+    context.pattern->UpdateSafeAreaPaddingChanged(false);
+
+    // same height, calculated offset (0.0) equals recorded titleBarOffsetY_ (0.0)
+    context.pattern->MarkSafeAreaPaddingChangedWithCheckTitleBar(TITLE_BAR_HEIGHT_LARGE);
+
+    EXPECT_FALSE(context.pattern->IsSafeAreaPaddingChanged());
 }
 
 } // namespace OHOS::Ace::NG
