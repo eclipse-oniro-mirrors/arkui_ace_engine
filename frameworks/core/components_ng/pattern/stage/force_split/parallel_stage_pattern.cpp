@@ -92,7 +92,7 @@ void ParallelStagePattern::SetHomePage(const RefPtr<FrameNode>& pageNode)
     homePageNode_ = pageNode;
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = AceType::DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     if (pageNode == nullptr) {
         TAG_LOGI(AceLogTag::ACE_ROUTER, "set home page nullptr");
     } else {
@@ -154,7 +154,7 @@ void ParallelStagePattern::OnAttachToMainTree()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = AceType::DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     CHECK_NULL_VOID(hostNode);
     auto pipeline = hostNode->GetContext();
     CHECK_NULL_VOID(pipeline);
@@ -184,10 +184,10 @@ bool ParallelStagePattern::CalculateMode()
     PageMode splitMode = PageMode::STACK;
     auto host = GetHost();
     CHECK_NULL_RETURN(host, false);
-    auto hostNode = AceType::DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     auto pipelineContext = hostNode->GetContext();
     CHECK_NULL_RETURN(pipelineContext, false);
-    auto forceSplitMgr = AceType::DynamicCast<ForceSplitManager>(pipelineContext->GetForceSplitManager());
+    auto forceSplitMgr = pipelineContext->GetForceSplitManager();
     CHECK_NULL_RETURN(forceSplitMgr, false);
     auto stageManager = AceType::DynamicCast<ParallelStageManager>(pipelineContext->GetStageManager());
     CHECK_NULL_RETURN(stageManager, false);
@@ -252,7 +252,7 @@ void ParallelStagePattern::OnDetachFromMainTree()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = AceType::DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     CHECK_NULL_VOID(hostNode);
     do {
         CHECK_NULL_BREAK(relatedPage_);
@@ -303,7 +303,7 @@ void ParallelStagePattern::OnColorConfigurationUpdate()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = AceType::DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     CHECK_NULL_VOID(hostNode);
     if (dividerNode_) {
         dividerNode_->GetRenderContext()->UpdateBackgroundColor(GetDividerNodeColor(hostNode));
@@ -318,7 +318,7 @@ void ParallelStagePattern::CreateDividerNodeIfNeeded()
     int32_t dividerNodeId = ElementRegister::GetInstance()->MakeUniqueId();
     auto host = GetHost();
     CHECK_NULL_VOID(host);
-    auto hostNode = AceType::DynamicCast<FrameNode>(host);
+    auto hostNode = host;
     dividerNode_ = CreateDividerFrameNode(dividerNodeId);
     auto dividerLayoutProperty = dividerNode_->GetLayoutProperty<DividerLayoutProperty>();
     CHECK_NULL_VOID(dividerLayoutProperty);

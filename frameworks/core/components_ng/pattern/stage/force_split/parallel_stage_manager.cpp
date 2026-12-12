@@ -1330,7 +1330,7 @@ RefPtr<FrameNode> ParallelStageManager::GetPrevPageWithTransition() const
         return nullptr;
     }
     if (stageInTrasition_) {
-        return DynamicCast<FrameNode>(srcPageNode_.Upgrade());
+        return srcPageNode_.Upgrade();
     }
     for (const auto& child : children) {
         if (child->GetTag() != V2::PAGE_ETS_TAG) {
@@ -1350,7 +1350,7 @@ RefPtr<FrameNode> ParallelStageManager::GetLastPageWithTransition() const
         return nullptr;
     }
     if (stageInTrasition_) {
-        return DynamicCast<FrameNode>(destPageNode_.Upgrade());
+        return destPageNode_.Upgrade();
     } else {
         return GetLastPage();
     }
@@ -1666,7 +1666,7 @@ std::vector<RefPtr<FrameNode>> ParallelStageManager::GetTopPagesWithTransition()
     }
     RefPtr<FrameNode> lastPage = nullptr;
     if (stageInTrasition_) {
-        lastPage = DynamicCast<FrameNode>(destPageNode_.Upgrade());
+        lastPage = destPageNode_.Upgrade();
     } else {
         lastPage = GetLastPage();
     }
