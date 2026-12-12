@@ -1382,4 +1382,128 @@ HWTEST_F(RatingTwoTestNg, SetForegroundSrc_WithResourceObj, TestSize.Level1)
         TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
     ResetMockResourceData();
 }
+
+/**
+ * @tc.name: RatingGetResMediaPathBranches001
+ * @tc.desc: Cover GetResMediaPath branches: src.empty()&&params-value (STRING id=-1 + RAWFILE sub-branch)
+ *           and GetId()==-1&&params-value (GetStringByName) inside SetForegroundSrc/SetSecondarySrc.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RatingTwoTestNg, RatingGetResMediaPathBranches001, TestSize.Level1)
+{
+    const std::string resName = "rating_test_str_name";
+    AddMockResourceDataByName(resName, std::string(TEST_RESOLVED_PATH));
+    auto mockAdapter = AceType::MakeRefPtr<MockResourceAdapterV2>();
+    RefPtr<ResourceAdapter> adapter = mockAdapter;
+    ResourceManager::GetInstance().AddResourceAdapter(
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID, adapter, true);
+
+    RatingModelNG rating;
+    rating.Create();
+    // STRING resObj with id=-1 and a param value -> exercises both listed GetResMediaPath if-branches.
+    ResourceObjectParams strParam;
+    strParam.value = resName;
+    std::vector<ResourceObjectParams> strParams = { strParam };
+    auto strResObj = AceType::MakeRefPtr<ResourceObject>(
+        -1, static_cast<int32_t>(ResourceType::STRING), strParams,
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    rating.SetForegroundSrc("", false, strResObj);
+
+    // RAWFILE resObj with a param value -> exercises the RAWFILE sub-branch of the first if.
+    ResourceObjectParams rawParam;
+    rawParam.value = "rawfile_name";
+    std::vector<ResourceObjectParams> rawParams = { rawParam };
+    auto rawResObj = AceType::MakeRefPtr<ResourceObject>(
+        -1, static_cast<int32_t>(ResourceType::RAWFILE), rawParams,
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    rating.SetSecondarySrc("", false, rawResObj);
+
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProp = frameNode->GetLayoutProperty<RatingLayoutProperty>();
+    ASSERT_NE(layoutProp, nullptr);
+    EXPECT_EQ(layoutProp->GetForegroundImageSourceInfo().value_or(ImageSourceInfo("")).GetSrc(), TEST_RESOLVED_PATH);
+
+    ResourceManager::GetInstance().RemoveResourceAdapter(
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    ResetMockResourceData();
+}
+
+/**
+ * @tc.name: RatingSetSrcsWithResourceObj001
+ * @tc.desc: Cover view-stack SetSecondarySrc / SetBackgroundSrc resObj path (auto src = GetResMediaPath).
+ * @tc.type: FUNC
+ */
+HWTEST_F(RatingTwoTestNg, RatingSetSrcsWithResourceObj001, TestSize.Level1)
+{
+    AddMockResourceData(TEST_RES_ID, std::string(TEST_RESOLVED_PATH));
+    auto mockAdapter = AceType::MakeRefPtr<MockResourceAdapterV2>();
+    RefPtr<ResourceAdapter> adapter = mockAdapter;
+    ResourceManager::GetInstance().AddResourceAdapter(
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID, adapter, true);
+
+    RatingModelNG rating;
+    rating.Create();
+    std::vector<ResourceObjectParams> params;
+    auto resObj = AceType::MakeRefPtr<ResourceObject>(
+        TEST_RES_ID, static_cast<int32_t>(ResourceType::STRING), params,
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    rating.SetSecondarySrc("", false, resObj);  // item 2
+    rating.SetBackgroundSrc("", false, resObj); // item 3
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProp = frameNode->GetLayoutProperty<RatingLayoutProperty>();
+    ASSERT_NE(layoutProp, nullptr);
+    EXPECT_EQ(layoutProp->GetSecondaryImageSourceInfo().value_or(ImageSourceInfo("")).GetSrc(), TEST_RESOLVED_PATH);
+    EXPECT_EQ(layoutProp->GetBackgroundImageSourceInfo().value_or(ImageSourceInfo("")).GetSrc(), TEST_RESOLVED_PATH);
+
+    ResourceManager::GetInstance().RemoveResourceAdapter(
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    ResetMockResourceData();
+}
+
+/**
+ * @tc.name: RatingSetSrcsWithResourceObjFrameNode001
+ * @tc.desc: Cover FrameNode overload SetForegroundSrc / SetSecondarySrc / SetBackgroundSrc resObj path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(RatingTwoTestNg, RatingSetSrcsWithResourceObjFrameNode001, TestSize.Level1)
+{
+    AddMockResourceData(TEST_RES_ID, std::string(TEST_RESOLVED_PATH));
+    auto mockAdapter = AceType::MakeRefPtr<MockResourceAdapterV2>();
+    RefPtr<ResourceAdapter> adapter = mockAdapter;
+    ResourceManager::GetInstance().AddResourceAdapter(
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID, adapter, true);
+
+    RatingModelNG rating;
+    rating.Create();
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    std::vector<ResourceObjectParams> params;
+    auto resObj = AceType::MakeRefPtr<ResourceObject>(
+        TEST_RES_ID, static_cast<int32_t>(ResourceType::STRING), params,
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    RatingModelNG::SetForegroundSrc(AceType::RawPtr(frameNode), "", false, resObj); // item 4
+    RatingModelNG::SetSecondarySrc(AceType::RawPtr(frameNode), "", false, resObj);  // item 5
+    RatingModelNG::SetBackgroundSrc(AceType::RawPtr(frameNode), "", false, resObj); // item 6
+    auto layoutProp = frameNode->GetLayoutProperty<RatingLayoutProperty>();
+    ASSERT_NE(layoutProp, nullptr);
+    EXPECT_EQ(layoutProp->GetForegroundImageSourceInfo().value_or(ImageSourceInfo("")).GetSrc(), TEST_RESOLVED_PATH);
+    EXPECT_EQ(layoutProp->GetSecondaryImageSourceInfo().value_or(ImageSourceInfo("")).GetSrc(), TEST_RESOLVED_PATH);
+    EXPECT_EQ(layoutProp->GetBackgroundImageSourceInfo().value_or(ImageSourceInfo("")).GetSrc(), TEST_RESOLVED_PATH);
+
+    ResourceManager::GetInstance().RemoveResourceAdapter(
+        TEST_BUNDLE_NAME, TEST_MODULE_NAME, TEST_INSTANCE_ID);
+    ResetMockResourceData();
+}
+
+/**
+ * @tc.name: RatingStringTypeToStrDefault001
+ * @tc.desc: Cover StringTypeToStr default branch (return "").
+ * @tc.type: FUNC
+ */
+HWTEST_F(RatingTwoTestNg, RatingStringTypeToStrDefault001, TestSize.Level1)
+{
+    EXPECT_EQ(RatingModelNG::StringTypeToStr(static_cast<RatingUriType>(999)), "");
+}
 } // namespace OHOS::Ace::NG
