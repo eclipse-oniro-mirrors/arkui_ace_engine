@@ -238,8 +238,8 @@ advanced_ui_component/composelistitem/ @arkuiadvancedcomponent
 advanced_ui_component/composelistitemv2/ @arkuiadvancedcomponent
 advanced_ui_component/composetitlebar/ @arkuiadvancedcomponent
 advanced_ui_component/composetitlebarv2/ @arkuiadvancedcomponent
-advanced_ui_component/counter/ @arkuitoolchain
-advanced_ui_component/counterv2/ @arkuitoolchain
+advanced_ui_component/counter/ @huawei_g_five
+advanced_ui_component/counterv2/ @huawei_g_five
 advanced_ui_component/datepickercomponent/ @arkui001
 advanced_ui_component/dialog/ @arkuiadvancedcomponent
 advanced_ui_component/dialogv2/ @arkuiadvancedcomponent
@@ -284,8 +284,8 @@ advanced_ui_component_static/selectionmenu/ @huawei_g_five
 advanced_ui_component_static/assembled_advanced_ui_component/ @arkuiadvancedcomponent
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Chip.ets @arkuitoolchain
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.ChipGroup.ets @arkuitoolchain
-advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Counter.ets @arkuitoolchain
-advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.CounterV2.ets @arkuitoolchain
+advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.Counter.ets @huawei_g_five
+advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.CounterV2.ets @huawei_g_five
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.DatePickerComponent.ets @arkui001
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SegmentButton.ets @arkuitoolchain
 advanced_ui_component_static/assembled_advanced_ui_component/@ohos.arkui.advanced.SegmentButtonV2.ets @arkuitoolchain
@@ -733,7 +733,7 @@ frameworks/bridge/declarative_frontend/ark_modifier/src/column_split_modifier.ts
 frameworks/bridge/declarative_frontend/ark_modifier/src/common_modifier.ts @arkuieco3
 frameworks/bridge/declarative_frontend/ark_modifier/src/component3d_modifier.ts @arkui_component3d
 frameworks/bridge/declarative_frontend/ark_modifier/src/container_span_modifier.ts @huawei_g_five
-frameworks/bridge/declarative_frontend/ark_modifier/src/counter_modifier.ts @arkuipopupwindow_all
+frameworks/bridge/declarative_frontend/ark_modifier/src/counter_modifier.ts @huawei_g_five
 frameworks/bridge/declarative_frontend/ark_modifier/src/data_panel_modifier.ts @huawei_g_five
 frameworks/bridge/declarative_frontend/ark_modifier/src/date_picker_modifier.ts @arkui001
 frameworks/bridge/declarative_frontend/ark_modifier/src/divider_modifier.ts @arkuilayout1
@@ -4487,7 +4487,7 @@ advanced_ui_component/arcbutton/ @arkuipopupwindow_all
 advanced_ui_component/arcslider/ @arkuipopupwindow_all
 advanced_ui_component/chip/interfaces/chip.cpp @arkuitoolchain
 advanced_ui_component/chipgroup/interfaces/chipgroup.cpp @arkuitoolchain
-advanced_ui_component/counter/interfaces/counter.cpp @arkuitoolchain
+advanced_ui_component/counter/interfaces/counter.cpp @huawei_g_five
 advanced_ui_component/downloadfilebutton/ @arkuiadvancedcomponent
 advanced_ui_component/multinavigation/ @arkui_navigation
 advanced_ui_component/navpushpathhelper/ @arkui_navigation
