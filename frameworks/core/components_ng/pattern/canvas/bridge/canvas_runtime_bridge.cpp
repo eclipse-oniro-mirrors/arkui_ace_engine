@@ -50,6 +50,12 @@ void SetCanvasRenderingContext2DCallbacksImpl(
     model->SetOnDetach(std::move(onDetach));
 }
 
+// Retain a callable no-op for runtime bridge compatibility.
+void SetCanvasRenderingContext2DPatternInstanceIdImpl(
+    const RefPtr<RenderingContext2DModel>& /* context */, int32_t /* instanceId */)
+{
+}
+
 int32_t GetCanvasRenderingContext2DIdImpl(const RefPtr<RenderingContext2DModel>& context)
 {
     auto model = GetCanvasRenderingContext2DModel(context);
@@ -213,7 +219,7 @@ const ArkUICanvasRuntimeBridge* GetCanvasRuntimeBridge()
         .createCanvasRenderingContext2DModel = CreateCanvasRenderingContext2DModelImpl,
         .createOffscreenCanvasRenderingContext2DModel = CreateOffscreenCanvasRenderingContext2DModelImpl,
         .setCanvasRenderingContext2DCallbacks = SetCanvasRenderingContext2DCallbacksImpl,
-        .setCanvasRenderingContext2DPatternInstanceId = nullptr, // Keep the bridge layout stable.
+        .setCanvasRenderingContext2DPatternInstanceId = SetCanvasRenderingContext2DPatternInstanceIdImpl,
         .getCanvasRenderingContext2DId = GetCanvasRenderingContext2DIdImpl,
         .getCanvasRenderingContext2DWidth = GetCanvasRenderingContext2DWidthImpl,
         .getCanvasRenderingContext2DHeight = GetCanvasRenderingContext2DHeightImpl,
