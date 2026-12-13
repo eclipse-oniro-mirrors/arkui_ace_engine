@@ -31,6 +31,7 @@
 #include "core/components_ng/pattern/container_picker/container_picker_text_style.h"
 #include "core/components_ng/pattern/container_picker/container_picker_theme.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/property/position_property.h"
 #include "core/components_ng/syntax/arkoala_lazy_node.h"
 #include "core/components_ng/syntax/lazy_for_each_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
@@ -515,6 +516,13 @@ void ContainerPickerPattern::SetDefaultTextStyle(bool isUpdateTextStyle)
         if (isUpdateTextStyle) {
             UpdateDefaultTextStyle(child, defaultColor);
         } else {
+            // Order contract: callers must run SetSelectedTextStyle after this so the center item
+            // regains the selected style in the same pass. SetSelectedTextStyle re-styles the
+            // center item; styling it here as well would flip the color every pass and cause
+            // an endless layout<->dirty loop.
+            if (index == selectedIndex_ && HasSelectedTextStyle()) {
+                continue;
+            }
             SetDefaultTextStyle(child, defaultColor);
         }
     }
@@ -744,7 +752,12 @@ void ContainerPickerPattern::UpdateSingleItemTextLinear(
         itemSize = it->second.fontSize;
         itemColor = it->second.currentColor;
     }
-    Dimension updateSize = LinearFontSize(itemSize, selectedSize, t);
+    // When selectedTextStyle sets to no fontSize, the selected item keeps its own original size
+    // (ApplyCenterItemSelectedStyle only applies fields the user configured). Interpolating
+    // toward the picker default (20fp) instead would grow a smaller item during the snap
+    // animation and shrink it back when the end pass restores the original size.
+    Dimension itemSelectedSize = selectedTextStyle_.fontSize.has_value() ? selectedSize : itemSize;
+    Dimension updateSize = LinearFontSize(itemSize, itemSelectedSize, t);
     textLayoutProperty->UpdateFontSize(updateSize);
     Color updateColor = evaluator->Evaluate(itemColor, selectedColor, static_cast<float>(t));
     textLayoutProperty->UpdateTextColor(updateColor);
@@ -972,6 +985,226 @@ void ContainerPickerPattern::RestoreItemOriginalStyle(int32_t index,
     applyColor = it->second.currentColor;
 }
 
+bool ContainerPickerPattern::IsAdaptFontSizeStyled(
+    const RefPtr<TextLayoutProperty>& textLayoutProperty,
+    const ContainerPickerTextProperties& orig)
+{
+    if (selectedTextStyle_.minFontSize.has_value()) {
+        if (!textLayoutProperty->HasAdaptMinFontSize() ||
+            textLayoutProperty->GetAdaptMinFontSize().value() != selectedTextStyle_.minFontSize.value()) {
+            return false;
+        }
+    } else if (orig.adaptMinFontSize.has_value()) {
+        if (!textLayoutProperty->HasAdaptMinFontSize() ||
+            textLayoutProperty->GetAdaptMinFontSize().value() != orig.adaptMinFontSize.value()) {
+            return false;
+        }
+    } else if (textLayoutProperty->HasAdaptMinFontSize()) {
+        return false;
+    }
+    if (selectedTextStyle_.maxFontSize.has_value()) {
+        if (!textLayoutProperty->HasAdaptMaxFontSize() ||
+            textLayoutProperty->GetAdaptMaxFontSize().value() != selectedTextStyle_.maxFontSize.value()) {
+            return false;
+        }
+    } else if (orig.adaptMaxFontSize.has_value()) {
+        if (!textLayoutProperty->HasAdaptMaxFontSize() ||
+            textLayoutProperty->GetAdaptMaxFontSize().value() != orig.adaptMaxFontSize.value()) {
+            return false;
+        }
+    } else if (textLayoutProperty->HasAdaptMaxFontSize()) {
+        return false;
+    }
+    return true;
+}
+
+bool ContainerPickerPattern::IsOverflowAndMaxLinesStyled(
+    const RefPtr<TextLayoutProperty>& textLayoutProperty,
+    const ContainerPickerTextProperties& orig)
+{
+    if (selectedTextStyle_.textOverflow.has_value()) {
+        if (!textLayoutProperty->HasTextOverflow() ||
+            textLayoutProperty->GetTextOverflow().value() != selectedTextStyle_.textOverflow.value()) {
+            return false;
+        }
+        if (!textLayoutProperty->HasMaxLines() || textLayoutProperty->GetMaxLines().value() != 1) {
+            return false;
+        }
+    } else if (orig.textOverflow.has_value()) {
+        if (!textLayoutProperty->HasTextOverflow() ||
+            textLayoutProperty->GetTextOverflow().value() != orig.textOverflow.value()) {
+            return false;
+        }
+        if (orig.maxLines.has_value()) {
+            if (!textLayoutProperty->HasMaxLines() ||
+                textLayoutProperty->GetMaxLines().value() != orig.maxLines.value()) {
+                return false;
+            }
+        } else if (textLayoutProperty->HasMaxLines()) {
+            return false;
+        }
+    } else {
+        if (textLayoutProperty->HasTextOverflow()) {
+            return false;
+        }
+        if (orig.maxLines.has_value()) {
+            if (!textLayoutProperty->HasMaxLines() ||
+                textLayoutProperty->GetMaxLines().value() != orig.maxLines.value()) {
+                return false;
+            }
+        } else if (textLayoutProperty->HasMaxLines()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ContainerPickerPattern::IsFontSizeStyled(
+    const RefPtr<TextLayoutProperty>& textLayoutProperty,
+    const ContainerPickerTextProperties& orig)
+{
+    bool itemUsedAdaptiveSize = !orig.hasExplicitFontSize &&
+        (orig.adaptMinFontSize.has_value() || orig.adaptMaxFontSize.has_value());
+    if (selectedTextStyle_.fontSize.has_value() && selectedTextStyle_.fontSize->IsValid()) {
+        if (!textLayoutProperty->HasFontSize() ||
+            textLayoutProperty->GetFontSize().value() != selectedTextStyle_.fontSize.value()) {
+            return false;
+        }
+    } else if (itemUsedAdaptiveSize) {
+        if (textLayoutProperty->HasFontSize()) {
+            return false;
+        }
+    } else if (!textLayoutProperty->HasFontSize() ||
+               textLayoutProperty->GetFontSize().value() != orig.fontSize) {
+        return false;
+    }
+    return true;
+}
+
+bool ContainerPickerPattern::IsFontWeightStyled(
+    const RefPtr<TextLayoutProperty>& textLayoutProperty,
+    const ContainerPickerTextProperties& orig)
+{
+    if (selectedTextStyle_.fontWeight.has_value()) {
+        if (!textLayoutProperty->HasFontWeight() ||
+            textLayoutProperty->GetFontWeight().value() != selectedTextStyle_.fontWeight.value()) {
+            return false;
+        }
+    } else if (!textLayoutProperty->HasFontWeight() ||
+               textLayoutProperty->GetFontWeight().value() != orig.fontWeight) {
+        return false;
+    }
+    return true;
+}
+
+bool ContainerPickerPattern::IsCenterItemAlreadySelectedStyled(
+    const RefPtr<TextLayoutProperty>& textLayoutProperty, int32_t index)
+{
+    auto it = originalItemStyle_.find(index);
+    if (it == originalItemStyle_.end()) {
+        return false;
+    }
+    const auto& orig = it->second;
+    if (!IsFontSizeStyled(textLayoutProperty, orig)) {
+        return false;
+    }
+    Color expectedColor = selectedTextStyle_.textColor.has_value()
+        ? selectedTextStyle_.textColor.value() : orig.currentColor;
+    if (!textLayoutProperty->HasTextColor() || textLayoutProperty->GetTextColor().value() != expectedColor) {
+        return false;
+    }
+    if (!IsFontWeightStyled(textLayoutProperty, orig)) {
+        return false;
+    }
+    if (!IsAdaptFontSizeStyled(textLayoutProperty, orig)) {
+        return false;
+    }
+    if (!IsOverflowAndMaxLinesStyled(textLayoutProperty, orig)) {
+        return false;
+    }
+    const auto& posProp = textLayoutProperty->GetPositionProperty();
+    if (!posProp || !posProp->HasAlignment() ||
+        posProp->GetAlignment().value() != Alignment::CENTER) {
+        return false;
+    }
+    return true;
+}
+
+void ContainerPickerPattern::SyncCenterItemStyleBeforeMeasure()
+{
+    // A frontend FlushReload can overwrite the center item's property with its base style right
+    // before a layout frame; OnDirtylayoutWrapperSwap only re-applies the selected style after
+    // that frame, so one frame is measured at the base width (visible horizontal jump). Re-apply
+    // the selected style here, before the items are measured, to remove that transient frame.
+    if (isDragging_ || isAnimationRunning_ || IsAxisAnimationRunning() || !HasSelectedTextStyle()) {
+        return;
+    }
+    if (selectedIndex_ < 0 || originalItemStyle_.find(selectedIndex_) == originalItemStyle_.end()) {
+        return;
+    }
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto child = DynamicCast<FrameNode>(host->GetOrCreateChildByIndex(selectedIndex_));
+    CHECK_NULL_VOID(child);
+    auto textNode = FindTextNode(child);
+    CHECK_NULL_VOID(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    CHECK_NULL_VOID(textLayoutProperty);
+    if (IsCenterItemAlreadySelectedStyled(textLayoutProperty, selectedIndex_)) {
+        return;
+    }
+    // RestoreItemOriginalStyle overwrites applyColor with the item's cached original color
+    // (theme-migrated), and ApplyCenterItemSelectedStyle replaced it with the user-selected
+    // color when configured - the initial value here is never applied directly.
+    Color applyColor = originalItemStyle_[selectedIndex_].currentColor;
+    RestoreItemOriginalStyle(selectedIndex_, textLayoutProperty, applyColor);
+    ApplyCenterItemSelectedStyle(textLayoutProperty, applyColor);
+    // Force-forward the selected color to the text render layer (same rationale as the
+    // SetSelectedTextStyle center-apply path): the skip guard compares TextPattern
+    // bookkeeping, which may already match while the render value is stale.
+    UpdateTextNodeFontColor(textNode, applyColor, true);
+    textNode->MarkModifyDone();
+    textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE | PROPERTY_UPDATE_RENDER);
+}
+
+void ContainerPickerPattern::ApplySelectedItemTextStyle(const RefPtr<FrameNode>& textNode,
+    const RefPtr<TextLayoutProperty>& textLayoutProperty, int32_t index, bool isCenter,
+    const Color& defaultColor)
+{
+    auto prevFontSize = textLayoutProperty->GetFontSize();
+    auto prevTextColor = textLayoutProperty->GetTextColor();
+    auto prevAdaptMin = textLayoutProperty->GetAdaptMinFontSize();
+    auto prevAdaptMax = textLayoutProperty->GetAdaptMaxFontSize();
+    Color applyColor = textLayoutProperty->HasTextColor()
+        ? textLayoutProperty->GetTextColor().value() : defaultColor;
+    if (isCenter && HasSelectedTextStyle()) {
+        if (!IsCenterItemAlreadySelectedStyled(textLayoutProperty, index)) {
+            RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
+            ApplyCenterItemSelectedStyle(textLayoutProperty, applyColor);
+            // Forward the color to the text render layer unconditionally: the guarder skip in
+            // UpdateTextNodeFontColor compares TextPattern bookkeeping, which can already
+            // report the target color while the actual render value still holds what a
+            // frontend reset wrote.
+            UpdateTextNodeFontColor(textNode, applyColor, true);
+        }
+    } else {
+        RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
+    }
+    // Restore/apply write the layout property directly; without re-syncing the text
+    // pattern's render style (MarkModifyDone) the property says one size while the
+    // text keeps rendering with the style built before the update.
+    if (textLayoutProperty->GetFontSize() != prevFontSize ||
+        textLayoutProperty->GetTextColor() != prevTextColor ||
+        textLayoutProperty->GetAdaptMinFontSize() != prevAdaptMin ||
+        textLayoutProperty->GetAdaptMaxFontSize() != prevAdaptMax) {
+        textNode->MarkModifyDone();
+        textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
+    if (HasSelectedTextStyle()) {
+        UpdateTextNodeFontColor(textNode, applyColor);
+    }
+}
+
 void ContainerPickerPattern::SetSelectedTextStyle(bool isUpdateTextStyle)
 {
     auto host = GetHost();
@@ -999,37 +1232,43 @@ void ContainerPickerPattern::SetSelectedTextStyle(bool isUpdateTextStyle)
         }
         CacheOriginalItemStyle(index, textLayoutProperty, defaultSize, defaultColor,
             static_cast<int32_t>(textNode->GetId()));
-        bool isCenter = (index == selectedIndex_);
+        // Keep the text-level modifier animation off: inside an ambient Animate scope (e.g.
+        // the FlushReload transition on a color-mode switch) it turns the writes into an
+        // underdamped spring that overshots the selected font size. Picker animates its
+        // items itself via per-frame interpolation.
+        if (textLayoutProperty->GetIsAnimationNeededValue(true)) {
+            textLayoutProperty->UpdateIsAnimationNeeded(false);
+        }
         if (!isInterpolating) {
-            auto prevFontSize = textLayoutProperty->GetFontSize();
-            auto prevTextColor = textLayoutProperty->GetTextColor();
-            auto prevAdaptMin = textLayoutProperty->GetAdaptMinFontSize();
-            auto prevAdaptMax = textLayoutProperty->GetAdaptMaxFontSize();
-            Color applyColor = textLayoutProperty->HasTextColor()
-                ? textLayoutProperty->GetTextColor().value() : defaultColor;
-            if (isCenter && HasSelectedTextStyle()) {
-                RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
-                ApplyCenterItemSelectedStyle(textLayoutProperty, applyColor);
-            } else {
-                RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
-            }
-            // Restore/apply write the layout property directly; without re-syncing the text
-            // pattern's render style (MarkModifyDone) the property says one size while the
-            // text keeps rendering with the style built before the update.
-            if (textLayoutProperty->GetFontSize() != prevFontSize ||
-                textLayoutProperty->GetTextColor() != prevTextColor ||
-                textLayoutProperty->GetAdaptMinFontSize() != prevAdaptMin ||
-                textLayoutProperty->GetAdaptMaxFontSize() != prevAdaptMax) {
-                textNode->MarkModifyDone();
-                textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
-            }
-            if (HasSelectedTextStyle()) {
-                UpdateTextNodeFontColor(textNode, applyColor);
-            }
+            ApplySelectedItemTextStyle(textNode, textLayoutProperty, index,
+                index == selectedIndex_, defaultColor);
         }
         AddAnimationTextProperties(idx, textLayoutProperty);
         idx++;
     }
+}
+
+void ContainerPickerPattern::UpdateOriginalItemStyleThemeColors()
+{
+    // Theme updates only change the theme-derived default font color. Refresh the cached
+    // colors in place instead of clearing the map: a clear forces the center item (which
+    // carries the selected style) through a restore/re-apply cycle that can land in
+    // different frames and flash the non-selected color/size. Only entries cached from the
+    // theme default follow the new color; user-set per-item colors stay as-is.
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto theme = host->GetTheme<ContainerPickerTheme>(true);
+    CHECK_NULL_VOID(theme);
+    Color defaultColor = theme->GetFontColor();
+    if (defaultColor == cachedThemeFontColor_) {
+        return;
+    }
+    for (auto& entry: originalItemStyle_) {
+        if (entry.second.currentColor == cachedThemeFontColor_) {
+            entry.second.currentColor = defaultColor;
+        }
+    }
+    cachedThemeFontColor_ = defaultColor;
 }
 
 void ContainerPickerPattern::SyncSelectedTextStyleWithTheme()
@@ -1989,15 +2228,28 @@ bool ContainerPickerPattern::InnerHandleScroll(bool isDown)
 void ContainerPickerPattern::OnColorConfigurationUpdate()
 {
     SetDefaultTextStyle(true);
-    originalItemStyle_.clear();
+    UpdateOriginalItemStyleThemeColors();
     SetSelectedTextStyle(true);
 
-    if (SystemProperties::ConfigChangePerform()) {
-        // Proactively trigger PickerIndicatorStyle drawing.
-        auto frameNode = GetHost();
-        CHECK_NULL_VOID(frameNode);
-        frameNode->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
-    }
+    // Theme-derived indicator colors are snapshotted into the layout property and the paint
+    // pass prefers that snapshot. Without this refresh the indicator keeps the previous
+    // mode's color (e.g. a white plate invisible on a light picker) until the next scroll.
+    auto frameNode = GetHost();
+    CHECK_NULL_VOID(frameNode);
+    auto layoutProperty = frameNode->GetLayoutPropertyPtr<ContainerPickerLayoutProperty>();
+    CHECK_NULL_VOID(layoutProperty);
+    auto prevDividerColor = layoutProperty->GetIndicatorDividerColor();
+    auto prevBackgroundColor = layoutProperty->GetIndicatorBackgroundColor();
+    SyncSelectionIndicatorWithTheme();
+    bool themeIndicatorColorChanged =
+        layoutProperty->GetIndicatorDividerColor() != prevDividerColor ||
+        layoutProperty->GetIndicatorBackgroundColor() != prevBackgroundColor;
+    // Always repaint: ReloadResource may rewrite user-set indicator colors later in this
+    // pass without dirtying the node. Add MEASURE only when the theme snapshot changed,
+    // since content-draw repaint re-executes on a layout pass.
+    frameNode->MarkDirtyNode(themeIndicatorColorChanged
+        ? (PROPERTY_UPDATE_MEASURE | PROPERTY_UPDATE_RENDER)
+    : PROPERTY_UPDATE_RENDER);
 }
 
 void ContainerPickerPattern::SyncSelectionIndicatorWithTheme()
@@ -2061,8 +2313,8 @@ bool ContainerPickerPattern::OnThemeScopeUpdate(int32_t themeScopeId)
     // pickers whose indicator colors are all user-set keep stale item colors when
     // only the WithTheme coloeMode flipped (e.g. dark-mode rext left on a light
     // background, invisible).
-    originalItemStyle_.clear();
     SetDefaultTextStyle(true);
+    UpdateOriginalItemStyleThemeColors();
     SetSelectedTextStyle(true);
     result = true;
     host->SetNeedCallChildrenUpdate(true);

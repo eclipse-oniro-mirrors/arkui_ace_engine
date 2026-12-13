@@ -18,11 +18,19 @@
 #include "core/components_ng/pattern/text/text_pattern.h"
 
 namespace OHOS::Ace::NG {
-void UpdateTextNodeFontColor(const RefPtr<FrameNode>& textNode, const Color& color)
+void UpdateTextNodeFontColor(const RefPtr<FrameNode>& textNode, const Color& color, bool force)
 {
     CHECK_NULL_VOID(textNode);
     auto textPattern = textNode->GetPattern<TextPattern>();
     if (textPattern) {
+        // Skipping no-op writes avoids a layout<->dirty loop (UpdateFontColor always marks
+        // the host dirty when the text has spans/children). But GetTextStyle() is only
+        // bookkeeping: a fronted reset (e.g. .fontColor(undefined) on color-mode switch)
+        // can make the render layer stale while bookkeeping already matches. So restore/apply
+        // paths pass force=true; the host interpolation path keeps the guarded skip.
+        if (!force && textPattern->GetTextStyle().GetTextColor() == color) {
+            return;
+        }
         textPattern->UpdateFontColor(color);
     }
 }

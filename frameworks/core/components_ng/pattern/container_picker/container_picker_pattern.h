@@ -232,6 +232,7 @@ public:
     void FlushAnimationTextProperties(bool isDown);
     void UpdateScrollTextAnimation(double delta);
     void SyncSelectedTextStyleWithTheme();
+    void SyncCenterItemStyleBeforeMeasure();
 
     void UpdateDividerWidthWithResObj(const RefPtr<ResourceObject>& resObj);
     void UpdateDividerColorWithResObj(const RefPtr<ResourceObject>& resObj);
@@ -373,6 +374,19 @@ private:
     void ApplyCenterItemSelectedStyle(const RefPtr<TextLayoutProperty>& textLayoutProperty, Color& applyColor);
     void RestoreItemOriginalStyle(int32_t index, const RefPtr<TextLayoutProperty>& textLayoutProperty,
         Color& applyColor);
+    void UpdateOriginalItemStyleThemeColors();
+    bool IsCenterItemAlreadySelectedStyled(const RefPtr<TextLayoutProperty>& textLayoutProperty, int32_t index);
+    bool IsFontSizeStyled(const RefPtr<TextLayoutProperty>& textLayoutProperty,
+        const ContainerPickerTextProperties& orig);
+    bool IsFontWeightStyled(const RefPtr<TextLayoutProperty>& textLayoutProperty,
+        const ContainerPickerTextProperties& orig);
+    bool IsAdaptFontSizeStyled(const RefPtr<TextLayoutProperty>& textLayoutProperty,
+        const ContainerPickerTextProperties& orig);
+    bool IsOverflowAndMaxLinesStyled(const RefPtr<TextLayoutProperty>& textLayoutProperty,
+        const ContainerPickerTextProperties& orig);
+    void ApplySelectedItemTextStyle(const RefPtr<FrameNode>& textNode,
+        const RefPtr<TextLayoutProperty>& textLayoutProperty, int32_t index,
+        bool isCenter, const Color& defaultColor);
     void UpdateSingleItemTextLinear(const ContainerPickerUtils::PositionMap::value_type& item,
         const RefPtr<FrameNode>& host, const Color& defaultColor, const Dimension& defaultSize,
         const Dimension& selectedSize, const Color& selectedColor,
