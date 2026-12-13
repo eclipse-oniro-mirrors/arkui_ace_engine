@@ -1902,6 +1902,8 @@
       "OHOS::Ace::NG::MultipleParagraphLayoutAlgorithm::UpdateParagraphBySpan(OHOS::Ace::NG::LayoutWrapper*, OHOS::Ace::NG::ParagraphStyle, double, OHOS::Ace::TextStyle const&)";
       "OHOS::Ace::NG::NavigationManager::FireLowerLayerLifecycle(OHOS::Ace::RefPtr<OHOS::Ace::NG::UINode> const&, int, int)";
       "OHOS::Ace::NG::NavigationManager::FireSubWindowLifecycle(OHOS::Ace::RefPtr<OHOS::Ace::NG::UINode> const&, int, int)";
+      "OHOS::Ace::NG::NavigationManager::GetNavigationJsonInfo()";
+      "OHOS::Ace::NG::NavigationManager::StorageNavigationRecoveryInfo(std::__h::unique_ptr<OHOS::Ace::JsonValue, std::__h::default_delete<OHOS::Ace::JsonValue>>)";
       "OHOS::Ace::NG::NavDestinationPattern::NeedIgnoreKeyboard()";
       "OHOS::Ace::NG::MultipleParagraphLayoutAlgorithm::GetSingleParagraph() const";
       "OHOS::Ace::NG::NestableScrollContainer::OnScrollDragEndRecursive()";

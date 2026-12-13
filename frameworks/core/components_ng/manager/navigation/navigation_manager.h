@@ -196,8 +196,8 @@ public:
     bool AddInteractiveAnimation(const std::function<void()>& addCallback);
 
     bool AddRecoverableNavigation(std::string id, RefPtr<AceType> navigationNode);
-    std::unique_ptr<JsonValue> GetNavigationJsonInfo();
-    void StorageNavigationRecoveryInfo(std::unique_ptr<JsonValue> allNavigationInfo);
+    ACE_FORCE_EXPORT std::unique_ptr<JsonValue> GetNavigationJsonInfo();
+    ACE_FORCE_EXPORT void StorageNavigationRecoveryInfo(std::unique_ptr<JsonValue> allNavigationInfo);
     const std::vector<NavdestinationRecoveryInfo> GetNavigationRecoveryInfo(std::string navigationId);
 
     void AddNavigation(int32_t parentNodeId, const RefPtr<FrameNode>& navigationNode);

@@ -95,6 +95,10 @@ public:
     bool autoCleaned_ = false;
     bool autoCleanCanRecovery_ = true;
     std::string autoCleanedState_;
+    std::string componentInfo_;
+    std::string ohmUrl_;
+    std::string moduleName_;
+    std::string serializedParam_;
 
     void InvokeOnPop(const PopInfo& popInfo);
 };
@@ -149,6 +153,16 @@ public:
         return navDestinationPopCallback_;
     }
 
+    void SetInitParamString(const std::string& param)
+    {
+        initParamString_ = param;
+    }
+
+    std::string GetInitParamString() const override
+    {
+        return initParamString_;
+    }
+
     bool IsStatic() override
     {
         return true;
@@ -157,6 +171,7 @@ public:
     ParamType param_;
     OnPopCallback onPop_;
     std::function<void(Opt_Object)> navDestinationPopCallback_;
+    std::string initParamString_;
 };
 
 using PopResultType = ExternalData;
@@ -353,6 +368,8 @@ public:
     void InitNavPathIndex(const std::vector<std::string>& pathNames) override;
     void SetDestinationIdToJsStack(int32_t index, const std::string& navDestinationId) override;
     bool CreateNodeByIndex(int32_t index, const WeakPtr<NG::UINode>& customNode, RefPtr<NG::UINode>& node) override;
+    bool CreateNodeFromRecovery(
+        int32_t index, const WeakPtr<NG::UINode>& customNode, RefPtr<NG::UINode>& node) override;
     std::string GetRouteParam() const override;
     void OnAttachToParent(RefPtr<NG::NavigationStack> parent) override;
     void OnDetachFromParent() override;
@@ -371,6 +388,7 @@ public:
     void SetIsEntryByIndex(int32_t index, bool isEntry) override;
 
     std::string GetStringifyParamByIndex(int32_t index) const override;
+    std::string GetSerializedParamForRecovery(int32_t index) const override;
     void SetPathArray(const std::vector<NG::NavdestinationRecoveryInfo>& navdestinationsInfo) override;
     bool IsFromRecovery(int32_t index) override;
     void SetFromRecovery(int32_t index, bool fromRecovery) override;
@@ -385,6 +403,7 @@ public:
     void SaveStateToJsCallback(
         int32_t index, const std::string& name, uint64_t navDestinationId, const std::string& state) override;
     void MarkAutoCleanedFlag(uint64_t navDestinationId, bool canRecovery = true) override;
+    std::string GetComponentInfo(int32_t index) override;
     ParamType GetParamByIndex(int32_t index) const;
     void RegisterOnResultCallback();
 

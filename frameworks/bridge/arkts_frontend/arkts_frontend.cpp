@@ -20,10 +20,12 @@
 #include "ets_ani_expo.h"
 #include "interfaces/inner_api/ace/constants.h"
 #include "ui/base/utils/utils.h"
+#include "base/json/json_util.h"
 #include "base/utils/system_properties.h"
 #include "bridge/arkts_frontend/ani_local_scope.h"
 #include "bridge/arkts_frontend/entry/arkts_entry_loader.h"
 #include "core/common/container.h"
+#include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "frameworks/base/subwindow/subwindow_manager.h"
@@ -621,6 +623,8 @@ UIContentErrorCode ArktsFrontend::RunPage(
 
 UIContentErrorCode ArktsFrontend::RunPage(const std::string& url, const std::string& params)
 {
+    runPageUrl_ = url;
+    runPageByNamedRouter_ = false;
     auto* env = Ani::AniUtils::GetAniEnv(vm_);
     CHECK_NULL_RETURN(env, UIContentErrorCode::INVALID_URL);
 
@@ -752,6 +756,8 @@ UIContentErrorCode ArktsFrontend::RunPage(const std::string& url, const std::str
 
 UIContentErrorCode ArktsFrontend::RunPageByNamedRouter(const std::string& name, const std::string& params)
 {
+    runPageUrl_ = name;
+    runPageByNamedRouter_ = true;
     auto* env = Ani::AniUtils::GetAniEnv(vm_);
     CHECK_NULL_RETURN(env, UIContentErrorCode::INVALID_URL);
     ani_class appClass;
@@ -862,6 +868,49 @@ void ArktsFrontend::AttachSubPipelineContext(const RefPtr<PipelineBase>& context
     }
     accessibilityManager_->AddSubPipelineContext(context);
     accessibilityManager_->RegisterSubWindowInteractionOperation(context->GetWindowId());
+}
+
+std::pair<RouterRecoverRecord, UIContentErrorCode> ArktsFrontend::RestoreRouterStack(
+    const std::string& contentInfo, ContentInfoType type)
+{
+    auto jsonContentInfo = JsonUtil::ParseJsonString(contentInfo);
+    if (!jsonContentInfo->IsValid() || !jsonContentInfo->IsObject()) {
+        LOGW("restore contentInfo is invalid");
+        return std::make_pair(RouterRecoverRecord(), UIContentErrorCode::WRONG_PAGE_ROUTER);
+    }
+    // restore navigation stack info, the page containing Navigation restores its stack from
+    // NavigationManager when the Navigation node attaches to the main tree.
+    if (pipeline_) {
+        auto navigationManager = pipeline_->GetNavigationManager();
+        if (navigationManager) {
+            auto navigationRecoveryInfo = jsonContentInfo->GetValue("navigationInfo");
+            navigationManager->StorageNavigationRecoveryInfo(std::move(navigationRecoveryInfo));
+        }
+    }
+    // restore to the page the frontend was running before the content was saved,
+    // an empty url fails page loading in UIContentImpl::Restore with NULL_URL
+    auto startUrl = jsonContentInfo->GetString("startUrl");
+    auto isNamedRouter = jsonContentInfo->GetBool("isNamedRouter", false);
+    return std::make_pair(RouterRecoverRecord(startUrl, "", isNamedRouter), UIContentErrorCode::NO_ERRORS);
+}
+
+std::string ArktsFrontend::GetContentInfo(ContentInfoType type) const
+{
+    auto jsonContentInfo = JsonUtil::Create(true);
+    // save the running page url so the frontend can be restored to the same page
+    jsonContentInfo->Put("startUrl", runPageUrl_.c_str());
+    jsonContentInfo->Put("isNamedRouter", runPageByNamedRouter_);
+    // only resource schedule recovery stores the navigation stack info, same as the declarative frontend.
+    if (type == ContentInfoType::RESOURCESCHEDULE_RECOVERY && pipeline_) {
+        auto navigationManager = pipeline_->GetNavigationManager();
+        if (navigationManager) {
+            auto navigationRecoveryInfo = navigationManager->GetNavigationJsonInfo();
+            if (navigationRecoveryInfo && navigationRecoveryInfo->GetArraySize() > 0) {
+                jsonContentInfo->Put("navigationInfo", navigationRecoveryInfo);
+            }
+        }
+    }
+    return jsonContentInfo->ToString();
 }
 
 ani_ref ArktsFrontend::GetSharedStorage(int32_t id)
