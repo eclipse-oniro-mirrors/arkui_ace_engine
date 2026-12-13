@@ -1,0 +1,10 @@
+{
+  "name": "wearable-component-mock-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generate ArkUI Wearable component mocks from TypeScript declaration ASTs; uses the OpenHarmony prebuilt TypeScript toolchain",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node test/run_tests.js"
+  }
+}

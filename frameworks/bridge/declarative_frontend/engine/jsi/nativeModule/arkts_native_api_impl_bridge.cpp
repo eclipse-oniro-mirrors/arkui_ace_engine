@@ -22,6 +22,10 @@
 #include "core/components_ng/base/observer_handler.h"
 #include "core/components_ng/pattern/marquee/marquee_model_ng.h"
 #include "core/components_ng/pattern/preview_mock/preview_mock_model.h"
+#ifdef ARKUI_WEARABLE
+#include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_ng/pattern/stack/stack_model.h"
+#endif
 
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_api_bridge.h"
 #include "bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_column_bridge.h"
@@ -207,6 +211,27 @@ ArkUINativeModuleValue ArkUINativeModule::CreatePreviewMock(ArkUIRuntimeCallInfo
     }
     std::string tag = firstArg->ToString(vm)->ToString(vm);
     PreviewMockModel::GetInstance()->Create(tag);
+    return panda::JSValueRef::Undefined(vm);
+}
+#endif
+
+#ifdef ARKUI_WEARABLE
+ArkUINativeModuleValue ArkUINativeModule::CreateWearableMock(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    StackModel::GetInstance()->Create();
+    return panda::JSValueRef::Undefined(vm);
+}
+
+ArkUINativeModuleValue ArkUINativeModule::DiscardWearableMock(ArkUIRuntimeCallInfo* runtimeCallInfo)
+{
+    EcmaVM* vm = runtimeCallInfo->GetVM();
+    CHECK_NULL_RETURN(vm, panda::JSValueRef::Undefined(vm));
+    auto* viewStack = ViewStackProcessor::GetInstance();
+    CHECK_NULL_RETURN(viewStack, panda::JSValueRef::Undefined(vm));
+    // Finish removes the temporary root without mounting it or its children to the parent.
+    viewStack->Finish();
     return panda::JSValueRef::Undefined(vm);
 }
 #endif
@@ -896,6 +921,9 @@ ArkUINativeModuleValue ArkUINativeModule::GetArkUINativeModule(ArkUIRuntimeCallI
 #endif
 #ifdef PREVIEW
     RegisterPreviewMockAttributes(object, vm);
+#endif
+#ifdef ARKUI_WEARABLE
+    RegisterWearableMockAttributes(object, vm);
 #endif
     RegisterResourceAttributes(object, vm);
     RegisterFlexAttributes(object, vm);
@@ -1621,6 +1649,18 @@ void ArkUINativeModule::RegisterPreviewMockAttributes(Local<panda::ObjectRef> ob
     previewMock->Set(vm, panda::StringRef::NewFromUtf8(vm, "create"),
         panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), ArkUINativeModule::CreatePreviewMock));
     object->Set(vm, panda::StringRef::NewFromUtf8(vm, "previewMock"), previewMock);
+}
+#endif
+
+#ifdef ARKUI_WEARABLE
+void ArkUINativeModule::RegisterWearableMockAttributes(Local<panda::ObjectRef> object, EcmaVM* vm)
+{
+    auto wearableMock = panda::ObjectRef::New(vm);
+    wearableMock->Set(vm, panda::StringRef::NewFromUtf8(vm, "create"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), ArkUINativeModule::CreateWearableMock));
+    wearableMock->Set(vm, panda::StringRef::NewFromUtf8(vm, "discard"),
+        panda::FunctionRef::New(const_cast<panda::EcmaVM*>(vm), ArkUINativeModule::DiscardWearableMock));
+    object->Set(vm, panda::StringRef::NewFromUtf8(vm, "wearableMock"), wearableMock);
 }
 #endif
 
