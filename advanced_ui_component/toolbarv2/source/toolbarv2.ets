@@ -1794,10 +1794,6 @@ export struct ToolBarV2 {
     }
   }
 
-  // private getDirectionalLayoutAlgorithm(justifyContent: FlexAlign, space: LengthMetrics): LayoutAlgorithm {
-  //
-  // }
-
   @Builder
   renderAdvItemGroup(group: ToolBarV2ItemGroup): void {
     DynamicLayout(this.isVertical() ?
@@ -2287,14 +2283,6 @@ export struct ToolBarV2 {
   @Builder
   renderAdvAreaResizeHandle(placement: ToolBarV2ItemPlacement, isStart: boolean): void {
     Stack() {
-      // if (this.isBorderRadiusHalfCrossAxis()) {
-      //   
-      //   //和该工具栏边缘圆心重叠的同心圆，直径为交叉轴长度+8vp（半径扩大4vp，产生4vp的圆环间隔）
-      //   //抓手的部分是该同心圆的4vp外描边，取同心圆工具栏外侧那一半的中间1/3圆弧的部分
-      // } else {
-      //   
-      //   //样式是一个小竖条，距离工具栏边缘4vp，宽度4vp，高度与默认图标高度一致（默认24vp）
-      // }
       Path()
         .offset({
           x: this.isVertical() ? 0 : ((isStart ? -1 : 1) * 9),
@@ -2496,30 +2484,9 @@ export struct ToolBarV2 {
     return this.getAdvAreaResizeEntryMainLength(entry) !== undefined;
   }
 
-  // private getAdvAreaResizeHandleEdgeGroup(placement: ToolBarV2ItemPlacement,
-  //   isStart: boolean): ToolBarV2ItemGroup | undefined {
-  //   const entries = this.getItemsByPlacement(placement);
-  //   if (isStart) {
-  //     for (let i = 0; i < entries.length; i++) {
-  //       if (this.isToolBarItemGroup(entries[i])) {
-  //         return entries[i] as ToolBarV2ItemGroup;
-  //       }
-  //     }
-  //     return undefined;
-  //   }
-  //   for (let i = entries.length - 1; i >= 0; i--) {
-  //     if (this.isToolBarItemGroup(entries[i])) {
-  //       return entries[i] as ToolBarV2ItemGroup;
-  //     }
-  //   }
-  //   return undefined;
-  // }
-
   private getAdvAreaResizeHandleEdgeRadius(placement: ToolBarV2ItemPlacement, isStart: boolean): number {
     const groupLength = this.getEffectiveToolBarCross();
     const maxRadius = groupLength / 2;
-    // const group = this.getAdvAreaResizeHandleEdgeGroup(placement, isStart);
-    // const raw = group?.style?.borderRadius ?? this.advancedToolBarModifier?.styleConfigsValue?.borderRadius;
     const raw = this.advancedToolBarModifier?.styleConfigsValue?.borderRadius;
     if (raw !== undefined) {
       const radius = Util.lengthMetricsToVp(raw);
