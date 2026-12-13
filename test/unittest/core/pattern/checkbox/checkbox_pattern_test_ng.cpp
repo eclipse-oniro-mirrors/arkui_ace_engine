@@ -1432,12 +1432,11 @@ HWTEST_F(CheckBoxPatternTestNG, CheckBoxPatternTest041, TestSize.Level1)
 }
 
 /**
- * @tc.name: CheckBoxPattern_GetFocusPattern001
- * @tc.desc: GetFocusPattern returns NODE focus type, focusable, CUSTOM_REGION style and does not
- *           manually set a paint color; the focus framework resolves the color from the token theme.
+ * @tc.name: CheckBoxPattern_RefreshFocusPaintColor_SetWhenNoPaintColor
+ * @tc.desc: RefreshFocusPaintColorFromTheme sets focus paint color from theme when no paint color exists.
  * @tc.type: FUNC
  */
-HWTEST_F(CheckBoxPatternTestNG, CheckBoxPattern_GetFocusPattern001, TestSize.Level1)
+HWTEST_F(CheckBoxPatternTestNG, CheckBoxPattern_RefreshFocusPaintColor_SetWhenNoPaintColor, TestSize.Level1)
 {
     CheckBoxModelNG checkBoxModelNG;
     checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
@@ -1446,11 +1445,89 @@ HWTEST_F(CheckBoxPatternTestNG, CheckBoxPattern_GetFocusPattern001, TestSize.Lev
     auto pattern = frameNode->GetPattern<CheckBoxPattern>();
     ASSERT_NE(pattern, nullptr);
 
-    auto focusPattern = pattern->GetFocusPattern();
-    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::NODE);
-    EXPECT_TRUE(focusPattern.GetFocusable());
-    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
-    // No FocusPaintParam is constructed; the focus framework owns color resolution.
-    EXPECT_EQ(focusPattern.GetFocusPaintParams(), nullptr);
+    // Install a shared CheckboxTheme with a known focus line color.
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto checkBoxTheme = AceType::MakeRefPtr<CheckboxTheme>();
+    checkBoxTheme->focusLineColor_ = Color::RED;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(checkBoxTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(checkBoxTheme));
+
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Node creation may have already populated the focus paint color, so reset it
+    // to deterministically exercise the no-paint-color branch.
+    focusHub->focusPaintParamsPtr_ = nullptr;
+    EXPECT_FALSE(focusHub->HasPaintColor());
+
+    // needRepaint defaults to true, but the node is not focused so PaintFocusState is not invoked.
+    bool result = pattern->RefreshFocusPaintColorFromTheme();
+    EXPECT_TRUE(result);
+    EXPECT_TRUE(focusHub->HasPaintColor());
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+}
+
+/**
+ * @tc.name: CheckBoxPattern_RefreshFocusPaintColor_NoChangeWhenColorEquals
+ * @tc.desc: RefreshFocusPaintColorFromTheme returns false and keeps color unchanged when it already matches the theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxPatternTestNG, CheckBoxPattern_RefreshFocusPaintColor_NoChangeWhenColorEquals, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto checkBoxTheme = AceType::MakeRefPtr<CheckboxTheme>();
+    checkBoxTheme->focusLineColor_ = Color::GREEN;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(checkBoxTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(checkBoxTheme));
+
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Pre-set the paint color to the same value the theme will provide.
+    focusHub->SetPaintColor(Color::GREEN);
+    EXPECT_TRUE(focusHub->HasPaintColor());
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme();
+    EXPECT_FALSE(result);
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::GREEN);
+}
+
+/**
+ * @tc.name: CheckBoxPattern_RefreshFocusPaintColor_UpdateWhenColorDiffers
+ * @tc.desc: RefreshFocusPaintColorFromTheme updates the focus paint color when the existing color differs from theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(CheckBoxPatternTestNG, CheckBoxPattern_RefreshFocusPaintColor_UpdateWhenColorDiffers, TestSize.Level1)
+{
+    CheckBoxModelNG checkBoxModelNG;
+    checkBoxModelNG.Create(NAME, GROUP_NAME, TAG);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<CheckBoxPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    auto checkBoxTheme = AceType::MakeRefPtr<CheckboxTheme>();
+    checkBoxTheme->focusLineColor_ = Color::BLUE;
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(checkBoxTheme));
+    EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(checkBoxTheme));
+
+    auto focusHub = frameNode->GetOrCreateFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Pre-set a paint color that differs from the theme's focus line color.
+    focusHub->SetPaintColor(Color::RED);
+    ASSERT_NE(focusHub->GetPaintColor(), Color::BLUE);
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme(false);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::BLUE);
 }
 } // namespace OHOS::Ace::NG

@@ -60,6 +60,7 @@ public:
             inactiveColor_ = colors->IconFourth();
             // SelectedColor in CheckBoxModel
             activeColor_ = colors->CompBackgroundEmphasize();
+            focusLineColor_ = colors->InteractiveFocus();
         }
     }
 

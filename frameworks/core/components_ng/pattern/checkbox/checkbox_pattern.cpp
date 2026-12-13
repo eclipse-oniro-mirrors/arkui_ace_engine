@@ -950,6 +950,7 @@ bool CheckBoxPattern::IsSquareStyleBox()
 
 void CheckBoxPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 {
+    RefreshFocusPaintColorFromTheme(false);
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto* pipelineContext = host->GetContextWithCheck();
@@ -977,7 +978,16 @@ void CheckBoxPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 
 FocusPattern CheckBoxPattern::GetFocusPattern() const
 {
-    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION };
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, FocusPattern());
+    auto* pipeline = host->GetContextWithCheck();
+    CHECK_NULL_RETURN(pipeline, FocusPattern());
+    auto checkBoxTheme = pipeline->GetTheme<CheckboxTheme>(GetThemeScopeId());
+    CHECK_NULL_RETURN(checkBoxTheme, FocusPattern());
+    auto activeColor = checkBoxTheme->GetFocusLineColor();
+    FocusPaintParam focusPaintParam;
+    focusPaintParam.SetPaintColor(activeColor);
+    return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParam };
 }
 
 // Set the default hot zone for the component.
@@ -1119,8 +1129,34 @@ void CheckBoxPattern::OnColorConfigurationUpdate()
     CHECK_NULL_VOID(checkBoxPaintProperty);
     OnThemeScopeUpdate(host->GetThemeScopeId());
     UpdatePaintPropertyBySettingData(checkBoxPaintProperty);
+    RefreshFocusPaintColorFromTheme();
     host->MarkModifyDone();
     host->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
+}
+
+bool CheckBoxPattern::RefreshFocusPaintColorFromTheme(bool needRepaint)
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_RETURN(focusHub, false);
+    auto checkBoxTheme = host->GetTheme<CheckboxTheme>(true);
+    CHECK_NULL_RETURN(checkBoxTheme, false);
+    auto newColor = checkBoxTheme->GetFocusLineColor();
+    if (focusHub->HasPaintColor() && focusHub->GetPaintColor() == newColor) {
+        return false;
+    }
+    focusHub->SetPaintColor(newColor);
+    if (needRepaint && focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState(false);
+    }
+    return true;
+}
+
+void CheckBoxPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    RefreshFocusPaintColorFromTheme();
 }
 
 bool CheckBoxPattern::OnThemeScopeUpdate(int32_t themeScopeId)

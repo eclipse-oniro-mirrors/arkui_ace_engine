@@ -94,6 +94,8 @@ public:
         auto switchTheme = pipelineContext->GetTheme<SwitchTheme>(GetThemeScopeId());
         CHECK_NULL_RETURN(switchTheme, FocusPattern());
 
+        auto focusPaintcolor = switchTheme->GetActiveColor();
+        focusPaintParams.SetPaintColor(focusPaintcolor);
         focusPaintParams.SetFocusPadding(switchTheme->GetSwitchFocuPadding());
 
         return { FocusType::NODE, true, FocusStyleType::CUSTOM_REGION, focusPaintParams };
@@ -120,6 +122,8 @@ public:
 
     void OnRestoreInfo(const std::string& restoreInfo) override;
     void OnColorConfigurationUpdate() override;
+    bool RefreshFocusPaintColorFromTheme(bool needRepaint = true);
+    void OnSkinConfigurationUpdate() override;
     void SetBuilderFunc(SwitchMakeCallback&& makeFunc)
     {
         if (makeFunc == nullptr) {

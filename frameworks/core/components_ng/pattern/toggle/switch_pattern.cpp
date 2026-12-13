@@ -756,6 +756,7 @@ bool SwitchPattern::OnKeyEvent(const KeyEvent& keyEventInfo)
 
 void SwitchPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
 {
+    RefreshFocusPaintColorFromTheme(false);
     auto pipelineContext = PipelineBase::GetCurrentContext();
     CHECK_NULL_VOID(pipelineContext);
     auto switchTheme = pipelineContext->GetTheme<SwitchTheme>();
@@ -1646,6 +1647,7 @@ void SwitchPattern::OnColorConfigurationUpdate()
 {
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    RefreshFocusPaintColorFromTheme();
     auto pipeline = PipelineBase::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
     auto switchTheme = pipeline->GetTheme<SwitchTheme>(host->GetThemeScopeId());
@@ -1676,6 +1678,31 @@ void SwitchPattern::OnColorConfigurationUpdate()
     }
     host->MarkDirtyNode();
     host->SetNeedCallChildrenUpdate(false);
+}
+
+bool SwitchPattern::RefreshFocusPaintColorFromTheme(bool needRepaint)
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto focusHub = host->GetFocusHub();
+    CHECK_NULL_RETURN(focusHub, false);
+    auto switchTheme = host->GetTheme<SwitchTheme>(true);
+    CHECK_NULL_RETURN(switchTheme, false);
+    auto newColor = switchTheme->GetFocusLineColor();
+    if (focusHub->HasPaintColor() && focusHub->GetPaintColor() == newColor) {
+        return false;
+    }
+    focusHub->SetPaintColor(newColor);
+    if (needRepaint && focusHub->IsCurrentFocus()) {
+        focusHub->PaintFocusState(false);
+    }
+    return true;
+}
+
+void SwitchPattern::OnSkinConfigurationUpdate()
+{
+    Pattern::OnSkinConfigurationUpdate();
+    RefreshFocusPaintColorFromTheme();
 }
 
 bool SwitchPattern::OnThemeScopeUpdate(int32_t themeScopeId)

@@ -1127,30 +1127,86 @@ HWTEST_F(ToggleSwitchPatternTestNg, SwitchModifierTest_SetShowHoverEffect, TestS
 }
 
 /**
- * @tc.name: SwitchPattern_GetFocusPattern001
- * @tc.desc: GetFocusPattern returns NODE focus type, focusable, CUSTOM_REGION style. FocusPadding is
- *           applied from theme but no paint color is manually set; the focus framework resolves the
- *           color from the token theme.
+ * @tc.name: SwitchPattern_RefreshFocusPaintColor_SetWhenNoPaintColor
+ * @tc.desc: RefreshFocusPaintColorFromTheme sets focus paint color from theme when no paint color exists.
  * @tc.type: FUNC
  */
-HWTEST_F(ToggleSwitchPatternTestNg, SwitchPattern_GetFocusPattern001, TestSize.Level1)
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPattern_RefreshFocusPaintColor_SetWhenNoPaintColor, TestSize.Level1)
 {
+    // Install a shared SwitchTheme with a known focus line color before node creation.
     auto switchTheme = SetupThemeManager();
     ASSERT_NE(switchTheme, nullptr);
+    switchTheme->focusLineColor_ = Color::RED;
 
     auto switchNode = CreateSwitchNode(IS_ON);
     ASSERT_NE(switchNode, nullptr);
     auto pattern = GetPattern(switchNode);
     ASSERT_NE(pattern, nullptr);
 
-    auto focusPattern = pattern->GetFocusPattern();
-    EXPECT_EQ(focusPattern.GetFocusType(), FocusType::NODE);
-    EXPECT_TRUE(focusPattern.GetFocusable());
-    EXPECT_EQ(focusPattern.GetStyleType(), FocusStyleType::CUSTOM_REGION);
-    // FocusPadding is still applied from theme, but paint color is not set manually.
-    const auto& paintParams = focusPattern.GetFocusPaintParams();
-    ASSERT_NE(paintParams, nullptr);
-    EXPECT_TRUE(paintParams->HasFocusPadding());
-    EXPECT_FALSE(paintParams->HasPaintColor());
+    auto focusHub = switchNode->GetFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // OnModifyDone may have already populated the focus paint color, so reset it
+    // to deterministically exercise the no-paint-color branch.
+    focusHub->focusPaintParamsPtr_ = nullptr;
+    EXPECT_FALSE(focusHub->HasPaintColor());
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme();
+    EXPECT_TRUE(result);
+    EXPECT_TRUE(focusHub->HasPaintColor());
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::RED);
+}
+
+/**
+ * @tc.name: SwitchPattern_RefreshFocusPaintColor_NoChangeWhenColorEquals
+ * @tc.desc: RefreshFocusPaintColorFromTheme returns false and keeps color unchanged when it already matches the theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPattern_RefreshFocusPaintColor_NoChangeWhenColorEquals, TestSize.Level1)
+{
+    auto switchTheme = SetupThemeManager();
+    ASSERT_NE(switchTheme, nullptr);
+    switchTheme->focusLineColor_ = Color::GREEN;
+
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+
+    auto focusHub = switchNode->GetFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Pre-set the paint color to the same value the theme will provide.
+    focusHub->SetPaintColor(Color::GREEN);
+    EXPECT_TRUE(focusHub->HasPaintColor());
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme(false);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::GREEN);
+}
+
+/**
+ * @tc.name: SwitchPattern_RefreshFocusPaintColor_UpdateWhenColorDiffers
+ * @tc.desc: RefreshFocusPaintColorFromTheme updates the focus paint color when the existing color differs from theme.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ToggleSwitchPatternTestNg, SwitchPattern_RefreshFocusPaintColor_UpdateWhenColorDiffers, TestSize.Level1)
+{
+    auto switchTheme = SetupThemeManager();
+    ASSERT_NE(switchTheme, nullptr);
+    switchTheme->focusLineColor_ = Color::BLUE;
+
+    auto switchNode = CreateSwitchNode(IS_ON);
+    ASSERT_NE(switchNode, nullptr);
+    auto pattern = GetPattern(switchNode);
+    ASSERT_NE(pattern, nullptr);
+
+    auto focusHub = switchNode->GetFocusHub();
+    ASSERT_NE(focusHub, nullptr);
+    // Pre-set a paint color that differs from the theme's focus line color.
+    focusHub->SetPaintColor(Color::RED);
+    ASSERT_NE(focusHub->GetPaintColor(), Color::BLUE);
+
+    bool result = pattern->RefreshFocusPaintColorFromTheme(false);
+    EXPECT_TRUE(result);
+    EXPECT_EQ(focusHub->GetPaintColor(), Color::BLUE);
 }
 } // namespace OHOS::Ace::NG

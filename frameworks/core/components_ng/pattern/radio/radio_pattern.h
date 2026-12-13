@@ -211,6 +211,8 @@ public:
 
     void UpdateRadioComponentColor(const Color& color, const RadioColorType radioColorType);
     void OnColorConfigurationUpdate() override;
+    bool RefreshFocusPaintColorFromTheme(bool needRepaint = true);
+    void OnSkinConfigurationUpdate() override;
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
     void OnColorModeChange(uint32_t colorMode) override;
     void SetUncheckedBorderColorByJSRadioTheme(bool flag)
