@@ -21,6 +21,12 @@ test_sources = [
   "selection_container_model_static_test_ng.cpp",
   "selection_container_test_ng.cpp",
   "selection_select_overlay_test_ng.cpp",
+  "select_content_overlay_test_ng.cpp",
+  "select_content_overlay_container_test_ng.cpp",
+  "select_content_overlay_manager_state_test_ng.cpp",
+  "select_content_overlay_child_dispatch_test_ng.cpp",
+  "select_content_overlay_manager_subwindow_test_ng.cpp",
+  "select_content_overlay_manager_lifecycle_test_ng.cpp",
 ]
 
 if (is_host_product) {
