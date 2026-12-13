@@ -90,7 +90,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, BcResetPreTargetFrameSceneBoard001, Test
     auto container = MockContainer::Current();
     ASSERT_NE(container, nullptr);
     container->isSceneBoardWindow_ = true;
-    dragDropManager->ResetPreTargetFrameNode(TEST_INSTANCE_ID);
+    dragDropManager->ResetPreTargetFrameNode(container->GetInstanceId());
     EXPECT_EQ(dragDropManager->preTargetFrameNode_, frameNode);
     container->isSceneBoardWindow_ = false;
 }
@@ -649,7 +649,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, BcGetMaxWidthGridNullPipeline001, TestSi
 
 /**
  * @tc.name: GetScaleInfoZeroPreview001
- * @tc.desc: Test GetScaleInfo with zero preview dimensions (no scaling needed)
+ * @tc.desc: Test GetScaleInfo with zero preview size (no scale needed)
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropManagerTestNgCoverage, BcGetScaleInfoZeroPreview001, TestSize.Level1)
@@ -920,7 +920,7 @@ HWTEST_F(DragDropManagerTestNgCoverage, BcGetItemIndexNullNode001, TestSize.Leve
 
 /**
  * @tc.name: GetItemIndexListType001
- * @tc.desc: Test GetItemIndex with LIST type returns 0 for empty list
+ * @tc.desc: Test GetItemIndex with LIST drag type returns 0 for empty list
  * @tc.type: FUNC
  */
 HWTEST_F(DragDropManagerTestNgCoverage, BcGetItemIndexListType001, TestSize.Level1)
