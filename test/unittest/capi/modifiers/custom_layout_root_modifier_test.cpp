@@ -39,6 +39,7 @@ class MockLayoutWrapper : public LayoutWrapper, public AceType {
 public:
     explicit MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(hostNode)
     {
+        BindLayoutOwner(*this);
         layoutProperty_ = AceType::MakeRefPtr<MockLayoutProperty>();
         layoutProperty_->SetHost(hostNode);
         geometryNode_ = AceType::MakeRefPtr<GeometryNode>();
@@ -83,12 +84,6 @@ public:
     MockLayoutProperty* GetMockLayoutProperty()
     {
         return reinterpret_cast<MockLayoutProperty*>(layoutProperty_.GetRawPtr());
-    }
-
-private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<MockLayoutWrapper*>(this);
     }
 };
 

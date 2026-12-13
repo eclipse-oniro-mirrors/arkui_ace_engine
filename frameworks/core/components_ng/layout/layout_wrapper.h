@@ -438,11 +438,23 @@ protected:
     bool delaySelfLayoutForIgnore_ = false;
     bool escapeDelayForIgnore_ = false;
     bool isScrollableAxis_ = false;
+
+    // Bind after both base subobjects have been constructed. The host can change independently.
+    void BindLayoutOwner(AceType& owner)
+    {
+        layoutOwner_ = &owner;
+    }
+
 private:
     friend AceType* RefPtrTraits<LayoutWrapper>::GetOwner(const LayoutWrapper* view);
 
-    // Stable for this capability's lifetime; independent of the optional host FrameNode.
-    virtual AceType* GetLayoutOwner() const = 0;
+    AceType* GetLayoutOwner() const
+    {
+        return layoutOwner_;
+    }
+
+    // Non-owning pointer to the enclosing object's AceType subobject.
+    AceType* layoutOwner_ = nullptr;
 
     void AdjustChildren(const RefPtr<FrameNode>& host, const OffsetF& offset, bool parentScrollable);
     void AdjustChild(RefPtr<UINode> node, const OffsetF& offset, bool parentScrollable);

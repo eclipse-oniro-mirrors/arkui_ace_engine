@@ -31,7 +31,9 @@ LayoutWrapperNode::LayoutWrapperNode(
     WeakPtr<FrameNode> hostNode, RefPtr<GeometryNode> geometryNode, RefPtr<LayoutProperty> layoutProperty)
     : LayoutWrapper(std::move(hostNode)), geometryNode_(std::move(geometryNode)),
       layoutProperty_(std::move(layoutProperty))
-{}
+{
+    BindLayoutOwner(*this);
+}
 
 void LayoutWrapperNode::AppendChild(const RefPtr<LayoutWrapperNode>& child, bool isOverlayNode)
 {

@@ -65,7 +65,9 @@ class SmartLayoutAlgorithmTestWrapper final : public LayoutWrapper, public AceTy
 public:
     SmartLayoutAlgorithmTestWrapper(const WeakPtr<FrameNode>& hostNode, const std::string& hostTag)
         : LayoutWrapper(hostNode), hostTag_(hostTag)
-    {}
+    {
+        BindLayoutOwner(*this);
+    }
 
     ~SmartLayoutAlgorithmTestWrapper() override = default;
 
@@ -166,11 +168,6 @@ public:
     bool layoutCalled_ = false;
 
 private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<SmartLayoutAlgorithmTestWrapper*>(this);
-    }
-
     std::string hostTag_;
     bool active_ = true;
     TestRecursiveLock lock_;

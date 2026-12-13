@@ -56,7 +56,9 @@ public:
     LayoutWrapperNode(LazyBuildFunction&& fun)
         : LayoutWrapper(nullptr), geometryNode_(MakeRefPtr<GeometryNode>()),
           layoutProperty_(MakeRefPtr<LayoutProperty>()), lazyBuildFunction_(fun)
-    {}
+    {
+        BindLayoutOwner(*this);
+    }
     ~LayoutWrapperNode() override = default;
 
     void Update(WeakPtr<FrameNode> hostNode, RefPtr<GeometryNode> geometryNode, RefPtr<LayoutProperty> layoutProperty);
@@ -225,11 +227,6 @@ public:
     void SetLongPredictTask() override;
 
 private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<LayoutWrapperNode*>(this);
-    }
-
     void Build(bool addToRenderTree);
     void LayoutOverlay();
     // Used to save a persist wrapper created by child, ifElse, ForEach, the map stores [index, Wrapper].

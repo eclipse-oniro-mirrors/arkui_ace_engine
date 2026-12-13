@@ -702,6 +702,7 @@ FrameNode::FrameNode(
       renderContext_(RenderContext::Create()),
       pattern_(pattern)
 {
+    BindLayoutOwner(*this);
     if (isRoot) {
         isPendingState_ = true;
     }
