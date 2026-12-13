@@ -573,6 +573,8 @@ const ComponentAsyncEventHandler commonNodeAsyncEventHandlers[] = {
     NodeModifier::SetOnStackOverflowScroll,
     NodeModifier::SetOnNeedSoftkeyboard,
     NodeModifier::SetOnGestureCollectIntercept,
+    NodeModifier::SetOnTouchPadEvent,
+    NodeModifier::SetOnTouchPadEventIntercept,
 };
 
 const ComponentAsyncEventHandler scrollNodeAsyncEventHandlers[] = {
@@ -810,6 +812,8 @@ const ResetComponentAsyncEventHandler COMMON_NODE_RESET_ASYNC_EVENT_HANDLERS[] =
     NodeModifier::ResetOnStackOverflowScroll,
     NodeModifier::ResetOnNeedSoftkeyboard,
     NodeModifier::ResetOnGestureCollectIntercept,
+    NodeModifier::ResetOnTouchPadEvent,
+    NodeModifier::ResetOnTouchPadEventIntercept,
 };
 
 const ResetComponentAsyncEventHandler SCROLL_NODE_RESET_ASYNC_EVENT_HANDLERS[] = {
@@ -2101,7 +2105,7 @@ ArkUI_Int32 PostFrameCallback(ArkUI_Int32 instanceId, void* userData,
         return ERROR_CODE_NATIVE_IMPL_NOT_MAIN_THREAD;
     }
     auto onframeCallbackFuncFromCAPI = [userData, callback](uint64_t nanoTimestamp, uint32_t frameCount) -> void {
-        LOG_CALLBACK("OH_ArkUI_PostFrameCallback", callback);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_PostFrameCallback", callback);
         callback(nanoTimestamp, frameCount, userData);
     };
 
@@ -2124,7 +2128,7 @@ ArkUI_Int32 PostIdleCallback(ArkUI_Int32 instanceId, void* userData,
         return ERROR_CODE_NATIVE_IMPL_NOT_MAIN_THREAD;
     }
     auto onidleCallbackFuncFromCAPI = [userData, callback](uint64_t nanoTimeLeft, uint32_t frameCount) -> void {
-        LOG_CALLBACK("OH_ArkUI_PostIdleCallback", callback);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_PostIdleCallback", callback);
         callback(nanoTimeLeft, frameCount, userData);
     };
 

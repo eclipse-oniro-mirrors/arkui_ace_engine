@@ -144,6 +144,7 @@ constexpr int32_t ERROR_CODE_TOAST_NOT_FOUND = 103401;
 
 // XComponent error code
 constexpr int32_t ERROR_CODE_XCOMPONENT_STATE_INVALID = 103501;
+constexpr int32_t ERROR_CODE_XCOMPONENT_NOT_SUPPORTED = 103502;
 
 // Video error Code
 constexpr int32_t ERROR_CODE_VIDEO_CREATE_PLAYER_FAILED = 103601;

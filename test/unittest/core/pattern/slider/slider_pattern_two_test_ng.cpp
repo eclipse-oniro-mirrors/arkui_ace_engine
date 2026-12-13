@@ -2322,4 +2322,24 @@ HWTEST_F(SliderPatternTwoTestNg, SliderPatternTwoTest099, TestSize.Level1)
     sliderPattern->UpdateEndsNotShowStepsPosition(position, block, size, noneOffset, outsetOffset);
     EXPECT_NE(sliderLayoutProperty, nullptr);
 }
+
+/**
+ * @tc.name: SliderPatternTwoTest100
+ * @tc.desc: Test DumpInfo outputs SelectGradientColor
+ * @tc.type: FUNC
+ */
+HWTEST_F(SliderPatternTwoTestNg, SliderPatternTwoTest100, TestSize.Level1)
+{
+    auto sliderPattern = AceType::MakeRefPtr<SliderPattern>();
+    ASSERT_NE(sliderPattern, nullptr);
+    auto frameNode = AceType::MakeRefPtr<FrameNode>(V2::SLIDER_ETS_TAG, FRAMENODE_ID, sliderPattern);
+    ASSERT_NE(frameNode, nullptr);
+    auto sliderPaintProperty = frameNode->GetPaintProperty<SliderPaintProperty>();
+    ASSERT_NE(sliderPaintProperty, nullptr);
+    auto gradient = SliderModelNG::CreateSolidGradient(Color::RED);
+    sliderPaintProperty->UpdateSelectGradientColor(gradient);
+    sliderPattern->frameNode_ = std::move(frameNode);
+    sliderPattern->DumpInfo();
+    EXPECT_TRUE(DumpContains("SelectGradientColor: #FFFF0000 #FFFF0000 \n"));
+}
 } // namespace OHOS::Ace::NG

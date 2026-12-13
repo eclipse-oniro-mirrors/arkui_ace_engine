@@ -284,6 +284,20 @@ void XComponentPattern::InitSurface()
 #endif
     UpdateTransformHint();
     RegisterNode();
+
+    CHECK_NULL_VOID(nativeXComponentImpl_);
+    nativeXComponentImpl_->SetReportNodePathCallback(
+        [weak = AceType::WeakClaim(this)](const std::string& path) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->ReportNodePath(path);
+        });
+    nativeXComponentImpl_->SetIsReportNodePathEnableCallback(
+        [weak = AceType::WeakClaim(this)]() -> bool {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_RETURN(pattern, false);
+            return pattern->IsReportNodePathEnable();
+        });
 }
 
 #ifdef RENDER_EXTRACT_SUPPORTED
@@ -1131,7 +1145,7 @@ void XComponentPattern::NativeXComponentDispatchTouchEvent(
     const auto* callback = nativeXComponentImpl_->GetCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchTouchEvent);
-    LOG_CALLBACK(__FUNCTION__, callback->DispatchTouchEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterCallback:DispatchTouchEvent", callback->DispatchTouchEvent);
     callback->DispatchTouchEvent(nativeXComponent_.get(), surface);
 }
 
@@ -1716,7 +1730,8 @@ void XComponentPattern::HandleMouseHoverEvent(bool isHover)
     const auto* callback = nativeXComponentImpl_->GetMouseEventCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchHoverEvent);
-    LOG_CALLBACK(__FUNCTION__, callback->DispatchHoverEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchHoverEvent",
+        callback->DispatchHoverEvent);
     callback->DispatchHoverEvent(nativeXComponent_.get(), isHover);
 }
 
@@ -1732,7 +1747,8 @@ void XComponentPattern::NativeXComponentDispatchMouseEvent(const OH_NativeXCompo
     const auto* callback = nativeXComponentImpl_->GetMouseEventCallback();
     CHECK_NULL_VOID(callback);
     CHECK_NULL_VOID(callback->DispatchMouseEvent);
-    LOG_CALLBACK(__FUNCTION__, callback->DispatchMouseEvent);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterMouseEventCallback:DispatchMouseEvent",
+        callback->DispatchMouseEvent);
     callback->DispatchMouseEvent(nativeXComponent_.get(), surface);
 }
 
@@ -1745,7 +1761,7 @@ void XComponentPattern::NativeXComponentDispatchAxisEvent(AxisEvent* axisEvent)
     CHECK_NULL_VOID(callback);
     ArkUI_UIInputEvent uiEvent { ARKUI_UIINPUTEVENT_TYPE_AXIS, AXIS_EVENT_ID, axisEvent, false,
         Container::GetCurrentApiTargetVersion(), GetHost()->GetId(), .usePXUnit = true };
-    LOG_CALLBACK("OH_NativeXComponent_RegisterUIInputEventCallback", callback);
+    LOG_CALLBACK_DEBUG("OH_NativeXComponent_RegisterUIInputEventCallback", callback);
     callback(nativeXComponent_.get(), &uiEvent, ArkUI_UIInputEvent_Type::ARKUI_UIINPUTEVENT_TYPE_AXIS);
 }
 
@@ -2006,6 +2022,25 @@ void XComponentPattern::HandleUnregisterOnFrameEvent()
     needRecoverDisplaySync_ = false;
 }
 
+void XComponentPattern::ReportNodePath(const std::string& path)
+{
+    ACE_SCOPED_TRACE("XComponent ReportNodePath:%s", path.c_str());
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_VOID(pipeline);
+    pipeline->ReportXComponentNodePath(WeakPtr<NG::FrameNode>(host), path);
+}
+
+bool XComponentPattern::IsReportNodePathEnable()
+{
+    auto host = GetHost();
+    CHECK_NULL_RETURN(host, false);
+    auto pipeline = host->GetContext();
+    CHECK_NULL_RETURN(pipeline, false);
+    return pipeline->IsXComponentNodePathEnable();
+}
+
 bool XComponentPattern::DoTextureExport()
 {
     CHECK_NULL_RETURN(handlingSurfaceRenderContext_, false);
@@ -2248,7 +2283,7 @@ void XComponentPattern::OnSurfaceCreated()
         CHECK_NULL_VOID(callback->OnSurfaceCreated);
         TAG_LOGI(AceLogTag::ACE_XCOMPONENT, "XComponent[%{public}s] native OnSurfaceCreated", GetId().c_str());
         ACE_SCOPED_TRACE("XComponent[%s] NativeSurfaceCreated[w:%f,h:%f]", GetId().c_str(), width, height);
-        LOG_CALLBACK(__FUNCTION__, callback->OnSurfaceCreated);
+        LOG_CALLBACK("OH_NativeXComponent_RegisterCallback:OnSurfaceCreated", callback->OnSurfaceCreated);
         callback->OnSurfaceCreated(nativeXComponent_.get(), nativeWindow_);
     } else {
         auto host = GetHost();
@@ -2295,7 +2330,7 @@ void XComponentPattern::OnSurfaceChanged(const RectF& surfaceRect, bool needResi
         CHECK_NULL_VOID(callback->OnSurfaceChanged);
         {
             ACE_SCOPED_TRACE("XComponent[%s] native OnSurfaceChanged[w:%f,h:%f]", GetId().c_str(), width, height);
-            LOG_CALLBACK(__FUNCTION__, callback->OnSurfaceChanged);
+            LOG_CALLBACK("OH_NativeXComponent_RegisterCallback:OnSurfaceChanged", callback->OnSurfaceChanged);
             callback->OnSurfaceChanged(nativeXComponent_.get(), surface);
         }
     } else {
@@ -2318,7 +2353,7 @@ void XComponentPattern::OnSurfaceDestroyed(FrameNode* frameNode)
         TAG_LOGI(AceLogTag::ACE_XCOMPONENT, "XComponent[%{public}s] native OnSurfaceDestroyed", GetId().c_str());
         ACE_SCOPED_TRACE("XComponent[%s] native OnSurfaceDestroyed", GetId().c_str());
         {
-            LOG_CALLBACK(__FUNCTION__, callback->OnSurfaceDestroyed);
+            LOG_CALLBACK("OH_NativeXComponent_RegisterCallback:OnSurfaceDestroyed", callback->OnSurfaceDestroyed);
             callback->OnSurfaceDestroyed(nativeXComponent_.get(), surface);
         }
         nativeXComponentImpl_->SetSurface(nullptr);

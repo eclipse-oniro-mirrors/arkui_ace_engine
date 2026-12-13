@@ -661,6 +661,7 @@ public:
     {
         lastSelectedItem_ = lastSelectedItem;
     }
+
     void UpdateLastPosition(std::optional<OffsetF> lastPosition)
     {
         lastPosition_ = lastPosition;
@@ -761,8 +762,8 @@ public:
     RefPtr<FrameNode> GetFirstMenuItem();
     RefPtr<FrameNode> GetLastMenuItem();
     std::pair<float, float> GetPreviewPositionY();
-    bool UpdateMenuBackBlurStyle(bool userSetBgColor);
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
+    bool UpdateMenuBackBlurStyle(bool userSetBgColor);
     bool IsUseDistortionAnimation() const;
 
     float GetTranslateYForStack()
@@ -853,25 +854,25 @@ public:
     {
         isExtensionMenuEnableNewAnimation_ = flag;
     }
-
+ 
     bool GetIsExtensionMenuEnableNewAnimation()
     {
         return isExtensionMenuEnableNewAnimation_;
     }
-
+ 
     void SetSelectMenuPaintRect(const RectF& rect)
     {
         selectMenuPaintRect_ = rect;
     }
-
+ 
     RectF GetSelectMenuPaintRect() const
     {
         return selectMenuPaintRect_;
     }
-
+ 
     using BeforeExtensionMenuDistortAnimationCallback =
         std::function<void(const RefPtr<FrameNode>&, const OffsetF&)>;
-
+ 
     void SetBeforeExtensionMenuDistortAnimationCallback(BeforeExtensionMenuDistortAnimationCallback&& callback)
     {
         beforeExtensionMenuDistortAnimationCallback_ = std::move(callback);
@@ -896,6 +897,10 @@ protected:
 
     // Whether the default menu shadow should be applied, decided by the system material
     bool ShouldUpdateShadow() const;
+
+    // Refresh option font colors / layout font color on color configuration update.
+    // Shared by both OnColorConfigurationUpdate implementations (outer and inner).
+    void UpdateChildrenColorConfiguration(const RefPtr<SelectTheme>& menuTheme);
 
 private:
     void UpdateMenuDividerWithMode(const RefPtr<UINode>& previousNode, const RefPtr<UINode>& currentNode,
@@ -975,13 +980,16 @@ private:
         AnimationOption& option) const;
     void ShowStackMainMenuDisappearAnimation(const RefPtr<FrameNode>& menuNode,
         const RefPtr<FrameNode>& subMenuNode, AnimationOption& option) const;
+    RefPtr<FrameNode> GetFirstNodeWithTagInParent(const RefPtr<UINode>& node, const std::string& tag);
     void OnAttachToMainTree() override;
     void BuildDivider();
-    RefPtr<FrameNode> GetFirstNodeWithTagInParent(const RefPtr<UINode>& node, const std::string& tag);
     void PlayExtensionMenuDistortAnimation(const OffsetF& menuPosition);
+
     RefPtr<ClickEvent> onClick_;
     RefPtr<TouchEventImpl> onTouch_;
     std::optional<Offset> lastTouchOffset_;
+    // true once the finger has moved out of the menu bounds during the current touch sequence
+    bool movedOutOfRegion_ = false;
     const int32_t targetId_ = -1;
     const std::string targetTag_;
     MenuType type_ = MenuType::MENU;
@@ -1069,6 +1077,8 @@ public:
     ~InnerMenuPattern() override = default;
     void OnModifyDone() override;
     void BeforeCreateLayoutWrapper() override;
+    void OnAttachToFrameNode() override;
+    void OnColorConfigurationUpdate() override;
     bool isHalfFoldStatus_ = false;
 
     void RecordItemsAndGroups();

@@ -1716,9 +1716,46 @@ void UiSaService::HandleHighlightSpecifiedContent(
         std::string content = UnescapeContent(params[2]);
         std::vector<std::string> nodeIds;
         std::string configs;
+        if (!content.empty() && content.front() == '{') {
+            // JSON form (single token): {"content":"text","nodeIds":"1,2","configs":"..."}
+            auto json = InspectorJsonUtil::ParseJsonString(content);
+            if (!json || !json->IsObject()) {
+                LOGW("[HighlightSpecifiedContent] invalid json payload, id=%{public}d", id);
+                return;
+            }
+            content = json->GetString("content");
+            configs = json->GetString("configs");
+            auto targets = json->GetValue("nodeIds");
+            if (targets && targets->IsString()) {
+                std::string item;
+                std::istringstream targetStream(targets->GetString());
+                while (std::getline(targetStream, item, ',')) {
+                    if (!item.empty()) {
+                        nodeIds.push_back(item);
+                    }
+                }
+            }
+        } else if (params.size() >= HIGHLIGHT_SPECIFIED_CONTENT_PARAMS + 1) {
+            // Optional third argument: comma-separated highlight targets. Numeric
+            // items are DOM node ids resolved by WebPattern; anything else is used
+            // as a raw XPath.
+            std::string item;
+            std::istringstream targetStream(params[3]);
+            while (std::getline(targetStream, item, ',')) {
+                if (!item.empty()) {
+                    nodeIds.push_back(item);
+                }
+            }
+        }
+        // Empty content is not rejected here: SA is a forwarding layer, the
+        // renderer-owned type=1 check (invalid highlight parameters) must stay
+        // reachable, mirroring the nodeIds defaulting below.
+        if (nodeIds.empty()) {
+            nodeIds.push_back("/HTML[1]/BODY[1]");
+        }
         service->HighlightSpecifiedContent(id, content, nodeIds, configs);
-        LOGI("[HighlightSpecifiedContent] call HighlightSpecifiedContent id=%{public}d, content=%{public}s",
-            id, content.c_str());
+        LOGI("[HighlightSpecifiedContent] call HighlightSpecifiedContent id=%{public}d, content=%{public}s, "
+            "targets=%{public}zu", id, content.c_str(), nodeIds.size());
     }
 }
 

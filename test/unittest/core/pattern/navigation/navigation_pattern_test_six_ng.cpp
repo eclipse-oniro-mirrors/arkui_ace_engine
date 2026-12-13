@@ -442,7 +442,7 @@ HWTEST_F(NavigationPatternTestSixNg, GetTopNavdestinationJson003, TestSize.Level
     navPattern->SetName("TestPage");
     navDestNode->mode_ = NavDestinationMode::STANDARD;
     navigationNode->curId_ = "test_nav_id";
-    auto stack = AceType::DynamicCast<NavigationStack>(pattern->navigationStack_);
+    auto stack = pattern->navigationStack_;
     ASSERT_NE(stack, nullptr);
     stack->Add("TestPage", navDestNode);
     auto json = pattern->GetTopNavdestinationJson(false);
@@ -475,7 +475,7 @@ HWTEST_F(NavigationPatternTestSixNg, GetTopNavdestinationJson004, TestSize.Level
     navPattern->UpdateSerializedParam("paramValue");
     navDestNode->mode_ = NavDestinationMode::STANDARD;
     navigationNode->curId_ = "test_nav_id";
-    auto stack = AceType::DynamicCast<NavigationStack>(pattern->navigationStack_);
+    auto stack = pattern->navigationStack_;
     ASSERT_NE(stack, nullptr);
     stack->Add("TestPage", navDestNode);
     auto json = pattern->GetTopNavdestinationJson(true);

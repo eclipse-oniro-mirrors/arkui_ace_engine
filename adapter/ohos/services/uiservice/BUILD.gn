@@ -45,9 +45,14 @@ template("uiservice_static") {
     subsystem_name = ace_engine_subsystem
     part_name = ace_engine_part
     defines += invoker.defines
+    # pick_color_overlay reads the color space of the screenshot through
+    # PixelMap::InnerGetGrColorSpace, declared in pixel_map.h only under
+    # this flag.
+    defines += [ "IMAGE_COLORSPACE_FLAG" ]
     cflags_cc += invoker.cflags_cc
     branch_protector_ret = "pac_ret"
     sources = uiservice_files
+    sources += [ "src/pick_color_overlay.cpp" ]
     configs = [
       ":uiservicems_config",
       "$ace_root:ace_config",
@@ -62,11 +67,20 @@ template("uiservice_static") {
       "access_token:libtokenid_sdk",
       "c_utils:utils",
       "eventhandler:libeventhandler",
+      "graphic_2d:2d_graphics",
+      "graphic_2d:librender_service_base",
+      "graphic_2d:librender_service_client",
+      "graphic_surface:surface",
       "hilog:libhilog",
       "hisysevent:libhisysevent",
+      "image_framework:image_native",
       "init:libbegetutil",
       "ipc:ipc_core",
+      "input:libmmi-client",
+      "window_manager:libwm",
       "safwk:system_ability_fwk",
+      "samgr:samgr_proxy",
+      "window_manager:libdm",
     ]
 
     if (uiservice_xcollie_enable) {

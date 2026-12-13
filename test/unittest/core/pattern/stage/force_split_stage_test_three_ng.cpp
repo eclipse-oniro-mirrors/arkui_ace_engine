@@ -2134,6 +2134,12 @@ HWTEST_F(ParallelStageTestThreeNg, OnHomePageDetectedBranchesTest001, TestSize.L
     RefPtr<ParallelStagePattern> stagePattern2;
     auto stageManager2 = CreateParallelStageManager(stageNode2, stagePattern2);
     ASSERT_NE(stageManager2, nullptr);
+    // Reset the shared ForceSplitManager to the plain stack mode, otherwise the virtual
+    // stack based split flow returns early without consulting the page stack.
+    ResetForceSplitBehaviorConfig(GetForceSplitManager());
+    // The StageManager base is compiled without ENABLE_SPLIT_MODE in the mock library,
+    // so isNewPageReplacing_ may inherit dirty heap bytes; clear it explicitly.
+    stageManager2->isNewPageReplacing_ = false;
     stagePattern2->mode_ = PageMode::SPLIT;
     auto oldHome = CreateRouterPage("oldHome", RouterPageType::HOME_PAGE);
     auto newHome = CreateRouterPage("newHome", RouterPageType::DETAIL_PAGE);

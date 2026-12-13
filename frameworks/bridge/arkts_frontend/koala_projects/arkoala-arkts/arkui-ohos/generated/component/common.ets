@@ -8713,7 +8713,8 @@ export enum SheetType {
     CENTER = 1,
     POPUP = 2,
     SIDE = 3,
-    CONTENT_COVER = 4
+    CONTENT_COVER = 4,
+    CENTER_LARGE = 5
 }
 export enum SheetMode {
     OVERLAY = 0,

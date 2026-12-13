@@ -101,19 +101,13 @@ public:
         const NG::AbilityContextInfo& info, NG::NavDestinationSwitchInfo& switchInfo);
 
     static void RegisterWillClickCallback(
-        napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener);
-    static void RegisterWillClickCallback(
         int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener);
-    static void UnRegisterWillClickCallback(napi_env env, napi_value uiAbilityContext, napi_value callback);
     static void UnRegisterWillClickCallback(int32_t uiContextInstanceId, napi_value callback);
     static void HandleWillClick(NG::AbilityContextInfo& info, const GestureEvent& gestureEventInfo,
         const ClickInfo& clickInfo, const RefPtr<NG::FrameNode>& frameNode);
-    
-    static void RegisterDidClickCallback(
-        napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener);
+
     static void RegisterDidClickCallback(
         int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener);
-    static void UnRegisterDidClickCallback(napi_env env, napi_value uiAbilityContext, napi_value callback);
     static void UnRegisterDidClickCallback(int32_t uiContextInstanceId, napi_value callback);
     static void HandleDidClick(NG::AbilityContextInfo& info, const GestureEvent& gestureEventInfo,
         const ClickInfo& clickInfo, const RefPtr<NG::FrameNode>& frameNode);
@@ -133,28 +127,16 @@ public:
     static void HandleTabChange(const NG::TabContentInfo& tabContentInfo);
 
     static void RegisterBeforePanStartCallback(
-        napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener);
-    static void RegisterBeforePanStartCallback(
         int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener);
-    static void UnRegisterBeforePanStartCallback(napi_env env, napi_value uiAbilityContext, napi_value callback);
     static void UnRegisterBeforePanStartCallback(int32_t uiContextInstanceId, napi_value callback);
     static void RegisterBeforePanEndCallback(
-        napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener);
-    static void RegisterBeforePanEndCallback(
         int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener);
-    static void UnRegisterBeforePanEndCallback(napi_env env, napi_value uiAbilityContext, napi_value callback);
     static void UnRegisterBeforePanEndCallback(int32_t uiContextInstanceId, napi_value callback);
     static void RegisterAfterPanStartCallback(
-        napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener);
-    static void RegisterAfterPanStartCallback(
         int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener);
-    static void UnRegisterAfterPanStartCallback(napi_env env, napi_value uiAbilityContext, napi_value callback);
     static void UnRegisterAfterPanStartCallback(int32_t uiContextInstanceId, napi_value callback);
     static void RegisterAfterPanEndCallback(
-        napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener);
-    static void RegisterAfterPanEndCallback(
         int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener);
-    static void UnRegisterAfterPanEndCallback(napi_env env, napi_value uiAbilityContext, napi_value callback);
     static void UnRegisterAfterPanEndCallback(int32_t uiContextInstanceId, napi_value callback);
     static void HandlePanGestureAccept(NG::AbilityContextInfo& info, const GestureEvent& gestureEventInfo,
         const RefPtr<NG::PanRecognizer>& current, const RefPtr<NG::FrameNode>& frameNode,
@@ -185,10 +167,8 @@ public:
     static void UnRegisterNavDestinationSizeChangeByUniqueIdCallback(int32_t uniqueId, napi_value callback);
     static void HandleNavDestinationSizeChangeByUniqueId(const NG::NavDestinationInfo& info);
 
-    using PanGestureListenersPair =
-        std::pair<std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>&,
-            std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>&>;
-    static PanGestureListenersPair GetPanGestureListeners(const NG::PanGestureInfo& panGestureInfo);
+    static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>& GetPanGestureListeners(
+        const NG::PanGestureInfo& panGestureInfo);
 
     static void RegisterNodeRenderStateChangeCallback(RefPtr<NG::FrameNode> frameNode,
         const std::shared_ptr<UIObserverListener>& listener, const RefPtr<NG::NodeRenderStatusMonitor>& monitor);
@@ -236,12 +216,8 @@ private:
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedWinSizeLayoutBreakpointListeners_;
 
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-        abilityContextWillClickListeners_;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedWillClickListeners_;
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-        abilityContextDidClickListeners_;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedDidClickListeners_;
     static std::list<std::shared_ptr<UIObserverListener>> tabContentStateListeners_;
@@ -250,20 +226,12 @@ private:
     static std::list<std::shared_ptr<UIObserverListener>> tabChangeListeners_;
     static std::unordered_map<std::string, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedTabChangeListeners_;
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-        abilityContextBeforePanStartListeners_;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedBeforePanStartListeners_;
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-        abilityContextBeforePanEndListeners_;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedBeforePanEndListeners_;
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-        abilityContextAfterPanStartListeners_;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedAfterPanStartListeners_;
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-        abilityContextAfterPanEndListeners_;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
         specifiedAfterPanEndListeners_;
     static std::unordered_map<NG::FrameNode*, std::shared_ptr<NodeRenderListener>>
@@ -281,13 +249,6 @@ private:
     static std::unordered_map<napi_ref, NavIdAndListenersMap> abilityUIContextNavDesSwitchListeners_;
     static std::unordered_map<int32_t, NavIdAndListenersMap> uiContextNavDesSwitchListeners_;
     static std::unordered_map<napi_ref, NG::AbilityContextInfo> infosForNavDesSwitch_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> willClickInfos_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> didClickInfos_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> beforePanStartInfos_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> beforePanEndInfos_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> afterPanStartInfos_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> afterPanEndInfos_;
-    static std::unordered_map<napi_ref, NG::AbilityContextInfo> PanGestureInfos_;
 
     static std::list<std::shared_ptr<UIObserverListener>> routerPageSizeChangeListeners_;
     static std::list<std::shared_ptr<UIObserverListener>> unspecifiedNavDestinationSizeChangeListeners_;

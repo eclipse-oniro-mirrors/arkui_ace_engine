@@ -28,8 +28,8 @@
 #include "core/components_ng/pattern/scrollable/scrollable_controller.h"
 #include "core/components_ng/pattern/scrollable/scrollable_model_ng.h"
 #include "core/components_ng/pattern/waterflow/water_flow_constants.h"
-#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
 #include "core/components_ng/pattern/waterflow/water_flow_pattern.h"
+#include "core/components_ng/pattern/scrollable/header_footer_utils.h"
 #include "core/components_v2/inspector/inspector_constants.h"
 #include "core/components_ng/manager/scroll_adjust/scroll_adjust_manager.h"
 
@@ -56,6 +56,51 @@ void WaterFlowModelNG::SetSticky(FrameNode* frameNode, StickyStyle style)
     auto pattern = frameNode->GetPattern<WaterFlowPattern>();
     CHECK_NULL_VOID(pattern);
     pattern->SetSticky(style);
+}
+
+void WaterFlowModelNG::SetStickyValue(FrameNode* frameNode, int32_t style)
+{
+    SetSticky(frameNode, static_cast<StickyStyle>(style));
+}
+
+void WaterFlowModelNG::ResetSticky(FrameNode* frameNode)
+{
+    SetSticky(frameNode, StickyStyle::NONE);
+}
+
+int32_t WaterFlowModelNG::GetStickyValue(FrameNode* frameNode)
+{
+    CHECK_NULL_RETURN(frameNode, static_cast<int32_t>(StickyStyle::NONE));
+    auto pattern = frameNode->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_RETURN(pattern, static_cast<int32_t>(StickyStyle::NONE));
+    return static_cast<int32_t>(pattern->GetEdgeState().sticky);
+}
+
+void WaterFlowModelNG::SetEdgeContentNode(FrameNode* frameNode, FrameNode* content, bool isHeader)
+{
+    CHECK_NULL_VOID(frameNode);
+    CHECK_NULL_VOID(content);
+    auto pattern = frameNode->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_VOID(pattern);
+    pattern->SetEdgeContent(isHeader, AceType::Claim(static_cast<UINode*>(content)));
+}
+
+void WaterFlowModelNG::ResetEdgeContentNode(FrameNode* frameNode, bool isHeader)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = frameNode->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_VOID(pattern);
+    const auto generation = pattern->BeginEdgeUpdate(isHeader);
+    pattern->SetEdge(isHeader, nullptr, generation);
+}
+
+UINode* WaterFlowModelNG::GetEdgeContentNode(FrameNode* frameNode, bool isHeader)
+{
+    CHECK_NULL_RETURN(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<WaterFlowPattern>();
+    CHECK_NULL_RETURN(pattern, nullptr);
+    auto content = pattern->GetEdgeSlotContent(isHeader);
+    return AceType::RawPtr(content);
 }
 
 #define SCROLLABLE_WATERFLOW_ATTRIBUTE "Scrollable.WaterFlowAttribute."

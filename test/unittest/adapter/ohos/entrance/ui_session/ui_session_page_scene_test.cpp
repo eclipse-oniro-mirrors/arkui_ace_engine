@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <future>
 #include <thread>
 
@@ -40,6 +41,7 @@ namespace {
 constexpr int32_t CALLER_PID = 23001;
 constexpr int32_t OTHER_PID = 23002;
 constexpr int CONNECTION_WORKERS = 8;
+constexpr auto REPORT_WAIT_TIMEOUT = std::chrono::seconds(2);
 constexpr size_t TEXT_RULE_COUNT = 2;
 constexpr size_t SINGLE_TEXT_RESULT_COUNT = 1;
 constexpr size_t INITIAL_SCENE_REQUEST_COUNT = 2;
@@ -347,6 +349,96 @@ protected:
     int32_t webQueryResult_ = NO_ERROR;
     int webRemovals_ = 0;
 };
+
+HWTEST_F(UiSessionPageSceneTest, SnapshotBroadcastAllowsConcurrentConnect, TestSize.Level1)
+{
+    std::promise<void> entered;
+    auto sending = entered.get_future();
+    std::promise<void> release;
+    auto released = release.get_future().share();
+    int firstReports = 0;
+    int otherReports = 0;
+    report_->RegisterClickEventCallback([&](const std::string&) {
+        ++firstReports;
+        entered.set_value();
+        released.wait();
+    });
+    sptr<TestPageSceneReportStub> other = std::make_shared<TestPageSceneReportStub>();
+    other->RegisterClickEventCallback([&](const std::string&) { ++otherReports; });
+    std::thread sender([&] { manager_.ReportClickEvent("first"); });
+    const auto enteredStatus = sending.wait_for(REPORT_WAIT_TIMEOUT);
+    std::promise<int32_t> connected;
+    auto connection = connected.get_future();
+    std::thread connector([&] { connected.set_value(manager_.SaveReportProxy(other, OTHER_PID)); });
+    const auto connectionStatus = connection.wait_for(REPORT_WAIT_TIMEOUT);
+    release.set_value();
+    sender.join();
+    connector.join();
+    EXPECT_EQ(enteredStatus, std::future_status::ready);
+    EXPECT_EQ(connectionStatus, std::future_status::ready);
+    EXPECT_EQ(connection.get(), NO_ERROR);
+    EXPECT_EQ(firstReports, 1);
+    EXPECT_EQ(otherReports, 0);
+    report_->RegisterClickEventCallback([&](const std::string&) { ++firstReports; });
+    manager_.ReportClickEvent("second");
+    EXPECT_EQ(firstReports, 2);
+    EXPECT_EQ(otherReports, 1);
+}
+
+HWTEST_F(UiSessionPageSceneTest, SnapshotOneShotPreservesRequestRegisteredDuringSend, TestSize.Level1)
+{
+    const std::string key = "GetStateMgmtInfo";
+    manager_.SaveProcessId(key, CALLER_PID);
+    std::promise<void> entered;
+    auto sending = entered.get_future();
+    std::promise<void> release;
+    auto released = release.get_future().share();
+    int reports = 0;
+    report_->RegisterGetStateMgmtInfoCallback([&](std::vector<std::string>) {
+        ++reports;
+        if (reports == 1) {
+            entered.set_value();
+            released.wait();
+        }
+    });
+    std::thread sender([&] { manager_.ReportGetStateMgmtInfo({ "first" }); });
+    const auto enteredStatus = sending.wait_for(REPORT_WAIT_TIMEOUT);
+    std::promise<void> registered;
+    auto registration = registered.get_future();
+    std::thread requester([&] {
+        manager_.SaveProcessId(key, CALLER_PID);
+        registered.set_value();
+    });
+    const auto registrationStatus = registration.wait_for(REPORT_WAIT_TIMEOUT);
+    release.set_value();
+    sender.join();
+    requester.join();
+    EXPECT_EQ(enteredStatus, std::future_status::ready);
+    EXPECT_EQ(registrationStatus, std::future_status::ready);
+    EXPECT_EQ(reports, 1);
+    EXPECT_EQ(manager_.processMap_.at(key).count(CALLER_PID), 1u);
+    manager_.ReportGetStateMgmtInfo({ "second" });
+    EXPECT_EQ(reports, 2);
+    EXPECT_TRUE(manager_.processMap_.at(key).empty());
+    manager_.ReportGetStateMgmtInfo({ "duplicate" });
+    EXPECT_EQ(reports, 2);
+}
+
+HWTEST_F(UiSessionPageSceneTest, SnapshotSubscriptionRemainsUntilUnregistered, TestSize.Level1)
+{
+    const std::string key = "contentChange";
+    manager_.SaveProcessId(key, CALLER_PID);
+    std::vector<std::string> results;
+    report_->RegisterContentChangeCallback(
+        [&](ChangeType, const std::string& data) { results.push_back(data); });
+    manager_.ReportContentChangeEvent(ChangeType::TEXT, "first");
+    manager_.ReportContentChangeEvent(ChangeType::TEXT, "second");
+    EXPECT_EQ(results, (std::vector<std::string> { "first", "second" }));
+    EXPECT_EQ(manager_.processMap_.at(key).count(CALLER_PID), 1u);
+    manager_.EraseProcessId(key, CALLER_PID);
+    manager_.ReportContentChangeEvent(ChangeType::TEXT, "unregistered");
+    EXPECT_EQ(results.size(), 2u);
+}
 
 HWTEST_F(UiSessionPageSceneTest, RegistrationFiltersTextPolicyBeforeDetection, TestSize.Level1)
 {

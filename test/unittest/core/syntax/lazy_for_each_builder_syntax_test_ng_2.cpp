@@ -210,6 +210,15 @@ HWTEST_F(LazyForEachSyntaxTestNg2, LazyForEachBuilder16, TestSize.Level1)
     lazyForEachBuilder->cachedItems_[INDEX_1].second = nullptr;
     lazyForEachBuilder->OnDataChanged(INDEX_1);
     lazyForEachNode->OnDataBulkDeleted(INDEX_0, INDEX_1);
+
+    /**
+     * @tc.expected: index 0 is removed from the cache and the others move up by one, the deleted nodes
+     * collected by the builder are consumed and cleared by LazyForEachNode::OnDataBulkDeleted.
+     */
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.size(), 5);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.count(INDEX_0), 0);
+    EXPECT_EQ(lazyForEachBuilder->cachedItems_.count(INDEX_1), 1);
+    EXPECT_TRUE(lazyForEachBuilder->nodeList_.empty());
 }
 
 /**

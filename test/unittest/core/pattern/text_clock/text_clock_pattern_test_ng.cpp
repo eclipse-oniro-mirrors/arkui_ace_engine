@@ -30,6 +30,7 @@
 
 #include "base/i18n/time_format.h"
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/utils/time_util.h"
 #include "core/components/button/button_theme.h"
 #include "core/components_ng/base/view_stack_processor.h"
@@ -1690,7 +1691,7 @@ HWTEST_F(TextClockPatternTestNG, GetAmPmTest001, TestSize.Level1)
      * @tc.expected: Should return AM string
      */
     auto amPm = pattern->GetAmPm(11);
-    auto amPmStrings = Localization::GetInstance()->GetAmPmStrings();
+    auto amPmStrings = DateTimeLocalization::GetAmPmStrings();
     if (amPmStrings.size() >= 2) {
         EXPECT_EQ(amPm, amPmStrings[0]);
     }
@@ -1718,7 +1719,7 @@ HWTEST_F(TextClockPatternTestNG, GetAmPmTest002, TestSize.Level1)
      * @tc.expected: Should return PM string
      */
     auto amPm = pattern->GetAmPm(13);
-    auto amPmStrings = Localization::GetInstance()->GetAmPmStrings();
+    auto amPmStrings = DateTimeLocalization::GetAmPmStrings();
     if (amPmStrings.size() >= 2) {
         EXPECT_EQ(amPm, amPmStrings[1]);
     }
@@ -1995,7 +1996,7 @@ HWTEST_F(TextClockPatternTestNG, GetWeekTest001, TestSize.Level1)
      * @tc.steps: step2. Test GetWeek with full type (false)
      * @tc.expected: Should return full week name
      */
-    auto weeks = Localization::GetInstance()->GetWeekdays(false);
+    auto weeks = DateTimeLocalization::GetWeekdays(false);
     if (weeks.size() > 0) {
         auto week = pattern->GetWeek(false, 0);
         EXPECT_EQ(week, weeks[0]);
@@ -2023,7 +2024,7 @@ HWTEST_F(TextClockPatternTestNG, GetWeekTest002, TestSize.Level1)
      * @tc.steps: step2. Test GetWeek with short type (true)
      * @tc.expected: Should return short week name
      */
-    auto weeks = Localization::GetInstance()->GetWeekdays(true);
+    auto weeks = DateTimeLocalization::GetWeekdays(true);
     if (weeks.size() > 0) {
         auto week = pattern->GetWeek(true, 0);
         EXPECT_EQ(week, weeks[0]);
@@ -2051,7 +2052,7 @@ HWTEST_F(TextClockPatternTestNG, GetMonthTest001, TestSize.Level1)
      * @tc.steps: step2. Test GetMonth with month = 0 (January)
      * @tc.expected: Should return January name
      */
-    auto months = Localization::GetInstance()->GetMonths(true);
+    auto months = DateTimeLocalization::GetMonths(true);
     if (months.size() > 0) {
         auto month = pattern->GetMonth(0);
         EXPECT_EQ(month, months[0]);

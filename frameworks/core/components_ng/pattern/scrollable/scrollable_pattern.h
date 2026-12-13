@@ -1348,6 +1348,10 @@ private:
     void RefreshTrackedItemSnap();
     void PrepareItemSnapFling(float motionVelocity, float motionDelta);
     bool IsItemSnapBlockedByScrollBar(const SnapAnimationOptions& snapAnimationOptions);
+    bool IsProviderBoundaryOutwardRelease(const ScrollSnapStrategy& strategy,
+        const SnapAnimationOptions& options, float motionVelocity) const;
+    bool IsProviderSettleReentryOutOfBoundary(const ScrollSnapStrategy& strategy,
+        const SnapAnimationOptions& options);
     void QueueScrollBarSnapFling(const SnapAnimationOptions& snapAnimationOptions);
     SnapSelectResult SelectItemSnapForAxis(ScrollSnapAlign align, const std::vector<SnapCandidate>& candidates,
         float currentOffset, SnapDirection snapDirection);

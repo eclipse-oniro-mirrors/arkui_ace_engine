@@ -2007,14 +2007,16 @@ class ArkNavigationMenu {
 class ArkNavBackButton {
   icon: any;
   text: ResourceStr | undefined;
+  options: any;
 
   constructor() {
     this.icon = undefined;
     this.text = undefined;
+    this.options = undefined;
   }
 
   isEqual(another: ArkNavBackButton) {
-    return this.icon === another.icon && this.text === another.text;
+    return this.icon === another.icon && this.text === another.text && this.options === another.options;
   }
 }
 

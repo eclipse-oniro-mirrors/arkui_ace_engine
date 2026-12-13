@@ -5604,10 +5604,10 @@ void TextPattern::OnPageTranslateSourceTextChanged()
 
 void TextPattern::ReportPageTranslateTextDrawn()
 {
-#ifndef CROSS_PLATFORM
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     MarkPageTranslateTextDrawn();
+#ifndef CROSS_PLATFORM
     auto pipeline = host->GetContext();
     CHECK_NULL_VOID(pipeline);
     auto mgr = pipeline->GetContentChangeManager();

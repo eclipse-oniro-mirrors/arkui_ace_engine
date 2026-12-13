@@ -576,7 +576,33 @@ void TabContentModelNG::AddBottomStyleTabBarItem(const RefPtr<UINode>& tabConten
     }
 
     if (tabBarParam.GetTabBarStyle() == TabBarStyle::BOTTOMTABBATSTYLE) {
-        if (bottomTabBarStyle.layoutMode == LayoutMode::HORIZONTAL) {
+        auto barFloatingStyle = tabLayoutProperty->GetBarFloatingStyle();
+        bool adaptiveEnabled = barFloatingStyle.has_value() &&
+            barFloatingStyle->adaptiveTabItemLayout.value_or(false);
+        bool isBarOverlap = false;
+        auto effectiveMode = tabLayoutProperty->GetEffectiveBarOverlapMode();
+        if (effectiveMode == BarOverlapMode::STANDARD &&
+            !tabLayoutProperty->HasBarOverlapMode() && !tabLayoutProperty->HasBarOverlap()) {
+            auto strategyPipeline = PipelineContext::GetCurrentContext();
+            if (strategyPipeline &&
+                strategyPipeline->IsImmersiveStrategySet(ImmersiveStrategy::TABS_EXPAND_SAFE_AREA)) {
+                effectiveMode = BarOverlapMode::SAFE_AREA_PADDING;
+            }
+        }
+        if (effectiveMode == BarOverlapMode::STACK || effectiveMode == BarOverlapMode::SAFE_AREA_PADDING) {
+            isBarOverlap = true;
+        }
+        bool isHorizontal = tabLayoutProperty->GetAxis().value_or(Axis::HORIZONTAL) == Axis::HORIZONTAL;
+        bool isBarPositionEnd =
+            tabLayoutProperty->GetTabBarPosition().value_or(BarPosition::START) == BarPosition::END;
+        auto barLayoutStyle = tabLayoutProperty->GetBarLayoutStyleValue(TabBarLayoutStyle::BOTTOM);
+        bool shouldBottomFloating = isBarOverlap && isHorizontal && isBarPositionEnd &&
+            barFloatingStyle.has_value() && barLayoutStyle != TabBarLayoutStyle::TOP;
+        bool adaptiveOwnsDirection = adaptiveEnabled && shouldBottomFloating;
+        if (adaptiveOwnsDirection) {
+            // Adaptive owns FlexDirection; only keep non-direction layout attrs.
+            // (Intentionally do NOT touch FlexDirection/IsVertical here.)
+        } else if (bottomTabBarStyle.layoutMode == LayoutMode::HORIZONTAL) {
             linearLayoutProperty->UpdateFlexDirection(FlexDirection::ROW);
             linearLayoutProperty->UpdateSpace(tabTheme->GetHorizontalBottomTabBarSpace());
             linearLayoutProperty->UpdateCrossAxisAlign(bottomTabBarStyle.verticalAlign);

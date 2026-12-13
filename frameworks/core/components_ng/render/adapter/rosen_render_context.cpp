@@ -59,6 +59,7 @@
 #include "base/utils/utils.h"
 #include "core/components_ng/base/mount_policy.h"
 #include "core/components/common/properties/border_image.h"
+#include "core/components/common/properties/ui_material.h"
 #include "core/animation/animation_pub.h"
 #include "core/animation/native_curve_helper.h"
 #include "core/components/theme/app_theme.h"
@@ -115,7 +116,6 @@
 #include "core/components_ng/property/edgelight_property.h"
 #include "core/pipeline/pipeline_base.h"
 #include "base/utils/multi_thread.h"
-#include "ui/properties/ui_material.h"
 #include "ui/view/draw/modifier.h"
 
 namespace OHOS::Ace::NG {
@@ -443,22 +443,6 @@ OHOS::Rosen::RectF CalcMaterialSnapshotRect(
     }
 }
 
-std::string VibrancyModeToString(VibrancyMode mode)
-{
-    switch (mode) {
-        case VibrancyMode::DISABLED:
-            return "DISABLED";
-        case VibrancyMode::AUTO:
-            return "AUTO";
-        case VibrancyMode::BRIGHTEN:
-            return "BRIGHTEN";
-        case VibrancyMode::DARKEN:
-            return "DARKEN";
-        default:
-            return "UNKNOWN";
-    }
-}
-
 std::string FormatColorFilterMatrix(const std::vector<float>& filter)
 {
     std::string result = "[";
@@ -486,6 +470,15 @@ std::shared_ptr<Rosen::RSNGColorfulBrightnessBlender> MakeVibrancyBlender(bool i
     blender->Setter<ColorfulBrightnessBlenderHdrEnabledTag>(false);
     blender->Setter<ColorfulBrightnessBlenderTintedColorPercentTag>(1.0f);
     return blender;
+}
+
+std::shared_ptr<Rosen::RSNGPointLight> EnsureBackgroundPointLightShader(
+    std::shared_ptr<Rosen::RSNGShaderBase>& backgroundPointLightShader)
+{
+    if (!backgroundPointLightShader) {
+        backgroundPointLightShader = std::make_shared<Rosen::RSNGPointLight>();
+    }
+    return std::static_pointer_cast<Rosen::RSNGPointLight>(backgroundPointLightShader);
 }
 } // namespace
 
@@ -1387,8 +1380,6 @@ void RosenRenderContext::ScheduleBackgroundPaint(bool requestNextFrame)
             pendingDecodeTask_.Reset([weakCtx = WeakClaim(this), image, requestNextFrame]() {
                 auto ctx = weakCtx.Upgrade();
                 CHECK_NULL_VOID(ctx);
-                auto host = ctx->GetHost();
-                CHECK_NULL_VOID(host);
                 CHECK_EQUAL_VOID(CheckFirstPixelMap(ctx->bgImage_), false);
                 ctx->OnPaintBackgroundDynamic(requestNextFrame);
             });
@@ -1843,18 +1834,16 @@ void RosenRenderContext::OnPixelStretchEffectUpdate(const PixStretchEffectOption
     if (option.IsPercentOption()) {
         pixStretchVector.SetValues(static_cast<float>(option.left.Value()), static_cast<float>(option.top.Value()),
             static_cast<float>(option.right.Value()), static_cast<float>(option.bottom.Value()));
-        Rosen::PixelStretchConfig config;
-        config.vector = pixStretchVector;
-        config.usePercent = true;
-        rsNode_->SetPixelStretch(config);
+        auto ngFilter = Rosen::RSNGFilterHelper::CreateNGPixelStretchPercentFilter(
+            pixStretchVector, static_cast<int>(Rosen::Drawing::TileMode::CLAMP));
+        rsNode_->SetCoverageNGFilter(ngFilter);
     } else {
         pixStretchVector.SetValues(static_cast<float>(option.left.ConvertToPx()),
             static_cast<float>(option.top.ConvertToPx()), static_cast<float>(option.right.ConvertToPx()),
             static_cast<float>(option.bottom.ConvertToPx()));
-        Rosen::PixelStretchConfig config;
-        config.vector = pixStretchVector;
-        config.usePercent = false;
-        rsNode_->SetPixelStretch(config);
+        auto ngFilter = Rosen::RSNGFilterHelper::CreateNGPixelStretchFilter(
+            pixStretchVector, static_cast<int>(Rosen::Drawing::TileMode::CLAMP));
+        rsNode_->SetCoverageNGFilter(ngFilter);
     }
     RequestNextFrame();
 }
@@ -6291,9 +6280,9 @@ void RosenRenderContext::OnFrontColorFilterEffectUpdate(const std::vector<float>
     if (matrix.size() == Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
         Rosen::Drawing::ColorMatrix colorMatrix;
         colorMatrix.SetArray(matrix.data());
-        rsNode_->SetColorMatrix(std::optional<Rosen::Drawing::ColorMatrix>(colorMatrix));
+        rsNode_->SetCoverageNGFilter(Rosen::RSNGFilterHelper::CreateNGColorEffectFilter(colorMatrix));
     } else {
-        rsNode_->SetColorMatrix(std::nullopt);
+        rsNode_->SetCoverageNGFilter(nullptr);
     }
     RequestNextFrame();
 }
@@ -6559,7 +6548,13 @@ void RosenRenderContext::PaintClipShape(const std::unique_ptr<ClipProperty>& cli
     auto basicShape = clip->GetClipShapeValue();
     auto animatableRect = AceType::DynamicCast<AnimatableShapeRect>(basicShape);
     if (animatableRect) {
-        auto rrect = DrawingDecorationPainter::DrawingCreateRRect(animatableRect, frameSize);
+        using helper = DrawingDecorationPainter;
+        float posX = helper::DrawingDimensionToPx(
+            basicShape->GetPosition().GetX(), frameSize, LengthMode::HORIZONTAL);
+        float posY = helper::DrawingDimensionToPx(
+            basicShape->GetPosition().GetY(), frameSize, LengthMode::VERTICAL);
+        OffsetF position(posX, posY);
+        auto rrect = helper::DrawingCreateRRect(animatableRect, frameSize, position);
         if (clipBoundModifier_) {
             RemoveModifier(clipBoundModifier_);
             clipBoundModifier_.reset();
@@ -6567,6 +6562,9 @@ void RosenRenderContext::PaintClipShape(const std::unique_ptr<ClipProperty>& cli
         AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
             &Rosen::ModifierNG::RSBoundsClipModifier::SetClipShape, Rosen::RRect>(
             clipShapeModifier_, rrect);
+        AddOrUpdateModifier<Rosen::ModifierNG::RSBoundsClipModifier,
+            &Rosen::ModifierNG::RSBoundsClipModifier::SetClipToBounds, bool>(
+            clipShapeModifier_, true);
         return;
     }
     auto rsPath = DrawingDecorationPainter::DrawingCreatePath(basicShape, frameSize);
@@ -6971,6 +6969,15 @@ void RosenRenderContext::OnLightIntensityUpdate(const float lightIntensity)
     CHECK_NULL_VOID(rsNode_);
     rsNode_->SetLightIntensity(lightIntensity);
     RequestNextFrame();
+    // A point light is being set. Turn off the material background point light if it is still active,
+    // so the material touch light does not render (point light has priority). ClearBackgroundPointLight
+    // zeroes intensity/illuminated, which makes the render service unregister the stale light source.
+    if (backgroundPointLightShader_) {
+        auto shader = std::static_pointer_cast<Rosen::RSNGPointLight>(backgroundPointLightShader_);
+        if (shader && shader->Getter<Rosen::PointLightIlluminatedTypeTag>()->Get() != 0) {
+            ClearBackgroundPointLight();
+        }
+    }
 }
 
 void RosenRenderContext::OnLightColorUpdate(const Color& lightColor)
@@ -7002,6 +7009,98 @@ void RosenRenderContext::OnBloomUpdate(const float bloomIntensity)
     FREE_RS_CONTEXT_CHECK(OnBloomUpdate, bloomIntensity);
     CHECK_NULL_VOID(rsNode_);
     rsNode_->SetBloom(bloomIntensity);
+    RequestNextFrame();
+}
+
+void RosenRenderContext::SetBackgroundLightPosition(const TranslateOptions& position)
+{
+    FREE_RS_CONTEXT_CHECK(SetBackgroundLightPosition, position);
+    CHECK_NULL_VOID(rsNode_);
+    // NOTE: percent-based position is currently unsupported. Unlike the pointLight path in
+    // SyncAdditionalGeometryProperties, there is no re-apply on node size change, so converting it
+    // once here would become stale after a resize. Revisit together with the resize hook if percent
+    // support is ever exposed to callers.
+    if (position.x.Unit() == DimensionUnit::PERCENT || position.y.Unit() == DimensionUnit::PERCENT) {
+        return;
+    }
+    float xValue = position.x.ConvertToPx();
+    float yValue = position.y.ConvertToPx();
+    float zValue = position.z.ConvertToPx();
+    auto shader = EnsureBackgroundPointLightShader(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    shader->Setter<Rosen::PointLightLightPositionTag>(Rosen::Vector4f(xValue, yValue, zValue, 0.0f));
+}
+
+void RosenRenderContext::SetBackgroundLightIntensity(float intensity)
+{
+    FREE_RS_CONTEXT_CHECK(SetBackgroundLightIntensity, intensity);
+    CHECK_NULL_VOID(rsNode_);
+    auto shader = EnsureBackgroundPointLightShader(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    shader->Setter<Rosen::PointLightLightIntensityTag>(intensity);
+}
+
+void RosenRenderContext::SetBackgroundLightColor(const Color& color)
+{
+    FREE_RS_CONTEXT_CHECK(SetBackgroundLightColor, color);
+    CHECK_NULL_VOID(rsNode_);
+    auto shader = EnsureBackgroundPointLightShader(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    shader->Setter<Rosen::PointLightLightColorTag>(
+        Rosen::Vector4f(static_cast<float>(color.GetRed()), static_cast<float>(color.GetGreen()),
+            static_cast<float>(color.GetBlue()), static_cast<float>(color.GetAlpha())));
+}
+
+void RosenRenderContext::SetBackgroundLightIlluminated(uint32_t illuminatedType)
+{
+    FREE_RS_CONTEXT_CHECK(SetBackgroundLightIlluminated, illuminatedType);
+    CHECK_NULL_VOID(rsNode_);
+    auto shader = EnsureBackgroundPointLightShader(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    shader->Setter<Rosen::PointLightIlluminatedTypeTag>(static_cast<int>(illuminatedType));
+}
+
+void RosenRenderContext::SetBackgroundLightBorderWidth(const Dimension& borderWidth)
+{
+    FREE_RS_CONTEXT_CHECK(SetBackgroundLightBorderWidth, borderWidth);
+    CHECK_NULL_VOID(rsNode_);
+    auto shader = EnsureBackgroundPointLightShader(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    shader->Setter<Rosen::PointLightIlluminatedBorderWidthTag>(static_cast<float>(borderWidth.ConvertToPx()));
+}
+
+void RosenRenderContext::SetBackgroundLightBloom(float bloom)
+{
+    FREE_RS_CONTEXT_CHECK(SetBackgroundLightBloom, bloom);
+    CHECK_NULL_VOID(rsNode_);
+    auto shader = EnsureBackgroundPointLightShader(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    shader->Setter<Rosen::PointLightBloomTag>(bloom);
+}
+
+void RosenRenderContext::SubmitBackgroundPointLight()
+{
+    FREE_RS_CONTEXT_CHECK(SubmitBackgroundPointLight);
+    CHECK_NULL_VOID(rsNode_);
+    CHECK_NULL_VOID(backgroundPointLightShader_);
+    rsNode_->SetBackgroundNGShader(backgroundPointLightShader_);
+    RequestNextFrame();
+}
+
+void RosenRenderContext::ClearBackgroundPointLight()
+{
+    FREE_RS_CONTEXT_CHECK(ClearBackgroundPointLight);
+    CHECK_NULL_VOID(rsNode_);
+    CHECK_NULL_VOID(backgroundPointLightShader_);
+    auto shader = std::static_pointer_cast<Rosen::RSNGPointLight>(backgroundPointLightShader_);
+    CHECK_NULL_VOID(shader);
+    // Keep the shader attached but zero its light payload, mirroring the legacy point light teardown
+    // (set intensity 0 and illuminated type NONE). Detaching the shader with SetBackgroundNGShader(nullptr)
+    // does not unregister the light source / illuminated node in the render service, which would leave a
+    // stale light illuminating other nodes. Zeroing the tags makes the render service unregister it.
+    shader->Setter<Rosen::PointLightLightIntensityTag>(0.0f);
+    shader->Setter<Rosen::PointLightIlluminatedTypeTag>(static_cast<int>(0)); // IlluminatedType::NONE
+    rsNode_->SetBackgroundNGShader(backgroundPointLightShader_);
     RequestNextFrame();
 }
 

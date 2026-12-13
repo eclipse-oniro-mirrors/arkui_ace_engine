@@ -150,6 +150,7 @@ struct BarFloatingStyleParameters {
     std::optional<Dimension> offsetY;
     std::optional<Dimension> maxWidth;
     bool isLocalizedOffsetX = false;
+    std::optional<bool> adaptiveTabItemLayout;
 
     RefPtr<ResourceObject> smallBarWidthObject;
     RefPtr<ResourceObject> mediumBarWidthObject;
@@ -172,6 +173,7 @@ struct BarFloatingStyleParameters {
                (systemMaterial == parameters.systemMaterial) && (offsetX == parameters.offsetX) &&
                (offsetY == parameters.offsetY) && (maxWidth == parameters.maxWidth) &&
                 (isLocalizedOffsetX == parameters.isLocalizedOffsetX) &&
+                (adaptiveTabItemLayout == parameters.adaptiveTabItemLayout) &&
                 (vibrancyMode == parameters.vibrancyMode);
     }
 };
@@ -284,6 +286,8 @@ public:
     virtual void SetBarDisplayModeBreakpoint(const NG::TabBarDisplayModeBreakpoint& breakpoint) {}
     virtual void SetOnBarDisplayModeChange(std::function<void(NG::TabBarDisplayMode)>&& onBarDisplayModeChange) {}
     virtual void SetKeepTabBarInSideBar(bool keepTabBarInSideBar) {}
+    virtual void SetSidebarResizable(bool sidebarResizable) {}
+    virtual void SetOnSidebarStatusChange(std::function<void(NG::TabsSidebarStatus)>&& onSidebarStatusChange) {}
 
 private:
     static std::unique_ptr<TabsModel> instance_;

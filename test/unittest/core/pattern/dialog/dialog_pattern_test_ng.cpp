@@ -1492,7 +1492,6 @@ HWTEST_F(DialogPatternAdditionalTestNg, DialogPatternAdditionalTestNgNeedUpdateH
      */
     EXPECT_FALSE(pattern->NeedUpdateHostWindowRect());
 }
-
 /**
  * @tc.name: DialogPatternTestRegisterButtonOnKeyEvent
  * @tc.desc: Test RegisterButtonOnKeyEventRegisterButtonOnKeyEvent

@@ -1728,6 +1728,7 @@ private:
     bool focusEventInitialized_ = false;
     bool blockPress_ = false;
     bool isCustomKeyboardAttached_ = false;
+    bool hasRequestedCustomKeyboard_ = false;
     bool usingMouseRightButton_ = false;
     bool isCursorAlwaysDisplayed_ = false;
     bool isClickOnAISpan_ = false;

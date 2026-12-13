@@ -163,6 +163,7 @@ std::shared_mutex LayoutInspector::enableTraceMutex_;
 std::shared_mutex LayoutInspector::interactionEventStatusMutex_;
 ProfilerStatusCallback LayoutInspector::jsStateProfilerStatusCallback_ = nullptr;
 RsProfilerNodeMountCallback LayoutInspector::rsProfilerNodeMountCallback_ = nullptr;
+std::atomic<bool> LayoutInspector::rsProfilerNodeMountEnabled_ { false };
 const char PNG_TAG[] = "png";
 NG::InspectorTreeMap LayoutInspector::recNodeInfos_;
 std::once_flag LayoutInspector::loadFlag;
@@ -239,12 +240,23 @@ bool LayoutInspector::GetStateProfilerStatus()
 
 RsProfilerNodeMountCallback LayoutInspector::GetRsProfilerNodeMountCallback()
 {
+    if (!rsProfilerNodeMountEnabled_.load(std::memory_order_acquire)) {
+        return nullptr;
+    }
+    std::lock_guard<std::mutex> lock(recMutex_);
     return rsProfilerNodeMountCallback_;
 }
 
 void LayoutInspector::SetRsProfilerNodeMountCallback(RsProfilerNodeMountCallback&& callback)
 {
-    rsProfilerNodeMountCallback_ = callback;
+    std::lock_guard<std::mutex> lock(recMutex_);
+    if (callback) {
+        rsProfilerNodeMountCallback_ = std::move(callback);
+        rsProfilerNodeMountEnabled_.store(true, std::memory_order_release);
+    } else {
+        rsProfilerNodeMountEnabled_.store(false, std::memory_order_release);
+        rsProfilerNodeMountCallback_ = nullptr;
+    }
 }
 
 void LayoutInspector::SendMessage(const std::string& message)
@@ -733,8 +745,8 @@ std::pair<uint32_t, int32_t> LayoutInspector::ProcessMessages(const std::string&
 
 void LayoutInspector::HandleStopRecord()
 {
-    std::unique_lock<std::mutex> lock(recMutex_);
     SetRsProfilerNodeMountCallback(nullptr);
+    std::unique_lock<std::mutex> lock(recMutex_);
     auto jsonRoot = JsonUtil::Create(true);
     auto jsonNodeArray = JsonUtil::CreateArray(true);
     for (auto& uiNode : recNodeInfos_) {
@@ -763,9 +775,7 @@ void LayoutInspector::HandleStopRecord()
 void LayoutInspector::HandleStartRecord()
 {
     // regist inner callback function
-    std::unique_lock<std::mutex> lock(recMutex_);
     SetRsProfilerNodeMountCallback(LayoutInspector::HandleInnerCallback);
-    lock.unlock();
     auto container = Container::GetFocused();
     CHECK_NULL_VOID(container);
     if (container->IsDynamicRender()) {

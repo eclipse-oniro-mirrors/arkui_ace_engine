@@ -15,6 +15,8 @@
 
 #include "core/components_ng/syntax/for_each_node.h"
 
+#include <vector>
+
 #include "base/log/dump_log.h"
 #include "core/components_ng/pattern/list/list_item_pattern.h"
 #include "core/interfaces/native/node/grid_item_modifier.h"
@@ -82,7 +84,9 @@ void ForEachNode::CollectRemovingIds(std::list<int32_t>& removedElmtId)
         }
     }
 
-    for (const auto& oldId : tempOldIdsSet_) {
+    // Snapshot: CollectRemovedChildren below fires removal callbacks that may mutate tempOldIdsSet_.
+    std::vector<std::string> removedIdsSnapshot(tempOldIdsSet_.begin(), tempOldIdsSet_.end());
+    for (const auto& oldId : removedIdsSnapshot) {
         auto iter = oldNodeByIdMap_.find(oldId);
         if (iter != oldNodeByIdMap_.end()) {
             CollectRemovedChildren({ iter->second }, removedElmtId, false);
@@ -114,7 +118,9 @@ void ForEachNode::CompareAndUpdateChildren()
     // swap new children to tempChildren, old children back to children
     std::swap(children, tempChildren_);
 
-    for (const auto& oldId : tempOldIdsSet_) {
+    // Snapshot: RemoveChild below fires detach callbacks that may mutate tempOldIdsSet_.
+    std::vector<std::string> removedIdsSnapshot(tempOldIdsSet_.begin(), tempOldIdsSet_.end());
+    for (const auto& oldId : removedIdsSnapshot) {
         auto iter = oldNodeByIdMap_.find(oldId);
         if (iter != oldNodeByIdMap_.end()) {
             // Remove and trigger all Detach callback.
@@ -216,7 +222,9 @@ void ForEachNode::FinishRepeatRender(std::list<int32_t>& removedElmtId)
         newNodeSet(children.begin(), children.end());
 
     // remove "unused" children
-    for (const auto& oldNode: tempChildrenOfRepeat_) {
+    // Snapshot: AddChild/RemoveChild below fire detach callbacks that may mutate tempChildrenOfRepeat_.
+    std::vector<RefPtr<UINode>> oldChildrenSnapshot(tempChildrenOfRepeat_.begin(), tempChildrenOfRepeat_.end());
+    for (const auto& oldNode : oldChildrenSnapshot) {
         if (newNodeSet.find(oldNode) == newNodeSet.end()) {
             // Adding silently, so that upon removal node is a part the tree.
             AddChild(oldNode, DEFAULT_NODE_SLOT, true);

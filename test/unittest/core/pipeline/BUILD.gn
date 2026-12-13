@@ -29,6 +29,8 @@ ace_unittest("pipeline_context_test_ng") {
     "$ace_root/frameworks/base/ressched/taihang_optimizer.cpp",
     "$ace_root/frameworks/core/common/input_event_monitor_manager.cpp",
     "$ace_root/frameworks/core/components_ng/dump_utils/dump_util.cpp",
+    "$ace_root/frameworks/core/components_ng/event/touch_pad_event.cpp",
+    "$ace_root/frameworks/core/components_ng/event/touch_pad_event_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/form_event/form_event_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/form_gesture/form_gesture_manager.cpp",
     "$ace_root/frameworks/core/components_ng/manager/material/material_processor.cpp",
@@ -140,6 +142,7 @@ ace_unittest("pipeline_context_test_ng") {
     "$ace_root/test/mock/interfaces/mock_ace_forward_compatibility.cpp",
     "$ace_root/test/mock/interfaces/mock_content_modifier.cpp",
     "$ace_root/test/mock/interfaces/mock_uicontent_getter.cpp",
+    "async_load_scheduler_test_ng.cpp",
     "environment_manager_test_ng.cpp",
     "mock_input_method_manager.cpp",
     "pipeline_context_isolated_thread_test.cpp",
@@ -152,6 +155,7 @@ ace_unittest("pipeline_context_test_ng") {
     "pipeline_context_test_ng_six.cpp",
     "pipeline_context_test_ng_three.cpp",
     "pipeline_context_test_ng_two.cpp",
+    "pipeline_config_text_style_optimize_test_ng.cpp",
     "right_mouse_mapping_test_ng.cpp",
   ]
   external_deps = [

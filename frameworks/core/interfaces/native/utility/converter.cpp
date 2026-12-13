@@ -984,6 +984,7 @@ std::vector<NG::BarItem> Convert(const Array_NavigationMenuItem& src)
             PeerUtils::DestroyPeer(*iconSymbol);
         }
         item.isEnabled = Converter::OptConvert<bool>(menuItem.isEnabled);
+        item.materialColor = Converter::OptConvertColorForMaterial(&menuItem.materialColor);
         if (menuItem.action.tag != InteropTag::INTEROP_TAG_UNDEFINED) {
             auto targetNode = AceType::WeakClaim(NG::ViewStackProcessor::GetInstance()->GetMainFrameNode());
             auto actionCallback = [changeCallback = CallbackHelper(menuItem.action.value), node = targetNode]() {
@@ -4655,6 +4656,12 @@ void AssignCast(std::optional<ImmersiveOptions>& dst, const Ark_ImmersiveOptions
     auto lightEffectOptions = Converter::OptConvert<LightEffectOptions>(src.lightEffect);
     if (lightEffectOptions.has_value()) {
         immersiveOptions.lightEffectOptions = lightEffectOptions;
+    }
+    auto colorMode = Converter::OptConvert<int32_t>(src.colorMode);
+    if (colorMode.has_value() &&
+        colorMode.value() >= static_cast<int32_t>(ThemeColorMode::SYSTEM) &&
+        colorMode.value() <= static_cast<int32_t>(ThemeColorMode::DARK)) {
+        immersiveOptions.userColorMode = static_cast<ThemeColorMode>(colorMode.value());
     }
     auto colorBlendMode = Converter::OptConvert<int32_t>(src.colorBlendMode);
     if (colorBlendMode.has_value() &&

@@ -22,9 +22,9 @@
       OHOS::Ace::UIServiceStub::*;
       non-virtual?thunk?to?OHOS::Ace::UIServiceStub::*;
       virtual?thunk?to?OHOS::Ace::UIServiceStub::*;
-      OHOS::Ace::AppInfoParcel::*;
-      OHOS::Ace::StatisticEventInfoParcel::*;
-      OHOS::Ace::MaterialStatisticEventInfoParcel::*;
+      OHOS::Ace::ColorPickerCallbackStub::*;
+      non-virtual?thunk?to?OHOS::Ace::ColorPickerCallbackStub::*;
+      virtual?thunk?to?OHOS::Ace::ColorPickerCallbackStub::*;
       "vtable for OHOS::Ace::UIServiceMgrClient";
       "typeinfo for OHOS::Ace::UIServiceMgrClient";
       "typeinfo name for OHOS::Ace::UIServiceMgrClient";
@@ -37,18 +37,10 @@
       "typeinfo for OHOS::Ace::UIServiceStub";
       "typeinfo name for OHOS::Ace::UIServiceStub";
       "VTT for OHOS::Ace::UIServiceStub";
-      "vtable for OHOS::Ace::AppInfoParcel";
-      "typeinfo for OHOS::Ace::AppInfoParcel";
-      "typeinfo name for OHOS::Ace::AppInfoParcel";
-      "vtable for OHOS::Ace::StatisticEventInfoParcel";
-      "typeinfo for OHOS::Ace::StatisticEventInfoParcel";
-      "typeinfo name for OHOS::Ace::StatisticEventInfoParcel";
-      "vtable for OHOS::Ace::MaterialStatisticEventInfoParcel";
-      "typeinfo for OHOS::Ace::MaterialStatisticEventInfoParcel";
-      "typeinfo name for OHOS::Ace::MaterialStatisticEventInfoParcel";
-      "VTT for OHOS::Ace::AppInfoParcel";
-      "VTT for OHOS::Ace::StatisticEventInfoParcel";
-      "VTT for OHOS::Ace::MaterialStatisticEventInfoParcel";
+      "vtable for OHOS::Ace::ColorPickerCallbackStub";
+      "typeinfo for OHOS::Ace::ColorPickerCallbackStub";
+      "typeinfo name for OHOS::Ace::ColorPickerCallbackStub";
+      "VTT for OHOS::Ace::ColorPickerCallbackStub";
     };
   local:
     *;

@@ -34,6 +34,16 @@ public:
     GestureEvent() : BaseEventInfo("gesture") {}
     ~GestureEvent() override = default;
 
+    void SetIsFromAccessibility(bool isFromAccessibility)
+    {
+        isFromAccessibility_ = isFromAccessibility;
+    }
+
+    bool IsFromAccessibility() const
+    {
+        return isFromAccessibility_;
+    }
+
     void SetRepeat(bool repeat)
     {
         repeat_ = repeat;
@@ -368,6 +378,14 @@ public:
     {
         return isFalsifyCancel_;
     }
+    void SetIsScreenLocked(bool isScreenLocked)
+    {
+        isScreenLocked_ = isScreenLocked;
+    }
+    bool GetIsScreenLocked() const
+    {
+        return isScreenLocked_;
+    }
     void SetDisplayX(double displayX)
     {
         displayX_ = displayX;
@@ -443,6 +461,8 @@ private:
     std::optional<int32_t> lastAction_;
     bool passThrough_ = false;
     bool isFalsifyCancel_ = false;
+    bool isScreenLocked_ = false;
+    bool isFromAccessibility_ = false;
 };
 
 using GestureEventFunc = std::function<void(GestureEvent& info)>;

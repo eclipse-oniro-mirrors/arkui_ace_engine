@@ -72,6 +72,7 @@ constexpr int64_t TRANSLATE_SECOND_VERSION = 2;
 constexpr int64_t TRANSLATE_THIRD_VERSION = 3;
 constexpr int64_t TRANSLATE_LARGE_VERSION = 3000000000;
 
+constexpr uint32_t ROOT_UID = 0;
 constexpr uint32_t UI_SA_UID = 16666;
 constexpr uint32_t MSDP_UID = 6699;
 constexpr uint32_t APP_CONTROLLER_SERVICE_UID = 7101;
@@ -120,9 +121,7 @@ public:
     void TearDown() override
     {
         IPCSkeleton::mockCallingUid_ = 0;
-        for (int32_t instanceId : { 100, 200 }) {
-            UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(instanceId, nullptr);
-        }
+        UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(nullptr);
     }
 };
 
@@ -139,14 +138,13 @@ public:
 
 /**
  * @tc.name: UIExtensionPersistentIdProxyRoundTrip
- * @tc.desc: Query works synchronously without Connect and returns the selected stub's session.
+ * @tc.desc: Query works synchronously without Connect and returns the process resolver's session.
  * @tc.type: FUNC
  */
 HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyRoundTrip, TestSize.Level1)
 {
     auto stub = std::make_shared<UIContentServiceStubImpl>();
-    stub->SetInstanceId(100);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [](int32_t nodeId, int32_t& id) {
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([](int32_t nodeId, int32_t& id) {
         id = 321;
         return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
     });
@@ -210,36 +208,47 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProxyFailures, TestSize.Level
 }
 
 /**
- * @tc.name: UIExtensionPersistentIdQueryIsolation
- * @tc.desc: Manager routes each UIContent instance to its own resolver.
+ * @tc.name: UIExtensionPersistentIdProcessQuery
+ * @tc.desc: Every stub uses the same resolver, which selects its target on each call.
  * @tc.type: FUNC
  */
-HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryIsolation, TestSize.Level1)
+HWTEST_F(UIContentStubTest, UIExtensionPersistentIdProcessQuery, TestSize.Level1)
 {
     UIContentServiceStubImpl first;
     UIContentServiceStubImpl second;
-    first.SetInstanceId(100);
-    second.SetInstanceId(200);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [](int32_t nodeId, int32_t& sessionId) {
-        sessionId = 101;
-        return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
-    });
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(200, [](int32_t nodeId, int32_t& sessionId) {
-        sessionId = 202;
-        return nodeId == 20 ? NO_ERROR : PARAM_INVALID;
+    auto selectedNode = std::make_shared<int32_t>(10);
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([selectedNode](int32_t nodeId, int32_t& id) {
+        if (*selectedNode < 0) {
+            return FAILED;
+        }
+        id = *selectedNode == 10 ? 101 : 202;
+        return nodeId == *selectedNode ? NO_ERROR : PARAM_INVALID;
     });
     int32_t sessionId = 99;
+    // Both stubs query the first target without binding an instance ID.
     EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), NO_ERROR);
     EXPECT_EQ(sessionId, 101);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(10, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 101);
+
+    // Changing the resolver's target also changes requests through the original stub.
+    *selectedNode = 20;
+    EXPECT_EQ(first.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
+    EXPECT_EQ(sessionId, 202);
     EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
     EXPECT_EQ(sessionId, 202);
-    EXPECT_EQ(first.GetUIExtensionPersistentId(20, sessionId), PARAM_INVALID);
+    EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), PARAM_INVALID);
     EXPECT_EQ(sessionId, -1);
     EXPECT_EQ(second.GetUIExtensionPersistentId(10, sessionId), PARAM_INVALID);
     EXPECT_EQ(sessionId, -1);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, nullptr);
-    EXPECT_EQ(first.GetUIExtensionPersistentId(10, sessionId), FAILED);
+
+    // No target fails without publishing a stale session ID; restoring it needs no re-registration.
+    *selectedNode = -1;
+    EXPECT_EQ(first.GetUIExtensionPersistentId(20, sessionId), FAILED);
     EXPECT_EQ(sessionId, -1);
+    EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), FAILED);
+    EXPECT_EQ(sessionId, -1);
+    *selectedNode = 20;
     EXPECT_EQ(second.GetUIExtensionPersistentId(20, sessionId), NO_ERROR);
     EXPECT_EQ(sessionId, 202);
 }
@@ -253,9 +262,8 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Le
 {
     auto manager = UiSessionManager::GetInstance();
     UIContentServiceStubImpl stub;
-    stub.SetInstanceId(100);
-    manager->SaveUIExtensionPersistentIdQuery(100, [manager](int32_t nodeId, int32_t& id) {
-        manager->SaveUIExtensionPersistentIdQuery(100, nullptr);
+    manager->SaveUIExtensionPersistentIdQuery([manager](int32_t nodeId, int32_t& id) {
+        manager->SaveUIExtensionPersistentIdQuery(nullptr);
         id = 101;
         return NO_ERROR;
     });
@@ -265,7 +273,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Le
     EXPECT_EQ(stub.GetUIExtensionPersistentId(10, id), FAILED);
     EXPECT_EQ(id, -1);
     for (int32_t expected : { 202, 303 }) {
-        manager->SaveUIExtensionPersistentIdQuery(100, [expected](int32_t nodeId, int32_t& id) {
+        manager->SaveUIExtensionPersistentIdQuery([expected](int32_t nodeId, int32_t& id) {
             id = expected;
             return NO_ERROR;
         });
@@ -282,12 +290,11 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdQueryReplacement, TestSize.Le
 HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
 {
     UIContentServiceStubImpl stub;
-    stub.SetInstanceId(100);
     int32_t sessionId = 99;
     EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
     EXPECT_EQ(sessionId, -1);
     auto called = std::make_shared<bool>(false);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [called](int32_t nodeId, int32_t& id) {
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([called](int32_t nodeId, int32_t& id) {
         *called = true;
         id = 101;
         return FAILED;
@@ -299,7 +306,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
     EXPECT_TRUE(*called);
     EXPECT_EQ(sessionId, -1);
     for (int32_t invalidId : { -1, 0 }) {
-        UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100,
+        UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(
             [invalidId](int32_t nodeId, int32_t& id) {
                 id = invalidId;
                 return NO_ERROR;
@@ -307,7 +314,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
         EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
         EXPECT_EQ(sessionId, -1);
     }
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, {});
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery({});
     EXPECT_EQ(stub.GetUIExtensionPersistentId(10, sessionId), FAILED);
     EXPECT_EQ(sessionId, -1);
 }
@@ -320,8 +327,7 @@ HWTEST_F(UIContentStubTest, UIExtensionPersistentIdUnavailable, TestSize.Level1)
 HWTEST_F(UIContentStubTest, UIExtensionPersistentIdTransaction, TestSize.Level1)
 {
     UIContentServiceStubImpl stub;
-    stub.SetInstanceId(100);
-    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery(100, [](int32_t nodeId, int32_t& id) {
+    UiSessionManager::GetInstance()->SaveUIExtensionPersistentIdQuery([](int32_t nodeId, int32_t& id) {
         id = 101;
         return nodeId == 10 ? NO_ERROR : PARAM_INVALID;
     });
@@ -3413,11 +3419,12 @@ public:
 
 /**
  * @tc.name: UIContentStubCallerWhitelistTest001
- * @tc.desc: The three whitelisted SA uids are accepted.
+ * @tc.desc: The whitelisted SA uids and root are accepted.
  * @tc.type: FUNC
  */
 HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest001, TestSize.Level1)
 {
+    EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(ROOT_UID));
     EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(UI_SA_UID));
     EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(MSDP_UID));
     EXPECT_TRUE(UiContentStub::IsTrustedCallerUid(APP_CONTROLLER_SERVICE_UID));
@@ -3430,7 +3437,7 @@ HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest001, 
  */
 HWTEST_F(UIContentStubCallerWhitelistTest, UIContentStubCallerWhitelistTest002, TestSize.Level1)
 {
-    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(0));
+    EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(ROOT_UID + 1));
     EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(UNTRUSTED_CALLER_UID));
     EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(5523));
     EXPECT_FALSE(UiContentStub::IsTrustedCallerUid(UI_SA_UID + 1));

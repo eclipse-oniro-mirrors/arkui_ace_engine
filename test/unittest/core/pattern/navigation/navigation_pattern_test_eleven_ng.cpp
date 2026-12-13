@@ -502,8 +502,8 @@ HWTEST_F(NavigationPatternTestElevenNg, TryEstablishPageLevelSplitHome007, TestS
 
 /**
  * @tc.name: TryEstablishPageLevelSplitHome008
- * @tc.desc: After a split home above a full-screen page is popped, restore the first
- *           split page of the remaining stack as home, including duplicate page names.
+ * @tc.desc: After a stale home above the stack is dropped, NAVIGATION mode re-anchors the
+ *           top split page of the remaining stack as home, including duplicate page names.
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, TryEstablishPageLevelSplitHome008, TestSize.Level1)
@@ -554,10 +554,10 @@ HWTEST_F(NavigationPatternTestElevenNg, TryEstablishPageLevelSplitHome008, TestS
     pattern->pageLevelDisplaceSessionActive_ = false;
     pattern->navBarIsHome_ = false;
     pattern->TryEstablishPageLevelSplitHome();
-    EXPECT_EQ(pattern->forceSplitHomeDest_.Upgrade(), destA);
+    EXPECT_EQ(pattern->forceSplitHomeDest_.Upgrade(), destB);
     EXPECT_EQ(manager->GetHomePageName(), "detail1");
-    EXPECT_EQ(destA->GetNavDestinationType(), NavDestinationType::HOME);
-    EXPECT_NE(destB->GetNavDestinationType(), NavDestinationType::HOME);
+    EXPECT_EQ(destB->GetNavDestinationType(), NavDestinationType::HOME);
+    EXPECT_NE(destA->GetNavDestinationType(), NavDestinationType::HOME);
 }
 
 /**
@@ -829,7 +829,8 @@ HWTEST_F(NavigationPatternTestElevenNg, IsTopNavDestinationSplitDisabled003, Tes
 /**
  * @tc.name: NotifyForceFullScreenChangeIfNeededPageLevel001
  * @tc.desc: Branch: if (forceSplitMgr->IsPageLevelSplitEnabled()) { => true
- *                   fullScreenPages takes no effect, page stack synced, state unchanged
+ *                   fullScreenPages takes no effect, page stack synced, a page without an
+ *                   explicit split option defaults to no split and is treated as full-screen
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageLevel001, TestSize.Level1)
@@ -856,8 +857,8 @@ HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageL
     pattern->isTopFullScreenPage_ = false;
 
     pattern->NotifyForceFullScreenChangeIfNeeded({ "FullScreen" });
-    EXPECT_FALSE(pattern->isTopFullScreenPage_);
-    EXPECT_FALSE(pattern->isTopFullScreenChanged_);
+    EXPECT_TRUE(pattern->isTopFullScreenPage_);
+    EXPECT_TRUE(pattern->isTopFullScreenChanged_);
     EXPECT_EQ(manager->pageStack_, (std::vector<std::string> { "FullScreen" }));
 }
 
@@ -897,8 +898,8 @@ HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageL
 
 /**
  * @tc.name: NotifyForceFullScreenChangeIfNeededPageLevel003
- * @tc.desc: Branch: if (isTopFullScreenPage_ != isCurTopFullScreenPage) { => true
- *           page-level on clears a legacy fullscreen state
+ * @tc.desc: Branch: if (isTopFullScreenPage_ != isCurTopFullScreenPage) { => false
+ *           page-level on keeps a top page without an explicit split option full-screen
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageLevel003, TestSize.Level1)
@@ -924,13 +925,14 @@ HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageL
     pattern->isTopFullScreenPage_ = true;
 
     pattern->NotifyForceFullScreenChangeIfNeeded({ "FullScreen" });
-    EXPECT_FALSE(pattern->isTopFullScreenPage_);
-    EXPECT_TRUE(pattern->isTopFullScreenChanged_);
+    EXPECT_TRUE(pattern->isTopFullScreenPage_);
+    EXPECT_FALSE(pattern->isTopFullScreenChanged_);
 }
 
 /**
  * @tc.name: NotifyForceFullScreenChangeIfNeededPageLevel004
- * @tc.desc: Branch: if (!allNames.empty()) { => false
+ * @tc.desc: Branch: allNames is empty under page-level split: the NavBar shows without
+ *           split layout and the top counts as full-screen
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageLevel004, TestSize.Level1)
@@ -955,8 +957,8 @@ HWTEST_F(NavigationPatternTestElevenNg, NotifyForceFullScreenChangeIfNeededPageL
     pattern->isTopFullScreenPage_ = false;
 
     pattern->NotifyForceFullScreenChangeIfNeeded({});
-    EXPECT_FALSE(pattern->isTopFullScreenPage_);
-    EXPECT_FALSE(pattern->isTopFullScreenChanged_);
+    EXPECT_TRUE(pattern->isTopFullScreenPage_);
+    EXPECT_TRUE(pattern->isTopFullScreenChanged_);
 }
 
 /**
@@ -1165,7 +1167,9 @@ HWTEST_F(NavigationPatternTestElevenNg, CollectPageLevelSplitDestinations001, Te
 
 /**
  * @tc.name: TryEstablishPageLevelSplitHome015
- * @tc.desc: Rotation without a stack operation preserves destination and NavBar homes in both modes.
+ * @tc.desc: Rotation without a stack operation preserves the destination home in both modes.
+ *           A NavBar home is preserved in DISPLACE mode, while NAVIGATION mode re-anchors the
+ *           cached primary destination home.
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, TryEstablishPageLevelSplitHome015, TestSize.Level1)
@@ -1187,14 +1191,20 @@ HWTEST_F(NavigationPatternTestElevenNg, TryEstablishPageLevelSplitHome015, TestS
         pattern_->navBarIsHome_ = true;
         pattern_->forceSplitHomeDest_ = nullptr;
         pattern_->TryEstablishPageLevelSplitHome();
-        EXPECT_TRUE(pattern_->navBarIsHome_);
-        EXPECT_EQ(pattern_->forceSplitHomeDest_.Upgrade(), nullptr);
+        if (mode == ForceSplitBehaviorMode::DISPLACE) {
+            EXPECT_TRUE(pattern_->navBarIsHome_);
+            EXPECT_EQ(pattern_->forceSplitHomeDest_.Upgrade(), nullptr);
+        } else {
+            EXPECT_FALSE(pattern_->navBarIsHome_);
+            EXPECT_EQ(pattern_->forceSplitHomeDest_.Upgrade(), home);
+        }
     }
 }
 
 /**
  * @tc.name: ShouldKeepPageLevelSplitSession001
- * @tc.desc: Session preservation covers display, stack-change, mode and logical-session combinations.
+ * @tc.desc: Session preservation covers display, stack-change, mode and logical-session
+ *           combinations; an active logical session continues regardless of the queried mode.
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, ShouldKeepPageLevelSplitSession001, TestSize.Level1)
@@ -1215,14 +1225,14 @@ HWTEST_F(NavigationPatternTestElevenNg, ShouldKeepPageLevelSplitSession001, Test
     const SessionCase cases[] = {
         { true, false, false, true, true, false, false, true },
         { true, false, false, false, false, false, false, true },
-        { true, false, false, false, true, false, true, false },
+        { true, false, false, false, true, false, true, true },
         { true, false, false, false, true, true, true, true },
         { true, false, false, false, true, true, false, false },
         { true, false, true, true, false, true, true, false },
         { false, true, false, false, false, false, false, true },
         { false, true, false, false, true, true, true, true },
         { false, true, false, true, true, false, false, false },
-        { false, true, false, false, true, false, true, false },
+        { false, true, false, false, true, false, true, true },
         { false, false, false, false, false, true, true, false },
     };
     for (size_t index = 0; index < std::size(cases); ++index) {
@@ -1399,7 +1409,9 @@ HWTEST_F(NavigationPatternTestElevenNg, UpdatePageLevelDisplaceColumns001, TestS
 
 /**
  * @tc.name: AdjustNodeForStackSyncPageLevel001
- * @tc.desc: A non-split top page ends DISPLACE continuity, while feature-off preserves the legacy session state.
+ * @tc.desc: DISPLACE continuity follows the previous top page's policy: a split-enabled
+ *           previous top keeps the session, a disabled previous top ends it, while feature-off
+ *           preserves the legacy session state.
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationPatternTestElevenNg, AdjustNodeForStackSyncPageLevel001, TestSize.Level1)
@@ -1411,7 +1423,12 @@ HWTEST_F(NavigationPatternTestElevenNg, AdjustNodeForStackSyncPageLevel001, Test
     SetStack({ { "detail1", first }, { "detail2", disabled } });
     pattern_->pageLevelDisplaceSessionActive_ = true;
     pattern_->AdjustNodeForStackSync({ { "detail1", first } }, { { "detail2", disabled } });
+    EXPECT_TRUE(pattern_->pageLevelDisplaceSessionActive_);
+    SetStack({ { "detail2", disabled }, { "detail1", first } });
+    pattern_->pageLevelDisplaceSessionActive_ = true;
+    pattern_->AdjustNodeForStackSync({ { "detail2", disabled } }, { { "detail1", first } });
     EXPECT_FALSE(pattern_->pageLevelDisplaceSessionActive_);
+    SetStack({ { "detail1", first }, { "detail2", disabled } });
     manager_->SetEnablePageLevelSplit(false);
     pattern_->pageLevelDisplaceSessionActive_ = true;
     pattern_->AdjustNodeForStackSync({ { "detail1", first } }, { { "detail2", disabled } });
@@ -1667,6 +1684,22 @@ HWTEST_F(NavigationPatternTestElevenNg, TransitionWithPushPageLevel002, TestSize
     navigation_->TransitionWithPush(navBar, top, true);
     EXPECT_EQ(navBar->pushEndCount_, 0);
     EXPECT_EQ(navBar->pushFinishCount_, 0);
+    EXPECT_TRUE(navigation_->hideNodes_.empty());
+}
+
+/**
+ * @tc.name: TransitionWithPushPageLevel003
+ * @tc.desc: A pre node outside the NavDestinationNodeBase hierarchy is skipped safely.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestElevenNg, TransitionWithPushPageLevel003, TestSize.Level1)
+{
+    ASSERT_NO_FATAL_FAILURE(InitPageLevelSplitTest());
+    auto preNode = FrameNode::CreateFrameNode("invalid", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>());
+    auto top = CreateDestination("detail1");
+    pattern_->forceSplitSuccess_ = true;
+    navigation_->TransitionWithPush(preNode, top, true);
     EXPECT_TRUE(navigation_->hideNodes_.empty());
 }
 

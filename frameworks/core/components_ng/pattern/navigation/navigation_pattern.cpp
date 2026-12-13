@@ -2052,6 +2052,7 @@ void NavigationPattern::RefreshNavDestination()
     auto preTopNavPath = std::move(preTopNavPath_);
     auto preLastStandardIndex = hostNode->GetLastStandardIndex();
     auto& navPathList = navigationStack_->GetAllNavDestinationNodes();
+    LoadRelatedPageIfNeeded(true);
     hostNode->UpdateNavDestinationNodeWithoutMarkDirty(
         preTopNavPath.has_value() ? preTopNavPath->second : nullptr, navigationModeChange_);
     auto newTopNavPath = navigationStack_->GetTopNavPath();
@@ -7507,6 +7508,35 @@ bool NavigationPattern::HandleIntent(bool needTransition)
     return true;
 }
 
+void NavigationPattern::LoadRelatedPageIfNeeded(bool immediately)
+{
+    if (!isTargetForceSplitNav_) {
+        return;
+    }
+    auto navNode = AceType::DynamicCast<NavigationGroupNode>(GetHost());
+    CHECK_NULL_VOID(navNode);
+    if (navNode->GetRelatedPageDestNode()) {
+        return;
+    }
+    auto context = navNode->GetContext();
+    CHECK_NULL_VOID(context);
+    auto mgr = context->GetForceSplitManager();
+    CHECK_NULL_VOID(mgr);
+    if (!mgr->IsForceSplitSupported(false) || !mgr->IsForceSplitEnable(false)) {
+        return;
+    }
+    if (immediately) {
+        navNode->LoadRelatedPageIfNeeded();
+        return;
+    }
+    context->AddBuildFinishCallBack([weakNode = WeakPtr(navNode)]() {
+        auto navNode = weakNode.Upgrade();
+        CHECK_NULL_VOID(navNode);
+        navNode->LoadRelatedPageIfNeeded();
+    });
+    context->RequestFrame();
+}
+
 void NavigationPattern::RegisterForceSplitListener(PipelineContext* context, int32_t nodeId)
 {
     CHECK_NULL_VOID(context);
@@ -7517,6 +7547,7 @@ void NavigationPattern::RegisterForceSplitListener(PipelineContext* context, int
         CHECK_NULL_VOID(pattern);
         auto hostNode = pattern->GetHost();
         CHECK_NULL_VOID(hostNode);
+        pattern->LoadRelatedPageIfNeeded(false);
         pattern->UpdateDividerBackgroundColor();
         hostNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     };

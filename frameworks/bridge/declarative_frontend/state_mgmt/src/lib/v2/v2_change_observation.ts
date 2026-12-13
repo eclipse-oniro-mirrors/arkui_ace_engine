@@ -983,7 +983,7 @@ class ObserveV2 {
     this.viewV2NeedUpdateMap_.delete(containerId);
 
     if (!viewV2Map?.size) {
-      stateMgmtConsole.error(`No views to update for containerId=${containerId}`);
+      stateMgmtConsole.info(`No views to update for containerId=${containerId}`);
       return false;
     }
     // Update elements, generating new elmtIds in elmtIdsChanged_ for nested updates

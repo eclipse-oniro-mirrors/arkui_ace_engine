@@ -37,10 +37,12 @@
 
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
+#include "core/components/common/layout/constants.h"
 #include "core/components/common/properties/color.h"
 #include "core/components/theme/app_theme.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/pattern/qrcode/qrcode_model_ng.h"
+#include "core/components_ng/pattern/qrcode/qrcode_model_static.h"
 #include "core/components_ng/pattern/qrcode/qrcode_paint_method.h"
 #include "core/components_ng/pattern/qrcode/qrcode_paint_property.h"
 #include "core/components_ng/pattern/qrcode/qrcode_pattern.h"
@@ -698,6 +700,84 @@ HWTEST_F(QRCodeTestNg, QRCodeModifierOnDraw002, TestSize.Level0)
     auto qrCodeModifier = AceType::DynamicCast<QRCodeModifier>(qrCodePaintMethod->GetContentModifier(paintWrapper));
     qrCodeModifier->onDraw(context);
     EXPECT_EQ(qrCodeModifier->color_->Get(), Color::FOREGROUND);
+}
+
+/**
+ * @tc.name: QRCodeModifierOnDraw005
+ * @tc.desc: test onDraw returns early without drawing when qrCodeSize <= 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodeModifierOnDraw005, TestSize.Level0)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_11);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto qrCodePattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(qrCodePattern, nullptr);
+    auto qrCodePaintMethod = AceType::DynamicCast<QRCodePaintMethod>(qrCodePattern->CreateNodePaintMethod());
+    ASSERT_NE(qrCodePaintMethod, nullptr);
+    auto qrcodePaintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    qrcodePaintProperty->UpdateColor(Color::BLUE);
+    qrcodePaintProperty->UpdateValue(CREATE_VALUE);
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    renderContext->propForegroundColor_ = Color::BLUE;
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto* paintWrapper = new PaintWrapper(renderContext, geometryNode, qrcodePaintProperty);
+    ASSERT_NE(paintWrapper, nullptr);
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, DrawImage(_, _, _, _)).Times(0);
+    DrawingContext context = { rsCanvas, 10.0f, 10.0f };
+
+    qrCodePaintMethod->UpdateContentModifier(paintWrapper);
+    auto qrCodeModifier = AceType::DynamicCast<QRCodeModifier>(qrCodePaintMethod->GetContentModifier(paintWrapper));
+    // qrCodeSize <= 0 (default 0) → onDraw returns early before QR encoding, no drawing.
+    qrCodeModifier->SetQRCodeSize(0.0f);
+    qrCodeModifier->onDraw(context);
+    // No crash; DrawImage never called.
+}
+
+/**
+ * @tc.name: QRCodeModifierOnDraw006
+ * @tc.desc: test onDraw returns without drawing when qrCodeSize is positive but smaller than
+ *           the QR code's intrinsic width (qrWidth).
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodeModifierOnDraw006, TestSize.Level0)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_11);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto qrCodePattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(qrCodePattern, nullptr);
+    auto qrCodePaintMethod = AceType::DynamicCast<QRCodePaintMethod>(qrCodePattern->CreateNodePaintMethod());
+    ASSERT_NE(qrCodePaintMethod, nullptr);
+    auto qrcodePaintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    qrcodePaintProperty->UpdateColor(Color::BLUE);
+    qrcodePaintProperty->UpdateValue(CREATE_VALUE);
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    renderContext->propForegroundColor_ = Color::BLUE;
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto* paintWrapper = new PaintWrapper(renderContext, geometryNode, qrcodePaintProperty);
+    ASSERT_NE(paintWrapper, nullptr);
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, DrawImage(_, _, _, _)).Times(0);
+    DrawingContext context = { rsCanvas, 10.0f, 10.0f };
+
+    qrCodePaintMethod->UpdateContentModifier(paintWrapper);
+    auto qrCodeModifier = AceType::DynamicCast<QRCodeModifier>(qrCodePaintMethod->GetContentModifier(paintWrapper));
+    // qrCodeSize=1.0f is positive but far smaller than the QR code intrinsic width (>=21) →
+    // onDraw encodes the QR code, then returns at the qrWidth check without drawing.
+    qrCodeModifier->SetQRCodeSize(1.0f);
+    qrCodeModifier->onDraw(context);
+    // No crash; DrawImage never called.
 }
 
 /**
@@ -1609,5 +1689,313 @@ HWTEST_F(QRCodeTestNg, QRCodeOnThemeScopeUpdateTest006, TestSize.Level1)
     EXPECT_EQ(focusHub->GetPaintColor(), themeFocusColor);
 
     MockContainer::Current()->SetApiTargetVersion(backupApiVersion);
+}
+
+/**
+ * @tc.name: QRCodeLayoutAlgorithmLayoutPolicy001
+ * @tc.desc: Cover MeasureContent layoutPolicy block for API>=11 with Match/Wrap/Fix.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodeLayoutAlgorithmLayoutPolicy001, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_11);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutWrapperNode layoutWrapper(frameNode, nullptr, layoutProperty);
+    auto qrCodePattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(qrCodePattern, nullptr);
+    auto algo = AceType::DynamicCast<QRCodeLayoutAlgorithm>(qrCodePattern->CreateLayoutAlgorithm());
+    ASSERT_NE(algo, nullptr);
+    layoutWrapper.SetLayoutAlgorithm(AccessibilityManager::MakeRefPtr<LayoutAlgorithmWrapper>(algo));
+
+    LayoutConstraintF cc;
+    cc.parentIdealSize = PARENT_SIZE;
+    cc.maxSize = CONTAINER_SIZE;
+    cc.minSize = SizeF(ZERO, ZERO);
+
+    // width/height MATCH -> IsWidthMatch/IsHeightMatch true
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    ASSERT_NE(algo->MeasureContent(cc, &layoutWrapper), std::nullopt);
+    // width/height WRAP -> IsWidthWrap/IsHeightWrap true (others false)
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, true);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, false);
+    ASSERT_NE(algo->MeasureContent(cc, &layoutWrapper), std::nullopt);
+    // width/height FIX -> IsWidthFix/IsHeightFix true (others false)
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    ASSERT_NE(algo->MeasureContent(cc, &layoutWrapper), std::nullopt);
+}
+
+/**
+ * @tc.name: QRCodeLayoutAlgorithmMeasureContentApi10Equal001
+ * @tc.desc: Cover MeasureContent API<11 else-if branch where Width==Height (false).
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodeLayoutAlgorithmMeasureContentApi10Equal001, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_10);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    LayoutWrapperNode layoutWrapper(frameNode, nullptr, frameNode->GetLayoutProperty());
+    auto qrCodePattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(qrCodePattern, nullptr);
+    auto algo = AceType::DynamicCast<QRCodeLayoutAlgorithm>(qrCodePattern->CreateLayoutAlgorithm());
+    ASSERT_NE(algo, nullptr);
+    layoutWrapper.SetLayoutAlgorithm(AccessibilityManager::MakeRefPtr<LayoutAlgorithmWrapper>(algo));
+
+    LayoutConstraintF cc;
+    cc.maxSize = CONTAINER_SIZE;
+    // square selfIdealSize -> Width==Height -> neither nor enters (false direction)
+    cc.selfIdealSize.SetSize(SizeF(200.0f, 200.0f));
+    auto size = algo->MeasureContent(cc, &layoutWrapper);
+    ASSERT_NE(size, std::nullopt);
+    EXPECT_EQ(size->Width(), 200.0f);
+}
+
+/**
+ * @tc.name: QRCodeLayoutAlgorithmMeasureIsFix001
+ * @tc.desc: Cover Measure layoutPolicy.IsFix path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodeLayoutAlgorithmMeasureIsFix001, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_11);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutProperty = frameNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutWrapperNode layoutWrapper(frameNode, geometryNode, layoutProperty);
+    auto qrCodePattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(qrCodePattern, nullptr);
+    auto algo = AceType::DynamicCast<QRCodeLayoutAlgorithm>(qrCodePattern->CreateLayoutAlgorithm());
+    ASSERT_NE(algo, nullptr);
+    layoutWrapper.SetLayoutAlgorithm(AccessibilityManager::MakeRefPtr<LayoutAlgorithmWrapper>(algo));
+
+    // case 1: width=FIX, height=FIX, selfIdealSize both set -> true, false (FIX not WRAP)
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    LayoutConstraintF cc1;
+    cc1.selfIdealSize.SetWidth(50.0f);
+    cc1.selfIdealSize.SetHeight(60.0f);
+    layoutProperty->UpdateLayoutConstraint(cc1);
+    algo->Measure(&layoutWrapper);
+
+    // case 2: width=FIX, height=WRAP, selfIdealSize none -> false, true (height WRAP)
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, false);
+    LayoutConstraintF cc2;
+    layoutProperty->UpdateLayoutConstraint(cc2);
+    algo->Measure(&layoutWrapper);
+
+    // case 3: width=WRAP, height=FIX -> IsFix true (height), true (width WRAP)
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::WRAP_CONTENT, true);
+    layoutProperty->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    layoutProperty->UpdateLayoutConstraint(cc1);
+    algo->Measure(&layoutWrapper);
+}
+
+/**
+ * @tc.name: QRCodePatternRerenderableFalse001
+ * @tc.desc: Cover GetRerenderable false direction in Update* methods.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodePatternRerenderableFalse001, TestSize.Level1)
+{
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipelineContext = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    // GetRerenderable() == false -> skip MarkDirtyNode in all four Update* methods
+    frameNode->SetRerenderable(false);
+    pipelineContext->SetIsSystemColorChange(false);
+    pattern->UpdateQRCodeCreate("x");               // false
+    pattern->UpdateColor(Color::RED, false);        // false
+    pattern->UpdateBackgroundColor(Color::RED, false); // false
+    pattern->UpdateContentOpacity(0.5, false);      // false
+    EXPECT_FALSE(frameNode->GetRerenderable());
+}
+
+/**
+ * @tc.name: QRCodePatternUpdateNoColorChange001
+ * @tc.desc: Cover IsSystemColorChange false and (IsSystemColorChange||isFristLoad) false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodePatternUpdateNoColorChange001, TestSize.Level1)
+{
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto pipelineContext = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipelineContext, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    pipelineContext->SetIsSystemColorChange(false);
+    // IsSystemColorChange false -> value not updated
+    std::string origValue = paintProperty->GetValueValue("orig");
+    pattern->UpdateQRCodeCreate("ignored");
+    // both false -> color/bg/opacity not updated
+    pattern->UpdateColor(Color::RED, false);
+    pattern->UpdateBackgroundColor(Color::RED, false);
+    pattern->UpdateContentOpacity(0.2, false);
+    EXPECT_FALSE(pipelineContext->IsSystemColorChange());
+}
+
+/**
+ * @tc.name: QRCodePatternOnAttachMainTreeHasBg001
+ * @tc.desc: Cover OnAttachToMainTree when paintProperty already has BackgroundColor (skip).
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodePatternOnAttachMainTreeHasBg001, TestSize.Level1)
+{
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto renderContext = frameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    // paintProperty HasBackgroundColor true -> !Has false -> skip the theme-default branch
+    paintProperty->UpdateBackgroundColor(Color::GREEN);
+    renderContext->UpdateBackgroundColor(Color::BLACK);
+    pattern->OnAttachToMainTree();
+    // skipped theme override: renderContext bg stays BLACK (not overwritten by theme)
+    EXPECT_EQ(renderContext->GetBackgroundColorValue(), Color::BLACK);
+}
+
+/**
+ * @tc.name: QRCodePaintMethodNoValue001
+ * @tc.desc: Cover UpdateContentModifier early return when Value not set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodePaintMethodNoValue001, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_11);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto qrCodePattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(qrCodePattern, nullptr);
+    auto qrCodePaintMethod = AceType::DynamicCast<QRCodePaintMethod>(qrCodePattern->CreateNodePaintMethod());
+    ASSERT_NE(qrCodePaintMethod, nullptr);
+    auto qrcodePaintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    ASSERT_NE(qrcodePaintProperty, nullptr);
+    qrcodePaintProperty->ResetValue(); // no Value -> has_value false -> early return
+    auto renderContext = AceType::MakeRefPtr<MockRenderContext>();
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto* paintWrapper = new PaintWrapper(renderContext, geometryNode, qrcodePaintProperty);
+    ASSERT_NE(paintWrapper, nullptr);
+    qrCodePaintMethod->UpdateContentModifier(paintWrapper);
+    EXPECT_FALSE(qrcodePaintProperty->GetValue().has_value());
+}
+
+/**
+ * @tc.name: QRCodePatternBranchCoverage001
+ * @tc.desc: Cover (isFristLoad=true, IsSystemColorChange=false) and skip direction.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodePatternBranchCoverage001, TestSize.Level1)
+{
+    auto backupApiVersion = MockContainer::Current()->GetApiTargetVersion();
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<QRCodePattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto pipelineContext = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipelineContext, nullptr);
+
+    // IsSystemColorChange=false, isFristLoad=true -> A false, B true (enter)
+    pipelineContext->SetIsSystemColorChange(false);
+    pattern->UpdateColor(Color::RED, true);
+    pattern->UpdateBackgroundColor(Color::RED, true);
+    pattern->UpdateContentOpacity(0.3, true);
+
+    // OnColorConfigurationUpdate with *SetByUser=true -> skip UpdateColor/UpdateBackgroundColor
+    frameNode->SetThemeScopeId(1);
+    g_isConfigChangePerform = true;
+    paintProperty->UpdateQRCodeColorSetByUser(true);
+    paintProperty->UpdateQRBackgroundColorSetByUser(true);
+    pattern->OnColorConfigurationUpdate();
+
+    // OnThemeScopeUpdate with QRCodeColorSetByUser=true -> skip UpdateColor
+    MockContainer::Current()->SetApiTargetVersion(PLATFORM_VERSION_26);
+    paintProperty->UpdateBackgroundColor(Color::WHITE);
+    paintProperty->UpdateQRCodeColorSetByUser(true);
+    pattern->OnThemeScopeUpdate(1);
+
+    MockContainer::Current()->SetApiTargetVersion(backupApiVersion);
+}
+
+/**
+ * @tc.name: QRCodeModelStaticBranchCoverage001
+ * @tc.desc: Cover QRCodeModelStatic 10 business branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(QRCodeTestNg, QRCodeModelStaticBranchCoverage001, TestSize.Level1)
+{
+    auto pipeline = PipelineContext::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(PLATFORM_VERSION_11);
+    QRCodeModelNG qrCodeModelNG;
+    qrCodeModelNG.Create(CREATE_VALUE);
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto paintProperty = frameNode->GetPaintProperty<QRCodePaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto* raw = AceType::RawPtr(frameNode);
+
+    // SetQRCodeColor: color has_value / nullopt
+    QRCodeModelStatic::SetQRCodeColor(raw, QR_CODE_COLOR_VALUE);       // enter if
+    EXPECT_EQ(paintProperty->GetColorValue(), QR_CODE_COLOR_VALUE);
+    QRCodeModelStatic::SetQRCodeColor(raw, std::nullopt);              // else: ResetColor
+    EXPECT_FALSE(paintProperty->HasColor());
+
+    // SetQRBackgroundColor: color has_value / nullopt
+    QRCodeModelStatic::SetQRBackgroundColor(raw, QR_CODE_BACKGROUND_COLOR_VALUE); // enter if
+    EXPECT_EQ(paintProperty->GetBackgroundColorValue(), QR_CODE_BACKGROUND_COLOR_VALUE);
+    QRCodeModelStatic::SetQRBackgroundColor(raw, std::nullopt);        // else: theme default bg
+    EXPECT_TRUE(paintProperty->HasBackgroundColor());
+
+    // SetContentOpacity: has_value in-range / <0 / >1 / nullopt
+    QRCodeModelStatic::SetContentOpacity(raw, 0.5); // enter, false (in range)
+    EXPECT_EQ(paintProperty->GetOpacityValue(), 0.5);
+    QRCodeModelStatic::SetContentOpacity(raw, -1.0); // enter, true via <0
+    EXPECT_EQ(paintProperty->GetOpacityValue(), 1.0);
+    QRCodeModelStatic::SetContentOpacity(raw, 2.0);   // enter: <0 false, >1 true
+    EXPECT_EQ(paintProperty->GetOpacityValue(), 1.0);
+    QRCodeModelStatic::SetContentOpacity(raw, std::nullopt); // else: ResetOpacity
+    EXPECT_FALSE(paintProperty->HasOpacity());
 }
 } // namespace OHOS::Ace::NG

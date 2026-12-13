@@ -33,6 +33,8 @@ public:
 
     void ReportClickWithExtData(const std::string& text, const std::string& xpath);
 
+    void ReportNodePath(const WeakPtr<NG::FrameNode> weakNode, const std::string& innerPath);
+
     bool GetClickExtEnabled()
     {
         return clickExtEnabled_;

@@ -585,10 +585,15 @@ export class d1 extends ViewPU {
     }
     getMessagePadding() {
         let padding;
+        if (this.title.text !== '' && this.title.text !== void (0)) {
+            padding = { start: LengthMetrics.vp(this.theme.button.margin.start.value / 2) };
+        }
+        else {
             padding = {
                 start: LengthMetrics.vp(this.theme.button.margin.start.value / 2),
                 end: LengthMetrics.vp(this.theme.i2.margin.end.value)
             };
+        }
         return padding;
     }
     getMessageMaxWeight() {
@@ -749,6 +754,7 @@ export class d1 extends ViewPU {
         else {
             this.applySizeOptions = this.getApplyMaxSize();
             let maxHeightInDisplay = this.applySizeOptions?.maxHeight;
+            maxHeightInDisplay = maxHeightInDisplay * this.displayDpiScale;
             if (this.applyHeight && !forceChange) {
                 v1 = Math.min(this.applyHeight, maxHeightInDisplay);
             }
@@ -762,7 +768,7 @@ export class d1 extends ViewPU {
         totalSpacing += this.theme.title.margin.bottom.value;
         v1 -= totalSpacing * this.displayDpiScale;
         if (Math.floor(this.textHeight) > Math.floor(v1 + 1)) {
-            this.scrollMaxHeight = v1;
+            this.scrollMaxHeight = v1 / this.displayDpiScale;
         }
         else {
             this.scrollMaxHeight = undefined;
@@ -869,7 +875,9 @@ export class d1 extends ViewPU {
             return o1 = { maxWidth: 400, maxHeight: 480 };
         }
         let densityPixels = p1.densityPixels;
-        this.displayDpiScale = (this.getUIContext()?.vp2px(1) ?? densityPixels) / densityPixels;
+        if (densityPixels > 0) {
+            this.displayDpiScale = (this.getUIContext()?.vp2px(1) ?? densityPixels) / densityPixels;
+        }
         if (this.maxWidth !== undefined) {
             if (typeof this.maxWidth === 'number' && this.maxWidth >= 0) {
                 q1 = this.maxWidth;

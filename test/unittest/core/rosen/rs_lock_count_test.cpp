@@ -20,10 +20,12 @@
 #define private public
 #define protected public
 #include "core/components_ng/render/adapter/drawing_image.h"
-#include "render_service_client/core/modifier_ng/appearance/rs_pixel_stretch_modifier.h"
+#include "render_service_client/core/modifier_ng/appearance/rs_coverage_filter_modifier.h"
 #include "test/unittest/core/rosen/rosen_render_context_test.h"
 #undef private
 #undef protected
+
+#include "render_service_client/core/ui_effect/property/include/rs_ui_filter_base.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -298,9 +300,8 @@ HWTEST_F(RosenRenderContextTest, RsLockCountTest011, TestSize.Level1)
 
 /**
  * @tc.name: RsLockCountTest012
- * @tc.desc: OnPixelStretchEffectUpdate percent branch equivalence (AC-6) - SetPixelStretch batch
- *   applies percent values and zeroes the px slot, same as the pre-merge SetPixelStretchPercent +
- *   SetPixelStretch({0,0,0,0}) pair.
+ * @tc.desc: OnPixelStretchEffectUpdate percent branch equivalence (AC-6) - SetCoverageNGFilter
+ *   sets RSCoverageFilterModifier with RSNGPixelStretchPercentFilter (single lock).
  * @tc.type: FUNC
  */
 HWTEST_F(RosenRenderContextTest, RsLockCountTest012, TestSize.Level1)
@@ -314,30 +315,29 @@ HWTEST_F(RosenRenderContextTest, RsLockCountTest012, TestSize.Level1)
     option.right = Dimension(0.3f, DimensionUnit::PERCENT);
     option.bottom = Dimension(0.4f, DimensionUnit::PERCENT);
     rosenRenderContext->OnPixelStretchEffectUpdate(option);
-    std::shared_ptr<Rosen::ModifierNG::RSPixelStretchModifier> pixelStretchModifier;
+    std::shared_ptr<Rosen::ModifierNG::RSCoverageFilterModifier> coverageModifier;
     for (auto& [id, modifier] : rosenRenderContext->rsNode_->modifiersNG_) {
-        if (modifier->GetType() == Rosen::ModifierNG::RSModifierType::PIXEL_STRETCH) {
-            pixelStretchModifier = std::static_pointer_cast<Rosen::ModifierNG::RSPixelStretchModifier>(modifier);
+        if (modifier->GetType() == Rosen::ModifierNG::RSModifierType::COVERAGE_FILTER) {
+            coverageModifier = std::static_pointer_cast<Rosen::ModifierNG::RSCoverageFilterModifier>(modifier);
         }
     }
-    ASSERT_NE(pixelStretchModifier, nullptr);
-    auto percent = pixelStretchModifier->GetPixelStretchPercent();
-    auto size = pixelStretchModifier->GetPixelStretchSize();
-    EXPECT_FLOAT_EQ(percent[0], 0.1f);
-    EXPECT_FLOAT_EQ(percent[1], 0.2f);
-    EXPECT_FLOAT_EQ(percent[2], 0.3f);
-    EXPECT_FLOAT_EQ(percent[3], 0.4f);
-    EXPECT_FLOAT_EQ(size[0], 0.0f);
-    EXPECT_FLOAT_EQ(size[1], 0.0f);
-    EXPECT_FLOAT_EQ(size[2], 0.0f);
-    EXPECT_FLOAT_EQ(size[3], 0.0f);
+    ASSERT_NE(coverageModifier, nullptr);
+    auto ngFilter = coverageModifier->GetCoverageNGFilter();
+    ASSERT_NE(ngFilter, nullptr);
+    ASSERT_EQ(ngFilter->GetType(), Rosen::RSNGEffectType::PIXEL_STRETCH_PERCENT);
+    auto stretchFilter = std::static_pointer_cast<Rosen::RSNGPixelStretchPercentFilter>(ngFilter);
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentLeftTag>()->Get(), 0.1f);
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentTopTag>()->Get(), 0.2f);
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentRightTag>()->Get(), 0.3f);
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentBottomTag>()->Get(), 0.4f);
+    EXPECT_EQ(stretchFilter->Getter<Rosen::PixelStretchPercentTileModeTag>()->Get(),
+        static_cast<int>(Rosen::Drawing::TileMode::CLAMP));
 }
 
 /**
  * @tc.name: RsLockCountTest013
- * @tc.desc: OnPixelStretchEffectUpdate px branch equivalence (AC-6) - SetPixelStretch batch applies
- *   px values and zeroes the percent slot, same as the pre-merge SetPixelStretch +
- *   SetPixelStretchPercent({0,0,0,0}) pair.
+ * @tc.desc: OnPixelStretchEffectUpdate px branch equivalence (AC-6) - SetCoverageNGFilter
+ *   sets RSCoverageFilterModifier with RSNGPixelStretchFilter (single lock).
  * @tc.type: FUNC
  */
 HWTEST_F(RosenRenderContextTest, RsLockCountTest013, TestSize.Level1)
@@ -351,23 +351,27 @@ HWTEST_F(RosenRenderContextTest, RsLockCountTest013, TestSize.Level1)
     option.right = Dimension(30.0f, DimensionUnit::VP);
     option.bottom = Dimension(40.0f, DimensionUnit::VP);
     rosenRenderContext->OnPixelStretchEffectUpdate(option);
-    std::shared_ptr<Rosen::ModifierNG::RSPixelStretchModifier> pixelStretchModifier;
+    std::shared_ptr<Rosen::ModifierNG::RSCoverageFilterModifier> coverageModifier;
     for (auto& [id, modifier] : rosenRenderContext->rsNode_->modifiersNG_) {
-        if (modifier->GetType() == Rosen::ModifierNG::RSModifierType::PIXEL_STRETCH) {
-            pixelStretchModifier = std::static_pointer_cast<Rosen::ModifierNG::RSPixelStretchModifier>(modifier);
+        if (modifier->GetType() == Rosen::ModifierNG::RSModifierType::COVERAGE_FILTER) {
+            coverageModifier = std::static_pointer_cast<Rosen::ModifierNG::RSCoverageFilterModifier>(modifier);
         }
     }
-    ASSERT_NE(pixelStretchModifier, nullptr);
-    auto percent = pixelStretchModifier->GetPixelStretchPercent();
-    auto size = pixelStretchModifier->GetPixelStretchSize();
-    EXPECT_FLOAT_EQ(size[0], static_cast<float>(option.left.ConvertToPx()));
-    EXPECT_FLOAT_EQ(size[1], static_cast<float>(option.top.ConvertToPx()));
-    EXPECT_FLOAT_EQ(size[2], static_cast<float>(option.right.ConvertToPx()));
-    EXPECT_FLOAT_EQ(size[3], static_cast<float>(option.bottom.ConvertToPx()));
-    EXPECT_FLOAT_EQ(percent[0], 0.0f);
-    EXPECT_FLOAT_EQ(percent[1], 0.0f);
-    EXPECT_FLOAT_EQ(percent[2], 0.0f);
-    EXPECT_FLOAT_EQ(percent[3], 0.0f);
+    ASSERT_NE(coverageModifier, nullptr);
+    auto ngFilter = coverageModifier->GetCoverageNGFilter();
+    ASSERT_NE(ngFilter, nullptr);
+    ASSERT_EQ(ngFilter->GetType(), Rosen::RSNGEffectType::PIXEL_STRETCH);
+    auto stretchFilter = std::static_pointer_cast<Rosen::RSNGPixelStretchFilter>(ngFilter);
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchLeftTag>()->Get(),
+        static_cast<float>(option.left.ConvertToPx()));
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchTopTag>()->Get(),
+        static_cast<float>(option.top.ConvertToPx()));
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchRightTag>()->Get(),
+        static_cast<float>(option.right.ConvertToPx()));
+    EXPECT_FLOAT_EQ(stretchFilter->Getter<Rosen::PixelStretchBottomTag>()->Get(),
+        static_cast<float>(option.bottom.ConvertToPx()));
+    EXPECT_EQ(stretchFilter->Getter<Rosen::PixelStretchTileModeTag>()->Get(),
+        static_cast<int>(Rosen::Drawing::TileMode::CLAMP));
 }
 
 /**

@@ -96,7 +96,7 @@ const double REMOVE_ANIMATION_Y = 1;
 const int32_t DEFAULT_INSTANCE_ID = 0;
 const OffsetF DRAG_PREVIEW_OFFSET(5.0, 5.0);
 
-RefPtr<Theme> GetTheme(ThemeType type)
+RefPtr<Theme> GetThemeByType(ThemeType type)
 {
     if (type == DragBarTheme::TypeId()) {
         return AceType::MakeRefPtr<DragBarTheme>();
@@ -157,10 +157,10 @@ void OverlayManagerExtendTestNg::SetUpTestCase()
     MockContainer::Current()->pipelineContext_ = MockPipelineContext::GetCurrentContext();
     MockPipelineContext::GetCurrentContext()->SetMinPlatformVersion((int32_t)PlatformVersion::VERSION_ELEVEN);
     EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly([](ThemeType type) -> RefPtr<Theme> {
-        return GetTheme(type);
+        return GetThemeByType(type);
     });
     EXPECT_CALL(*themeManager, GetTheme(_, _))
-        .WillRepeatedly([](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> { return GetTheme(type); });
+        .WillRepeatedly([](ThemeType type, int32_t themeScopeId) -> RefPtr<Theme> { return GetThemeByType(type); });
     MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
 }
 void OverlayManagerExtendTestNg::TearDownTestCase()

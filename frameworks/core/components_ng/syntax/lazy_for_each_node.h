@@ -99,6 +99,7 @@ public:
 
     void SetFlagForGeneratedItem(PropertyChangeFlag propertyChangeFlag)
     {
+        CHECK_NULL_VOID(builder_);
         builder_->SetFlagForGeneratedItem(propertyChangeFlag);
     }
 

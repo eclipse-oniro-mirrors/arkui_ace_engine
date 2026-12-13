@@ -8267,6 +8267,7 @@ export interface ImmersiveOptionsInner {
     applyShadow?: boolean;
     interactive?: boolean;
     lightEffect?: LightEffectOptionsInner | null;
+    colorMode?: int32;
     colorBlendMode?: int32;
 }
 export interface WaterFlowSectionsInterface {
@@ -10743,6 +10744,14 @@ export class ImmersiveOptionsInner_serializer {
         } else {
             valueSerializer.writeInt8(RuntimeType.UNDEFINED)
         }
+        const valueHolderForColorMode = value.colorMode
+        if (valueHolderForColorMode !== undefined) {
+            valueSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueHolderForColorModeTmpValue = valueHolderForColorMode!
+            valueSerializer.writeInt32(valueHolderForColorModeTmpValue)
+        } else {
+            valueSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
         const valueHolderForColorBlendMode = value.colorBlendMode
         if (valueHolderForColorBlendMode !== undefined) {
             valueSerializer.writeInt8(RuntimeType.OBJECT)
@@ -10803,13 +10812,19 @@ export class ImmersiveOptionsInner_serializer {
             lightEffectTmpBuf = LightEffectOptionsInner_serializer.read(valueDeserializer)
         }
         const lightEffectTmpResult: LightEffectOptionsInner | null | undefined = lightEffectTmpBuf
+        const colorModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
+        let colorModeTmpBuf: int32 | undefined = undefined
+        if ((colorModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
+            colorModeTmpBuf = valueDeserializer.readInt32()
+        }
+        const colorModeTmpResult: int32 | undefined = colorModeTmpBuf
         const colorBlendModeTmpBuf_runtimeType = valueDeserializer.readInt8()!.toInt()
         let colorBlendModeTmpBuf: int32 | undefined = undefined
         if ((colorBlendModeTmpBuf_runtimeType) != (RuntimeType.UNDEFINED)) {
             colorBlendModeTmpBuf = valueDeserializer.readInt32()
         }
         const colorBlendModeTmpResult: int32 | undefined = colorBlendModeTmpBuf
-        let value: ImmersiveOptionsInner = ({style: styleTmpResult, materialColor: materialColorTmpResult, colorInvert: colorInvertTmpResult, applyShadow: applyShadowTmpResult, interactive: interactiveTmpResult, lightEffect: lightEffectTmpResult, colorBlendMode: colorBlendModeTmpResult} as ImmersiveOptionsInner)
+        let value: ImmersiveOptionsInner = ({style: styleTmpResult, materialColor: materialColorTmpResult, colorInvert: colorInvertTmpResult, applyShadow: applyShadowTmpResult, interactive: interactiveTmpResult, lightEffect: lightEffectTmpResult, colorMode: colorModeTmpResult, colorBlendMode: colorBlendModeTmpResult} as ImmersiveOptionsInner)
         return value
     }
 }

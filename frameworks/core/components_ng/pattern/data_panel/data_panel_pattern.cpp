@@ -14,6 +14,8 @@
  */
 #include "core/components_ng/pattern/data_panel/data_panel_pattern.h"
 
+#include "base/json/json_util.h"
+#include "base/log/dump_log.h"
 #include "core/components_ng/property/position_property.h"
 #include "core/pipeline_ng/pipeline_context.h"
 
@@ -257,5 +259,164 @@ void DataPanelPattern::OnColorConfigurationUpdate()
 FocusPattern DataPanelPattern::GetFocusPattern() const
 {
     return { FocusType::NODE, false, FocusStyleType::OUTER_BORDER };
+}
+
+namespace {
+std::vector<Gradient> GetEffectiveValueColors(
+    const RefPtr<DataPanelPaintProperty>& paintProperty, const RefPtr<DataPanelTheme>& theme)
+{
+    if (paintProperty->GetValueColors().has_value()) {
+        return paintProperty->GetValueColors().value();
+    }
+    std::vector<Gradient> colors;
+    for (const auto& item : theme->GetColorsArray()) {
+        Gradient gradient;
+        GradientColor start;
+        start.SetLinearColor(LinearColor(item.first));
+        start.SetDimension(Dimension(0.0));
+        gradient.AddColor(start);
+        GradientColor end;
+        end.SetLinearColor(LinearColor(item.second));
+        end.SetDimension(Dimension(1.0));
+        gradient.AddColor(end);
+        colors.push_back(gradient);
+    }
+    return colors;
+}
+
+DataPanelShadow GetTrackShadowDumpInfo(
+    const RefPtr<DataPanelPaintProperty>& paintProperty, const RefPtr<DataPanelTheme>& theme)
+{
+    DataPanelShadow shadow;
+    if (paintProperty->GetShadowOption().has_value()) {
+        shadow = paintProperty->GetShadowOption().value();
+    } else {
+        shadow.radius = theme->GetTrackShadowRadius().ConvertToVp();
+        shadow.offsetX = theme->GetTrackShadowOffsetX().ConvertToVp();
+        shadow.offsetY = theme->GetTrackShadowOffsetY().ConvertToVp();
+    }
+    if (shadow.colors.empty()) {
+        shadow.colors = GetEffectiveValueColors(paintProperty, theme);
+    }
+    return shadow;
+}
+
+std::string FormatGradientColors(const std::vector<Gradient>& colors)
+{
+    std::string str = "[";
+    for (size_t i = 0; i < colors.size(); ++i) {
+        if (i > 0) {
+            str += ",";
+        }
+        str += "[";
+        const auto& gradientColors = colors[i].GetColors();
+        for (size_t j = 0; j < gradientColors.size(); ++j) {
+            if (j > 0) {
+                str += ",";
+            }
+            str += gradientColors[j].GetLinearColor().ToColor().ColorToString();
+            str += "@" + std::to_string(gradientColors[j].GetDimension().Value());
+        }
+        str += "]";
+    }
+    return str + "]";
+}
+
+std::unique_ptr<JsonValue> BuildGradientColorsJson(const std::vector<Gradient>& colors)
+{
+    auto array = JsonUtil::CreateArray(true);
+    for (size_t i = 0; i < colors.size(); ++i) {
+        auto gradientArray = JsonUtil::CreateArray(true);
+        const auto& gradientColors = colors[i].GetColors();
+        for (size_t j = 0; j < gradientColors.size(); ++j) {
+            auto colorJson = JsonUtil::Create(true);
+            colorJson->Put("color", gradientColors[j].GetLinearColor().ToColor().ColorToString().c_str());
+            colorJson->Put("offset", gradientColors[j].GetDimension().Value());
+            gradientArray->Put(std::to_string(j).c_str(), colorJson);
+        }
+        array->Put(std::to_string(i).c_str(), gradientArray);
+    }
+    return array;
+}
+} // namespace
+
+void DataPanelPattern::DumpInfo()
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto paintProperty = host->GetPaintProperty<DataPanelPaintProperty>();
+    CHECK_NULL_VOID(paintProperty);
+    auto theme = host->GetTheme<DataPanelTheme>(true);
+    CHECK_NULL_VOID(theme);
+    auto type = paintProperty->GetDataPanelType().value_or(0);
+    DumpLog::GetInstance().AddDesc(std::string("type: ")
+        .append(type == 1 ? "DataPanelType.Line" : "DataPanelType.Circle"));
+    std::string valuesStr = "[";
+    if (paintProperty->GetValues().has_value()) {
+        const auto& values = paintProperty->GetValues().value();
+        for (size_t i = 0; i < values.size(); ++i) {
+            valuesStr += (i > 0 ? "," : "") + std::to_string(values[i]);
+        }
+    }
+    DumpLog::GetInstance().AddDesc(std::string("values: ").append(valuesStr).append("]"));
+    DumpLog::GetInstance().AddDesc(
+        std::string("max: ").append(std::to_string(paintProperty->GetMax().value_or(DEFAULT_MAX_VALUE))));
+    DumpLog::GetInstance().AddDesc(std::string("closeEffect: ")
+        .append(!paintProperty->GetEffect().value_or(true) ? "true" : "false"));
+    DumpLog::GetInstance().AddDesc(std::string("strokeWidth: ")
+        .append(paintProperty->GetStrokeWidth().value_or(theme->GetThickness()).ToString()));
+    DumpLog::GetInstance().AddDesc(std::string("trackBackgroundColor: ")
+        .append(paintProperty->GetTrackBackground().value_or(theme->GetBackgroundColor()).ColorToString()));
+    DumpLog::GetInstance().AddDesc(std::string("valueColors: ")
+        .append(FormatGradientColors(GetEffectiveValueColors(paintProperty, theme))));
+    auto shadow = GetTrackShadowDumpInfo(paintProperty, theme);
+    DumpLog::GetInstance().AddDesc(
+        std::string("trackShadowVisible: ").append(shadow.isShadowVisible ? "true" : "false"));
+    DumpLog::GetInstance().AddDesc(
+        std::string("trackShadowRadius: ").append(std::to_string(shadow.radius)));
+    DumpLog::GetInstance().AddDesc(
+        std::string("trackShadowOffsetX: ").append(std::to_string(shadow.offsetX)));
+    DumpLog::GetInstance().AddDesc(
+        std::string("trackShadowOffsetY: ").append(std::to_string(shadow.offsetY)));
+    DumpLog::GetInstance().AddDesc(
+        std::string("trackShadowColors: ").append(FormatGradientColors(shadow.colors)));
+    DumpLog::GetInstance().AddDesc(
+        std::string("useContentModifier: ").append(UseContentModifier() ? "true" : "false"));
+}
+
+void DataPanelPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto paintProperty = host->GetPaintProperty<DataPanelPaintProperty>();
+    CHECK_NULL_VOID(paintProperty);
+    auto theme = host->GetTheme<DataPanelTheme>(true);
+    CHECK_NULL_VOID(theme);
+    auto type = paintProperty->GetDataPanelType().value_or(0);
+    json->Put("type", type == 1 ? "DataPanelType.Line" : "DataPanelType.Circle");
+    auto valuesArray = JsonUtil::CreateArray(true);
+    if (paintProperty->GetValues().has_value()) {
+        const auto& values = paintProperty->GetValues().value();
+        for (size_t i = 0; i < values.size(); ++i) {
+            valuesArray->Put(std::to_string(i).c_str(), values[i]);
+        }
+    }
+    json->Put("values", valuesArray);
+    json->Put("max", paintProperty->GetMax().value_or(DEFAULT_MAX_VALUE));
+    json->Put("closeEffect", !paintProperty->GetEffect().value_or(true) ? "true" : "false");
+    json->Put("strokeWidth", paintProperty->GetStrokeWidth().value_or(theme->GetThickness()).ToString().c_str());
+    json->Put("trackBackgroundColor",
+        paintProperty->GetTrackBackground().value_or(theme->GetBackgroundColor()).ColorToString().c_str());
+    json->Put("valueColors",
+        BuildGradientColorsJson(GetEffectiveValueColors(paintProperty, theme)));
+    auto shadow = GetTrackShadowDumpInfo(paintProperty, theme);
+    auto shadowJson = JsonUtil::Create(true);
+    shadowJson->Put("visible", shadow.isShadowVisible ? "true" : "false");
+    shadowJson->Put("radius", shadow.radius);
+    shadowJson->Put("offsetX", shadow.offsetX);
+    shadowJson->Put("offsetY", shadow.offsetY);
+    shadowJson->Put("colors", BuildGradientColorsJson(shadow.colors));
+    json->Put("trackShadow", shadowJson);
+    json->Put("useContentModifier", UseContentModifier() ? "true" : "false");
 }
 } // namespace OHOS::Ace::NG

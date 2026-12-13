@@ -285,7 +285,13 @@ bool DataDetectorAdapter::ParseOriText(const std::unique_ptr<JsonValue>& entityJ
     for (int32_t i = 0; i < aiSpanArray->GetArraySize(); ++i) {
         auto item = aiSpanArray->GetArrayItem(i);
         aiSpan.content = item->GetString("entityContent");
-        aiSpan.type = TEXT_DETECT_MAP_REVERSE.at(item->GetString("entityType"));
+        auto entityType = item->GetString("entityType");
+        auto typeIter = TEXT_DETECT_MAP_REVERSE.find(entityType);
+        if (typeIter == TEXT_DETECT_MAP_REVERSE.end()) {
+            TAG_LOGW(AceLogTag::ACE_TEXT, "TextAI: Unknown AI entity type: %{public}s", entityType.c_str());
+            continue;
+        }
+        aiSpan.type = typeIter->second;
         aiSpan.start = item->GetInt("start");
         aiSpan.end = item->GetInt("end");
         aiSpanMap_[aiSpan.start] = aiSpan;

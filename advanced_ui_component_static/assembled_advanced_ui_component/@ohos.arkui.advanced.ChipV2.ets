@@ -58,7 +58,8 @@ import {
   TextAlign,
   TextOverflow,
   VoidCallback,
-  Rectangle
+  Rectangle,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 import { ImageModifier, SymbolGlyphModifier, TextModifier } from '@ohos.arkui.modifier';
 import { Require, Param, ObservedV2, Trace, Event, Local } from '@ohos.arkui.stateManagement';
@@ -453,6 +454,7 @@ export interface IChipV2OptionsConfig {
   fontSize?: LengthMetrics;
   backgroundSystemMaterial?: uiMaterial.Material;
   activatedBackgroundSystemMaterial?: uiMaterial.Material;
+  activatedVibrancyMode?: VibrancyMode;
   onClose?: VoidCallback;
   onClicked?: Callback<void>;
 }
@@ -480,6 +482,7 @@ export class ChipV2Options {
   @Trace public readonly fontSize?: LengthMetrics;
   @Trace public readonly backgroundSystemMaterial?: uiMaterial.Material;
   @Trace public readonly activatedBackgroundSystemMaterial?: uiMaterial.Material;
+  @Trace public activatedVibrancyMode?: VibrancyMode;
   public onClose?: VoidCallback;
   public onClicked?: Callback<void>;
 
@@ -505,6 +508,7 @@ export class ChipV2Options {
     this.fontSize = config.fontSize;
     this.backgroundSystemMaterial = config.backgroundSystemMaterial;
     this.activatedBackgroundSystemMaterial = config.activatedBackgroundSystemMaterial;
+    this.activatedVibrancyMode = config.activatedVibrancyMode;
     this.onClose = config.onClose;
     this.onClicked = config.onClicked;
   }
@@ -818,6 +822,7 @@ export struct ChipV2 {
             .effectStrategy(SymbolEffectStrategy.NONE)
             .symbolEffect(this.symbolEffect, false)
             .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
         } else if (this.hasPrefixImageIcon()) {
           Image(this.getPrefixImageIcon()!.src)
             .direction(this.chipV2Options.direction)
@@ -828,6 +833,7 @@ export struct ChipV2 {
             .flexShrink(0)
             .draggable(false)
             .attributeModifier(this.getPrefixImageIcon()!.modifier)
+            .vibrancyMode(this.getChipActivatedVibrancyMode())
         }
 
         Text(this.chipV2Options.label.text)
@@ -848,6 +854,7 @@ export struct ChipV2 {
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
           .attributeModifier(this.chipV2Options.label.modifier)
+          .vibrancyMode(this.getChipActivatedVibrancyMode())
 
         if (this.hasSuffixSymbolIcon()) {
           Button({ type: ButtonType.Normal }) {
@@ -860,6 +867,7 @@ export struct ChipV2 {
               .effectStrategy(SymbolEffectStrategy.NONE)
               .symbolEffect(this.symbolEffect, false)
               .symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .onClick(this.getSuffixSymbolAction())
           .accessibilityText(this.getSuffixSymbolAccessibilityText())
@@ -881,6 +889,7 @@ export struct ChipV2 {
               .objectFit(ImageFit.Cover)
               .draggable(false)
               .attributeModifier(this.getSuffixImageIcon()!.modifier)
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -901,6 +910,7 @@ export struct ChipV2 {
               .maxFontScale(this.chipV2Options.maxFontScale)
               .minFontScale(this.chipV2Options.minFontScale)
               .fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL))
+              .vibrancyMode(this.getChipActivatedVibrancyMode())
           }
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -1645,6 +1655,11 @@ export struct ChipV2 {
 
   isChipActivated() {
     return this.chipV2Options.activated ?? false;
+  }
+
+  getChipActivatedVibrancyMode(): VibrancyMode {
+    if (!this.isChipActivated()) { return VibrancyMode.DISABLED }
+    return this.chipV2Options.activatedVibrancyMode ?? VibrancyMode.DISABLED
   }
 
   private getResourceNumber(resource: Resource): number | null {

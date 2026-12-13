@@ -1116,6 +1116,12 @@ let TabBarDisplayMode;
   TabBarDisplayMode[TabBarDisplayMode.SIDEBAR = 1] = 'SIDEBAR';
   TabBarDisplayMode[TabBarDisplayMode.TOP_TABBAR = 2] = 'TOP_TABBAR';
 })(TabBarDisplayMode || (TabBarDisplayMode = {}));
+let TabsSidebarStatus;
+(function (TabsSidebarStatus) {
+  TabsSidebarStatus[TabsSidebarStatus.HIDDEN = 0] = 'HIDDEN';
+  TabsSidebarStatus[TabsSidebarStatus.COLLAPSED = 1] = 'COLLAPSED';
+  TabsSidebarStatus[TabsSidebarStatus.EXPANDED = 2] = 'EXPANDED';
+})(TabsSidebarStatus || (TabsSidebarStatus = {}));
 
 let TabVisibility;
 (function (TabVisibility) {
@@ -1481,6 +1487,7 @@ let SourceType;
   SourceType[SourceType.TouchScreen = 2] = 'TouchScreen';
   SourceType[SourceType.KEY = 4] = 'KEY';
   SourceType[SourceType.JOYSTICK = 5] = 'JOYSTICK';
+  SourceType[SourceType.TOUCHPAD_TOUCH = 6] = 'TOUCHPAD_TOUCH';
 })(SourceType || (SourceType = {}));
 
 let SourceTool;
@@ -2165,6 +2172,7 @@ let SheetType;
   SheetType[SheetType.POPUP = 2] = 'POPUP';
   SheetType[SheetType.SIDE = 3] = 'SIDE';
   SheetType[SheetType.CONTENT_COVER = 4] = 'CONTENT_COVER';
+  SheetType[SheetType.CENTER_LARGE = 5] = 'CENTER_LARGE';
 })(SheetType || (SheetType = {}));
 
 let SheetMode;
@@ -5667,3 +5675,11 @@ let EdgeLightPosition;
   EdgeLightPosition[EdgeLightPosition.LEFT = 6] = 'LEFT';
   EdgeLightPosition[EdgeLightPosition.RIGHT = 7] = 'RIGHT';
 })(EdgeLightPosition || (EdgeLightPosition = {}));
+
+let TouchPadEventPhase;
+(function (TouchPadEventPhase) {
+  TouchPadEventPhase[TouchPadEventPhase.BEGIN = 0] = 'BEGIN';
+  TouchPadEventPhase[TouchPadEventPhase.MOVE = 1] = 'MOVE';
+  TouchPadEventPhase[TouchPadEventPhase.END = 2] = 'END';
+  TouchPadEventPhase[TouchPadEventPhase.CANCEL = 3] = 'CANCEL';
+})(TouchPadEventPhase || (TouchPadEventPhase = {}));

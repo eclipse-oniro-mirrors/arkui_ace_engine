@@ -95,6 +95,7 @@ int32_t GetNodeHandleFromFrameNode(
         .cNode = false,
         .buildNode = true,
         .magic = ARKUI_NODE_MAGIC_VALID });
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(*handle);
     if (isBindNativeXComponent) {
         OHOS::Ace::NodeModel::RegisterBindNativeNode(*handle);
         (*handle)->isBindNative = true;
@@ -150,6 +151,7 @@ int32_t GetNodeHandleFromBuilderNode(
         .cNode = false,
         .buildNode = true,
         .magic = ARKUI_NODE_MAGIC_VALID });
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(*handle);
     if (impl) {
         impl->getExtendedAPI()->setAttachNodePtr((*handle)->uiNodeHandle, reinterpret_cast<void*>(*handle));
     }

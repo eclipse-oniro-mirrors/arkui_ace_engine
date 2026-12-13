@@ -23,6 +23,7 @@
 #include "base/input_manager/input_manager.h"
 #include "base/log/dump_log.h"
 #include "base/thread/frame_trace_adapter.h"
+#include "core/common/ace_application_info.h"
 #include "core/common/container.h"
 #include "core/common/reporter/reporter.h"
 #include "core/common/xcollie/xcollieInterface.h"
@@ -50,6 +51,7 @@
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_types.h"
 #include "core/components_ng/relaxed_interaction/relaxed_interaction_manager.h"
+#include "core/components_ng/event/touch_pad_event_manager.h"
 
 namespace OHOS::Ace {
 constexpr int32_t DUMP_DOUBLE_NUMBER = 2;
@@ -158,7 +160,9 @@ void ReportAgentDeny(const NG::AgentGestureState& state)
     result.nodeId = state.denyNodeId;
     result.compId = state.denyCompId;
     result.tag = state.denyTag;
+    result.bundleName = AceApplicationInfo::GetInstance().GetPackageName();
     result.allowed = false;
+    result.reason = NG::AGENT_DENY_REASON_COMPONENT_MODE;
     InputManager::ReportAgentInputDecision(result);
 }
 
@@ -3439,6 +3443,7 @@ void EventManager::ClearResults()
 EventManager::EventManager()
     : rectCallbackListImpl_(std::make_unique<RectCallbackListImpl>())
 {
+    touchPadEventManager_ = std::make_unique<NG::TouchPadEventManager>();
     refereeNG_ = AceType::MakeRefPtr<NG::GestureReferee>();
     postEventRefereeNG_ = AceType::MakeRefPtr<NG::GestureReferee>();
     referee_ = AceType::MakeRefPtr<GestureReferee>();
@@ -3496,6 +3501,18 @@ EventManager::EventManager()
 }
 
 EventManager::~EventManager() = default;
+
+void EventManager::DispatchTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& root)
+{
+    CHECK_NULL_VOID(touchPadEventManager_);
+    touchPadEventManager_->Dispatch(event, root);
+}
+
+void EventManager::ClearTouchPadEvents()
+{
+    CHECK_NULL_VOID(touchPadEventManager_);
+    touchPadEventManager_->Clear();
+}
 
 const RefPtr<NG::SmartGestureManager>& EventManager::GetOrCreateSmartGestureManager()
 {
@@ -4245,28 +4262,6 @@ TouchDelegateHdl EventManager::UpdateTouchDelegate(const int32_t touchId, const 
     LOGD("UpdateTouchDelegate successful");
     TouchDelegateHdl handler(touchId, iter);
     return handler;
-}
-
-void EventManager::UnregisterTouchDelegate(TouchDelegateHdl handler)
-{
-    if (handler.touchId < 0) {
-        LOGI("Unaviliable touchId is %{public}d", handler.touchId);
-        return;
-    }
-    auto iter = touchDelegatesMap_.find(handler.touchId);
-    if (iter == touchDelegatesMap_.end()) {
-        LOGI("touchId not found in delegateMap");
-        return;
-    }
-    TouchDelegates delegates = iter->second;
-    auto item = delegates.begin();
-    for (item = delegates.begin(); item != delegates.end();) {
-        if (item == handler.iter) {
-            item = delegates.erase(item);
-            LOGI("UnregisterTouchDelegate successful");
-            break;
-        }
-    }
 }
 
 void EventManager::UnregisterTouchDelegate(int32_t touchId)

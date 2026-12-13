@@ -2065,7 +2065,7 @@ void FrontendDelegateDeclarative::OpenCustomDialog(const PromptDialogAttr &dialo
 {
     DialogProperties dialogProperties = ParsePropertiesFromAttr(dialogAttr);
     if (Container::IsCurrentUseNewPipeline()) {
-        TAG_LOGI(AceLogTag::ACE_OVERLAY, "Dialog IsCurrentUseNewPipeline.");
+        TAG_LOGD(AceLogTag::ACE_OVERLAY, "Dialog IsCurrentUseNewPipeline.");
         auto task = [dialogAttr, dialogProperties, callback](const RefPtr<NG::OverlayManager>& overlayManager) mutable {
             CHECK_NULL_VOID(overlayManager);
             TAG_LOGI(AceLogTag::ACE_OVERLAY, "open custom dialog isShowInSubWindow %{public}d",

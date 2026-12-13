@@ -232,6 +232,16 @@ protected:
         ASSERT_NE(manager_, nullptr);
     }
 
+    void TearDown() override
+    {
+        manager_.Reset();
+        overlay_.Reset();
+        wrapper_.Reset();
+        trigger_.Reset();
+        root_.Reset();
+        InspectorTreeTask11::TearDown();
+    }
+
     virtual void BindTriggerMenu()
     {
         ScopedViewStackProcessor stack;

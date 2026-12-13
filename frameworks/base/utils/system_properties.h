@@ -333,6 +333,12 @@ public:
         return tabsImageRecycleEnabled_;
     }
 
+    // Raw value of an image memory strategy parameter (const.arkui.image.mem.strategy.*
+    // family plus the legacy image recycle switches); returns "" when the parameter
+    // is not set so callers can distinguish unset from explicit false.
+    // Reserved for NG image memory strategy resolution, do not reuse for new features.
+    static std::string GetImageMemStrategyParam(const std::string& key);
+
     static bool GetImageReleaseManageObjectEnabled()
     {
         return imageReleaseManageObjectEnabled_;

@@ -73,7 +73,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal003, TestSize.
 {
     optimizer_->rvsSignalEnable_ = true;
     optimizer_->vsyncPeriod_ = 8.3 * 1000 * 1000;
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -100,7 +100,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal003, TestSize.
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -128,7 +128,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal004, TestSize.
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal005, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -156,7 +156,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal005, TestSize.
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal006, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -179,7 +179,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal006, TestSize.
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSPointCheckWithoutSignal007, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     
     TouchEvent touchEvent;
     touchEvent.id = 1;
@@ -236,7 +236,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSDirectionStateCheck001, TestSize.Leve
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate011, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->slideDirection_ = SLIDE_DIRECTION::HORIZONTAL;
     optimizer_->rvsDequeX_.clear();
     optimizer_->rvsDequeY_.clear();
@@ -273,7 +273,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate011, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate012, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->slideDirection_ = SLIDE_DIRECTION::VERTICAL;
     optimizer_->rvsDequeX_.clear();
     optimizer_->rvsDequeY_.clear();
@@ -310,7 +310,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate012, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate013, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->slideDirection_ = SLIDE_DIRECTION::HORIZONTAL;
     optimizer_->rvsDequeX_.clear();
     
@@ -339,7 +339,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate013, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate014, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->slideDirection_ = SLIDE_DIRECTION::HORIZONTAL;
     optimizer_->rvsDequeX_.clear();
     
@@ -373,7 +373,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, RVSQueueUpdate014, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsync001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     
     TouchEvent touchEvent;
     touchEvent.sourceTool = SourceTool::FINGER;
@@ -390,7 +390,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsync001, TestSize.Level1)
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsync002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->hisAvgPointTimeStamp_ = 1000;
     optimizer_->slideAccept_ = true;
     optimizer_->isTpFlushFrameDisplayPeriod_ = true;
@@ -418,13 +418,13 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsync002, TestSize.Level1)
 HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner001, TestSize.Level1)
 {
     // Test when RVS is disabled
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     TouchEvent touchEvent;
     touchEvent.sourceTool = SourceTool::FINGER;
     EXPECT_FALSE(optimizer_->NeedTpFlushVsyncInner(touchEvent));
     
     // Test when hisAvgPointTimeStamp_ is zero
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->hisAvgPointTimeStamp_ = 0;
     EXPECT_FALSE(optimizer_->NeedTpFlushVsyncInner(touchEvent));
     
@@ -441,7 +441,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner001, TestSize.Level
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->hisAvgPointTimeStamp_ = 1000;
     optimizer_->slideAccept_ = true;
     
@@ -463,7 +463,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner002, TestSize.Level
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->hisAvgPointTimeStamp_ = 1000;
     optimizer_->slideAccept_ = false;
     optimizer_->lastTpFlush_ = true;
@@ -483,7 +483,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner003, TestSize.Level
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, NeedTpFlushVsyncInner004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->hisAvgPointTimeStamp_ = 1000;
     optimizer_->slideAccept_ = false;
     optimizer_->lastTpFlush_ = false;
@@ -732,7 +732,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, FineTuneTimeStampWhenFirstFrameAfterTpFl
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal001, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     optimizer_->rvsSignalEnable_ = false;
     optimizer_->vsyncPeriod_ = 8.3 * 1000 * 1000;
 
@@ -760,7 +760,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal001, TestSize.Level
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal002, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->rvsSignalEnable_ = false;
     optimizer_->vsyncPeriod_ = 8.3 * 1000 * 1000;
 
@@ -788,7 +788,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal002, TestSize.Level
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal003, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = false;
+    *optimizer_->rvsEnable_ = false;
     optimizer_->rvsSignalEnable_ = true;
     optimizer_->vsyncPeriod_ = 8.3 * 1000 * 1000;
 
@@ -816,7 +816,7 @@ HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal003, TestSize.Level
  */
 HWTEST_F(ResSchedTouchOptimizerTwoTest, SetPointReverseSignal004, TestSize.Level1)
 {
-    optimizer_->rvsEnable_ = true;
+    *optimizer_->rvsEnable_ = true;
     optimizer_->rvsSignalEnable_ = true;
     optimizer_->vsyncPeriod_ = 8.3 * 1000 * 1000;
 

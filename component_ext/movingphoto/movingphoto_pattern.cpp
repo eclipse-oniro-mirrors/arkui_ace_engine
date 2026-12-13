@@ -1743,7 +1743,7 @@ void MovingPhotoPattern::DoPrepare()
         Pause();
     }
     int64_t startUs = (autoPlayPeriodStartTime_ >= 0) ? autoPlayPeriodStartTime_ : 0;
-    Seek(static_cast<int32_t>(startUs / US_CONVERT));
+    Seek(static_cast<int32_t>(startUs / US_CONVERT), SeekMode::SEEK_CLOSEST);
 }
  
 void MovingPhotoPattern::StartPlay(bool prepareMode)
@@ -2307,7 +2307,7 @@ void MovingPhotoPattern::StopAnimation(bool isZoomIn)
 void MovingPhotoPattern::StopAnimationCallback()
 {
     if (autoPlayPeriodStartTime_ >= 0) {
-        Seek(static_cast<int32_t>(autoPlayPeriodStartTime_ / US_CONVERT));
+        Seek(static_cast<int32_t>(autoPlayPeriodStartTime_ / US_CONVERT), SeekMode::SEEK_CLOSEST);
     } else {
         Seek(0);
     }
@@ -2405,7 +2405,7 @@ void MovingPhotoPattern::JumpToCover()
     isPrepareMode_ = false;
     HideVideoFrame();
     int64_t startUs = (autoPlayPeriodStartTime_ >= 0) ? autoPlayPeriodStartTime_ : 0;
-    Seek(static_cast<int32_t>(startUs / US_CONVERT));
+    Seek(static_cast<int32_t>(startUs / US_CONVERT), SeekMode::SEEK_CLOSEST);
     PauseVideo();
 }
 
@@ -2686,6 +2686,8 @@ void MovingPhotoPattern::VisibleAreaCallback(bool visible)
             PausePlayback();
         } else if (historyAutoAndRepeatLevel_ == PlaybackMode::REPEAT) {
             StopPlayback();
+        } else if (isPrepareMode_) {
+            PausePlayback();
         }
         if (isRefreshMovingPhoto_) {
             isSetAutoPlayPeriod_ = false;

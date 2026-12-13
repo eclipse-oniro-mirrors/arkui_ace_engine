@@ -24,6 +24,7 @@
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
 #include "core/interfaces/native/utility/validators.h"
+#include "core/components_ng/base/view_abstract.h"
 #include "core/components_ng/base/view_abstract_model_static.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/pattern/text/text_model_ng.h"
@@ -956,6 +957,14 @@ void SetPunctuationOverflowImpl(Ark_NativePointer node,
     auto convValue = value ? Converter::OptConvert<bool>(*value) : std::nullopt;
     TextModelStatic::SetPunctuationOverflow(frameNode, convValue);
 }
+void SetVibrancyModeImpl(Ark_NativePointer node,
+                         const Opt_VibrancyMode* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto mode = Converter::OptConvertPtr<VibrancyMode>(value).value_or(VibrancyMode::DISABLED);
+    ViewAbstract::SetVibrancyMode(frameNode, mode);
+}
 void SetSelectedDragPreviewStyleImpl(Ark_NativePointer node,
                                      const Opt_SelectedDragPreviewStyle* value)
 {
@@ -1198,6 +1207,7 @@ const GENERATED_ArkUITextModifier* GetTextModifier()
         TextAttributeModifier::SetFontVariationsImpl,
         TextAttributeModifier::SetIncrementalUpdatePolicyImpl,
         TextAttributeModifier::SetPunctuationOverflowImpl,
+        TextAttributeModifier::SetVibrancyModeImpl,
         TextAttributeModifier::SetFontImpl,
         TextAttributeModifier::SetFontWeightImpl,
         TextAttributeModifier::SetLineSpacingImpl,

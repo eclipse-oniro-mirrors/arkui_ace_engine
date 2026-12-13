@@ -976,21 +976,25 @@ HWTEST_F(KeyEventTestNg, KeyEvent_ConvertInputCodeToString006, TestSize.Level1)
 
 /**
  * @tc.name: KeyEvent_ConvertInputCodeToString007
- * @tc.desc: Test ConvertInputCodeToString for 14 extended function keys.
+ * @tc.desc: Test ConvertInputCodeToString for 12 extended function keys.
  * @tc.type: FUNC
  */
 HWTEST_F(KeyEventTestNg, KeyEvent_ConvertInputCodeToString007, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Set code to 14 extended function key codes.
+     * @tc.steps: step1. Set code to 12 extended function key codes.
      * @tc.expected: ConvertInputCodeToString returns expected string for each.
      */
     KeyEvent event;
     event.code = KeyCode::KEY_CAPS_LOCK;
     EXPECT_EQ(event.ConvertInputCodeToString(), "CAPS_LOCK");
 
+    // KEY_PRINT is system-reserved and not part of the function key set: it must
+    // convert to an empty string so it can never match a registered shortcut,
+    // and its name must be rejected by function-key-name validation.
     event.code = KeyCode::KEY_PRINT;
-    EXPECT_EQ(event.ConvertInputCodeToString(), "PRINT_SCREEN");
+    EXPECT_EQ(event.ConvertInputCodeToString(), "");
+    EXPECT_FALSE(KeyEvent::IsFunctionKeyName("PRINT_SCREEN"));
 
     event.code = KeyCode::KEY_SCROLL_LOCK;
     EXPECT_EQ(event.ConvertInputCodeToString(), "SCROLL_LOCK");

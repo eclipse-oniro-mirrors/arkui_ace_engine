@@ -18,6 +18,7 @@
 
 #include "core/components_ng/base/scroll_viewport_coordinator.h"
 #include "core/pipeline_ng/async_load_scheduler.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 
 #include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
 #include "core/components_ng/base/ui_tree_collector.h"
@@ -125,6 +126,7 @@
 #include "core/components_ng/pattern/app_bar/app_bar_view.h"
 #include "core/components_ng/pattern/container_modal/container_modal_view_factory.h"
 #include "core/components_ng/pattern/container_modal/enhance/container_modal_pattern_enhance.h"
+#include "core/components_ng/pattern/image/image_memory_strategy.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
 #include "core/components_ng/pattern/navigation/navdestination_node_base.h"
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
@@ -3188,6 +3190,7 @@ void PipelineContext::SetIsLayoutFullScreen(bool value)
     if (safeAreaManager_->SetIsFullScreen(value)) {
         SyncSafeArea(SafeAreaSyncType::SYNC_TYPE_WINDOW_IGNORE);
     }
+    GetArkWebTransformManager()->SetIsLayoutFullScreen(value);
 }
 
 void PipelineContext::SetIsNeedAvoidWindow(bool value)
@@ -3967,6 +3970,25 @@ void PipelineContext::SetTouchPadEventEnabled(bool enabled)
     }
 }
 
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event)
+{
+    OnTouchPadEvent(event, rootNode_);
+}
+
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<FrameNode>& node)
+{
+    CHECK_RUN_ON(UI);
+    if (IsFormRender()) {
+        return;
+    }
+    auto container = Container::Current();
+    if (container && container->IsUIExtensionWindow()) {
+        return;
+    }
+    CHECK_NULL_VOID(eventManager_);
+    eventManager_->DispatchTouchPadEvent(event, node);
+}
+
 void PipelineContext::OnMouseEvent(const MouseEvent& event)
 {
     OnMouseEvent(event, rootNode_);
@@ -4684,6 +4706,9 @@ bool PipelineContext::OnDumpInfo(const std::vector<std::string>& params) const
         DumpUIExt();
     } else if (params[0] == "-imagefilecache") {
         ImageFileCache::GetInstance().DumpCacheInfo();
+        DumpUIExt();
+    } else if (params[0] == "-imagememstrategy") {
+        ImageMemoryStrategy::GetInstance().DumpStrategyInfo();
         DumpUIExt();
     } else if (params[0] == "-allelements") {
         AceEngine::Get().NotifyContainers([](const RefPtr<Container>& container) {
@@ -5846,6 +5871,7 @@ void PipelineContext::OnMouseMoveEventForAxisEvent(const MouseEvent& event, cons
     }
     CHECK_RUN_ON(UI);
     UpdateLastMoveEvent(event);
+    lastMouseEvent_->node = node;
     auto manager = GetDragDropManager();
     if (manager) {
         manager->SetIsDragCancel(false);
@@ -5922,7 +5948,8 @@ void PipelineContext::HandleVisibleAreaChangeEvent(uint64_t nanoTimestamp)
     auto nodes = FrameNode::GetNodesByIdWithCleanup(onVisibleAreaChangeNodeIds_);
     ACE_SCOPED_TRACE("HandleVisibleAreaChangeEvent_nodeCount:%d", static_cast<int32_t>(nodes.size()));
     for (auto&& frameNode : nodes) {
-        frameNode->TriggerVisibleAreaChangeCallback(nanoTimestamp, false, isDisappearChangeNodeMinDepth_);
+        frameNode->TriggerVisibleAreaChangeCallback(
+            { nanoTimestamp, instanceId_ }, false, isDisappearChangeNodeMinDepth_);
     }
 
     isDisappearChangeNodeMinDepth_ = 0;
@@ -8952,6 +8979,25 @@ void PipelineContext::ResSchedReportAxisEvent(const AxisEvent& event) const
 #endif
 }
 
+void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
+    const std::string& innerPath) const
+{
+#ifndef CROSS_PLATFORM
+    CHECK_NULL_VOID(clickOptimizer_);
+    clickOptimizer_->ReportNodePath(frameNode, innerPath);
+#endif
+}
+
+bool PipelineContext::IsXComponentNodePathEnable() const
+{
+    bool ret = false;
+#ifndef CROSS_PLATFORM
+    CHECK_NULL_RETURN(clickOptimizer_, false);
+    ret = clickOptimizer_->GetClickExtEnabled();
+#endif
+    return ret;
+}
+
 #ifndef CROSS_PLATFORM
 const std::unique_ptr<ResSchedTouchOptimizer>& PipelineContext::GetTouchOptimizer() const
 {
@@ -9477,6 +9523,14 @@ int32_t PipelineContext::RegisterTransformHintChangeCallback(std::function<void(
 void PipelineContext::UnregisterTransformHintChangedCallback(int32_t callbackId)
 {
     transformHintChangedCallbackMap_.erase(callbackId);
+}
+
+const RefPtr<ArkWebTransformManager>& PipelineContext::GetArkWebTransformManager()
+{
+    if (!arkWebTransformManager_) {
+        arkWebTransformManager_ = MakeRefPtr<ArkWebTransformManager>();
+    }
+    return arkWebTransformManager_;
 }
 
 void PipelineContext::RemoveGestureTask(const DelayedTask& task)

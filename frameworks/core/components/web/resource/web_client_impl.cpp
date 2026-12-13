@@ -1877,6 +1877,14 @@ void WebClientImpl::OnMediaCastEnter()
     delegate->OnMediaCastEnter();
 }
 
+void WebClientImpl::OnCloseMediaCastPicker()
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "WebClientImpl::OnCloseMediaCastPicker");
+    auto delegate = webDelegate_.Upgrade();
+    CHECK_NULL_VOID(delegate);
+    delegate->OnCloseMediaCastPicker();
+}
+
 void WebClientImpl::OnInputMethodAttached()
 {
     auto delegate = webDelegate_.Upgrade();

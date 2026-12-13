@@ -578,3 +578,398 @@ HWTEST_F(PatternLockTestNg, PatternLockModifierTest015, TestSize.Level1)
 }
 
 }
+
+namespace OHOS::Ace::NG {
+
+/**
+ * @tc.name: PatternLockModifierApiTenDrawBattery001
+ * @tc.desc: onDraw API10+ paths with foreground on/off and ApiNine line/circle paint variants
+ * @tc.target: patternlock_modifier.cpp:143:1
+ * @tc.target: patternlock_modifier.cpp:148:0
+ * @tc.target: patternlock_modifier.cpp:148:1
+ * @tc.target: patternlock_modifier.cpp:152:0
+ * @tc.target: patternlock_modifier.cpp:152:1
+ * @tc.target: patternlock_modifier.cpp:153:0
+ * @tc.target: patternlock_modifier.cpp:153:1
+ * @tc.target: patternlock_modifier.cpp:158:0
+ * @tc.target: patternlock_modifier.cpp:158:1
+ * @tc.target: patternlock_modifier.cpp:159:0
+ * @tc.target: patternlock_modifier.cpp:159:1
+ * @tc.target: patternlock_modifier.cpp:186:0
+ * @tc.target: patternlock_modifier.cpp:192:0
+ * @tc.target: patternlock_modifier.cpp:192:1
+ * @tc.target: patternlock_modifier.cpp:209:0
+ * @tc.target: patternlock_modifier.cpp:209:1
+ * @tc.target: patternlock_modifier.cpp:214:0
+ * @tc.target: patternlock_modifier.cpp:214:1
+ * @tc.target: patternlock_modifier.cpp:221:0
+ * @tc.target: patternlock_modifier.cpp:221:1
+ * @tc.target: patternlock_modifier.cpp:222:0
+ * @tc.target: patternlock_modifier.cpp:222:1
+ * @tc.target: patternlock_modifier.cpp:223:0
+ * @tc.target: patternlock_modifier.cpp:223:1
+ * @tc.target: patternlock_modifier.cpp:224:0
+ * @tc.target: patternlock_modifier.cpp:224:1
+ * @tc.target: patternlock_modifier.cpp:256:0
+ * @tc.target: patternlock_modifier.cpp:258:0
+ * @tc.target: patternlock_modifier.cpp:258:1
+ * @tc.target: patternlock_modifier.cpp:259:0
+ * @tc.target: patternlock_modifier.cpp:259:1
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockTestNg, PatternLockModifierApiTenDrawBattery001, TestSize.Level1)
+{
+    Testing::MockCanvas rsCanvas;
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    EXPECT_CALL(rsCanvas, DrawCircle(_, _)).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, DrawPath(_)).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, DrawLine(_, _)).Times(AnyNumber());
+    EXPECT_CALL(rsCanvas, AttachPen(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, Save()).WillRepeatedly(Return());
+    EXPECT_CALL(rsCanvas, Restore()).WillRepeatedly(Return());
+    EXPECT_CALL(rsCanvas, ClipPath(_, _, _)).Times(AnyNumber());
+
+    // ===== 靶点 patternlock_modifier.cpp:143/148/152/153 (API10+, foreground off) =====
+    int32_t lastPlatformVersion = PipelineBase::GetCurrentContext()->GetMinPlatformVersion();
+    MockPipelineContext::GetCurrentContext()->SetMinPlatformVersion(
+        static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    auto modifierApiTen = AceType::MakeRefPtr<PatternLockModifier>(nullptr);
+    modifierApiTen->SetEnableForeground(false);
+    modifierApiTen->onDraw(context);
+    // ===== 靶点 patternlock_modifier.cpp:148/158/159 (API10+, foreground on) =====
+    modifierApiTen->SetEnableForeground(true);
+    modifierApiTen->onDraw(context);
+    MockPipelineContext::GetCurrentContext()->SetMinPlatformVersion(lastPlatformVersion);
+    PipelineBase::GetCurrentContext()->SetMinPlatformVersion(lastPlatformVersion);
+
+    // ===== 靶点 patternlock_modifier.cpp:209/214/221/223 (ApiNine line, upper clamps) =====
+    auto modifierApiNine = AceType::MakeRefPtr<PatternLockModifier>(nullptr);
+    modifierApiNine->SetChoosePoint({ PatternLockCell(1, 1), PatternLockCell(2, 2) });
+    modifierApiNine->SetPathStrokeWidth(Dimension(10.0).ConvertToPx());
+    modifierApiNine->SetIsMoveEventValid(true);
+    modifierApiNine->SetCellCenterOffset(OffsetF(200.0f, 200.0f));
+    modifierApiNine->PaintLockLineForApiNine(rsCanvas, OffsetF(1.0f, 1.0f));
+    // ===== 靶点 patternlock_modifier.cpp:222/224 (ApiNine line, lower clamps) =====
+    modifierApiNine->SetCellCenterOffset(OffsetF(-20.0f, -20.0f));
+    modifierApiNine->PaintLockLineForApiNine(rsCanvas, OffsetF(1.0f, 1.0f));
+    // ===== 靶点 patternlock_modifier.cpp:256/258/259 (ApiNine circles with chosen cells) =====
+    modifierApiNine->SetCellCenterOffset(OffsetF(5.0f, 5.0f));
+    modifierApiNine->onDraw(context);
+    // ===== 靶点 patternlock_modifier.cpp:186 (ApiNine line, empty choosePoint) =====
+    auto modifierEmpty = AceType::MakeRefPtr<PatternLockModifier>(nullptr);
+    modifierEmpty->PaintLockLineForApiNine(rsCanvas, OffsetF());
+    // ===== 靶点 patternlock_modifier.cpp:192 (ApiNine line, stroke width not positive) =====
+    modifierEmpty->SetChoosePoint({ PatternLockCell(1, 1) });
+    modifierEmpty->SetPathStrokeWidth(0.0);
+    modifierEmpty->PaintLockLineForApiNine(rsCanvas, OffsetF());
+}
+
+
+/**
+ * @tc.name: PatternLockModifierHostChainBattery002
+ * @tc.desc: challenge animate and radius setters with real pattern host chains
+ * @tc.target: patternlock_modifier.cpp:647:0
+ * @tc.target: patternlock_modifier.cpp:650:0
+ * @tc.target: patternlock_modifier.cpp:656:0
+ * @tc.target: patternlock_modifier.cpp:657:0
+ * @tc.target: patternlock_modifier.cpp:660:0
+ * @tc.target: patternlock_modifier.cpp:660:1
+ * @tc.target: patternlock_modifier.cpp:698:0
+ * @tc.target: patternlock_modifier.cpp:743:1
+ * @tc.target: patternlock_modifier.cpp:744:0
+ * @tc.target: patternlock_modifier.cpp:744:1
+ * @tc.target: patternlock_modifier.cpp:751:0
+ * @tc.target: patternlock_modifier.cpp:752:0
+ * @tc.target: patternlock_modifier.cpp:763:0
+ * @tc.target: patternlock_modifier.cpp:796:0
+ * @tc.target: patternlock_modifier.cpp:804:0
+ * @tc.target: patternlock_modifier.cpp:811:0
+ * @tc.target: patternlock_modifier.cpp:812:0
+ * @tc.target: patternlock_modifier.cpp:821:0
+ * @tc.target: patternlock_modifier.cpp:829:0
+ * @tc.target: patternlock_modifier.cpp:836:0
+ * @tc.target: patternlock_modifier.cpp:837:0
+ * @tc.target: patternlock_modifier.cpp:853:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockTestNg, PatternLockModifierHostChainBattery002, TestSize.Level1)
+{
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    auto modifier = AceType::MakeRefPtr<PatternLockModifier>(pattern_);
+    ASSERT_NE(modifier, nullptr);
+
+    // ===== 靶点 patternlock_modifier.cpp:647/650/656/657 (CORRECT animate, real host) =====
+    auto correct = std::optional<NG::PatternLockChallengeResult>(NG::PatternLockChallengeResult::CORRECT);
+    modifier->SetChallengeResult(correct);
+    ASSERT_TRUE(modifier->challengeResult_.has_value());
+    EXPECT_EQ(modifier->challengeResult_.value(), NG::PatternLockChallengeResult::CORRECT);
+    // ===== 靶点 patternlock_modifier.cpp:660 (WRONG animate, real host) =====
+    auto wrong = std::optional<NG::PatternLockChallengeResult>(NG::PatternLockChallengeResult::WRONG);
+    modifier->SetChallengeResult(wrong);
+    ASSERT_TRUE(modifier->challengeResult_.has_value());
+    EXPECT_EQ(modifier->challengeResult_.value(), NG::PatternLockChallengeResult::WRONG);
+
+    // ===== 靶点 patternlock_modifier.cpp:763/796/821/853 (radius getters, invalid index) =====
+    EXPECT_EQ(modifier->GetBackgroundCircleRadius(-1), 0);
+    EXPECT_EQ(modifier->GetActiveCircleRadius(9), 0);
+    EXPECT_EQ(modifier->GetLightRingCircleRadius(-1), 0);
+    EXPECT_EQ(modifier->GetLightRingAlphaF(9), 0);
+
+    // ===== 靶点 patternlock_modifier.cpp:743/744/751/752 (wave radius, real host) =====
+    modifier->SetEnableWaveEffect(true);
+    modifier->SetBackgroundCircleRadius(2);
+    // ===== 靶点 patternlock_modifier.cpp:804/811/812 (light ring radius, real host) =====
+    modifier->SetLightRingCircleRadius(2);
+    // ===== 靶点 patternlock_modifier.cpp:829/836/837 (light ring alpha, real host) =====
+    modifier->SetLightRingAlphaF(2);
+}
+
+/**
+ * @tc.name: PatternLockModifierStateAndPaintBattery003
+ * @tc.desc: touch state transitions and choose point checks
+ * @tc.target: patternlock_modifier.cpp:866:2
+ * @tc.target: patternlock_modifier.cpp:873:0
+ * @tc.target: patternlock_modifier.cpp:874:0
+ * @tc.target: patternlock_modifier.cpp:956:2
+ * @tc.target: patternlock_modifier.cpp:958:1
+ * @tc.target: patternlock_modifier.cpp:517:1
+ * @tc.target: patternlock_modifier.cpp:459:2
+ * @tc.target: patternlock_modifier.cpp:469:1
+ * @tc.target: patternlock_modifier.cpp:470:3
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockTestNg, PatternLockModifierStateAndPaintBattery003, TestSize.Level1)
+{
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawCircle(_, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, DrawPath(_)).Times(AnyNumber());
+    EXPECT_CALL(canvas, ClipPath(_, _, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachBrush(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+
+    auto modifier = AceType::MakeRefPtr<PatternLockModifier>(pattern_);
+    ASSERT_NE(modifier, nullptr);
+
+    // ===== 靶点 patternlock_modifier.cpp:866/873/874 (connected line, touch down + move valid) =====
+    modifier->SetSideLength(300.0f);
+    modifier->SetChoosePoint({ PatternLockCell(1, 1) });
+    modifier->SetIsTouchDown(true);
+    modifier->SetIsMoveEventValid(true);
+    modifier->SetCellCenterOffset(OffsetF(5.0f, 5.0f));
+    modifier->SetConnectedLineTailPoint(1, 1);
+    EXPECT_NE(modifier->GetConnectedLineTailPoint(), OffsetF());
+
+    // ===== 靶点 patternlock_modifier.cpp:956/958 (touch state transitions) =====
+    modifier->SetIsTouchDown(false);
+    EXPECT_TRUE(modifier->needCanceledLine_);
+    modifier->SetIsTouchDown(true);
+    EXPECT_FALSE(modifier->needCanceledLine_);
+
+    // ===== 靶点 patternlock_modifier.cpp:517/459/469/470 (bounds and choose point checks) =====
+    modifier->SetChoosePoint({ PatternLockCell(4, 1) });
+    modifier->SetCircleRadius(modifier->circleRadius_->Get() + 5.0f);
+    modifier->SetChoosePoint({ PatternLockCell(1, 1) });
+    EXPECT_FALSE(modifier->CheckChoosePoint(3, 3));
+    EXPECT_TRUE(modifier->CheckChoosePoint(1, 1));
+    EXPECT_FALSE(modifier->CheckChoosePointIsLastIndex(3, 3, 1));
+    EXPECT_TRUE(modifier->CheckChoosePointIsLastIndex(1, 1, 1));
+}
+
+/**
+ * @tc.name: PatternLockModifierPaintVariantBattery005
+ * @tc.desc: point end clamps, clip radius, bounds rect and paint line variants
+ * @tc.target: patternlock_modifier.cpp:972:0
+ * @tc.target: patternlock_modifier.cpp:974:0
+ * @tc.target: patternlock_modifier.cpp:995:0
+ * @tc.target: patternlock_modifier.cpp:1017:0
+ * @tc.target: patternlock_modifier.cpp:1018:0
+ * @tc.target: patternlock_modifier.cpp:324:0
+ * @tc.target: patternlock_modifier.cpp:352:0
+ * @tc.target: patternlock_modifier.cpp:359:0
+ * @tc.target: patternlock_modifier.cpp:360:0
+ * @tc.target: patternlock_modifier.cpp:305:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockTestNg, PatternLockModifierPaintVariantBattery005, TestSize.Level1)
+{
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawCircle(_, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, DrawPath(_)).Times(AnyNumber());
+    EXPECT_CALL(canvas, ClipPath(_, _, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachBrush(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+
+    auto modifier = AceType::MakeRefPtr<PatternLockModifier>(pattern_);
+    ASSERT_NE(modifier, nullptr);
+    modifier->SetChoosePoint({ PatternLockCell(1, 1) });
+
+    // ===== 靶点 patternlock_modifier.cpp:972/974 (point end lower clamps) =====
+    modifier->SetCellCenterOffset(OffsetF(-100.0f, -100.0f));
+    modifier->SetCanceledLineTailPoint();
+
+    // ===== 靶点 patternlock_modifier.cpp:995 (clip radius compare) =====
+    modifier->SetCircleClip(canvas);
+
+    // ===== 靶点 patternlock_modifier.cpp:1017/1018 (bounds rect, negative offset) =====
+    modifier->SetContentOffset(OffsetF(-5.0f, -5.0f));
+    modifier->SetPathStrokeWidth(20.0f);
+    modifier->UpdateBoundsRect();
+
+    // ===== 靶点 patternlock_modifier.cpp:324/352/359/360 (paint lines with canceled state) =====
+    modifier->SetChoosePoint({ PatternLockCell(1, 1), PatternLockCell(2, 2) });
+    modifier->SetPathStrokeWidth(Dimension(10.0).ConvertToPx());
+    modifier->SetIsMoveEventValid(true);
+    modifier->PaintLockLine(canvas, OffsetF(1.0f, 1.0f));
+    modifier->SetIsTouchDown(false);
+    modifier->SetCellCenterOffset(OffsetF(50.0f, 50.0f));
+    modifier->PaintLockLine(canvas, OffsetF(1.0f, 1.0f));
+
+    // ===== 靶点 patternlock_modifier.cpp:305 (active circle, foreground on) =====
+    modifier->SetEnableForeground(true);
+    modifier->PaintActiveCircle(canvas, OffsetF(1.0f, 1.0f));
+}
+} // namespace OHOS::Ace::NG
+
+namespace OHOS::Ace::NG {
+
+/**
+ * @tc.name: PatternLockModifierDualPatternBattery004
+ * @tc.desc: null-pattern host chains, index bounds variants and touch state combinations
+ * @tc.target: patternlock_modifier.cpp:743:1
+ * @tc.target: patternlock_modifier.cpp:751:0
+ * @tc.target: patternlock_modifier.cpp:752:1
+ * @tc.target: patternlock_modifier.cpp:763:1
+ * @tc.target: patternlock_modifier.cpp:804:1
+ * @tc.target: patternlock_modifier.cpp:811:0
+ * @tc.target: patternlock_modifier.cpp:812:1
+ * @tc.target: patternlock_modifier.cpp:821:1
+ * @tc.target: patternlock_modifier.cpp:829:1
+ * @tc.target: patternlock_modifier.cpp:836:0
+ * @tc.target: patternlock_modifier.cpp:837:1
+ * @tc.target: patternlock_modifier.cpp:866:2
+ * @tc.target: patternlock_modifier.cpp:873:0
+ * @tc.target: patternlock_modifier.cpp:874:0
+ * @tc.target: patternlock_modifier.cpp:956:2
+ * @tc.target: patternlock_modifier.cpp:958:1
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockTestNg, PatternLockModifierDualPatternBattery004, TestSize.Level1)
+{
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawCircle(_, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, DrawPath(_)).Times(AnyNumber());
+    EXPECT_CALL(canvas, DrawLine(_, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, ClipPath(_, _, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachBrush(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+
+    // ===== 靶点 patternlock_modifier.cpp:743/751/752/804/811/812/829/836/837 (null pattern chains) =====
+    auto nullModifier = AceType::MakeRefPtr<PatternLockModifier>(nullptr);
+    nullModifier->SetEnableWaveEffect(true);
+    nullModifier->SetBackgroundCircleRadius(2);
+    nullModifier->SetBackgroundCircleRadius(-1);
+    nullModifier->SetLightRingCircleRadius(2);
+    nullModifier->SetLightRingCircleRadius(9);
+    nullModifier->SetLightRingAlphaF(2);
+    nullModifier->SetLightRingAlphaF(-1);
+
+    // ===== 靶点 patternlock_modifier.cpp:763/821 (radius getters, valid and invalid index) =====
+    EXPECT_EQ(nullModifier->GetBackgroundCircleRadius(0), 0);
+    EXPECT_EQ(nullModifier->GetBackgroundCircleRadius(9), 0);
+    EXPECT_EQ(nullModifier->GetLightRingCircleRadius(0), 0);
+    EXPECT_EQ(nullModifier->GetLightRingCircleRadius(9), 0);
+
+    // ===== 靶点 patternlock_modifier.cpp:866/873/874 (touch down + move valid, null host) =====
+    nullModifier->SetChoosePoint({ PatternLockCell(1, 1) });
+    nullModifier->SetIsTouchDown(true);
+    nullModifier->SetIsMoveEventValid(true);
+    nullModifier->SetCellCenterOffset(OffsetF(5.0f, 5.0f));
+    nullModifier->SetConnectedLineTailPoint(1, 1);
+
+    // ===== 靶点 patternlock_modifier.cpp:956/958 (same-state transitions) =====
+    nullModifier->SetIsTouchDown(false);
+    nullModifier->SetIsTouchDown(false);
+    nullModifier->SetIsTouchDown(true);
+    nullModifier->SetIsTouchDown(true);
+}
+
+/**
+ * @tc.name: PatternLockModifierApiNineStateBattery006
+ * @tc.desc: choose point check variants, ApiNine draw with move invalid and equal or far cell centers
+ * @tc.target: patternlock_modifier.cpp:459:2
+ * @tc.target: patternlock_modifier.cpp:469:1
+ * @tc.target: patternlock_modifier.cpp:469:2
+ * @tc.target: patternlock_modifier.cpp:470:3
+ * @tc.target: patternlock_modifier.cpp:214:0
+ * @tc.target: patternlock_modifier.cpp:259:1
+ * @tc.target: patternlock_modifier.cpp:305:0
+ * @tc.target: patternlock_modifier.cpp:324:0
+ * @tc.target: patternlock_modifier.cpp:360:0
+ * @tc.type: FUNC
+ */
+HWTEST_F(PatternLockTestNg, PatternLockModifierApiNineStateBattery006, TestSize.Level1)
+{
+    Testing::MockCanvas canvas;
+    EXPECT_CALL(canvas, DrawCircle(_, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, DrawPath(_)).Times(AnyNumber());
+    EXPECT_CALL(canvas, DrawLine(_, _)).Times(AnyNumber());
+    EXPECT_CALL(canvas, AttachPen(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachPen()).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, AttachBrush(_)).WillRepeatedly(ReturnRef(canvas));
+    EXPECT_CALL(canvas, DetachBrush()).WillRepeatedly(ReturnRef(canvas));
+
+    auto nullModifier = AceType::MakeRefPtr<PatternLockModifier>(nullptr);
+
+    // ===== 靶点 patternlock_modifier.cpp:459/469/470 (choose point check variants) =====
+    nullModifier->SetChoosePoint({});
+    EXPECT_FALSE(nullModifier->CheckChoosePoint(1, 1));
+    EXPECT_FALSE(nullModifier->CheckChoosePointIsLastIndex(1, 1, 1));
+    nullModifier->SetChoosePoint({ PatternLockCell(1, 1), PatternLockCell(2, 2) });
+    EXPECT_TRUE(nullModifier->CheckChoosePointIsLastIndex(2, 2, 1));
+    EXPECT_FALSE(nullModifier->CheckChoosePointIsLastIndex(2, 1, 1));
+    EXPECT_FALSE(nullModifier->CheckChoosePointIsLastIndex(1, 1, 5));
+
+    // ===== 靶点 patternlock_modifier.cpp:214 (ApiNine line, move invalid) =====
+    nullModifier->SetChoosePoint({ PatternLockCell(1, 1), PatternLockCell(2, 2) });
+    nullModifier->SetPathStrokeWidth(Dimension(10.0).ConvertToPx());
+    nullModifier->SetIsMoveEventValid(false);
+    nullModifier->PaintLockLineForApiNine(canvas, OffsetF(1.0f, 1.0f));
+
+    // ===== 靶点 patternlock_modifier.cpp:259 (ApiNine circles, move invalid) =====
+    nullModifier->SetCellCenterOffset(OffsetF(5.0f, 5.0f));
+    DrawingContext drawContext { canvas, 100.0f, 100.0f };
+    nullModifier->onDraw(drawContext);
+
+    // ===== 靶点 patternlock_modifier.cpp:305 (active circle, foreground off) =====
+    nullModifier->SetEnableForeground(false);
+    nullModifier->PaintActiveCircle(canvas, OffsetF(1.0f, 1.0f));
+
+    // ===== 靶点 patternlock_modifier.cpp:324/360 (line paths, equal and far cell centers) =====
+    Create([](PatternLockModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    auto modifier = AceType::MakeRefPtr<PatternLockModifier>(pattern_);
+    modifier->SetSideLength(300.0f);
+    modifier->SetChoosePoint({ PatternLockCell(1, 1), PatternLockCell(2, 2) });
+    modifier->SetPathStrokeWidth(Dimension(10.0).ConvertToPx());
+    modifier->SetIsMoveEventValid(true);
+    modifier->SetCellCenterOffset(OffsetF(101.0f, 101.0f));
+    modifier->PaintLockLine(canvas, OffsetF(1.0f, 1.0f));
+    modifier->SetCellCenterOffset(OffsetF(5.0f, 200.0f));
+    modifier->SetIsTouchDown(false);
+    modifier->PaintLockLine(canvas, OffsetF(1.0f, 1.0f));
+}
+} // namespace OHOS::Ace::NG

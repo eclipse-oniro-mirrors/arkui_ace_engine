@@ -27,6 +27,7 @@ import { IAniStorage, AniStorage, AreaMode } from './persistentStorage';
 import contextConstant from '@ohos.app.ability.contextConstant';
 import { ElementInfo } from '../utils';
 import { V2CollectionCoder, CollectionCoderErrorCallback } from './v2CollectionCoder';
+import { AtomicInt } from 'std/concurrency';
 
 export type StorageDefaultCreator<T> = () => T;
 export type StorageDefaultSubCreators = Map<Class, StorageDefaultCreator<object>>;
@@ -158,7 +159,7 @@ class StoragePropertyV2<T extends object>
 
     constructor(key: string, initValue: T, autoSave: boolean) {
         super("", undefined, "");
-        this.id = ++PersistenceV2Impl.nextPersistId_;
+        this.id = (PersistenceV2Impl.nextPersistId_.fetchAdd(1) + 1) as RenderIdType;
         this.weakThis = new WeakRef<ITrackedDecoratorRef>(this as ITrackedDecoratorRef);
         this.reverseBindings = new Set<WeakRef<IBindingSource>>;
         ObserveSingleton.instance.addToTrackedRegistry(this, this.reverseBindings);
@@ -194,7 +195,7 @@ class StoragePropertyV2<T extends object>
 
     constructor(key: string, autoSave: boolean) {
         super("", undefined, "");
-        this.id = ++PersistenceV2Impl.nextPersistId_;
+        this.id = (PersistenceV2Impl.nextPersistId_.fetchAdd(1) + 1) as RenderIdType;
         this.weakThis = new WeakRef<ITrackedDecoratorRef>(this as ITrackedDecoratorRef);
         this.reverseBindings = new Set<WeakRef<IBindingSource>>;
         ObserveSingleton.instance.addToTrackedRegistry(this, this.reverseBindings);
@@ -351,7 +352,8 @@ export class PersistenceV2Impl {
         ];
 
     public static readonly MIN_PERSISTENCE_ID: RenderIdType = 0x30000000;
-    public static nextPersistId_ = PersistenceV2Impl.MIN_PERSISTENCE_ID;
+    // Atomic — fetchAdd(1) for race-free concurrent id allocation.
+    public static nextPersistId_ = new AtomicInt(PersistenceV2Impl.MIN_PERSISTENCE_ID);
 
     private storageBackend_: IAniStorage | undefined = undefined;
     private static instance_: PersistenceV2Impl | undefined = undefined;

@@ -37,6 +37,8 @@ const std::string STATUS_FALSE = "false";
 static bool g_serializeWebStateConfigurable = false;
 static std::vector<uint8_t> g_serializeWebStateResult;
 static bool g_restoreWebStateResult = false;
+static bool g_deferCommandAction = false;
+static std::shared_ptr<NWeb::NWebCommandAction> g_pendingCommandAction;
 // Recording for WebDelegate::GetElementInfoForSecurityHitTest so tests can verify the values the
 // WebPattern passed to the delegate. Empty/not-recorded by default.
 static bool g_securityHitTestInfoRecorded = false;
@@ -57,6 +59,7 @@ static bool g_documentStartScriptItemsByOrderSet = false;
 static size_t g_documentStartScriptItemsByOrderSize = 0;
 std::shared_ptr<NWeb::NWebAccessibilityNodeInfo> g_customAccessibilityNode = nullptr;
 std::shared_ptr<NWeb::NWebAgentManager> g_nwebAgentManager = nullptr;
+std::shared_ptr<OHOS::NWeb::NWeb> g_mockNWeb = nullptr;
 // Mock state for WebDelegate::RequestNativeDomTree.
 MockRequestNativeDomTreeCall g_mockRequestNativeDomTreeCall;
 std::function<void(const NG::OffsetF&, const std::string&)> g_mockRequestNativeDomTreeCb;
@@ -725,7 +728,7 @@ void WebDelegate::UpdateCacheMode(const WebCacheMode& mode) {}
 void WebDelegate::UpdateOptimizeParserBudgetEnabled(const bool enable) {}
 std::shared_ptr<OHOS::NWeb::NWeb> WebDelegate::GetNweb()
 {
-    return nullptr;
+    return g_mockNWeb;
 }
 bool WebDelegate::GetForceDarkMode()
 {
@@ -1602,10 +1605,35 @@ size_t GetMockDocumentStartScriptItemsByOrderSize()
 {
     return g_documentStartScriptItemsByOrderSize;
 }
-int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<OHOS::NWeb::NWebCommandAction>& simulatedAction)
+int WebDelegate::SendCommandActionToNWeb(const std::shared_ptr<NWebCommandActionImpl>& simulatedAction)
 {
+    if (g_deferCommandAction) {
+        g_pendingCommandAction = simulatedAction;
+        return static_cast<int32_t>(WebCommandResult::SUCCESS);
+    }
     return -1;
 }
+void SetMockCommandActionDeferred(bool deferred)
+{
+    g_deferCommandAction = deferred;
+    g_pendingCommandAction.reset();
+}
+void CompleteMockCommandAction(const std::string& result)
+{
+    if (g_pendingCommandAction) {
+        g_pendingCommandAction->OnCommandResult(result);
+    }
+}
+void SetMockNWeb(const std::shared_ptr<OHOS::NWeb::NWeb>& nweb)
+{
+    g_mockNWeb = nweb;
+}
+void ResetMockNWeb()
+{
+    g_mockNWeb = nullptr;
+}
+void WebDelegate::ExecuteAIPageCommand(
+    const std::string&, std::shared_ptr<OHOS::NWeb::NWebStringValueCallback>) {}
 void WebDelegate::UpdateLayoutMode(OHOS::Ace::WebLayoutMode mode) {}
 void WebDelegate::SetTransformHint(uint32_t rotation) {}
 void WebDelegate::RegisterNativeArkJSFunction(const std::string& objName,

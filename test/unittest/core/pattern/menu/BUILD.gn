@@ -15,6 +15,7 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
   "menu_inspector_tree_test.cpp",
+  "menu_manager_test_ng.cpp",
   "custommenuitem_pattern_test_ng.cpp",
   "menu_accessibility_property_test_ng.cpp",
   "menu_animation_test_ng.cpp",
@@ -36,6 +37,7 @@ test_sources = [
   "menu_origin_test_two_ng.cpp",
   "menu_paint_test_ng.cpp",
   "menu_patternEx_test_ng.cpp",
+  "menu_preview_pattern_test_ng.cpp",
   "menu_patternEx_test_two_ng.cpp",
   "menu_patternMore_test_ng.cpp",
   "menu_patternMore_test_two_ng.cpp",
@@ -59,6 +61,7 @@ test_sources = [
   "menuitemgroup_test_two_ng.cpp",
   "menuwrapper_test_ng.cpp",
   "menuwrapper_test_two_ng.cpp",
+  "menuwrapper_test_three_ng.cpp",
   "submenu_test_ng.cpp",
   "menu_test_core.cpp",
   "menu_patternMore_test_four_ng.cpp",

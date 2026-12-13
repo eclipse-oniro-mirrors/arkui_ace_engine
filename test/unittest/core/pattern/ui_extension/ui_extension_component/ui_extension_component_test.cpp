@@ -43,6 +43,7 @@
 #include "adapter/ohos/osal/want_wrap_ohos.h"
 #include "base/error/error_code.h"
 #include "base/geometry/offset.h"
+#include "base/log/dump_log.h"
 #include "base/utils/utils.h"
 
 #include "core/common/window.h"
@@ -94,6 +95,33 @@ public:
     }
 
     std::vector<bool> focusActiveEvents_;
+};
+
+class BackgroundRecordingSessionWrapper : public SessionWrapperImpl {
+public:
+    BackgroundRecordingSessionWrapper(const WeakPtr<UIExtensionPattern>& hostPattern, int32_t instanceId)
+        : SessionWrapperImpl(hostPattern, instanceId, true, SessionType::UI_EXTENSION_ABILITY)
+    {
+    }
+    ~BackgroundRecordingSessionWrapper() override = default;
+
+    bool IsSessionValid() override
+    {
+        return true;
+    }
+
+    void NotifyForeground() override
+    {
+        ++foregroundCount_;
+    }
+
+    void NotifyBackground(bool isHandleError) override
+    {
+        ++backgroundCount_;
+    }
+
+    int32_t foregroundCount_ = 0;
+    int32_t backgroundCount_ = 0;
 };
 
 class UIExtensionComponentTestNg : public testing::Test {
@@ -439,6 +467,412 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternValidSessionTest, TestSiz
     pattern->isModal_ = true;
     pattern->NotifyDestroy();
     EXPECT_EQ(pattern->state_, OHOS::Ace::NG::UIExtensionPattern::AbilityState::DESTRUCTION);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternIsVisibleWithAncestors001
+ * @tc.desc: Test IsVisibleWithAncestors with self and ancestor visibility
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternIsVisibleWithAncestors001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a UIExtensionComponent Node
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    /**
+     * @tc.steps: step2. node is visible and has no parent
+     * @tc.expected: IsVisibleWithAncestors returns true
+     */
+    EXPECT_TRUE(pattern->IsVisibleWithAncestors());
+
+    /**
+     * @tc.steps: step3. node itself is invisible
+     * @tc.expected: IsVisibleWithAncestors returns false
+     */
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    EXPECT_FALSE(pattern->IsVisibleWithAncestors());
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    EXPECT_TRUE(pattern->IsVisibleWithAncestors());
+
+    /**
+     * @tc.steps: step4. ancestor is invisible
+     * @tc.expected: IsVisibleWithAncestors returns false
+     */
+    auto parentNode = AceType::MakeRefPtr<FrameNode>(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(parentNode, nullptr);
+    parentNode->AddChild(uiExtensionNode);
+    EXPECT_TRUE(pattern->IsVisibleWithAncestors());
+    parentNode->GetLayoutProperty()->UpdateVisibility(VisibleType::INVISIBLE);
+    EXPECT_FALSE(pattern->IsVisibleWithAncestors());
+    parentNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    EXPECT_TRUE(pattern->IsVisibleWithAncestors());
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnDetachContextBackground001
+ * @tc.desc: Test OnDetachContext notifies background when node itself is invisible
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnDetachContextBackground001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a foreground UIExtensionComponent Node which is invisible
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->needReNotifyForeground_ = false;
+    EXPECT_TRUE(pattern->IsForeground());
+
+    /**
+     * @tc.steps: step2. detach context while node is invisible
+     * @tc.expected: background is notified without deferring foreground
+     */
+    pattern->OnDetachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_FALSE(pattern->needReNotifyForeground_);
+    EXPECT_EQ(pattern->hasDetachContext_, true);
+    EXPECT_EQ(sessionWrapper->backgroundCount_, 1);
+    EXPECT_EQ(sessionWrapper->foregroundCount_, 0);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnDetachContextBackground002
+ * @tc.desc: Test OnDetachContext notifies background when ancestor is invisible
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnDetachContextBackground002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a foreground UIExtensionComponent Node with an invisible ancestor
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto parentNode = AceType::MakeRefPtr<FrameNode>(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(parentNode, nullptr);
+    parentNode->AddChild(uiExtensionNode);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    parentNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->needReNotifyForeground_ = false;
+
+    /**
+     * @tc.steps: step2. detach context while ancestor is invisible
+     * @tc.expected: background is notified without deferring foreground
+     */
+    pattern->OnDetachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_FALSE(pattern->needReNotifyForeground_);
+    EXPECT_EQ(pattern->hasDetachContext_, true);
+    EXPECT_EQ(sessionWrapper->backgroundCount_, 1);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnDetachContextVisible001
+ * @tc.desc: Test OnDetachContext keeps state when node is visible
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnDetachContextVisible001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a foreground visible UIExtensionComponent Node
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->needReNotifyForeground_ = false;
+
+    /**
+     * @tc.steps: step2. detach context while node is visible
+     * @tc.expected: state keeps foreground and no background is notified
+     */
+    pattern->OnDetachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::FOREGROUND);
+    EXPECT_FALSE(pattern->needReNotifyForeground_);
+    EXPECT_EQ(pattern->hasDetachContext_, true);
+    EXPECT_EQ(sessionWrapper->backgroundCount_, 0);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnDetachContextBackground003
+ * @tc.desc: Test OnDetachContext does not defer foreground when already in background
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnDetachContextBackground003, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct an invisible UIExtensionComponent Node already in background
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::BACKGROUND;
+    pattern->needReNotifyForeground_ = false;
+
+    /**
+     * @tc.steps: step2. detach context while node is invisible and already in background
+     * @tc.expected: foreground is not deferred
+     */
+    pattern->OnDetachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_FALSE(pattern->needReNotifyForeground_);
+    EXPECT_EQ(sessionWrapper->backgroundCount_, 0);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnDetachContextBackground004
+ * @tc.desc: Test OnDetachContext does not notify background when node is moving
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnDetachContextBackground004, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a foreground invisible UIExtensionComponent Node which is moving
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->needReNotifyForeground_ = false;
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    host->setIsMoving(true);
+
+    /**
+     * @tc.steps: step2. detach context while node is moving
+     * @tc.expected: background is not notified
+     */
+    pattern->OnDetachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::FOREGROUND);
+    EXPECT_FALSE(pattern->needReNotifyForeground_);
+    EXPECT_EQ(pattern->hasDetachContext_, false);
+    EXPECT_EQ(sessionWrapper->backgroundCount_, 0);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnDetachContextBackground005
+ * @tc.desc: Test foreground is restored by visible notification after invisible detach
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnDetachContextBackground005, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a foreground invisible UIExtensionComponent Node
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::FOREGROUND;
+    pattern->needReNotifyForeground_ = false;
+
+    /**
+     * @tc.steps: step2. detach context while node is invisible
+     * @tc.expected: background is notified without deferring foreground
+     */
+    pattern->OnDetachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_FALSE(pattern->needReNotifyForeground_);
+
+    /**
+     * @tc.steps: step3. node becomes visible again
+     * @tc.expected: foreground is restored by the visible notification without interception
+     */
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::FOREGROUND);
+    EXPECT_EQ(sessionWrapper->foregroundCount_, 1);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnAttachContextForeground001
+ * @tc.desc: Test OnAttachContext notifies foreground when node is visible and window is shown
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnAttachContextForeground001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a visible UIExtensionComponent Node in background
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    context->onShow_ = true;
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::BACKGROUND;
+    pattern->needReNotifyForeground_ = false;
+    EXPECT_TRUE(pattern->IsVisibleWithAncestors());
+
+    /**
+     * @tc.steps: step2. attach context while node is visible
+     * @tc.expected: foreground is compensated on attach
+     */
+    pattern->OnAttachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::FOREGROUND);
+    EXPECT_EQ(sessionWrapper->foregroundCount_, 1);
+#endif
+}
+
+/**
+ * @tc.name: UIExtensionPatternOnAttachContextForeground002
+ * @tc.desc: Test OnAttachContext keeps background when guard conditions are not met
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternOnAttachContextForeground002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a visible UIExtensionComponent Node in background while window is hidden
+     */
+    auto uiExtensionNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto uiExtensionNode = FrameNode::GetOrCreateFrameNode(
+        UI_EXTENSION_COMPONENT_ETS_TAG, uiExtensionNodeId, []() {
+            return AceType::MakeRefPtr<UIExtensionPattern>();
+        });
+    ASSERT_NE(uiExtensionNode, nullptr);
+    auto pattern = uiExtensionNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = PipelineContext::GetCurrentContext();
+    PipelineContext* rawContext = AceType::RawPtr(context);
+    pattern->instanceId_ = context->GetInstanceId();
+    auto sessionWrapper = AceType::MakeRefPtr<BackgroundRecordingSessionWrapper>(pattern, pattern->instanceId_);
+    pattern->sessionWrapper_ = sessionWrapper;
+    pattern->state_ = UIExtensionPattern::AbilityState::BACKGROUND;
+    pattern->needReNotifyForeground_ = false;
+
+    /**
+     * @tc.steps: step2. attach context while window is hidden
+     * @tc.expected: state keeps background
+     */
+    context->onShow_ = false;
+    pattern->OnAttachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_EQ(sessionWrapper->foregroundCount_, 0);
+
+    /**
+     * @tc.steps: step3. attach context while node is invisible
+     * @tc.expected: state keeps background
+     */
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    pattern->state_ = UIExtensionPattern::AbilityState::BACKGROUND;
+    context->onShow_ = true;
+    pattern->OnAttachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_EQ(sessionWrapper->foregroundCount_, 0);
+
+    /**
+     * @tc.steps: step4. attach context while node is moving
+     * @tc.expected: state keeps background
+     */
+    uiExtensionNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    pattern->state_ = UIExtensionPattern::AbilityState::BACKGROUND;
+    sessionWrapper->foregroundCount_ = 0;
+    auto host = pattern->GetHost();
+    ASSERT_NE(host, nullptr);
+    host->setIsMoving(true);
+    pattern->OnAttachContext(rawContext);
+    EXPECT_EQ(pattern->state_, UIExtensionPattern::AbilityState::BACKGROUND);
+    EXPECT_EQ(sessionWrapper->foregroundCount_, 0);
 #endif
 }
 
@@ -1543,6 +1977,98 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentTest005, TestSize.Level
 }
 
 /**
+ * @tc.name: UIExtensionComponentDumpInfoPersistentId001
+ * @tc.desc: Test pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentDumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct a UIExtensionComponent Node
+     */
+    auto uiExtNode = CreateUecNode();
+    ASSERT_NE(uiExtNode, nullptr);
+    auto pattern = uiExtNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->AttachToFrameNode(uiExtNode);
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
+ * @tc.name: EmbeddedComponentDumpInfoPersistentId001
+ * @tc.desc: Test EmbeddedComponent pattern DumpInfo and DumpInfo with json output the persistentId of the session
+ * @tc.type: FUNC
+ */
+HWTEST_F(UIExtensionComponentTestNg, EmbeddedComponentDumpInfoPersistentId001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    /**
+     * @tc.steps: step1. construct an EmbeddedComponent Node
+     */
+    UIExtensionModelNG model;
+    auto wantWrap = AceType::MakeRefPtr<WantWrapOhos>("123", "123");
+    NG::EmbeddedUIExtensionConfig config;
+    config.wantWrap = wantWrap;
+    config.sessionType = SessionType::EMBEDDED_UI_EXTENSION;
+    model.Create(config);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_EQ(frameNode->GetTag(), V2::EMBEDDED_COMPONENT_ETS_TAG);
+    auto pattern = frameNode->GetPattern<UIExtensionPattern>();
+    ASSERT_NE(pattern, nullptr);
+    ASSERT_EQ(pattern->sessionType_, SessionType::EMBEDDED_UI_EXTENSION);
+    pattern->Initialize();
+    ASSERT_NE(pattern->sessionWrapper_, nullptr);
+    const std::string sessionId = std::to_string(pattern->sessionWrapper_->GetSessionId());
+
+    /**
+     * @tc.steps: step2. test DumpInfo
+     */
+    DumpLog::GetInstance().description_.clear();
+    pattern->DumpInfo();
+    bool hasPersistentId = false;
+    for (const auto& desc : DumpLog::GetInstance().description_) {
+        if (desc == "persistentId: " + sessionId + "\n") {
+            hasPersistentId = true;
+        }
+    }
+    EXPECT_TRUE(hasPersistentId);
+
+    /**
+     * @tc.steps: step3. test DumpInfo with one param
+     */
+    std::unique_ptr<JsonValue> json = JsonUtil::Create();
+    ASSERT_NE(json, nullptr);
+    pattern->DumpInfo(json);
+    EXPECT_EQ(json->GetString("persistentId: "), sessionId);
+#endif
+}
+
+/**
  * @tc.name: UIExtensionComponentTest006
  * @tc.desc: Test pattern Test UpdateWant
  * @tc.type: FUNC
@@ -2514,7 +3040,7 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionComponentEmbeddedInitOptionsTest
 /**
  * @tc.name: UIExtensionPatternDpiWhitelist001
  * @tc.desc: Test pattern GetEffectiveDpiFollowStrategy: developer-configured strategy takes
- *           precedence, otherwise the host saved strategy (UIContent::SetUIExtensionDensityFollowHost) applies.
+ *           precedence, otherwise the host saved strategy applies only when it is FOLLOW_HOST_DPI_ALL.
  * @tc.type: FUNC
  */
 HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize.Level1)
@@ -2556,11 +3082,11 @@ HWTEST_F(UIExtensionComponentTestNg, UIExtensionPatternDpiWhitelist001, TestSize
 
     /**
      * @tc.steps: step5. developer strategy not set, host strategy replaced with FOLLOW_HOST_DPI
-     * @tc.expected: saved value is replaced by the passed one and becomes the effective strategy
+     * @tc.expected: non-FOLLOW_HOST_DPI_ALL host strategy is ignored and the default applies
      */
     pattern->SetDpiFollowStrategy(DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI, false);
     pipeline->SetUIExtensionDensityFollowHost(DpiFollowStrategy::FOLLOW_HOST_DPI);
-    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_HOST_DPI);
+    EXPECT_EQ(pattern->GetEffectiveDpiFollowStrategy(), DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI);
 
     /**
      * @tc.steps: step6. developer explicitly configured the default strategy (opt-out), host FOLLOW_HOST_DPI_ALL

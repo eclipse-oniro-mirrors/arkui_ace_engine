@@ -204,6 +204,13 @@ public:
     CommandResultCallback MakeCommandResultCallback(int32_t processId, uint64_t requestId) override;
 
 private:
+    using ReportObjects = std::vector<std::pair<int32_t, sptr<IRemoteObject>>>;
+    ReportObjects GetReportObjects();
+    ReportObjects GetSubscribedReportObjects(const std::string& key);
+    ReportObjects TakePendingReportObjects(const std::string& key);
+    // Caller holds reportObjectMutex_ while copying the remote objects.
+    ReportObjects CollectReportObjectsLocked(const std::set<int32_t>& pids);
+
     bool HasSplitPageSceneRuleSet(int32_t processId, const std::string& ruleSetId);
     bool PostToCurrentTranslateManager(
         const char* caller, std::function<void(const std::shared_ptr<UiTranslateManager>&)>&& task);

@@ -187,11 +187,11 @@ void ParseMenuDividerStartMargin(EcmaVM* vm, std::vector<Local<JSValueRef>>& arg
         } else {
             if (!ArkTSUtils::ParseJsLengthMetrics(vm, args[NUM_2], startMargin)) {
                 startMargin.Reset();
-                startMargin.SetUnit(DimensionUnit::INVALID);
+                startMargin.SetUnit(dividerOptions.mode == 1 ? DimensionUnit::INVALID : DimensionUnit::PX);
             }
             if (startMargin.IsNegative()) {
                 startMargin.Reset();
-                startMargin.SetUnit(DimensionUnit::INVALID);
+                startMargin.SetUnit(dividerOptions.mode == 1 ? DimensionUnit::INVALID : DimensionUnit::PX);
             }
         }
     } else {
@@ -221,11 +221,11 @@ void ParseMenuDividerEndMargin(EcmaVM* vm, std::vector<Local<JSValueRef>>& args,
         } else {
             if (!ArkTSUtils::ParseJsLengthMetrics(vm, args[NUM_3], endMargin)) {
                 endMargin.Reset();
-                endMargin.SetUnit(DimensionUnit::INVALID);
+                endMargin.SetUnit(dividerOptions.mode == 1 ? DimensionUnit::INVALID : DimensionUnit::PX);
             }
             if (endMargin.IsNegative()) {
                 endMargin.Reset();
-                endMargin.SetUnit(DimensionUnit::INVALID);
+                endMargin.SetUnit(dividerOptions.mode == 1 ? DimensionUnit::INVALID : DimensionUnit::PX);
             }
         }
     } else {

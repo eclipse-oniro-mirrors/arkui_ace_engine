@@ -22,6 +22,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <optional>
 
 #include "base/utils/macros.h"
 
@@ -42,14 +43,14 @@ constexpr uint32_t APP_DOMAIN = 0xC0D0;
 #define SEC_PLD(placeholder, ...) "%{public}s" // secure placeholder
 #define SEC_TAG_LOGI(tag, fmt, ...) {}
 #define PRINT_LOG(level, tag, fmt, ...) \
-    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::g_DOMAIN_CONTENTS_MAP.at(tag)),         \
+    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::GetDomainContents(tag)),               \
             "[(%{public}s)] " fmt, OHOS::Ace::LogWrapper::GetIdWithReason().c_str(), ##__VA_ARGS__)
 #else
 #define SEC_PARAM(...) __VA_ARGS__ // secure param
 #define SEC_PLD(placeholder, ...) #placeholder __VA_ARGS__ // secure placeholder
 #define SEC_TAG_LOGI(tag, fmt, ...) TAG_LOGI(tag, fmt, ##__VA_ARGS__)
 #define PRINT_LOG(level, tag, fmt, ...) \
-    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::g_DOMAIN_CONTENTS_MAP.at(tag)),         \
+    HILOG_IMPL(LOG_CORE, LOG_##level, (tag + ACE_DOMAIN), (OHOS::Ace::GetDomainContents(tag)),               \
             ACE_FMT_PREFIX fmt, OHOS::Ace::LogWrapper::GetBriefFileName(__FILE__),                            \
             __LINE__ ACE_LOG_ID_WITH_REASON, ##__VA_ARGS__)
 #endif
@@ -94,6 +95,7 @@ constexpr uint32_t APP_DOMAIN = 0xC0D0;
 
 #define LOG_FUNCTION() LOGD("function track: %{public}s", __FUNCTION__)
 #define LOG_CALLBACK(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback))
+#define LOG_CALLBACK_DEBUG(funcName, callback) CallbackLogger _(funcName, reinterpret_cast<uintptr_t>(callback), true)
 
 #define LOGF_ABORT(fmt, ...)      \
     do {                          \
@@ -251,6 +253,12 @@ enum AceLogTag : uint8_t {
 
 ACE_FORCE_EXPORT extern const std::unordered_map<AceLogTag, const char*> g_DOMAIN_CONTENTS_MAP;
 
+// Returns the domain contents string for the given log tag.
+// Extracted as a single out-of-line function to avoid inlining
+// unordered_map::at (including its exception path) at every log call site,
+// which inflates the size of every shared library using the log macros.
+ACE_FORCE_EXPORT const char* __attribute__((noinline)) GetDomainContents(AceLogTag tag);
+
 enum class LogDomain : uint32_t {
     FRAMEWORK = 0,
     JS_APP,
@@ -294,15 +302,22 @@ private:
 
 ACE_FORCE_EXPORT bool LogBacktrace(size_t maxFrameNums = 256);
 
+ACE_FORCE_EXPORT void SetCallbackDebugEnabled(bool enabled);
+
 class ACE_FORCE_EXPORT CallbackLogger final {
 public:
-    CallbackLogger(const std::string& funcName, uintptr_t callback);
+    CallbackLogger(const std::string& funcName, uintptr_t callback, bool checkDebug = false)
+        : CallbackLogger(funcName.c_str(), callback, checkDebug) {}
+    CallbackLogger(const char* funcName, uintptr_t callback, bool checkDebug = false);
     ~CallbackLogger();
     CallbackLogger(const CallbackLogger&) = delete;
     CallbackLogger& operator=(const CallbackLogger&) = delete;
 private:
-    std::string msg_;
-    uintptr_t lastObjAddr_ = 0;
+    void Initialize(const char* funcName, uintptr_t callback);
+
+    std::optional<uintptr_t> lastObjAddr_;
+    static constexpr size_t MAX_MSG_LEN = 256;
+    char msgBuf_[MAX_MSG_LEN] {};
 };
 } // namespace OHOS::Ace
 

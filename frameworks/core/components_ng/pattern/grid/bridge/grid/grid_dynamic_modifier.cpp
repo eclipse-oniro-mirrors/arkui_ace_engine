@@ -830,7 +830,7 @@ void SetGridLayoutOptions(ArkUINodeHandle node, ArkUIGridLayoutOptions option)
         gridLayoutOptions.getSizeByIndex = [callback, userData](int32_t index) -> GridItemSize {
             ArkUI_GridItemSize arkSize {};
             {
-                LOG_CALLBACK("OH_ArkUI_GridLayoutOptions_RegisterGetIrregularSizeByIndexCallback", callback);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_GridLayoutOptions_RegisterGetIrregularSizeByIndexCallback", callback);
                 arkSize = callback(index, userData);
             }
             return GridItemSize { arkSize.rowSpan, arkSize.columnSpan };
@@ -842,7 +842,7 @@ void SetGridLayoutOptions(ArkUINodeHandle node, ArkUIGridLayoutOptions option)
         gridLayoutOptions.getRectByIndex = [callback, userData](int32_t index) -> GridItemRect {
             ArkUI_GridItemRect arkRect {};
             {
-                LOG_CALLBACK("OH_ArkUI_GridLayoutOptions_RegisterGetRectByIndexCallback", callback);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_GridLayoutOptions_RegisterGetRectByIndexCallback", callback);
                 arkRect = callback(index, userData);
             }
             return GridItemRect { arkRect.rowStart, arkRect.rowSpan, arkRect.columnStart, arkRect.columnSpan };

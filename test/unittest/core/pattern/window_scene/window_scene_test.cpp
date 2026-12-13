@@ -46,6 +46,8 @@
 #undef private
 #undef protected
 
+#include "test/unittest/core/pattern/window_scene/mock/mock_perf_interfaces.h"
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -131,6 +133,90 @@ RefPtr<WindowScene> WindowSceneTest::CreateWindowSceneForStartingWindowTest(Rose
     windowScene->startingWindow_->renderContext_ = AceType::MakeRefPtr<RenderContext>();
     CHECK_EQUAL_RETURN(windowScene->startingWindow_->renderContext_, nullptr, nullptr);
     return windowScene;
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_FirstCallReports
+ * @tc.desc: First call to ReportStartingWindowAnimationEnd flips the reported flag
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_FirstCallReports, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create windowScene.
+     */
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+
+    /**
+     * @tc.steps: step2. The report flag starts as false, first report turns it true.
+     * @tc.expected: startingWindowAnimationReported_ flips from false to true.
+     */
+    EXPECT_FALSE(windowScene->startingWindowAnimationReported_);
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_ReportOnlyOnce
+ * @tc.desc: Repeating ReportStartingWindowAnimationEnd is deduplicated by the reported flag
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ReportOnlyOnce, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create windowScene and report for the first time.
+     */
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+
+    /**
+     * @tc.steps: step2. A repeated report is skipped by the guard.
+     * @tc.expected: startingWindowAnimationReported_ keeps true.
+     */
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_ResetAndReportAgain
+ * @tc.desc: Resetting the reported flag enables a subsequent report (new animation cycle)
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetAndReportAgain, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create windowScene and report for the first time.
+     */
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+
+    /**
+     * @tc.steps: step2. Reset the flag (simulate the animation start) and report again.
+     * @tc.expected: startingWindowAnimationReported_ turns true again.
+     */
+    windowScene->startingWindowAnimationReported_ = false;
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
 }
 
 /**
@@ -1660,4 +1746,123 @@ HWTEST_F(WindowSceneTest, OnActivation_TryUseSnapshot_FallbackToRemove, TestSize
     EXPECT_EQ(windowScene->snapshotWindow_, nullptr);
     EXPECT_NE(windowScene->startingWindow_, nullptr);
 }
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_PassesSessionBundleName
+ * @tc.desc: ReportStartingWindowAnimationEnd forwards the session bundleName to PerfInterfaces
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_PassesSessionBundleName, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Clean the observation state and create a windowScene with BUNDLE_NAME.
+     */
+    ResetNotifySplashExitTimeForTest();
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    ASSERT_EQ(windowScene->session_->GetSessionInfo().bundleName_, BUNDLE_NAME);
+    /**
+     * @tc.steps: step2. Trigger the starting window animation end report.
+     * @tc.expected: The session bundleName is forwarded unchanged exactly once.
+     */
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 1);
+    EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
+    EXPECT_GT(GetLastSplashExitTimeForTest(), 0);
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_PassesSubBundleName
+ * @tc.desc: ReportStartingWindowAnimationEnd preserves a bundleName containing a sub-bundle suffix
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_PassesSubBundleName, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Clean the observation state and create a windowScene with a sub bundleName.
+     */
+    const std::string subBundleName = "com.example.helloworld:sub";
+    ResetNotifySplashExitTimeForTest();
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = subBundleName,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    /**
+     * @tc.steps: step2. Trigger the starting window animation end report.
+     * @tc.expected: The sub bundleName is forwarded character by character without truncation.
+     */
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 1);
+    EXPECT_EQ(GetLastSplashExitBundleNameForTest(), subBundleName);
+    EXPECT_EQ(GetLastSplashExitBundleNameForTest().length(), subBundleName.length());
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_DedupKeepsFirstBundleName
+ * @tc.desc: A duplicated report is skipped, so the bundleName is forwarded only on the first call
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_DedupKeepsFirstBundleName, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Clean the observation state and report once.
+     */
+    ResetNotifySplashExitTimeForTest();
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    windowScene->ReportStartingWindowAnimationEnd();
+    ASSERT_EQ(GetNotifySplashExitTimeCallCountForTest(), 1);
+    /**
+     * @tc.steps: step2. Report again for the same animation cycle.
+     * @tc.expected: No additional bundleName is forwarded and the observed value is unchanged.
+     */
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 1);
+    EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
+    EXPECT_TRUE(windowScene->startingWindowAnimationReported_);
+}
+
+/**
+ * @tc.name: ReportStartingWindowAnimationEnd_ResetForwardsBundleNameAgain
+ * @tc.desc: Resetting the reported flag makes the next report forward bundleName again
+ * @tc.type: FUNC
+ */
+HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetForwardsBundleNameAgain, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Report once, then reset the flag to simulate a new animation cycle.
+     */
+    ResetNotifySplashExitTimeForTest();
+    Rosen::SessionInfo sessionInfo = {
+        .abilityName_ = ABILITY_NAME,
+        .bundleName_ = BUNDLE_NAME,
+        .moduleName_ = MODULE_NAME,
+    };
+    auto windowScene = CreateWindowSceneForStartingWindowTest(sessionInfo);
+    ASSERT_NE(windowScene, nullptr);
+    windowScene->ReportStartingWindowAnimationEnd();
+    ASSERT_EQ(GetNotifySplashExitTimeCallCountForTest(), 1);
+    windowScene->startingWindowAnimationReported_ = false;
+    /**
+     * @tc.steps: step2. Report again after the reset.
+     * @tc.expected: bundleName is forwarded a second time.
+     */
+    windowScene->ReportStartingWindowAnimationEnd();
+    EXPECT_EQ(GetNotifySplashExitTimeCallCountForTest(), 2);
+    EXPECT_EQ(GetLastSplashExitBundleNameForTest(), BUNDLE_NAME);
+}
+
 } // namespace OHOS::Ace::NG

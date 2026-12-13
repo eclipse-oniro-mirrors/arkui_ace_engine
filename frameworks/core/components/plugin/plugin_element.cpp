@@ -285,7 +285,12 @@ void PluginElement::RunPluginContainer()
     CHECK_NULL_VOID(pluginNode);
     pluginNode->SetPluginSubContainer(pluginSubContainer_);
 
-    uiTaskExecutor.PostTask([this, weak, plugin] { RunPluginTask(weak, plugin); }, "ArkUIPluginContainerRun");
+    uiTaskExecutor.PostTask(
+        [weak, plugin] {
+            auto element = weak.Upgrade();
+            CHECK_NULL_VOID(element);
+            element->RunPluginTask(weak, plugin);
+        }, "ArkUIPluginContainerRun");
 }
 
 RefPtr<RenderNode> PluginElement::CreateRenderNode()

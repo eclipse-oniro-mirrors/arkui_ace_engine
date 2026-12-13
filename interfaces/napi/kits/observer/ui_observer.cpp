@@ -78,17 +78,11 @@ std::unordered_map<napi_ref, UIObserver::NavIdAndListenersMap> UIObserver::abili
 std::unordered_map<int32_t, UIObserver::NavIdAndListenersMap> UIObserver::uiContextNavDesSwitchListeners_;
 std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::infosForNavDesSwitch_;
 
-std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-    UIObserver::abilityContextWillClickListeners_;
 std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedWillClickListeners_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::willClickInfos_;
 
-std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-    UIObserver::abilityContextDidClickListeners_;
 std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedDidClickListeners_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::didClickInfos_;
 
 std::list<std::shared_ptr<UIObserverListener>> UIObserver::tabContentStateListeners_;
 std::unordered_map<std::string, std::list<std::shared_ptr<UIObserverListener>>>
@@ -98,28 +92,15 @@ std::list<std::shared_ptr<UIObserverListener>> UIObserver::tabChangeListeners_;
 std::unordered_map<std::string, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedTabChangeListeners_;
 
-std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-    UIObserver::abilityContextBeforePanStartListeners_;
 std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedBeforePanStartListeners_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::beforePanStartInfos_;
-std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-    UIObserver::abilityContextBeforePanEndListeners_;
 std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedBeforePanEndListeners_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::beforePanEndInfos_;
 
-std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-    UIObserver::abilityContextAfterPanStartListeners_;
 std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedAfterPanStartListeners_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::afterPanStartInfos_;
-std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>>
-    UIObserver::abilityContextAfterPanEndListeners_;
 std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>
     UIObserver::specifiedAfterPanEndListeners_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::afterPanEndInfos_;
-std::unordered_map<napi_ref, NG::AbilityContextInfo> UIObserver::PanGestureInfos_;
 
 std::unordered_map<NG::FrameNode*, std::shared_ptr<UIObserver::NodeRenderListener>>
     UIObserver::specifiedNodeRenderStateListeners_;
@@ -989,33 +970,6 @@ void UIObserver::HandleListenersWithSpecifiedNavigationId(
 }
 
 void UIObserver::RegisterWillClickCallback(
-    napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextWillClickListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = willClickInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            auto& holder = abilityContextWillClickListeners_[ref];
-            if (std::find(holder.begin(), holder.end(), listener) != holder.end()) {
-                return;
-            }
-            holder.emplace_back(listener);
-            return;
-        }
-    }
-    napi_ref newRef = nullptr;
-    napi_create_reference(env, uiAbilityContext, 1, &newRef);
-    abilityContextWillClickListeners_[newRef] = std::list<std::shared_ptr<UIObserverListener>>({ listener });
-    willClickInfos_[newRef] = info;
-}
-
-void UIObserver::RegisterWillClickCallback(
     int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener)
 {
     if (uiContextInstanceId == 0) {
@@ -1032,42 +986,6 @@ void UIObserver::RegisterWillClickCallback(
         return;
     }
     holder.emplace_back(listener);
-}
-
-void UIObserver::UnRegisterWillClickCallback(napi_env env, napi_value uiAbilityContext, napi_value callback)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextWillClickListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = willClickInfos_[ref];
-        if (!info.IsEqual(localInfo)) {
-            continue;
-        }
-        auto& holder = abilityContextWillClickListeners_[listenerPair.first];
-        if (callback == nullptr) {
-            holder.clear();
-            TAG_LOGI(AceLogTag::ACE_OBSERVER, "SubEvent op=off_all, kit=ArkUI, event=willClick");
-        } else {
-            holder.erase(
-                std::remove_if(
-                    holder.begin(),
-                    holder.end(),
-                    [callback](const std::shared_ptr<UIObserverListener>& registeredListener) {
-                        return registeredListener->NapiEqual(callback);
-                    }),
-                holder.end());
-        }
-        if (holder.empty()) {
-            willClickInfos_.erase(ref);
-            abilityContextWillClickListeners_.erase(ref);
-            napi_delete_reference(env, ref);
-        }
-    }
 }
 
 void UIObserver::UnRegisterWillClickCallback(int32_t uiContextInstanceId, napi_value callback)
@@ -1103,21 +1021,6 @@ void UIObserver::HandleWillClick(NG::AbilityContextInfo& info, const GestureEven
     if (!scope) {
         return;
     }
-    for (auto listenerPair : abilityContextWillClickListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = willClickInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            napi_value abilityContext = nullptr;
-            napi_get_reference_value(env, ref, &abilityContext);
-
-            auto& holder = abilityContextWillClickListeners_[ref];
-            for (const auto& listener : holder) {
-                listener->OnWillClick(gestureEventInfo, clickInfo, frameNode);
-            }
-            break;
-        }
-    }
-
     auto currentId = Container::CurrentId();
     auto iter = specifiedWillClickListeners_.find(currentId);
     if (iter == specifiedWillClickListeners_.end()) {
@@ -1127,33 +1030,6 @@ void UIObserver::HandleWillClick(NG::AbilityContextInfo& info, const GestureEven
     for (const auto& listener : holder) {
         listener->OnWillClick(gestureEventInfo, clickInfo, frameNode);
     }
-}
-
-void UIObserver::RegisterDidClickCallback(
-    napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextDidClickListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = didClickInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            auto& holder = abilityContextDidClickListeners_[ref];
-            if (std::find(holder.begin(), holder.end(), listener) != holder.end()) {
-                return;
-            }
-            holder.emplace_back(listener);
-            return;
-        }
-    }
-    napi_ref newRef = nullptr;
-    napi_create_reference(env, uiAbilityContext, 1, &newRef);
-    abilityContextDidClickListeners_[newRef] = std::list<std::shared_ptr<UIObserverListener>>({ listener });
-    didClickInfos_[newRef] = info;
 }
 
 void UIObserver::RegisterDidClickCallback(
@@ -1173,42 +1049,6 @@ void UIObserver::RegisterDidClickCallback(
         return;
     }
     holder.emplace_back(listener);
-}
-
-void UIObserver::UnRegisterDidClickCallback(napi_env env, napi_value uiAbilityContext, napi_value callback)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextDidClickListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = didClickInfos_[ref];
-        if (!info.IsEqual(localInfo)) {
-            continue;
-        }
-        auto& holder = abilityContextDidClickListeners_[listenerPair.first];
-        if (callback == nullptr) {
-            holder.clear();
-            TAG_LOGI(AceLogTag::ACE_OBSERVER, "SubEvent op=off_all, kit=ArkUI, event=didClick");
-        } else {
-            holder.erase(
-                std::remove_if(
-                    holder.begin(),
-                    holder.end(),
-                    [callback](const std::shared_ptr<UIObserverListener>& registeredListener) {
-                        return registeredListener->NapiEqual(callback);
-                    }),
-                holder.end());
-        }
-        if (holder.empty()) {
-            didClickInfos_.erase(ref);
-            abilityContextDidClickListeners_.erase(ref);
-            napi_delete_reference(env, ref);
-        }
-    }
 }
 
 void UIObserver::UnRegisterDidClickCallback(int32_t uiContextInstanceId, napi_value callback)
@@ -1244,21 +1084,6 @@ void UIObserver::HandleDidClick(NG::AbilityContextInfo& info, const GestureEvent
     if (!scope) {
         return;
     }
-    for (auto listenerPair : abilityContextDidClickListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = didClickInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            napi_value abilityContext = nullptr;
-            napi_get_reference_value(env, ref, &abilityContext);
-
-            auto& holder = abilityContextDidClickListeners_[ref];
-            for (const auto& listener : holder) {
-                listener->OnDidClick(gestureEventInfo, clickInfo, frameNode);
-            }
-            break;
-        }
-    }
-
     auto currentId = Container::CurrentId();
     auto iter = specifiedDidClickListeners_.find(currentId);
     if (iter == specifiedDidClickListeners_.end()) {
@@ -1268,33 +1093,6 @@ void UIObserver::HandleDidClick(NG::AbilityContextInfo& info, const GestureEvent
     for (const auto& listener : holder) {
         listener->OnDidClick(gestureEventInfo, clickInfo, frameNode);
     }
-}
-
-void UIObserver::RegisterBeforePanStartCallback(
-    napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextBeforePanStartListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = beforePanStartInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            auto& holder = listenerPair.second;
-            if (std::find(holder.begin(), holder.end(), listener) != holder.end()) {
-                return;
-            }
-            holder.emplace_back(listener);
-            return;
-        }
-    }
-    napi_ref newRef = nullptr;
-    napi_create_reference(env, uiAbilityContext, 1, &newRef);
-    abilityContextBeforePanStartListeners_[newRef] = std::list<std::shared_ptr<UIObserverListener>>({ listener });
-    beforePanStartInfos_[newRef] = info;
 }
 
 void UIObserver::RegisterBeforePanStartCallback(
@@ -1314,42 +1112,6 @@ void UIObserver::RegisterBeforePanStartCallback(
         return;
     }
     holder.emplace_back(listener);
-}
-
-void UIObserver::UnRegisterBeforePanStartCallback(napi_env env, napi_value uiAbilityContext, napi_value callback)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextBeforePanStartListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = beforePanStartInfos_[ref];
-        if (!info.IsEqual(localInfo)) {
-            continue;
-        }
-        auto& holder = listenerPair.second;
-        if (callback == nullptr) {
-            holder.clear();
-            TAG_LOGI(AceLogTag::ACE_OBSERVER, "SubEvent op=off_all, kit=ArkUI, event=beforePanStart");
-        } else {
-            holder.erase(
-                std::remove_if(
-                    holder.begin(),
-                    holder.end(),
-                    [callback](const std::shared_ptr<UIObserverListener>& registeredListener) {
-                        return registeredListener->NapiEqual(callback);
-                    }),
-                holder.end());
-        }
-        if (holder.empty()) {
-            beforePanStartInfos_.erase(ref);
-            abilityContextBeforePanStartListeners_.erase(ref);
-            napi_delete_reference(env, ref);
-        }
-    }
 }
 
 void UIObserver::UnRegisterBeforePanStartCallback(int32_t uiContextInstanceId, napi_value callback)
@@ -1378,33 +1140,6 @@ void UIObserver::UnRegisterBeforePanStartCallback(int32_t uiContextInstanceId, n
 }
 
 void UIObserver::RegisterBeforePanEndCallback(
-    napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextBeforePanEndListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = beforePanEndInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            auto& holder = listenerPair.second;
-            if (std::find(holder.begin(), holder.end(), listener) != holder.end()) {
-                return;
-            }
-            holder.emplace_back(listener);
-            return;
-        }
-    }
-    napi_ref newRef = nullptr;
-    napi_create_reference(env, uiAbilityContext, 1, &newRef);
-    abilityContextBeforePanEndListeners_[newRef] = std::list<std::shared_ptr<UIObserverListener>>({ listener });
-    beforePanEndInfos_[newRef] = info;
-}
-
-void UIObserver::RegisterBeforePanEndCallback(
     int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener)
 {
     if (uiContextInstanceId == 0) {
@@ -1421,42 +1156,6 @@ void UIObserver::RegisterBeforePanEndCallback(
         return;
     }
     holder.emplace_back(listener);
-}
-
-void UIObserver::UnRegisterBeforePanEndCallback(napi_env env, napi_value uiAbilityContext, napi_value callback)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextBeforePanEndListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = beforePanEndInfos_[ref];
-        if (!info.IsEqual(localInfo)) {
-            continue;
-        }
-        auto& holder = listenerPair.second;
-        if (callback == nullptr) {
-            holder.clear();
-            TAG_LOGI(AceLogTag::ACE_OBSERVER, "SubEvent op=off_all, kit=ArkUI, event=beforePanEnd");
-        } else {
-            holder.erase(
-                std::remove_if(
-                    holder.begin(),
-                    holder.end(),
-                    [callback](const std::shared_ptr<UIObserverListener>& registeredListener) {
-                        return registeredListener->NapiEqual(callback);
-                    }),
-                holder.end());
-        }
-        if (holder.empty()) {
-            beforePanEndInfos_.erase(ref);
-            abilityContextBeforePanEndListeners_.erase(ref);
-            napi_delete_reference(env, ref);
-        }
-    }
 }
 
 void UIObserver::UnRegisterBeforePanEndCallback(int32_t uiContextInstanceId, napi_value callback)
@@ -1485,33 +1184,6 @@ void UIObserver::UnRegisterBeforePanEndCallback(int32_t uiContextInstanceId, nap
 }
 
 void UIObserver::RegisterAfterPanStartCallback(
-    napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextAfterPanStartListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = afterPanStartInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            auto& holder = listenerPair.second;
-            if (std::find(holder.begin(), holder.end(), listener) != holder.end()) {
-                return;
-            }
-            holder.emplace_back(listener);
-            return;
-        }
-    }
-    napi_ref newRef = nullptr;
-    napi_create_reference(env, uiAbilityContext, 1, &newRef);
-    abilityContextAfterPanStartListeners_[newRef] = std::list<std::shared_ptr<UIObserverListener>>({ listener });
-    afterPanStartInfos_[newRef] = info;
-}
-
-void UIObserver::RegisterAfterPanStartCallback(
     int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener)
 {
     if (uiContextInstanceId == 0) {
@@ -1528,42 +1200,6 @@ void UIObserver::RegisterAfterPanStartCallback(
         return;
     }
     holder.emplace_back(listener);
-}
-
-void UIObserver::UnRegisterAfterPanStartCallback(napi_env env, napi_value uiAbilityContext, napi_value callback)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextAfterPanStartListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = afterPanStartInfos_[ref];
-        if (!info.IsEqual(localInfo)) {
-            continue;
-        }
-        auto& holder = listenerPair.second;
-        if (callback == nullptr) {
-            holder.clear();
-            TAG_LOGI(AceLogTag::ACE_OBSERVER, "SubEvent op=off_all, kit=ArkUI, event=afterPanStart");
-        } else {
-            holder.erase(
-                std::remove_if(
-                    holder.begin(),
-                    holder.end(),
-                    [callback](const std::shared_ptr<UIObserverListener>& registeredListener) {
-                        return registeredListener->NapiEqual(callback);
-                    }),
-                holder.end());
-        }
-        if (holder.empty()) {
-            afterPanStartInfos_.erase(ref);
-            abilityContextAfterPanStartListeners_.erase(ref);
-            napi_delete_reference(env, ref);
-        }
-    }
 }
 
 void UIObserver::UnRegisterAfterPanStartCallback(int32_t uiContextInstanceId, napi_value callback)
@@ -1592,33 +1228,6 @@ void UIObserver::UnRegisterAfterPanStartCallback(int32_t uiContextInstanceId, na
 }
 
 void UIObserver::RegisterAfterPanEndCallback(
-    napi_env env, napi_value uiAbilityContext, const std::shared_ptr<UIObserverListener>& listener)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextAfterPanEndListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = afterPanEndInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            auto& holder = listenerPair.second;
-            if (std::find(holder.begin(), holder.end(), listener) != holder.end()) {
-                return;
-            }
-            holder.emplace_back(listener);
-            return;
-        }
-    }
-    napi_ref newRef = nullptr;
-    napi_create_reference(env, uiAbilityContext, 1, &newRef);
-    abilityContextAfterPanEndListeners_[newRef] = std::list<std::shared_ptr<UIObserverListener>>({ listener });
-    afterPanEndInfos_[newRef] = info;
-}
-
-void UIObserver::RegisterAfterPanEndCallback(
     int32_t uiContextInstanceId, const std::shared_ptr<UIObserverListener>& listener)
 {
     if (uiContextInstanceId == 0) {
@@ -1635,42 +1244,6 @@ void UIObserver::RegisterAfterPanEndCallback(
         return;
     }
     holder.emplace_back(listener);
-}
-
-void UIObserver::UnRegisterAfterPanEndCallback(napi_env env, napi_value uiAbilityContext, napi_value callback)
-{
-    ScopeRAII scope(env);
-    if (!scope) {
-        return;
-    }
-    NG::AbilityContextInfo info;
-    GetAbilityInfos(env, uiAbilityContext, info);
-    for (auto listenerPair : abilityContextAfterPanEndListeners_) {
-        auto ref = listenerPair.first;
-        auto localInfo = afterPanEndInfos_[ref];
-        if (!info.IsEqual(localInfo)) {
-            continue;
-        }
-        auto& holder = listenerPair.second;
-        if (callback == nullptr) {
-            holder.clear();
-            TAG_LOGI(AceLogTag::ACE_OBSERVER, "SubEvent op=off_all, kit=ArkUI, event=afterPanEnd");
-        } else {
-            holder.erase(
-                std::remove_if(
-                    holder.begin(),
-                    holder.end(),
-                    [callback](const std::shared_ptr<UIObserverListener>& registeredListener) {
-                        return registeredListener->NapiEqual(callback);
-                    }),
-                holder.end());
-        }
-        if (holder.empty()) {
-            afterPanEndInfos_.erase(ref);
-            abilityContextAfterPanEndListeners_.erase(ref);
-            napi_delete_reference(env, ref);
-        }
-    }
 }
 
 void UIObserver::UnRegisterAfterPanEndCallback(int32_t uiContextInstanceId, napi_value callback)
@@ -1708,25 +1281,7 @@ void UIObserver::HandlePanGestureAccept(NG::AbilityContextInfo& info, const Gest
         return;
     }
 
-    auto [listeners, specifiedListeners] = GetPanGestureListeners(panGestureInfo);
-    if (listeners.empty() && specifiedListeners.empty()) {
-        return;
-    }
-    for (auto& listenerPair : listeners) {
-        auto ref = listenerPair.first;
-        auto localInfo = PanGestureInfos_[ref];
-        if (info.IsEqual(localInfo)) {
-            napi_value abilityContext = nullptr;
-            napi_get_reference_value(env, ref, &abilityContext);
-
-            auto& holder = listenerPair.second;
-            for (const auto& listener : holder) {
-                listener->OnPanGestureStateChange(gestureEventInfo, current, frameNode);
-            }
-            break;
-        }
-    }
-
+    auto& specifiedListeners = GetPanGestureListeners(panGestureInfo);
     auto currentId = Container::CurrentId();
     auto iter = specifiedListeners.find(currentId);
     if (iter == specifiedListeners.end()) {
@@ -1738,24 +1293,24 @@ void UIObserver::HandlePanGestureAccept(NG::AbilityContextInfo& info, const Gest
     }
 }
 
-UIObserver::PanGestureListenersPair UIObserver::GetPanGestureListeners(const NG::PanGestureInfo& panGestureInfo)
+std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>>& UIObserver::GetPanGestureListeners(
+    const NG::PanGestureInfo& panGestureInfo)
 {
-    static std::unordered_map<napi_ref, std::list<std::shared_ptr<UIObserverListener>>> emptyListeners;
     static std::unordered_map<int32_t, std::list<std::shared_ptr<UIObserverListener>>> emptySpecifiedListeners;
     if (panGestureInfo.callbackState == NG::CurrentCallbackState::START &&
         panGestureInfo.gestureState == NG::PanGestureState::BEFORE) {
-        return { abilityContextBeforePanStartListeners_, specifiedBeforePanStartListeners_ };
+        return specifiedBeforePanStartListeners_;
     } else if (panGestureInfo.callbackState == NG::CurrentCallbackState::END &&
                panGestureInfo.gestureState == NG::PanGestureState::BEFORE) {
-        return { abilityContextBeforePanEndListeners_, specifiedBeforePanEndListeners_ };
+        return specifiedBeforePanEndListeners_;
     } else if (panGestureInfo.callbackState == NG::CurrentCallbackState::START &&
                panGestureInfo.gestureState == NG::PanGestureState::AFTER) {
-        return { abilityContextAfterPanStartListeners_, specifiedAfterPanStartListeners_ };
+        return specifiedAfterPanStartListeners_;
     } else if (panGestureInfo.callbackState == NG::CurrentCallbackState::END &&
                panGestureInfo.gestureState == NG::PanGestureState::AFTER) {
-        return { abilityContextAfterPanEndListeners_, specifiedAfterPanEndListeners_ };
+        return specifiedAfterPanEndListeners_;
     } else {
-        return { emptyListeners, emptySpecifiedListeners };
+        return emptySpecifiedListeners;
     }
 }
 

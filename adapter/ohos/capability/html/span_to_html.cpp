@@ -680,7 +680,7 @@ std::string SpanToHtml::ToHtml(const SpanString& spanString)
             }
             auto content = UtfUtils::Str16DebugToStr8(item->GetSpanContent());
             auto wContent = StringUtils::ToWstring(content);
-            if (wContent.back() == L'\n') {
+            if (!wContent.empty() && wContent.back() == L'\n') {
                 if (newLine) {
                     str.insert(paragrapStart, "<p>");
                     paragrapStart = 0;
@@ -732,7 +732,7 @@ void SpanToHtml::HandleSingleSpanItemHtml(const RefPtr<NG::SpanItem>& item, std:
         }
         auto content = UtfUtils::Str16DebugToStr8(item->GetSpanContent());
         auto wContent = StringUtils::ToWstring(content);
-        if (wContent.back() == L'\n') {
+        if (!wContent.empty() && wContent.back() == L'\n') {
             if (newLine) {
                 str.insert(paragraphStart, "<p>");
                 paragraphStart = 0;
@@ -782,7 +782,7 @@ std::string SpanToHtml::ToHtmlForNormalType(const NG::FontStyle& fontStyle,
     out += "<span " + NormalStyleToHtml(fontStyle, textLineStyle) + ">";
     auto content = UtfUtils::Str16DebugToStr8(contentStr);
     auto wContent = StringUtils::ToWstring(content);
-    if (wContent.back() == L'\n') {
+    if (!wContent.empty() && wContent.back() == L'\n') {
         if (newLine) {
             out.insert(paragraphStart, "<p>");
             paragraphStart = 0;

@@ -19,7 +19,9 @@
 #include <map>
 #include <set>
 
+#include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_strategy.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 #include "core/components_ng/pattern/waterflow/layout/sliding_window/water_flow_layout_sw.h"
 #include "core/components_ng/syntax/arkoala_lazy_node.h"
 #include "core/components_ng/syntax/lazy_for_each_model_ng.h"
@@ -2096,6 +2098,32 @@ HWTEST_F(WaterFlowScrollerTestNg, WFFastScrollEmptyData, TestSize.Level1)
         EXPECT_FALSE(pattern_->AnimateRunning());
         EXPECT_TRUE(std::isfinite(pattern_->GetTotalOffset()));
     }
+}
+
+/**
+ * @tc.name: WFFastScrollLastItemWithEdges
+ * @tc.desc: LAST_ITEM with a header and footer resolves to the last data item.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollerTestNg, WFFastScrollLastItemWithEdges, TestSize.Level1)
+{
+    CreateWaterFlow();
+    CreateItemsInLazyForEach(20, [](int32_t) { return 100.0f; });
+    CreateDone();
+    auto Edge = [](float height) {
+        auto node = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+            AceType::MakeRefPtr<LinearLayoutPattern>(true));
+        node->GetLayoutProperty()->UpdateUserDefinedIdealSize(CalcSize(std::nullopt, CalcLength(height)));
+        return node;
+    };
+    pattern_->SetEdge(true, Edge(50.0f), pattern_->BeginEdgeUpdate(true));
+    pattern_->SetEdge(false, Edge(40.0f), pattern_->BeginEdgeUpdate(false));
+    FlushUITasks();
+    const int32_t dataCount = pattern_->GetDataCount();
+    ASSERT_GT(dataCount, 0);
+    pattern_->ScrollToIndexFastScroll(LAST_ITEM, true, ScrollAlign::END, 0.0f, FastScrollMode::SKIP_MEASURE);
+    ASSERT_NE(pattern_->fastScrollState_, nullptr);
+    EXPECT_EQ(pattern_->fastScrollState_->index, dataCount - 1);
 }
 #endif
 } // namespace OHOS::Ace::NG

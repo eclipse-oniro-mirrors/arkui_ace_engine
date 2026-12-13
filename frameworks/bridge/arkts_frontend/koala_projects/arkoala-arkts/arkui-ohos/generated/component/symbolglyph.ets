@@ -30,7 +30,7 @@ import { ComponentBase } from './../ComponentBase'
 import { PeerNode } from './../PeerNode'
 import { Resource as global_resource_Resource } from 'global.resource'
 import { ResourceColor, Resource as arkui_component_units_Resource, ColorMetrics as arkui_component_units_ColorMetrics, ResourceStr } from './units'
-import { Color as arkui_component_enums_Color, FontWeight } from './enums'
+import { Color as arkui_component_enums_Color, FontWeight, VibrancyMode } from './enums'
 import { ColorMetrics as arkui_Graphics_ColorMetrics } from 'arkui.Graphics'
 import { CallbackKind } from './../framework/peers/CallbackKind'
 import { memo, memo_stable, memo_skip } from 'arkui.stateManagement.runtime'
@@ -381,6 +381,18 @@ export class ArkSymbolGlyphPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._SymbolGlyphAttribute_setSymbolShadow(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setVibrancyModeAttribute(value: VibrancyMode | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = (value as VibrancyMode)
+            thisSerializer.writeInt32(valueTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._SymbolGlyphAttribute_setVibrancyMode(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
     setFontWeight1Attribute(value: int32 | FontWeight | ResourceStr | undefined, fontWeightConfigs?: FontWeightConfigs): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (value !== undefined) {
@@ -523,6 +535,9 @@ export interface SymbolGlyphAttribute extends CommonMethod {
     symbolShadow(value: ShadowOptions | undefined): this {
         throw new Error('Unimplemented method symbolShadow')
     }
+    vibrancyMode(value: VibrancyMode | undefined): this {
+        throw new Error('Unimplemented method vibrancyMode')
+    }
     fontWeight(value: int32 | FontWeight | ResourceStr | undefined, fontWeightConfigs?: FontWeightConfigs): this {
         throw new Error('Unimplemented method fontWeight')
     }
@@ -600,6 +615,11 @@ export class ArkSymbolGlyphComponent extends ArkCommonMethodComponent implements
     public symbolShadow(value: ShadowOptions | undefined): this {
         const value_casted = value as (ShadowOptions | undefined)
         this.getPeer()?.setSymbolShadowAttribute(value_casted)
+        return this
+    }
+    public vibrancyMode(value: VibrancyMode | undefined): this {
+        const value_casted = value as (VibrancyMode | undefined)
+        this.getPeer()?.setVibrancyModeAttribute(value_casted)
         return this
     }
     public fontWeight(value: int32 | FontWeight | ResourceStr | undefined, fontWeightConfigs?: FontWeightConfigs): this {

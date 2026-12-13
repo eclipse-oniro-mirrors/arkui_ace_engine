@@ -1446,4 +1446,80 @@ HWTEST_F(TabsPatternSidebarTddTestNg, ApplySidebarSystemMaterial004, TestSize.Le
     FlushUITasks();
     EXPECT_NE(sideBarNode->GetRenderContext()->GetSystemMaterial(), nullptr);
 }
+
+// ===================== sidebarResizable guard =====================
+
+/**
+ * @tc.name: IsDividerDraggableLegacyMinOnly001
+ * @tc.desc: Without sidebarResizable, legacy minSidebarWidth keeps divider
+ *           draggable even in BOTTOMTABBAR display mode (display-mode guard
+ *           applies only to the sidebarResizable path, preserving legacy).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, IsDividerDraggableLegacyMinOnly001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+
+    TabsItemDivider divider;
+    divider.isNull = false;
+    divider.strokeWidth = 1.0_vp;
+    layoutProperty_->UpdateSidebarDivider(divider);
+    layoutProperty_->UpdateMinSidebarWidth(Dimension(100.0f, DimensionUnit::VP));
+    // sidebarResizable unset (defaults to false)
+    pattern_->SetCurrentBarDisplayMode(TabBarDisplayMode::BOTTOMTABBAR);
+    // Legacy path: minSidebarWidth set → draggable, display mode does not block.
+    EXPECT_TRUE(pattern_->IsDividerDraggable());
+}
+
+/**
+ * @tc.name: IsDividerDraggableSidebarResizableNonSidebarMode001
+ * @tc.desc: With sidebarResizable=true in a non-SIDEBAR display mode, divider
+ *           is not draggable (display-mode guard applies to the
+ *           sidebarResizable path).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, IsDividerDraggableSidebarResizableNonSidebarMode001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+
+    TabsItemDivider divider;
+    divider.isNull = false;
+    divider.strokeWidth = 1.0_vp;
+    layoutProperty_->UpdateSidebarDivider(divider);
+    layoutProperty_->UpdateSidebarResizable(true);
+    pattern_->SetCurrentBarDisplayMode(TabBarDisplayMode::BOTTOMTABBAR);
+    // sidebarResizable path: non-SIDEBAR display mode blocks dragging.
+    EXPECT_FALSE(pattern_->IsDividerDraggable());
+}
+
+/**
+ * @tc.name: UpdateLayoutModeByWidthNoSidebarResizable001
+ * @tc.desc: Without sidebarResizable, UpdateLayoutModeByWidth is guarded out
+ *           and leaves isCollapsedLayoutMode_ at its default (false).
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, UpdateLayoutModeByWidthNoSidebarResizable001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+
+    auto sideBarPattern = CreateSideBarPattern();
+    ASSERT_NE(sideBarPattern, nullptr);
+    // sidebarResizable unset (defaults to false) → guard returns early.
+    EXPECT_FALSE(sideBarPattern->IsCollapsedLayoutMode());
+    sideBarPattern->UpdateLayoutModeByWidth();
+    // Guarded: layout mode must not switch.
+    EXPECT_FALSE(sideBarPattern->IsCollapsedLayoutMode());
+}
 } // namespace OHOS::Ace::NG

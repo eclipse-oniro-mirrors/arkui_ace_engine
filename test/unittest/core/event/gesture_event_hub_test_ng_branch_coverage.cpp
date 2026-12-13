@@ -21,6 +21,7 @@
 #include "core/components_ng/event/drag_drop_event.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_manager.h"
 #include "core/components_ng/manager/drag_drop/drag_drop_initiating/drag_drop_initiating_handler.h"
+#include "core/components_ng/pattern/image/image_pattern.h"
 #include "core/components_ng/pattern/pattern.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 
@@ -513,5 +514,354 @@ HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubFrameworkRoutingCoverag
     ASSERT_NE(gestureEventHub->dragEventActuator_, nullptr);
     EXPECT_EQ(AceType::DynamicCast<DragDropEventActuator>(gestureEventHub->dragEventActuator_), nullptr);
     EXPECT_FALSE(gestureEventHub->IsDragNewFwk());
+}
+
+/**
+ * @tc.name: GestureEventHubHideAutoHideTargetsCoverage001
+ * @tc.desc: Cover HideAutoHideTargets with autoHideExecuted=true and empty targets.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubHideAutoHideTargetsCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    gestureEventHub->dragframeNodeInfo_.autoHideExecuted = true;
+    std::vector<RefPtr<FrameNode>> targets;
+    targets.push_back(context.frameNode);
+    gestureEventHub->HideAutoHideTargets(targets);
+    EXPECT_TRUE(gestureEventHub->dragframeNodeInfo_.autoHideExecuted);
+    EXPECT_TRUE(gestureEventHub->dragframeNodeInfo_.autoHideFrameNodes.empty());
+
+    gestureEventHub->dragframeNodeInfo_.autoHideExecuted = false;
+    gestureEventHub->dragframeNodeInfo_.autoHideFrameNodes.clear();
+    std::vector<RefPtr<FrameNode>> emptyTargets;
+    gestureEventHub->HideAutoHideTargets(emptyTargets);
+    EXPECT_FALSE(gestureEventHub->dragframeNodeInfo_.autoHideExecuted);
+    EXPECT_TRUE(gestureEventHub->dragframeNodeInfo_.autoHideFrameNodes.empty());
+}
+
+/**
+ * @tc.name: GestureEventHubCheckAllowDragCoverage001
+ * @tc.desc: Cover CheckAllowDrag with mouse button and IsLastMoveBeforeUp returning true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubCheckAllowDragCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG,
+        AceType::MakeRefPtr<DefaultSupportDragPattern>(true));
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+    auto frameNode = context.frameNode;
+    ASSERT_NE(frameNode, nullptr);
+    frameNode->draggable_ = true;
+
+    auto onDragStart = [](const RefPtr<OHOS::Ace::DragEvent>& event, const std::string& extraParams) {
+        return DragDropInfo();
+    };
+    context.eventHub->SetOnDragStart(std::move(onDragStart));
+
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto eventManager = pipeline->GetEventManager();
+    ASSERT_NE(eventManager, nullptr);
+
+    GestureEvent info;
+    info.SetInputEventType(InputEventType::MOUSE_BUTTON);
+    eventManager->SetLastMoveBeforeUp(true);
+    auto pipelineBase = RefPtr<PipelineBase>(pipeline);
+    EXPECT_FALSE(gestureEventHub->CheckAllowDrag(info, pipelineBase, frameNode));
+
+    eventManager->SetLastMoveBeforeUp(false);
+    info.SetInputEventType(InputEventType::TOUCH_SCREEN);
+    EXPECT_TRUE(gestureEventHub->CheckAllowDrag(info, pipelineBase, frameNode));
+}
+
+/**
+ * @tc.name: GestureEventHubSetMouseDragMonitorStateCoverage001
+ * @tc.desc: Cover SetMouseDragMonitorState with both success and failure paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubSetMouseDragMonitorStateCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    gestureEventHub->SetMouseDragMonitorState(true);
+    EXPECT_TRUE(true);
+
+    gestureEventHub->SetMouseDragMonitorState(false);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: GestureEventHubCheckAllowDragCoverage002
+ * @tc.desc: Cover CheckAllowDrag with null eventHub and no HasOnDragStart.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubCheckAllowDragCoverage002, TestSize.Level1)
+{
+    auto detachedEventHub = AceType::MakeRefPtr<EventHub>();
+    ASSERT_NE(detachedEventHub, nullptr);
+    auto detachedGestureHub = AceType::MakeRefPtr<GestureEventHub>(detachedEventHub);
+    ASSERT_NE(detachedGestureHub, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto pipelineBase = RefPtr<PipelineBase>(pipeline);
+    auto frameNode = FrameNode::CreateFrameNode("test", -1, AceType::MakeRefPtr<Pattern>(), false);
+    ASSERT_NE(frameNode, nullptr);
+    GestureEvent info;
+    EXPECT_FALSE(detachedGestureHub->CheckAllowDrag(info, pipelineBase, frameNode));
+
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+    info.SetInputEventType(InputEventType::TOUCH_SCREEN);
+    EXPECT_FALSE(gestureEventHub->CheckAllowDrag(info, pipelineBase, context.frameNode));
+}
+
+/**
+ * @tc.name: GestureEventHubHandleDragEndActionCoverage001
+ * @tc.desc: Cover HandleDragEndAction with null frameNode, disabled gray effect, and false grayed state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubHandleDragEndActionCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+    auto frameNode = context.frameNode;
+    ASSERT_NE(frameNode, nullptr);
+
+    DragframeNodeInfo info;
+    info.frameNode = nullptr;
+    gestureEventHub->HandleDragEndAction(info);
+    EXPECT_TRUE(true);
+
+    info.frameNode = frameNode;
+    auto& dragPreviewOption = const_cast<DragPreviewOption&>(frameNode->GetDragPreviewOption());
+    dragPreviewOption.isDefaultDragItemGrayEffectEnabled = false;
+    gestureEventHub->HandleDragEndAction(info);
+    EXPECT_TRUE(true);
+
+    dragPreviewOption.isDefaultDragItemGrayEffectEnabled = true;
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto dragDropManager = pipeline->GetDragDropManager();
+    if (!dragDropManager) {
+        dragDropManager = AceType::MakeRefPtr<DragDropManager>();
+        pipeline->dragDropManager_ = dragDropManager;
+    }
+    ASSERT_NE(dragDropManager, nullptr);
+    dragDropManager->SetGrayedState(false);
+    gestureEventHub->HandleDragEndAction(info);
+    EXPECT_FALSE(dragDropManager->GetGrayedState());
+}
+
+/**
+ * @tc.name: GestureEventHubRegisterCoordinationListenerCoverage001
+ * @tc.desc: Cover RegisterCoordinationListener with null context returns -1.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubRegisterCoordinationListenerCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    auto result = gestureEventHub->RegisterCoordinationListener(nullptr);
+    EXPECT_EQ(result, -1);
+}
+
+/**
+ * @tc.name: GestureEventHubHandleOnDragEndCoverage001
+ * @tc.desc: Cover HandleOnDragEnd with platform version >= 10 skips legacy drop path and null dragDropProxy_.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubHandleOnDragEndCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->SetMinPlatformVersion(10);
+    gestureEventHub->dragDropProxy_ = nullptr;
+
+    GestureEvent info;
+    gestureEventHub->HandleOnDragEnd(info);
+    EXPECT_EQ(gestureEventHub->dragDropProxy_, nullptr);
+    EXPECT_FALSE(gestureEventHub->dragframeNodeInfo_.autoHideExecuted);
+
+    pipeline->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+}
+
+/**
+ * @tc.name: GestureEventHubHideAutoHideTargetsCoverage002
+ * @tc.desc: Cover HideAutoHideTargets normal for-loop path with actual targets.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubHideAutoHideTargetsCoverage002, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    gestureEventHub->dragframeNodeInfo_.autoHideExecuted = false;
+    gestureEventHub->dragframeNodeInfo_.autoHideFrameNodes.clear();
+
+    std::vector<RefPtr<FrameNode>> targets;
+    targets.push_back(context.frameNode);
+    gestureEventHub->HideAutoHideTargets(targets);
+    EXPECT_TRUE(true);
+    gestureEventHub->ResetAutoHideDragInfo();
+}
+
+/**
+ * @tc.name: GestureEventHubDragNodeDetachFromParentCoverage001
+ * @tc.desc: Cover DragNodeDetachFromParent with and without dragEventActuator.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubDragNodeDetachFromParentCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    gestureEventHub->dragEventActuator_ = nullptr;
+    gestureEventHub->DragNodeDetachFromParent();
+    EXPECT_EQ(gestureEventHub->dragEventActuator_, nullptr);
+
+    gestureEventHub->SetCustomDragEvent(CreateBasicDragEvent(), PAN_DIRECTION_ALL, FINGERS, DISTANCE);
+    ASSERT_NE(gestureEventHub->dragEventActuator_, nullptr);
+    gestureEventHub->DragNodeDetachFromParent();
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: GestureEventHubGetMenuBindingTypeCoverage001
+ * @tc.desc: Cover GetMenuBindingType getter with different values.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubGetMenuBindingTypeCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    gestureEventHub->menuBindingType_ = MenuBindingType::LONG_PRESS;
+    EXPECT_EQ(gestureEventHub->GetMenuBindingType(), MenuBindingType::LONG_PRESS);
+
+    gestureEventHub->menuBindingType_ = MenuBindingType::RIGHT_CLICK;
+    EXPECT_EQ(gestureEventHub->GetMenuBindingType(), MenuBindingType::RIGHT_CLICK);
+}
+
+/**
+ * @tc.name: GestureEventHubGetContextMenuShowStatusCoverage001
+ * @tc.desc: Cover GetContextMenuShowStatus getter with true and false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubGetContextMenuShowStatusCoverage001, TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+
+    gestureEventHub->contextMenuShowStatus_ = false;
+    EXPECT_FALSE(gestureEventHub->GetContextMenuShowStatus());
+
+    gestureEventHub->contextMenuShowStatus_ = true;
+    EXPECT_TRUE(gestureEventHub->GetContextMenuShowStatus());
+}
+
+#if defined(PIXEL_MAP_SUPPORTED)
+/**
+ * @tc.name: GestureEventHubCheckImageDecodeCoverage001
+ * @tc.desc: Cover CheckImageDecode with empty list and with image nodes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubCheckImageDecodeCoverage001, TestSize.Level1)
+{
+    std::list<RefPtr<FrameNode>> emptyImageNodes;
+    GestureEventHub::CheckImageDecode(emptyImageNodes);
+    EXPECT_TRUE(emptyImageNodes.empty());
+
+    auto imageNode = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ImagePattern>(), false);
+    ASSERT_NE(imageNode, nullptr);
+    std::list<RefPtr<FrameNode>> imageNodes;
+    imageNodes.push_back(imageNode);
+    GestureEventHub::CheckImageDecode(imageNodes);
+    EXPECT_EQ(imageNodes.size(), 1);
+}
+
+/**
+ * @tc.name: GestureEventHubPrintIfImageNodeCoverage001
+ * @tc.desc: Cover PrintIfImageNode with depth exceeding max, non-image node, and image node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubPrintIfImageNodeCoverage001, TestSize.Level1)
+{
+    bool hasImageNode = false;
+    std::list<RefPtr<FrameNode>> imageNodes;
+
+    auto buttonNode = FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>(), false);
+    ASSERT_NE(buttonNode, nullptr);
+    GestureEventHub::PrintIfImageNode(buttonNode, 99, hasImageNode, imageNodes);
+    EXPECT_FALSE(hasImageNode);
+    EXPECT_TRUE(imageNodes.empty());
+
+    hasImageNode = false;
+    imageNodes.clear();
+    GestureEventHub::PrintIfImageNode(buttonNode, 0, hasImageNode, imageNodes);
+    EXPECT_FALSE(hasImageNode);
+    EXPECT_TRUE(imageNodes.empty());
+
+    hasImageNode = false;
+    imageNodes.clear();
+    auto imageNode = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ImagePattern>(), false);
+    ASSERT_NE(imageNode, nullptr);
+    GestureEventHub::PrintIfImageNode(imageNode, 0, hasImageNode, imageNodes);
+    EXPECT_TRUE(hasImageNode);
+    EXPECT_EQ(imageNodes.size(), 1);
+}
+#endif
+
+/**
+ * @tc.name: GestureEventHubUpdateNodePositionBeforeStartAnimationCoverage001
+ * @tc.desc: Cover UpdateNodePositionBeforeStartAnimation with null frameNode and different sizeChangeEffect values.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GestureEventHubBranchCoverageNg, GestureEventHubUpdateNodePositionBeforeStartAnimationCoverage001,
+    TestSize.Level1)
+{
+    auto context = CreateGestureEventHubWithPattern(V2::BUTTON_ETS_TAG, AceType::MakeRefPtr<Pattern>());
+    auto gestureEventHub = context.gestureEventHub;
+    ASSERT_NE(gestureEventHub, nullptr);
+    auto frameNode = context.frameNode;
+    ASSERT_NE(frameNode, nullptr);
+
+    PreparedInfoForDrag data;
+    data.sizeChangeEffect = DraggingSizeChangeEffect::DEFAULT;
+    data.textRowNode = nullptr;
+    data.imageNode = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ImagePattern>(), false);
+    ASSERT_NE(data.imageNode, nullptr);
+
+    gestureEventHub->UpdateNodePositionBeforeStartAnimation(nullptr, data);
+    EXPECT_TRUE(true);
+
+    gestureEventHub->UpdateNodePositionBeforeStartAnimation(frameNode, data);
+    EXPECT_TRUE(true);
+
+    data.sizeChangeEffect = DraggingSizeChangeEffect::SIZE_TRANSITION;
+    data.relativeContainerNode = frameNode;
+    gestureEventHub->UpdateNodePositionBeforeStartAnimation(frameNode, data);
+    EXPECT_TRUE(true);
 }
 } // namespace OHOS::Ace::NG

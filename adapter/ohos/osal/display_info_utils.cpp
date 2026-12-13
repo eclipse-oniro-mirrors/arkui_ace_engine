@@ -86,7 +86,9 @@ std::vector<Rect> DisplayInfoUtils::GetCurrentFoldCreaseRegion()
     std::vector<Rect> rects;
     auto foldCreaseRegion = Rosen::DisplayManager::GetInstance().GetCurrentFoldCreaseRegion();
     if (!foldCreaseRegion) {
-        TAG_LOGW(AceLogTag::ACE_OVERLAY, "failed to get foldCreaseRegion");
+        if (GetIsFoldable()) {
+            TAG_LOGW(AceLogTag::ACE_OVERLAY, "failed to get foldCreaseRegion");
+        }
         return rects;
     }
 

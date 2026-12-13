@@ -154,7 +154,7 @@ void ParseGestureStyleLonPress(const OH_ArkUI_GestureStyle& gestureStyle, ArkUIG
         uiEvent->inputEvent = gestureEvent->eventData.rawPointerEvent;
         gestureEvent->eventData.rawPointerEvent = uiEvent;
         {
-            LOG_CALLBACK("OH_ArkUI_GestureStyle_RegisterOnLongPressCallback", longPressFunc);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_GestureStyle_RegisterOnLongPressCallback", longPressFunc);
             longPressFunc(gestureEvent);
         }
         delete uiEvent;
@@ -179,7 +179,7 @@ ArkUIGestureStyle ConvertToOriginGestureStyle(const OH_ArkUI_GestureStyle& gestu
             uiEvent.inputEvent = &(event.clickEvent);
             uiEvent.apiVersion = event.apiVersion;
             nodeEvent.origin = &uiEvent;
-            LOG_CALLBACK("OH_ArkUI_GestureStyle_RegisterOnClickCallback", clickFunc);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_GestureStyle_RegisterOnClickCallback", clickFunc);
             clickFunc(&nodeEvent);
         };
     }
@@ -199,7 +199,7 @@ ArkUIGestureStyle ConvertToOriginGestureStyle(const OH_ArkUI_GestureStyle& gestu
         uiEvent.inputEvent = &(event.touchEvent);
         uiEvent.apiVersion = event.apiVersion;
         nodeEvent.origin = &uiEvent;
-        LOG_CALLBACK("OH_ArkUI_GestureStyle_RegisterOnTouchCallback", touchFunc);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_GestureStyle_RegisterOnTouchCallback", touchFunc);
         touchFunc(&nodeEvent);
     };
     return originStyle;
@@ -2590,7 +2590,13 @@ ArkUI_ErrorCode OH_ArkUI_ImageAttachment_GetResizableLattice(const OH_ArkUI_Imag
     if (imageAttachment->resizableLattice == nullptr) {
         return ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED;
     }
-    lattice = imageAttachment->resizableLattice;
+    auto* impl = OHOS::Ace::NodeModel::GetOrCreateFullImpl();
+    CHECK_NULL_RETURN(impl, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
+    auto* styledStringAPI = impl->getStyledStringAPI();
+    CHECK_NULL_RETURN(styledStringAPI, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
+    CHECK_NULL_RETURN(styledStringAPI->copyResizableLattice, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
+    CHECK_NULL_RETURN(styledStringAPI->copyResizableLattice(imageAttachment->resizableLattice, lattice) ==
+        ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR, ArkUI_ErrorCode::ARKUI_ERROR_CODE_GET_INFO_FAILED);
     return ArkUI_ErrorCode::ARKUI_ERROR_CODE_NO_ERROR;
 }
 

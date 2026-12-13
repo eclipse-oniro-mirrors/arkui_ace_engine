@@ -194,16 +194,21 @@ static ani_object CreateEtsPixelMapFromPeer(ani_env* env, image_PixelMapPeer* pi
 ani_object CanvasModule::GetPixelMap(ani_env* env, [[maybe_unused]] ani_object aniClass, ani_long peerPtr,
     ani_double sx, ani_double sy, ani_double sw, ani_double sh)
 {
+    ani_ref aniRef;
+    env->GetUndefined(&aniRef);
+    ani_object undefined = static_cast<ani_object>(aniRef);
+
     auto* peer = reinterpret_cast<ArkUICanvasRenderer>(peerPtr);
-    CHECK_NULL_RETURN(peer, nullptr);
+    CHECK_NULL_RETURN(peer, undefined);
     const auto* modifier = GetNodeAniModifier();
-    CHECK_NULL_RETURN(modifier, nullptr);
+    CHECK_NULL_RETURN(modifier, undefined);
     auto* canvasModifier = modifier->getCanvasAniModifier();
-    CHECK_NULL_RETURN(canvasModifier, nullptr);
+    CHECK_NULL_RETURN(canvasModifier, undefined);
     auto* pixelMapPeer = reinterpret_cast<image_PixelMapPeer*>(canvasModifier->getPixelMap(peer, sx, sy, sw, sh));
-    CHECK_NULL_RETURN(pixelMapPeer, nullptr);
+    CHECK_NULL_RETURN(pixelMapPeer, undefined);
     auto etsPixelMap = CreateEtsPixelMapFromPeer(env, pixelMapPeer);
     image_PixelMapPeer::Destroy(pixelMapPeer);
+    CHECK_NULL_RETURN(etsPixelMap, undefined);
     return etsPixelMap;
 }
 

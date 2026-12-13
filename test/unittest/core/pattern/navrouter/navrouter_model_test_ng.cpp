@@ -25,6 +25,7 @@
 #include "test/mock/frameworks/base/image/mock_pixel_map.h"
 #include "core/components_ng/layout/layout_wrapper_node.h"
 #include "core/components_ng/pattern/button/button_pattern.h"
+#include "core/components_ng/pattern/button/button_layout_property.h"
 #include "core/components_ng/pattern/navigation/bar_item_layout_algorithm.h"
 #include "core/components_ng/pattern/navigation/bar_item_pattern.h"
 #include "core/components_ng/pattern/navigation/nav_bar_node.h"
@@ -47,6 +48,29 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 
 namespace {
+// Title bar padding and icon dimension values shared by the branch tests below.
+constexpr double TITLE_OPTION_PADDING_START = 24.0;
+constexpr double TITLE_OPTION_PADDING_END = 16.0;
+constexpr double TITLE_OPTION_PADDING_END_CUSTOM = 10.0;
+constexpr double TITLE_BACK_BUTTON_WIDTH = 40.0;
+constexpr double TITLE_BACK_ICON_WIDTH = 20.0;
+constexpr double TITLE_BACK_ICON_HEIGHT = 24.0;
+constexpr double TITLE_MENU_COMP_PADDING = 6.0;
+constexpr double TITLE_MAX_PADDING_START = 16.0;
+
+// Child indexes of the back button / title / subtitle / menu in the title bar children list.
+constexpr int32_t TITLE_BAR_CHILD_INDEX_BACK_BUTTON = 0;
+constexpr int32_t TITLE_BAR_CHILD_INDEX_TITLE = 1;
+constexpr int32_t TITLE_BAR_CHILD_INDEX_SUBTITLE = 2;
+constexpr int32_t TITLE_BAR_CHILD_INDEX_MENU = 3;
+
+// Node ids of the two menu items added back to the menu after clearing its children.
+constexpr int32_t MENU_ITEM_TWO_NODE_ID = 9566;
+constexpr int32_t MENU_ITEM_THREE_NODE_ID = 9567;
+
+// Menu item count expected by the MeasureMenu width assertions.
+constexpr int32_t MENU_ITEM_COUNT = 2;
+
 void CreateAndBindNavigationBarTheme()
 {
     auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
@@ -54,6 +78,393 @@ void CreateAndBindNavigationBarTheme()
     auto theme = AceType::MakeRefPtr<NavigationBarTheme>();
     EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(theme));
     EXPECT_CALL(*themeManager, GetTheme(_, _)).WillRepeatedly(Return(theme));
+}
+
+// Node + pattern + layout wrapper combination used by the TitleBarLayoutAlgorithm branch tests below:
+// the title bar layout property carries the given ideal size constraint shared with the wrapper.
+struct TitleBarAlgorithmContext {
+    RefPtr<TitleBarNode> titleBarNode;
+    RefPtr<TitleBarPattern> titleBarPattern;
+    RefPtr<LayoutWrapperNode> layoutWrapper;
+    RefPtr<TitleBarLayoutProperty> titleBarLayoutProperty;
+};
+
+TitleBarAlgorithmContext CreateTitleBarAlgorithmContext(
+    const std::string& tag, int32_t nodeId, float width, float height)
+{
+    TitleBarAlgorithmContext context;
+    context.titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(
+        tag, nodeId, []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    context.titleBarPattern = context.titleBarNode->GetPattern<TitleBarPattern>();
+    context.layoutWrapper = context.titleBarNode->CreateLayoutWrapper();
+    context.titleBarLayoutProperty = context.titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    LayoutConstraintF layoutConstraint;
+    layoutConstraint.selfIdealSize.width_ = width;
+    layoutConstraint.selfIdealSize.height_ = height;
+    context.titleBarLayoutProperty->layoutConstraint_ = layoutConstraint;
+    context.titleBarLayoutProperty->contentConstraint_ = layoutConstraint;
+    context.layoutWrapper->layoutProperty_ = context.titleBarLayoutProperty;
+    return context;
+}
+
+// Creates a child layout wrapper bound to a standalone geometry node; the geometry is written to the
+// output parameter so branch tests can assert sizes and offsets directly on it.
+RefPtr<LayoutWrapperNode> CreateWrapperWithGeometry(const RefPtr<FrameNode>& node, RefPtr<GeometryNode>& geometry)
+{
+    auto wrapper = node->CreateLayoutWrapper(true);
+    geometry = AceType::MakeRefPtr<GeometryNode>();
+    wrapper->geometryNode_ = geometry;
+    return wrapper;
+}
+
+// Creates a child wrapper with a standalone geometry node, registers it in the parent children map and
+// returns the geometry node for direct assertions.
+RefPtr<GeometryNode> BindChildWrapper(
+    const RefPtr<LayoutWrapperNode>& layoutWrapper, int32_t index, const RefPtr<FrameNode>& node)
+{
+    auto wrapper = node->CreateLayoutWrapper(true);
+    auto geometry = AceType::MakeRefPtr<GeometryNode>();
+    wrapper->geometryNode_ = geometry;
+    layoutWrapper->childrenMap_[index] = wrapper;
+    layoutWrapper->currentChildCount_ = index + 1;
+    return geometry;
+}
+
+// Writes the frame rect directly on the node geometry for union-rect computations.
+void SetNodeFrameRect(const RefPtr<FrameNode>& node, float x, float y, float width, float height)
+{
+    node->geometryNode_->frame_.rect_ = RectF(x, y, width, height);
+}
+
+// Creates an effect component node used to wrap the menu of the title bar.
+RefPtr<FrameNode> CreateEffectComponentNode(int32_t nodeId)
+{
+    return FrameNode::CreateFrameNode(V2::EFFECT_COMPONENT_ETS_TAG, nodeId, AceType::MakeRefPtr<Pattern>());
+}
+
+// Asserts the color picker geometry equals the expected frame size and margin offset.
+void ExpectPickerGeometry(const RefPtr<GeometryNode>& pickerGeometry, const SizeF& size, const OffsetF& offset)
+{
+    EXPECT_EQ(pickerGeometry->GetFrameSize(), size);
+    EXPECT_EQ(pickerGeometry->GetMarginFrameOffset(), offset);
+}
+
+// NavrouterTestNg0053 steps 2-3: InitializeTheme with option paddings and with theme margin fallback.
+void CheckInitializeThemePaddings(const TitleBarAlgorithmContext& context,
+    const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    context.titleBarPattern->options_.brOptions.paddingStart = CalcDimension(TITLE_OPTION_PADDING_START);
+    context.titleBarPattern->options_.brOptions.paddingEnd = CalcDimension(TITLE_OPTION_PADDING_END);
+    algorithm->InitializeTheme(context.titleBarNode, SizeF(400.0f, 56.0f));
+    EXPECT_FLOAT_EQ(algorithm->paddingLeft_, 24.0f);
+    EXPECT_FLOAT_EQ(algorithm->paddingLeftForBackButton_, 24.0f);
+    EXPECT_FLOAT_EQ(algorithm->paddingRight_, 16.0f);
+    EXPECT_FLOAT_EQ(algorithm->paddingRightForMenu_, 16.0f);
+    context.titleBarPattern->options_.brOptions.paddingStart = std::nullopt;
+    context.titleBarPattern->options_.brOptions.paddingEnd = std::nullopt;
+    algorithm->InitializeTheme(context.titleBarNode, SizeF(400.0f, 56.0f));
+    auto theme = NavigationGetTheme();
+    ASSERT_NE(theme, nullptr);
+    EXPECT_FLOAT_EQ(algorithm->paddingLeft_, static_cast<float>(theme->GetMarginLeft().ConvertToPx()));
+    EXPECT_FLOAT_EQ(algorithm->paddingLeftForBackButton_,
+        static_cast<float>(theme->GetMarginLeftForBackButton().ConvertToPx()));
+    EXPECT_FLOAT_EQ(algorithm->paddingRight_, static_cast<float>(theme->GetMarginRight().ConvertToPx()));
+    EXPECT_FLOAT_EQ(algorithm->paddingRightForMenu_,
+        static_cast<float>(theme->GetMarginRightForMenu().ConvertToPx()));
+}
+
+// NavrouterTestNg0053 steps 4-5: MeasureSubtitle and MeasureBackButton on API twelve.
+void CheckMeasureSubtitleAndBackButtonOnApiTwelve(const TitleBarAlgorithmContext& context,
+    const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    auto backButton = FrameNode::CreateFrameNode("backButtonNode53", 9532, AceType::MakeRefPtr<ButtonPattern>());
+    auto backButtonImage =
+        FrameNode::CreateFrameNode("backButtonImageNode53", 9533, AceType::MakeRefPtr<ImagePattern>());
+    auto subtitleNode = FrameNode::CreateFrameNode("subtitleNode53", 9534, AceType::MakeRefPtr<TextPattern>());
+    context.titleBarNode->backButton_ = backButton;
+    context.titleBarNode->subtitle_ = subtitleNode;
+    backButton->children_.push_back(backButtonImage);
+    context.titleBarNode->children_.push_back(backButton);
+    context.titleBarNode->children_.push_back(subtitleNode);
+    auto backButtonGeometry = BindChildWrapper(context.layoutWrapper, 0, backButton);
+    auto subtitleGeometry = BindChildWrapper(context.layoutWrapper, 1, subtitleNode);
+
+    algorithm->MeasureSubtitle(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty, SizeF(100.0f, 56.0f), 90.0f);
+    ASSERT_TRUE(subtitleGeometry->GetParentLayoutConstraint().has_value());
+    EXPECT_FLOAT_EQ(subtitleGeometry->GetParentLayoutConstraint()->maxSize.Height(), 0.35f * 56.0f);
+    EXPECT_FLOAT_EQ(subtitleGeometry->GetParentLayoutConstraint()->maxSize.Width(), 90.0f);
+    algorithm->backButtonWidth_ = Dimension(TITLE_BACK_BUTTON_WIDTH);
+    algorithm->backIconWidth_ = Dimension(TITLE_BACK_ICON_WIDTH);
+    algorithm->backIconHeight_ = Dimension(TITLE_BACK_ICON_HEIGHT);
+    context.titleBarLayoutProperty->propTitleBarParentType_ = TitleBarParentType::NAV_DESTINATION;
+    algorithm->showBackButton_ = true;
+    algorithm->MeasureBackButton(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty);
+    EXPECT_EQ(backButtonGeometry->GetFrameSize(), SizeF(40.0f, 40.0f));
+    EXPECT_EQ(backButton->layoutProperty_->propVisibility_.value(), VisibleType::VISIBLE);
+    EXPECT_NE(backButtonImage->GetLayoutProperty()->GetCalcLayoutConstraint(), nullptr);
+}
+
+// NavrouterTestNg0053 steps 6-7: GetTitleWidth for the nav destination title bar and the nav bar.
+void CheckTitleWidthOnApiTwelve(const TitleBarAlgorithmContext& context,
+    const RefPtr<NavDestinationGroupNode>& navDestination, const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    algorithm->paddingLeft_ = 10.0f;
+    algorithm->paddingLeftForBackButton_ = 12.0f;
+    algorithm->paddingRight_ = 14.0f;
+    algorithm->paddingRightForMenu_ = 16.0f;
+    algorithm->menuCompPadding_ = Dimension(TITLE_MENU_COMP_PADDING);
+    algorithm->backButtonWidth_ = Dimension(TITLE_BACK_BUTTON_WIDTH);
+    algorithm->showBackButton_ = true;
+    algorithm->menuOccupiedWidth_ = 0.0f;
+    navDestination->propPrevTitleIsCustom_ = false;
+    EXPECT_FLOAT_EQ(algorithm->GetTitleWidth(context.titleBarNode, context.titleBarLayoutProperty,
+        SizeF(400.0f, 56.0f)), 400.0f - (40.0f + 12.0f + 6.0f + 14.0f));
+    auto navBar = NavBarNode::GetOrCreateNavBarNode(
+        "navBarNode53", 9535, []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    context.titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navBar));
+    context.titleBarLayoutProperty->propTitleBarParentType_ = TitleBarParentType::NAVBAR;
+    context.titleBarLayoutProperty->propTitleMode_ = NavigationTitleMode::MINI;
+    navBar->propPrevTitleIsCustom_ = false;
+    navBar->propPrevMenuIsCustom_ = false;
+    algorithm->menuOccupiedWidth_ = 30.0f;
+    EXPECT_FLOAT_EQ(algorithm->GetTitleWidth(context.titleBarNode, context.titleBarLayoutProperty,
+        SizeF(400.0f, 56.0f)), 400.0f - (10.0f + 40.0f + 6.0f + 30.0f + 14.0f + 6.0f));
+}
+
+// NavrouterTestNg0053 steps 8-9: GetFullTitleWidth with and without a centered full mode title.
+void CheckFullTitleWidth(const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    algorithm->fullModeTitleCenter_ = true;
+    algorithm->menuOccupiedWidth_ = 30.0f;
+    algorithm->paddingRight_ = 14.0f;
+    algorithm->menuCompPadding_ = Dimension(TITLE_MENU_COMP_PADDING);
+    float occupiedWidth = 0.0f;
+    algorithm->GetFullTitleWidth(false, occupiedWidth);
+    EXPECT_FLOAT_EQ(occupiedWidth, 14.0f + 30.0f + 6.0f);
+    occupiedWidth = 0.0f;
+    algorithm->GetFullTitleWidth(true, occupiedWidth);
+    EXPECT_FLOAT_EQ(occupiedWidth, 14.0f + 30.0f + 6.0f);
+    algorithm->fullModeTitleCenter_ = false;
+    occupiedWidth = 0.0f;
+    algorithm->GetFullTitleWidth(true, occupiedWidth);
+    EXPECT_FLOAT_EQ(occupiedWidth, 0.0f);
+    occupiedWidth = 0.0f;
+    algorithm->GetFullTitleWidth(false, occupiedWidth);
+    EXPECT_FLOAT_EQ(occupiedWidth, 14.0f);
+}
+
+// NavrouterTestNg0055 child geometry nodes of back button, title, subtitle and menu.
+struct TitleBarChildrenGeometry {
+    RefPtr<GeometryNode> backButtonGeometry;
+    RefPtr<GeometryNode> titleGeometry;
+    RefPtr<GeometryNode> subtitleGeometry;
+    RefPtr<GeometryNode> menuGeometry;
+};
+
+// NavrouterTestNg0055 / 0057 step1 children: back button, title, subtitle and menu bound to the title
+// bar with preset frame sizes and wrappers registered in the title bar children map. Node ids start at
+// baseId and the menu parent layout constraint uses the given max size.
+TitleBarChildrenGeometry SetupTitleBarChildrenForTitleBarLayout(
+    const TitleBarAlgorithmContext& context, int32_t baseId, const SizeF& menuMaxSize)
+{
+    TitleBarChildrenGeometry geometry;
+    auto backButton =
+        FrameNode::CreateFrameNode("backButtonNodeLayout", baseId, AceType::MakeRefPtr<ButtonPattern>());
+    auto titleNode = FrameNode::CreateFrameNode(
+        "titleNodeLayout", baseId + 1, AceType::MakeRefPtr<TextPattern>());
+    auto subtitleNode = FrameNode::CreateFrameNode(
+        "subtitleNodeLayout", baseId + 2, AceType::MakeRefPtr<TextPattern>());
+    auto menuNode =
+        FrameNode::CreateFrameNode("menuNodeLayout", baseId + 3, AceType::MakeRefPtr<ButtonPattern>());
+    context.titleBarNode->backButton_ = backButton;
+    context.titleBarNode->title_ = titleNode;
+    context.titleBarNode->subtitle_ = subtitleNode;
+    context.titleBarNode->menu_ = menuNode;
+    context.titleBarNode->children_.push_back(backButton);
+    context.titleBarNode->children_.push_back(titleNode);
+    context.titleBarNode->children_.push_back(subtitleNode);
+    context.titleBarNode->children_.push_back(menuNode);
+    backButton->layoutProperty_ = AceType::MakeRefPtr<ButtonLayoutProperty>();
+    backButton->layoutProperty_->propVisibility_ = VisibleType::VISIBLE;
+    geometry.backButtonGeometry =
+        BindChildWrapper(context.layoutWrapper, TITLE_BAR_CHILD_INDEX_BACK_BUTTON, backButton);
+    geometry.titleGeometry = BindChildWrapper(context.layoutWrapper, TITLE_BAR_CHILD_INDEX_TITLE, titleNode);
+    geometry.titleGeometry->SetFrameSize(SizeF(20.0f, 20.0f));
+    geometry.subtitleGeometry = BindChildWrapper(context.layoutWrapper, TITLE_BAR_CHILD_INDEX_SUBTITLE, subtitleNode);
+    geometry.subtitleGeometry->SetFrameSize(SizeF(20.0f, 20.0f));
+    geometry.menuGeometry = BindChildWrapper(context.layoutWrapper, TITLE_BAR_CHILD_INDEX_MENU, menuNode);
+    geometry.menuGeometry->SetFrameSize(SizeF(20.0f, 20.0f));
+    LayoutConstraintF menuParentConstraint;
+    menuParentConstraint.maxSize = menuMaxSize;
+    geometry.menuGeometry->parentLayoutConstraint_ = menuParentConstraint;
+    return geometry;
+}
+
+// NavrouterTestNg0055 steps 2-4: MeasureBackButton and LayoutBackButton below API ten.
+void CheckBackButtonBranchesBelowApiTen(const TitleBarAlgorithmContext& context,
+    const TitleBarChildrenGeometry& geometry, const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    algorithm->showBackButton_ = true;
+    algorithm->MeasureBackButton(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty);
+    EXPECT_EQ(
+        geometry.backButtonGeometry->GetFrameSize().Width(), static_cast<float>(BACK_BUTTON_ICON_SIZE.ConvertToPx()));
+    auto backButton = AceType::DynamicCast<FrameNode>(context.titleBarNode->backButton_);
+    ASSERT_NE(backButton, nullptr);
+    EXPECT_EQ(backButton->layoutProperty_->propVisibility_.value(), VisibleType::VISIBLE);
+    algorithm->menuOccupiedHeight_ = 60.0f;
+    algorithm->maxPaddingStart_ = Dimension(TITLE_MAX_PADDING_START);
+    context.titleBarNode->SetUseContainerModalTitleHeight(false);
+    algorithm->LayoutBackButton(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty);
+    EXPECT_FLOAT_EQ(geometry.backButtonGeometry->GetMarginFrameOffset().GetX(), 16.0f);
+    EXPECT_FLOAT_EQ(geometry.backButtonGeometry->GetMarginFrameOffset().GetY(),
+        (60.0f - static_cast<float>(BACK_BUTTON_ICON_SIZE.ConvertToPx())) / 2.0f);
+    context.titleBarNode->SetUseContainerModalTitleHeight(true);
+    algorithm->LayoutBackButton(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty);
+    EXPECT_FLOAT_EQ(geometry.backButtonGeometry->GetMarginFrameOffset().GetX(), 16.0f);
+    EXPECT_FLOAT_EQ(geometry.backButtonGeometry->GetMarginFrameOffset().GetY(),
+        (100.0f - static_cast<float>(BACK_BUTTON_ICON_SIZE.ConvertToPx())) / 2.0f);
+    context.titleBarNode->SetUseContainerModalTitleHeight(false);
+}
+
+// NavrouterTestNg0055 steps 5-6: LayoutTitle and LayoutSubtitle with and without the back button.
+void CheckTitleAndSubtitleBranchesBelowApiTen(const TitleBarAlgorithmContext& context,
+    const TitleBarChildrenGeometry& geometry, const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    algorithm->showBackButton_ = true;
+    algorithm->LayoutTitle(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty, 0.0f);
+    EXPECT_FLOAT_EQ(geometry.titleGeometry->GetMarginFrameOffset().GetX(),
+        static_cast<float>(
+            (algorithm->maxPaddingStart_ + BACK_BUTTON_ICON_SIZE + NAV_HORIZONTAL_MARGIN_M).ConvertToPx()));
+    algorithm->showBackButton_ = false;
+    algorithm->LayoutTitle(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty, 0.0f);
+    EXPECT_FLOAT_EQ(geometry.titleGeometry->GetMarginFrameOffset().GetX(), 16.0f);
+    algorithm->showBackButton_ = true;
+    algorithm->LayoutSubtitle(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty, 0.0f);
+    EXPECT_FLOAT_EQ(geometry.subtitleGeometry->GetMarginFrameOffset().GetX(),
+        static_cast<float>(
+            (algorithm->maxPaddingStart_ + BACK_BUTTON_ICON_SIZE + NAV_HORIZONTAL_MARGIN_M).ConvertToPx()));
+    algorithm->showBackButton_ = false;
+    algorithm->LayoutSubtitle(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty, 0.0f);
+    EXPECT_FLOAT_EQ(geometry.subtitleGeometry->GetMarginFrameOffset().GetX(), algorithm->paddingLeft_);
+}
+
+// NavrouterTestNg0055 step 7: LayoutMenu below API ten with an empty subtitle.
+void CheckMenuBranchBelowApiTen(const TitleBarAlgorithmContext& context,
+    const TitleBarChildrenGeometry& geometry, const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    algorithm->menuOccupiedHeight_ = 60.0f;
+    algorithm->LayoutMenu(
+        AceType::RawPtr(context.layoutWrapper), context.titleBarNode, context.titleBarLayoutProperty, 0.0f);
+    EXPECT_FLOAT_EQ(geometry.menuGeometry->GetMarginFrameOffset().GetX(), 180.0f);
+    EXPECT_FLOAT_EQ(geometry.menuGeometry->GetMarginFrameOffset().GetY(),
+        (static_cast<float>(SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()) - 60.0f) / 2.0f);
+}
+
+// NavrouterTestNg0056 steps 2-4: MeasureMenu with more items than the max menu number, fewer items
+// and a custom menu in mini mode on API twelve.
+void CheckMeasureMenuBranchesOnApiTwelve(const TitleBarAlgorithmContext& context, const RefPtr<NavBarNode>& navBar,
+    const RefPtr<FrameNode>& menuNode, const RefPtr<GeometryNode>& menuGeometry,
+    const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    algorithm->MeasureMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty);
+    EXPECT_FLOAT_EQ(algorithm->menuOccupiedWidth_, 10.0f * MENU_ITEM_COUNT + 4.0f * 1);
+    EXPECT_EQ(menuGeometry->GetFrameSize(), SizeF(24.0f, 20.0f));
+    menuNode->children_.pop_back();
+    menuNode->children_.pop_back();
+    algorithm->MeasureMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty);
+    EXPECT_FLOAT_EQ(algorithm->menuOccupiedWidth_, 10.0f * 1 + 4.0f * 0);
+    menuNode->children_.push_back(
+        FrameNode::CreateFrameNode("menuItemTwo56b", MENU_ITEM_TWO_NODE_ID, AceType::MakeRefPtr<ButtonPattern>()));
+    menuNode->children_.push_back(
+        FrameNode::CreateFrameNode("menuItemThree56b", MENU_ITEM_THREE_NODE_ID, AceType::MakeRefPtr<ButtonPattern>()));
+    navBar->propPrevMenuIsCustom_ = true;
+    algorithm->menuOccupiedWidth_ = 0.0f;
+    algorithm->MeasureMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty);
+    ASSERT_TRUE(menuGeometry->GetParentLayoutConstraint().has_value());
+    EXPECT_FLOAT_EQ(menuGeometry->GetParentLayoutConstraint()->parentIdealSize.Height().value(),
+        static_cast<float>(SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()));
+    EXPECT_FLOAT_EQ(menuGeometry->GetParentLayoutConstraint()->parentIdealSize.Width().value(),
+        static_cast<float>(MENU_ITEM_SIZE.ConvertToPx()) * MENU_ITEM_COUNT +
+            static_cast<float>(algorithm->defaultPaddingStart_.ConvertToPx()));
+    EXPECT_FLOAT_EQ(algorithm->menuOccupiedWidth_, menuGeometry->GetMarginFrameSize().Width());
+    navBar->propPrevMenuIsCustom_ = false;
+}
+
+// NavrouterTestNg0056 steps 5-8: LayoutMenu for custom / non custom / free mode and right to left menus.
+void CheckLayoutMenuBranchesOnApiTwelve(const TitleBarAlgorithmContext& context, const RefPtr<NavBarNode>& navBar,
+    const RefPtr<GeometryNode>& menuGeometry, const RefPtr<TitleBarLayoutAlgorithm>& algorithm)
+{
+    menuGeometry->SetFrameSize(SizeF(20.0f, 20.0f));
+    LayoutConstraintF menuParentConstraint;
+    menuParentConstraint.maxSize.width_ = 200.0f;
+    menuParentConstraint.maxSize.height_ = 100.0f;
+    menuGeometry->parentLayoutConstraint_ = menuParentConstraint;
+    algorithm->menuOccupiedHeight_ = 20.0f;
+    navBar->propPrevMenuIsCustom_ = true;
+    algorithm->LayoutMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty, 0.0f);
+    EXPECT_EQ(menuGeometry->GetMarginFrameOffset(), OffsetF(180.0f, 0.0f));
+    navBar->propPrevMenuIsCustom_ = false;
+    algorithm->paddingRight_ = 10.0f;
+    algorithm->LayoutMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty, 0.0f);
+    EXPECT_EQ(menuGeometry->GetMarginFrameOffset(), OffsetF(170.0f, 18.0f));
+    context.titleBarLayoutProperty->propTitleMode_ = NavigationTitleMode::FREE;
+    algorithm->paddingRightForMenu_ = 8.0f;
+    algorithm->LayoutMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty, 0.0f);
+    EXPECT_EQ(menuGeometry->GetMarginFrameOffset(), OffsetF(172.0f, 18.0f));
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    MarginPropertyF menuMargin;
+    menuMargin.left = 2.0f;
+    menuMargin.right = 3.0f;
+    menuGeometry->UpdateMargin(menuMargin);
+    algorithm->LayoutMenu(AceType::RawPtr(context.layoutWrapper), context.titleBarNode,
+        context.titleBarLayoutProperty, 0.0f);
+    // menuWidth is the margin frame size 20 + 2 + 3, offsetX is 200 - 25 - 8 = 167,
+    // mirrored by 300 - 167 - 20 = 113 and reduced by the margins 2 + 3.
+    EXPECT_EQ(menuGeometry->GetMarginFrameOffset(), OffsetF(108.0f, 18.0f));
+}
+
+// PrasePaddingEnd branches: null parent / nav bar parent / nav destination parent without padding end /
+// custom menu / padding covering the avoid width / avoid width reduced by the menu padding.
+void CheckPrasePaddingEndBranches(const RefPtr<TitleBarLayoutAlgorithm>& algorithm,
+    const RefPtr<TitleBarNode>& titleBarNode, const RefPtr<TitleBarPattern>& titleBarPattern)
+{
+    float avoidWidth = 50.0f;
+    titleBarNode->parent_ = nullptr;
+    EXPECT_TRUE(algorithm->PrasePaddingEnd(titleBarNode, avoidWidth));
+    auto navBar = NavBarNode::GetOrCreateNavBarNode(
+        "navBarNode52", 9521, []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navBar));
+    EXPECT_TRUE(algorithm->PrasePaddingEnd(titleBarNode, avoidWidth));
+    auto navDestination = NavDestinationGroupNode::GetOrCreateGroupNode(
+        "navDestinationNode52", 9522, []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navDestination));
+    EXPECT_TRUE(algorithm->PrasePaddingEnd(titleBarNode, avoidWidth));
+    titleBarPattern->options_.brOptions.paddingEnd = CalcDimension(TITLE_OPTION_PADDING_END_CUSTOM);
+    navDestination->propPrevMenuIsCustom_ = true;
+    EXPECT_TRUE(algorithm->PrasePaddingEnd(titleBarNode, avoidWidth));
+    navDestination->propPrevMenuIsCustom_ = false;
+    algorithm->paddingRightForMenu_ = 100.0f;
+    avoidWidth = 50.0f;
+    EXPECT_FALSE(algorithm->PrasePaddingEnd(titleBarNode, avoidWidth));
+    algorithm->paddingRightForMenu_ = 10.0f;
+    avoidWidth = 50.0f;
+    EXPECT_TRUE(algorithm->PrasePaddingEnd(titleBarNode, avoidWidth));
+    EXPECT_FLOAT_EQ(avoidWidth, 40.0f);
 }
 } // namespace
 
@@ -1968,5 +2379,730 @@ HWTEST_F(NavrouterModelTestNg, MeasureIgnoreLayoutSafeArea003, TestSize.Level1)
     layoutProperty->UpdateIgnoreLayoutSafeArea({ .type = SAFE_AREA_TYPE_ALL, .edges = SAFE_AREA_EDGE_BOTTOM });
     algorithm->Measure(AceType::RawPtr(layoutWrapper));
     EXPECT_EQ(navBar->GetGeometryNode()->GetFrameSize().Width(), 2000);
+}
+
+/**
+ * @tc.name: NavrouterTestNg0047
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::MeasureMenuColorPickerIfNeeded and
+ *           LayoutMenuColorPickerIfNeeded with custom menu / invalid child index / normal branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0047, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create titleBarNode with a menu color picker child and menu items.
+     */
+    auto navBar = NavBarNode::GetOrCreateNavBarNode(
+        "navBarNode47", 9470, []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode47", 9471, 400.0f, 56.0f);
+    auto& titleBarNode = context.titleBarNode;
+    auto& layoutWrapper = context.layoutWrapper;
+    titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navBar));
+    auto menuNode = FrameNode::CreateFrameNode("menuNode47", 9472, AceType::MakeRefPtr<ButtonPattern>());
+    titleBarNode->menu_ = menuNode;
+    menuNode->geometryNode_->SetMarginFrameOffset(OffsetF(4.0f, 6.0f));
+    auto menuItemOne = FrameNode::CreateFrameNode(V2::MENU_ITEM_ETS_TAG, 9473, AceType::MakeRefPtr<ButtonPattern>());
+    auto menuItemTwo = FrameNode::CreateFrameNode(V2::MENU_ITEM_ETS_TAG, 9474, AceType::MakeRefPtr<ButtonPattern>());
+    SetNodeFrameRect(menuItemOne, 0.0f, 0.0f, 10.0f, 10.0f);
+    SetNodeFrameRect(menuItemTwo, 5.0f, 5.0f, 8.0f, 8.0f);
+    menuNode->children_.push_back(menuItemOne);
+    menuNode->children_.push_back(menuItemTwo);
+    auto colorPickerNode = context.titleBarPattern->GetOrCreateMenuColorPickerNode();
+    RefPtr<GeometryNode> pickerGeometry;
+    auto colorPickerWrapper = CreateWrapperWithGeometry(colorPickerNode, pickerGeometry);
+
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2. custom menu, measure returns before measuring the color picker.
+     * @tc.expected: the color picker wrapper is not measured.
+     */
+    navBar->propPrevMenuIsCustom_ = true;
+    algorithm->MeasureMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_FALSE(pickerGeometry->GetParentLayoutConstraint().has_value());
+    /**
+     * @tc.steps: step3. color picker is not a child of the title bar, index < 0.
+     * @tc.expected: the color picker wrapper is not measured.
+     */
+    navBar->propPrevMenuIsCustom_ = false;
+    algorithm->MeasureMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_FALSE(pickerGeometry->GetParentLayoutConstraint().has_value());
+    /**
+     * @tc.steps: step4. normal branch, the color picker is a child of the title bar.
+     * @tc.expected: the color picker wrapper is measured with the parent constraint.
+     */
+    titleBarNode->children_.push_back(colorPickerNode);
+    layoutWrapper->childrenMap_[0] = colorPickerWrapper;
+    layoutWrapper->currentChildCount_ = 1;
+    algorithm->MeasureMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_TRUE(pickerGeometry->GetParentLayoutConstraint().has_value());
+    /**
+     * @tc.steps: step5. normal branch, layout collects the union rect of the menu items.
+     * @tc.expected: the color picker size is the union rect size and offset follows the menu.
+     */
+    algorithm->LayoutMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(13.0f, 13.0f), OffsetF(4.0f, 6.0f));
+    /**
+     * @tc.steps: step6. custom menu, layout returns before updating size and offset.
+     * @tc.expected: the color picker geometry keeps unchanged.
+     */
+    navBar->propPrevMenuIsCustom_ = true;
+    algorithm->LayoutMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(13.0f, 13.0f), OffsetF(4.0f, 6.0f));
+    /**
+     * @tc.steps: step7. invalid child index, layout returns before updating size and offset.
+     * @tc.expected: the color picker geometry keeps unchanged.
+     */
+    navBar->propPrevMenuIsCustom_ = false;
+    titleBarNode->children_.clear();
+    algorithm->LayoutMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(13.0f, 13.0f), OffsetF(4.0f, 6.0f));
+    /**
+     * @tc.steps: step8. menu is parented by the effect component, offset accumulates the effect offset.
+     * @tc.expected: the color picker offset contains the effect component offset.
+     */
+    titleBarNode->children_.push_back(colorPickerNode);
+    auto effectNode = CreateEffectComponentNode(9475);
+    context.titleBarPattern->SetTitleBarEffectNode(effectNode);
+    menuNode->parent_ = AceType::WeakClaim(AceType::RawPtr(effectNode));
+    effectNode->geometryNode_->SetMarginFrameOffset(OffsetF(10.0f, 20.0f));
+    algorithm->LayoutMenuColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(13.0f, 13.0f), OffsetF(14.0f, 26.0f));
+    context.titleBarPattern->SetTitleBarEffectNode(nullptr);
+}
+
+/**
+ * @tc.name: NavrouterTestNg0048
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::MeasureBackBtnAndTextColorPickerIfNeeded and
+ *           LayoutBackBtnAndTextColorPickerIfNeeded with invalid index / normal / custom title branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0048, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a navDestination title bar with title, subtitle and back button.
+     */
+    auto navDestination = NavDestinationGroupNode::GetOrCreateGroupNode(
+        "navDestinationNode48", 9480, []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode48", 9481, 400.0f, 56.0f);
+    auto& titleBarNode = context.titleBarNode;
+    auto& layoutWrapper = context.layoutWrapper;
+    auto& titleBarLayoutProperty = context.titleBarLayoutProperty;
+    titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navDestination));
+    auto titleNode = FrameNode::CreateFrameNode("titleNode48", 9482, AceType::MakeRefPtr<TextPattern>());
+    auto subtitleNode = FrameNode::CreateFrameNode("subtitleNode48", 9483, AceType::MakeRefPtr<TextPattern>());
+    auto backButton = FrameNode::CreateFrameNode("backButtonNode48", 9484, AceType::MakeRefPtr<ButtonPattern>());
+    titleBarNode->title_ = titleNode;
+    titleBarNode->subtitle_ = subtitleNode;
+    titleBarNode->backButton_ = backButton;
+    SetNodeFrameRect(titleNode, 2.0f, 3.0f, 10.0f, 20.0f);
+    SetNodeFrameRect(subtitleNode, 0.0f, 0.0f, 5.0f, 5.0f);
+    SetNodeFrameRect(backButton, 1.0f, 1.0f, 4.0f, 4.0f);
+    backButton->layoutProperty_ = AceType::MakeRefPtr<LayoutProperty>();
+    backButton->layoutProperty_->propVisibility_ = VisibleType::VISIBLE;
+    auto colorPickerNode = context.titleBarPattern->GetOrCreateBackBtnAndTextColorPickerNode();
+    RefPtr<GeometryNode> pickerGeometry;
+    auto colorPickerWrapper = CreateWrapperWithGeometry(colorPickerNode, pickerGeometry);
+
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2. color picker is not a child of the title bar, index < 0.
+     * @tc.expected: the color picker wrapper is not measured.
+     */
+    algorithm->MeasureBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_FALSE(pickerGeometry->GetParentLayoutConstraint().has_value());
+    /**
+     * @tc.steps: step3. normal branch, the color picker is a child of the title bar.
+     * @tc.expected: the color picker wrapper is measured with the parent constraint.
+     */
+    titleBarNode->children_.push_back(colorPickerNode);
+    layoutWrapper->childrenMap_[0] = colorPickerWrapper;
+    layoutWrapper->currentChildCount_ = 1;
+    algorithm->MeasureBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_TRUE(pickerGeometry->GetParentLayoutConstraint().has_value());
+    /**
+     * @tc.steps: step4. normal branch, union of title, subtitle and back button rects.
+     * @tc.expected: the color picker covers the union bounding box.
+     */
+    algorithm->LayoutBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(12.0f, 23.0f), OffsetF(0.0f, 0.0f));
+    /**
+     * @tc.steps: step5. custom title and hidden back button, no rect is collected.
+     * @tc.expected: the color picker geometry keeps unchanged.
+     */
+    navDestination->propPrevTitleIsCustom_ = true;
+    backButton->layoutProperty_->propVisibility_ = VisibleType::GONE;
+    algorithm->LayoutBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(pickerGeometry->GetFrameSize(), SizeF(12.0f, 23.0f));
+    /**
+     * @tc.steps: step6. custom title with visible back button, only the back button rect is collected.
+     * @tc.expected: the color picker covers the back button rect.
+     */
+    backButton->layoutProperty_->propVisibility_ = VisibleType::VISIBLE;
+    algorithm->LayoutBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(4.0f, 4.0f), OffsetF(1.0f, 1.0f));
+    /**
+     * @tc.steps: step7. subtitle is skipped when its opacity is zero in free mode.
+     * @tc.expected: the color picker covers the title and back button rects.
+     */
+    navDestination->propPrevTitleIsCustom_ = false;
+    titleBarLayoutProperty->propTitleMode_ = NavigationTitleMode::FREE;
+    context.titleBarPattern->opacity_ = 0.0f;
+    algorithm->LayoutBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    ExpectPickerGeometry(pickerGeometry, SizeF(11.0f, 22.0f), OffsetF(1.0f, 1.0f));
+    /**
+     * @tc.steps: step8. parent is not a NavDestinationNodeBase, return before layout.
+     * @tc.expected: the color picker geometry keeps unchanged.
+     */
+    titleBarNode->parent_ = nullptr;
+    algorithm->LayoutBackBtnAndTextColorPickerIfNeeded(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(pickerGeometry->GetFrameSize(), SizeF(11.0f, 22.0f));
+}
+
+/**
+ * @tc.name: NavrouterTestNg0049
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::MeasureMask and LayoutMask with scroll effect
+ *           disabled / common blur / gradual blur branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0049, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a title bar with mask nodes attached to the pattern.
+     */
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode49", 9490, 400.0f, 500.0f);
+    auto& titleBarNode = context.titleBarNode;
+    auto& titleBarPattern = context.titleBarPattern;
+    auto& layoutWrapper = context.layoutWrapper;
+    auto maskNode = FrameNode::CreateFrameNode("TitleBarMask", 9491, AceType::MakeRefPtr<Pattern>());
+    auto maskBlurNode = FrameNode::CreateFrameNode("TitleBarMaskBlur", 9492, AceType::MakeRefPtr<Pattern>());
+    titleBarPattern->titleBarMaskNode_ = maskNode;
+    titleBarPattern->titleBarMaskBlurNode_ = maskBlurNode;
+    titleBarNode->children_.push_back(maskNode);
+    titleBarNode->children_.push_back(maskBlurNode);
+    // a large parent constraint keeps the mask height away from being clamped by max size
+    auto maskGeometry = BindChildWrapper(layoutWrapper, 0, maskNode);
+    auto maskBlurGeometry = BindChildWrapper(layoutWrapper, 1, maskBlurNode);
+
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    SizeF titleBarSize(100.0f, 50.0f);
+    /**
+     * @tc.steps: step2. scroll effect is disabled.
+     * @tc.expected: no mask wrapper is measured.
+     */
+    algorithm->MeasureMask(AceType::RawPtr(layoutWrapper), titleBarNode, titleBarSize);
+    EXPECT_FALSE(maskGeometry->GetParentLayoutConstraint().has_value());
+    /**
+     * @tc.steps: step3. common blur scroll effect.
+     * @tc.expected: mask size equals the title bar size.
+     */
+    titleBarPattern->isScrollEffectEnabled_ = true;
+    titleBarPattern->options_.bgOptions.scrollEffectOptions = ScrollEffectOptions();
+    titleBarPattern->options_.bgOptions.scrollEffectOptions->scrollEffectType = ScrollEffectType::COMMON_BLUR;
+    algorithm->MeasureMask(AceType::RawPtr(layoutWrapper), titleBarNode, titleBarSize);
+    EXPECT_EQ(maskGeometry->GetFrameSize(), SizeF(100.0f, 50.0f));
+    EXPECT_EQ(maskBlurGeometry->GetFrameSize(), SizeF(100.0f, 50.0f));
+    /**
+     * @tc.steps: step4. gradual blur scroll effect.
+     * @tc.expected: mask height grows by the gradual blur extra height.
+     */
+    titleBarPattern->options_.bgOptions.scrollEffectOptions->scrollEffectType = ScrollEffectType::GRADUAL_BLUR;
+    algorithm->MeasureMask(AceType::RawPtr(layoutWrapper), titleBarNode, titleBarSize);
+    auto extraHeight =
+        static_cast<float>(Dimension(GRADUAL_BLUR_MASK_EXTRA_HEIGHT_VP, DimensionUnit::VP).ConvertToPx());
+    EXPECT_EQ(maskGeometry->GetFrameSize(), SizeF(100.0f, 50.0f + extraHeight));
+    EXPECT_EQ(maskBlurGeometry->GetFrameSize(), SizeF(100.0f, 50.0f + extraHeight));
+    /**
+     * @tc.steps: step5. layout the mask nodes.
+     * @tc.expected: the measured mask size is kept after layout.
+     */
+    algorithm->LayoutMask(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(maskGeometry->GetFrameSize(), SizeF(100.0f, 50.0f + extraHeight));
+    EXPECT_EQ(maskBlurGeometry->GetFrameSize(), SizeF(100.0f, 50.0f + extraHeight));
+    /**
+     * @tc.steps: step6. scroll effect is disabled, layout returns before touching wrappers.
+     * @tc.expected: the mask geometry keeps unchanged.
+     */
+    titleBarPattern->isScrollEffectEnabled_ = false;
+    algorithm->LayoutMask(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(maskGeometry->GetFrameSize(), SizeF(100.0f, 50.0f + extraHeight));
+}
+
+/**
+ * @tc.name: NavrouterTestNg0050
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::MeasureEffectComponent, LayoutEffectComponent and
+ *           ResizeEffectComponentToMenu with the effect node wrapping the menu.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0050, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the effect component which wraps the menu of the title bar.
+     */
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode50", 9500, 400.0f, 56.0f);
+    auto& titleBarNode = context.titleBarNode;
+    auto& layoutWrapper = context.layoutWrapper;
+    auto effectNode = CreateEffectComponentNode(9501);
+    auto menuNode = FrameNode::CreateFrameNode("menuNode50", 9502, AceType::MakeRefPtr<ButtonPattern>());
+    context.titleBarPattern->SetTitleBarEffectNode(effectNode);
+    titleBarNode->menu_ = menuNode;
+    titleBarNode->children_.push_back(effectNode);
+    effectNode->children_.push_back(menuNode);
+    RefPtr<GeometryNode> effectGeometry;
+    auto effectWrapper = CreateWrapperWithGeometry(effectNode, effectGeometry);
+    RefPtr<GeometryNode> menuGeometry;
+    auto menuWrapper = CreateWrapperWithGeometry(menuNode, menuGeometry);
+    layoutWrapper->childrenMap_[0] = effectWrapper;
+    layoutWrapper->currentChildCount_ = 1;
+    effectWrapper->childrenMap_[0] = menuWrapper;
+    effectWrapper->currentChildCount_ = 1;
+    ASSERT_EQ(titleBarNode->GetChildIndexById(effectNode->GetId()), 0);
+    ASSERT_EQ(effectNode->GetChildIndexById(menuNode->GetId()), 0);
+
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2. measure the effect component with the title bar ideal size.
+     * @tc.expected: the effect component frame size equals the title bar size.
+     */
+    algorithm->MeasureEffectComponent(AceType::RawPtr(layoutWrapper), titleBarNode, SizeF(80.0f, 40.0f));
+    EXPECT_EQ(effectGeometry->GetFrameSize(), SizeF(80.0f, 40.0f));
+    /**
+     * @tc.steps: step3. effect node is not a child of the title bar.
+     * @tc.expected: measure returns before updating the frame size.
+     */
+    titleBarNode->children_.clear();
+    algorithm->MeasureEffectComponent(AceType::RawPtr(layoutWrapper), titleBarNode, SizeF(60.0f, 30.0f));
+    EXPECT_EQ(effectGeometry->GetFrameSize(), SizeF(80.0f, 40.0f));
+    titleBarNode->children_.push_back(effectNode);
+    /**
+     * @tc.steps: step4. resize the effect component to the measured menu size.
+     * @tc.expected: the effect component frame size equals the menu frame size.
+     */
+    menuGeometry->SetFrameSize(SizeF(30.0f, 20.0f));
+    algorithm->ResizeEffectComponentToMenu(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(effectGeometry->GetFrameSize(), SizeF(30.0f, 20.0f));
+    /**
+     * @tc.steps: step5. the menu is not resolvable through the effect component.
+     * @tc.expected: resize returns before updating the frame size.
+     */
+    effectNode->children_.clear();
+    algorithm->ResizeEffectComponentToMenu(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(effectGeometry->GetFrameSize(), SizeF(30.0f, 20.0f));
+    effectNode->children_.push_back(menuNode);
+    /**
+     * @tc.steps: step6. layout the effect component at the menu offset.
+     * @tc.expected: the effect component takes the menu offset and the menu moves to the local origin.
+     */
+    menuGeometry->SetMarginFrameOffset(OffsetF(5.0f, 6.0f));
+    algorithm->LayoutEffectComponent(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(effectGeometry->GetMarginFrameOffset(), OffsetF(5.0f, 6.0f));
+    EXPECT_EQ(menuGeometry->GetMarginFrameOffset(), OffsetF(0.0f, 0.0f));
+    /**
+     * @tc.steps: step7. the menu is not resolvable, the effect component is placed at the origin.
+     * @tc.expected: the effect component offset is zero.
+     */
+    effectNode->children_.clear();
+    algorithm->LayoutEffectComponent(AceType::RawPtr(layoutWrapper), titleBarNode);
+    EXPECT_EQ(effectGeometry->GetMarginFrameOffset(), OffsetF(0.0f, 0.0f));
+    effectNode->children_.push_back(menuNode);
+}
+
+/**
+ * @tc.name: NavrouterTestNg0051
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::GetTitleBarChildWrapper resolves the child wrapper
+ *           through the effect component or as a direct child.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0051, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the title bar with an effect component wrapping the menu.
+     */
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(
+        "titleBarNode51", 9510, []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto layoutWrapper = titleBarNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto titleBarLayoutProperty = AceType::MakeRefPtr<TitleBarLayoutProperty>();
+    layoutWrapper->layoutProperty_ = titleBarLayoutProperty;
+
+    auto effectNode =
+        FrameNode::CreateFrameNode(V2::EFFECT_COMPONENT_ETS_TAG, 9511, AceType::MakeRefPtr<Pattern>());
+    auto menuNode = FrameNode::CreateFrameNode("menuNode51", 9512, AceType::MakeRefPtr<ButtonPattern>());
+    auto titleNode = FrameNode::CreateFrameNode("titleNode51", 9513, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(effectNode, nullptr);
+    ASSERT_NE(menuNode, nullptr);
+    ASSERT_NE(titleNode, nullptr);
+    titleBarNode->children_.push_back(effectNode);
+    titleBarNode->children_.push_back(titleNode);
+    effectNode->children_.push_back(menuNode);
+    auto effectWrapper = effectNode->CreateLayoutWrapper(true);
+    auto titleWrapper = titleNode->CreateLayoutWrapper(true);
+    auto menuWrapper = menuNode->CreateLayoutWrapper(true);
+    layoutWrapper->childrenMap_[0] = effectWrapper;
+    layoutWrapper->childrenMap_[1] = titleWrapper;
+    layoutWrapper->currentChildCount_ = 2;
+    effectWrapper->childrenMap_[0] = menuWrapper;
+    effectWrapper->currentChildCount_ = 1;
+
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    ASSERT_NE(algorithm, nullptr);
+    /**
+     * @tc.steps: step2. effect node is absent, resolve the title as a direct child.
+     * @tc.expected: the title wrapper is returned.
+     */
+    titleBarPattern->SetTitleBarEffectNode(nullptr);
+    auto wrapper = algorithm->GetTitleBarChildWrapper(AceType::RawPtr(layoutWrapper), titleBarNode, titleNode);
+    EXPECT_EQ(wrapper, titleWrapper);
+    /**
+     * @tc.steps: step3. effect node is present, resolve the menu through the effect component.
+     * @tc.expected: the menu wrapper is returned.
+     */
+    titleBarPattern->SetTitleBarEffectNode(effectNode);
+    wrapper = algorithm->GetTitleBarChildWrapper(AceType::RawPtr(layoutWrapper), titleBarNode, menuNode);
+    EXPECT_EQ(wrapper, menuWrapper);
+    /**
+     * @tc.steps: step4. effect node is present but the child is not inside it, fall back to the direct child.
+     * @tc.expected: the title wrapper is returned.
+     */
+    wrapper = algorithm->GetTitleBarChildWrapper(AceType::RawPtr(layoutWrapper), titleBarNode, titleNode);
+    EXPECT_EQ(wrapper, titleWrapper);
+    /**
+     * @tc.steps: step5. the effect node is not a child of the title bar, the menu can not be resolved.
+     * @tc.expected: a null wrapper is returned.
+     */
+    titleBarNode->children_.clear();
+    wrapper = algorithm->GetTitleBarChildWrapper(AceType::RawPtr(layoutWrapper), titleBarNode, menuNode);
+    EXPECT_EQ(wrapper, nullptr);
+    titleBarNode->children_.push_back(effectNode);
+    titleBarNode->children_.push_back(titleNode);
+    /**
+     * @tc.steps: step6. the child node is null.
+     * @tc.expected: a null wrapper is returned.
+     */
+    wrapper = algorithm->GetTitleBarChildWrapper(AceType::RawPtr(layoutWrapper), titleBarNode, nullptr);
+    EXPECT_EQ(wrapper, nullptr);
+}
+
+/**
+ * @tc.name: NavrouterTestNg0052
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::WidthAfterAvoidMenuBarAndContainerModal avoid branches,
+ *           PrasePaddingEnd branches and the layout re-measure branch for installation free apps.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0052, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the title bar and bind the navigation theme.
+     */
+    CreateAndBindNavigationBarTheme();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    bool backupInstallationFree = pipeline->installationFree_;
+    int32_t backupMinPlatformVersion = pipeline->minPlatformVersion_;
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode52", 9520, 20.0f, 30.0f);
+    auto& titleBarNode = context.titleBarNode;
+    auto& titleBarPattern = context.titleBarPattern;
+    auto& layoutWrapper = context.layoutWrapper;
+    layoutWrapper->geometryNode_ = titleBarNode->geometryNode_;
+
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2. no avoid area exists.
+     * @tc.expected: the width keeps unchanged.
+     */
+    pipeline->installationFree_ = false;
+    EXPECT_FLOAT_EQ(algorithm->WidthAfterAvoidMenuBarAndContainerModal(titleBarNode, 200.0f), 200.0f);
+    /**
+     * @tc.steps: step3. installation free app without a container.
+     * @tc.expected: the width keeps unchanged because no app bar rect exists.
+     */
+    pipeline->installationFree_ = true;
+    titleBarNode->isParentModalOrSheet_ = false;
+    EXPECT_FLOAT_EQ(algorithm->WidthAfterAvoidMenuBarAndContainerModal(titleBarNode, 200.0f), 200.0f);
+    /**
+     * @tc.steps: step4. the parent is modal or sheet, the menu bar is not avoided.
+     * @tc.expected: the width keeps unchanged.
+     */
+    titleBarNode->isParentModalOrSheet_ = true;
+    EXPECT_FLOAT_EQ(algorithm->WidthAfterAvoidMenuBarAndContainerModal(titleBarNode, 200.0f), 200.0f);
+    titleBarNode->isParentModalOrSheet_ = false;
+    /**
+     * @tc.steps: step5. the avoid info manager is null, the container modal is not avoided.
+     * @tc.expected: the width keeps unchanged.
+     */
+    auto avoidInfoMgr = pipeline->GetAvoidInfoManager();
+    ASSERT_NE(avoidInfoMgr, nullptr);
+    pipeline->avoidInfoMgr_ = nullptr;
+    EXPECT_FLOAT_EQ(algorithm->WidthAfterAvoidMenuBarAndContainerModal(titleBarNode, 200.0f), 200.0f);
+    pipeline->avoidInfoMgr_ = avoidInfoMgr;
+    /**
+     * @tc.steps: step6. the title bar node is null.
+     * @tc.expected: the width keeps unchanged.
+     */
+    EXPECT_FLOAT_EQ(algorithm->WidthAfterAvoidMenuBarAndContainerModal(nullptr, 200.0f), 200.0f);
+    /**
+     * @tc.steps: step7. layout runs measure again when the menu bar must be avoided.
+     * @tc.expected: the title bar is re-measured with the ideal constraint.
+     */
+    pipeline->installationFree_ = true;
+    titleBarNode->geometryNode_->SetFrameSize(SizeF(0.0f, 0.0f));
+    titleBarPattern->currentTitleBarHeight_ = 0.0f;
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    EXPECT_EQ(titleBarNode->geometryNode_->GetFrameSize(), SizeF(20.0f, 30.0f));
+    EXPECT_FLOAT_EQ(titleBarPattern->currentTitleBarHeight_, 30.0f);
+    pipeline->installationFree_ = backupInstallationFree;
+    /**
+     * @tc.steps: step8-13. PrasePaddingEnd branches: null parent / nav bar parent / nav destination
+     * parent without padding end / custom menu / padding covering the avoid width / reduced width.
+     * @tc.expected: PrasePaddingEnd returns true except when the padding already covers the avoid width.
+     */
+    CheckPrasePaddingEndBranches(algorithm, titleBarNode, titleBarPattern);
+
+    pipeline->minPlatformVersion_ = backupMinPlatformVersion;
+}
+
+/**
+ * @tc.name: NavrouterTestNg0053
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::InitializeTheme padding branches, MeasureSubtitle and
+ *           MeasureBackButton on API twelve, GetTitleWidth and GetFullTitleWidth on API twelve.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0053, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the title bar and switch to API twelve.
+     */
+    CreateAndBindNavigationBarTheme();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    int32_t backupMinPlatformVersion = pipeline->minPlatformVersion_;
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    pipeline->minPlatformVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWELVE);
+    auto navDestination = NavDestinationGroupNode::GetOrCreateGroupNode(
+        "navDestinationNode53", 9530, []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode53", 9531, 400.0f, 56.0f);
+    context.titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navDestination));
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2-9. InitializeTheme paddings, MeasureSubtitle / MeasureBackButton on API twelve,
+     *           GetTitleWidth and GetFullTitleWidth on API twelve.
+     * @tc.expected: paddings fall back to theme margins, subtitle height is clamped, back button uses
+     *               the theme width and the title widths subtract buttons, menu and paddings.
+     */
+    CheckInitializeThemePaddings(context, algorithm);
+    CheckMeasureSubtitleAndBackButtonOnApiTwelve(context, algorithm);
+    CheckTitleWidthOnApiTwelve(context, navDestination, algorithm);
+    CheckFullTitleWidth(algorithm);
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    pipeline->minPlatformVersion_ = backupMinPlatformVersion;
+}
+
+/**
+ * @tc.name: NavrouterTestNg0054
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::GetFullModeTitleOffsetY with centered title,
+ *           empty subtitle, fitting title and overflowing title branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0054, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the title bar geometry and the algorithm.
+     */
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(
+        "titleBarNode54", 9540, []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto geometryNode = titleBarNode->geometryNode_;
+    ASSERT_NE(geometryNode, nullptr);
+    geometryNode->SetFrameSize(SizeF(200.0f, 100.0f));
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->menuOccupiedHeight_ = 20.0f;
+    algorithm->paddingTopTwolines_ = Dimension(0.0);
+    algorithm->navTitleSpaceVertical_ = 0.0f;
+    /**
+     * @tc.steps: step2. full mode title is centered.
+     * @tc.expected: offset is half of the free space.
+     */
+    algorithm->fullModeTitleCenter_ = true;
+    EXPECT_FLOAT_EQ(algorithm->GetFullModeTitleOffsetY(30.0f, 20.0f, geometryNode), 25.0f);
+    /**
+     * @tc.steps: step3. subtitle is empty and the title fits above the menu.
+     * @tc.expected: offset is half of the space above the menu.
+     */
+    algorithm->fullModeTitleCenter_ = false;
+    EXPECT_FLOAT_EQ(algorithm->GetFullModeTitleOffsetY(30.0f, 0.0f, geometryNode), 25.0f);
+    /**
+     * @tc.steps: step4. the real title height fits into the title space.
+     * @tc.expected: offset is half of the remaining title space.
+     */
+    EXPECT_FLOAT_EQ(algorithm->GetFullModeTitleOffsetY(30.0f, 20.0f, geometryNode), 15.0f);
+    /**
+     * @tc.steps: step5. the real title height overflows the title space.
+     * @tc.expected: offset equals the title space minus the real title height.
+     */
+    algorithm->paddingTopTwolines_ = Dimension(60.0);
+    EXPECT_FLOAT_EQ(algorithm->GetFullModeTitleOffsetY(30.0f, 20.0f, geometryNode), -30.0f);
+}
+
+/**
+ * @tc.name: NavrouterTestNg0055
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm measure and layout branches below API ten for the
+ *           back button, title, subtitle and menu of the nav destination title bar.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0055, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the nav destination title bar and switch below API ten.
+     */
+    CreateAndBindNavigationBarTheme();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    int32_t backupMinPlatformVersion = pipeline->minPlatformVersion_;
+    pipeline->minPlatformVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_NINE);
+    auto navDestination = NavDestinationGroupNode::GetOrCreateGroupNode(
+        "navDestinationNode55", 9550, []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode55", 9551, 400.0f, 56.0f);
+    context.titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navDestination));
+    context.titleBarLayoutProperty->propTitleBarParentType_ = TitleBarParentType::NAV_DESTINATION;
+    context.titleBarLayoutProperty->propTitleMode_ = NavigationTitleMode::MINI;
+    context.titleBarNode->geometryNode_->SetFrameSize(SizeF(300.0f, 100.0f));
+    auto geometry = SetupTitleBarChildrenForTitleBarLayout(context, 9552, SizeF(200.0f, 100.0f));
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2-7. measure and layout the back button, title, subtitle and menu below API ten.
+     * @tc.expected: the back button uses the icon size, offsets follow the back button and margins and
+     *               the menu is centered in the single line title bar height.
+     */
+    CheckBackButtonBranchesBelowApiTen(context, geometry, algorithm);
+    CheckTitleAndSubtitleBranchesBelowApiTen(context, geometry, algorithm);
+    CheckMenuBranchBelowApiTen(context, geometry, algorithm);
+
+    pipeline->minPlatformVersion_ = backupMinPlatformVersion;
+}
+
+/**
+ * @tc.name: NavrouterTestNg0056
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::MeasureMenu and LayoutMenu with custom menu,
+ *           API twelve occupied width formulas and the right to left margin branch.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0056, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the nav bar title bar and switch to API twelve.
+     */
+    CreateAndBindNavigationBarTheme();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    bool backupRightToLeft = AceApplicationInfo::GetInstance().isRightToLeft_;
+    int32_t backupMinPlatformVersion = pipeline->minPlatformVersion_;
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    pipeline->minPlatformVersion_ = static_cast<int32_t>(PlatformVersion::VERSION_TWELVE);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = false;
+    auto navBar = NavBarNode::GetOrCreateNavBarNode(
+        "navBarNode56", 9560, []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    navBar->GetPattern<NavBarPattern>()->SetMaxMenuNum(2);
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode56", 9561, 400.0f, 56.0f);
+    context.titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navBar));
+    context.layoutWrapper->geometryNode_ = context.titleBarNode->geometryNode_;
+    context.titleBarNode->geometryNode_->SetFrameSize(SizeF(300.0f, 100.0f));
+    context.titleBarLayoutProperty->propTitleBarParentType_ = TitleBarParentType::NAVBAR;
+    context.titleBarLayoutProperty->propTitleMode_ = NavigationTitleMode::MINI;
+    context.titleBarNode->SetUseContainerModalTitleHeight(false);
+    auto menuNode = FrameNode::CreateFrameNode("menuNode56", 9562, AceType::MakeRefPtr<ButtonPattern>());
+    context.titleBarNode->menu_ = menuNode;
+    context.titleBarNode->children_.push_back(menuNode);
+    menuNode->children_.push_back(
+        FrameNode::CreateFrameNode("menuItemOne56", 9563, AceType::MakeRefPtr<ButtonPattern>()));
+    menuNode->children_.push_back(
+        FrameNode::CreateFrameNode("menuItemTwo56", 9564, AceType::MakeRefPtr<ButtonPattern>()));
+    menuNode->children_.push_back(
+        FrameNode::CreateFrameNode("menuItemThree56", 9565, AceType::MakeRefPtr<ButtonPattern>()));
+    auto menuGeometry = BindChildWrapper(context.layoutWrapper, 0, menuNode);
+    menuGeometry->SetFrameSize(SizeF(20.0f, 20.0f));
+    LayoutConstraintF menuParentConstraint;
+    menuParentConstraint.maxSize.width_ = 200.0f;
+    menuParentConstraint.maxSize.height_ = 100.0f;
+    menuGeometry->parentLayoutConstraint_ = menuParentConstraint;
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    algorithm->iconBackgroundWidth_ = Dimension(10.0);
+    algorithm->menuCompPadding_ = Dimension(4.0);
+    algorithm->menuOccupiedHeight_ = 20.0f;
+    algorithm->defaultPaddingStart_ = Dimension(0.0);
+    /**
+     * @tc.steps: step2-8. MeasureMenu and LayoutMenu with custom menu, API twelve occupied width
+     *           formulas and the right to left margin branch.
+     * @tc.expected: the occupied width follows the item count and the menu is placed at the right
+     *               edge, centered vertically or mirrored in right to left mode.
+     */
+    CheckMeasureMenuBranchesOnApiTwelve(context, navBar, menuNode, menuGeometry, algorithm);
+    CheckLayoutMenuBranchesOnApiTwelve(context, navBar, menuGeometry, algorithm);
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRightToLeft;
+    pipeline->minPlatformVersion_ = backupMinPlatformVersion;
+}
+
+/**
+ * @tc.name: NavrouterTestNg0057
+ * @tc.desc: Branch: TitleBarLayoutAlgorithm::Layout with and without the title and subtitle
+ *           children of the title bar.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavrouterModelTestNg, NavrouterTestNg0057, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create the nav bar title bar with back button, title, subtitle and menu.
+     */
+    CreateAndBindNavigationBarTheme();
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    int32_t backupMinPlatformVersion = pipeline->minPlatformVersion_;
+    pipeline->minPlatformVersion_ = 0;
+    auto navBar = NavBarNode::GetOrCreateNavBarNode(
+        "navBarNode57", 9570, []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    auto context = CreateTitleBarAlgorithmContext("titleBarNode57", 9571, 400.0f, 56.0f);
+    context.titleBarNode->parent_ = AceType::WeakClaim(AceType::RawPtr(navBar));
+    context.layoutWrapper->geometryNode_ = context.titleBarNode->geometryNode_;
+    context.titleBarNode->geometryNode_->SetFrameSize(SizeF(400.0f, 56.0f));
+    context.titleBarLayoutProperty->propTitleBarParentType_ = TitleBarParentType::NAVBAR;
+    context.titleBarLayoutProperty->propTitleMode_ = NavigationTitleMode::MINI;
+    auto geometry = SetupTitleBarChildrenForTitleBarLayout(context, 9572, SizeF(400.0f, 56.0f));
+    auto algorithm = AceType::MakeRefPtr<TitleBarLayoutAlgorithm>();
+    /**
+     * @tc.steps: step2. layout the title bar with title and subtitle.
+     * @tc.expected: back button, title, subtitle and menu offsets are all placed.
+     */
+    algorithm->Layout(AceType::RawPtr(context.layoutWrapper));
+    EXPECT_EQ(geometry.backButtonGeometry->GetMarginFrameOffset(),
+        OffsetF(static_cast<float>((algorithm->maxPaddingStart_ - BUTTON_PADDING).ConvertToPx()),
+            (static_cast<float>(SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()) -
+                static_cast<float>(BACK_BUTTON_SIZE.ConvertToPx())) / 2.0f));
+    EXPECT_FLOAT_EQ(geometry.titleGeometry->GetMarginFrameOffset().GetX(),
+        static_cast<float>((algorithm->defaultPaddingStart_ + BACK_BUTTON_ICON_SIZE + NAV_HORIZONTAL_MARGIN_L)
+                               .ConvertToPx()));
+    EXPECT_FLOAT_EQ(geometry.subtitleGeometry->GetMarginFrameOffset().GetX(),
+        static_cast<float>(
+            (algorithm->maxPaddingStart_ + BACK_BUTTON_ICON_SIZE + NAV_HORIZONTAL_MARGIN_M).ConvertToPx()));
+    EXPECT_EQ(geometry.menuGeometry->GetMarginFrameOffset(),
+        OffsetF(380.0f, (static_cast<float>(DOUBLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()) - 0.0f) / 2.0f));
+    /**
+     * @tc.steps: step3. layout the title bar without title and subtitle.
+     * @tc.expected: the layout completes and the menu is centered in the single line height.
+     */
+    context.titleBarNode->title_ = nullptr;
+    context.titleBarNode->subtitle_ = nullptr;
+    algorithm->Layout(AceType::RawPtr(context.layoutWrapper));
+    EXPECT_EQ(geometry.menuGeometry->GetMarginFrameOffset(),
+        OffsetF(380.0f, static_cast<float>(SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()) / 2.0f));
+    EXPECT_EQ(geometry.titleGeometry->GetFrameSize(), SizeF(20.0f, 20.0f));
+
+    pipeline->minPlatformVersion_ = backupMinPlatformVersion;
 }
 } // namespace OHOS::Ace::NG

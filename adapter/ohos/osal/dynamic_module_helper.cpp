@@ -101,7 +101,7 @@ DynamicModule* DynamicModuleHelper::GetDynamicModule(const std::string& name)
         { "Radio", "radio" },
         { "Rating", "rating" },
         { "RelativeContainer", "relativecontainer" },
-        { "Richeditor", "richeditor" },
+        { "Richeditor", "textfield" },
         { "RowSplit", "linearsplit" },
         { "Search", "textfield" },
         { "Sheet", "sheet" },

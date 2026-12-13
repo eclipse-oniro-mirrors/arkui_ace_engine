@@ -1010,6 +1010,15 @@ int32_t OH_ArkUI_XComponent_EnableSurfaceVisibilityLifecycle(
         OHOS::Ace::ERROR_CODE_NO_ERROR, __FUNCTION__);
 }
 
+int32_t OH_ArkUI_XComponent_ReportNodePath(OH_NativeXComponent *component, const char* path)
+{
+    CHECK_UI_THREAD("OH_ArkUI_XComponent_ReportNodePath");
+    if ((component == nullptr) || (path == nullptr) || path[0] == '\0') {
+        return ReturnArkUIParamError(__FUNCTION__, "component or path is null");
+    }
+    return ReturnResultWithFunctionName(
+        component->ReportNodePath(path), OHOS::Ace::ERROR_CODE_NO_ERROR, __FUNCTION__);
+}
 #ifdef __cplusplus
 };
 #endif

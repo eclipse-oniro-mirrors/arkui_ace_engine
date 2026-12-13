@@ -43,6 +43,8 @@
 #include "core/components_ng/pattern/navrouter/navdestination_model_static.h"
 #include "core/components_ng/pattern/navrouter/navdestination_pattern.h"
 #include "core/components_ng/pattern/navrouter/navdestination_scrollable_processor.h"
+#include "test/unittest/core/pattern/navrouter/mock_navdestination_scrollable_processor.h"
+#include "test/unittest/core/pattern/navrouter/mock_null_event_hub_pattern.h"
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -69,19 +71,6 @@ constexpr bool TEST_HIDE_BACK_BUTTON = true;
 constexpr bool TEST_ANIMATED = true;
 constexpr bool TEST_RECOVERABLE = true;
 constexpr bool TEST_IS_HIDE_ITEM_TEXT = true;
-
-class MockNavDestinationScrollableProcessor : public NavDestinationScrollableProcessor {
-    DECLARE_ACE_TYPE(MockNavDestinationScrollableProcessor, NavDestinationScrollableProcessor);
-
-public:
-    MockNavDestinationScrollableProcessor() = default;
-    ~MockNavDestinationScrollableProcessor() override = default;
-
-    MOCK_METHOD0(UpdateBindingRelation, void());
-    MOCK_METHOD1(SetNodeId, void(int32_t id));
-    MOCK_METHOD1(SetNavDestinationPattern, void(WeakPtr<NavDestinationPattern> pattern));
-    MOCK_METHOD0(UnbindAllScrollers, void());
-};
 
 RefPtr<Theme> GetTheme(ThemeType type)
 {
@@ -902,6 +891,7 @@ HWTEST_F(NavDestinationModelStaticTestNg, SetCustomMenu002, TestSize.Level1)
     auto frameNode = AceType::RawPtr(navDestinationNode);
     NavDestinationModelStatic::SetCustomMenu(frameNode, customNode);
     EXPECT_EQ(navDestinationNode->GetMenuNodeOperation(), ChildNodeOperation::NONE);
+    EXPECT_EQ(navDestinationNode->GetMenu(), customNode);
     EXPECT_TRUE(navDestinationNode->GetPrevMenuIsCustomValue(false));
     TearDownTestCase();
 }
@@ -918,6 +908,7 @@ HWTEST_F(NavDestinationModelStaticTestNg, SetCustomMenu003, TestSize.Level1)
     auto frameNode = AceType::RawPtr(navDestinationNode);
     NavDestinationModelStatic::SetCustomMenu(frameNode, customNode);
     EXPECT_EQ(navDestinationNode->GetMenuNodeOperation(), ChildNodeOperation::NONE);
+    EXPECT_EQ(navDestinationNode->GetMenu(), customNode);
     EXPECT_TRUE(navDestinationNode->GetPrevMenuIsCustomValue(false));
     TearDownTestCase();
 }
@@ -1644,6 +1635,381 @@ HWTEST_F(NavDestinationModelStaticTestNg, SetToolbarMorebuttonOptions002, TestSi
     opt.bgOptions.color = TEST_BG_COLOR;
     NavDestinationModelStatic::SetToolbarMorebuttonOptions(nullptr, std::move(opt));
     EXPECT_FALSE(toolBarPattern->GetToolbarMoreButtonOptions().bgOptions.color.has_value());
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateFrameNode001
+ * @tc.desc: Branch: if (!navDestinationNode->GetTitleBarNode()) = true,
+ *           if (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TEN)) = false,
+ *           if (titleBarNode) = true, if (!navDestinationNode->GetContentNode()) = true,
+ *           CreateToolBarNode creates toolbar, if (pipelineContext) = true,
+ *           CreateBackButton VERSION_TWELVE + symbol branch, deepRender func invoked.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, CreateFrameNode001, TestSize.Level1)
+{
+    SetUpTestCase();
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    int32_t backupContainerApiVersion = MockContainer::Current()->GetApiTargetVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navPathInfo = AceType::MakeRefPtr<NavPathInfo>(TEST_NAV_TITLE);
+    bool deepRenderCalled = false;
+    auto deepRenderFunc = [&deepRenderCalled]() { deepRenderCalled = true; };
+    auto node = NavDestinationModelStatic::CreateFrameNode(nodeId, navPathInfo, std::move(deepRenderFunc));
+    ASSERT_NE(node, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(node);
+    ASSERT_NE(navDestinationNode, nullptr);
+    EXPECT_EQ(navDestinationNode->GetTag(), V2::NAVDESTINATION_VIEW_ETS_TAG);
+
+    // Title bar created with symbol back button under VERSION_TWELVE and IsNeedSymbol.
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    ASSERT_EQ(backButton->GetChildren().size(), 1);
+    EXPECT_EQ(backButton->GetChildAtIndex(0)->GetTag(), V2::SYMBOL_ETS_TAG);
+
+    // Content node and toolbar node created.
+    auto contentNode = navDestinationNode->GetContentNode();
+    ASSERT_NE(contentNode, nullptr);
+    EXPECT_EQ(contentNode->GetTag(), V2::NAVDESTINATION_CONTENT_ETS_TAG);
+    auto toolBarNode = navDestinationNode->GetToolBarNode();
+    ASSERT_NE(toolBarNode, nullptr);
+    EXPECT_EQ(toolBarNode->GetTag(), V2::TOOL_BAR_ETS_TAG);
+
+    // Static pattern and navigation context are bound to the node.
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    EXPECT_TRUE(navDestinationPattern->GetIsStatic());
+    auto context = navDestinationPattern->GetNavDestinationContext();
+    ASSERT_NE(context, nullptr);
+    EXPECT_EQ(context->GetNavPathInfo(), navPathInfo);
+    EXPECT_EQ(context->GetUniqueId(), navDestinationNode->GetId());
+
+    // Deep render func registered in shallow builder is executed.
+    navDestinationNode->ProcessShallowBuilder();
+    EXPECT_TRUE(deepRenderCalled);
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    MockContainer::Current()->SetApiTargetVersion(backupContainerApiVersion);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateFrameNode002
+ * @tc.desc: Branch: if (!navDestinationNode->GetTitleBarNode()) = false,
+ *           if (!navDestinationNode->GetContentNode()) = false,
+ *           CreateToolBarNode early return branch, existing node is reused with same nodeId.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, CreateFrameNode002, TestSize.Level1)
+{
+    SetUpTestCase();
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto nodeFirst = NavDestinationModelStatic::CreateFrameNode(nodeId, nullptr);
+    ASSERT_NE(nodeFirst, nullptr);
+    auto navDestinationFirst = AceType::DynamicCast<NavDestinationGroupNode>(nodeFirst);
+    ASSERT_NE(navDestinationFirst, nullptr);
+    auto titleBarNodeFirst = AceType::DynamicCast<TitleBarNode>(navDestinationFirst->GetTitleBarNode());
+    ASSERT_NE(titleBarNodeFirst, nullptr);
+    ASSERT_NE(navDestinationFirst->GetContentNode(), nullptr);
+    ASSERT_NE(navDestinationFirst->GetToolBarNode(), nullptr);
+
+    // Second call with the same nodeId reuses the existing node and child nodes.
+    auto nodeSecond = NavDestinationModelStatic::CreateFrameNode(nodeId, nullptr);
+    ASSERT_NE(nodeSecond, nullptr);
+    EXPECT_EQ(nodeSecond->GetId(), nodeFirst->GetId());
+    auto navDestinationSecond = AceType::DynamicCast<NavDestinationGroupNode>(nodeSecond);
+    ASSERT_NE(navDestinationSecond, nullptr);
+    EXPECT_EQ(navDestinationSecond->GetTitleBarNode()->GetId(), titleBarNodeFirst->GetId());
+    EXPECT_EQ(navDestinationSecond->GetContentNode(), navDestinationFirst->GetContentNode());
+    EXPECT_EQ(navDestinationSecond->GetToolBarNode(), navDestinationFirst->GetToolBarNode());
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateFrameNode003
+ * @tc.desc: Branch: if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE) && IsNeedSymbol()) = false,
+ *           CreateBackButton creates image back button child.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, CreateFrameNode003, TestSize.Level1)
+{
+    SetUpTestCase();
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+    bool backupIsNeedSymbol = g_isNeedSymbol;
+    g_isNeedSymbol = false;
+
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = NavDestinationModelStatic::CreateFrameNode(nodeId, nullptr);
+    ASSERT_NE(node, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(node);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    ASSERT_EQ(backButton->GetChildren().size(), 1);
+    EXPECT_EQ(backButton->GetChildAtIndex(0)->GetTag(), V2::BACK_BUTTON_IMAGE_ETS_TAG);
+
+    g_isNeedSymbol = backupIsNeedSymbol;
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateFrameNode004
+ * @tc.desc: Branch: if (GreatOrEqualTargetAPIVersion(VERSION_TWELVE)) = false in CreateBackButton,
+ *           back button uses BACK_BUTTON_SIZE ideal size, transparent background and image child.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, CreateFrameNode004, TestSize.Level1)
+{
+    SetUpTestCase();
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_ELEVEN));
+
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = NavDestinationModelStatic::CreateFrameNode(nodeId, nullptr);
+    ASSERT_NE(node, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(node);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    ASSERT_EQ(backButton->GetChildren().size(), 1);
+    EXPECT_EQ(backButton->GetChildAtIndex(0)->GetTag(), V2::BACK_BUTTON_IMAGE_ETS_TAG);
+    auto backButtonFrameNode = AceType::DynamicCast<FrameNode>(backButton);
+    ASSERT_NE(backButtonFrameNode, nullptr);
+    const auto& calcLayoutConstraint = backButtonFrameNode->GetLayoutProperty()->GetCalcLayoutConstraint();
+    ASSERT_NE(calcLayoutConstraint, nullptr);
+    ASSERT_TRUE(calcLayoutConstraint->selfIdealSize.has_value());
+    EXPECT_EQ(calcLayoutConstraint->selfIdealSize->Width().value(), CalcLength(BACK_BUTTON_SIZE));
+    EXPECT_EQ(calcLayoutConstraint->selfIdealSize->Height().value(), CalcLength(BACK_BUTTON_SIZE));
+    auto renderContext = backButtonFrameNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+    EXPECT_EQ(renderContext->propBackgroundColor_, Color::TRANSPARENT);
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateFrameNode005
+ * @tc.desc: Branch: if (!Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TEN)) = true,
+ *           CreateImageButton creates back button without child node.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, CreateFrameNode005, TestSize.Level1)
+{
+    SetUpTestCase();
+    int32_t backupApiVersion = AceApplicationInfo::GetInstance().GetApiTargetVersion();
+    int32_t backupMinPlatformVersion = MockPipelineContext::GetCurrent()->GetMinPlatformVersion();
+    int32_t backupContainerApiVersion = MockContainer::Current()->GetApiTargetVersion();
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINE));
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINE));
+    MockContainer::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_NINE));
+
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = NavDestinationModelStatic::CreateFrameNode(nodeId, nullptr);
+    ASSERT_NE(node, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(node);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = titleBarNode->GetBackButton();
+    ASSERT_NE(backButton, nullptr);
+    EXPECT_EQ(backButton->GetTag(), V2::BACK_BUTTON_ETS_TAG);
+    EXPECT_TRUE(backButton->GetChildren().empty());
+
+    AceApplicationInfo::GetInstance().SetApiTargetVersion(backupApiVersion);
+    MockPipelineContext::GetCurrent()->SetMinPlatformVersion(backupMinPlatformVersion);
+    MockContainer::Current()->SetApiTargetVersion(backupContainerApiVersion);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetBackButtonMaterialColor001
+ * @tc.desc: Branch: CHECK_NULL_VOID(frameNode) = false and = true,
+ *           if (SystemProperties::ConfigChangePerform() && resObj) = false and = true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, SetBackButtonMaterialColor001, TestSize.Level1)
+{
+    SetUpTestCase();
+    auto navDestinationNode = CreateNavDestinationNode();
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto titleBarNode = AceType::DynamicCast<TitleBarNode>(navDestinationNode->GetTitleBarNode());
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto frameNode = AceType::RawPtr(navDestinationNode);
+
+    // Branch: if (SystemProperties::ConfigChangePerform() && resObj) = false, color is set directly.
+    NavDestinationModelStatic::SetBackButtonMaterialColor(frameNode, TEST_BG_COLOR, nullptr);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::optional<Color>(TEST_BG_COLOR));
+    NavDestinationModelStatic::SetBackButtonMaterialColor(frameNode, std::nullopt, nullptr);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::nullopt);
+    // Branch: CHECK_NULL_VOID(frameNode) = true, null frameNode returns directly.
+    NavDestinationModelStatic::SetBackButtonMaterialColor(nullptr, TEST_BG_COLOR, nullptr);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::nullopt);
+    // Branch: if (SystemProperties::ConfigChangePerform() && resObj) = true, resObj registered.
+    g_isConfigChangePerform = true;
+    RefPtr<ResourceObject> resObj = AceType::MakeRefPtr<ResourceObject>("com.example.test", "entry", 0);
+    NavDestinationModelStatic::SetBackButtonMaterialColor(frameNode, Color::RED, resObj);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::optional<Color>(Color::RED));
+    // Update func: mock ParseResColor fails, color falls back to nullopt.
+    titleBarPattern->OnColorModeChange(1);
+    EXPECT_EQ(titleBarPattern->GetBackButtonMaterialColor(), std::nullopt);
+    g_isConfigChangePerform = false;
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetToolbarConfigurationHubNull001
+ * @tc.desc: Branch: if (hub) = false, event hub is null and enabled keeps false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, SetToolbarConfigurationHubNull001, TestSize.Level1)
+{
+    SetUpTestCase();
+    // Pattern whose CreateEventHub returns null, GetEventHub returns null and hub branch is skipped.
+    auto pattern = AceType::MakeRefPtr<MockNullEventHubPattern>();
+    auto navDestinationNode = AceType::MakeRefPtr<NavDestinationGroupNode>(
+        V2::NAVDESTINATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), pattern);
+    ASSERT_NE(navDestinationNode, nullptr);
+    pattern->frameNode_ = WeakPtr<FrameNode>(navDestinationNode);
+    EXPECT_EQ(navDestinationNode->GetEventHub<EventHub>(), nullptr);
+    auto toolBarPattern = AceType::MakeRefPtr<NavToolbarPattern>();
+    auto toolBarNode = AceType::MakeRefPtr<NavToolbarNode>(
+        V2::TOOL_BAR_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), toolBarPattern);
+    ASSERT_NE(toolBarNode, nullptr);
+    navDestinationNode->toolBarNode_ = toolBarNode;
+    navDestinationNode->preToolBarNode_ = toolBarNode;
+    navDestinationNode->AddChild(toolBarNode);
+
+    std::vector<NG::BarItem> toolBarItems;
+    NavDestinationModelStatic::SetToolbarConfiguration(AceType::RawPtr(navDestinationNode),
+        std::move(toolBarItems));
+    EXPECT_EQ(navDestinationNode->GetToolBarNodeOperation(), ChildNodeOperation::ADD);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetCallbacksOnPlainNode001
+ * @tc.desc: Branch: the frame node is not a NavDestinationGroupNode, all the event callbacks and
+ *           configuration setters return before touching their event hubs or properties.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, SetCallbacksOnPlainNode001, TestSize.Level1)
+{
+    SetUpTestCase();
+    auto plainNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(plainNode, nullptr);
+    auto frameNode = AceType::RawPtr(plainNode);
+    NavDestinationModelStatic::SetOnActive(frameNode, [](int32_t) {});
+    NavDestinationModelStatic::SetOnInactive(frameNode, [](int32_t) {});
+    NavDestinationModelStatic::SetOnShown(frameNode, [](int32_t) {});
+    NavDestinationModelStatic::SetOnHidden(frameNode, [](int32_t) {});
+    NavDestinationModelStatic::SetOnBackPressed(frameNode, []() -> bool { return false; });
+    NavDestinationModelStatic::SetOnReady(frameNode, [](RefPtr<NavDestinationContext>) {});
+    NavDestinationModelStatic::SetOnWillAppear(frameNode, []() {});
+    NavDestinationModelStatic::SetOnWillDisAppear(frameNode, []() {});
+    NavDestinationModelStatic::SetOnWillShow(frameNode, []() {});
+    NavDestinationModelStatic::SetOnWillHide(frameNode, []() {});
+    NavDestinationModelStatic::SetOnNewParam(frameNode, [](const RefPtr<NavPathInfo>&) {});
+    NavDestinationModelStatic::SetSystemTransitionType(frameNode, NavigationSystemTransitionType::FADE);
+    NavDestinationModelStatic::SetNavDestinationMode(frameNode, std::nullopt);
+    NavDestinationModelStatic::SetRecoverable(frameNode, std::nullopt);
+    EXPECT_EQ(plainNode->GetChildren().size(), 0);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetOnPop003
+ * @tc.desc: Branch: navPathInfo is null in SetOnPop, the callback returns before being invoked.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, SetOnPop003, TestSize.Level1)
+{
+    SetUpTestCase();
+    auto navDestinationNode = CreateNavDestinationNode();
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto navDestinationPattern = navDestinationNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto context = AceType::MakeRefPtr<NavDestinationContext>();
+    navDestinationPattern->SetNavDestinationContext(context);
+    ASSERT_EQ(context->GetNavPathInfo(), nullptr);
+    bool onPopFired = false;
+    auto onPop = [&onPopFired](const RefPtr<NavPathInfo>&) { onPopFired = true; };
+    NavDestinationModelStatic::SetOnPop(AceType::RawPtr(navDestinationNode), std::move(onPop));
+    EXPECT_FALSE(onPopFired);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: CreateFrameNode006
+ * @tc.desc: Branch: deepRenderFunc is null in CreateFrameNode, the shallow build returns before
+ *           invoking any deep render and the created content node keeps unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, CreateFrameNode006, TestSize.Level1)
+{
+    SetUpTestCase();
+    int32_t nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto node = NavDestinationModelStatic::CreateFrameNode(nodeId, nullptr);
+    ASSERT_NE(node, nullptr);
+    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(node);
+    ASSERT_NE(navDestinationNode, nullptr);
+    auto contentNode = navDestinationNode->GetContentNode();
+    ASSERT_NE(contentNode, nullptr);
+
+    navDestinationNode->ProcessShallowBuilder();
+
+    EXPECT_EQ(navDestinationNode->GetContentNode(), contentNode);
+    TearDownTestCase();
+}
+
+/**
+ * @tc.name: SetHideBackButton004
+ * @tc.desc: Branch: the title bar node is null in SetHideBackButton, the reset request returns
+ *           before touching the title bar pattern and the property is still updated.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationModelStaticTestNg, SetHideBackButton004, TestSize.Level1)
+{
+    SetUpTestCase();
+    auto navDestinationNode = CreateNavDestinationNode();
+    ASSERT_NE(navDestinationNode, nullptr);
+    navDestinationNode->titleBarNode_ = nullptr;
+    auto layoutProperty = navDestinationNode->GetLayoutPropertyPtr<NavDestinationLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    NavDestinationModelStatic::SetHideBackButton(AceType::RawPtr(navDestinationNode), TEST_HIDE_BACK_BUTTON);
+    EXPECT_EQ(layoutProperty->GetHideBackButton().value_or(false), TEST_HIDE_BACK_BUTTON);
     TearDownTestCase();
 }
 

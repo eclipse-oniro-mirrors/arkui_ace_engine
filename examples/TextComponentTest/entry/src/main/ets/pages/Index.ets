@@ -31,6 +31,16 @@ struct Index {
         .onClick(() => {
           this.message = 'Welcome';
         })
+      Button('TextArea 示例')
+        .id('TextAreaSamples')
+        .alignRules({
+          middle: { anchor: '__container__', align: HorizontalAlign.Center },
+          top: { anchor: 'HelloWorld', align: VerticalAlign.Bottom }
+        })
+        .margin({ top: 16 })
+        .onClick(() => {
+          this.getUIContext().getRouter().pushUrl({ url: 'pages/06-TextAreaSample/Index' });
+        })
     }
     .height('100%')
     .width('100%')

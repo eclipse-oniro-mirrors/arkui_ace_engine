@@ -459,6 +459,11 @@ export class ChipGroup extends ViewPU {
       this,
       'selectedBackgroundSystemMaterial'
     );
+    this.__activatedVibrancyMode = new SynchedPropertyObjectOneWayPU(
+      params.activatedVibrancyMode,
+      this,
+      'activatedVibrancyMode'
+    );
     this.suffix = undefined;
     this.onChange = noop;
     this.onItemsChange = undefined;
@@ -501,6 +506,9 @@ export class ChipGroup extends ViewPU {
     if (params.selectedBackgroundSystemMaterial === undefined) {
       this.__selectedBackgroundSystemMaterial.set(undefined);
     }
+    if (params.activatedVibrancyMode === undefined) {
+      this.__activatedVibrancyMode.set(undefined);
+    }
     if (params.suffix !== undefined) {
       this.suffix = params.suffix;
     }
@@ -534,6 +542,7 @@ export class ChipGroup extends ViewPU {
     this.__chipGroupSpace.reset(params.chipGroupSpace);
     this.__backgroundSystemMaterial.reset(params.backgroundSystemMaterial);
     this.__selectedBackgroundSystemMaterial.reset(params.selectedBackgroundSystemMaterial);
+    this.__activatedVibrancyMode.reset(params.activatedVibrancyMode);
     this.__chipGroupPadding.reset(params.chipGroupPadding);
   }
   purgeVariableDependenciesOnElmtId(rmElmtId) {
@@ -546,6 +555,7 @@ export class ChipGroup extends ViewPU {
     this.__chipGroupSpace.purgeDependencyOnElmtId(rmElmtId);
     this.__backgroundSystemMaterial.purgeDependencyOnElmtId(rmElmtId);
     this.__selectedBackgroundSystemMaterial.purgeDependencyOnElmtId(rmElmtId);
+    this.__activatedVibrancyMode.purgeDependencyOnElmtId(rmElmtId);
     this.__isReachEnd.purgeDependencyOnElmtId(rmElmtId);
     this.__chipGroupPadding.purgeDependencyOnElmtId(rmElmtId);
     this.__isRefresh.purgeDependencyOnElmtId(rmElmtId);
@@ -560,6 +570,7 @@ export class ChipGroup extends ViewPU {
     this.__chipGroupSpace.aboutToBeDeleted();
     this.__backgroundSystemMaterial.aboutToBeDeleted();
     this.__selectedBackgroundSystemMaterial.aboutToBeDeleted();
+    this.__activatedVibrancyMode.aboutToBeDeleted();
     this.__isReachEnd.aboutToBeDeleted();
     this.__chipGroupPadding.aboutToBeDeleted();
     this.__isRefresh.aboutToBeDeleted();
@@ -619,6 +630,12 @@ export class ChipGroup extends ViewPU {
   }
   set selectedBackgroundSystemMaterial(newValue) {
     this.__selectedBackgroundSystemMaterial.set(newValue);
+  }
+  get activatedVibrancyMode() {
+    return this.__activatedVibrancyMode.get();
+  }
+  set activatedVibrancyMode(newValue) {
+    this.__activatedVibrancyMode.set(newValue);
   }
   get isReachEnd() {
     return this.__isReachEnd.get();
@@ -875,6 +892,7 @@ export class ChipGroup extends ViewPU {
                   activatedBackgroundSystemMaterial: () => options.activatedBackgroundSystemMaterial,
                   size: () => this.getChipSize(),
                   activatedBackgroundColor: () => this.getSelectedBackgroundColor(),
+                  activatedVibrancyMode: this.activatedVibrancyMode,
                   accessibilitySelectedType: () =>
                     this.multiple ? AccessibilitySelectedType.CHECKED : AccessibilitySelectedType.SELECTED,
                   accessibilityDescription: () => chipItem.accessibilityDescription,

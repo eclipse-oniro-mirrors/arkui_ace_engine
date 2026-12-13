@@ -19,6 +19,7 @@ import(
 
 idl_gen_interface("uiservice_manager_interface") {
   sources = [
+    "IColorPickerCallback.idl",
     "IUIServiceMgrNew.idl",
     "IUIServiceNew.idl",
   ]
@@ -44,6 +45,16 @@ config("uiservice_manager_public_config") {
   }
 }
 
+# The idl tool emits interface classes without visibility attributes. The cfi
+# config would inject -fvisibility=default, but builds with use_cfi=false
+# (dayu200_tdd) lose it and the generated symbols compile into hidden symbols
+# the version script cannot promote to global, breaking the --no-undefined
+# link of the consumers inheriting the generated stubs. Compile the target with
+# default visibility: the version script restricts the final export surface.
+config("uiservice_manager_symbol_visibility_config") {
+  cflags = [ "-fvisibility=default" ]
+}
+
 ohos_shared_library("ui_service_mgr") {
   if (is_ohos) {
     version_script = "$ace_root/build/libui_service_mgr.map"
@@ -64,19 +75,24 @@ ohos_shared_library("ui_service_mgr") {
     "$ace_root/adapter/ohos/services/uiservice/src/ui_service_mgr_client_idl.cpp",
     "$ace_root/adapter/ohos/services/uiservice/src/ui_service_mgr_proxy.cpp",
     "$ace_root/adapter/ohos/services/uiservice/src/ui_service_mgr_xcollie.cpp",
-    "$ace_root/adapter/ohos/services/uiservice/src/ui_service_statistic_event.cpp",
     "$ace_root/adapter/ohos/services/uiservice/src/ui_service_stub.cpp",
   ]
   output_values = get_target_outputs(":uiservice_manager_interface")
   sources += filter_include(output_values, [ "*_proxy.cpp" ])
   sources += filter_include(output_values, [ "*_stub.cpp" ])
 
-  deps = [ ":uiservice_manager_interface" ]
+  deps = [
+    ":uiservice_manager_interface",
+    ":uiservice_manager_interface_set",
+  ]
 
   configs = [
     "$ace_root:ace_config",
     "$ace_root:ace_coverage_config",
   ]
+  if (is_ohos) {
+    configs += [ ":uiservice_manager_symbol_visibility_config" ]
+  }
 
   public_configs = [
     ":uiservice_manager_public_config",

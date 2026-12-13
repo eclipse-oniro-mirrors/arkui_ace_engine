@@ -1499,7 +1499,7 @@ HWTEST_F(NavigationLayoutTestNg, TransitionWithReplace001, TestSize.Level1)
     auto preNode2 = NavDestinationGroupNode::GetOrCreateGroupNode(
         "navDestinationNode", 4, []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
     // Make sure navDestination is true
-    EXPECT_NE(AceType::DynamicCast<NavDestinationGroupNode>(preNode2), nullptr);
+    EXPECT_NE(preNode2, nullptr);
     navigationNode->TransitionWithReplace(preNode2, curNode, isNavBar);
 }
 
@@ -1623,7 +1623,7 @@ HWTEST_F(NavigationLayoutTestNg, DealNavigationExit001, TestSize.Level1)
 
     EXPECT_FALSE(isNavBar);
     // Make sure navDestination is true
-    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(preNode);
+    auto navDestinationNode = preNode;
     ASSERT_NE(navDestinationNode, nullptr);
     EXPECT_EQ(navDestinationNode->GetPattern<NavDestinationPattern>()->GetShallowBuilder(), nullptr);
     EXPECT_EQ(navDestinationNode->GetContentNode(), nullptr);
@@ -1660,7 +1660,7 @@ HWTEST_F(NavigationLayoutTestNg, DealNavigationExit002, TestSize.Level1)
     EXPECT_NE(preNode->GetEventHub<EventHub>(), nullptr);
     EXPECT_TRUE(isNavBar && !isAnimated);
     // Make sure navDestination is true
-    auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(preNode);
+    auto navDestinationNode = preNode;
     ASSERT_NE(navDestinationNode, nullptr);
     EXPECT_NE(navDestinationNode->GetPattern<NavDestinationPattern>()->GetShallowBuilder(), nullptr);
     EXPECT_NE(navDestinationNode->GetContentNode(), nullptr);

@@ -154,6 +154,10 @@ void TabTheme::Builder::ParsePattern2(const RefPtr<TabTheme>& theme, const RefPt
         pattern->GetAttr<Color>("font_emphasize", Color::BLACK);
     theme->fontPrimary_ =
         pattern->GetAttr<Color>("font_primary", Color::BLACK);
+    theme->captionLFontSize_ =
+        pattern->GetAttr<Dimension>("caption_l_font_size", 12.0_fp);
+    theme->bodyMFontSize_ =
+        pattern->GetAttr<Dimension>("body_m_font_size", 14.0_fp);
     theme->sideBarListItemCornerRadius_ =
         pattern->GetAttr<Dimension>("sidebar_sidemenu_menuitem_radius", 16.0_vp);
     theme->sideBarListItemActivedColor_ =

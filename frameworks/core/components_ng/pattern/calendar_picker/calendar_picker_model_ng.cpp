@@ -20,6 +20,7 @@
 #include "core/components_ng/pattern/calendar_picker/calendar_picker_pattern.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "base/log/log_wrapper.h"
 #include "core/components/calendar/calendar_theme.h"
 #include "core/components/theme/icon_theme.h"
@@ -851,7 +852,7 @@ std::map<std::size_t, std::string> CalendarPickerModelNG::GetDateNodeOrder(const
     PickerDate date =
         PickerDate::AdjustDateToRange(settingData.selectedDate, settingData.startDate, settingData.endDate);
     std::vector<std::string> outOrder;
-    bool result = Localization::GetInstance()->GetDateOrder(outOrder);
+    bool result = DateTimeLocalization::GetDateOrder(outOrder);
     auto locale = Localization::GetInstance()->GetLanguage();
     std::map<std::size_t, std::string> order;
     if (!result || outOrder.size() < DATE_NODE_COUNT) {

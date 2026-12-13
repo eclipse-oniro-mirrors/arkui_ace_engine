@@ -126,6 +126,9 @@ const RefPtr<TokenTheme>& TokenThemeStorage::GetDefaultTheme()
 const RefPtr<TokenTheme>& TokenThemeStorage::GetDefaultThemeWithInstance(int32_t instanceId)
 {
     std::lock_guard<std::mutex> lock(instanceBrandColorMutex_);
+    if (instanceId == 0) {
+        return GetDefaultTheme();
+    }
     if (instanceDefaultThemerMap_.find(instanceId) != instanceDefaultThemerMap_.end()) {
         return instanceDefaultThemerMap_[instanceId];
     }
@@ -175,6 +178,31 @@ void TokenThemeStorage::ResetThemeColor(int32_t themeId, RefPtr<TokenTheme>& the
         }
         tokenColors->SetColor(i, colorValue);
     }
+}
+
+void TokenThemeStorage::CacheResetColorForSkin()
+{
+    auto colorMode = CheckLocalAndSystemColorMode();
+    CacheRemove(SYSTEM_THEME_LIGHT_ID);
+    CacheRemove(SYSTEM_THEME_DARK_ID);
+    auto defaultTheme = GetDefaultTheme();
+    if (!defaultTheme || defaultTheme->GetId() < 0) {
+        defaultTheme = CreateSystemTokenTheme(colorMode);
+        CacheSet(defaultTheme);
+    }
+    std::lock_guard<std::mutex> lock(themeCacheMutex_);
+    if (themeCache_.empty()) {
+        return;
+    }
+    for (auto& [themeId, theme] : themeCache_) {
+        TAG_LOGD(AceLogTag::ACE_THEME, "Theme reset colors with id %{public}d", themeId);
+        if (!theme || (theme->GetColorMode() != ColorMode::COLOR_MODE_UNDEFINED)) {
+            continue;
+        }
+        ResetThemeColor(themeId, theme, defaultTheme, colorMode);
+    }
+    TAG_LOGI(AceLogTag::ACE_THEME, "Update %{public}d themes in cache, colorMode: %{public}s",
+        static_cast<int32_t>(themeCache_.size()), colorMode == ColorMode::DARK ? "dark" : "light");
 }
 
 void TokenThemeStorage::CacheResetColor()

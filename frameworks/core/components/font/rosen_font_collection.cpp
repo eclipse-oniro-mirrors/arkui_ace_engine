@@ -73,12 +73,15 @@ void RosenFontCollection::LoadThemeFont(
     const char* fontFamily, const std::vector<std::pair<const uint8_t*, size_t>>& data)
 {
     const std::string familyName = fontFamily;
-    CHECK_NULL_VOID(fontCollection_);
-    fontCollection_->ClearThemeFont();
+    auto fontCollection = AceType::DynamicCast<NG::TxtFontCollection>(NG::FontCollection::Global());
+    CHECK_NULL_VOID(fontCollection);
+    auto globalCollection = fontCollection->GetRawFontCollection();
+    CHECK_NULL_VOID(globalCollection);
+    globalCollection->ClearThemeFont();
     TAG_LOGI(AceLogTag::ACE_FONT, "LoadThemeFont:%{public}s", familyName.c_str());
-    auto typeface = fontCollection_->LoadThemeFont(familyName, data);
+    auto typeface = globalCollection->LoadThemeFont(familyName, data);
     if (typeface.size() != data.size()) {
-        fontCollection_->ClearThemeFont();
+        globalCollection->ClearThemeFont();
         TAG_LOGW(AceLogTag::ACE_FONT, "LoadThemeFont failed, familyName:%{public}s", familyName.c_str());
     }
 }

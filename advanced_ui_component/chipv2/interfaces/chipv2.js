@@ -312,6 +312,7 @@ let ChipV2Options = class ChipV2Options {
         this.fontSize = config.fontSize;
         this.backgroundSystemMaterial = config.backgroundSystemMaterial;
         this.activatedBackgroundSystemMaterial = config.activatedBackgroundSystemMaterial;
+        this.activatedVibrancyMode = config.activatedVibrancyMode;
         this.onClose = config.onClose;
         this.onClicked = config.onClicked;
     }
@@ -379,6 +380,9 @@ __decorate([
 __decorate([
     Trace
 ], ChipV2Options.prototype, "activatedBackgroundSystemMaterial", void 0);
+__decorate([
+    Trace
+], ChipV2Options.prototype, "activatedVibrancyMode", void 0);
 ChipV2Options = __decorate([
     ObservedV2
 ], ChipV2Options);
@@ -654,6 +658,10 @@ export class ChipV2 extends ViewV2 {
         return this.resourceToNumber(this.isSmallChipSize() ? this.theme.chipNode.smallShadowStyle :
             this.theme.chipNode.normalShadowStyle, -1);
     }
+    getChipActivatedVibrancyMode() {
+        if (!this.isChipActivated()) { return VibrancyMode.DISABLED; }
+        return this.chipV2Options.activatedVibrancyMode ?? VibrancyMode.DISABLED;
+    }
     ChipBuilder(parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Button.createWithChild({ type: ButtonType.Normal });
@@ -730,6 +738,7 @@ export class ChipV2 extends ViewV2 {
                         SymbolGlyph.effectStrategy(SymbolEffectStrategy.NONE);
                         SymbolGlyph.symbolEffect(this.symbolEffect, false);
                         SymbolGlyph.symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect);
+                        SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
                     }, SymbolGlyph);
                 });
             }
@@ -745,6 +754,7 @@ export class ChipV2 extends ViewV2 {
                         Image.flexShrink(0);
                         Image.draggable(false);
                         Image.attributeModifier.bind(this)(this.getPrefixImageIcon().modifier);
+                        Image.vibrancyMode(this.getChipActivatedVibrancyMode());
                     }, Image);
                 });
             }
@@ -773,6 +783,7 @@ export class ChipV2 extends ViewV2 {
             Text.includeFontPadding(this.useAdaptiveLineHeight);
             Text.fallbackLineSpacing(this.useAdaptiveLineHeight);
             Text.attributeModifier.bind(this)(this.chipV2Options.label.modifier);
+            Text.vibrancyMode(this.getChipActivatedVibrancyMode());
         }, Text);
         Text.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -803,6 +814,7 @@ export class ChipV2 extends ViewV2 {
                         SymbolGlyph.effectStrategy(SymbolEffectStrategy.NONE);
                         SymbolGlyph.symbolEffect(this.symbolEffect, false);
                         SymbolGlyph.symbolEffect(this.symbolEffect, this.theme.defaultSymbol.defaultEffect);
+                        SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
                     }, SymbolGlyph);
                     Button.pop();
                 });
@@ -832,6 +844,7 @@ export class ChipV2 extends ViewV2 {
                         Image.objectFit(ImageFit.Cover);
                         Image.draggable(false);
                         Image.attributeModifier.bind(this)(this.getSuffixImageIcon().modifier);
+                        Image.vibrancyMode(this.getChipActivatedVibrancyMode());
                     }, Image);
                     Button.pop();
                 });
@@ -870,6 +883,7 @@ export class ChipV2 extends ViewV2 {
                         SymbolGlyph.maxFontScale(this.chipV2Options.maxFontScale);
                         SymbolGlyph.minFontScale(this.chipV2Options.minFontScale);
                         SymbolGlyph.fontColor(this.getDefaultSymbolColor(IconType.SUFFIX_SYMBOL));
+                        SymbolGlyph.vibrancyMode(this.getChipActivatedVibrancyMode());
                     }, SymbolGlyph);
                     Button.pop();
                 });

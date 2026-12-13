@@ -793,7 +793,7 @@ void SetListCloseAllSwipeActions(ArkUINodeHandle node, void* userData, void (onF
     RefPtr<ScrollControllerBase> scrollControllerBase = ListModelNG::GetOrCreateController(frameNode);
     if (onFinish) {
         auto onEvent = [userData, onFinish]() {
-            LOG_CALLBACK("OH_ArkUI_List_CloseAllSwipeActions", onFinish);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_List_CloseAllSwipeActions", onFinish);
             onFinish(userData);
         };
         scrollControllerBase->CloseAllSwipeActions(std::move(onEvent));

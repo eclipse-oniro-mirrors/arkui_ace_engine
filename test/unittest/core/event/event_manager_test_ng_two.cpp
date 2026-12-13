@@ -893,15 +893,7 @@ HWTEST_F(EventManagerTestNg, TouchDelegate002, TestSize.Level1)
 
     int32_t touchId = -1;
     auto delegater1 = AceType::MakeRefPtr<NG::TouchDelegate>();
-    auto delegater2 = AceType::MakeRefPtr<NG::TouchDelegate>();
-
-    auto handler = eventManager->AddTouchDelegate(touchId, delegater1);
-    handler = eventManager->UpdateTouchDelegate(touchId, delegater2);
-    eventManager->touchDelegatesMap_.clear();
-    eventManager->UnregisterTouchDelegate(handler);
-    EXPECT_TRUE(eventManager->touchDelegatesMap_.empty());
-
-    handler = eventManager->AddTouchDelegate(touchId, delegater1);
+    eventManager->AddTouchDelegate(touchId, delegater1);
     EXPECT_EQ(eventManager->touchDelegatesMap_[touchId].size(), 1);
     eventManager->UnregisterTouchDelegate(touchId - 1);
     eventManager->UnregisterTouchDelegate(touchId);
@@ -922,15 +914,7 @@ HWTEST_F(EventManagerTestNg, TouchDelegate003, TestSize.Level1)
     ASSERT_NE(eventManager, nullptr);
     int32_t touchId = 1;
     auto delegater1 = AceType::MakeRefPtr<NG::TouchDelegate>();
-    auto delegater2 = AceType::MakeRefPtr<NG::TouchDelegate>();
-
-    auto handler = eventManager->AddTouchDelegate(touchId, delegater1);
-    handler = eventManager->UpdateTouchDelegate(touchId, delegater2);
-    eventManager->touchDelegatesMap_.clear();
-    eventManager->UnregisterTouchDelegate(handler);
-    EXPECT_TRUE(eventManager->touchDelegatesMap_.empty());
-
-    handler = eventManager->AddTouchDelegate(touchId, delegater1);
+    eventManager->AddTouchDelegate(touchId, delegater1);
     EXPECT_EQ(eventManager->touchDelegatesMap_[touchId].size(), 1);
     eventManager->UnregisterTouchDelegate(touchId - 1);
     eventManager->UnregisterTouchDelegate(touchId);

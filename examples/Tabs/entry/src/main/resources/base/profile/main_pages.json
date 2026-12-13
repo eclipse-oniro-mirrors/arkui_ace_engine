@@ -20,6 +20,8 @@
     "pages/Tabs_JS",
     "pages/Tabs_Custom",
     "pages/Tabs_modifier",
-    "pages/Tabs_ForEach"
+    "pages/Tabs_ForEach",
+    "pages/Tabs_RecognizerParallel",
+    "pages/Tabs_RecognizerParallel1"
   ]
 }

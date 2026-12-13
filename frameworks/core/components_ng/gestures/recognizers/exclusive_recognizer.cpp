@@ -38,6 +38,9 @@ void ExclusiveRecognizer::OnAccepted()
         if (recognizer->IsBridgeMode()) {
             continue;
         }
+        if (recognizer->IsEscapedToManager()) {
+            continue;
+        }
         recognizer->OnRejected();
         recognizer->OnRejectBridgeObj();
     }
@@ -58,6 +61,9 @@ void ExclusiveRecognizer::OnRejected()
             group->ForceReject();
         } else {
             if (recognizer->IsBridgeMode()) {
+                continue;
+            }
+            if (recognizer->IsEscapedToManager()) {
                 continue;
             }
             recognizer->OnRejected();

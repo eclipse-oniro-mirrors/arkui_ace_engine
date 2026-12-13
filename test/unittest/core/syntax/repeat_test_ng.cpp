@@ -19,9 +19,11 @@
 
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
+#include "core/pipeline/base/element_register.h"
 
 #define private public
 #define protected public
+#include "base/log/dump_log.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "core/components_ng/syntax/repeat_node.h"
@@ -50,6 +52,7 @@ constexpr int32_t TEST_CHILD_NODE_ID_2 = 2;
 constexpr int32_t TEST_CHILD_NODE_ID_3 = 3;
 constexpr int32_t TEST_LOOP_COUNT = 5;
 constexpr int32_t TEST_CHILD_COUNT = 3;
+constexpr int32_t TEST_DUMP_DESC_COUNT = 2;
 constexpr int32_t TEST_ADJUST_INDEX_1 = 2;
 constexpr int32_t TEST_ADJUST_INDEX_2 = 4;
 constexpr int32_t TEST_ADJUST_INDEX_3 = 5;
@@ -111,9 +114,20 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeGetOrCreateTest001, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeGetOrCreateTest002, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create RepeatNode with TEST_NODE_ID and get it again
+     * @tc.expected: Both calls return the same non-null instance registered in ElementRegister
+     */
     auto repeatNode1 = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode1, nullptr);
+    EXPECT_EQ(repeatNode1->GetId(), TEST_NODE_ID);
+    EXPECT_EQ(repeatNode1->GetTag(), V2::JS_REPEAT_ETS_TAG);
     auto repeatNode2 = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode2, nullptr);
     EXPECT_EQ(repeatNode1, repeatNode2);
+    auto registeredNode = ElementRegister::GetInstance()->GetUINodeById(TEST_NODE_ID);
+    ASSERT_NE(registeredNode, nullptr);
+    EXPECT_EQ(repeatNode1, registeredNode);
 }
 
 /**
@@ -137,7 +151,18 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeGetOrCreateTest003, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeIsAtomicNodeTest004, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Check IsAtomicNode on RepeatNode without and with children
+     * @tc.expected: RepeatNode is a multi-child container and never an atomic node
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
+    EXPECT_EQ(repeatNode->GetTag(), V2::JS_REPEAT_ETS_TAG);
+    EXPECT_EQ(repeatNode->IsAtomicNode(), IS_ATOMIC_NODE);
+    auto childNode = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    repeatNode->AddChild(childNode);
+    EXPECT_EQ(repeatNode->GetChildren().size(), static_cast<size_t>(TEST_CHILD_NODE_ID_1));
     EXPECT_EQ(repeatNode->IsAtomicNode(), IS_ATOMIC_NODE);
 }
 
@@ -311,9 +336,16 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeGetFrameNodeTest014, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeAfterAddChildTest015, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Create RepeatNode without any child and call AfterAddChild
+     * @tc.expected: AfterAddChild returns early and children remain empty
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
+    EXPECT_TRUE(repeatNode->GetChildren().empty());
     repeatNode->AfterAddChild();
-    SUCCEED();
+    EXPECT_TRUE(repeatNode->GetChildren().empty());
+    EXPECT_TRUE(repeatNode->onMoveEvent_ == nullptr);
 }
 
 /**
@@ -323,12 +355,19 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeAfterAddChildTest015, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeAfterAddChildTest016, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Add a child and set onMoveEvent, then call AfterAddChild
+     * @tc.expected: AfterAddChild invokes InitDragManager for the last child without state change
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
     auto childNode = FrameNode::CreateFrameNode(
         V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
     repeatNode->AddChild(childNode);
+    repeatNode->onMoveEvent_ = [](int32_t from, int32_t to) {};
     repeatNode->AfterAddChild();
-    SUCCEED();
+    EXPECT_EQ(repeatNode->GetChildren().size(), static_cast<size_t>(TEST_CHILD_NODE_ID_1));
+    EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
 }
 
 /**
@@ -492,11 +531,21 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeAdjustFromIndexTest026, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeDumpInfoTest027, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Set ids with two keys and call DumpInfo
+     * @tc.expected: DumpInfo adds VirtualScroll flag and source data length descriptions
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
     std::list<std::string> ids = { TEST_KEY_1, TEST_KEY_2 };
     repeatNode->SetIds(std::move(ids));
+    DumpLog::GetInstance().description_.clear();
     repeatNode->DumpInfo();
-    SUCCEED();
+    const auto& description = DumpLog::GetInstance().description_;
+    ASSERT_EQ(description.size(), static_cast<size_t>(TEST_DUMP_DESC_COUNT));
+    EXPECT_EQ(description.front(), "VirtualScroll: false\n");
+    EXPECT_EQ(description.back(), "length of source data:2\n");
+    DumpLog::GetInstance().description_.clear();
 }
 
 /**
@@ -532,8 +581,18 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeIsChildInAnimationTest029, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeIsSyntaxNodeTest030, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Check IsSyntaxNode on RepeatNode and on a regular FrameNode
+     * @tc.expected: RepeatNode is a syntax node while regular FrameNode is not
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
+    EXPECT_EQ(repeatNode->GetTag(), V2::JS_REPEAT_ETS_TAG);
     EXPECT_TRUE(repeatNode->IsSyntaxNode());
+    auto frameNode = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(frameNode, nullptr);
+    EXPECT_FALSE(frameNode->IsSyntaxNode());
 }
 
 /**
@@ -543,9 +602,18 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeIsSyntaxNodeTest030, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeMoveChildTest031, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Put one temp child and call MoveChild with an out-of-range index
+     * @tc.expected: MoveChild does nothing and no child is added to children
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
+    auto childNode = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    repeatNode->tempChildrenOfRepeat_.push_back(childNode);
     repeatNode->MoveChild(TEST_MOVE_CHILD_INDEX);
-    SUCCEED();
+    EXPECT_TRUE(repeatNode->GetChildren().empty());
+    EXPECT_EQ(repeatNode->tempChildrenOfRepeat_.size(), static_cast<size_t>(TEST_CHILD_NODE_ID_1));
 }
 
 /**
@@ -591,9 +659,17 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFinishRepeatRenderTest033, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeInitAllChildrenDragManagerTest034, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Set onMoveEvent without parent, then call InitAllChildrenDragManager
+     * @tc.expected: Returns early on null parent and onMoveEvent is not cleared
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
+    EXPECT_EQ(repeatNode->GetParent(), nullptr);
+    repeatNode->onMoveEvent_ = [](int32_t from, int32_t to) {};
     repeatNode->InitAllChildrenDragManager(true);
-    SUCCEED();
+    EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
+    EXPECT_TRUE(repeatNode->GetChildren().empty());
 }
 
 /**
@@ -757,12 +833,18 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeCompleteFlowTest042, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeInitDragManagerTest043, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Add a child without onMoveEvent and call InitDragManager
+     * @tc.expected: Returns early on null onMoveEvent and children keep unchanged
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    ASSERT_NE(repeatNode, nullptr);
     auto childNode = FrameNode::CreateFrameNode(
         V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
     repeatNode->AddChild(childNode);
+    EXPECT_TRUE(repeatNode->onMoveEvent_ == nullptr);
     repeatNode->InitDragManager(childNode);
-    SUCCEED();
+    EXPECT_EQ(repeatNode->GetChildren().size(), static_cast<size_t>(TEST_CHILD_NODE_ID_1));
 }
 
 /**
@@ -772,11 +854,17 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeInitDragManagerTest043, TestSize.Level1)
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeInitDragManagerTest044, TestSize.Level1)
 {
+    /**
+     * @tc.steps: step1. Set onMoveEvent and call InitDragManager with null child
+     * @tc.expected: Returns early on null child and node state keeps unchanged
+     */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
-    auto onMoveCallback = [](int32_t from, int32_t to) {};
-    repeatNode->SetOnMove(std::move(onMoveCallback));
+    ASSERT_NE(repeatNode, nullptr);
+    repeatNode->onMoveEvent_ = [](int32_t from, int32_t to) {};
+    EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
     repeatNode->InitDragManager(nullptr);
-    SUCCEED();
+    EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
+    EXPECT_TRUE(repeatNode->GetChildren().empty());
 }
 
 } // namespace OHOS::Ace::NG

@@ -70,6 +70,7 @@ ohos_shared_library("ace_ndk") {
     "event/key_event_impl.cpp",
     "event/ui_input_event.cpp",
     "native_interface_accessibility.cpp",
+    "native_interface_color_picker.cpp",
     "native_interface_inspector.cpp",
     "native_interface_xcomponent.cpp",
     "native_styled_string_descriptor.cpp",
@@ -137,6 +138,7 @@ ohos_shared_library("ace_ndk") {
     deps += [
       ":libace_ndk_rom",
       "$ace_root/interfaces/inner_api/drawable_descriptor:drawable_descriptor",
+      "$ace_root/interfaces/inner_api/ui_service_manager:ui_service_mgr",
     ]
     external_deps += [
       "ability_base:want",
@@ -152,6 +154,8 @@ ohos_shared_library("ace_ndk") {
       "runtime_core:ani",
       "udmf:libudmf",
       "udmf:udmf_client",
+      "window_manager:libdm",
+      "window_manager:libwm",
     ]
     version_script =
         get_label_info(":libace_ndk_rom", "target_gen_dir") + "/" +

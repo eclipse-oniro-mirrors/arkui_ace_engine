@@ -205,11 +205,11 @@ group("core_pattern_unittest") {
       "list:list_test_ng",
       "loading_progress:loading_progress_test_ng",
 
-      # "marquee:marquee_test_ng",
+      "marquee:marquee_test_ng",
       "menu:menu_test_ng",
       "movingphoto:movingphoto_test_ng",
 
-      # "navigation:navigation_test_ng",
+      "navigation:navigation_test_ng",
       "navigator:navigator_test_ng",
 
       # "navrouter:navdestination_test_ng",
@@ -230,6 +230,7 @@ group("core_pattern_unittest") {
       "refresh:refresh_test_ng",
       "relative_container:relative_container_test_ng",
       "relaxed_interaction:relaxed_interaction_manager_test_ng",
+      "relaxed_interaction:relaxed_injection_boundary_test_ng",
       "render_node:render_node_test_ng",
       "rich_editor:rich_editor_test_ng",
       "rich_editor_drag:rich_editor_drag_test_ng",

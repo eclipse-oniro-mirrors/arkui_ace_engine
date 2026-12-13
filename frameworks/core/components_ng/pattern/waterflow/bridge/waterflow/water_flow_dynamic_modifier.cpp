@@ -640,7 +640,7 @@ void SetWaterFlowSectionOptions(ArkUINodeHandle node, ArkUI_Int32 start, ArkUIWa
                 // onGetItemMainSizeByIndex是一个返回float的函数指针
                 using FuncType = float (*)(int32_t, void*);
                 FuncType func = reinterpret_cast<FuncType>(sectionData.onGetItemMainSizeByIndex);
-                LOG_CALLBACK(sectionData.userData ?
+                LOG_CALLBACK_DEBUG(sectionData.userData ?
                     "OH_ArkUI_WaterFlowSectionOption_RegisterGetItemMainSizeCallbackByIndexWithUserData" :
                     "OH_ArkUI_WaterFlowSectionOption_RegisterGetItemMainSizeCallbackByIndex",
                     func);
@@ -1222,6 +1222,57 @@ ArkUI_Bool GetSupportLazyLoadingEmptyBranch(ArkUINodeHandle node)
     return WaterFlowModelNG::GetSupportLazyLoadingEmptyBranch(frameNode);
 }
 
+void SetWaterFlowHeader(ArkUINodeHandle node, ArkUINodeHandle header)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    auto* headerNode = reinterpret_cast<FrameNode*>(header);
+    WaterFlowModelNG::SetEdgeContentNode(frameNode, headerNode, true);
+}
+
+void ResetWaterFlowHeader(ArkUINodeHandle node)
+{
+    WaterFlowModelNG::ResetEdgeContentNode(reinterpret_cast<FrameNode*>(node), true);
+}
+
+ArkUINodeHandle GetWaterFlowHeader(ArkUINodeHandle node)
+{
+    return reinterpret_cast<ArkUINodeHandle>(
+        WaterFlowModelNG::GetEdgeContentNode(reinterpret_cast<FrameNode*>(node), true));
+}
+
+void SetWaterFlowEdgeFooter(ArkUINodeHandle node, ArkUINodeHandle footer)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    auto* footerNode = reinterpret_cast<FrameNode*>(footer);
+    WaterFlowModelNG::SetEdgeContentNode(frameNode, footerNode, false);
+}
+
+void ResetWaterFlowEdgeFooter(ArkUINodeHandle node)
+{
+    WaterFlowModelNG::ResetEdgeContentNode(reinterpret_cast<FrameNode*>(node), false);
+}
+
+ArkUINodeHandle GetWaterFlowEdgeFooter(ArkUINodeHandle node)
+{
+    return reinterpret_cast<ArkUINodeHandle>(
+        WaterFlowModelNG::GetEdgeContentNode(reinterpret_cast<FrameNode*>(node), false));
+}
+
+void SetWaterFlowSticky(ArkUINodeHandle node, ArkUI_Int32 sticky)
+{
+    WaterFlowModelNG::SetStickyValue(reinterpret_cast<FrameNode*>(node), sticky);
+}
+
+void ResetWaterFlowSticky(ArkUINodeHandle node)
+{
+    WaterFlowModelNG::ResetSticky(reinterpret_cast<FrameNode*>(node));
+}
+
+ArkUI_Int32 GetWaterFlowSticky(ArkUINodeHandle node)
+{
+    return WaterFlowModelNG::GetStickyValue(reinterpret_cast<FrameNode*>(node));
+}
+
 #ifndef CROSS_PLATFORM
 void SetRowsTemplateImpl(ArkUINodeHandle node, ArkUI_CharPtr value)
 {
@@ -1640,6 +1691,15 @@ const ArkUIWaterFlowModifier* GetWaterFlowDynamicModifier()
             .getEventResetHandler = nullptr,
             .setSupportLazyLoadingEmptyBranch = nullptr,
             .getSupportLazyLoadingEmptyBranch = nullptr,
+            .setWaterFlowHeader = nullptr,
+            .resetWaterFlowHeader = nullptr,
+            .getWaterFlowHeader = nullptr,
+            .setWaterFlowEdgeFooter = nullptr,
+            .resetWaterFlowEdgeFooter = nullptr,
+            .getWaterFlowEdgeFooter = nullptr,
+            .setWaterFlowSticky = nullptr,
+            .resetWaterFlowSticky = nullptr,
+            .getWaterFlowSticky = nullptr,
         };
         CHECK_INITIALIZED_FIELDS_END(modifierImpl, 0, 0, 0); // don't move this line
         return &modifierImpl;
@@ -1746,6 +1806,15 @@ const ArkUIWaterFlowModifier* GetWaterFlowDynamicModifier()
         .getEventResetHandler = GetEventResetHandler,
         .setSupportLazyLoadingEmptyBranch = SetSupportLazyLoadingEmptyBranch,
         .getSupportLazyLoadingEmptyBranch = GetSupportLazyLoadingEmptyBranch,
+        .setWaterFlowHeader = SetWaterFlowHeader,
+        .resetWaterFlowHeader = ResetWaterFlowHeader,
+        .getWaterFlowHeader = GetWaterFlowHeader,
+        .setWaterFlowEdgeFooter = SetWaterFlowEdgeFooter,
+        .resetWaterFlowEdgeFooter = ResetWaterFlowEdgeFooter,
+        .getWaterFlowEdgeFooter = GetWaterFlowEdgeFooter,
+        .setWaterFlowSticky = SetWaterFlowSticky,
+        .resetWaterFlowSticky = ResetWaterFlowSticky,
+        .getWaterFlowSticky = GetWaterFlowSticky,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

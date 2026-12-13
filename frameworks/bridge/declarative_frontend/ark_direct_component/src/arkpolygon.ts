@@ -49,7 +49,7 @@ function loadComponent(): ComponentObj | undefined {
                     if (!Array.isArray(item)) {
                         continue;
                     }
-                    if (item.length < ARRAY_LENGTH || isUndefined(item[0]) || isUndefined(item[1])) {
+                    if (item.length < ARRAY_LENGTH || item[0] === undefined || item[1] === undefined) {
                         reset = true;
                         break;
                     }
@@ -88,7 +88,7 @@ class JSPolygon extends commonModule.CommonShape {
                 if (!Array.isArray(item)) {
                     continue;
                 }
-                if (item.length < ARRAY_LENGTH || isUndefined(item[0]) || isUndefined(item[1])) {
+                if (item.length < ARRAY_LENGTH || item[0] === undefined || item[1] === undefined) {
                     break;
                 }
                 xPoint.push(item[0]);

@@ -190,6 +190,12 @@ DeviceType SystemProperties::GetDeviceType()
     return deviceType_;
 }
 
+std::string SystemProperties::GetImageMemStrategyParam(const std::string&)
+{
+    // preview has no product parameter service; strategy falls back to built-in defaults
+    return std::string();
+}
+
 bool SystemProperties::IsSyscapExist(const char* cap)
 {
     return false;

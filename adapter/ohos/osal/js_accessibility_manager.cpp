@@ -2722,7 +2722,8 @@ bool ActClick(RefPtr<NG::FrameNode>& frameNode, const NG::SecCompEnhanceEvent& s
     auto gesture = eventHub->GetGestureEventHub();
     CHECK_NULL_RETURN(gesture, false);
     HandleWillClickAccept(frameNode);
-    bool result = gesture->ActClick();
+    // Preserve the action source when a group delegates the click to its controller.
+    bool result = gesture->ActClick(nullptr, true);
     HandleDidClickAccept(frameNode);
     auto accessibilityProperty = frameNode->GetAccessibilityProperty<NG::AccessibilityProperty>();
     CHECK_NULL_RETURN(accessibilityProperty, result);
@@ -9893,8 +9894,7 @@ void JsAccessibilityManager::JsAccessibilityStateObserver::OnStateChanged(const 
                 AceApplicationInfo::GetInstance().SetAccessibilityEnabled(state);
                 jsAccessibilityManager->NotifyAccessibilitySAStateChange(state);
             } else if (eventType == AccessibilityStateEventType::EVENT_SCREEN_READER_STATE_CHANGED) {
-                jsAccessibilityManager->isScreenReaderEnabledInitialized_ = true;
-                jsAccessibilityManager->isScreenReaderEnabled_ = state;
+                jsAccessibilityManager->SetScreenReaderState(state);
                 AceApplicationInfo::GetInstance().SetAccessibilityScreenReadEnabled(state);
                 jsAccessibilityManager->NotifyScreenReaderObserverStateChange(state);
             } else if (eventType == AccessibilityStateEventType::EVENT_SELECT_READER_STATE_CHANGED) {
@@ -11386,16 +11386,31 @@ bool JsAccessibilityManager::CheckAccessibilityVisible(const RefPtr<NG::FrameNod
     return node->GetAccessibilityVisible();
 }
 
+void JsAccessibilityManager::SetScreenReaderState(bool isEnabled)
+{
+    screenReaderState_.store(isEnabled ? ScreenReaderState::ENABLED : ScreenReaderState::DISABLED,
+        std::memory_order_release);
+}
+
 bool JsAccessibilityManager::IsScreenReaderEnabled()
 {
-    if (!isScreenReaderEnabledInitialized_) {
-        auto client = AccessibilitySystemAbilityClient::GetInstance();
-        if (client) {
-            client->IsScreenReaderEnabled(isScreenReaderEnabled_);
-            isScreenReaderEnabledInitialized_ = true;
-        }
+    auto state = screenReaderState_.load(std::memory_order_acquire);
+    if (state != ScreenReaderState::UNINITIALIZED) {
+        return state == ScreenReaderState::ENABLED;
     }
-    return isScreenReaderEnabled_;
+    bool isEnabled = false;
+    auto client = AccessibilitySystemAbilityClient::GetInstance();
+    if (!client) {
+        return false;
+    }
+    client->IsScreenReaderEnabled(isEnabled);
+    auto expected = ScreenReaderState::UNINITIALIZED;
+    auto queried = isEnabled ? ScreenReaderState::ENABLED : ScreenReaderState::DISABLED;
+    if (screenReaderState_.compare_exchange_strong(expected, queried, std::memory_order_acq_rel,
+            std::memory_order_acquire)) {
+        return isEnabled;
+    }
+    return expected == ScreenReaderState::ENABLED;
 }
 
 bool JsAccessibilityManager::IsSelectReaderEnabled()

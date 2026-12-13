@@ -1494,7 +1494,7 @@ ArkUINativeModuleValue XComponentBridge::SetBackgroundImage(ArkUIRuntimeCallInfo
     GetArkUINodeModifiers()->getXComponentModifier()->setBackgroundImageSyncMode(nativeNode, syncMode);
     RefPtr<ResourceObject> backgroundImageResObj;
     auto bgImageRawPtr = AceType::RawPtr(backgroundImageResObj);
-    auto theme = ArkTSUtils::GetThemeConstants(vm);
+    auto theme = ArkTSUtils::GetThemeConstants(vm, panda::JSValueRef::Undefined(vm));
     auto themeRaw = AceType::RawPtr(theme);
     if (srcArg->IsString(vm)) {
         src = srcArg->ToString(vm)->ToString(vm);

@@ -62,4 +62,20 @@ HWTEST_F(InputCompatibleManagerTest, Close001, TestSize.Level1)
     manager.Close();
     ASSERT_EQ(manager.libraryHandle_, nullptr);
 }
+
+/**
+ * @tc.name: IsCompatibleConvertingEnabledFor001
+ * @tc.desc: Both transform switches disabled: compatible converting stays
+ *           disabled (preserved SystemProperties pre-check).
+ * @tc.type: FUNC
+ */
+HWTEST_F(InputCompatibleManagerTest, IsCompatibleConvertingEnabledFor001, TestSize.Level1)
+{
+    OHOS::Ace::InputCompatibleManager& manager = OHOS::Ace::InputCompatibleManager::GetInstance();
+    // Both switches are disabled by SetUp; the switch-off pre-check precedes
+    // the FeatureManager fallback branches, so the result stays false.
+    EXPECT_FALSE(manager.IsCompatibleConvertingEnabledFor(Kit::InputCompatibleSource::LEFT_PRESS));
+    // Cached result keeps the disabled state on repeated queries.
+    EXPECT_FALSE(manager.IsCompatibleConvertingEnabledFor(Kit::InputCompatibleSource::LEFT_PRESS));
+}
 }; // namespace OHOS::Ace

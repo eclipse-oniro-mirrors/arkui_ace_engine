@@ -32,7 +32,7 @@ import { arkui_component_units_Font_serializer, ResourceColor, Resource as arkui
 import { SelectionMenuOptions_serializer, SelectionMenuOptions, MenuOnAppearCallback, MenuCallback, PreviewMenuOptions } from './richEditor'
 import { ComponentBase } from './../ComponentBase'
 import { PeerNode } from './../PeerNode'
-import { Color as arkui_component_enums_Color, FontStyle, TextAlign, TextCase, CopyOptions, TextHeightAdaptivePolicy, WordBreak, LineBreakStrategy, EllipsisMode, TextSelectableMode, FontWeight, TextOverflow } from './enums'
+import { Color as arkui_component_enums_Color, FontStyle, TextAlign, TextCase, CopyOptions, TextHeightAdaptivePolicy, WordBreak, LineBreakStrategy, EllipsisMode, TextSelectableMode, VibrancyMode, FontWeight, TextOverflow } from './enums'
 import { Resource as global_resource_Resource } from 'global.resource'
 import { default as text } from '@ohos.graphics.text'
 import { CustomBuilder, ConstructorT, CustomBuilderT } from './builder'
@@ -1087,6 +1087,18 @@ export class ArkTextPeer extends ArkCommonMethodPeer {
         ArkUIGeneratedNativeModule._TextAttribute_setPunctuationOverflow(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
         thisSerializer.release()
     }
+    setVibrancyModeAttribute(value: VibrancyMode | undefined): void {
+        const thisSerializer: SerializerBase = SerializerBase.hold()
+        if (value !== undefined) {
+            thisSerializer.writeInt8(RuntimeType.OBJECT)
+            const valueTmpValue = (value as VibrancyMode)
+            thisSerializer.writeInt32(valueTmpValue.valueOf())
+        } else {
+            thisSerializer.writeInt8(RuntimeType.UNDEFINED)
+        }
+        ArkUIGeneratedNativeModule._TextAttribute_setVibrancyMode(this.peer.ptr, thisSerializer.asBuffer(), thisSerializer.length())
+        thisSerializer.release()
+    }
     setFontAttribute(fontValue: arkui_component_units_Font | undefined, options?: FontSettingOptions): void {
         const thisSerializer: SerializerBase = SerializerBase.hold()
         if (fontValue !== undefined) {
@@ -1943,6 +1955,18 @@ export interface TextAttribute extends CommonMethod {
         }
         throw new Error('Unimplemented method punctuationOverflow')
     }
+    vibrancyMode(value: VibrancyMode | undefined): this {
+        const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
+        if (commonStyle) {
+            (commonStyle as Array<(instance: CommonMethod) => void>).push((instance: CommonMethod): void => (instance as TextAttribute).vibrancyMode(value));
+            return this;
+        } else {
+            if (this.__is_CustomComponent__Internal()) {
+                throw new Error('Text attribute vibrancyMode can only be set when creating an extendable component.')
+            }
+        }
+        throw new Error('Unimplemented method vibrancyMode')
+    }
     font(fontValue: arkui_component_units_Font | undefined, options?: FontSettingOptions): this {
         const commonStyle: Array<(instance: CommonMethod) => void> | undefined = this.__get__commonStyles__Internal();
         if (commonStyle) {
@@ -2413,6 +2437,11 @@ export class ArkTextComponent extends ArkCommonMethodComponent implements TextAt
     public punctuationOverflow(value: boolean | undefined): this {
         const value_casted = value as (boolean | undefined)
         this.getPeer()?.setPunctuationOverflowAttribute(value_casted)
+        return this
+    }
+    public vibrancyMode(value: VibrancyMode | undefined): this {
+        const value_casted = value as (VibrancyMode | undefined)
+        this.getPeer()?.setVibrancyModeAttribute(value_casted)
         return this
     }
     public font(fontValue: arkui_component_units_Font | undefined, options?: FontSettingOptions): this {

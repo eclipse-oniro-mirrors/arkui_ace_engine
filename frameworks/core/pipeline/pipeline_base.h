@@ -1330,6 +1330,17 @@ public:
         return configTextStyleOptimizeFlag_;
     }
 
+    void SetRawConfigTextStyleOptimizeFlag(bool flag)
+    {
+        rawConfigTextStyleOptimizeFlag_ = flag;
+        UpdateConfigTextStyleOptimizeFlag();
+    }
+
+    // Refresh configTextStyleOptimizeFlag_ from the raw metadata flag: keep the raw value
+    // only when the FontManager fallbackLineSpacing style optimize flag is true, otherwise
+    // force false. Triggered whenever FontManager updates its language style optimize flags.
+    void UpdateConfigTextStyleOptimizeFlag();
+
     void SetHasPreviewTextOption(bool hasOption)
     {
         hasPreviewTextOption_ = hasOption;
@@ -1873,6 +1884,7 @@ private:
     bool isFormAnimation_ = false;
     bool halfLeading_ = false;
     bool configTextStyleOptimizeFlag_ = false;
+    bool rawConfigTextStyleOptimizeFlag_ = false;
     bool hasSupportedPreviewText_ = true;
     bool hasPreviewTextOption_ = false;
     // whether visible area need to be calculate at each vsync after approximate timeout.

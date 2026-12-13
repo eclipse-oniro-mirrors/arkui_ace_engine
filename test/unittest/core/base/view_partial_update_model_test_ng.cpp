@@ -23,6 +23,9 @@
 #include "core/components_ng/pattern/custom/custom_measure_layout_node.h"
 #include "core/components_ng/pattern/custom/custom_title_node.h"
 #include "core/components_ng/pattern/custom/custom_app_bar_node.h"
+#include "core/components_ng/pattern/custom/custom_node.h"
+#include "core/components_ng/base/frame_node.h"
+#include "core/components_ng/pattern/pattern.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -457,6 +460,165 @@ HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg013, TestSize
     bool result2 = TestViewPartialUpdateModelNG.RegisterUpdateJSInstanceCallback(
         customNode, std::move(updateInstanceForEnvValueFunc2));
     EXPECT_TRUE(result2);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg014
+ * @tc.desc: Test CreateNode with isCustomAppBar is true
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg014, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call CreateNode with isCustomAppBar=true
+     * @tc.expected: return CustomAppBarNode instance
+     */
+    ViewPartialUpdateModelNG testModel;
+    NodeInfoPU info = {
+        .isCustomAppBar = true,
+    };
+    RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    EXPECT_TRUE(customNode);
+    auto appbarNode = AceType::DynamicCast<CustomAppBarNode>(customNode);
+    EXPECT_TRUE(appbarNode);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg015
+ * @tc.desc: Test TryReleaseExpiringNode with null and valid node
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg015, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call TryReleaseExpiringNode with null node
+     * @tc.expected: return false
+     */
+    ViewPartialUpdateModelNG testModel;
+    const WeakPtr<AceType> nullNode = nullptr;
+    bool result = testModel.TryReleaseExpiringNode(nullNode, "testReuseId");
+    EXPECT_FALSE(result);
+
+    /**
+     * @tc.steps: step2. call TryReleaseExpiringNode with valid node
+     * @tc.expected: return value from ReleaseExpiringNode
+     */
+    NodeInfoPU info;
+    RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    result = testModel.TryReleaseExpiringNode(customNode, "testReuseId");
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg016
+ * @tc.desc: Test AllowReusableV2Descendant with null node
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg016, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call AllowReusableV2Descendant with null node
+     * @tc.expected: return false
+     */
+    ViewPartialUpdateModelNG testModel;
+    const WeakPtr<AceType> nullNode = nullptr;
+    bool result = testModel.AllowReusableV2Descendant(nullNode);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg017
+ * @tc.desc: Test AllowReusableV2Descendant with valid node that has no parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg017, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a CustomNode and call AllowReusableV2Descendant
+     * @tc.expected: node has no parent, while loop skipped, GetParent()==nullptr, return true
+     */
+    ViewPartialUpdateModelNG testModel;
+    NodeInfoPU info;
+    RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    ASSERT_TRUE(customNode);
+
+    bool result = testModel.AllowReusableV2Descendant(customNode);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg018
+ * @tc.desc: Test AllowReusableV2Descendant with valid node that has a parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg018, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create a CustomNode, set a FrameNode as parent
+     * @tc.expected: while loop entered, parent not RepeatVirtualScroll/2Node, walk up, return true
+     */
+    ViewPartialUpdateModelNG testModel;
+    NodeInfoPU info;
+    RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    ASSERT_TRUE(customNode);
+
+    auto uiNode = AceType::DynamicCast<UINode>(customNode);
+    ASSERT_TRUE(uiNode);
+
+    auto parent = FrameNode::CreateFrameNode("parent", 100, AceType::MakeRefPtr<Pattern>(), true);
+    ASSERT_TRUE(parent);
+    uiNode->SetParent(parent);
+
+    bool result = testModel.AllowReusableV2Descendant(customNode);
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg019
+ * @tc.desc: Test StartMemOpt with null and valid node
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg019, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call StartMemOpt with null node
+     * @tc.expected: CHECK_NULL_VOID returns, no crash
+     */
+    ViewPartialUpdateModelNG testModel;
+    const WeakPtr<AceType> nullNode = nullptr;
+    testModel.StartMemOpt(nullNode);
+
+    /**
+     * @tc.steps: step2. call StartMemOpt with valid node
+     * @tc.expected: customNode->StartMemOpt() called, no crash
+     */
+    NodeInfoPU info;
+    RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    testModel.StartMemOpt(customNode);
+}
+
+/**
+ * @tc.name: ViewPartialUpdateModelTestNg020
+ * @tc.desc: Test RequestProgressiveRelease with null and valid node
+ * @tc.type: FUNC
+ */
+HWTEST_F(ViewPartialUpdateModelTestNg, ViewPartialUpdateModelTestNg020, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. call RequestProgressiveRelease with null node
+     * @tc.expected: CHECK_NULL_VOID returns, no crash
+     */
+    ViewPartialUpdateModelNG testModel;
+    const WeakPtr<AceType> nullNode = nullptr;
+    testModel.RequestProgressiveRelease(nullNode);
+
+    /**
+     * @tc.steps: step2. call RequestProgressiveRelease with valid node
+     * @tc.expected: customNode->CleanCache() called, no crash
+     */
+    NodeInfoPU info;
+    RefPtr<AceType> customNode = testModel.CreateNode(std::move(info));
+    testModel.RequestProgressiveRelease(customNode);
 }
 
 } // namespace OHOS::Ace::NG

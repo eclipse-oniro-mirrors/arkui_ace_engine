@@ -606,6 +606,9 @@ void FontManager::UpdateStyleOptimizeFlagInCurrentLanguage()
         resourceAdapter->GetStringByName("text_fallback_line_spacing") == "true";
     punctuationOverflowStyleOptimizeFlag_ =
         resourceAdapter->GetStringByName(".text_punctuation_overflow") == "true";
+    // Refresh the pipeline configTextStyleOptimizeFlag after the fallbackLineSpacing
+    // style optimize flag is updated.
+    context->UpdateConfigTextStyleOptimizeFlag();
 }
 
 bool FontManager::GetFallbackLineSpacingStyleOptimizeFlag()

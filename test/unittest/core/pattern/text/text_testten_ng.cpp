@@ -22,6 +22,7 @@
 #include "test/mock/frameworks/core/rosen/mock_canvas.h"
  #include "core/components_ng/pattern/text/span/tlv_util.h"
 
+#include "adapter/ohos/capability/html/span_to_html.h"
 #include "core/components_ng/pattern/text/span_model_ng.h"
 #include "core/components_ng/pattern/text/text_model_ng.h"
 #include "core/components_ng/pattern/text/text_select_overlay.h"
@@ -1382,5 +1383,135 @@ HWTEST_F(TextFieldTenPatternNg, ApplySelectAreaWithKeyboard, TestSize.Level1)
     pattern->selectOverlay_->ApplySelectAreaWithKeyboard(area);
     EXPECT_EQ(area.Top(), 0.0f);
     EXPECT_EQ(area.Height(), 10.0f);
+}
+
+/**
+ * @tc.name: CreateTextStyleUsingThemeNullProperty001
+ * @tc.desc: test CreateTextStyleUsingTheme returns safely when TextLayoutProperty is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldTenPatternNg, CreateTextStyleUsingThemeNullProperty001, TestSize.Level1)
+{
+    auto textTheme = AceType::MakeRefPtr<TextTheme>();
+    ASSERT_NE(textTheme, nullptr);
+    TextStyle textStyle;
+    textStyle.SetFontSize(Dimension(18.0, DimensionUnit::PX));
+    textStyle.SetFontWeight(FontWeight::W600);
+
+    RefPtr<TextLayoutProperty> nullProperty;
+    CreateTextStyleUsingTheme(nullProperty, textTheme, textStyle, false);
+    EXPECT_EQ(textStyle.GetFontSize(), Dimension(18.0, DimensionUnit::PX));
+    EXPECT_EQ(textStyle.GetFontWeight(), FontWeight::W600);
+
+    CreateTextStyleUsingTheme(nullProperty, textTheme, textStyle, true);
+    EXPECT_EQ(textStyle.GetFontSize(), Dimension(18.0, DimensionUnit::PX));
+    EXPECT_EQ(textStyle.GetFontWeight(), FontWeight::W600);
+
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto validProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(validProperty, nullptr);
+    validProperty->UpdateFontSize(Dimension(24.0, DimensionUnit::PX));
+    validProperty->UpdateFontWeight(FontWeight::W800);
+    CreateTextStyleUsingTheme(validProperty, textTheme, textStyle, false);
+    EXPECT_EQ(textStyle.GetFontSize(), Dimension(24.0, DimensionUnit::PX));
+    EXPECT_EQ(textStyle.GetFontWeight(), FontWeight::W800);
+}
+
+/**
+ * @tc.name: UpdateTextStyleFromPropertyNullProperty001
+ * @tc.desc: test UpdateTextStyleFromProperty returns safely when TextLayoutProperty is nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldTenPatternNg, UpdateTextStyleFromPropertyNullProperty001, TestSize.Level1)
+{
+    auto textTheme = AceType::MakeRefPtr<TextTheme>();
+    ASSERT_NE(textTheme, nullptr);
+    TextStyle textStyle;
+    textStyle.SetFontSize(Dimension(15.0, DimensionUnit::PX));
+    textStyle.SetLetterSpacing(Dimension(2.0, DimensionUnit::PX));
+
+    RefPtr<TextLayoutProperty> nullProperty;
+    UpdateTextStyleFromProperty(nullProperty, textTheme, textStyle, nullptr);
+    EXPECT_EQ(textStyle.GetFontSize(), Dimension(15.0, DimensionUnit::PX));
+    EXPECT_EQ(textStyle.GetLetterSpacing(), Dimension(2.0, DimensionUnit::PX));
+
+    auto frameNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG, 1, AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(frameNode, nullptr);
+    auto validProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(validProperty, nullptr);
+    validProperty->UpdateFontSize(Dimension(26.0, DimensionUnit::PX));
+    validProperty->UpdateLetterSpacing(Dimension(4.0, DimensionUnit::PX));
+    UpdateTextStyleFromProperty(validProperty, textTheme, textStyle, frameNode->GetPattern<TextPattern>());
+    EXPECT_EQ(textStyle.GetFontSize(), Dimension(26.0, DimensionUnit::PX));
+    EXPECT_EQ(textStyle.GetLetterSpacing(), Dimension(4.0, DimensionUnit::PX));
+}
+
+/**
+ * @tc.name: SpanToHtmlEmptyNormalSpanItem001
+ * @tc.desc: test SpanToHtml::ToHtml(list) handles empty and newline normal SpanItems safely
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldTenPatternNg, SpanToHtmlEmptyNormalSpanItem001, TestSize.Level1)
+{
+    auto emptyItem = AceType::MakeRefPtr<SpanItem>();
+    ASSERT_NE(emptyItem, nullptr);
+    emptyItem->content = u"";
+    auto emptyHtml = SpanToHtml::ToHtml(std::list<RefPtr<SpanItem>> { emptyItem });
+    EXPECT_NE(emptyHtml.find("<div >"), std::string::npos);
+    EXPECT_NE(emptyHtml.find("</span></div>"), std::string::npos);
+    EXPECT_EQ(emptyHtml.find("</p>"), std::string::npos);
+
+    auto lineItem = AceType::MakeRefPtr<SpanItem>();
+    ASSERT_NE(lineItem, nullptr);
+    lineItem->content = u"line1\n";
+    auto combinedHtml = SpanToHtml::ToHtml(std::list<RefPtr<SpanItem>> { emptyItem, lineItem });
+    EXPECT_NE(combinedHtml.find("<p>"), std::string::npos);
+    EXPECT_NE(combinedHtml.find("line1</span></p>"), std::string::npos);
+    EXPECT_EQ(combinedHtml.find("line1\n"), std::string::npos);
+}
+
+/**
+ * @tc.name: SpanToHtmlForNormalTypeEmptyAndNewline001
+ * @tc.desc: test SpanToHtml::ToHtmlForNormalType handles empty content and trailing newline safely
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldTenPatternNg, SpanToHtmlForNormalTypeEmptyAndNewline001, TestSize.Level1)
+{
+    NG::FontStyle fontStyle;
+    NG::TextLineStyle textLineStyle;
+
+    auto emptyHtml = SpanToHtml::ToHtmlForNormalType(fontStyle, textLineStyle, u"");
+    EXPECT_NE(emptyHtml.find("<div >"), std::string::npos);
+    EXPECT_NE(emptyHtml.find("</span></div>"), std::string::npos);
+    EXPECT_EQ(emptyHtml.find("</p>"), std::string::npos);
+
+    auto newlineHtml = SpanToHtml::ToHtmlForNormalType(fontStyle, textLineStyle, u"hello\n");
+    EXPECT_NE(newlineHtml.find("<p>"), std::string::npos);
+    EXPECT_NE(newlineHtml.find("hello</span></p></div>"), std::string::npos);
+
+    auto onlyNewlineHtml = SpanToHtml::ToHtmlForNormalType(fontStyle, textLineStyle, u"\n");
+    EXPECT_NE(onlyNewlineHtml.find("<p>"), std::string::npos);
+    EXPECT_NE(onlyNewlineHtml.find("</span></p></div>"), std::string::npos);
+}
+
+/**
+ * @tc.name: SpanToHtmlSpanStringEmptyAndNewline001
+ * @tc.desc: test SpanToHtml::ToHtml(SpanString) handles empty and newline-ended SpanString safely
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldTenPatternNg, SpanToHtmlSpanStringEmptyAndNewline001, TestSize.Level1)
+{
+    auto emptySpanString = AceType::MakeRefPtr<SpanString>(u"");
+    ASSERT_NE(emptySpanString, nullptr);
+    auto emptyHtml = SpanToHtml::ToHtml(*emptySpanString);
+    EXPECT_NE(emptyHtml.find("<div >"), std::string::npos);
+    EXPECT_NE(emptyHtml.find("</div>"), std::string::npos);
+
+    auto newlineSpanString = AceType::MakeRefPtr<SpanString>(u"abc\n");
+    ASSERT_NE(newlineSpanString, nullptr);
+    auto newlineHtml = SpanToHtml::ToHtml(*newlineSpanString);
+    EXPECT_NE(newlineHtml.find("<p>"), std::string::npos);
+    EXPECT_NE(newlineHtml.find("abc</span></p></div>"), std::string::npos);
 }
 } // namespace OHOS::Ace::NG

@@ -76,10 +76,25 @@ const Dimension COUNT_5_MAXIMUM = Dimension(360, Ace::DimensionUnit::VP);
 const Dimension FLOATING_BAR_PADDING_4 = Dimension(4, Ace::DimensionUnit::VP);
 const Dimension FLOATING_BAR_PADDING_12 = Dimension(12, Ace::DimensionUnit::VP);
 
+// Adaptive tab item layout bar-height tiers for the bottom floating bar; kept in sync with TabBarPattern::UpdateAdaptiveTabItemLayout.
+// Applies only when adaptiveTabItemLayout is enabled and horizontal-mode holds (height/width < 0.8 and width >= 600vp).
+constexpr float ADAPTIVE_WIDTH_HEIGHT_RATIO = 0.8f;
+const Dimension ADAPTIVE_BREAKPOINT_600_VP = Dimension(600, Ace::DimensionUnit::VP);
+const Dimension ADAPTIVE_BREAKPOINT_840_VP = Dimension(840, Ace::DimensionUnit::VP);
+const Dimension ADAPTIVE_BREAKPOINT_1140_VP = Dimension(1140, Ace::DimensionUnit::VP);
+const Dimension ADAPTIVE_BAR_HEIGHT_TIER0_VP = Dimension(40, Ace::DimensionUnit::VP);
+const Dimension ADAPTIVE_BAR_HEIGHT_TIER1_VP = Dimension(56, Ace::DimensionUnit::VP);
+constexpr float ADAPTIVE_TIER2_SCALE = 1.15f;
+// Default maxWidth (536vp) for the adaptive bar when FloatingTabBarStyle.maxWidth is unset; scaled by ADAPTIVE_TIER2_SCALE in tier 2.
+const Dimension ADAPTIVE_DEFAULT_MAX_WIDTH = Dimension(536, Ace::DimensionUnit::VP);
+
+
 const Dimension SIDE_BAR_DEFAULT_WIDTH = 240.0_vp;
 const Dimension COLLAPSE_BUTTON_SIZE = 40.0_vp;
 const Dimension COLLAPSE_BUTTON_PADDING = 16.0_vp;
 const Dimension COLLAPSE_BUTTON_VERTICAL_PADDING = 8.0_vp;
+// Sidebar width at/below which the narrow layout applies (collapse button centers horizontally inside the sidebar).
+const Dimension SIDEBAR_NARROW_WIDTH_BREAKPOINT = 96.0_vp;
 
 constexpr int32_t SWIPER_INDEX = 0;
 constexpr int32_t SIDEBAR_DIVIDER_INDEX = 1;
@@ -428,14 +443,30 @@ void TabsLayoutAlgorithm::LayoutCollapseButton(
         } else {
             buttonOffset = OffsetF(frameSize.Width() - buttonSize - padding + paddingOffset.GetX(), buttonY);
         }
-    } else if (hasTitleBarRow && sideBarGeo) {
-        float padding = COLLAPSE_BUTTON_PADDING.ConvertToPx();
+    } else if (sideBarGeo) {
         float sideBarX = sideBarGeo->GetMarginFrameOffset().GetX();
         float sideBarWidth = sideBarGeo->GetMarginFrameSize().Width();
-        if (isRTL) {
-            buttonOffset = OffsetF(sideBarX + padding, buttonY);
+        float narrowBreakpointPx = SIDEBAR_NARROW_WIDTH_BREAKPOINT.ConvertToPx();
+        // When the sidebar is expanded but narrow (width <= 96vp breakpoint), center the collapse button horizontally (28vp padding each side at 96vp: (96-40)/2 = 28) regardless of a titlebar row; otherwise fall back to the titlebar-aware edge ride (16vp) or the floating-bar position.
+        // Guard: the narrow-centering behavior is a sidebarResizable feature; without it, keep the legacy edge/titlebar-aware layout.
+        bool sidebarResizable = layoutProperty->GetSidebarResizableValue(false);
+        if (sidebarResizable && GreatOrEqual(narrowBreakpointPx, sideBarWidth)) {
+            float centeredX = sideBarX + (sideBarWidth - buttonSize) / 2.0f;
+            buttonOffset = OffsetF(centeredX, buttonY);
+        } else if (hasTitleBarRow) {
+            float padding = COLLAPSE_BUTTON_PADDING.ConvertToPx();
+            if (isRTL) {
+                buttonOffset = OffsetF(sideBarX + padding, buttonY);
+            } else {
+                buttonOffset = OffsetF(sideBarX + sideBarWidth - buttonSize - padding, buttonY);
+            }
         } else {
-            buttonOffset = OffsetF(sideBarX + sideBarWidth - buttonSize - padding, buttonY);
+            float padding = FLOATING_BAR_MARGIN_16.ConvertToPx();
+            if (isLeadingEdge) {
+                buttonOffset = OffsetF(padding + paddingOffset.GetX(), buttonY);
+            } else {
+                buttonOffset = OffsetF(frameSize.Width() - buttonSize - padding + paddingOffset.GetX(), buttonY);
+            }
         }
     } else {
         float padding = FLOATING_BAR_MARGIN_16.ConvertToPx();
@@ -2030,6 +2061,17 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
         childLayoutConstraint.selfIdealSize.SetHeight(barHeight);
     } else if (layoutProperty->HasBarHeight()) {
         // User-set barHeight takes highest priority, let it flow through naturally
+    } else if (isFloatingBar_) {
+        // Adaptive bottom floating bar height: per-tier height when adaptiveTabItemLayout is enabled and horizontal-mode holds; otherwise default FLOATING_BAR_HEIGHT.
+        auto adaptiveHeight = CalcAdaptiveFloatingBarHeight(layoutWrapper);
+        if (adaptiveHeight.has_value()) {
+            barHeight = adaptiveHeight.value();
+            childLayoutConstraint.selfIdealSize.SetHeight(barHeight);
+        } else if (!constraint || !constraint->selfIdealSize.Height().has_value()) {
+            childLayoutConstraint.selfIdealSize.SetHeight(FLOATING_BAR_HEIGHT.ConvertToPx());
+        } else {
+            barHeight = constraint->selfIdealSize.Height().value();
+        }
     } else if (!constraint || !constraint->selfIdealSize.Height().has_value()) {
         childLayoutConstraint.selfIdealSize.SetHeight(FLOATING_BAR_HEIGHT.ConvertToPx());
     } else {
@@ -2099,9 +2141,25 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
             float finalWidth = calcBarWidth.value();
             if (isFloatingBar_ && layoutProperty->HasBarFloatingStyle()) {
                 auto barFloatingStyle = layoutProperty->GetBarFloatingStyleValue();
+                auto tabWidth = layoutWrapper->GetGeometryNode()->GetMarginFrameSize().Width();
+                float maxWidthPx = 0.0f;
+                bool hasMaxWidth = false;
                 if (barFloatingStyle.maxWidth.has_value() && barFloatingStyle.maxWidth->IsNonNegative()) {
-                    auto tabWidth = layoutWrapper->GetGeometryNode()->GetMarginFrameSize().Width();
-                    float maxWidthPx = barFloatingStyle.maxWidth.value().ConvertToPxWithSize(tabWidth);
+                    maxWidthPx = barFloatingStyle.maxWidth.value().ConvertToPxWithSize(tabWidth);
+                    hasMaxWidth = true;
+                } else if (barFloatingStyle.adaptiveTabItemLayout.value_or(false)) {
+                    // Default maxWidth for the adaptive bottom floating bar (536vp).
+                    maxWidthPx = ADAPTIVE_DEFAULT_MAX_WIDTH.ConvertToPxWithSize(tabWidth);
+                    hasMaxWidth = true;
+                }
+                if (hasMaxWidth) {
+                    // Tier 2 (>1140vp) scales maxWidth by 1.15, matching the tier-2 scaling in UpdateAdaptiveTabItemLayout.
+                    float breakpoint1140 = ADAPTIVE_BREAKPOINT_1140_VP.ConvertToPx();
+                    float tabsHeight = layoutWrapper->GetGeometryNode()->GetMarginFrameSize().Height();
+                    if (GreatOrEqual(tabWidth, breakpoint1140) &&
+                        LessNotEqual(tabsHeight / std::max(tabWidth, 1.0f), ADAPTIVE_WIDTH_HEIGHT_RATIO)) {
+                        maxWidthPx *= ADAPTIVE_TIER2_SCALE;
+                    }
                     finalWidth = std::min(finalWidth, maxWidthPx);
                 }
             }
@@ -2119,6 +2177,41 @@ SizeF TabsLayoutAlgorithm::MeasureTabBar(LayoutWrapper* layoutWrapper, LayoutCon
     tabBarRenderContext->UpdateClipEdge(true);
 
     return tabBarSize;
+}
+
+std::optional<float> TabsLayoutAlgorithm::CalcAdaptiveFloatingBarHeight(LayoutWrapper* layoutWrapper) const
+{
+    auto layoutProperty = AceType::DynamicCast<TabsLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    CHECK_NULL_RETURN(layoutProperty, std::nullopt);
+    auto barFloatingStyle = layoutProperty->GetBarFloatingStyle();
+    if (!barFloatingStyle.has_value() || !barFloatingStyle->adaptiveTabItemLayout.value_or(false)) {
+        return std::nullopt;
+    }
+    auto geometryNode = layoutWrapper->GetGeometryNode();
+    CHECK_NULL_RETURN(geometryNode, std::nullopt);
+    float tabsWidth = geometryNode->GetMarginFrameSize().Width();
+    float tabsHeight = geometryNode->GetMarginFrameSize().Height();
+    if (LessOrEqual(tabsWidth, 0.0f) || LessOrEqual(tabsHeight, 0.0f)) {
+        return std::nullopt;
+    }
+    float breakpoint600 = ADAPTIVE_BREAKPOINT_600_VP.ConvertToPx();
+    float breakpoint840 = ADAPTIVE_BREAKPOINT_840_VP.ConvertToPx();
+    float breakpoint1140 = ADAPTIVE_BREAKPOINT_1140_VP.ConvertToPx();
+    // Horizontal mode: height/width < 0.8 and width >= 600vp; per-tier height applies.
+    bool isHorizontalMode = LessNotEqual(tabsHeight / tabsWidth, ADAPTIVE_WIDTH_HEIGHT_RATIO) &&
+                            GreatOrEqual(tabsWidth, breakpoint600);
+    if (!isHorizontalMode) {
+        return std::nullopt;
+    }
+    float height = 0.0f;
+    if (LessNotEqual(tabsWidth, breakpoint840)) {
+        height = ADAPTIVE_BAR_HEIGHT_TIER0_VP.ConvertToPx();
+    } else if (LessNotEqual(tabsWidth, breakpoint1140)) {
+        height = ADAPTIVE_BAR_HEIGHT_TIER1_VP.ConvertToPx();
+    } else {
+        height = ADAPTIVE_BAR_HEIGHT_TIER1_VP.ConvertToPx() * ADAPTIVE_TIER2_SCALE;
+    }
+    return height;
 }
 
 std::optional<float> TabsLayoutAlgorithm::CalcFloatingBarWidth(LayoutWrapper* layoutWrapper, float barHeight)

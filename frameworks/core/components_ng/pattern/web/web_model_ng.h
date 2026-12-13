@@ -144,6 +144,9 @@ public:
     void SetOnDragStart(
         std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
             onDragStart) override;
+    void SetOnWebDragStart(
+        std::function<NG::DragDropBaseInfo(const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams)>&&
+            onWebDragStart) override;
     void SetOnDragEnter(
         std::function<void(const RefPtr<OHOS::Ace::DragEvent>&, const std::string&)>&& onDragEnter) override;
     void SetOnDragMove(
@@ -289,6 +292,7 @@ public:
         std::function<void(const std::shared_ptr<BaseEventInfo>& info)>&& safeBrowsingCheckFinishId) override;
     void SetBackToTop(bool isBackToTop) override;
     void SetOnMediaCastEnter(std::function<void()>&& jsCallback) override;
+    void SetOnCloseMediaCastPicker(std::function<void()>&& jsCallback) override;
     void SetOnVerifyPinRequest(std::function<bool(const BaseEventInfo* info)>&& jsCallback) override;
     void SetMicrophoneCaptureStateChangedId(std::function<void(const BaseEventInfo* info)>&& jsCallback) override;
     void SetEnableDefaultContextMenu(bool isEnabled) override;

@@ -20,6 +20,7 @@
 
 #include <securec.h>
 #include <algorithm>
+#include <cctype>
 #include <cinttypes>
 #include <cmath>
 #include <cstdint>
@@ -61,6 +62,7 @@
 #include "base/mousestyle/mouse_style.h"
 #include "base/utils/date_util.h"
 #include "base/utils/linear_map.h"
+#include "base/utils/string_utils.h"
 #include "base/utils/time_util.h"
 #include "base/utils/utils.h"
 #include "base/view_data/ace_auto_fill_error.h"
@@ -135,6 +137,7 @@
 #include "core/interfaces/native/node/menu_modifier.h"
 #include "core/pipeline/container_window_manager.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "common_event_manager.h"
 #include "frameworks/base/utils/system_properties.h"
 #include "frameworks/core/components_ng/base/ui_node.h"
@@ -145,6 +148,7 @@
 #include "web_statusbar_click.h"
 #include "web_pattern.h"
 #include "nweb_handler.h"
+#include "nweb_helper.h"
 #include "nweb_color_chooser.h"
 #include "web_util.h"
 #include "nweb_hisysevent.h"
@@ -875,7 +879,7 @@ WebPattern::WebPattern()
     renderMode_ = RenderMode::ASYNC_RENDER;
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -887,7 +891,7 @@ WebPattern::WebPattern(const std::string& webSrc, const RefPtr<WebController>& w
     InitMagnifier();
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -900,7 +904,7 @@ WebPattern::WebPattern(const std::string& webSrc, const SetWebIdCallback& setWeb
     InitMagnifier();
     cursorType_ = OHOS::NWeb::CursorType::CT_NONE;
     viewDataCommon_ = std::make_shared<ViewDataCommon>();
-    webDomDocument_ = std::make_unique<WebDomDocument>();
+    webDomDocument_ = AceType::MakeRefPtr<WebDomDocument>();
     InitRotationEventCallback();
 }
 
@@ -1715,6 +1719,7 @@ void WebPattern::OnAttachToMainTree()
     }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
     auto pipeline = PipelineContext::GetCurrentContext();
     CHECK_NULL_VOID(pipeline);
     auto frontend = pipeline->GetFrontend();
@@ -1749,6 +1754,33 @@ void WebPattern::OnDetachFromMainTree()
     if (!accessibilityProperty->HasAccessibilitySamePage()) {
         accessibilityManager->ReleasePageEvent(host, true, false);
     }
+}
+
+void WebPattern::ReregisterArkWebTransformHintCallback(const RefPtr<PipelineContext>& pipeline)
+{
+    if (!delegateCompositingEnabled_) {
+        return;
+    }
+    CHECK_NULL_VOID(pipeline);
+    auto oldPipeline = transformHintPipeline_.Upgrade();
+    if (oldPipeline == pipeline) {
+        return;
+    }
+    if (oldPipeline && HasArkWebTransformHintChangedCallbackId()) {
+        auto callbackId = arkWebTransformHintChangedCallbackId_.value_or(-1);
+        TAG_LOGI(AceLogTag::ACE_WEB, "Moved across pipelines old callbackId = %{public}d", callbackId);
+        oldPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(callbackId);
+    }
+    auto callbackId = pipeline->GetArkWebTransformManager()->RegisterTransformHintChangedCallback(
+        [weak = WeakClaim(this)](uint32_t transform, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction) {
+            auto pattern = weak.Upgrade();
+            if (pattern) {
+                pattern->SendRotationToGpuProcess(transform, rsTransaction);
+            }
+        });
+    transformHintPipeline_ = pipeline;
+    UpdateArkWebTransformHintChangedCallbackId(callbackId);
+    TAG_LOGI(AceLogTag::ACE_WEB, "ReregisterArkWebTransformHintCallback callbackId = %{public}d", callbackId);
 }
 
 void WebPattern::OnAttachToFrameNode()
@@ -1793,6 +1825,7 @@ void WebPattern::OnAttachToFrameNode()
         }
     });
     UpdateTransformHintChangedCallbackId(callbackId);
+    ReregisterArkWebTransformHintCallback(host->GetContextRefPtr());
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     pipeline->RegisterListenerForTranslate(WeakClaim(RawPtr(host)));
     EventRecorder::Get().OnAttachWeb(host);
@@ -1817,6 +1850,15 @@ void WebPattern::OnDetachFromFrameNode(FrameNode* frameNode)
     if (HasTransformHintChangedCallbackId()) {
         pipeline->UnregisterTransformHintChangedCallback(transformHintChangedCallbackId_.value_or(-1));
     }
+    if (delegateCompositingEnabled_ && HasArkWebTransformHintChangedCallbackId()) {
+        auto regPipeline = transformHintPipeline_.Upgrade();
+        if (regPipeline) {
+            regPipeline->GetArkWebTransformManager()->UnregisterTransformHintChangedCallback(
+                arkWebTransformHintChangedCallbackId_.value_or(-1));
+        }
+        transformHintPipeline_ = nullptr;
+        UpdateArkWebTransformHintChangedCallbackId(std::nullopt);
+    }
 #if !defined(PREVIEW) && !defined(ACE_UNITTEST) && defined(OHOS_PLATFORM)
     if (UiSessionManager::GetInstance()->GetWebFocusRegistered()) {
         TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::OnDetachFromFrameNode, unregister event report callback");
@@ -1839,6 +1881,46 @@ void WebPattern::SetRotation(uint32_t rotation)
     renderSurface_->SetTransformHint(rotation);
     CHECK_NULL_VOID(delegate_);
     delegate_->SetTransformHint(rotation);
+}
+
+void WebPattern::SendRotationToGpuProcess(uint32_t rotation, const std::shared_ptr<Rosen::RSTransaction>& rsTransaction)
+{
+    ACE_SCOPED_TRACE("SendRotationToGpuProcess, id: %d, info: [ %d, %d, %d, %d ]",
+        static_cast<int32_t>(GetWebSurfaceNodeId()), rotation_, rotation, rsTransaction != nullptr, isVisible_);
+    if (arkWebRotation_.has_value() && arkWebRotation_.value() == rotation) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rotation: %{public}d", rotation);
+        return;
+    }
+    arkWebRotation_ = rotation;
+
+    if (rsTransaction == nullptr) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess rsTransaction is nullptr");
+        return;
+    }
+
+    if (!isVisible_) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess invisible");
+        return;
+    }
+
+    if (delegate_ == nullptr) {
+        TAG_LOGE(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess failed delegate_ is empty");
+        return;
+    }
+
+    static const bool isEnabled = delegate_->IsNWebEx();
+    if (!isEnabled) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "DelegateTag SendRotationToGpuProcess nwebEx is false");
+        return;
+    }
+
+    auto pipeline = PipelineContext::GetCurrentContext();
+    bool isFullScreen = (pipeline != nullptr) && pipeline->GetArkWebTransformManager()->IsFullScreen();
+    TAG_LOGI(AceLogTag::ACE_WEB, "DelegateTag rotation: %{public}d, isFullScreen: %{public}d, nodeId: %{public}" PRIu64,
+        rotation, isFullScreen, GetWebSurfaceNodeId());
+    if (isFullScreen) {
+        OHOS::NWeb::NWebHelper::Instance().SendRotationToGpuProcess(GetWebSurfaceNodeId(), rsTransaction);
+    }
 }
 
 void WebPattern::RegisterRecoverable()
@@ -2478,12 +2560,6 @@ void WebPattern::InitMouseEvent(const RefPtr<InputEventHub>& inputHub)
         CHECK_NULL_VOID(pattern);
 
         TouchEventInfo touchEventInfo("touchEvent");
-
-        if (pattern->ConvertMouseToTouchByWhiteList(info, touchEventInfo)) {
-            pattern->isMouseEvent_ = false;
-            pattern->HandleTouchEvent(touchEventInfo);
-            return;
-        }
 
         if (EventInfoConvertor::ConvertMouseToTouchIfNeeded(info, touchEventInfo)) {
             TAG_LOGI(AceLogTag::ACE_WEB, "Convert mouse event to touch event: button %{public}d, action %{public}d.",
@@ -3156,6 +3232,10 @@ NG::DragDropInfo WebPattern::HandleOnDragStart(const RefPtr<OHOS::Ace::DragEvent
             UdmfClient::GetInstance()->SetTagProperty(aceUnifiedData, "records_to_entries_data_format");
         }
         info->SetData(aceUnifiedData);
+        // Keep the data and its readiness flag paired, as DragDropManager::DoDropAction does: ArkTS
+        // DragEvent.getData() only reads the local data when this flag is set (the udKey does not
+        // exist yet at drag start), so a missing flag would make onWebDragStart observe undefined.
+        info->SetIsGetDataSuccess(true);
         HandleOnDragEnter(info);
         return dragDropInfo;
     }
@@ -3455,9 +3535,56 @@ bool WebPattern::NotifyStartDragTask(bool isDelayed)
     return true;
 }
 
+void WebPattern::InitDragEventWithUserOnDragStart(const RefPtr<GestureEventHub>& gestureHub,
+    const RefPtr<WebEventHub>& eventHub, EventHub::OnDragStartFunc&& userWebDragStartFunc)
+{
+    // Private protocol path (onWebDragStart): do not disable the inner drag, allow
+    // Chromium drag data to pass through. Force the component non-draggable here
+    // (clears the app's .draggable(true) customerSet too), otherwise the generic
+    // drag actuator would drag the whole Web component up before the kernel pushes
+    // drag data. NotifyStartDragTask re-arms draggable on the kernel callback.
+    isDisableDrag_ = false;
+    auto frameNode = GetHost();
+    CHECK_NULL_VOID(frameNode);
+    frameNode->SetDraggable(false);
+    gestureHub->InitDragDropEvent();
+    InitWebEventHubDragDropEnd(eventHub);   // keep the drag end handling
+    InitWebEventHubDragMove(eventHub);      // keep the drag move handling
+    // Register the inner onDragStart/onDragEnter (establish the kernel-side enter session,
+    // set isDragging_/isW3cDragEvent_ and send DRAG_ENTER to the kernel).
+    InitWebEventHubDragDropStart(eventHub);
+    // Wrap the user's onWebDragStart around the inner callback: run the inner one first (generate
+    // the pixelMap, write the UDMF data, send DRAG_ENTER), then run the user callback (returning
+    // its customNode/extraInfo), and let the user's result take precedence.
+    auto innerOnDragStartFunc = eventHub->GetOnDragStart();
+    auto chainedOnDragStart =
+        [userFunc = std::move(userWebDragStartFunc), innerFunc = std::move(innerOnDragStartFunc)](
+            const RefPtr<OHOS::Ace::DragEvent>& info, const std::string& extraParams) -> NG::DragDropInfo {
+        NG::DragDropInfo result;
+        if (innerFunc) {
+            result = innerFunc(info, extraParams);
+        }
+        if (!userFunc) {
+            return result;
+        }
+        auto userResult = userFunc(info, extraParams);
+        if (!userResult.customNode && !userResult.pixelMap && userResult.extraInfo.empty()) {
+            return result;
+        }
+        result.extraInfo = userResult.extraInfo;
+        result.pixelMap = userResult.pixelMap ? userResult.pixelMap : result.pixelMap;
+        result.customNode = userResult.customNode;
+        return result;
+    };
+    eventHub->SetOnDragStart(std::move(chainedOnDragStart));
+    CHECK_NULL_VOID(delegate_);
+    delegate_->SetEnableDrag(GetEnableDrag().value_or(true));  // enable Chromium drag
+    isWebDragStartInited_ = true;
+}
+
 void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
 {
-    if (dragEvent_) {
+    if (dragEvent_ || isWebDragStartInited_) {
         return;
     }
 
@@ -3466,6 +3593,24 @@ void WebPattern::InitDragEvent(const RefPtr<GestureEventHub>& gestureHub)
     auto eventHub = host->GetEventHub<WebEventHub>();
     CHECK_NULL_VOID(eventHub);
 
+    // The private protocol callback onWebDragStart opts into the new delivery:
+    // chain it after the framework-internal HandleOnDragStart so kernel-initiated
+    // and short drags both reach the app. It lives in a WebEventHub-dedicated
+    // slot; when the public .onDragStart is also registered, the inner registration
+    // below replaces it, so onWebDragStart takes precedence (warned here).
+    auto userWebDragStartFunc = eventHub->GetOnWebDragStart();
+    if (userWebDragStartFunc) {
+        if (eventHub->GetOnDragStart()) {
+            TAG_LOGW(AceLogTag::ACE_WEB,
+                "DragDrop both onDragStart and onWebDragStart are registered, onWebDragStart takes precedence");
+        }
+        InitDragEventWithUserOnDragStart(gestureHub, eventHub, std::move(userWebDragStartFunc));
+        return;
+    }
+
+    // Legacy public .onDragStart keeps its original semantics: registering it
+    // disables the web drag entirely (no drag recognizer installed, kernel drag
+    // cancelled in NotifyStartDragTask).
     auto userOnDragStartFunc = eventHub->GetOnDragStart();
     if (userOnDragStartFunc) {
         isDisableDrag_ = true;
@@ -4988,6 +5133,82 @@ void WebPattern::OnAttachContext(PipelineContext *context)
     InitSurfaceDensityCallback(pipelineContext);
     pipeline_ = WeakClaim(context);
     InitEventAfterUpdate();
+    RegisterHostWindowInfoChangedCallback(pipelineContext);
+}
+
+void WebPattern::RegisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback");
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ != -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback already registered");
+        return; // already registered
+    }
+    auto container = Container::GetContainer(pipelineContext->GetInstanceId());
+    CHECK_NULL_VOID(container);
+    if (!container->IsUIExtensionWindow()) {
+        TAG_LOGD(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback normal apps keep zero overhead");
+        return; // normal apps keep zero overhead
+    }
+    auto weak = WeakClaim(this);
+    hostWindowInfoCallbackId_ = pipelineContext->AddHostWindowInfoChangedCallback(
+        [weak](uint32_t hostWindowId, uint32_t focusWindowId) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->OnHostWindowInfoChanged(hostWindowId, focusWindowId);
+        });
+    TAG_LOGI(AceLogTag::ACE_WEB, "RegisterHostWindowInfoChangedCallback id: %{public}d, instanceId: %{public}d",
+        hostWindowInfoCallbackId_, pipelineContext->GetInstanceId());
+}
+
+void WebPattern::UnregisterHostWindowInfoChangedCallback(const RefPtr<NG::PipelineContext>& pipelineContext)
+{
+    CHECK_NULL_VOID(pipelineContext);
+    if (hostWindowInfoCallbackId_ == -1) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback already unregistered");
+        return;
+    }
+    pipelineContext->RemoveHostWindowInfoChangedCallback(hostWindowInfoCallbackId_);
+    hostWindowInfoCallbackId_ = -1;
+    // Forget the synced ids as well: the pattern instance may outlive the NWeb across component
+    // reuse (RecycleNode) / detach-re-attach. Stale ids would make the dedup in
+    // OnHostWindowInfoChanged swallow the first notification for a rebuilt NWeb.
+    lastSyncedHostWindowId_ = 0;
+    lastSyncedFocusWindowId_ = 0;
+    TAG_LOGI(AceLogTag::ACE_WEB, "UnregisterHostWindowInfoChangedCallback");
+}
+
+void WebPattern::OnHostWindowInfoChanged(uint32_t hostWindowId, uint32_t focusWindowId)
+{
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged, hostWindowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    CHECK_NULL_VOID(delegate_);
+    if (hostWindowId == 0) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged invalid windowId: %{public}u", hostWindowId);
+        return;
+    }
+    // focusWindowId == 0 means "no focus window" upstream: UIContentImpl guards 0 before
+    // SetFocusWindowId, so 0 is passed through as-is instead of falling back to the host id.
+    if (hostWindowId == lastSyncedHostWindowId_ && focusWindowId == lastSyncedFocusWindowId_) {
+        TAG_LOGW(AceLogTag::ACE_WEB,
+            "OnHostWindowInfoChanged already synced, windowId: %{public}u, focusWindowId: %{public}u",
+            hostWindowId, focusWindowId);
+        return;
+    }
+    auto nweb = delegate_->GetNweb();
+    if (nweb == nullptr) {
+        TAG_LOGW(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged nweb is null, windowId: %{public}u not synced",
+            hostWindowId);
+        return;
+    }
+    TAG_LOGI(AceLogTag::ACE_WEB, "OnHostWindowInfoChanged set windowId: %{public}u, focusWindowId: %{public}u",
+        hostWindowId, focusWindowId);
+    nweb->SetWindowId(hostWindowId);
+    if (focusWindowId != 0) {
+        nweb->SetFocusWindowId(focusWindowId);
+    }
+    lastSyncedHostWindowId_ = hostWindowId;
+    lastSyncedFocusWindowId_ = focusWindowId;
 }
 
 void WebPattern::OnDetachContext(PipelineContext *contextPtr)
@@ -5000,6 +5221,7 @@ void WebPattern::OnDetachContext(PipelineContext *contextPtr)
     int32_t nodeId = host->GetId();
     UninitializeAccessibility();
     UnInitSurfaceDensityCallback(context);
+    UnregisterHostWindowInfoChangedCallback(context);
     if (!offlineWebInited_) {
         context->RemoveWindowStateChangedCallback(nodeId);
     }
@@ -5536,35 +5758,32 @@ void WebPattern::RegisterWebDomNativeInterface()
         WEB_NATIVE_OBJ_DOM,
         {WEB_NATIVE_FUNC_INIT, WEB_NATIVE_FUNC_INCR, WEB_NATIVE_FUNC_SCROLL},
         {
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom init");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom init");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom init parmas size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom init parmas size error");
                     return;
                 }
-                pattern->webDomDocument_->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom update");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom update");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom update size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom update size error");
                     return;
                 }
-                pattern->webDomDocument_->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->CreateFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
-            [weak = AceType::WeakClaim(this)](const std::vector<std::string>& param) {
-                TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern report web dom scroll");
-                auto pattern = weak.Upgrade();
-                CHECK_NULL_VOID(pattern);
+            [document = webDomDocument_](const std::vector<std::string>& param) {
+                TAG_LOGI(AceLogTag::ACE_WEB, "WebDom report web dom scroll");
+                CHECK_NULL_VOID(document);
                 if (param.size() != WEB_NATIVE_PARAM_SIZE) {
-                    TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern dom scroll size error");
+                    TAG_LOGI(AceLogTag::ACE_WEB, "WebDom scroll size error");
                     return;
                 }
-                pattern->webDomDocument_->UpdateScrollInfoFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
+                document->UpdateScrollInfoFromJsonString(param[WEB_NATIVE_PARAM_INDEX]);
             },
         },
         true, "", false);
@@ -10762,6 +10981,7 @@ void WebPattern::InitMagnifier()
     if (!magnifierController_) {
         magnifierController_ = MakeRefPtr<MagnifierController>(WeakClaim(this));
     }
+    delegateCompositingEnabled_ = OHOS::system::GetBoolParameter("web.delegatedCompositing.enable", false);
 }
 
 void WebPattern::InitializeAccessibility()
@@ -11040,6 +11260,112 @@ int32_t WebPattern::OnInjectionEvent(const std::string &command)
 }
 
 namespace {
+std::string WebCommandResultMessage(int32_t result)
+{
+    switch (static_cast<WebCommandResult>(result)) {
+        case WebCommandResult::FAILED:
+            return "Web command execution failed.";
+        case WebCommandResult::DELEGATE_NULL:
+            return "Web delegate is unavailable.";
+        case WebCommandResult::CONTEXT_NULL:
+            return "Pipeline context is unavailable.";
+        case WebCommandResult::TASK_EXECUTOR_NULL:
+            return "Task executor is unavailable.";
+        case WebCommandResult::JSON_IS_INVALID:
+            return "Invalid command JSON.";
+        case WebCommandResult::JSON_MISSING_EVENT_TYPE:
+            // The async path returns this same code for missing, wrong-type and
+            // unsupported event_type, so the message must cover all three cases.
+            return "json event message is error";
+        case WebCommandResult::JSON_INVALID_EVENT_TYPE:
+            return "Unsupported event_type.";
+        case WebCommandResult::JSON_VALUE_ERROR_EVENT_TYPE:
+            return "event_type is not a string.";
+        case WebCommandResult::JSON_MISSING_XPATH:
+            return "XPath is missing.";
+        case WebCommandResult::JSON_INVALID_XPATH:
+            return "XPath is invalid or missing.";
+        case WebCommandResult::JSON_MISSING_DURATION:
+            return "duration is missing.";
+        case WebCommandResult::JSON_INVALID_DURATION:
+            return "duration is invalid or missing.";
+        case WebCommandResult::JSON_MISSING_ALIGN:
+            return "align is missing.";
+        case WebCommandResult::JSON_INVALID_ALIGN:
+            return "align is invalid or missing.";
+        case WebCommandResult::JSON_VALUE_ERROR_ALIGN:
+            return "align value is invalid.";
+        case WebCommandResult::JSON_MISSING_OFFSET:
+            return "offset is missing.";
+        case WebCommandResult::JSON_INVALID_OFFSET:
+            return "offset is invalid or missing.";
+        case WebCommandResult::JSON_INVALID_PARAM:
+            return "Command params are invalid.";
+        case WebCommandResult::WEB_EXECUTE_TIMEOUT:
+            return "Command execution timed out.";
+        case WebCommandResult::ELEMENT_NOT_FOUND:
+            return "Element not found by XPath.";
+        case WebCommandResult::WEB_NWEB_NULL:
+            return "NWeb instance is unavailable.";
+        case WebCommandResult::PAGE_NOT_READY:
+            return "Page is not ready.";
+        case WebCommandResult::ELEMENT_TYPE_MISMATCH:
+            return "XPath element does not match the event.";
+        case WebCommandResult::JSON_INVALID_INPUT_XPATH:
+            return "Input XPath is missing or invalid.";
+        case WebCommandResult::JSON_INVALID_INPUT_VALUE:
+            return "Input value is missing or invalid.";
+        case WebCommandResult::INPUT_TYPE_INVALID:
+            return "Input type is invalid.";
+        case WebCommandResult::INPUT_VALUE_FORMAT_INVALID:
+            return "Input value format is invalid.";
+        case WebCommandResult::INPUT_EVENT_TYPE_MISMATCH:
+            return "Input type and event type mismatch.";
+        case WebCommandResult::JSON_INVALID_CONTENT:
+            return "content param is invalid.";
+        case WebCommandResult::JSON_INVALID_INDEX:
+            return "index param is invalid.";
+        case WebCommandResult::JSON_INVALID_INDEX_DURATION:
+            return "Invalid index parameter range.";
+        case WebCommandResult::JSON_INVALID_NO_NEED_KEYBOARD:
+            return "no_need_keyboard param is invalid.";
+        case WebCommandResult::JSON_INVALID_SELECT_XPATH:
+            return "Select XPath is missing or invalid.";
+        case WebCommandResult::JSON_INVALID_SELECT_OPTIONS:
+            return "Select value/index params are invalid,missing or empty.";
+        case WebCommandResult::SELECT_INDEX_OUT_OF_RANGE:
+            return "Select index is out of range.";
+        case WebCommandResult::SELECT_VALUE_NOT_FOUND:
+            return "Select value is not found.";
+        case WebCommandResult::SELECT_NOT_MULTIPLE:
+            return "Select target is not multiple-choice.";
+        case WebCommandResult::SELECT_OPTION_DISABLED:
+            return "Select option is disabled.";
+        case WebCommandResult::SELECT_EMPTY_OPTIONS:
+            return "Select value/index params are missing or empty.";
+        case WebCommandResult::JSON_INVALID_GESTURE_X:
+            return "Gesture x param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_Y:
+            return "Gesture y param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_DISTANCE:
+            return "Gesture distance param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_SCALE:
+            return "Gesture scale param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_DURATION:
+            return "Gesture duration param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_TAP_COUNT:
+            return "Gesture tapCount param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_SPEED:
+            return "Gesture speed param is invalid.";
+        case WebCommandResult::JSON_INVALID_GESTURE_COORDINATES:
+            return "Coordinates are not within web bounds.";
+        case WebCommandResult::SUCCESS:
+        default:
+            break;
+    }
+    return "Web command failed, code: " + std::to_string(result);
+}
+
 CommandResult ConvertWebCommandResult(int32_t result)
 {
     if (result == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
@@ -11047,39 +11373,100 @@ CommandResult ConvertWebCommandResult(int32_t result)
     }
     if (result == static_cast<int32_t>(WebCommandResult::JSON_INVALID_EVENT_TYPE) ||
         result == static_cast<int32_t>(WebCommandResult::JSON_VALUE_ERROR_EVENT_TYPE)) {
-        return CommandResult::Error(CommandErrorType::INVALID_COMMAND);
+        return CommandResult::Error(CommandErrorType::INVALID_COMMAND, WebCommandResultMessage(result));
     }
     if (result == static_cast<int32_t>(WebCommandResult::INPUT_TYPE_INVALID) ||
         result == static_cast<int32_t>(WebCommandResult::INPUT_EVENT_TYPE_MISMATCH) ||
         result == static_cast<int32_t>(WebCommandResult::SELECT_NOT_MULTIPLE) ||
         result == static_cast<int32_t>(WebCommandResult::SELECT_OPTION_DISABLED)) {
-        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, WebCommandResultMessage(result));
     }
     if ((result >= static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID) &&
         result <= static_cast<int32_t>(WebCommandResult::JSON_INVALID_PARAM)) ||
         result >= static_cast<int32_t>(WebCommandResult::JSON_INVALID_INPUT_XPATH)) {
-        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM, WebCommandResultMessage(result));
     }
-    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL);
+    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, WebCommandResultMessage(result));
 }
+
+CommandResult ConvertNWebCommandResult(const std::string& result)
+{
+    auto json = JsonUtil::ParseJsonString(result);
+    if (!json || !json->IsValid() || !json->IsObject()) {
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, "Invalid NWeb command result.");
+    }
+    auto code = json->GetValue("code");
+    auto message = json->GetValue("message");
+    auto data = json->GetValue("data");
+    if (!code || !code->IsNumber() || !message || !message->IsString() || !data || !data->IsObject()) {
+        return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, "Incomplete NWeb command result.");
+    }
+    const int32_t value = code->GetInt();
+    if (value == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+        return CommandResult::Success();
+    }
+    if (value == static_cast<int32_t>(WebCommandResult::ELEMENT_NOT_FOUND)) {
+        return CommandResult::Error(CommandErrorType::NODE_NOT_FOUND, message->GetString());
+    }
+    if (value == static_cast<int32_t>(WebCommandResult::FAILED)) {
+        return CommandResult::Error(CommandErrorType::INVALID_COMMAND, message->GetString());
+    }
+    if (value >= static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID) &&
+        value <= static_cast<int32_t>(WebCommandResult::JSON_INVALID_PARAM)) {
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM, message->GetString());
+    }
+    return CommandResult::Error(CommandErrorType::EXECUTE_FAIL, message->GetString());
+}
+
+std::string MakeWebCommandDetails(int32_t code, const std::string& message)
+{
+    auto details = JsonUtil::Create(true);
+    details->Put("code", code);
+    details->Put("message", message.c_str());
+    details->Put("data", JsonUtil::Create(true));
+    return details->ToString();
+}
+
+std::string BuildWebCommandSuccessMessage(const std::unique_ptr<JsonValue>& command)
+{
+    auto eventType = command->GetValue("event_type");
+    if (eventType && eventType->IsString() && !eventType->GetString().empty()) {
+        return eventType->GetString() + " completed";
+    }
+    return "command completed";
+}
+
 } // namespace
 
 CommandResult WebPattern::OnInjectionEventWithResult(const std::string& command)
 {
+    std::string details;
+    return ExecuteInjectionEventWithDetails(command, details);
+}
+
+CommandResult WebPattern::ExecuteInjectionEventWithDetails(const std::string& command, std::string& details)
+{
+    details.clear();
     auto json = JsonUtil::ParseJsonString(command);
     if (!json || !json->IsValid() || (!json->IsObject() && !json->IsArray())) {
-        return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+        details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+            "Invalid command JSON.");
+        return CommandResult::Error(CommandErrorType::INVALID_PARAM, "Invalid command JSON.");
     }
     if (json->IsArray()) {
         if (json->GetArraySize() == 0) {
-            return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+            details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+                "Empty command array.");
+            return CommandResult::Error(CommandErrorType::INVALID_PARAM, "Empty command array.");
         }
         for (int32_t index = 0; index < json->GetArraySize(); ++index) {
             auto item = json->GetArrayItem(index);
             if (!item || !item->IsObject()) {
-                return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+                details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+                    "Invalid command item in array.");
+                return CommandResult::Error(CommandErrorType::INVALID_PARAM, "Invalid command item in array.");
             }
-            auto result = OnInjectionEventWithResult(item->ToString());
+            auto result = ExecuteInjectionEventWithDetails(item->ToString(), details);
             if (!result.success) {
                 return result;
             }
@@ -11090,11 +11477,102 @@ CommandResult WebPattern::OnInjectionEventWithResult(const std::string& command)
     if (!batchCommand || !batchCommand->IsString() || batchCommand->GetString() != "inputAutoFill") {
         auto type = json->GetValue("event_type");
         if (!type || !type->IsString()) {
-            return CommandResult::Error(CommandErrorType::INVALID_PARAM);
+            details = MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_MISSING_EVENT_TYPE),
+                "json event message is error");
+            return CommandResult::Error(CommandErrorType::INVALID_PARAM, "json event message is error");
         }
     }
     const int32_t result = OnInjectionEvent(command);
+    if (result == static_cast<int32_t>(WebCommandResult::SUCCESS)) {
+        details = MakeWebCommandDetails(result, BuildWebCommandSuccessMessage(json));
+    } else {
+        details = MakeWebCommandDetails(result, WebCommandResultMessage(result));
+    }
     return ConvertWebCommandResult(result);
+}
+
+bool WebPattern::OnRecvCommandWithResultAsync(
+    const std::string& command, const AsyncCommandCallback& callback)
+{
+    if (!callback) {
+        return false;
+    }
+    // The dispatch below runs on the caller's thread and needs the current container,
+    // so the scope is established here instead of in the command dispatch layer.
+    auto host = GetHost();
+    ContainerScope scope(host ? host->GetInstanceId() : INSTANCE_ID_UNDEFINED);
+    auto json = JsonUtil::ParseJsonString(command);
+    if (!json || !json->IsValid() || (!json->IsObject() && !json->IsArray())) {
+        callback(CommandResult::Error(CommandErrorType::INVALID_PARAM, "Invalid command JSON."),
+            MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID), "Invalid command JSON."));
+        return true;
+    }
+    if (json->IsArray()) {
+        std::string details;
+        callback(ExecuteInjectionEventWithDetails(command, details), details);
+        return true;
+    }
+
+    const auto commandType = json->GetString("cmd");
+    if (commandType == "click" || commandType == "ShowCornerMark") {
+        callback(Pattern::OnRecvCommandWithResult(command), "");
+        return true;
+    }
+    if (WebUtil::HasJSONDuplicateKeys(command)) {
+        callback(CommandResult::Error(CommandErrorType::INVALID_PARAM, "Duplicate command fields."),
+            MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::JSON_IS_INVALID),
+                "Duplicate command fields."));
+        return true;
+    }
+    auto eventType = json->GetValue("event_type");
+    if (!eventType || !eventType->IsString()) {
+        std::string details;
+        callback(ExecuteInjectionEventWithDetails(command, details), details);
+        return true;
+    }
+    const std::string type = eventType->GetString();
+    const auto kind = WebCommandWrapper::ParseEventType(type);
+    const bool clickOrScroll = kind == WebCommandEventType::CLICK || kind == WebCommandEventType::SCROLL;
+    const bool inputMethod = kind == WebCommandEventType::INPUT_INSERT ||
+        kind == WebCommandEventType::INPUT_MODIFY || kind == WebCommandEventType::INPUT_SELECT ||
+        kind == WebCommandEventType::INPUT_CUT || kind == WebCommandEventType::INPUT_COPY ||
+        kind == WebCommandEventType::INPUT_FOCUS || kind == WebCommandEventType::INPUT_SET_CURSOR;
+    if (kind == WebCommandEventType::UNKNOWN) {
+        callback(CommandResult::Error(CommandErrorType::INVALID_COMMAND, "Unsupported event type."),
+            MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::FAILED), "Unsupported event type."));
+        return true;
+    }
+    if (!clickOrScroll && !inputMethod) {
+        std::string details;
+        callback(ExecuteInjectionEventWithDetails(command, details), details);
+        return true;
+    }
+
+    ExecuteNWebCommandWithResultAsync(json, type, clickOrScroll, callback);
+    return true;
+}
+
+void WebPattern::ExecuteNWebCommandWithResultAsync(const std::unique_ptr<JsonValue>& command,
+    const std::string& eventType, bool clickOrScroll, const AsyncCommandCallback& callback)
+{
+    auto completed = std::make_shared<std::atomic_bool>(false);
+    auto onResult = [callback, completed, weak = WeakClaim(this)](const std::string& result) {
+        if (completed->exchange(true)) {
+            return;
+        }
+        if (!weak.Upgrade()) {
+            callback(CommandResult::Error(CommandErrorType::EXECUTE_FAIL, "Web component unavailable."),
+                MakeWebCommandDetails(static_cast<int32_t>(WebCommandResult::DELEGATE_NULL),
+                    "Web component unavailable."));
+            return;
+        }
+        callback(ConvertNWebCommandResult(result), result);
+    };
+    const int32_t result = clickOrScroll ? ExecuteClickScrollCommand(command, eventType, onResult)
+                                         : ExecuteInputMethodCommand(command, eventType, onResult);
+    if (result != static_cast<int32_t>(WebCommandResult::SUCCESS) && !completed->exchange(true)) {
+        callback(ConvertWebCommandResult(result), MakeWebCommandDetails(result, WebCommandResultMessage(result)));
+    }
 }
 
 int WebPattern::SendCommandToNWeb(std::unique_ptr<JsonValue> comJson)
@@ -11444,7 +11922,8 @@ int WebPattern::HandleLongPressCommand(double x, double y)
     return static_cast<int>(WebCommandResult::SUCCESS);
 }
 
-int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr)
+int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr,
+    const std::function<void(const std::string&)>& callback)
 {
     std::shared_ptr<NWebCommandActionImpl> commandAction;
     int result = WebCommandWrapper::BuildClickScrollAction(comJson, eventTypeStr, commandAction);
@@ -11456,6 +11935,13 @@ int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJ
         NWeb::EventReport::ReportMSDPError(INJECTION_SEND_COMMAND_ERROR, INJECTION_TYPE_SEND_COMMAND_ERROR,
             std::to_string(static_cast<int32_t>(WebCommandResult::DELEGATE_NULL)));
         return static_cast<int>(WebCommandResult::DELEGATE_NULL);
+    }
+    if (callback) {
+        commandAction->SetCallback([callback](const std::string& result) { callback(result); });
+    } else {
+        commandAction->SetCallback([](const std::string& result) {
+            TAG_LOGI(AceLogTag::ACE_WEB, "[WebCommandAction] result: %{public}s", result.c_str());
+        });
     }
     result = delegate_->SendCommandActionToNWeb(std::move(commandAction));
     if (result == static_cast<int>(WebCommandResult::ELEMENT_NOT_FOUND)) {
@@ -11470,7 +11956,8 @@ int WebPattern::ExecuteClickScrollCommand(const std::unique_ptr<JsonValue>& comJ
     return result;
 }
 
-int WebPattern::ExecuteInputMethodCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr)
+int WebPattern::ExecuteInputMethodCommand(const std::unique_ptr<JsonValue>& comJson, const std::string& eventTypeStr,
+    const std::function<void(const std::string&)>& callback)
 {
     std::shared_ptr<NWebCommandActionImpl> commandAction;
     int result = WebCommandWrapper::BuildInputMethodAction(comJson, eventTypeStr, commandAction);
@@ -11480,6 +11967,13 @@ int WebPattern::ExecuteInputMethodCommand(const std::unique_ptr<JsonValue>& comJ
     if (!delegate_) {
         TAG_LOGE(AceLogTag::ACE_WEB, "[WebCommandAction] ExecuteInputMethodCommand: delegate_ is nullptr");
         return static_cast<int>(WebCommandResult::DELEGATE_NULL);
+    }
+    if (callback) {
+        commandAction->SetCallback([callback](const std::string& result) { callback(result); });
+    } else {
+        commandAction->SetCallback([](const std::string& result) {
+            TAG_LOGI(AceLogTag::ACE_WEB, "[WebCommandAction] result: %{public}s", result.c_str());
+        });
     }
     result = delegate_->SendCommandActionToNWeb(std::move(commandAction));
     return result;
@@ -12645,36 +13139,28 @@ void SnapshotTouchReporter::OnPan()
 }
 
 namespace {
-std::string EncodeURIComponent(const std::string &value)
-{
-    std::ostringstream escaped;
-    escaped.fill('0');
-    escaped << std::hex;
-
-    for (auto i = value.begin(), n = value.end(); i != n; ++i) {
-        std::string::value_type c = (*i);
-
-        // 检查是否为 RFC 3986 定义的未保留字符
-        if (std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == '.' || c == '~') {
-            escaped << c;
-            continue;
-        }
-
-        // 其他字符转换为 %XY 格式
-        escaped << std::uppercase;
-        escaped << '%' << std::setw(2) << static_cast<int>(static_cast<unsigned char>(c));
-        escaped << std::nouppercase;
+class HighlightSpecifiedContentCallback final : public NWeb::NWebStringValueCallback {
+public:
+    explicit HighlightSpecifiedContentCallback(std::vector<std::string> xpaths) : xpaths_(std::move(xpaths)) {}
+    void OnReceiveValue(const std::string& result) override
+    {
+        TAG_LOGD(AceLogTag::ACE_WEB, "HighlightSpecifiedContent callback result = %{public}s", result.c_str());
+        WebAgentUtils::ParseHighlightResult(result, xpaths_);
     }
-
-    return escaped.str();
-}
+private:
+    std::vector<std::string> xpaths_;
+};
 } // namespace
 
 void WebPattern::HighlightSpecifiedContent(
     const std::string &content, const std::vector<std::string> &nodeIds, const std::string &configs)
 {
-    CHECK_NULL_VOID(delegate_);
-    CHECK_NULL_VOID(webDomDocument_);
+    if (!delegate_) {
+        return;
+    }
+    if (!webDomDocument_) {
+        return;
+    }
     if (IS_CALLING_FROM_M114()) {
         TAG_LOGI(AceLogTag::ACE_WEB, "HighlightSpecifiedContent not available.");
         return;
@@ -12691,77 +13177,23 @@ void WebPattern::HighlightSpecifiedContent(
     std::unique_ptr<JsonValue> jsonArray = JsonUtil::CreateArray(true);
     std::vector<std::string> Xpaths = {};
     for (const std::string& nodeId : nodeIds) {
-        std::unique_ptr<JsonValue> jsonNode = JsonUtil::Create(true);
-        if (WebAgentUtils::IsNumber(nodeId)) {
-            std::string Xpath = webDomDocument_->GetXpathById(std::atoi(nodeId.c_str()));
-            Xpaths.push_back(Xpath);
-            jsonNode->Put("value", Xpath.c_str());
-        } else {
-            Xpaths.push_back(nodeId);
-            jsonNode->Put("value", nodeId.c_str());
+        std::string xpath = WebAgentUtils::IsNumber(nodeId) ?
+            webDomDocument_->GetXpathById(std::atoi(nodeId.c_str())) : nodeId;
+        auto xpathJson = JsonUtil::ParseJsonString(StringUtils::EscapeJsonString(xpath));
+        if (!xpathJson || !xpathJson->IsString() || !jsonArray->PutRef(std::move(xpathJson))) {
+            TAG_LOGE(AceLogTag::ACE_WEB, "HighlightSpecifiedContent failed to append XPath");
+            return;
         }
-        jsonArray->PutRef(std::move(jsonNode));
+        Xpaths.push_back(xpath);
     }
-    std::string jsonString = jsonArray->ToString();
-    RunJavascriptAsync("window.AgentHighlightUtils.HighlightTargetContent(\"" + EncodeURIComponent(jsonString) +
-                           "\",\"" + EncodeURIComponent(content) + "\")",
-        [XpathList = std::move(Xpaths)](const std::string& result) {
-            TAG_LOGD(AceLogTag::ACE_WEB, "HighlightSpecifiedContent result = %{public}s", result.c_str());
-            WebAgentUtils::ParseHighlightResult(result, XpathList);
-        });
-}
-
-bool WebPattern::ConvertMouseToTouchByWhiteList(MouseInfo& mouseInfo, TouchEventInfo& touchEventInfo)
-{
-    if (mouseInfo.GetButton() != MouseButton::LEFT_BUTTON) {
-        return false;
-    }
-
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "WebPattern::ConvertMouseToTouchByWhiteList: IsConvertByWhiteList %{public}d.",
-        IsConvertByWhiteList());
-
-    if (!IsConvertByWhiteList()) {
-        return false;
-    }
-
-    TAG_LOGI(AceLogTag::ACE_WEB,
-        "WebPattern::ConvertMouseToTouchByWhiteList: Action %{public}d, Button %{public}d",
-        static_cast<int32_t>(mouseInfo.GetAction()), static_cast<int32_t>(mouseInfo.GetButton()));
-
-    // Only process PRESS/MOVE/RELEASE/CANCEL event
-    TouchLocationInfo touchLocationInfo(0);
-    switch (mouseInfo.GetAction()) {
-        case MouseAction::PRESS:
-            touchLocationInfo.SetTouchType(TouchType::DOWN);
-            break;
-        case MouseAction::RELEASE:
-            touchLocationInfo.SetTouchType(TouchType::UP);
-            break;
-        case MouseAction::MOVE:
-            touchLocationInfo.SetTouchType(TouchType::MOVE);
-            break;
-        case MouseAction::CANCEL:
-            touchLocationInfo.SetTouchType(TouchType::CANCEL);
-            break;
-        default:
-            TAG_LOGW(AceLogTag::ACE_WEB, "Mouse action is not match, skip convert.");
-            return false;
-    }
-    touchLocationInfo.SetLocalLocation(mouseInfo.GetLocalLocation());
-    touchLocationInfo.SetScreenLocation(mouseInfo.GetScreenLocation());
-    touchLocationInfo.SetTimeStamp(mouseInfo.GetTimeStamp());
-
-    touchEventInfo.AddChangedTouchLocationInfo(std::move(touchLocationInfo));
-    touchEventInfo.AddTouchLocationInfo(std::move(touchLocationInfo));
-    touchEventInfo.SetSourceDevice(SourceType::TOUCH);
-    touchEventInfo.SetTouchEventsEnd(true);
-    return true;
-}
-
-bool WebPattern::IsConvertByWhiteList()
-{
-    return EventInfoConvertor::IfNeedMouseTransform();
+    auto params = JsonUtil::Create(true);
+    params->PutRef("xpaths", std::move(jsonArray));
+    params->Put("content", content.c_str());
+    auto command = JsonUtil::Create(true);
+    command->Put("method", "highlightSpecifiedContent");
+    command->PutRef("params", std::move(params));
+    delegate_->ExecuteAIPageCommand(command->ToString(),
+        std::make_shared<HighlightSpecifiedContentCallback>(std::move(Xpaths)));
 }
 
 void WebPattern::RemoveOfflineWebWindowStateChangedCallbackIfNeed(const RefPtr<PipelineContext>& context, int32_t nodeId)

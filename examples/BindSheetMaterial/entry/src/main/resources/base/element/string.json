@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "BindSheetMaterial"
+    },
+    {
+      "name": "MaterialExample1",
+      "value": "systemMaterial五种ImmersiveStyle样式"
+    },
+    {
+      "name": "MaterialExample2",
+      "value": "systemMaterial与backgroundColor冲突测试"
+    },
+    {
+      "name": "MaterialExample3",
+      "value": "systemMaterial与borderColor/borderWidth冲突测试"
+    },
+    {
+      "name": "MaterialExample4",
+      "value": "systemMaterial与shadow冲突测试"
+    },
+    {
+      "name": "MaterialExample5",
+      "value": "systemMaterial设置materialColor材质颜色"
+    },
+    {
+      "name": "MaterialExample6",
+      "value": "systemMaterial的applyShadow阴影开关"
+    },
+    {
+      "name": "MaterialExample7",
+      "value": "systemMaterial的interactive交互材质"
+    },
+    {
+      "name": "MaterialExample8",
+      "value": "systemMaterial的lightEffect光影效果"
+    },
+    {
+      "name": "MaterialExample9",
+      "value": "systemMaterial的colorInvert颜色反转"
+    },
+    {
+      "name": "MaterialExample10",
+      "value": "systemMaterial的colorBlendMode混合模式"
+    },
+    {
+      "name": "MaterialExample11",
+      "value": "systemMaterial综合冲突测试_全部属性同时设置"
+    },
+    {
+      "name": "MaterialExample12",
+      "value": "systemMaterial推荐用法_backgroundColor透明"
+    }
+  ]
+}

@@ -14,6 +14,7 @@
  */
 
 #include "securec.h"
+#include "draw/core_canvas.h"
 
 #include "base/log/log_wrapper.h"
 #include "base/utils/string_utils.h"
@@ -112,7 +113,8 @@ void ParseLeadingMargin(SpanParagraphStyle& spanParagraphStyle, const ArkUIParag
                 auto onDrawLeadingMargin =
                     reinterpret_cast<void (*)(ArkUIDrawingContext*, ArkUILeadingMarginSpanDrawInfo*)>(func);
                 if (onDrawLeadingMargin) {
-                    LOG_CALLBACK("OH_ArkUI_ParagraphStyle_RegisterOnDrawLeadingMarginCallback", onDrawLeadingMargin);
+                    LOG_CALLBACK_DEBUG("OH_ArkUI_ParagraphStyle_RegisterOnDrawLeadingMarginCallback",
+                        onDrawLeadingMargin);
                     onDrawLeadingMargin(&drawContext, &info);
                 }
         };
@@ -120,7 +122,7 @@ void ParseLeadingMargin(SpanParagraphStyle& spanParagraphStyle, const ArkUIParag
             float disntance = 0.0f;
             auto onGetLeadingMargin = reinterpret_cast<float(*)()>(func);
             if (onGetLeadingMargin) {
-                LOG_CALLBACK("OH_ArkUI_ParagraphStyle_RegisterOnGetLeadingMarginCallback", onGetLeadingMargin);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_ParagraphStyle_RegisterOnGetLeadingMarginCallback", onGetLeadingMargin);
                 disntance = onGetLeadingMargin();
             }
             return CalcDimension(disntance, DimensionUnit::VP);
@@ -403,7 +405,7 @@ RefPtr<SpanBase> ParseCustomSpan(const ArkUICustomSpan& customSpan, int32_t star
             CHECK_NULL_RETURN(onMeasureFunc, metrics);
             ArkUICustomSpanMetrics* arkuiCustomSpanMetrics {};
             {
-                LOG_CALLBACK("OH_ArkUI_CustomSpan_RegisterOnMeasureCallback", onMeasureFunc);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_CustomSpan_RegisterOnMeasureCallback", onMeasureFunc);
                 arkuiCustomSpanMetrics = onMeasureFunc(customSpanMeasureInfo.fontSize);
             }
             CHECK_NULL_RETURN(arkuiCustomSpanMetrics, metrics);
@@ -424,7 +426,7 @@ RefPtr<SpanBase> ParseCustomSpan(const ArkUICustomSpan& customSpan, int32_t star
         drawInfo.optionsLineTop = customSpanOptions.lineTop;
         drawInfo.optionsLineBottom = customSpanOptions.lineBottom;
         drawInfo.optionsBaseLine = customSpanOptions.baseline;
-        LOG_CALLBACK("OH_ArkUI_CustomSpan_RegisterOnDrawCallback", onDrawFunc);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_CustomSpan_RegisterOnDrawCallback", onDrawFunc);
         onDrawFunc(&drawContext, &drawInfo);
     };
     auto result = AceType::MakeRefPtr<NapiCustomSpan>(onMeasureCallback, onDrawCallback, start, start + length);
@@ -1407,6 +1409,14 @@ void DestroySpanString(ArkUI_StyledString_Descriptor* descriptor)
     }
 }
 
+ArkUI_Int32 CopyResizableLattice(const void* source, void* destination)
+{
+    CHECK_NULL_RETURN(source && destination, ARKUI_ERROR_CODE_PARAM_INVALID);
+    using OHOS::Rosen::Drawing::Lattice;
+    *reinterpret_cast<Lattice*>(destination) = *reinterpret_cast<const Lattice*>(source);
+    return ARKUI_ERROR_CODE_NO_ERROR;
+}
+
 const ArkUIStyledStringAPI* GetStyledStringAPI()
 {
     CHECK_INITIALIZED_FIELDS_BEGIN(); // don't move this line
@@ -1437,7 +1447,8 @@ const ArkUIStyledStringAPI* GetStyledStringAPI()
         .appendStyledString = AppendStyledString,
         .invalidateCustomSpan = InvalidateCustomSpan,
         .getReplacementStyledString = GetReplacementStyledString,
-        .getPreviewStyledString = GetPreviewStyledString
+        .getPreviewStyledString = GetPreviewStyledString,
+        .copyResizableLattice = CopyResizableLattice
     };
     CHECK_INITIALIZED_FIELDS_END(impl, 0, 0, 0); // don't move this line
     return &impl;

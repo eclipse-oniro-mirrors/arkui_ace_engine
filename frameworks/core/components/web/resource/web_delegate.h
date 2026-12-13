@@ -1060,10 +1060,18 @@ enum class WebCommandResult : int32_t {
 };
 class NWebCommandActionImpl : public OHOS::NWeb::NWebCommandAction {
 public:
+    using ResultCallback = std::function<void(const std::string& result)>;
+
     NWebCommandActionImpl(
         const std::string &type, const std::string &path, int32_t dur, const std::string &al, int32_t off)
         : event_type(type), XPath(path), duration(dur), align(al), offset(off)
     {}
+
+    void SetCallback(ResultCallback&& callback)
+    {
+        callback_ = std::move(callback);
+        completed_.store(false);
+    }
 
     std::string GetEventType() override
     {
@@ -1090,7 +1098,23 @@ public:
         return offset;
     }
 
+    void OnCommandResult(const std::string& result) override
+    {
+        completedFlag_->store(true);
+        if (!completed_.exchange(true) && callback_) {
+            callback_(result);
+        }
+    }
+
+    std::shared_ptr<std::atomic<bool>> GetCompletedFlag() const
+    {
+        return completedFlag_;
+    }
+
 private:
+    ResultCallback callback_;
+    std::atomic<bool> completed_ { false };
+    std::shared_ptr<std::atomic<bool>> completedFlag_ = std::make_shared<std::atomic<bool>>(false);
     std::string event_type = "";
     std::string XPath = "";
     int32_t duration = 0;
@@ -1817,8 +1841,11 @@ public:
     void OnPdfScrollAtBottom(const std::string& url);
     void OnPdfLoadEvent(int32_t result, const std::string& url);
     void OnMediaCastEnter();
+    void OnCloseMediaCastPicker();
     void SetImeShow(bool visible);
-    int SendCommandActionToNWeb(const std::shared_ptr<OHOS::NWeb::NWebCommandAction>& simulatedAction);
+    int SendCommandActionToNWeb(const std::shared_ptr<NWebCommandActionImpl>& simulatedAction);
+    void ExecuteAIPageCommand(const std::string& command,
+        std::shared_ptr<OHOS::NWeb::NWebStringValueCallback> callback);
     std::shared_ptr<OHOS::NWeb::NWebCommandActionManager> GetNWebCommandActionManager();
     void OnRequestAutofill(int32_t menuType);
 

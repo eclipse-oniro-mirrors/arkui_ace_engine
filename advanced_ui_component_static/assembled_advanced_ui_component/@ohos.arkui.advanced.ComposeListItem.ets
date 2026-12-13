@@ -1189,7 +1189,7 @@ export struct ComposeListItem {
   @State textArrowLeftSafeOffset: number = 0;
   isFollowingSystemFontScale: boolean = this.getUIContext().isFollowingSystemFontScale();
   maxFontScale: number = this.getUIContext().getMaxFontScale();
-  private callbackId: number = 0;
+  private callbackId: number | undefined = undefined;
   @State accessibilityTextBuilder: string = '';
   @State isFocus: boolean = false;
   @State @Watch('onWrapChange') isWrapText: boolean = false;
@@ -1298,16 +1298,16 @@ export struct ComposeListItem {
   }
 
   aboutToDisappear(): void {
-    if (this.callbackId) {
+    if (this.callbackId !== undefined) {
       let context: UIContext = this.getUIContext();
       if (context.getHostContext() !== undefined) {
-        this.applicationContext.offEnvironment(this.callbackId.toInt(),
+        this.applicationContext.offEnvironment(this.callbackId!.toInt(),
           (err: BusinessError<void> | null): void => {
             hilog.info(0x0000, 'testTag', `applicationContext off environment err: code ${err?.code}`);
           })
       }
+      this.callbackId = undefined;
     }
-    this.callbackId = 0;
   }
 
   calculatedRightWidth(): string {

@@ -199,9 +199,9 @@ HWTEST_F(NavigationPatternTestTwoNg, NavigationPatternTestOne_002, TestSize.Leve
      * @tc.steps: step2. call FireNavigationStateChange
      * @tc.expected: pattern is not nullptr.
      */
-    navigationPattern->FireNavigationStateChange(AceType::DynamicCast<UINode>(navBarNode), true);
+    navigationPattern->FireNavigationStateChange(navBarNode, true);
     EXPECT_NE(navigationPattern, nullptr);
-    navigationPattern->FireNavigationStateChange(AceType::DynamicCast<UINode>(navBarNode), false);
+    navigationPattern->FireNavigationStateChange(navBarNode, false);
     EXPECT_NE(navigationPattern, nullptr);
 }
 
@@ -470,7 +470,7 @@ HWTEST_F(NavigationPatternTestTwoNg, NavigationPatternTestOne_012, TestSize.Leve
     EXPECT_TRUE(navigationPattern->navigationStack_ != nullptr);
 
     preTopNavDestination->parent_ = navigation;
-    preTopNavDestination->SetContentNode(AceType::DynamicCast<UINode>(navBarNode));
+    preTopNavDestination->SetContentNode(navBarNode);
     navigationPattern->TransitionWithAnimation(preTopNavDestination, nullptr, false, false);
     EXPECT_TRUE(navigationPattern->navigationStack_ != nullptr);
 }

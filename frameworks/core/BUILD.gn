@@ -364,7 +364,7 @@ template("ace_core_source_set") {
       ]
     }
 
-    if (platform == "ohos" || platform == "ohos_ng") {
+    if (platform == "ohos" || platform == "ohos_ng" || platform == "android") {
       sources -= [ "common/anr_thread.cpp" ]
     }
 
@@ -1093,7 +1093,7 @@ template("ace_core_ng_source_set") {
       ]
     }
 
-    if (platform == "ohos" || platform == "ohos_ng") {
+    if (platform == "ohos" || platform == "ohos_ng" || platform == "android") {
       sources -= [ "common/anr_thread.cpp" ]
     }
 

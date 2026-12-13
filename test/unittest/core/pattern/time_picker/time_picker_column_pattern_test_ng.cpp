@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "gtest/gtest-message.h"
+#include "base/i18n/date_time_localization.h"
 #include "gtest/gtest.h"
 
 #define private public
@@ -1153,6 +1154,92 @@ HWTEST_F(TimePickerColumnPatternTestNg, GetTimeUnitStringEmptyFormattedUnit, Tes
     auto result = columnPattern_->GetTimeUnitString(
         minuteValue, TimeUnitStyle::YEAR, MeasureFormatStyle::WIDTH_WIDE);
     EXPECT_EQ(result, minuteValue);
+}
+
+/**
+ * @tc.name: TimePickerColumnUpdateSelectorButtonProps_UserBgColorFlag001
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is true, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerColumnPatternTestNg, TimePickerColumnUpdateSelectorButtonProps_UserBgColorFlag001, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_TRUE(frameNode);
+    frameNode->MarkModifyDone();
+    auto timePickerRowPattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_TRUE(timePickerRowPattern);
+    timePickerRowPattern->UpdateAllChildNode();
+    auto allChildNode = timePickerRowPattern->GetAllChildNode();
+    auto minuteColumn = allChildNode["minute"].Upgrade();
+    ASSERT_TRUE(minuteColumn);
+    auto minuteColumnPattern = minuteColumn->GetPattern<TimePickerColumnPattern>();
+    ASSERT_TRUE(minuteColumnPattern);
+
+    auto blendNode = minuteColumn->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(
+        V2::BUTTON_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    minuteColumnPattern->UpdateSelectorButtonProps(true, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+}
+
+/**
+ * @tc.name: TimePickerColumnUpdateSelectorButtonProps_UserBgColorFlag002
+ * @tc.desc: Test UpdateSelectorButtonProps sets IsUserSetBackgroundColor on the selector button when
+ *           haveFocus is false, so aesthetic skinning will not override the user-set background color.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TimePickerColumnPatternTestNg, TimePickerColumnUpdateSelectorButtonProps_UserBgColorFlag002, TestSize.Level1)
+{
+    auto theme = MockPipelineContext::GetCurrent()->GetTheme<PickerTheme>();
+    TimePickerModelNG::GetInstance()->CreateTimePicker(theme);
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ASSERT_TRUE(frameNode);
+    frameNode->MarkModifyDone();
+    auto timePickerRowPattern = frameNode->GetPattern<TimePickerRowPattern>();
+    ASSERT_TRUE(timePickerRowPattern);
+    timePickerRowPattern->UpdateAllChildNode();
+    auto allChildNode = timePickerRowPattern->GetAllChildNode();
+    auto minuteColumn = allChildNode["minute"].Upgrade();
+    ASSERT_TRUE(minuteColumn);
+    auto minuteColumnPattern = minuteColumn->GetPattern<TimePickerColumnPattern>();
+    ASSERT_TRUE(minuteColumnPattern);
+
+    auto blendNode = minuteColumn->GetParent();
+    ASSERT_NE(blendNode, nullptr);
+    auto stackNode = blendNode->GetParent();
+    ASSERT_NE(stackNode, nullptr);
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto buttonNode = FrameNode::GetOrCreateFrameNode(
+        V2::BUTTON_ETS_TAG, stack->ClaimNodeId(), []() { return AceType::MakeRefPtr<ButtonPattern>(); });
+    ASSERT_NE(buttonNode, nullptr);
+    stackNode->children_.emplace_front(buttonNode);
+
+    auto buttonLayoutProperty = buttonNode->GetLayoutProperty();
+    ASSERT_NE(buttonLayoutProperty, nullptr);
+    buttonLayoutProperty->UpdateIsUserSetBackgroundColor(false);
+    EXPECT_FALSE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
+
+    minuteColumnPattern->UpdateSelectorButtonProps(false, false);
+
+    EXPECT_TRUE(buttonLayoutProperty->GetIsUserSetBackgroundColor());
 }
 
 } // namespace OHOS::Ace::NG

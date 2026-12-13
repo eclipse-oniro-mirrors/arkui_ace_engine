@@ -384,6 +384,11 @@ HWTEST_F(MenuLayout3TestNg, InitializeParam001, TestSize.Level1)
     EXPECT_TRUE(safeAreaManager->UpdateKeyboardSafeArea(KEYBOARD_HEIGHT));
     int32_t backApiVersion = context->GetMinPlatformVersion();
     context->SetMinPlatformVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWELVE));
+
+    auto container = Container::Current();
+    menuNode->instanceId_ = container->GetInstanceId();
+    AceEngine::Get().AddContainer(container->GetInstanceId(), container);
+    
     menuAlgorithm->InitializeParam(menuPattern);
     EXPECT_EQ(menuAlgorithm->param_.topSecurity, PORTRAIT_TOP_SECURITY_API12.ConvertToPx());
     EXPECT_EQ(menuAlgorithm->param_.bottomSecurity, PORTRAIT_BOTTOM_SECURITY_API12.ConvertToPx());
@@ -898,9 +903,9 @@ HWTEST_F(MenuLayout3TestNg, UpdateConstraintHeight001, TestSize.Level1)
     layoutAlgorithm->lastPosition_ = std::make_optional(OffsetF(OFFSET_FIRST_NEW, OFFSET_SECOND));
     layoutAlgorithm->holdEmbeddedMenuPosition_ = true;
     layoutAlgorithm->UpdateConstraintHeight(layoutWrapper, layoutConstraintF);
-    EXPECT_FLOAT_EQ(layoutConstraintF.maxSize.height_, MAX_SIZE_HEIGHT);
+    EXPECT_EQ(layoutConstraintF.maxSize.height_, MAX_SIZE_HEIGHT);
 }
-
+ 
 /**
  * @tc.name: UpdateConstraintHeight002
  * @tc.desc: Verify UpdateConstraintHeight
@@ -931,9 +936,9 @@ HWTEST_F(MenuLayout3TestNg, UpdateConstraintHeight002, TestSize.Level1)
     layoutAlgorithm->lastPosition_ = std::make_optional(OffsetF(OFFSET_FIRST_NEW, OFFSET_SECOND));
     layoutAlgorithm->holdEmbeddedMenuPosition_ = false;
     layoutAlgorithm->UpdateConstraintHeight(layoutWrapper, layoutConstraintF);
-    EXPECT_FLOAT_EQ(layoutConstraintF.maxSize.height_, ZERO);
+    EXPECT_EQ(layoutConstraintF.maxSize.height_, ZERO);
 }
-
+ 
 /**
  * @tc.name: HorizontalLayout001
  * @tc.desc: Verify HorizontalLayout
@@ -947,9 +952,9 @@ HWTEST_F(MenuLayout3TestNg, HorizontalLayout001, TestSize.Level1)
     float position = TEN;
     bool isSelectMenu = false;
     layoutAlgorithm->leftSpace_ = FIVE;
-    EXPECT_FLOAT_EQ(layoutAlgorithm->HorizontalLayout(size, position, isSelectMenu), ZERO);
+    EXPECT_EQ(layoutAlgorithm->HorizontalLayout(size, position, isSelectMenu), ZERO);
 }
-
+ 
 /**
  * @tc.name: GetPositionWithPlacement001
  * @tc.desc: Verify GetPositionWithPlacement
@@ -969,9 +974,9 @@ HWTEST_F(MenuLayout3TestNg, GetPositionWithPlacement001, TestSize.Level1)
         { Placement::BOTTOM, &MenuLayoutAlgorithm::GetPositionWithPlacementBottom },
     };
     layoutAlgorithm->placement_ = Placement::LEFT;
-    EXPECT_FLOAT_EQ(layoutAlgorithm->GetPositionWithPlacement(childSize, topPosition, bottomPosition).x_, OFFSET_X);
+    EXPECT_EQ(layoutAlgorithm->GetPositionWithPlacement(childSize, topPosition, bottomPosition).x_, OFFSET_X);
 }
-
+ 
 /**
  * @tc.name: SkipUpdateTargetNodeSize001
  * @tc.desc: Verify SkipUpdateTargetNodeSize
@@ -1112,7 +1117,7 @@ HWTEST_F(MenuLayout3TestNg, MenuLayoutAlgorithmTestNg052, TestSize.Level1)
     auto previewGeometryNode = AceType::MakeRefPtr<GeometryNode>();
     auto menuGeometryNode = AceType::MakeRefPtr<GeometryNode>();
     float ret = layoutAlgorithm->CheckHorizontalLayoutPreviewOffsetX(previewGeometryNode, menuGeometryNode, 0.0f);
-    EXPECT_FLOAT_EQ(ret, 0.0f);
+    EXPECT_EQ(ret, 0.0f);
 }
 
 /**

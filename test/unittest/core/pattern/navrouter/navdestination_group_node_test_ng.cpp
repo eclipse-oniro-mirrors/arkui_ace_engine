@@ -62,6 +62,58 @@ void SetNavigationToNavDestination(
     CHECK_NULL_VOID(navDestinationPattern);
     navDestinationPattern->SetNavigationNode(navigation);
 }
+
+constexpr float BRANCH_TEST_FRAME_WIDTH = 300.0f;
+constexpr float BRANCH_TEST_FRAME_HEIGHT = 400.0f;
+constexpr int32_t BRANCH_TEST_ANIMATION_ID = 10;
+
+RefPtr<NavDestinationGroupNode> CreateNavDestinationForBranchTest()
+{
+    return NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+}
+
+RefPtr<NavigationGroupNode> CreateNavigationForBranchTest()
+{
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    if (navigationPattern) {
+        navigationPattern->SetNavigationStack(AceType::MakeRefPtr<NavigationStack>());
+    }
+    return navigationNode;
+}
+
+void BindNavigationForBranchTest(const RefPtr<NavDestinationGroupNode>& destNode,
+    const RefPtr<NavigationGroupNode>& navigationNode)
+{
+    ASSERT_NE(destNode, nullptr);
+    ASSERT_NE(navigationNode, nullptr);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->navigationNode_ = AceType::WeakClaim(Referenced::RawPtr(navigationNode));
+}
+
+// Creates the content node and title bar (with a text title child) and binds both to the destination
+// node; returns the title bar node for later property tweaks.
+RefPtr<TitleBarNode> SetupNavDestinationContentAndTitleBar(const RefPtr<NavDestinationGroupNode>& destNode)
+{
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    destNode->AddChild(contentNode);
+    destNode->SetContentNode(contentNode);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto titleNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    titleBarNode->title_ = titleNode;
+    destNode->AddChild(titleBarNode);
+    destNode->SetTitleBarNode(titleBarNode);
+    return titleBarNode;
+}
 }
 
 class NavDestinationGroupNodeTestNg : public testing::Test {
@@ -1182,7 +1234,7 @@ HWTEST_F(NavDestinationGroupNodeTestNg, BuildTransitionFinishCallback001, TestSi
     navDestinationNode->SetInCurrentStack(true);
     auto navDestinationRenderContext = AceType::DynamicCast<MockRenderContext>(navDestinationNode->GetRenderContext());
     ASSERT_NE(navDestinationRenderContext, nullptr);
-    navDestinationRenderContext->translateXY_ = AceType::MakeRefPtr<AnimatablePropertyOffsetF>(OffsetF(100.0f, 60.0f));
+    navDestinationRenderContext->UpdateTranslateInXY(OffsetF(100.0f, 60.0f));
     navDestinationNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
 
     auto finish = navDestinationNode->BuildTransitionFinishCallback(false, false, nullptr);
@@ -1980,6 +2032,1758 @@ HWTEST_F(NavDestinationGroupNodeTestNg, EqualCustomTransitionsCompleteOnce, Test
         }
     }
     pipeline->SetUseFlushUITasks(oldFlush);
+}
+
+
+HWTEST_F(NavDestinationGroupNodeTestNg, BisectB1, TestSize.Level1)
+{
+    auto navigationWithoutPattern = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(navigationWithoutPattern, nullptr);
+    EXPECT_EQ(navigationWithoutPattern->GetPattern<NavigationPattern>(), nullptr);
+}
+
+// ===================== Branch coverage tests for navdestination_group_node =====================
+
+/**
+ * @tc.name: SplitTransitionPushStart001
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_IN) { => true
+ *                   GetSplitPushTransitionType: case TRANSITION_IN => ENTER_PUSH
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushStart001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->SetIsOnAnimation(false);
+
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_IN);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), BRANCH_TEST_FRAME_WIDTH);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: SplitTransitionPushStart002
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_OUT) { => true
+ *                   GetSplitPushTransitionType: case TRANSITION_OUT => EXIT_PUSH
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushStart002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(true);
+
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_OUT);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_FALSE(eventHub->enabled_);
+}
+
+/**
+ * @tc.name: SplitTransitionPushStart003
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_MOVE) { => true
+ *                   GetSplitPushTransitionType: case TRANSITION_MOVE => MOVE_PUSH
+ *                   AceApplicationInfo::IsRightToLeft() => false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushStart003, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = false;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    navigationNode->SetPrimaryPartitionWidth(200.0f);
+    navigationNode->SetSecondaryPartitionWidth(150.0f);
+    navigationNode->SetDividerWidth(10.0f);
+
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_MOVE);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::MOVE_PUSH);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 210.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SplitTransitionPushStart004
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_MOVE) { => true
+ *                   AceApplicationInfo::IsRightToLeft() => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushStart004, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    navigationNode->SetPrimaryPartitionWidth(200.0f);
+    navigationNode->SetSecondaryPartitionWidth(150.0f);
+    navigationNode->SetDividerWidth(10.0f);
+
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_MOVE);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::MOVE_PUSH);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -160.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SplitTransitionPushStart005
+ * @tc.desc: Branch: GetSplitPushTransitionType: default => PageTransitionType::NONE
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushStart005, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->SplitTransitionPushStart(static_cast<ForceSplitTransitionType>(99));
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SplitTransitionPushEnd001
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_OUT) { => true
+ *                   else if (type == TRANSITION_IN || type == TRANSITION_MOVE) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushEnd001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->SplitTransitionPushEnd(ForceSplitTransitionType::TRANSITION_OUT);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -BRANCH_TEST_FRAME_WIDTH);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    destNode->SplitTransitionPushEnd(ForceSplitTransitionType::TRANSITION_IN);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    destNode->SplitTransitionPushEnd(ForceSplitTransitionType::TRANSITION_MOVE);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SplitTransitionPushEnd002
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_OUT) { => true
+ *                   AceApplicationInfo::IsRightToLeft() => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushEnd002, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->SplitTransitionPushEnd(ForceSplitTransitionType::TRANSITION_OUT);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), BRANCH_TEST_FRAME_WIDTH);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SplitTransitionPushFinish001
+ * @tc.desc: Branch: if (animationId != animationId_) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushFinish001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+
+    destNode->SplitTransitionPushFinish(BRANCH_TEST_ANIMATION_ID + 1);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SplitTransitionPushFinish002
+ * @tc.desc: Branch: if (animationId != animationId_) { => false
+ *                   if (GetTransitionType() != PageTransitionType::EXIT_PUSH) { => true (ENTER_PUSH)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushFinish002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_IN);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+
+    destNode->SplitTransitionPushFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SplitTransitionPushFinish003
+ * @tc.desc: Branch: if (GetTransitionType() != PageTransitionType::EXIT_PUSH) { => true
+ *                   Expect: early return, eventHub not re-enabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushFinish003, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(true);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(false);
+    // ENTER_PUSH is not EXIT_PUSH, finish should return before re-enabling the eventHub.
+    destNode->SetTransitionType(PageTransitionType::ENTER_PUSH);
+    destNode->SetIsOnAnimation(true);
+
+    destNode->SplitTransitionPushFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_FALSE(eventHub->enabled_);
+}
+
+/**
+ * @tc.name: SplitTransitionPushFinish004
+ * @tc.desc: Branch: if (!IsNodeInCurrentNavigationStack(Claim(this))) { => false
+ *                   IsNodeInCurrentNavigationStack: navigationNode null => inCurrentStack_
+ *                   if (!ShouldKeepNodeVisibleAfterSplitTransitionFinish(Claim(this))) { => false
+ *                   Expect: eventHub re-enabled and node keeps visible
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushFinish004, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(true);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    // no navigation node bound: both helpers fall back to inCurrentStack_ / !HasStandardBefore()
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_OUT);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    EXPECT_FALSE(eventHub->enabled_);
+
+    destNode->SplitTransitionPushFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_TRUE(eventHub->enabled_);
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: SplitTransitionPushFinish005
+ * @tc.desc: Branch: if (!IsNodeInCurrentNavigationStack(Claim(this))) { => true
+ *                   Expect: content cleaned and node removed from parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushFinish005, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(false);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto parentNode = FrameNode::CreateFrameNode("parent",
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(parentNode, nullptr);
+    parentNode->AddChild(destNode);
+    ASSERT_NE(destNode->GetParent(), nullptr);
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_OUT);
+
+    destNode->SplitTransitionPushFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_EQ(destNode->GetParent(), nullptr);
+}
+
+/**
+ * @tc.name: SplitTransitionPushFinish006
+ * @tc.desc: Branch: if (!ShouldKeepNodeVisibleAfterSplitTransitionFinish(Claim(this))) { => true
+ *                   ShouldKeepNodeVisibleAfterSplitTransitionFinish: pattern null => !HasStandardBefore()
+ *                   HasStandardBefore: index_ < lastStandardIndex_ => true
+ *                   Expect: node set to INVISIBLE
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPushFinish006, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(true);
+    destNode->SetIndex(0);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    // navigation node without NavigationPattern: IsNodeInCurrentNavigationStack uses inCurrentStack_,
+    // ShouldKeepNodeVisibleAfterSplitTransitionFinish falls back to !HasStandardBefore().
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->lastStandardIndex_ = 2;
+    BindNavigationForBranchTest(destNode, navigationNode);
+    destNode->SplitTransitionPushStart(ForceSplitTransitionType::TRANSITION_OUT);
+
+    destNode->SplitTransitionPushFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::INVISIBLE);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SplitTransitionPopStart001
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_IN) { => true
+ *                   GetSplitPopTransitionType: case TRANSITION_IN => ENTER_POP
+ *                   Expect: node visible again and eventHub enabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopStart001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::INVISIBLE);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(false);
+
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_IN);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::VISIBLE);
+    EXPECT_TRUE(eventHub->enabled_);
+}
+
+/**
+ * @tc.name: SplitTransitionPopStart002
+ * @tc.desc: Branch: else if (type == ForceSplitTransitionType::TRANSITION_OUT) { => true
+ *                   GetSplitPopTransitionType: case TRANSITION_OUT => EXIT_POP
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopStart002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(true);
+
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_OUT);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_FALSE(eventHub->enabled_);
+}
+
+/**
+ * @tc.name: SplitTransitionPopStart003
+ * @tc.desc: Branch: else if (type == ForceSplitTransitionType::TRANSITION_MOVE) { => true
+ *                   GetSplitPopTransitionType: case TRANSITION_MOVE => MOVE_POP
+ *                   AceApplicationInfo::IsRightToLeft() => false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopStart003, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = false;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    navigationNode->SetPrimaryPartitionWidth(200.0f);
+    navigationNode->SetSecondaryPartitionWidth(150.0f);
+    navigationNode->SetDividerWidth(10.0f);
+
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_MOVE);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::MOVE_POP);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -210.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SplitTransitionPopStart004
+ * @tc.desc: Branch: else if (type == ForceSplitTransitionType::TRANSITION_MOVE) { => true
+ *                   AceApplicationInfo::IsRightToLeft() => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopStart004, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    navigationNode->SetPrimaryPartitionWidth(200.0f);
+    navigationNode->SetSecondaryPartitionWidth(150.0f);
+    navigationNode->SetDividerWidth(10.0f);
+
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_MOVE);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::MOVE_POP);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 160.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SplitTransitionPopStart005
+ * @tc.desc: Branch: GetSplitPopTransitionType: default => PageTransitionType::NONE
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopStart005, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->SplitTransitionPopStart(static_cast<ForceSplitTransitionType>(99));
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SplitTransitionPopEnd001
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_OUT) { => true
+ *                   else if (type == TRANSITION_IN || type == TRANSITION_MOVE) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopEnd001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->SplitTransitionPopEnd(ForceSplitTransitionType::TRANSITION_OUT);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), BRANCH_TEST_FRAME_WIDTH);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    destNode->SplitTransitionPopEnd(ForceSplitTransitionType::TRANSITION_IN);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    destNode->SplitTransitionPopEnd(ForceSplitTransitionType::TRANSITION_MOVE);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SplitTransitionPopEnd002
+ * @tc.desc: Branch: if (type == ForceSplitTransitionType::TRANSITION_OUT) { => true
+ *                   AceApplicationInfo::IsRightToLeft() => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopEnd002, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->SplitTransitionPopEnd(ForceSplitTransitionType::TRANSITION_OUT);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -BRANCH_TEST_FRAME_WIDTH);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SplitTransitionPopFinish001
+ * @tc.desc: Branch: if (animationId != animationId_) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopFinish001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+
+    destNode->SplitTransitionPopFinish(BRANCH_TEST_ANIMATION_ID + 1);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SplitTransitionPopFinish002
+ * @tc.desc: Branch: if (animationId != animationId_) { => false
+ *                   if (GetTransitionType() != PageTransitionType::EXIT_POP) { => false
+ *                   if (!IsNodeInCurrentNavigationStack(Claim(this))) { => false
+ *                   if (!ShouldKeepNodeVisibleAfterSplitTransitionFinish(Claim(this))) { => false
+ *                   Expect: eventHub re-enabled and node keeps visible
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopFinish002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(true);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_OUT);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    EXPECT_FALSE(eventHub->enabled_);
+
+    destNode->SplitTransitionPopFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_TRUE(eventHub->enabled_);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: SplitTransitionPopFinish003
+ * @tc.desc: Branch: if (!IsNodeInCurrentNavigationStack(Claim(this))) { => true
+ *                   Expect: content cleaned and node removed from parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopFinish003, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(false);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto parentNode = FrameNode::CreateFrameNode("parent",
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(parentNode, nullptr);
+    parentNode->AddChild(destNode);
+    ASSERT_NE(destNode->GetParent(), nullptr);
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_OUT);
+
+    destNode->SplitTransitionPopFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_EQ(destNode->GetParent(), nullptr);
+}
+
+/**
+ * @tc.name: SplitTransitionPopFinish004
+ * @tc.desc: Branch: if (!ShouldKeepNodeVisibleAfterSplitTransitionFinish(Claim(this))) { => true
+ *                   HasStandardBefore: index_ < lastStandardIndex_ => true
+ *                   Expect: node set to INVISIBLE
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopFinish004, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(true);
+    destNode->SetIndex(0);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    navigationNode->lastStandardIndex_ = 2;
+    BindNavigationForBranchTest(destNode, navigationNode);
+    destNode->SplitTransitionPopStart(ForceSplitTransitionType::TRANSITION_OUT);
+
+    destNode->SplitTransitionPopFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::INVISIBLE);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SplitTransitionPopFinish005
+ * @tc.desc: Branch: if (GetTransitionType() != PageTransitionType::EXIT_POP) { => true
+ *                   Expect: early return, eventHub stays disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SplitTransitionPopFinish005, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetInCurrentStack(true);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(false);
+    // ENTER_POP is not EXIT_POP, finish should return before re-enabling the eventHub.
+    destNode->SetTransitionType(PageTransitionType::ENTER_POP);
+    destNode->SetIsOnAnimation(true);
+
+    destNode->SplitTransitionPopFinish(BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_FALSE(eventHub->enabled_);
+}
+
+/**
+ * @tc.name: SystemTransitionPushEnd001
+ * @tc.desc: Branch: if (transitionIn) { => true
+ *                   if (needContentAnimation) { => true
+ *                   if (titleBarNode && needTitleAnimation) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushEnd001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+
+    destNode->SystemTransitionPushEnd(true);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPushEnd002
+ * @tc.desc: Branch: if (transitionIn) { => false
+ *                   if (needContentAnimation) { => true
+ *                   if (titleBarNode && needTitleAnimation) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushEnd002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+
+    destNode->SystemTransitionPushEnd(false);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 6.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPushEnd003
+ * @tc.desc: Branch: if (transitionIn) { => false
+ *                   GetLanguageDirection() => isRTL
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushEnd003, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+
+    destNode->SystemTransitionPushEnd(false);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 60.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -6.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SystemTransitionPopEnd001
+ * @tc.desc: Branch: if (transitionIn) { => true
+ *                   if (needContentAnimation) { => true
+ *                   if (titleBarNode && needTitleAnimation) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopEnd001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+
+    destNode->SystemTransitionPopEnd(true);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPopEnd002
+ * @tc.desc: Branch: if (transitionIn) { => false
+ *                   if (needContentAnimation) { => true
+ *                   if (titleBarNode && needTitleAnimation) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopEnd002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+
+    destNode->SystemTransitionPopEnd(false);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPopEnd003
+ * @tc.desc: Branch: if (transitionIn) { => false
+ *                   GetLanguageDirection() => isRTL
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopEnd003, TestSize.Level1)
+{
+    auto backupRtl = AceApplicationInfo::GetInstance().isRightToLeft_;
+    AceApplicationInfo::GetInstance().isRightToLeft_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+
+    destNode->SystemTransitionPopEnd(false);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -150.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -150.0f);
+    AceApplicationInfo::GetInstance().isRightToLeft_ = backupRtl;
+}
+
+/**
+ * @tc.name: SystemTransitionPushFinish001
+ * @tc.desc: Branch: if (animationId != animationId_) { => false
+ *                   if (transitionIn) { => true
+ *                   if (GetTransitionType() != PageTransitionType::ENTER_PUSH) { => false
+ *                   Expect: clip removed and isOnAnimation reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushFinish001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::ENTER_PUSH);
+
+    destNode->SystemTransitionPushFinish(true, BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPushFinish002
+ * @tc.desc: Branch: if (animationId != animationId_) { => false
+ *                   if (transitionIn) { => true
+ *                   if (GetTransitionType() != PageTransitionType::ENTER_PUSH) { => true
+ *                   Expect: early return with another transition
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushFinish002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::ENTER_POP);
+    auto renderContext = destNode->GetRenderContext();
+    ASSERT_NE(renderContext, nullptr);
+
+    destNode->SystemTransitionPushFinish(true, BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(renderContext->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPushFinish003
+ * @tc.desc: Branch: if (animationId != animationId_) { => false
+ *                   if (transitionIn) { => false
+ *                   if (IsNeedContentTransition()) { => true
+ *                   Branch: if (GetTransitionType() == EXIT_PUSH && isInvisible) { => false (no navigation)
+ *                   Expect: foreground color reset to transparent
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushFinish003, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::EXIT_PUSH);
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(destNode->GetRenderContext());
+    ASSERT_NE(mockRenderContext, nullptr);
+    mockRenderContext->SetActualForegroundColor(Color::RED);
+
+    destNode->SystemTransitionPushFinish(false, BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(mockRenderContext->actualForegroundColor_, Color::TRANSPARENT);
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::VISIBLE);
+}
+
+/**
+ * @tc.name: SystemTransitionPushFinish004
+ * @tc.desc: Branch: if (GetTransitionType() == PageTransitionType::EXIT_PUSH && isInvisible) { => true
+ *                   IsNodeInvisible: index_ < lastStandardIndex_ => true
+ *                   Expect: node set to INVISIBLE
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushFinish004, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::EXIT_PUSH);
+    destNode->SetIndex(0);
+    destNode->GetLayoutProperty()->UpdateVisibility(VisibleType::VISIBLE);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    navigationNode->lastStandardIndex_ = 2;
+
+    destNode->SystemTransitionPushFinish(false, BRANCH_TEST_ANIMATION_ID);
+    EXPECT_EQ(destNode->GetLayoutProperty()->GetVisibility(), VisibleType::INVISIBLE);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SystemTransitionPushFinish005
+ * @tc.desc: Branch: if (titleBarNode && IsNeedTitleTransition()) { => true
+ *                   Expect: titleBar translate reset
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPushFinish005, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::EXIT_PUSH);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->SetTitleBarNode(titleBarNode);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    navigationNode->lastStandardIndex_ = 0;
+
+    destNode->SystemTransitionPushFinish(false, BRANCH_TEST_ANIMATION_ID);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPopFinish001
+ * @tc.desc: Branch: if (animationId_ != animationId) { => true
+ *           Expect: return false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopFinish001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+
+    EXPECT_FALSE(destNode->SystemTransitionPopFinish(BRANCH_TEST_ANIMATION_ID + 1));
+    EXPECT_TRUE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SystemTransitionPopFinish002
+ * @tc.desc: Branch: if (animationId_ != animationId) { => false
+ *                   if (GetTransitionType() != PageTransitionType::EXIT_POP) { => false
+ *                   if (isNeedCleanContent) { => true
+ *                   if (IsNeedContentTransition()) { => true
+ *                   Expect: return true and eventHub re-enabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopFinish002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::EXIT_POP);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(false);
+    auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(destNode->GetRenderContext());
+    ASSERT_NE(mockRenderContext, nullptr);
+    mockRenderContext->SetActualForegroundColor(Color::RED);
+
+    EXPECT_TRUE(destNode->SystemTransitionPopFinish(BRANCH_TEST_ANIMATION_ID, false));
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_TRUE(eventHub->enabled_);
+    EXPECT_EQ(mockRenderContext->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: SystemTransitionPopFinish003
+ * @tc.desc: Branch: if (GetTransitionType() != PageTransitionType::EXIT_POP) { => true
+ *                   Expect: return false with another transition
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopFinish003, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::ENTER_POP);
+
+    EXPECT_FALSE(destNode->SystemTransitionPopFinish(BRANCH_TEST_ANIMATION_ID));
+    EXPECT_FALSE(destNode->IsOnAnimation());
+}
+
+/**
+ * @tc.name: SystemTransitionPopFinish004
+ * @tc.desc: Branch: if (preTitleNode && IsNeedTitleTransition()) { => true
+ *                   if (preBackIcon) { => true
+ *                   Expect: titleBar and back button restored
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, SystemTransitionPopFinish004, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->UpdateAnimationId(BRANCH_TEST_ANIMATION_ID);
+    destNode->SetIsOnAnimation(true);
+    destNode->SetTransitionType(PageTransitionType::EXIT_POP);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto backButton = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(backButton, nullptr);
+    titleBarNode->SetBackButton(backButton);
+    destNode->SetTitleBarNode(titleBarNode);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(false);
+
+    EXPECT_TRUE(destNode->SystemTransitionPopFinish(BRANCH_TEST_ANIMATION_ID));
+    EXPECT_TRUE(eventHub->enabled_);
+    EXPECT_FALSE(destNode->IsOnAnimation());
+    EXPECT_EQ(titleBarNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    EXPECT_EQ(backButton->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+}
+
+/**
+ * @tc.name: InitSoftTransitionPush001
+ * @tc.desc: Branch: if (transitionIn) { => true
+ *                   if (needContentAnimation) { => true
+ *                   SystemProperties::IsSoftPageTransition() => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, InitSoftTransitionPush001, TestSize.Level1)
+{
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->SetIsOnAnimation(false);
+
+    destNode->InitSoftTransitionPush(true);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 150.0f);
+
+    destNode->InitSoftTransitionPush(false);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+}
+
+/**
+ * @tc.name: InitSoftTransitionPush002
+ * @tc.desc: Branch: if (NeedRemoveInPush()) { => true
+ *                   Expect: eventHub disabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, InitSoftTransitionPush002, TestSize.Level1)
+{
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->SetNeedRemoveInPush(true);
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(true);
+
+    destNode->InitSoftTransitionPush(false);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_FALSE(eventHub->enabled_);
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+}
+
+/**
+ * @tc.name: InitSoftTransitionPop001
+ * @tc.desc: Branch: if (isTransitionIn) { => true
+ *                   if (needContentAnimation) { => true
+ *                   Branch: if (isTransitionIn) { => false
+ *                   GetEventHub<EventHub>()->SetEnabledInternal(false)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, InitSoftTransitionPop001, TestSize.Level1)
+{
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto eventHub = destNode->GetEventHub<EventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetEnabledInternal(true);
+
+    destNode->InitSoftTransitionPop(true);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -75.0f);
+
+    destNode->InitSoftTransitionPop(false);
+    EXPECT_EQ(destNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_TRUE(destNode->IsOnAnimation());
+    EXPECT_FALSE(eventHub->enabled_);
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+}
+
+/**
+ * @tc.name: StartSoftTransitionPush001
+ * @tc.desc: Branch: if (transitionIn) { => true
+ *                   if (needContentAnimation) { => true
+ *                   Branch: if (transitionIn) { => false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, StartSoftTransitionPush001, TestSize.Level1)
+{
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->StartSoftTransitionPush(true);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    destNode->StartSoftTransitionPush(false);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), -75.0f);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+}
+
+/**
+ * @tc.name: StartSoftTransitionPop001
+ * @tc.desc: Branch: if (transitionIn) { => true
+ *                   if (needContentAnimation) { => true
+ *                   Branch: if (transitionIn) { => false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, StartSoftTransitionPop001, TestSize.Level1)
+{
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    destNode->StartSoftTransitionPop(true);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 0.0f);
+    destNode->StartSoftTransitionPop(false);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetX(), 150.0f);
+    EXPECT_EQ(destNode->GetRenderContext()->GetTranslateXYProperty().GetY(), 0.0f);
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+}
+
+/**
+ * @tc.name: InitDialogTransition001
+ * @tc.desc: Branch: if (systemTransitionType_ == NONE || systemTransitionType_ == TITLE) { => true
+ *                   Expect: early return without touching content translate
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, InitDialogTransition001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+
+    destNode->SetSystemTransitionType(NavigationSystemTransitionType::NONE);
+    destNode->InitDialogTransition(false);
+    EXPECT_FALSE(contentNode->GetRenderContext()->GetTransformTranslate().has_value());
+    destNode->SetSystemTransitionType(NavigationSystemTransitionType::TITLE);
+    destNode->InitDialogTransition(true);
+    EXPECT_FALSE(contentNode->GetRenderContext()->GetTransformTranslate().has_value());
+}
+
+/**
+ * @tc.name: InitDialogTransition002
+ * @tc.desc: Branch: if (isZeroY) { => true
+ *                   Expect: content translate reset to (0, 0, 0)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, InitDialogTransition002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    destNode->SetSystemTransitionType(NavigationSystemTransitionType::CONTENT);
+
+    destNode->InitDialogTransition(true);
+    auto translate = contentNode->GetRenderContext()->GetTransformTranslate();
+    ASSERT_TRUE(translate.has_value());
+    EXPECT_EQ(translate.value(), TranslateOptions(0.0f, 0.0f, 0.0f));
+}
+
+/**
+ * @tc.name: InitDialogTransition003
+ * @tc.desc: Branch: if (isZeroY) { => false
+ *                   CalcContentTranslateForDialog: default angle => y = frame height
+ *                   CalcContentTranslateForDialog: ROTATION_90 => x = frame width
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, InitDialogTransition003, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    destNode->SetSystemTransitionType(NavigationSystemTransitionType::CONTENT);
+
+    destNode->InitDialogTransition(false);
+    auto translate = contentNode->GetRenderContext()->GetTransformTranslate();
+    ASSERT_TRUE(translate.has_value());
+    EXPECT_EQ(translate.value(), TranslateOptions(0.0f, BRANCH_TEST_FRAME_HEIGHT, 0.0f));
+
+    destNode->SetPageRotateAngle(ROTATION_90);
+    destNode->InitDialogTransition(false);
+    translate = contentNode->GetRenderContext()->GetTransformTranslate();
+    ASSERT_TRUE(translate.has_value());
+    EXPECT_EQ(translate.value(), TranslateOptions(BRANCH_TEST_FRAME_WIDTH, 0.0f, 0.0f));
+}
+
+/**
+ * @tc.name: ToDumpStringTypeCases001
+ * @tc.desc: Branch: case NavDestinationType::PROXY => true
+ *                   case NavDestinationType::RELATED => true
+ *                   case NavDestinationType::HOME => true
+ *                   default => true (INVALID)
+ *                   Mode DIALOG / IsOnShow FALSE branches
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, ToDumpStringTypeCases001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetName("dumpPage");
+    navDestinationPattern->navDestinationId_ = 1;
+    navDestinationPattern->SetIsOnShow(true);
+    destNode->SetIndex(3);
+    destNode->SetNavDestinationMode(NavDestinationMode::DIALOG);
+
+    destNode->SetNavDestinationType(NavDestinationType::PROXY);
+    std::string dumpString = destNode->ToDumpString();
+    EXPECT_NE(dumpString.find("navDestinationType: \"PROXY\""), std::string::npos);
+    EXPECT_NE(dumpString.find("Mode: \"DIALOG\""), std::string::npos);
+    EXPECT_NE(dumpString.find("IsOnShow: \"TRUE\""), std::string::npos);
+    EXPECT_NE(dumpString.find("Name: \"dumpPage\""), std::string::npos);
+
+    destNode->SetNavDestinationType(NavDestinationType::RELATED);
+    dumpString = destNode->ToDumpString();
+    EXPECT_NE(dumpString.find("navDestinationType: \"RELATED\""), std::string::npos);
+
+    destNode->SetNavDestinationType(NavDestinationType::HOME);
+    dumpString = destNode->ToDumpString();
+    EXPECT_NE(dumpString.find("navDestinationType: \"HOME\""), std::string::npos);
+
+    destNode->SetNavDestinationType(static_cast<NavDestinationType>(99));
+    dumpString = destNode->ToDumpString();
+    EXPECT_NE(dumpString.find("navDestinationType: \"INVALID\""), std::string::npos);
+
+    navDestinationPattern->SetIsOnShow(false);
+    dumpString = destNode->ToDumpString();
+    EXPECT_NE(dumpString.find("IsOnShow: \"FALSE\""), std::string::npos);
+    EXPECT_NE(dumpString.find("Count: "), std::string::npos);
+    EXPECT_NE(dumpString.find("Depth: "), std::string::npos);
+}
+
+/**
+ * @tc.name: CollectTextNodeAsRenderGroup001
+ * @tc.desc: Branch: while (!childrenLoopQueue.empty() && remainTextNodeNeedRenderGroup > 0)
+ *                   for 55 text nodes only the first 50 are collected
+ *                   if (remainTextNodeNeedRenderGroup <= 0) { => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, CollectTextNodeAsRenderGroup001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    std::vector<RefPtr<FrameNode>> textNodes;
+    for (int32_t i = 0; i < 55; ++i) {
+        auto textNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+        ASSERT_NE(textNode, nullptr);
+        contentNode->AddChild(textNode);
+        textNodes.emplace_back(textNode);
+    }
+
+    destNode->CollectTextNodeAsRenderGroup(false);
+    // only the first MAX_RENDER_GROUP_TEXT_NODE_COUNT(50) text nodes are marked
+    EXPECT_EQ(destNode->textNodeList_.size(), 50);
+    auto firstPattern = textNodes[0]->GetPattern<TextPattern>();
+    ASSERT_NE(firstPattern, nullptr);
+    EXPECT_TRUE(firstPattern->afterLayoutCallback_.has_value());
+    auto lastPattern = textNodes[54]->GetPattern<TextPattern>();
+    ASSERT_NE(lastPattern, nullptr);
+    EXPECT_FALSE(lastPattern->afterLayoutCallback_.has_value());
+}
+
+/**
+ * @tc.name: CollectTextNodeAsRenderGroup002
+ * @tc.desc: Branch: if (!frameNode || (frameNode->GetTag() != V2::TEXT_ETS_TAG)) { => true (non text node)
+ *                   if (layoutProperty->GetTextOverflowValue(...) == TextOverflow::MARQUEE) { => true
+ *                   Expect: marquee text and non-text node are skipped
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, CollectTextNodeAsRenderGroup002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    auto marqueeTextNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(marqueeTextNode, nullptr);
+    auto marqueeLayoutProperty = marqueeTextNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(marqueeLayoutProperty, nullptr);
+    marqueeLayoutProperty->UpdateTextOverflow(TextOverflow::MARQUEE);
+    contentNode->AddChild(marqueeTextNode);
+    auto nonTextNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(nonTextNode, nullptr);
+    contentNode->AddChild(nonTextNode);
+
+    destNode->CollectTextNodeAsRenderGroup(false);
+    EXPECT_TRUE(destNode->textNodeList_.empty());
+    auto marqueePattern = marqueeTextNode->GetPattern<TextPattern>();
+    ASSERT_NE(marqueePattern, nullptr);
+    EXPECT_FALSE(marqueePattern->afterLayoutCallback_.has_value());
+}
+
+/**
+ * @tc.name: CollectTextNodeAsRenderGroup003
+ * @tc.desc: Branch: if (!renderContext || renderContext->GetRenderGroupValue(false)) { => true
+ *                   Expect: node already in render group is skipped
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, CollectTextNodeAsRenderGroup003, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    auto groupedTextNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(groupedTextNode, nullptr);
+    contentNode->AddChild(groupedTextNode);
+    groupedTextNode->GetRenderContext()->UpdateRenderGroup(true);
+    ASSERT_TRUE(groupedTextNode->GetRenderContext()->GetRenderGroupValue(false));
+
+    destNode->CollectTextNodeAsRenderGroup(true);
+    EXPECT_TRUE(destNode->textNodeList_.empty());
+    auto groupedPattern = groupedTextNode->GetPattern<TextPattern>();
+    ASSERT_NE(groupedPattern, nullptr);
+    EXPECT_FALSE(groupedPattern->afterLayoutCallback_.has_value());
+}
+
+/**
+ * @tc.name: CollectTextNodeAsRenderGroup004
+ * @tc.desc: Branch: ReleaseTextNodeList loop for collected nodes
+ *                   Expect: release clears list and unregisters callbacks
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, CollectTextNodeAsRenderGroup004, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    auto textNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(textNode, nullptr);
+    contentNode->AddChild(textNode);
+    destNode->CollectTextNodeAsRenderGroup(false);
+    auto textPattern = textNode->GetPattern<TextPattern>();
+    ASSERT_NE(textPattern, nullptr);
+    EXPECT_EQ(destNode->textNodeList_.size(), 1);
+    EXPECT_TRUE(textPattern->afterLayoutCallback_.has_value());
+
+    destNode->ReleaseTextNodeList();
+    EXPECT_TRUE(destNode->textNodeList_.empty());
+    EXPECT_FALSE(textPattern->afterLayoutCallback_.has_value());
+}
+
+/**
+ * @tc.name: UpdateTextNodeListAsRenderGroup001
+ * @tc.desc: Branch: if (isPopPage) { => true
+ *                   Expect: pop page collects text render group synchronously
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, UpdateTextNodeListAsRenderGroup001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->SetContentNode(contentNode);
+    auto textNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(textNode, nullptr);
+    contentNode->AddChild(textNode);
+
+    destNode->UpdateTextNodeListAsRenderGroup(true, nullptr);
+    EXPECT_EQ(destNode->textNodeList_.size(), 1);
+}
+
+/**
+ * @tc.name: NavDestinationLayoutToolbarManager001
+ * @tc.desc: Branch: Layout: if (navigationNode) { => true
+ *                   if (navigationPattern && navDestinationPattern) { => true
+ *                   if (toolbarManager && toolbarManager->GetIsMoveUp() && barStyle == BarStyle::STACK) { => true
+ *                   Expect: decorBarHeight from toolbarManager title height
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationLayoutToolbarManager001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->AddChild(contentNode);
+    destNode->SetContentNode(contentNode);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    destNode->AddChild(titleBarNode);
+    destNode->SetTitleBarNode(titleBarNode);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetTitleBarStyle(BarStyle::STACK);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto toolbarManager = AceType::MakeRefPtr<ToolbarManager>();
+    ASSERT_NE(toolbarManager, nullptr);
+    toolbarManager->SetIsMoveUp(true);
+    toolbarManager->SetTitleHeight(Dimension(50.0f, DimensionUnit::PX));
+    navigationPattern->toolbarManager_ = toolbarManager;
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    // CalculateTitlebarOffset returns 0 in mock env, so offsetY equals decorBarHeight.
+    EXPECT_FLOAT_EQ(navDestinationPattern->GetTitleBarOffsetY(), 50.0f);
+}
+
+/**
+ * @tc.name: NavDestinationMeasureTitleHeight001
+ * @tc.desc: Branch: MeasureTitleBar: if (titleBarLayoutProperty->HasTitleHeight()) { => true
+ *                   Expect: titleBar height from propTitleHeight_
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationMeasureTitleHeight001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->AddChild(contentNode);
+    destNode->SetContentNode(contentNode);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(titleNode, nullptr);
+    titleBarNode->title_ = titleNode;
+    destNode->AddChild(titleBarNode);
+    destNode->SetTitleBarNode(titleBarNode);
+    auto titleBarLayoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    ASSERT_NE(titleBarLayoutProperty, nullptr);
+    titleBarLayoutProperty->propTitleHeight_ = Dimension(64.0f, DimensionUnit::PX);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(navDestinationPattern->GetTitleBarHeight(), 64.0f);
+}
+
+/**
+ * @tc.name: NavDestinationMeasureContainerModalTitleHeight001
+ * @tc.desc: Branch: GetContainerModalTitleHeightIfNeeded: NeedAvoidContainerModal() => true
+ *                   IsFullPageNavigation() => true
+ *                   NearEqual(navigationSize.Height(), navDestSize.Height()) => true
+ *                   height > 0 => true
+ *                   MeasureTitleBar: if (containerModalTitleHeight.has_value() && !isCustomTitleBarSize) { => true
+ *                   Expect: titleBar uses container modal title height
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationMeasureContainerModalTitleHeight001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto titleBarNode = SetupNavDestinationContentAndTitleBar(destNode);
+    ASSERT_NE(titleBarNode, nullptr);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->isFullPageNavigation_ = true;
+    navigationPattern->SetNavigationSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto avoidInfoManager = pipeline->GetAvoidInfoManager();
+    ASSERT_NE(avoidInfoManager, nullptr);
+    ContainerModalAvoidInfo avoidInfo;
+    avoidInfo.needAvoid = true;
+    avoidInfo.titleHeight = 36;
+    avoidInfoManager->SetAvoidInfo(avoidInfo);
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(navDestinationPattern->GetTitleBarHeight(), 36.0f);
+    EXPECT_TRUE(titleBarNode->UseContainerModalTitleHeight());
+    EXPECT_TRUE(titleBarNode->NeedAvoidContainerModal());
+    // restore avoid info to avoid affecting other cases
+    avoidInfoManager->SetAvoidInfo(ContainerModalAvoidInfo {});
+}
+
+/**
+ * @tc.name: NavDestinationMeasureContainerModalTitleHeight002
+ * @tc.desc: Branch: GetContainerModalTitleHeightIfNeeded: IsFullPageNavigation() => false
+ *                   Expect: titleBar falls back to title height property
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationMeasureContainerModalTitleHeight002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto titleBarNode = SetupNavDestinationContentAndTitleBar(destNode);
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarLayoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    ASSERT_NE(titleBarLayoutProperty, nullptr);
+    titleBarLayoutProperty->propTitleHeight_ = Dimension(48.0f, DimensionUnit::PX);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    // isFullPageNavigation_ stays false: GetContainerModalTitleHeightIfNeeded returns nullopt.
+    navigationPattern->SetNavigationSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    auto avoidInfoManager = pipeline->GetAvoidInfoManager();
+    ASSERT_NE(avoidInfoManager, nullptr);
+    ContainerModalAvoidInfo avoidInfo;
+    avoidInfo.needAvoid = true;
+    avoidInfo.titleHeight = 36;
+    avoidInfoManager->SetAvoidInfo(avoidInfo);
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(navDestinationPattern->GetTitleBarHeight(), 48.0f);
+    EXPECT_FALSE(titleBarNode->UseContainerModalTitleHeight());
+    EXPECT_FALSE(titleBarNode->NeedAvoidContainerModal());
+    // restore avoid info to avoid affecting other cases
+    avoidInfoManager->SetAvoidInfo(ContainerModalAvoidInfo {});
+}
+
+/**
+ * @tc.name: NavDestinationLayoutContentIgnoreOpts001
+ * @tc.desc: Branch: LayoutContent: if (layoutProperty && layoutProperty->IsIgnoreOptsValid()) { => true
+ *                   barStyle STANDARD => offsetY reset to 0
+ *                   Expect: content offset keeps avoid keyboard offset only
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationLayoutContentIgnoreOpts001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->AddChild(contentNode);
+    destNode->SetContentNode(contentNode);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(titleNode, nullptr);
+    titleBarNode->title_ = titleNode;
+    destNode->AddChild(titleBarNode);
+    destNode->SetTitleBarNode(titleBarNode);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetAvoidKeyboardOffset(30.0f);
+    IgnoreLayoutSafeAreaOpts opts = { .type = NG::LAYOUT_SAFE_AREA_TYPE_KEYBOARD,
+        .edges = NG::LAYOUT_SAFE_AREA_EDGE_TOP };
+    contentNode->GetLayoutProperty()->UpdateIgnoreLayoutSafeAreaOpts(opts);
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    auto contentWrapper = layoutWrapper->GetOrCreateChildByIndex(0, false);
+    ASSERT_NE(contentWrapper, nullptr);
+    EXPECT_FLOAT_EQ(contentWrapper->GetGeometryNode()->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(contentWrapper->GetGeometryNode()->GetMarginFrameOffset().GetY(),
+        30.0f + static_cast<float>(SINGLE_LINE_TITLEBAR_HEIGHT.ConvertToPx()));
+}
+
+/**
+ * @tc.name: NavDestinationLayoutContentIgnoreOpts002
+ * @tc.desc: Branch: LayoutContent: barStyle == BarStyle::SAFE_AREA_PADDING && !NearZero(titleBarOffsetY)
+ *                   => offsetY kept from safe expand
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationLayoutContentIgnoreOpts002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto contentNode = FrameNode::GetOrCreateFrameNode(V2::NAVDESTINATION_CONTENT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<LinearLayoutPattern>(true); });
+    ASSERT_NE(contentNode, nullptr);
+    destNode->AddChild(contentNode);
+    destNode->SetContentNode(contentNode);
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleNode = FrameNode::CreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(titleNode, nullptr);
+    titleBarNode->title_ = titleNode;
+    destNode->AddChild(titleBarNode);
+    destNode->SetTitleBarNode(titleBarNode);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    navDestinationPattern->SetTitleBarStyle(BarStyle::SAFE_AREA_PADDING);
+    navDestinationPattern->SetTitleBarOffsetY(10.0f);
+    navDestinationPattern->SetAvoidKeyboardOffset(30.0f);
+    IgnoreLayoutSafeAreaOpts opts = { .type = NG::LAYOUT_SAFE_AREA_TYPE_KEYBOARD,
+        .edges = NG::LAYOUT_SAFE_AREA_EDGE_TOP };
+    contentNode->GetLayoutProperty()->UpdateIgnoreLayoutSafeAreaOpts(opts);
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    auto contentWrapper = layoutWrapper->GetOrCreateChildByIndex(0, false);
+    ASSERT_NE(contentWrapper, nullptr);
+    EXPECT_FLOAT_EQ(contentWrapper->GetGeometryNode()->GetMarginFrameOffset().GetX(), 0.0f);
+    EXPECT_FLOAT_EQ(contentWrapper->GetGeometryNode()->GetMarginFrameOffset().GetY(), 30.0f);
+}
+
+/**
+ * @tc.name: ReCalcNavDestinationSize001
+ * @tc.desc: Branch: if (NearZero(size.Height())) { => true
+ *                   Expect: height filled with pipeline root height
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, ReCalcNavDestinationSize001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    NavDestinationLayoutAlgorithm algorithm;
+    SizeF size(100.0f, 0.0f);
+    algorithm.ReCalcNavDestinationSize(AceType::RawPtr(layoutWrapper), size);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline, nullptr);
+    EXPECT_FLOAT_EQ(size.Height(), static_cast<float>(pipeline->GetRootHeight()));
+    EXPECT_FLOAT_EQ(layoutWrapper->GetGeometryNode()->GetFrameSize().Height(),
+        static_cast<float>(pipeline->GetRootHeight()));
+}
+
+/**
+ * @tc.name: ReCalcNavDestinationSize002
+ * @tc.desc: Branch: if (NearZero(size.Height())) { => false
+ *                   Expect: padding added to size
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, ReCalcNavDestinationSize002, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    PaddingProperty padding;
+    padding.left = CalcLength(5.0f, DimensionUnit::PX);
+    padding.right = CalcLength(6.0f, DimensionUnit::PX);
+    padding.top = CalcLength(7.0f, DimensionUnit::PX);
+    padding.bottom = CalcLength(8.0f, DimensionUnit::PX);
+    layoutWrapper->GetLayoutProperty()->UpdatePadding(padding);
+    NavDestinationLayoutAlgorithm algorithm;
+    SizeF size(100.0f, 50.0f);
+    algorithm.ReCalcNavDestinationSize(AceType::RawPtr(layoutWrapper), size);
+    EXPECT_FLOAT_EQ(size.Width(), 111.0f);
+    EXPECT_FLOAT_EQ(size.Height(), 65.0f);
+    EXPECT_FLOAT_EQ(layoutWrapper->GetGeometryNode()->GetFrameSize().Width(), 111.0f);
+    EXPECT_FLOAT_EQ(layoutWrapper->GetGeometryNode()->GetFrameSize().Height(), 65.0f);
+}
+
+/**
+ * @tc.name: NavDestinationIsDestSizeMatchNavigation001
+ * @tc.desc: Branch: IsDestSizeMatchNavigation: rotateAngle has value and != ROTATION_0 => true
+ *                   rotateAngle empty + navigationSize equals destSize => true
+ *                   rotateAngle empty + navigationSize differs => false
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavDestinationGroupNodeTestNg, NavDestinationIsDestSizeMatchNavigation001, TestSize.Level1)
+{
+    auto destNode = CreateNavDestinationForBranchTest();
+    ASSERT_NE(destNode, nullptr);
+    auto navDestinationPattern = destNode->GetPattern<NavDestinationPattern>();
+    ASSERT_NE(navDestinationPattern, nullptr);
+    auto navigationNode = CreateNavigationForBranchTest();
+    BindNavigationForBranchTest(destNode, navigationNode);
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+    destNode->GetGeometryNode()->SetFrameSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT));
+
+    auto algorithm = navDestinationPattern->CreateLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    auto layoutWrapper = destNode->CreateLayoutWrapper();
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutProperty = destNode->GetLayoutProperty();
+    ASSERT_NE(layoutProperty, nullptr);
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT);
+    layoutProperty->layoutConstraint_ = constraint;
+    layoutProperty->contentConstraint_ = constraint;
+    layoutWrapper->layoutProperty_ = layoutProperty;
+
+    // rotation angle path: matched without navigation size comparison
+    destNode->SetPageRotateAngle(ROTATION_90);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_TRUE(destNode->IsSizeMatchNavigation());
+
+    // equal size path
+    destNode->SetPageRotateAngle(ROTATION_0);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_TRUE(destNode->IsSizeMatchNavigation());
+
+    // different size path
+    navigationPattern->SetNavigationSize(SizeF(BRANCH_TEST_FRAME_WIDTH, BRANCH_TEST_FRAME_HEIGHT + 10.0f));
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_FALSE(destNode->IsSizeMatchNavigation());
 }
 
 } // namespace OHOS::Ace::NG

@@ -30,6 +30,14 @@
 #include "core/components_ng/pattern/text/span/image_span_view_static.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
 
+// ==== t4-round1-includes BEGIN ====
+#include "base/utils/system_properties.h"
+#include "core/common/resource/resource_object.h"
+#include "core/components_ng/pattern/common_text/text_border_utils.h"
+#include "core/components_ng/pattern/common_text/text_margin_utils.h"
+// ==== t4-round1-includes END ====
+
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -2462,4 +2470,429 @@ HWTEST_F(TextInputAreaTest, GetEllipsisMode002, TestSize.Level1)
     EllipsisMode result = textFieldModelNG.GetEllipsisMode(frameNode);
     EXPECT_EQ(result, EllipsisMode::HEAD);
 }
+
+// ==== t4-round1 tests BEGIN ====
+
+namespace {
+BorderWidthProperty g_t4BorderWidth;
+BorderColorProperty g_t4BorderColor;
+BorderStyleProperty g_t4BorderStyle;
+BorderRadiusProperty g_t4BorderRadius;
+int32_t g_t4WidthCalls = 0;
+int32_t g_t4ColorCalls = 0;
+int32_t g_t4StyleCalls = 0;
+int32_t g_t4RadiusCalls = 0;
+
+void T4BorderWidthSink(FrameNode* node, const BorderWidthProperty& width)
+{
+    g_t4BorderWidth = width;
+    ++g_t4WidthCalls;
+}
+
+void T4BorderColorSink(FrameNode* node, const BorderColorProperty& color)
+{
+    g_t4BorderColor = color;
+    ++g_t4ColorCalls;
+}
+
+void T4BorderStyleSink(FrameNode* node, const BorderStyleProperty& style)
+{
+    g_t4BorderStyle = style;
+    ++g_t4StyleCalls;
+}
+
+void T4BorderRadiusSink(FrameNode* node, const BorderRadiusProperty& radius)
+{
+    g_t4BorderRadius = radius;
+    ++g_t4RadiusCalls;
+}
+} // namespace
+
+/**
+ * @tc.name: MgR1DefaultGateRoundTrip001
+ * @tc.desc: margin set/reset/get round-trip with default (false) config-change gate
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, MgR1DefaultGateRoundTrip001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    ArkUISizeType top = { 1.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType right = { 2.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType bottom = { 3.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType left = { 4.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    MarginSizeTypes sizes { &top, &right, &bottom, &left };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetMarginCommon(node, sizes, nullptr, TextFieldModelNG::SetMargin);
+    ArkUI_Float32 values[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    GetMarginCommon(node, &values, 4, static_cast<ArkUI_Int32>(DimensionUnit::PX), TextFieldModelNG::GetMargin);
+    EXPECT_FLOAT_EQ(values[0], 1.0f);
+    EXPECT_FLOAT_EQ(values[1], 2.0f);
+    EXPECT_FLOAT_EQ(values[2], 3.0f);
+    EXPECT_FLOAT_EQ(values[3], 4.0f);
+    ResetMarginCommon(node, TextFieldModelNG::SetMargin);
+    GetMarginCommon(node, &values, 4, static_cast<ArkUI_Int32>(DimensionUnit::PX), TextFieldModelNG::GetMargin);
+    EXPECT_FLOAT_EQ(values[0], 0.0f);
+    EXPECT_FLOAT_EQ(values[3], 0.0f);
+}
+
+/**
+ * @tc.name: MgR1NullNode001
+ * @tc.desc: margin set/reset/get with null node returns early without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, MgR1NullNode001, TestSize.Level1)
+{
+    ArkUISizeType top = { 1.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType right = { 2.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType bottom = { 3.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType left = { 4.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    MarginSizeTypes sizes { &top, &right, &bottom, &left };
+    ArkUI_Float32 values[4] = { 9.0f, 9.0f, 9.0f, 9.0f };
+    SetMarginCommon(nullptr, sizes, nullptr, TextFieldModelNG::SetMargin);
+    ResetMarginCommon(nullptr, TextFieldModelNG::SetMargin);
+    GetMarginCommon(nullptr, &values, 4, static_cast<ArkUI_Int32>(DimensionUnit::PX), TextFieldModelNG::GetMargin);
+    EXPECT_FLOAT_EQ(values[0], 9.0f);
+}
+
+/**
+ * @tc.name: BdR1Convert001
+ * @tc.desc: ConvertBorderStyle clamps out-of-range values to SOLID
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1Convert001, TestSize.Level1)
+{
+    EXPECT_EQ(ConvertBorderStyle(0), BorderStyle::SOLID);
+    EXPECT_EQ(ConvertBorderStyle(1), BorderStyle::DASHED);
+    EXPECT_EQ(ConvertBorderStyle(3), BorderStyle::NONE);
+    EXPECT_EQ(ConvertBorderStyle(-1), BorderStyle::SOLID);
+    EXPECT_EQ(ConvertBorderStyle(4), BorderStyle::SOLID);
+}
+
+/**
+ * @tc.name: BdR1ParseColor001
+ * @tc.desc: ParseBorderColor with resource objects and with all nulls
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1ParseColor001, TestSize.Level1)
+{
+    BorderColorProperty colors;
+    auto resObj = AceType::MakeRefPtr<ResourceObject>();
+    ParseBorderColor(colors, resObj, resObj, resObj, resObj);
+    ParseBorderColor(colors, nullptr, nullptr, nullptr, nullptr);
+    EXPECT_FALSE(colors.topColor.has_value());
+}
+
+/**
+ * @tc.name: BdR1ColorDefaultGate001
+ * @tc.desc: SetBorderColorCommon ungated part sets colors before gate check
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1ColorDefaultGate001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4ColorCalls = 0;
+    ArkUI_Uint32 colors[4] = { 0xFF112233, 0xFF223344, 0xFF334455, 0xFF445566 };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderColorCommon(node, colors, nullptr, T4BorderColorSink);
+    EXPECT_EQ(g_t4ColorCalls, 1);
+    EXPECT_EQ(g_t4BorderColor.topColor.value(), Color(0xFF112233));
+    EXPECT_EQ(g_t4BorderColor.leftColor.value(), Color(0xFF445566));
+}
+
+/**
+ * @tc.name: MgR1GatedRegister001
+ * @tc.desc: SetMarginCommon registers and unregisters margin resources when gate on
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, MgR1GatedRegister001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    SystemProperties::SetConfigChangePerform();
+    ArkUISizeType top = { 1.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType right = { 2.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType bottom = { 3.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType left = { 4.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    MarginSizeTypes sizes { &top, &right, &bottom, &left };
+    auto resObj = AceType::MakeRefPtr<ResourceObject>();
+    ArkUIPaddingRes resAll;
+    resAll.topObj = AceType::RawPtr(resObj);
+    resAll.bottomObj = AceType::RawPtr(resObj);
+    resAll.leftObj = AceType::RawPtr(resObj);
+    resAll.rightObj = AceType::RawPtr(resObj);
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetMarginCommon(node, sizes, nullptr, TextFieldModelNG::SetMargin);
+    SetMarginCommon(node, sizes, &resAll, TextFieldModelNG::SetMargin);
+    ResetMarginCommon(node, TextFieldModelNG::SetMargin);
+    ArkUI_Float32 values[4] = { 9.0f, 9.0f, 9.0f, 9.0f };
+    GetMarginCommon(node, &values, 4, static_cast<ArkUI_Int32>(DimensionUnit::PX), TextFieldModelNG::GetMargin);
+    EXPECT_FLOAT_EQ(values[0], 0.0f);
+    EXPECT_FLOAT_EQ(values[2], 0.0f);
+}
+
+/**
+ * @tc.name: BdR1ColorGated001
+ * @tc.desc: SetBorderColorCommon builds resource objects when gate enabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1ColorGated001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4ColorCalls = 0;
+    ArkUI_Uint32 colors[4] = { 0xFF112233, 0xFF223344, 0xFF334455, 0xFF445566 };
+    std::vector<RefPtr<ResourceObject>> objs(4);
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderColorCommon(node, colors, nullptr, T4BorderColorSink);
+    SetBorderColorCommon(node, colors, &objs, T4BorderColorSink);
+    EXPECT_EQ(g_t4ColorCalls, 2);
+    EXPECT_EQ(g_t4BorderColor.bottomColor.value(), Color(0xFF334455));
+}
+
+/**
+ * @tc.name: BdR1Width001
+ * @tc.desc: SetBorderWidthCommon sets all four sides when values valid
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1Width001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4WidthCalls = 0;
+    ArkUI_Float32 values[4] = { 1.0f, 2.0f, 3.0f, 4.0f };
+    ArkUI_Int32 units[4] = {
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX),
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX) };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderWidthCommon(node, values, units, 4, T4BorderWidthSink);
+    EXPECT_EQ(g_t4WidthCalls, 1);
+    EXPECT_TRUE(g_t4BorderWidth.topDimen.has_value());
+    EXPECT_FLOAT_EQ(g_t4BorderWidth.topDimen.value().Value(), 1.0f);
+    EXPECT_FLOAT_EQ(g_t4BorderWidth.rightDimen.value().Value(), 2.0f);
+    EXPECT_FLOAT_EQ(g_t4BorderWidth.bottomDimen.value().Value(), 3.0f);
+    EXPECT_FLOAT_EQ(g_t4BorderWidth.leftDimen.value().Value(), 4.0f);
+}
+
+/**
+ * @tc.name: BdR1WidthInvalid001
+ * @tc.desc: SetBorderWidthCommon skips sides with -1 value or INVALID unit
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1WidthInvalid001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4WidthCalls = 0;
+    ArkUI_Float32 values[4] = { -1.0f, 2.0f, 3.0f, 4.0f };
+    ArkUI_Int32 units[4] = {
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::INVALID),
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX) };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderWidthCommon(node, values, units, 4, T4BorderWidthSink);
+    EXPECT_EQ(g_t4WidthCalls, 1);
+    EXPECT_FALSE(g_t4BorderWidth.topDimen.has_value());
+    EXPECT_FALSE(g_t4BorderWidth.rightDimen.has_value());
+    EXPECT_TRUE(g_t4BorderWidth.bottomDimen.has_value());
+    EXPECT_FLOAT_EQ(g_t4BorderWidth.bottomDimen.value().Value(), 3.0f);
+    EXPECT_TRUE(g_t4BorderWidth.leftDimen.has_value());
+}
+
+/**
+ * @tc.name: BdR1WidthBadLength001
+ * @tc.desc: SetBorderWidthCommon returns early for length != 4 or null node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1WidthBadLength001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4WidthCalls = 0;
+    ArkUI_Float32 values[4] = { 1.0f, 2.0f, 3.0f, 4.0f };
+    ArkUI_Int32 units[4] = {
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX),
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX) };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderWidthCommon(node, values, units, 3, T4BorderWidthSink);
+    SetBorderWidthCommon(node, values, units, 5, T4BorderWidthSink);
+    SetBorderWidthCommon(nullptr, values, units, 4, T4BorderWidthSink);
+    EXPECT_EQ(g_t4WidthCalls, 0);
+}
+
+/**
+ * @tc.name: BdR1StyleLength1001
+ * @tc.desc: SetBorderStyleCommon length 1 applies one style to all sides
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1StyleLength1001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4StyleCalls = 0;
+    ArkUI_Int32 styles[4] = { 1, 1, 1, 1 };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderStyleCommon(node, styles, 1, T4BorderStyleSink);
+    EXPECT_EQ(g_t4StyleCalls, 1);
+    EXPECT_EQ(g_t4BorderStyle.styleLeft.value(), BorderStyle::DASHED);
+    EXPECT_EQ(g_t4BorderStyle.styleRight.value(), BorderStyle::DASHED);
+}
+
+/**
+ * @tc.name: BdR1StyleLength4001
+ * @tc.desc: SetBorderStyleCommon length 4 maps TRBL styles to each side
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1StyleLength4001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4StyleCalls = 0;
+    ArkUI_Int32 styles[4] = { 0, 1, 2, 3 };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderStyleCommon(node, styles, 4, T4BorderStyleSink);
+    EXPECT_EQ(g_t4StyleCalls, 1);
+    EXPECT_EQ(g_t4BorderStyle.styleTop.value(), BorderStyle::SOLID);
+    EXPECT_EQ(g_t4BorderStyle.styleRight.value(), BorderStyle::DASHED);
+    EXPECT_EQ(g_t4BorderStyle.styleBottom.value(), BorderStyle::DOTTED);
+    EXPECT_EQ(g_t4BorderStyle.styleLeft.value(), BorderStyle::NONE);
+}
+
+/**
+ * @tc.name: BdR1StyleBadLength001
+ * @tc.desc: SetBorderStyleCommon does nothing for length 2
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1StyleBadLength001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4StyleCalls = 0;
+    ArkUI_Int32 styles[4] = { 1, 1, 1, 1 };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderStyleCommon(node, styles, 2, T4BorderStyleSink);
+    EXPECT_EQ(g_t4StyleCalls, 0);
+}
+
+/**
+ * @tc.name: BdR1Radius001
+ * @tc.desc: SetBorderRadiusCommon sets four radii and rejects bad length
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1Radius001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4RadiusCalls = 0;
+    ArkUI_Float32 values[4] = { 8.0f, 7.0f, 6.0f, 5.0f };
+    ArkUI_Int32 units[4] = {
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX),
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX) };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderRadiusCommon(node, values, units, 4, T4BorderRadiusSink);
+    EXPECT_EQ(g_t4RadiusCalls, 1);
+    EXPECT_FLOAT_EQ(g_t4BorderRadius.radiusTopLeft.value().Value(), 8.0f);
+    EXPECT_FLOAT_EQ(g_t4BorderRadius.radiusTopRight.value().Value(), 7.0f);
+    EXPECT_FLOAT_EQ(g_t4BorderRadius.radiusBottomLeft.value().Value(), 6.0f);
+    EXPECT_FLOAT_EQ(g_t4BorderRadius.radiusBottomRight.value().Value(), 5.0f);
+    SetBorderRadiusCommon(node, values, units, 3, T4BorderRadiusSink);
+    EXPECT_EQ(g_t4RadiusCalls, 1);
+}
+
+/**
+ * @tc.name: BdR1Resets001
+ * @tc.desc: reset border width/color/style/radius commons apply defaults
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR1Resets001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    ResetBorderWidthCommon(node, T4BorderWidthSink);
+    EXPECT_FLOAT_EQ(g_t4BorderWidth.topDimen.value().Value(), 0.0f);
+    ResetBorderColorCommon(node, T4BorderColorSink);
+    EXPECT_EQ(g_t4BorderColor.topColor.value(), Color::BLACK);
+    ResetBorderStyleCommon(node, T4BorderStyleSink);
+    EXPECT_EQ(g_t4BorderStyle.styleLeft.value(), BorderStyle::SOLID);
+    ResetBorderRadiusCommon(node, T4BorderRadiusSink);
+    EXPECT_FLOAT_EQ(g_t4BorderRadius.radiusTopLeft.value().Value(), 0.0f);
+}
+
+// ==== t4-round2 cases BEGIN ====
+
+/**
+ * @tc.name: MgR2StringSide001
+ * @tc.desc: SetMarginCommon parses string-derived side; string side has no native value
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, MgR2StringSide001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    ArkUISizeType top = { 1.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType right = { 2.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType bottom = { 0.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), "6", 1 };
+    ArkUISizeType left = { 4.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    MarginSizeTypes sizes { &top, &right, &bottom, &left };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetMarginCommon(node, sizes, nullptr, TextFieldModelNG::SetMargin);
+    ArkUI_Float32 values[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    GetMarginCommon(node, &values, 4, static_cast<ArkUI_Int32>(DimensionUnit::PX), TextFieldModelNG::GetMargin);
+    EXPECT_FLOAT_EQ(values[0], 1.0f);
+    EXPECT_FLOAT_EQ(values[1], 2.0f);
+    EXPECT_FLOAT_EQ(values[2], 0.0f);
+    EXPECT_FLOAT_EQ(values[3], 4.0f);
+}
+
+/**
+ * @tc.name: BdR2WidthMatrix001
+ * @tc.desc: SetBorderWidthCommon skips sides with INVALID unit or -1 value on all sides
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, BdR2WidthMatrix001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    g_t4WidthCalls = 0;
+    ArkUI_Float32 valid[4] = { 5.0f, 5.0f, 5.0f, 5.0f };
+    ArkUI_Float32 neg[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+    ArkUI_Int32 invalidUnits[4] = {
+        static_cast<ArkUI_Int32>(DimensionUnit::INVALID), static_cast<ArkUI_Int32>(DimensionUnit::INVALID),
+        static_cast<ArkUI_Int32>(DimensionUnit::INVALID), static_cast<ArkUI_Int32>(DimensionUnit::INVALID) };
+    ArkUI_Int32 pxUnits[4] = {
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX),
+        static_cast<ArkUI_Int32>(DimensionUnit::PX), static_cast<ArkUI_Int32>(DimensionUnit::PX) };
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetBorderWidthCommon(node, valid, invalidUnits, 4, T4BorderWidthSink);
+    EXPECT_EQ(g_t4WidthCalls, 1);
+    EXPECT_FALSE(g_t4BorderWidth.topDimen.has_value());
+    EXPECT_FALSE(g_t4BorderWidth.rightDimen.has_value());
+    EXPECT_FALSE(g_t4BorderWidth.bottomDimen.has_value());
+    EXPECT_FALSE(g_t4BorderWidth.leftDimen.has_value());
+    SetBorderWidthCommon(node, neg, pxUnits, 4, T4BorderWidthSink);
+    EXPECT_EQ(g_t4WidthCalls, 2);
+    EXPECT_FALSE(g_t4BorderWidth.topDimen.has_value());
+    EXPECT_FALSE(g_t4BorderWidth.leftDimen.has_value());
+}
+
+/**
+ * @tc.name: MgR2PartialRes001
+ * @tc.desc: RegisterMarginResource handles marginRes with partial side objects
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextInputAreaTest, MgR2PartialRes001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT);
+    SystemProperties::SetConfigChangePerform();
+    ArkUISizeType top = { 1.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType right = { 2.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType bottom = { 3.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    ArkUISizeType left = { 4.0f, static_cast<ArkUI_Int32>(DimensionUnit::PX), nullptr, 1 };
+    MarginSizeTypes sizes { &top, &right, &bottom, &left };
+    auto resObj = AceType::MakeRefPtr<ResourceObject>();
+    ArkUIPaddingRes resTopOnly {};
+    resTopOnly.topObj = AceType::RawPtr(resObj);
+    ArkUIPaddingRes resBottomOnly {};
+    resBottomOnly.bottomObj = AceType::RawPtr(resObj);
+    auto node = reinterpret_cast<ArkUINodeHandle>(AceType::RawPtr(frameNode_));
+    SetMarginCommon(node, sizes, &resTopOnly, TextFieldModelNG::SetMargin);
+    SetMarginCommon(node, sizes, &resBottomOnly, TextFieldModelNG::SetMargin);
+    ResetMarginCommon(node, TextFieldModelNG::SetMargin);
+    ArkUI_Float32 values[4] = { 9.0f, 9.0f, 9.0f, 9.0f };
+    GetMarginCommon(node, &values, 4, static_cast<ArkUI_Int32>(DimensionUnit::PX), TextFieldModelNG::GetMargin);
+    EXPECT_FLOAT_EQ(values[0], 0.0f);
+    EXPECT_FLOAT_EQ(values[2], 0.0f);
+}
+
+// ==== t4-round2 cases END ====
+
+// ==== t4-round1 tests END ====
+
 } // namespace OHOS::Ace::NG

@@ -202,13 +202,13 @@ HWTEST_F(SelectTwoTestNg, CreateWithStringResourceObj, TestSize.Level1)
     ASSERT_NE(frameNode, nullptr);
     auto pattern = frameNode->GetPattern<SelectPattern>();
     ASSERT_NE(pattern, nullptr);
-
+    
     /**
      * @tc.steps: step2. Test with null ResourceObject (no assertion, just function call).
      * @tc.expected: step2. No exception thrown when null resource is passed.
      */
     selectModelNG.CreateWithStringResourceObj(nullptr);
-
+    
     /**
      * @tc.steps: step3. Create valid string ResourceObject and test resource assignment.
      * @tc.expected: step3. Resource is accepted without error.
@@ -222,7 +222,7 @@ HWTEST_F(SelectTwoTestNg, CreateWithStringResourceObj, TestSize.Level1)
         1001, resourceType, std::vector<ResourceObjectParams> { param }, "testBundle", "testModule", 0);
 
     selectModelNG.CreateWithStringResourceObj(resObj);
-
+    
     /**
      * @tc.steps: step4. Add resource to cache and reload, verifying resource manager interaction.
      * @tc.expected: step4. Resource is added to cache and resource manager is accessed.
@@ -253,7 +253,7 @@ HWTEST_F(SelectTwoTestNg, ModifierColorTypeToString, TestSize.Level1)
         { SelectColorType::OPTION_FONT_COLOR, "OptionFontColor" },
         { SelectColorType::MENU_BACKGROUND_COLOR, "MenuBackgroundColor" },
         { static_cast<SelectColorType>(999), "Unknown" } };
-
+    
     /**
      * @tc.steps: step2. Loop through test cases and verify string conversion.
      * @tc.expected: step2. Each color type converts to the expected string, including unknown type.
@@ -1344,8 +1344,8 @@ HWTEST_F(SelectTwoTestNg, OnAttachToMainTreeMultiThread001, TestSize.Level1)
     EXPECT_TRUE(gestureHub->touchEventActuator_);
 
     auto inputHub = frameNode->GetOrCreateInputEventHub();
-    ASSERT_NE(inputHub, nullptr);
     inputHub->CreateHoverEventActuator();
+    ASSERT_NE(inputHub, nullptr);
     EXPECT_TRUE(inputHub->hoverEventActuator_);
 }
 

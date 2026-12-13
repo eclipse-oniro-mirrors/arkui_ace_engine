@@ -73,6 +73,7 @@
 #include "base/resource/data_provider_manager.h"
 #include "core/pipeline/pipeline_base.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/pipeline_ng/arkweb_transform_manager.h"
 #include "core/image/image_cache.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
@@ -241,6 +242,15 @@ const std::shared_ptr<ResSchedClickOptimizer>& PipelineContext::GetClickOptimize
 const std::shared_ptr<TaihangOptimizer>& PipelineContext::GetTaihangOptimizer() const
 {
     return taihangOptimizer_;
+}
+
+void PipelineContext::ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode,
+    const std::string& innerPath) const
+{}
+
+bool PipelineContext::IsXComponentNodePathEnable() const
+{
+    return false;
 }
 
 bool PipelineContext::GetIsRequestFrame() const
@@ -680,6 +690,14 @@ int32_t PipelineContext::RegisterTransformHintChangeCallback(std::function<void(
 }
 
 void PipelineContext::UnregisterTransformHintChangedCallback(int32_t callbackId) {}
+
+const RefPtr<ArkWebTransformManager>& PipelineContext::GetArkWebTransformManager()
+{
+    if (!arkWebTransformManager_) {
+        arkWebTransformManager_ = MakeRefPtr<ArkWebTransformManager>();
+    }
+    return arkWebTransformManager_;
+}
 
 void PipelineContext::SetRootRect(double width, double height, double offset)
 {
@@ -2351,4 +2369,7 @@ std::shared_ptr<UiTranslateManagerImpl> PipelineContext::GetUiTranslateManagerIm
     return uiTranslateManager_;
 }
 void PipelineContext::FlushHostWindowInfoChangedCallback(uint32_t realHostWindowId, uint32_t focusWindowId) {}
+
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event) {}
+void PipelineContext::OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<FrameNode>& node) {}
 } // namespace OHOS::Ace::NG

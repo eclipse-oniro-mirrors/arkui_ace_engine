@@ -57,13 +57,6 @@ double ComputeAngle(double x, double y)
 }
 } // namespace
 
-void SwipeRecognizer::ForceCleanRecognizer()
-{
-    MultiFingersRecognizer::ForceCleanRecognizer();
-    ReleaseTouchEventPayload(lastTouchEvent_);
-    downEvents_.clear();
-}
-
 void SwipeRecognizer::OnAccepted()
 {
     int64_t acceptTime = GetSysTimestamp();
@@ -111,8 +104,6 @@ void SwipeRecognizer::OnRejected()
 
 void SwipeRecognizer::HandleTouchDownEvent(const TouchEvent& event)
 {
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::DOWN)
-        : static_cast<int32_t>(MouseAction::PRESS);
     extraInfo_ = "";
     if (!firstInputTime_.has_value()) {
         firstInputTime_ = event.time;
@@ -151,7 +142,6 @@ void SwipeRecognizer::HandleTouchDownEvent(const TouchEvent& event)
 
 void SwipeRecognizer::HandleTouchDownEvent(const AxisEvent& event)
 {
-    lastAction_ = static_cast<int32_t>(AxisAction::BEGIN);
     extraInfo_ = "";
     if (!firstInputTime_.has_value()) {
         firstInputTime_ = event.time;
@@ -176,8 +166,6 @@ void SwipeRecognizer::HandleTouchDownEvent(const AxisEvent& event)
 
 void SwipeRecognizer::HandleTouchUpEvent(const TouchEvent& event)
 {
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::UP)
-        : static_cast<int32_t>(MouseAction::RELEASE);
     if (fingersId_.find(event.id) != fingersId_.end()) {
         fingersId_.erase(event.id);
     }
@@ -192,6 +180,7 @@ void SwipeRecognizer::HandleTouchUpEvent(const TouchEvent& event)
         Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
         return;
     }
+
     auto offset = event.GetOffset() - downEvents_[event.id].GetOffset();
     // nanoseconds duration to seconds.
     std::chrono::duration<double> duration = event.time - touchDownTime_;
@@ -229,7 +218,6 @@ void SwipeRecognizer::HandleTouchUpEvent(const TouchEvent& event)
 
 void SwipeRecognizer::HandleTouchUpEvent(const AxisEvent& event)
 {
-    lastAction_ = static_cast<int32_t>(AxisAction::END);
     globalPoint_ = Point(event.x, event.y);
     touchPoints_[event.id] = TouchEvent();
     UpdateTouchPointWithAxisEvent(event);
@@ -241,55 +229,48 @@ void SwipeRecognizer::HandleTouchUpEvent(const AxisEvent& event)
     }
 
     if (refereeState_ == RefereeState::DETECTING) {
-        HandleAxisTouchUpDetecting(event);
-    }
-}
-
-void SwipeRecognizer::HandleAxisTouchUpDetecting(const AxisEvent& event)
-{
-    if (NearZero(axisOffset_.GetX()) && NearZero(axisOffset_.GetY())) {
-        Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
-        return;
-    }
-    if (event.sourceTool == SourceTool::MOUSE) {
-        resultSpeed_ = 0.0;
-        auto onGestureJudgeBeginResult = TriggerGestureJudgeCallback();
-        if (onGestureJudgeBeginResult == GestureJudgeResult::REJECT) {
-            auto node = GetAttachedNode().Upgrade();
-            TAG_LOGI(AceLogTag::ACE_GESTURE,
-                "Swipe judge reject, %{public}s", node ? node->GetTag().c_str() : "");
+        if (NearZero(axisOffset_.GetX()) && NearZero(axisOffset_.GetY())) {
             Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
             return;
         }
-        Adjudicate(AceType::Claim(this), GestureDisposal::ACCEPT);
-        return;
-    }
-    auto duration = event.time - touchDownTime_;
-    auto duration_ms =
-        std::chrono::duration_cast<std::chrono::duration<double, std::ratio<1, RATIO_US_TO_MS>>>(duration);
-    resultSpeed_ = LessOrEqual(duration_ms.count(), 0.0)
-                       ? 0.0
-                       : axisOffset_.GetDistance() / duration_ms.count() * RATIO_MS_TO_S;
-    auto speed = speed_.ConvertToPx();
-    if (resultSpeed_ < speed) {
-        Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
-    } else {
-        auto onGestureJudgeBeginResult = TriggerGestureJudgeCallback();
-        if (onGestureJudgeBeginResult == GestureJudgeResult::REJECT) {
-            auto node = GetAttachedNode().Upgrade();
-            TAG_LOGI(AceLogTag::ACE_GESTURE,
-                "Swipe judge reject, %{public}s", node ? node->GetTag().c_str() : "");
-            Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
+        if (event.sourceTool == SourceTool::MOUSE) {
+            resultSpeed_ = 0.0;
+            auto onGestureJudgeBeginResult = TriggerGestureJudgeCallback();
+            if (onGestureJudgeBeginResult == GestureJudgeResult::REJECT) {
+                auto node = GetAttachedNode().Upgrade();
+                TAG_LOGI(AceLogTag::ACE_GESTURE,
+                    "Swipe judge reject, %{public}s", node ? node->GetTag().c_str() : "");
+                Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
+                return;
+            }
+            Adjudicate(AceType::Claim(this), GestureDisposal::ACCEPT);
             return;
         }
-        Adjudicate(AceType::Claim(this), GestureDisposal::ACCEPT);
+        auto duration = event.time - touchDownTime_;
+        auto duration_ms =
+            std::chrono::duration_cast<std::chrono::duration<double, std::ratio<1, RATIO_US_TO_MS>>>(duration);
+        resultSpeed_ = LessOrEqual(duration_ms.count(), 0.0)
+                           ? 0.0
+                           : axisOffset_.GetDistance() / duration_ms.count() * RATIO_MS_TO_S;
+        auto speed = speed_.ConvertToPx();
+        if (resultSpeed_ < speed) {
+            Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
+        } else {
+            auto onGestureJudgeBeginResult = TriggerGestureJudgeCallback();
+            if (onGestureJudgeBeginResult == GestureJudgeResult::REJECT) {
+                auto node = GetAttachedNode().Upgrade();
+                TAG_LOGI(AceLogTag::ACE_GESTURE,
+                    "Swipe judge reject, %{public}s", node ? node->GetTag().c_str() : "");
+                Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
+                return;
+            }
+            Adjudicate(AceType::Claim(this), GestureDisposal::ACCEPT);
+        }
     }
 }
 
 void SwipeRecognizer::HandleTouchMoveEvent(const TouchEvent& event)
 {
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::MOVE)
-        : static_cast<int32_t>(MouseAction::MOVE);
     if (currentFingers_ < fingers_) {
         return;
     }
@@ -325,7 +306,6 @@ void SwipeRecognizer::HandleTouchMoveEvent(const TouchEvent& event)
 
 void SwipeRecognizer::HandleTouchMoveEvent(const AxisEvent& event)
 {
-    lastAction_ = static_cast<int32_t>(AxisAction::UPDATE);
     if (refereeState_ != RefereeState::DETECTING) {
         return;
     }
@@ -364,8 +344,6 @@ void SwipeRecognizer::HandleTouchMoveEvent(const AxisEvent& event)
 
 void SwipeRecognizer::HandleTouchCancelEvent(const TouchEvent& event)
 {
-    lastAction_ = inputEventType_ == InputEventType::TOUCH_SCREEN ? static_cast<int32_t>(TouchType::CANCEL)
-        : static_cast<int32_t>(MouseAction::CANCEL);
     extraInfo_ += "cancel received.";
     if ((refereeState_ != RefereeState::SUCCEED) && (refereeState_ != RefereeState::FAIL)) {
         Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
@@ -380,7 +358,6 @@ void SwipeRecognizer::HandleTouchCancelEvent(const TouchEvent& event)
 
 void SwipeRecognizer::HandleTouchCancelEvent(const AxisEvent& event)
 {
-    lastAction_ = static_cast<int32_t>(AxisAction::CANCEL);
     extraInfo_ += "cancel received.";
     if ((refereeState_ != RefereeState::SUCCEED) && (refereeState_ != RefereeState::FAIL)) {
         Adjudicate(AceType::Claim(this), GestureDisposal::REJECT);
@@ -424,7 +401,6 @@ void SwipeRecognizer::OnResetStatus()
     axisOffset_.Reset();
     resultSpeed_ = 0.0;
     lastTouchEvent_ = TouchEvent();
-    ReleaseTouchEventPayload(lastTouchEvent_);
     downEvents_.clear();
     time_ = TimeStamp();
     touchDownTime_ = TimeStamp();
@@ -501,9 +477,6 @@ void SwipeRecognizer::GetGestureEventInfo(GestureEvent& info)
         info.SetTargetDisplayId(lastTouchEvent_.targetDisplayId);
     }
     info.SetPointerEvent(lastPointEvent_);
-    if (!lastPointEvent_) {
-        info.SetLastAction(lastAction_);
-    }
     if (prevAngle_) {
         info.SetAngle(prevAngle_.value());
     }

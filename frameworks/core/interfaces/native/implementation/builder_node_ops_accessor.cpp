@@ -201,7 +201,7 @@ void GetTouchEventFromProxy(const Ark_TouchEventProxy& proxy, TouchEvent& touchE
         touchEvent.deviceId = changedTouchList.front().GetDeviceId();
         touchEvent.modifierKeyState = CalculateModifierKeyState(changedTouchList.front().GetPressedKeyCodes());
     }
-    touchEvent.time = TimeStamp(std::chrono::microseconds(timeStamp));
+    touchEvent.time = TimeStamp(std::chrono::nanoseconds(timeStamp));
     touchEvent.force = pressure;
     touchEvent.tiltX = tiltX;
     touchEvent.tiltY = tiltY;

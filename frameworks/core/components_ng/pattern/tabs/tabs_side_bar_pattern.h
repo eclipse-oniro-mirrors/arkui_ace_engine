@@ -122,6 +122,12 @@ public:
         return titleBarRowNode_;
     }
 
+    // Thin divider shown between header and tab list when sidebar is narrow (<=96vp).
+    RefPtr<FrameNode> GetHeaderTabListDividerNode() const
+    {
+        return headerTabListDividerNode_;
+    }
+
     void SetSwiperController(const RefPtr<SwiperController>& controller)
     {
         swiperController_ = controller;
@@ -188,11 +194,31 @@ public:
 
     bool ShouldAlignWithControlButtons() const;
 
+    // Drag-triggered collapse toward HIDDEN (never toggles). Uses the same
+    // RequestSidebarCollapseSwitchAnimation path as OnCollapseButtonClick.
+    void CollapseSideBar();
+
+    // TabsPattern calls this during divider drag — OnModifyDone isn't called
+    // on drag layout updates, so the breakpoint check must run explicitly.
+    void NotifySideBarWidthChangedForBreakpoint()
+    {
+        UpdateLayoutModeByWidth();
+    }
+    // True when sidebar width is at/below the 96vp collapse breakpoint.
+    bool IsCollapsedLayoutMode() const { return isCollapsedLayoutMode_; }
+
     void ApplySidebarSystemMaterial();
+
+    // Re-attach the header-tablist divider after ApplySectionLayout's Clean()
+    // detaches it. `visible` should match the live narrow-layout state.
+    void ReattachHeaderTabListDivider(bool visible);
 
 private:
     void OnModifyDone() override;
     void CreateTabListIfNeeded(const RefPtr<FrameNode>& tabsNode);
+    // Create/toggle the header-tablist divider visibility for the narrow layout.
+    void EnsureHeaderTabListDivider(bool visible);
+    RefPtr<FrameNode> CreateHeaderTabListDividerNode();
     void UpdateTabListIfNeeded();
     void UpdateHeaderNodeIfNeeded();
     void UpdateFooterNodeIfNeeded();
@@ -240,6 +266,22 @@ private:
     Color GetGradientMaskBlendColor();
     void OnColorConfigurationUpdate() override;
 
+    // Sidebar width breakpoint response — only acts on isCollapsedLayoutMode_
+    // transitions to avoid redundant work each OnModifyDone frame.
+    void UpdateLayoutModeByWidth();
+    // Titlebar breakpoint: hide icon+text at ≤116vp; hide text-only at ≤96vp.
+    void UpdateTitleBarByWidth(float widthPx, bool isCollapsedLayout);
+    // Tab list breakpoint: switch Row(左右) ↔ Column(上下) at 96vp.
+    void UpdateTabListLayoutByWidth(bool isCollapsedLayout);
+    // Search breakpoint: constrain width to 40vp at ≤96vp; otherwise restore.
+    void UpdateSearchNodeByWidth(bool isCollapsedLayout);
+    // Spring-animate collapse button position (InterpolatingSpring 228/24).
+    void PlayCollapseButtonPositionAnimation();
+    // Spring-animate search container position; old offset captured pre-layout.
+    void PlaySearchNodePositionAnimation(bool isCollapsedLayout);
+    // Shared helper: hold at old position, then spring-slide to the new one.
+    static void PlayNodePositionSpringAnimation(const RefPtr<FrameNode>& node, const OffsetF& oldOffset);
+
     WeakPtr<FrameNode> tabsNode_ = nullptr;
     RefPtr<UINode> headerNode_ = nullptr;
     RefPtr<UINode> footerNode_ = nullptr;
@@ -250,6 +292,8 @@ private:
     RefPtr<UINode> curFooterNode_ = nullptr;
     RefPtr<UINode> curBottomBarNode_ = nullptr;
     RefPtr<FrameNode> searchContainerNode_ = nullptr;
+    // Saved search container width before the narrow (<=96vp) layout overrode it to 40vp.
+    std::optional<CalcLength> searchContainerOriginalWidth_;
     RefPtr<FrameNode> headerContainerNode_ = nullptr;
     RefPtr<FrameNode> bottomBarContainerNode_ = nullptr;
     RefPtr<FrameNode> footerContainerNode_ = nullptr;
@@ -268,9 +312,19 @@ private:
     RefPtr<FrameNode> titleBarRowNode_ = nullptr;
     RefPtr<FrameNode> titleBarIconNode_ = nullptr;
     RefPtr<FrameNode> titleBarTextNode_ = nullptr;
+    RefPtr<FrameNode> headerTabListDividerNode_ = nullptr;
     TabsSidebarTitleBarOptions titleBarOptions_;
     bool isCollapsed_ = false;
     bool showControlButton_ = false;
+
+    // True when sidebar width ≤ 96vp collapse breakpoint.
+    bool isCollapsedLayoutMode_ = false;
+    // True when sidebar width ≤ 116vp — icon+text titlebar hides at a wider
+    // breakpoint than the tab-item vertical switch.
+    bool isTitleBarContentHidden_ = false;
+
+    // Source position for the spring position animation on 96vp transitions.
+    std::optional<OffsetF> lastCollapseButtonOffset_;
 
     // Tracks whether the sidebar immersive material is currently applied on the
     // TabBar node, so reset only touches material applied by the sidebar path.

@@ -137,7 +137,7 @@ void SetKeyframeOnFinishEvent(AnimationOption& option, const ArkUIKeyframeAnimat
 {
     auto onFinishEvent = [onFinish = animateOption->onFinish, userData = animateOption->userData, id]() {
         ContainerScope scope(id);
-        LOG_CALLBACK("OH_ArkUI_KeyframeAnimateOption_RegisterOnFinishCallback", onFinish);
+        LOG_CALLBACK_DEBUG("OH_ArkUI_KeyframeAnimateOption_RegisterOnFinishCallback", onFinish);
         onFinish(userData);
     };
     option.SetOnFinishEvent(onFinishEvent);
@@ -258,7 +258,7 @@ void AnimateTo(ArkUIContext* context, ArkUIAnimateOption option, void (*event)(v
 
     auto onEvent = [event, user]() {
         if (event) {
-            LOG_CALLBACK("ArkUI_NativeAnimateAPI_1.animateTo:update", event);
+            LOG_CALLBACK_DEBUG("ArkUI_NativeAnimateAPI_1.animateTo:update", event);
             event(user);
         }
     };
@@ -270,7 +270,7 @@ void AnimateTo(ArkUIContext* context, ArkUIAnimateOption option, void (*event)(v
             ACE_SCOPED_TRACE("nodeAnimate:onFinish[cnt:%d]", count.value());
             TAG_LOGI(AceLogTag::ACE_ANIMATION, "nodeAnimate:animateTo finish, cnt:%{public}d", count.value());
             auto* onFinishFunc = reinterpret_cast<void (*)(void*)>(option.onFinishCallback);
-            LOG_CALLBACK("ArkUI_NativeAnimateAPI_1.animateTo:finish", onFinishFunc);
+            LOG_CALLBACK_DEBUG("ArkUI_NativeAnimateAPI_1.animateTo:finish", onFinishFunc);
             onFinishFunc(option.user);
         };
     }
@@ -299,7 +299,7 @@ void StartKeyframeAnimation(const RefPtr<PipelineBase>& pipelineContext, Animati
         }
         auto event = [&keyframe, &pipelineContext]() {
             {
-                LOG_CALLBACK("OH_ArkUI_KeyframeAnimateOption_RegisterOnEventCallback", keyframe.event);
+                LOG_CALLBACK_DEBUG("OH_ArkUI_KeyframeAnimateOption_RegisterOnEventCallback", keyframe.event);
                 keyframe.event(keyframe.userData);
             }
             pipelineContext->FlushBuild();
@@ -422,7 +422,7 @@ void RegisterAnimatorOnFrameEvent(const RefPtr<Animator>& animator, ArkUIAnimato
             ArkUI_AnimatorOnFrameEvent event;
             event.progress = static_cast<ArkUI_Float32>(value);
             event.userData = userData;
-            LOG_CALLBACK("OH_ArkUI_AnimatorOption_RegisterOnFrameCallback", callback);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_AnimatorOption_RegisterOnFrameCallback", callback);
             callback(&event);
         }
     };
@@ -446,7 +446,7 @@ void RegisterAnimatorEvent(const RefPtr<Animator>& animator, ArkUIAnimatorOption
         if (callback) {
             ArkUI_AnimatorEvent event;
             event.userData = userData;
-            LOG_CALLBACK("OH_ArkUI_AnimatorOption_RegisterOnFinishCallback", callback);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_AnimatorOption_RegisterOnFinishCallback", callback);
             callback(&event);
         }
     });
@@ -456,7 +456,7 @@ void RegisterAnimatorEvent(const RefPtr<Animator>& animator, ArkUIAnimatorOption
         if (callback) {
             ArkUI_AnimatorEvent event;
             event.userData = userData;
-            LOG_CALLBACK("OH_ArkUI_AnimatorOption_RegisterOnCancelCallback", callback);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_AnimatorOption_RegisterOnCancelCallback", callback);
             callback(&event);
         }
     });
@@ -466,7 +466,7 @@ void RegisterAnimatorEvent(const RefPtr<Animator>& animator, ArkUIAnimatorOption
         if (callback) {
             ArkUI_AnimatorEvent event;
             event.userData = userData;
-            LOG_CALLBACK("OH_ArkUI_AnimatorOption_RegisterOnRepeatCallback", callback);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_AnimatorOption_RegisterOnRepeatCallback", callback);
             callback(&event);
         }
     });
@@ -655,7 +655,7 @@ ArkUICurveHandle CreateCustomCurve(ArkUI_Float32 (*interpolate)(ArkUI_Float32 fr
 {
     auto func = [interpolate, userData](float value) -> float {
         if (interpolate) {
-            LOG_CALLBACK("OH_ArkUI_Curve_CreateCustomCurve", interpolate);
+            LOG_CALLBACK_DEBUG("OH_ArkUI_Curve_CreateCustomCurve", interpolate);
             return interpolate(value, userData);
         }
         return 0.0f;

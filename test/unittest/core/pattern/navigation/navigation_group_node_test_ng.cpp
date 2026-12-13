@@ -22,7 +22,7 @@
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
-
+#include "core/components_ng/manager/force_split/force_split_manager.h"
 #include "core/components_ng/pattern/navigation/navigation_model_static.h"
 #include "core/components_ng/pattern/navigation/navigation_model_ng.h"
 #include "core/components_ng/pattern/navigation/nav_bar_pattern.h"
@@ -45,6 +45,21 @@ void RunNavigationStackSync(const RefPtr<NavigationPattern>& navigationPattern)
     navigationPattern->MarkNeedSyncWithJsStack();
     navigationPattern->SyncWithJsStackIfNeeded();
 }
+
+// test stack that can create a related NavDestination on demand
+class RelatedPageTestStack : public MockNavigationStack {
+public:
+    RefPtr<NavDestinationGroupNode> createdDest_;
+    bool CreateRelatedDestination(
+        const std::string& name, const WeakPtr<UINode>& customNode, RefPtr<UINode>& node) override
+    {
+        createdDest_ = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(),
+            []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+        node = createdDest_;
+        return true;
+    }
+};
 } // namespace
 class NavigationGroupNodeTestNg : public testing::Test {
 public:
@@ -1987,21 +2002,54 @@ HWTEST_F(NavigationGroupNodeTestNg, OnDetachFromMainTreeTest001, TestSize.Level1
 
 /*
  * @tc.name: LoadRelatedPageIfNeededTest001
- * @tc.desc: Test LoadRelatedPageIfNeeded loads related page
+ * @tc.desc: Test LoadRelatedPageIfNeeded skips loading when force split is not enabled,
+ *           and loads the related page after force split is enabled.
+ *           New precondition: !IsForceSplitEnable(false) => early return.
  * @tc.type: FUNC
  */
 HWTEST_F(NavigationGroupNodeTestNg, LoadRelatedPageIfNeededTest001, TestSize.Level1)
 {
     NavigationGroupNodeTestNg::SetUpTestCase();
-    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    auto mockNavPathStack = AceType::MakeRefPtr<RelatedPageTestStack>();
     NavigationModelNG navigationModel;
     navigationModel.Create();
     navigationModel.SetNavigationStack(mockNavPathStack);
     auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
     ASSERT_NE(navigation, nullptr);
+    auto pattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(pattern, nullptr);
+    // parent custom node is required by NavigationPattern::CreateRelatedDestination
+    auto parentNode = FrameNode::CreateFrameNode(
+        "parentNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TextPattern>());
+    ASSERT_NE(parentNode, nullptr);
+    pattern->SetParentCustomNode(parentNode);
 
+    auto context = navigation->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto forceSplitMgr = context->GetForceSplitManager();
+    ASSERT_NE(forceSplitMgr, nullptr);
+
+    // all other conditions met (supported / related name / target nav), but not enabled yet
+    forceSplitMgr->SetForceSplitSupported(true);
+    forceSplitMgr->SetRelatedPageName("RelatedPage");
+    pattern->SetIsTargetForceSplitNav(true);
+
+    auto childrenCountBefore = navigation->TotalChildCount();
     navigation->LoadRelatedPageIfNeeded();
-    ASSERT_NE(navigation, nullptr);
+    // IsForceSplitEnable(false) is false => loading is skipped
+    EXPECT_EQ(navigation->GetRelatedPageDestNode(), nullptr);
+    EXPECT_EQ(navigation->TotalChildCount(), childrenCountBefore);
+
+    // enable force split => related page is loaded and attached
+    forceSplitMgr->SetForceSplitEnable(true, ForceSplitMode::WIDE_SPLIT);
+    navigation->LoadRelatedPageIfNeeded();
+    EXPECT_EQ(navigation->GetRelatedPageDestNode(), mockNavPathStack->createdDest_);
+    EXPECT_EQ(navigation->TotalChildCount(), childrenCountBefore + 1);
+
+    // reset force split config to avoid affecting other cases
+    forceSplitMgr->SetForceSplitEnable(false, ForceSplitMode::NOT_SPLIT);
+    forceSplitMgr->SetForceSplitSupported(false);
+    forceSplitMgr->SetRelatedPageName("");
     NavigationGroupNodeTestNg::TearDownTestCase();
 }
 
@@ -2174,6 +2222,1043 @@ HWTEST_F(NavigationGroupNodeTestNg, InitNavigationId005, TestSize.Level1)
     navigation->recoverable_ = true;
     navigation->InitNavigationId();
     EXPECT_TRUE(navigation->GetCurId().find("navBar-") == 0);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: StartSplitPushAnimation001
+ * @tc.desc: Branch: force split push animation chain (CreateSplitPushAnimation success,
+ *           UpdateForceSplitTransitionAuxiliaryState true then recover by synchronous finish callback)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, StartSplitPushAnimation001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+
+    auto pushExitNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(pushExitNode, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+    // bind navigation node so the TRANSITION_MOVE translate calculation can be resolved
+    pushExitNode->GetPattern<NavDestinationPattern>()->SetNavigationNode(navigation);
+    preNode->GetPattern<NavDestinationPattern>()->SetNavigationNode(navigation);
+    curNode->GetPattern<NavDestinationPattern>()->SetNavigationNode(navigation);
+    navigation->SetPrimaryPartitionWidth(100.0f);
+    navigation->SetSecondaryPartitionWidth(200.0f);
+    navigation->SetDividerWidth(8.0f);
+
+    navigation->StartSplitPushAnimation(pushExitNode, preNode, curNode);
+    // mock animation utils returns a valid animation object
+    EXPECT_EQ(navigation->splitPushAnimations_.size(), 1);
+    // auxiliary state was increased on start and recovered by the synchronous finish callback
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 0);
+    EXPECT_TRUE(navigation->IsOnAnimation());
+    EXPECT_EQ(pushExitNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::MOVE_PUSH);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: StartSplitPopAnimation001
+ * @tc.desc: Branch: force split pop animation chain (CreateSplitPopAnimation success,
+ *           UpdateForceSplitTransitionAuxiliaryState true then recover by synchronous finish callback)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, StartSplitPopAnimation001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+
+    auto popEnterNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(popEnterNode, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+    popEnterNode->GetPattern<NavDestinationPattern>()->SetNavigationNode(navigation);
+    preNode->GetPattern<NavDestinationPattern>()->SetNavigationNode(navigation);
+    curNode->GetPattern<NavDestinationPattern>()->SetNavigationNode(navigation);
+    navigation->SetPrimaryPartitionWidth(100.0f);
+    navigation->SetSecondaryPartitionWidth(200.0f);
+    navigation->SetDividerWidth(8.0f);
+
+    navigation->StartSplitPopAnimation(popEnterNode, preNode, curNode);
+    EXPECT_EQ(navigation->splitPopAnimations_.size(), 1);
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 0);
+    EXPECT_TRUE(navigation->IsOnAnimation());
+    EXPECT_EQ(popEnterNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::MOVE_POP);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: StartSplitAnimationNullParam001
+ * @tc.desc: Branch: CHECK_NULL_VOID(pushExitNode/popEnterNode) early return of
+ *           StartSplitPushAnimation/StartSplitPopAnimation
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, StartSplitAnimationNullParam001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    navigation->StartSplitPushAnimation(nullptr, preNode, curNode);
+    EXPECT_TRUE(navigation->splitPushAnimations_.empty());
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 0);
+    EXPECT_FALSE(navigation->IsOnAnimation());
+
+    navigation->StartSplitPopAnimation(nullptr, preNode, curNode);
+    EXPECT_TRUE(navigation->splitPopAnimations_.empty());
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 0);
+    EXPECT_FALSE(navigation->IsOnAnimation());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: UpdateForceSplitTransitionAuxiliaryState001
+ * @tc.desc: Branch: reference counted auxiliary state (count>1 early return, count>0 after
+ *           decrease early return, count<=0 keep zero) and divider/dragBar visibility updates
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, UpdateForceSplitTransitionAuxiliaryState001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto dividerNode = FrameNode::CreateFrameNode(
+        "divider", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(dividerNode, nullptr);
+    auto dragBarNode = FrameNode::CreateFrameNode(
+        "dragBar", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(dragBarNode, nullptr);
+    auto primaryContentNode = FrameNode::CreateFrameNode(
+        "primaryContent", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(primaryContentNode, nullptr);
+    auto contentNode = FrameNode::CreateFrameNode(
+        "content", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(contentNode, nullptr);
+    navigation->SetDividerNode(dividerNode);
+    navigation->SetDragBarNode(dragBarNode);
+    navigation->SetPrimaryContentNode(primaryContentNode);
+    navigation->SetContentNode(contentNode);
+
+    // branch: hasRunningAnimation = true, count 0 -> 1, divider hidden and dragBar invisible
+    navigation->UpdateForceSplitTransitionAuxiliaryState(true);
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 1);
+    EXPECT_EQ(dragBarNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+    ASSERT_TRUE(dividerNode->GetRenderContext()->GetOpacity().has_value());
+    EXPECT_DOUBLE_EQ(dividerNode->GetRenderContext()->GetOpacity().value(), 0.0);
+    // branch: count > 1 early return, auxiliary state unchanged
+    navigation->UpdateForceSplitTransitionAuxiliaryState(true);
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 2);
+    // branch: hasRunningAnimation = false, count still > 0 after decrease, keep auxiliary state
+    navigation->UpdateForceSplitTransitionAuxiliaryState(false);
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 1);
+    EXPECT_EQ(dragBarNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+    // branch: count decreases to 0, divider and dragBar become visible again
+    navigation->UpdateForceSplitTransitionAuxiliaryState(false);
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 0);
+    EXPECT_EQ(dragBarNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::VISIBLE);
+    ASSERT_TRUE(dividerNode->GetRenderContext()->GetOpacity().has_value());
+    EXPECT_DOUBLE_EQ(dividerNode->GetRenderContext()->GetOpacity().value(), 1.0);
+    // branch: count <= 0, keeps zero, no crash
+    navigation->UpdateForceSplitTransitionAuxiliaryState(false);
+    EXPECT_EQ(navigation->forceSplitRunningAnimationCount_, 0);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: StopForceSplitAnimations001
+ * @tc.desc: Branch: StopForceSplitAnimations clears split push/pop animation lists
+ *           (including null animation entry skip branch)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, StopForceSplitAnimations001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto pushExitNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(pushExitNode, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+    navigation->StartSplitPushAnimation(pushExitNode, preNode, curNode);
+    ASSERT_EQ(navigation->splitPushAnimations_.size(), 1);
+    // push a null entry to cover the null animation skip branch
+    navigation->splitPopAnimations_.emplace_back(nullptr);
+
+    navigation->StopForceSplitAnimations();
+    EXPECT_TRUE(navigation->splitPushAnimations_.empty());
+    EXPECT_TRUE(navigation->splitPopAnimations_.empty());
+    // branch: call again on empty lists
+    navigation->StopForceSplitAnimations();
+    EXPECT_TRUE(navigation->splitPushAnimations_.empty());
+    EXPECT_TRUE(navigation->splitPopAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: ReorderAnimatingDestination001
+ * @tc.desc: Branch: remainDestination moves after maxAnimatingDestination and
+ *           curTopDestination moves after remainDestination
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, ReorderAnimatingDestination001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationContent = FrameNode::CreateFrameNode(
+        "navigationContent", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(navigationContent, nullptr);
+    auto maxAnimatingDestination = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(maxAnimatingDestination, nullptr);
+    auto remainDestination = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(remainDestination, nullptr);
+    auto curTopDestination = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curTopDestination, nullptr);
+    // initial order: [maxAnimating, curTop, remain]
+    navigationContent->AddChild(maxAnimatingDestination);
+    navigationContent->AddChild(curTopDestination);
+    navigationContent->AddChild(remainDestination);
+
+    RefPtr<FrameNode> contentNode = navigationContent;
+    RefPtr<UINode> maxAnimatingNode = maxAnimatingDestination;
+    RefPtr<UINode> remainNode = remainDestination;
+    RefPtr<UINode> curTopNode = curTopDestination;
+    navigation->ReorderAnimatingDestination(contentNode, maxAnimatingNode, remainNode, curTopNode);
+    // expected order: [maxAnimating, remain, curTop]
+    EXPECT_TRUE(navigationContent->GetChildAtIndex(0) == maxAnimatingDestination);
+    EXPECT_TRUE(navigationContent->GetChildAtIndex(1) == remainDestination);
+    EXPECT_TRUE(navigationContent->GetChildAtIndex(2) == curTopDestination);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: CreateSoftAnimationWithPush001
+ * @tc.desc: Branch: isNavBar && !overlayPush => navBar SoftTransitionPushAction and
+ *           curNode InitSoftTransitionPush(true)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, CreateSoftAnimationWithPush001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    NavigationGroupNode::AnimationFinishCallback callback = []() {};
+    RefPtr<FrameNode> preFrameNode = navBarNode;
+    RefPtr<FrameNode> curFrameNode = curNode;
+    TransitionUnitInfo preInfo(preFrameNode, false, 1);
+    TransitionUnitInfo curInfo(curFrameNode, false, 2);
+    navigation->CreateSoftAnimationWithPush(preInfo, curInfo, callback, true);
+    EXPECT_EQ(navBarNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_TRUE(curNode->IsOnAnimation());
+    EXPECT_FALSE(navigation->pushAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: CreateSoftAnimationWithPush002
+ * @tc.desc: Branch: !isNavBar => preNode/curNode InitSoftTransitionPush(false/true)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, CreateSoftAnimationWithPush002, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    NavigationGroupNode::AnimationFinishCallback callback = []() {};
+    RefPtr<FrameNode> preFrameNode = preNode;
+    RefPtr<FrameNode> curFrameNode = curNode;
+    TransitionUnitInfo preInfo(preFrameNode, false, 1);
+    TransitionUnitInfo curInfo(curFrameNode, false, 2);
+    navigation->CreateSoftAnimationWithPush(preInfo, curInfo, callback, false);
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_TRUE(preNode->IsOnAnimation());
+    EXPECT_TRUE(curNode->IsOnAnimation());
+    EXPECT_FALSE(navigation->pushAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: CreateSoftAnimationWithPush003
+ * @tc.desc: Branch: preUseCustomTransition/curUseCustomTransition = true => skip InitSoftTransitionPush
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, CreateSoftAnimationWithPush003, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    NavigationGroupNode::AnimationFinishCallback callback = []() {};
+    RefPtr<FrameNode> preFrameNode = preNode;
+    RefPtr<FrameNode> curFrameNode = curNode;
+    TransitionUnitInfo preInfo(preFrameNode, true, 1);
+    TransitionUnitInfo curInfo(curFrameNode, true, 2);
+    navigation->CreateSoftAnimationWithPush(preInfo, curInfo, callback, false);
+    // both nodes own custom transition, init branch is skipped and types stay NONE
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_FALSE(preNode->IsOnAnimation());
+    EXPECT_FALSE(navigation->pushAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: CreateSoftAnimationWithPop001
+ * @tc.desc: Branch: isNavBar && !overlayPop => curNode NavBarNode InitSoftTransitionPop and
+ *           preNode InitSoftTransitionPop(false)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, CreateSoftAnimationWithPop001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+
+    NavigationGroupNode::AnimationFinishCallback callback = []() {};
+    RefPtr<FrameNode> preFrameNode = preNode;
+    RefPtr<FrameNode> curFrameNode = navBarNode;
+    TransitionUnitInfo preInfo(preFrameNode, false, 1);
+    TransitionUnitInfo curInfo(curFrameNode, false, 2);
+    navigation->CreateSoftAnimationWithPop(preInfo, curInfo, callback, true);
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_TRUE(preNode->IsOnAnimation());
+    EXPECT_EQ(navBarNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_FALSE(navigation->popAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: CreateSoftAnimationWithPop002
+ * @tc.desc: Branch: !isNavBar => curNode NavDestination InitSoftTransitionPop(true)
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, CreateSoftAnimationWithPop002, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    NavigationGroupNode::AnimationFinishCallback callback = []() {};
+    RefPtr<FrameNode> preFrameNode = preNode;
+    RefPtr<FrameNode> curFrameNode = curNode;
+    TransitionUnitInfo preInfo(preFrameNode, false, 1);
+    TransitionUnitInfo curInfo(curFrameNode, false, 2);
+    navigation->CreateSoftAnimationWithPop(preInfo, curInfo, callback, false);
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_FALSE(navigation->popAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: TransitionWithPushSoft001
+ * @tc.desc: Branch: SystemProperties::IsSoftPageTransition() == true in TransitionWithPush
+ *           => CreateSoftAnimationWithPush path
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, TransitionWithPushSoft001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    navigation->TransitionWithPush(preNode, curNode, false);
+    // soft push path initializes both destinations with soft transition types
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_FALSE(navigation->pushAnimations_.empty());
+    EXPECT_TRUE(navigation->IsOnAnimation());
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: TransitionWithPopSoft001
+ * @tc.desc: Branch: SystemProperties::IsSoftPageTransition() == true in TransitionWithPop
+ *           => CreateSoftAnimationWithPop path
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, TransitionWithPopSoft001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    auto backupSoftPageTransition = SystemProperties::softPagetransition_;
+    SystemProperties::softPagetransition_ = true;
+    navigation->TransitionWithPop(preNode, curNode, false);
+    // soft pop path initializes both destinations with soft transition types
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_FALSE(navigation->popAnimations_.empty());
+    SystemProperties::softPagetransition_ = backupSoftPageTransition;
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: GetStaticDeveloperPlaceholderNode001
+ * @tc.desc: Branch: node is nullptr / node is common frame node / node is BuilderProxyNode
+ *           with child / node is BuilderProxyNode without child
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, GetStaticDeveloperPlaceholderNode001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    // branch: node is nullptr
+    EXPECT_EQ(navigationNode->GetStaticDeveloperPlaceholderNode(nullptr), nullptr);
+    // branch: node tag is not proxy tag, returns node itself
+    auto directNode = FrameNode::CreateFrameNode(
+        "placeholder", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(directNode, nullptr);
+    EXPECT_EQ(navigationNode->GetStaticDeveloperPlaceholderNode(directNode), directNode);
+    // branch: BuilderProxyNode with a child, returns the first child
+    auto proxyNode = FrameNode::CreateFrameNode(
+        "BuilderProxyNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(proxyNode, nullptr);
+    auto childNode = FrameNode::CreateFrameNode(
+        "realNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(childNode, nullptr);
+    proxyNode->AddChild(childNode);
+    EXPECT_EQ(navigationNode->GetStaticDeveloperPlaceholderNode(proxyNode), childNode);
+    // branch: BuilderProxyNode without child, returns nullptr
+    auto emptyProxyNode = FrameNode::CreateFrameNode(
+        "BuilderProxyNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(emptyProxyNode, nullptr);
+    EXPECT_EQ(navigationNode->GetStaticDeveloperPlaceholderNode(emptyProxyNode), nullptr);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: SetStaticSplitPlaceholder001
+ * @tc.desc: Branch: placeholderContentNode_ is null => early return; placeholder has no
+ *           developer node => early return; first mount; replace previous placeholder
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, SetStaticSplitPlaceholder001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    ASSERT_NE(navigationNode, nullptr);
+    // branch: placeholderContentNode_ is null => early return, isStaticPlaceholder_ stays false
+    auto placeholder = FrameNode::CreateFrameNode(
+        "placeholder", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(placeholder, nullptr);
+    navigationNode->SetStaticSplitPlaceholder(placeholder);
+    EXPECT_FALSE(navigationNode->GetIsStaticPlaceholder());
+
+    // branch: placeholder without developer node (empty BuilderProxyNode) => early return
+    auto placeholderContent = FrameNode::CreateFrameNode(
+        "placeholderContent", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(placeholderContent, nullptr);
+    navigationNode->SetPlaceholderContentNode(placeholderContent);
+    auto emptyProxyNode = FrameNode::CreateFrameNode(
+        "BuilderProxyNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(emptyProxyNode, nullptr);
+    navigationNode->SetStaticSplitPlaceholder(emptyProxyNode);
+    EXPECT_TRUE(navigationNode->GetIsStaticPlaceholder());
+    EXPECT_EQ(placeholderContent->TotalChildCount(), 0);
+
+    // branch: first valid placeholder is mounted to placeholderContentNode_
+    navigationNode->SetStaticSplitPlaceholder(placeholder);
+    EXPECT_TRUE(navigationNode->GetIsStaticPlaceholder());
+    EXPECT_TRUE(placeholderContent->GetChildAtIndex(0) == placeholder);
+    EXPECT_FALSE(placeholder->GetEventHub<EventHub>()->IsEnabled());
+    EXPECT_FALSE(placeholder->GetOrCreateFocusHub()->IsFocusable());
+
+    // branch: replace with a different placeholder
+    auto placeholderTwo = FrameNode::CreateFrameNode(
+        "placeholderTwo", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(placeholderTwo, nullptr);
+    navigationNode->SetStaticSplitPlaceholder(placeholderTwo);
+    EXPECT_TRUE(placeholderContent->GetChildAtIndex(0) == placeholderTwo);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: UpdateVisibilityAfterOverlayTransition001
+ * @tc.desc: Branch: navDestination is null / IsOnAnimation / not full screen overlay /
+ *           transition type is not EXIT_POP; deep branch reveals navBar visibility
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, UpdateVisibilityAfterOverlayTransition001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+    auto navDestination = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestination, nullptr);
+
+    // branch: navDestination is null
+    navigation->UpdateVisibilityAfterOverlayTransition(nullptr);
+    // branch: IsOnAnimation() is true
+    navigation->SetIsOnAnimation(true);
+    navDestination->SetIsFullScreenOverlay(true);
+    navDestination->SetTransitionType(PageTransitionType::EXIT_POP);
+    navigation->UpdateVisibilityAfterOverlayTransition(navDestination);
+    // branch: not full screen overlay
+    navigation->SetIsOnAnimation(false);
+    navDestination->SetIsFullScreenOverlay(false);
+    navigation->UpdateVisibilityAfterOverlayTransition(navDestination);
+    // branch: transition type is not EXIT_POP
+    navDestination->SetIsFullScreenOverlay(true);
+    navDestination->SetTransitionType(PageTransitionType::ENTER_POP);
+    navigation->UpdateVisibilityAfterOverlayTransition(navDestination);
+    EXPECT_EQ(navBarNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::VISIBLE);
+
+    // deep branch: overlay EXIT_POP reveals navBar (no destination in stack)
+    navBarNode->GetLayoutProperty()->UpdateVisibility(VisibleType::GONE);
+    navDestination->SetTransitionType(PageTransitionType::EXIT_POP);
+    navigation->UpdateVisibilityAfterOverlayTransition(navDestination);
+    EXPECT_EQ(navBarNode->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::VISIBLE);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: InitPopPreList001
+ * @tc.desc: Branch: node exists in curNavList => skip; node not in curNavList =>
+ *           SystemTransitionPopStart(false) and collect; force split primary node skip
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, InitPopPreList001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto preDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preDest, nullptr);
+    auto preDestTwo = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preDestTwo, nullptr);
+    std::vector<std::pair<std::string, WeakPtr<UINode>>> preNodes;
+    preNodes.emplace_back(std::make_pair("pageOne", WeakPtr<UINode>(preDest)));
+    preNodes.emplace_back(std::make_pair("pageTwo", WeakPtr<UINode>(preDestTwo)));
+    mockNavPathStack->navPathListBeforePoped_ = preNodes;
+    navigation->preLastStandardIndex_ = 0;
+
+    std::vector<WeakPtr<FrameNode>> curNavList;
+    curNavList.emplace_back(WeakPtr<FrameNode>(preDest));
+    std::vector<WeakPtr<FrameNode>> preNavList;
+    navigation->InitPopPreList(preDestTwo, preNavList, curNavList, false);
+    // pageOne is in curNavList and skipped, pageTwo is collected with EXIT_POP
+    EXPECT_EQ(preNavList.size(), 1);
+    EXPECT_EQ(preDest->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_EQ(preDestTwo->GetTransitionType(), PageTransitionType::EXIT_POP);
+
+    // branch: onlyHandleCurrentOverlay only handles the current pre node
+    std::vector<WeakPtr<FrameNode>> overlayPreNavList;
+    navigation->InitPopPreList(preDestTwo, overlayPreNavList, curNavList, true);
+    EXPECT_EQ(overlayPreNavList.size(), 1);
+
+    // branch: force split success and node is in primary partition => skip
+    navigationPattern->forceSplitSuccess_ = true;
+    preDestTwo->SetIsShowInPrimaryPartition(true);
+    std::vector<WeakPtr<FrameNode>> splitPreNavList;
+    navigation->InitPopPreList(preDestTwo, splitPreNavList, curNavList, false);
+    EXPECT_TRUE(splitPreNavList.empty());
+    navigationPattern->forceSplitSuccess_ = false;
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: InitPopCurList001
+ * @tc.desc: Branch: isNavbarNeedAnimation && STACK mode => navBar enter pop; collect cur
+ *           nodes; skipUnderlyingAnimation => early return
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, InitPopCurList001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+    auto curDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curDest, nullptr);
+    mockNavPathStack->navPathList_.emplace_back(std::make_pair("curPage", curDest));
+    navigation->lastStandardIndex_ = 0;
+    navigation->SetNeedSetInvisible(true);
+
+    std::vector<WeakPtr<FrameNode>> curNavList;
+    navigation->InitPopCurList(curDest, curNavList, true, false);
+    // navBar joins the pop animation in STACK mode and current destination is collected
+    EXPECT_EQ(curNavList.size(), 2);
+    EXPECT_EQ(navBarNode->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_EQ(curDest->GetTransitionType(), PageTransitionType::ENTER_POP);
+    EXPECT_FALSE(navigation->GetNeedSetInvisible());
+
+    // branch: skipUnderlyingAnimation => empty list
+    std::vector<WeakPtr<FrameNode>> skippedCurNavList;
+    navigation->InitPopCurList(curDest, skippedCurNavList, true, true);
+    EXPECT_TRUE(skippedCurNavList.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: InitPushPreList001
+ * @tc.desc: Branch: isNavbarNeedAnimation && STACK mode => navBar exit push; node in
+ *           curNavList skipped; skipUnderlyingAnimation => early return
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, InitPushPreList001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+    auto preDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preDest, nullptr);
+    auto preDestTwo = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preDestTwo, nullptr);
+    std::vector<std::pair<std::string, WeakPtr<UINode>>> preNodes;
+    preNodes.emplace_back(std::make_pair("pageOne", WeakPtr<UINode>(preDest)));
+    preNodes.emplace_back(std::make_pair("pageTwo", WeakPtr<UINode>(preDestTwo)));
+    mockNavPathStack->navPathListBeforePoped_ = preNodes;
+    navigation->preLastStandardIndex_ = 0;
+    navigation->SetNeedSetInvisible(true);
+
+    std::vector<WeakPtr<FrameNode>> curNavList;
+    curNavList.emplace_back(WeakPtr<FrameNode>(preDest));
+    std::vector<WeakPtr<FrameNode>> prevNavList;
+    navigation->InitPushPreList(preDestTwo, prevNavList, curNavList, true, false);
+    // navBar joins exit push and pageTwo is collected, pageOne skipped since in curNavList
+    EXPECT_EQ(prevNavList.size(), 2);
+    EXPECT_EQ(navBarNode->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_EQ(preDest->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_EQ(preDestTwo->GetTransitionType(), PageTransitionType::EXIT_PUSH);
+    EXPECT_FALSE(navigation->GetNeedSetInvisible());
+
+    // branch: skipUnderlyingAnimation => early return
+    std::vector<WeakPtr<FrameNode>> skippedPrevNavList;
+    navigation->InitPushPreList(preDestTwo, skippedPrevNavList, curNavList, true, true);
+    EXPECT_TRUE(skippedPrevNavList.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: InitPushCurList001
+ * @tc.desc: Branch: onlyHandleCurrentOverlay => only cur node; otherwise collect nodes
+ *           from lastStandardIndex_ to cur index
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, InitPushCurList001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto curDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curDest, nullptr);
+    curDest->SetIndex(0);
+    mockNavPathStack->navPathList_.emplace_back(std::make_pair("curPage", curDest));
+    navigation->lastStandardIndex_ = 0;
+
+    // branch: onlyHandleCurrentOverlay => only the current overlay node is collected
+    std::vector<WeakPtr<FrameNode>> overlayCurNavList;
+    navigation->InitPushCurList(curDest, overlayCurNavList, true);
+    EXPECT_EQ(overlayCurNavList.size(), 1);
+    EXPECT_EQ(curDest->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+
+    // branch: collect all nodes from lastStandardIndex_ to cur node index
+    curDest->SetTransitionType(PageTransitionType::NONE);
+    std::vector<WeakPtr<FrameNode>> curNavList;
+    navigation->InitPushCurList(curDest, curNavList, false);
+    EXPECT_EQ(curNavList.size(), 1);
+    EXPECT_EQ(curDest->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: FindNodesPoped001
+ * @tc.desc: Branch: curNode is not NavDestination => search from index 0;
+ *           node in cur stack but below last standard => invisible; node not in cur
+ *           stack => collected as poped node
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, FindNodesPoped001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    // curNode is not a NavDestination, so the search starts from index 0
+    auto curNode = FrameNode::CreateFrameNode(
+        "curNode", ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(curNode, nullptr);
+    auto stayDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(stayDest, nullptr);
+    stayDest->SetIndex(0);
+    auto popedDest = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(popedDest, nullptr);
+    // pre stack contains [stayDest, popedDest], current stack only contains stayDest
+    std::vector<std::pair<std::string, WeakPtr<UINode>>> preNodes;
+    preNodes.emplace_back(std::make_pair("stayPage", WeakPtr<UINode>(stayDest)));
+    preNodes.emplace_back(std::make_pair("popedPage", WeakPtr<UINode>(popedDest)));
+    mockNavPathStack->navPathListBeforePoped_ = preNodes;
+    mockNavPathStack->navPathList_.emplace_back(std::make_pair("stayPage", stayDest));
+    navigation->preLastStandardIndex_ = 0;
+    navigation->lastStandardIndex_ = 1;
+
+    auto popedNodes = navigation->FindNodesPoped(popedDest, curNode);
+    // popedPage is not in current stack and is collected; stayPage is in current stack
+    // and below last standard index so it becomes invisible
+    EXPECT_EQ(popedNodes.size(), 1);
+    EXPECT_EQ(popedNodes.front().Upgrade(), popedDest);
+    EXPECT_EQ(stayDest->GetLayoutProperty()->GetVisibilityValue(VisibleType::VISIBLE), VisibleType::INVISIBLE);
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: HandleBackTest003
+ * @tc.desc: Branch: isLastChild && !isForceSplit && mode == SPLIT && !fullScreenOverlay =>
+ *           false; mode == SPLIT && fullScreenOverlay => true; mode == STACK && hideNavBar
+ *           => false; isForceSplit => true
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, HandleBackTest003, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto stack = navigationPattern->GetNavigationStack();
+    ASSERT_NE(stack, nullptr);
+    auto navDestination = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDestination, nullptr);
+    stack->Add("test", navDestination);
+
+    // branch: SPLIT mode and not full screen overlay, can not handle back
+    navigationPattern->SetNavigationMode(NavigationMode::SPLIT);
+    EXPECT_FALSE(navigation->HandleBack(navDestination, true, false));
+    // branch: SPLIT mode but destination is full screen overlay, handle back
+    navDestination->SetIsFullScreenOverlay(true);
+    stack->Add("test", navDestination);
+    EXPECT_TRUE(navigation->HandleBack(navDestination, true, false));
+    // branch: STACK mode and hideNavBar is set, can not handle back
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    navDestination->SetIsFullScreenOverlay(false);
+    navigation->GetLayoutProperty<NavigationLayoutProperty>()->UpdateHideNavBar(true);
+    stack->Add("test", navDestination);
+    EXPECT_FALSE(navigation->HandleBack(navDestination, true, false));
+    // branch: force split success even hideNavBar not set, handle back
+    navigation->GetLayoutProperty<NavigationLayoutProperty>()->UpdateHideNavBar(false);
+    navigationPattern->forceSplitSuccess_ = true;
+    stack->Add("test", navDestination);
+    EXPECT_TRUE(navigation->HandleBack(navDestination, true, false));
+    navigationPattern->forceSplitSuccess_ = false;
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: CreateAnimationWithPushOverlay001
+ * @tc.desc: Branch: preNode is null => pre transition skipped; curNode is full screen
+ *           overlay => overlayPush skips preNode animation and mask
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, CreateAnimationWithPushOverlay001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+
+    // variant: preNode is null, only curNode runs push transition
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+    NavigationGroupNode::AnimationFinishCallback callback = []() {};
+    RefPtr<FrameNode> nullFrameNode;
+    RefPtr<FrameNode> curFrameNode = curNode;
+    TransitionUnitInfo nullPreInfo(nullFrameNode, false, 1);
+    TransitionUnitInfo curInfo(curFrameNode, false, 2);
+    navigation->CreateAnimationWithPush(nullPreInfo, curInfo, callback, false);
+    EXPECT_EQ(curNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_FALSE(navigation->pushAnimations_.empty());
+
+    // variant: curNode is full screen overlay => overlayPush is true, preNode is skipped
+    navigation->CleanPushAnimations();
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    auto overlayNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(overlayNode, nullptr);
+    overlayNode->SetIsFullScreenOverlay(true);
+    RefPtr<FrameNode> overlayPreFrameNode = preNode;
+    RefPtr<FrameNode> overlayCurFrameNode = overlayNode;
+    TransitionUnitInfo preInfo(overlayPreFrameNode, false, 3);
+    TransitionUnitInfo overlayInfo(overlayCurFrameNode, false, 4);
+    navigation->CreateAnimationWithPush(preInfo, overlayInfo, callback, false);
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::NONE);
+    EXPECT_EQ(overlayNode->GetTransitionType(), PageTransitionType::ENTER_PUSH);
+    EXPECT_FALSE(navigation->pushAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: TransitionWithDialogPushNullParam001
+ * @tc.desc: Branch: preNode or curNode is null => TransitionWithDialogPush early return
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, TransitionWithDialogPushNullParam001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto curNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(curNode, nullptr);
+
+    // both null
+    navigation->TransitionWithDialogPush(nullptr, nullptr, false);
+    EXPECT_TRUE(navigation->pushAnimations_.empty());
+    // preNode null
+    navigation->TransitionWithDialogPush(nullptr, curNode, false);
+    EXPECT_TRUE(navigation->pushAnimations_.empty());
+    // curNode null
+    navigation->TransitionWithDialogPush(curNode, nullptr, false);
+    EXPECT_TRUE(navigation->pushAnimations_.empty());
+    NavigationGroupNodeTestNg::TearDownTestCase();
+}
+
+/*
+ * @tc.name: TransitionWithDialogPopOverlay001
+ * @tc.desc: Branch: preNode is full screen overlay => overlayPop only handles current
+ *           overlay page, curNode falls back to navBar, only preNode animated
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationGroupNodeTestNg, TransitionWithDialogPopOverlay001, TestSize.Level1)
+{
+    NavigationGroupNodeTestNg::SetUpTestCase();
+    auto mockNavPathStack = AceType::MakeRefPtr<MockNavigationStack>();
+    NavigationModelNG navigationModel;
+    navigationModel.Create();
+    navigationModel.SetNavigationStack(mockNavPathStack);
+    auto navigation = AceType::DynamicCast<NavigationGroupNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(navigation, nullptr);
+    auto navigationPattern = navigation->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    navigationPattern->SetNavigationMode(NavigationMode::STACK);
+    auto navBarNode = NavBarNode::GetOrCreateNavBarNode(V2::NAVBAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavBarPattern>(); });
+    ASSERT_NE(navBarNode, nullptr);
+    navigation->SetNavBarNode(navBarNode);
+    auto preNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(preNode, nullptr);
+    preNode->SetIsFullScreenOverlay(true);
+
+    navigation->TransitionWithDialogPop(preNode, nullptr, false);
+    // overlay pop only animates the overlay page itself
+    EXPECT_EQ(preNode->GetTransitionType(), PageTransitionType::EXIT_POP);
+    EXPECT_EQ(navigation->popAnimations_.size(), 1);
     NavigationGroupNodeTestNg::TearDownTestCase();
 }
 

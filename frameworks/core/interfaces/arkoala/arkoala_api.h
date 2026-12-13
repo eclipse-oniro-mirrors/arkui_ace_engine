@@ -51,10 +51,10 @@ class SymbolEffectOptions;
 extern "C" {
 #endif
 
-#define ARKUI_FULL_API_VERSION 146
+#define ARKUI_FULL_API_VERSION 147
 // When changing ARKUI_BASIC_API_VERSION, ARKUI_FULL_API_VERSION must be
 // increased as well.
-#define ARKUI_NODE_API_VERSION 146
+#define ARKUI_NODE_API_VERSION 147
 
 #define ARKUI_BASIC_API_VERSION 8
 #define ARKUI_EXTENDED_API_VERSION 8
@@ -1589,6 +1589,7 @@ enum ArkUIEventCategory {
     DIGITAL_CROWN_EVENT = 22,
     TEXT_EDITOR_CHANGE_EVENT = 23,
     GESTURE_COLLECT_INTERCEPT_EVENT = 24,
+    TOUCH_PAD_EVENT = 25,
 };
 
 #define ARKUI_MAX_EVENT_NUM 1000
@@ -1634,6 +1635,8 @@ enum ArkUIEventSubKind {
     ON_STACK_OVERFLOW_SCROLL,
     ON_NEED_SOFTKEYBOARD,
     ON_GESTURE_COLLECT_INTERCEPT,
+    ON_TOUCH_PAD_EVENT,
+    ON_TOUCH_PAD_EVENT_INTERCEPT,
     ON_DETECT_RESULT_UPDATE = ARKUI_MAX_EVENT_NUM * ARKUI_TEXT,
     ON_TEXT_SPAN_LONG_PRESS,
     ON_TEXT_TEXT_SELECTION_CHANGE,
@@ -5941,6 +5944,10 @@ struct ArkUITabsModifier {
     void (*resetTabViewCustomization)(ArkUINodeHandle node);
     void (*setShowBottomBarOnSidebarCollapse)(ArkUINodeHandle node, ArkUI_Bool show);
     void (*resetShowBottomBarOnSidebarCollapse)(ArkUINodeHandle node);
+    void (*setTabSidebarResizable)(ArkUINodeHandle node, ArkUI_Bool resizable);
+    void (*resetTabSidebarResizable)(ArkUINodeHandle node);
+    void (*setOnSidebarStatusChange)(ArkUINodeHandle node, void* callback);
+    void (*resetOnSidebarStatusChange)(ArkUINodeHandle node);
 };
 
 struct ArkUIStepperItemModifier {
@@ -7677,6 +7684,15 @@ struct ArkUIWaterFlowModifier {
     void* (*getEventResetHandler)(uint32_t kind);
     void (*setSupportLazyLoadingEmptyBranch)(ArkUINodeHandle node, ArkUI_Bool enable);
     ArkUI_Bool (*getSupportLazyLoadingEmptyBranch)(ArkUINodeHandle node);
+    void (*setWaterFlowHeader)(ArkUINodeHandle node, ArkUINodeHandle header);
+    void (*resetWaterFlowHeader)(ArkUINodeHandle node);
+    ArkUINodeHandle (*getWaterFlowHeader)(ArkUINodeHandle node);
+    void (*setWaterFlowEdgeFooter)(ArkUINodeHandle node, ArkUINodeHandle footer);
+    void (*resetWaterFlowEdgeFooter)(ArkUINodeHandle node);
+    ArkUINodeHandle (*getWaterFlowEdgeFooter)(ArkUINodeHandle node);
+    void (*setWaterFlowSticky)(ArkUINodeHandle node, ArkUI_Int32 sticky);
+    void (*resetWaterFlowSticky)(ArkUINodeHandle node);
+    ArkUI_Int32 (*getWaterFlowSticky)(ArkUINodeHandle node);
 };
 
 struct ArkUIWaterFlowItemModifier {
@@ -11015,6 +11031,7 @@ struct ArkUIStyledStringAPI {
     void (*getReplacementStyledString)(const ArkUITextEditorChangeEvent* event,
         ArkUI_StyledString_Descriptor* descriptor);
     void (*getPreviewStyledString)(const ArkUITextEditorChangeEvent* event, ArkUI_StyledString_Descriptor* descriptor);
+    ArkUI_Int32 (*copyResizableLattice)(const void* source, void* destination);
 };
 
 typedef enum {

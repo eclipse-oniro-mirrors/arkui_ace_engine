@@ -48,7 +48,8 @@ import {
   ButtonType,
   Color,
   Text,
-  EffectComponent
+  EffectComponent,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 
 import {
@@ -488,6 +489,7 @@ export struct ChipGroup {
   @PropRef chipGroupSpace?: ChipGroupSpaceOptions = defaultTheme.chipGroupSpace;
   @PropRef backgroundSystemMaterial?: uiMaterial.Material = undefined;
   @PropRef selectedBackgroundSystemMaterial?: uiMaterial.Material = undefined;
+  @PropRef activatedVibrancyMode?: VibrancyMode = undefined;
   @BuilderParam suffix?: ChipGroupSuffixBuilder;
   public onChange: InnerCallback<Array<int>> = noop;
   public onItemsChange?: InnerCallback<ChipGroupItemOptions[]> = undefined;
@@ -776,6 +778,7 @@ export struct ChipGroup {
             backgroundColor: this.getBackgroundColor(),
             backgroundSystemMaterial: options.backgroundSystemMaterial,
             activatedBackgroundSystemMaterial: options.activatedBackgroundSystemMaterial,
+            activatedVibrancyMode: this.activatedVibrancyMode,
             size: this.getChipSize(),
             activatedBackgroundColor: this.getSelectedBackgroundColor(),
             accessibilitySelectedType:

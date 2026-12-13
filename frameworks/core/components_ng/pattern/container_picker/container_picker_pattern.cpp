@@ -18,6 +18,7 @@
 #include <string_view>
 
 #include <sys/time.h>
+#include "container_picker_pattern.h"
 
 #include "core/components_ng/render/drawing.h"
 #include "adapter/ohos/entrance/picker/picker_haptic_factory.h"
@@ -35,6 +36,7 @@
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_node.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "core/components/common/properties/text_style.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -470,11 +472,13 @@ void ContainerPickerPattern::FireAnimationEndEvent()
     host->OnAccessibilityEvent(AccessibilityEventType::TEXT_CHANGE);
     FireScrollStopEvent();
     ForceResetWithoutAnimation();
-    SetSelectedTextStyle(false);
     // Items scrolled into the visible window while the animation was running never got the picker
     // default text style (OnDirtyLayoutWrapperSwap skips SetDefaultTextStyle during that time).
     // Re-apply the default font size/color so those items match the other options.
+    // Must run BEFORE SetSelectedTextStyle: its restore-default-color branch overwrites any
+    // non-theme color with the default one, undoing the just-applied selected color for a frame.
     SetDefaultTextStyle(false);
+    SetSelectedTextStyle(false);
 }
 
 void ContainerPickerPattern::UpdateClipEdge()
@@ -632,6 +636,15 @@ Dimension ContainerPickerPattern::LinearFontSize(
     return start + (end - start) * percent;
 }
 
+FontWeight ContainerPickerPattern::LinearFontWeight(FontWeight start, FontWeight end, double percent)
+{
+    int startNum = static_cast<int>(ConvertFontWeight(start));
+    int endNum = static_cast<int>(ConvertFontWeight(end));
+    double result = static_cast<double>(startNum) +
+        (static_cast<double>(endNum) - static_cast<double>(startNum)) * percent;
+    return static_cast<FontWeight>(static_cast<int>(std::round(result)));
+}
+
 void ContainerPickerPattern::ApplyTextStyleToItem(const RefPtr<FrameNode>& node, bool isSelected)
 {
     CHECK_NULL_VOID(node);
@@ -705,12 +718,25 @@ void ContainerPickerPattern::UpdateSingleItemTextLinear(
     float itemCenter = (item.second.startPos + item.second.endPos) / 2.0f
         - static_cast<float>(mainDeltaSum_);
     float distance = std::abs(itemCenter - containerCenter);
-    double t = 1.0 - static_cast<double>(distance) / static_cast<double>(threshold);
-    if (t < 0.0) {
-        t = 0.0;
-    } else if (t > 1.0) {
-        t = 1.0;
+    // Identity + tent curve: the would-be selection (selectedIndex_, kept in sync with the
+    // geometric middle item by FireChangeEvent) is held ar the full selected style, matching
+    // TextPicker whose center option is always full selected; all other options use a linear
+    // tent over one item height so a light in-place swipe only grades the neighbours slightly
+    // (max ~0.4) instead of flashing them to (nearly) full selected style.
+    // The step at the selection flip (leaving 1 -> ~0.5, entering ~0.5 -> 1) happens once at
+    // the middle-item change - the same instant TextPicker swaps its center content.
+    double t = 1.0;
+    if (index != selectedIndex_) {
+        t = 1.0 - static_cast<double>(distance) / static_cast<double>(threshold);
+        if (t < 0.0) {
+            t = 0.0;
+        } else if (t > 1.0) {
+            t = 1.0;
+        }
     }
+    auto prevFontSize = textLayoutProperty->GetFontSize();
+    auto prevTextColor = textLayoutProperty->GetTextColor();
+    auto prevFontWeight = textLayoutProperty->GetFontWeight();
     Dimension itemSize = defaultSize;
     Color itemColor = defaultColor;
     auto it = originalItemStyle_.find(index);
@@ -722,8 +748,22 @@ void ContainerPickerPattern::UpdateSingleItemTextLinear(
     textLayoutProperty->UpdateFontSize(updateSize);
     Color updateColor = evaluator->Evaluate(itemColor, selectedColor, static_cast<float>(t));
     textLayoutProperty->UpdateTextColor(updateColor);
+    if (selectedTextStyle_.fontWeight.has_value()) {
+        FontWeight defaultWeight = (it != originalItemStyle_.end()) ? it->second.fontWeight : FontWeight::REGULAR;
+        FontWeight updateWeight = LinearFontWeight(defaultWeight, selectedTextStyle_.fontWeight.value(), t);
+        textLayoutProperty->UpdateFontWeight(updateWeight);
+    }
     textLayoutProperty->UpdateAlignment(Alignment::CENTER);
     UpdateTextNodeFontColor(textNode, updateColor);
+    // Same as SetSelectedTextStyle: layout property writes must be re-synced to the
+    // text render style, otherwise the interpolated size/color/weight of this frame
+    // keeps rendering with the style built before the update (visual flicker).
+    if (textLayoutProperty->GetFontSize() != prevFontSize ||
+        textLayoutProperty->GetTextColor() != prevTextColor ||
+        textLayoutProperty->GetFontWeight() != prevFontWeight) {
+        textNode->MarkModifyDone();
+        textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+    }
 }
 
 void ContainerPickerPattern::UpdateTextPropertiesLinear(bool isDown, double scale)
@@ -940,6 +980,13 @@ void ContainerPickerPattern::SetSelectedTextStyle(bool isUpdateTextStyle)
     Color defaultColor = theme ? theme->GetFontColor() : Color::BLACK;
     Dimension defaultSize(DEFAULT_FONT_SIZE, DimensionUnit::FP);
     animationProperties_.clear();
+    // During dragging / scroll animation the per-frame linear interpolation
+    // (UpdateSingleItemTextLinear, distance-based) is the only style writer.
+    // Snapping the selectedIndex_ item to the full selected style here would fight
+    // with the interpolated values frame by frame and make the text flicker/jump
+    // while on option crosses the selected/non-selected boundary. Only cache the
+    // original styles and rebuild the animation properties in that case.
+    bool isInterpolating = isDragging_ || isAnimationRunning_ || IsAxisAnimationRunning();
     int32_t idx = 0;
     for (const auto& item : itemPosition_) {
         auto index = ContainerPickerUtils::GetLoopIndex(item.first, totalItemCount_);
@@ -953,32 +1000,34 @@ void ContainerPickerPattern::SetSelectedTextStyle(bool isUpdateTextStyle)
         CacheOriginalItemStyle(index, textLayoutProperty, defaultSize, defaultColor,
             static_cast<int32_t>(textNode->GetId()));
         bool isCenter = (index == selectedIndex_);
-        auto prevFontSize = textLayoutProperty->GetFontSize();
-        auto prevTextColor = textLayoutProperty->GetTextColor();
-        auto prevAdaptMin = textLayoutProperty->GetAdaptMinFontSize();
-        auto prevAdaptMax = textLayoutProperty->GetAdaptMaxFontSize();
-        Color applyColor = textLayoutProperty->HasTextColor()
-            ? textLayoutProperty->GetTextColor().value() : defaultColor;
-        if (isCenter && HasSelectedTextStyle()) {
-            RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
-            ApplyCenterItemSelectedStyle(textLayoutProperty, applyColor);
-        } else {
-            RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
-        }
-        // Restore/apply write the layout property directly; without re-syncing the text
-        // pattern's render style (MarkModifyDone) the property says one size while the
-        // text keeps rendering with the style built before the update.
-        if (textLayoutProperty->GetFontSize() != prevFontSize ||
-            textLayoutProperty->GetTextColor() != prevTextColor ||
-            textLayoutProperty->GetAdaptMinFontSize() != prevAdaptMin ||
-            textLayoutProperty->GetAdaptMaxFontSize() != prevAdaptMax) {
-            textNode->MarkModifyDone();
-            textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+        if (!isInterpolating) {
+            auto prevFontSize = textLayoutProperty->GetFontSize();
+            auto prevTextColor = textLayoutProperty->GetTextColor();
+            auto prevAdaptMin = textLayoutProperty->GetAdaptMinFontSize();
+            auto prevAdaptMax = textLayoutProperty->GetAdaptMaxFontSize();
+            Color applyColor = textLayoutProperty->HasTextColor()
+                ? textLayoutProperty->GetTextColor().value() : defaultColor;
+            if (isCenter && HasSelectedTextStyle()) {
+                RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
+                ApplyCenterItemSelectedStyle(textLayoutProperty, applyColor);
+            } else {
+                RestoreItemOriginalStyle(index, textLayoutProperty, applyColor);
+            }
+            // Restore/apply write the layout property directly; without re-syncing the text
+            // pattern's render style (MarkModifyDone) the property says one size while the
+            // text keeps rendering with the style built before the update.
+            if (textLayoutProperty->GetFontSize() != prevFontSize ||
+                textLayoutProperty->GetTextColor() != prevTextColor ||
+                textLayoutProperty->GetAdaptMinFontSize() != prevAdaptMin ||
+                textLayoutProperty->GetAdaptMaxFontSize() != prevAdaptMax) {
+                textNode->MarkModifyDone();
+                textNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+            }
+            if (HasSelectedTextStyle()) {
+                UpdateTextNodeFontColor(textNode, applyColor);
+            }
         }
         AddAnimationTextProperties(idx, textLayoutProperty);
-        if (HasSelectedTextStyle()) {
-            UpdateTextNodeFontColor(textNode, applyColor);
-        }
         idx++;
     }
 }
@@ -1353,7 +1402,6 @@ void ContainerPickerPattern::HandleDragEnd(double dragVelocity, float mainDelta)
     StopHapticController();
     UpdateDragFRCSceneInfo(dragVelocity, SceneStatus::END);
     isDragging_ = false;
-    SetSelectedTextStyle(false);
 
     if (CheckDragOutOfBoundary()) {
         // spring back
@@ -2285,6 +2333,9 @@ void ContainerPickerPattern::ProcessScrollMotion(double position)
     HandleScroll(mainDelta, SCROLL_FROM_AXIS, NestedState::GESTURE, 0.0f);
     currentPos_ = position;
     PickerMarkDirty();
+    // Keep the selected-style gradient driven during mouse-wheel (axis) scrolling as well,
+    // matching the touch-drag path (HandleDragUpdate).
+    UpdateScrollTextAnimation(static_cast<double>(mainDelta));
 }
 
 } // namespace OHOS::Ace::NG

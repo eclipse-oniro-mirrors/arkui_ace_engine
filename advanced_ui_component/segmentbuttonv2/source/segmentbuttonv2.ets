@@ -305,6 +305,8 @@ export struct TabSegmentButtonV2 {
   interactionMode?: SegmentButtonV2InteractionMode = undefined;
   @Param
   enableStateAnimation?: boolean = false
+  @Param
+  selectedVibrancyMode?: VibrancyMode = undefined
 
   build() {
     SimpleSegmentButtonV2({
@@ -345,7 +347,8 @@ export struct TabSegmentButtonV2 {
       languageDirection: this.languageDirection,
       backgroundSystemMaterial: this.backgroundSystemMaterial,
       interactionMode: this.interactionMode,
-      enableStateAnimation: this.enableStateAnimation
+      enableStateAnimation: this.enableStateAnimation,
+      selectedVibrancyMode: this.selectedVibrancyMode
     })
   }
 }
@@ -464,7 +467,8 @@ export struct CapsuleSegmentButtonV2 {
       languageDirection: this.languageDirection,
       backgroundSystemMaterial: this.backgroundSystemMaterial,
       interactionMode: this.interactionMode,
-      enableStateAnimation: this.enableStateAnimation
+      enableStateAnimation: this.enableStateAnimation,
+      selectedVibrancyMode: this.selectedVibrancyMode
     })
   }
 }
@@ -592,6 +596,7 @@ struct SimpleSegmentButtonV2 {
   private dragWithPress: boolean = false;
   private focusGroupId: string = GroupIdGenerator.getInstance().generate();
   @Param enableStateAnimation?: boolean = false
+  @Param selectedVibrancyMode?: VibrancyMode = undefined
   @Local openSelectedItemSystemMaterial?: boolean = false;
   @Local selectedItemScale?: ScaleOptions;
   @Local tempDisableAnimation?: boolean = false;
@@ -637,6 +642,7 @@ struct SimpleSegmentButtonV2 {
               itemPadding: this.itemPadding,
               languageDirection: this.languageDirection,
               hasHybrid: this.getItems().hasHybrid,
+              selectedVibrancyMode: this.selectedVibrancyMode,
             })
           }
           .accessibilityGroup(true)
@@ -1057,7 +1063,7 @@ struct SimpleSegmentButtonV2 {
   @LocalBuilder
   private BackplateLayer() {
     if (this.selectedItemRect) {
-      Stack()
+      Text('')
         .position(this.getBackplatePosition())
         .animation((!this.tempDisableAnimation && this.enableStateAnimation) ?
           { curve: curves.springMotion(0.347, 0.99) } : undefined)
@@ -1065,6 +1071,7 @@ struct SimpleSegmentButtonV2 {
         .borderRadius(this.getItemBorderRadius())
         .scale(this.getBackplateScale())
         .opacity(this.getBackplateOpacity())
+        .vibrancyMode(this.selectedVibrancyMode ?? VibrancyMode.DISABLED)
         .shadow(this.getItemBackplateShadow())
         .height(this.selectedItemRect.size.height)
         .width(this.selectedItemRect.size.width)
@@ -1504,6 +1511,8 @@ export struct MultiCapsuleSegmentButtonV2 {
   itemPadding?: LocalizedPadding = undefined;
   @Param
   languageDirection?: Direction = undefined;
+  @Param
+  selectedVibrancyMode?: VibrancyMode = undefined
   private theme: MultiplySegmentButtonV2Theme = multiplyCapsuleTheme;
   private focusGroupId: string = GroupIdGenerator.getInstance().generate();
 
@@ -1534,6 +1543,7 @@ export struct MultiCapsuleSegmentButtonV2 {
               itemMinHeight: this.itemMinHeight,
               itemPadding: this.itemPadding,
               languageDirection: this.languageDirection,
+              selectedVibrancyMode: this.selectedVibrancyMode,
             })
               .borderRadius(this.getItemButtonBorderRadius(repeatItem))
               .backgroundBlurStyle(this.getItemBackgroundBlurStyle(), this.getItemBackgroundBlurStyleOptions(),
@@ -1728,6 +1738,8 @@ struct SegmentButtonV2ItemContent {
   @Require
   @Param
   languageDirection?: Direction = undefined;
+  @Param
+  selectedVibrancyMode?: VibrancyMode = undefined;
   @Local useAdaptiveLineHeight: boolean = false;
   private environmentCallbackID?: number = undefined;
   private environmentCallback: EnvironmentCallback = {
@@ -1779,6 +1791,7 @@ struct SegmentButtonV2ItemContent {
           .fontColor([this.getItemSymbolFillColor()])
           .direction(this.languageDirection)
           .attributeModifier(this.item.symbolModifier)
+          .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       } else if (this.item.icon) {
         Image(this.item.icon)
           .fillColor(this.getItemIconFillColor())
@@ -1787,6 +1800,7 @@ struct SegmentButtonV2ItemContent {
           .direction(this.languageDirection)
           .draggable(false)
           .attributeModifier(this.item.iconModifier)
+          .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       }
 
       if (this.item.text) {
@@ -1802,6 +1816,7 @@ struct SegmentButtonV2ItemContent {
           .attributeModifier(this.item.textModifier)
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
+          .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       }
     }
     .constraintSize({ minHeight: this.getItemMinHeight(), minWidth: '100%' })

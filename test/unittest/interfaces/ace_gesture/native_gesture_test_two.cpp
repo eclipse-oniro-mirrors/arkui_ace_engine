@@ -19,6 +19,7 @@
 #include "native_node.h"
 #include "native_type.h"
 
+#include <memory>
 #include "core/components_ng/gestures/recognizers/pan_recognizer.h"
 #include "core/components_ng/gestures/recognizers/pinch_recognizer.h"
 #include "core/components_ng/gestures/recognizers/rotation_recognizer.h"
@@ -27,8 +28,10 @@
 #include "frameworks/core/components_ng/gestures/recognizers/long_press_recognizer.h"
 #include "frameworks/core/components_ng/gestures/recognizers/pan_recognizer.h"
 #include "frameworks/core/components_ng/gestures/recognizers/swipe_recognizer.h"
-#include "frameworks/core/interfaces/arkoala/arkoala_api.h"
+#include "core/interfaces/arkoala/arkoala_api.h"
+#include "ui/base/lifecycle_observable.h"
 
+using OHOS::Ace::LifeCycleObserver;
 
 namespace OHOS::Ace::NodeModel {
 extern void (*g_eventReceiver)(ArkUI_NodeEvent* event);
@@ -224,4 +227,109 @@ HWTEST_F(NativeGestureTestTwo, GestureApi1InnerParallelRejectsNullNode, TestSize
     int32_t userData = 1;
     auto parallelGesture = [](ArkUI_ParallelInnerGestureEvent*) -> ArkUI_GestureRecognizer* { return nullptr; };
     EXPECT_EQ(api->setInnerGestureParallelTo(nullptr, &userData, parallelGesture), ARKUI_ERROR_CODE_PARAM_INVALID);
+}
+
+/**
+ * @tc.name: LifeCycleObserverGetAliveRecognizer001
+ * @tc.desc: Verify LifeCycleObserver::Get returns the recognizer when it is alive.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTestTwo, LifeCycleObserverGetAliveRecognizer001, TestSize.Level1)
+{
+    auto* recognizer = new ArkUIGestureRecognizer();
+    ASSERT_NE(recognizer, nullptr);
+    auto observer = std::make_shared<LifeCycleObserver>(recognizer);
+    ASSERT_NE(observer, nullptr);
+    auto* got = observer->Get<ArkUIGestureRecognizer>();
+    EXPECT_EQ(got, recognizer);
+    delete recognizer;
+}
+
+/**
+ * @tc.name: LifeCycleObserverGetNullAfterDestroy001
+ * @tc.desc: Verify LifeCycleObserver::Get returns nullptr after the recognizer is destroyed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTestTwo, LifeCycleObserverGetNullAfterDestroy001, TestSize.Level1)
+{
+    auto* recognizer = new ArkUIGestureRecognizer();
+    ASSERT_NE(recognizer, nullptr);
+    auto observer = std::make_shared<LifeCycleObserver>(recognizer);
+    ASSERT_NE(observer, nullptr);
+    EXPECT_EQ(observer->Get<ArkUIGestureRecognizer>(), recognizer);
+    delete recognizer;
+    EXPECT_EQ(observer->Get<ArkUIGestureRecognizer>(), nullptr);
+}
+
+/**
+ * @tc.name: LifeCycleObserverSharedBetweenCallbacks001
+ * @tc.desc: Verify a shared_ptr<LifeCycleObserver> keeps the observer alive across multiple
+ *           callback holders, and Get returns nullptr only after the recognizer is destroyed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTestTwo, LifeCycleObserverSharedBetweenCallbacks001, TestSize.Level1)
+{
+    auto* recognizer = new ArkUIGestureRecognizer();
+    ASSERT_NE(recognizer, nullptr);
+    std::shared_ptr<LifeCycleObserver> observerA = std::make_shared<LifeCycleObserver>(recognizer);
+    std::shared_ptr<LifeCycleObserver> observerB = observerA;
+    EXPECT_EQ(observerA->Get<ArkUIGestureRecognizer>(), recognizer);
+    EXPECT_EQ(observerB->Get<ArkUIGestureRecognizer>(), recognizer);
+    observerA.reset();
+    EXPECT_EQ(observerB->Get<ArkUIGestureRecognizer>(), recognizer);
+    delete recognizer;
+    EXPECT_EQ(observerB->Get<ArkUIGestureRecognizer>(), nullptr);
+}
+
+/**
+ * @tc.name: RegisterGestureEventRecognizerDestroyedNoCrash001
+ * @tc.desc: Verify that disposing a recognizer after setGestureEventTarget does not crash,
+ *           exercising the LifeCycleObserver-based UAF guard in registerGestureEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTestTwo, RegisterGestureEventRecognizerDestroyedNoCrash001, TestSize.Level1)
+{
+    auto gestureAPI = reinterpret_cast<ArkUI_NativeGestureAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_GESTURE, "ArkUI_NativeGestureAPI_1"));
+    ASSERT_NE(gestureAPI, nullptr);
+    auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
+    ASSERT_NE(nodeAPI, nullptr);
+    auto node = nodeAPI->createNode(ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    auto gesture = gestureAPI->createPanGesture(1, GESTURE_DIRECTION_ALL, 5);
+    ASSERT_NE(gesture, nullptr);
+    bool callbackInvoked = false;
+    auto callback = [](ArkUI_GestureEvent* event, void* extraParam) {
+        if (extraParam) {
+            *static_cast<bool*>(extraParam) = true;
+        }
+    };
+    auto ret = gestureAPI->setGestureEventTarget(
+        gesture, GESTURE_EVENT_ACTION_ACCEPT | GESTURE_EVENT_ACTION_UPDATE |
+                 GESTURE_EVENT_ACTION_END | GESTURE_EVENT_ACTION_CANCEL,
+        &callbackInvoked, callback);
+    EXPECT_EQ(ret, 0);
+    gestureAPI->addGestureToNode(node, gesture, PRIORITY, NORMAL_GESTURE_MASK);
+    gestureAPI->removeGestureFromNode(node, gesture);
+    gestureAPI->dispose(gesture);
+    EXPECT_FALSE(callbackInvoked);
+    nodeAPI->disposeNode(node);
+}
+
+/**
+ * @tc.name: RegisterGestureEventNullRecognizerGuard001
+ * @tc.desc: Verify registerGestureEvent path handles null recognizer gracefully —
+ *           setGestureEventTarget must reject a null recognizer with an error code.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeGestureTestTwo, RegisterGestureEventNullRecognizerGuard001, TestSize.Level1)
+{
+    auto gestureAPI = reinterpret_cast<ArkUI_NativeGestureAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_GESTURE, "ArkUI_NativeGestureAPI_1"));
+    ASSERT_NE(gestureAPI, nullptr);
+    auto callback = [](ArkUI_GestureEvent* event, void* extraParam) {};
+    auto ret = gestureAPI->setGestureEventTarget(
+        nullptr, GESTURE_EVENT_ACTION_ACCEPT, nullptr, callback);
+    EXPECT_EQ(ret, ARKUI_ERROR_CODE_PARAM_INVALID);
 }

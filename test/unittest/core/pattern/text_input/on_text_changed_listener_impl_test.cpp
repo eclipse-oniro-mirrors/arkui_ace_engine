@@ -1259,4 +1259,181 @@ HWTEST_F(OnTextChangedListenerImplTest, NotifyPanelStatusInfo003, TestSize.Level
     listener.NotifyPanelStatusInfo(info);
 }
 
+
+/**
+ * @tc.name: NotifyPanelStatusInfo004
+ * @tc.desc: Test NotifyPanelStatusInfo with candidate column flag and non-voice input
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, NotifyPanelStatusInfo004, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    MiscServices::PanelStatusInfo info;
+    info.panelInfo.panelType = MiscServices::PanelType::SOFT_KEYBOARD;
+    info.panelInfo.panelFlag = MiscServices::PanelFlag::FLG_CANDIDATE_COLUMN;
+    info.visible = true;
+    listener.NotifyPanelStatusInfo(info);
+    EXPECT_FALSE(pattern_->GetVoiceKBShown());
+}
+
+/**
+ * @tc.name: NotifyPanelStatusInfo005
+ * @tc.desc: Test NotifyPanelStatusInfo with voice keyboard and candidate flag
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, NotifyPanelStatusInfo005, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    MiscServices::PanelStatusInfo info;
+    info.inputType = MiscServices::InputType::VOICEKB_INPUT;
+    info.panelInfo.panelType = MiscServices::PanelType::SOFT_KEYBOARD;
+    info.panelInfo.panelFlag = MiscServices::PanelFlag::FLG_CANDIDATE_COLUMN;
+    info.visible = true;
+    listener.NotifyPanelStatusInfo(info);
+    EXPECT_FALSE(pattern_->GetVoiceKBShown());
+}
+
+/**
+ * @tc.name: SetPreviewTextWithStyle001
+ * @tc.desc: Test SetPreviewTextWithStyle with valid params and underline color
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, SetPreviewTextWithStyle001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::u16string previewText = u"preview";
+    MiscServices::Range range = { 0, 7 };
+    MiscServices::PreviewTextStyleInner style;
+    style.hasUnderlineColor = true;
+    style.underlineColor = 0xFF112233;
+    style.underlineStyle = 1;
+    auto ret = listener.SetPreviewTextWithStyle(previewText, range, style);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetPreviewStyling().underlineColor.has_value());
+}
+
+/**
+ * @tc.name: SetPreviewTextWithStyle002
+ * @tc.desc: Test SetPreviewTextWithStyle with valid params but no underline color
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, SetPreviewTextWithStyle002, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::u16string previewText = u"preview";
+    MiscServices::Range range = { 0, 7 };
+    MiscServices::PreviewTextStyleInner style;
+    style.hasUnderlineColor = false;
+    style.underlineStyle = 1;
+    auto ret = listener.SetPreviewTextWithStyle(previewText, range, style);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetPreviewStyling().underlineColor.has_value());
+}
+
+/**
+ * @tc.name: SetPreviewTextWithStyle003
+ * @tc.desc: Test SetPreviewTextWithStyle with invalid underline style value
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, SetPreviewTextWithStyle003, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::u16string previewText = u"preview";
+    MiscServices::Range range = { 0, 7 };
+    MiscServices::PreviewTextStyleInner style;
+    style.hasUnderlineColor = false;
+    style.underlineStyle = 99;
+    auto ret = listener.SetPreviewTextWithStyle(previewText, range, style);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetPreviewStyling().underlineColor.has_value());
+}
+
+/**
+ * @tc.name: ReceivePrivateCommand003
+ * @tc.desc: Test ReceivePrivateCommand with unknown key
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, ReceivePrivateCommand003, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::unordered_map<std::string, MiscServices::PrivateDataValue> command;
+    command.insert({ "unknownKey", std::string("value") });
+    auto ret = listener.ReceivePrivateCommand(command);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetVoiceKBShown());
+}
+
+/**
+ * @tc.name: ReceivePrivateCommand004
+ * @tc.desc: Test ReceivePrivateCommand with PRIVATE_DATA_KEY holding non-string value
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, ReceivePrivateCommand004, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::unordered_map<std::string, MiscServices::PrivateDataValue> command;
+    command.insert({ OHOS::Ace::PRIVATE_DATA_KEY, true });
+    auto ret = listener.ReceivePrivateCommand(command);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetVoiceKBShown());
+}
+
+/**
+ * @tc.name: ReceivePrivateCommand005
+ * @tc.desc: Test ReceivePrivateCommand with voice keyboard key holding bool value
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, ReceivePrivateCommand005, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::unordered_map<std::string, MiscServices::PrivateDataValue> command;
+    command.insert({ "voiceTextStatus", true });
+    auto ret = listener.ReceivePrivateCommand(command);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetVoiceKBShown());
+}
+
+/**
+ * @tc.name: ReceivePrivateCommand006
+ * @tc.desc: Test ReceivePrivateCommand with voice keyboard key holding non-bool value
+ * @tc.type: FUNC
+ */
+HWTEST_F(OnTextChangedListenerImplTest, ReceivePrivateCommand006, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    OnTextChangedListenerImpl listener(AceType::WeakClaim(AceType::RawPtr(pattern_)));
+
+    std::unordered_map<std::string, MiscServices::PrivateDataValue> command;
+    command.insert({ "voiceTextStatus", std::string("status") });
+    auto ret = listener.ReceivePrivateCommand(command);
+    EXPECT_EQ(ret, MiscServices::ErrorCode::NO_ERROR);
+    EXPECT_FALSE(pattern_->GetVoiceKBShown());
+}
+
+
 } // namespace OHOS::Ace::NG

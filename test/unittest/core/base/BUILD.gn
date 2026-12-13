@@ -131,14 +131,19 @@ ace_unittest("view_abstract_test_ng") {
     "view_abstract_test_five_ng.cpp",
     "view_abstract_test_four_ng.cpp",
     "view_abstract_test_ng.cpp",
+    "view_abstract_test_ng_for_branches.cpp",
+    "view_abstract_test_ng_for_lpx.cpp",
     "view_abstract_test_ng_for_material_state.cpp",
     "view_abstract_test_ng_for_property_config.cpp",
+    "view_abstract_test_ng_for_resource_callback.cpp",
+    "view_abstract_test_ng_for_setter_callback.cpp",
     "view_abstract_test_ng_for_visual_effect.cpp",
     "view_abstract_test_ng_new.cpp",
     "view_abstract_test_ng_two.cpp",
     "view_abstract_test_six_ng.cpp",
     "view_abstract_test_three_ng.cpp",
     "view_abstract_test_two_ng_for_property_config.cpp",
+    "view_abstract_multithread_test_ng.cpp",
   ]
   defines = [ "SMART_GESTURE_SUPPORTED" ]
 }
@@ -177,9 +182,10 @@ ace_unittest("view_abstract_model_test_ng") {
   module_name = "Animation-Frame"
   type = "new"
   sources = [
+    "view_abstract_model_test_four_ng.cpp",
     "view_abstract_model_test_ng.cpp",
-    "view_abstract_model_test_two_ng.cpp",
     "view_abstract_model_test_three_ng.cpp",
+    "view_abstract_model_test_two_ng.cpp",
   ]
 }
 
@@ -190,6 +196,7 @@ if (is_host_product) {
     sources = [
       "view_abstract_model_static_test_two_ng.cpp",
       "view_abstract_model_static_test_three_ng.cpp",
+      "view_abstract_model_static_test_four_ng.cpp",
       "view_abstract_spatial_effect_test_ng.cpp",
     ]
   }
@@ -200,6 +207,7 @@ if (is_host_product) {
     sources = [
       "view_abstract_model_static_test_two_ng.cpp",
       "view_abstract_model_static_test_three_ng.cpp",
+      "view_abstract_model_static_test_four_ng.cpp",
       "view_abstract_spatial_effect_test_ng.cpp",
     ]
   }

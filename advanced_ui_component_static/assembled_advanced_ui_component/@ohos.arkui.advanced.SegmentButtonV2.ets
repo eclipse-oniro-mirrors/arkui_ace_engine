@@ -67,7 +67,8 @@ import {
   GestureGroup,
   GestureEvent,
   GestureMode,
-  LongPressGesture
+  LongPressGesture,
+  VibrancyMode,
 } from '@ohos.arkui.component';
 import {
   ImageModifier, SymbolGlyphModifier, TextModifier,
@@ -319,6 +320,7 @@ export struct TabSegmentButtonV2 {
   @Param buttonPadding?: LengthMetrics = undefined;
   @Param languageDirection?: Direction = undefined;
   @Param backgroundSystemMaterial?: uiMaterial.Material = undefined;
+  @Param selectedVibrancyMode?: VibrancyMode = undefined;
   @Param interactionMode?: SegmentButtonV2InteractionMode = undefined;
   @Param enableStateAnimation?: boolean = false;
 
@@ -360,6 +362,7 @@ export struct TabSegmentButtonV2 {
       buttonPadding: this.buttonPadding,
       languageDirection: this.languageDirection,
       backgroundSystemMaterial: this.backgroundSystemMaterial,
+      selectedVibrancyMode: this.selectedVibrancyMode,
       interactionMode: this.interactionMode,
       enableStateAnimation: this.enableStateAnimation
     })
@@ -401,6 +404,7 @@ export struct CapsuleSegmentButtonV2 {
   @Param buttonPadding?: LengthMetrics = undefined;
   @Param languageDirection?: Direction = undefined;
   @Param backgroundSystemMaterial?: uiMaterial.Material = undefined;
+  @Param selectedVibrancyMode?: VibrancyMode = undefined;
   @Param interactionMode?: SegmentButtonV2InteractionMode = undefined;
   @Param enableStateAnimation?: boolean = false;
 
@@ -442,6 +446,7 @@ export struct CapsuleSegmentButtonV2 {
       buttonPadding: this.buttonPadding,
       languageDirection: this.languageDirection,
       backgroundSystemMaterial: this.backgroundSystemMaterial,
+      selectedVibrancyMode: this.selectedVibrancyMode,
       interactionMode: this.interactionMode,
       enableStateAnimation: this.enableStateAnimation
     })
@@ -484,6 +489,7 @@ struct SimpleSegmentButtonV2 {
   @Require @Param buttonPadding?: LengthMetrics = undefined;
   @Require @Param languageDirection?: Direction = undefined;
   @Require @Param backgroundSystemMaterial?: uiMaterial.Material = undefined;
+  @Param selectedVibrancyMode?: VibrancyMode = undefined;
   @Param interactionMode?: SegmentButtonV2InteractionMode = undefined;
   @Param enableStateAnimation?: boolean = false;
   @Local itemRects: Map<int, SegmentButtonV2ItemRect> = new Map<int, SegmentButtonV2ItemRect>();
@@ -542,6 +548,7 @@ struct SimpleSegmentButtonV2 {
               itemMinHeight: this.itemMinHeight,
               itemPadding: this.itemPadding,
               languageDirection: this.languageDirection,
+              selectedVibrancyMode: this.selectedVibrancyMode,
               hasHybrid: this.getItems().hasHybrid,
             })
           }
@@ -952,7 +959,7 @@ struct SimpleSegmentButtonV2 {
   @Builder
   private BackplateLayer() {
     if (this.selectedItemRect) {
-      Stack()
+      Text('')
         .position(this.getBackplatePosition())
         .animation((!this.tempDisableAnimation && this.enableStateAnimation) ?
           { curve: curves.springMotion(0.347, 0.99) } as AnimateParam : undefined)
@@ -960,6 +967,7 @@ struct SimpleSegmentButtonV2 {
         .borderRadius(this.getItemBorderRadius())
         .scale(this.getBackplateScale())
         .opacity(this.getBackplateOpacity())
+        .vibrancyMode(this.selectedVibrancyMode ?? VibrancyMode.DISABLED)
         .shadow(this.getItemBackplateShadow())
         .height(this.selectedItemRect!.size.height)
         .width(this.selectedItemRect!.size.width)
@@ -1360,6 +1368,7 @@ export struct MultiCapsuleSegmentButtonV2 {
   @Param itemMinHeight?: LengthMetrics = undefined;
   @Param itemPadding?: LocalizedPadding = undefined;
   @Param languageDirection?: Direction = undefined;
+  @Param selectedVibrancyMode?: VibrancyMode = undefined;
   private theme: MultiplySegmentButtonV2Theme = multiplyCapsuleTheme;
   private focusGroupId: string = GroupIdGenerator.getInstance().generate();
 
@@ -1390,6 +1399,7 @@ export struct MultiCapsuleSegmentButtonV2 {
               itemMinHeight: this.itemMinHeight,
               itemPadding: this.itemPadding,
               languageDirection: this.languageDirection,
+              selectedVibrancyMode: this.selectedVibrancyMode,
             })
               .borderRadius(this.getItemButtonBorderRadius(repeatItem))
               .backgroundBlurStyle(this.getItemBackgroundBlurStyle(), this.getItemBackgroundBlurStyleOptions(),
@@ -1561,6 +1571,7 @@ export struct SegmentButtonV2ItemContent {
   @Require @Param itemMinHeight?: LengthMetrics = undefined;
   @Require @Param itemPadding?: LocalizedPadding = undefined;
   @Require @Param languageDirection?: Direction = undefined;
+  @Param selectedVibrancyMode?: VibrancyMode = undefined;
   @Local useAdaptiveLineHeight: boolean = false;
   private environmentCallbackID?: int;
   private environmentCallback: EnvironmentCallbackEntry = new EnvironmentCallbackEntry(this);
@@ -1606,6 +1617,7 @@ export struct SegmentButtonV2ItemContent {
           .fontColor([this.getItemSymbolFillColor()])
           .direction(this.languageDirection)
           .attributeModifier(this.item.symbolModifier)
+          .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       } else if (this.item.icon) {
         Image(this.item.icon)
           .fillColor(this.getItemIconFillColor())
@@ -1614,6 +1626,7 @@ export struct SegmentButtonV2ItemContent {
           .direction(this.languageDirection)
           .draggable(false)
           .attributeModifier(this.item.iconModifier)
+          .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       }
 
       if (this.item.text) {
@@ -1629,6 +1642,7 @@ export struct SegmentButtonV2ItemContent {
           .attributeModifier(this.item.textModifier)
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
+          .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       }
     }
     .constraintSize({ minHeight: this.getItemMinHeight(), minWidth: '100%' })

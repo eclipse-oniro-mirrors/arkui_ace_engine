@@ -34,6 +34,7 @@
 
 namespace {
 constexpr char GET_INSPECTOR_TREE_CALLBACK_TIMEOUT[] = "GetInspectorTreeCallbackTimeout";
+constexpr char EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT[] = "ExeAppAIFunctionCallbackTimeout";
 constexpr char NAVIGATION_QUERY_CALLBACK_TIMEOUT[] = "NavigationQueryCallbackTimeout";
 constexpr char LAZY_FOREACH_QUERY_CALLBACK_TIMEOUT[] = "LazyForEachQueryCallbackTimeout";
 constexpr char NODES_IN_RECT_QUERY_CALLBACK_TIMEOUT[] = "NodesInRectQueryCallbackTimeout";
@@ -1471,16 +1472,84 @@ void UiReportStub::SendArkWebImagesById(int32_t windowId, const std::map<int32_t
     }
 }
 
-void UiReportStub::RegisterExeAppAIFunction(const std::function<void(uint32_t, std::string)>& finishCallback)
+bool UiReportStub::RegisterExeAppAIFunction(const std::function<void(uint32_t, std::string)>& finishCallback)
 {
-    exeAppAIFunctionCallback_ = std::move(finishCallback);
+    std::lock_guard<std::mutex> lock(exeAppAIFunctionCallbackMutex_);
+    if (exeAppAIFunctionCallback_ != nullptr) {
+        return false;
+    }
+    exeAppAIFunctionCallback_ = finishCallback;
+    return true;
+}
+
+void UiReportStub::UnregisterExeAppAIFunction()
+{
+    std::lock_guard<std::mutex> lock(exeAppAIFunctionCallbackMutex_);
+    CancelExeAppAIFunctionCallbackTimeoutTaskLocked();
+    exeAppAIFunctionCallback_ = nullptr;
 }
 
 void UiReportStub::SendExeAppAIFunctionResult(uint32_t result, const std::string& data)
 {
-    if (exeAppAIFunctionCallback_) {
-        exeAppAIFunctionCallback_(result, data);
+    std::function<void(uint32_t, std::string)> finishCallback;
+    {
+        std::lock_guard<std::mutex> lock(exeAppAIFunctionCallbackMutex_);
+        finishCallback = std::move(exeAppAIFunctionCallback_);
+        exeAppAIFunctionCallback_ = nullptr;
+        CancelExeAppAIFunctionCallbackTimeoutTaskLocked();
     }
+    if (finishCallback) {
+        finishCallback(result, data);
+    }
+}
+
+void UiReportStub::PostExeAppAIFunctionCallbackRemoveTask(int32_t timeout)
+{
+    auto eventHandler = eventHandler_.lock();
+    if (eventHandler == nullptr) {
+        LOGE("PostExeAppAIFunctionCallbackRemoveTask eventHandler is null");
+        return;
+    }
+    wptr<UiReportStub> weakThis = this;
+    std::lock_guard<std::mutex> lock(exeAppAIFunctionCallbackMutex_);
+    if (exeAppAIFunctionCallback_ == nullptr) {
+        LOGD("PostExeAppAIFunctionCallbackRemoveTask skipped, no pending callback");
+        return;
+    }
+    bool postTaskSuccess = eventHandler->PostTask([weakThis]() {
+        auto uiReportStub = weakThis.promote();
+        if (uiReportStub == nullptr) {
+            LOGE("PostExeAppAIFunctionCallbackRemoveTask uiReportStub is null");
+            return;
+        }
+        uiReportStub->HandleExeAppAIFunctionCallbackTimeout();
+    }, EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT,
+        NormalizeTimeout(timeout, DEFAULT_EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT_MS));
+    if (!postTaskSuccess) {
+        LOGW("Post ExeAppAIFunction timeout task failed");
+        exeAppAIFunctionCallback_ = nullptr;
+    }
+}
+
+void UiReportStub::HandleExeAppAIFunctionCallbackTimeout()
+{
+    std::lock_guard<std::mutex> lock(exeAppAIFunctionCallbackMutex_);
+    if (exeAppAIFunctionCallback_ == nullptr) {
+        LOGD("ExeAppAIFunction callback timeout ignored, no pending callback");
+        return;
+    }
+    LOGW("ExeAppAIFunction callback timeout, clear pending callback");
+    exeAppAIFunctionCallback_ = nullptr;
+}
+
+void UiReportStub::CancelExeAppAIFunctionCallbackTimeoutTaskLocked()
+{
+    auto eventHandler = eventHandler_.lock();
+    if (eventHandler == nullptr) {
+        LOGE("CancelExeAppAIFunctionCallbackTimeoutTaskLocked eventHandler is null");
+        return;
+    }
+    eventHandler->RemoveTask(EXE_APP_AI_FUNCTION_CALLBACK_TIMEOUT);
 }
 
 void UiReportStub::RegisterContentChangeCallback(

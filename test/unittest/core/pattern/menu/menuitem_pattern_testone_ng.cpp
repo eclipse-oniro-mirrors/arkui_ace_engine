@@ -1335,7 +1335,7 @@ HWTEST_F(MenuItemPatternTestOneNg, InitFocusEvent001, TestSize.Level1)
     itemPattern->isTextFadeOut_ = true;
     selectTheme->menuItemFocusedShadowStyle_ = 2.0;
     auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(itemNode->GetRenderContext());
-    EXPECT_CALL(*mockRenderContext, SetClipToFrame(itemPattern->focusPadding_ == 0.0_vp));
+    EXPECT_CALL(*mockRenderContext, SetClipToBounds(itemPattern->focusPadding_ == 0.0_vp));
     itemPattern->InitFocusEvent();
     itemPattern->HandleFocusEvent();
     EXPECT_EQ(itemPattern->isFocused_, true);
@@ -1399,7 +1399,7 @@ HWTEST_F(MenuItemPatternTestOneNg, InitFocusEvent002, TestSize.Level1)
     itemPattern->isFocusShadowSet_ = true;
     selectTheme->menuItemFocusedShadowStyle_ = 2.0;
     auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(itemNode->GetRenderContext());
-    EXPECT_CALL(*mockRenderContext, SetClipToFrame(true));
+    EXPECT_CALL(*mockRenderContext, SetClipToBounds(true));
     itemPattern->InitFocusEvent();
     itemPattern->HandleBlurEvent();
     EXPECT_EQ(itemPattern->isFocused_, false);
@@ -1513,7 +1513,7 @@ HWTEST_F(MenuItemPatternTestOneNg, UpdateOptionStyle001, TestSize.Level1)
     EXPECT_EQ(itemPattern->fontColor_.value(), COLOR_SRC);
     itemPattern->UpdateOptionStyle();
 
-    EXPECT_EQ(itemPattern->fontColor_.value(), COLOR_DES);
+    EXPECT_EQ(itemPattern->fontColor_.value(), selectPattern->optionFont_.FontColor.value());
 }
 
 /**
@@ -1570,16 +1570,16 @@ HWTEST_F(MenuItemPatternTestOneNg, ReportEvent001, TestSize.Level1)
     ASSERT_NE(itemNode, nullptr);
     auto itemPattern = itemNode->GetPattern<MenuItemPattern>();
     ASSERT_NE(itemPattern, nullptr);
-
+ 
     auto selectId = ElementRegister::GetInstance()->MakeUniqueId();
     auto menuNode = FrameNode::GetOrCreateFrameNode(V2::MENU_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         [selectId]() { return AceType::MakeRefPtr<MenuPattern>(selectId, V2::SELECT_ETS_TAG, MenuType::MENU); });
     ASSERT_NE(menuNode, nullptr);
-
+ 
     itemPattern->SetMenu(menuNode);
     itemPattern->ReportEvent();
 }
-
+ 
 /**
  * @tc.name: ReportEvent002
  * @tc.desc: Testing the ReportEvent002 method has a parent container.
@@ -1595,12 +1595,12 @@ HWTEST_F(MenuItemPatternTestOneNg, ReportEvent002, TestSize.Level1)
     ASSERT_NE(itemNode, nullptr);
     auto itemPattern = itemNode->GetPattern<MenuItemPattern>();
     ASSERT_NE(itemPattern, nullptr);
-
+ 
     auto selectId = ElementRegister::GetInstance()->MakeUniqueId();
     auto menuNode = FrameNode::GetOrCreateFrameNode(V2::MENU_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
         [selectId]() { return AceType::MakeRefPtr<MenuPattern>(selectId, V2::SELECT_ETS_TAG, MenuType::MENU); });
     ASSERT_NE(menuNode, nullptr);
-
+ 
     itemPattern->SetMenu(menuNode);
     itemPattern->isOptionPattern_ = true;
     itemPattern->ReportEvent();
@@ -1726,7 +1726,7 @@ HWTEST_F(MenuItemPatternTestOneNg, InitFocusEvent004, TestSize.Level1)
     itemPattern->longPressEvent_ = AceType::MakeRefPtr<LongPressEvent>([](GestureEvent&) {});
 
     auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(itemNode->GetRenderContext());
-    EXPECT_CALL(*mockRenderContext, SetClipToFrame(_)).Times(AnyNumber());
+    EXPECT_CALL(*mockRenderContext, SetClipToBounds(_)).Times(AnyNumber());
 
     // === focusTask lambda: if true (IsOptionPattern() == true -> OptionHandleFocusEvent) ===
     itemPattern->isOptionPattern_ = true;
@@ -1766,7 +1766,7 @@ HWTEST_F(MenuItemPatternTestOneNg, InitFocusEvent005, TestSize.Level1)
     itemPattern->longPressEvent_ = AceType::MakeRefPtr<LongPressEvent>([](GestureEvent&) {});
 
     auto mockRenderContext = AceType::DynamicCast<MockRenderContext>(itemNode->GetRenderContext());
-    EXPECT_CALL(*mockRenderContext, SetClipToFrame(_)).Times(AnyNumber());
+    EXPECT_CALL(*mockRenderContext, SetClipToBounds(_)).Times(AnyNumber());
 
     // === blurTask lambda: if true (IsOptionPattern() == true -> OptionHandleBlurEvent) ===
     itemPattern->isOptionPattern_ = true;

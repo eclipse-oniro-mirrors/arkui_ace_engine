@@ -16,6 +16,7 @@
 #include "core/components/calendar/calendar_component.h"
 
 #include "base/i18n/localization.h"
+#include "base/i18n/date_time_localization.h"
 #include "core/common/dynamic_module_helper.h"
 #include "core/components/button/render_button.h"
 #include "core/components/calendar/calendar_element.h"
@@ -275,7 +276,7 @@ void CalendarController::UpdateTitle(const CalendarDay& today)
     DateTime dateTime;
     dateTime.year = today.month.year;
     dateTime.month = today.month.month;
-    auto date = Localization::GetInstance()->FormatDateTime(dateTime, "yyyyMMM");
+    auto date = DateTimeLocalization::FormatDateTime(dateTime, "yyyyMMM");
     renderText_->SetTextData(date);
     renderText_->MarkNeedMeasure();
     renderText_->MarkNeedLayout();
@@ -382,7 +383,7 @@ void CalendarComponent::BuildCardCalendarTitle(RefPtr<ColumnComponent>& col)
     DateTime dateTime;
     dateTime.year = calendarController_->GetCurrentMonth().year;
     dateTime.month = calendarController_->GetCurrentMonth().month;
-    auto date = Localization::GetInstance()->FormatDateTime(dateTime, "yyyyMMM");
+    auto date = DateTimeLocalization::FormatDateTime(dateTime, "yyyyMMM");
     auto text = AceType::MakeRefPtr<TextComponent>(date);
     TextStyle style;
     auto calendarTheme = theme_->GetCardCalendarTheme();

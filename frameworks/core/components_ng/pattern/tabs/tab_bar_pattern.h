@@ -242,6 +242,10 @@ public:
 
     void ClearVibrancyMode();
 
+    void UpdateVibrancyModeForIndexHDS(int32_t index);
+
+    void ClearVibrancyModeHDS();
+
     void UpdateSymbolStats(int32_t index, int32_t preIndex);
     void AdjustSymbolStats(int32_t index);
 
@@ -720,6 +724,16 @@ public:
     {
         return isFloatingBar_;
     }
+    // Returns true when the bottom floating bar has adaptiveTabItemLayout
+    // enabled AND a horizontal tier (1/2/3) is currently applied — i.e. the
+    // adaptive horizontal icon-left-text layout is in effect. Used to pick the
+    // new-material icon color tokens (icon_emphasize/icon_primary) instead of
+    // the legacy bottom-tab tokens (bottomTabIconOn/bottomTabIconOff) so the
+    // icon color doesn't jump when UpdateImageColor runs after a click.
+    bool IsAdaptiveTabItemLayoutActive() const
+    {
+        return isFloatingBar_ && adaptiveTabItemLayoutMode_ > 0;
+    }
     void SetIsFloatingTopBar(bool isFloatingTopBar)
     {
         isFloatingTopBar_ = isFloatingTopBar;
@@ -883,6 +897,17 @@ private:
     void HandleBlurEvent();
     bool HandleKeyEvent(const KeyEvent& event);
     void InitTabBarProperties(const RefPtr<TabTheme>& tabTheme);
+    void UpdateAdaptiveTabItemLayout();
+    void ApplyAdaptiveHorizontalItemLayout(const RefPtr<FrameNode>& columnNode, const RefPtr<TabTheme>& tabTheme,
+        int32_t childIndex, float iconSizePx, float textSizePx, float iconTextSpacingPx,
+        float leadingMarginPx, float trailingMarginPx);
+    void ApplyAdaptiveVerticalItemLayout(const RefPtr<FrameNode>& columnNode, const RefPtr<TabTheme>& tabTheme,
+        int32_t childIndex);
+    // Spring icon/text from old offset/size to new after an adaptive tier switch.
+    // Uses InterpolatingSpring(0,1,228,24), matching the sidebar breakpoint switch.
+    void PlayAdaptiveItemPositionSpringAnimation(const RefPtr<FrameNode>& columnNode,
+        const OffsetF& oldIconOffset, float oldIconSize,
+        const OffsetF& oldTextOffset, float oldTextSize);
     void InitFocusEvent();
     const Color& GetSubTabBarHoverColor(int32_t index) const;
     void UpdateFocusToSelectedNode(bool isFocusActive);
@@ -1003,6 +1028,9 @@ private:
     bool useNewMaterial_ = false;
     bool isFloatingBar_ = false;
     bool isFloatingTopBar_ = false;
+    // Adaptive tab item layout: current applied tier (-1 = none, 0 = vertical, 1/2/3 = horizontal tiers).
+    int32_t adaptiveTabItemLayoutMode_ = -1;
+    bool hasSetVibrancyMode_ = false;
     ColorMode colorInvertColorMode_ = ColorMode::COLOR_MODE_UNDEFINED;
     bool tabBarClickHandled_ = false;
 
@@ -1011,6 +1039,9 @@ private:
 public:
     static RefPtr<FrameNode> GetIconNodeFromColumn(const RefPtr<UINode>& columnNode);
     static RefPtr<FrameNode> GetTextNodeFromColumn(const RefPtr<UINode>& columnNode);
+    // Returns the flex container holding icon/text: the badge's contentChild when
+    // the column is badge-wrapped (column > badge > contentChild), else the column.
+    static RefPtr<FrameNode> GetFlexContainerFromColumn(const RefPtr<FrameNode>& columnNode);
     void TapToHandle(int32_t index, bool skipInterceptGuard = false);
 };
 } // namespace OHOS::Ace::NG

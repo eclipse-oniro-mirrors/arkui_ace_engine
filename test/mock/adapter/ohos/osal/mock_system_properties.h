@@ -14,6 +14,9 @@
  */
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_TEST_MOCK_BASE_MOCK_SYSTEM_PROPERTIES_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_TEST_MOCK_BASE_MOCK_SYSTEM_PROPERTIES_H
+#include <map>
+#include <string>
+
 #include "core/common/ace_application_info.h"
 #include "ui/properties/ui_material_enums.h"
 namespace OHOS::Ace {
@@ -22,6 +25,8 @@ extern bool g_isSuperFoldDisplayDevice;
 extern bool g_isCompatibleInputTransEnabled;
 extern bool g_isTransformEnabled;
 extern bool g_isPortraitFoldProduct;
+// injectable raw values for SystemProperties::GetImageMemStrategyParam (image memory tier strategy tests)
+extern std::map<std::string, std::string> g_imageMemStrategyParams;
 }
 // unit test globals
 extern bool g_segmentedWaterflow;

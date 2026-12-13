@@ -91,6 +91,13 @@ void SupportedUIStatesChangeCallback(int32_t currentStates, void* userData)
     (void)currentStates;
     (void)userData;
 }
+
+void AllNodeSetDummyCommonEventCallback(ArkUI_NodeEvent* event)
+{
+    (void)event;
+}
+
+constexpr int32_t INVALID_NODE_EVENT_TYPE = -1;
 } // namespace
 
 /**
@@ -5074,6 +5081,32 @@ HWTEST_F(NativeNodeTest, NativeNodeTest033, TestSize.Level1)
     EXPECT_NE(nodeAPI->getAttribute(rootNode, NODE_SCROLL_ENABLE_SCROLL_INTERACTION), nullptr);
     EXPECT_NE(nodeAPI->getAttribute(rootNode, NODE_SCROLL_NESTED_SCROLL), nullptr);
     EXPECT_NE(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SECTION_OPTION), nullptr);
+
+    auto headerNode = nodeAPI->createNode(ARKUI_NODE_COLUMN);
+    auto footerNode = nodeAPI->createNode(ARKUI_NODE_ROW);
+    ASSERT_NE(headerNode, nullptr);
+    ASSERT_NE(footerNode, nullptr);
+    ArkUI_AttributeItem headerItem = { nullptr, 0, nullptr, headerNode };
+    ArkUI_AttributeItem footerItem = { nullptr, 0, nullptr, footerNode };
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER)->object, nullptr);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER)->object, nullptr);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_STICKY)->value[0].i32, ARKUI_STICKY_STYLE_NONE);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER, &headerItem), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER, &footerItem), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER)->object, headerNode);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER)->object, footerNode);
+    ArkUI_NumberValue stickyValue[] = {{.i32 = ARKUI_STICKY_STYLE_HEADER}};
+    ArkUI_AttributeItem stickyItem = {stickyValue, 1};
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_STICKY, &stickyItem), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_STICKY)->value[0].i32, ARKUI_STICKY_STYLE_HEADER);
+    EXPECT_EQ(nodeAPI->resetAttribute(rootNode, NODE_WATER_FLOW_STICKY), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_STICKY)->value[0].i32, ARKUI_STICKY_STYLE_NONE);
+    EXPECT_EQ(nodeAPI->resetAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(nodeAPI->resetAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER), ARKUI_ERROR_CODE_NO_ERROR);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER)->object, nullptr);
+    EXPECT_EQ(nodeAPI->getAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER)->object, nullptr);
+    nodeAPI->disposeNode(headerNode);
+    nodeAPI->disposeNode(footerNode);
     nodeAPI->disposeNode(rootNode);
 }
 
@@ -6756,6 +6789,13 @@ HWTEST_F(NativeNodeTest, NativeNodeTest064, TestSize.Level1)
     EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_CACHED_COUNT, &item0), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_CACHED_COUNT, &itemEnum), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_FOOTER, &item0), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SET_HEADER, &item0), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SET_FOOTER, &item0), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_STICKY, nullptr), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_STICKY, &item0), ARKUI_ERROR_CODE_PARAM_INVALID);
+    EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_STICKY, &itemEnum), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_SCROLL_TO_INDEX, &item0), ARKUI_ERROR_CODE_PARAM_INVALID);
     EXPECT_EQ(nodeAPI->setAttribute(rootNode, NODE_WATER_FLOW_ITEM_CONSTRAINT_SIZE, &item0),
         ARKUI_ERROR_CODE_PARAM_INVALID);
@@ -15890,5 +15930,99 @@ HWTEST_F(NativeNodeTest, DragAndDropInfo_GetDragEvent_NullInfo, TestSize.Level1)
 {
     auto result = OH_ArkUI_DragAndDropInfo_GetDragEvent(nullptr);
     EXPECT_EQ(result, nullptr);
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest001
+ * @tc.desc: Test RegisterAllArkUINode/UnregisterAllArkUINode/IsValidAllArkUINode helper paths.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest001, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(nullptr));
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(nullptr);
+    OHOS::Ace::NodeModel::UnregisterAllArkUINode(nullptr);
+
+    ArkUI_Node rawNode = {};
+    rawNode.magic = ARKUI_NODE_MAGIC_VALID;
+    ArkUI_NodeHandle handle = &rawNode;
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(handle));
+    OHOS::Ace::NodeModel::RegisterAllArkUINode(handle);
+    EXPECT_TRUE(OHOS::Ace::NodeModel::IsValidAllArkUINode(handle));
+    OHOS::Ace::NodeModel::UnregisterAllArkUINode(handle);
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(handle));
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest002
+ * @tc.desc: Test create/dispose pairing registers and unregisters in the all-node set.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest002, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    EXPECT_TRUE(OHOS::Ace::NodeModel::IsValidAllArkUINode(node));
+    EXPECT_TRUE(OHOS::Ace::NodeModel::IsValidArkUINode(node));
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidAllArkUINode(node));
+    EXPECT_FALSE(OHOS::Ace::NodeModel::IsValidArkUINode(node));
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest003
+ * @tc.desc: Test disposed (dangling) pointer is blocked by the common-event dispatch gate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest003, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    ArkUINodeEvent innerEvent = {};
+    innerEvent.extraParam = reinterpret_cast<ArkUI_Int64>(node);
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, true);
+    EXPECT_EQ(type, INVALID_NODE_EVENT_TYPE);
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest004
+ * @tc.desc: Test enum-event dispatch path (isCommonEvent=false) is unchanged for disposed pointer.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest004, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    ArkUINodeEvent innerEvent = {};
+    innerEvent.extraParam = reinterpret_cast<ArkUI_Int64>(node);
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, false);
+    EXPECT_EQ(type, INVALID_NODE_EVENT_TYPE);
+}
+
+/**
+ * @tc.name: NodeModelAllNodeSetTest005
+ * @tc.desc: Test a live node passes the common-event dispatch gate and returns the registered type.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest005, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    EXPECT_TRUE(OHOS::Ace::NodeModel::MakeCommonEventMap(
+        node, ArkUI_NodeEventType::NODE_ON_SIZE_CHANGE, nullptr, AllNodeSetDummyCommonEventCallback));
+    ArkUINodeEvent innerEvent = {};
+    innerEvent.extraParam = reinterpret_cast<ArkUI_Int64>(node);
+    innerEvent.kind = COMPONENT_ASYNC_EVENT;
+    innerEvent.componentAsyncEvent.subKind = ON_SIZE_CHANGE;
+    auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, true);
+    EXPECT_EQ(type, static_cast<int32_t>(ArkUI_NodeEventType::NODE_ON_SIZE_CHANGE));
+    OHOS::Ace::NodeModel::DisposeNode(node);
 }
 } // namespace OHOS::Ace

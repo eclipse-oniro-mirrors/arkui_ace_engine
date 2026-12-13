@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/memory/ace_type.h"
 #include "bridge/declarative_frontend/engine/bindings.h"
@@ -41,6 +42,12 @@ public:
     void RemoveListener(const WeakPtr<V2::DataChangeListener>& listener)
     {
         listeners_.erase(listener);
+    }
+
+    void MarkDisposed()
+    {
+        disposed_ = true;
+        listeners_.clear();
     }
 
 private:
@@ -77,7 +84,7 @@ private:
     void OnDataReloaded(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         ContainerScope scope(instanceId_);
@@ -91,7 +98,7 @@ private:
     void OnDataAdded(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         NotifyAll(&V2::DataChangeListener::OnDataAdded, args);
@@ -100,7 +107,7 @@ private:
     void OnDataBulkAdded(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         ContainerScope scope(instanceId_);
@@ -116,7 +123,7 @@ private:
     void OnDataDeleted(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         NotifyAll(&V2::DataChangeListener::OnDataDeleted, args);
@@ -125,7 +132,7 @@ private:
     void OnDataBulkDeleted(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         ContainerScope scope(instanceId_);
@@ -141,7 +148,7 @@ private:
     void OnDataChanged(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         NotifyAll(&V2::DataChangeListener::OnDataChanged, args);
@@ -150,7 +157,7 @@ private:
     void OnDataMoved(const JSCallbackInfo& args)
     {
         useOldInterface = true;
-        if (UseAnotherInterface(useNewInterface)) {
+        if (UseAnotherInterface(useNewInterface) || disposed_) {
             return;
         }
         ContainerScope scope(instanceId_);
@@ -166,7 +173,7 @@ private:
     void OnDatasetChange(const JSCallbackInfo& args)
     {
         useNewInterface = true;
-        if (UseAnotherInterface(useOldInterface)) {
+        if (UseAnotherInterface(useOldInterface) || disposed_) {
             return;
         }
         ContainerScope scope(instanceId_);
@@ -341,34 +348,44 @@ private:
     void NotifyAll(void (V2::DataChangeListener::*method)(Args...), const std::list<V2::Operation>& args)
     {
         ContainerScope scope(instanceId_);
-        auto listeners = listeners_;
-        for (auto it = listeners.begin(); it != listeners.end();) {
-            auto listener = it->Upgrade();
-            if (!listener) {
-                it = listeners.erase(it);
+        // Snapshot iteration: a listener callback may re-entrantly add/remove listeners.
+        // Re-check membership before each call and only prune dead handles, so live
+        // registrations changed during iteration are never rolled back.
+        std::vector<WeakPtr<V2::DataChangeListener>> listeners;
+        listeners.reserve(listeners_.size());
+        listeners.insert(listeners.end(), listeners_.begin(), listeners_.end());
+        for (const auto& weakListener : listeners) {
+            if (listeners_.find(weakListener) == listeners_.end()) {
                 continue;
             }
-            ++it;
+            auto listener = weakListener.Upgrade();
+            if (!listener) {
+                listeners_.erase(weakListener);
+                continue;
+            }
             ((*listener).*method)(args);
         }
-        listeners_ = std::move(listeners);
     }
 
     template<class... Args>
     void NotifyAll(void (V2::DataChangeListener::*method)(Args...), Args... args)
     {
         ContainerScope scope(instanceId_);
-        auto listeners = listeners_;
-        for (auto it = listeners.begin(); it != listeners.end();) {
-            auto listener = it->Upgrade();
-            if (!listener) {
-                it = listeners.erase(it);
+        // Same snapshot rules as the overload above: callbacks may re-register/unregister.
+        std::vector<WeakPtr<V2::DataChangeListener>> listeners;
+        listeners.reserve(listeners_.size());
+        listeners.insert(listeners.end(), listeners_.begin(), listeners_.end());
+        for (const auto& weakListener : listeners) {
+            if (listeners_.find(weakListener) == listeners_.end()) {
                 continue;
             }
-            ++it;
+            auto listener = weakListener.Upgrade();
+            if (!listener) {
+                listeners_.erase(weakListener);
+                continue;
+            }
             ((*listener).*method)(args...);
         }
-        listeners_ = std::move(listeners);
     }
 
     std::set<WeakPtr<V2::DataChangeListener>> listeners_;
@@ -384,6 +401,7 @@ private:
     bool useOldInterface = false;
     bool useNewInterface = false;
     bool allocateMoreKeys = false;
+    bool disposed_ = false;
 };
 
 } // namespace OHOS::Ace::Framework

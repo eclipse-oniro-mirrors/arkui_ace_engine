@@ -366,39 +366,46 @@ export struct CounterV2Component {
       if (!manager) {
         return this.getDate('');
       }
-      this.dateDayMap = new Map<int, string>([
-        [1, manager.getStringByNameSync('First_counter_accessibility_text')],
-        [2, manager.getStringByNameSync('Second_counter_accessibility_text')],
-        [3, manager.getStringByNameSync('Third_counter_accessibility_text')],
-        [4, manager.getStringByNameSync('Fourth_counter_accessibility_text')],
-        [5, manager.getStringByNameSync('Fifth_counter_accessibility_text')],
-        [6, manager.getStringByNameSync('Sixth_counter_accessibility_text')],
-        [7, manager.getStringByNameSync('Seventh_counter_accessibility_text')],
-        [8, manager.getStringByNameSync('Eighth_counter_accessibility_text')],
-        [9, manager.getStringByNameSync('Ninth_counter_accessibility_text')],
-        [10, manager.getStringByNameSync('Tenth_counter_accessibility_text')],
-        [11, manager.getStringByNameSync('Eleventh_counter_accessibility_text')],
-        [12, manager.getStringByNameSync('Twelfth_counter_accessibility_text')],
-        [13, manager.getStringByNameSync('Thirteenth_counter_accessibility_text')],
-        [14, manager.getStringByNameSync('Fourteenth_counter_accessibility_text')],
-        [15, manager.getStringByNameSync('Fifteenth_counter_accessibility_text')],
-        [16, manager.getStringByNameSync('Sixteenth_counter_accessibility_text')],
-        [17, manager.getStringByNameSync('Seventeenth_counter_accessibility_text')],
-        [18, manager.getStringByNameSync('Eighteenth_counter_accessibility_text')],
-        [19, manager.getStringByNameSync('Nineteenth_counter_accessibility_text')],
-        [20, manager.getStringByNameSync('Twentieth_counter_accessibility_text')],
-        [21, manager.getStringByNameSync('TwentyFirst_counter_accessibility_text')],
-        [22, manager.getStringByNameSync('TwentySecond_counter_accessibility_text')],
-        [23, manager.getStringByNameSync('TwentyThird_counter_accessibility_text')],
-        [24, manager.getStringByNameSync('TwentyFourth_counter_accessibility_text')],
-        [25, manager.getStringByNameSync('TwentyFifth_counter_accessibility_text')],
-        [26, manager.getStringByNameSync('TwentySixth_counter_accessibility_text')],
-        [27, manager.getStringByNameSync('TwentySeventh_counter_accessibility_text')],
-        [28, manager.getStringByNameSync('TwentyEighth_counter_accessibility_text')],
-        [29, manager.getStringByNameSync('TwentyNinth_counter_accessibility_text')],
-        [30, manager.getStringByNameSync('Thirtieth_counter_accessibility_text')],
-        [31, manager.getStringByNameSync('ThirtyFirst_counter_accessibility_text')],
-      ]);
+      try {
+        this.dateDayMap = new Map<int, string>([
+          [1, manager.getStringByNameSync('First_counter_accessibility_text')],
+          [2, manager.getStringByNameSync('Second_counter_accessibility_text')],
+          [3, manager.getStringByNameSync('Third_counter_accessibility_text')],
+          [4, manager.getStringByNameSync('Fourth_counter_accessibility_text')],
+          [5, manager.getStringByNameSync('Fifth_counter_accessibility_text')],
+          [6, manager.getStringByNameSync('Sixth_counter_accessibility_text')],
+          [7, manager.getStringByNameSync('Seventh_counter_accessibility_text')],
+          [8, manager.getStringByNameSync('Eighth_counter_accessibility_text')],
+          [9, manager.getStringByNameSync('Ninth_counter_accessibility_text')],
+          [10, manager.getStringByNameSync('Tenth_counter_accessibility_text')],
+          [11, manager.getStringByNameSync('Eleventh_counter_accessibility_text')],
+          [12, manager.getStringByNameSync('Twelfth_counter_accessibility_text')],
+          [13, manager.getStringByNameSync('Thirteenth_counter_accessibility_text')],
+          [14, manager.getStringByNameSync('Fourteenth_counter_accessibility_text')],
+          [15, manager.getStringByNameSync('Fifteenth_counter_accessibility_text')],
+          [16, manager.getStringByNameSync('Sixteenth_counter_accessibility_text')],
+          [17, manager.getStringByNameSync('Seventeenth_counter_accessibility_text')],
+          [18, manager.getStringByNameSync('Eighteenth_counter_accessibility_text')],
+          [19, manager.getStringByNameSync('Nineteenth_counter_accessibility_text')],
+          [20, manager.getStringByNameSync('Twentieth_counter_accessibility_text')],
+          [21, manager.getStringByNameSync('TwentyFirst_counter_accessibility_text')],
+          [22, manager.getStringByNameSync('TwentySecond_counter_accessibility_text')],
+          [23, manager.getStringByNameSync('TwentyThird_counter_accessibility_text')],
+          [24, manager.getStringByNameSync('TwentyFourth_counter_accessibility_text')],
+          [25, manager.getStringByNameSync('TwentyFifth_counter_accessibility_text')],
+          [26, manager.getStringByNameSync('TwentySixth_counter_accessibility_text')],
+          [27, manager.getStringByNameSync('TwentySeventh_counter_accessibility_text')],
+          [28, manager.getStringByNameSync('TwentyEighth_counter_accessibility_text')],
+          [29, manager.getStringByNameSync('TwentyNinth_counter_accessibility_text')],
+          [30, manager.getStringByNameSync('Thirtieth_counter_accessibility_text')],
+          [31, manager.getStringByNameSync('ThirtyFirst_counter_accessibility_text')],
+        ]);
+      } catch (error) {
+        let code: number = (error as BusinessError).code;
+        let message: string = (error as BusinessError).message;
+        console.log(`Accessibility getDate fail. message: ${message}, code: ${code}`);
+        return '';
+      }
     }
     return this.getDate(this.dateDayMap!.get(this.day));
   }

@@ -530,6 +530,7 @@ void AssignCast(std::optional<SheetType>& dst, const Ark_SheetType& src)
         case ARK_SHEET_TYPE_POPUP: dst = SheetType::SHEET_POPUP; break;
         case ARK_SHEET_TYPE_SIDE: dst = SheetType::SHEET_SIDE; break;
         case ARK_SHEET_TYPE_CONTENT_COVER: dst = SheetType::SHEET_CONTENT_COVER; break;
+        case ARK_SHEET_TYPE_CENTER_LARGE: dst = SheetType::SHEET_CENTER_LARGE; break;
         default: LOGE("Unexpected enum value in Ark_SheetType: %{public}d", src);
     }
 }

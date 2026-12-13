@@ -67,6 +67,7 @@ namespace OHOS::Ace {
 struct InspectorWindowSnapshot;
 class AIWriteAdapter;
 class RRect;
+struct TouchPadEvent;
 #ifndef CROSS_PLATFORM
 class ResSchedClickOptimizer;
 class ResSchedTouchOptimizer;
@@ -80,6 +81,7 @@ using VsyncCallbackFun = std::function<void()>;
 using FrameCallbackFunc = std::function<void(uint64_t nanoTimestamp)>;
 using FrameCallbackFuncFromCAPI = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
 using IdleCallbackFunc = std::function<void(uint64_t nanoTimestamp, uint32_t frameCount)>;
+class ArkWebTransformManager;
 class NodeRenderStatusMonitor;
 class MagnifierController;
 class PageInfo;
@@ -749,6 +751,8 @@ public:
 
     void UnregisterTransformHintChangedCallback(int32_t callbackId);
 
+    const RefPtr<ArkWebTransformManager>& GetArkWebTransformManager();
+
     bool SetMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode(int32_t id);
     bool FreeMouseStyleHoldNode();
@@ -864,6 +868,8 @@ public:
     void SetIsDragging(bool isDragging) override;
 
     void SetTouchPadEventEnabled(bool enabled);
+    void OnTouchPadEvent(const TouchPadEvent& event);
+    void OnTouchPadEvent(const TouchPadEvent& event, const RefPtr<NG::FrameNode>& node);
 
     void ResetDragging() override;
     const RefPtr<PostEventManager>& GetPostEventManager();
@@ -1300,6 +1306,8 @@ public:
         const sptr<IRemoteObject>& remoteObj, int32_t nodeId = -1);
     void OnDumpBindAICaller(const std::vector<std::string>& params) const;
     bool GetIsRequestFrame() const;
+    void ReportXComponentNodePath(const WeakPtr<NG::FrameNode>& frameNode, const std::string& innerPath) const;
+    bool IsXComponentNodePathEnable() const;
 
 #ifndef CROSS_PLATFORM
     const std::unique_ptr<ResSchedTouchOptimizer>& GetTouchOptimizer() const;
@@ -1689,7 +1697,7 @@ private:
     uint64_t animationTimeStamp_ = 0;
     bool hasIdleTasks_ = false;
     bool isFocusingByTab_ = false;
-    bool isWindowHasFocused_ = false;
+    std::atomic<bool> isWindowHasFocused_ = false;
     bool onShow_ = false;
     MockFlushEventType isNeedFlushMouseEvent_ = MockFlushEventType::NONE;
     bool isNeedFlushAnimationStartTime_ = false;
@@ -1786,6 +1794,7 @@ private:
     std::list<IdleCallbackFunc> idleCallbackFuncs_;
     std::list<FrameCallbackFunc> frameCallbackFuncs_;
     uint32_t transform_ = 0;
+    RefPtr<ArkWebTransformManager> arkWebTransformManager_;
     std::list<WeakPtr<FrameNode>> changeInfoListeners_;
     std::list<WeakPtr<FrameNode>> changedNodes_;
     bool isHalfFoldHoverStatus_ = false;

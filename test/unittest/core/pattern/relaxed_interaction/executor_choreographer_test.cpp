@@ -319,6 +319,31 @@ HWTEST_F(ExecutorChoreographerClearTest, Clear_PreservesExecutorsEnqueuedDuringC
     EXPECT_EQ(choreographer_->ExecuteNext(), ExecutorResult::SUCCESS);
 }
 
+HWTEST_F(ExecutorChoreographerClearTest, ExtractExecutors_ShortMaskPreservesUnselectedExecutors, TestSize.Level1)
+{
+    std::vector<std::unique_ptr<BaseExecutor>> executors;
+    for (int32_t index = 0; index < 3; ++index) {
+        executors.emplace_back(std::make_unique<MockExecutor>(ExecutorResult::PENDING));
+    }
+    auto* current = executors[0].get();
+    auto* queued = executors[1].get();
+    choreographer_->Enqueue(std::move(executors));
+    ASSERT_EQ(choreographer_->ExecuteNext(), ExecutorResult::PENDING);
+    EXPECT_TRUE(choreographer_->ExtractExecutors({}).empty());
+    EXPECT_TRUE(choreographer_->HasCurrent());
+    EXPECT_EQ(choreographer_->GetQueueSize(), 2u);
+    auto removedCurrent = choreographer_->ExtractExecutors({ true });
+    ASSERT_EQ(removedCurrent.size(), 1u);
+    EXPECT_EQ(removedCurrent[0].get(), current);
+    EXPECT_FALSE(choreographer_->HasCurrent());
+    EXPECT_EQ(choreographer_->GetQueueSize(), 2u);
+    auto removedQueued = choreographer_->ExtractExecutors({ true });
+    ASSERT_EQ(removedQueued.size(), 1u);
+    EXPECT_EQ(removedQueued[0].get(), queued);
+    EXPECT_EQ(choreographer_->GetQueueSize(), 1u);
+    EXPECT_EQ(choreographer_->ExecuteNext(), ExecutorResult::PENDING);
+}
+
 // ============ ExecutorResultToString Tests ============
 
 HWTEST_F(ExecutorChoreographerTest, ExecutorResultToString_Success, TestSize.Level1)

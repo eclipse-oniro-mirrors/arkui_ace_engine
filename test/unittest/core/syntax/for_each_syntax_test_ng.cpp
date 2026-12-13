@@ -183,6 +183,39 @@ HWTEST_F(ForEachSyntaxTestNg, ForEachSyntaxUpdateTest005, TestSize.Level1)
 }
 
 /**
+ * @tc.name: ForEachCompareAndUpdateChildrenRemovedIdsSnapshotTest001
+ * @tc.desc: CompareAndUpdateChildren walks the removed-ids snapshot and skips ids without nodes
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForEachSyntaxTestNg, ForEachCompareAndUpdateChildrenRemovedIdsSnapshotTest001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Build the same update setup as the normal re-render path
+     */
+    ForEachModelNG forEach;
+    forEach.Create();
+    std::list<std::string> ids = FOR_EACH_ARRAY;
+    forEach.SetNewIds(std::move(ids));
+    auto forEachNode = AceType::DynamicCast<ForEachNode>(ViewStackProcessor::GetInstance()->Finish());
+    EXPECT_TRUE(forEachNode != nullptr && forEachNode->GetTag() == V2::JS_FOR_EACH_ETS_TAG);
+
+    /**
+     * @tc.steps: step2. A removed id has no entry in oldNodeByIdMap_
+     * @tc.expected: The snapshot loop visits it, skips RemoveChild, and the set is cleared
+     */
+    forEachNode->CreateTempItems();
+    std::list<std::string> ids2 = ID_ARRAY;
+    forEachNode->SetIds(std::move(ids2));
+    forEachNode->onMainTree_ = true;
+    auto node = AceType::MakeRefPtr<FrameNode>(NODE_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    forEachNode->SetParent(node);
+    forEachNode->children_ = { node };
+    forEachNode->tempOldIdsSet_.insert("ghost_removed_id");
+    forEachNode->CompareAndUpdateChildren();
+    EXPECT_TRUE(forEachNode->tempOldIdsSet_.empty());
+}
+
+/**
  * @tc.name: ForEachSyntaxUpdateTest006
  * @tc.desc: FlushUpdateAndMarkDirty
  * @tc.type: FUNC

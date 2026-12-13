@@ -979,6 +979,48 @@ HWTEST_F(WebPatternAddTestNg, InitWebEventHubDragDropEnd_002, TestSize.Level1)
 }
 
 /**
+ * @tc.name: InitDragEventWithUserOnDragStart_001
+ * @tc.desc: The private onWebDragStart path chains the framework-internal drag start with the user
+ *           callback; the user callback runs after the inner one and its result takes precedence.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternAddTestNg, InitDragEventWithUserOnDragStart_001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+
+    bool userCalled = false;
+    auto userFunc = [&userCalled](const RefPtr<OHOS::Ace::DragEvent>&, const std::string&) {
+        userCalled = true;
+        DragDropInfo userInfo;
+        userInfo.extraInfo = "userExtra";
+        return userInfo;
+    };
+    RefPtr<OHOS::Ace::NG::WebEventHub> eventHub = AceType::MakeRefPtr<OHOS::Ace::NG::WebEventHub>();
+    webPattern->InitDragEventWithUserOnDragStart(gestureHub, eventHub, std::move(userFunc));
+
+    auto chained = eventHub->GetOnDragStart();
+    ASSERT_TRUE(chained != nullptr);
+    RefPtr<OHOS::Ace::DragEvent> info = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
+    auto result = chained(info, "123");
+    EXPECT_TRUE(userCalled);
+    EXPECT_EQ(result.extraInfo, "userExtra");
+#endif
+}
+
+/**
  * @tc.name: HandleOnDragStart_001
  * @tc.desc: HandleOnDragStart.
  * @tc.type: FUNC
@@ -1950,6 +1992,11 @@ HWTEST_F(WebPatternAddTestNg, HandleOnDragStart_TagForTextDrag_001, TestSize.Lev
         .Times(1);
     RefPtr<OHOS::Ace::DragEvent> info = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
     webPattern->HandleOnDragStart(info);
+    // The web drag start attaches the payload synchronously; data and the readiness flag must be
+    // set as a pair, otherwise ArkTS DragEvent.getData() in onWebDragStart falls back to the
+    // (not yet existing) udKey and returns undefined.
+    EXPECT_EQ(AceType::RawPtr(info->GetData()), AceType::RawPtr(aceUnifiedData));
+    EXPECT_TRUE(info->IsGetDataSuccess());
 #endif
 }
 
@@ -2002,6 +2049,159 @@ HWTEST_F(WebPatternAddTestNg, HandleOnDragStart_NoRewriteWhenTempDirEmpty_001, T
     // fullName was empty, so the rewrite must not have fired: original src preserved.
     EXPECT_NE(capturedHtml.find("original_src.png"), std::string::npos);
     EXPECT_EQ(capturedHtml.find(fallbackUri), std::string::npos);
+#endif
+}
+
+/**
+ * @tc.name: InitDragEvent_OnWebDragStartPrecedence_001
+ * @tc.desc: When the public .onDragStart and the private onWebDragStart are both registered,
+ *           InitDragEvent takes the private path: the public callback is replaced by the inner
+ *           registration and never invoked, onWebDragStart runs after the inner callback and its
+ *           result takes precedence.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternAddTestNg, InitDragEvent_OnWebDragStartPrecedence_001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    // OnModifyDone -> InitEvent -> InitDragEvent already took the common path and created
+    // dragEvent_; reset it so the private onWebDragStart path can be exercised.
+    webPattern->dragEvent_ = nullptr;
+    webPattern->isWebDragStartInited_ = false;
+
+    auto eventHub = frameNode->GetEventHub<WebEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    bool privateCalled = false;
+    bool publicCalled = false;
+    eventHub->SetOnWebDragStart([&privateCalled](const RefPtr<OHOS::Ace::DragEvent>&, const std::string&) {
+        privateCalled = true;
+        DragDropInfo info;
+        info.extraInfo = "privateExtra";
+        return info;
+    });
+    eventHub->SetOnDragStart([&publicCalled](const RefPtr<OHOS::Ace::DragEvent>&, const std::string&) {
+        publicCalled = true;
+        DragDropInfo info;
+        info.extraInfo = "publicExtra";
+        return info;
+    });
+
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    webPattern->InitDragEvent(gestureHub);
+    EXPECT_TRUE(webPattern->isWebDragStartInited_);
+    // The private path intentionally does not create dragEvent_.
+    EXPECT_EQ(webPattern->dragEvent_, nullptr);
+
+    auto chained = eventHub->GetOnDragStart();
+    ASSERT_TRUE(chained != nullptr);
+    RefPtr<OHOS::Ace::DragEvent> info = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
+    auto result = chained(info, "123");
+    EXPECT_TRUE(privateCalled);
+    // The public callback was overwritten by the inner registration and must not run.
+    EXPECT_FALSE(publicCalled);
+    EXPECT_EQ(result.extraInfo, "privateExtra");
+#endif
+}
+
+/**
+ * @tc.name: InitDragEvent_OneShotGuard_001
+ * @tc.desc: The private onWebDragStart path does not create dragEvent_, so a second InitDragEvent
+ *           (e.g. OnModifyDone re-entry) must be blocked by isWebDragStartInited_ and produce no
+ *           further side effects.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternAddTestNg, InitDragEvent_OneShotGuard_001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    webPattern->dragEvent_ = nullptr;
+    webPattern->isWebDragStartInited_ = false;
+
+    auto eventHub = frameNode->GetEventHub<WebEventHub>();
+    ASSERT_NE(eventHub, nullptr);
+    eventHub->SetOnWebDragStart([](const RefPtr<OHOS::Ace::DragEvent>&, const std::string&) {
+        DragDropInfo info;
+        info.extraInfo = "privateExtra";
+        return info;
+    });
+
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+    webPattern->InitDragEvent(gestureHub);
+    EXPECT_TRUE(webPattern->isWebDragStartInited_);
+    EXPECT_EQ(webPattern->dragEvent_, nullptr);
+
+    // Sentinel: InitDragEventWithUserOnDragStart resets isDisableDrag_ to false. If the second
+    // call were not short-circuited by the one-shot guard, the sentinel would be overwritten.
+    webPattern->isDisableDrag_ = true;
+    webPattern->InitDragEvent(gestureHub);
+    EXPECT_TRUE(webPattern->isDisableDrag_);
+    EXPECT_TRUE(webPattern->isWebDragStartInited_);
+    EXPECT_EQ(webPattern->dragEvent_, nullptr);
+#endif
+}
+
+/**
+ * @tc.name: InitDragEventWithUserOnDragStart_EmptyUserResult_001
+ * @tc.desc: The chained lambda runs the user callback even when the inner callback yields an empty
+ *           DragDropInfo; when the user result is also empty the inner result is preserved.
+ *           NOTE: an actually-null innerFunc is unreachable through the public/private API because
+ *           InitWebEventHubDragDropStart unconditionally installs the inner onDragStart before the
+ *           chained lambda captures it, so this covers the reachable "inner yields nothing" path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternAddTestNg, InitDragEventWithUserOnDragStart_EmptyUserResult_001, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    ASSERT_NE(frameNode, nullptr);
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    webPattern->OnModifyDone();
+    ASSERT_NE(webPattern->delegate_, nullptr);
+    auto gestureHub = frameNode->GetOrCreateGestureEventHub();
+    ASSERT_NE(gestureHub, nullptr);
+
+    bool userCalled = false;
+    auto userFunc = [&userCalled](const RefPtr<OHOS::Ace::DragEvent>&, const std::string&) {
+        userCalled = true;
+        return DragDropInfo();
+    };
+    RefPtr<OHOS::Ace::NG::WebEventHub> eventHub = AceType::MakeRefPtr<OHOS::Ace::NG::WebEventHub>();
+    webPattern->InitDragEventWithUserOnDragStart(gestureHub, eventHub, std::move(userFunc));
+
+    auto chained = eventHub->GetOnDragStart();
+    ASSERT_TRUE(chained != nullptr);
+    RefPtr<OHOS::Ace::DragEvent> info = AceType::MakeRefPtr<OHOS::Ace::DragEvent>();
+    auto result = chained(info, "123");
+    EXPECT_TRUE(userCalled);
+    EXPECT_EQ(result.extraInfo, "");
 #endif
 }
 } // namespace OHOS::Ace::NG

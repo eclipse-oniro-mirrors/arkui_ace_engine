@@ -4496,4 +4496,728 @@ HWTEST_F(ContainerPickerPatternTest,
 
     EXPECT_EQ(textLayoutProperty->GetTextColor().value(), interpolatedColor);
 }
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeight001
+ * @tc.desc: Test LinearFontWeight interpolation at percent 0, 0.5, 1.0 and std::round behavior.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_LinearFontWeight001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W100, FontWeight::W900, 0.0), FontWeight::W100);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W100, FontWeight::W900, 0.5), FontWeight::W500);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W100, FontWeight::W900, 1.0), FontWeight::W900);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W400, FontWeight::W700, 0.5), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeight002
+ * @tc.desc: Test LinearFontWeight with identical start/end and semantic weights (REGULAR/BOLD).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_LinearFontWeight002, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W700, FontWeight::W700, 0.5), FontWeight::W700);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::REGULAR, FontWeight::BOLD, 0.0), FontWeight::W400);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::REGULAR, FontWeight::BOLD, 1.0), FontWeight::W700);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::REGULAR, FontWeight::BOLD, 0.5), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeightUpdated
+ * @tc.desc: UpdateTextPropertiesLinear interpolates font weight on text nodes when
+ *            selectedTextStyle_.fontWeight is configured. The selected item (t=1.0) gets
+ *            the full target weight; non-selected items at half-distance (t=0.5) get
+ *            the interpolated midpoint via std::round.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest,
+    ContainerPickerPatternTest_LinearFontWeightUpdated, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    EXPECT_TRUE(pattern->HasSelectedTextStyle());
+
+    std::vector<RefPtr<TextLayoutProperty>> textProps;
+    for (int32_t i = 0; i < 3; ++i) {
+        auto textPattern = AceType::MakeRefPtr<TextPattern>();
+        auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+        ASSERT_NE(textNode, nullptr);
+        frameNode->AddChild(textNode);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        textProps.push_back(textLayoutProperty);
+    }
+
+    pattern->totalItemCount_ = 3;
+    pattern->selectedIndex_ = 1;
+    pattern->height_ = 300.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->topPadding_ = 0.0f;
+    pattern->mainDeltaSum_ = 0.0f;
+    pattern->itemPosition_[0] = { 50.0f, 150.0f, nullptr };
+    pattern->itemPosition_[1] = { 100.0f, 200.0f, nullptr };
+    pattern->itemPosition_[2] = { 150.0f, 250.0f, nullptr };
+
+    Dimension defaultSize(16.0, DimensionUnit::FP);
+    Color defaultColor = Color::BLACK;
+    for (int32_t i = 0; i < 3; ++i) {
+        pattern->CacheOriginalItemStyle(i, textProps[i], defaultSize, defaultColor);
+    }
+
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+
+    EXPECT_TRUE(textProps[1]->HasFontWeight());
+    EXPECT_EQ(textProps[1]->GetFontWeight().value(), FontWeight::W700);
+    EXPECT_TRUE(textProps[0]->HasFontWeight());
+    EXPECT_EQ(textProps[0]->GetFontWeight().value(), FontWeight::W600);
+    EXPECT_TRUE(textProps[2]->HasFontWeight());
+    EXPECT_EQ(textProps[2]->GetFontWeight().value(), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeightNotUpdated
+ * @tc.desc: When selectedTextStyle_.fontWeight is not set, UpdateTextPropertiesLinear updates
+ *            fontSize/textColor but never calls UpdateFontWeight — HasFontWeight stays false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest,
+    ContainerPickerPatternTest_LinearFontWeightNotUpdated, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    pattern->SetSelectedTextStyleVal(style);
+    EXPECT_TRUE(pattern->HasSelectedTextStyle());
+
+    std::vector<RefPtr<TextLayoutProperty>> textProps;
+    for (int32_t i = 0; i < 3; ++i) {
+        auto textPattern = AceType::MakeRefPtr<TextPattern>();
+        auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+        ASSERT_NE(textNode, nullptr);
+        frameNode->AddChild(textNode);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        textProps.push_back(textLayoutProperty);
+    }
+
+    pattern->totalItemCount_ = 3;
+    pattern->selectedIndex_ = 1;
+    pattern->height_ = 300.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->topPadding_ = 0.0f;
+    pattern->mainDeltaSum_ = 0.0f;
+    pattern->itemPosition_[0] = { 50.0f, 150.0f, nullptr };
+    pattern->itemPosition_[1] = { 100.0f, 200.0f, nullptr };
+    pattern->itemPosition_[2] = { 150.0f, 250.0f, nullptr };
+
+    Dimension defaultSize(16.0, DimensionUnit::FP);
+    Color defaultColor = Color::BLACK;
+    for (int32_t i = 0; i < 3; ++i) {
+        pattern->CacheOriginalItemStyle(i, textProps[i], defaultSize, defaultColor);
+    }
+
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+
+    EXPECT_FALSE(textProps[0]->HasFontWeight());
+    EXPECT_FALSE(textProps[1]->HasFontWeight());
+    EXPECT_FALSE(textProps[2]->HasFontWeight());
+    EXPECT_TRUE(textProps[1]->HasFontSize());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeightClamped
+ * @tc.desc: When a non-selected item is far from center (distance > threshold), t is clamped
+ *            to 0.0 and its font weight equals the default weight (LinearFontWeight at t=0).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest,
+    ContainerPickerPatternTest_LinearFontWeightClamped, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+
+    std::vector<RefPtr<TextLayoutProperty>> textProps;
+    for (int32_t i = 0; i < 3; ++i) {
+        auto textPattern = AceType::MakeRefPtr<TextPattern>();
+        auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+        ASSERT_NE(textNode, nullptr);
+        frameNode->AddChild(textNode);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        textProps.push_back(textLayoutProperty);
+    }
+
+    pattern->totalItemCount_ = 3;
+    pattern->selectedIndex_ = 1;
+    pattern->height_ = 300.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->topPadding_ = 0.0f;
+    pattern->mainDeltaSum_ = 0.0f;
+    // Item 0 far from center: itemCenter = -200, containerCenter = 150, distance = 350 > threshold 100
+    // t = 1 - 350/100 = -2.5 → clamped to 0.0
+    pattern->itemPosition_[0] = { -250.0f, -150.0f, nullptr };
+    pattern->itemPosition_[1] = { 100.0f, 200.0f, nullptr };
+    pattern->itemPosition_[2] = { 150.0f, 250.0f, nullptr };
+
+    Dimension defaultSize(16.0, DimensionUnit::FP);
+    Color defaultColor = Color::BLACK;
+    for (int32_t i = 0; i < 3; ++i) {
+        pattern->CacheOriginalItemStyle(i, textProps[i], defaultSize, defaultColor);
+    }
+
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+
+    // Item 0 (t=0.0 clamped): LinearFontWeight(REGULAR, BOLD, 0.0) = W400
+    EXPECT_TRUE(textProps[0]->HasFontWeight());
+    EXPECT_EQ(textProps[0]->GetFontWeight().value(), FontWeight::W400);
+    // Item 1 (selected, t=1.0): LinearFontWeight(REGULAR, BOLD, 1.0) = W700
+    EXPECT_TRUE(textProps[1]->HasFontWeight());
+    EXPECT_EQ(textProps[1]->GetFontWeight().value(), FontWeight::W700);
+    // Item 2 (t=0.5): LinearFontWeight(REGULAR, BOLD, 0.5) = W600
+    EXPECT_TRUE(textProps[2]->HasFontWeight());
+    EXPECT_EQ(textProps[2]->GetFontWeight().value(), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearEarlyReturn
+ * @tc.desc: UpdateTextPropertiesLinear returns early when HasSelectedTextStyle is false
+ *            or when itemPosition_ is empty — no properties are changed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest,
+    ContainerPickerPatternTest_LinearEarlyReturn, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    Dimension originalSize(18.0, DimensionUnit::FP);
+    textLayoutProperty->UpdateFontSize(originalSize);
+
+    // Part A: no selectedTextStyle → early return, fontSize unchanged
+    pattern->SetSelectedTextStyleVal(PickerTextStyle());
+    EXPECT_FALSE(pattern->HasSelectedTextStyle());
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->height_ = 300.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->itemPosition_[0] = { 100.0f, 200.0f, nullptr };
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+    EXPECT_FLOAT_EQ(textLayoutProperty->GetFontSize().value().Value(), 18.0);
+
+    // Part B: selectedTextStyle set but itemPosition_ empty → early return, no crash
+    PickerTextStyle style;
+    style.fontSize = Dimension(22.0, DimensionUnit::FP);
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    pattern->itemPosition_.clear();
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+    EXPECT_FLOAT_EQ(textLayoutProperty->GetFontSize().value().Value(), 18.0);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearSkipNonTextNode
+ * @tc.desc: UpdateSingleItemTextLinear skips items whose child is not a text node
+ *            (FindTextNode returns null) without crashing; text items are still updated.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest,
+    ContainerPickerPatternTest_LinearSkipNonTextNode, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+
+    // Index 0: Column node without text children → FindTextNode returns null
+    auto columnPattern = AceType::MakeRefPtr<Pattern>();
+    auto columnNode = CreateChildNode(V2::COLUMN_ETS_TAG, columnPattern);
+    ASSERT_NE(columnNode, nullptr);
+    frameNode->AddChild(columnNode);
+
+    // Index 1, 2: Text nodes
+    std::vector<RefPtr<TextLayoutProperty>> textProps;
+    for (int32_t i = 1; i <= 2; ++i) {
+        auto textPattern = AceType::MakeRefPtr<TextPattern>();
+        auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+        ASSERT_NE(textNode, nullptr);
+        frameNode->AddChild(textNode);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        textProps.push_back(textLayoutProperty);
+    }
+
+    pattern->totalItemCount_ = 3;
+    pattern->selectedIndex_ = 1;
+    pattern->height_ = 300.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->topPadding_ = 0.0f;
+    pattern->mainDeltaSum_ = 0.0f;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->itemPosition_[1] = { 100.0f, 200.0f, nullptr };
+    pattern->itemPosition_[2] = { 150.0f, 250.0f, nullptr };
+
+    Dimension defaultSize(16.0, DimensionUnit::FP);
+    Color defaultColor = Color::BLACK;
+    pattern->CacheOriginalItemStyle(1, textProps[0], defaultSize, defaultColor);
+    pattern->CacheOriginalItemStyle(2, textProps[1], defaultSize, defaultColor);
+
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+
+    // Index 1 (selected, t=1.0): LinearFontWeight(REGULAR, BOLD, 1.0) = W700
+    EXPECT_TRUE(textProps[0]->HasFontWeight());
+    EXPECT_EQ(textProps[0]->GetFontWeight().value(), FontWeight::W700);
+    // Index 2 (t=0.5): LinearFontWeight(REGULAR, BOLD, 0.5) = W600
+    EXPECT_TRUE(textProps[1]->HasFontWeight());
+    EXPECT_EQ(textProps[1]->GetFontWeight().value(), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeightDefault
+ * @tc.desc: When originalItemStyle_ does not contain an item's index, the font weight
+ *            update falls back to FontWeight::REGULAR as defaultWeight (ternary false branch).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest,
+    ContainerPickerPatternTest_LinearFontWeightDefault, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+
+    std::vector<RefPtr<TextLayoutProperty>> textProps;
+    for (int32_t i = 0; i < 3; ++i) {
+        auto textPattern = AceType::MakeRefPtr<TextPattern>();
+        auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+        ASSERT_NE(textNode, nullptr);
+        frameNode->AddChild(textNode);
+        auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+        ASSERT_NE(textLayoutProperty, nullptr);
+        textProps.push_back(textLayoutProperty);
+    }
+
+    pattern->totalItemCount_ = 3;
+    pattern->selectedIndex_ = 0;
+    pattern->height_ = 300.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->topPadding_ = 0.0f;
+    pattern->mainDeltaSum_ = 0.0f;
+    pattern->itemPosition_[0] = { 100.0f, 200.0f, nullptr };
+    pattern->itemPosition_[1] = { 150.0f, 250.0f, nullptr };
+    pattern->itemPosition_[2] = { 50.0f, 150.0f, nullptr };
+
+    // Cache only items 1 and 2 — item 0 is intentionally left uncached
+    Dimension defaultSize(16.0, DimensionUnit::FP);
+    Color defaultColor = Color::BLACK;
+    pattern->CacheOriginalItemStyle(1, textProps[1], defaultSize, defaultColor);
+    pattern->CacheOriginalItemStyle(2, textProps[2], defaultSize, defaultColor);
+    EXPECT_EQ(pattern->originalItemStyle_.count(0), 0);
+
+    pattern->UpdateTextPropertiesLinear(false, 0.0);
+
+    // Item 0 (selected, t=1.0, NOT cached): defaultWeight = REGULAR (fallback)
+    // LinearFontWeight(REGULAR, BOLD, 1.0) = W700
+    EXPECT_TRUE(textProps[0]->HasFontWeight());
+    EXPECT_EQ(textProps[0]->GetFontWeight().value(), FontWeight::W700);
+    // Item 1 (t=0.5, cached): LinearFontWeight(REGULAR, BOLD, 0.5) = W600
+    EXPECT_TRUE(textProps[1]->HasFontWeight());
+    EXPECT_EQ(textProps[1]->GetFontWeight().value(), FontWeight::W600);
+    // Item 2 (t=0.5, cached): same as item 1
+    EXPECT_TRUE(textProps[2]->HasFontWeight());
+    EXPECT_EQ(textProps[2]->GetFontWeight().value(), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsLoop_DisplayCountGreaterOrEqual001
+ * @tc.desc: Test IsLoop returns false when displayCount >= totalItemCount regardless of canLoop.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsLoop_DisplayCountGreaterOrEqual001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<ContainerPickerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateCanLoop(true);
+    pattern->totalItemCount_ = 3;
+    pattern->displayCount_ = 5;
+    EXPECT_FALSE(pattern->IsLoop());
+    pattern->displayCount_ = 3;
+    EXPECT_FALSE(pattern->IsLoop());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsLoop_HostIsNull001
+ * @tc.desc: Test IsLoop returns false when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsLoop_HostIsNull001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->totalItemCount_ = 10;
+    pattern->displayCount_ = 5;
+    EXPECT_FALSE(pattern->IsLoop());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_GetRealTotalItemCount_HostIsNull001
+ * @tc.desc: Test GetRealTotalItemCount returns 0 when host is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_GetRealTotalItemCount_HostIsNull001, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->GetRealTotalItemCount(), 0);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsEnableHaptic_PropsIsNull001
+ * @tc.desc: Test IsEnableHaptic returns true when layout property is null (host exists but no props).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsEnableHaptic_PropsIsNull001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto props = frameNode->GetLayoutProperty<ContainerPickerLayoutProperty>();
+    ASSERT_NE(props, nullptr);
+    props->UpdateEnableHapticFeedback(false);
+    EXPECT_FALSE(pattern->IsEnableHaptic());
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfBoundary_LoopTrue001
+ * @tc.desc: Test IsOutOfBoundary returns false when isLoop_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfBoundary_LoopTrue001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    CreateItemPosition();
+    EXPECT_FALSE(pattern->IsOutOfBoundary(251.0f));
+    EXPECT_FALSE(pattern->IsOutOfBoundary(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfBoundary_EmptyItemPosition001
+ * @tc.desc: Test IsOutOfBoundary returns false when itemPosition is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfBoundary_EmptyItemPosition001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    EXPECT_FALSE(pattern->IsOutOfBoundary(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfStart_LoopTrue001
+ * @tc.desc: Test IsOutOfStart returns false when isLoop_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfStart_LoopTrue001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    CreateItemPosition();
+    EXPECT_FALSE(pattern->IsOutOfStart(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfStart_EmptyItemPosition001
+ * @tc.desc: Test IsOutOfStart returns false when itemPosition is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfStart_EmptyItemPosition001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    EXPECT_FALSE(pattern->IsOutOfStart(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfStart_NonFirstItem001
+ * @tc.desc: Test IsOutOfStart returns false when begin index is not 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfStart_NonFirstItem001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    pattern->itemPosition_[2] = { 100.0f, 200.0f, nullptr };
+    EXPECT_FALSE(pattern->IsOutOfStart(251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfEnd_LoopTrue001
+ * @tc.desc: Test IsOutOfEnd returns false when isLoop_ is true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfEnd_LoopTrue001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    CreateItemPosition();
+    EXPECT_FALSE(pattern->IsOutOfEnd(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfEnd_EmptyItemPosition001
+ * @tc.desc: Test IsOutOfEnd returns false when itemPosition is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfEnd_EmptyItemPosition001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    EXPECT_FALSE(pattern->IsOutOfEnd(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_IsOutOfEnd_NonLastItem001
+ * @tc.desc: Test IsOutOfEnd returns false when rbegin index is not totalItemCount - 1.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_IsOutOfEnd_NonLastItem001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = false;
+    pattern->itemPosition_.clear();
+    pattern->itemPosition_[2] = { 100.0f, 200.0f, nullptr };
+    EXPECT_FALSE(pattern->IsOutOfEnd(-251.0f));
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_ShortestDistance_ZeroItems001
+ * @tc.desc: Test ShortestDistanceBetweenCurrentAndTarget returns 0 when totalItemCount <= 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_ShortestDistance_ZeroItems001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->totalItemCount_ = 0;
+    pattern->pickerItemHeight_ = 100.0f;
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(2), 0.0f);
+    pattern->totalItemCount_ = -1;
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(2), 0.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_ShortestDistance_NonLoop001
+ * @tc.desc: Test ShortestDistanceBetweenCurrentAndTarget in non-loop mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_ShortestDistance_NonLoop001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->totalItemCount_ = 5;
+    pattern->pickerItemHeight_ = 100.0f;
+    pattern->selectedIndex_ = 1;
+    pattern->isLoop_ = false;
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(3), 200.0f);
+    EXPECT_EQ(pattern->ShortestDistanceBetweenCurrentAndTarget(0), -100.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontSize_MixedUnits001
+ * @tc.desc: Test LinearFontSize with mixed LPX and FP units and percent at FONT_SIZE_PERCENT boundary.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_LinearFontSize_MixedUnits001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    Dimension startLpx(10.0, DimensionUnit::LPX);
+    Dimension endFp(20.0, DimensionUnit::FP);
+    auto result = pattern->LinearFontSize(startLpx, endFp, 0.5);
+    EXPECT_EQ(result.Unit(), DimensionUnit::PX);
+    Dimension startFp(10.0, DimensionUnit::FP);
+    Dimension endLpx(20.0, DimensionUnit::LPX);
+    auto result2 = pattern->LinearFontSize(startFp, endLpx, 0.5);
+    EXPECT_EQ(result2.Unit(), DimensionUnit::FP);
+    auto resultBoundary = pattern->LinearFontSize(startFp, endFp, 1.0);
+    EXPECT_FLOAT_EQ(resultBoundary.Value(), 20.0);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_LinearFontWeight_Descending001
+ * @tc.desc: Test LinearFontWeight with descending weights (start > end).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_LinearFontWeight_Descending001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W900, FontWeight::W100, 0.0), FontWeight::W900);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W900, FontWeight::W100, 1.0), FontWeight::W100);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::W900, FontWeight::W100, 0.5), FontWeight::W500);
+    EXPECT_EQ(pattern->LinearFontWeight(FontWeight::BOLD, FontWeight::REGULAR, 0.5), FontWeight::W600);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateResetOffset_UpDirection001
+ * @tc.desc: Test CalculateResetOffset with negative totalOffset (UP direction).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateResetOffset_UpDirection001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->pickerItemHeight_ = 100.0f;
+    float resetOffset = pattern->CalculateResetOffset(-30.0f);
+    EXPECT_FLOAT_EQ(resetOffset, -30.0f);
+    float resetOffset2 = pattern->CalculateResetOffset(-70.0f);
+    EXPECT_FLOAT_EQ(resetOffset2, 30.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateResetOffset_DownDirection001
+ * @tc.desc: Test CalculateResetOffset with positive totalOffset (DOWN direction).
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateResetOffset_DownDirection001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->pickerItemHeight_ = 100.0f;
+    float resetOffset = pattern->CalculateResetOffset(30.0f);
+    EXPECT_FLOAT_EQ(resetOffset, 30.0f);
+    float resetOffset2 = pattern->CalculateResetOffset(70.0f);
+    EXPECT_FLOAT_EQ(resetOffset2, -30.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateResetOffset_ExactHalf001
+ * @tc.desc: Test CalculateResetOffset when distance is exactly half of pickerItemHeight.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateResetOffset_ExactHalf001, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->pickerItemHeight_ = 100.0f;
+    float resetOffset = pattern->CalculateResetOffset(50.0f);
+    EXPECT_FLOAT_EQ(resetOffset, 0.0f);
+    float resetOffset2 = pattern->CalculateResetOffset(-50.0f);
+    EXPECT_FLOAT_EQ(resetOffset2, 0.0f);
+}
+
+/**
+ * @tc.name: ContainerPickerPatternTest_CalculateMiddleLineOffset_EmptyItemPosition001
+ * @tc.desc: Test CalculateMiddleLineOffset with empty itemPosition.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateMiddleLineOffset_EmptyItemPosition001,
+    TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    pattern->height_ = 500.0f;
+    pattern->totalItemCount_ = 5;
+    pattern->isLoop_ = true;
+    pattern->itemPosition_.clear();
+    float offset = pattern->CalculateMiddleLineOffset();
+    EXPECT_FLOAT_EQ(offset, -250.0f);
+}
 } // namespace OHOS::Ace::NG

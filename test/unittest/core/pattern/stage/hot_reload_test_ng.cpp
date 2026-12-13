@@ -13,13 +13,12 @@
  * limitations under the License.
  */
 
+#define private public
+#define protected public
 #include "gtest/gtest.h"
 #include "core/components_ng/pattern/stage/page_pattern.h"
 #include "core/components_ng/pattern/custom/custom_node.h"
 #include "core/components_ng/pattern/root/root_pattern.h"
-
-#define private public
-#define protected public
 
 #include "test/mock/core/common/mock_container.h"
 #include "test/mock/core/pipeline/mock_pipeline_context.h"
@@ -133,7 +132,7 @@ HWTEST_F(HotReloadTestNg, HotReloadTest002, TestSize.Level1)
         }
         return true;
     });
-    customNode->SetCompleteReloadFunc([&g_hotReloadCompleteReloadCallCount, child](int64_t, bool&) -> RefPtr<UINode> {
+    customNode->SetCompleteReloadFunc([child](int64_t, bool&) -> RefPtr<UINode> {
         g_hotReloadCompleteReloadCallCount++;
         return child;
     });

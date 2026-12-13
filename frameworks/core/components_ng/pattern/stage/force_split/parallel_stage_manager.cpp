@@ -69,6 +69,22 @@ bool GetEffectiveRouterStagePage(
 
 }
 
+void ParallelStageManager::InitLoadCallback(std::function<void()>&& callback)
+{
+    if (!isLoadCallbackInitializationNeeded_) {
+        return;
+    }
+    CHECK_NULL_VOID(stageNode_);
+    auto stagePattern = stageNode_->GetPattern<ParallelStagePattern>();
+    CHECK_NULL_VOID(stagePattern);
+    isLoadCallbackInitializationNeeded_ = false;
+    stagePattern->SetCreateRelatedPageOrPlaceHolderCallback([loadCallback = std::move(callback)]() {
+        if (loadCallback) {
+            loadCallback();
+        }
+    });
+}
+
 ParallelStageManager::ParallelStageManager(const RefPtr<FrameNode>& stageNode) : StageManager(stageNode)
 {
     CHECK_NULL_VOID(stageNode_);
@@ -1314,7 +1330,7 @@ RefPtr<FrameNode> ParallelStageManager::GetPrevPageWithTransition() const
         return nullptr;
     }
     if (stageInTrasition_) {
-        return DynamicCast<FrameNode>(srcPageNode_.Upgrade());
+        return srcPageNode_.Upgrade();
     }
     for (const auto& child : children) {
         if (child->GetTag() != V2::PAGE_ETS_TAG) {
@@ -1334,7 +1350,7 @@ RefPtr<FrameNode> ParallelStageManager::GetLastPageWithTransition() const
         return nullptr;
     }
     if (stageInTrasition_) {
-        return DynamicCast<FrameNode>(destPageNode_.Upgrade());
+        return destPageNode_.Upgrade();
     } else {
         return GetLastPage();
     }
@@ -1650,7 +1666,7 @@ std::vector<RefPtr<FrameNode>> ParallelStageManager::GetTopPagesWithTransition()
     }
     RefPtr<FrameNode> lastPage = nullptr;
     if (stageInTrasition_) {
-        lastPage = DynamicCast<FrameNode>(destPageNode_.Upgrade());
+        lastPage = destPageNode_.Upgrade();
     } else {
         lastPage = GetLastPage();
     }

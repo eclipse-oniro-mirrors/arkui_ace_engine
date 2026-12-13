@@ -296,6 +296,19 @@ void ParallelPageRouterManager::LoadPage(
     CHECK_NULL_VOID(context);
     auto stageManager = AceType::DynamicCast<ParallelStageManager>(context->GetStageManager());
     CHECK_NULL_VOID(stageManager);
+    if (stageManager->IsLoadCallbackInitializationNeeded()) {
+        auto loadCallback =
+            [weakMgr = WeakClaim(this), weakCtx = WeakPtr(context), weakStageMgr = WeakPtr(stageManager)]() {
+                auto mgr = weakMgr.Upgrade();
+                CHECK_NULL_VOID(mgr);
+                auto context = weakCtx.Upgrade();
+                CHECK_NULL_VOID(context);
+                auto stageMgr = weakStageMgr.Upgrade();
+                CHECK_NULL_VOID(stageMgr);
+                mgr->LoadPlaceholderOrRelatedPageIfNeeded(context, stageMgr);
+            };
+        stageManager->InitLoadCallback(std::move(loadCallback));
+    }
     LoadPlaceholderOrRelatedPageIfNeeded(context, stageManager);
 
     bool needClearSecondaryPage = CheckSecondaryPageNeedClear(isPush);
@@ -360,6 +373,19 @@ void ParallelPageRouterManager::LoadPageExtender(
     CHECK_NULL_RETURN(context, false);
     auto stageManager = AceType::DynamicCast<ParallelStageManager>(context->GetStageManager());
     CHECK_NULL_RETURN(stageManager, false);
+    if (stageManager->IsLoadCallbackInitializationNeeded()) {
+        auto loadCallback =
+            [weakMgr = WeakClaim(this), weakCtx = WeakPtr(context), weakStageMgr = WeakPtr(stageManager)]() {
+                auto mgr = weakMgr.Upgrade();
+                CHECK_NULL_VOID(mgr);
+                auto context = weakCtx.Upgrade();
+                CHECK_NULL_VOID(context);
+                auto stageMgr = weakStageMgr.Upgrade();
+                CHECK_NULL_VOID(stageMgr);
+                mgr->LoadPlaceholderOrRelatedPageIfNeeded(context, stageMgr);
+            };
+        stageManager->InitLoadCallback(std::move(loadCallback));
+    }
     LoadPlaceholderOrRelatedPageIfNeeded(context, stageManager);
 
     bool needClearSecondaryPage = CheckSecondaryPageNeedClear(isPush);
@@ -417,16 +443,15 @@ void ParallelPageRouterManager::LoadPageExtender(
 void ParallelPageRouterManager::LoadPlaceholderOrRelatedPageIfNeeded(
     const RefPtr<PipelineContext>& context, const RefPtr<ParallelStageManager>& manager)
 {
-    if (hasTryLoadPlaceholderOrRelatedPage_) {
-        return;
-    }
-    hasTryLoadPlaceholderOrRelatedPage_ = true;
     CHECK_NULL_VOID(context);
     auto forceSplitMgr = context->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
-    if (!forceSplitMgr->IsForceSplitSupported(true)) {
+    if (hasTryLoadPlaceholderOrRelatedPage_ ||
+        !forceSplitMgr->IsForceSplitSupported(true) ||
+        !forceSplitMgr->IsForceSplitEnable(true)) {
         return;
     }
+    hasTryLoadPlaceholderOrRelatedPage_ = true;
     // page-level split: no placeholder, keep the right column empty
     if (forceSplitMgr->IsPageLevelSplitEnabled()) {
         return;

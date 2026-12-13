@@ -16,8 +16,10 @@
 #include "ui_mgr_service_idl.h"
 
 #include "accesstoken_kit.h"
+#include "display_manager.h"
 #include "hap_token_info.h"
 #include "ipc_skeleton.h"
+#include "pick_color_overlay.h"
 #include "tokenid_kit.h"
 #include "ui_service_hilog.h"
 #include "ui_service_mgr_errors.h"
@@ -31,6 +33,8 @@ namespace {
 constexpr int32_t UI_MGR_SERVICE_SA_ID = 7001;
 constexpr uint32_t WATCHDOG_TIMEVAL = 5000;
 constexpr uint32_t UI_MGR_SERVICE_TIMEOUT = 5;
+// The pick color request times out if the user does not finish the pick in time.
+constexpr int64_t PICK_COLOR_TIMEOUT_MS = 60000;
 #ifdef UI_SERVICE_WITH_IDL
 const bool REGISTER_RESULT =
     SystemAbility::MakeAndRegisterAbility(DelayedSingleton<UIMgrServiceIdl>::GetInstance().get());
@@ -255,10 +259,19 @@ int32_t UIMgrServiceIdl::OnRemoteRequest(uint32_t code, MessageParcel& data, Mes
     MessageOption& option)
 {
     UIServiceMgrXCollie uiServiceMgrXCollie(IpcCodeToString(code), UI_MGR_SERVICE_TIMEOUT);
+    if (static_cast<IUIServiceMgrNewIpcCode>(code) ==
+        IUIServiceMgrNewIpcCode::COMMAND_PICK_COLOR_FOR_RESULT) {
+        LOGI("pickforresult service OnRemoteRequest received");
+    }
+    // PickColorForResult is open to all apps by design: the screenshot is taken and used
+    // only inside ui service and the pick color app, and only the final color value is
+    // returned to the caller, so no screen content is exposed to the caller.
     if (!IsSystemApp() &&
         static_cast<IUIServiceMgrNewIpcCode>(code) != IUIServiceMgrNewIpcCode::COMMAND_REPORT_STATISTIC_EVENTS &&
         static_cast<IUIServiceMgrNewIpcCode>(code) !=
-            IUIServiceMgrNewIpcCode::COMMAND_REPORT_MATERIAL_STATISTIC_EVENTS) {
+            IUIServiceMgrNewIpcCode::COMMAND_REPORT_MATERIAL_STATISTIC_EVENTS &&
+        static_cast<IUIServiceMgrNewIpcCode>(code) != IUIServiceMgrNewIpcCode::COMMAND_PICK_COLOR_FOR_RESULT) {
+        LOGW("pickforresult gate: caller is not system app, denied, code: %{public}d", code);
         return ERR_PERMISSION_DENIED;
     }
     auto result = UIServiceMgrNewStub::OnRemoteRequest(code, data, reply, option);
@@ -283,6 +296,8 @@ const char* UIMgrServiceIdl::IpcCodeToString(uint32_t code)
             return "UISERVICE_REPORT_STATISTIC_EVENTS";
         case IUIServiceMgrNewIpcCode::COMMAND_REPORT_MATERIAL_STATISTIC_EVENTS:
             return "UISERVICE_REPORT_MATERIAL_STATISTIC_EVENTS";
+        case IUIServiceMgrNewIpcCode::COMMAND_PICK_COLOR_FOR_RESULT:
+            return "UISERVICE_PICK_COLOR_FOR_RESULT";
         default:
             return "UISERVICE_UNKNOWN";
     }
@@ -349,6 +364,172 @@ int32_t UIMgrServiceIdl::ReportMaterialStatisticEvents(
         return UI_SERVICE_POST_TASK_FAILED;
     }
     return NO_ERROR;
+}
+
+int32_t UIMgrServiceIdl::PickColorForResult(
+    int32_t x, int32_t y, bool showValue, const sptr<IColorPickerCallback>& colorCallback, int32_t& funcResult)
+{
+    // IDL convention: the return value reports the IPC status, funcResult
+    // reports the business result. The generated stub only writes funcResult
+    // into the reply when the return value is ERR_OK and the proxy forwards
+    // non-ERR_OK values as IPC failures, so business errors must leave through
+    // funcResult to stay distinguishable and transferable to the client.
+    funcResult = 0;
+    LOGI("pickforresult service enter, x: %{public}d, y: %{public}d, showValue: %{public}d", x, y,
+        static_cast<int32_t>(showValue));
+    if (colorCallback == nullptr) {
+        LOGW("pickforresult service colorCallback is null");
+        funcResult = UI_SERVICE_CALLBACK_INVALID;
+        return NO_ERROR;
+    }
+    if (handler_ == nullptr) {
+        LOGW("pickforresult service handler is null");
+        funcResult = UI_SERVICE_HANDLER_IS_NULL;
+        return NO_ERROR;
+    }
+    {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (pendingPickColorOverlay_ != nullptr) {
+            LOGW("pickforresult service another pick request is in progress");
+            funcResult = UI_SERVICE_PICK_COLOR_FAILED;
+            return NO_ERROR;
+        }
+    }
+    auto pickColorFunc = std::bind(&UIMgrServiceIdl::HandlePickColorForResult, shared_from_this(), x, y, showValue,
+        colorCallback);
+    bool ret = handler_->PostTask(pickColorFunc);
+    if (!ret) {
+        LOGW("pickforresult service post task failed");
+        funcResult = UI_SERVICE_POST_TASK_FAILED;
+        return NO_ERROR;
+    }
+    return NO_ERROR;
+}
+
+void UIMgrServiceIdl::HandlePickColorForResult(
+    int32_t x, int32_t y, bool showValue, const sptr<IColorPickerCallback>& colorCallback)
+{
+    if (colorCallback == nullptr) {
+        LOGW("pickforresult service handle colorCallback is null");
+        return;
+    }
+    // The pending check in PickColorForResult only fast-fails on the binder
+    // thread: two concurrent calls can both pass it before either handler
+    // task runs. The handler tasks are serialized on the event loop, so this
+    // re-check is the authoritative gate: the second request finds the pending
+    // overlay set by the first one and fails cleanly.
+    {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (pendingPickColorOverlay_ != nullptr) {
+            LOGW("pickforresult service another pick request is in progress");
+            colorCallback->OnColorPicked(UI_SERVICE_PICK_COLOR_FAILED, 0, 0, 0.0f, 0);
+            return;
+        }
+    }
+    LOGI("pickforresult service handle enter, x: %{public}d, y: %{public}d, showValue: %{public}d", x, y,
+        static_cast<int32_t>(showValue));
+    // 1. Take a full screen screenshot of the current display. The HDR shot
+    // returns the SDR base map for the picking plus an optional linear scRGB
+    // half float map of the same frame when the screen shows HDR content,
+    // the brightness of the picked point is computed from that map.
+    Rosen::DisplayId displayId = Rosen::DisplayManager::GetInstance().GetDefaultDisplayId();
+    Rosen::DmErrorCode dmErr = Rosen::DmErrorCode::DM_ERROR_SYSTEM_INNORMAL;
+    std::shared_ptr<Media::PixelMap> screenshot = nullptr;
+    std::shared_ptr<Media::PixelMap> hdrScreenshot = nullptr;
+    auto screenShots = Rosen::DisplayManager::GetInstance().GetScreenHDRshot(displayId, dmErr);
+    if (screenShots.size() == 2 && screenShots[0] != nullptr) {
+        screenshot = screenShots[0];
+        hdrScreenshot = screenShots[1];
+        LOGI("pickforresult service hdr shot taken, dmErr: %{public}d, hdr map: %{public}s",
+            static_cast<int32_t>(dmErr), hdrScreenshot == nullptr ? "null" : "ready");
+    } else {
+        LOGW("pickforresult service get hdr shot failed, dmErr: %{public}d, fallback to sdr shot",
+            static_cast<int32_t>(dmErr));
+        dmErr = Rosen::DmErrorCode::DM_ERROR_SYSTEM_INNORMAL;
+        screenshot = Rosen::DisplayManager::GetInstance().GetScreenshot(displayId, &dmErr);
+    }
+    if (screenshot == nullptr) {
+        LOGE("pickforresult service get screenshot failed, dmErr: %{public}d", static_cast<int32_t>(dmErr));
+        colorCallback->OnColorPicked(UI_SERVICE_PICK_COLOR_FAILED, 0, 0, 0.0f, 0);
+        return;
+    }
+    LOGI("pickforresult service screenshot taken, w: %{public}d, h: %{public}d",
+        screenshot->GetWidth(), screenshot->GetHeight());
+
+    // 2. Show the self-drawing fullscreen overlay which picks the color and calls back.
+    std::weak_ptr<UIMgrServiceIdl> weakService = shared_from_this();
+    PickColorOverlay::FinishCallback finishCallback =
+        [weakService](const std::shared_ptr<PickColorOverlay>& overlay, int32_t errCode, int32_t color,
+            int32_t colorSpace, float brightness, int64_t timestamp) {
+            auto service = weakService.lock();
+            if (service == nullptr) {
+                return;
+            }
+            service->FinishPickColorRequest(overlay, errCode, color, colorSpace, brightness, timestamp);
+        };
+    auto overlay = std::make_shared<PickColorOverlay>(screenshot, hdrScreenshot, x, y, showValue, handler_,
+        finishCallback);
+    if (!overlay->Init()) {
+        LOGE("pickforresult service overlay init failed");
+        colorCallback->OnColorPicked(UI_SERVICE_PICK_COLOR_FAILED, 0, 0, 0.0f, 0);
+        return;
+    }
+    {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        pendingPickColorOverlay_ = overlay;
+        pendingPickColorCallback_ = colorCallback;
+    }
+    // 3. Watchdog in case the user never touches up.
+    auto timeoutFunc = std::bind(&UIMgrServiceIdl::HandlePickColorTimeout, shared_from_this(), overlay);
+    bool ret = handler_->PostTask(timeoutFunc, PICK_COLOR_TIMEOUT_MS);
+    if (!ret) {
+        LOGW("pickforresult service post timeout task failed");
+        FinishPickColorRequest(overlay, UI_SERVICE_POST_TASK_FAILED, 0, 0, 0.0f, 0);
+    }
+}
+
+void UIMgrServiceIdl::HandlePickColorTimeout(const std::shared_ptr<PickColorOverlay>& overlay)
+{
+    if (overlay == nullptr) {
+        return;
+    }
+    {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (pendingPickColorOverlay_ != overlay) {
+            // The request has already been finished by the overlay or replaced by a new one.
+            return;
+        }
+    }
+    LOGW("pickforresult service pick request timeout");
+    FinishPickColorRequest(overlay, UI_SERVICE_PICK_COLOR_TIMEOUT, 0, 0, 0.0f, 0);
+}
+
+void UIMgrServiceIdl::FinishPickColorRequest(const std::shared_ptr<PickColorOverlay>& overlay, int32_t errCode,
+    int32_t color, int32_t colorSpace, float brightness, int64_t timestamp)
+{
+    sptr<IColorPickerCallback> callback;
+    {
+        std::lock_guard<std::recursive_mutex> lock(uiMutex_);
+        if (overlay != nullptr) {
+            if (pendingPickColorOverlay_ != overlay) {
+                // Stale finish of an already finished request.
+                LOGW("pickforresult service finish stale overlay");
+                return;
+            }
+            pendingPickColorOverlay_ = nullptr;
+        }
+        callback = pendingPickColorCallback_;
+        pendingPickColorCallback_ = nullptr;
+    }
+    if (overlay != nullptr) {
+        overlay->Destroy();
+    }
+    if (callback == nullptr) {
+        return;
+    }
+    LOGI("pickforresult service finish request, errCode: %{public}d, color: %{public}d, colorSpace: %{public}d",
+        errCode, color, colorSpace);
+    callback->OnColorPicked(errCode, color, colorSpace, brightness, timestamp);
 }
 } // namespace Ace
 } // namespace OHOS

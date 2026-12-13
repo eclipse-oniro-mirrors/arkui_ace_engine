@@ -375,8 +375,8 @@ TextFieldPattern::TextFieldPattern() : twinklingInterval_(TWINKLING_INTERVAL_MS)
     selectController_->InitContentController(contentController_);
     magnifierController_ = MakeRefPtr<MagnifierController>(WeakClaim(this));
     selectOverlay_ = MakeRefPtr<TextFieldSelectOverlay>(WeakClaim(this));
-    if (SystemProperties::GetDebugEnabled()) {
-        twinklingInterval_ = 3000; // 3000 : for AtuoUITest
+    if (SystemProperties::GetDebugAutoUIEnabled()) {
+        twinklingInterval_ = 10000; // 10s for AtuoUITest
     }
     ResetOriginCaretPosition();
     callbackOldPreviewText_.offset = -1;
@@ -3529,7 +3529,8 @@ void TextFieldPattern::HandleSingleClickEvent(GestureEvent& info, bool firstGetF
             break;
         }
         if (isRepeatClickCaret) {
-            if (IsAccessibilityClick()) {
+            // a delegated accessibility click event should not trigger the overlay
+            if (info.IsFromAccessibility() || IsAccessibilityClick()) {
                 break;
             }
             ProcessOverlay({ .animation = true });
@@ -5598,6 +5599,13 @@ void TextFieldPattern::HandleLeftMouseMoveEvent(MouseInfo& info)
         selectController_->UpdateSecondHandleInfoByMouseOffset(info.GetLocalLocation()); // 更新时上报事件
     }
     showSelect_ = true;
+#ifdef CROSS_PLATFORM
+    if (IsSelected()) {
+        // Mouse drag selection must request the double-handle overlay; otherwise a later overlay update can
+        // keep painting the single handle while the selection is still active.
+        SetIsSingleHandle(false);
+    }
+#endif
     auto tmpHost = GetHost();
     CHECK_NULL_VOID(tmpHost);
     tmpHost->MarkDirtyNode(PROPERTY_UPDATE_RENDER);
@@ -14910,11 +14918,11 @@ void TextFieldPattern::ResetPageTranslate()
 
 void TextFieldPattern::ReportPageTranslatePlaceholderDrawn()
 {
-#ifndef CROSS_PLATFORM
     if (!GetTextUtf16Value().empty()) {
         return;
     }
     lastDrawnPageTranslateContent_ = GetPlaceHolder();
+#ifndef CROSS_PLATFORM
     auto text = GetPageTranslateTextForReport();
     if (text.empty()) {
         return;
@@ -14934,7 +14942,9 @@ void TextFieldPattern::OnPlaceholderSourceTextChanged()
 #ifndef CROSS_PLATFORM
     bool hasTranslateState = pageTranslatedContent_.has_value() ||
         !lastDrawnPageTranslateContent_.empty();
+#endif
     lastDrawnPageTranslateContent_.clear();
+#ifndef CROSS_PLATFORM
     ResetPageTranslate();
     CHECK_NULL_VOID(hasTranslateState);
     auto host = GetHost();

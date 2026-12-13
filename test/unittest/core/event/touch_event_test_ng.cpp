@@ -28,7 +28,6 @@
 #include "test/mock/frameworks/core/common/mock_reporter.h"
 #include "test/mock/interfaces/inner_api/ui_session/mock_ui_session_manager.h"
 
-#include "core/common/ace_application_info.h"
 #include "core/components_ng/event/developer_response_publisher.h"
 #include "core/components_ng/event/event_hub.h"
 #include "core/components_ng/event/response_ctrl.h"

@@ -423,7 +423,7 @@ void RenderXComponent::NativeXComponentDispatchTouchEvent(
                 auto* surface = const_cast<void*>(nXCompImpl->GetSurface());
                 const auto* callback = nXCompImpl->GetCallback();
                 if (callback != nullptr && callback->DispatchTouchEvent != nullptr) {
-                    LOG_CALLBACK(
+                    LOG_CALLBACK_DEBUG(
                         "OH_NativeXComponent_RegisterCallback:DispatchTouchEvent",
                         callback->DispatchTouchEvent);
                     callback->DispatchTouchEvent(nXComp, surface);
@@ -449,7 +449,7 @@ void RenderXComponent::HandleMouseHoverEvent(MouseState mouseState)
                 bool isHover = static_cast<int>(mouseState);
                 auto callback = nXCompImpl->GetMouseEventCallback();
                 if (callback != nullptr && callback->DispatchHoverEvent != nullptr) {
-                    LOG_CALLBACK(
+                    LOG_CALLBACK_DEBUG(
                         "OH_NativeXComponent_RegisterMouseEventCallback:DispatchHoverEvent",
                         callback->DispatchHoverEvent);
                     callback->DispatchHoverEvent(nXComp, isHover);
@@ -524,7 +524,7 @@ bool RenderXComponent::NativeXComponentDispatchMouseEvent(const OH_NativeXCompon
                 auto surface = const_cast<void*>(nXCompImpl->GetSurface());
                 auto callback = nXCompImpl->GetMouseEventCallback();
                 if (callback != nullptr && callback->DispatchMouseEvent != nullptr) {
-                    LOG_CALLBACK(
+                    LOG_CALLBACK_DEBUG(
                         "OH_NativeXComponent_RegisterMouseEventCallback:DispatchMouseEvent",
                         callback->DispatchMouseEvent);
                     callback->DispatchMouseEvent(nXComp, surface);

@@ -58,6 +58,9 @@ constexpr float FOLLOW_GROWTH = 80.0f;
 constexpr float FOLLOW_START_OFFSET = 60.0f;
 constexpr float FOLLOW_TALL_ITEM = 900.0f;
 constexpr float FOLLOW_SPRING_STEP = 10.0f;
+constexpr float SNAP_CONTENT_START_OFFSET = 20.0f;
+constexpr float SNAP_CONTENT_END_OFFSET = 30.0f;
+constexpr float SNAP_VIEWPORT = 300.0f;
 constexpr std::array<float, 6> SNAP_ITEM_SIZES = { 100.0f, 170.0f, 80.0f, 120.0f, 150.0f, 90.0f };
 constexpr std::array<SnapCandidate, 3> EXPECTED_START_ANCHORS = { {
     { 0.0f, 0 }, { 100.0f, 2 }, { 170.0f, 3 }
@@ -112,6 +115,32 @@ ScrollSnapStrategy MakeProvider(SnapOffsetFunc snap, SnapApproachOffsetFunc appr
     strategy.calculateApproachOffset = std::move(approach);
     return strategy;
 }
+
+std::optional<float> FindSnapCandidateOffset(const std::vector<SnapCandidate>& candidates, int32_t index)
+{
+    for (const auto& candidate : candidates) {
+        if (candidate.index == index) {
+            return candidate.offset;
+        }
+    }
+    return std::nullopt;
+}
+
+SnapCandidate NearestSnapCandidate(const std::vector<SnapCandidate>& candidates, float offset)
+{
+    auto nearest = candidates.front();
+    float bestDistance = std::abs(nearest.offset - offset);
+    for (const auto& candidate : candidates) {
+        const float distance = std::abs(candidate.offset - offset);
+        const bool closer = distance < bestDistance;
+        const bool tie = NearEqual(distance, bestDistance) && candidate.index < nearest.index;
+        if (closer || tie) {
+            bestDistance = distance;
+            nearest = candidate;
+        }
+    }
+    return nearest;
+}
 } // namespace
 
 class WaterFlowScrollSnapTestNg : public WaterFlowTestNg {
@@ -143,6 +172,20 @@ protected:
         auto model = CreateWaterFlow();
         model.SetColumnsTemplate("1fr 1fr");
         ViewAbstract::SetHeight(CalcLength(300.0f));
+        for (int32_t i = 0; i < SNAP_ITEM_COUNT; ++i) {
+            CreateItemWithHeight(SNAP_ITEM_SIZES[i % SNAP_ITEM_SIZES.size()]);
+        }
+        CreateDone();
+    }
+
+    // Same masonry as CreateUnequalItems, with leading and trailing content insets.
+    void CreateUnequalItemsWithContentOffset()
+    {
+        auto model = CreateWaterFlow();
+        model.SetColumnsTemplate("1fr 1fr");
+        ViewAbstract::SetHeight(CalcLength(SNAP_VIEWPORT));
+        ScrollableModelNG::SetContentStartOffset(SNAP_CONTENT_START_OFFSET);
+        ScrollableModelNG::SetContentEndOffset(SNAP_CONTENT_END_OFFSET);
         for (int32_t i = 0; i < SNAP_ITEM_COUNT; ++i) {
             CreateItemWithHeight(SNAP_ITEM_SIZES[i % SNAP_ITEM_SIZES.size()]);
         }
@@ -502,6 +545,70 @@ HWTEST_F(WaterFlowScrollSnapTestNg, UnequalCenterAndEndCandidates, TestSize.Leve
     EXPECT_FLOAT_EQ(*findOffset(centers, 1), -65.0f);
     EXPECT_FLOAT_EQ(*findOffset(ends, 0), -200.0f);
     EXPECT_FLOAT_EQ(*findOffset(ends, 1), -130.0f);
+}
+
+/**
+ * @tc.name: ContentOffsetShiftsStartAnchor
+ * @tc.desc: START rests contentStartOffset below the viewport start. CENTER stays on the viewport center.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ContentOffsetShiftsStartAnchor, TestSize.Level1)
+{
+    CreateUnequalItemsWithContentOffset();
+    SetStrategy(MakeAlign(ScrollSnapAlign::START));
+    const float viewport = pattern_->GetMainContentSize();
+    ASSERT_NEAR(viewport, SNAP_VIEWPORT, 0.01f);
+    ASSERT_NEAR(pattern_->GetTotalOffset(), -SNAP_CONTENT_START_OFFSET, 0.5f);
+    ASSERT_NEAR(GetChildRect(frameNode_, 0).GetY(), SNAP_CONTENT_START_OFFSET, 0.5f);
+    ASSERT_NEAR(pattern_->GetItemSnapMinOffset(), -SNAP_CONTENT_START_OFFSET, 0.5f);
+    const auto starts = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::START);
+    const auto centers = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::CENTER);
+    const auto ends = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::END);
+    ASSERT_TRUE(FindSnapCandidateOffset(starts, 0) && FindSnapCandidateOffset(starts, 2));
+    ASSERT_TRUE(FindSnapCandidateOffset(centers, 0) && FindSnapCandidateOffset(ends, 0));
+    ASSERT_TRUE(FindSnapCandidateOffset(ends, 1));
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(starts, 0), -SNAP_CONTENT_START_OFFSET);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(starts, 2), 100.0f - SNAP_CONTENT_START_OFFSET);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(centers, 0), (100.0f - viewport) / 2.0f);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(ends, 0), 100.0f - viewport + SNAP_CONTENT_END_OFFSET);
+    EXPECT_FLOAT_EQ(*FindSnapCandidateOffset(ends, 1), 170.0f - viewport + SNAP_CONTENT_END_OFFSET);
+    EXPECT_FALSE(pattern_->StartSnapAnimation({}));
+    EXPECT_NEAR(GetChildRect(frameNode_, 0).GetY(), SNAP_CONTENT_START_OFFSET, 0.5f);
+    ASSERT_TRUE(pattern_->UpdateCurrentOffset(-40.0f, SCROLL_FROM_UPDATE));
+    FlushUITasks();
+    ASSERT_TRUE(pattern_->StartSnapAnimation({}));
+    FinishSnapAnimation();
+    EXPECT_NEAR(GetChildRect(frameNode_, 0).GetY(), SNAP_CONTENT_START_OFFSET, 0.5f);
+    EXPECT_NEAR(pattern_->GetTotalOffset(), -SNAP_CONTENT_START_OFFSET, 0.5f);
+}
+
+/**
+ * @tc.name: ContentOffsetShiftsEndAnchor
+ * @tc.desc: END rests contentEndOffset above the viewport end.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WaterFlowScrollSnapTestNg, ContentOffsetShiftsEndAnchor, TestSize.Level1)
+{
+    CreateUnequalItemsWithContentOffset();
+    SetStrategy(MakeAlign(ScrollSnapAlign::END));
+    const float viewport = pattern_->GetMainContentSize();
+    ASSERT_NEAR(viewport, SNAP_VIEWPORT, 0.01f);
+    const float item3EndAnchor = 170.0f + 120.0f - viewport + SNAP_CONTENT_END_OFFSET;
+    const float delta = static_cast<float>(pattern_->GetTotalOffset()) - (item3EndAnchor + 15.0f);
+    ASSERT_TRUE(pattern_->UpdateCurrentOffset(delta, SCROLL_FROM_UPDATE));
+    FlushUITasks();
+    const float before = static_cast<float>(pattern_->GetItemSnapCurrentOffset());
+    const auto endCandidates = pattern_->BuildItemSnapCandidates(ScrollSnapAlign::END);
+    ASSERT_FALSE(endCandidates.empty());
+    const auto nearest = NearestSnapCandidate(endCandidates, before);
+    const float expected = ScrollSnapUtils::ClampSnapOffset(
+        nearest.offset, pattern_->GetItemSnapMinOffset(), pattern_->GetItemSnapMaxOffset());
+    ASSERT_FALSE(NearEqual(expected, before));
+    ASSERT_EQ(nearest.index, 3);
+    ASSERT_TRUE(pattern_->StartSnapAnimation({}));
+    FinishSnapAnimation();
+    EXPECT_NEAR(pattern_->GetTotalOffset(), expected, 0.5f);
+    EXPECT_NEAR(GetChildRect(frameNode_, 3).Bottom(), viewport - SNAP_CONTENT_END_OFFSET, 0.5f);
 }
 
 /**

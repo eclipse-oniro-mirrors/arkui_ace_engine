@@ -756,7 +756,7 @@ TEST(CommandResultTest, JsonContractAndUtf8Boundaries)
             auto json = SerializeCommandResult(NG::CommandResult::Error(type, std::string(length, 'a')));
             auto root = cJSON_Parse(json.c_str());
             ASSERT_NE(root, nullptr);
-            EXPECT_EQ(cJSON_GetArraySize(root), 3);
+            EXPECT_EQ(cJSON_GetArraySize(root), 4);
             EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "result")->valuestring, "FAILED");
             auto message = cJSON_GetObjectItemCaseSensitive(root, "errorMessage")->valuestring;
             EXPECT_EQ(std::string(message).size(), length > 128 ? 0u : static_cast<size_t>(length));
@@ -880,6 +880,32 @@ TEST(CommandResultTest, PcUnavailableCodesPreserveMessagesAndLegacyContract)
     EXPECT_EQ(SerializeCommandResult(NG::RelaxedCommandResult::Success()), R"({"result":"SUCCESS"})");
 }
 
+TEST(CommandResultTest, WebCommandResultKeepsFinalNWebDetails)
+{
+    auto result = NG::CommandResult::Error(NG::CommandErrorType::NODE_NOT_FOUND, "target not found");
+    auto json = SerializeCommandResult(result,
+        R"({"code":131,"message":"target not found","data":{"XPath":"/missing"}})");
+    auto root = cJSON_Parse(json.c_str());
+    ASSERT_NE(root, nullptr);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "result")->valuestring, "FAILED");
+    EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "code")->valueint, 131);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "message")->valuestring, "target not found");
+    EXPECT_NE(cJSON_GetObjectItemCaseSensitive(root, "data"), nullptr);
+    cJSON_Delete(root);
+}
+
+TEST(CommandResultTest, WebCommandResultRejectsMalformedNWebDetails)
+{
+    auto result = NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL);
+    auto json = SerializeCommandResult(result, "not json");
+    auto root = cJSON_Parse(json.c_str());
+    ASSERT_NE(root, nullptr);
+    EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "code")->valueint, 11);
+    EXPECT_NE(cJSON_GetObjectItemCaseSensitive(root, "message"), nullptr);
+    EXPECT_NE(cJSON_GetObjectItemCaseSensitive(root, "data"), nullptr);
+    cJSON_Delete(root);
+}
+
 TEST(CommandResultTest, BatchReportsEveryItemInOrderAndContinuesAfterFailure)
 {
     const auto parsed = UiSessionBatchCommand::Parse(R"({"cmd":"batch", "commands":{
@@ -973,6 +999,62 @@ TEST(CommandResultTest, SecurityDeniedKeepsClassificationAndBatchItemIsSkipped)
     EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(results, 1), "errorType")->valuestring,
         "SECURITY_DENIED");
     cJSON_Delete(root);
+}
+
+TEST(CommandResultTest, WebCommandResultSerializesSuccess)
+{
+    auto json = SerializeCommandResult(NG::CommandResult::Success());
+    auto root = cJSON_Parse(json.c_str());
+    ASSERT_NE(root, nullptr);
+    EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "result")->valuestring, "SUCCESS");
+    EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "errorType"), nullptr);
+    cJSON_Delete(root);
+}
+
+TEST(CommandResultTest, WebCommandResultSerializesErrorTypeNames)
+{
+    auto assertErrorType = [](NG::CommandErrorType type, const char* expected) {
+        auto json = SerializeCommandResult(NG::CommandResult::Error(type));
+        auto root = cJSON_Parse(json.c_str());
+        ASSERT_NE(root, nullptr);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "result")->valuestring, "FAILED");
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "errorType")->valuestring, expected);
+        cJSON_Delete(root);
+    };
+    assertErrorType(NG::CommandErrorType::NODE_NOT_FOUND, "NODE_NOT_FOUND");
+    assertErrorType(NG::CommandErrorType::INVALID_COMMAND, "INVALID_COMMAND");
+    assertErrorType(NG::CommandErrorType::INVALID_PARAM, "INVALID_PARAM");
+    assertErrorType(NG::CommandErrorType::EXECUTE_FAIL, "EXECUTE_FAIL");
+}
+
+TEST(CommandResultTest, WebCommandResultClearsOversizedMessage)
+{
+    auto json = SerializeCommandResult(NG::CommandResult::Error(NG::CommandErrorType::EXECUTE_FAIL,
+        std::string(129, 'x')));
+    auto root = cJSON_Parse(json.c_str());
+    ASSERT_NE(root, nullptr);
+    auto* message = cJSON_GetObjectItemCaseSensitive(root, "errorMessage");
+    ASSERT_NE(message, nullptr);
+    EXPECT_STREQ(message->valuestring, "");
+    cJSON_Delete(root);
+}
+
+TEST(CommandResultTest, WebCommandResultWithoutDetailsGetsDefaultCode)
+{
+    auto assertDefaultCode = [](NG::CommandErrorType type, const char* expectedType, int expectedCode) {
+        auto json = SerializeCommandResult(NG::CommandResult::Error(type, "bad param"), "");
+        auto root = cJSON_Parse(json.c_str());
+        ASSERT_NE(root, nullptr);
+        EXPECT_STREQ(cJSON_GetObjectItemCaseSensitive(root, "errorType")->valuestring, expectedType);
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "code")->valueint, expectedCode);
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "message"), nullptr);
+        EXPECT_EQ(cJSON_GetObjectItemCaseSensitive(root, "data"), nullptr);
+        cJSON_Delete(root);
+    };
+    assertDefaultCode(NG::CommandErrorType::NODE_NOT_FOUND, "NODE_NOT_FOUND", 131);
+    assertDefaultCode(NG::CommandErrorType::INVALID_COMMAND, "INVALID_COMMAND", 112);
+    assertDefaultCode(NG::CommandErrorType::INVALID_PARAM, "INVALID_PARAM", 110);
+    assertDefaultCode(NG::CommandErrorType::EXECUTE_FAIL, "EXECUTE_FAIL", 11);
 }
 } // namespace
 } // namespace OHOS::Ace

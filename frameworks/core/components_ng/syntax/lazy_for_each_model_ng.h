@@ -69,6 +69,7 @@ private:
         auto nodeId = stack->ClaimNodeId();
 
         if (stack->GetMainFrameNode() && stack->GetMainFrameNode()->GetTag() == V2::TABS_ETS_TAG) {
+            CHECK_NULL_VOID(forEachBuilder);
             forEachBuilder->ExpandChildrenOnInitial();
             return;
         }

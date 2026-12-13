@@ -654,6 +654,9 @@ class DataProcessUtil {
     const innerDial = new ArcButtonCircle(this.dial.radius - chamferCircleR, this.dial.center.x, this.dial.center.y);
     const innerArc = new ArcButtonCircle(this.arc.radius - chamferCircleR, this.arc.center.x, this.arc.center.y);
     const intersections = this.findCircleIntersections(innerArc, innerDial);
+    if (!intersections || intersections.length !== 2) {
+      return null;
+    }
     const tp1 = this.calculateIntersection(this.arc.center, this.arc.radius, intersections[0]);
     const tp2 = this.calculateIntersection(this.arc.center, this.arc.radius, intersections[1]);
     const tp3 = this.calculateIntersection(this.dial.center, this.dial.radius, intersections[1]);

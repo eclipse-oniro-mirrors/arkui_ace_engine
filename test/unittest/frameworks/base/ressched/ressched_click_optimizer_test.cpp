@@ -19,8 +19,6 @@
 #include "base/ressched/ressched_click_optimizer.h"
 #include "core/components_ng/pattern/image/image_layout_property.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
-#include "core/components_ng/property/accessibility_property.h"
-#include "core/pipeline/base/element_register.h"
 #undef private
 #undef protected
 
@@ -178,6 +176,29 @@ HWTEST_F(ResSchedClickOptimizerTest, ReportClickWithExtDataTest001, TestSize.Lev
     optimizer_->SetClickExtEnabled(true);
     optimizer_->ReportClickWithExtData("test_text", "test_xpath");
     EXPECT_TRUE(optimizer_->GetClickExtEnabled());
+}
+
+/**
+ * @tc.name: ReportNodePathTest001
+ * @tc.desc: test ReportNodePath with different ext-enabled states and innerPath
+ * @tc.type: FUNC
+ */
+HWTEST_F(ResSchedClickOptimizerTest, ReportNodePathTest001, TestSize.Level1)
+{
+    auto node = NG::FrameNode::CreateFrameNode("myButton", 101, AceType::MakeRefPtr<NG::Pattern>());
+    WeakPtr<NG::FrameNode> host = AceType::WeakClaim(AceType::RawPtr(node));
+
+    optimizer_->SetClickExtEnabled(false);
+    optimizer_->ReportNodePath(host, "test/path");
+    EXPECT_FALSE(optimizer_->GetClickExtEnabled());
+
+    optimizer_->SetClickExtEnabled(true);
+    optimizer_->ReportNodePath(host, "test/inner/path");
+    EXPECT_TRUE(optimizer_->GetClickExtEnabled());
+
+    optimizer_->ReportNodePath(host, "");
+
+    optimizer_->SetClickExtEnabled(false);
 }
 
 /**

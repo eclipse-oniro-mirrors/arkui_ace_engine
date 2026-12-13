@@ -1785,7 +1785,7 @@ HWTEST_F(NavigationPatternTestNg, NavigationFocusTest001, TestSize.Level1)
     RefPtr<NavigationLayoutProperty> navigationLayoutProperty =
         frameNode->GetLayoutProperty<NavigationLayoutProperty>();
     ASSERT_NE(navigationLayoutProperty, nullptr);
-    auto hostNode = AceType::DynamicCast<NavigationGroupNode>(frameNode);
+    auto hostNode = frameNode;
     ASSERT_NE(hostNode, nullptr);
 
     RefPtr<NavigationPattern> pattern = frameNode->GetPattern<NavigationPattern>();
