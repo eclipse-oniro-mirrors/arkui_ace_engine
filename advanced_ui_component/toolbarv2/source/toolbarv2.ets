@@ -895,9 +895,18 @@ interface IToolBarBridge {
   setAdvAreaAlign?: (placement: ToolBarV2ItemPlacement) => void;
   updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void;
   isResizing?: () => boolean;
+  stopResize?: () => void;
 
   //-----提供给ToolBarV2用的方法-----
   setAreaRect(placement: number, x: number, y: number, w: number, h: number): void;
+
+  clearAreaRect(placement: number): void;
+
+  setResizeHandleRect(placement: number, isStart: boolean, x: number, y: number, w: number, h: number): void;
+
+  clearResizeHandleRect(placement: number, isStart: boolean): void;
+
+  clearAllResizeHandleRects(): void;
 }
 
 //=====悬浮球相关=====
@@ -977,7 +986,9 @@ class ToolBarBuoyContext {
   public getBuoyRepresentativeEntry(): AdvancedToolBarV2Entry | undefined {
     this.checkBuoyEntryValid();
     if (this.advBuoyEntry !== undefined) {
-      return this.advBuoyEntry;
+      if (!this.isEntryHidden(this.advBuoyEntry)) {
+        return this.advBuoyEntry;
+      }
     }
     //如果没有操作过的项，回退到从全局中找
     let firstEntry: AdvancedToolBarV2Entry | undefined = undefined;
@@ -1318,6 +1329,9 @@ export struct ToolBarV2 {
       }
       this.bridge.isResizing = (): boolean => {
         return this.advAreaResizePlacement !== undefined;
+      }
+      this.bridge.stopResize = (): void => {
+        this.abortResizeSession();
       }
       // 通知容器 accessor 已就绪，补做 aboutToAppear 中跳过的 direction 同步
       this.bridge.onAccessorReady?.();
@@ -1780,6 +1794,10 @@ export struct ToolBarV2 {
     }
   }
 
+  // private getDirectionalLayoutAlgorithm(justifyContent: FlexAlign, space: LengthMetrics): LayoutAlgorithm {
+  //
+  // }
+
   @Builder
   renderAdvItemGroup(group: ToolBarV2ItemGroup): void {
     DynamicLayout(this.isVertical() ?
@@ -1826,11 +1844,13 @@ export struct ToolBarV2 {
           .height(this.getBuoySizeVp())
         }
       }
+      .id(`adv_group_content`)
       .offset({
         x: this.isVertical() ? 0 : this.getBuoyGroupContentOffset(group),
         y: this.isVertical() ? this.getBuoyGroupContentOffset(group) : 0
       })
     }
+    .id(`adv_group_bg`)
     .width(this.getAdvEntryWidthHeight(group, true))
     .height(this.getAdvEntryWidthHeight(group, false))
     .backgroundColor(this.getEffectiveGroupBg(group))
@@ -1894,6 +1914,7 @@ export struct ToolBarV2 {
         y: this.isVertical() ? this.getBuoySingleItemContentOffset(item) : 0
       })
     }
+    .id(`adv_single`)
     .width(this.getAdvEntryWidthHeight(item, true))
     .height(this.getAdvEntryWidthHeight(item, false))
     .backgroundColor(this.getDefaultItemBg())
@@ -2123,6 +2144,7 @@ export struct ToolBarV2 {
             })
         }
       }
+      .id(`adv_title`)
       .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Center)
       .width(this.isBuoyMode() ? 0 : undefined)
@@ -2212,6 +2234,7 @@ export struct ToolBarV2 {
           this.renderAdvAreaResizeHandle(placement, false)
         }
       }
+      .id(`adv_area_${placement}`)
       .width(this.getAdvAreaWidthHeight(placement, true))
       .height(this.getAdvAreaWidthHeight(placement, false))
       .margin(this.isBuoyMode() ? 0 : this.getAdvZoneMargin(placement))
@@ -2223,6 +2246,7 @@ export struct ToolBarV2 {
           let rw = Number(newValue.width) || 0;
           let rh = Number(newValue.height) || 0;
           this.bridge.setAreaRect(placement, rx, ry, rw, rh);
+          this.syncResizeHandleRectsForAdvArea(placement, rx, ry, rw, rh);
         }
       })
       .gesture(
@@ -2263,6 +2287,14 @@ export struct ToolBarV2 {
   @Builder
   renderAdvAreaResizeHandle(placement: ToolBarV2ItemPlacement, isStart: boolean): void {
     Stack() {
+      // if (this.isBorderRadiusHalfCrossAxis()) {
+      //   
+      //   //和该工具栏边缘圆心重叠的同心圆，直径为交叉轴长度+8vp（半径扩大4vp，产生4vp的圆环间隔）
+      //   //抓手的部分是该同心圆的4vp外描边，取同心圆工具栏外侧那一半的中间1/3圆弧的部分
+      // } else {
+      //   
+      //   //样式是一个小竖条，距离工具栏边缘4vp，宽度4vp，高度与默认图标高度一致（默认24vp）
+      // }
       Path()
         .offset({
           x: this.isVertical() ? 0 : ((isStart ? -1 : 1) * 9),
@@ -2277,6 +2309,7 @@ export struct ToolBarV2 {
         .strokeLineCap(LineCapStyle.Round)
         .fill(Color.Transparent)
     }
+    .id(`adv_resizeHandle_${placement}_${isStart ? 0 : 1}`)
     .offset(this.getAdvAreaResizeHandleOffset(placement, isStart))
     .width(this.isVertical() ? '100%' : GROUP_RESIZE_HANDLE_SIZE)
     .height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : '100%')
@@ -2316,6 +2349,10 @@ export struct ToolBarV2 {
       }
     }
     return undefined;
+  }
+
+  private abortResizeSession() {
+    this.endAdvAreaResize();
   }
 
   private getAdvAreaResizeTargetEntry(placement: ToolBarV2ItemPlacement): AdvancedToolBarV2Entry | undefined {
@@ -2459,9 +2496,30 @@ export struct ToolBarV2 {
     return this.getAdvAreaResizeEntryMainLength(entry) !== undefined;
   }
 
+  // private getAdvAreaResizeHandleEdgeGroup(placement: ToolBarV2ItemPlacement,
+  //   isStart: boolean): ToolBarV2ItemGroup | undefined {
+  //   const entries = this.getItemsByPlacement(placement);
+  //   if (isStart) {
+  //     for (let i = 0; i < entries.length; i++) {
+  //       if (this.isToolBarItemGroup(entries[i])) {
+  //         return entries[i] as ToolBarV2ItemGroup;
+  //       }
+  //     }
+  //     return undefined;
+  //   }
+  //   for (let i = entries.length - 1; i >= 0; i--) {
+  //     if (this.isToolBarItemGroup(entries[i])) {
+  //       return entries[i] as ToolBarV2ItemGroup;
+  //     }
+  //   }
+  //   return undefined;
+  // }
+
   private getAdvAreaResizeHandleEdgeRadius(placement: ToolBarV2ItemPlacement, isStart: boolean): number {
     const groupLength = this.getEffectiveToolBarCross();
     const maxRadius = groupLength / 2;
+    // const group = this.getAdvAreaResizeHandleEdgeGroup(placement, isStart);
+    // const raw = group?.style?.borderRadius ?? this.advancedToolBarModifier?.styleConfigsValue?.borderRadius;
     const raw = this.advancedToolBarModifier?.styleConfigsValue?.borderRadius;
     if (raw !== undefined) {
       const radius = Util.lengthMetricsToVp(raw);
@@ -2525,6 +2583,7 @@ export struct ToolBarV2 {
       this.renderAdvArea(ToolBarV2ItemPlacement.TRAILING)
       this.renderAdvArea(ToolBarV2ItemPlacement.MAIN)
     }
+    .id(`adv_content`)
     .width(this.getAdvToolBarContentWidthHeigth(true))
     .height(this.getAdvToolBarContentWidthHeigth(false))
     .hitTestBehavior(HitTestMode.Transparent)
@@ -2540,6 +2599,7 @@ export struct ToolBarV2 {
     ];
     for (let i = 0; i < placements.length; i++) {
       this.bridge?.setAreaRect(placements[i], 0, 0, 0, 0);
+      this.syncResizeHandleRectsForAdvArea(placements[i], 0, 0, 0, 0);
     }
     const vertical = this.isVertical();
     const mainReference = vertical ? (crossRef ?? 0) : (mainRef ?? 0);
@@ -2565,8 +2625,10 @@ export struct ToolBarV2 {
       if (zone[2] > 0) {
         if (vertical) {
           this.bridge.setAreaRect(zone[0], 0, zone[1], crossSize, zone[2]);
+          this.syncResizeHandleRectsForAdvArea(zone[0], 0, zone[1], crossSize, zone[2])
         } else {
           this.bridge.setAreaRect(zone[0], zone[1], 0, zone[2], crossSize);
+          this.syncResizeHandleRectsForAdvArea(zone[0], zone[1], 0, zone[2], crossSize)
         }
       }
     }
@@ -3107,7 +3169,7 @@ export struct ToolBarV2 {
   }
 
   private isAdvTitleInGroup(): boolean {
-    return this.advTitleDeclItem !== undefined && this.getAdvItemGroupId(this.advTitleDeclItem) !== undefined;
+    return false;
   }
 
   onAdvTitleVisibleChange(): void {
@@ -4638,6 +4700,32 @@ export struct ToolBarV2 {
     return true;
   }
 
+  private syncResizeHandleRectsForAdvArea(placement: ToolBarV2ItemPlacement,
+    x: number, y: number, w: number, h: number): void {
+    const vertical = this.isVertical();
+    const size = GROUP_RESIZE_HANDLE_SIZE;
+    const sides: boolean[] = [true, false];
+    for (let i = 0; i < sides.length; i++) {
+      const isStart = sides[i];
+      if (!this.isAdvAreaResizeHandleVisible(placement, isStart) || this.isBuoyMode() || w === 0 || h === 0) {
+        this.bridge?.clearResizeHandleRect(placement, isStart);
+        continue;
+      }
+      let rx = x;
+      let ry = y;
+      let rw = w;
+      let rh = h;
+      if (vertical) {
+        rh = size;
+        ry = (isStart ? y : y + h) - size / 2;
+      } else {
+        rw = size;
+        rx = (isStart ? x : x + w) - size / 2;
+      }
+      this.bridge?.setResizeHandleRect(placement, isStart, rx, ry, rw, rh);
+    }
+  }
+
   private getAdvAreaContentLength(placement: ToolBarV2ItemPlacement): Length | undefined {
     if (this.advAreaManualMainSizes.get(placement) === undefined) {
       return undefined;
@@ -5510,6 +5598,7 @@ export struct ToolBarV2 {
         .height('100%')
       }
     }
+    .id(`adv_customBuoyContent`)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
     .width('100%')
@@ -5534,6 +5623,7 @@ export struct ToolBarV2 {
           Column() {
             this.advToolBarContent()
           }
+          .id(`adv_root`)
         }
         .systemMaterial(this.getECMaterial())
         .scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() })
@@ -5541,6 +5631,7 @@ export struct ToolBarV2 {
         Column() {
           this.advToolBarContent()
         }
+        .id(`adv_root`)
         .scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() })
       }
     } else {

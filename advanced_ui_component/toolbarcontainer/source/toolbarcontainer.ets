@@ -593,26 +593,35 @@ class ToolBarDockOffset {
   }
 }
 
-class AdvAreaRect extends ToolBarRect {
-  readonly placement: ToolBarV2ItemPlacement;
+class LabeledRect extends ToolBarRect {
   readonly label: string;
+
+  constructor(label: string, x: number, y: number, w: number, h: number) {
+    super(x, y, w, h);
+    this.label = label;
+  }
+}
+
+class AdvAreaRect extends LabeledRect {
+  readonly placement: ToolBarV2ItemPlacement;
   private static readonly PLACEMENT_LABELS: Map<ToolBarV2ItemPlacement, string> = new Map([
     [ToolBarV2ItemPlacement.LEADING, 'L'],
     [ToolBarV2ItemPlacement.MAIN, 'M'],
     [ToolBarV2ItemPlacement.TRAILING, 'T'],
   ]);
 
-  constructor(placement: ToolBarV2ItemPlacement, x: number, y: number, w: number, h: number) {
-    super(x, y, w, h);
+  public static getPlacementLabel(placement: ToolBarV2ItemPlacement): string {
+    return AdvAreaRect.PLACEMENT_LABELS.get(placement) ?? 'X';
+  }
 
+  constructor(placement: ToolBarV2ItemPlacement, x: number, y: number, w: number, h: number) {
+    super(AdvAreaRect.getPlacementLabel(placement), x, y, w, h);
     this.placement = placement;
-    this.label = AdvAreaRect.PLACEMENT_LABELS.get(placement) ?? 'X';
   }
 }
 
-class DockAreaRect extends ToolBarRect {
+class DockAreaRect extends LabeledRect {
   readonly dockArea: DockArea;
-  readonly label: string;
   static readonly DOCKAREA_LABELS: Map<DockArea, string> = new Map([
     [DockArea.TOP, 'TOP'],
     [DockArea.BOTTOM, 'BOTTOM'],
@@ -625,10 +634,8 @@ class DockAreaRect extends ToolBarRect {
   ]);
 
   constructor(dockArea: DockArea, x: number, y: number, w: number, h: number) {
-    super(x, y, w, h);
-
+    super(DockAreaRect.DOCKAREA_LABELS.get(dockArea) ?? 'UND', x, y, w, h);
     this.dockArea = dockArea;
-    this.label = DockAreaRect.DOCKAREA_LABELS.get(dockArea) ?? 'UND';
   }
 }
 
@@ -668,6 +675,7 @@ class ToolBarContainerBridge {
   @Trace private leadingRect: AdvAreaRect | undefined = undefined;
   @Trace private mainRect: AdvAreaRect | undefined = undefined;
   @Trace private trailingRect: AdvAreaRect | undefined = undefined;
+  @Trace private resizeHandleRects: Map<string, LabeledRect> = new Map();
   //-----直通的状态变量-----
   @Trace public directionValue: Axis = Axis.Horizontal;
   @Trace public isFixedState: boolean = false;
@@ -706,6 +714,7 @@ class ToolBarContainerBridge {
   public setAdvAreaAlign?: (placement: ToolBarV2ItemPlacement) => void;
   public updateComputedAdvAreaRects?: (mainRef?: number, crossRef?: number) => void; //计算advAreas，并在ToolBarV2侧调用填充函数
   public isResizing?: () => boolean;
+  public stopResize?: () => void;
 
   //-----提供给ToolBarV2用的方法-----
   setAreaRect(placement: number, x: number, y: number, w: number, h: number): void {
@@ -719,12 +728,38 @@ class ToolBarContainerBridge {
     }
   }
 
+  clearAreaRect(placement: number): void {
+    if (placement === ToolBarV2ItemPlacement.LEADING) {
+      this.leadingRect = undefined;
+    } else if (placement === ToolBarV2ItemPlacement.TRAILING) {
+      this.trailingRect = undefined;
+    } else {
+      this.mainRect = undefined;
+    }
+  }
+
+  setResizeHandleRect(placement: number, isStart: boolean, x: number, y: number, w: number, h: number): void {
+    const key = `${AdvAreaRect.getPlacementLabel(placement)}_${isStart ? 'S' : 'E'}`;
+    this.resizeHandleRects.set(key, new LabeledRect(key, x, y, w, h));
+  }
+
+  clearResizeHandleRect(placement: number, isStart: boolean): void {
+    this.resizeHandleRects.delete(`${AdvAreaRect.getPlacementLabel(placement)}_${isStart ? 'S' : 'E'}`);
+  }
+
+  clearAllResizeHandleRects(): void {
+    this.resizeHandleRects.clear();
+  }
+
   //-----提供给ToolBarContainer内部用的方法-----
   contains(localX: number, localY: number): boolean {
-    return this.mainRect?.contains(localX, localY) ||
-      this.leadingRect?.contains(localX, localY) ||
-      this.trailingRect?.contains(localX, localY) ||
-      false;
+    const rects = this.getAdvAreaAndResizeHandleRects();
+    for (let i = 0; i < rects.length; i++) {
+      if (rects[i].contains(localX, localY)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   contain_any_touches(event: TouchEvent): boolean {
@@ -748,6 +783,20 @@ class ToolBarContainerBridge {
       result.push(this.trailingRect);
     }
     return result;
+  }
+
+  getResizeHandleRects(): LabeledRect[] {
+    const result: LabeledRect[] = [];
+    for (const rect of this.resizeHandleRects.values()) {
+      result.push(rect);
+    }
+    return result;
+  }
+
+  getAdvAreaAndResizeHandleRects(): LabeledRect[] {
+    const zones: LabeledRect[] = this.getAdvAreaRects() || [];
+    const handles = this.getResizeHandleRects() || [];
+    return zones.concat(handles);
   }
 
   getAdvAreaBound(dir: Axis): [number, number] {
@@ -987,7 +1036,7 @@ class ToolBarPositionUtils {
     if (cw <= 440) {
       return 8;
     }
-    if (cw <= 660) {
+    if (cw <= 600) {
       return 16;
     }
     if (cw <= 840) {
@@ -1244,8 +1293,12 @@ struct ToolBarContainerDebugOverlay {
       `ToolBars: ${this.getToolBarCount()}, Handedness: ${this.containerConfigs.adaptToHandedness}`;
   }
 
-  private getAdvAreasForDebug(index: number): AdvAreaRect[] {
-    return this.bridges[index]?.getAdvAreaRects() || [];
+  private getAdvAreasForDebug(index: number): LabeledRect[] {
+    return this.bridges[index]?.getAdvAreaAndResizeHandleRects();
+  }
+
+  private isLabelAdvArea(label: string): boolean {
+    return ['L', 'M', 'T', 'X'].includes(label);
   }
 
   @Builder
@@ -1259,6 +1312,7 @@ struct ToolBarContainerDebugOverlay {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.getDockAreaDebugZoneColor(rect.dockArea))
           }
+          .id(`tc_debug_dockArea_${rect.dockArea}`)
           .width(rect.w)
           .height(rect.h)
           .offset({ x: rect.x, y: rect.y })
@@ -1283,6 +1337,7 @@ struct ToolBarContainerDebugOverlay {
           .backgroundColor(0x7FFFFFFF)
           .width(LayoutPolicy.fixAtIdealSize)
       }
+      .id(`tc_debug_${index}`)
       .width(this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].width)
       .height(this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].height)
       .offset({
@@ -1298,12 +1353,12 @@ struct ToolBarContainerDebugOverlay {
     }
 
     ForEach(this.getAdvAreasForDebug(index),
-      (entry: AdvAreaRect, rectIndex: number) => {
+      (entry: LabeledRect, rectIndex: number) => {
         Stack() {
           Text(entry.label)
             .fontSize(10)
             .fontWeight(FontWeight.Bold)
-            .fontColor(0xFF00DDDD)
+            .fontColor(this.isLabelAdvArea(entry.label) ? 0xFF00DDDD : 0xFFFF8800)
         }
         .width(entry.w)
         .height(entry.h)
@@ -1312,11 +1367,11 @@ struct ToolBarContainerDebugOverlay {
           y: this.runtimeStates[index].offsetY + entry.y
         })
         .borderWidth(2)
-        .borderColor(0xFF00DDDD)
-        .backgroundColor(0x3300DDDD)
+        .borderColor(this.isLabelAdvArea(entry.label) ? 0xFF00DDDD : 0xFFFF8800)
+        .backgroundColor(this.isLabelAdvArea(entry.label) ? 0x3300DDDD : 0x33FF8800)
         .hitTestBehavior(HitTestMode.None)
         .zIndex(3)
-      }, (entry: AdvAreaRect,
+      }, (entry: LabeledRect,
         rectIndex: number) => `draggable_${index}_${entry.label}_${entry.x}_${entry.y}_${entry.w}_${entry.h}`)
   }
 
@@ -1339,10 +1394,12 @@ struct ToolBarContainerDebugOverlay {
           .zIndex(3)
           .backgroundColor(0x7FFFFFFF)
       }
+      .id(`tc_debug_label`)
       .width('100%')
       .height('100%')
       .alignContent(Alignment.End)
     }
+    .id(`tc_debug_root`)
     .width('100%')
     .height('100%')
     .alignContent(Alignment.TopStart)
@@ -1931,7 +1988,7 @@ export struct ToolBarContainer {
 
     bridge.onDragStart = () => {
       const rs = this.runtimeStates[index];
-      if (!this.isDraggable(index) || this.hasOtherDragging(index)) {
+      if (!this.isDraggable(index) || this.hasOtherDragging(index) || this.hasAnyResizing()) {
         return;
       }
       rs.isDragging = true;
@@ -2451,6 +2508,27 @@ export struct ToolBarContainer {
     });
   }
 
+  private abortResizeSession(index: number): void {
+    const bridge = this.bridges[index];
+    bridge?.stopResize?.();
+  }
+
+  private abortAnyResizeSession(): void {
+    for (let i = 0; i < this.bridges.length; i++) {
+      this.abortResizeSession(i);
+    }
+  }
+
+  private hasAnyResizing(): boolean {
+    for (let i = 0; i < this.bridges.length; i++) {
+      const bridge = this.bridges[i];
+      if (bridge?.isResizing?.()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private getCurrentPosition(index: number, occupy?: ToolBarDockOffset): ToolBarRect {
     const rs = this.runtimeStates[index];
     const cw = this.containerWidth;
@@ -2501,6 +2579,7 @@ export struct ToolBarContainer {
       return;
     }
     this.abortDragSession(index);
+    this.abortAnyResizeSession();
     this.activeToolBarIndex = index;
 
     animateTo({
@@ -2516,6 +2595,7 @@ export struct ToolBarContainer {
       return;
     }
     this.abortDragSession(index);
+    this.abortAnyResizeSession();
     this.activeToolBarIndex = index;
     this.transitionToState(index, ToolBarState.FIXED);
   }
@@ -2523,6 +2603,7 @@ export struct ToolBarContainer {
   private doUnpin(index: number): void {
     if (this.isFixed(index)) {
       this.abortDragSession(index);
+      this.abortAnyResizeSession();
       this.activeToolBarIndex = index;
       this.transitionToState(index, ToolBarState.FLOATING);
     }
@@ -2531,6 +2612,7 @@ export struct ToolBarContainer {
   private doMinimize(index: number): void {
     if (this.isFloating(index)) {
       this.abortDragSession(index);
+      this.abortAnyResizeSession();
       this.activeToolBarIndex = index;
       this.transitionToState(index, ToolBarState.MINIMIZED);
     }
@@ -2542,6 +2624,7 @@ export struct ToolBarContainer {
       return;
     }
     this.abortDragSession(index);
+    this.abortAnyResizeSession();
     this.activeToolBarIndex = index;
 
     if (backToPrevious === true && DockAreaUtils.isCorner(rs.dockArea)) {
@@ -2623,6 +2706,7 @@ export struct ToolBarContainer {
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
+      // this.syncToolBarSizeForDirection(index, direction);
     }
 
     setTimeout(() => {
@@ -2896,6 +2980,7 @@ export struct ToolBarContainer {
         bridge: this.bridges[index],
       })
     }
+    .id(`tb_${index}`)
     .offset({
       x: this.runtimeStates[index].offsetX + this.runtimeStates[index].hiddenOffsetX,
       y: this.runtimeStates[index].offsetY + this.runtimeStates[index].hiddenOffsetY
@@ -2935,6 +3020,7 @@ export struct ToolBarContainer {
       Stack() {
         this.content()
       }
+      .id(`tc_userContent`)
       .width('100%')
       .height('100%')
       .padding(this.getToolbarPaddingForMode(ToolBarSafeAreaMode.PADDING))
@@ -2960,6 +3046,7 @@ export struct ToolBarContainer {
           .hitTestBehavior(HitTestMode.Transparent)
       }
     }
+    .id(`tc_root`)
     .width('100%')
     .height('100%')
     .alignContent(Alignment.TopStart)

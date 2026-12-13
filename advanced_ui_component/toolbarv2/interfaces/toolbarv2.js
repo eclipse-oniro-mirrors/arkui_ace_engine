@@ -38,7 +38,7 @@ const ColumnLayoutAlgorithm = requireNapi('arkui.layoutAlgorithm').ColumnLayoutA
 const DynamicLayout = requireNapi('arkui.components.ArkDynamicLayout').DynamicLayout;
 const RowLayoutAlgorithm = requireNapi('arkui.layoutAlgorithm').RowLayoutAlgorithm;
 const curves = requireNativeModule('ohos.curves');
-const i18n = requireNativeModule('ohos.i18n');
+const i18n = requireNapi('i18n');
 
 export var ToolBarV2ItemState;
 (function (ToolBarV2ItemState) {
@@ -989,7 +989,9 @@ let ToolBarBuoyContext = class ToolBarBuoyContext {
     getBuoyRepresentativeEntry() {
         this.checkBuoyEntryValid();
         if (this.advBuoyEntry !== undefined) {
-            return this.advBuoyEntry;
+            if (!this.isEntryHidden(this.advBuoyEntry)) {
+                return this.advBuoyEntry;
+            }
         }
         let firstEntry = undefined;
         for (let i = 0; i < this.advEntries.length; i++) {
@@ -1372,6 +1374,9 @@ export class ToolBarV2 extends ViewV2 {
             };
             this.bridge.isResizing = () => {
                 return this.advAreaResizePlacement !== undefined;
+            };
+            this.bridge.stopResize = () => {
+                this.abortResizeSession();
             };
             this.bridge.onAccessorReady?.();
         }
@@ -2213,6 +2218,7 @@ export class ToolBarV2 extends ViewV2 {
                     justifyContent: this.isBuoyGroup(group) ? FlexAlign.Center : FlexAlign.Start,
                     alignItems: VerticalAlign.Center
                 }));
+            DynamicLayout.id(`adv_group_bg`);
             DynamicLayout.width(this.getAdvEntryWidthHeight(group, true));
             DynamicLayout.height(this.getAdvEntryWidthHeight(group, false));
             DynamicLayout.backgroundColor(this.getEffectiveGroupBg(group));
@@ -2259,6 +2265,7 @@ export class ToolBarV2 extends ViewV2 {
                     space: LengthMetrics.vp(this.getEffectiveGroupSpace(group)),
                     alignItems: VerticalAlign.Center
                 }));
+            DynamicLayout.id(`adv_group_content`);
             DynamicLayout.offset({
                 x: this.isVertical() ? 0 : this.getBuoyGroupContentOffset(group),
                 y: this.isVertical() ? this.getBuoyGroupContentOffset(group) : 0
@@ -2349,6 +2356,7 @@ export class ToolBarV2 extends ViewV2 {
             DynamicLayout.create(this.isVertical() ?
                 new ColumnLayoutAlgorithm({ alignItems: HorizontalAlign.Center }) :
                 new RowLayoutAlgorithm({ alignItems: VerticalAlign.Center }));
+            DynamicLayout.id(`adv_single`);
             DynamicLayout.width(this.getAdvEntryWidthHeight(item, true));
             DynamicLayout.height(this.getAdvEntryWidthHeight(item, false));
             DynamicLayout.backgroundColor(this.getDefaultItemBg());
@@ -2685,85 +2693,88 @@ export class ToolBarV2 extends ViewV2 {
             If.create();
             if (this.hasAdvTitle()) {
                 this.ifElseBranchUpdateFunction(0, () => {
-                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                        Column.create();
-                        Column.justifyContent(FlexAlign.Center);
-                        Column.alignItems(HorizontalAlign.Center);
-                        Column.width(this.isBuoyMode() ? 0 : undefined);
-                        Column.height(this.isBuoyMode() ? 0 : undefined);
-                        Column.blur(this.advTitleBlur);
-                        Column.opacity(this.isBuoyMode() ? 0 : this.advTitleOpacity);
-                        Column.padding({
-                            start: LengthMetrics.vp(ITEM_PADDING),
-                            end: LengthMetrics.vp(ITEM_PADDING),
-                            top: LengthMetrics.vp(ITEM_PADDING),
-                            bottom: LengthMetrics.vp(ITEM_PADDING),
-                        });
-                        Column.flexShrink(0);
-                        Column.scale({ x: this.getMainAnimScaleX(), y: this.getMainAnimScaleY() });
-                    }, Column);
-                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                        If.create();
-                        if (this.hasAdvSubtitle()) {
-                            this.ifElseBranchUpdateFunction(0, () => {
-                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Column.create();
-                                    Column.alignItems(HorizontalAlign.Start);
-                                    Column.onSizeChange((_oldValue, newValue) => {
-                                        this.onAdvTitleSizeChange(newValue);
-                                    });
-                                }, Column);
-                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Text.create(this.advTitleConfigs?.content);
-                                    Text.fontSize(this.getEffectiveTitleFontSize());
-                                    Text.fontColor(this.getAdvTitleFontColor());
-                                    Text.fontWeight(this.getEffectiveTitleFontWeight());
-                                    Text.maxLines(1);
-                                    Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-                                    Text.constraintSize(this.getAdvTitleConstraintSize());
-                                }, Text);
-                                Text.pop();
-                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Text.create(this.advTitleConfigs?.subTitleContent);
-                                    Text.fontSize(this.getEffectiveSubtitleFontSize());
-                                    Text.fontColor(this.getAdvSubtitleFontColor());
-                                    Text.fontWeight(this.getEffectiveSubtitleFontWeight());
-                                    Text.maxLines(1);
-                                    Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-                                    Text.constraintSize(this.getAdvSubtitleConstraintSize());
-                                    Text.margin({
-                                        top: {
-                                            'id': 125830920,
-                                            'type': 10002,
-                                            params: ['sys.float.padding_level1'],
-                                            'bundleName': '__harDefaultBundleName__',
-                                            'moduleName': '__harDefaultModuleName__'
-                                        }
-                                    });
-                                }, Text);
-                                Text.pop();
-                                Column.pop();
+                    if (!If.canRetake(`adv_title`)) {
+                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                            Column.create();
+                            Column.id(`adv_title`);
+                            Column.justifyContent(FlexAlign.Center);
+                            Column.alignItems(HorizontalAlign.Center);
+                            Column.width(this.isBuoyMode() ? 0 : undefined);
+                            Column.height(this.isBuoyMode() ? 0 : undefined);
+                            Column.blur(this.advTitleBlur);
+                            Column.opacity(this.isBuoyMode() ? 0 : this.advTitleOpacity);
+                            Column.padding({
+                                start: LengthMetrics.vp(ITEM_PADDING),
+                                end: LengthMetrics.vp(ITEM_PADDING),
+                                top: LengthMetrics.vp(ITEM_PADDING),
+                                bottom: LengthMetrics.vp(ITEM_PADDING),
                             });
-                        } else {
-                            this.ifElseBranchUpdateFunction(1, () => {
-                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Text.create(this.advTitleConfigs?.content);
-                                    Text.fontSize(this.getEffectiveTitleFontSize());
-                                    Text.fontColor(this.getAdvTitleFontColor());
-                                    Text.fontWeight(this.getEffectiveTitleFontWeight());
-                                    Text.maxLines(1);
-                                    Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-                                    Text.constraintSize(this.getAdvTitleConstraintSize());
-                                    Text.onSizeChange((_oldValue, newValue) => {
-                                        this.onAdvTitleSizeChange(newValue);
-                                    });
-                                }, Text);
-                                Text.pop();
-                            });
-                        }
-                    }, If);
-                    If.pop();
-                    Column.pop();
+                            Column.flexShrink(0);
+                            Column.scale({ x: this.getMainAnimScaleX(), y: this.getMainAnimScaleY() });
+                        }, Column);
+                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                            If.create();
+                            if (this.hasAdvSubtitle()) {
+                                this.ifElseBranchUpdateFunction(0, () => {
+                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                        Column.create();
+                                        Column.alignItems(HorizontalAlign.Start);
+                                        Column.onSizeChange((_oldValue, newValue) => {
+                                            this.onAdvTitleSizeChange(newValue);
+                                        });
+                                    }, Column);
+                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                        Text.create(this.advTitleConfigs?.content);
+                                        Text.fontSize(this.getEffectiveTitleFontSize());
+                                        Text.fontColor(this.getAdvTitleFontColor());
+                                        Text.fontWeight(this.getEffectiveTitleFontWeight());
+                                        Text.maxLines(1);
+                                        Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+                                        Text.constraintSize(this.getAdvTitleConstraintSize());
+                                    }, Text);
+                                    Text.pop();
+                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                        Text.create(this.advTitleConfigs?.subTitleContent);
+                                        Text.fontSize(this.getEffectiveSubtitleFontSize());
+                                        Text.fontColor(this.getAdvSubtitleFontColor());
+                                        Text.fontWeight(this.getEffectiveSubtitleFontWeight());
+                                        Text.maxLines(1);
+                                        Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+                                        Text.constraintSize(this.getAdvSubtitleConstraintSize());
+                                        Text.margin({
+                                            top: {
+                                                'id': 125830920,
+                                                'type': 10002,
+                                                params: ['sys.float.padding_level1'],
+                                                'bundleName': '__harDefaultBundleName__',
+                                                'moduleName': '__harDefaultModuleName__'
+                                            }
+                                        });
+                                    }, Text);
+                                    Text.pop();
+                                    Column.pop();
+                                });
+                            } else {
+                                this.ifElseBranchUpdateFunction(1, () => {
+                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                        Text.create(this.advTitleConfigs?.content);
+                                        Text.fontSize(this.getEffectiveTitleFontSize());
+                                        Text.fontColor(this.getAdvTitleFontColor());
+                                        Text.fontWeight(this.getEffectiveTitleFontWeight());
+                                        Text.maxLines(1);
+                                        Text.textOverflow({ overflow: TextOverflow.Ellipsis });
+                                        Text.constraintSize(this.getAdvTitleConstraintSize());
+                                        Text.onSizeChange((_oldValue, newValue) => {
+                                            this.onAdvTitleSizeChange(newValue);
+                                        });
+                                    }, Text);
+                                    Text.pop();
+                                });
+                            }
+                        }, If);
+                        If.pop();
+                        Column.pop();
+                    }
                 });
             } else {
                 this.ifElseBranchUpdateFunction(1, () => {
@@ -2802,6 +2813,7 @@ export class ToolBarV2 extends ViewV2 {
         }, DynamicLayout);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`adv_area_${placement}`);
             Stack.width(this.getAdvAreaWidthHeight(placement, true));
             Stack.height(this.getAdvAreaWidthHeight(placement, false));
             Stack.margin(this.isBuoyMode() ? 0 : this.getAdvZoneMargin(placement));
@@ -2813,6 +2825,7 @@ export class ToolBarV2 extends ViewV2 {
                     let rw = Number(newValue.width) || 0;
                     let rh = Number(newValue.height) || 0;
                     this.bridge.setAreaRect(placement, rx, ry, rw, rh);
+                    this.syncResizeHandleRectsForAdvArea(placement, rx, ry, rw, rh);
                 }
             });
             globalThis.Gesture.create(GesturePriority.Low);
@@ -2944,6 +2957,7 @@ export class ToolBarV2 extends ViewV2 {
     renderAdvAreaResizeHandle(placement, isStart, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`adv_resizeHandle_${placement}_${isStart ? 0 : 1}`);
             Stack.offset(this.getAdvAreaResizeHandleOffset(placement, isStart));
             Stack.width(this.isVertical() ? '100%' : GROUP_RESIZE_HANDLE_SIZE);
             Stack.height(this.isVertical() ? GROUP_RESIZE_HANDLE_SIZE : '100%');
@@ -3011,6 +3025,10 @@ export class ToolBarV2 extends ViewV2 {
             }
         }
         return undefined;
+    }
+
+    abortResizeSession() {
+        this.endAdvAreaResize();
     }
 
     getAdvAreaResizeTargetEntry(placement) {
@@ -3215,6 +3233,7 @@ export class ToolBarV2 extends ViewV2 {
     advToolBarContent(parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`adv_content`);
             Stack.width(this.getAdvToolBarContentWidthHeigth(true));
             Stack.height(this.getAdvToolBarContentWidthHeigth(false));
             Stack.hitTestBehavior(HitTestMode.Transparent);
@@ -3235,6 +3254,7 @@ export class ToolBarV2 extends ViewV2 {
         ];
         for (let i = 0; i < placements.length; i++) {
             this.bridge?.setAreaRect(placements[i], 0, 0, 0, 0);
+            this.syncResizeHandleRectsForAdvArea(placements[i], 0, 0, 0, 0);
         }
         const vertical = this.isVertical();
         const mainReference = vertical ? (crossRef ?? 0) : (mainRef ?? 0);
@@ -3260,8 +3280,10 @@ export class ToolBarV2 extends ViewV2 {
             if (zone[2] > 0) {
                 if (vertical) {
                     this.bridge.setAreaRect(zone[0], 0, zone[1], crossSize, zone[2]);
+                    this.syncResizeHandleRectsForAdvArea(zone[0], 0, zone[1], crossSize, zone[2]);
                 } else {
                     this.bridge.setAreaRect(zone[0], zone[1], 0, zone[2], crossSize);
+                    this.syncResizeHandleRectsForAdvArea(zone[0], zone[1], 0, zone[2], crossSize);
                 }
             }
         }
@@ -3800,7 +3822,7 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     isAdvTitleInGroup() {
-        return this.advTitleDeclItem !== undefined && this.getAdvItemGroupId(this.advTitleDeclItem) !== undefined;
+        return false;
     }
 
     onAdvTitleVisibleChange() {
@@ -5277,6 +5299,31 @@ export class ToolBarV2 extends ViewV2 {
         return true;
     }
 
+    syncResizeHandleRectsForAdvArea(placement, x, y, w, h) {
+        const vertical = this.isVertical();
+        const size = GROUP_RESIZE_HANDLE_SIZE;
+        const sides = [true, false];
+        for (let i = 0; i < sides.length; i++) {
+            const isStart = sides[i];
+            if (!this.isAdvAreaResizeHandleVisible(placement, isStart) || this.isBuoyMode() || w === 0 || h === 0) {
+                this.bridge?.clearResizeHandleRect(placement, isStart);
+                continue;
+            }
+            let rx = x;
+            let ry = y;
+            let rw = w;
+            let rh = h;
+            if (vertical) {
+                rh = size;
+                ry = (isStart ? y : y + h) - size / 2;
+            } else {
+                rw = size;
+                rx = (isStart ? x : x + w) - size / 2;
+            }
+            this.bridge?.setResizeHandleRect(placement, isStart, rx, ry, rw, rh);
+        }
+    }
+
     getAdvAreaContentLength(placement) {
         if (this.advAreaManualMainSizes.get(placement) === undefined) {
             return undefined;
@@ -6139,6 +6186,7 @@ export class ToolBarV2 extends ViewV2 {
     buoyIconContent(parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
+            Column.id(`adv_customBuoyContent`);
             Column.justifyContent(FlexAlign.Center);
             Column.alignItems(HorizontalAlign.Center);
             Column.width('100%');
@@ -6167,7 +6215,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5478, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5566, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
@@ -6272,6 +6320,7 @@ export class ToolBarV2 extends ViewV2 {
                                 }, EffectComponent);
                                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                                     Column.create();
+                                    Column.id(`adv_root`);
                                 }, Column);
                                 this.advToolBarContent.bind(this)();
                                 Column.pop();
@@ -6279,12 +6328,15 @@ export class ToolBarV2 extends ViewV2 {
                             });
                         } else {
                             this.ifElseBranchUpdateFunction(1, () => {
-                                this.observeComponentCreation2((elmtId, isInitialRender) => {
-                                    Column.create();
-                                    Column.scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() });
-                                }, Column);
-                                this.advToolBarContent.bind(this)();
-                                Column.pop();
+                                if (!If.canRetake(`adv_root`)) {
+                                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                        Column.create();
+                                        Column.id(`adv_root`);
+                                        Column.scale({ x: this.getRootAnimScaleX(), y: this.getRootAnimScaleY() });
+                                    }, Column);
+                                    this.advToolBarContent.bind(this)();
+                                    Column.pop();
+                                }
                             });
                         }
                     }, If);

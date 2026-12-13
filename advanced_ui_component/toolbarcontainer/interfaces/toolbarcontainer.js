@@ -36,7 +36,7 @@ const ToolBarV2ItemState = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2Item
 const ToolBarV2SymbolGlyph = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2SymbolGlyph;
 const ToolBarV2ItemPlacement = requireNapi('arkui.advanced.ToolBarV2').ToolBarV2ItemPlacement;
 const curves = requireNativeModule('ohos.curves');
-const i18n = requireNativeModule('ohos.i18n');
+const i18n = requireNapi('i18n');
 
 const DEFAULT_DOCK_OFFSET = 16;
 const DEFAULT_BUOY_SIZE = 48;
@@ -520,11 +520,21 @@ class ToolBarDockOffset {
     }
 }
 
-class AdvAreaRect extends ToolBarRect {
-    constructor(placement, x, y, w, h) {
+class LabeledRect extends ToolBarRect {
+    constructor(label, x, y, w, h) {
         super(x, y, w, h);
+        this.label = label;
+    }
+}
+
+class AdvAreaRect extends LabeledRect {
+    static getPlacementLabel(placement) {
+        return AdvAreaRect.PLACEMENT_LABELS.get(placement) ?? 'X';
+    }
+
+    constructor(placement, x, y, w, h) {
+        super(AdvAreaRect.getPlacementLabel(placement), x, y, w, h);
         this.placement = placement;
-        this.label = AdvAreaRect.PLACEMENT_LABELS.get(placement) ?? 'X';
     }
 }
 
@@ -534,11 +544,10 @@ AdvAreaRect.PLACEMENT_LABELS = new Map([
     [ToolBarV2ItemPlacement.TRAILING, 'T'],
 ]);
 
-class DockAreaRect extends ToolBarRect {
+class DockAreaRect extends LabeledRect {
     constructor(dockArea, x, y, w, h) {
-        super(x, y, w, h);
+        super(DockAreaRect.DOCKAREA_LABELS.get(dockArea) ?? 'UND', x, y, w, h);
         this.dockArea = dockArea;
-        this.label = DockAreaRect.DOCKAREA_LABELS.get(dockArea) ?? 'UND';
     }
 }
 
@@ -583,6 +592,7 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         this.leadingRect = undefined;
         this.mainRect = undefined;
         this.trailingRect = undefined;
+        this.resizeHandleRects = new Map();
         this.directionValue = Axis.Horizontal;
         this.isFixedState = false;
         this.isTopVertical = false;
@@ -612,11 +622,37 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
         }
     }
 
+    clearAreaRect(placement) {
+        if (placement === ToolBarV2ItemPlacement.LEADING) {
+            this.leadingRect = undefined;
+        } else if (placement === ToolBarV2ItemPlacement.TRAILING) {
+            this.trailingRect = undefined;
+        } else {
+            this.mainRect = undefined;
+        }
+    }
+
+    setResizeHandleRect(placement, isStart, x, y, w, h) {
+        const key = `${AdvAreaRect.getPlacementLabel(placement)}_${isStart ? 'S' : 'E'}`;
+        this.resizeHandleRects.set(key, new LabeledRect(key, x, y, w, h));
+    }
+
+    clearResizeHandleRect(placement, isStart) {
+        this.resizeHandleRects.delete(`${AdvAreaRect.getPlacementLabel(placement)}_${isStart ? 'S' : 'E'}`);
+    }
+
+    clearAllResizeHandleRects() {
+        this.resizeHandleRects.clear();
+    }
+
     contains(localX, localY) {
-        return this.mainRect?.contains(localX, localY) ||
-            this.leadingRect?.contains(localX, localY) ||
-            this.trailingRect?.contains(localX, localY) ||
-            false;
+        const rects = this.getAdvAreaAndResizeHandleRects();
+        for (let i = 0; i < rects.length; i++) {
+            if (rects[i].contains(localX, localY)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     contain_any_touches(event) {
@@ -640,6 +676,20 @@ let ToolBarContainerBridge = class ToolBarContainerBridge {
             result.push(this.trailingRect);
         }
         return result;
+    }
+
+    getResizeHandleRects() {
+        const result = [];
+        for (const rect of this.resizeHandleRects.values()) {
+            result.push(rect);
+        }
+        return result;
+    }
+
+    getAdvAreaAndResizeHandleRects() {
+        const zones = this.getAdvAreaRects() || [];
+        const handles = this.getResizeHandleRects() || [];
+        return zones.concat(handles);
     }
 
     getAdvAreaBound(dir) {
@@ -669,6 +719,9 @@ __decorate([
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'trailingRect', void 0);
+__decorate([
+    Trace
+], ToolBarContainerBridge.prototype, 'resizeHandleRects', void 0);
 __decorate([
     Trace
 ], ToolBarContainerBridge.prototype, 'directionValue', void 0);
@@ -748,7 +801,7 @@ class ToolBarBridgeProvider extends ViewV2 {
                         toolBarList: this.toolBarList,
                         advancedToolBarModifier: this.advancedToolBarModifier,
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 784, col: 5 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 833, col: 5 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -997,7 +1050,7 @@ class ToolBarPositionUtils {
         if (cw <= 440) {
             return 8;
         }
-        if (cw <= 660) {
+        if (cw <= 600) {
             return 16;
         }
         if (cw <= 840) {
@@ -1261,7 +1314,11 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
     }
 
     getAdvAreasForDebug(index) {
-        return this.bridges[index]?.getAdvAreaRects() || [];
+        return this.bridges[index]?.getAdvAreaAndResizeHandleRects();
+    }
+
+    isLabelAdvArea(label) {
+        return ['L', 'M', 'T', 'X'].includes(label);
     }
 
     toolBarDebugOverlay(index, parent = null) {
@@ -1275,6 +1332,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                             const rect = _item;
                             this.observeComponentCreation2((elmtId, isInitialRender) => {
                                 Stack.create();
+                                Stack.id(`tc_debug_dockArea_${rect.dockArea}`);
                                 Stack.width(rect.w);
                                 Stack.height(rect.h);
                                 Stack.offset({ x: rect.x, y: rect.y });
@@ -1311,36 +1369,39 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
             If.create();
             if (this.runtimeStates[index].width > 0 && this.runtimeStates[index].height > 0) {
                 this.ifElseBranchUpdateFunction(0, () => {
-                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                        Stack.create();
-                        Stack.width(
-                            this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].width);
-                        Stack.height(
-                            this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].height);
-                        Stack.offset({
-                            x: this.runtimeStates[index].offsetX + this.runtimeStates[index].hiddenOffsetX,
-                            y: this.runtimeStates[index].offsetY + this.runtimeStates[index].hiddenOffsetY
-                        });
-                        Stack.borderWidth(2);
-                        Stack.borderColor(0xFFFF8800);
-                        Stack.borderStyle(BorderStyle.Dashed);
-                        Stack.hitTestBehavior(HitTestMode.None);
-                        Stack.zIndex(3);
-                        Stack.alignContent(Alignment.TopStart);
-                    }, Stack);
-                    this.observeComponentCreation2((elmtId, isInitialRender) => {
-                        Text.create(this.getToolBarLabel(index));
-                        Text.fontSize(10);
-                        Text.fontWeight(FontWeight.Bold);
-                        Text.offset({ x: 0, y: -14 });
-                        Text.fontColor(0xFFFF8800);
-                        Text.hitTestBehavior(HitTestMode.None);
-                        Text.zIndex(3);
-                        Text.backgroundColor(0x7FFFFFFF);
-                        Text.width(LayoutPolicy.fixAtIdealSize);
-                    }, Text);
-                    Text.pop();
-                    Stack.pop();
+                    if (!If.canRetake(`tc_debug_${index}`)) {
+                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                            Stack.create();
+                            Stack.id(`tc_debug_${index}`);
+                            Stack.width(
+                                this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].width);
+                            Stack.height(
+                                this.isMinimized(index) ? this.getBuoySize(index) : this.runtimeStates[index].height);
+                            Stack.offset({
+                                x: this.runtimeStates[index].offsetX + this.runtimeStates[index].hiddenOffsetX,
+                                y: this.runtimeStates[index].offsetY + this.runtimeStates[index].hiddenOffsetY
+                            });
+                            Stack.borderWidth(2);
+                            Stack.borderColor(0xFFFF8800);
+                            Stack.borderStyle(BorderStyle.Dashed);
+                            Stack.hitTestBehavior(HitTestMode.None);
+                            Stack.zIndex(3);
+                            Stack.alignContent(Alignment.TopStart);
+                        }, Stack);
+                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                            Text.create(this.getToolBarLabel(index));
+                            Text.fontSize(10);
+                            Text.fontWeight(FontWeight.Bold);
+                            Text.offset({ x: 0, y: -14 });
+                            Text.fontColor(0xFFFF8800);
+                            Text.hitTestBehavior(HitTestMode.None);
+                            Text.zIndex(3);
+                            Text.backgroundColor(0x7FFFFFFF);
+                            Text.width(LayoutPolicy.fixAtIdealSize);
+                        }, Text);
+                        Text.pop();
+                        Stack.pop();
+                    }
                 });
             } else {
                 this.ifElseBranchUpdateFunction(1, () => {
@@ -1361,8 +1422,8 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                         y: this.runtimeStates[index].offsetY + entry.y
                     });
                     Stack.borderWidth(2);
-                    Stack.borderColor(0xFF00DDDD);
-                    Stack.backgroundColor(0x3300DDDD);
+                    Stack.borderColor(this.isLabelAdvArea(entry.label) ? 0xFF00DDDD : 0xFFFF8800);
+                    Stack.backgroundColor(this.isLabelAdvArea(entry.label) ? 0x3300DDDD : 0x33FF8800);
                     Stack.hitTestBehavior(HitTestMode.None);
                     Stack.zIndex(3);
                 }, Stack);
@@ -1370,7 +1431,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
                     Text.create(entry.label);
                     Text.fontSize(10);
                     Text.fontWeight(FontWeight.Bold);
-                    Text.fontColor(0xFF00DDDD);
+                    Text.fontColor(this.isLabelAdvArea(entry.label) ? 0xFF00DDDD : 0xFFFF8800);
                 }, Text);
                 Text.pop();
                 Stack.pop();
@@ -1385,6 +1446,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
     initialRender() {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`tc_debug_root`);
             Stack.width('100%');
             Stack.height('100%');
             Stack.alignContent(Alignment.TopStart);
@@ -1403,6 +1465,7 @@ class ToolBarContainerDebugOverlay extends ViewV2 {
         ForEach.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`tc_debug_label`);
             Stack.width('100%');
             Stack.height('100%');
             Stack.alignContent(Alignment.End);
@@ -2130,7 +2193,7 @@ export class ToolBarContainer extends ViewV2 {
         }
         bridge.onDragStart = () => {
             const rs = this.runtimeStates[index];
-            if (!this.isDraggable(index) || this.hasOtherDragging(index)) {
+            if (!this.isDraggable(index) || this.hasOtherDragging(index) || this.hasAnyResizing()) {
                 return;
             }
             rs.isDragging = true;
@@ -2637,6 +2700,27 @@ export class ToolBarContainer extends ViewV2 {
         });
     }
 
+    abortResizeSession(index) {
+        const bridge = this.bridges[index];
+        bridge?.stopResize?.();
+    }
+
+    abortAnyResizeSession() {
+        for (let i = 0; i < this.bridges.length; i++) {
+            this.abortResizeSession(i);
+        }
+    }
+
+    hasAnyResizing() {
+        for (let i = 0; i < this.bridges.length; i++) {
+            const bridge = this.bridges[i];
+            if (bridge?.isResizing?.()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     getCurrentPosition(index, occupy) {
         const rs = this.runtimeStates[index];
         const cw = this.containerWidth;
@@ -2687,6 +2771,7 @@ export class ToolBarContainer extends ViewV2 {
             return;
         }
         this.abortDragSession(index);
+        this.abortAnyResizeSession();
         this.activeToolBarIndex = index;
         Context.animateTo({
             duration: AnimateUtils.getMoveSpringDuration(),
@@ -2701,6 +2786,7 @@ export class ToolBarContainer extends ViewV2 {
             return;
         }
         this.abortDragSession(index);
+        this.abortAnyResizeSession();
         this.activeToolBarIndex = index;
         this.transitionToState(index, ToolBarState.FIXED);
     }
@@ -2708,6 +2794,7 @@ export class ToolBarContainer extends ViewV2 {
     doUnpin(index) {
         if (this.isFixed(index)) {
             this.abortDragSession(index);
+            this.abortAnyResizeSession();
             this.activeToolBarIndex = index;
             this.transitionToState(index, ToolBarState.FLOATING);
         }
@@ -2716,6 +2803,7 @@ export class ToolBarContainer extends ViewV2 {
     doMinimize(index) {
         if (this.isFloating(index)) {
             this.abortDragSession(index);
+            this.abortAnyResizeSession();
             this.activeToolBarIndex = index;
             this.transitionToState(index, ToolBarState.MINIMIZED);
         }
@@ -2727,6 +2815,7 @@ export class ToolBarContainer extends ViewV2 {
             return;
         }
         this.abortDragSession(index);
+        this.abortAnyResizeSession();
         this.activeToolBarIndex = index;
         if (backToPrevious === true && DockAreaUtils.isCorner(rs.dockArea)) {
             if (this.getToolBarCount() > getMaxDraggableToolBars()) {
@@ -3064,6 +3153,7 @@ export class ToolBarContainer extends ViewV2 {
     toolBarBuilder(index, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`tb_${index}`);
             Stack.offset({
                 x: this.runtimeStates[index].offsetX + this.runtimeStates[index].hiddenOffsetX,
                 y: this.runtimeStates[index].offsetY + this.runtimeStates[index].hiddenOffsetY
@@ -3106,7 +3196,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2893, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2977, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3131,6 +3221,7 @@ export class ToolBarContainer extends ViewV2 {
     initialRender() {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`tc_root`);
             Stack.width('100%');
             Stack.height('100%');
             Stack.alignContent(Alignment.TopStart);
@@ -3164,6 +3255,7 @@ export class ToolBarContainer extends ViewV2 {
         }, Stack);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Stack.create();
+            Stack.id(`tc_userContent`);
             Stack.width('100%');
             Stack.height('100%');
             Stack.padding(this.getToolbarPaddingForMode(ToolBarSafeAreaMode.PADDING));
@@ -3206,7 +3298,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 2949,
+                                    line: 3035,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);
