@@ -21,6 +21,8 @@
 
 namespace OHOS::Ace::NG {
 
+class ExternalAVPlayer;
+
 class ACE_FORCE_EXPORT VideoModelNG : public OHOS::Ace::VideoModel {
 public:
     void Create(const RefPtr<VideoControllerV2>& videoController) override;
@@ -55,6 +57,7 @@ public:
     void SetContentTransition(ContentTransitionType contentTransition) override;
     static void CreateModelNG(const RefPtr<VideoControllerV2>& videoController);
     static void CreateModelNG(const RefPtr<VideoControllerAsync>& videoControllerAsync);
+    static void SetExternalAVPlayer(FrameNode* frameNode, const RefPtr<ExternalAVPlayer>& player);
     static void SetSrc(
         FrameNode* frameNode, const std::string& src, const std::string& bundleName, const std::string& moduleName);
     static void SetShowFirstFrame(FrameNode* frameNode, bool showFirstFrame);

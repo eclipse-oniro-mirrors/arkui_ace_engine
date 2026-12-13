@@ -15,7 +15,11 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 
 test_sources = [
   "$ace_root/test/mock/adapter/ohos/osal/mock_background_task_helper.cpp",
+  "$ace_root/frameworks/bridge/js_frontend/engine/common/js_engine.cpp",
+  "$ace_root/frameworks/core/components_ng/pattern/video/bridge/external_avplayer_binding.cpp",
+  "$ace_root/frameworks/core/components_ng/pattern/video/bridge/external_avplayer_media_player.cpp",
   "video_controller_async_test.cpp",
+  "external_avplayer_binding_test.cpp",
   "video_property_test_ng.cpp",
   "video_test_ng.cpp",
   "video_test_ng_add.cpp",
@@ -37,6 +41,12 @@ if (is_host_product) {
     module_name = "DrawingSet-Video"
     sources = test_sources
     cflags = [ "-fno-access-control" ]
+    external_deps = [
+      "ets_runtime:libark_jsruntime",
+      "libuv:uv",
+      "napi:ace_napi",
+      "node:node_header_notice",
+    ]
   }
 } else {
   ace_unittest("video_test_ng") {
@@ -45,8 +55,12 @@ if (is_host_product) {
     sources = test_sources
 
     if (!ace_enable_full_test_suite) {
-      sources = []
-      sources = [ "video_test_core.cpp" ]
+      sources += [
+        "$ace_root/frameworks/core/components_ng/pattern/video/bridge/external_avplayer_binding.cpp",
+        "$ace_root/frameworks/core/components_ng/pattern/video/bridge/external_avplayer_media_player.cpp",
+        "external_avplayer_binding_test.cpp",
+        "video_test_core.cpp",
+      ]
     }
 
     external_deps = [ "napi:ace_napi" ]

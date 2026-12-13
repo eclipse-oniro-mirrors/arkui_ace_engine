@@ -14,6 +14,8 @@
  */
 
 #include "core/components_ng/pattern/video/bridge/arkts_native_video_bridge.h"
+#include "core/components_ng/pattern/video/bridge/external_avplayer_binding.h"
+#include "core/components_ng/pattern/video/bridge/external_avplayer_media_player.h"
 
 #include <algorithm>
 #include <utility>
@@ -27,7 +29,10 @@
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/pattern/video/bridge/video_create_controller_param.h"
 #include "core/components_ng/pattern/video/video_model_ng.h"
+#include "core/components_ng/pattern/video/video_pattern.h"
+#include "core/components_ng/pattern/video/video_state_machine_pattern.h"
 #include "core/pipeline_ng/pipeline_context.h"
+#include "frameworks/bridge/common/utils/engine_helper.h"
 #ifdef SUPPORT_JSSTACK
 #include "xpower_event_jsvm.h"
 #endif
@@ -168,6 +173,41 @@ FrameNode* GetFrameNodeForCallback(bool isJsView, ArkUINodeHandle nativeNode)
     }
     return reinterpret_cast<FrameNode*>(nativeNode);
 }
+
+bool CreateExternalAVPlayer(EcmaVM* vm, const Local<panda::ObjectRef>& options)
+{
+    auto playerValue = GetObjectProperty(vm, options, "player");
+    if (!playerValue->IsObject(vm)) {
+        return false;
+    }
+    auto* frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    CHECK_NULL_RETURN(frameNode, false);
+    auto pattern = frameNode->GetPattern<VideoPattern>();
+    CHECK_NULL_RETURN(pattern, false);
+    if (AceType::InstanceOf<VideoStateMachinePattern>(pattern)) {
+        TAG_LOGE(AceLogTag::ACE_VIDEO, "External AVPlayer does not support VideoControllerAsync");
+        return true;
+    }
+    auto player = ArkTSUtils::CreateNapiValue(vm, playerValue);
+    CHECK_NULL_RETURN(player, false);
+    auto engine = EngineHelper::GetCurrentEngine();
+    CHECK_NULL_RETURN(engine, false);
+    CHECK_NULL_RETURN(engine->GetNativeEngine(), false);
+    napi_value events = nullptr;
+    auto eventsValue = GetObjectProperty(vm, options, "events");
+    if (eventsValue->IsObject(vm)) {
+        events = ArkTSUtils::CreateNapiValue(vm, eventsValue);
+    }
+    auto binding = AceType::MakeRefPtr<ExternalAVPlayerBinding>(
+        AceType::WeakClaim(frameNode), reinterpret_cast<napi_env>(engine->GetNativeEngine()), player, events);
+    if (!binding->Bind()) {
+        return true;
+    }
+    VideoModelNG::SetExternalAVPlayer(frameNode, binding);
+    pattern->UpdateMediaParam(AceType::MakeRefPtr<ExternalAVPlayerMediaPlayer>(binding),
+        RenderSurface::Create(), RenderContext::Create());
+    return true;
+}
 } // namespace
 
 Local<JSValueRef> VideoBridge::GetArgRef(ArkUIRuntimeCallInfo* runtimeCallInfo, int32_t argIndex)
@@ -204,6 +244,9 @@ ArkUINativeModuleValue VideoBridge::Create(ArkUIRuntimeCallInfo* runtimeCallInfo
         createParam.type = createParam.controller ? VideoCreateControllerType::SYNC : VideoCreateControllerType::NONE;
     }
     videoModifier->createModel(&createParam);
+    if (CreateExternalAVPlayer(vm, videoObj)) {
+        return panda::JSValueRef::Undefined(vm);
+    }
 
     std::string bundleNameSrc;
     std::string moduleNameSrc;

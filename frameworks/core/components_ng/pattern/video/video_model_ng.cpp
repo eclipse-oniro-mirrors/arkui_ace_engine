@@ -14,6 +14,7 @@
  */
 
 #include "core/components_ng/pattern/video/video_model_ng.h"
+#include "core/components_ng/pattern/video/external_avplayer.h"
 #include "core/components_ng/pattern/video/video_event_hub.h"
 #include "core/components_ng/pattern/video/video_layout_property.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -163,6 +164,17 @@ void VideoModelNG::CreateModelNG(const RefPtr<VideoControllerAsync>& videoContro
     auto videoNode = GetOrCreateVideoNodeWithPattern<VideoStateMachinePattern>(nodeId,
         [videoControllerAsync]() { return AceType::MakeRefPtr<VideoStateMachinePattern>(videoControllerAsync); });
     InitVideoNode(videoNode, nodeId, stack);
+}
+
+void VideoModelNG::SetExternalAVPlayer(FrameNode* frameNode, const RefPtr<ExternalAVPlayer>& player)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = frameNode->GetPattern<VideoPattern>();
+    CHECK_NULL_VOID(pattern);
+    if (pattern->HasExternalAVPlayer()) {
+        return;
+    }
+    pattern->SetExternalAVPlayer(player);
 }
 
 void VideoModelNG::SetSrc(const std::string& src, const std::string& bundleName, const std::string& moduleName)

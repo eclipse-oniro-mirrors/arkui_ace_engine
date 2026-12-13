@@ -53,6 +53,8 @@ build_component_ng("video_pattern_ng") {
 
   ark_sources = [
     "bridge/arkts_native_video_bridge.cpp",
+    "bridge/external_avplayer_binding.cpp",
+    "bridge/external_avplayer_media_player.cpp",
     "bridge/video_controller_async_dynamic_modifier.cpp",
     "bridge/video_dynamic_modifier.cpp",
     "bridge/video_dynamic_module.cpp",

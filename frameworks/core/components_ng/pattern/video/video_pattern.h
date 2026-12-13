@@ -19,6 +19,7 @@
 #include "base/memory/referenced.h"
 #include "base/utils/noncopyable.h"
 #include "core/components_ng/pattern/pattern.h"
+#include "core/components_ng/pattern/video/external_avplayer.h"
 #include "core/components_ng/pattern/video/video_controller_v2.h"
 #include "core/components_ng/pattern/video/video_styles.h"
 #include "core/components_ng/render/media_player.h"
@@ -312,6 +313,19 @@ public:
     void SetVideoController(const RefPtr<VideoControllerV2>& videoController);
     RefPtr<VideoControllerV2> GetVideoController();
 
+    void SetExternalAVPlayer(const RefPtr<ExternalAVPlayer>& player)
+    {
+        externalAVPlayer_ = player;
+    }
+    bool HasExternalAVPlayer() const
+    {
+        return externalAVPlayer_ != nullptr;
+    }
+    void PrepareExternalAVPlayer();
+    void OnExternalStateChange(const std::string& state, int32_t reason);
+    void OnExternalDuration(int32_t durationMs);
+    void OnExternalVideoSize(int32_t width, int32_t height);
+
     void SetContentTransition(ContentTransitionType contentTransition);
 
 protected:
@@ -453,6 +467,8 @@ private:
     void DumpSimplifyInfo(std::shared_ptr<JsonValue>& json) override;
 
     RefPtr<VideoControllerV2> videoControllerV2_;
+    RefPtr<ExternalAVPlayer> externalAVPlayer_;
+    std::string externalSurfaceId_;
     RefPtr<FrameNode> controlBar_;
 
     GestureEventFunc playBtnCallBack_;

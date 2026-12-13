@@ -585,8 +585,59 @@ void VideoPattern::UpdateMediaPlayerOnBg()
     }
 }
 
+void VideoPattern::PrepareExternalAVPlayer()
+{
+    PrepareSurface();
+}
+
+void VideoPattern::OnExternalStateChange(const std::string& state, int32_t reason)
+{
+    if (state == "initialized") {
+        PrepareExternalAVPlayer();
+        UpdateSpeed();
+        UpdateLooping();
+        UpdateMuted();
+        OnPlayerStatus(PlaybackStatus::INITIALIZED);
+    } else if (state == "prepared") {
+        OnPlayerStatus(PlaybackStatus::PREPARED);
+    } else if (state == "playing") {
+        OnPlayerStatus(PlaybackStatus::STARTED);
+    } else if (state == "paused") {
+        OnPlayerStatus(PlaybackStatus::PAUSED);
+    } else if (state == "stopped") {
+        OnPlayerStatus(PlaybackStatus::STOPPED);
+    } else if (state == "completed") {
+        OnPlayerStatus(PlaybackStatus::PLAYBACK_COMPLETE);
+    } else if (state == "idle") {
+        OnPlayerStatus(PlaybackStatus::IDLE);
+    }
+}
+
+void VideoPattern::OnExternalDuration(int32_t durationMs)
+{
+    if (externalAVPlayer_) {
+        externalAVPlayer_->UpdateDuration(durationMs);
+    }
+    duration_ = durationMs > 0 ? static_cast<uint32_t>(durationMs / MILLISECONDS_TO_SECONDS) : 0;
+    OnUpdateTime(duration_, DURATION_POS);
+}
+
+void VideoPattern::OnExternalVideoSize(int32_t width, int32_t height)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto videoLayoutProperty = host->GetLayoutProperty<VideoLayoutProperty>();
+    CHECK_NULL_VOID(videoLayoutProperty);
+    videoLayoutProperty->UpdateVideoSize(SizeF(static_cast<float>(width), static_cast<float>(height)));
+    host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
+}
+
 void VideoPattern::PrepareMediaPlayer()
 {
+    if (HasExternalAVPlayer()) {
+        PrepareExternalAVPlayer();
+        return;
+    }
     auto videoLayoutProperty = GetLayoutProperty<VideoLayoutProperty>();
     CHECK_NULL_VOID(videoLayoutProperty);
     // src has not set/changed
@@ -937,6 +988,9 @@ bool VideoPattern::HasPlayer() const
 
 void VideoPattern::HiddenChange(bool hidden)
 {
+    if (HasExternalAVPlayer()) {
+        return;
+    }
     if (isPlaying_ && hidden && HasPlayer()) {
         pastPlayingStatus_ = isPlaying_;
         TAG_LOGI(AceLogTag::ACE_VIDEO, "Video[%{public}d] Pause by HiddenChange", hostId_);
@@ -965,19 +1019,24 @@ void VideoPattern::OnVisibleChange(bool isVisible)
 
 void VideoPattern::UpdateLooping()
 {
-    if (mediaPlayer_ && mediaPlayer_->IsMediaPlayerValid()) {
-        ContainerScope scope(instanceId_);
-        auto host = GetHost();
-        CHECK_NULL_VOID(host);
-        auto context = host->GetContext();
-        CHECK_NULL_VOID(context);
-        auto bgTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::BACKGROUND);
-        bgTaskExecutor.PostTask([weak = WeakClaim(RawPtr(mediaPlayer_)), loop = loop_] {
-            auto mediaPlayer = weak.Upgrade();
-            CHECK_NULL_VOID(mediaPlayer);
-            mediaPlayer->SetLooping(loop);
-            }, "ArkUIVideoUpdateLooping");
+    if (!mediaPlayer_ || !mediaPlayer_->IsMediaPlayerValid()) {
+        return;
     }
+    if (HasExternalAVPlayer()) {
+        mediaPlayer_->SetLooping(loop_);
+        return;
+    }
+    ContainerScope scope(instanceId_);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    auto bgTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::BACKGROUND);
+    bgTaskExecutor.PostTask([weak = WeakClaim(RawPtr(mediaPlayer_)), loop = loop_] {
+        auto mediaPlayer = weak.Upgrade();
+        CHECK_NULL_VOID(mediaPlayer);
+        mediaPlayer->SetLooping(loop);
+        }, "ArkUIVideoUpdateLooping");
 }
 
 void VideoPattern::SetSurfaceBackgroundColor(Color color)
@@ -989,6 +1048,13 @@ void VideoPattern::SetSurfaceBackgroundColor(Color color)
 
 void VideoPattern::UpdateSpeed()
 {
+    if (HasExternalAVPlayer()) {
+        CHECK_NULL_VOID(mediaPlayer_);
+        int32_t errorCode = 0;
+        std::string errorMsg;
+        mediaPlayer_->SetPlaybackRate(static_cast<float>(progressRate_), errorCode, errorMsg);
+        return;
+    }
     if (mediaPlayer_ && mediaPlayer_->IsMediaPlayerValid()) {
         ContainerScope scope(instanceId_);
         auto host = GetHost();
@@ -1101,27 +1167,38 @@ void VideoPattern::ReportCommandResultOnUIThread(
 
 void VideoPattern::UpdateMuted()
 {
-    if (mediaPlayer_ && mediaPlayer_->IsMediaPlayerValid()) {
-        ContainerScope scope(instanceId_);
-        auto host = GetHost();
-        CHECK_NULL_VOID(host);
-        auto context = host->GetContext();
-        CHECK_NULL_VOID(context);
-        auto bgTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::BACKGROUND);
-        bgTaskExecutor.PostTask(
-            [weak = WeakClaim(RawPtr(mediaPlayer_)), isMuted = muted_, currentVolume = currentVolume_] {
-                auto mediaPlayer = weak.Upgrade();
-                CHECK_NULL_VOID(mediaPlayer);
-                if (isMuted || NearZero(currentVolume)) {
-                    mediaPlayer->SetMediaMuted(MEDIA_TYPE_AUD, true);
-                    mediaPlayer->SetVolume(0.0f, 0.0f);
-                } else {
-                    mediaPlayer->SetMediaMuted(MEDIA_TYPE_AUD, false);
-                    mediaPlayer->SetVolume(currentVolume, currentVolume);
-                }
-            },
-            "ArkUIVideoUpdateMuted");
+    if (!mediaPlayer_ || !mediaPlayer_->IsMediaPlayerValid()) {
+        return;
     }
+    if (HasExternalAVPlayer()) {
+        if (muted_ || NearZero(currentVolume_)) {
+            mediaPlayer_->SetMediaMuted(MEDIA_TYPE_AUD, true);
+            mediaPlayer_->SetVolume(0.0f, 0.0f);
+        } else {
+            mediaPlayer_->SetMediaMuted(MEDIA_TYPE_AUD, false);
+            mediaPlayer_->SetVolume(currentVolume_, currentVolume_);
+        }
+        return;
+    }
+    ContainerScope scope(instanceId_);
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto context = host->GetContext();
+    CHECK_NULL_VOID(context);
+    auto bgTaskExecutor = SingleTaskExecutor::Make(context->GetTaskExecutor(), TaskExecutor::TaskType::BACKGROUND);
+    bgTaskExecutor.PostTask(
+        [weak = WeakClaim(RawPtr(mediaPlayer_)), isMuted = muted_, currentVolume = currentVolume_] {
+            auto mediaPlayer = weak.Upgrade();
+            CHECK_NULL_VOID(mediaPlayer);
+            if (isMuted || NearZero(currentVolume)) {
+                mediaPlayer->SetMediaMuted(MEDIA_TYPE_AUD, true);
+                mediaPlayer->SetVolume(0.0f, 0.0f);
+            } else {
+                mediaPlayer->SetMediaMuted(MEDIA_TYPE_AUD, false);
+                mediaPlayer->SetVolume(currentVolume, currentVolume);
+            }
+        },
+        "ArkUIVideoUpdateMuted");
 }
 
 void VideoPattern::OnUpdateTime(uint32_t time, int pos) const
@@ -1165,13 +1242,25 @@ void VideoPattern::OnUpdateTime(uint32_t time, int pos) const
 void VideoPattern::PrepareSurface()
 {
     CHECK_NULL_VOID(mediaPlayer_);
+    CHECK_NULL_VOID(renderSurface_);
     if (!SystemProperties::GetExtSurfaceEnabled()) {
         renderSurface_->SetRenderContext(renderContextForMediaPlayer_);
     }
     if (!renderSurface_->IsSurfaceValid()) {
         TAG_LOGI(AceLogTag::ACE_VIDEO, "Video[%{public}d] PrepareSurface: init surface", hostId_);
         renderSurface_->InitSurface();
-        mediaPlayer_->SetRenderSurface(renderSurface_);
+    }
+    mediaPlayer_->SetRenderSurface(renderSurface_);
+    if (HasExternalAVPlayer()) {
+        auto surfaceId = renderSurface_->GetUniqueId();
+        if (!surfaceId.empty() && externalSurfaceId_ != surfaceId) {
+            if (externalAVPlayer_->BindSurface(surfaceId)) {
+                externalSurfaceId_ = surfaceId;
+            } else {
+                TAG_LOGE(AceLogTag::ACE_VIDEO, "External AVPlayer Surface binding failed");
+            }
+        }
+        return;
     }
     if (mediaPlayer_->SetSurface() != 0) {
         TAG_LOGW(AceLogTag::ACE_VIDEO, "Video[%{public}d] mediaPlayer renderSurface set failed", hostId_);
@@ -1254,7 +1343,7 @@ void VideoPattern::OnDetachFromMainTree()
     if (pipeline && (!showImagePreview_ || showFirstFrame_)) {
         ImagePerf::GetPerfMonitor()->DeleteLoadComponent(id);
     }
-    if (host->GetNodeStatus() == NodeStatus::BUILDER_NODE_OFF_MAINTREE) {
+    if (host->GetNodeStatus() == NodeStatus::BUILDER_NODE_OFF_MAINTREE && !HasExternalAVPlayer()) {
         TAG_LOGI(AceLogTag::ACE_VIDEO, "Video[%{public}d] Pause by OnDetachFromMainTree", id);
         Pause();
     }
@@ -2051,6 +2140,16 @@ void VideoPattern::Start()
         return;
     }
 
+    if (HasExternalAVPlayer()) {
+        if (isStop_) {
+            mediaPlayer_->PrepareAsync();
+            return;
+        }
+        isPaused_ = false;
+        mediaPlayer_->Play();
+        return;
+    }
+
     if (isStop_) {
         TAG_LOGI(AceLogTag::ACE_VIDEO, "Video[%{public}d] trigger mediaPlayer PrepareAsync from Start", hostId_);
         if (mediaPlayer_->PrepareAsync() != 0) {
@@ -2216,6 +2315,10 @@ void VideoPattern::SetFullScreenButtonCallBack(RefPtr<FrameNode>& fullScreenBtn)
     auto fsClickCallback = [weak = WeakClaim(this)](GestureEvent& /* info */) {
         auto videoPattern = weak.Upgrade();
         CHECK_NULL_VOID(videoPattern);
+        if (videoPattern->HasExternalAVPlayer()) {
+            TAG_LOGW(AceLogTag::ACE_VIDEO, "External AVPlayer fullscreen is not included in this spike");
+            return;
+        }
         if (InstanceOf<VideoFullScreenPattern>(videoPattern)) {
             auto pattern = AceType::DynamicCast<VideoFullScreenPattern>(videoPattern);
             CHECK_NULL_VOID(pattern);
@@ -2352,6 +2455,9 @@ void VideoPattern::FullScreen()
 
 VideoPattern::~VideoPattern()
 {
+    if (externalAVPlayer_) {
+        externalAVPlayer_->Unbind();
+    }
 #ifdef RENDER_EXTRACT_SUPPORTED
     if (renderContextForMediaPlayer_) {
         renderContextForMediaPlayer_->RemoveSurfaceChangedCallBack();
