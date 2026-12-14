@@ -124,6 +124,11 @@ ohos_unittest("svg_dom_test_ng") {
   module_out_path = svg_test_output_path
 
   sources = [
+    "svg_edge_case_coverage_test_ng.cpp",
+    "svg_graphic_transform_coverage_test_ng.cpp",
+    "svg_node_branch_coverage_test_ng.cpp",
+    "svg_use_image_coverage_test_ng.cpp",
+    "svg_dom_attributes_coverage_test_ng.cpp",
     "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
     "$ace_root/frameworks/bridge/common/utils/utils.cpp",
     "$ace_root/frameworks/bridge/js_frontend/engine/common/js_constants.cpp",
@@ -239,6 +244,7 @@ ohos_unittest("svg_context_test_ng") {
   module_out_path = svg_test_output_path
 
   sources = [
+    "svg_transform_utils_coverage_test_ng.cpp",
     "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
     "$ace_root/frameworks/core/animation/svg_animate.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/overlay/dialog_manager.cpp",
@@ -316,6 +322,9 @@ ohos_unittest("svg_node_test_ng") {
   module_out_path = svg_test_output_path
 
   sources = [
+    "svg_use_dom_coverage_test_ng.cpp",
+    "svg_graphic_style_coverage_test_ng.cpp",
+    "svg_node_graphic_coverage_test_ng.cpp",
     "$ace_root/frameworks/bridge/common/dom/dom_type.cpp",
     "$ace_root/frameworks/bridge/common/utils/utils.cpp",
     "$ace_root/frameworks/core/animation/svg_animate.cpp",
@@ -348,6 +357,9 @@ ohos_unittest("svg_node_test_ng") {
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_radial_gradient.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_rect.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_stop.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_style.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_gaussian_blur.cpp",
+    "$ace_root/frameworks/core/components_ng/svg/parse/svg_fe_flood.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_svg.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_transform.cpp",
     "$ace_root/frameworks/core/components_ng/svg/parse/svg_use.cpp",
