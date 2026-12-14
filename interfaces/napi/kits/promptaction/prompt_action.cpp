@@ -15,6 +15,7 @@
 
 #include "prompt_action.h"
 #include "prompt_controller.h"
+#include "js_level_order.h"
 
 #include "interfaces/napi/kits/utils/napi_utils.h"
 #include "interfaces/napi/kits/ui_material/ui_material_napi.h"
@@ -1701,7 +1702,11 @@ std::optional<double> GetLevelOrderParam(napi_env env, const std::shared_ptr<Pro
     napi_value levelOrderApi = asyncContext->levelOrderApi;
     NG::LevelOrder* levelOrder = nullptr;
     if (levelOrderApi) {
-        napi_unwrap(env, levelOrderApi, reinterpret_cast<void**>(&levelOrder));
+        napi_status status =
+            napi_unwrap_s(env, levelOrderApi, &LEVEL_ORDER_TYPE_TAG, reinterpret_cast<void**>(&levelOrder));
+        if (status != napi_ok) {
+            return std::nullopt;
+        }
     }
 
     if (levelOrder) {
@@ -3132,8 +3137,10 @@ napi_value JSPromptOpenCustomDialogWithController(napi_env env, napi_callback_in
     napi_get_value_external(env, asyncContext->frameNodePtr, &asyncContext->nativePtr);
 
     PromptDialogController* controller = nullptr;
-    napi_unwrap(env, argv[OPEN_CUSTOM_DIALOG_WITH_CONTROLLER_PARAM_INDEX_CONTROLLER], (void**)&controller);
-    if (!controller) {
+    napi_status unwrapStatus = napi_unwrap_s(env,
+        argv[OPEN_CUSTOM_DIALOG_WITH_CONTROLLER_PARAM_INDEX_CONTROLLER],
+        &PROMPT_DIALOG_CONTROLLER_TYPE_TAG, (void**)&controller);
+    if (unwrapStatus != napi_ok || !controller) {
         NapiThrow(env, "The type of parameters is incorrect.", ERROR_CODE_PARAM_INVALID);
         return nullptr;
     }
@@ -3205,7 +3212,12 @@ napi_value JSPromptPresentCustomDialog(napi_env env, napi_callback_info info)
 
     PromptDialogController* controller = nullptr;
     if (argc > PRESENT_CUSTOM_DIALOG_PARAM_INDEX_CONTROLLER) {
-        napi_unwrap(env, argv[PRESENT_CUSTOM_DIALOG_PARAM_INDEX_CONTROLLER], (void**)&controller);
+        napi_status unwrapStatus = napi_unwrap_s(env,
+            argv[PRESENT_CUSTOM_DIALOG_PARAM_INDEX_CONTROLLER],
+            &PROMPT_DIALOG_CONTROLLER_TYPE_TAG, (void**)&controller);
+        if (unwrapStatus != napi_ok) {
+            controller = nullptr;
+        }
     }
 
     if (argc > PRESENT_CUSTOM_DIALOG_PARAM_INDEX_OPTIONS) {

@@ -29,6 +29,7 @@
 #include "core/components_ng/pattern/overlay/level_order.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "dialog_controller.h"
+#include "interfaces/napi/kits/promptaction/js_level_order.h"
 #include "interfaces/napi/kits/ui_material/ui_material_napi.h"
 #include "interfaces/napi/kits/utils/napi_utils.h"
 
@@ -1095,7 +1096,11 @@ bool GetDialogBaseOptions(napi_env env, napi_value options, DialogProperties& di
         DialogControllerImpl* controller = nullptr;
         napi_value controllerNapi = nullptr;
         napi_get_named_property(env, options, "controller", &controllerNapi);
-        napi_unwrap(env, controllerNapi, (void**)&controller);
+        napi_status controllerStatus =
+            napi_unwrap_s(env, controllerNapi, &DIALOG_CONTROLLER_IMPL_TYPE_TAG, (void**)&controller);
+        if (controllerStatus != napi_ok) {
+            controller = nullptr;
+        }
         if (controller) {
             auto builder = [controller](RefPtr<NG::FrameNode> dialogNode) {
                 if (controller) {
@@ -1233,7 +1238,11 @@ bool GetDialogBaseOptions(napi_env env, napi_value options, DialogProperties& di
         napi_get_named_property(env, options, "levelOrder", &levelOrderApi);
         NG::LevelOrder* levelOrder = nullptr;
         if (levelOrderApi) {
-            napi_unwrap(env, levelOrderApi, reinterpret_cast<void**>(&levelOrder));
+            napi_status status =
+                napi_unwrap_s(env, levelOrderApi, &Napi::LEVEL_ORDER_TYPE_TAG, reinterpret_cast<void**>(&levelOrder));
+            if (status != napi_ok) {
+                levelOrder = nullptr;
+            }
         }
 
         if (levelOrder) {

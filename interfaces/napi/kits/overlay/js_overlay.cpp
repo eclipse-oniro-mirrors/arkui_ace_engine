@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "interfaces/napi/kits/promptaction/js_level_order.h"
 #include "interfaces/napi/kits/utils/napi_utils.h"
 
 #include "base/utils/napi_scope_raii.h"
@@ -88,7 +89,8 @@ static std::optional<double> ParseLevelOrder(napi_env env, napi_value value)
     }
 
     NG::LevelOrder* levelOrder = nullptr;
-    napi_status status = napi_unwrap(env, value, reinterpret_cast<void**>(&levelOrder));
+    napi_status status =
+        napi_unwrap_s(env, value, &LEVEL_ORDER_TYPE_TAG, reinterpret_cast<void**>(&levelOrder));
     if (status != napi_ok || !levelOrder) {
         return std::nullopt;
     }

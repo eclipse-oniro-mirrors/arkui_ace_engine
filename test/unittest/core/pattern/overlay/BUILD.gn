@@ -79,6 +79,7 @@ if (is_host_product) {
     type = "new"
     sources = test_sources
     cflags = [ "-fno-access-control" ]
+    external_deps = [ "napi:ace_napi" ]
 
     if (!ace_enable_full_test_suite) {
       sources -= [ "overlay_manager_test_core.cpp" ]

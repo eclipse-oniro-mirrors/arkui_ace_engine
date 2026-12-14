@@ -73,7 +73,9 @@ napi_value JSLevelOrder::JSClamp(napi_env env, napi_callback_info info)
     }
 
     NG::LevelOrder* levelOrder = new (std::nothrow) NG::LevelOrder();
-    napi_status status = napi_wrap(env, argv[0], levelOrder, Destructor, nullptr, nullptr);
+    CHECK_NULL_RETURN(levelOrder, nullptr);
+    napi_status status =
+        napi_wrap_s(env, argv[0], levelOrder, Destructor, nullptr, &LEVEL_ORDER_TYPE_TAG, nullptr);
     if (status != napi_ok) {
         LOGE("Failed to wrap LevelOrder.");
         delete levelOrder;
@@ -106,7 +108,8 @@ napi_value JSLevelOrder::JSGetOrder(napi_env env, napi_callback_info info)
     }
 
     NG::LevelOrder* levelOrder = nullptr;
-    napi_status status = napi_unwrap(env, argv[0], reinterpret_cast<void**>(&levelOrder));
+    napi_status status =
+        napi_unwrap_s(env, argv[0], &LEVEL_ORDER_TYPE_TAG, reinterpret_cast<void**>(&levelOrder));
     if (status != napi_ok || !levelOrder) {
         LOGE("Failed to unwrap LevelOrder.");
         return nullptr;
