@@ -1419,6 +1419,16 @@ bool GetFunctionProperty(napi_env env, napi_value object, const char* name, napi
     return false;
 }
 
+std::shared_ptr<NapiRefCleaner> CreateNapiRefCleaner(napi_env env, napi_value value)
+{
+    napi_ref ref = nullptr;
+    napi_status status = napi_create_reference(env, value, 1, &ref);
+    if (status != napi_ok || ref == nullptr) {
+        return nullptr;
+    }
+    return std::make_shared<NapiRefCleaner>(env, ref);
+}
+
 bool GetVoidCallbackProperty(napi_env env, napi_value object, const char* name, std::function<void()>& result)
 {
     napi_ref ref = nullptr;
