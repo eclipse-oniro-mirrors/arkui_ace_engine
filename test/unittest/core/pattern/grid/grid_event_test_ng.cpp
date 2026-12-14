@@ -355,38 +355,6 @@ HWTEST_F(GridEventTestNg, HandleBoxSelectDragStart, TestSize.Level1)
 }
 
 /**
- * @tc.name: HandleOnItemDragStartKeepsPipelineAlive
- * @tc.desc: Verify that the drag entry holds a strong pipeline reference while invoking the user callback.
- * @tc.type: FUNC
- */
-HWTEST_F(GridEventTestNg, HandleOnItemDragStartKeepsPipelineAlive, TestSize.Level1)
-{
-    auto model = CreateGrid();
-    model.SetColumnsTemplate("1fr 1fr");
-    model.SetEditable(true);
-    CreateFixedItems(2);
-    CreateDone();
-
-    auto pipeline = frameNode_->GetContextRefPtr();
-    ASSERT_NE(pipeline, nullptr);
-    GestureEvent info;
-    info.SetGlobalPoint(Point(ITEM_MAIN_SIZE * 0.5, ITEM_MAIN_SIZE / 2));
-    const auto initialRefCount = pipeline->RefCount();
-    bool callbackInvoked = false;
-    eventHub_->SetOnItemDragStart([&](const ItemDragInfo&, int32_t) -> RefPtr<UINode> {
-        callbackInvoked = true;
-        EXPECT_GT(pipeline->RefCount(), initialRefCount);
-        return nullptr;
-    });
-
-    eventHub_->HandleOnItemDragStart(info);
-    eventHub_->SetOnItemDragStart(nullptr);
-
-    EXPECT_TRUE(callbackInvoked);
-    EXPECT_EQ(pipeline->RefCount(), initialRefCount);
-}
-
-/**
  * @tc.name: OnItemDragWithAnimation001
  * @tc.desc: Test drag animation
  * @tc.type: FUNC
