@@ -213,7 +213,8 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
                         std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
                         const std::function<void()>& finishCallback) {
         taskExecutor->PostTask(
-            [id, requestId, weakThis, mediaPixelMap = std::move(mediaPixelMap), finishCallback]() mutable {
+            [id, requestId, weakThis, weakExecutor = WeakClaim(RawPtr(taskExecutor)),
+                mediaPixelMap = std::move(mediaPixelMap), finishCallback]() mutable {
                 ContainerScope scope(id);
                 if (finishCallback) {
                     finishCallback();
@@ -233,7 +234,8 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
                 CHECK_NULL_VOID(host);
                 auto pipeline = host->GetContextRefPtr();
                 CHECK_NULL_VOID(pipeline);
-                if (pipeline->GetInstanceId() != id) {
+                auto executor = weakExecutor.Upgrade();
+                if (!executor || pipeline->GetInstanceId() != id || pipeline->GetTaskExecutor() != executor) {
                     return;
                 }
                 auto manager = pipeline->GetDragDropManager();
