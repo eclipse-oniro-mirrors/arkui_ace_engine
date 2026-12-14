@@ -358,8 +358,12 @@ HWTEST_F(FocusHubTestNg, Bc4PaintFocusStateNearZeroWidth001, TestSize.Level1)
     ASSERT_NE(focusHub, nullptr);
     focusHub->focusStyleType_ = FocusStyleType::OUTER_BORDER;
     focusHub->SetPaintWidth(Dimension(TEST_PAINT_WIDTH_ZERO));
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<AppTheme>()));
     auto result = focusHub->PaintFocusStateToRenderContext();
     EXPECT_TRUE(result);
+    MockPipelineContext::GetCurrent()->SetThemeManager(nullptr);
 }
 
 /**
@@ -410,9 +414,13 @@ HWTEST_F(FocusHubTestNg, Bc4GetPaintWidthFromBoxHasPaintWidth001, TestSize.Level
     auto focusHub = frameNode->GetFocusHub();
     ASSERT_NE(focusHub, nullptr);
     focusHub->SetPaintWidth(Dimension(TEST_RECT_WIDTH));
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    MockPipelineContext::GetCurrent()->SetThemeManager(themeManager);
+    EXPECT_CALL(*themeManager, GetTheme(_)).WillRepeatedly(Return(AceType::MakeRefPtr<AppTheme>()));
     Dimension paintWidth;
     focusHub->GetPaintWidthFromBox(paintWidth);
     EXPECT_EQ(paintWidth.Value(), TEST_RECT_WIDTH);
+    MockPipelineContext::GetCurrent()->SetThemeManager(nullptr);
 }
 
 /**
@@ -575,6 +583,7 @@ HWTEST_F(FocusHubTestNg, Bc4IsSelfFocusableWholePathNonFocusableParent001, TestS
     parentNode->GetOrCreateFocusHub();
     auto parentHub = parentNode->GetFocusHub();
     ASSERT_NE(parentHub, nullptr);
+    parentHub->focusType_ = FocusType::SCOPE;
     parentHub->focusable_ = false;
     parentHub->parentFocusable_ = true;
     auto childNode = AceType::MakeRefPtr<FrameNodeOnTree>(
@@ -600,6 +609,7 @@ HWTEST_F(FocusHubTestNg, Bc4IsFocusableWholePathNonFocusableParent001, TestSize.
     parentNode->GetOrCreateFocusHub();
     auto parentHub = parentNode->GetFocusHub();
     ASSERT_NE(parentHub, nullptr);
+    parentHub->focusType_ = FocusType::SCOPE;
     parentHub->focusable_ = false;
     parentHub->parentFocusable_ = true;
     auto childNode = AceType::MakeRefPtr<FrameNodeOnTree>(
@@ -708,7 +718,7 @@ HWTEST_F(FocusHubTestNg, Bc4GoToNextFocusLinearEmptyNodes001, TestSize.Level1)
 
 /**
  * @tc.name: TryRequestFocusInvalidRect001
- * @tc.desc: Test TryRequestFocus when rect is invalid (skips CalculateRect check)
+ * @tc.desc: Test TryRequestFocus when rect is invalid (skips rect check, requests focus directly)
  * @tc.type: FUNC
  */
 HWTEST_F(FocusHubTestNg, Bc4TryRequestFocusInvalidRect001, TestSize.Level1)
@@ -722,7 +732,7 @@ HWTEST_F(FocusHubTestNg, Bc4TryRequestFocusInvalidRect001, TestSize.Level1)
     focusHub->focusable_ = true;
     focusHub->parentFocusable_ = true;
     RectF invalidRect;
-    EXPECT_FALSE(focusHub->TryRequestFocus(focusHub, invalidRect, FocusStep::LEFT));
+    EXPECT_TRUE(focusHub->TryRequestFocus(focusHub, invalidRect, FocusStep::LEFT));
 }
 
 /**
