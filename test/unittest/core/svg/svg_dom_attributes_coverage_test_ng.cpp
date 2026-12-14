@@ -17,8 +17,10 @@
 
 #include "gtest/gtest.h"
 
-#define private public
-#define protected public
+#include "test/unittest/core/pattern/test_ng.h"
+
+#define PRIVATE public
+#define PROTECTED public
 
 #include "include/core/SkStream.h"
 #include "test/mock/frameworks/core/common/mock_container.h"

@@ -27,8 +27,10 @@
 
 #include "gtest/gtest.h"
 
-#define private public
-#define protected public
+#include "test/unittest/core/pattern/test_ng.h"
+
+#define PRIVATE public
+#define PROTECTED public
 
 #include "compatible/components/svg/svg_animate_declaration.h"
 #include "compatible/components/svg/svg_circle_declaration.h"

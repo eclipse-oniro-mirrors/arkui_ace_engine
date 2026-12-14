@@ -17,11 +17,11 @@
 #include <string>
 #include <vector>
 
-#define private public
-#define protected public
+#define PRIVATE public
+#define PROTECTED public
 #include "base/log/dump_log.h"
-#undef private
-#undef protected
+#undef PRIVATE
+#undef PROTECTED
 
 #include "image_base.h"
 #include "core/components_ng/pattern/image/image_model_static.h"

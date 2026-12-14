@@ -22,8 +22,8 @@
 
 #include "gtest/gtest.h"
 
-#define private public
-#define protected public
+#define PRIVATE public
+#define PROTECTED public
 
 #include "base/memory/ace_type.h"
 #include "base/geometry/matrix4.h"
