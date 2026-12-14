@@ -2378,13 +2378,39 @@ void WaterFlowPattern::DumpAdvanceInfo(std::unique_ptr<JsonValue>& json, const P
 void WaterFlowPattern::DumpAdvanceVisualProperties(
     std::unique_ptr<JsonValue>& json, const ParamConfig& /* config */)
 {
-    if (auto info = AceType::DynamicCast<WaterFlowLayoutInfoSW>(layoutInfo_)) {
-        json->Put("footerHeight", info->footerHeight_);
+    if (layoutInfo_) {
+        json->Put("headerHeight", layoutInfo_->headerHeight_);
+        json->Put("footerHeight", layoutInfo_->footerHeight_);
+        json->Put("edgeFooterHeight", layoutInfo_->edgeFooterHeight_);
+        json->Put("footerIndex", layoutInfo_->footerIndex_);
     }
     DumpAdvanceLayoutProperties(*json);
 }
 
 namespace {
+const char* WaterFlowStickyStyleToString(StickyStyle style)
+{
+    switch (style) {
+        case StickyStyle::HEADER:
+            return "StickyStyle.Header";
+        case StickyStyle::FOOTER:
+            return "StickyStyle.Footer";
+        case StickyStyle::BOTH:
+            return "StickyStyle.Header | StickyStyle.Footer";
+        default:
+            return "StickyStyle.None";
+    }
+}
+
+// Constructor footer stays at child 0. An edge attribute moves the footer to the tail.
+const char* WaterFlowFooterType(bool hasFooter, bool edgeEnabled)
+{
+    if (!hasFooter) {
+        return "none";
+    }
+    return edgeEnabled ? "edge" : "legacy";
+}
+
 void PutTreeSectionMargin(JsonValue& json, const MarginProperty& margin)
 {
     auto value = JsonUtil::Create();
@@ -2444,12 +2470,42 @@ void WaterFlowPattern::DumpAdvanceFunctionalProperties(
             json->Put("isReverse", property->IsReverse());
         }
     }
-    json->Put("footer", static_cast<bool>(footer_.Upgrade()));
+    const bool hasFooter = footer_.Upgrade() != nullptr;
+    json->Put("header", static_cast<bool>(edgeState_.header.Upgrade()));
+    json->Put("footer", hasFooter);
+    json->Put("footerType", WaterFlowFooterType(hasFooter, edgeState_.enabled));
+    json->Put("sticky", WaterFlowStickyStyleToString(edgeState_.sticky));
+    if (edgeState_.nextStickyHeaderGap.has_value()) {
+        json->Put("nextStickyHeaderGap", edgeState_.nextStickyHeaderGap.value());
+    } else {
+        json->Put("nextStickyHeaderGap", "null");
+    }
     auto host = GetHost();
     CHECK_NULL_VOID(host);
     auto hub = host->GetEventHub<WaterFlowEventHub>();
     CHECK_NULL_VOID(hub);
     json->Put("hasOnScrollIndex", static_cast<bool>(hub->GetOnScrollIndex()));
+}
+
+void WaterFlowPattern::DumpHeaderFooterStickyInfo() const
+{
+    const bool hasFooter = footer_.Upgrade() != nullptr;
+    edgeState_.header.Upgrade() ? DumpLog::GetInstance().AddDesc("header:true")
+                                : DumpLog::GetInstance().AddDesc("header:false");
+    hasFooter ? DumpLog::GetInstance().AddDesc("footer:true") : DumpLog::GetInstance().AddDesc("footer:false");
+    DumpLog::GetInstance().AddDesc(
+        std::string("footerType:") + WaterFlowFooterType(hasFooter, edgeState_.enabled));
+    if (layoutInfo_) {
+        DumpLog::GetInstance().AddDesc("footerIndex:" + std::to_string(layoutInfo_->footerIndex_));
+        DumpLog::GetInstance().AddDesc("headerHeight:" + std::to_string(layoutInfo_->headerHeight_));
+        DumpLog::GetInstance().AddDesc("footerHeight:" + std::to_string(layoutInfo_->footerHeight_));
+        DumpLog::GetInstance().AddDesc("edgeFooterHeight:" + std::to_string(layoutInfo_->edgeFooterHeight_));
+    }
+    DumpLog::GetInstance().AddDesc(std::string("sticky:") + WaterFlowStickyStyleToString(edgeState_.sticky));
+    const std::string gap = edgeState_.nextStickyHeaderGap.has_value()
+                                ? std::to_string(edgeState_.nextStickyHeaderGap.value())
+                                : "null";
+    DumpLog::GetInstance().AddDesc("nextStickyHeaderGap:" + gap);
 }
 
 void WaterFlowPattern::DumpAdvanceInfo()
@@ -2458,9 +2514,8 @@ void WaterFlowPattern::DumpAdvanceInfo()
     CHECK_NULL_VOID(property);
     ScrollablePattern::DumpAdvanceInfo();
     if (layoutInfo_->Mode() == LayoutMode::SLIDING_WINDOW) {
-        auto info = DynamicCast<WaterFlowLayoutInfoSW>(layoutInfo_);
-        CHECK_NULL_VOID(info);
-        DumpLog::GetInstance().AddDesc("footerHeight:" + std::to_string(info->footerHeight_));
+        // footerHeight is dumped with the header/footer/sticky info below.
+        CHECK_NULL_VOID(DynamicCast<WaterFlowLayoutInfoSW>(layoutInfo_));
     } else {
         auto info = DynamicCast<WaterFlowLayoutInfo>(layoutInfo_);
         CHECK_NULL_VOID(info);
@@ -2485,7 +2540,7 @@ void WaterFlowPattern::DumpAdvanceInfo()
                           : DumpLog::GetInstance().AddDesc("itemEnd:false");
     layoutInfo_->offsetEnd_ ? DumpLog::GetInstance().AddDesc("offsetEnd:true")
                             : DumpLog::GetInstance().AddDesc("offsetEnd:false");
-    footer_.Upgrade() ? DumpLog::GetInstance().AddDesc("footer:true") : DumpLog::GetInstance().AddDesc("footer:false");
+    DumpHeaderFooterStickyInfo();
 
     property->GetItemMinSize().has_value()
         ? DumpLog::GetInstance().AddDesc("ItemMinSize:" + property->GetItemMinSize().value().ToString())
