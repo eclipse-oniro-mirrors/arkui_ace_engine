@@ -60,6 +60,9 @@ static size_t g_documentStartScriptItemsByOrderSize = 0;
 std::shared_ptr<NWeb::NWebAccessibilityNodeInfo> g_customAccessibilityNode = nullptr;
 std::shared_ptr<NWeb::NWebAgentManager> g_nwebAgentManager = nullptr;
 std::shared_ptr<OHOS::NWeb::NWeb> g_mockNWeb = nullptr;
+// Records the last WebDelegate::AutofillCancel call so tests can assert it.
+bool g_autofillCancelCalled = false;
+std::string g_autofillCancelFillContent = "";
 // Mock state for WebDelegate::RequestNativeDomTree.
 MockRequestNativeDomTreeCall g_mockRequestNativeDomTreeCall;
 std::function<void(const NG::OffsetF&, const std::string&)> g_mockRequestNativeDomTreeCb;
@@ -1183,7 +1186,11 @@ int64_t WebDelegate::GetWebAccessibilityIdBySurfaceId(const std::string& surface
 }
 void WebDelegate::NotifyAutoFillViewData(
     const std::string& jsonStr, const OHOS::NWeb::NWebAutoFillTriggerType& type) {}
-void WebDelegate::AutofillCancel(const std::string& fillContent) {}
+void WebDelegate::AutofillCancel(const std::string& fillContent)
+{
+    g_autofillCancelCalled = true;
+    g_autofillCancelFillContent = fillContent;
+}
 bool WebDelegate::HandleAutoFillEvent(const std::shared_ptr<OHOS::NWeb::NWebMessage>& viewDataJson)
 {
     return false;
@@ -1631,6 +1638,16 @@ void SetMockNWeb(const std::shared_ptr<OHOS::NWeb::NWeb>& nweb)
 void ResetMockNWeb()
 {
     g_mockNWeb = nullptr;
+}
+void ResetMockAutofillCancel()
+{
+    g_autofillCancelCalled = false;
+    g_autofillCancelFillContent = "";
+}
+bool GetRecordedAutofillCancel(std::string& fillContent)
+{
+    fillContent = g_autofillCancelFillContent;
+    return g_autofillCancelCalled;
 }
 void WebDelegate::ExecuteAIPageCommand(
     const std::string&, std::shared_ptr<OHOS::NWeb::NWebStringValueCallback>) {}
