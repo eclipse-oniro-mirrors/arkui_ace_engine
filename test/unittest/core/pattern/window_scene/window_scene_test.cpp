@@ -1873,7 +1873,7 @@ HWTEST_F(WindowSceneTest, ReportStartingWindowAnimationEnd_ResetForwardsBundleNa
 HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NullSession, TestSize.Level1)
 {
     sptr<Rosen::Session> nullSession = nullptr;
-    auto windowScene = AceType::MakeRefPtr(nullSession);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(nullSession);
     ASSERT_NE(windowScene, nullptr);
     EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
 }
@@ -1894,7 +1894,7 @@ HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NoSelfSceneSession, T
     ASSERT_NE(session, nullptr);
     ssm_->sceneSessionMap_.erase(session->GetPersistentId());
 
-    auto windowScene = AceType::MakeRefPtr(session);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(session);
     ASSERT_NE(windowScene, nullptr);
     EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
 }
@@ -1917,7 +1917,7 @@ HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NegativeParentId, Tes
     ASSERT_NE(sceneSession, nullptr);
     sceneSession->SetParentPersistentId(-1);
 
-    auto windowScene = AceType::MakeRefPtr(session);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(session);
     ASSERT_NE(windowScene, nullptr);
     EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
 }
@@ -1940,7 +1940,7 @@ HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_NoParentSceneSession,
     ASSERT_NE(sceneSession, nullptr);
     sceneSession->SetParentPersistentId(0x7FFFFFFF);
 
-    auto windowScene = AceType::MakeRefPtr(session);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(session);
     ASSERT_NE(windowScene, nullptr);
     EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
 }
@@ -1975,7 +1975,7 @@ HWTEST_F(WindowSceneTest, IsUIExtensionHideNonSecureWindow_ParentExtInfos, TestS
     auto parentSceneSession = ssm_->GetSceneSession(parentPersistentId);
     ASSERT_NE(parentSceneSession, nullptr);
 
-    auto windowScene = AceType::MakeRefPtr(childSession);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(childSession);
     ASSERT_NE(windowScene, nullptr);
     EXPECT_FALSE(windowScene->IsUIExtensionHideNonSecureWindow());
 
@@ -2023,7 +2023,7 @@ HWTEST_F(WindowSceneTest, OnAttachToMainTree_HideByUIExtensionSkipsVisible, Test
     ASSERT_NE(childSceneSession, nullptr);
     childSceneSession->SetParentPersistentId(parentPersistentId);
 
-    auto windowScene = AceType::MakeRefPtr(childSession);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(childSession);
     ASSERT_NE(windowScene, nullptr);
     auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
         ElementRegister::GetInstance()->MakeUniqueId(), windowScene);
@@ -2056,7 +2056,7 @@ HWTEST_F(WindowSceneTest, OnAttachToMainTree_NormalPathSetsVisible, TestSize.Lev
     };
     auto childSession = ssm_->RequestSceneSession(childInfo);
     ASSERT_NE(childSession, nullptr);
-    auto windowScene = AceType::MakeRefPtr(childSession);
+    auto windowScene = AceType::MakeRefPtr<WindowScene>(childSession);
     ASSERT_NE(windowScene, nullptr);
     auto frameNode = FrameNode::CreateFrameNode(V2::WINDOW_SCENE_ETS_TAG,
         ElementRegister::GetInstance()->MakeUniqueId(), windowScene);

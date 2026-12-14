@@ -154,7 +154,7 @@ bool WindowScene::IsUIExtensionHideNonSecureWindow()
     if (!mainSceneSession) {
         return false;
     }
-    return !mainSceneSession->GetExtInfosWithHideNonSecureWindowFlag().empty();
+    return !mainSceneSession->GetExtInfoWithHideNonSecureWindowFlag().empty();
 }
 
 void WindowScene::SubWindowAttachToFrameNode(sptr<Rosen::Session>& session)
@@ -615,7 +615,7 @@ void WindowScene::SetSubSessionVisible()
     CHECK_NULL_VOID(host);
     auto mainSceneSession = Rosen::SceneSessionManager::GetInstance().GetSceneSession(session_->GetPersistentId());
     bool hideByUIExtension =
-        mainSceneSession && !mainSceneSession->GetExtInfosWithHideNonSecureWindowFlag().empty();
+        mainSceneSession && !mainSceneSession->GetExtInfoWithHideNonSecureWindowFlag().empty();
     for (auto& weakSubSession : weakSubSessions_) {
         auto subSession = weakSubSession.promote();
         if (subSession) {
