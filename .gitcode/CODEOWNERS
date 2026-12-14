@@ -111,8 +111,8 @@ adapter/ohos/entrance/ui_content_impl.cpp @arkui_framework_xnode
 adapter/ohos/entrance/ui_content_impl.h @arkui_framework_xnode
 adapter/ohos/entrance/ui_event_impl.cpp @arkui_framework_xnode
 adapter/ohos/entrance/ui_event_impl.h @arkui_framework_xnode
-adapter/ohos/entrance/ui_event_tracker.cpp @arkui_navigation
-adapter/ohos/entrance/ui_event_tracker.h @arkui_navigation
+adapter/ohos/entrance/ui_event_tracker.cpp @arkui_framework_xnode
+adapter/ohos/entrance/ui_event_tracker.h @arkui_framework_xnode
 adapter/ohos/entrance/ui_session/ @arkui_framework_xnode
 adapter/ohos/entrance/utils.cpp @arkui_framework_xnode
 adapter/ohos/entrance/utils.h @arkui_framework_xnode
@@ -2066,7 +2066,7 @@ frameworks/core/components/common/properties/text_style_gradient.cpp @huawei_g_f
 frameworks/core/components/common/properties/text_style_gradient.h @huawei_g_five
 frameworks/core/components/common/properties/text_style_parser.cpp @huawei_g_five
 frameworks/core/components/common/properties/text_style_parser.h @huawei_g_five
-frameworks/core/components/common/properties/tips_anchor_type.h @arkui_navigation
+frameworks/core/components/common/properties/tips_anchor_type.h @arkuipopupwindow_all
 frameworks/core/components/common/properties/tween_option.h @arkui_framework_xnode
 frameworks/core/components/common/properties/ui_material.cpp @arkui_navigation
 frameworks/core/components/common/properties/ui_material.h @arkui_navigation
@@ -2810,8 +2810,8 @@ frameworks/core/components_ng/render/adapter/drawing_decoration_painter.cpp @ark
 frameworks/core/components_ng/render/adapter/drawing_decoration_painter.h @arkui_navigation
 frameworks/core/components_ng/render/adapter/drawing_image.cpp @arkui001
 frameworks/core/components_ng/render/adapter/drawing_image.h @arkui001
-frameworks/core/components_ng/render/adapter/drawing_lattice_impl.cpp @arkui_navigation
-frameworks/core/components_ng/render/adapter/drawing_lattice_impl.h @arkui_navigation
+frameworks/core/components_ng/render/adapter/drawing_lattice_impl.cpp @arkui001
+frameworks/core/components_ng/render/adapter/drawing_lattice_impl.h @arkui001
 frameworks/core/components_ng/render/adapter/drawing_painter.cpp @arkuilayout1
 frameworks/core/components_ng/render/adapter/drawing_painter.h @arkuilayout1
 frameworks/core/components_ng/render/adapter/fake_animation_group_adapter.cpp @arkui_navigation
@@ -2842,7 +2842,7 @@ frameworks/core/components_ng/render/adapter/overlay_modifier.h @ArkUI_Event
 frameworks/core/components_ng/render/adapter/path_painter.cpp @arkui_navigation
 frameworks/core/components_ng/render/adapter/pixelmap_image.cpp @arkui001
 frameworks/core/components_ng/render/adapter/pixelmap_image.h @arkui001
-frameworks/core/components_ng/render/adapter/render_capture_utils.h @arkui_navigation
+frameworks/core/components_ng/render/adapter/render_capture_utils.h @ArkUI_Event
 frameworks/core/components_ng/render/adapter/render_surface_impl.cpp @arkuilayout1
 frameworks/core/components_ng/render/adapter/render_surface_impl.h @arkuilayout1
 frameworks/core/components_ng/render/adapter/render_texture_impl.cpp @arkuilayout1
@@ -2951,7 +2951,7 @@ frameworks/core/components_ng/render/render_property.cpp @arkui_framework_xnode
 frameworks/core/components_ng/render/render_property.h @arkui_framework_xnode
 frameworks/core/components_ng/render/render_surface.h @arkuilayout1
 frameworks/core/components_ng/render/render_surface_creator.cpp @arkuilayout1
-frameworks/core/components_ng/render/resource/ @arkui_navigation
+frameworks/core/components_ng/render/resource/ @arkuilayout1
 frameworks/core/components_ng/render/shape_painter.cpp @arkuilayout1
 frameworks/core/components_ng/render/shape_painter.h @arkuilayout1
 frameworks/core/components_ng/render/sheet_popup_shape.h @arkuipopupwindow_all
@@ -2995,7 +2995,7 @@ frameworks/core/interfaces/native/implementation/arc_swiper_content_transition_p
 frameworks/core/interfaces/native/implementation/arc_swiper_content_transition_proxy_peer.h @arkui_navigation
 frameworks/core/interfaces/native/implementation/axis_event_accessor.cpp @ArkUI_Event
 frameworks/core/interfaces/native/implementation/base_event_accessor.cpp @ArkUI_Event
-frameworks/core/interfaces/native/implementation/bind_sheet_ops_accessor.cpp @arkui_navigation
+frameworks/core/interfaces/native/implementation/bind_sheet_ops_accessor.cpp @arkuipopupwindow_all
 frameworks/core/interfaces/native/implementation/calendar_controller_peer.h @arkui001
 frameworks/core/interfaces/native/implementation/canvas_runtime_bridge.h @arkuilayout1
 frameworks/core/interfaces/native/implementation/common_method_ops_accessor.cpp @arkuipopupwindow_all
