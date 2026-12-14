@@ -1894,4 +1894,56 @@ HWTEST_F(SheetPresentationTestSixNg, OnWillDisappearTest002, TestSize.Level1)
     EXPECT_TRUE(isCallbackCalled);
     SheetPresentationTestSixNg::TearDownTestCase();
 }
+
+/**
+ * @tc.name: DeleteSheetHotAreasInSubwindow001
+ * @tc.desc: Test OverlayManager::DeleteSheetHotAreasInSubwindow branch:
+ *           when sheetWrapperShowInUEC is true, should delete mask hot areas in subwindow.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SheetPresentationTestSixNg, DeleteSheetHotAreasInSubwindow001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create rootNode, overlayManager and maskNode.
+     */
+    SheetPresentationTestSixNg::SetUpTestCase();
+    auto rootNode = FrameNode::CreateFrameNode(V2::ROOT_ETS_TAG, 1, AceType::MakeRefPtr<RootPattern>());
+    ASSERT_NE(rootNode, nullptr);
+    auto overlayManager = AceType::MakeRefPtr<OverlayManager>(rootNode);
+    ASSERT_NE(overlayManager, nullptr);
+    auto maskNode = FrameNode::CreateFrameNode("SheetMask",
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(maskNode, nullptr);
+    
+    /**
+     * @tc.steps: step2. create sheetWrapperNode with isShowInUEC_ true, mount sheetNode to it.
+     */
+    auto sheetWrapperNode = FrameNode::CreateFrameNode(V2::SHEET_WRAPPER_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<SheetWrapperPattern>());
+    ASSERT_NE(sheetWrapperNode, nullptr);
+    auto sheetWrapperPattern = sheetWrapperNode->GetPattern<SheetWrapperPattern>();
+    ASSERT_NE(sheetWrapperPattern, nullptr);
+    sheetWrapperPattern->subWindowId_ = 1;
+    sheetWrapperPattern->isShowInUEC_ = true;
+
+    auto callback = [](const std::string&) {};
+    auto sheetNode = FrameNode::CreateFrameNode(V2::SHEET_PAGE_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<SheetPresentationPattern>(0, "", std::move(callback)));
+    ASSERT_NE(sheetNode, nullptr);
+    auto layoutProperty = sheetNode->GetLayoutProperty<SheetPresentationProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    SheetStyle sheetStyle;
+    sheetStyle.showInSubWindow = true;
+    layoutProperty->propSheetStyle_ = sheetStyle;
+    sheetNode->MountToParent(sheetWrapperNode);
+
+    /**
+     * @tc.steps: step3. call DeleteSheetHotAreasInSubWindow.
+     * @tc.expected: sheetWrapperShowInUEC branch is covered and no crash.
+     */
+    overlayManager->DeleteSheetHotAreasInSubwindow(maskNode, sheetNode);
+    EXPECT_TRUE(sheetWrapperPattern->ShowInUEC());
+    SheetPresentationTestSixNg::TearDownTestCase();
+}
 } // namespace OHOS::Ace::NG

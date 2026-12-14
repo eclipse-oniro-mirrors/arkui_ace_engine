@@ -4682,6 +4682,29 @@ void OverlayManager::PlayBubbleStyleSheetTransition(RefPtr<FrameNode> sheetNode,
     }
 }
 
+void OverlayManager::DeleteSheetHotAreasInSubwindow(const RefPtr<FrameNode>& maskNode,
+    const RefPtr<FrameNode>& sheetNode)
+{
+    CHECK_NULL_VOID(maskNode);
+    auto* sheetPatternModifier = NG::NodeModifier::GetSheetPatternInnerModifier();
+    CHECK_NULL_VOID(sheetPatternModifier);
+    auto showInSubWindow = sheetPatternModifier->sheetGetSheetStyleValue(sheetNode).showInSubWindow.value_or(false);
+    if (!showInSubWindow) {
+        return;
+    }
+    auto sheetWrapper = sheetPatternModifier->sheetGetParentSkipEffectComponent(sheetNode);
+    auto* sheetWrapperModifier = NG::NodeModifier::GetSheetWrapperInnerModifier();
+    if (sheetWrapper && sheetWrapperModifier) {
+        int32_t subWindowId = sheetWrapperModifier->sheetWrapperGetSubWindowId(sheetWrapper);
+        // mask hot areas are only set when the sheet wrapper is shown in UEC.
+        if (sheetWrapperModifier->sheetWrapperShowInUEC(sheetWrapper)) {
+            SubwindowManager::GetInstance()->DeleteHotAreas(subWindowId, maskNode->GetId(),
+                SubwindowType::TYPE_SHEET);
+        }
+        SubwindowManager::GetInstance()->DeleteHotAreas(subWindowId, sheetNode->GetId(), SubwindowType::TYPE_SHEET);
+    }
+}
+
 void OverlayManager::PlaySheetMaskTransition(RefPtr<FrameNode> maskNode,
     RefPtr<FrameNode> sheetNode, bool isTransitionIn)
 {
@@ -4715,6 +4738,7 @@ void OverlayManager::PlaySheetMaskTransition(RefPtr<FrameNode> maskNode,
         maskNode->GetEventHub<EventHub>()->GetOrCreateGestureEventHub()
             ->SetHitTestMode(HitTestMode::HTMTRANSPARENT);
         context->UpdateBackgroundColor(backgroundColor);
+        DeleteSheetHotAreasInSubwindow(maskNode, sheetNode);
         AnimationUtils::Animate(
             option,
             [context, backgroundColor]() {
