@@ -1332,8 +1332,8 @@ void TabBarPattern::UpdateAdaptiveTabItemLayout()
     bool hasStyle = barFloatingStyle.has_value();
     bool adaptiveEnabled = hasStyle && barFloatingStyle->adaptiveTabItemLayout.value_or(false);
     if (!hasStyle || !adaptiveEnabled) {
-        if (adaptiveTabItemLayoutMode_ != 0) {
-            adaptiveTabItemLayoutMode_ = 0;
+        if (adaptiveTabItemLayoutMode_ != AdaptiveTabItemLayoutMode::VERTICAL) {
+            adaptiveTabItemLayoutMode_ = AdaptiveTabItemLayoutMode::VERTICAL;
             auto tabTheme = host->GetTheme<TabTheme>(true);
             CHECK_NULL_VOID(tabTheme);
             int32_t childCount = GetChildrenSize();
@@ -1362,14 +1362,14 @@ void TabBarPattern::UpdateAdaptiveTabItemLayout()
     // Horizontal mode (landscape) requires height/width < 0.8 and width >= 600vp.
     bool isHorizontalMode = LessNotEqual(tabsHeight / tabsWidth, WIDTH_HEIGHT_RATIO_THRESHOLD) &&
                             GreatOrEqual(tabsWidth, breakpoint600);
-    int32_t targetMode = 0; // 0 = vertical (default)
+    AdaptiveTabItemLayoutMode targetMode = AdaptiveTabItemLayoutMode::VERTICAL;
     if (isHorizontalMode) {
         if (LessNotEqual(tabsWidth, breakpoint840)) {
-            targetMode = 1; // tier 0
+            targetMode = AdaptiveTabItemLayoutMode::TIER0;
         } else if (LessNotEqual(tabsWidth, breakpoint1140)) {
-            targetMode = 2; // tier 1
+            targetMode = AdaptiveTabItemLayoutMode::TIER1;
         } else {
-            targetMode = 3; // tier 2
+            targetMode = AdaptiveTabItemLayoutMode::TIER2;
         }
     }
     if (targetMode == adaptiveTabItemLayoutMode_) {
@@ -1440,20 +1440,20 @@ void TabBarPattern::UpdateAdaptiveTabItemLayout()
         if (!columnNode) {
             continue;
         }
-        if (targetMode == 0) {
+        if (targetMode == AdaptiveTabItemLayoutMode::VERTICAL) {
             ApplyAdaptiveVerticalItemLayout(columnNode, tabTheme, i);
         } else {
             float iconSizePx = 0.0f;
             float textSizePx = 0.0f;
-            float scale = (targetMode == 3) ? ADAPTIVE_TIER2_SCALE : 1.0f;
-            if (targetMode == 1) {
+            float scale = (targetMode == AdaptiveTabItemLayoutMode::TIER2) ? ADAPTIVE_TIER2_SCALE : 1.0f;
+            if (targetMode == AdaptiveTabItemLayoutMode::TIER0) {
                 iconSizePx = ADAPTIVE_ICON_SIZE_TIER0.ConvertToPx();
                 textSizePx = tabTheme->GetCaptionLFontSize().ConvertToPx();
             } else {
                 iconSizePx = ADAPTIVE_ICON_SIZE_TIER1.ConvertToPx();
                 textSizePx = tabTheme->GetBodyMFontSize().ConvertToPx();
             }
-            if (targetMode == 3) {
+            if (targetMode == AdaptiveTabItemLayoutMode::TIER2) {
                 iconSizePx *= scale;
                 textSizePx *= scale;
             }
@@ -1628,6 +1628,30 @@ void TabBarPattern::ApplyAdaptiveVerticalItemLayout(const RefPtr<FrameNode>& col
 }
 
 // UpdateMiniBarFoldedItemLayout moved to MiniBarHandler::UpdateFoldedTabBarItems.
+void TabBarPattern::ApplyAdaptiveItemLayoutToItem(const RefPtr<FrameNode>& columnNode, int32_t childIndex)
+{
+    auto host = GetHost();
+    CHECK_NULL_VOID(host);
+    auto tabTheme = host->GetTheme<TabTheme>(true);
+    CHECK_NULL_VOID(tabTheme);
+    float iconSizePx = 0.0f;
+    float textSizePx = 0.0f;
+    if (adaptiveTabItemLayoutMode_ == AdaptiveTabItemLayoutMode::TIER0) {
+        iconSizePx = ADAPTIVE_ICON_SIZE_TIER0.ConvertToPx();
+        textSizePx = tabTheme->GetCaptionLFontSize().ConvertToPx();
+    } else {
+        iconSizePx = ADAPTIVE_ICON_SIZE_TIER1.ConvertToPx();
+        textSizePx = tabTheme->GetBodyMFontSize().ConvertToPx();
+    }
+    if (adaptiveTabItemLayoutMode_ == AdaptiveTabItemLayoutMode::TIER2) {
+        iconSizePx *= ADAPTIVE_TIER2_SCALE;
+        textSizePx *= ADAPTIVE_TIER2_SCALE;
+    }
+    ApplyAdaptiveHorizontalItemLayout(columnNode, tabTheme, childIndex, iconSizePx, textSizePx,
+        ADAPTIVE_ICON_TEXT_SPACING.ConvertToPx(), ADAPTIVE_ITEM_LEADING_MARGIN.ConvertToPx(),
+        ADAPTIVE_ITEM_TRAILING_MARGIN.ConvertToPx());
+}
+
 // Spring icon/text from old offset/size to new (post-measure). Visually holds each
 // node at its old spot via transformTranslate/scale, then springs both to 0/1.0.
 // Curve: InterpolatingSpring(0,1,228,24), mirroring the sidebar breakpoint switch.
@@ -5001,7 +5025,7 @@ void TabBarPattern::AdjustEllipseBadgePosition()
     CHECK_NULL_VOID(host);
     // In horizontal tiers the contentChild (badge frame) spans icon+spacing+text,
     // so the default badge position lands on the text, not the icon — override positionX.
-    bool isHorizontalTier = adaptiveTabItemLayoutMode_ > 0;
+    bool isHorizontalTier = adaptiveTabItemLayoutMode_ > AdaptiveTabItemLayoutMode::VERTICAL;
     for (const auto& child : host->GetChildren()) {
         auto column = AceType::DynamicCast<FrameNode>(child);
         if (!column || column->GetChildren().empty()) {

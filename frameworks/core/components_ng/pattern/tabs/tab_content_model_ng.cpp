@@ -947,6 +947,9 @@ void TabContentModelNG::AddBottomStyleTabBarItem(const RefPtr<UINode>& tabConten
         }
         imageProperty->UpdateImageSourceInfo(imageSourceInfo);
     }
+    if (tabBarPattern->IsAdaptiveTabItemLayoutActive()) {
+        tabBarPattern->ApplyAdaptiveItemLayoutToItem(columnNode, myIndex);
+    }
     columnNode->MarkModifyDone();
     textNode->MarkModifyDone();
     textNode->MarkDirtyNode();
