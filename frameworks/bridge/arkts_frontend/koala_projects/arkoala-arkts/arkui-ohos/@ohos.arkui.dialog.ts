@@ -14,7 +14,7 @@
  */
 
 import { ResourceColor, Offset, Dimension, EdgeStyles, EdgeColors, EdgeWidths,
-    BorderRadiuses } from 'arkui/framework';
+    BorderRadiuses, ColorFilter } from 'arkui/framework';
 import { BlurStyle, ShadowOptions, ShadowStyle, HoverModeAreaType, Rectangle, TransitionEffect, KeyboardAvoidMode,
     DismissReason, BackgroundBlurStyleOptions, BackgroundEffectOptions, DistortionMode, EdgeLightMode } from 'arkui/framework';
 import { BorderStyle, DialogDisplayMode } from 'arkui/framework';
@@ -139,6 +139,8 @@ declare namespace dialog {
         systemMaterial?: uiMaterial.Material;
         distortionMode?: DistortionMode;
         edgeLightMode?: EdgeLightMode;
+        adaptToHandedness?: HandednessFollowMode;
+        colorFilterEffect?: ColorFilter;
     }
 
     export interface DialogBaseOptionsInternal {
@@ -146,6 +148,7 @@ declare namespace dialog {
         maskTransition?: KPointer;
         levelOrder?: number;
         systemMaterial?: KPointer;
+        colorFilterEffect?: KPointer;
     }
 
     export interface DialogMessage extends DialogTextStyleOptions {

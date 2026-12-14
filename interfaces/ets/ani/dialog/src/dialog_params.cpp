@@ -28,6 +28,8 @@
 #include "core/pipeline_ng/pipeline_context.h"
 #include "dialog_controller.h"
 #include "frameworks/base/error/error_code.h"
+#include "frameworks/base/image/image_color_filter.h"
+#include "frameworks/core/interfaces/native/implementation/color_filter_peer.h"
 
 #include "prompt_action_params.h"
 #include "prompt_action_utils.h"
@@ -238,6 +240,21 @@ bool GetTransitionEffectParam(ani_env* env, ani_object object, const char* name,
     CHECK_NULL_RETURN(transitionEffect, false);
     CHECK_NULL_RETURN(transitionEffect->handler, false);
     result = transitionEffect->handler;
+    return true;
+}
+
+bool GetColorFilterEffect(ani_env* env, ani_object object, std::vector<float>& result)
+{
+    int64_t colorFilterPtr = 0;
+    if (!GetInt64Param(env, object, "colorFilterEffect", colorFilterPtr)) {
+        return false;
+    }
+
+    Ark_ColorFilter colorFilter = (Ark_ColorFilter)colorFilterPtr;
+    CHECK_NULL_RETURN(colorFilter, false);
+    if (colorFilter->GetColorFilterMatrix().size() == OHOS::Ace::ImageColorFilter::COLOR_FILTER_MATRIX_SIZE) {
+        result = colorFilter->GetColorFilterMatrix();
+    }
     return true;
 }
 
@@ -997,6 +1014,7 @@ bool GetDialogBaseOptionsInternal(ani_env* env, ani_object object, OHOS::Ace::Di
         GetDoubleParamOpt(env, object, "levelOrder", dialogProps.levelOrder);
     }
     GetSystemMaterial(env, object, dialogProps.systemMaterial);
+    GetColorFilterEffect(env, object, dialogProps.colorFilterEffect);
     return true;
 }
 
