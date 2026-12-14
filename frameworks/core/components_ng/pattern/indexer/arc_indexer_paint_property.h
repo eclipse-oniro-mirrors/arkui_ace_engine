@@ -30,6 +30,7 @@ public:
     RefPtr<PaintProperty> Clone() const override
     {
         auto value = MakeRefPtr<ArcIndexerPaintProperty>();
+        value->UpdatePaintProperty(this);
         value->IndexerPaintProperty::UpdateLayoutProperty(this);
         return value;
     }

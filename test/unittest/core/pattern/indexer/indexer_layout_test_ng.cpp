@@ -1868,4 +1868,264 @@ HWTEST_F(IndexerLayoutTestNg, OnPopupHoverStyle001, TestSize.Level1)
     EXPECT_EQ(popupRenderContext_->GetOpacityValue(), 1.f);
     EXPECT_EQ(layoutProperty->GetVisibility(), VisibleType::VISIBLE);
 }
+
+/**
+ * @tc.name: IndexerLayoutAlgorithmMeasure001
+ * @tc.desc: Test Measure with FIX_AT_IDEAL_SIZE width and height layout policy
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutAlgorithmMeasure001, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    model.SetItemSize(Dimension(24));
+    CreateDone();
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, true);
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::FIX_AT_IDEAL_SIZE, false);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<IndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    auto frameSize = geometryNode->GetFrameSize();
+    auto verticalPadding = 2 * Dimension(
+        (Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWELVE) ? INDEXER_PADDING_TOP_API_TWELVE
+                                                                                  : INDEXER_PADDING_TOP),
+        DimensionUnit::VP)
+                               .ConvertToPx();
+    // FIX_AT_IDEAL_SIZE: frame width/height adapts to content; wrapper has no child,
+    // so height is vertical padding only and width is item size plus horizontal padding.
+    EXPECT_FLOAT_EQ(frameSize.Width(), 24 + 2 * INDEXER_PADDING_LEFT);
+    EXPECT_FLOAT_EQ(frameSize.Height(), verticalPadding);
+}
+
+/**
+ * @tc.name: IndexerLayoutAlgorithmMeasure002
+ * @tc.desc: Test Measure with MATCH_PARENT height layout policy
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutAlgorithmMeasure002, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    model.SetItemSize(Dimension(24));
+    CreateDone();
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    LayoutConstraintF constraint;
+    constraint.parentIdealSize = OptionalSizeF(400.0f, 500.0f);
+    constraint.maxSize = SizeF(400.0f, 500.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<IndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    auto frameSize = geometryNode->GetFrameSize();
+    EXPECT_FLOAT_EQ(frameSize.Height(), 500.0f);
+}
+
+/**
+ * @tc.name: IndexerLayoutAlgorithmMeasure003
+ * @tc.desc: Test Measure without layout constraint on property
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutAlgorithmMeasure003, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    model.SetItemSize(Dimension(24));
+    CreateDone();
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto freshProperty = AceType::MakeRefPtr<IndexerLayoutProperty>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, freshProperty);
+    auto algorithm = AceType::DynamicCast<IndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+}
+
+/**
+ * @tc.name: IndexerLayoutAlgorithmLayout001
+ * @tc.desc: Test Layout with custom position alignment
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutAlgorithmLayout001, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    model.SetItemSize(Dimension(24));
+    CreateDone();
+    layoutProperty_->UpdateAlignment(Alignment::BOTTOM_LEFT);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<IndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    auto frameSize = geometryNode->GetFrameSize();
+    EXPECT_GT(frameSize.Height(), 0.0f);
+}
+
+/**
+ * @tc.name: IndexerLayoutAlgorithmMeasurePopup001
+ * @tc.desc: Test MeasurePopup with invalid child index
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutAlgorithmMeasurePopup001, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    CreateDone();
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto freshProperty = AceType::MakeRefPtr<IndexerLayoutProperty>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, freshProperty);
+    auto algorithm = AceType::DynamicCast<IndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    algorithm->MeasurePopup(AceType::RawPtr(layoutWrapper), 0);
+}
+
+/**
+ * @tc.name: IndexerLayoutAlgorithmGetMaxItemWidth001
+ * @tc.desc: Test GetMaxItemWidth with null layout property
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutAlgorithmGetMaxItemWidth001, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    CreateDone();
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, nullptr);
+    auto algorithm = AceType::DynamicCast<IndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    auto maxItemWidth = algorithm->GetMaxItemWidth(AceType::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(maxItemWidth, INDEXER_ZERO_WIDTH);
+}
+
+/**
+ * @tc.name: IndexerLayoutPropertyToJsonValueTheme001
+ * @tc.desc: Test ToJsonValue with theme colors replacement above API 26
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutPropertyToJsonValueTheme001, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    CreateDone();
+    auto originalTargetVersion = Container::Current()->GetApiTargetVersion();
+    Container::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
+    layoutProperty_->indexerThemeColors_["color"] = Color::RED;
+    layoutProperty_->indexerThemeColors_["selectedColor"] = Color::BLUE;
+    layoutProperty_->indexerThemeColors_["popupColor"] = Color::GREEN;
+    InspectorFilter filter;
+    auto json = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetString("color"), Color::RED.ColorToString());
+    EXPECT_EQ(json->GetString("selectedColor"), Color::BLUE.ColorToString());
+    EXPECT_EQ(json->GetString("popupColor"), Color::GREEN.ColorToString());
+    Container::Current()->SetApiTargetVersion(originalTargetVersion);
+}
+
+/**
+ * @tc.name: IndexerLayoutPropertyToJsonValueTheme002
+ * @tc.desc: Test ToJsonValue with theme colors below API 26, no replacement
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutPropertyToJsonValueTheme002, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    CreateDone();
+    auto originalTargetVersion = Container::Current()->GetApiTargetVersion();
+    Container::Current()->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_EIGHTEEN));
+    layoutProperty_->indexerThemeColors_["color"] = Color::RED;
+    InspectorFilter filter;
+    auto json = JsonUtil::Create(true);
+    layoutProperty_->ToJsonValue(json, filter);
+    EXPECT_NE(json->GetString("color"), Color::RED.ColorToString());
+    Container::Current()->SetApiTargetVersion(originalTargetVersion);
+}
+
+/**
+ * @tc.name: IndexerLayoutPropertyToJsonObjectValue001
+ * @tc.desc: Test ToJsonObjectValue with multiple font families and italic style
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutPropertyToJsonObjectValue001, TestSize.Level1)
+{
+    TextStyle textStyle;
+    textStyle.SetFontSize(Dimension(20.0f, DimensionUnit::FP));
+    textStyle.SetFontStyle(Ace::FontStyle::ITALIC);
+    textStyle.SetFontWeight(FontWeight::W500);
+    textStyle.SetFontFamilies({ "HarmonyOS Sans", "serif" });
+    auto json = layoutProperty_->ToJsonObjectValue(textStyle);
+    ASSERT_NE(json, nullptr);
+    EXPECT_EQ(json->GetString("fontStyle"), "FontStyle::ITALIC");
+    EXPECT_EQ(json->GetString("fontWeight"), "500");
+    EXPECT_EQ(json->GetString("fontFamily"), "HarmonyOS Sans,serif");
+    EXPECT_EQ(json->GetString("fontSize"), "20.00fp");
+}
+
+/**
+ * @tc.name: IndexerLayoutPropertyToJsonObjectValue002
+ * @tc.desc: Test ToJsonObjectValue with single font family and normal style
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutPropertyToJsonObjectValue002, TestSize.Level1)
+{
+    TextStyle textStyle;
+    textStyle.SetFontSize(Dimension(12.0f, DimensionUnit::FP));
+    textStyle.SetFontStyle(Ace::FontStyle::NORMAL);
+    textStyle.SetFontWeight(FontWeight::REGULAR);
+    textStyle.SetFontFamilies({ "HarmonyOS Sans" });
+    auto json = layoutProperty_->ToJsonObjectValue(textStyle);
+    ASSERT_NE(json, nullptr);
+    EXPECT_EQ(json->GetString("fontStyle"), "FontStyle::NORMAL");
+    EXPECT_EQ(json->GetString("fontWeight"), "FontWeight.Regular");
+    EXPECT_EQ(json->GetString("fontFamily"), "HarmonyOS Sans");
+    EXPECT_EQ(json->GetString("fontSize"), "12.00fp");
+}
+
+/**
+ * @tc.name: IndexerLayoutPropertyUpdateLayoutProperty001
+ * @tc.desc: Test UpdateLayoutProperty copies all indexer properties
+ * @tc.type: FUNC
+ */
+HWTEST_F(IndexerLayoutTestNg, IndexerLayoutPropertyUpdateLayoutProperty001, TestSize.Level1)
+{
+    IndexerModelNG model = CreateIndexer(GetLongArrayValue(), 2);
+    model.SetItemSize(Dimension(24));
+    model.SetColor(Color::RED);
+    model.SetSelectedColor(Color::BLUE);
+    model.SetPopupColor(Color::GREEN);
+    model.SetUsingPopup(true);
+    model.SetAlignStyle(0);
+    model.SetAutoCollapse(true);
+    model.SetAdaptiveWidth(true);
+    model.SetEnableHapticFeedback(false);
+    std::optional<Dimension> fontSize(Dimension(20.0_fp));
+    std::optional<FontWeight> fontWeight(FontWeight::W500);
+    std::optional<std::vector<std::string>> fontFamily(std::vector<std::string> { "HarmonyOS Sans" });
+    std::optional<OHOS::Ace::FontStyle> fontStyle(OHOS::Ace::FontStyle::ITALIC);
+    model.SetFont(fontSize, fontWeight, fontFamily, fontStyle);
+    model.SetSelectedFont(fontSize, fontWeight, fontFamily, fontStyle);
+    model.SetPopupFont(fontSize, fontWeight, fontFamily, fontStyle);
+    CreateDone();
+
+    auto destProperty = AceType::MakeRefPtr<IndexerLayoutProperty>();
+    destProperty->UpdateLayoutProperty(AceType::RawPtr(layoutProperty_));
+    EXPECT_EQ(destProperty->GetArrayValue().value_or(std::vector<std::string>()).size(),
+        layoutProperty_->GetArrayValue().value_or(std::vector<std::string>()).size());
+    EXPECT_EQ(destProperty->GetSelectedValue(-1), layoutProperty_->GetSelectedValue(-1));
+    EXPECT_EQ(destProperty->GetColor().value_or(Color()), Color::RED);
+    EXPECT_EQ(destProperty->GetSelectedColor().value_or(Color()), Color::BLUE);
+    EXPECT_EQ(destProperty->GetPopupColor().value_or(Color()), Color::GREEN);
+    EXPECT_TRUE(destProperty->GetUsingPopupValue(false));
+    EXPECT_EQ(destProperty->GetAlignStyleValue(NG::AlignStyle::START), NG::AlignStyle::LEFT);
+    EXPECT_TRUE(destProperty->GetAutoCollapseValue(false));
+    EXPECT_TRUE(destProperty->GetAdaptiveWidthValue(false));
+    EXPECT_FALSE(destProperty->GetEnableHapticFeedbackValue(true));
+    EXPECT_TRUE(destProperty->GetItemSize().has_value());
+    EXPECT_TRUE(destProperty->GetFont().has_value());
+    EXPECT_TRUE(destProperty->GetSelectedFont().has_value());
+    EXPECT_TRUE(destProperty->GetPopupFont().has_value());
+    EXPECT_TRUE(destProperty->GetIsPopup().has_value());
+}
 } // namespace OHOS::Ace::NG

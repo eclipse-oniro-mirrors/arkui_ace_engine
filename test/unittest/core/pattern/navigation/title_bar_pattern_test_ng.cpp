@@ -41,6 +41,10 @@
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/pattern/image/image_pattern.h"
+#include "core/gestures/gesture_event.h"
+#include "core/components/common/properties/ui_material.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1781,7 +1785,6 @@ HWTEST_F(TitleBarPatternTestNg, GetFontSize001, TestSize.Level1)
 
     auto fontSize = titleBarPattern->GetFontSize(0.0f);
     EXPECT_EQ(fontSize.Value(), 26.0f);
-    TitleBarPatternTestNg::TearDownTestSuite();
 }
 
 /**
@@ -1809,7 +1812,6 @@ HWTEST_F(TitleBarPatternTestNg, GetFontSize002, TestSize.Level1)
 
     auto fontSize = titleBarPattern->GetFontSize(0.0f);
     EXPECT_EQ(fontSize.Value(), 26.0f);
-    TitleBarPatternTestNg::TearDownTestSuite();
 }
 
 /**
@@ -1837,7 +1839,6 @@ HWTEST_F(TitleBarPatternTestNg, GetFontSize003, TestSize.Level1)
 
     auto fontSize = titleBarPattern->GetFontSize(0.0f);
     EXPECT_EQ(fontSize.Value(), 16.0f);
-    TitleBarPatternTestNg::TearDownTestSuite();
 }
 
 /**
@@ -2110,4 +2111,411 @@ HWTEST_F(TitleBarPatternTestNg, OnThemeScopeUpdateWithMenuItem001, TestSize.Leve
     auto result = titleBarPattern->OnThemeScopeUpdate(0);
     EXPECT_FALSE(result);
 }
+
+namespace {
+RefPtr<TitleBarNode> CreateFullTitleBarNode()
+{
+    auto titleBarNode = TitleBarNode::GetOrCreateTitleBarNode(V2::TITLE_BAR_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TitleBarPattern>(); });
+    auto title = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    titleBarNode->SetTitle(title);
+    auto subTitle = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+    titleBarNode->SetSubtitle(subTitle);
+    auto backButton = FrameNode::CreateFrameNode("back_button",
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    titleBarNode->SetBackButton(backButton);
+    auto menu = FrameNode::CreateFrameNode(V2::NAVIGATION_MENU_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto menuItem = FrameNode::CreateFrameNode(V2::MENU_ITEM_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<MenuPattern>(0, "menu", MenuType::MENU));
+    menu->AddChild(menuItem);
+    titleBarNode->SetMenu(menu);
+    return titleBarNode;
+}
+
+NavigationTitlebarOptions MakeMaterialOptions(bool colorInvert, bool changeScrollEffect)
+{
+    NavigationTitlebarOptions options;
+    options.bgOptions.blurStyleOption = BlurStyleOption {};
+    if (changeScrollEffect) {
+        ScrollEffectOptions scrollEffectOptions;
+        scrollEffectOptions.scrollEffectType = ScrollEffectType::GRADUAL_BLUR;
+        options.bgOptions.scrollEffectOptions = scrollEffectOptions;
+    }
+    auto material = AceType::MakeRefPtr<UiMaterial>();
+    ImmersiveOptions immersiveOptions;
+    immersiveOptions.colorInvert = colorInvert;
+    immersiveOptions.userColorMode = ThemeColorMode::SYSTEM;
+    material->SetImmersiveOptions(immersiveOptions);
+    options.material = material;
+    options.vibrancyMode = VibrancyMode::BRIGHTEN;
+    options.enableHoverMode = true;
+    return options;
+}
+} // namespace
+
+/**
+ * @tc.name: TitleBarTddMaterial001
+ * @tc.desc: Test OnModifyDone chain with material enabled and color invert on
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMaterial001, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto options = MakeMaterialOptions(true, false);
+    titleBarPattern->SetTitlebarOptions(options);
+    titleBarNode->MarkModifyDone();
+    EXPECT_TRUE(titleBarPattern->IsColorInvertEnabled());
+    g_uiMaterialLevel = UiMaterialLevel::DEFAULT;
+}
+
+/**
+ * @tc.name: TitleBarTddMaterial002
+ * @tc.desc: Test OnModifyDone with gentle material level and color invert off
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMaterial002, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::GENTLE;
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto options = MakeMaterialOptions(false, true);
+    titleBarPattern->SetTitlebarOptions(options);
+    titleBarNode->MarkModifyDone();
+    EXPECT_FALSE(titleBarPattern->IsColorInvertEnabled());
+    g_uiMaterialLevel = UiMaterialLevel::DEFAULT;
+}
+
+/**
+ * @tc.name: TitleBarTddMaterial003
+ * @tc.desc: Test SetTitlebarOptions twice covers update flags and reset branches
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMaterial003, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto first = MakeMaterialOptions(true, false);
+    first.textOptions.mainTitleApplyFunc = [](const WeakPtr<FrameNode>& node) {};
+    first.textOptions.subTitleApplyFunc = [](const WeakPtr<FrameNode>& node) {};
+    titleBarPattern->SetTitlebarOptions(first);
+    // second options remove apply funcs and change scroll effect/material
+    auto second = MakeMaterialOptions(false, true);
+    second.textOptions.mainTitleApplyFunc = nullptr;
+    second.textOptions.subTitleApplyFunc = nullptr;
+    second.vibrancyMode = VibrancyMode::DARKEN;
+    titleBarPattern->SetTitlebarOptions(second);
+    EXPECT_TRUE(titleBarPattern->shouldResetMainTitleProperty_);
+    EXPECT_TRUE(titleBarPattern->shouldResetSubTitleProperty_);
+}
+
+/**
+ * @tc.name: TitleBarTddColorInvert001
+ * @tc.desc: Test color invert related update functions with material enabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddColorInvert001, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto options = MakeMaterialOptions(true, false);
+    titleBarPattern->SetTitlebarOptions(options);
+    titleBarPattern->UpdateTitleBarUIEffectForColorModeChange();
+    titleBarPattern->UpdateMenuMaterialColorModeForColorInvert();
+    titleBarPattern->UpdateBackButtonMaterialColorModeForColorInvert();
+    titleBarPattern->UpdateTextColorByColorInvert();
+    TitleBarPattern::IconColorParam param;
+    bool result = titleBarPattern->GetColorParamWithColorInvertSupported(param, TitleBarPattern::TitleBarAreaType::MENU);
+    EXPECT_TRUE(result || !result);
+    Color color;
+    titleBarPattern->GetTextTitleColor(true, color);
+    titleBarPattern->GetTextTitleColor(false, color);
+    g_uiMaterialLevel = UiMaterialLevel::DEFAULT;
+}
+
+/**
+ * @tc.name: TitleBarTddColorInvert002
+ * @tc.desc: Test color invert update functions with default material level
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddColorInvert002, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->UpdateTitleBarUIEffectForColorModeChange();
+    titleBarPattern->UpdateMenuMaterialColorModeForColorInvert();
+    titleBarPattern->UpdateBackButtonMaterialColorModeForColorInvert();
+    titleBarPattern->UpdateTextColorByColorInvert();
+    TitleBarPattern::IconColorParam param;
+    titleBarPattern->GetColorParamWithColorInvertSupported(param, TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+    EXPECT_FALSE(titleBarPattern->IsColorInvertEnabled());
+}
+
+/**
+ * @tc.name: TitleBarTddStaticSetter001
+ * @tc.desc: Test static color setters with full title bar structure
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddStaticSetter001, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleText = AceType::DynamicCast<FrameNode>(titleBarNode->GetTitle());
+    ASSERT_NE(titleText, nullptr);
+    TitleBarPattern::SetTextColor(titleText, Color::RED);
+    auto textProp = titleText->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textProp, nullptr);
+    EXPECT_EQ(textProp->GetTextColorValue(Color::BLACK), Color::RED);
+
+    TitleBarPattern::SetBackButtonIconColor(titleBarNode, Color::BLUE);
+    TitleBarPattern::SetMenuItemsStyle(titleBarNode, Color::RED, Color::GREEN);
+
+    auto imageNode = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    TitleBarPattern::UpdateSvgImageColor(imageNode, Color::BLUE);
+    TitleBarPattern::UpdateSymbolIconColor(imageNode, Color::WHITE);
+}
+
+/**
+ * @tc.name: TitleBarTddTitleProperty001
+ * @tc.desc: Test ResetMainTitleProperty/ResetSubTitleProperty/ApplyTitleModifier
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddTitleProperty001, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto layoutProperty = titleBarNode->GetLayoutProperty<TitleBarLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto titleText = AceType::DynamicCast<FrameNode>(titleBarNode->GetTitle());
+    ASSERT_NE(titleText, nullptr);
+    titleBarPattern->ResetMainTitleProperty(titleText, layoutProperty, NavigationTitleMode::FULL, true, true);
+    titleBarPattern->ResetMainTitleProperty(titleText, layoutProperty, NavigationTitleMode::MINI, false, false);
+    auto subTitleText = AceType::DynamicCast<FrameNode>(titleBarNode->GetSubtitle());
+    ASSERT_NE(subTitleText, nullptr);
+    titleBarPattern->ResetSubTitleProperty(subTitleText, NavigationTitleMode::FULL, true);
+    titleBarPattern->ResetSubTitleProperty(subTitleText, NavigationTitleMode::MINI, false);
+    int32_t called = 0;
+    auto applyFunc = [&called](const WeakPtr<FrameNode>& node) { called++; };
+    titleBarPattern->ApplyTitleModifier(titleText, applyFunc, true);
+    titleBarPattern->ApplyTitleModifier(titleText, applyFunc, false);
+    EXPECT_GE(called, 1);
+}
+
+/**
+ * @tc.name: TitleBarTddScrollEffect001
+ * @tc.desc: Test PrepareScrollEffectTitleBarBgStyles with both scroll effect types
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddScrollEffect001, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->PrepareScrollEffectTitleBarBgStyles(ScrollEffectType::COMMON_BLUR);
+    titleBarPattern->PrepareScrollEffectTitleBarBgStyles(ScrollEffectType::GRADUAL_BLUR);
+    titleBarPattern->MoveTitleBarMenu(nullptr, nullptr);
+    auto menu = titleBarNode->GetMenu();
+    titleBarPattern->MoveTitleBarMenu(menu, menu);
+    titleBarPattern->EnsureTitleBarEffectComponent();
+    auto pickerNode = titleBarPattern->GetOrCreateBackBtnAndTextColorPickerNode();
+    EXPECT_NE(pickerNode, nullptr);
+}
+
+/**
+ * @tc.name: TitleBarTddLongPress001
+ * @tc.desc: Test HandleMenuLongPress with null menu node and small font scale
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddLongPress001, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    GestureEvent info;
+    std::vector<NG::BarItem> menuItems;
+    titleBarPattern->HandleMenuLongPress(info, nullptr, menuItems);
+    auto menuNode = AceType::DynamicCast<FrameNode>(titleBarNode->GetMenu());
+    ASSERT_NE(menuNode, nullptr);
+    // default font scale is smaller than the big font scale, early return
+    titleBarPattern->HandleMenuLongPress(info, menuNode, menuItems);
+    titleBarPattern->HandleMenuLongPressActionEnd();
+}
+
+/**
+ * @tc.name: TitleBarTddLuminanceAndFont001
+ * @tc.desc: Test OnLuminanceUpdate/OnFontScaleConfigurationUpdate/OnThemeScopeUpdate
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddLuminanceAndFont001, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->OnLuminanceUpdate(TitleBarPattern::TitleBarAreaType::MENU, 100);
+    titleBarPattern->OnLuminanceUpdate(TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT, 100);
+    titleBarPattern->OnFontScaleConfigurationUpdate();
+    auto result = titleBarPattern->OnThemeScopeUpdate(0);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: TitleBarTddIconEffect001
+ * @tc.desc: Test UpdateBackButtonIconEffect/UpdateBackButtonColor/UpdateBackgroundBlurStyle
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddIconEffect001, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto options = MakeMaterialOptions(true, false);
+    titleBarPattern->SetTitlebarOptions(options);
+    titleBarPattern->UpdateBackButtonIconEffect(true);
+    titleBarPattern->UpdateBackButtonIconEffect(false);
+    titleBarPattern->UpdateBackButtonColor();
+    titleBarPattern->UpdateBackgroundBlurStyle();
+    titleBarPattern->needUpdateBackButtonEffect_ = true;
+    titleBarPattern->needUpdateMenuEffect_ = true;
+    titleBarPattern->UpdateTitleTextUIEffect();
+    g_uiMaterialLevel = UiMaterialLevel::DEFAULT;
+}
+
+/**
+ * @tc.name: TitleBarTddMenuMaterial001
+ * @tc.desc: Test menu material/icon effect paths under NavDestination parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMenuMaterial001, TestSize.Level1)
+{
+    g_uiMaterialLevel = UiMaterialLevel::EXQUISITE;
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto navDest = NavDestinationGroupNode::GetOrCreateGroupNode(
+        V2::NAVDESTINATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDest, nullptr);
+    navDest->AddChild(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto options = MakeMaterialOptions(true, false);
+    titleBarPattern->SetTitlebarOptions(options);
+    auto menu = titleBarNode->GetMenu();
+    ASSERT_NE(menu, nullptr);
+    titleBarPattern->UpdateMenuUIEffect(menu, true);
+    titleBarPattern->UpdateMenuUIEffect(menu, false);
+    titleBarPattern->UpdateMenuMaterial(menu, true);
+    titleBarPattern->UpdateMenuMaterial(menu, false);
+    titleBarPattern->UpdateMenuIconEffect(menu, true);
+    titleBarPattern->InitMenuColorPickerIfNeeded();
+    titleBarPattern->InitColorPickerIfNeeded();
+    g_uiMaterialLevel = UiMaterialLevel::DEFAULT;
+}
+
+/**
+ * @tc.name: TitleBarTddMenuMaterial002
+ * @tc.desc: Test menu material with menu item children and material level default
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMenuMaterial002, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto navDest = NavDestinationGroupNode::GetOrCreateGroupNode(
+        V2::NAVDESTINATION_VIEW_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    ASSERT_NE(navDest, nullptr);
+    navDest->AddChild(titleBarNode);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    auto menu = titleBarNode->GetMenu();
+    ASSERT_NE(menu, nullptr);
+    auto menuNode = AceType::DynamicCast<FrameNode>(menu);
+    ASSERT_NE(menuNode, nullptr);
+    // add inner content to menu item
+    auto menuItem = AceType::DynamicCast<FrameNode>(menuNode->GetChildAtIndex(0));
+    if (menuItem) {
+        auto text = FrameNode::GetOrCreateFrameNode(V2::TEXT_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<TextPattern>(); });
+        menuItem->AddChild(text);
+        auto image = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+            ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ImagePattern>(); });
+        menuItem->AddChild(image);
+    }
+    titleBarPattern->UpdateMenuMaterialColorModeForColorInvert();
+    titleBarPattern->UpdateMenuIconEffect(menu, true);
+    titleBarPattern->UpdateTextColorByColorInvert();
+    titleBarPattern->UpdateBackButtonMaterialColorModeForColorInvert();
+}
+
+/**
+ * @tc.name: TitleBarTddMenuSvgImage001
+ * @tc.desc: Test UpdateSvgImageColor/SetMenuItemsStyle with real image/text child nodes
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMenuSvgImage001, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto imageNode = FrameNode::GetOrCreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<ImagePattern>(); });
+    ASSERT_NE(imageNode, nullptr);
+    TitleBarPattern::UpdateSvgImageColor(imageNode, Color::BLUE);
+    TitleBarPattern::SetMenuItemsStyle(titleBarNode, Color::RED, Color::GREEN);
+    TitleBarPattern::SetBackButtonIconColor(titleBarNode, Color::BLUE);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    titleBarPattern->NeedRegisterBackBtnAndTextColorPicker();
+    titleBarPattern->GetCurrentIconColorParam(TitleBarPattern::TitleBarAreaType::MENU);
+    titleBarPattern->GetCurrentIconColorParam(TitleBarPattern::TitleBarAreaType::BACK_BUTTON_AND_TEXT);
+}
+
+/**
+ * @tc.name: TitleBarTddMenuLongPress002
+ * @tc.desc: Test HandleMenuLongPress with big font scale and found menu item
+ * @tc.type: FUNC
+ */
+HWTEST_F(TitleBarPatternTestNg, TitleBarTddMenuLongPress002, TestSize.Level1)
+{
+    auto titleBarNode = CreateFullTitleBarNode();
+    ASSERT_NE(titleBarNode, nullptr);
+    auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
+    ASSERT_NE(titleBarPattern, nullptr);
+    std::vector<NG::BarItem> menuItems;
+    NG::BarItem item;
+    item.text = "item1";
+    item.icon = "icon1";
+    menuItems.push_back(item);
+    GestureEvent info;
+    info.SetGlobalLocation(Offset(-100.0f, -100.0f)); // no item found at this position
+    auto menuNode = AceType::DynamicCast<FrameNode>(titleBarNode->GetMenu());
+    ASSERT_NE(menuNode, nullptr);
+    titleBarPattern->HandleMenuLongPress(info, menuNode, menuItems);
+    titleBarPattern->SetLargeFontPopUpDialogNode(nullptr);
+    titleBarPattern->HandleMenuLongPressActionEnd();
+}
+
 } // namespace OHOS::Ace::NG

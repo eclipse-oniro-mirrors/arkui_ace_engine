@@ -581,6 +581,10 @@ HWTEST_F(TitleBarPatternTestTwoNg, IsColorInvertEnabled001, TestSize.Level1)
  */
 HWTEST_F(TitleBarPatternTestTwoNg, IsColorInvertEnabled002, TestSize.Level1)
 {
+    // Restore the "material is null" precondition independently of earlier suites: a previous
+    // suite with a wired GetThemeConstants may have cached the system theme via ObtainSystemTheme
+    // (token_theme_storage.cpp:228-249), which would make GetOrCreateDefaultMaterial succeed.
+    TokenThemeStorage::GetInstance()->CacheClear();
     auto titleBarNode = CreateTitleBarNode();
     ASSERT_NE(titleBarNode, nullptr);
     auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();
@@ -817,6 +821,10 @@ HWTEST_F(TitleBarPatternTestTwoNg, IsTransparencyListenerNeeded001, TestSize.Lev
  */
 HWTEST_F(TitleBarPatternTestTwoNg, IsTransparencyListenerNeeded002, TestSize.Level1)
 {
+    // Restore the "material is null" precondition independently of earlier suites: a previous
+    // suite with a wired GetThemeConstants may have cached the system theme via ObtainSystemTheme
+    // (token_theme_storage.cpp:228-249), which would make GetOrCreateDefaultMaterial succeed.
+    TokenThemeStorage::GetInstance()->CacheClear();
     auto titleBarNode = CreateTitleBarNode();
     ASSERT_NE(titleBarNode, nullptr);
     auto titleBarPattern = titleBarNode->GetPattern<TitleBarPattern>();

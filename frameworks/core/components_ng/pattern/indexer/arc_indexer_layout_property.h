@@ -29,6 +29,7 @@ public:
     RefPtr<LayoutProperty> Clone() const override
     {
         auto value = MakeRefPtr<ArcIndexerLayoutProperty>();
+        value->LayoutProperty::UpdateLayoutProperty(this);
         value->IndexerLayoutProperty::UpdateLayoutProperty(this);
         return value;
     }

@@ -151,17 +151,18 @@ public:
 protected:
     void UpdateLayoutProperty(const IndexerPaintProperty* layoutProperty)
     {
-        propSelectedBackgroundColor_ = CloneSelectedBackgroundColor();
-        propPopupBackground_ = ClonePopupBackground();
-        propPopupSelectedColor_ = ClonePopupSelectedColor();
-        propPopupUnselectedColor_ = ClonePopupUnselectedColor();
-        propPopupItemBackground_ = ClonePopupItemBackground();
-        propPopupBorderRadius_ = ClonePopupBorderRadius();
-        propPopupItemBorderRadius_ = ClonePopupItemBorderRadius();
-        propItemBorderRadius_ = CloneItemBorderRadius();
-        propIndexerBorderRadius_ = CloneIndexerBorderRadius();
-        propPopupBackgroundBlurStyle_ = ClonePopupBackgroundBlurStyle();
-        propPopupTitleBackground_ = ClonePopupTitleBackground();
+        CHECK_NULL_VOID(layoutProperty);
+        propSelectedBackgroundColor_ = layoutProperty->CloneSelectedBackgroundColor();
+        propPopupBackground_ = layoutProperty->ClonePopupBackground();
+        propPopupSelectedColor_ = layoutProperty->ClonePopupSelectedColor();
+        propPopupUnselectedColor_ = layoutProperty->ClonePopupUnselectedColor();
+        propPopupItemBackground_ = layoutProperty->ClonePopupItemBackground();
+        propPopupBorderRadius_ = layoutProperty->ClonePopupBorderRadius();
+        propPopupItemBorderRadius_ = layoutProperty->ClonePopupItemBorderRadius();
+        propItemBorderRadius_ = layoutProperty->CloneItemBorderRadius();
+        propIndexerBorderRadius_ = layoutProperty->CloneIndexerBorderRadius();
+        propPopupBackgroundBlurStyle_ = layoutProperty->ClonePopupBackgroundBlurStyle();
+        propPopupTitleBackground_ = layoutProperty->ClonePopupTitleBackground();
     }
 };
 } // namespace OHOS::Ace::NG
