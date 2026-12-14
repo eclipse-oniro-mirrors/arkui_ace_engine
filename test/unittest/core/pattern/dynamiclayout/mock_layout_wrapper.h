@@ -28,14 +28,12 @@
 
 namespace OHOS::Ace::NG {
 
-class MockLayoutWrapper : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapper, LayoutWrapper, AceType);
+class MockLayoutWrapper : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapper, AceType, LayoutWrapper);
 
 public:
-    explicit MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(std::move(hostNode))
-    {
-        BindLayoutOwner(*this);
-    }
+    explicit MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, std::move(hostNode))
+    {}
     ~MockLayoutWrapper() override = default;
 
     MOCK_METHOD(const RefPtr<LayoutAlgorithmWrapper>&, GetLayoutAlgorithm, (bool needReset), (override));

@@ -33,13 +33,12 @@ public:
     ~MockLayoutProperty() override = default;
 };
 
-class MockLayoutWrapper : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapper, LayoutWrapper, AceType);
+class MockLayoutWrapper : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapper, AceType, LayoutWrapper);
 
 public:
-    explicit MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(hostNode)
+    explicit MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, hostNode)
     {
-        BindLayoutOwner(*this);
         layoutProperty_ = AceType::MakeRefPtr<MockLayoutProperty>();
         layoutProperty_->SetHost(hostNode);
         geometryNode_ = AceType::MakeRefPtr<GeometryNode>();

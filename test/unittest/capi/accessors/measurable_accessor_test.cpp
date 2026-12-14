@@ -38,13 +38,12 @@ public:
     MOCK_METHOD(void, UpdateCalcMaxSize, (const CalcSize& value), (override));
 };
 
-class MockLayoutWrapperParent : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapperParent, LayoutWrapper, AceType);
+class MockLayoutWrapperParent : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapperParent, AceType, LayoutWrapper);
 
 public:
-    explicit MockLayoutWrapperParent(WeakPtr<FrameNode> hostNode) : LayoutWrapper(std::move(hostNode))
+    explicit MockLayoutWrapperParent(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, std::move(hostNode))
     {
-        BindLayoutOwner(*this);
         childFrameNode_ = AceType::MakeRefPtr<FrameNode>("CHILD_TEST", CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
         childLayoutWrapper_ = AceType::MakeRefPtr<MockLayoutWrapperChild>(childFrameNode_);
         layoutProperty_ = AceType::MakeRefPtr<LayoutProperty>();
@@ -88,13 +87,12 @@ public:
     RefPtr<LayoutProperty> layoutProperty_;
 };
 
-class MockLayoutWrapperChild : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapperChild, LayoutWrapper, AceType);
+class MockLayoutWrapperChild : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapperChild, AceType, LayoutWrapper);
 
 public:
-    explicit MockLayoutWrapperChild(WeakPtr<FrameNode> hostNode) : LayoutWrapper(hostNode)
+    explicit MockLayoutWrapperChild(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, hostNode)
     {
-        BindLayoutOwner(*this);
         layoutProperty_ = AceType::MakeRefPtr<MockLayoutPropertyChild>();
         layoutProperty_->SetHost(hostNode);
         geometryNode_ = AceType::MakeRefPtr<GeometryNode>();

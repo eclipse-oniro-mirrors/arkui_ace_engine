@@ -59,15 +59,13 @@ public:
     void Unlock() override {}
 };
 
-class SmartLayoutAlgorithmTestWrapper final : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(SmartLayoutAlgorithmTestWrapper, LayoutWrapper, AceType);
+class SmartLayoutAlgorithmTestWrapper final : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(SmartLayoutAlgorithmTestWrapper, AceType, LayoutWrapper);
 
 public:
     SmartLayoutAlgorithmTestWrapper(const WeakPtr<FrameNode>& hostNode, const std::string& hostTag)
-        : LayoutWrapper(hostNode), hostTag_(hostTag)
-    {
-        BindLayoutOwner(*this);
-    }
+        : LayoutWrapper(*this, hostNode), hostTag_(hostTag)
+    {}
 
     ~SmartLayoutAlgorithmTestWrapper() override = default;
 
