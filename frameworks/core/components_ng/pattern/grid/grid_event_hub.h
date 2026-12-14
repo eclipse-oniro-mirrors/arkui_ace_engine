@@ -16,9 +16,6 @@
 #ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_GRID_GRID_EVENT_HUB_H
 #define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_PATTERN_GRID_GRID_EVENT_HUB_H
 
-#include <cstdint>
-#include <memory>
-
 #include "core/components_ng/pattern/grid/grid_properties.h"
 #include "core/components_ng/pattern/scrollable/scrollable_event_hub.h"
 
@@ -172,10 +169,6 @@ private:
     RefPtr<DragDropProxy> dragDropProxy_;
     int32_t draggedIndex_ = 0;
     RefPtr<FrameNode> draggingItem_;
-
-    struct PendingDragSnapshot;
-    std::shared_ptr<PendingDragSnapshot> pendingDragSnapshot_;
-    uint64_t dragSnapshotRequestId_ = 0;
 
     ScrollIndexFunc onScrollIndexEvent_;
     ScrollIndexFunc onJSFrameNodeScrollIndexEvent_;

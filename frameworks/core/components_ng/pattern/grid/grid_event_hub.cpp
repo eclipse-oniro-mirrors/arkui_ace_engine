@@ -31,11 +31,6 @@
 namespace OHOS::Ace::NG {
 #if defined(PIXEL_MAP_SUPPORTED)
 constexpr int32_t CREATE_PIXELMAP_TIME = 80;
-
-struct GridEventHub::PendingDragSnapshot {
-    RefPtr<FrameNode> item;
-    GestureEvent info;
-};
 #endif
 
 void GridEventHub::FireOnScrollToIndex(int32_t param) const
@@ -172,11 +167,7 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
 
     auto host = GetFrameNode();
     CHECK_NULL_VOID(host);
-#if defined(PIXEL_MAP_SUPPORTED)
-    auto pipeline = host->GetContextRefPtr();
-#else
     auto pipeline = host->GetContext();
-#endif
     CHECK_NULL_VOID(pipeline);
 
     auto globalX = static_cast<float>(info.GetGlobalPoint().GetX());
@@ -191,65 +182,40 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
     itemDragInfo.SetY(globalY);
     itemDragInfo.SetFrameNode(gridItem);
 
-#if defined(PIXEL_MAP_SUPPORTED)
-    const auto requestId = ++dragSnapshotRequestId_;
-    pendingDragSnapshot_.reset();
-#endif
     auto customNode = FireOnItemDragStart(itemDragInfo, draggedIndex_);
     CHECK_NULL_VOID(customNode);
-#if defined(PIXEL_MAP_SUPPORTED)
-    if (requestId != dragSnapshotRequestId_) {
-        return;
-    }
-#endif
     auto dragDropManager = pipeline->GetDragDropManager();
     CHECK_NULL_VOID(dragDropManager);
     dragDropManager->SetDraggingPointer(info.GetPointerId());
     dragDropManager->SetDraggingPressedState(true);
     dragDropManager->SetDragStartPoint(info.GetGlobalPoint().GetX(), info.GetGlobalPoint().GetY());
 #if defined(PIXEL_MAP_SUPPORTED)
-    pendingDragSnapshot_ = std::make_shared<PendingDragSnapshot>(PendingDragSnapshot { gridItem, info });
-    auto callback = [id = pipeline->GetInstanceId(), requestId, weakThis = WeakClaim(this)](
+    auto callback = [id = pipeline->GetInstanceId(), info, gridItem, weakThis = WeakClaim(this)](
                         std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
                         const std::function<void()>& finishCallback) {
         ContainerScope scope(id);
-        auto container = Container::GetContainer(id);
-        CHECK_NULL_VOID(container);
-        auto taskExecutor = container->GetTaskExecutor();
-        CHECK_NULL_VOID(taskExecutor);
         if (!mediaPixelMap) {
             TAG_LOGE(AceLogTag::ACE_DRAG, "gridItem drag start failed, custom component screenshot is empty.");
-            taskExecutor->PostTask(
-                [id, requestId, weakThis]() {
-                    ContainerScope scope(id);
-                    auto eventHub = weakThis.Upgrade();
-                    if (eventHub && eventHub->dragSnapshotRequestId_ == requestId) {
-                        eventHub->pendingDragSnapshot_.reset();
-                    }
-                },
-                TaskExecutor::TaskType::UI, "ArkUIGridItemDragClearPendingSnapshot");
             return;
         }
-        taskExecutor->PostTask(
-            [id, finishCallback]() {
-                ContainerScope scope(id);
+        auto container = Container::GetContainer(id);
+        CHECK_NULL_VOID(container);
+        auto taskScheduler = container->GetTaskExecutor();
+        CHECK_NULL_VOID(taskScheduler);
+        taskScheduler->PostTask(
+            [finishCallback]() {
                 if (finishCallback) {
                     finishCallback();
                 }
             },
             TaskExecutor::TaskType::UI, "ArkUIGridItemDragRemoveCustomNode");
         auto pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
-        taskExecutor->PostTask(
-            [id, requestId, weakThis, pixelMap]() {
+        CHECK_NULL_VOID(pixelMap);
+        taskScheduler->PostTask(
+            [id, weakThis, info, pixelMap, gridItem]() {
                 ContainerScope scope(id);
                 auto eventHub = weakThis.Upgrade();
                 CHECK_NULL_VOID(eventHub);
-                if (eventHub->dragSnapshotRequestId_ != requestId) {
-                    return;
-                }
-                auto snapshot = std::move(eventHub->pendingDragSnapshot_);
-                CHECK_NULL_VOID(snapshot);
-                CHECK_NULL_VOID(pixelMap);
                 auto host = eventHub->GetFrameNode();
                 CHECK_NULL_VOID(host);
                 auto pipeline = host->GetContextRefPtr();
@@ -261,8 +227,6 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
                 }
                 auto manager = pipeline->GetDragDropManager();
                 CHECK_NULL_VOID(manager);
-                const auto& info = snapshot->info;
-                const auto& gridItem = snapshot->item;
                 eventHub->dragDropProxy_ = manager->CreateAndShowItemDragOverlay(pixelMap, info, eventHub);
                 CHECK_NULL_VOID(eventHub->dragDropProxy_);
                 eventHub->dragDropProxy_->OnItemDragStart(info, host);
