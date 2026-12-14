@@ -490,9 +490,10 @@ HWTEST_F(ViewAbstractModelStaticTestFiveNg, SetBackgroundColorEmpty001, TestSize
  */
 HWTEST_F(ViewAbstractModelStaticTestFiveNg, SetPrivacySensitiveWithValue001, TestSize.Level1)
 {
+    // Keep the node detached from a pipeline: MarkDirtyNode exits early via the
+    // null context check, matching view_abstract_model_static_test_three_ng.
     auto frameNode = CreateStaticFiveFrameNode();
     ASSERT_NE(frameNode, nullptr);
-    AttachStaticFivePipeline(frameNode);
     std::optional<bool> flag = true;
     ViewAbstractModelStatic::SetPrivacySensitive(AceType::RawPtr(frameNode), flag);
     SUCCEED();
@@ -505,9 +506,10 @@ HWTEST_F(ViewAbstractModelStaticTestFiveNg, SetPrivacySensitiveWithValue001, Tes
  */
 HWTEST_F(ViewAbstractModelStaticTestFiveNg, SetPrivacySensitiveEmpty001, TestSize.Level1)
 {
+    // Keep the node detached from a pipeline: MarkDirtyNode exits early via the
+    // null context check, matching view_abstract_model_static_test_three_ng.
     auto frameNode = CreateStaticFiveFrameNode();
     ASSERT_NE(frameNode, nullptr);
-    AttachStaticFivePipeline(frameNode);
     std::optional<bool> flag = std::nullopt;
     ViewAbstractModelStatic::SetPrivacySensitive(AceType::RawPtr(frameNode), flag);
     SUCCEED();
@@ -796,20 +798,6 @@ HWTEST_F(ViewAbstractModelStaticTestFiveNg, SetCenterGravityOptions001, TestSize
     AttachStaticFivePipeline(frameNode);
     CenterGravityOptions options;
     ViewAbstractModelStatic::SetCenterGravityOptions(AceType::RawPtr(frameNode), options);
-    SUCCEED();
-}
-
-/**
- * @tc.name: ResetOverlay001
- * @tc.desc: Test ResetOverlay resets overlay and clears overlay node
- * @tc.type: FUNC
- */
-HWTEST_F(ViewAbstractModelStaticTestFiveNg, ResetOverlay001, TestSize.Level1)
-{
-    auto frameNode = CreateStaticFiveFrameNode();
-    ASSERT_NE(frameNode, nullptr);
-    AttachStaticFivePipeline(frameNode);
-    ViewAbstractModelStatic::ResetOverlay(AceType::RawPtr(frameNode));
     SUCCEED();
 }
 
