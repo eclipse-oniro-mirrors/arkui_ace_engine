@@ -53,7 +53,7 @@ export class FrameNodeTransfer {
         const pointStr = point.toNumber();
         // todo 
         let frameNodePeerPont = FrameNodeExtender.createByRawPtr(pointStr.toLong());
-        let node: FrameNode = new TransFrameNode(uiContext, nodeType!, frameNodePeerPont);
+        let node: FrameNode = new TransFrameNode(uiContext, nodeType, frameNodePeerPont);
         return node;
     }
     static transferDynamic(input: Object): Any {
