@@ -27,6 +27,7 @@
 #include "core/components_ng/pattern/tabs/tabs_model_ng.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
+#include "ui/properties/ui_material_enums.h"
 
 namespace OHOS::Ace::NG {
 namespace {
@@ -72,6 +73,9 @@ public:
     {
         ResetMockResourceData();
         g_isConfigChangePerform = false;
+        // ViewAbstract::SetVibrancyMode is skipped on UiMaterialLevel::SMOOTH (the test-env
+        // default); restore it so a level injected by a test cannot leak into later tests.
+        g_uiMaterialLevel = UiMaterialLevel::DEFAULT;
         TabsTestNg::TearDown();
     }
 };
@@ -150,6 +154,35 @@ HWTEST_F(TabsModelResTddTestNg, SetSidebarBackgroundBlurStyleBranches001, TestSi
 
     TabsModelNG::SetSidebarBackgroundBlurStyle(node, std::nullopt);
     EXPECT_EQ(pattern_->GetSidebarBlurStyleOption().blurStyle, BlurStyle::NO_MATERIAL);
+}
+
+/**
+ * @tc.name: SetTabBarActiveItemVibrancyBranches001
+ * @tc.desc: Non-disabled mode applies vibrancy to active index; DISABLED clears it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, SetTabBarActiveItemVibrancyBranches001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs(BarPosition::END, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+    auto child0 = AceType::DynamicCast<FrameNode>(tabBarNode_->GetChildAtIndex(0));
+    ASSERT_NE(child0, nullptr);
+    auto rc0 = child0->GetRenderContext();
+    ASSERT_NE(rc0, nullptr);
+ 
+    // ViewAbstract::SetVibrancyMode is a no-op when UiMaterialLevel is SMOOTH, and the
+    // test environment defaults to SMOOTH. Force a non-SMOOTH level so the vibrancy
+    // write reaches the render context (restored in TearDown).
+    g_uiMaterialLevel = UiMaterialLevel::GENTLE;
+    TabsModelNG::SetTabBarActiveItemVibrancy(node, VibrancyMode::BRIGHTEN);
+    EXPECT_EQ(layoutProperty_->GetActivedVibrancyModeValue(), VibrancyMode::BRIGHTEN);
+    EXPECT_EQ(rc0->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
+ 
+    TabsModelNG::SetTabBarActiveItemVibrancy(node, VibrancyMode::DISABLED);
+    EXPECT_EQ(layoutProperty_->GetActivedVibrancyModeValue(), VibrancyMode::DISABLED);
+    EXPECT_EQ(rc0->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::DISABLED);
 }
 
 /**
