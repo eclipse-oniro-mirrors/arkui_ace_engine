@@ -560,11 +560,6 @@ const char DOM_TEXT_SHADOW[] = "textShadow";
 // popup attribute and style constants
 const char DOM_TARGET[] = "target";
 const char DOM_PLACEMENT[] = "placement";
-const char DOM_MASK_COLOR[] = "maskColor";
-const char DOM_ARROW_OFFSET[] = "arrowoffset";
-const char DOM_KEEP_ALIVE[] = "keepalive";
-const char DOM_CLICKABLE[] = "clickable";
-const char DOM_VISIBILITY_CHANGE[] = "visibilitychange";
 
 // progress attribute and style constants
 const char DOM_PROGRESS_COLOR[] = "color";
@@ -716,7 +711,6 @@ const char DOM_BLUR[] = "blur";
 const char DOM_KEY[] = "key";
 const char DOM_SELECTED[] = "selected";
 const char DOM_CANCEL[] = "cancel";
-const char DOM_HIDE[] = "hide";
 const char DOM_MOUSE[] = "mouse";
 const char DOM_HOVER[] = "hover";
 const char DOM_SWIPE[] = "swipe";

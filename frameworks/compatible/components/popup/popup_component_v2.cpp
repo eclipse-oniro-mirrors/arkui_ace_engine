@@ -13,14 +13,14 @@
  * limitations under the License.
  */
 
-#include "core/components/popup/popup_component_v2.h"
+#include "compatible/components/popup/popup_component_v2.h"
 
 #include "core/components/button/button_component.h"
 #include "core/components/common/layout/grid_system_manager.h"
 #include "core/components/common/properties/decoration.h"
 #include "core/components/flex/flex_component.h"
 #include "core/components/padding/padding_component.h"
-#include "core/components/popup/popup_element_v2.h"
+#include "compatible/components/popup/popup_element_v2.h"
 #include "core/components/text/text_component_v2.h"
 #include "core/event/ace_event_helper.h"
 

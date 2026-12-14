@@ -14,6 +14,7 @@
  */
 
 #include "bridge/declarative_frontend/view_stack_processor.h"
+#include "core/common/container.h"
 #include "core/components_ng/base/view_stack_processor.h"
 #include "frameworks/compatible/components/stepper/stepper_model_impl.h"
 #include "frameworks/compatible/components/stepper/stepper_component.h"

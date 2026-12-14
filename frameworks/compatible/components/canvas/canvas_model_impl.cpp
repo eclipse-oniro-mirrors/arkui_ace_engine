@@ -17,6 +17,7 @@
 
 #include "bridge/declarative_frontend/view_stack_processor.h"
 #include "compatible/components/canvas/custom_paint_component.h"
+#include "core/common/container.h"
 
 namespace OHOS::Ace::Framework {
 RefPtr<AceType> CanvasModelImpl::Create()

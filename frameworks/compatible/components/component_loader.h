@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include "base/memory/referenced.h"
+#include "base/utils/macros.h"
 
 namespace OHOS::Ace {
 
@@ -73,5 +74,13 @@ public:
 };
 
 } // namespace OHOS::Ace
+
+// Shared C-ABI contract with the engine side (DynamicModuleHelper derives
+// ComponentLoaderFunc from this declaration via decltype). The definition in
+// component_loader.cpp carries the same ACE_FORCE_EXPORT so both platforms
+// see one identical signature and cross-library CFI (-fsanitize=cfi-icall)
+// accepts the indirect call.
+extern "C" ACE_FORCE_EXPORT OHOS::Ace::ComponentLoader*
+    OHOS_ACE_Compatible_GetLoader(const char* name);
 
 #endif // FOUNDATION_ACE_FRAMEWORKS_COMPATIBLE_COMPONENTS_COMPONENT_LOADER_H

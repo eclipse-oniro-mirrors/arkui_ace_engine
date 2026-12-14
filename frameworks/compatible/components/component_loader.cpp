@@ -33,6 +33,9 @@
 #include "compatible/components/marquee/marquee_loader.h"
 #include "compatible/components/picker-view/picker_view_loader.h"
 #include "compatible/components/picker/picker_loader.h"
+#ifndef WEARABLE_PRODUCT
+#include "compatible/components/popup/popup_loader.h"
+#endif
 #include "compatible/components/label/label_loader.h"
 #include "compatible/components/navigation_menu/navigation_menu_loader.h"
 #include "compatible/components/svg/svg_loader.h"
@@ -55,7 +58,7 @@
 #include "compatible/components/stepper/stepper_item_loader.h"
 #include "compatible/components/video/video_loader.h"
 
-extern "C" ACE_FORCE_EXPORT void* OHOS_ACE_Compatible_GetLoader(const char* name)
+extern "C" ACE_FORCE_EXPORT OHOS::Ace::ComponentLoader* OHOS_ACE_Compatible_GetLoader(const char* name)
 {
     return OHOS::Ace::ComponentLoader::GetLoaderByName(name);
 }
@@ -114,6 +117,9 @@ ComponentLoader* ComponentLoader::GetLoaderByName(const char* name)
         { "stepper-item", []() -> ComponentLoader* { return new StepperItemLoader(); } },
         { "picker", []() -> ComponentLoader* { return new PickerLoader(); } },
         { "picker-view", []() -> ComponentLoader* { return new PickerViewLoader(); } },
+#ifndef WEARABLE_PRODUCT
+        { "popup", []() -> ComponentLoader* { return new PopupLoader(); } },
+#endif
         { "datePicker", []() -> ComponentLoader* { return new DatePickerLoader(); } },
         { "datePickerDialog", []() -> ComponentLoader* { return new DatePickerDialogLoader(); } },
         { "timePicker", []() -> ComponentLoader* { return new TimePickerLoader(); } },

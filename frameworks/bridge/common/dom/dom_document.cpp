@@ -43,7 +43,7 @@
 #include "frameworks/bridge/common/dom/dom_menu.h"
 #include "frameworks/bridge/common/dom/dom_option.h"
 #include "frameworks/bridge/common/utils/utils.h"
-#include "frameworks/bridge/common/dom/dom_popup.h"
+#include "core/components/popup/popup_compatible_modifier_helper.h"
 #include "frameworks/bridge/common/dom/dom_select.h"
 #if !defined(PREVIEW)
 #ifdef WEB_SUPPORTED
@@ -110,9 +110,6 @@ RefPtr<DOMNode> DOMDocument::CreateNodeWithId(const std::string& tag, NodeId nod
 #ifndef WEARABLE_PRODUCT
         { DOM_NODE_TAG_OPTION, &DOMNodeCreator<DOMOption> },
         { DOM_NODE_TAG_PANEL, &DOMNodeCreator<DOMPanel> },
-#endif
-#ifndef WEARABLE_PRODUCT
-        { DOM_NODE_TAG_POPUP, &DOMNodeCreator<DOMPopup> },
 #endif
         { DOM_NODE_TAG_PROGRESS, &DOMNodeCreator<DOMProgress> },
 #ifdef WEB_SUPPORTED
@@ -297,11 +294,10 @@ void DOMDocument::HandleComponentPostBinding()
                 CHECK_NULL_VOID(modifier);
                 modifier->setTargetNode(targetNode, idNode);
 #ifndef WEARABLE_PRODUCT
-            } else if (AceType::InstanceOf<PopupComponent>(component)) {
-                auto popupNode = AceType::DynamicCast<DOMPopup>(targetNode);
-                if (popupNode) {
-                    // DOMPopup bind node with ID node
-                    popupNode->BindIdNode(idNode);
+            } else if (targetNode->GetTag() == DOM_NODE_TAG_POPUP) {
+                auto* popupModifier = PopupCompatibleModifierHelper::GetPopupCompatibleModifier();
+                if (popupModifier && popupModifier->bindIdNode) {
+                    popupModifier->bindIdNode(targetNode, idNode);
                 }
             } else if (AceType::InstanceOf<MenuComponent>(component)) {
                 auto menuNode = AceType::DynamicCast<DOMMenu>(targetNode);

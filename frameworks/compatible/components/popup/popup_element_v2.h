@@ -13,11 +13,11 @@
  * limitations under the License.
  */
 
-#ifndef FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_POPUP_POPUP_ELEMENT_V2_H
-#define FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_POPUP_POPUP_ELEMENT_V2_H
+#ifndef FOUNDATION_ACE_FRAMEWORKS_COMPATIBLE_COMPONENTS_POPUP_POPUP_ELEMENT_V2_H
+#define FOUNDATION_ACE_FRAMEWORKS_COMPATIBLE_COMPONENTS_POPUP_POPUP_ELEMENT_V2_H
 
-#include "core/components/popup/popup_component_v2.h"
-#include "core/components/popup/popup_element.h"
+#include "compatible/components/popup/popup_component_v2.h"
+#include "compatible/components/popup/popup_element.h"
 
 namespace OHOS::Ace {
 
@@ -83,4 +83,4 @@ private:
 
 } // namespace OHOS::Ace
 
-#endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_POPUP_POPUP_ELEMENT_V2_H
+#endif // FOUNDATION_ACE_FRAMEWORKS_COMPATIBLE_COMPONENTS_POPUP_POPUP_ELEMENT_V2_H

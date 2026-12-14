@@ -17,6 +17,7 @@
 
 #include "bridge/declarative_frontend/view_stack_processor.h"
 #include "compatible/components/video/video_component_v2.h"
+#include "core/common/ace_application_info.h"
 
 namespace OHOS::Ace::Framework {
 

@@ -132,7 +132,7 @@ public:
     ACE_FORCE_EXPORT void ShowTipsNG(const RefPtr<NG::FrameNode>& targetNode, const NG::PopupInfo& popupInfo,
         int32_t appearingTime, int32_t appearingTimeWithContinuousOperation);
     ACE_FORCE_EXPORT void HideTipsNG(int32_t targetId, int32_t disappearingTime, int32_t instanceId = -1);
-    bool CancelPopup(const std::string& id);
+    ACE_FORCE_EXPORT bool CancelPopup(const std::string& id);
     ACE_FORCE_EXPORT void CloseMenu();
     ACE_FORCE_EXPORT void ClearMenu();
     ACE_FORCE_EXPORT void ClearMenuNG(

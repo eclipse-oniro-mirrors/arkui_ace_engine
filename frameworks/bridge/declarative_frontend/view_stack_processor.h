@@ -31,9 +31,6 @@
 #include "frameworks/core/components/focusable/focusable_component.h"
 #include "frameworks/core/components/page_transition/page_transition_component.h"
 #include "frameworks/core/components_v2/inspector/inspector_composed_component.h"
-#ifndef WEARABLE_PRODUCT
-#include "frameworks/core/components/popup/popup_component_v2.h"
-#endif
 #include "core/pipeline/base/element_register.h"
 
 namespace OHOS::Ace {
@@ -96,7 +93,7 @@ public:
     void ClearPageTransitionComponent();
     RefPtr<MenuComponent> GetMenuComponent(bool createNewComponent = true);
 #ifndef WEARABLE_PRODUCT
-    RefPtr<PopupComponentV2> GetPopupComponent(bool createNewComponent = true);
+    RefPtr<Component> GetPopupComponent(bool createNewComponent = true);
 #endif
 
     // create wrappingComponentsMap and the component to map and then Push

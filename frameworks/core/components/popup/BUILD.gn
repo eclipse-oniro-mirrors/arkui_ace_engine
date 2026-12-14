@@ -16,9 +16,6 @@ import(
 
 build_component("popup") {
   sources = [
-    "popup_component.cpp",
-    "popup_component_v2.cpp",
-    "popup_element.cpp",
-    "popup_element_v2.cpp",
+    "popup_compatible_modifier_helper.cpp",
   ]
 }

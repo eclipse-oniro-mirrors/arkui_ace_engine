@@ -16,6 +16,7 @@
 
 #include "bridge/common/utils/utils.h"
 #include "compatible/components/tab_bar/tab_controller.h"
+#include "core/common/container.h"
 #include "core/common/dynamic_module_helper.h"
 #include "core/components_ng/pattern/tabs/bridge/tabs_controller_modifier_peer_impl.h"
 #include "core/components_ng/pattern/tabs/tabs_model.h"

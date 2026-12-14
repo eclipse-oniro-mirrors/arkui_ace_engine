@@ -23,6 +23,7 @@
 #include "core/components/dialog_tween/dialog_tween_element.h"
 #include "core/components/dialog_tween/render_dialog_tween.h"
 #include "core/components/drop_filter/drop_filter_element.h"
+#include "core/components/popup/popup_theme.h"
 #include "core/components/select_popup/select_popup_element.h"
 #include "core/components/text_overlay/text_overlay_element.h"
 #include "core/components_v2/inspector/inspector_composed_component.h"

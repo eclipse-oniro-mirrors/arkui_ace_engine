@@ -25,7 +25,7 @@
 
 namespace OHOS::Ace {
 
-class ACE_EXPORT TweenComponent : public ComposedComponent {
+class ACE_FORCE_EXPORT TweenComponent : public ComposedComponent {
     DECLARE_ACE_TYPE(TweenComponent, ComposedComponent);
 
 public:

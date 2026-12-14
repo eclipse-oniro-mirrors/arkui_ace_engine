@@ -14,11 +14,25 @@
  */
 
 #include "core/common/dynamic_module_helper.h"
+#include "test/mock/adapter/ohos/osal/mock_component_loader_registry.h"
 #include "test/mock/frameworks/core/common/mock_canvas_dynamic_module.h"
 #include "test/mock/frameworks/core/common/mock_swiper_dynamic_module.h"
 #include "test/mock/frameworks/core/common/mock_tabs_dynamic_module.h"
 
+#include <map>
+
 namespace OHOS::Ace {
+
+namespace {
+// Test-only registry consulted by the mocked GetLoaderByName; empty by
+// default, which keeps the legacy behavior (return nullptr) for every test
+// that does not opt in via RegisterMockComponentLoaderForTest().
+std::map<std::string, TestMock::MockComponentLoaderFactory>& LoaderRegistry()
+{
+    static std::map<std::string, TestMock::MockComponentLoaderFactory> registry;
+    return registry;
+}
+} // namespace
 
 DynamicModuleHelper& DynamicModuleHelper::GetInstance()
 {
@@ -28,6 +42,11 @@ DynamicModuleHelper& DynamicModuleHelper::GetInstance()
 
 std::unique_ptr<ComponentLoader> DynamicModuleHelper::GetLoaderByName(const char* name)
 {
+    const auto& registry = LoaderRegistry();
+    auto it = registry.find(std::string(name));
+    if (it != registry.end() && it->second) {
+        return it->second();
+    }
     return nullptr;
 }
 
@@ -55,3 +74,17 @@ bool DynamicModuleHelper::IsDynamicModuleLoaded(const std::string& name)
     return true;
 }
 } // namespace OHOS::Ace
+
+namespace OHOS::Ace::TestMock {
+
+void RegisterMockComponentLoaderForTest(const std::string& name, MockComponentLoaderFactory factory)
+{
+    LoaderRegistry()[name] = std::move(factory);
+}
+
+void ClearMockComponentLoadersForTest()
+{
+    LoaderRegistry().clear();
+}
+
+} // namespace OHOS::Ace::TestMock

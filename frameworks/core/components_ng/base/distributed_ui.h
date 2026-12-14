@@ -29,16 +29,6 @@ namespace OHOS::Ace {
 class NodeObject;
 }
 
-#define CHECK_NULL_BREAK(ptr)                                       \
-    if (!(ptr)) {                                                   \
-        break;                                                      \
-    }
-
-#define CHECK_NULL_CONTINUE(ptr)                                    \
-    if (!(ptr)) {                                                   \
-        continue;                                                   \
-    }
-
 namespace OHOS::Ace::NG {
 class DistributedUI {
 public:

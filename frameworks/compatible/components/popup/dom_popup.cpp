@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#include "frameworks/bridge/common/dom/dom_popup.h"
+#include "compatible/components/popup/dom_popup.h"
 
 #include "core/components/focus_collaboration/focus_collaboration_component.h"
 #include "core/components/popup/popup_theme.h"
@@ -23,6 +23,15 @@ namespace OHOS::Ace::Framework {
 namespace {
 
 constexpr uint32_t MASK_COLOR_ALPHA = 0x4c000000; // UX standand, 30% opacity
+
+// popup attribute and style constants
+constexpr char DOM_PLACEMENT[] = "placement";
+constexpr char DOM_MASK_COLOR[] = "maskColor";
+constexpr char DOM_ARROW_OFFSET[] = "arrowoffset";
+constexpr char DOM_CLICKABLE[] = "clickable";
+constexpr char DOM_KEEP_ALIVE[] = "keepalive";
+constexpr char DOM_VISIBILITY_CHANGE[] = "visibilitychange";
+constexpr char DOM_HIDE[] = "hide";
 
 } // namespace
 

@@ -32,7 +32,7 @@ public:
     // For light theme shadow params, from small shadow to large shadow.
     ACE_FORCE_EXPORT static const Shadow DefaultShadowXS;
     static const Shadow DefaultShadowS;
-    static const Shadow DefaultShadowM;
+    ACE_FORCE_EXPORT static const Shadow DefaultShadowM;
     static const Shadow DefaultShadowL;
     static const Shadow FloatingShadowS;
     static const Shadow FloatingShadowM;

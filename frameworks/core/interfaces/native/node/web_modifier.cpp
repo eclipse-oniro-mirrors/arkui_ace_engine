@@ -16,6 +16,7 @@
 
 #include "base/utils/system_properties.h"
 #include "bridge/common/utils/utils.h"
+#include "core/common/container.h"
 #include "core/common/resource/resource_object.h"
 #include "core/components_ng/pattern/text/text_model.h"
 #include "core/components_ng/manager/handedness/handedness_types.h"

@@ -15,6 +15,10 @@
 
 #include "core/components_v2/inspector/inspector_composed_element.h"
 #include "core/accessibility/accessibility_manager.h"
+#include "core/common/ace_application_info.h"
+#ifndef WEARABLE_PRODUCT
+#include "core/components/popup/popup_compatible_modifier_helper.h"
+#endif
 
 #include "base/geometry/shape.h"
 #include "core/components/box/box_element.h"
@@ -173,13 +177,12 @@ InspectorComposedElement::InspectorComposedElement(const ComposeId& id) : Compos
 
 InspectorComposedElement::~InspectorComposedElement()
 {
-    auto popupElement = GetPopupElement();
-    if (popupElement && popupElement->GetPopupComponent()) {
-        auto popupComponent = popupElement->GetPopupComponent();
-        if (popupComponent && popupComponent->GetPopupController()) {
-            popupComponent->GetPopupController()->CancelPopup();
-        }
+#ifndef WEARABLE_PRODUCT
+    auto* popupModifier = PopupCompatibleModifierHelper::PeekPopupCompatibleModifier();
+    if (popupModifier && popupModifier->cancelPopup) {
+        popupModifier->cancelPopup(this);
     }
+#endif
 
     if (inspectorId_ == -1) {
         return;
@@ -198,21 +201,6 @@ void InspectorComposedElement::OnInactive()
 void InspectorComposedElement::OnActive()
 {
     inspectorId_ = StringUtils::StringToInt(id_);
-}
-
-RefPtr<PopupElementV2> InspectorComposedElement::GetPopupElement() const
-{
-    auto coverageElement = GetContentElement<ComponentGroupElement>(ComponentGroupElement::TypeId(), false);
-    RefPtr<PopupElementV2> popupElement = nullptr;
-    if (coverageElement) {
-        for (const auto& element : coverageElement->GetChildren()) {
-            if (AceType::DynamicCast<PopupElementV2>(element)) {
-                popupElement = AceType::DynamicCast<PopupElementV2>(element);
-            }
-        }
-    }
-
-    return popupElement;
 }
 
 RefPtr<Element> InspectorComposedElement::GetElementChildBySlot(const RefPtr<Element>& element, int32_t& slot) const
@@ -1330,36 +1318,13 @@ std::unique_ptr<JsonValue> InspectorComposedElement::GetUseAlign() const
 
 std::string InspectorComposedElement::GetBindPopup() const
 {
-    auto resultJson = JsonUtil::Create(true);
-    auto coverageElement = GetContentElement<ComponentGroupElement>(ComponentGroupElement::TypeId(), false);
-    RefPtr<PopupElementV2> popupElement = nullptr;
-    if (coverageElement) {
-        for (const auto& element : coverageElement->GetChildren()) {
-            if (AceType::DynamicCast<PopupElementV2>(element)) {
-                popupElement = AceType::DynamicCast<PopupElementV2>(element);
-            }
-        }
+#ifndef WEARABLE_PRODUCT
+    auto* popupModifier = PopupCompatibleModifierHelper::PeekPopupCompatibleModifier();
+    if (popupModifier && popupModifier->getBindPopup) {
+        return popupModifier->getBindPopup(this);
     }
-    if (!popupElement) {
-        return "";
-    }
-    std::string show;
-    if (popupElement->IsShow()) {
-        show = "true";
-    } else {
-        show = "false";
-    }
-    auto popupJson = JsonUtil::Create(true);
-    popupJson->Put("message", popupElement->GetMessage().c_str());
-    popupJson->Put("placementOnTop", popupElement->GetPlacementOnTop());
-    auto primaryButtonJson = JsonUtil::Create(true);
-    primaryButtonJson->Put("value", popupElement->GetPrimaryButtonValue().c_str());
-    auto secondaryButtonJson = JsonUtil::Create(true);
-    secondaryButtonJson->Put("value", popupElement->GetSecondaryButtonValue().c_str());
-
-    popupJson->Put("primaryButton", primaryButtonJson);
-    popupJson->Put("secondaryButton", secondaryButtonJson);
-    return show + ", " + popupJson->ToString();
+#endif
+    return "";
 }
 
 std::string InspectorComposedElement::GetBindContextMenu() const

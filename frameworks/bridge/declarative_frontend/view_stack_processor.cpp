@@ -54,6 +54,10 @@
 #include "core/components_v2/inspector/inspector_composed_component.h"
 #include "frameworks/bridge/common/dom/dom_span.h"
 
+#ifndef WEARABLE_PRODUCT
+#include "core/components/popup/popup_compatible_modifier_helper.h"
+#endif
+
 namespace OHOS::Ace::Framework {
 thread_local std::unique_ptr<ViewStackProcessor> ViewStackProcessor::instance = nullptr;
 
@@ -108,20 +112,25 @@ RefPtr<CoverageComponent> ViewStackProcessor::GetCoverageComponent()
 }
 
 #ifndef WEARABLE_PRODUCT
-RefPtr<PopupComponentV2> ViewStackProcessor::GetPopupComponent(bool createNewComponent)
+RefPtr<Component> ViewStackProcessor::GetPopupComponent(bool createNewComponent)
 {
     auto& wrappingComponentsMap = componentsStack_.top();
     if (wrappingComponentsMap.find("popup") != wrappingComponentsMap.end()) {
-        return AceType::DynamicCast<PopupComponentV2>(wrappingComponentsMap["popup"]);
+        return wrappingComponentsMap["popup"];
     }
 
     if (!createNewComponent) {
         return nullptr;
     }
 
-    RefPtr<PopupComponentV2> popupComponent =
-        AceType::MakeRefPtr<OHOS::Ace::PopupComponentV2>(V2::InspectorComposedComponent::GenerateId(), "popup");
-    wrappingComponentsMap.emplace("popup", popupComponent);
+    RefPtr<Component> popupComponent;
+    auto* modifier = PopupCompatibleModifierHelper::GetPopupCompatibleModifier();
+    if (modifier && modifier->createPopupComponentV2) {
+        popupComponent = modifier->createPopupComponentV2(V2::InspectorComposedComponent::GenerateId(), "popup");
+    }
+    if (popupComponent) {
+        wrappingComponentsMap.emplace("popup", popupComponent);
+    }
     return popupComponent;
 }
 #endif
