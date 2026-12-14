@@ -266,7 +266,8 @@ HWTEST_F(ImageModelStaticSetterCoverageTestNg, ImageModelStaticSetImageSourceSiz
     ASSERT_NE(frameNode, nullptr);
 
     // 测试有值分支
-    std::optional<std::pair<Dimension, Dimension>> val(std::make_pair(Dimension(100.0f, DimensionUnit::VP), Dimension(100.0f, DimensionUnit::VP)));
+    std::optional<std::pair<Dimension, Dimension>> val(
+        std::make_pair(Dimension(100.0f, DimensionUnit::VP), Dimension(100.0f, DimensionUnit::VP)));
     ImageModelStatic::SetImageSourceSize(AceType::RawPtr(frameNode), val);
 
     // 测试无值分支

@@ -80,6 +80,23 @@ using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 
+// 辅助函数：创建并配置 SVG 动画对象
+RefPtr<SvgAnimation> CreateSvgAnimation(const RefPtr<SvgContext>& ctx,
+    const std::string& attrName, const std::string& from, const std::string& to, const std::string& dur)
+{
+    auto animate = AceType::DynamicCast<SvgAnimation>(SvgAnimation::Create());
+    if (animate == nullptr) {
+        return nullptr;
+    }
+    animate->SetContext(ctx);
+    animate->SetAttr("attributename", attrName);
+    animate->SetAttr("from", from);
+    animate->SetAttr("to", to);
+    animate->SetAttr("dur", dur);
+    animate->UpdateAttr();
+    return animate;
+}
+
 // 用于 InitStyleDfs / ProcessChildAnimations / Draw 递归的完整 SVG markup
 const std::string SVG_WITH_GRADIENT_AND_USE =
     "<svg width=\"200\" height=\"200\" viewBox=\"0 0 200 200\" xmlns=\"http://www.w3.org/2000/svg\">"
@@ -639,59 +656,24 @@ HWTEST_F(SvgNodeGraphicCoverageTestNg, PrepareAnimationDoubleAttribute016, TestS
     circle->SetAttr("stroke-miterlimit", "4");
     circle->SetAttr("stroke-dashoffset", "2");
 
-    // 测试 opacity 动画
-    auto animateOpacity = AceType::DynamicCast<SvgAnimation>(SvgAnimation::Create());
+    auto animateOpacity = CreateSvgAnimation(svgContext, "opacity", "1", "0", "2s");
     ASSERT_NE(animateOpacity, nullptr);
-    animateOpacity->SetContext(svgContext);
-    animateOpacity->SetAttr("attributename", "opacity");
-    animateOpacity->SetAttr("from", "1");
-    animateOpacity->SetAttr("to", "0");
-    animateOpacity->SetAttr("dur", "2s");
-    animateOpacity->UpdateAttr();
     circle->PrepareAnimation(animateOpacity);
 
-    // 测试 fill-opacity 动画
-    auto animateFillOpacity = AceType::DynamicCast<SvgAnimation>(SvgAnimation::Create());
+    auto animateFillOpacity = CreateSvgAnimation(svgContext, "fill-opacity", "0.8", "0.2", "2s");
     ASSERT_NE(animateFillOpacity, nullptr);
-    animateFillOpacity->SetContext(svgContext);
-    animateFillOpacity->SetAttr("attributename", "fill-opacity");
-    animateFillOpacity->SetAttr("from", "0.8");
-    animateFillOpacity->SetAttr("to", "0.2");
-    animateFillOpacity->SetAttr("dur", "2s");
-    animateFillOpacity->UpdateAttr();
     circle->PrepareAnimation(animateFillOpacity);
 
-    // 测试 stroke-opacity 动画
-    auto animateStrokeOpacity = AceType::DynamicCast<SvgAnimation>(SvgAnimation::Create());
+    auto animateStrokeOpacity = CreateSvgAnimation(svgContext, "stroke-opacity", "0.6", "0.1", "2s");
     ASSERT_NE(animateStrokeOpacity, nullptr);
-    animateStrokeOpacity->SetContext(svgContext);
-    animateStrokeOpacity->SetAttr("attributename", "stroke-opacity");
-    animateStrokeOpacity->SetAttr("from", "0.6");
-    animateStrokeOpacity->SetAttr("to", "0.1");
-    animateStrokeOpacity->SetAttr("dur", "2s");
-    animateStrokeOpacity->UpdateAttr();
     circle->PrepareAnimation(animateStrokeOpacity);
 
-    // 测试 stroke-miterlimit 动画
-    auto animateMiter = AceType::DynamicCast<SvgAnimation>(SvgAnimation::Create());
+    auto animateMiter = CreateSvgAnimation(svgContext, "stroke-miterlimit", "4", "8", "1s");
     ASSERT_NE(animateMiter, nullptr);
-    animateMiter->SetContext(svgContext);
-    animateMiter->SetAttr("attributename", "stroke-miterlimit");
-    animateMiter->SetAttr("from", "4");
-    animateMiter->SetAttr("to", "8");
-    animateMiter->SetAttr("dur", "1s");
-    animateMiter->UpdateAttr();
     circle->PrepareAnimation(animateMiter);
 
-    // 测试 stroke-dashoffset 动画
-    auto animateDashOffset = AceType::DynamicCast<SvgAnimation>(SvgAnimation::Create());
+    auto animateDashOffset = CreateSvgAnimation(svgContext, "stroke-dashoffset", "0", "10", "1s");
     ASSERT_NE(animateDashOffset, nullptr);
-    animateDashOffset->SetContext(svgContext);
-    animateDashOffset->SetAttr("attributename", "stroke-dashoffset");
-    animateDashOffset->SetAttr("from", "0");
-    animateDashOffset->SetAttr("to", "10");
-    animateDashOffset->SetAttr("dur", "1s");
-    animateDashOffset->UpdateAttr();
     circle->PrepareAnimation(animateDashOffset);
 
     SUCCEED();
