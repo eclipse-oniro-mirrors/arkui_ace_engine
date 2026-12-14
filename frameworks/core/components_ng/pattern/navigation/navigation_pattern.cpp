@@ -8601,6 +8601,9 @@ void NavigationPattern::TryForceSplitIfNeeded()
         return;
     }
     forceSplitSuccess_ = forceSplitSuccess;
+    if (forceSplitSuccess_) {
+        hasEnteredForceSplitLayout_ = true;
+    }
     forceSplitUseNavBar_ = forceSplitUseNavBar;
     context->SetIsCurrentInForceSplitMode(forceSplitSuccess_);
     OnForceSplitIsDraggableChange(forceSplitMgr->IsSplitDraggable());
@@ -8850,17 +8853,19 @@ void NavigationPattern::AdjustNodeForNonDestForceSplit(bool needFireLifecycle)
     }
     const auto& stackNodePairs = GetAllNavDestinationNodes();
     primaryNodes_.clear();
-    for (int32_t index = (int32_t)(stackNodePairs.size() - 1); index >= 0; index--) {
-        auto node = AceType::DynamicCast<NavDestinationGroupNode>(
-            NavigationGroupNode::GetNavDestinationNode(stackNodePairs[index].second));
-        CHECK_NULL_CONTINUE(node);
-        RestoreNodeFromProxyNodeIfNeeded(primaryContentNode, navContentNode, node);
-    }
-    if (forceSplitUseNavBar_) {
-        navBarProperty->UpdateVisibility(VisibleType::VISIBLE);
-    } else {
-        bool hideNavBar = navProperty->GetHideNavBarValue(false);
-        navBarProperty->UpdateVisibility(hideNavBar ? VisibleType::INVISIBLE : VisibleType::VISIBLE);
+    if (hasEnteredForceSplitLayout_) {
+        for (int32_t index = (int32_t)(stackNodePairs.size() - 1); index >= 0; index--) {
+            auto node = AceType::DynamicCast<NavDestinationGroupNode>(
+                NavigationGroupNode::GetNavDestinationNode(stackNodePairs[index].second));
+            CHECK_NULL_CONTINUE(node);
+            RestoreNodeFromProxyNodeIfNeeded(primaryContentNode, navContentNode, node);
+        }
+        if (forceSplitUseNavBar_) {
+            navBarProperty->UpdateVisibility(VisibleType::VISIBLE);
+        } else {
+            bool hideNavBar = navProperty->GetHideNavBarValue(false);
+            navBarProperty->UpdateVisibility(hideNavBar ? VisibleType::INVISIBLE : VisibleType::VISIBLE);
+        }
     }
     primaryProperty->UpdateVisibility(VisibleType::INVISIBLE);
     bool placeHolderIsVisible = forceSplitSuccess_ && stackNodePairs.empty();
