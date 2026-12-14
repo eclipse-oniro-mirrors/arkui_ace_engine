@@ -32,6 +32,7 @@
 #include <vector>
 #include <unordered_map>
 
+#include "base/error/error_code.h"
 #include "base/geometry/calc_dimension.h"
 #include "base/geometry/calc_dimension_rect.h"
 #include "base/geometry/dimension.h"
@@ -13593,6 +13594,11 @@ void JSViewAbstract::JsId(const JSCallbackInfo& info)
 
 void JSViewAbstract::JsRestoreId(int32_t restoreId)
 {
+#ifdef IS_EMULATOR
+    (void)restoreId;
+    JSException::ThrowBusinessError(ERROR_CODE_EMULATOR_NOT_SUPPORTED, "%s", ERROR_MSG_EMULATOR_NOT_SUPPORTED);
+    return;
+#endif
     ViewAbstractModel::GetInstance()->SetRestoreId(restoreId);
 }
 

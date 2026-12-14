@@ -20,6 +20,7 @@
 
 #include "ui/focus/focus_constants.h"
 
+#include "base/error/error_code.h"
 #include "base/geometry/response_region.h"
 #include "base/utils/system_properties.h"
 #include "base/utils/time_util.h"
@@ -60,6 +61,7 @@
 #include "core/components_ng/property/smart_gesture_property.h"
 #include "core/interfaces/arkoala/arkoala_api.h"
 #include "core/interfaces/native/implementation/draw_modifier_peer_impl.h"
+#include "core/interfaces/native/utility/accessor_utils.h"
 #include "core/interfaces/native/utility/ace_engine_types.h"
 #include "core/interfaces/native/utility/converter.h"
 #include "core/interfaces/native/utility/reverse_converter.h"
@@ -5162,6 +5164,12 @@ void SetIdImpl(Ark_NativePointer node,
 void SetRestoreIdImpl(Ark_NativePointer node,
                       const Opt_Int32* value)
 {
+#ifdef IS_EMULATOR
+    (void)node;
+    (void)value;
+    AccessorUtils::ThrowTSException(ERROR_CODE_EMULATOR_NOT_SUPPORTED, "%s", ERROR_MSG_EMULATOR_NOT_SUPPORTED);
+    return;
+#endif
     auto frameNode = reinterpret_cast<FrameNode *>(node);
     CHECK_NULL_VOID(frameNode);
     auto convValue = Converter::OptConvertPtr<int32_t>(value);

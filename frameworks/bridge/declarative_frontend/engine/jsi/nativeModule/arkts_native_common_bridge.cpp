@@ -24,6 +24,7 @@
 
 #include "ui/focus/focus_constants.h"
 
+#include "base/error/error_code.h"
 #include "base/image/image_color_filter.h"
 #include "base/json/json_util.h"
 #include "base/memory/ace_type.h"
@@ -6656,6 +6657,10 @@ ArkUINativeModuleValue CommonBridge::SetRestoreId(ArkUIRuntimeCallInfo* runtimeC
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();
     CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+#ifdef IS_EMULATOR
+    ArkTSUtils::ThrowBusinessError(vm, ERROR_MSG_EMULATOR_NOT_SUPPORTED, ERROR_CODE_EMULATOR_NOT_SUPPORTED);
+    return panda::JSValueRef::Undefined(vm);
+#endif
     Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(0);
     Local<JSValueRef> secondArg = runtimeCallInfo->GetCallArgRef(1);
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
@@ -6672,6 +6677,10 @@ ArkUINativeModuleValue CommonBridge::ResetRestoreId(ArkUIRuntimeCallInfo* runtim
 {
     EcmaVM* vm = runtimeCallInfo->GetVM();
     CHECK_NULL_RETURN(vm, panda::NativePointerRef::New(vm, nullptr));
+#ifdef IS_EMULATOR
+    ArkTSUtils::ThrowBusinessError(vm, ERROR_MSG_EMULATOR_NOT_SUPPORTED, ERROR_CODE_EMULATOR_NOT_SUPPORTED);
+    return panda::JSValueRef::Undefined(vm);
+#endif
     Local<JSValueRef> firstArg = runtimeCallInfo->GetCallArgRef(0);
     auto nativeNode = nodePtr(firstArg->ToNativePointer(vm)->Value());
     GetArkUINodeModifiers()->getCommonModifier()->resetRestoreId(nativeNode);
