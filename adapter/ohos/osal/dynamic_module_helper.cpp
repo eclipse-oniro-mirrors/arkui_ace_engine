@@ -76,13 +76,13 @@ DynamicModule* DynamicModuleHelper::GetDynamicModule(const std::string& name)
         { "Counter", "counter" },
         { "DataPanel", "datapanel" },
         { "Video", "video" },
-        {"TextClock", "textclock"},
+        { "TextClock", "textclock" },
         { "TextInput", "textfield" },
         { "TextArea", "textfield" },
         { "FlowItem", "waterflow" },
         { "FolderStack", "folderstack" },
-        {"DynamicLayout", "dynamiclayout"},
-        { "LazyDynamicLayout", "dynamiclayout"},
+        { "DynamicLayout", "dynamiclayout" },
+        { "LazyDynamicLayout", "dynamiclayout" },
         { "Gauge", "gauge" },
         { "Grid", "grid" },
         { "GridItem", "grid" },
@@ -182,7 +182,7 @@ DynamicModule* DynamicModuleHelper::GetDynamicModule(const std::string& name)
         moduleMap_.emplace(name, std::unique_ptr<DynamicModule>(module));
 #ifdef ENABLE_PRELOAD_DYNAMIC_MODULE
         TextSegmentInfo segmentInfo(libName, handle);
-        textInfoMap_.emplace(libName, segmentInfo);
+        textInfoMap_.emplace(name, segmentInfo);
 #endif
         return module;
     }

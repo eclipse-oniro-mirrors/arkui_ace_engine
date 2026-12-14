@@ -39,125 +39,6 @@ const char I18N_FOLDER[] = "i18n/";
 const char RESOURCES_FOLDER[] = "resources/";
 const char STYLES_FOLDER[] = "styles/";
 const char I18N_FILE_SUFFIX[] = "/properties/string.json";
-
-enum class ShowDialogTaskType {
-    SUCCESS,
-    CANCEL,
-    COMPLETE,
-};
-
-struct ShowDialogTaskDispatch {
-    std::function<void(int32_t, int32_t)> callback;
-    ShowDialogTaskType type;
-    int32_t successType = 0;
-
-    void operator()() const
-    {
-        switch (type) {
-            case ShowDialogTaskType::SUCCESS:
-                callback(0, successType);
-                return;
-            case ShowDialogTaskType::CANCEL:
-                callback(1, 0);
-                return;
-            case ShowDialogTaskType::COMPLETE:
-                callback(MIN_ROUT_COUNT, 0);
-                return;
-        }
-    }
-};
-
-inline ShowDialogTaskDispatch MakeShowDialogSuccessTask(
-    const std::function<void(int32_t, int32_t)>& callback, int32_t successType)
-{
-    return { callback, ShowDialogTaskType::SUCCESS, successType };
-}
-
-inline ShowDialogTaskDispatch MakeShowDialogCancelTask(const std::function<void(int32_t, int32_t)>& callback)
-{
-    return { callback, ShowDialogTaskType::CANCEL, 0 };
-}
-
-inline ShowDialogTaskDispatch MakeShowDialogCompleteTask(const std::function<void(int32_t, int32_t)>& callback)
-{
-    return { callback, ShowDialogTaskType::COMPLETE, 0 };
-}
-
-template<typename Method>
-auto MakeWeakPluginFrontendDelegateTask(const WeakPtr<PluginFrontendDelegate>& weak, Method method)
-{
-    return [weak, method]() {
-        auto delegate = weak.Upgrade();
-        CHECK_NULL_VOID(delegate);
-        ((*delegate).*method)();
-    };
-}
-
-struct PluginFrontendDelegateStringTask {
-    std::function<void(const std::string&)> callback;
-    std::string payload;
-
-    void operator()() const
-    {
-        callback(payload);
-    }
-};
-
-inline PluginFrontendDelegateStringTask MakePluginFrontendDelegateStringTask(
-    const std::function<void(const std::string&)>& callback, const std::string& payload)
-{
-    return { callback, payload };
-}
-
-struct PluginFrontendDelegatePackageStateTask {
-    UpdateApplicationStateCallback callback;
-    std::string packageName;
-    Frontend::State state;
-
-    void operator()() const
-    {
-        callback(packageName, state);
-    }
-};
-
-inline PluginFrontendDelegatePackageStateTask MakePluginFrontendDelegatePackageStateTask(
-    const UpdateApplicationStateCallback& callback, const std::string& packageName, Frontend::State state)
-{
-    return { callback, packageName, state };
-}
-
-struct PluginFrontendDelegateDisplayModeTask {
-    OnWindowDisplayModeChangedCallBack callback;
-    bool isShownInMultiWindow;
-    std::string data;
-
-    void operator()() const
-    {
-        callback(isShownInMultiWindow, data);
-    }
-};
-
-inline PluginFrontendDelegateDisplayModeTask MakePluginFrontendDelegateDisplayModeTask(
-    const OnWindowDisplayModeChangedCallBack& callback, bool isShownInMultiWindow, const std::string& data)
-{
-    return { callback, isShownInMultiWindow, data };
-}
-
-struct PluginFrontendDelegateSaveAbilityStateTask {
-    OnSaveAbilityStateCallBack callback;
-    std::string* data;
-
-    void operator()() const
-    {
-        callback(*data);
-    }
-};
-
-inline PluginFrontendDelegateSaveAbilityStateTask MakePluginFrontendDelegateSaveAbilityStateTask(
-    const OnSaveAbilityStateCallBack& callback, std::string& data)
-{
-    return { callback, &data };
-}
 } // namespace
 
 int32_t PluginFrontendDelegate::GenerateNextPageId()
@@ -185,16 +66,19 @@ PluginFrontendDelegate::PluginFrontendDelegate(const RefPtr<TaskExecutor>& taskE
     const EventCallback& asyncEventCallback, const EventCallback& syncEventCallback,
     const UpdatePageCallback& updatePageCallback, const ResetStagingPageCallback& resetLoadingPageCallback,
     const DestroyPageCallback& destroyPageCallback, const DestroyApplicationCallback& destroyApplicationCallback,
-    const UpdateApplicationStateCallback& updateApplicationStateCallback, const TimerCallback& timerCallback,
-    const MediaQueryCallback& mediaQueryCallback, const RequestAnimationCallback& requestAnimationCallback,
-    const JsCallback& jsCallback, const OnWindowDisplayModeChangedCallBack& onWindowDisplayModeChangedCallBack,
+    const UpdateApplicationStateCallback& updateApplicationStateCallback,
+    const TimerCallback& timerCallback, const MediaQueryCallback& mediaQueryCallback,
+    const RequestAnimationCallback& requestAnimationCallback, const JsCallback& jsCallback,
+    const OnWindowDisplayModeChangedCallBack& onWindowDisplayModeChangedCallBack,
     const OnConfigurationUpdatedCallBack& onConfigurationUpdatedCallBack,
     const OnSaveAbilityStateCallBack& onSaveAbilityStateCallBack,
-    const OnRestoreAbilityStateCallBack& onRestoreAbilityStateCallBack, const OnNewWantCallBack& onNewWantCallBack,
-    const OnActiveCallBack& onActiveCallBack, const OnInactiveCallBack& onInactiveCallBack,
-    const OnMemoryLevelCallBack& onMemoryLevelCallBack, const OnStartContinuationCallBack& onStartContinuationCallBack,
+    const OnRestoreAbilityStateCallBack& onRestoreAbilityStateCallBack,
+    const OnNewWantCallBack& onNewWantCallBack, const OnActiveCallBack& onActiveCallBack,
+    const OnInactiveCallBack& onInactiveCallBack, const OnMemoryLevelCallBack& onMemoryLevelCallBack,
+    const OnStartContinuationCallBack& onStartContinuationCallBack,
     const OnCompleteContinuationCallBack& onCompleteContinuationCallBack,
-    const OnRemoteTerminatedCallBack& onRemoteTerminatedCallBack, const OnSaveDataCallBack& onSaveDataCallBack,
+    const OnRemoteTerminatedCallBack& onRemoteTerminatedCallBack,
+    const OnSaveDataCallBack& onSaveDataCallBack,
     const OnRestoreDataCallBack& onRestoreDataCallBack)
     : loadJs_(loadCallback), dispatcherCallback_(transferCallback), asyncEvent_(asyncEventCallback),
       syncEvent_(syncEventCallback), updatePage_(updatePageCallback), resetStagingPage_(resetLoadingPageCallback),
@@ -202,16 +86,20 @@ PluginFrontendDelegate::PluginFrontendDelegate(const RefPtr<TaskExecutor>& taskE
       updateApplicationState_(updateApplicationStateCallback), timer_(timerCallback),
       mediaQueryCallback_(mediaQueryCallback), requestAnimationCallback_(requestAnimationCallback),
       jsCallback_(jsCallback), onWindowDisplayModeChanged_(onWindowDisplayModeChangedCallBack),
-      onConfigurationUpdated_(onConfigurationUpdatedCallBack), onSaveAbilityState_(onSaveAbilityStateCallBack),
-      onRestoreAbilityState_(onRestoreAbilityStateCallBack), onNewWant_(onNewWantCallBack), onActive_(onActiveCallBack),
+      onConfigurationUpdated_(onConfigurationUpdatedCallBack),
+      onSaveAbilityState_(onSaveAbilityStateCallBack), onRestoreAbilityState_(onRestoreAbilityStateCallBack),
+      onNewWant_(onNewWantCallBack), onActive_(onActiveCallBack),
       onInactive_(onInactiveCallBack), onMemoryLevel_(onMemoryLevelCallBack),
       onStartContinuationCallBack_(onStartContinuationCallBack),
       onCompleteContinuationCallBack_(onCompleteContinuationCallBack),
-      onRemoteTerminatedCallBack_(onRemoteTerminatedCallBack), onSaveDataCallBack_(onSaveDataCallBack),
-      onRestoreDataCallBack_(onRestoreDataCallBack), manifestParser_(AceType::MakeRefPtr<ManifestParser>()),
+      onRemoteTerminatedCallBack_(onRemoteTerminatedCallBack),
+      onSaveDataCallBack_(onSaveDataCallBack),
+      onRestoreDataCallBack_(onRestoreDataCallBack),
+      manifestParser_(AceType::MakeRefPtr<ManifestParser>()),
       jsAccessibilityManager_(AccessibilityNodeManager::Create()),
       mediaQueryInfo_(AceType::MakeRefPtr<MediaQueryInfo>()), taskExecutor_(taskExecutor)
-{}
+{
+}
 
 PluginFrontendDelegate::~PluginFrontendDelegate()
 {
@@ -303,8 +191,8 @@ void PluginFrontendDelegate::GetConfigurationCommon(const std::string& filePath,
     }
 }
 
-void PluginFrontendDelegate::LoadResourceConfiguration(
-    std::map<std::string, std::string>& mediaResourceFileMap, std::unique_ptr<JsonValue>& currentResourceData)
+void PluginFrontendDelegate::LoadResourceConfiguration(std::map<std::string, std::string>& mediaResourceFileMap,
+    std::unique_ptr<JsonValue>& currentResourceData)
 {
     std::vector<std::string> files;
     if (assetManager_) {
@@ -379,8 +267,8 @@ void PluginFrontendDelegate::SetJsMessageDispatcher(const RefPtr<JsMessageDispat
         TaskExecutor::TaskType::JS, "ArkUIPluginSetJsMessageDispatcher");
 }
 
-void PluginFrontendDelegate::TransferComponentResponseData(
-    int32_t callbackId, int32_t code, std::vector<uint8_t>&& data)
+void PluginFrontendDelegate::TransferComponentResponseData(int32_t callbackId, int32_t code,
+    std::vector<uint8_t>&& data)
 {
     auto pipelineContext = pipelineContextHolder_.Get();
     WeakPtr<PipelineBase> contextWeak(pipelineContext);
@@ -398,7 +286,8 @@ void PluginFrontendDelegate::TransferComponentResponseData(
         TaskExecutor::TaskType::UI, "ArkUIPluginTransferComponentResponseData");
 }
 
-void PluginFrontendDelegate::TransferJsResponseData(int32_t callbackId, int32_t code, std::vector<uint8_t>&& data) const
+void PluginFrontendDelegate::TransferJsResponseData(
+    int32_t callbackId, int32_t code, std::vector<uint8_t>&& data) const
 {
     if (groupJsBridge_ && groupJsBridge_->ForwardToWorker(callbackId)) {
         groupJsBridge_->TriggerModuleJsCallback(callbackId, code, std::move(data));
@@ -440,7 +329,8 @@ void PluginFrontendDelegate::TransferJsPluginGetError(
         TaskExecutor::TaskType::JS, "ArkUITransferJsPluginGetError");
 }
 
-void PluginFrontendDelegate::TransferJsEventData(int32_t callbackId, int32_t code, std::vector<uint8_t>&& data) const
+void PluginFrontendDelegate::TransferJsEventData(int32_t callbackId, int32_t code,
+    std::vector<uint8_t>&& data) const
 {
     taskExecutor_->PostTask(
         [callbackId, code, data = std::move(data), groupJsBridge = groupJsBridge_]() mutable {
@@ -462,7 +352,8 @@ void PluginFrontendDelegate::LoadPluginJsCode(std::string&& jsCode) const
         TaskExecutor::TaskType::JS, "ArkUILoadPluginJsCode");
 }
 
-void PluginFrontendDelegate::LoadPluginJsByteCode(std::vector<uint8_t>&& jsCode, std::vector<int32_t>&& jsCodeLen) const
+void PluginFrontendDelegate::LoadPluginJsByteCode(
+    std::vector<uint8_t>&& jsCode, std::vector<int32_t>&& jsCodeLen) const
 {
     if (groupJsBridge_ == nullptr) {
         LOGE("groupJsBridge_ is nullptr");
@@ -492,8 +383,8 @@ bool PluginFrontendDelegate::OnPageBackPress()
     return result;
 }
 
-void PluginFrontendDelegate::NotifyAppStorage(
-    const WeakPtr<Framework::JsEngine>& jsEngineWeak, const std::string& key, const std::string& value)
+void PluginFrontendDelegate::NotifyAppStorage(const WeakPtr<Framework::JsEngine>& jsEngineWeak,
+    const std::string& key, const std::string& value)
 {
     taskExecutor_->PostTask(
         [jsEngineWeak, key, value] {
@@ -512,20 +403,31 @@ void PluginFrontendDelegate::OnSuspended()
 void PluginFrontendDelegate::OnBackGround()
 {
     taskExecutor_->PostTask(
-        MakeWeakPluginFrontendDelegateTask(AceType::WeakClaim(this), &PluginFrontendDelegate::OnPageHide),
+        [weak = AceType::WeakClaim(this)] {
+            auto delegate = weak.Upgrade();
+            CHECK_NULL_VOID(delegate);
+            delegate->OnPageHide();
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginPageHide");
 }
 
 void PluginFrontendDelegate::OnForeground()
 {
     taskExecutor_->PostTask(
-        MakeWeakPluginFrontendDelegateTask(AceType::WeakClaim(this), &PluginFrontendDelegate::OnPageShow),
+        [weak = AceType::WeakClaim(this)] {
+            auto delegate = weak.Upgrade();
+            CHECK_NULL_VOID(delegate);
+            delegate->OnPageShow();
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginPageShow");
 }
 
 void PluginFrontendDelegate::OnConfigurationUpdated(const std::string& data)
 {
-    taskExecutor_->PostSyncTask(MakePluginFrontendDelegateStringTask(onConfigurationUpdated_, data),
+    taskExecutor_->PostSyncTask(
+        [onConfigurationUpdated = onConfigurationUpdated_, data] {
+            onConfigurationUpdated(data);
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginConfigurationUpdated");
 }
 
@@ -617,12 +519,20 @@ void PluginFrontendDelegate::GetPluginsUsed(std::string& data)
 
 void PluginFrontendDelegate::OnActive()
 {
-    taskExecutor_->PostTask(onActive_, TaskExecutor::TaskType::JS, "ArkUIPluginActive");
+    taskExecutor_->PostTask(
+        [onActive = onActive_]() {
+            onActive();
+        }
+        , TaskExecutor::TaskType::JS, "ArkUIPluginActive");
 }
 
 void PluginFrontendDelegate::OnInactive()
 {
-    taskExecutor_->PostTask(onInactive_, TaskExecutor::TaskType::JS, "ArkUIPluginInactive");
+    taskExecutor_->PostTask(
+        [onInactive = onInactive_]() {
+            onInactive();
+        }
+        , TaskExecutor::TaskType::JS, "ArkUIPluginInactive");
 }
 
 void PluginFrontendDelegate::OnNewRequest(const std::string& data)
@@ -637,44 +547,60 @@ void PluginFrontendDelegate::CallPopPage()
 
 void PluginFrontendDelegate::ResetStagingPage()
 {
-    taskExecutor_->PostTask(resetStagingPage_, TaskExecutor::TaskType::JS, "ArkUIPluginResetStagingPage");
+    taskExecutor_->PostTask([resetStagingPage = resetStagingPage_] { resetStagingPage(); },
+        TaskExecutor::TaskType::JS, "ArkUIPluginResetStagingPage");
 }
 
 void PluginFrontendDelegate::OnApplicationDestroy(const std::string& packageName)
 {
-    taskExecutor_->PostSyncTask(MakePluginFrontendDelegateStringTask(destroyApplication_, packageName),
+    taskExecutor_->PostSyncTask(
+        [destroyApplication = destroyApplication_, packageName] { destroyApplication(packageName); },
         TaskExecutor::TaskType::JS, "ArkUIPluginApplicationDestroy");
 }
 
 void PluginFrontendDelegate::UpdateApplicationState(const std::string& packageName, Frontend::State state)
 {
-    taskExecutor_->PostTask(MakePluginFrontendDelegatePackageStateTask(updateApplicationState_, packageName, state),
+    taskExecutor_->PostTask(
+        [updateApplicationState = updateApplicationState_, packageName, state] {
+            updateApplicationState(packageName, state);
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginUpdateApplicationState");
 }
 
 void PluginFrontendDelegate::OnWindowDisplayModeChanged(bool isShownInMultiWindow, const std::string& data)
 {
     taskExecutor_->PostTask(
-        MakePluginFrontendDelegateDisplayModeTask(onWindowDisplayModeChanged_, isShownInMultiWindow, data),
+        [onWindowDisplayModeChanged = onWindowDisplayModeChanged_, isShownInMultiWindow, data] {
+            onWindowDisplayModeChanged(isShownInMultiWindow, data);
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginWindowDisplayModeChanged");
 }
 
 void PluginFrontendDelegate::OnSaveAbilityState(std::string& data)
 {
-    taskExecutor_->PostSyncTask(MakePluginFrontendDelegateSaveAbilityStateTask(onSaveAbilityState_, data),
+    taskExecutor_->PostSyncTask(
+        [onSaveAbilityState = onSaveAbilityState_, &data] {
+            onSaveAbilityState(data);
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginSaveAbilityState");
 }
 
 void PluginFrontendDelegate::OnRestoreAbilityState(const std::string& data)
 {
-    taskExecutor_->PostTask(MakePluginFrontendDelegateStringTask(onRestoreAbilityState_, data),
+    taskExecutor_->PostTask(
+        [onRestoreAbilityState = onRestoreAbilityState_, data] {
+            onRestoreAbilityState(data);
+        },
         TaskExecutor::TaskType::JS, "ArkUIPluginRestoreAbilityState");
 }
 
 void PluginFrontendDelegate::OnNewWant(const std::string& data)
 {
     taskExecutor_->PostTask(
-        MakePluginFrontendDelegateStringTask(onNewWant_, data), TaskExecutor::TaskType::JS, "ArkUIPluginNewWant");
+        [onNewWant = onNewWant_, data] {
+            onNewWant(data);
+        },
+        TaskExecutor::TaskType::JS, "ArkUIPluginNewWant");
 }
 
 void PluginFrontendDelegate::FireAsyncEvent(
@@ -1013,7 +939,8 @@ void PluginFrontendDelegate::ShowDialog(const std::string& title, const std::str
         auto successEventMarker = BackEndEventManager<void(int32_t)>::GetInstance().GetAvailableMarker();
         BackEndEventManager<void(int32_t)>::GetInstance().BindBackendEvent(
             successEventMarker, [callback, taskExecutor = taskExecutor_](int32_t successType) {
-                taskExecutor->PostTask(MakeShowDialogSuccessTask(callback, successType),
+                taskExecutor->PostTask(
+                    [callback, successType]() { callback(0, successType); },
                     TaskExecutor::TaskType::JS, "ArkUIPluginShowDialogSuccess");
             });
         callbackMarkers.emplace(COMMON_SUCCESS, successEventMarker);
@@ -1023,8 +950,8 @@ void PluginFrontendDelegate::ShowDialog(const std::string& title, const std::str
         auto cancelEventMarker = BackEndEventManager<void()>::GetInstance().GetAvailableMarker();
         BackEndEventManager<void()>::GetInstance().BindBackendEvent(
             cancelEventMarker, [callback, taskExecutor = taskExecutor_] {
-                taskExecutor->PostTask(MakeShowDialogCancelTask(callback), TaskExecutor::TaskType::JS,
-                    "ArkUIPluginShowDialogCancel");
+                taskExecutor->PostTask(
+                    [callback]() { callback(1, 0); }, TaskExecutor::TaskType::JS, "ArkUIPluginShowDialogCancel");
             });
         callbackMarkers.emplace(COMMON_CANCEL, cancelEventMarker);
     }
@@ -1033,8 +960,9 @@ void PluginFrontendDelegate::ShowDialog(const std::string& title, const std::str
         auto completeEventMarker = BackEndEventManager<void()>::GetInstance().GetAvailableMarker();
         BackEndEventManager<void()>::GetInstance().BindBackendEvent(
             completeEventMarker, [callback, taskExecutor = taskExecutor_] {
-                taskExecutor->PostTask(MakeShowDialogCompleteTask(callback), TaskExecutor::TaskType::JS,
-                    "ArkUIPluginShowDialogComplete");
+                taskExecutor->PostTask(
+                    [callback]() { callback(MIN_ROUT_COUNT, 0); },
+                    TaskExecutor::TaskType::JS, "ArkUIPluginShowDialogComplete");
             });
         callbackMarkers.emplace(COMMON_COMPLETE, completeEventMarker);
     }
@@ -1179,7 +1107,8 @@ UIContentErrorCode PluginFrontendDelegate::LoadPage(
     return UIContentErrorCode::NO_ERRORS;
 }
 
-void PluginFrontendDelegate::LoadJS(const RefPtr<Framework::JsAcePage>& page, const std::string& url, bool isMainPage)
+void PluginFrontendDelegate::LoadJS(
+    const RefPtr<Framework::JsAcePage>& page, const std::string& url, bool isMainPage)
 {
     taskExecutor_->PostTask(
         [weak = AceType::WeakClaim(this), page, url, isMainPage] {
@@ -1241,7 +1170,8 @@ void PluginFrontendDelegate::OnMediaQueryUpdate(bool isSynchronous)
         TaskExecutor::TaskType::JS, "ArkUIPluginMediaQueryUpdate");
 }
 
-void PluginFrontendDelegate::OnPageReady(const RefPtr<JsAcePage>& page, const std::string& url, bool isMainPage)
+void PluginFrontendDelegate::OnPageReady(
+    const RefPtr<JsAcePage>& page, const std::string& url, bool isMainPage)
 {
     // Pop all JS command and execute them in UI thread.
     auto jsCommands = std::make_shared<std::vector<RefPtr<JsCommand>>>();
@@ -1297,7 +1227,8 @@ void PluginFrontendDelegate::OnPrePageChange(const RefPtr<JsAcePage>& page)
     }
 }
 
-void PluginFrontendDelegate::FlushPageCommand(const RefPtr<JsAcePage>& page, const std::string& url, bool isMainPage)
+void PluginFrontendDelegate::FlushPageCommand(
+    const RefPtr<JsAcePage>& page, const std::string& url, bool isMainPage)
 {
     CHECK_NULL_VOID(page);
     if (page->FragmentCount() == 1) {
@@ -1321,14 +1252,15 @@ void PluginFrontendDelegate::SetCurrentPage(int32_t pageId)
     if (page != nullptr) {
         jsAccessibilityManager_->SetVersion(AccessibilityVersion::JS_DECLARATIVE_VERSION);
         jsAccessibilityManager_->SetRunningPage(page);
-        taskExecutor_->PostTask([updatePage = updatePage_, page] { updatePage(page); }, TaskExecutor::TaskType::JS,
-            "ArkUIPluginSetCurrentPage");
+        taskExecutor_->PostTask([updatePage = updatePage_, page] { updatePage(page); },
+            TaskExecutor::TaskType::JS, "ArkUIPluginSetCurrentPage");
     } else {
         LOGE("PluginFrontendDelegate SetCurrentPage page is null.");
     }
 }
 
-void PluginFrontendDelegate::OnPushPageSuccess(const RefPtr<JsAcePage>& page, const std::string& url)
+void PluginFrontendDelegate::OnPushPageSuccess(
+    const RefPtr<JsAcePage>& page, const std::string& url)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     AddPageLocked(page);
@@ -1457,7 +1389,8 @@ void PluginFrontendDelegate::PopPage()
         TaskExecutor::TaskType::UI, "ArkUIPluginPopPage");
 }
 
-void PluginFrontendDelegate::PopPageTransitionListener(const TransitionEvent& event, int32_t destroyPageId)
+void PluginFrontendDelegate::PopPageTransitionListener(
+    const TransitionEvent& event, int32_t destroyPageId)
 {
     if (event == TransitionEvent::POP_END) {
         OnPageDestroy(destroyPageId);
@@ -1503,7 +1436,8 @@ void PluginFrontendDelegate::ClearInvisiblePages()
         TaskExecutor::TaskType::UI, "ArkUIPluginClearInvisiblePages");
 }
 
-void PluginFrontendDelegate::OnReplacePageSuccess(const RefPtr<JsAcePage>& page, const std::string& url)
+void PluginFrontendDelegate::OnReplacePageSuccess(
+    const RefPtr<JsAcePage>& page, const std::string& url)
 {
     CHECK_NULL_VOID(page);
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1516,7 +1450,8 @@ void PluginFrontendDelegate::OnReplacePageSuccess(const RefPtr<JsAcePage>& page,
     pageRouteStack_.emplace_back(PageInfo { page->GetPageId(), url, false, {}, {} });
 }
 
-void PluginFrontendDelegate::ReplacePage(const RefPtr<JsAcePage>& page, const std::string& url)
+void PluginFrontendDelegate::ReplacePage(
+    const RefPtr<JsAcePage>& page, const std::string& url)
 {
     // Pop all JS command and execute them in UI thread.
     auto jsCommands = std::make_shared<std::vector<RefPtr<JsCommand>>>();
@@ -1705,7 +1640,8 @@ bool PluginFrontendDelegate::GetSystemFont(const std::string& fontName, FontInfo
     return pipelineContextHolder_.Get()->GetSystemFont(fontName, fontInfo);
 }
 
-void PluginFrontendDelegate::HandleImage(const std::string& src, std::function<void(bool, int32_t, int32_t)>&& callback)
+void PluginFrontendDelegate::HandleImage(
+    const std::string& src, std::function<void(bool, int32_t, int32_t)>&& callback)
 {
     if (src.empty() || !callback) {
         return;
@@ -1719,8 +1655,8 @@ void PluginFrontendDelegate::HandleImage(const std::string& src, std::function<v
     ImageProvider::TryLoadImageInfo(pipelineContextHolder_.Get(), src, std::move(loadCallback));
 }
 
-void PluginFrontendDelegate::PushJsCallbackToRenderNode(
-    NodeId id, double ratio, std::function<void(bool, double)>&& callback)
+void PluginFrontendDelegate::PushJsCallbackToRenderNode(NodeId id, double ratio,
+    std::function<void(bool, double)>&& callback)
 {
     LOGW("Not implement in declarative frontend.");
 }
