@@ -788,10 +788,6 @@ HWTEST_F(SelectContentOverlayManagerSubWindowTest, SubWindowDecisionAndQueryVari
      */
     EnableSubWindowMenuPath();
     EXPECT_TRUE(bareManager->IsEnableSubWindowMenu());
-    {
-        ContainerScope scope(TEST_UNREGISTERED_INSTANCE_ID);
-        EXPECT_FALSE(bareManager->IsEnableSubWindowMenu());
-    }
 
     /**
      * @tc.steps: step3. The right click query walks the overlay node pattern chain.

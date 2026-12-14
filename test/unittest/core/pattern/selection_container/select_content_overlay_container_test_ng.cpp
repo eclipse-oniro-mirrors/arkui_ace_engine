@@ -994,7 +994,8 @@ HWTEST_F(SelectContentOverlayContainerTest, SelectionChildScrollQueriesRouteToAt
      */
     EXPECT_FALSE(childB_->IsTriggerParentToScroll());
     EXPECT_FALSE(childB_->HasScrollableParent());
-    EXPECT_NO_FATAL_FAILURE(childB_->TriggerScrollableParentToScroll(OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y), false));
+    EXPECT_NO_FATAL_FAILURE(childB_->TriggerScrollableParentToScroll(
+        OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y), false));
     auto hostlessChild = AceType::MakeRefPtr<RecordingSelectionChild>();
     EXPECT_NO_FATAL_FAILURE(hostlessChild->FindNearestScrollable());
 }
@@ -1264,7 +1265,8 @@ HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerHandleSelectionUpd
  * @tc.desc: Test SelectionContainer HandleSelectionUpdate skip branches.
  * @tc.type: FUNC
  */
-HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerHandleSelectionUpdateSkipsUnselectableChild, TestSize.Level1)
+HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerHandleSelectionUpdateSkipsUnselectableChild,
+    TestSize.Level1)
 {
     /**
      * @tc.steps: step1. Register selectable, unselectable, and empty children, settle the
@@ -1308,7 +1310,8 @@ HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerHandleSelectionUpd
  * @tc.desc: Test SelectionContainer ProcessSelectionEndCommon overlay branches.
  * @tc.type: FUNC
  */
-HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerProcessSelectionEndShowsOverlayWhenSelectable, TestSize.Level1)
+HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerProcessSelectionEndShowsOverlayWhenSelectable,
+    TestSize.Level1)
 {
     /**
      * @tc.steps: step1. End a selection without any started session.
@@ -1417,8 +1420,10 @@ HWTEST_F(SelectContentOverlayContainerTest, SelectionContainerPointUpdatesThroug
      * @tc.steps: step2. Drive the same updates on a container without host node.
      */
     auto orphanContainer = AceType::MakeRefPtr<RecordingSelectionContainer>();
-    EXPECT_FALSE(orphanContainer->ProcessGestureSelectionUpdate(endInfo, OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y)));
-    EXPECT_FALSE(orphanContainer->ProcessMouseLeftSelectionUpdate(endInfo, OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y)));
+    EXPECT_FALSE(orphanContainer->ProcessGestureSelectionUpdate(endInfo,
+        OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y)));
+    EXPECT_FALSE(orphanContainer->ProcessMouseLeftSelectionUpdate(endInfo,
+        OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y)));
     EXPECT_NO_FATAL_FAILURE(orphanContainer->StopMouseSelectionTracking(OffsetF(TEST_POINT_MOVE_X, TEST_POINT_MOVE_Y)));
 }
 

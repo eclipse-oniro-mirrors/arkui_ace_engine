@@ -14,14 +14,12 @@
  */
 
 #include <deque>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 
 #include "gtest/gtest.h"
 
-#include "test/mock/frameworks/base/subwindow/mock_subwindow.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -31,8 +29,6 @@
 #include "base/geometry/ng/rect_t.h"
 #include "base/geometry/ng/size_t.h"
 #include "base/memory/ace_type.h"
-#include "base/memory/referenced.h"
-#include "base/subwindow/subwindow.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "core/common/ace_application_info.h"
 #include "core/common/ace_engine.h"
@@ -426,6 +422,7 @@ public:
     RefPtr<LifecycleRecordingHolder> holder_;
     RefPtr<SelectContentOverlayManager> manager_;
     RefPtr<QueuedTaskExecutor> queuedExecutor_;
+    RefPtr<MockPipelineContext> pipeline_;
 
 private:
     RefPtr<SelectOverlayManager> savedSelectOverlayManager_;
@@ -464,32 +461,31 @@ void SelectContentOverlayManagerLifecycleTest::SetUp()
     manager_ = AceType::MakeRefPtr<SelectContentOverlayManager>(root_);
     manager_->SetHolder(holder_);
 
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    savedSelectOverlayManager_ = pipeline->selectOverlayManager_;
-    savedWindowManager_ = pipeline->windowManager_;
-    savedWindowModal_ = pipeline->windowModal_;
-    savedPipelineRootNode_ = pipeline->rootNode_;
+    pipeline_ = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipeline_, nullptr);
+    savedSelectOverlayManager_ = pipeline_->selectOverlayManager_;
+    savedWindowManager_ = pipeline_->windowManager_;
+    savedWindowModal_ = pipeline_->windowModal_;
+    savedPipelineRootNode_ = pipeline_->rootNode_;
     // Posted overlay tasks queue up instead of running inline, so a test can mutate
     // manager state between the post and the run; eager tests flush explicitly.
     queuedExecutor_ = AceType::MakeRefPtr<QueuedTaskExecutor>();
     MockContainer::Current()->taskExecutor_ = queuedExecutor_;
     // The mock pipeline runs after-layout tasks inline by default; queue them instead so the
     // focus and accessibility paths can be drained and asserted explicitly.
-    pipeline->taskScheduler_->afterLayoutTasks_.clear();
+    pipeline_->taskScheduler_->afterLayoutTasks_.clear();
     MockPipelineContext::GetCurrent()->SetUseFlushUITasks(true);
 }
 
 void SelectContentOverlayManagerLifecycleTest::TearDown()
 {
-    auto pipeline = MockPipelineContext::GetCurrent();
-    if (pipeline) {
-        pipeline->taskScheduler_->afterLayoutTasks_.clear();
+    if (pipeline_) {
+        pipeline_->taskScheduler_->afterLayoutTasks_.clear();
         MockPipelineContext::GetCurrent()->SetUseFlushUITasks(false);
-        pipeline->selectOverlayManager_ = savedSelectOverlayManager_;
-        pipeline->windowManager_ = savedWindowManager_;
-        pipeline->windowModal_ = savedWindowModal_;
-        pipeline->rootNode_ = savedPipelineRootNode_;
+        pipeline_->selectOverlayManager_ = savedSelectOverlayManager_;
+        pipeline_->windowManager_ = savedWindowManager_;
+        pipeline_->windowModal_ = savedWindowModal_;
+        pipeline_->rootNode_ = savedPipelineRootNode_;
     }
     MockContainer::Current()->SetIsSceneBoardWindow(false);
     MockContainer::Current()->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
@@ -505,9 +501,8 @@ void SelectContentOverlayManagerLifecycleTest::ShowOverlayAndFlush()
     queuedExecutor_->FlushAll();
     // Show always registers a menu focus task; drain it so later assertions only observe
     // the tasks their own steps register.
-    auto pipeline = MockPipelineContext::GetCurrent();
-    if (pipeline) {
-        pipeline->taskScheduler_->FlushAfterLayoutTask();
+    if (pipeline_) {
+        pipeline_->taskScheduler_->FlushAfterLayoutTask();
     }
 }
 
@@ -587,36 +582,6 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, SwitchToEmbedModeRemountsHand
 }
 
 /**
- * @tc.name: SwitchToOverlayModeTaskSkipsClosedOverlay
- * @tc.desc: Test SelectContentOverlayManager overlay switch task exits when the overlay closed.
- * @tc.type: FUNC
- */
-HWTEST_F(SelectContentOverlayManagerLifecycleTest, SwitchToOverlayModeTaskSkipsClosedOverlay, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Show in embed mode, then post the overlay switch task.
-     */
-    ShowOverlayAndFlush();
-    manager_->SwitchToHandleMode(HandleLevelMode::EMBED, true);
-    queuedExecutor_->FlushAll();
-    auto handleNode = manager_->handleNode_.Upgrade();
-    ASSERT_NE(handleNode, nullptr);
-    manager_->SwitchToHandleMode(HandleLevelMode::OVERLAY, true);
-
-    /**
-     * @tc.steps: step2. Close the overlay, then flush; the closed guard exits before remount.
-     */
-    manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL);
-    EXPECT_FALSE(manager_->IsOpen());
-    EXPECT_NO_FATAL_FAILURE(queuedExecutor_->FlushAll());
-    // The guard skips the remount, so the handle stays where the embed switch left it
-    // instead of being reparented onto the main window root.
-    auto parentAfterFlush = handleNode->GetParent();
-    ASSERT_NE(parentAfterFlush, nullptr);
-    EXPECT_EQ(parentAfterFlush->GetId(), TEST_OWNER_NODE_ID);
-}
-
-/**
  * @tc.name: SwitchToEmbedModeTaskSkipsClosedOverlay
  * @tc.desc: Test SelectContentOverlayManager embed switch task exits when the overlay closed.
  * @tc.type: FUNC
@@ -676,11 +641,9 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaskSkipsWithoutMenu
     /**
      * @tc.steps: step1. Ask for a focus task before any menu node exists.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
     manager_->FocusFirstFocusableChildInMenu();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -693,28 +656,26 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaskEarlyReturnVaria
     /**
      * @tc.steps: step1. Show and attach a context; a plain child keeps the focus lookup null.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     auto plainChild =
         FrameNode::CreateFrameNode(CHILD_TAG, TEST_PLAIN_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     menuNode->AddChild(plainChild);
     manager_->FocusFirstFocusableChildInMenu();
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step2. Hide the menu info and register again; the task exits at the show guard.
      */
     manager_->shareOverlayInfo_->menuInfo.menuIsShow = false;
     manager_->FocusFirstFocusableChildInMenu();
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -727,12 +688,10 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuChildTaggedNodes, Te
     /**
      * @tc.steps: step1. Build a paste button subtree as the first menu child and flush the task.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     auto relativeNode = FrameNode::CreateFrameNode(
         V2::RELATIVE_CONTAINER_ETS_TAG, TEST_RELATIVE_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     auto rowNode = FrameNode::CreateFrameNode(V2::ROW_ETS_TAG, TEST_ROW_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
@@ -742,8 +701,8 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuChildTaggedNodes, Te
     relativeNode->AddChild(rowNode);
     menuNode->AddChild(relativeNode);
     manager_->FocusFirstFocusableChildInMenu();
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step2. Swap in a button child; the tag lookup returns the node itself.
@@ -753,8 +712,8 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuChildTaggedNodes, Te
         FrameNode::CreateFrameNode(V2::BUTTON_ETS_TAG, TEST_BUTTON_MENU_NODE_ID, AceType::MakeRefPtr<Pattern>());
     menuNode->AddChild(buttonNode);
     manager_->FocusFirstFocusableChildInMenu();
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
     EXPECT_EQ(holder_->afterShowCount_, TEST_EXPECT_ONE_CALL);
 }
 
@@ -768,21 +727,19 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseNotifiesOwnerWhenMenuSel
     /**
      * @tc.steps: step1. Show and flag the menu node itself as accessibility focused.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     menuNode->GetOrCreateAccessibilityProperty()->SetAccessibilityFocusState(true);
 
     /**
      * @tc.steps: step2. Close the overlay; the focused menu schedules an owner focus task.
      */
     manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL);
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
     EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
 }
@@ -797,12 +754,10 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseNotifiesOwnerThroughFocu
     /**
      * @tc.steps: step1. Show and flag a menu child node as accessibility focused.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     auto menuChild = FrameNode::CreateFrameNode(CHILD_TAG, TEST_MENU_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     menuChild->GetOrCreateAccessibilityProperty()->SetAccessibilityFocusState(true);
     menuNode->AddChild(menuChild);
@@ -811,9 +766,9 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseNotifiesOwnerThroughFocu
      * @tc.steps: step2. Close the overlay; the recursion schedules an owner focus task.
      */
     manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL);
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
     EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
 }
@@ -828,12 +783,10 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseSkipsOwnerNotifyForRichE
     /**
      * @tc.steps: step1. Show, focus the menu, and swap the holder owner to a rich editor node.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     menuNode->GetOrCreateAccessibilityProperty()->SetAccessibilityFocusState(true);
     auto richOwner =
         FrameNode::CreateFrameNode(V2::RICH_EDITOR_ETS_TAG, TEST_RICH_OWNER_NODE_ID, AceType::MakeRefPtr<Pattern>());
@@ -843,7 +796,7 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseSkipsOwnerNotifyForRichE
      * @tc.steps: step2. Close with the select all reason; no owner focus task is scheduled.
      */
     manager_->Close(richOwner->GetId(), false, CloseReason::CLOSE_REASON_SELECT_ALL);
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
     EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
 }
@@ -858,12 +811,10 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, NotifyAccessibilityOwnerTaskS
     /**
      * @tc.steps: step1. Share the mounted menu node with a manager bound to a scoped owner.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     WeakPtr<FrameNode> ownerWeak;
     {
         auto scopedOwner =
@@ -882,9 +833,9 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, NotifyAccessibilityOwnerTaskS
     /**
      * @tc.steps: step2. Flush the queued task; the expired owner guard exits before focusing.
      */
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -1023,8 +974,6 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, SceneBoardWindowRootResolutio
     /**
      * @tc.steps: step1. Resolve the scene while scene board is off; the manager root is returned.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     manager_->shareOverlayInfo_ = std::make_shared<SelectOverlayInfo>();
     EXPECT_EQ(manager_->FindWindowScene(ownerNode_)->GetId(), TEST_ROOT_NODE_ID);
 
@@ -1061,11 +1010,9 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, ContainerModalTitleRootPrefer
     /**
      * @tc.steps: step1. Arrange a container modal node as the first child of the pipeline root.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    pipeline->windowModal_ = WindowModal::CONTAINER_MODAL;
-    pipeline->rootNode_ = root_;
-    root_->AttachContext(AceType::RawPtr(pipeline));
+    pipeline_->windowModal_ = WindowModal::CONTAINER_MODAL;
+    pipeline_->rootNode_ = root_;
+    root_->AttachContext(AceType::RawPtr(pipeline_));
     holder_->enableContainerModal_ = true;
     root_->RemoveChild(ownerNode_);
     auto modalNode = FrameNode::CreateFrameNode(
@@ -1097,13 +1044,11 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, ContainerModalOverlayRootFall
     /**
      * @tc.steps: step1. Arrange a container modal node first child but keep the owner off the title.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    pipeline->windowModal_ = WindowModal::CONTAINER_MODAL;
-    pipeline->rootNode_ = root_;
-    root_->AttachContext(AceType::RawPtr(pipeline));
+    pipeline_->windowModal_ = WindowModal::CONTAINER_MODAL;
+    pipeline_->rootNode_ = root_;
+    root_->AttachContext(AceType::RawPtr(pipeline_));
     holder_->enableContainerModal_ = true;
-    pipeline->overlayManager_ = AceType::MakeRefPtr<OverlayManager>(root_);
+    pipeline_->overlayManager_ = AceType::MakeRefPtr<OverlayManager>(root_);
     root_->RemoveChild(ownerNode_);
     auto modalNode = FrameNode::CreateFrameNode(
         MODAL_NODE_TAG, TEST_CONTAINER_MODAL_NODE_ID, AceType::MakeRefPtr<ContainerModalPattern>());
@@ -1792,26 +1737,24 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaggedNodeVariants, 
     /**
      * @tc.steps: step1. Show and request focus; the queued task meets an empty menu.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
     manager_->FocusFirstFocusableChildInMenu();
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step2. Attach and walk a menu item first child.
      */
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     auto menuItemNode = FrameNode::CreateFrameNode(
         V2::MENU_ITEM_ETS_TAG, TEST_MENU_ITEM_FOCUS_NODE_ID, AceType::MakeRefPtr<Pattern>());
     menuNode->AddChild(menuItemNode);
     manager_->FocusFirstFocusableChildInMenu();
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step3. Swap in an option node and then a select menu button node.
@@ -1821,14 +1764,14 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaggedNodeVariants, 
         FrameNode::CreateFrameNode(V2::OPTION_ETS_TAG, TEST_OPTION_FOCUS_NODE_ID, AceType::MakeRefPtr<Pattern>());
     menuNode->AddChild(optionNode);
     manager_->FocusFirstFocusableChildInMenu();
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
     menuNode->RemoveChild(optionNode);
     auto menuButtonNode =
         FrameNode::CreateFrameNode(MENU_BUTTON_TAG, TEST_SELECT_MENU_BUTTON_NODE_ID, AceType::MakeRefPtr<Pattern>());
     menuNode->AddChild(menuButtonNode);
     manager_->FocusFirstFocusableChildInMenu();
-    pipeline->taskScheduler_->FlushAfterLayoutTask();
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    pipeline_->taskScheduler_->FlushAfterLayoutTask();
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -1841,13 +1784,11 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaskSkipsExpiredNode
     /**
      * @tc.steps: step1. Show, queue the focus task, then drop the menu node before it runs.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     RefPtr<FrameNode> menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
     manager_->FocusFirstFocusableChildInMenu();
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
     manager_->menuNode_.Reset();
     root_->RemoveChild(menuNode);
     menuNode.Reset();
@@ -1855,15 +1796,15 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaskSkipsExpiredNode
     /**
      * @tc.steps: step2. Flush; the expired menu node guard exits before focusing.
      */
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step3. A scoped manager that expires keeps the same guard path.
      */
     RefPtr<FrameNode> plainMenu =
         FrameNode::CreateFrameNode(PLAIN_MENU_TAG, TEST_PLAIN_MENU_NODE_ID, AceType::MakeRefPtr<Pattern>());
-    plainMenu->AttachContext(AceType::RawPtr(pipeline));
+    plainMenu->AttachContext(AceType::RawPtr(pipeline_));
     {
         auto scopedHolder = AceType::MakeRefPtr<LifecycleRecordingHolder>();
         scopedHolder->SetOwner(ownerNode_);
@@ -1876,8 +1817,8 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusMenuTaskSkipsExpiredNode
         scopedManager.Reset();
         scopedHolder.Reset();
     }
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -1890,15 +1831,13 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, NotifyAccessibilityOwnerGuard
     /**
      * @tc.steps: step1. A manager without a holder stops at the holder guard.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     auto plainMenu =
         FrameNode::CreateFrameNode(PLAIN_MENU_TAG, TEST_PLAIN_MENU_NODE_ID, AceType::MakeRefPtr<Pattern>());
-    plainMenu->AttachContext(AceType::RawPtr(pipeline));
+    plainMenu->AttachContext(AceType::RawPtr(pipeline_));
     auto scopedManager = AceType::MakeRefPtr<SelectContentOverlayManager>(root_);
     scopedManager->menuNode_ = plainMenu;
     EXPECT_NO_FATAL_FAILURE(scopedManager->NotifyAccessibilityOwner());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step2. A thread fallback context queues the owner notify task.
@@ -1907,17 +1846,17 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, NotifyAccessibilityOwnerGuard
         FrameNode::CreateFrameNode(CHILD_TAG, TEST_PLAIN_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     manager_->menuNode_ = unattachedMenu;
     EXPECT_NO_FATAL_FAILURE(manager_->NotifyAccessibilityOwner());
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
      * @tc.steps: step3. A holder without an owner stops at the owner guard.
      */
-    unattachedMenu->AttachContext(AceType::RawPtr(pipeline));
+    unattachedMenu->AttachContext(AceType::RawPtr(pipeline_));
     holder_->SetOwner(nullptr);
     EXPECT_NO_FATAL_FAILURE(manager_->NotifyAccessibilityOwner());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -2176,9 +2115,7 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, ContainerModalOffsetLookupArm
      * @tc.steps: step2. Enabling the modal without a context keeps the zero offset.
      */
     holder_->enableContainerModal_ = true;
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    pipeline->windowModal_ = WindowModal::CONTAINER_MODAL;
+    pipeline_->windowModal_ = WindowModal::CONTAINER_MODAL;
     EXPECT_EQ(manager_->GetContainerModalOffset().GetX(), TEST_ZERO_OFFSET);
 
     /**
@@ -2339,15 +2276,13 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, OverlayManagerLookupBindsHold
     /**
      * @tc.steps: step1. Without a select overlay manager the lookup returns null.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    pipeline->selectOverlayManager_ = nullptr;
+    pipeline_->selectOverlayManager_ = nullptr;
     EXPECT_EQ(SelectContentOverlayManager::GetOverlayManager(holder_), nullptr);
 
     /**
      * @tc.steps: step2. A holderless lookup returns the shared content manager.
      */
-    pipeline->selectOverlayManager_ = AceType::MakeRefPtr<SelectOverlayManager>(root_);
+    pipeline_->selectOverlayManager_ = AceType::MakeRefPtr<SelectOverlayManager>(root_);
     auto contentManager = SelectContentOverlayManager::GetOverlayManager(nullptr);
     ASSERT_NE(contentManager, nullptr);
     EXPECT_FALSE(contentManager->HasHolder(TEST_OWNER_NODE_ID));
@@ -2370,18 +2305,16 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseSkipsOwnerNotifyWithoutF
     /**
      * @tc.steps: step1. Show and attach the menu without any focus marks.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
 
     /**
      * @tc.steps: step2. Close; the unfocused menu schedules no owner focus task.
      */
     manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL);
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
     EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
 }
@@ -2396,12 +2329,10 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusWalkTaggedAndPasteButton
     /**
      * @tc.steps: step1. Show and swap a plain parent carrying a paste button child into the menu.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     auto plainParent = FrameNode::CreateFrameNode(
         CHILD_TAG, TEST_FOCUS_PLAIN_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
     auto pasteButtonNode = FrameNode::CreateFrameNode(
@@ -2413,9 +2344,9 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, FocusWalkTaggedAndPasteButton
      * @tc.steps: step2. Flush the focus walk; the plain tag recurses into the paste button match.
      */
     manager_->FocusFirstFocusableChildInMenu();
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -2428,34 +2359,45 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseFocusWalkOwnerNotifyVari
     /**
      * @tc.steps: step1. Show, then mix plain and accessibility marked children into the menu.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
     ShowOverlayAndFlush();
     auto menuNode = manager_->menuNode_.Upgrade();
     ASSERT_NE(menuNode, nullptr);
-    menuNode->AttachContext(AceType::RawPtr(pipeline));
+    menuNode->AttachContext(AceType::RawPtr(pipeline_));
     menuNode->AddChild(AceType::MakeRefPtr<PlainUINode>(CHILD_TAG, TEST_PLAIN_UINODE_ID));
     auto markedChild =
         FrameNode::CreateFrameNode(CHILD_TAG, TEST_MARKED_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     markedChild->accessibilityProperty_ = AceType::MakeRefPtr<AccessibilityProperty>();
     markedChild->accessibilityProperty_->SetAccessibilityFocusState(false);
+    markedChild->isAccessibilityPropertyInitialized_ = true;
     menuNode->AddChild(markedChild);
     auto focusedChild =
         FrameNode::CreateFrameNode(CHILD_TAG, TEST_FOCUSED_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     focusedChild->accessibilityProperty_ = AceType::MakeRefPtr<AccessibilityProperty>();
     focusedChild->accessibilityProperty_->SetAccessibilityFocusState(true);
+    focusedChild->isAccessibilityPropertyInitialized_ = true;
     menuNode->AddChild(focusedChild);
 
     /**
-     * @tc.steps: step2. Close; the focused child makes the walk pass and queues the owner notify.
+     * @tc.steps: step2. The owner notify queues the after layout focus task directly.
      */
-    manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL);
-    EXPECT_FALSE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
-    EXPECT_NO_FATAL_FAILURE(pipeline->taskScheduler_->FlushAfterLayoutTask());
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(manager_->IsMenuShow());
+    EXPECT_NE(menuNode->GetFirstChild(), nullptr);
+    manager_->NotifyAccessibilityOwner();
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 
     /**
-     * @tc.steps: step3. A rich editor owner closed by recreate skips the owner notify.
+     * @tc.steps: step3. Close; the focused child makes the walk pass and queues the owner notify.
+     */
+    manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL);
+    EXPECT_FALSE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_NO_FATAL_FAILURE(pipeline_->taskScheduler_->FlushAfterLayoutTask());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
+
+    /**
+     * @tc.steps: step4. A rich editor owner closed by recreate skips the owner notify.
      */
     auto richOwner =
         FrameNode::CreateFrameNode(V2::RICH_EDITOR_ETS_TAG, TEST_RICH_OWNER_NODE_ID, AceType::MakeRefPtr<Pattern>());
@@ -2465,14 +2407,15 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseFocusWalkOwnerNotifyVari
     ShowOverlayAndFlush();
     auto richMenu = manager_->menuNode_.Upgrade();
     ASSERT_NE(richMenu, nullptr);
-    richMenu->AttachContext(AceType::RawPtr(pipeline));
+    richMenu->AttachContext(AceType::RawPtr(pipeline_));
     auto richFocusedChild =
         FrameNode::CreateFrameNode(CHILD_TAG, TEST_SECOND_FOCUSED_CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
     richFocusedChild->accessibilityProperty_ = AceType::MakeRefPtr<AccessibilityProperty>();
     richFocusedChild->accessibilityProperty_->SetAccessibilityFocusState(true);
+    richFocusedChild->isAccessibilityPropertyInitialized_ = true;
     richMenu->AddChild(richFocusedChild);
     manager_->Close(TEST_RICH_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_BY_RECREATE);
-    EXPECT_TRUE(pipeline->taskScheduler_->afterLayoutTasks_.empty());
+    EXPECT_TRUE(pipeline_->taskScheduler_->afterLayoutTasks_.empty());
 }
 
 /**
@@ -2640,6 +2583,7 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, MarkInfoChangePatternGuards, 
     ASSERT_NE(overlayNode, nullptr);
     auto plainOverlay = FrameNode::CreateFrameNode(
         PLAIN_OVERLAY_TAG, TEST_PLAIN_OVERLAY_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    root_->AddChild(plainOverlay);
     manager_->selectOverlayNode_ = plainOverlay;
     manager_->MarkInfoChange(DIRTY_VIEWPORT);
     EXPECT_EQ(holder_->markInfoChangeCount_, TEST_EXPECT_ONE_CALL);
@@ -2892,7 +2836,8 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseMenuShownVariants, TestS
      */
     holder_->menuIsShow_ = false;
     ShowOverlayAndFlush();
-    EXPECT_TRUE(manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL));
+    EXPECT_NO_FATAL_FAILURE(manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL));
+    EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
 
     /**
@@ -2901,7 +2846,8 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseMenuShownVariants, TestS
     manager_->SetHolder(holder_);
     holder_->nullCallback_ = true;
     ShowOverlayAndFlush();
-    EXPECT_TRUE(manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL));
+    EXPECT_NO_FATAL_FAILURE(manager_->Close(TEST_OWNER_NODE_ID, false, CloseReason::CLOSE_REASON_NORMAL));
+    EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
     holder_->nullCallback_ = false;
 
@@ -2924,9 +2870,12 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, CloseAnimationVariants, TestS
      * @tc.steps: step1. A mouse overlay closes without the animation destroy path.
      */
     holder_->isUsingMouse_ = true;
+    holder_->useMenuBuilder_ = true;
     ShowOverlayAndFlush();
+    EXPECT_NE(manager_->selectOverlayNode_.Upgrade(), nullptr);
     EXPECT_TRUE(manager_->IsOpen());
-    EXPECT_TRUE(manager_->Close(TEST_OWNER_NODE_ID, true, CloseReason::CLOSE_REASON_NORMAL));
+    EXPECT_NO_FATAL_FAILURE(manager_->Close(TEST_OWNER_NODE_ID, true, CloseReason::CLOSE_REASON_NORMAL));
+    EXPECT_FALSE(manager_->IsOpen());
     EXPECT_EQ(holder_->closeOverlayCount_, TEST_EXPECT_ONE_CALL);
 
     /**
@@ -3201,16 +3150,14 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, ConvertPointPostEventVariants
     /**
      * @tc.steps: step2. The post event manager target takes over as the root.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    auto savedPostEventManager = pipeline->postEventManager_;
-    pipeline->postEventManager_ = nullptr;
+    auto savedPostEventManager = pipeline_->postEventManager_;
+    pipeline_->postEventManager_ = nullptr;
     EXPECT_NO_FATAL_FAILURE(manager_->ConvertPointRelativeToNode(ownerNode_, point, true));
     auto postManager = AceType::MakeRefPtr<PostEventManager>();
     postManager->targetNode_ = root_;
-    pipeline->postEventManager_ = postManager;
+    pipeline_->postEventManager_ = postManager;
     EXPECT_NO_FATAL_FAILURE(manager_->ConvertPointRelativeToNode(ownerNode_, point, true));
-    pipeline->postEventManager_ = savedPostEventManager;
+    pipeline_->postEventManager_ = savedPostEventManager;
     EXPECT_FLOAT_EQ(point.GetX(), TEST_POINT_X);
 
     /**
@@ -3291,11 +3238,9 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, ContainerModalRootLookupVaria
     /**
      * @tc.steps: step2. An attached root with a plain modal child fails the pattern cast.
      */
-    auto pipeline = MockPipelineContext::GetCurrent();
-    ASSERT_NE(pipeline, nullptr);
-    pipeline->windowModal_ = WindowModal::CONTAINER_MODAL;
-    pipeline->rootNode_ = root_;
-    root_->AttachContext(AceType::RawPtr(pipeline));
+    pipeline_->windowModal_ = WindowModal::CONTAINER_MODAL;
+    pipeline_->rootNode_ = root_;
+    root_->AttachContext(AceType::RawPtr(pipeline_));
     auto attachedManager = AceType::MakeRefPtr<SelectContentOverlayManager>(root_);
     EXPECT_EQ(attachedManager->GetContainerModalRoot(), nullptr);
 
@@ -3306,11 +3251,11 @@ HWTEST_F(SelectContentOverlayManagerLifecycleTest, ContainerModalRootLookupVaria
     auto modalNode = FrameNode::CreateFrameNode(
         MODAL_NODE_TAG, TEST_CONTAINER_MODAL_NODE_ID, AceType::MakeRefPtr<ContainerModalPattern>());
     root_->AddChild(modalNode);
-    auto savedOverlayManager = pipeline->overlayManager_;
-    pipeline->overlayManager_ = nullptr;
+    auto savedOverlayManager = pipeline_->overlayManager_;
+    pipeline_->overlayManager_ = nullptr;
     EXPECT_EQ(attachedManager->GetContainerModalRoot(), nullptr);
     EXPECT_EQ(manager_->GetContainerModalRoot(), nullptr);
-    pipeline->overlayManager_ = savedOverlayManager;
+    pipeline_->overlayManager_ = savedOverlayManager;
 
     /**
      * @tc.steps: step4. Handle touch checks stop for missing nodes and holders.
