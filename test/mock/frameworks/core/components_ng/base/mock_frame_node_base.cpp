@@ -31,7 +31,7 @@ public:
 
 FrameNode::FrameNode(
     std::string_view tag, int32_t nodeId, const RefPtr<Pattern>& pattern, bool isRoot, bool isLayoutNode)
-    : UINode(tag, nodeId, isRoot), LayoutWrapper(WeakClaim(this)), pattern_(pattern), isLayoutNode_(isLayoutNode)
+    : UINode(tag, nodeId, isRoot), LayoutWrapper(*this, WeakClaim(this)), pattern_(pattern), isLayoutNode_(isLayoutNode)
 {
     uiNodeType_ = UINodeType::FRAME_NODE;
 }

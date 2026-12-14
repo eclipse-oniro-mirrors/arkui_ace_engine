@@ -187,7 +187,7 @@ enum class IgnoreStrategy {
 class ACE_FORCE_EXPORT LayoutWrapper : public virtual TypeInfoBase {
     DECLARE_ACE_TYPE(LayoutWrapper, TypeInfoBase);
 public:
-    LayoutWrapper(WeakPtr<FrameNode> hostNode) : hostNode_(std::move(hostNode)) {}
+    LayoutWrapper(AceType& owner, WeakPtr<FrameNode> hostNode) : hostNode_(std::move(hostNode)), layoutOwner_(owner) {}
     ~LayoutWrapper() override = default;
 
     virtual const RefPtr<LayoutAlgorithmWrapper>& GetLayoutAlgorithm(bool needReset = false) = 0;
@@ -438,11 +438,16 @@ protected:
     bool delaySelfLayoutForIgnore_ = false;
     bool escapeDelayForIgnore_ = false;
     bool isScrollableAxis_ = false;
+
 private:
     friend AceType* RefPtrTraits<LayoutWrapper>::GetOwner(const LayoutWrapper* view);
 
-    // Stable for this capability's lifetime; independent of the optional host FrameNode.
-    virtual AceType* GetLayoutOwner() const = 0;
+    AceType* GetLayoutOwner() const
+    {
+        return &layoutOwner_;
+    }
+
+    AceType& layoutOwner_;
 
     void AdjustChildren(const RefPtr<FrameNode>& host, const OffsetF& offset, bool parentScrollable);
     void AdjustChild(RefPtr<UINode> node, const OffsetF& offset, bool parentScrollable);

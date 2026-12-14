@@ -358,7 +358,7 @@ public:
     }
 
     static void AddFrameNode(const RefPtr<UINode>& UiNode, std::list<RefPtr<LayoutWrapper>>& allFrameNodeChildren,
-        std::map<uint32_t, RefPtr<LayoutWrapper>>& partFrameNodeChildren, uint32_t& count)
+        std::map<uint32_t, RefPtr<FrameNode>>& partFrameNodeChildren, uint32_t& count)
     {
         auto frameNode = AceType::DynamicCast<FrameNode>(UiNode);
         if (frameNode) {
@@ -416,7 +416,7 @@ public:
         return ChildrenListWithGuard(allFrameNodeChildren_, *this);
     }
 
-    RefPtr<LayoutWrapper> FindFrameNodeByIndex(uint32_t index, bool needBuild, bool isCache, bool addToRenderTree)
+    RefPtr<FrameNode> FindFrameNodeByIndex(uint32_t index, bool needBuild, bool isCache, bool addToRenderTree)
     {
         while (cursor_ != children_.end()) {
             if (cursor_->startIndex > index) {
@@ -686,7 +686,7 @@ private:
     std::list<FrameChildNode> children_;
     std::list<FrameChildNode>::iterator cursor_ = children_.begin();
     std::list<RefPtr<LayoutWrapper>> allFrameNodeChildren_;
-    std::map<uint32_t, RefPtr<LayoutWrapper>> partFrameNodeChildren_;
+    std::map<uint32_t, RefPtr<FrameNode>> partFrameNodeChildren_;
     std::unique_ptr<FrameProxy> prevFrameProxy_;
     int32_t totalCount_ = 0;
     FrameNode* hostNode_ { nullptr };
@@ -698,7 +698,7 @@ private:
 FrameNode::FrameNode(
     std::string_view tag, int32_t nodeId, const RefPtr<Pattern>& pattern, bool isRoot, bool isLayoutNode)
     : UINode(tag, nodeId, isRoot),
-      LayoutWrapper(WeakClaim(this)),
+      LayoutWrapper(*this, WeakClaim(this)),
       renderContext_(RenderContext::Create()),
       pattern_(pattern)
 {

@@ -398,4 +398,15 @@ HWTEST_F(ContentChangeManagerTranslateTestNg, ContentChangeManagerTranslateTest0
     ASSERT_NE(snapshotVersionIter, contentChangeMgr->translateTextSnapshotVersions_.end());
     EXPECT_EQ(snapshotVersionIter->second.second, contentChangeMgr->translateTextSnapshotVersion_);
 }
+
+HWTEST_F(ContentChangeManagerTranslateTestNg, MockFrameNodeLayoutOwner, TestSize.Level1)
+{
+    auto node = AceType::MakeRefPtr<FrameNode>("translateNode", TEST_TRANSLATE_NODE_ID, nullptr);
+    auto count = node->RefCount();
+    ASSERT_EQ(RefPtrTraits<LayoutWrapper>::GetOwner(node.GetRawPtr()), static_cast<AceType*>(node.GetRawPtr()));
+    RefPtr<LayoutWrapper> view(node);
+    EXPECT_EQ(node->RefCount(), count + 1);
+    view.Reset();
+    EXPECT_EQ(node->RefCount(), count);
+}
 } // namespace OHOS::Ace::NG

@@ -38,11 +38,11 @@ public:
     MOCK_METHOD(void, UpdateCalcMaxSize, (const CalcSize& value), (override));
 };
 
-class MockLayoutWrapperParent : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapperParent, LayoutWrapper, AceType);
+class MockLayoutWrapperParent : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapperParent, AceType, LayoutWrapper);
 
 public:
-    explicit MockLayoutWrapperParent(WeakPtr<FrameNode> hostNode) : LayoutWrapper(std::move(hostNode))
+    explicit MockLayoutWrapperParent(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, std::move(hostNode))
     {
         childFrameNode_ = AceType::MakeRefPtr<FrameNode>("CHILD_TEST", CHILD_NODE_ID, AceType::MakeRefPtr<Pattern>());
         childLayoutWrapper_ = AceType::MakeRefPtr<MockLayoutWrapperChild>(childFrameNode_);
@@ -85,19 +85,13 @@ public:
     RefPtr<FrameNode> childFrameNode_;
     RefPtr<MockLayoutWrapperChild> childLayoutWrapper_;
     RefPtr<LayoutProperty> layoutProperty_;
-
-private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<MockLayoutWrapperParent*>(this);
-    }
 };
 
-class MockLayoutWrapperChild : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapperChild, LayoutWrapper, AceType);
+class MockLayoutWrapperChild : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapperChild, AceType, LayoutWrapper);
 
 public:
-    explicit MockLayoutWrapperChild(WeakPtr<FrameNode> hostNode) : LayoutWrapper(hostNode)
+    explicit MockLayoutWrapperChild(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, hostNode)
     {
         layoutProperty_ = AceType::MakeRefPtr<MockLayoutPropertyChild>();
         layoutProperty_->SetHost(hostNode);
@@ -144,12 +138,6 @@ public:
     MockLayoutPropertyChild* GetMockLayoutProperty()
     {
         return reinterpret_cast<MockLayoutPropertyChild*>(layoutProperty_.GetRawPtr());
-    }
-
-private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<MockLayoutWrapperChild*>(this);
     }
 };
 

@@ -47,14 +47,14 @@ class LayoutWrapperNode;
 
 using LazyBuildFunction = std::function<void(RefPtr<LayoutWrapperNode>)>;
 
-class ACE_EXPORT LayoutWrapperNode : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(LayoutWrapperNode, LayoutWrapper, AceType);
+class ACE_EXPORT LayoutWrapperNode : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(LayoutWrapperNode, AceType, LayoutWrapper);
 public:
     LayoutWrapperNode(
         WeakPtr<FrameNode> hostNode, RefPtr<GeometryNode> geometryNode, RefPtr<LayoutProperty> layoutProperty);
 
     LayoutWrapperNode(LazyBuildFunction&& fun)
-        : LayoutWrapper(nullptr), geometryNode_(MakeRefPtr<GeometryNode>()),
+        : LayoutWrapper(*this, nullptr), geometryNode_(MakeRefPtr<GeometryNode>()),
           layoutProperty_(MakeRefPtr<LayoutProperty>()), lazyBuildFunction_(fun)
     {}
     ~LayoutWrapperNode() override = default;
@@ -225,11 +225,6 @@ public:
     void SetLongPredictTask() override;
 
 private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<LayoutWrapperNode*>(this);
-    }
-
     void Build(bool addToRenderTree);
     void LayoutOverlay();
     // Used to save a persist wrapper created by child, ifElse, ForEach, the map stores [index, Wrapper].

@@ -114,11 +114,12 @@ public:
     void Unlock() override {}
 }; // namespace OHOS::Ace::NG
 
-class MockLayoutWrapper : public LayoutWrapper, public AceType {
-    DECLARE_ACE_TYPE(MockLayoutWrapper, LayoutWrapper, AceType);
+class MockLayoutWrapper : public AceType, public LayoutWrapper {
+    DECLARE_ACE_TYPE(MockLayoutWrapper, AceType, LayoutWrapper);
 
 public:
-    MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(std::move(hostNode)), lock_() {}
+    MockLayoutWrapper(WeakPtr<FrameNode> hostNode) : LayoutWrapper(*this, std::move(hostNode)), lock_()
+    {}
 
     // Implement pure virtual functions from LayoutWrapper.
     const RefPtr<LayoutAlgorithmWrapper>& GetLayoutAlgorithm(bool needReset = false) override
@@ -229,11 +230,6 @@ public:
     void SetLongPredictTask() override {}
 
 private:
-    AceType* GetLayoutOwner() const override
-    {
-        return const_cast<MockLayoutWrapper*>(this);
-    }
-
     MockRecursiveLock lock_;
 };
 } // namespace OHOS::Ace::NG

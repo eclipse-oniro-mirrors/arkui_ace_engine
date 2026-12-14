@@ -514,4 +514,27 @@ HWTEST_F(LayoutWrapperNodeTestNg, LayoutWrapperRef_003, TestSize.Level1)
     EXPECT_EQ(empty.Upgrade(), nullptr);
 }
 
+/**
+ * @tc.name: LayoutWrapperRef_004
+ * @tc.desc: A lazy wrapper retains its own reference counter when its host changes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LayoutWrapperNodeTestNg, LayoutWrapperRef_004, TestSize.Level1)
+{
+    auto wrapper = AceType::MakeRefPtr<LayoutWrapperNode>(LazyBuildFunction {});
+    RefPtr<LayoutWrapper> view(wrapper);
+    WeakPtr<LayoutWrapperNode> weakWrapper(wrapper);
+    auto* owner = static_cast<AceType*>(wrapper.GetRawPtr());
+    EXPECT_EQ(RefPtrTraits<LayoutWrapper>::GetOwner(view.GetRawPtr()), owner);
+
+    auto host = FrameNode::CreateFrameNode(ROW_FRAME_NODE, NODE_ID_0, AceType::MakeRefPtr<Pattern>());
+    wrapper->Update(host, host->GetGeometryNode(), host->GetLayoutProperty());
+    EXPECT_EQ(view->GetHostNode(), host);
+    EXPECT_EQ(RefPtrTraits<LayoutWrapper>::GetOwner(view.GetRawPtr()), owner);
+    wrapper.Reset();
+    EXPECT_FALSE(weakWrapper.Invalid());
+    view.Reset();
+    EXPECT_TRUE(weakWrapper.Invalid());
+}
+
 } // namespace OHOS::Ace::NG
