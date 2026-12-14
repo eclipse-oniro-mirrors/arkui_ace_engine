@@ -208,29 +208,39 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
     dragDropManager->SetDraggingPressedState(true);
     dragDropManager->SetDragStartPoint(info.GetGlobalPoint().GetX(), info.GetGlobalPoint().GetY());
 #if defined(PIXEL_MAP_SUPPORTED)
-    auto taskExecutor = pipeline->GetTaskExecutor();
-    CHECK_NULL_VOID(taskExecutor);
     pendingDragSnapshot_ = std::make_shared<PendingDragSnapshot>(PendingDragSnapshot { gridItem, info });
-    auto callback = [id = pipeline->GetInstanceId(), taskExecutor, requestId, weakThis = WeakClaim(this)](
+    auto callback = [id = pipeline->GetInstanceId(), requestId, weakThis = WeakClaim(this)](
                         std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
                         const std::function<void()>& finishCallback) {
         ContainerScope scope(id);
-        RefPtr<PixelMap> pixelMap;
-        if (mediaPixelMap) {
+        auto container = Container::GetContainer(id);
+        CHECK_NULL_VOID(container);
+        auto taskExecutor = container->GetTaskExecutor();
+        CHECK_NULL_VOID(taskExecutor);
+        if (!mediaPixelMap) {
+            TAG_LOGE(AceLogTag::ACE_DRAG, "gridItem drag start failed, custom component screenshot is empty.");
             taskExecutor->PostTask(
-                [id, finishCallback]() {
+                [id, requestId, weakThis]() {
                     ContainerScope scope(id);
-                    if (finishCallback) {
-                        finishCallback();
+                    auto eventHub = weakThis.Upgrade();
+                    if (eventHub && eventHub->dragSnapshotRequestId_ == requestId) {
+                        eventHub->pendingDragSnapshot_.reset();
                     }
                 },
-                TaskExecutor::TaskType::UI, "ArkUIGridItemDragRemoveCustomNode");
-            pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
-        } else {
-            TAG_LOGE(AceLogTag::ACE_DRAG, "gridItem drag start failed, custom component screenshot is empty.");
+                TaskExecutor::TaskType::UI, "ArkUIGridItemDragClearPendingSnapshot");
+            return;
         }
         taskExecutor->PostTask(
-            [id, requestId, weakThis, weakExecutor = WeakClaim(RawPtr(taskExecutor)), pixelMap]() {
+            [id, finishCallback]() {
+                ContainerScope scope(id);
+                if (finishCallback) {
+                    finishCallback();
+                }
+            },
+            TaskExecutor::TaskType::UI, "ArkUIGridItemDragRemoveCustomNode");
+        auto pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
+        taskExecutor->PostTask(
+            [id, requestId, weakThis, pixelMap]() {
                 ContainerScope scope(id);
                 auto eventHub = weakThis.Upgrade();
                 CHECK_NULL_VOID(eventHub);
@@ -244,8 +254,9 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
                 CHECK_NULL_VOID(host);
                 auto pipeline = host->GetContextRefPtr();
                 CHECK_NULL_VOID(pipeline);
-                auto executor = weakExecutor.Upgrade();
-                if (!executor || pipeline->GetInstanceId() != id || pipeline->GetTaskExecutor() != executor) {
+                auto executor = pipeline->GetTaskExecutor();
+                if (!executor || pipeline->GetInstanceId() != id ||
+                    !executor->WillRunOnCurrentThread(TaskExecutor::TaskType::UI)) {
                     return;
                 }
                 auto manager = pipeline->GetDragDropManager();
