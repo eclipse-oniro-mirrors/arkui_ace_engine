@@ -91,6 +91,8 @@ public:
         useFlushUITasks_ = enable;
     }
 
+    static void SetOverlayFocusForTest(bool focus);
+
     bool UseFlushUITasks()
     {
         return useFlushUITasks_;

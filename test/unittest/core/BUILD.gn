@@ -53,6 +53,7 @@ group("core_unittest") {
       "interfaces:interfaces_test",
       "manager:navigation_manager_test_ng",
       "manager:theme_manager_test_ng",
+      "manager:environment_manager_host_test_ng",
       ":navigation_controller_test",
     ]
   } else {
