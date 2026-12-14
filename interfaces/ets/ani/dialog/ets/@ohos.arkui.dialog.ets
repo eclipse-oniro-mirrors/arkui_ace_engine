@@ -14,7 +14,7 @@
  */
 
 import { ResourceColor, Offset, Dimension, EdgeStyles, EdgeColors, EdgeWidths,
-    LocalizedEdgeColors, LocalizedEdgeWidths, LocalizedBorderRadiuses, BorderRadiuses } from 'arkui.component.units';
+    LocalizedEdgeColors, LocalizedEdgeWidths, LocalizedBorderRadiuses, BorderRadiuses, ColorFilter } from 'arkui.component.units';
 import { Callback } from '@ohos.base';
 import { BlurStyle, ShadowOptions, ShadowStyle, HoverModeAreaType, Rectangle, TransitionEffect, KeyboardAvoidMode,
     DismissReason, BackgroundBlurStyleOptions, BackgroundEffectOptions, DistortionMode, EdgeLightMode } from 'arkui.component.common';
@@ -204,6 +204,8 @@ export default namespace dialog {
         systemMaterial?: uiMaterial.Material;
         distortionMode?: DistortionMode;
         edgeLightMode?: EdgeLightMode;
+        adaptToHandedness?: HandednessFollowMode;
+        colorFilterEffect?: ColorFilter;
     }
 
     export interface DialogBaseOptionsInternal {
@@ -211,6 +213,7 @@ export default namespace dialog {
         maskTransition?: long;
         levelOrder?: number;
         systemMaterial?: long;
+        colorFilterEffect?: long;
     }
 
     export interface DialogMessage extends DialogTextStyleOptions {
