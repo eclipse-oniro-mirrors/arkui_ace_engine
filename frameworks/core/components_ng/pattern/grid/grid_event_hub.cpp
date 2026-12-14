@@ -186,26 +186,23 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
     CHECK_NULL_VOID(customNode);
     auto dragDropManager = pipeline->GetDragDropManager();
     CHECK_NULL_VOID(dragDropManager);
-#if defined(PIXEL_MAP_SUPPORTED)
-    auto taskExecutor = pipeline->GetTaskExecutor();
-    CHECK_NULL_VOID(taskExecutor);
-#endif
     dragDropManager->SetDraggingPointer(info.GetPointerId());
     dragDropManager->SetDraggingPressedState(true);
     dragDropManager->SetDragStartPoint(info.GetGlobalPoint().GetX(), info.GetGlobalPoint().GetY());
 #if defined(PIXEL_MAP_SUPPORTED)
-    auto callback = [id = Container::CurrentId(), taskExecutor, info, weakPipeline = WeakClaim(pipeline),
-                        weakHost = WeakClaim(RawPtr(host)), weakGridItem = WeakClaim(RawPtr(gridItem)),
-                        weak = WeakClaim(this)](std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
+    auto taskScheduler = pipeline->GetTaskExecutor();
+    CHECK_NULL_VOID(taskScheduler);
+    auto callback = [id = Container::CurrentId(), taskScheduler, weakPipeline = WeakClaim(pipeline), info, host,
+                        gridItem, weak = WeakClaim(this)](
+                        std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
                         const std::function<void()>& finishCallback) {
         ContainerScope scope(id);
         if (!mediaPixelMap) {
             TAG_LOGE(AceLogTag::ACE_DRAG, "gridItem drag start failed, custom component screenshot is empty.");
             return;
         }
-        taskExecutor->PostTask(
-            [id, finishCallback]() {
-                ContainerScope scope(id);
+        taskScheduler->PostTask(
+            [finishCallback]() {
                 if (finishCallback) {
                     finishCallback();
                 }
@@ -213,15 +210,10 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
             TaskExecutor::TaskType::UI, "ArkUIGridItemDragRemoveCustomNode");
         auto pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
         CHECK_NULL_VOID(pixelMap);
-        taskExecutor->PostTask(
-            [id, weak, info, pixelMap, weakPipeline, weakHost, weakGridItem]() {
-                ContainerScope scope(id);
+        taskScheduler->PostTask(
+            [weak, weakPipeline, info, pixelMap, host, gridItem]() {
                 auto eventHub = weak.Upgrade();
                 CHECK_NULL_VOID(eventHub);
-                auto host = weakHost.Upgrade();
-                CHECK_NULL_VOID(host);
-                auto gridItem = weakGridItem.Upgrade();
-                CHECK_NULL_VOID(gridItem);
                 auto pipeline = weakPipeline.Upgrade();
                 CHECK_NULL_VOID(pipeline);
                 auto manager = pipeline->GetDragDropManager();
