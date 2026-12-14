@@ -12,6 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { ProofLauncher } from './TextAreaProof/ProofLauncher';
 
 @Entry
 @Component
@@ -41,6 +42,12 @@ struct Index {
         .onClick(() => {
           this.getUIContext().getRouter().pushUrl({ url: 'pages/06-TextAreaSample/Index' });
         })
+      ProofLauncher()
+        .alignRules({
+          middle: { anchor: '__container__', align: HorizontalAlign.Center },
+          top: { anchor: 'TextAreaSamples', align: VerticalAlign.Bottom }
+        })
+        .margin({ top: 12 })
     }
     .height('100%')
     .width('100%')
