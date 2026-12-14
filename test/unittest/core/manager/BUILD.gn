@@ -64,6 +64,7 @@ ace_unittest("drag_drop_manager_test_ng") {
   sources = [
     "$ace_root/test/mock/frameworks/core/interfaces/native/node/mock_grid_modifier.cpp",
     "drag_drop_manager_test_ng.cpp",
+    "drag_drop_manager_test_ng_branch_coverage_two.cpp",
     "drag_drop_manager_test_ng_coverage.cpp",
     "drag_drop_manager_test_ng_plus.cpp",
     "drag_drop_manager_test_ng_property_config.cpp",
