@@ -22,7 +22,7 @@ import { finalizerRegister, int32 } from "@koalaui/common"
 import { ArkUIAniModule } from "arkui.ani"
 import { RenderNode } from "./RenderNode"
 import { CommonAttribute, ArkCommonMethodPeer, CommonMethod, UIGestureEvent, UICommonEvent, UICommonEventInternal,
-    CustomProperty, AnimateParam, KeyEvent } from './component/common';
+    CustomProperty, AnimateParam, KeyEvent, TouchEvent, MouseEvent, AxisEvent } from './component/common';
 import { ArkButtonNode } from './typedNode/ArkButtonNode'
 import { ButtonOptions, ButtonAttribute, ArkButtonPeer} from './component/button'
 import { ArkCheckboxNode } from './typedNode/ArkCheckboxNode'
@@ -226,6 +226,39 @@ errorMap_.set(ERROR_CODE_NODE_CAN_NOT_BE_ADOPTED, "The parameter 'child' is inva
 errorMap_.set(ERROR_CODE_NODE_CAN_NOT_ADOPT_TO, 'Current node is invalid: the node cannot adopt children.');
 errorMap_.set(ERROR_CODE_NODE_IS_NOT_IN_ADOPTED_CHILDREN, "The parameter 'child' is invalid: the node is not adopted by the parent node.");
 
+function hasValidNativePeer(event: Object | undefined | null): boolean {
+    if (event === undefined || event === null || !(event instanceof MaterializedBase)) {
+        return false;
+    }
+    const peer = (event as MaterializedBase).getPeer();
+    return peer !== undefined && peer.ptr !== nullptr;
+}
+
+export function isValidInputEvent(event: InputEventType): boolean {
+    if (event === undefined || event === null) {
+        return false;
+    }
+    // TouchEvent supports field-based serialization and can be constructed as an object literal.
+    if (event instanceof TouchEvent) {
+        return true;
+    }
+    // MouseEvent/AxisEvent are serialized as native peer pointers, so a valid peer is required.
+    if (event instanceof MouseEvent || event instanceof AxisEvent) {
+        return hasValidNativePeer(event);
+    }
+    return false;
+}
+
+function isValidKeyEvent(event: KeyEvent): boolean {
+    // KeyEvent is always peer-serialized; require both the KeyEvent type and a valid native peer.
+    // The type check also guards against other MaterializedBase objects (e.g. a FrameNode passed via
+    // an unchecked cast) being dispatched as a key event.
+    if (!(event instanceof KeyEvent)) {
+        return false;
+    }
+    return hasValidNativePeer(event);
+}
+
 export class FrameNode implements MaterializedBase {
     private isDisposed_: boolean = false;
     peer?: Finalizable | undefined = undefined
@@ -331,9 +364,17 @@ export class FrameNode implements MaterializedBase {
         return FrameNodeExtender.isModifiable(this.peer!.ptr);
     }
     public dispatchInputEvent(event: InputEventType, competitionStrategy?: CompetitionStrategy): boolean {
+        if (!isValidInputEvent(event)) {
+            console.error('FrameNode dispatchInputEvent rejected: event is not a TouchEvent, nor a MouseEvent/AxisEvent with a valid native peer');
+            return false;
+        }
         return FrameNodeExtender.dispatchInputEvent(this, event, competitionStrategy);
     }
     public dispatchKeyEvent(event: KeyEvent): boolean {
+        if (!isValidKeyEvent(event)) {
+            console.error('FrameNode dispatchKeyEvent rejected: event is not a KeyEvent with a valid native peer');
+            return false;
+        }
         return FrameNodeExtender.dispatchKeyEvent(this, event);
     }
     public checkIfCanCrossLanguageTreeOperating(): boolean {
