@@ -148,6 +148,7 @@ void SubwindowManager::ShowDialogStatic(DialogProperties& dialogProps,
             if (!AddSubwindow(containerId, SubwindowType::TYPE_DIALOG, subwindow)) {
                 subwindow->DestroyWindow();
                 subwindow = GetSubwindowByType(containerId, SubwindowType::TYPE_DIALOG);
+                CHECK_NULL_VOID(subwindow);
             }
         }
         subwindow->ShowDialogStatic(dialogProps, std::move(callback));
@@ -183,6 +184,7 @@ void SubwindowManager::ShowActionMenuStatic(DialogProperties& dialogProps,
             if (!AddSubwindow(containerId, SubwindowType::TYPE_DIALOG, subwindow)) {
                 subwindow->DestroyWindow();
                 subwindow = GetSubwindowByType(containerId, SubwindowType::TYPE_DIALOG);
+                CHECK_NULL_VOID(subwindow);
             }
         }
         subwindow->ShowActionMenuStatic(dialogProps, std::move(callback));
@@ -213,6 +215,7 @@ void SubwindowManager::OpenCustomDialogStatic(DialogProperties &dialogProps,
             if (!AddSubwindow(containerId, SubwindowType::TYPE_DIALOG, subwindow)) {
                 subwindow->DestroyWindow();
                 subwindow = GetSubwindowByType(containerId, SubwindowType::TYPE_DIALOG);
+                CHECK_NULL_VOID(subwindow);
             }
         }
         subwindow->OpenCustomDialogStatic(tmpDialogProps, std::move(callback));
