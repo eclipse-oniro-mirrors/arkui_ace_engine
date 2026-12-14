@@ -572,6 +572,38 @@ HWTEST_F(ScrollableCoverTestNg, InitializeTest003, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SetFrictionWithoutScrollableTheme
+ * @tc.desc: Verify that SetFriction preserves the current value when the scrollable theme is unavailable.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ScrollableCoverTestNg, SetFrictionWithoutScrollableTheme, TestSize.Level1)
+{
+    auto pattern = scroll_->GetPattern<PartiallyMockedScrollable>();
+    ASSERT_NE(pattern, nullptr);
+    auto context = pattern->GetContext();
+    ASSERT_NE(context, nullptr);
+    auto container = Container::CurrentSafely();
+    ASSERT_NE(container, nullptr);
+
+    constexpr double initialFriction = 0.75;
+    pattern->SetFriction(initialFriction);
+    ASSERT_DOUBLE_EQ(pattern->GetFriction(), initialFriction);
+
+    auto originalThemeManager = context->GetThemeManager();
+    auto themeManager = AceType::MakeRefPtr<MockThemeManager>();
+    EXPECT_CALL(*themeManager, GetTheme(ScrollableTheme::TypeId())).Times(1).WillOnce(Return(RefPtr<Theme>()));
+    context->SetThemeManager(themeManager);
+
+    const auto originalApiTargetVersion = container->GetApiTargetVersion();
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_THIRTEEN));
+    pattern->SetFriction(0.0);
+    container->SetApiTargetVersion(originalApiTargetVersion);
+    context->SetThemeManager(originalThemeManager);
+
+    EXPECT_DOUBLE_EQ(pattern->GetFriction(), initialFriction);
+}
+
+/**
  * @tc.name: HandleTouchCancel001
  * @tc.desc: Test the behavior of the HandleTouchCancel method
  * @tc.type: FUNC

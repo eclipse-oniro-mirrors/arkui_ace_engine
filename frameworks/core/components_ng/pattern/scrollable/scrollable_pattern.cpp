@@ -2656,6 +2656,7 @@ void ScrollablePattern::SetFriction(double friction)
             auto context = GetContext();
             CHECK_NULL_VOID(context);
             auto scrollableTheme = context->GetTheme<ScrollableTheme>();
+            CHECK_NULL_VOID(scrollableTheme);
             friction = scrollableTheme->GetFriction();
         }
         double ret = SystemProperties::GetSrollableFriction();

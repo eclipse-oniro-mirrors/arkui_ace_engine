@@ -167,7 +167,7 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
 
     auto host = GetFrameNode();
     CHECK_NULL_VOID(host);
-    auto pipeline = host->GetContext();
+    auto pipeline = host->GetContextRefPtr();
     CHECK_NULL_VOID(pipeline);
 
     auto globalX = static_cast<float>(info.GetGlobalPoint().GetX());
@@ -186,34 +186,43 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
     CHECK_NULL_VOID(customNode);
     auto dragDropManager = pipeline->GetDragDropManager();
     CHECK_NULL_VOID(dragDropManager);
+#if defined(PIXEL_MAP_SUPPORTED)
+    auto taskExecutor = pipeline->GetTaskExecutor();
+    CHECK_NULL_VOID(taskExecutor);
+#endif
     dragDropManager->SetDraggingPointer(info.GetPointerId());
     dragDropManager->SetDraggingPressedState(true);
     dragDropManager->SetDragStartPoint(info.GetGlobalPoint().GetX(), info.GetGlobalPoint().GetY());
 #if defined(PIXEL_MAP_SUPPORTED)
-    auto callback = [id = Container::CurrentId(), pipeline, info, host, gridItem, weak = WeakClaim(this)](
+    auto callback = [id = pipeline->GetInstanceId(), taskExecutor, info, weakHost = WeakClaim(RawPtr(host)),
+                        weakGridItem = WeakClaim(RawPtr(gridItem)), weak = WeakClaim(this)](
                         std::shared_ptr<Media::PixelMap> mediaPixelMap, int32_t /*arg*/,
                         const std::function<void()>& finishCallback) {
-        ContainerScope scope(id);
+        if (finishCallback) {
+            taskExecutor->PostTask(
+                [id, finishCallback]() {
+                    ContainerScope scope(id);
+                    finishCallback();
+                },
+                TaskExecutor::TaskType::UI, "ArkUIGridItemDragRemoveCustomNode");
+        }
         if (!mediaPixelMap) {
             TAG_LOGE(AceLogTag::ACE_DRAG, "gridItem drag start failed, custom component screenshot is empty.");
             return;
         }
-        CHECK_NULL_VOID(pipeline);
-        auto taskScheduler = pipeline->GetTaskExecutor();
-        CHECK_NULL_VOID(taskScheduler);
-        taskScheduler->PostTask(
-            [finishCallback]() {
-                if (finishCallback) {
-                    finishCallback();
-                }
-            },
-            TaskExecutor::TaskType::UI, "ArkUIGridItemDragRemoveCustomNode");
         auto pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
         CHECK_NULL_VOID(pixelMap);
-        taskScheduler->PostTask(
-            [weak, pipeline, info, pixelMap, host, gridItem]() {
+        taskExecutor->PostTask(
+            [id, weak, info, pixelMap, weakHost, weakGridItem]() {
+                ContainerScope scope(id);
                 auto eventHub = weak.Upgrade();
                 CHECK_NULL_VOID(eventHub);
+                auto host = weakHost.Upgrade();
+                CHECK_NULL_VOID(host);
+                auto gridItem = weakGridItem.Upgrade();
+                CHECK_NULL_VOID(gridItem);
+                auto pipeline = host->GetContextRefPtr();
+                CHECK_NULL_VOID(pipeline);
                 auto manager = pipeline->GetDragDropManager();
                 CHECK_NULL_VOID(manager);
                 eventHub->dragDropProxy_ = manager->CreateAndShowItemDragOverlay(pixelMap, info, eventHub);
