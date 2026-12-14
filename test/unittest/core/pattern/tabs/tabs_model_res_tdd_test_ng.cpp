@@ -171,7 +171,7 @@ HWTEST_F(TabsModelResTddTestNg, SetTabBarActiveItemVibrancyBranches001, TestSize
     ASSERT_NE(child0, nullptr);
     auto rc0 = child0->GetRenderContext();
     ASSERT_NE(rc0, nullptr);
- 
+
     // ViewAbstract::SetVibrancyMode is a no-op when UiMaterialLevel is SMOOTH, and the
     // test environment defaults to SMOOTH. Force a non-SMOOTH level so the vibrancy
     // write reaches the render context (restored in TearDown).
@@ -179,7 +179,7 @@ HWTEST_F(TabsModelResTddTestNg, SetTabBarActiveItemVibrancyBranches001, TestSize
     TabsModelNG::SetTabBarActiveItemVibrancy(node, VibrancyMode::BRIGHTEN);
     EXPECT_EQ(layoutProperty_->GetActivedVibrancyModeValue(), VibrancyMode::BRIGHTEN);
     EXPECT_EQ(rc0->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::BRIGHTEN);
- 
+
     TabsModelNG::SetTabBarActiveItemVibrancy(node, VibrancyMode::DISABLED);
     EXPECT_EQ(layoutProperty_->GetActivedVibrancyModeValue(), VibrancyMode::DISABLED);
     EXPECT_EQ(rc0->GetVibrancyModeValue(VibrancyMode::DISABLED), VibrancyMode::DISABLED);
