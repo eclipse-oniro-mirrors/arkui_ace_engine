@@ -167,7 +167,7 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
 
     auto host = GetFrameNode();
     CHECK_NULL_VOID(host);
-    auto pipeline = host->GetContext();
+    auto pipeline = host->GetContextRefPtr();
     CHECK_NULL_VOID(pipeline);
 
     auto globalX = static_cast<float>(info.GetGlobalPoint().GetX());
