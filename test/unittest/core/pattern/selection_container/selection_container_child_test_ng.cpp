@@ -631,7 +631,8 @@ HWTEST_F(SelectionContainerChildTest, ClearSelectionContainerTest002, TestSize.L
 
 /**
  * @tc.name: SyncShiftFlagToContainerTest001
- * @tc.desc: SyncShiftFlagToContainer writes the shift flag into the attached container and IsContainerShiftFlagSet reflects it.
+ * @tc.desc: SyncShiftFlagToContainer writes the shift flag into the attached container and IsContainerShiftFlagSet
+ * reflects it.
  * @tc.type: FUNC
  */
 HWTEST_F(SelectionContainerChildTest, SyncShiftFlagToContainerTest001, TestSize.Level1)
