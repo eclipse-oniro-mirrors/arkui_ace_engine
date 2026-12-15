@@ -37,9 +37,6 @@
 #undef PRIVATE
 #undef PROTECTED
 
-using namespace testing;
-using namespace testing::ext;
-
 namespace OHOS::Ace::NG {
 namespace {
 const std::list<std::optional<std::string>> LAZY_FOR_EACH_NODE_IDS = { "0", "1", "2", "3", "4", "5", "6" };

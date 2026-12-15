@@ -320,4 +320,169 @@ HWTEST_F(BuilderUtilsTest, BuilderUtilsTest004, TestSize.Level1)
     BuilderUtils::RemoveBuilderFromParent(nullptr, nullptr);
     BuilderUtils::RemoveBuilderFromParent(secondedNode, nullptr);
 }
+
+/**
+ * @tc.name: BuilderUtilsTest005
+ * @tc.desc: Test GetBuilderNodes skips builder containers and C nodes during traversal.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BuilderUtilsTest, BuilderUtilsTest005, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a tree with a builder root inside a builder container,
+     *            a builder root under a plain node and a builder root under a C node.
+     *├─ rootNode
+     *│ ├─ containerNode (NodeSlot, skip subtree)
+     *│ │  └─ builderRootHidden (true)
+     *│ ├─ midNode
+     *│ │  └─ builderRootMid (true)
+     *│ └─ cNode (C node, skip subtree)
+     *│    └─ builderRootC (true)
+     */
+    auto rootNode = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto containerNode = NG::FrameNode::GetOrCreateFrameNode(
+        V2::JS_NODE_SLOT_ETS_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto midNode = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto cNode = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto builderRootHidden = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto builderRootMid = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto builderRootC = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+
+    rootNode->AddChild(containerNode);
+    containerNode->AddChild(builderRootHidden);
+    rootNode->AddChild(midNode);
+    midNode->AddChild(builderRootMid);
+    rootNode->AddChild(cNode);
+    cNode->AddChild(builderRootC);
+    builderRootHidden->SetJsBuilderNodeId(containerNode->GetId());
+    builderRootMid->SetJsBuilderNodeId(midNode->GetId());
+    builderRootC->SetJsBuilderNodeId(cNode->GetId());
+    cNode->setIsCNode(true);
+
+    /**
+     * @tc.steps: step2. Call GetBuilderNodes on the root.
+     * @tc.expected: step2. Only the builder root under the plain node is collected;
+     *               container and C node subtrees are skipped.
+     */
+    std::list<RefPtr<NG::UINode>> nodes;
+    BuilderUtils::GetBuilderNodes(rootNode, nodes);
+    ASSERT_EQ(nodes.size(), 1);
+    EXPECT_EQ(nodes.front(), builderRootMid);
+}
+
+/**
+ * @tc.name: BuilderUtilsTest006
+ * @tc.desc: Test AddBuilderToParent and RemoveBuilderFromParent walk up to the
+ *           ancestor builder container / builder root and pass ordered node ids.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BuilderUtilsTest, BuilderUtilsTest006, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a builder root nested under a container and under
+     *            another builder root through a plain middle node.
+     *├─ containerNode (NodeSlot)
+     *│ └─ parentNode
+     *│    └─ builderRootChild (true)
+     *├─ builderRootParent (true)
+     *│ └─ parentNode2
+     *│    └─ builderRootChild2 (true)
+     */
+    auto containerNode = NG::FrameNode::GetOrCreateFrameNode(
+        V2::JS_NODE_SLOT_ETS_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto parentNode = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto builderRootChild = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto builderRootParent = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto parentNode2 = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto builderRootChild2 = NG::FrameNode::GetOrCreateFrameNode(
+        TEST_NODE_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+
+    containerNode->AddChild(parentNode);
+    parentNode->AddChild(builderRootChild);
+    builderRootParent->AddChild(parentNode2);
+    parentNode2->AddChild(builderRootChild2);
+    builderRootChild->SetJsBuilderNodeId(parentNode->GetId());
+    builderRootParent->SetJsBuilderNodeId(containerNode->GetId());
+    builderRootChild2->SetJsBuilderNodeId(parentNode2->GetId());
+
+    auto context = AceType::MakeRefPtr<NG::MockPipelineContext>();
+    ASSERT_NE(context, nullptr);
+    containerNode->context_ = AceType::RawPtr(context);
+    parentNode->context_ = AceType::RawPtr(context);
+    builderRootChild->context_ = AceType::RawPtr(context);
+    builderRootParent->context_ = AceType::RawPtr(context);
+    parentNode2->context_ = AceType::RawPtr(context);
+    builderRootChild2->context_ = AceType::RawPtr(context);
+    auto frontend = AceType::MakeRefPtr<MockFrontend>();
+    context->weakFrontend_ = AceType::WeakClaim(AceType::RawPtr(frontend));
+    Mock::AllowLeak(AceType::RawPtr(frontend));
+
+    /**
+     * @tc.steps: step2. Add/Remove a builder root whose parent chain ends at the container.
+     * @tc.expected: step2. The container add/delete functions are invoked with the
+     *               container node id followed by the child builder node id.
+     */
+    EXPECT_CALL(*frontend,
+        BuilderNodeFunc("__addBuilderNode__",
+            ElementsAre(containerNode->GetId(), builderRootChild->GetJsBuilderNodeId()))).Times(1);
+    BuilderUtils::AddBuilderToParent(parentNode, builderRootChild);
+    EXPECT_CALL(*frontend,
+        BuilderNodeFunc("__deleteBuilderNode__",
+            ElementsAre(containerNode->GetId(), builderRootChild->GetJsBuilderNodeId()))).Times(1);
+    BuilderUtils::RemoveBuilderFromParent(parentNode, builderRootChild);
+
+    /**
+     * @tc.steps: step3. Add/Remove a builder root whose parent chain ends at another
+     *            builder root.
+     * @tc.expected: step3. The builder add/delete functions are invoked with the
+     *               ancestor builder node id followed by the child builder node id.
+     */
+    EXPECT_CALL(*frontend,
+        BuilderNodeFunc("__addBuilderNodeToBuilder__",
+            ElementsAre(builderRootParent->GetJsBuilderNodeId(), builderRootChild2->GetJsBuilderNodeId()))).Times(1);
+    BuilderUtils::AddBuilderToParent(parentNode2, builderRootChild2);
+    EXPECT_CALL(*frontend,
+        BuilderNodeFunc("__deleteBuilderNodeFromBuilder__",
+            ElementsAre(builderRootParent->GetJsBuilderNodeId(), builderRootChild2->GetJsBuilderNodeId()))).Times(1);
+    BuilderUtils::RemoveBuilderFromParent(parentNode2, builderRootChild2);
+}
+
+/**
+ * @tc.name: BuilderUtilsTest007
+ * @tc.desc: Test ClearChildInBuilderContainer with an empty node list does not call the
+ *           frontend builder function.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BuilderUtilsTest, BuilderUtilsTest007, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create a container node with an empty builder node list.
+     */
+    auto containerNode = NG::FrameNode::GetOrCreateFrameNode(
+        V2::JS_NODE_SLOT_ETS_TAG, UNIQUED_ID_OF_TEST_NODE++, []() { return AceType::MakeRefPtr<NG::Pattern>(); });
+    auto context = AceType::MakeRefPtr<NG::MockPipelineContext>();
+    ASSERT_NE(context, nullptr);
+    containerNode->context_ = AceType::RawPtr(context);
+    auto frontend = AceType::MakeRefPtr<MockFrontend>();
+    context->weakFrontend_ = AceType::WeakClaim(AceType::RawPtr(frontend));
+
+    /**
+     * @tc.steps: step2. Call ClearChildInBuilderContainer with an empty node list.
+     * @tc.expected: step2. The "__deleteBuilderNode__" frontend function is not called.
+     */
+    std::list<RefPtr<NG::UINode>> nodes;
+    EXPECT_CALL(*frontend, BuilderNodeFunc("__deleteBuilderNode__", _)).Times(0);
+    Mock::AllowLeak(AceType::RawPtr(frontend));
+    BuilderUtils::ClearChildInBuilderContainer(containerNode->GetId(), nodes);
+}
 } // namespace OHOS::Ace
