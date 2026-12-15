@@ -259,7 +259,7 @@ RecoverableStorage **不替代** PersistentStorage/PersistenceV2：前者仅保�
 
 1. **保存**（应用被杀/异常退出前）：系统调用 `GetContentInfo`（`ContentInfoType 2/3`）→ `FrontendDelegateDeclarative` → `__RecoverableStorageHook__.extractSnapshot(instanceId)` → `RecoverableStorageImpl.buildPartitionValues` → JSON 序列化 → 嵌入 `recoverableStorage` 字段。
 2. **恢复**（应用重启后）：`FrontendDelegateDeclarative::RestoreRouterStack` 解析 `recoverableStorage` 字段 → `__RecoverableStorageHook__.setRestoredData(instanceId, json)` → `RecoverableStorageImpl.setRestoredData` → 缓存到 `restored_`。
-3. **消费**（组件首次 `connect` 时）：`connect` 检查 `restored_` 缓存 → `DataCoder.restoreTo` 反序列化到 `defaultCreator` 创建的实例 → 返回恢复后的值。
+3. **消费**（组件第一次 `connect` 时）：`connect` 检查 `restored_` 缓存 → `DataCoder.restoreTo` 反序列化到 `defaultCreator` 创建的实例 → 返回恢复后的值。
 
 ### 错误码
 

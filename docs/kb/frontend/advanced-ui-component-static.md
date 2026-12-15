@@ -33,7 +33,7 @@
 - `@ohos.arkui.advanced.Dialog.ets` / `DialogV2.ets`
 - `@ohos.arkui.advanced.EditableTitleBar.ets` / `EditableTitleBarV2.ets`
 - `@ohos.arkui.advanced.Popup.ets`
-- 其他高级组件
+- 其余高级组件
 
 ### 字节码生成管线
 

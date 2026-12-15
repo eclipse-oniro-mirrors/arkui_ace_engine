@@ -6,7 +6,7 @@
 
 ## 定位
 
-ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露给应用（JS/ArkTS 侧）的 NAPI 绑定层。它与 C-API（`interfaces/native/node/`，NDK Modifier 体系）和 ANI（`interfaces/ets/ani/`）构成 ArkUI 的三路接口并行体系。NAPI 层负责将 native FrameNode/组件能力以 `napi_value` 形式暴露给 JS 运行时，并通过 `napi_unwrap`/`napi_unwrap_s` 等完成 JS 对象与 native 句柄的解包。
+ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露给应用（JS/ArkTS 侧）的 NAPI 绑定层。它与 C-API（`interfaces/native/node/`，native Modifier 体系）和 ANI（`interfaces/ets/ani/`）构成 ArkUI 的三路接口并行体系。NAPI 层负责将 native FrameNode/组件能力以 `napi_value` 形式暴露给 JS 运行时，并通过 `napi_unwrap`/`napi_unwrap_s` 等完成 JS 对象与 native 句柄的解包。
 
 ## 快速路由
 
@@ -73,7 +73,7 @@ ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露�
 | 接口 | 目录 | 形态 | 说明 |
 |------|------|------|------|
 | NAPI | `interfaces/napi/` | JS↔native | 应用 JS/ArkTS 调用 native 的 NAPI 绑定 |
-| C-API / NDK | `interfaces/native/node/` | C ABI | Modifier/Node C-API（`node_modifier.cpp`/`style_modifier.cpp`），跨语言 C ABI |
+| C-API（native） | `interfaces/native/node/` | C ABI | Modifier/Node C-API（`node_modifier.cpp`/`style_modifier.cpp`），跨语言 C ABI |
 | ANI | `interfaces/ets/ani/` | ArkTS native | ArkTS 静态 native 接口（ani modifier/accessor） |
 
 ### 关键约束

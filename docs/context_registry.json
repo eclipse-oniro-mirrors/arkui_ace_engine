@@ -13335,7 +13335,6 @@
         "napi",
         "napi_unwrap",
         "napi_unwrap_s",
-        "NDK",
         "native_node_napi",
         "interfaces/napi",
         "napi_value",

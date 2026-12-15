@@ -34,7 +34,7 @@ V1 使用 `@Component`/`@State`/`@Prop`/`@Provide` 装饰器；V2 使用 `@Obser
 |------|----------|------|
 | Dynamic API | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.advanced.EditableTitleBar.d.ts` | `@ohos.arkui.advanced.EditableTitleBar` 动态声明 |
 | Static API | `<OH_ROOT>/interface/sdk-js/api/@ohos.arkui.advanced.EditableTitleBar.static.d.ets` | `@ohos.arkui.advanced.EditableTitleBar` 静态声明 |
-| CAPI / NDK | 无 | 高级组件无独立 C API 接口 |
+| CAPI（native） | 无 | 高级组件无独立 C API 接口 |
 
 API 检索建议：
 
