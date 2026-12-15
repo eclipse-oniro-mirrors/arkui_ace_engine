@@ -3196,7 +3196,7 @@ export class ToolBarContainer extends ViewV2 {
                         advancedToolBarModifier: this.toolbars[index].advancedToolBarModifier,
                         bridge: this.bridges[index],
                     }, undefined, elmtId, () => {
-                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2977, col: 7 });
+                    }, { page: 'library/src/main/ets/components/ToolBarContainer.ets', line: 2976, col: 7 });
                     ViewV2.create(componentCall);
                     let paramsLambda = () => {
                         return {
@@ -3298,7 +3298,7 @@ export class ToolBarContainer extends ViewV2 {
                                 }, undefined, elmtId, () => {
                                 }, {
                                     page: 'library/src/main/ets/components/ToolBarContainer.ets',
-                                    line: 3035,
+                                    line: 3034,
                                     col: 9
                                 });
                                 ViewV2.create(componentCall);

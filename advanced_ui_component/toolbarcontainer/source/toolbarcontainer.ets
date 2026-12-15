@@ -2706,7 +2706,6 @@ export struct ToolBarContainer {
     if (fromBuoy && direction !== undefined) { //修复水平拖到垂直时，方向切换跳动的问题
       rs.direction = direction;
       this.bridges[index]?.setDirection?.(direction);
-      // this.syncToolBarSizeForDirection(index, direction);
     }
 
     setTimeout(() => {

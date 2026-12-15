@@ -844,6 +844,28 @@ interface AdvZoneMetrics {
 
 type AdvancedToolBarV2Entry = AdvancedToolBarV2Item | ToolBarV2ItemGroup;
 
+//=====参数规范化=====
+class ToolBarParamUtils {
+  static getEffectivePlacement(placement: ToolBarV2ItemPlacement | undefined,
+    defaultPlacement: ToolBarV2ItemPlacement = ToolBarV2ItemPlacement.MAIN): ToolBarV2ItemPlacement {
+    if (placement === ToolBarV2ItemPlacement.MAIN || placement === ToolBarV2ItemPlacement.LEADING ||
+      placement === ToolBarV2ItemPlacement.TRAILING) {
+      return placement;
+    }
+    return defaultPlacement;
+  }
+
+  static normalizeAdvAreaResizeMode(mode?: ToolBarV2ResizeMode,
+    defaultMode: ToolBarV2ResizeMode = ToolBarV2ResizeMode.NONE): ToolBarV2ResizeMode {
+    if (mode === ToolBarV2ResizeMode.ENABLED ||
+      mode === ToolBarV2ResizeMode.START_PREFERRED ||
+      mode === ToolBarV2ResizeMode.END_PREFERRED) {
+      return mode;
+    }
+    return defaultMode;
+  }
+}
+
 /**
  * 内部 bridge 接口，由容器侧实现并通过 @Provider 注入。
  * 跨 SO 时各模块独立定义此接口，运行时按对象引用匹配，不共享 class 定义。
@@ -1244,19 +1266,19 @@ export struct ToolBarV2 {
 
   @Computed
   get leadingResizeMode(): ToolBarV2ResizeMode {
-    return this.normalizeAdvAreaResizeMode(
+    return ToolBarParamUtils.normalizeAdvAreaResizeMode(
       this.advancedToolBarModifier?.resizeConfigsValue?.leading);
   }
 
   @Computed
   get mainResizeMode(): ToolBarV2ResizeMode {
-    return this.normalizeAdvAreaResizeMode(
+    return ToolBarParamUtils.normalizeAdvAreaResizeMode(
       this.advancedToolBarModifier?.resizeConfigsValue?.main);
   }
 
   @Computed
   get trailingResizeMode(): ToolBarV2ResizeMode {
-    return this.normalizeAdvAreaResizeMode(
+    return ToolBarParamUtils.normalizeAdvAreaResizeMode(
       this.advancedToolBarModifier?.resizeConfigsValue?.trailing);
   }
 
@@ -2113,6 +2135,7 @@ export struct ToolBarV2 {
               .fontWeight(this.getEffectiveTitleFontWeight())
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .wordBreak(WordBreak.BREAK_ALL)
               .constraintSize(this.getAdvTitleConstraintSize())
             Text(this.advTitleConfigs?.subTitleContent)
               .fontSize(this.getEffectiveSubtitleFontSize())
@@ -2120,6 +2143,7 @@ export struct ToolBarV2 {
               .fontWeight(this.getEffectiveSubtitleFontWeight())
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .wordBreak(WordBreak.BREAK_ALL)
               .constraintSize(this.getAdvSubtitleConstraintSize())
               .margin({ top: $r('sys.float.padding_level1') })
           }
@@ -2134,6 +2158,7 @@ export struct ToolBarV2 {
             .fontWeight(this.getEffectiveTitleFontWeight())
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .wordBreak(WordBreak.BREAK_ALL)
             .constraintSize(this.getAdvTitleConstraintSize())
             .onSizeChange((_oldValue: SizeOptions, newValue: SizeOptions) => {
               this.onAdvTitleSizeChange(newValue);
@@ -2363,7 +2388,7 @@ export struct ToolBarV2 {
     if (this.advAreaResizePlacement === undefined) {
       return undefined;
     }
-    const placement = this.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
+    const placement = ToolBarParamUtils.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
     if (this.getAdvAreaResizeTargetEntry(placement) !== entry) {
       return undefined;
     }
@@ -2571,12 +2596,8 @@ export struct ToolBarV2 {
     const vertical = this.isVertical();
     const mainReference = vertical ? (crossRef ?? 0) : (mainRef ?? 0);
     const crossReference = vertical ? (mainRef ?? 0) : (crossRef ?? 0);
-    const capMain = vertical ? this.constraintMaxHeight : this.constraintMaxWidth;
-    const capCross = vertical ? this.constraintMaxWidth : this.constraintMaxHeight;
-    const configMain = this.getAdvMainAxisBudget(mainReference);
-    const configCross = this.getEffectiveToolBarCross(crossReference);
-    const mainSize = capMain !== undefined && capMain > 0 ? Math.min(configMain, capMain) : configMain;
-    const crossSize = capCross !== undefined && capCross > 0 ? Math.min(configCross, capCross) : configCross;
+    const mainSize = this.getConstrainedAdvMainAxisLength(mainReference);
+    const crossSize = this.getEffectiveToolBarCross(crossReference);
     if (mainSize > 0) {
       this.advBudgetSeeded = false;
       this.advStableBudget = -1;
@@ -3372,6 +3393,20 @@ export struct ToolBarV2 {
     return Math.max(0, this.advMainAxisSize);
   }
 
+  private getConstrainedAdvMainAxisLength(percentRef?: number): number {
+    const budget = this.getAdvMainAxisBudget(percentRef);
+    if (this.isVertical()) {
+      if (this.constraintMaxHeight !== undefined) {
+        return Math.min(budget, this.constraintMaxHeight);
+      }
+    } else {
+      if (this.constraintMaxWidth !== undefined) {
+        return Math.min(budget, this.constraintMaxWidth);
+      }
+    }
+    return budget;
+  }
+
   private getEffectiveCrossAxisLength(): LengthMetrics {
     return this.advancedToolBarModifier?.crossAxisLengthValue ?? LengthMetrics.vp(DEFAULT_TOOLBAR_HEIGHT);
   }
@@ -3803,19 +3838,11 @@ export struct ToolBarV2 {
     return LengthMetrics.vp(DEFAULT_ITEM_CROSS_AXIS);
   }
 
-  private getEffectivePlacement(raw: ToolBarV2ItemPlacement | undefined): ToolBarV2ItemPlacement {
-    if (raw === ToolBarV2ItemPlacement.MAIN || raw === ToolBarV2ItemPlacement.LEADING ||
-      raw === ToolBarV2ItemPlacement.TRAILING) {
-      return raw;
-    }
-    return ToolBarV2ItemPlacement.MAIN;
-  }
-
   private getItemsByPlacement(placement: ToolBarV2ItemPlacement): Array<AdvancedToolBarV2Entry> {
     const result: Array<AdvancedToolBarV2Entry> = [];
     for (let i = 0; i < this.advEntries.length; i++) {
       const entry = this.advEntries[i];
-      const entryPlacement = this.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
+      const entryPlacement = ToolBarParamUtils.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
       if (entryPlacement === placement) {
         result.push(entry);
       }
@@ -4182,7 +4209,7 @@ export struct ToolBarV2 {
     }
     for (let i = 0; i < this.advEntries.length; i++) {
       const entry = this.advEntries[i];
-      const placement = this.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
+      const placement = ToolBarParamUtils.getEffectivePlacement((entry as ToolBarV2ItemGroup).placement);
       let unitWidth = 0;
       if (this.isToolBarItemGroup(entry)) {
         unitWidth = this.computeAdvGroupUnitWidth(entry as ToolBarV2ItemGroup, hidden);
@@ -4577,21 +4604,12 @@ export struct ToolBarV2 {
       return ToolBarV2ResizeMode.NONE;
     }
     if (placement === ToolBarV2ItemPlacement.LEADING) {
-      return this.normalizeAdvAreaResizeMode(configs.leading);
+      return ToolBarParamUtils.normalizeAdvAreaResizeMode(configs.leading);
     }
     if (placement === ToolBarV2ItemPlacement.TRAILING) {
-      return this.normalizeAdvAreaResizeMode(configs.trailing);
+      return ToolBarParamUtils.normalizeAdvAreaResizeMode(configs.trailing);
     }
-    return this.normalizeAdvAreaResizeMode(configs.main);
-  }
-
-  private normalizeAdvAreaResizeMode(mode?: ToolBarV2ResizeMode): ToolBarV2ResizeMode {
-    if (mode === ToolBarV2ResizeMode.ENABLED ||
-      mode === ToolBarV2ResizeMode.START_PREFERRED ||
-      mode === ToolBarV2ResizeMode.END_PREFERRED) {
-      return mode;
-    }
-    return ToolBarV2ResizeMode.NONE;
+    return ToolBarParamUtils.normalizeAdvAreaResizeMode(configs.main);
   }
 
   private onAdvAreaResizeModeChange(placement: ToolBarV2ItemPlacement, mode: ToolBarV2ResizeMode): void {
@@ -4859,7 +4877,7 @@ export struct ToolBarV2 {
 
   private getAdvAreaResizeMaxSize(placement: ToolBarV2ItemPlacement): number {
     const bounds = this.getAdvAreaResizeBounds(placement);
-    const budget = this.getAdvMainAxisBudget();
+    const budget = this.getConstrainedAdvMainAxisLength();
     if (budget <= 0) {
       return bounds[1];
     }
@@ -4974,6 +4992,20 @@ export struct ToolBarV2 {
     return this.getAdvAreaItems(resizePlacement).includes(item);
   }
 
+  private computeAdvOtherWidthExcludingTitle(hidden: Set<AdvancedToolBarV2Item>): number {
+    const metrics = this.computeAdvZoneWidths(hidden, 0);
+    const titlePlacement = this.getEffectiveTitlePlacement();
+    let applied = metrics.main;
+    if (titlePlacement === ToolBarV2ItemPlacement.LEADING) {
+      applied = metrics.leading;
+    } else if (titlePlacement === ToolBarV2ItemPlacement.TRAILING) {
+      applied = metrics.trailing;
+    }
+    const natural = this.computeAdvAreaNaturalWidth(titlePlacement, hidden, 0);
+    return metrics.leading + metrics.main + metrics.trailing - applied + natural +
+      this.computeAdvGapCount(metrics) * DEFAULT_ZONE_GAP;
+  }
+
   private computeAdvVisibility(budgetOverride?: number, animateVisible: boolean = true,
     forceFresh: boolean = false): void {
     if (!forceFresh && this.advIsComputingVisibility) {
@@ -4982,7 +5014,7 @@ export struct ToolBarV2 {
       this.scheduleAdvVisibilityRecompute();
       return;
     }
-    const budget = budgetOverride ?? this.getAdvMainAxisBudget();
+    const budget = budgetOverride ?? this.getConstrainedAdvMainAxisLength();
     if (budget <= 0) {
       return;
     }
@@ -5002,9 +5034,7 @@ export struct ToolBarV2 {
       if (this.hasAdvTitle()) {
         // 标题优先：先把标题压到剩余空间，只有标题到 minLength 还放不下时才收纳 item
         const minLength = this.getEffectiveTitleMinLength();
-        const base = this.computeAdvZoneWidths(hidden, 0);
-        const otherWidth = base.leading + base.main + base.trailing +
-          this.computeAdvGapCount(base) * DEFAULT_ZONE_GAP;
+        const otherWidth = this.computeAdvOtherWidthExcludingTitle(hidden);
         const available = Math.max(0, budget - otherWidth);
         const fallback = Math.max(minLength, Math.min(available, budget * 0.5));
         const natural = this.advTitleNaturalWidth > 0 ? this.advTitleNaturalWidth : fallback;
@@ -5052,7 +5082,7 @@ export struct ToolBarV2 {
     if (placement === ToolBarV2ItemPlacement.TRAILING) {
       return FlexAlign.End;
     }
-    const budget = this.getAdvMainAxisBudget();
+    const budget = this.getConstrainedAdvMainAxisLength();
     const renderMetrics = this.getRenderMetrics();
     const liveOffset = this.computeAdvMainOffset(renderMetrics, budget);
     return this.isAdvMainOffsetClamped(renderMetrics, budget, liveOffset) ?
@@ -5106,7 +5136,7 @@ export struct ToolBarV2 {
         offset = t > 0 ? t + gap : 0;
       }
     } else {
-      const budget = this.getAdvMainAxisBudget();
+      const budget = this.getConstrainedAdvMainAxisLength();
       const liveOffset = this.computeAdvMainOffset(renderMetrics, budget);
       if (placement === ToolBarV2ItemPlacement.MAIN && liveOffset > 0 &&
         this.isAdvMainOffsetClamped(renderMetrics, budget, liveOffset)) {
@@ -5331,9 +5361,9 @@ export struct ToolBarV2 {
     }
     const entry = this.buoyContext.getBuoyRepresentativeEntry();
     if (entry instanceof ToolBarV2ItemGroup) {
-      return this.getEffectivePlacement(entry.placement) === placement;
+      return ToolBarParamUtils.getEffectivePlacement(entry.placement) === placement;
     } else if (entry instanceof AdvancedToolBarV2Item) {
-      return this.getEffectivePlacement(entry.placement) === placement;
+      return ToolBarParamUtils.getEffectivePlacement(entry.placement) === placement;
     } else {
       return false;
     }
@@ -5440,7 +5470,7 @@ export struct ToolBarV2 {
     if (!this.isBuoyMode()) {
       return 0;
     }
-    const zone = this.getEffectivePlacement(placement);
+    const zone = ToolBarParamUtils.getEffectivePlacement(placement);
     const entries = this.getItemsByPlacement(zone);
     let index = -1;
     for (let i = 0; i < entries.length; i++) {
