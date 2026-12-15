@@ -3117,6 +3117,7 @@ export struct ToolBarV2 {
     }
     for (let i = 0; i < this.advHiddenItems.length; i++) {
       const item = this.advHiddenItems[i];
+      // builder 项不会进入溢出菜单，这里与 getAdvOverflowMenuItems 保持一致地跳过
       if (item.builder !== undefined) {
         continue;
       }
@@ -3889,6 +3890,7 @@ export struct ToolBarV2 {
         continue;
       }
       const item = raw as AdvancedToolBarV2Item;
+      // 自定义 builder 项与普通项一样参与 displayPriority 收纳（空间不足时可被折叠隐藏）
       if (item.titleConfigs !== undefined || item.isShowOverflowMenu === true) {
         continue;
       }
@@ -3926,6 +3928,8 @@ export struct ToolBarV2 {
     return this.isAdvOverflowTrigger(item);
   }
 
+  // builder 项没有菜单表现形式（无文本/图标/action），列不进溢出菜单；
+  // 只有至少一个普通项被收纳时，溢出按钮才有可展示的内容。
   private isAdvOverflowNeeded(hidden: Set<AdvancedToolBarV2Item>): boolean {
     for (const item of hidden) {
       if (item.builder === undefined) {
@@ -3935,6 +3939,7 @@ export struct ToolBarV2 {
     return false;
   }
 
+  // 该函数在渲染路径上被频繁调用，直接在数组上判断，避免每次新建 Set
   private hasAdvOverflowItems(): boolean {
     for (let i = 0; i < this.advHiddenItems.length; i++) {
       if (this.advHiddenItems[i].builder === undefined) {
@@ -4801,7 +4806,7 @@ export struct ToolBarV2 {
     const items = this.getAdvAreaItems(placement);
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      // 不再有“达到某个优先级就恒显示”的项，只有自定义 builder 不参与收纳
+      // 不再有"达到某个优先级就恒显示"的项；自定义 builder 项同样参与收纳，只有溢出触发按钮恒占位
       if (item.isShowOverflowMenu === true) {
         count++;
       }
@@ -5264,6 +5269,7 @@ export struct ToolBarV2 {
     return this.isValidDivider(divider) ? divider : undefined;
   }
 
+  // builder 项渲染的是自定义内容，菜单里没有对应的文本/图标，跳过以免出现空行
   private getAdvOverflowMenuItems(): AdvancedToolBarV2Item[] {
     const result: AdvancedToolBarV2Item[] = [];
     const seen: Set<AdvancedToolBarV2Item> = new Set();
