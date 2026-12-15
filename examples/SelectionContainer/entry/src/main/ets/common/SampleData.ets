@@ -80,7 +80,31 @@ export const SAMPLE_ENTRIES: SampleEntry[] = [
     title: 'onPrepareMenu 动态菜单',
     route: 'pages/12-OnPrepareMenu',
     summary: 'editMenuOptions.onPrepareMenu 根据选中文本长度动态调整菜单项'
-  }
+  },
+  { title: '仅Text参与选中', route: 'pages/13-TextOnly', summary: 'Image 等非 Text 组件不参与选中' },
+  { title: '复制拦截校验', route: 'pages/14-CopyIntercept', summary: 'onWillCopy 返回 false 阻止复制' },
+  { title: '聊天消息跨节点选中', route: 'pages/15-ChatSelection', summary: '多气泡文本连续选中' },
+  { title: '文章阅读场景', route: 'pages/16-ArticleReading', summary: '标题+作者+正文跨节点选中' },
+  { title: '评论列表跨节点选中', route: 'pages/17-CommentSelection', summary: '多条评论连续选中' },
+  { title: '样式化文本选中', route: 'pages/18-StyledTextSelection', summary: '不同字号/粗细/颜色混排' },
+  { title: '列表项跨节点选中', route: 'pages/19-SelectionInList', summary: 'List 内嵌套选中' },
+  { title: '选择事件全链路日志', route: 'pages/20-SelectionEventLog', summary: '选中/复制/菜单事件追踪' },
+  { title: '卡片内跨节点选中', route: 'pages/21-SelectionInCard', summary: '多卡片文本连续选中' },
+  { title: '含分隔线的跨节点选中', route: 'pages/22-SelectionWithDivider', summary: 'Divider 不影响选中' },
+  { title: '横向排列跨节点选中', route: 'pages/23-SelectionInRow', summary: 'Row 内多 Text 水平选中' },
+  { title: '手柄颜色对比', route: 'pages/24-SelectionCaretColorCompare', summary: 'caretColor 多色方案' },
+  { title: '拼接方式对比', route: 'pages/25-SelectionJoinStyleCompare', summary: 'NEWLINE vs DIRECT' },
+  { title: '复制级别对比', route: 'pages/26-SelectionCopyOptionsCompare', summary: 'None/InApp/LocalDevice' },
+  { title: '触控反馈开关对比', route: 'pages/27-SelectionEnableHaptic', summary: 'enableHapticFeedback 开关' },
+  { title: '嵌套滚动容器选中', route: 'pages/28-SelectionNestedScroll', summary: 'Scroll 内 Text 跨节点选中' },
+  { title: '菜单出现/消失时序', route: 'pages/29-SelectionMenuAppearLog', summary: 'onAppear/onDisappear 计数' },
+  { title: '多层级嵌套选中', route: 'pages/30-SelectionMultiLevel', summary: '深层 Column/Row 嵌套' },
+  { title: '选中底板颜色对比', route: 'pages/31-SelectionSelectedBgCompare', summary: 'selectedBackgroundColor 多色' },
+  { title: '长文本跨节点选中', route: 'pages/32-SelectionLongText', summary: '多段长文本选中与复制' },
+  { title: '菜单显示/隐藏事件', route: 'pages/33-SelectionMenuShowHide', summary: 'onMenuShow/onMenuHide' },
+  { title: 'onWillCopy 日志', route: 'pages/34-SelectionWillCopyLog', summary: '复制前校验流程记录' },
+  { title: '混合内容跨节点选中', route: 'pages/35-SelectionMixedContent', summary: 'Text/Image/Divider 混排' },
+  { title: '段落间距与跨节点选中', route: 'pages/36-SelectionParagraphSpacing', summary: '不同 lineHeight/margin' }
 ];
 
 // 全局 TAG，便于日志过滤。
