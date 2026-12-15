@@ -84,17 +84,15 @@ export interface DialogDismissal {
 }
 
 class DialogDismissalInner implements DialogDismissal {
-    nativePtr: long = 0;
+    private instanceId: int = -1;
     dismiss: (() => void) = (): void => {
-        this.dismissInternal();
+        this.dismissInternal(this.instanceId);
     };
-    constructor(nativePtr: long) {
-        if (this.nativePtr == 0) {
-            this.nativePtr = nativePtr;
-        }
+    constructor(instanceId: int) {
+        this.instanceId = instanceId;
     }
 
-    native dismissInternal(): void;
+    native dismissInternal(instanceId: int): void;
     reason: DismissReason = DismissReason.PRESS_BACK;
 }
 
