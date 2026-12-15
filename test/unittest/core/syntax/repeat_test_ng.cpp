@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <utility>
 
 #include "gtest/gtest.h"
@@ -26,6 +27,7 @@
 #include "base/log/dump_log.h"
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_ng/syntax/lazy_for_each_utils.h"
 #include "core/components_ng/syntax/repeat_node.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
@@ -40,6 +42,7 @@ constexpr int32_t INVALID_NODE_ID = -1;
 constexpr bool IS_ATOMIC_NODE = false;
 constexpr int32_t TEST_MOVE_FROM = 1;
 constexpr int32_t TEST_MOVE_TO = 3;
+constexpr int32_t TEST_MOVE_TO_IN_RANGE = 2;
 constexpr int32_t TEST_INDEX = 0;
 constexpr int32_t TEST_INDEX_OUT_OF_RANGE = 100;
 constexpr uint32_t TEST_MOVE_CHILD_INDEX = 2;
@@ -65,6 +68,8 @@ constexpr int32_t TEST_FIRST_CHILD_INDEX = 0;
 const std::string TEST_KEY_1 = "key_1";
 const std::string TEST_KEY_2 = "key_2";
 const std::string TEST_KEY_3 = "key_3";
+const std::string TEST_ALLOW_REUSE_ID = "repeat_allow_reuse_id";
+const std::string TEST_EMPTY_ID = "";
 } // namespace
 
 class RepeatNodeTestNg : public testing::Test {
@@ -92,6 +97,7 @@ void RepeatNodeTestNg::SetUp()
 
 void RepeatNodeTestNg::TearDown()
 {
+    LazyForEachUtils::SetIdsForRepeatAnimationAllowReuse(TEST_EMPTY_ID);
     MockPipelineContext::TearDown();
 }
 
@@ -691,7 +697,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeInitAllChildrenDragManagerTest035, TestSize
 
 /**
  * @tc.name: RepeatNodeFireOnMoveTest036
- * @tc.desc: FireOnMove calls onMoveEvent callback when from != to
+ * @tc.desc: FireOnMove does not call callback when onMoveEvent is not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest036, TestSize.Level1)
@@ -706,22 +712,26 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest036, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnMoveTest037
- * @tc.desc: FireOnMove does not call callback when from == to
+ * @tc.desc: FireOnMove does not call the registered callback when from equals to
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest037, TestSize.Level1)
 {
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
     bool callbackCalled = false;
     auto onMoveCallback = [&callbackCalled](int32_t from, int32_t to) { callbackCalled = true; };
     repeatNode->SetOnMove(std::move(onMoveCallback));
+    EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
     repeatNode->FireOnMove(TEST_FIRE_SAME_INDEX, TEST_FIRE_SAME_INDEX);
     EXPECT_FALSE(callbackCalled);
 }
 
 /**
  * @tc.name: RepeatNodeFireOnLongPressTest038
- * @tc.desc: FireOnLongPress calls onLongPressEvent callback
+ * @tc.desc: FireOnLongPress does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnLongPressTest038, TestSize.Level1)
@@ -742,7 +752,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnLongPressTest038, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnDragStartTest039
- * @tc.desc: FireOnDragStart calls onDragStartEvent callback
+ * @tc.desc: FireOnDragStart does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDragStartTest039, TestSize.Level1)
@@ -763,7 +773,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDragStartTest039, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnMoveThroughTest040
- * @tc.desc: FireOnMoveThrough calls onMoveThroughEvent callback
+ * @tc.desc: FireOnMoveThrough does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveThroughTest040, TestSize.Level1)
@@ -784,7 +794,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveThroughTest040, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnDropTest041
- * @tc.desc: FireOnDrop calls onDropEvent callback
+ * @tc.desc: FireOnDrop does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDropTest041, TestSize.Level1)
@@ -865,6 +875,241 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeInitDragManagerTest044, TestSize.Level1)
     repeatNode->InitDragManager(nullptr);
     EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
     EXPECT_TRUE(repeatNode->GetChildren().empty());
+}
+
+/**
+ * @tc.name: RepeatNodeIsAllowAnimationTest045
+ * @tc.desc: IsAllowAnimation returns true when parent is List and parent id is not in
+ *           the repeat animation allow reuse set
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeIsAllowAnimationTest045, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::LIST_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    LazyForEachUtils::SetIdsForRepeatAnimationAllowReuse(TEST_EMPTY_ID);
+    EXPECT_TRUE(repeatNode->IsAllowAnimation());
+}
+
+/**
+ * @tc.name: RepeatNodeIsAllowAnimationTest046
+ * @tc.desc: IsAllowAnimation returns false when parent is List and parent inspector id
+ *           is in the repeat animation allow reuse set
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeIsAllowAnimationTest046, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::LIST_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    parentNode->UpdateInspectorId(TEST_ALLOW_REUSE_ID);
+    repeatNode->SetParent(parentNode);
+    LazyForEachUtils::SetIdsForRepeatAnimationAllowReuse(TEST_ALLOW_REUSE_ID);
+    EXPECT_FALSE(repeatNode->IsAllowAnimation());
+    LazyForEachUtils::SetIdsForRepeatAnimationAllowReuse(TEST_EMPTY_ID);
+}
+
+/**
+ * @tc.name: RepeatNodeMoveDataTest047
+ * @tc.desc: MoveData with isNeedUpdate and parent frame node reorders children and
+ *           notifies the parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeMoveDataTest047, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto childNode1 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    auto childNode2 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_2, AceType::MakeRefPtr<Pattern>());
+    auto childNode3 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_3, AceType::MakeRefPtr<Pattern>());
+    repeatNode->AddChild(childNode1);
+    repeatNode->AddChild(childNode2);
+    repeatNode->AddChild(childNode3);
+    repeatNode->from_ = INVALID_NODE_ID;
+    repeatNode->to_ = INVALID_NODE_ID;
+    repeatNode->MoveData(TEST_MOVE_FROM, TEST_MOVE_TO_IN_RANGE, true);
+    const auto& children = repeatNode->GetChildren();
+    ASSERT_EQ(children.size(), static_cast<size_t>(TEST_CHILD_COUNT));
+    EXPECT_EQ(children.front()->GetId(), childNode1->GetId());
+    EXPECT_EQ(children.back()->GetId(), childNode2->GetId());
+    EXPECT_EQ(repeatNode->from_, TEST_MOVE_FROM);
+    EXPECT_EQ(repeatNode->to_, TEST_MOVE_TO_IN_RANGE);
+}
+
+/**
+ * @tc.name: RepeatNodeFinishRepeatRenderTest048
+ * @tc.desc: FinishRepeatRender with parent frame node collects removed child ids and
+ *           notifies the parent
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeFinishRepeatRenderTest048, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto childNode1 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    repeatNode->tempChildrenOfRepeat_.push_back(childNode1);
+    std::list<int32_t> removedElmtId;
+    repeatNode->FinishRepeatRender(removedElmtId);
+    EXPECT_TRUE(
+        std::find(removedElmtId.begin(), removedElmtId.end(), childNode1->GetId()) != removedElmtId.end());
+    EXPECT_TRUE(repeatNode->tempChildrenOfRepeat_.empty());
+    EXPECT_EQ(repeatNode->from_, INVALID_NODE_ID);
+    EXPECT_EQ(repeatNode->to_, INVALID_NODE_ID);
+}
+
+/**
+ * @tc.name: RepeatNodeFireOnMoveTest049
+ * @tc.desc: FireOnMove invokes the registered onMove callback when from differs from to
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest049, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    bool callbackCalled = false;
+    int32_t observedFrom = -1;
+    int32_t observedTo = -1;
+    auto onMoveCallback = [&callbackCalled, &observedFrom, &observedTo](int32_t from, int32_t to) {
+        callbackCalled = true;
+        observedFrom = from;
+        observedTo = to;
+    };
+    repeatNode->SetOnMove(std::move(onMoveCallback));
+    repeatNode->FireOnMove(TEST_FIRE_INDEX_1, TEST_FIRE_INDEX_2);
+    EXPECT_TRUE(callbackCalled);
+    EXPECT_EQ(observedFrom, TEST_FIRE_INDEX_1);
+    EXPECT_EQ(observedTo, TEST_FIRE_INDEX_2);
+}
+
+/**
+ * @tc.name: RepeatNodeFireOnLongPressTest050
+ * @tc.desc: FireOnLongPress invokes the registered onLongPress callback
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnLongPressTest050, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto onMoveCallback = [](int32_t from, int32_t to) {};
+    repeatNode->SetOnMove(std::move(onMoveCallback));
+    bool callbackCalled = false;
+    int32_t observedIndex = -1;
+    auto onLongPress = [&callbackCalled, &observedIndex](int32_t index) {
+        callbackCalled = true;
+        observedIndex = index;
+    };
+    auto onDragStart = [](int32_t index) {};
+    auto onMoveThrough = [](int32_t from, int32_t to) {};
+    auto onDrop = [](int32_t index) {};
+    repeatNode->SetItemDragHandler(std::move(onLongPress), std::move(onDragStart),
+        std::move(onMoveThrough), std::move(onDrop));
+    repeatNode->FireOnLongPress(TEST_FIRST_CHILD_INDEX);
+    EXPECT_TRUE(callbackCalled);
+    EXPECT_EQ(observedIndex, TEST_FIRST_CHILD_INDEX);
+}
+
+/**
+ * @tc.name: RepeatNodeFireOnDragStartTest051
+ * @tc.desc: FireOnDragStart invokes the registered onDragStart callback
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDragStartTest051, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto onMoveCallback = [](int32_t from, int32_t to) {};
+    repeatNode->SetOnMove(std::move(onMoveCallback));
+    bool callbackCalled = false;
+    int32_t observedIndex = -1;
+    auto onLongPress = [](int32_t index) {};
+    auto onDragStart = [&callbackCalled, &observedIndex](int32_t index) {
+        callbackCalled = true;
+        observedIndex = index;
+    };
+    auto onMoveThrough = [](int32_t from, int32_t to) {};
+    auto onDrop = [](int32_t index) {};
+    repeatNode->SetItemDragHandler(std::move(onLongPress), std::move(onDragStart),
+        std::move(onMoveThrough), std::move(onDrop));
+    repeatNode->FireOnDragStart(TEST_FIRST_CHILD_INDEX);
+    EXPECT_TRUE(callbackCalled);
+    EXPECT_EQ(observedIndex, TEST_FIRST_CHILD_INDEX);
+}
+
+/**
+ * @tc.name: RepeatNodeFireOnMoveThroughTest052
+ * @tc.desc: FireOnMoveThrough invokes the registered onMoveThrough callback
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveThroughTest052, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto onMoveCallback = [](int32_t from, int32_t to) {};
+    repeatNode->SetOnMove(std::move(onMoveCallback));
+    bool callbackCalled = false;
+    int32_t observedFrom = -1;
+    int32_t observedThrough = -1;
+    auto onLongPress = [](int32_t index) {};
+    auto onDragStart = [](int32_t index) {};
+    auto onMoveThrough = [&callbackCalled, &observedFrom, &observedThrough](int32_t from, int32_t through) {
+        callbackCalled = true;
+        observedFrom = from;
+        observedThrough = through;
+    };
+    auto onDrop = [](int32_t index) {};
+    repeatNode->SetItemDragHandler(std::move(onLongPress), std::move(onDragStart),
+        std::move(onMoveThrough), std::move(onDrop));
+    repeatNode->FireOnMoveThrough(TEST_FIRST_CHILD_INDEX, TEST_CACHE_START);
+    EXPECT_TRUE(callbackCalled);
+    EXPECT_EQ(observedFrom, TEST_FIRST_CHILD_INDEX);
+    EXPECT_EQ(observedThrough, TEST_CACHE_START);
+}
+
+/**
+ * @tc.name: RepeatNodeFireOnDropTest053
+ * @tc.desc: FireOnDrop invokes the registered onDrop callback
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDropTest053, TestSize.Level1)
+{
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto onMoveCallback = [](int32_t from, int32_t to) {};
+    repeatNode->SetOnMove(std::move(onMoveCallback));
+    bool callbackCalled = false;
+    int32_t observedIndex = -1;
+    auto onLongPress = [](int32_t index) {};
+    auto onDragStart = [](int32_t index) {};
+    auto onMoveThrough = [](int32_t from, int32_t to) {};
+    auto onDrop = [&callbackCalled, &observedIndex](int32_t index) {
+        callbackCalled = true;
+        observedIndex = index;
+    };
+    repeatNode->SetItemDragHandler(std::move(onLongPress), std::move(onDragStart),
+        std::move(onMoveThrough), std::move(onDrop));
+    repeatNode->FireOnDrop(TEST_FIRST_CHILD_INDEX);
+    EXPECT_TRUE(callbackCalled);
+    EXPECT_EQ(observedIndex, TEST_FIRST_CHILD_INDEX);
 }
 
 } // namespace OHOS::Ace::NG

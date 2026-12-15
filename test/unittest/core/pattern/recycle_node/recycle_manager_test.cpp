@@ -197,4 +197,36 @@ HWTEST_F(RecycleManagerTest, RecycleConfigTest001, TestSize.Level1)
     ASSERT_EQ(ContainConfig(it2->second->config, config2), true);
     Clear();
 }
+
+HWTEST_F(RecycleManagerTest, RecycleClearAllTest001, TestSize.Level1)
+{
+    auto child1 = AceType::MakeRefPtr<CustomNode>(GenerateId(), "test");
+    auto child2 = AceType::MakeRefPtr<CustomNode>(GenerateId(), "test");
+    auto context = PipelineContext::GetCurrentContext();
+
+    /**
+     * @tc.steps: step1. Push two nodes into the recycle pool and clear all.
+     * @tc.expected: step1. The recycle pool becomes empty.
+     */
+    RecycleManager::Push(child1->GetId(), child1);
+    RecycleManager::Push(child2->GetId(), child2);
+    ASSERT_EQ(context->GetRecycleManager()->recyclePool_.size(), 2);
+    RecycleManager::ClearAll();
+    ASSERT_EQ(context->GetRecycleManager()->recyclePool_.size(), 0);
+
+    /**
+     * @tc.steps: step2. Clear an already empty recycle pool.
+     * @tc.expected: step2. No crash and the pool stays empty.
+     */
+    RecycleManager::ClearAll();
+    ASSERT_EQ(context->GetRecycleManager()->recyclePool_.size(), 0);
+
+    /**
+     * @tc.steps: step3. Push again after ClearAll.
+     * @tc.expected: step3. The recycle pool accepts new nodes.
+     */
+    RecycleManager::Push(child1->GetId(), child1);
+    ASSERT_EQ(context->GetRecycleManager()->recyclePool_.size(), 1);
+    Clear();
+}
 } // namespace OHOS::Ace::NG
