@@ -4208,7 +4208,11 @@ void RichEditorPattern::SetAccessibilityAction()
         const auto& pattern = weakPtr.Upgrade();
         CHECK_NULL_VOID(pattern);
         if (pattern->SetCaretOffset(index)) {
-            pattern->MoveCaretToContentRect();
+            auto host = pattern->GetHost();
+            CHECK_NULL_VOID(host);
+            // Keep pre-onReady requests pending until fresh layout geometry is available.
+            pattern->needMoveCaretToContentRect_ = true;
+            host->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
         }
     });
 
