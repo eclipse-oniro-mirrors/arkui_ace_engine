@@ -97,6 +97,7 @@ void RepeatNodeTestNg::SetUp()
 
 void RepeatNodeTestNg::TearDown()
 {
+    LazyForEachUtils::SetIdsForRepeatAnimationAllowReuse(TEST_EMPTY_ID);
     MockPipelineContext::TearDown();
 }
 
@@ -711,15 +712,19 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest036, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnMoveTest037
- * @tc.desc: FireOnMove does not call callback when from == to
+ * @tc.desc: FireOnMove does not call the registered callback when from equals to
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest037, TestSize.Level1)
 {
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
     bool callbackCalled = false;
     auto onMoveCallback = [&callbackCalled](int32_t from, int32_t to) { callbackCalled = true; };
     repeatNode->SetOnMove(std::move(onMoveCallback));
+    EXPECT_TRUE(repeatNode->onMoveEvent_ != nullptr);
     repeatNode->FireOnMove(TEST_FIRE_SAME_INDEX, TEST_FIRE_SAME_INDEX);
     EXPECT_FALSE(callbackCalled);
 }
@@ -1109,16 +1114,18 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDropTest053, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeMoveDataTest054
- * @tc.desc: MoveData with to equal to the child count keeps all children without crashing
+ * @tc.desc: MoveData with to equal to the child count is out-of-bounds UB in the current
+ *           implementation; this case only pins that it does not crash and keeps children
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeMoveDataTest054, TestSize.Level1)
 {
     /**
-     * @tc.steps: step1. Move a child with to beyond the post-erase child range
-     *            (to equals the original child count).
+     * @tc.steps: step1. Move a child with to equal to the child count, which makes
+     *            std::advance run past the post-erase list end (out-of-bounds UB in
+     *            the current implementation).
      * @tc.expected: step1. No crash and all children are kept; the resulting order is
-     *               implementation-defined and intentionally not asserted.
+     *               implementation-defined and intentionally not asserted as contract.
      */
     auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
     auto parentNode = FrameNode::CreateFrameNode(
