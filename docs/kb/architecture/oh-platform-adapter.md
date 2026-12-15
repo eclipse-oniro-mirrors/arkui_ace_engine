@@ -43,8 +43,8 @@ OH 平台适配层是引擎内部架构，没有独立 SDK API。Container/UICon
 | 依赖方向 | 本仓入口 | 外部仓路径 | 说明 |
 |----------|----------|------------|------|
 | Rosen 渲染服务 | `adapter/ohos/entrance/ace_container.cpp` SetView/SetViewNew | `foundation/graphic/graphic_2d` | RSUIDirector IPC 通信；Rosen::Window 窗口绑定 |
-| Ability 框架 | `adapter/ohos/entrance/ui_content_impl.cpp` | `application/ability_runtime` | AbilityContext/AceAbility/AceFormAbility 系统入口 |
-| 窗口管理 | `adapter/ohos/entrance/ace_container.cpp` | `foundation/window_manager` | Rosen::Window 创建/销毁/SceneSession |
+| Ability 框架 | `adapter/ohos/entrance/ui_content_impl.cpp` | `<OH_ROOT>/foundation/ability/ability_runtime` | AbilityContext/AceAbility/AceFormAbility 系统入口 |
+| 窗口管理 | `adapter/ohos/entrance/ace_container.cpp` | `<OH_ROOT>/foundation/window/window_manager` | Rosen::Window 创建/销毁/SceneSession |
 | 输入管理 | `adapter/ohos/osal/` MMI 事件转换 | `multimodalinput/input` | libmmi-client 触控/按键/鼠标事件 |
 | 资源管理 | `adapter/ohos/osal/resource_adapter_impl.cpp` | `global/i18n`, `global/resource_management` | ResourceManager locale + 资源适配 |
 | HiLog/HiTrace/HiSysEvent | `adapter/ohos/osal/log_wrapper.cpp`, `event_report.cpp`, `ace_trace.cpp` | `base/hiviewdfx/hilog`, `hitrace`, `hisysevent` | 日志/打点/事件上报 |
