@@ -8,7 +8,7 @@
 
 ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露给应用（JS/ArkTS 侧）的 NAPI 绑定层。它与 C-API（`interfaces/native/node/`，native Modifier 体系）和 ANI（`interfaces/ets/ani/`）构成 ArkUI 的三路接口并行体系。NAPI 层负责将 native FrameNode/组件能力以 `napi_value` 形式暴露给 JS 运行时，并通过 `napi_unwrap`/`napi_unwrap_s` 等完成 JS 对象与 native 句柄的解包。
 
-**源码仓**：NAPI 源码位于 ace_engine 仓 `interfaces/napi/`（OH 树 `<OH_ROOT>/foundation/arkui/ace_engine/interfaces/napi/`）；NAPI 对应的 SDK 声明位于 `<OH_ROOT>/interface/sdk-js/api/@ohos.*.d.ts`（如 `@ohos.router.d.ts`、`@ohos.mediaquery.d.ts` 等）。
+**源码仓**：NAPI 标准接口与实现位于独立仓 `<OH_ROOT>/foundation/arkui/napi`（`@ohos/napi`，含 `native_engine/`、`interfaces/kits/`、`module_manager/` 等）；ace_engine 内的 `interfaces/napi/kits/` 是 ArkUI 各组件的 NAPI 绑定层，基于 `foundation/arkui/napi` 仓提供的 NAPI 框架开发。SDK 声明位于 `<OH_ROOT>/interface/sdk-js/api/@ohos.*.d.ts`（如 `@ohos.router.d.ts`、`@ohos.mediaquery.d.ts` 等）。
 
 ## 快速路由
 

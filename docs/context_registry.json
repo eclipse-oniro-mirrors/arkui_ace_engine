@@ -13316,11 +13316,13 @@
         "node_napi": "interfaces/native/node/native_node_napi.cpp",
         "node_napi_h": "interfaces/native/native_node_napi.h",
         "node_model": "interfaces/native/node/node_model.cpp",
-        "config_manager": "interfaces/native/node/config_manager.cpp"
+        "config_manager": "interfaces/native/node/config_manager.cpp",
+        "napi_repo": "<OH_ROOT>/foundation/arkui/napi",
+        "napi_native_engine": "<OH_ROOT>/foundation/arkui/napi/native_engine/",
+        "napi_interfaces": "<OH_ROOT>/foundation/arkui/napi/interfaces/kits/"
       },
       "api_paths": {
-        "sdk_declarations": "<OH_ROOT>/interface/sdk-js/api/@ohos.*.d.ts",
-        "source_repo": "<OH_ROOT>/foundation/arkui/ace_engine/interfaces/napi/"
+        "sdk_declarations": "<OH_ROOT>/interface/sdk-js/api/@ohos.*.d.ts"
       },
       "test_paths": [],
       "status": "active",
