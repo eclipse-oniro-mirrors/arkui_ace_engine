@@ -14,6 +14,8 @@
  */
 import { ProofLauncher } from './TextAreaProof/ProofLauncher';
 
+import { EditingLauncher } from './TextAreaEditing/EditingLauncher';
+
 @Entry
 @Component
 struct Index {
@@ -21,6 +23,12 @@ struct Index {
 
   build() {
     RelativeContainer() {
+      EditingLauncher()
+        .alignRules({
+          middle: { anchor: '__container__', align: HorizontalAlign.Center },
+          bottom: { anchor: 'HelloWorld', align: VerticalAlign.Top }
+        })
+        .margin({ bottom: 16 })
       Text(this.message)
         .id('HelloWorld')
         .fontSize($r('app.float.page_text_font_size'))
