@@ -19,9 +19,10 @@
 #include <memory>
 
 #include "testing_color.h"
+#include "testing_color_space.h"
+#include "testing_enums.h"
 #include "testing_filter.h"
 #include "testing_shader_effect.h"
-#include "testing_enums.h"
 
 namespace OHOS::Ace::Testing {
 class TestingBrush {
@@ -42,14 +43,56 @@ public:
     virtual void SetAlphaF(float a) {}
     virtual void SetARGB(int r, int g, int b, int a) {}
     virtual void Reset() {}
-    virtual void SetColor(const TestingColor4f& cf, std::shared_ptr<TestingColorSpace> s) {}
-    virtual void SetUIColor(const TestingUIColor& color, std::shared_ptr<TestingColorSpace> s) {}
+    virtual void SetColor(const TestingColor4f& cf, std::shared_ptr<TestingColorSpace> s)
+    {
+        ++color4fSetCount_;
+        lastColor4f_ = cf;
+        lastColorSpace_ = s;
+    }
+    virtual void SetUIColor(const TestingUIColor& color, std::shared_ptr<TestingColorSpace> s)
+    {
+        ++uiColorSetCount_;
+        lastUIColor_ = color;
+        lastColorSpace_ = s;
+    }
     const TestingFilter& GetFilter() const
     {
         return filer_;
     }
 
     TestingFilter filer_;
+
+    int GetColor4fSetCount() const
+    {
+        return color4fSetCount_;
+    }
+
+    int GetUIColorSetCount() const
+    {
+        return uiColorSetCount_;
+    }
+
+    const TestingColor4f& GetLastColor4f() const
+    {
+        return lastColor4f_;
+    }
+
+    const TestingUIColor& GetLastUIColor() const
+    {
+        return lastUIColor_;
+    }
+
+    std::shared_ptr<TestingColorSpace> GetLastColorSpace() const
+    {
+        return lastColorSpace_;
+    }
+
+private:
+    int color4fSetCount_ = 0;
+    int uiColorSetCount_ = 0;
+    TestingColor4f lastColor4f_;
+    TestingUIColor lastUIColor_;
+    std::shared_ptr<TestingColorSpace> lastColorSpace_;
 };
 } // namespace OHOS::Ace::Testing
 #endif // FOUNDATION_ACE_FRAMEWORKS_CORE_COMPONENTS_NG_MOCK_ROSEN_TEST_TESTING_BRUSH_H
