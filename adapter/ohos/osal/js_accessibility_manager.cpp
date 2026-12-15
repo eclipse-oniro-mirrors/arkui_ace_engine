@@ -4041,7 +4041,7 @@ void JsAccessibilityManager::RegisterUIExtGetPageModeCallback(RefPtr<NG::UIExten
         CHECK_NULL_RETURN(accessibilityManager, -1);
 
         auto pageMode = data.GetStringParam("pageMode");
-        TAG_LOGI(AceLogTag::ACE_ACCESSIBILITY,
+        TAG_LOGD(AceLogTag::ACE_ACCESSIBILITY,
             "host send pageMode to uea, pageMode: %{public}s.", pageMode.c_str());
         accessibilityManager->UpdatePageMode(pageMode);
         if (accessibilityManager->IsRegister() && accessibilityManager->GetTreeId() > 0) {

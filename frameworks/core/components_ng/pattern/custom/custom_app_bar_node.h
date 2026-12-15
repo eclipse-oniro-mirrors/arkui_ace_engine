@@ -48,7 +48,7 @@ public:
     void FireCustomCallback(const std::string& eventName, const std::string& param)
     {
         if (customCallback_) {
-            TAG_LOGI(AceLogTag::ACE_APPBAR, "app bar FireCustomCallback eventName =%{public}s, param = %{public}s",
+            TAG_LOGD(AceLogTag::ACE_APPBAR, "app bar FireCustomCallback eventName =%{public}s, param = %{public}s",
                 eventName.c_str(), param.c_str());
             customCallback_(eventName, param);
         }
@@ -57,7 +57,7 @@ public:
     void FireCustomCallback(const std::string& eventName, bool value)
     {
         if (customCallback_) {
-            TAG_LOGI(AceLogTag::ACE_APPBAR, "app bar FireCustomCallback eventName =%{public}s, param = %{public}s",
+            TAG_LOGD(AceLogTag::ACE_APPBAR, "app bar FireCustomCallback eventName =%{public}s, param = %{public}s",
                 eventName.c_str(), BoolToString(value).c_str());
             customCallback_(eventName, BoolToString(value));
         }
