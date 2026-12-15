@@ -885,9 +885,6 @@ HWTEST_F(ProgressTestNg, ProgressLayoutEnvFontScaleBattery, TestSize.Level1)
     pipeline->fontScale_ = 1.0f;
 }
 
-
-
-
 /**
  * @tc.name: ProgressPatternFinalStatesBattery
  * @tc.desc: Test pattern update color load with system color change and layout padding retry
