@@ -26,14 +26,14 @@ ace_engine 通过系统参数（SystemParameter）读取/监听设备系统属�
 
 | 接口/回调 | 文件 | 说明 |
 |-----------|------|------|
-| `ReadSystemParametersCallOnce()` | `system_properties.cpp:1010` | 一次性读取全部系统参数（启动时） |
-| `AddWatchSystemParameter(key, context, callback)` | `system_properties.cpp:1294` | 注册系统参数监听 |
-| `RemoveWatchSystemParameter(key, context, callback)` | `system_properties.cpp:1304` | 注销监听 |
-| `EnableSystemParameterTraceLayoutCallback` | `system_properties.cpp:1310` | 布局 trace 开关回调 |
-| `EnableSystemParameterTraceInputEventCallback` | `system_properties.cpp:1317` | 输入事件 trace 开关回调 |
-| `EnableSystemParameterSecurityDevelopermodeCallback` | `system_properties.cpp:1324` | 开发者模式安全回调 |
-| `EnableSystemParameterDebugStatemgrCallback` | `system_properties.cpp:1332` | 状态管理调试回调 |
-| `EnableSystemParameterPerformanceMonitorCallback` | `system_properties.cpp:1340` | 性能监控回调 |
+| `ReadSystemParametersCallOnce()` | `system_properties.cpp:1022` | 一次性读取全部系统参数（启动时） |
+| `AddWatchSystemParameter(key, context, callback)` | `system_properties.cpp:1308` | 注册系统参数监听 |
+| `RemoveWatchSystemParameter(key, context, callback)` | `system_properties.cpp:1318` | 注销监听 |
+| `EnableSystemParameterTraceLayoutCallback` | `system_properties.cpp:1324` | 布局 trace 开关回调 |
+| `EnableSystemParameterTraceInputEventCallback` | `system_properties.cpp:1331` | 输入事件 trace 开关回调 |
+| `EnableSystemParameterSecurityDevelopermodeCallback` | `system_properties.cpp:1338` | 开发者模式安全回调 |
+| `EnableSystemParameterDebugStatemgrCallback` | `system_properties.cpp:1346` | 状态管理调试回调 |
+| `EnableSystemParameterPerformanceMonitorCallback` | `system_properties.cpp:1354` | 性能监控回调 |
 
 ### 线程约束
 

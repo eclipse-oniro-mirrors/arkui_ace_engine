@@ -3260,7 +3260,9 @@
         "ContentSlot",
         "内容插槽",
         "占位插槽组件",
-        "custom_node"
+        "custom_node",
+        "FrameNodeAdapter",
+        "frame_node_adapter"
       ],
       "kb": "docs/kb/components/custom-node/content-slot.md",
       "spec_domain": "specs/05-ui-components/16-custom-placeholder-components/02-content-slot",
@@ -13171,45 +13173,6 @@
       "last_verified": "2026-12-15"
     },
     {
-      "id": "FrameNodeAdapter",
-      "name": "FrameNodeAdapter",
-      "name_cn": "FrameNode 适配器（custom-node 路由术语）",
-      "kind": "component",
-      "category": "custom-node",
-      "keywords": [
-        "FrameNodeAdapter",
-        "FrameNode",
-        "CustomNode",
-        "CustomNodeBase",
-        "CustomMeasureLayoutNode",
-        "BuilderNode",
-        "NodeContent",
-        "ContentSlot",
-        "frame_node_adapter"
-      ],
-      "aliases": [
-        "frame_node_adapter",
-        "FrameNodeAdapter",
-        "frame node adapter"
-      ],
-      "kb": "docs/kb/components/custom-node/frame-node-adapter.md",
-      "spec_status": "active",
-      "source_paths": {
-        "custom_node": "frameworks/core/components_ng/pattern/custom/custom_node.h",
-        "custom_node_base": "frameworks/core/components_ng/pattern/custom/custom_node_base.h",
-        "custom_node_pattern": "frameworks/core/components_ng/pattern/custom/custom_node_pattern.h",
-        "custom_node_static": "frameworks/core/components_ng/pattern/custom/custom_node_static.h",
-        "custom_measure_layout": "frameworks/core/components_ng/pattern/custom/custom_measure_layout_node.h",
-        "node_content": "frameworks/core/components_ng/syntax/node_content.cpp",
-        "content_slot": "frameworks/core/components_ng/syntax/content_slot_node.cpp"
-      },
-      "test_paths": [
-        "test/unittest/core/pattern/custom/"
-      ],
-      "status": "active",
-      "last_verified": "2026-12-15"
-    },
-    {
       "id": "SystemParameter",
       "name": "SystemParameter",
       "name_cn": "系统参数读取与监听",
@@ -13351,13 +13314,13 @@
         "kits": "interfaces/napi/kits/",
         "build": "interfaces/napi/kits/BUILD.gn",
         "node_napi": "interfaces/native/node/native_node_napi.cpp",
-        "node_napi_h": "interfaces/native/node/native_node_napi.h",
-        "native_node_api": "interfaces/native/node/napi/native_node_api.h",
+        "node_napi_h": "interfaces/native/native_node_napi.h",
         "node_model": "interfaces/native/node/node_model.cpp",
         "config_manager": "interfaces/native/node/config_manager.cpp"
       },
       "api_paths": {
-        "kits": "interfaces/napi/kits/"
+        "sdk_declarations": "<OH_ROOT>/interface/sdk-js/api/@ohos.*.d.ts",
+        "source_repo": "<OH_ROOT>/foundation/arkui/ace_engine/interfaces/napi/"
       },
       "test_paths": [],
       "status": "active",

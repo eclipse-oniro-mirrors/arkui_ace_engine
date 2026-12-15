@@ -8,6 +8,8 @@
 
 ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露给应用（JS/ArkTS 侧）的 NAPI 绑定层。它与 C-API（`interfaces/native/node/`，native Modifier 体系）和 ANI（`interfaces/ets/ani/`）构成 ArkUI 的三路接口并行体系。NAPI 层负责将 native FrameNode/组件能力以 `napi_value` 形式暴露给 JS 运行时，并通过 `napi_unwrap`/`napi_unwrap_s` 等完成 JS 对象与 native 句柄的解包。
 
+**源码仓**：NAPI 源码位于 ace_engine 仓 `interfaces/napi/`（OH 树 `<OH_ROOT>/foundation/arkui/ace_engine/interfaces/napi/`）；NAPI 对应的 SDK 声明位于 `<OH_ROOT>/interface/sdk-js/api/@ohos.*.d.ts`（如 `@ohos.router.d.ts`、`@ohos.mediaquery.d.ts` 等）。
+
 ## 快速路由
 
 ### 源码入口
@@ -17,8 +19,7 @@ ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露�
 | NAPI 顶层 | `interfaces/napi/kits/` | NAPI kit 模块集合（animator/router/mediaquery/dialog/prompt/inspector 等） |
 | 构建配置 | `interfaces/napi/kits/BUILD.gn` / `napi_lib.gni` | NAPI 模块构建与依赖声明 |
 | Node NAPI | `interfaces/native/node/native_node_napi.cpp` | NAPI 与 C-API node 桥接（`napi_unwrap` 句柄解包入口） |
-| NAPI 头文件 | `interfaces/native/node/native_node_napi.h` | Node NAPI 声明 |
-| NAPI 基础 | `interfaces/native/node/napi/native_node_api.h` | `napi/native_node_api` 基础封装 |
+| Node NAPI 头文件 | `interfaces/native/native_node_napi.h` | Node NAPI 声明（注意：.h 在 `interfaces/native/` 顶层，不在 `node/` 子目录） |
 | C-API node | `interfaces/native/node/node_model.cpp` / `node_extened.h` | C-API node 模型（NAPI 调用底层） |
 | 配置管理 | `interfaces/native/node/config_manager.cpp` | C-API 运行时配置（`NativeNodeTreeScope` 等） |
 
@@ -73,14 +74,14 @@ ace_engine 的 NAPI 接口层位于 `interfaces/napi/`，是 ArkUI 对外暴露�
 | 接口 | 目录 | 形态 | 说明 |
 |------|------|------|------|
 | NAPI | `interfaces/napi/` | JS↔native | 应用 JS/ArkTS 调用 native 的 NAPI 绑定 |
-| C-API（native） | `interfaces/native/node/` | C ABI | Modifier/Node C-API（`node_modifier.cpp`/`style_modifier.cpp`），跨语言 C ABI |
+| C-API（native） | `interfaces/native/node/` | C ABI | Modifier/Node C-API（`style_modifier.cpp`），跨语言 C ABI |
 | ANI | `interfaces/ets/ani/` | ArkTS native | ArkTS 静态 native 接口（ani modifier/accessor） |
 
 ### 关键约束
 
 - **公共 API/ABI 硬边界**：修改 `interfaces/napi/` 或 `interfaces/native/` 下公共签名/结构体布局/错误码属 ABI 风险变更，须用户确认（见 AGENTS.md §8 Hard Boundaries）。
 - **线程安全**：`NativeNodeTreeScope`（`native_node_tree_scope.cpp`）管控同树并发，NAPI 回调可能来自非 UI 线程，须 PostTask 到 UI 线程。
-- **Modifier 注册**：NAPI 侧的组件 Modifier 与 C-API `interfaces/native/node/<comp>_modifier.cpp`、静态 `interfaces/native/implementation/common_method_modifier.cpp` 对应，三路保持一致。
+- **Modifier 注册**：NAPI 侧的组件 Modifier 与 C-API `interfaces/native/node/<comp>_modifier.cpp`、静态 `frameworks/core/interfaces/native/implementation/common_method_modifier.cpp` 对应，三路保持一致。
 
 ## 常见问题定位
 
