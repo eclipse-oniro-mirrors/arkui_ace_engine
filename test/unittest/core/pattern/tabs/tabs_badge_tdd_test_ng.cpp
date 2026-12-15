@@ -736,4 +736,175 @@ HWTEST_F(TabsBadgeTddTestNg, UpdateExistingBadgeCountMode001, TestSize.Level1)
     EXPECT_EQ(badgeLayoutProp->GetBadgeCountValue(0), 10);
 }
 
+/**
+ * @tc.name: WrapWithBadgeLayoutProperty002
+ * @tc.desc: WrapWithBadge copies column layout attrs and schedules the ellipse adjustment
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsBadgeTddTestNg, WrapWithBadgeLayoutProperty002, TestSize.Level1)
+{
+    auto columnNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(columnNode, nullptr);
+    auto linearLayoutProperty = columnNode->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(linearLayoutProperty, nullptr);
+    linearLayoutProperty->UpdateFlexDirection(FlexDirection::ROW);
+    linearLayoutProperty->UpdateMainAxisAlign(FlexAlign::CENTER);
+    linearLayoutProperty->UpdateCrossAxisAlign(FlexAlign::CENTER);
+    linearLayoutProperty->UpdateSpace(Dimension(4.0, DimensionUnit::VP));
+    auto iconNode = FrameNode::CreateFrameNode(
+        V2::IMAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto textNode = FrameNode::CreateFrameNode(
+        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    TabBarBadgeParam param;
+    param.badgeCount = 5;
+    TabContentModelNG::WrapWithBadge(columnNode, iconNode, textNode, param, linearLayoutProperty);
+    EXPECT_EQ(columnNode->GetChildren().size(), 1u);
+    auto badgeNode = AceType::DynamicCast<FrameNode>(columnNode->GetChildren().front());
+    ASSERT_NE(badgeNode, nullptr);
+    EXPECT_EQ(badgeNode->GetTag(), V2::BADGE_ETS_TAG);
+    auto contentChild = AceType::DynamicCast<FrameNode>(badgeNode->GetChildren().front());
+    ASSERT_NE(contentChild, nullptr);
+    auto contentLayout = contentChild->GetLayoutProperty<LinearLayoutProperty>();
+    ASSERT_NE(contentLayout, nullptr);
+    // The column layout attributes are propagated to the badge content child.
+    EXPECT_EQ(contentLayout->GetFlexDirectionValue(FlexDirection::COLUMN), FlexDirection::ROW);
+    // LTR direction is applied to the badge node.
+    EXPECT_EQ(badgeNode->GetLayoutProperty<BadgeLayoutProperty>()->GetLayoutDirection(), TextDirection::LTR);
+}
+
+/**
+ * @tc.name: WrapWithBadgeRtlDirection003
+ * @tc.desc: An RTL tabs direction propagates to the badge node direction
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsBadgeTddTestNg, WrapWithBadgeRtlDirection003, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabsDone(model);
+    layoutProperty_->UpdateLayoutDirection(TextDirection::RTL);
+    auto tabBarLayoutProperty = tabBarNode_->GetLayoutProperty<LayoutProperty>();
+    ASSERT_NE(tabBarLayoutProperty, nullptr);
+    tabBarLayoutProperty->UpdateLayoutDirection(TextDirection::RTL);
+
+    auto columnNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    columnNode->MountToParent(tabBarNode_);
+    auto iconNode = FrameNode::CreateFrameNode(
+        V2::IMAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto textNode = FrameNode::CreateFrameNode(
+        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    TabBarBadgeParam param;
+    param.badgeCount = 2;
+    TabContentModelNG::WrapWithBadge(columnNode, iconNode, textNode, param, nullptr);
+    auto badgeNode = AceType::DynamicCast<FrameNode>(columnNode->GetChildren().front());
+    ASSERT_NE(badgeNode, nullptr);
+    // The badge direction follows the RTL tab bar chain.
+    EXPECT_EQ(badgeNode->GetLayoutProperty<BadgeLayoutProperty>()->GetLayoutDirection(), TextDirection::RTL);
+
+    // A positive badge frame width lets the scheduled ellipse task compute an RTL position.
+    badgeNode->GetGeometryNode()->SetFrameSize(SizeF(100.0f, 20.0f));
+    FlushUITasks();
+    auto badgeLayoutProp = badgeNode->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeLayoutProp, nullptr);
+    EXPECT_TRUE(badgeLayoutProp->GetIsPositionXyValue(false));
+    EXPECT_EQ(columnNode->GetChildren().size(), 1u);
+}
+
+/**
+ * @tc.name: UpdateExistingBadgeArms004
+ * @tc.desc: Updating an existing dot badge refreshes layout props and resets the count
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsBadgeTddTestNg, UpdateExistingBadgeArms004, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    auto columnNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    ASSERT_NE(columnNode, nullptr);
+    auto iconNode = FrameNode::CreateFrameNode(
+        V2::IMAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto textNode = FrameNode::CreateFrameNode(
+        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    auto pattern = AceType::MakeRefPtr<TabContentPattern>(nullptr);
+    TabBarBadgeParam badgeParam; // dot mode
+    pattern->tabBarBadgeParam_ = badgeParam;
+    TabContentModelNG::WrapWithBadge(columnNode, iconNode, textNode, badgeParam, nullptr);
+    ASSERT_EQ(columnNode->GetChildren().size(), 1u);
+    auto badgeNode = AceType::DynamicCast<FrameNode>(columnNode->GetChildren().front());
+    ASSERT_NE(badgeNode, nullptr);
+
+    // Update the same badge: the existing badge node is refreshed in place.
+    TabContentModelNG::UpdateBottomStyleBadge(columnNode, pattern, true, nullptr);
+    EXPECT_EQ(columnNode->GetChildren().size(), 1u);
+    auto badgeLayoutProp = badgeNode->GetLayoutProperty<BadgeLayoutProperty>();
+    ASSERT_NE(badgeLayoutProp, nullptr);
+    // Dot mode carries no count: the stale count property is reset.
+    EXPECT_FALSE(badgeLayoutProp->HasBadgeCount());
+    EXPECT_EQ(badgeNode->GetLayoutProperty<BadgeLayoutProperty>()->GetLayoutDirection(), TextDirection::LTR);
+    g_isConfigChangePerform = false;
+}
+
+/**
+ * @tc.name: AddBadgeToColumnMissingNodes005
+ * @tc.desc: AddBadgeToColumn skips wrapping when the icon or the text node is missing
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsBadgeTddTestNg, AddBadgeToColumnMissingNodes005, TestSize.Level1)
+{
+    auto pattern = AceType::MakeRefPtr<TabContentPattern>(nullptr);
+    TabBarBadgeParam badgeParam;
+    pattern->tabBarBadgeParam_ = badgeParam;
+
+    // Column with only a text child: the icon node is missing.
+    auto textOnlyColumn = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto textNode = FrameNode::CreateFrameNode(
+        V2::TEXT_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    textNode->MountToParent(textOnlyColumn);
+    TabContentModelNG::AddBadgeToColumn(textOnlyColumn, pattern, nullptr);
+    // No wrapping happened: the text child is untouched.
+    EXPECT_EQ(textOnlyColumn->GetChildren().size(), 1u);
+
+    // Column with only an icon child: the text node is missing.
+    auto iconOnlyColumn = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto iconNode = FrameNode::CreateFrameNode(
+        V2::IMAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    iconNode->MountToParent(iconOnlyColumn);
+    TabContentModelNG::AddBadgeToColumn(iconOnlyColumn, pattern, nullptr);
+    EXPECT_EQ(iconOnlyColumn->GetChildren().size(), 1u);
+}
+
+/**
+ * @tc.name: RemoveBadgeSingleChild006
+ * @tc.desc: A badge content child with a single child cannot restore the icon and text
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsBadgeTddTestNg, RemoveBadgeSingleChild006, TestSize.Level1)
+{
+    auto columnNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto badgeNode = FrameNode::CreateFrameNode(
+        V2::BADGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    badgeNode->MountToParent(columnNode);
+    auto contentChild = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    contentChild->MountToParent(badgeNode);
+    auto onlyChild = FrameNode::CreateFrameNode(
+        V2::IMAGE_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    onlyChild->MountToParent(contentChild);
+
+    TabContentModelNG::RemoveBadgeFromColumn(columnNode, badgeNode);
+    // No icon or text could be extracted: the column stays empty.
+    EXPECT_EQ(columnNode->GetChildren().size(), 0u);
+}
+
 } // namespace OHOS::Ace::NG

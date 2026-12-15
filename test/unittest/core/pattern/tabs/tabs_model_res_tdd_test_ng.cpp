@@ -446,4 +446,373 @@ HWTEST_F(TabsModelResTddTestNg, ProcessTopColorWithResourceObjBranches001, TestS
     pattern_->resourceMgr_->ReloadResources();
     EXPECT_FALSE(layoutProperty_->GetBarTopFloatingStyleValue().maskColor.has_value());
 }
+
+/**
+ * @tc.name: CreateWithResourceObjDispatchAll002
+ * @tc.desc: Static CreateWithResourceObj dispatches every TabJsResType case including the default
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, CreateWithResourceObjDispatchAll002, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+
+    for (int32_t i = 0; i <= 29; ++i) {
+        TabsModelNG::CreateWithResourceObj(
+            node, static_cast<TabJsResType>(i), MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::VP)));
+    }
+    // An unknown type falls through to the default arm.
+    TabsModelNG::CreateWithResourceObj(node, static_cast<TabJsResType>(999),
+        MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::VP)));
+    ASSERT_NE(pattern_->resourceMgr_, nullptr);
+    EXPECT_FALSE(pattern_->resourceMgr_->resMap_.empty());
+}
+
+/**
+ * @tc.name: CreateWithResourceObjInstanceAll003
+ * @tc.desc: Instance CreateWithResourceObj dispatches every case of its switch
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, CreateWithResourceObjInstanceAll003, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    for (int32_t i = 0; i <= 29; ++i) {
+        model.CreateWithResourceObj(
+            static_cast<TabJsResType>(i), MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::VP)));
+    }
+    model.CreateWithResourceObj(static_cast<TabJsResType>(999),
+        MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::VP)));
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_->resourceMgr_, nullptr);
+    EXPECT_FALSE(pattern_->resourceMgr_->resMap_.empty());
+}
+
+/**
+ * @tc.name: CreateWithSidebarDispatchAll004
+ * @tc.desc: CreateWithSidebarResourceObj dispatches every sidebar case including the default
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, CreateWithSidebarDispatchAll004, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+
+    for (int32_t i = 0; i <= 29; ++i) {
+        TabsModelNG::CreateWithSidebarResourceObj(
+            node, static_cast<TabJsResType>(i), MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::VP)));
+    }
+    TabsModelNG::CreateWithSidebarResourceObj(node, static_cast<TabJsResType>(999),
+        MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::VP)));
+    ASSERT_NE(pattern_->resourceMgr_, nullptr);
+    EXPECT_FALSE(pattern_->resourceMgr_->resMap_.empty());
+}
+
+
+/**
+ * @tc.name: SidebarResourceReloadMatrix005
+ * @tc.desc: Sidebar resource handlers cover parse success, failure and reset arms on reload
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, SidebarResourceReloadMatrix005, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+    auto reload = [&]() {
+        ASSERT_NE(pattern_->resourceMgr_, nullptr);
+        pattern_->resourceMgr_->ReloadResources();
+    };
+    auto dispatchDim = [&](TabJsResType type, const Dimension& dim) {
+        TabsModelNG::CreateWithSidebarResourceObj(node, type, MakeDimResObj(RES_ID_1, dim));
+        reload();
+    };
+
+    // Valid dimensions parse and land in the sidebar properties.
+    dispatchDim(TabJsResType::SIDEBAR_WIDTH, Dimension(15.0, DimensionUnit::VP));
+    EXPECT_DOUBLE_EQ(layoutProperty_->GetSidebarWidthValue().Value(), 15.0);
+    dispatchDim(TabJsResType::SIDEBAR_MIN_SIDEBAR_WIDTH, Dimension(20.0, DimensionUnit::VP));
+    EXPECT_DOUBLE_EQ(layoutProperty_->GetMinSidebarWidthValue().Value(), 20.0);
+    dispatchDim(TabJsResType::SIDEBAR_MAX_SIDEBAR_WIDTH, Dimension(300.0, DimensionUnit::VP));
+    dispatchDim(TabJsResType::SIDEBAR_MIN_CONTENT_WIDTH, Dimension(80.0, DimensionUnit::VP));
+
+    // A string resource fails the dimension parse.
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_WIDTH, MakeStringResObj(RES_ID_2, ""));
+    reload();
+
+    // Colors parse from COLOR resources and flag the user color.
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_BACKGROUND_COLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+    EXPECT_TRUE(layoutProperty_->GetSidebarBackgroundColorSetByUserValue(false));
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_BACKGROUND_COLOR, MakeStringResObj(RES_ID_2, ""));
+    reload();
+    EXPECT_FALSE(layoutProperty_->GetSidebarBackgroundColorSetByUserValue(true));
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_SELECTED_ICONCOLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_SELECTED_TEXTCOLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_UNSELECTED_ICONCOLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_UNSELECTED_TEXTCOLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_SELECTED_BOARDCOLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+
+    // Title bar text parses from a string, a dimension resource fails the parse.
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, MakeStringResObj(RES_ID_1, "title"));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, MakeDimResObj(RES_ID_1, Dimension(5.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_TITLE_BAR_ICON, MakeDimResObj(RES_ID_1, Dimension(5.0, DimensionUnit::VP)));
+    reload();
+}
+
+/**
+ * @tc.name: GridAndScrollableMarginChains006
+ * @tc.desc: Bar grid gutter, grid margin and scrollable margin parse chains cover all atoms
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, GridAndScrollableMarginChains006, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+    auto reload = [&]() {
+        ASSERT_NE(pattern_->resourceMgr_, nullptr);
+        pattern_->resourceMgr_->ReloadResources();
+    };
+    // Seed the read-back properties: the reload callbacks use the throwing no-arg getters.
+    ASSERT_NE(tabBarLayoutProperty_, nullptr);
+    tabBarLayoutProperty_->UpdateBarGridAlign(BarGridColumnOptions());
+    tabBarLayoutProperty_->UpdateScrollableBarModeOptions(ScrollableBarModeOptions());
+
+    // Grid gutter: valid, unparseable, negative and percent resources.
+    TabsModelNG::HandleBarGridGutter(node, MakeDimResObj(RES_ID_1, Dimension(12.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::HandleBarGridGutter(node, MakeStringResObj(RES_ID_2, ""));
+    reload();
+    TabsModelNG::HandleBarGridGutter(node, MakeDimResObj(RES_ID_1, Dimension(-3.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::HandleBarGridGutter(node, MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::PERCENT)));
+    reload();
+
+    // Grid margin: the same four variants.
+    TabsModelNG::HandleBarGridMargin(node, MakeDimResObj(RES_ID_1, Dimension(12.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::HandleBarGridMargin(node, MakeStringResObj(RES_ID_2, ""));
+    reload();
+    TabsModelNG::HandleBarGridMargin(node, MakeDimResObj(RES_ID_1, Dimension(-3.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::HandleBarGridMargin(node, MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::PERCENT)));
+    reload();
+
+    // Scrollable bar margin: valid, unparseable, negative and percent resources.
+    TabsModelNG::HandleScrollableBarMargin(node, MakeDimResObj(RES_ID_1, Dimension(12.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::HandleScrollableBarMargin(node, MakeStringResObj(RES_ID_2, ""));
+    reload();
+    TabsModelNG::HandleScrollableBarMargin(node, MakeDimResObj(RES_ID_1, Dimension(-3.0, DimensionUnit::VP)));
+    reload();
+    TabsModelNG::HandleScrollableBarMargin(node, MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::PERCENT)));
+    reload();
+    ASSERT_NE(tabBarLayoutProperty_, nullptr);
+    EXPECT_DOUBLE_EQ(tabBarLayoutProperty_->GetScrollableBarModeOptionsValue().margin.Value(), 0.0);
+}
+
+/**
+ * @tc.name: DividerEndMarginReset007
+ * @tc.desc: A negative end margin resource resets the divider end margin
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, DividerEndMarginReset007, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+
+    // Seed the divider: the reload callback reads it with the throwing no-arg getter.
+    TabsModelNG::SetDivider(node, TabsItemDivider());
+    TabsModelNG::HandleDividerEndMargin(node, MakeDimResObj(RES_ID_1, Dimension(-4.0, DimensionUnit::VP)));
+    ASSERT_NE(pattern_->resourceMgr_, nullptr);
+    pattern_->resourceMgr_->ReloadResources();
+    EXPECT_DOUBLE_EQ(layoutProperty_->GetDividerValue().endMargin.Value(), 0.0);
+    TabsModelNG::HandleDividerStartMargin(node, MakeDimResObj(RES_ID_1, Dimension(-4.0, DimensionUnit::VP)));
+    pattern_->resourceMgr_->ReloadResources();
+}
+
+/**
+ * @tc.name: FloatingStyleDimensionNames008
+ * @tc.desc: Bottom and top floating dimension chains cover every name, parse failure and default
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, FloatingStyleDimensionNames008, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+    auto reload = [&]() {
+        ASSERT_NE(pattern_->resourceMgr_, nullptr);
+        pattern_->resourceMgr_->ReloadResources();
+    };
+
+    // Every bottom floating name fills its own field.
+    const char* bottomNames[] = { "mediumBarWidth", "largeBarWidth", "barSideMargin", "barBottomMargin",
+        "maskHeight", "offsetX", "offsetY", "maxWidth" };
+    for (const char* name : bottomNames) {
+        TabsModelNG::ProcessDimensionWithResourceObj(
+            node, name, MakeDimResObj(RES_ID_1, Dimension(15.0, DimensionUnit::VP)));
+    }
+    reload();
+    const auto& bottom = layoutProperty_->GetBarFloatingStyleValue();
+    ASSERT_TRUE(bottom.maxWidth.has_value());
+    EXPECT_DOUBLE_EQ(bottom.maxWidth->Value(), 15.0);
+    ASSERT_TRUE(bottom.offsetY.has_value());
+    EXPECT_DOUBLE_EQ(bottom.offsetY->Value(), 15.0);
+
+    // A string resource fails the bottom dimension parse.
+    TabsModelNG::ProcessDimensionWithResourceObj(node, "maxWidth", MakeStringResObj(RES_ID_2, ""));
+    reload();
+    EXPECT_FALSE(layoutProperty_->GetBarFloatingStyleValue().maxWidth.has_value());
+    // An unknown name runs the whole chain without matching.
+    TabsModelNG::ProcessDimensionWithResourceObj(
+        node, "bogus", MakeDimResObj(RES_ID_1, Dimension(15.0, DimensionUnit::VP)));
+    reload();
+
+    // Every top floating name fills its own field.
+    const char* topNames[] = { "barSideMargin", "barTopMargin", "maskHeight", "offsetX", "offsetY", "maxWidth" };
+    for (const char* name : topNames) {
+        TabsModelNG::ProcessTopDimensionWithResourceObj(
+            node, name, MakeDimResObj(RES_ID_1, Dimension(15.0, DimensionUnit::VP)));
+    }
+    reload();
+    const auto& top = layoutProperty_->GetBarTopFloatingStyleValue();
+    ASSERT_TRUE(top.maxWidth.has_value());
+    EXPECT_DOUBLE_EQ(top.maxWidth->Value(), 15.0);
+    ASSERT_TRUE(top.barTopMargin.has_value());
+    EXPECT_DOUBLE_EQ(top.barTopMargin->Value(), 15.0);
+
+    // A string resource fails the top dimension parse, an unknown name misses every arm.
+    TabsModelNG::ProcessTopDimensionWithResourceObj(node, "maxWidth", MakeStringResObj(RES_ID_2, ""));
+    reload();
+    TabsModelNG::ProcessTopDimensionWithResourceObj(
+        node, "bogus", MakeDimResObj(RES_ID_1, Dimension(15.0, DimensionUnit::VP)));
+    reload();
+
+    // The bottom floating color chain parses and fails, the null object unregisters.
+    TabsModelNG::ProcessColorWithResourceObj(node, "maskColor", MakeColorResObj(RES_ID_1, Color::GREEN));
+    reload();
+    EXPECT_EQ(layoutProperty_->GetBarFloatingStyleValue().maskColor.value_or(Color::WHITE), Color::GREEN);
+    TabsModelNG::ProcessColorWithResourceObj(node, "maskColor", MakeStringResObj(RES_ID_2, ""));
+    reload();
+    EXPECT_FALSE(layoutProperty_->GetBarFloatingStyleValue().maskColor.has_value());
+    TabsModelNG::ProcessColorWithResourceObj(node, "maskColor", nullptr);
+    // The top color null object unregisters as well.
+    TabsModelNG::ProcessTopColorWithResourceObj(node, "maskColor", nullptr);
+}
+/**
+ * @tc.name: SidebarDividerReloadArms009
+ * @tc.desc: Sidebar divider handlers cover every reset and parse arm on reload
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelResTddTestNg, SidebarDividerReloadArms009, TestSize.Level1)
+{
+    g_isConfigChangePerform = true;
+    TabsModelNG model = CreateTabs(BarPosition::START, 0);
+    CreateTabContents(2);
+    CreateTabsDone(model);
+    auto* node = AceType::RawPtr(frameNode_);
+    auto reload = [&]() {
+        ASSERT_NE(pattern_->resourceMgr_, nullptr);
+        pattern_->resourceMgr_->ReloadResources();
+    };
+    // Seed the sidebar divider: the reload callbacks read it with the throwing no-arg getter.
+    TabsModelNG::SetSidebarDivider(node, TabsItemDivider());
+
+    // Stroke width, start margin and end margin: valid, negative and percent values
+    // take all four directions of the reset condition.
+    auto dispatchDim = [&](TabJsResType type, const Dimension& dim) {
+        TabsModelNG::CreateWithSidebarResourceObj(node, type, MakeDimResObj(RES_ID_1, dim));
+        reload();
+    };
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_STROKE_WIDTH, Dimension(15.0, DimensionUnit::VP));
+    EXPECT_DOUBLE_EQ(layoutProperty_->GetSidebarDividerValue().strokeWidth.Value(), 15.0);
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_STROKE_WIDTH, Dimension(-5.0, DimensionUnit::VP));
+    EXPECT_DOUBLE_EQ(layoutProperty_->GetSidebarDividerValue().strokeWidth.Value(), 0.0);
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_STROKE_WIDTH, Dimension(10.0, DimensionUnit::PERCENT));
+    EXPECT_DOUBLE_EQ(layoutProperty_->GetSidebarDividerValue().strokeWidth.Value(), 0.0);
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_START_MARGIN, Dimension(15.0, DimensionUnit::VP));
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_START_MARGIN, Dimension(-5.0, DimensionUnit::VP));
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_START_MARGIN, Dimension(10.0, DimensionUnit::PERCENT));
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_END_MARGIN, Dimension(15.0, DimensionUnit::VP));
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_END_MARGIN, Dimension(-5.0, DimensionUnit::VP));
+    dispatchDim(TabJsResType::SIDEBAR_DIVIDER_END_MARGIN, Dimension(10.0, DimensionUnit::PERCENT));
+
+    // Divider color: a COLOR resource parses, a STRING resource falls back to the theme color.
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_DIVIDER_COLOR, MakeColorResObj(RES_ID_1, Color::RED));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_DIVIDER_COLOR, MakeStringResObj(RES_ID_2, ""));
+    reload();
+
+    // Min/max/min-content width: a STRING resource fails the dimension parse and resets.
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_MIN_SIDEBAR_WIDTH, MakeStringResObj(RES_ID_2, ""));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_MAX_SIDEBAR_WIDTH, MakeStringResObj(RES_ID_2, ""));
+    reload();
+    TabsModelNG::CreateWithSidebarResourceObj(
+        node, TabJsResType::SIDEBAR_MIN_CONTENT_WIDTH, MakeStringResObj(RES_ID_2, ""));
+    reload();
+
+    // Title bar icon: a dimension resource fails the media parse.
+    TabsModelNG::HandleSidebarTitleBarIcon(
+        node, MakeDimResObj(RES_ID_1, Dimension(5.0, DimensionUnit::VP)));
+    reload();
+    // Title bar text: a STRING resource parses, a dimension resource fails.
+    TabsModelNG::HandleSidebarTitleBarText(node, MakeStringResObj(RES_ID_1, "title"));
+    reload();
+    ASSERT_TRUE(pattern_->sidebarTitleBarOptions_.text.has_value());
+    EXPECT_EQ(pattern_->sidebarTitleBarOptions_.text.value(), "title");
+    TabsModelNG::HandleSidebarTitleBarText(
+        node, MakeDimResObj(RES_ID_1, Dimension(5.0, DimensionUnit::VP)));
+    reload();
+
+    // Non-sidebar divider stroke width and end margin: percent takes the second reset atom.
+    TabsModelNG::SetDivider(node, TabsItemDivider());
+    TabsModelNG::HandleDividerStrokeWidth(
+        node, MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::PERCENT)));
+    reload();
+    TabsModelNG::HandleDividerEndMargin(
+        node, MakeDimResObj(RES_ID_1, Dimension(10.0, DimensionUnit::PERCENT)));
+    reload();
+}
+
 } // namespace OHOS::Ace::NG

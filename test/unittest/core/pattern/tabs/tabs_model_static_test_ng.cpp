@@ -1568,4 +1568,476 @@ HWTEST_F(TabsModelStaticTestNg, SetOnShouldBuiltInRecognizerParallelWith_NoSwipe
     TabsModelStatic::SetOnShouldBuiltInRecognizerParallelWith(frameNode, std::move(callback));
     EXPECT_TRUE(true);
 }
+
+// ===================== GetOrCreateTabsNode =====================
+
+/**
+ * @tc.name: GetOrCreateTabsNode_WrongTagReplacesNode
+ * @tc.desc: A registered TabsNode with a different tag is replaced by a fresh node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, GetOrCreateTabsNode_WrongTagReplacesNode, TestSize.Level1)
+{
+    auto parentId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto parent = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, parentId,
+        AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto oldNode = AceType::MakeRefPtr<TabsNode>(V2::TABS_ETS_TAG, nodeId,
+        AceType::MakeRefPtr<TabsPattern>(), false);
+    oldNode->InitializePatternAndContext();
+    ElementRegister::GetInstance()->AddUINode(oldNode);
+    oldNode->MountToParent(parent);
+
+    // Same tag -> returns the registered node directly.
+    auto sameNode = TabsModelStatic::GetOrCreateTabsNode(
+        V2::TABS_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<TabsPattern>(); });
+    EXPECT_EQ(sameNode, oldNode);
+
+    // Different tag -> old node removed from parent and register, new node created.
+    auto newNode = TabsModelStatic::GetOrCreateTabsNode(
+        V2::ROW_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<TabsPattern>(); });
+    ASSERT_NE(newNode, nullptr);
+    EXPECT_NE(newNode, oldNode);
+    EXPECT_EQ(newNode->GetTag(), V2::ROW_ETS_TAG);
+    EXPECT_EQ(oldNode->GetParent(), nullptr);
+
+    // Null pattern creator -> a plain pattern is used.
+    auto plainNode = TabsModelStatic::GetOrCreateTabsNode(
+        V2::TABS_ETS_TAG, ElementRegister::GetInstance()->MakeUniqueId(), nullptr);
+    ASSERT_NE(plainNode, nullptr);
+    EXPECT_EQ(plainNode->GetPattern<TabsPattern>(), nullptr);
+}
+
+// ===================== InitTabsNode =====================
+
+/**
+ * @tc.name: InitTabsNode_BareNodeCreatesChildren
+ * @tc.desc: InitTabsNode on a node without children creates swiper/divider/tab bar/masks
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, InitTabsNode_BareNodeCreatesChildren, TestSize.Level1)
+{
+    auto tabsNode = AceType::MakeRefPtr<TabsNode>(V2::TABS_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TabsPattern>(), false);
+    tabsNode->InitializePatternAndContext();
+    ElementRegister::GetInstance()->AddUINode(tabsNode);
+
+    auto controller = AceType::MakeRefPtr<TabsControllerNG>();
+    TabsModelStatic::InitTabsNode(tabsNode, controller);
+    EXPECT_TRUE(tabsNode->HasSwiperNode());
+    EXPECT_TRUE(tabsNode->HasDividerNode());
+    EXPECT_TRUE(tabsNode->HasTabBarNode());
+
+    // A second call keeps existing children; controller without value creates a new one.
+    auto tabsNode2 = AceType::MakeRefPtr<TabsNode>(V2::TABS_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TabsPattern>(), false);
+    tabsNode2->InitializePatternAndContext();
+    ElementRegister::GetInstance()->AddUINode(tabsNode2);
+    RefPtr<SwiperController> nullController;
+    TabsModelStatic::InitTabsNode(tabsNode2, nullController);
+    EXPECT_TRUE(tabsNode2->HasSwiperNode());
+
+    // Swiper pattern controller binding.
+    auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode2->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto swiperPattern = swiperNode->GetPattern<SwiperPattern>();
+    ASSERT_NE(swiperPattern, nullptr);
+    EXPECT_NE(swiperPattern->GetSwiperController(), nullptr);
+}
+
+// ===================== Init mask / indicator nodes =====================
+
+/**
+ * @tc.name: InitMaskAndIndicatorNodes001
+ * @tc.desc: Mask and image-indicator init covers null guards and non-image patterns
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, InitMaskAndIndicatorNodes001, TestSize.Level1)
+{
+    // Null indicator node is ignored.
+    TabsModelStatic::InitImageIndicatorNode(nullptr);
+
+    // Indicator with a non-Image pattern is ignored.
+    auto plain = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<Pattern>());
+    TabsModelStatic::InitImageIndicatorNode(plain);
+    EXPECT_FALSE(plain->IsDraggable());
+
+    // Indicator with ImagePattern is configured.
+    auto image = FrameNode::CreateFrameNode(V2::IMAGE_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<ImagePattern>());
+    TabsModelStatic::InitImageIndicatorNode(image);
+    EXPECT_FALSE(image->IsDraggable());
+
+    // Mask nodes mount an image child.
+    auto mask = FrameNode::CreateFrameNode(V2::STACK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    TabsModelStatic::InitSelectedMaskNode(mask);
+    EXPECT_EQ(mask->GetChildren().size(), 1UL);
+
+    auto mask2 = FrameNode::CreateFrameNode(V2::STACK_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(false));
+    TabsModelStatic::InitUnselectedMaskNode(mask2);
+    EXPECT_EQ(mask2->GetChildren().size(), 1UL);
+
+    // Accessibility zIndex with null nodes is ignored; real nodes are configured.
+    RefPtr<FrameNode> nullNode;
+    RefPtr<FrameNode> realNode = FrameNode::CreateFrameNode(V2::SWIPER_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<SwiperPattern>());
+    TabsModelStatic::InitAccessibilityZIndex(nullNode, realNode);
+    TabsModelStatic::InitAccessibilityZIndex(realNode, nullNode);
+    RefPtr<FrameNode> swiperNode =
+        AceType::DynamicCast<FrameNode>(CreateTabsNodeWithChildren()->GetTabs());
+    RefPtr<FrameNode> tabBarNode2 =
+        AceType::DynamicCast<FrameNode>(CreateTabsNodeWithChildren()->GetTabBar());
+    TabsModelStatic::InitAccessibilityZIndex(swiperNode, tabBarNode2);
+}
+
+// ===================== SetTabBarPosition focus branches =====================
+
+/**
+ * @tc.name: SetTabBarPosition_EndPositionFocus001
+ * @tc.desc: Position switch without focus links swiper focus node; focused tabs skip linking
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetTabBarPosition_EndPositionFocus001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto tabsFocusHub = tabsNode->GetOrCreateFocusHub();
+    ASSERT_NE(tabsFocusHub, nullptr);
+
+    // Position START->END while tabs is not focused: swiper focus node is linked.
+    layoutProperty->UpdateTabBarPosition(BarPosition::START);
+    TabsModelStatic::SetTabBarPosition(AceType::RawPtr(tabsNode), BarPosition::END);
+    EXPECT_EQ(layoutProperty->GetTabBarPosition().value_or(BarPosition::START), BarPosition::END);
+    EXPECT_NE(tabsFocusHub->lastWeakFocusNode_.Upgrade(), nullptr);
+
+    // Same position -> early return.
+    layoutProperty->UpdateTabBarPosition(BarPosition::START);
+    TabsModelStatic::SetTabBarPosition(AceType::RawPtr(tabsNode), BarPosition::START);
+    EXPECT_EQ(layoutProperty->GetTabBarPosition().value_or(BarPosition::END), BarPosition::START);
+
+    // Null-value reset path.
+    TabsModelStatic::SetTabBarPosition(AceType::RawPtr(tabsNode), std::nullopt);
+    EXPECT_FALSE(layoutProperty->GetTabBarPosition().has_value());
+}
+
+// ===================== InitIndex branches =====================
+
+/**
+ * @tc.name: InitIndex_SkipBranches001
+ * @tc.desc: InitIndex skips when index equals previous, is negative or property already set
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, InitIndex_SkipBranches001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    // Negative input clamps to 0.
+    TabsModelStatic::InitIndex(AceType::RawPtr(tabsNode), -1);
+    EXPECT_EQ(layoutProperty->GetIndexSetByUser().value_or(-1), 0);
+
+    // Property index equals the new index -> early return (no change).
+    layoutProperty->UpdateIndex(1);
+    TabsModelStatic::InitIndex(AceType::RawPtr(tabsNode), 1);
+
+    // Positive index updates user-set index.
+    TabsModelStatic::InitIndex(AceType::RawPtr(tabsNode), 2);
+    EXPECT_EQ(layoutProperty->GetIndexSetByUser().value_or(-1), 2);
+
+    // No optional value -> undefined index (-1) keeps the user-set index unset.
+    layoutProperty->ResetIndexSetByUser();
+    TabsModelStatic::InitIndex(AceType::RawPtr(tabsNode), std::nullopt);
+    EXPECT_FALSE(layoutProperty->GetIndexSetByUser().has_value());
+}
+
+// ===================== SetTabBarWidth / Height reset =====================
+
+/**
+ * @tc.name: SetTabBarSize_OptionalReset001
+ * @tc.desc: Null optional width/height resets properties instead of updating
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetTabBarSize_OptionalReset001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    TabsModelStatic::SetTabBarWidth(AceType::RawPtr(tabsNode), Dimension(100.0f, DimensionUnit::VP));
+    EXPECT_EQ(layoutProperty->GetBarWidth().value_or(0.0_vp), 100.0_vp);
+    TabsModelStatic::SetTabBarWidth(AceType::RawPtr(tabsNode), std::nullopt);
+    EXPECT_FALSE(layoutProperty->GetBarWidth().has_value());
+
+    TabsModelStatic::SetTabBarHeight(AceType::RawPtr(tabsNode), Dimension(60.0f, DimensionUnit::VP));
+    EXPECT_EQ(layoutProperty->GetBarHeight().value_or(0.0_vp), 60.0_vp);
+    TabsModelStatic::SetTabBarHeight(AceType::RawPtr(tabsNode), std::nullopt);
+    EXPECT_FALSE(layoutProperty->GetBarHeight().has_value());
+}
+
+// ===================== SetAnimationDuration negative =====================
+
+/**
+ * @tc.name: SetAnimationDuration_NegativeResetsDuration001
+ * @tc.desc: Negative duration resets swiper duration while positive updates it
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetAnimationDuration_NegativeResetsDuration001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto swiperPaintProperty = swiperNode->GetPaintProperty<SwiperPaintProperty>();
+    ASSERT_NE(swiperPaintProperty, nullptr);
+
+    TabsModelStatic::SetAnimationDuration(AceType::RawPtr(tabsNode), 300.0f);
+    EXPECT_EQ(swiperPaintProperty->GetDuration().value_or(0), 300);
+    TabsModelStatic::SetAnimationDuration(AceType::RawPtr(tabsNode), -1.0f);
+    EXPECT_FALSE(swiperPaintProperty->GetDuration().has_value());
+}
+
+// ===================== SetEdgeEffect optional =====================
+
+/**
+ * @tc.name: SetEdgeEffect_OptionalReset001
+ * @tc.desc: Null optional edge effect resets the swiper property
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetEdgeEffect_OptionalReset001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto swiperNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabs());
+    ASSERT_NE(swiperNode, nullptr);
+    auto swiperPaintProperty = swiperNode->GetPaintProperty<SwiperPaintProperty>();
+    ASSERT_NE(swiperPaintProperty, nullptr);
+
+    TabsModelStatic::SetEdgeEffect(AceType::RawPtr(tabsNode), 1);
+    EXPECT_EQ(swiperPaintProperty->GetEdgeEffect().value_or(EdgeEffect::SPRING), EdgeEffect::FADE);
+    TabsModelStatic::SetEdgeEffect(AceType::RawPtr(tabsNode), std::nullopt);
+    EXPECT_FALSE(swiperPaintProperty->GetEdgeEffect().has_value());
+}
+
+// ===================== SetDivider branches =====================
+
+/**
+ * @tc.name: SetDivider_IsNullAndAnimationBranches001
+ * @tc.desc: Null divider hides the divider node unless a display mode animation is running
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetDivider_IsNullAndAnimationBranches001, TestSize.Level1)
+{
+    RefPtr<TabsNode> tabsNode;
+    RefPtr<FrameNode> dividerNode;
+    SetupTabsNodeForDividerTest(tabsNode, dividerNode);
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    ASSERT_NE(tabsPattern, nullptr);
+
+    // Non-null divider sets opacity 1 and stores the value.
+    TabsItemDivider divider;
+    divider.isNull = false;
+    divider.strokeWidth = Dimension(2.0f, DimensionUnit::VP);
+    TabsModelStatic::SetDivider(AceType::RawPtr(tabsNode), divider);
+    EXPECT_EQ(dividerNode->GetRenderContext()->GetOpacity().value_or(0.0f), 1.0f);
+    EXPECT_EQ(layoutProperty->GetDivider().value_or(TabsItemDivider()).strokeWidth,
+        Dimension(2.0f, DimensionUnit::VP));
+
+    // Null divider hides the node and resets the stored divider.
+    TabsItemDivider nullDivider;
+    nullDivider.isNull = true;
+    TabsModelStatic::SetDivider(AceType::RawPtr(tabsNode), nullDivider);
+    EXPECT_EQ(dividerNode->GetRenderContext()->GetOpacity().value_or(1.0f), 0.0f);
+    EXPECT_TRUE(layoutProperty->GetDivider().value_or(TabsItemDivider()).isNull);
+
+    // During display-mode-switch animation the opacity is untouched.
+    tabsPattern->isOnDisplayModeSwitchAnimation_ = true;
+    dividerNode->GetRenderContext()->UpdateOpacity(0.5f);
+    TabsModelStatic::SetDivider(AceType::RawPtr(tabsNode), nullDivider);
+    EXPECT_EQ(dividerNode->GetRenderContext()->GetOpacity().value_or(0.0f), 0.5f);
+    tabsPattern->isOnDisplayModeSwitchAnimation_ = false;
+
+    // Non-TabsNode frame node still hides the divider by index.
+    auto plainNode = CreateSimpleFrameNode();
+    TabsModelStatic::SetDivider(AceType::RawPtr(plainNode), nullDivider);
+}
+
+/**
+ * @tc.name: SetDivider_NullAndMissingChild001
+ * @tc.desc: SetDivider ignores null nodes and nodes without a divider child
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetDivider_NullAndMissingChild001, TestSize.Level1)
+{
+    TabsItemDivider divider;
+    TabsModelStatic::SetDivider(nullptr, divider);
+
+    // Node without children: child at index 1 is null -> early return.
+    auto bareNode = CreateSimpleFrameNode();
+    TabsModelStatic::SetDivider(AceType::RawPtr(bareNode), divider);
+}
+
+// ===================== SetDividerColorByUser / overlap / keepInSideBar =====================
+
+/**
+ * @tc.name: SetByUserFlags001
+ * @tc.desc: Divider/bar-background color by-user flags and overlap/keep-in-sidebar setters
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetByUserFlags001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto tabBarNode = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar());
+    ASSERT_NE(tabBarNode, nullptr);
+
+    TabsModelStatic::SetDividerColorByUser(AceType::RawPtr(tabsNode), true);
+    EXPECT_TRUE(layoutProperty->GetDividerColorSetByUser().value_or(false));
+
+    TabsModelStatic::SetBarBackgroundColorByUser(AceType::RawPtr(tabsNode), true);
+    EXPECT_TRUE(layoutProperty->GetBarBackgroundColorSetByUser().value_or(false));
+
+    TabsModelStatic::SetBarBackgroundColor(AceType::RawPtr(tabsNode), std::nullopt);
+    EXPECT_FALSE(layoutProperty->GetBarBackgroundColor().has_value());
+    Color expectColor(Color::FromARGB(255, 0, 128, 0));
+    TabsModelStatic::SetBarBackgroundColor(AceType::RawPtr(tabsNode), expectColor);
+    EXPECT_EQ(layoutProperty->GetBarBackgroundColor().value_or(Color::BLACK), expectColor);
+
+    TabsModelStatic::SetBarOverlapMode(AceType::RawPtr(tabsNode), BarOverlapMode::STACK);
+    EXPECT_EQ(layoutProperty->GetBarOverlapMode().value_or(BarOverlapMode::STACK),
+        BarOverlapMode::STACK);
+    TabsModelStatic::SetBarOverlapMode(AceType::RawPtr(tabsNode), BarOverlapMode::STANDARD);
+    EXPECT_EQ(tabBarNode->GetRenderContext()->GetBackBlurStyle().value_or(BlurStyleOption{}).blurStyle,
+        BlurStyle::NO_MATERIAL);
+
+    TabsModelStatic::SetKeepTabBarInSideBar(AceType::RawPtr(tabsNode), true);
+    EXPECT_TRUE(layoutProperty->GetKeepTabBarInSideBar().value_or(false));
+    TabsModelStatic::SetKeepTabBarInSideBar(nullptr, true);
+}
+
+// ===================== SetCachedMaxCount =====================
+
+/**
+ * @tc.name: SetCachedMaxCount_Combinations001
+ * @tc.desc: Cached count and cache mode combinations update or reset properties
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetCachedMaxCount_Combinations001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    TabsModelStatic::SetCachedMaxCount(AceType::RawPtr(tabsNode), 3, TabsCacheMode::CACHE_BOTH_SIDE);
+    EXPECT_EQ(layoutProperty->GetCachedMaxCount().value_or(0), 3);
+    EXPECT_EQ(layoutProperty->GetCacheMode().value_or(TabsCacheMode::CACHE_LATEST_SWITCHED), TabsCacheMode::CACHE_BOTH_SIDE);
+
+    // Count with no cache mode -> mode reset.
+    TabsModelStatic::SetCachedMaxCount(AceType::RawPtr(tabsNode), 2, std::nullopt);
+    EXPECT_EQ(layoutProperty->GetCachedMaxCount().value_or(0), 2);
+    EXPECT_FALSE(layoutProperty->GetCacheMode().has_value());
+
+    // No count -> both reset.
+    TabsModelStatic::SetCachedMaxCount(AceType::RawPtr(tabsNode), std::nullopt, std::nullopt);
+    EXPECT_FALSE(layoutProperty->GetCachedMaxCount().has_value());
+    EXPECT_FALSE(layoutProperty->GetCacheMode().has_value());
+    TabsModelStatic::SetCachedMaxCount(nullptr, 1, std::nullopt);
+}
+
+// ===================== SetOnBarDisplayModeChange =====================
+
+/**
+ * @tc.name: SetOnBarDisplayModeChange001
+ * @tc.desc: Bar display mode change callback is stored on the tabs pattern
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetOnBarDisplayModeChange001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+    ASSERT_NE(tabsPattern, nullptr);
+
+    bool invoked = false;
+    auto callback = [&invoked](TabBarDisplayMode mode) { invoked = true; };
+    TabsModelStatic::SetOnBarDisplayModeChange(AceType::RawPtr(tabsNode), std::move(callback));
+    tabsPattern->FireBarDisplayModeChangeEvent(TabBarDisplayMode::BOTTOMTABBAR);
+    EXPECT_TRUE(invoked);
+
+    TabsModelStatic::SetOnBarDisplayModeChange(nullptr, nullptr);
+}
+
+// ===================== ApplyAttributesFinish / GetSwiperController guards =====================
+
+/**
+ * @tc.name: ApplyAttributesFinish_Guards001
+ * @tc.desc: ApplyAttributesFinish and GetSwiperController tolerate null/partial nodes
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, ApplyAttributesFinish_Guards001, TestSize.Level1)
+{
+    TabsModelStatic::ApplyAttributesFinish(nullptr);
+
+    // Bare tabs node without divider children -> early return on null divider.
+    auto bareNode = AceType::MakeRefPtr<TabsNode>(V2::TABS_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<TabsPattern>(), false);
+    bareNode->InitializePatternAndContext();
+    ElementRegister::GetInstance()->AddUINode(bareNode);
+    TabsModelStatic::ApplyAttributesFinish(AceType::RawPtr(bareNode));
+
+    // Complete tree runs through the divider configuration.
+    auto tabsNode = CreateTabsNodeWithChildren();
+    TabsModelStatic::ApplyAttributesFinish(AceType::RawPtr(tabsNode));
+
+    // GetSwiperController guards.
+    EXPECT_EQ(TabsModelStatic::GetSwiperController(nullptr), nullptr);
+    EXPECT_EQ(TabsModelStatic::GetSwiperController(AceType::RawPtr(bareNode)), nullptr);
+    auto tabsNode2 = CreateTabsNodeWithChildren();
+    auto swiperNode2 = AceType::DynamicCast<FrameNode>(tabsNode2->GetTabs());
+    ASSERT_NE(swiperNode2, nullptr);
+    auto swiperPattern2 = swiperNode2->GetPattern<SwiperPattern>();
+    ASSERT_NE(swiperPattern2, nullptr);
+    // Without a TabsControllerNG bound, the cast result is null.
+    auto controller = TabsModelStatic::GetSwiperController(AceType::RawPtr(tabsNode2));
+    EXPECT_EQ(controller, nullptr);
+    // Bind a TabsControllerNG -> returned by the frame-node overload.
+    swiperPattern2->SetSwiperController(AceType::MakeRefPtr<TabsControllerNG>());
+    controller = TabsModelStatic::GetSwiperController(AceType::RawPtr(tabsNode2));
+    EXPECT_NE(controller, nullptr);
+    // Swiper-node overload with explicit controller and null controller.
+    auto explicitController = TabsModelStatic::GetSwiperController(
+        swiperNode2, AceType::MakeRefPtr<TabsControllerNG>());
+    EXPECT_NE(explicitController, nullptr);
+    auto createdController = TabsModelStatic::GetSwiperController(swiperNode2, nullptr);
+    EXPECT_NE(createdController, nullptr);
+}
+
+// ===================== SetIsVertical =====================
+
+/**
+ * @tc.name: SetIsVertical_AxisBranches001
+ * @tc.desc: Vertical flag updates axis properties on tabs and tab bar
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsModelStaticTestNg, SetIsVertical_AxisBranches001, TestSize.Level1)
+{
+    auto tabsNode = CreateTabsNodeWithChildren();
+    auto layoutProperty = tabsNode->GetLayoutProperty<TabsLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto tabBarLayoutProperty = AceType::DynamicCast<FrameNode>(tabsNode->GetTabBar())
+        ->GetLayoutProperty<TabBarLayoutProperty>();
+    ASSERT_NE(tabBarLayoutProperty, nullptr);
+
+    TabsModelStatic::SetIsVertical(AceType::RawPtr(tabsNode), true);
+    EXPECT_EQ(layoutProperty->GetAxis().value_or(Axis::HORIZONTAL), Axis::VERTICAL);
+    EXPECT_EQ(tabBarLayoutProperty->GetAxis().value_or(Axis::HORIZONTAL), Axis::VERTICAL);
+
+    TabsModelStatic::SetIsVertical(AceType::RawPtr(tabsNode), false);
+    EXPECT_EQ(layoutProperty->GetAxis().value_or(Axis::VERTICAL), Axis::HORIZONTAL);
+    EXPECT_EQ(tabBarLayoutProperty->GetAxis().value_or(Axis::VERTICAL), Axis::HORIZONTAL);
+}
 } // namespace OHOS::Ace::NG
