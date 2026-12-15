@@ -50,6 +50,11 @@ void LazyForEachUtilsTestNg::SetUp()
 
 void LazyForEachUtilsTestNg::TearDown()
 {
+    LazyForEachUtils::SetEnableCustomComponentFreeze(false);
+    LazyForEachUtils::SetIdsForRepeatAnimationAllowReuse(EMPTY_STRING);
+    LazyForEachUtils::SetLazyForEachMemOptStrategy(EMPTY_STRING);
+    LazyForEachUtils::SetRepeatMemOptStrategy(EMPTY_STRING);
+    LazyForEachUtils::SetReusableMemOptStrategy(EMPTY_STRING);
     MockPipelineContext::TearDown();
 }
 

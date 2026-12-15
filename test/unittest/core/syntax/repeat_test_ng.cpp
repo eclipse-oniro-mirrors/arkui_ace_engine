@@ -696,7 +696,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeInitAllChildrenDragManagerTest035, TestSize
 
 /**
  * @tc.name: RepeatNodeFireOnMoveTest036
- * @tc.desc: FireOnMove calls onMoveEvent callback when from != to
+ * @tc.desc: FireOnMove does not call callback when onMoveEvent is not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest036, TestSize.Level1)
@@ -726,7 +726,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveTest037, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnLongPressTest038
- * @tc.desc: FireOnLongPress calls onLongPressEvent callback
+ * @tc.desc: FireOnLongPress does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnLongPressTest038, TestSize.Level1)
@@ -747,7 +747,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnLongPressTest038, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnDragStartTest039
- * @tc.desc: FireOnDragStart calls onDragStartEvent callback
+ * @tc.desc: FireOnDragStart does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDragStartTest039, TestSize.Level1)
@@ -768,7 +768,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDragStartTest039, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnMoveThroughTest040
- * @tc.desc: FireOnMoveThrough calls onMoveThroughEvent callback
+ * @tc.desc: FireOnMoveThrough does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveThroughTest040, TestSize.Level1)
@@ -789,7 +789,7 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnMoveThroughTest040, TestSize.Level1)
 
 /**
  * @tc.name: RepeatNodeFireOnDropTest041
- * @tc.desc: FireOnDrop calls onDropEvent callback
+ * @tc.desc: FireOnDrop does not call callback when item drag handlers are not registered
  * @tc.type: FUNC
  */
 HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDropTest041, TestSize.Level1)
@@ -1105,6 +1105,43 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDropTest053, TestSize.Level1)
     repeatNode->FireOnDrop(TEST_FIRST_CHILD_INDEX);
     EXPECT_TRUE(callbackCalled);
     EXPECT_EQ(observedIndex, TEST_FIRST_CHILD_INDEX);
+}
+
+/**
+ * @tc.name: RepeatNodeMoveDataTest054
+ * @tc.desc: MoveData with to equal to the child count keeps all children without crashing
+ * @tc.type: FUNC
+ */
+HWTEST_F(RepeatNodeTestNg, RepeatNodeMoveDataTest054, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Move a child with to beyond the post-erase child range
+     *            (to equals the original child count).
+     * @tc.expected: step1. No crash and all children are kept; the resulting order is
+     *               implementation-defined and intentionally not asserted.
+     */
+    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
+    auto parentNode = FrameNode::CreateFrameNode(
+        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
+    repeatNode->SetParent(parentNode);
+    auto childNode1 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
+    auto childNode2 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_2, AceType::MakeRefPtr<Pattern>());
+    auto childNode3 = FrameNode::CreateFrameNode(
+        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_3, AceType::MakeRefPtr<Pattern>());
+    repeatNode->AddChild(childNode1);
+    repeatNode->AddChild(childNode2);
+    repeatNode->AddChild(childNode3);
+    repeatNode->from_ = INVALID_NODE_ID;
+    repeatNode->to_ = INVALID_NODE_ID;
+    repeatNode->MoveData(TEST_MOVE_FROM, TEST_MOVE_TO, true);
+    const auto& children = repeatNode->GetChildren();
+    ASSERT_EQ(children.size(), static_cast<size_t>(TEST_CHILD_COUNT));
+    for (const auto& child : children) {
+        auto id = child->GetId();
+        EXPECT_TRUE(id == childNode1->GetId() || id == childNode2->GetId() || id == childNode3->GetId());
+    }
 }
 
 } // namespace OHOS::Ace::NG
