@@ -97,6 +97,41 @@
       "attr": {
         "translatable": false
       }
+    },
+    {
+      "name": "number_120",
+      "value": "120",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "number_30",
+      "value": "30",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "number_50",
+      "value": "50",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "FeiFaZhi",
+      "value": "￥%$123abc",
+      "attr": {
+        "translatable": false
+      }
+    },
+    {
+      "name": "format",
+      "value": "yyyy-mm-dd",
+      "attr": {
+        "translatable": false
+      }
     }
   ]
 }
