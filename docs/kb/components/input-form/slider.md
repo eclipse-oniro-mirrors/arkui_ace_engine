@@ -79,7 +79,7 @@ Slider 已完成组件化改造，JSView 文件不存在，Bridge 和动态属�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 无障碍框架 | `frameworks/core/components_ng/pattern/slider/slider_accessibility_property.*`、`slider_pattern.cpp` | `base/accessibility` | `accessibility:accessibility_common` | Slider Range、scroll action、prefix/suffix 虚拟节点和无障碍回调 |
+| 无障碍框架 | `frameworks/core/components_ng/pattern/slider/slider_accessibility_property.*`、`slider_pattern.cpp` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | Slider Range、scroll action、prefix/suffix 虚拟节点和无障碍回调 |
 | NAPI 桥接 | `frameworks/core/components_ng/pattern/slider/bridge/arkts_native_slider_bridge.cpp` | `foundation/arkui/napi` | `napi:ace_napi` | 组件化 Bridge 使用 NAPI / ArkTS runtime 类型进行参数解析 |
 | UI Session | `frameworks/core/components_ng/pattern/slider/slider_pattern.cpp` | 本仓 `interfaces/inner_api/ui_session/` | `ui_session:ui_session` | 非 SDK 构建下记录和上报 UI 会话状态 |
 | 触感反馈适配 | `frameworks/core/components_ng/pattern/slider/slider_pattern.cpp` → `frameworks/core/common/vibrator/vibrator_utils.h` | `<OH_ROOT>/base/sensors/miscdevice` | `<OH_ROOT>/base/sensors/miscdevice/interfaces/inner_api/vibrator/vibrator_agent.h` | Slider 滑动和数字表冠相关触感反馈最终由 OHOS 适配层调用振动能力 |

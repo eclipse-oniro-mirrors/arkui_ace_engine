@@ -134,7 +134,7 @@ Menu 已完成组件化改造，主菜单 JSView 文件不存在，Bridge 和动
 |----------|----------|------------|--------------------------------|------|
 | 窗口子系统 | `frameworks/core/components_ng/pattern/menu/menu_pattern.cpp` | `window_manager` | `interfaces/innerkits/wm/window_manager.h` | 菜单子窗口创建与管理（子窗模式显示菜单） |
 | 图形渲染 | `frameworks/core/components_ng/pattern/menu/menu_paint_method.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制菜单背景、圆角、阴影 |
-| 无障碍框架 | `frameworks/core/components_ng/pattern/menu/menu_accessibility_property.*` | `base/accessibility` | `accessibility:accessibility_common` | 菜单无障碍属性上报和操作响应 |
+| 无障碍框架 | `frameworks/core/components_ng/pattern/menu/menu_accessibility_property.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | 菜单无障碍属性上报和操作响应 |
 
 ### 测试入口
 
