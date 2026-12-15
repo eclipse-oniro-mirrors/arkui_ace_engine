@@ -224,6 +224,12 @@ private:
     struct RealBuildTask {
         ScrollPlaceholderPredictParams params;
         uint64_t templateGeneration = 0;
+        // Set when the task was enqueued while the template id was not yet
+        // registered (the degraded size-only shell path, templateGeneration == 0).
+        // Generations start at 1 and never go back to 0, so without the flush-time
+        // exemption below, a provider that registers the id after the shell mounted
+        // would invalidate its own queued real builds and leave the shell blank.
+        bool unregisteredAtEnqueue = false;
         uint64_t sequence = 0;
         ScrollPlaceholderRealBuildPriority priority = ScrollPlaceholderRealBuildPriority::VISIBLE;
         RealBuildTaskFunc task;

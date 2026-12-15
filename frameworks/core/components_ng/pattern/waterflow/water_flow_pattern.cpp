@@ -172,10 +172,13 @@ RefPtr<FrameNode> WaterFlowPattern::CreateScrollPlaceholderShell(int32_t index)
     CHECK_NULL_RETURN(scrollPlaceholderProvider_, nullptr);
     auto host = GetHost();
     CHECK_NULL_RETURN(host, nullptr);
-    // Section/footer exclusion (interface contract): the footer children occupy
-    // the child indices [0, footerIndex_] and never enter the placeholder
-    // selection — no provider call, no shell, the existing path as-is.
-    if (layoutInfo_ && index <= layoutInfo_->footerIndex_) {
+    // Section/footer exclusion (interface contract): the footer child never enters
+    // the placeholder selection — no provider call, no shell, the existing path
+    // as-is. footerIndex_ is the footer's own child index, not a range base: the
+    // top-down/sliding-window layouts keep it at 0 (AddFooter inserts the footer
+    // first), while the segmented layout moves the footer to the last child
+    // (InitFooter), so a range test would exclude every item there.
+    if (layoutInfo_ && layoutInfo_->footerIndex_ >= 0 && index == layoutInfo_->footerIndex_) {
         return nullptr;
     }
     if (scrollPlaceholderItems_.find(index) != scrollPlaceholderItems_.end()) {
