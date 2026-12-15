@@ -82,7 +82,7 @@ Toggle 已完成组件化改造，JSView 文件不存在，Bridge 和动态属�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 无障碍框架 | `frameworks/core/components_ng/pattern/toggle/switch_accessibility_property.*`、`frameworks/core/components_ng/pattern/button/toggle_button_accessibility_property.*` | `base/accessibility` | `accessibility:accessibility_common` | Switch / Button / Checkbox 无障碍属性上报和操作响应 |
+| 无障碍框架 | `frameworks/core/components_ng/pattern/toggle/switch_accessibility_property.*`、`frameworks/core/components_ng/pattern/button/toggle_button_accessibility_property.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | Switch / Button / Checkbox 无障碍属性上报和操作响应 |
 | 图形渲染 Material 效果 | `frameworks/core/components_ng/pattern/toggle/switch_pattern.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/ui_effect/effect/include/brightness_blender.h` | Switch 长按 Material frosted glass 效果所需的亮度混合器 |
 | Checkbox 模块（跨组件委托） | `frameworks/core/components_ng/pattern/toggle/toggle_model_ng.cpp` | 同仓 `frameworks/core/interfaces/native/node/node_checkbox_modifier.h` | — | Toggle(type=Checkbox) 通过 `NodeModifier::GetCheckboxCustomModifier()` 委托 Checkbox 模块创建 ToggleCheckBoxPattern |
 | UI Session | `frameworks/core/components_ng/pattern/toggle/switch_pattern.cpp` | 同仓 `interfaces/inner_api/ui_session/` | `ui_session:ui_session` | NodeDataCache 记录 isOn 状态（非 SDK 构建） |
