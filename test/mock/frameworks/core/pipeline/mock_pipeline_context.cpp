@@ -648,6 +648,9 @@ void PipelineContext::WindowFocus(bool isFocus)
     onFocus_ = isFocus;
     if (!isFocus) {
         RootLostFocus(BlurReason::WINDOW_BLUR);
+        if (eventManager_) {
+            eventManager_->ClearRelaxedRealKeys();
+        }
     } else {
         isWindowHasFocused_ = true;
     }
