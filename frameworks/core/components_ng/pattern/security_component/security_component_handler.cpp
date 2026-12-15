@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -839,7 +839,7 @@ bool SecurityComponentHandler::GetSizeWithScale(RefPtr<FrameNode>& node, double&
 }
 
 bool SecurityComponentHandler::InitButtonRect(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo,
-    RefPtr<FrameNode>& node)
+    RefPtr<FrameNode>& node, bool needQuerySmartEdgeState)
 {
     if (!GetPaddingInfo(buttonInfo, node)) {
         SC_LOG_WARN("InitBaseInfoWarning: Get padding info failed");
@@ -851,7 +851,10 @@ bool SecurityComponentHandler::InitButtonRect(OHOS::Security::SecurityComponent:
         return false;
     }
 
-    buttonInfo.isSmartEdgeState_ = QuerySmartEdgeState();
+    buttonInfo.isSmartEdgeState_ = false;
+    if (needQuerySmartEdgeState) {
+        buttonInfo.isSmartEdgeState_ = QuerySmartEdgeState();
+    }
     if (!GetWindowRect(node, buttonInfo.windowRect_, buttonInfo.isSmartEdgeState_)) {
         SC_LOG_WARN("InitBaseInfoWarning: Get window rect failed");
         return false;
@@ -864,11 +867,11 @@ bool SecurityComponentHandler::InitButtonRect(OHOS::Security::SecurityComponent:
 }
 
 bool SecurityComponentHandler::InitBaseInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo,
-    RefPtr<FrameNode>& node)
+    RefPtr<FrameNode>& node, bool needQuerySmartEdgeState)
 {
     CHECK_NULL_RETURN(node, false);
     buttonInfo.nodeId_ = node->GetId();
-    if (!InitButtonRect(buttonInfo, node)) {
+    if (!InitButtonRect(buttonInfo, node, needQuerySmartEdgeState)) {
         return false;
     }
 
@@ -992,7 +995,7 @@ bool InitSCButtonInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo
 }
 
 bool SecurityComponentHandler::InitChildInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo,
-    RefPtr<FrameNode>& node)
+    RefPtr<FrameNode>& node, bool needQuerySmartEdgeState)
 {
     RefPtr<FrameNode> iconNode = GetSecCompChildNode(node, V2::IMAGE_ETS_TAG);
     if (!InitSCIconInfo(buttonInfo, iconNode)) {
@@ -1014,7 +1017,7 @@ bool SecurityComponentHandler::InitChildInfo(OHOS::Security::SecurityComponent::
         return false;
     }
 
-    if (!InitBaseInfo(buttonInfo, node)) {
+    if (!InitBaseInfo(buttonInfo, node, needQuerySmartEdgeState)) {
         return false;
     }
     return true;
@@ -1070,7 +1073,8 @@ void SecurityComponentHandler::WriteButtonInfo(
 }
 
 bool SecurityComponentHandler::InitButtonInfoValue(RefPtr<FrameNode>& node,
-    OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, const SecCompType& scType, std::string& message)
+    OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, const SecCompType& scType, std::string& message,
+    bool needQuerySmartEdgeState)
 {
     auto layoutProperty = AceType::DynamicCast<SecurityComponentLayoutProperty>(node->GetLayoutProperty());
     CHECK_NULL_RETURN(layoutProperty, false);
@@ -1080,35 +1084,35 @@ bool SecurityComponentHandler::InitButtonInfoValue(RefPtr<FrameNode>& node,
         buttonInfo.isIconExceeded_ = true;
         buttonInfo.hasNonCompatibleChange_ = true;
     }
-    if (!InitChildInfo(buttonInfo, node)) {
+    if (!InitChildInfo(buttonInfo, node, needQuerySmartEdgeState)) {
         return false;
     }
     return true;
 }
 
 bool SecurityComponentHandler::InitButtonInfo(std::string& componentInfo, RefPtr<FrameNode>& node, SecCompType& scType,
-    std::string& message)
+    std::string& message, bool needQuerySmartEdgeState)
 {
     CHECK_NULL_RETURN(node, false);
     std::string type = node->GetTag();
     if (type == V2::LOCATION_BUTTON_ETS_TAG) {
         LocationButton buttonInfo;
         scType = SecCompType::LOCATION_COMPONENT;
-        if (!InitButtonInfoValue(node, buttonInfo, scType, message)) {
+        if (!InitButtonInfoValue(node, buttonInfo, scType, message, needQuerySmartEdgeState)) {
             return false;
         }
         componentInfo = buttonInfo.ToJsonStr();
     } else if (type == V2::PASTE_BUTTON_ETS_TAG) {
         PasteButton buttonInfo;
         scType = SecCompType::PASTE_COMPONENT;
-        if (!InitButtonInfoValue(node, buttonInfo, scType, message)) {
+        if (!InitButtonInfoValue(node, buttonInfo, scType, message, needQuerySmartEdgeState)) {
             return false;
         }
         componentInfo = buttonInfo.ToJsonStr();
     } else if (type == V2::SAVE_BUTTON_ETS_TAG) {
         SaveButton buttonInfo;
         scType = SecCompType::SAVE_COMPONENT;
-        if (!InitButtonInfoValue(node, buttonInfo, scType, message)) {
+        if (!InitButtonInfoValue(node, buttonInfo, scType, message, needQuerySmartEdgeState)) {
             return false;
         }
         componentInfo = buttonInfo.ToJsonStr();
@@ -1359,7 +1363,7 @@ int32_t SecurityComponentHandler::ReportSecurityComponentClickEventInner(int32_t
     std::string componentInfo;
     SecCompType type;
     std::string invalidEffectMsg;
-    auto ret = InitButtonInfo(componentInfo, node, type, invalidEffectMsg);
+    auto ret = InitButtonInfo(componentInfo, node, type, invalidEffectMsg, true);
     if (!ret) {
         return -1;
     }
