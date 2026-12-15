@@ -1485,6 +1485,7 @@ HWTEST_F(NavigationPatternTestEightNg, PageViewportAndSystemBarTest001, TestSize
     context.pattern->preVisibleNodes_ = {
         WeakPtr<NavDestinationNodeBase>(preNode)
     };
+    context.pattern->preVisibleNodes_ = { WeakPtr<NavDestinationNodeBase>(preNode) };
     AddDestinationToStack(context, PAGE01, curNode);
 
     auto container = Container::Current();
@@ -1529,7 +1530,7 @@ HWTEST_F(NavigationPatternTestEightNg, ForceSplitAdjustConstraintTypeTest001, Te
 
     context.pattern->forceSplitSuccess_ = false;
     context.pattern->isSecondaryPushToPrimaryScene_ = true;
-    context.pattern->splitPushMoveNode_ = WeakPtr<NavDestinationNodeBase>(moveNodeBase);
+    context.pattern->splitPushMoveNode_ = WeakPtr<NavDestinationNodeBase>(moveNode);
     context.pattern->UpdateAdjustConstraintTypeForForceSplitAnimation(true);
 
     context.pattern->forceSplitSuccess_ = true;
@@ -1539,7 +1540,7 @@ HWTEST_F(NavigationPatternTestEightNg, ForceSplitAdjustConstraintTypeTest001, Te
 
     context.pattern->isSecondaryPushToPrimaryScene_ = false;
     context.pattern->isPrimaryPopToSecondaryScene_ = true;
-    context.pattern->splitPopMoveNode_ = WeakPtr<NavDestinationNodeBase>(moveNodeBase);
+    context.pattern->splitPopMoveNode_ = WeakPtr<NavDestinationNodeBase>(moveNode);
     context.pattern->UpdateAdjustConstraintTypeForForceSplitAnimation(true);
 }
 

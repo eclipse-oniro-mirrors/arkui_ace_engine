@@ -2882,4 +2882,192 @@ HWTEST_F(ArcindexerPatternTestNg, ArcindexerPatternTest010, TestSize.Level1)
     EXPECT_EQ(pattern_->lastFireSelectIndex_, -1);
     EXPECT_FALSE(pattern_->lastIndexFromPress_);
 }
+
+
+/**
+ * @tc.name: ArcIndexerLayoutPolicyTdd001
+ * @tc.desc: Test arc indexer Measure with MATCH_PARENT width/height layout policy
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutPolicyTdd001, TestSize.Level1)
+{
+    Create([](IndexerModelNG model) {
+        model.SetItemSize(20.0_vp);
+        model.SetUsingPopup(true);
+    });
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+
+    // both main and cross MATCH_PARENT with parent ideal size set
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    LayoutConstraintF constraint;
+    constraint.parentIdealSize = OptionalSizeF(400.0f, 600.0f);
+    constraint.maxSize = SizeF(400.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(algorithm->actualSize_, 400.0f);
+}
+
+/**
+ * @tc.name: ArcIndexerLayoutPolicyTdd002
+ * @tc.desc: Test arc indexer Measure with MATCH_PARENT but no parent ideal size
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutPolicyTdd002, TestSize.Level1)
+{
+    Create([](IndexerModelNG model) { model.SetItemSize(20.0_vp); });
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+
+    // MATCH_PARENT without parent ideal size falls back to default size
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, false);
+    layoutProperty_->UpdateLayoutPolicyProperty(LayoutCalPolicy::MATCH_PARENT, true);
+    LayoutConstraintF constraint;
+    constraint.maxSize = SizeF(400.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_GT(algorithm->actualSize_, 0.0f);
+}
+
+/**
+ * @tc.name: ArcIndexerLayoutPolicyTdd003
+ * @tc.desc: Test arc indexer Measure with self ideal size set
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutPolicyTdd003, TestSize.Level1)
+{
+    Create([](IndexerModelNG model) { model.SetItemSize(20.0_vp); });
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(200.0f, 300.0f);
+    constraint.maxSize = SizeF(400.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    EXPECT_FLOAT_EQ(algorithm->actualSize_, 200.0f);
+}
+
+/**
+ * @tc.name: ArcIndexerLayoutTdd001
+ * @tc.desc: Test arc indexer Layout with width smaller than height
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutTdd001, TestSize.Level1)
+{
+    Create([](IndexerModelNG model) { model.SetItemSize(20.0_vp); });
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(100.0f, 300.0f);
+    constraint.maxSize = SizeF(400.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    EXPECT_GT(geometryNode->GetFrameRect().Width(), 0.0f);
+}
+
+
+/**
+ * @tc.name: ArcIndexerLayoutTdd002
+ * @tc.desc: Test arc indexer Layout with width larger than height and padding
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutTdd002, TestSize.Level1)
+{
+    Create([](IndexerModelNG model) { model.SetItemSize(20.0_vp); });
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(300.0f, 100.0f);
+    constraint.maxSize = SizeF(400.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    PaddingProperty padding;
+    padding.left = CalcLength(4.0f);
+    padding.right = CalcLength(4.0f);
+    padding.top = CalcLength(6.0f);
+    padding.bottom = CalcLength(6.0f);
+    layoutProperty_->UpdatePadding(padding);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    EXPECT_GT(geometryNode->GetFrameRect().Height(), 0.0f);
+}
+
+
+/**
+ * @tc.name: ArcIndexerLayoutTdd003
+ * @tc.desc: Test arc Layout with short array (few items) and autoCollapse off
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutTdd003, TestSize.Level1)
+{
+    std::vector<std::string> shortArray = { "A", "B", "C" };
+    Create([](IndexerModelNG model) {
+        model.SetItemSize(20.0_vp);
+        model.SetAutoCollapse(false);
+    }, shortArray);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(300.0f, 100.0f);
+    constraint.maxSize = SizeF(400.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+    EXPECT_NE(algorithm->startAngle_, 0.0f);
+}
+
+/**
+ * @tc.name: ArcIndexerLayoutTdd004
+ * @tc.desc: Test arc Layout with long array over max item count and autoCollapse on
+ * @tc.type: FUNC
+ */
+HWTEST_F(ArcindexerPatternTestNg, ArcIndexerLayoutTdd004, TestSize.Level1)
+{
+    std::vector<std::string> longArray;
+    for (int32_t i = 0; i < 40; i++) {
+        longArray.push_back("item" + std::to_string(i));
+    }
+    Create([](IndexerModelNG model) {
+        model.SetItemSize(20.0_vp);
+        model.SetAutoCollapse(true);
+    }, longArray);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(frameNode_, geometryNode, layoutProperty_);
+    auto algorithm = AceType::DynamicCast<ArcIndexerLayoutAlgorithm>(pattern_->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    layoutWrapper->SetLayoutAlgorithm(AceType::MakeRefPtr<LayoutAlgorithmWrapper>(algorithm));
+    LayoutConstraintF constraint;
+    constraint.selfIdealSize = OptionalSizeF(600.0f, 400.0f);
+    constraint.maxSize = SizeF(800.0f, 600.0f);
+    layoutProperty_->UpdateLayoutConstraint(constraint);
+    algorithm->Measure(AceType::RawPtr(layoutWrapper));
+    algorithm->Layout(AceType::RawPtr(layoutWrapper));
+}
+
 } // namespace OHOS::Ace::NG

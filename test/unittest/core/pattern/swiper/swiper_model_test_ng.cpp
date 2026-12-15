@@ -16,6 +16,7 @@
 #include "swiper_test_ng.h"
 
 #include "core/components_ng/pattern/swiper/swiper_change_event.h"
+#include "core/components_ng/pattern/swiper/swiper_helper.h"
 #include "core/components_ng/pattern/swiper_indicator/indicator_common/indicator_event_hub.h"
 #include "core/components_ng/pattern/swiper_indicator/indicator_common/indicator_model_ng.h"
 #include "core/components_ng/pattern/swiper_indicator/indicator_common/indicator_pattern.h"
@@ -2615,4 +2616,329 @@ HWTEST_F(SwiperModelTestNg, SetSwiperFinishAnimation001, TestSize.Level1)
     model.SetSwiperFinishAnimation(Referenced::RawPtr(frameNode_));
     EXPECT_FALSE(pattern_->translateAnimationIsRunning_);
 }
+
+
+/**
+ * @tc.name: SwiperModelArrowTdd001
+ * @tc.desc: Test SetArrowStyle/ResetArrowStyle static and member paths
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelArrowTdd001, TestSize.Level1)
+{
+    SwiperArrowParameters arrowParameters;
+    arrowParameters.isShowBackground = true;
+    arrowParameters.isSidebarMiddle = false;
+    arrowParameters.backgroundSize = Dimension(40.0);
+    arrowParameters.backgroundColor = Color::RED;
+    arrowParameters.arrowSize = Dimension(20.0);
+    arrowParameters.arrowColor = Color::WHITE;
+    arrowParameters.parametersByUser = { "isShowBackground", "backgroundSize", "arrowSize" };
+    CreateWithItem([](SwiperModelNG model) { model.SetDisplayCount(2); });
+    SwiperModelNG::SetArrowStyle(AceType::RawPtr(frameNode_), arrowParameters);
+    auto swiperLayoutProperty = frameNode_->GetLayoutProperty<SwiperLayoutProperty>();
+    ASSERT_NE(swiperLayoutProperty, nullptr);
+    EXPECT_TRUE(swiperLayoutProperty->GetIsShowBackgroundValue(false));
+    EXPECT_EQ(swiperLayoutProperty->GetBackgroundSizeValue(Dimension()), Dimension(40.0));
+    EXPECT_EQ(swiperLayoutProperty->GetBackgroundColorValue(Color()), Color::RED);
+    EXPECT_EQ(swiperLayoutProperty->GetArrowSizeValue(Dimension()), Dimension(20.0));
+    EXPECT_EQ(swiperLayoutProperty->GetArrowColorValue(Color()), Color::WHITE);
+    EXPECT_FALSE(swiperLayoutProperty->GetIsSidebarMiddleValue(true));
+    SwiperModelNG::ResetArrowStyle(AceType::RawPtr(frameNode_));
+    EXPECT_FALSE(swiperLayoutProperty->HasIsShowBackground());
+    EXPECT_FALSE(swiperLayoutProperty->HasBackgroundSize());
+    EXPECT_FALSE(swiperLayoutProperty->HasBackgroundColor());
+    EXPECT_FALSE(swiperLayoutProperty->HasArrowSize());
+    EXPECT_FALSE(swiperLayoutProperty->HasArrowColor());
+    EXPECT_FALSE(swiperLayoutProperty->HasIsSidebarMiddle());
+    SwiperModelNG model;
+    model.SetArrowStyle(arrowParameters);
+}
+
+/**
+ * @tc.name: SwiperModelArrowTdd002
+ * @tc.desc: Test SetArrowStyle with every parameter set by user
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelArrowTdd002, TestSize.Level1)
+{
+    SwiperArrowParameters arrowParameters;
+    arrowParameters.isShowBackground = false;
+    arrowParameters.isSidebarMiddle = true;
+    arrowParameters.backgroundSize = Dimension(40.0);
+    arrowParameters.backgroundColor = Color::RED;
+    arrowParameters.arrowSize = Dimension(20.0);
+    arrowParameters.arrowColor = Color::WHITE;
+    arrowParameters.parametersByUser = { "isShowBackground", "isSidebarMiddle", "backgroundSize",
+        "backgroundColor", "arrowSize", "arrowColor" };
+    CreateWithItem([](SwiperModelNG model) { model.SetDisplayCount(2); });
+    SwiperModelNG::SetArrowStyle(AceType::RawPtr(frameNode_), arrowParameters);
+    auto swiperLayoutProperty = frameNode_->GetLayoutProperty<SwiperLayoutProperty>();
+    ASSERT_NE(swiperLayoutProperty, nullptr);
+    EXPECT_FALSE(swiperLayoutProperty->GetIsShowBackgroundValue(true));
+    EXPECT_TRUE(swiperLayoutProperty->GetIsSidebarMiddleValue(false));
+    EXPECT_EQ(swiperLayoutProperty->GetBackgroundSizeValue(Dimension()), Dimension(40.0));
+    EXPECT_EQ(swiperLayoutProperty->GetBackgroundColorValue(Color()), Color::RED);
+    EXPECT_EQ(swiperLayoutProperty->GetArrowSizeValue(Dimension()), Dimension(20.0));
+    EXPECT_EQ(swiperLayoutProperty->GetArrowColorValue(Color()), Color::WHITE);
+}
+
+/**
+ * @tc.name: SwiperModelCallApiTdd001
+ * @tc.desc: Test CallSwiper static API family on real swiper node
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelCallApiTdd001, TestSize.Level1)
+{
+    CreateWithItem();
+    auto* frameNodeRaw = AceType::RawPtr(frameNode_);
+    ASSERT_NE(frameNodeRaw, nullptr);
+    SwiperModelNG::CallSwiperShowNext(frameNodeRaw);
+    SwiperModelNG::CallSwiperShowPrevious(frameNodeRaw);
+    SwiperModelNG::CallSwiperStartFakeDrag(frameNodeRaw);
+    SwiperModelNG::CallSwiperFakeDragBy(frameNodeRaw, 10.0f);
+    SwiperModelNG::CallSwiperStopFakeDrag(frameNodeRaw);
+    EXPECT_FALSE(SwiperModelNG::CallSwiperIsFakeDragging(frameNodeRaw));
+}
+
+/**
+ * @tc.name: SwiperModelCallApiTdd002
+ * @tc.desc: Test CallSwiper static API family with null frame node
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelCallApiTdd002, TestSize.Level1)
+{
+    SwiperModelNG::CallSwiperShowNext(nullptr);
+    SwiperModelNG::CallSwiperShowPrevious(nullptr);
+    SwiperModelNG::CallSwiperStartFakeDrag(nullptr);
+    SwiperModelNG::CallSwiperFakeDragBy(nullptr, 10.0f);
+    SwiperModelNG::CallSwiperStopFakeDrag(nullptr);
+    EXPECT_FALSE(SwiperModelNG::CallSwiperIsFakeDragging(nullptr));
+}
+
+/**
+ * @tc.name: SwiperModelMarginTdd001
+ * @tc.desc: Test margin setters and resource object processing paths
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelMarginTdd001, TestSize.Level1)
+{
+    auto resObj = AceType::MakeRefPtr<ResourceObject>();
+    CreateWithItem([&resObj](SwiperModelNG model) {
+        model.SetPreviousMargin(Dimension(10.0), true);
+        model.SetNextMargin(Dimension(10.0), false);
+        model.SetPreviousMargin(Dimension(10.0), resObj);
+        model.SetNextMargin(Dimension(10.0), resObj);
+    });
+    SwiperModelNG::SetPreviousMargin(AceType::RawPtr(frameNode_), Dimension(20.0), true);
+    SwiperModelNG::SetNextMargin(AceType::RawPtr(frameNode_), Dimension(20.0), false);
+    auto swiperLayoutProperty = frameNode_->GetLayoutProperty<SwiperLayoutProperty>();
+    ASSERT_NE(swiperLayoutProperty, nullptr);
+    EXPECT_EQ(swiperLayoutProperty->GetPrevMarginValue(Dimension()), Dimension(20.0));
+    EXPECT_EQ(swiperLayoutProperty->GetNextMarginValue(Dimension()), Dimension(20.0));
+    SwiperModelNG model2;
+    model2.ProcessPreviousMarginWithResourceObj(resObj);
+    model2.ProcessNextMarginWithResourceObj(resObj);
+    SwiperModelNG::ProcessPreviousMarginWithResourceObj(AceType::RawPtr(frameNode_), resObj);
+    SwiperModelNG::ProcessNextMarginWithResourceObj(AceType::RawPtr(frameNode_), resObj);
+    SwiperModelNG::ProcessPreviousMarginWithResourceObj(nullptr, resObj);
+    SwiperModelNG::ProcessNextMarginWithResourceObj(nullptr, resObj);
+    SwiperModelNG::ProcessPreviousMarginWithResourceObj(AceType::RawPtr(frameNode_), nullptr);
+    SwiperModelNG::ProcessNextMarginWithResourceObj(AceType::RawPtr(frameNode_), nullptr);
+    // resource processing only registers/ removes the update callback, margins keep the explicit values
+    EXPECT_EQ(swiperLayoutProperty->GetPrevMarginValue(Dimension()), Dimension(20.0));
+    EXPECT_EQ(swiperLayoutProperty->GetNextMarginValue(Dimension()), Dimension(20.0));
+}
+
+namespace {
+SwiperArrowParameters arrowParametersDefault()
+{
+    SwiperArrowParameters params;
+    params.isShowBackground = true;
+    params.backgroundSize = Dimension(40.0);
+    params.backgroundColor = Color::RED;
+    params.arrowSize = Dimension(20.0);
+    params.arrowColor = Color::WHITE;
+    return params;
+}
+}
+
+/**
+ * @tc.name: SwiperModelResetTdd001
+ * @tc.desc: Test ResetDisplayCountWithObject/ResetIndicatorStyle and misc setters
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelResetTdd001, TestSize.Level1)
+{
+    CreateWithItem([](SwiperModelNG model) {
+        model.SetDisableTransitionAnimation(true);
+        model.SetJSIndicatorController([]() {});
+    });
+    auto* frameNodeRaw = AceType::RawPtr(frameNode_);
+    SwiperModelNG::ResetDisplayCountWithObject(frameNodeRaw);
+    SwiperModelNG::ResetIndicatorStyle(frameNodeRaw);
+    SwiperModelNG::ResetArrowStyle(frameNodeRaw);
+    SwiperModelNG::SetCachedCountIndependent(frameNodeRaw, true);
+    SwiperModelNG::SetRenderGroupExplicitly(frameNodeRaw, true);
+    SwiperModelNG::CreateArrowWithResourceObj(arrowParametersDefault());
+    SwiperModelNG::CreateArrowWithResourceObj(arrowParametersDefault(), frameNodeRaw);
+    SwiperModelNG::ResetDisplayCountWithObject(nullptr);
+    SwiperModelNG::ResetIndicatorStyle(nullptr);
+    SwiperModelNG::SetDisableTransitionAnimation(frameNodeRaw, false);
+    SwiperModelNG::SetDisableTransitionAnimation(nullptr, false);
+    SwiperModelNG::SetCachedCountIndependent(frameNodeRaw, false);
+    SwiperModelNG::SetCachedCountIndependent(nullptr, false);
+    SwiperModelNG::SetRenderGroupExplicitly(nullptr, false);
+    SwiperModelNG::SetJSIndicatorController(nullptr, []() {});
+    EXPECT_FALSE(SwiperModelNG::GetCachedCountIndependent(frameNodeRaw));
+    SwiperModelNG::SetRenderGroupExplicitly(frameNodeRaw, false);
+    SwiperModelNG::SetJSIndicatorController(frameNodeRaw, []() {});
+    EXPECT_NE(SwiperModelNG::GetOrCreateSwiperController(frameNodeRaw), nullptr);
+    EXPECT_EQ(SwiperModelNG::GetOrCreateSwiperController(nullptr), nullptr);
+}
+
+/**
+ * @tc.name: SwiperModelCreateFrameNodeTdd001
+ * @tc.desc: Test SwiperModelNG::CreateFrameNode static creation
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelCreateFrameNodeTdd001, TestSize.Level1)
+{
+    auto node = SwiperModelNG::CreateFrameNode(10001);
+    ASSERT_NE(node, nullptr);
+    EXPECT_EQ(node->GetTag(), V2::SWIPER_ETS_TAG);
+}
+
+
+/**
+ * @tc.name: SwiperModelIndicatorLpxTdd001
+ * @tc.desc: Test AddDotIndicatorLpx/AddDigitIndicatorLpx with empty optional params
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelIndicatorLpxTdd001, TestSize.Level1)
+{
+    CreateWithItem();
+    SwiperParameters emptyParams;
+    auto* frameNodeRaw = AceType::RawPtr(frameNode_);
+    SwiperModelNG::AddDotIndicatorLpx(frameNodeRaw, emptyParams);
+    SwiperModelNG::AddDotIndicatorLpx(nullptr, emptyParams);
+    SwiperDigitalParameters emptyDigitalParams;
+    SwiperModelNG::AddDigitIndicatorLpx(frameNodeRaw, emptyDigitalParams);
+    SwiperModelNG::AddDigitIndicatorLpx(nullptr, emptyDigitalParams);
+}
+
+/**
+ * @tc.name: SwiperModelIndicatorLpxTdd002
+ * @tc.desc: Test AddDotIndicatorLpx/AddDigitIndicatorLpx with all optional params set
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelIndicatorLpxTdd002, TestSize.Level1)
+{
+    CreateWithItem();
+    SwiperParameters params;
+    auto* frameNodeRaw = AceType::RawPtr(frameNode_);
+    params.itemWidth = Dimension(10.0);
+    params.itemHeight = Dimension(10.0);
+    params.selectedItemWidth = Dimension(12.0);
+    params.selectedItemHeight = Dimension(12.0);
+    params.dimSpace = Dimension(4.0);
+    params.dimLeft = Dimension(5.0);
+    params.dimTop = Dimension(6.0);
+    params.dimRight = Dimension(7.0);
+    params.dimBottom = Dimension(8.0);
+    SwiperModelNG::AddDotIndicatorLpx(frameNodeRaw, params);
+    SwiperDigitalParameters digitalParams;
+    digitalParams.dimLeft = Dimension(5.0);
+    digitalParams.dimBottom = Dimension(8.0);
+    digitalParams.dimTop = Dimension(6.0);
+    digitalParams.dimRight = Dimension(7.0);
+    digitalParams.dimStart = Dimension(9.0);
+    digitalParams.dimEnd = Dimension(9.0);
+    digitalParams.fontSize = Dimension(16.0);
+    digitalParams.selectedFontSize = Dimension(18.0);
+    SwiperModelNG::AddDigitIndicatorLpx(frameNodeRaw, digitalParams);
+}
+
+/**
+ * @tc.name: SwiperModelEventTdd001
+ * @tc.desc: Test event and indicator controller setters on real node
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelEventTdd001, TestSize.Level1)
+{
+    CreateWithItem();
+    auto* frameNodeRaw = AceType::RawPtr(frameNode_);
+    ASSERT_NE(frameNodeRaw, nullptr);
+    auto onScroll = [](const BaseEventInfo* info) {};
+    SwiperModelNG::SetOnScrollStateChanged(frameNodeRaw, onScroll);
+    SwiperModelNG::SetOnScrollStateChanged(nullptr, onScroll);
+    auto onWillScroll = [](const SwiperContentWillScrollResult& result) { return true; };
+    SwiperModelNG::SetOnContentWillScroll(frameNodeRaw, onWillScroll);
+    SwiperModelNG::SetOnContentWillScroll(nullptr, onWillScroll);
+    SwiperArcDotParameters arcDotParams;
+    SwiperModelNG::SetArcDotIndicatorStyle(frameNodeRaw, arcDotParams);
+    SwiperModelNG::SetArcDotIndicatorStyle(nullptr, arcDotParams);
+    EXPECT_TRUE(SwiperModelNG::GetIndicatorInteractive(frameNodeRaw));
+    EXPECT_FALSE(SwiperModelNG::GetIndicatorInteractive(nullptr));
+    auto controller = AceType::MakeRefPtr<JSIndicatorControllerBase>();
+    SwiperModelNG::SetIndicatorController(frameNodeRaw, controller);
+    SwiperModelNG::SetIndicatorController(nullptr, controller);
+    SwiperModelNG model;
+    model.SetIndicatorController(controller);
+}
+
+/**
+ * @tc.name: SwiperModelArrowTdd003
+ * @tc.desc: Test SetArrowStyle with resource objects and partial user parameters
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelArrowTdd003, TestSize.Level1)
+{
+    auto resObj = AceType::MakeRefPtr<ResourceObject>();
+    SwiperArrowParameters arrowParameters;
+    arrowParameters.isShowBackground = true;
+    arrowParameters.backgroundSize = Dimension(40.0);
+    arrowParameters.backgroundColor = Color::RED;
+    arrowParameters.arrowSize = Dimension(20.0);
+    arrowParameters.arrowColor = Color::WHITE;
+    arrowParameters.resourceBackgroundSizeValueObject = resObj;
+    arrowParameters.resourceBackgroundColorValueObject = resObj;
+    arrowParameters.resourceArrowSizeValueObject = resObj;
+    arrowParameters.resourceArrowColorValueObject = resObj;
+    arrowParameters.parametersByUser = { "backgroundColor", "arrowColor" };
+    CreateWithItem([](SwiperModelNG model) { model.SetDisplayCount(2); });
+    SwiperModelNG::SetArrowStyle(AceType::RawPtr(frameNode_), arrowParameters);
+    auto swiperLayoutProperty = frameNode_->GetLayoutProperty<SwiperLayoutProperty>();
+    ASSERT_NE(swiperLayoutProperty, nullptr);
+    EXPECT_TRUE(swiperLayoutProperty->GetIsShowBackgroundValue(false));
+    EXPECT_EQ(swiperLayoutProperty->GetBackgroundSizeValue(Dimension()), Dimension(40.0));
+    EXPECT_EQ(swiperLayoutProperty->GetBackgroundColorValue(Color()), Color::RED);
+    EXPECT_EQ(swiperLayoutProperty->GetArrowSizeValue(Dimension()), Dimension(20.0));
+    EXPECT_EQ(swiperLayoutProperty->GetArrowColorValue(Color()), Color::WHITE);
+    SwiperModelNG::SetArrowStyle(nullptr, arrowParameters);
+}
+
+/**
+ * @tc.name: SwiperModelMarginTdd002
+ * @tc.desc: Test margin setters with lpx attributes on real node
+ * @tc.type: FUNC
+ */
+HWTEST_F(SwiperModelTestNg, SwiperModelMarginTdd002, TestSize.Level1)
+{
+    CreateWithItem();
+    SwiperModelNG::SetPreviousMargin(AceType::RawPtr(frameNode_), Dimension(16.0), true);
+    SwiperModelNG::SetPreviousMargin(AceType::RawPtr(frameNode_), Dimension(16.0), false);
+    SwiperModelNG::SetNextMargin(AceType::RawPtr(frameNode_), Dimension(16.0), false);
+    SwiperModelNG::SetNextMargin(AceType::RawPtr(frameNode_), Dimension(16.0), true);
+    SwiperModelNG::SetPreviousMargin(nullptr, Dimension(16.0), true);
+    SwiperModelNG::SetNextMargin(nullptr, Dimension(16.0), true);
+    SwiperModelNG::CreateFrameNode(10002);
+    auto swiperLayoutProperty = frameNode_->GetLayoutProperty<SwiperLayoutProperty>();
+    ASSERT_NE(swiperLayoutProperty, nullptr);
+    EXPECT_EQ(swiperLayoutProperty->GetPrevMarginValue(Dimension()), Dimension(16.0));
+    EXPECT_EQ(swiperLayoutProperty->GetNextMarginValue(Dimension()), Dimension(16.0));
+    // last setter call wins per property: prev ends false, next ends true
+    EXPECT_EQ(swiperLayoutProperty->GetPrevMarginIgnoreBlankValue(false), false);
+    EXPECT_TRUE(swiperLayoutProperty->GetNextMarginIgnoreBlankValue(false));
+}
+
 } // namespace OHOS::Ace::NG

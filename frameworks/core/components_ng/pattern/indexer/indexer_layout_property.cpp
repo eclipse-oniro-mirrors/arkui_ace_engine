@@ -134,25 +134,37 @@ std::string IndexerLayoutProperty::AlignStyleToString(const AlignStyle& alignSty
 
 void IndexerLayoutProperty::UpdateLayoutProperty(const IndexerLayoutProperty* layoutProperty)
 {
-    propArrayValue_ = CloneArrayValue();
-    propSelected_ = CloneSelected();
-    propColor_ = CloneColor();
-    propSelectedColor_ = CloneSelectedColor();
-    propPopupColor_ = ClonePopupColor();
-    propUsingPopup_ = CloneUsingPopup();
-    propSelectedFont_ = CloneSelectedFont();
-    propPopupFont_ = ClonePopupFont();
-    propFont_ = CloneFont();
-    propItemSize_ = CloneItemSize();
-    propAlignStyle_ = CloneAlignStyle();
-    propPopupPositionX_ = ClonePopupPositionX();
-    propPopupPositionY_ = ClonePopupPositionY();
-    propFontSize_ = CloneFontSize();
-    propFontWeight_ = CloneFontWeight();
-    propAutoCollapse_ = CloneAutoCollapse();
-    propPopupHorizontalSpace_ = ClonePopupHorizontalSpace();
-    propIsPopup_ = CloneIsPopup();
-    propAdaptiveWidth_ = CloneAdaptiveWidth();
-    propEnableHapticFeedback_ = CloneEnableHapticFeedback();
+    CHECK_NULL_VOID(layoutProperty);
+    propArrayValue_ = layoutProperty->CloneArrayValue();
+    propActualArrayValue_ = layoutProperty->CloneActualArrayValue();
+    propSelected_ = layoutProperty->CloneSelected();
+    propColor_ = layoutProperty->CloneColor();
+    propSelectedColor_ = layoutProperty->CloneSelectedColor();
+    propPopupColor_ = layoutProperty->ClonePopupColor();
+    propUsingPopup_ = layoutProperty->CloneUsingPopup();
+    propSelectedFont_ = layoutProperty->CloneSelectedFont();
+    propPopupFont_ = layoutProperty->ClonePopupFont();
+    propFont_ = layoutProperty->CloneFont();
+    propItemSize_ = layoutProperty->CloneItemSize();
+    propAlignStyle_ = layoutProperty->CloneAlignStyle();
+    propPopupPositionX_ = layoutProperty->ClonePopupPositionX();
+    propPopupPositionY_ = layoutProperty->ClonePopupPositionY();
+    propFontSize_ = layoutProperty->CloneFontSize();
+    propFontWeight_ = layoutProperty->CloneFontWeight();
+    propAutoCollapse_ = layoutProperty->CloneAutoCollapse();
+    propPopupHorizontalSpace_ = layoutProperty->ClonePopupHorizontalSpace();
+    propIsPopup_ = layoutProperty->CloneIsPopup();
+    propAdaptiveWidth_ = layoutProperty->CloneAdaptiveWidth();
+    propEnableHapticFeedback_ = layoutProperty->CloneEnableHapticFeedback();
+    propSetColorByUser_ = layoutProperty->CloneSetColorByUser();
+    propSetSelectedColorByUser_ = layoutProperty->CloneSetSelectedColorByUser();
+    propSetPopupColorByUser_ = layoutProperty->CloneSetPopupColorByUser();
+    propSetSelectedBGColorByUser_ = layoutProperty->CloneSetSelectedBGColorByUser();
+    propSetPopupUnselectedColorByUser_ = layoutProperty->CloneSetPopupUnselectedColorByUser();
+    propSetPopupTitleBackgroundByUser_ = layoutProperty->CloneSetPopupTitleBackgroundByUser();
+    propSetPopupSelectedColorByUser_ = layoutProperty->CloneSetPopupSelectedColorByUser();
+    propSetPopupItemBackgroundColorByUser_ = layoutProperty->CloneSetPopupItemBackgroundColorByUser();
+    propSetPopupBackgroundColorByUser_ = layoutProperty->CloneSetPopupBackgroundColorByUser();
+    propSetPopupBackgroundBlurStyleByUser_ = layoutProperty->CloneSetPopupBackgroundBlurStyleByUser();
 }
 } // namespace OHOS::Ace::NG
