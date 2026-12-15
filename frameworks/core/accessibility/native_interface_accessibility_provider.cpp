@@ -128,7 +128,7 @@ int32_t ArkUI_AccessibilityProvider::AccessibilityProviderRegisterCallback(
     }
     callbacksRegistered_.store(true, std::memory_order_release);
     NotifyRegisterCallback(true);
-    TAG_LOGI(AceLogTag::ACE_ACCESSIBILITY, "AccessibilityProviderRegisterCallback success");
+    TAG_LOGD(AceLogTag::ACE_ACCESSIBILITY, "AccessibilityProviderRegisterCallback success");
     return ARKUI_ACCESSIBILITY_NATIVE_RESULT_SUCCESSFUL;
 }
 
@@ -147,7 +147,7 @@ int32_t ArkUI_AccessibilityProvider::AccessibilityProviderRegisterCallbackWithIn
     }
     callbacksRegistered_.store(true, std::memory_order_release);
     NotifyRegisterCallback(true);
-    TAG_LOGI(AceLogTag::ACE_ACCESSIBILITY, "AccessibilityProviderRegisterCallbackWithInstance success");
+    TAG_LOGD(AceLogTag::ACE_ACCESSIBILITY, "AccessibilityProviderRegisterCallbackWithInstance success");
     return ARKUI_ACCESSIBILITY_NATIVE_RESULT_SUCCESSFUL;
 }
 
