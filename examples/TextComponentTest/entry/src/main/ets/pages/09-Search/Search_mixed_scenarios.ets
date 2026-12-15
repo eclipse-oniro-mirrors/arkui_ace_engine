@@ -1,5 +1,4 @@
 // Search 接口混合场景演示。以本地 Search_examples.ets 的接口用法为参考。
-// 将本文件作为页面使用；部分新接口要求对应版本的 HarmonyOS SDK。
 // 所有结果均为本地演示数据，不发起网络请求。
 // 自定义键盘、选区、主题、预览输入需要在设备上交互验证。
 
@@ -835,7 +834,7 @@ struct KeywordEditScene {
   @State start0: number = 0;
   @State end0: number = 0;
   private controller0: SearchController = new SearchController();
-  @State value1: string = 'HarmonyOS 开发';
+  @State value1: string = '开发开发开发开发';
   @State result1: string = '';
   @State start1: number = 0;
   @State end1: number = 0;
@@ -1004,7 +1003,7 @@ struct KeywordEditScene {
           Row({ space: 6 }) {
             Button('恢复示例').onClick(() => {
               if (!this.locked) {
-                this.value1 = 'HarmonyOS 开发';
+                this.value1 = '开发开发开发开发';
                 this.result1 = '';
               }
             })
@@ -1123,7 +1122,7 @@ struct MixedTextScene {
     this.serial += 1;
     this.events = [this.serial.toString() + ': ' + message, ...this.events].slice(0, 8);
   }
-  @State value0: string = 'HarmonyOS 搜索 English 123 长文本用于验证横向滚动和选区定位';
+  @State value0: string = '搜索 English 123 长文本用于验证横向滚动和选区定位';
   @State result0: string = '';
   @State start0: number = 0;
   @State end0: number = 0;
@@ -1210,7 +1209,7 @@ struct MixedTextScene {
           Row({ space: 6 }) {
             Button('恢复示例').onClick(() => {
               if (!this.locked) {
-                this.value0 = 'HarmonyOS 搜索 English 123 长文本用于验证横向滚动和选区定位';
+                this.value0 = '搜索 English 123 长文本用于验证横向滚动和选区定位';
                 this.result0 = '';
               }
             })
