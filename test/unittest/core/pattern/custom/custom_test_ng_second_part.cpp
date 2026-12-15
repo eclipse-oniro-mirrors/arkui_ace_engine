@@ -1377,8 +1377,8 @@ HWTEST_F(CustomTestNg, CustomTest117Reentrancy001, TestSize.Level1)
     // taken by FireTriggerLifecycleFunc must keep this call safe and return its result.
     bool calledReentrant = false;
     customNode->SetTriggerLifecycleFunction([&calledReentrant, &customNode](int32_t) -> bool {
-        calledReentrant = true;
         customNode->SetTriggerLifecycleFunction(nullptr);
+        calledReentrant = true;
         return true;
     });
     EXPECT_TRUE(customNode->FireTriggerLifecycleFunc(CustomNodeBase::LifeCycleEvent::ON_DISAPPEAR));
@@ -1425,8 +1425,8 @@ HWTEST_F(CustomTestNg, CustomTest117Reentrancy002, TestSize.Level1)
     // taken by FireHasNodeUpdateFunc must keep this call safe and return its result.
     bool calledReentrant = false;
     customNode->SetHasNodeUpdateFunc([&calledReentrant, &customNode](int32_t id) -> bool {
-        calledReentrant = true;
         customNode->SetHasNodeUpdateFunc(nullptr);
+        calledReentrant = true;
         return id == 10;
     });
     EXPECT_TRUE(customNode->FireHasNodeUpdateFunc(10));
