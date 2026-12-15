@@ -3116,7 +3116,11 @@ export struct ToolBarV2 {
       return false;
     }
     for (let i = 0; i < this.advHiddenItems.length; i++) {
-      if (this.getAdvItemGroupId(this.advHiddenItems[i]) !== undefined) {
+      const item = this.advHiddenItems[i];
+      if (item.builder !== undefined) {
+        continue;
+      }
+      if (this.getAdvItemGroupId(item) !== undefined) {
         return true;
       }
     }
@@ -3885,7 +3889,7 @@ export struct ToolBarV2 {
         continue;
       }
       const item = raw as AdvancedToolBarV2Item;
-      if (item.titleConfigs !== undefined || item.isShowOverflowMenu === true || item.builder) {
+      if (item.titleConfigs !== undefined || item.isShowOverflowMenu === true) {
         continue;
       }
       entries.push({ item: item, index: i, priority: this.normalizeDisplayPriority(item) });
@@ -3922,8 +3926,22 @@ export struct ToolBarV2 {
     return this.isAdvOverflowTrigger(item);
   }
 
+  private isAdvOverflowNeeded(hidden: Set<AdvancedToolBarV2Item>): boolean {
+    for (const item of hidden) {
+      if (item.builder === undefined) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private hasAdvOverflowItems(): boolean {
-    return this.advHiddenItems.length > 0;
+    for (let i = 0; i < this.advHiddenItems.length; i++) {
+      if (this.advHiddenItems[i].builder === undefined) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // item 实例被重建（例如外部重建列表）后，advHiddenItems 里存的是旧实例的引用，
@@ -4154,7 +4172,7 @@ export struct ToolBarV2 {
       if (hidden.has(child)) {
         continue;
       }
-      if (this.isAdvOverflowTrigger(child) && hidden.size === 0) {
+      if (this.isAdvOverflowTrigger(child) && !this.isAdvOverflowNeeded(hidden)) {
         continue;
       }
       width += this.getAdvItemMainSize(child);
@@ -4193,7 +4211,7 @@ export struct ToolBarV2 {
   private computeAdvZoneWidths(hidden: Set<AdvancedToolBarV2Item>, titleTextWidth: number): AdvZoneMetrics {
     const spacing = Util.lengthMetricsToVp(this.getEffectiveSpacing());
     const titlePlacement = this.getEffectiveTitlePlacement();
-    const overflowVisible = hidden.size > 0;
+    const overflowVisible = this.isAdvOverflowNeeded(hidden);
     const leadingUnits: Array<number> = [];
     const mainUnits: Array<number> = [];
     const trailingUnits: Array<number> = [];
@@ -4557,7 +4575,7 @@ export struct ToolBarV2 {
       units.push(titleTextWidth + 2 * ITEM_PADDING);
     }
     const entries = this.getItemsByPlacement(placement);
-    const overflowVisible = hidden.size > 0;
+    const overflowVisible = this.isAdvOverflowNeeded(hidden);
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
       let unitWidth = 0;
@@ -4760,7 +4778,7 @@ export struct ToolBarV2 {
     const items = this.getAdvAreaItems(placement);
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      if (this.isAdvOverflowTrigger(item) || item.builder !== undefined) {
+      if (this.isAdvOverflowTrigger(item)) {
         continue;
       }
       const priority = this.normalizeDisplayPriority(item);
@@ -4784,7 +4802,7 @@ export struct ToolBarV2 {
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       // 不再有“达到某个优先级就恒显示”的项，只有自定义 builder 不参与收纳
-      if (item.builder !== undefined || item.isShowOverflowMenu === true) {
+      if (item.isShowOverflowMenu === true) {
         count++;
       }
     }
@@ -5251,6 +5269,9 @@ export struct ToolBarV2 {
     const seen: Set<AdvancedToolBarV2Item> = new Set();
     for (let i = 0; i < this.advHiddenItems.length; i++) {
       const item = this.advHiddenItems[i];
+      if (item.builder !== undefined) {
+        continue;
+      }
       if (!seen.has(item)) {
         seen.add(item);
         result.push(item);
@@ -5429,7 +5450,7 @@ export struct ToolBarV2 {
     for (let i = 0; i < group.items.length; i++) {
       const child = group.items[i];
       if (this.isAdvItemHidden(child) ||
-        (this.isAdvOverflowTrigger(child) && hidden.size === 0)) {
+        (this.isAdvOverflowTrigger(child) && !this.isAdvOverflowNeeded(hidden))) {
         continue;
       }
       const w = this.getAdvItemMainSize(child);

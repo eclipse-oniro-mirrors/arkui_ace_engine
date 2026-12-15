@@ -3802,7 +3802,11 @@ export class ToolBarV2 extends ViewV2 {
             return false;
         }
         for (let i = 0; i < this.advHiddenItems.length; i++) {
-            if (this.getAdvItemGroupId(this.advHiddenItems[i]) !== undefined) {
+            const item = this.advHiddenItems[i];
+            if (item.builder !== undefined) {
+                continue;
+            }
+            if (this.getAdvItemGroupId(item) !== undefined) {
                 return true;
             }
         }
@@ -4568,7 +4572,7 @@ export class ToolBarV2 extends ViewV2 {
                 continue;
             }
             const item = raw;
-            if (item.titleConfigs !== undefined || item.isShowOverflowMenu === true || item.builder) {
+            if (item.titleConfigs !== undefined || item.isShowOverflowMenu === true) {
                 continue;
             }
             entries.push({ item: item, index: i, priority: this.normalizeDisplayPriority(item) });
@@ -4603,8 +4607,22 @@ export class ToolBarV2 extends ViewV2 {
         return this.isAdvOverflowTrigger(item);
     }
 
+    isAdvOverflowNeeded(hidden) {
+        for (const item of hidden) {
+            if (item.builder === undefined) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     hasAdvOverflowItems() {
-        return this.advHiddenItems.length > 0;
+        for (let i = 0; i < this.advHiddenItems.length; i++) {
+            if (this.advHiddenItems[i].builder === undefined) {
+                return true;
+            }
+        }
+        return false;
     }
 
     remapAdvHiddenItems(previous) {
@@ -4825,7 +4843,7 @@ export class ToolBarV2 extends ViewV2 {
             if (hidden.has(child)) {
                 continue;
             }
-            if (this.isAdvOverflowTrigger(child) && hidden.size === 0) {
+            if (this.isAdvOverflowTrigger(child) && !this.isAdvOverflowNeeded(hidden)) {
                 continue;
             }
             width += this.getAdvItemMainSize(child);
@@ -4862,7 +4880,7 @@ export class ToolBarV2 extends ViewV2 {
     computeAdvZoneWidths(hidden, titleTextWidth) {
         const spacing = Util.lengthMetricsToVp(this.getEffectiveSpacing());
         const titlePlacement = this.getEffectiveTitlePlacement();
-        const overflowVisible = hidden.size > 0;
+        const overflowVisible = this.isAdvOverflowNeeded(hidden);
         const leadingUnits = [];
         const mainUnits = [];
         const trailingUnits = [];
@@ -5190,7 +5208,7 @@ export class ToolBarV2 extends ViewV2 {
             units.push(titleTextWidth + 2 * ITEM_PADDING);
         }
         const entries = this.getItemsByPlacement(placement);
-        const overflowVisible = hidden.size > 0;
+        const overflowVisible = this.isAdvOverflowNeeded(hidden);
         for (let i = 0; i < entries.length; i++) {
             const entry = entries[i];
             let unitWidth = 0;
@@ -5387,7 +5405,7 @@ export class ToolBarV2 extends ViewV2 {
         const items = this.getAdvAreaItems(placement);
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
-            if (this.isAdvOverflowTrigger(item) || item.builder !== undefined) {
+            if (this.isAdvOverflowTrigger(item)) {
                 continue;
             }
             const priority = this.normalizeDisplayPriority(item);
@@ -5410,7 +5428,7 @@ export class ToolBarV2 extends ViewV2 {
         const items = this.getAdvAreaItems(placement);
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
-            if (item.builder !== undefined || item.isShowOverflowMenu === true) {
+            if (item.isShowOverflowMenu === true) {
                 count++;
             }
         }
@@ -5881,6 +5899,9 @@ export class ToolBarV2 extends ViewV2 {
         const seen = new Set();
         for (let i = 0; i < this.advHiddenItems.length; i++) {
             const item = this.advHiddenItems[i];
+            if (item.builder !== undefined) {
+                continue;
+            }
             if (!seen.has(item)) {
                 seen.add(item);
                 result.push(item);
@@ -6056,7 +6077,7 @@ export class ToolBarV2 extends ViewV2 {
         for (let i = 0; i < group.items.length; i++) {
             const child = group.items[i];
             if (this.isAdvItemHidden(child) ||
-                (this.isAdvOverflowTrigger(child) && hidden.size === 0)) {
+                (this.isAdvOverflowTrigger(child) && !this.isAdvOverflowNeeded(hidden))) {
                 continue;
             }
             const w = this.getAdvItemMainSize(child);
@@ -6242,7 +6263,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5563, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5584, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {
