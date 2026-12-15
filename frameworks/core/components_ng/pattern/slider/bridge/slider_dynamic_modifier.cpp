@@ -65,7 +65,7 @@ const float ERROR_FLOAT_CODE = -1.0f;
 const int32_t ERROR_INT_CODE = -1;
 const int32_t LINEAR_GRADIENT_LIMIT_TO_SLIDER = 10;
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -1038,7 +1038,7 @@ void SliderPaintPropertyUpdateValue(ArkUINodeHandle node, ArkUI_Float32 value)
     sliderPaintProperty->UpdateValue(static_cast<float>(value));
 }
 
-void SetOnChangeEvent(void* callback)
+static void SetOnChangeEvent(void* callback)
 {
     if (callback) {
         auto changeEvent = reinterpret_cast<std::function<void(float)>*>(callback);
@@ -1336,7 +1336,7 @@ void ResetDigitalCrownSensitivityImpl(ArkUINodeHandle node)
 #endif
 }
 
-void SetOnChangeImpl(ArkUINodeHandle node, void* callback) {}
+static void SetOnChangeImpl(ArkUINodeHandle node, void* callback) {}
 
 void SetEnableHapticFeedbackImpl(ArkUINodeHandle node, int enableHapticFeedback)
 {

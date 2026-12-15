@@ -17,6 +17,8 @@ import(
 build_component_ng("sheet_pattern_ng") {
   is_component_model = true
 
+  component_ng_deps = [ "panel" ]
+
   sources = [
     "content_cover/sheet_content_cover_layout_algorithm.cpp",
     "content_cover/sheet_content_cover_object.cpp",
