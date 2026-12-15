@@ -4347,19 +4347,19 @@ export class CommonMethodModifier implements CommonMethod {
                 }
             }
         }
-        if (flagArray[232] != 0) {
-            switch (flagArray[232]) {
+        if (flagArray[234] != 0) {
+            switch (flagArray[234]) {
                 case 1: {
                     peer.setClipShape1Attribute((this._clipShape_1_0value as AnimatableRectShape | undefined));
-                    flagArray[232] = 2;
+                    flagArray[234] = 2;
                     break;
                 }
                 case 3: {
-                    flagArray[232] = 2;
+                    flagArray[234] = 2;
                     break;
                 }
                 default: {
-                    flagArray[232] = 0;
+                    flagArray[234] = 0;
                     peer.setClipShape1Attribute(undefined);
                 }
             }
@@ -7200,8 +7200,8 @@ export class CommonMethodModifier implements CommonMethod {
                 }
             }
         }
-        if (flagArray[232] != 0) {
-            switch (flagArray[232]) {
+        if (flagArray[234] != 0) {
+            switch (flagArray[234]) {
                 case 1:
                 case 3: {
                     this.clipShape((modifier._clipShape_1_0value as AnimatableRectShape | undefined));
@@ -8484,12 +8484,12 @@ export class CommonMethodModifier implements CommonMethod {
         return this
     }
     clipShape(value: AnimatableRectShape | undefined): this {
-        if (((this._flagArray[232]) == (0)) || (true)) {
-            this._flagArray[232] = 1
+        if (((this._flagArray[234]) == (0)) || (true)) {
+            this._flagArray[234] = 1
             this._clipShape_1_0value = value
             this._state.fireChange()
         } else {
-            this._flagArray[232] = 3
+            this._flagArray[234] = 3
         }
         return this
     }
