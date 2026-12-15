@@ -54,6 +54,17 @@ public:
         return 0;
     }
 
+    // load a destination page directly by its source file info (from recovery data),
+    // bypassing the route table lookup
+    int32_t LoadPageBySourceFile(const std::string& bundleName, const std::string& moduleName,
+        const std::string& pageSourceFile, bool isSingleton)
+    {
+        if (!callback_) {
+            return -1;
+        }
+        return callback_(bundleName, moduleName, pageSourceFile, isSingleton);
+    }
+
     void SetLoadPageCallback(NavigationLoadPageCallback callback)
     {
         callback_ = std::move(callback);

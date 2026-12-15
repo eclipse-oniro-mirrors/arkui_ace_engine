@@ -350,14 +350,8 @@ public:
     void NavigatePage(uint8_t type, const PageTarget& target, const std::string& params) override {}
 
     std::pair<RouterRecoverRecord, UIContentErrorCode> RestoreRouterStack(
-        const std::string& contentInfo, ContentInfoType type) override
-    {
-        return { RouterRecoverRecord(), UIContentErrorCode::NO_ERRORS };
-    }
-    std::string GetContentInfo(ContentInfoType type) const override
-    {
-        return "";
-    }
+        const std::string& contentInfo, ContentInfoType type) override;
+    std::string GetContentInfo(ContentInfoType type) const override;
     int32_t GetRouterSize() const override
     {
         return 0;
@@ -500,6 +494,8 @@ protected:
     ani_ref app_ = nullptr;
     ani_method handleMessageMethod_ = nullptr;
     bool foregroundFrontend_ = false;
+    std::string runPageUrl_;
+    bool runPageByNamedRouter_ = false;
     RefPtr<NG::PageRouterManager> pageRouterManager_ = nullptr;
 
     RefPtr<Framework::AccessibilityNodeManager> accessibilityManager_

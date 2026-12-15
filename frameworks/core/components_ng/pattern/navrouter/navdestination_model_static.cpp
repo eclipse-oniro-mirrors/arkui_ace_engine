@@ -513,6 +513,7 @@ void NavDestinationModelStatic::SetRecoverable(FrameNode* frameNode, const std::
     auto navDestinationNode = AceType::DynamicCast<NavDestinationGroupNode>(frameNode);
     CHECK_NULL_VOID(navDestinationNode);
     navDestinationNode->SetRecoverable(recoverable.value_or(true));
+    navDestinationNode->SetHasExplicitRecoverable(true);
 }
 
 void NavDestinationModelStatic::SetTitlebarOptions(FrameNode* frameNode, NavigationTitlebarOptions&& opt)

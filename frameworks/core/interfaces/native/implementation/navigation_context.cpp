@@ -16,6 +16,7 @@
 #include "core/common/container.h"
 #include "navigation_context.h"
 #include "nav_path_info_peer_impl.h"
+#include "core/components_ng/manager/navigation/navigation_manager.h"
 #include "core/components_ng/pattern/navigation/navigation_group_node.h"
 #include "core/components_ng/pattern/navigation/navigation_pattern.h"
 #include "core/components_ng/pattern/navrouter/navdestination_model_static.h"
@@ -967,10 +968,34 @@ bool NavigationStack::CreateNodeByIndex(int32_t index, const WeakPtr<NG::UINode>
         auto onPop = pathInfo->onPop_;
         auto param = pathInfo->param_;
         auto pathInfoData = AceType::MakeRefPtr<JSNavPathInfoStatic>(name, param, onPop, isEntry);
+        if (!pathInfo->serializedParam_.empty()) {
+            // keep the serialized param so it survives the next save cycle
+            pathInfoData->SetInitParamString(pathInfo->serializedParam_);
+        }
         pattern->SetNavPathInfo(pathInfoData);
         pattern->SetNavigationStack(WeakClaim(this));
     }
     return true;
+}
+
+bool NavigationStack::CreateNodeFromRecovery(int32_t index, const WeakPtr<NG::UINode>& customNode,
+    RefPtr<NG::UINode>& node)
+{
+    auto pathInfo = PathStack::GetPathInfo(static_cast<size_t>(index));
+    CHECK_NULL_RETURN(pathInfo, false);
+    if (!pathInfo->ohmUrl_.empty() && !pathInfo->moduleName_.empty()) {
+        auto container = Container::Current();
+        CHECK_NULL_RETURN(container, false);
+        auto navigationRoute = container->GetNavigationRoute();
+        CHECK_NULL_RETURN(navigationRoute, false);
+        if (!navigationRoute->HasLoaded(pathInfo->name_) &&
+            navigationRoute->LoadPageBySourceFile("", pathInfo->moduleName_, pathInfo->ohmUrl_, true) != 0) {
+            TAG_LOGE(AceLogTag::ACE_NAVIGATION, "load destination page failed, name: %{public}s, ohmUrl: %{public}s",
+                pathInfo->name_.c_str(), pathInfo->ohmUrl_.c_str());
+            return false;
+        }
+    }
+    return CreateNodeByIndex(index, customNode, node);
 }
 
 bool NavigationStack::CreateNodeByPreloadItem(const std::string& name, const ParamType& param,
@@ -1385,7 +1410,41 @@ void NavigationStack::SetNeedUpdatePathInfo(int32_t index, bool need)
 
 void NavigationStack::RecoveryNavigationStack()
 {
-    APP_LOGE("NavigationContext::NavigationStack::FireNavigationModeChange - not implemented");
+    navPathList_ = preNavPathList_;
+    if (pathArray_.empty()) {
+        return;
+    }
+    for (size_t index = 0; index < navPathList_.size() && index < pathArray_.size(); ++index) {
+        if (navPathList_[index].first != pathArray_[index].name_) {
+            break;
+        }
+        auto node = navPathList_[index].second;
+        if (!node) {
+            // keep recovery flags for entries whose destination is not built yet
+            continue;
+        }
+        auto navDestinationGroupNode = AceType::DynamicCast<NG::NavDestinationGroupNode>(
+            NG::NavigationGroupNode::GetNavDestinationNode(node));
+        if (!navDestinationGroupNode) {
+            continue;
+        }
+        auto pattern = AceType::DynamicCast<NG::NavDestinationPattern>(navDestinationGroupNode->GetPattern());
+        if (!pattern) {
+            continue;
+        }
+        auto context = pattern->GetNavDestinationContext();
+        if (!context) {
+            continue;
+        }
+        auto jsPathInfo = AceType::DynamicCast<JSNavPathInfoStatic>(context->GetNavPathInfo());
+        if (jsPathInfo) {
+            pathArray_[index].param_ = jsPathInfo->GetParam();
+            pathArray_[index].onPop_ = jsPathInfo->GetOnPop();
+            pathArray_[index].isEntry_ = jsPathInfo->GetIsEntry();
+        }
+        pathArray_[index].navDestinationId_ = std::to_string(context->GetNavDestinationId());
+        pathArray_[index].fromRecovery_ = false;
+    }
 }
 
 bool NavigationStack::NeedBuildNewInstance(int32_t index)
@@ -1407,9 +1466,33 @@ std::string NavigationStack::GetStringifyParamByIndex(int32_t index) const
     return std::string();
 }
 
+std::string NavigationStack::GetSerializedParamForRecovery(int32_t index) const
+{
+    auto pathInfo = PathStack::GetPathInfo(static_cast<size_t>(index));
+    return pathInfo ? pathInfo->serializedParam_ : "";
+}
+
 void NavigationStack::SetPathArray(const std::vector<NG::NavdestinationRecoveryInfo>& navdestinationsInfo)
 {
-    APP_LOGE("NavigationContext::NavigationStack::SetPathArray - not implemented");
+    std::vector<PathInfo> newPathArray;
+    newPathArray.reserve(navdestinationsInfo.size());
+    for (const auto& info : navdestinationsInfo) {
+        PathInfo pathInfo(info.name);
+        // destination id is unknown until rebuilt, keep it empty to avoid merging with stale entries
+        pathInfo.navDestinationId_ = std::nullopt;
+        pathInfo.fromRecovery_ = true;
+        pathInfo.mode_ = info.mode;
+        pathInfo.autoCleanedState_ = info.state;
+        pathInfo.componentInfo_ = info.componentInfo;
+        pathInfo.ohmUrl_ = info.fileName;
+        pathInfo.moduleName_ = info.moduleName;
+        pathInfo.serializedParam_ = info.param;
+        newPathArray.emplace_back(pathInfo);
+    }
+    // same as setting the pathArray property on the frontend stack: force set entries and
+    // notify the pattern to rebuild destinations from the recovery info
+    SetPathInfo(newPathArray, false);
+    TAG_LOGI(AceLogTag::ACE_NAVIGATION, "Set navPathArray by recovery info success");
 }
 
 bool NavigationStack::IsFromRecovery(int32_t index)
@@ -1429,6 +1512,17 @@ int32_t NavigationStack::GetRecoveredDestinationMode(int32_t index)
 {
     auto pathInfo = PathStack::GetPathInfo(index);
     return pathInfo ? pathInfo->mode_ : INVALID_DESTINATION_MODE;
+}
+
+std::string NavigationStack::GetComponentInfo(int32_t index)
+{
+    auto pathInfo = PathStack::GetPathInfo(static_cast<size_t>(index));
+    if (!pathInfo) {
+        return "";
+    }
+    auto componentInfo = pathInfo->componentInfo_;
+    pathInfo->componentInfo_.clear();
+    return componentInfo;
 }
 
 bool NavigationStack::IsAutoCleaned(int32_t index) const
