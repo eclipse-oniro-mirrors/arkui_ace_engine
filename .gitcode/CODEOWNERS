@@ -4074,6 +4074,7 @@ test/unittest/core/pattern/overlay/BUILD.gn @arkuipopupwindow_all
 test/unittest/core/pattern/overlay/dialog_manager_test_ng.cpp @arkuipopupwindow_all
 test/unittest/core/pattern/overlay/overlay_dialog_transition_test_ng.cpp @arkuipopupwindow_all
 test/unittest/core/pattern/overlay/overlay_manager_content_test_ng.cpp @arkuipopupwindow_all
+test/unittest/core/pattern/overlay/overlay_manager_coverage_test_ng.cpp @arkuipopupwindow_all
 test/unittest/core/pattern/overlay/overlay_manager_dialog_test_ng.cpp @arkuipopupwindow_all
 test/unittest/core/pattern/overlay/overlay_manager_extend_test_ng.cpp @arkuipopupwindow_all
 test/unittest/core/pattern/overlay/overlay_manager_menu_test_ng.cpp @arkuipopupwindow_all
