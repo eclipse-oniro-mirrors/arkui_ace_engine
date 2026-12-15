@@ -4688,18 +4688,20 @@ void EventManager::HandleRelaxedInteractionMouse(const MouseEvent& event)
     if (event.isInjected || event.isFalsifyCancel || event.isAgent) {
         return;
     }
-    const auto button = static_cast<int32_t>(event.button);
+    // Bit mask of the pressed mouse buttons; unsigned so the record/clear operations
+    // stay well-defined bitwise (MouseEvent::pressedButtons is a signed int32_t upstream).
+    const uint32_t buttonMask = static_cast<uint32_t>(event.button);
     switch (event.action) {
         case MouseAction::PRESS:
         case MouseAction::PULL_DOWN:
-            relaxedRealMouseButtons_[event.deviceId] |= button | event.pressedButtons;
+            relaxedRealMouseButtons_[event.deviceId] |= buttonMask | static_cast<uint32_t>(event.pressedButtons);
             break;
         case MouseAction::RELEASE:
         case MouseAction::PULL_UP: {
             auto iter = relaxedRealMouseButtons_.find(event.deviceId);
             if (iter != relaxedRealMouseButtons_.end()) {
-                iter->second &= ~button;
-                if (button == 0 || iter->second == 0) {
+                iter->second &= ~buttonMask;
+                if (buttonMask == 0 || iter->second == 0) {
                     relaxedRealMouseButtons_.erase(iter);
                 }
             }
@@ -4707,14 +4709,14 @@ void EventManager::HandleRelaxedInteractionMouse(const MouseEvent& event)
         }
         case MouseAction::CANCEL: relaxedRealMouseButtons_.erase(event.deviceId); break;
         case MouseAction::PULL_MOVE:
-            relaxedRealMouseButtons_[event.deviceId] |= event.pressedButtons;
+            relaxedRealMouseButtons_[event.deviceId] |= static_cast<uint32_t>(event.pressedButtons);
             break;
         case MouseAction::MOVE:
             if (event.pressedButtons == 0 && relaxedRealMouseButtons_.count(event.deviceId) == 0) {
                 return;
             }
             if (event.pressedButtons != 0) {
-                relaxedRealMouseButtons_[event.deviceId] |= event.pressedButtons;
+                relaxedRealMouseButtons_[event.deviceId] |= static_cast<uint32_t>(event.pressedButtons);
             }
             break;
         default: return;

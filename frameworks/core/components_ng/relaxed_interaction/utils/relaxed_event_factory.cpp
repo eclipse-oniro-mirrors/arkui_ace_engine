@@ -152,8 +152,11 @@ MouseEvent RelaxedEventFactory::CreateMouseEvent(const PointF& coordinates, Mous
     event.action = action;
     event.button = button;
     event.pressedButtons = pressedButtons;
+    // Unsigned bit test: pressedButtons mirrors the signed MouseEvent::pressedButtons
+    // field, so the mask comparison runs on uint32_t operands.
+    const auto pressedMask = static_cast<uint32_t>(pressedButtons);
     for (const auto& mouseButton : MOUSE_BUTTONS) {
-        if (pressedButtons & static_cast<int32_t>(mouseButton)) {
+        if (pressedMask & static_cast<uint32_t>(mouseButton)) {
             event.pressedButtonsArray.emplace_back(mouseButton);
         }
     }
