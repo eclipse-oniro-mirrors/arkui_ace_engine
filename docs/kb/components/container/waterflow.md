@@ -75,7 +75,7 @@ WaterFlow/FlowItem 已完成组件化改造：动态模块映射包含 `WaterFlo
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 外部目标 | 说明 |
 |----------|----------|-----------|----------|------|
-| API 指标统计（条件依赖） | `frameworks/core/components_ng/pattern/waterflow/BUILD.gn` | `<OH_ROOT>/base/hiviewdfx/api_metrics/` | `api_metrics:histogrammanager` | 构建环境提供 api_metrics 部件时启用 |
+| API 指标统计（条件依赖） | `frameworks/core/components_ng/pattern/waterflow/BUILD.gn` | `<OH_ROOT>/base/hiviewdfx/hiviewdfx_api_metrics/` | `api_metrics:histogrammanager` | 构建环境提供 api_metrics 部件时启用 |
 
 ### 测试入口
 
