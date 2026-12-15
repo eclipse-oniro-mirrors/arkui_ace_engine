@@ -364,6 +364,7 @@ private:
     void OnDirectionConfigurationUpdate() override;
     void OnIconConfigurationUpdate() override;
     bool OnThemeScopeUpdate(int32_t themeScopeId) override;
+    void UpdateVibrancyModeIfNeeded();
     ImageDfxConfig CreateImageDfxConfig(const ImageSourceInfo& src);
     void ReportPerfData(const RefPtr<NG::FrameNode>& host, int32_t state);
     void ClearReloadFlagsAfterLoad();
