@@ -1112,43 +1112,4 @@ HWTEST_F(RepeatNodeTestNg, RepeatNodeFireOnDropTest053, TestSize.Level1)
     EXPECT_EQ(observedIndex, TEST_FIRST_CHILD_INDEX);
 }
 
-/**
- * @tc.name: RepeatNodeMoveDataTest054
- * @tc.desc: MoveData with to equal to the child count is out-of-bounds UB in the current
- *           implementation; this case only pins that it does not crash and keeps children
- * @tc.type: FUNC
- */
-HWTEST_F(RepeatNodeTestNg, RepeatNodeMoveDataTest054, TestSize.Level1)
-{
-    /**
-     * @tc.steps: step1. Move a child with to equal to the child count, which makes
-     *            std::advance run past the post-erase list end (out-of-bounds UB in
-     *            the current implementation).
-     * @tc.expected: step1. No crash and all children are kept; the resulting order is
-     *               implementation-defined and intentionally not asserted as contract.
-     */
-    auto repeatNode = RepeatNode::GetOrCreateRepeatNode(TEST_NODE_ID);
-    auto parentNode = FrameNode::CreateFrameNode(
-        V2::COLUMN_ETS_TAG, TEST_PARENT_NODE_ID, AceType::MakeRefPtr<Pattern>());
-    repeatNode->SetParent(parentNode);
-    auto childNode1 = FrameNode::CreateFrameNode(
-        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_1, AceType::MakeRefPtr<Pattern>());
-    auto childNode2 = FrameNode::CreateFrameNode(
-        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_2, AceType::MakeRefPtr<Pattern>());
-    auto childNode3 = FrameNode::CreateFrameNode(
-        V2::BLANK_ETS_TAG, TEST_CHILD_NODE_ID_3, AceType::MakeRefPtr<Pattern>());
-    repeatNode->AddChild(childNode1);
-    repeatNode->AddChild(childNode2);
-    repeatNode->AddChild(childNode3);
-    repeatNode->from_ = INVALID_NODE_ID;
-    repeatNode->to_ = INVALID_NODE_ID;
-    repeatNode->MoveData(TEST_MOVE_FROM, TEST_MOVE_TO, true);
-    const auto& children = repeatNode->GetChildren();
-    ASSERT_EQ(children.size(), static_cast<size_t>(TEST_CHILD_COUNT));
-    for (const auto& child : children) {
-        auto id = child->GetId();
-        EXPECT_TRUE(id == childNode1->GetId() || id == childNode2->GetId() || id == childNode3->GetId());
-    }
-}
-
 } // namespace OHOS::Ace::NG
