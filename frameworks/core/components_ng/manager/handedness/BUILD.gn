@@ -23,6 +23,7 @@ build_component_ng("handedness_manager_ng") {
     external_deps = [
       "motion:motion_client",
       "motion:motion_interface_native",
+      "samgr:samgr_proxy",
     ]
   }
 }
