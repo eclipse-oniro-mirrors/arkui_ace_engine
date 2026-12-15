@@ -212,8 +212,7 @@ void GridEventHub::HandleOnItemDragStart(const GestureEvent& info)
         auto pixelMap = PixelMap::CreatePixelMap(reinterpret_cast<void*>(&mediaPixelMap));
         CHECK_NULL_VOID(pixelMap);
         taskScheduler->PostTask(
-            [id, weakThis, weakPipeline, info, pixelMap, gridItem]() {
-                ContainerScope scope(id);
+            [weakThis, weakPipeline, info, pixelMap, gridItem]() {
                 auto eventHub = weakThis.Upgrade();
                 CHECK_NULL_VOID(eventHub);
                 auto host = eventHub->GetFrameNode();
