@@ -280,7 +280,7 @@ HWTEST_F(TabsSidebarControlButtonTestNg, CollapseButtonNodeCreationTest001, Test
     ASSERT_NE(collapseButton, nullptr);
     auto buttonParent = collapseButton->GetParent();
     ASSERT_NE(buttonParent, nullptr);
-    EXPECT_EQ(buttonParent, AceType::DynamicCast<UINode>(frameNode_));
+    EXPECT_EQ(buttonParent, frameNode_);
 
     /**
      * @tc.expected: Icon node is created and mounted inside button
@@ -288,7 +288,7 @@ HWTEST_F(TabsSidebarControlButtonTestNg, CollapseButtonNodeCreationTest001, Test
     EXPECT_NE(sideBarPattern->collapseButtonIconNode_, nullptr);
     auto iconParent = sideBarPattern->collapseButtonIconNode_->GetParent();
     ASSERT_NE(iconParent, nullptr);
-    EXPECT_EQ(iconParent, AceType::DynamicCast<UINode>(collapseButton));
+    EXPECT_EQ(iconParent, collapseButton);
 }
 
 /**

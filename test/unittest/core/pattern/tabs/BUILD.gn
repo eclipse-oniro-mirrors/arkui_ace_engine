@@ -132,6 +132,7 @@ if (is_host_product) {
       "tabs_sidebar_tablist_tdd_test_ng.cpp",
       "tabs_sub_tab_bar_style_test_ng.cpp",
       "tabs_test_ng.cpp",
+      "tabs_vibrancy_tdd_test_ng.cpp",
     ]
 
     if (!ace_enable_full_test_suite) {

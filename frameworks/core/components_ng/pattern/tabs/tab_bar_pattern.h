@@ -242,7 +242,7 @@ public:
 
     void ClearVibrancyMode();
 
-    void UpdateVibrancyModeForIndexHDS(int32_t index);
+    bool UpdateVibrancyModeForIndexHDS(int32_t index);
 
     void ClearVibrancyModeHDS();
 

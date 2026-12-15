@@ -16,9 +16,9 @@
 #include "gtest/gtest.h"
 #include "tabs_test_ng.h"
 
-#include "test/mock/base/mock_system_properties.h"
-#include "test/mock/core/common/mock_theme_manager.h"
-#include "test/mock/core/pipeline/mock_pipeline_context.h"
+#include "test/mock/adapter/ohos/osal/mock_system_properties.h"
+#include "test/mock/frameworks/core/common/mock_theme_manager.h"
+#include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
 
 #include "base/json/json_util.h"
 #include "core/components/dialog/dialog_theme.h"
@@ -75,7 +75,7 @@ public:
         auto sideBarPattern = AceType::MakeRefPtr<TabsSideBarPattern>();
         auto sideBarNode = FrameNode::CreateFrameNode(
             "SideBar", ElementRegister::GetInstance()->MakeUniqueId(), sideBarPattern);
-        sideBarPattern->tabsNode_ = AceType::DynamicCast<FrameNode>(frameNode_);
+        sideBarPattern->tabsNode_ = frameNode_;
         pattern_->sideBarNode_ = sideBarNode;
         return sideBarPattern;
     }

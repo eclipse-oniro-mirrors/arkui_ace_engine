@@ -53,10 +53,9 @@ public:
     RefPtr<FrameNode> CreateStandaloneTabContent()
     {
         auto nodeId = ElementRegister::GetInstance()->MakeUniqueId();
-        return AceType::DynamicCast<TabContentNode>(
-            TabContentNode::GetOrCreateTabContentNode(
-                V2::TAB_CONTENT_ITEM_ETS_TAG, nodeId,
-                []() { return AceType::MakeRefPtr<TabContentPattern>(nullptr); }));
+        return TabContentNode::GetOrCreateTabContentNode(
+            V2::TAB_CONTENT_ITEM_ETS_TAG, nodeId,
+            []() { return AceType::MakeRefPtr<TabContentPattern>(nullptr); });
     }
 };
 

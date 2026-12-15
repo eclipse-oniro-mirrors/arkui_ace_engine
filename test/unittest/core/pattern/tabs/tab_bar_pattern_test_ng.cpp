@@ -2968,6 +2968,11 @@ HWTEST_F(TabBarPatternTestNg, SetOnTabBarItemsChangeEvent, TestSize.Level1)
  */
 HWTEST_F(TabBarPatternTestNg, OnThemeScopeUpdateClearsLabelAndIconColors001, TestSize.Level1)
 {
+    // OnThemeScopeUpdate requires API target version >= VERSION_TWENTY_SIX
+    auto container = Container::Current();
+    ASSERT_NE(container, nullptr);
+    int32_t backupApiVersion = container->GetApiTargetVersion();
+    container->SetApiTargetVersion(static_cast<int32_t>(PlatformVersion::VERSION_TWENTY_SIX));
     TabsModelNG model = CreateTabs();
     CreateTabContents(TABCONTENT_NUMBER);
     CreateTabsDone(model);
@@ -2988,6 +2993,7 @@ HWTEST_F(TabBarPatternTestNg, OnThemeScopeUpdateClearsLabelAndIconColors001, Tes
 
     auto result = tabBarPattern_->OnThemeScopeUpdate(0);
     EXPECT_FALSE(result);
+    container->SetApiTargetVersion(backupApiVersion);
 
     EXPECT_FALSE(tabBarPattern_->labelStyles_[0].selectedColor.has_value());
     EXPECT_FALSE(tabBarPattern_->labelStyles_[0].unselectedColor.has_value());
