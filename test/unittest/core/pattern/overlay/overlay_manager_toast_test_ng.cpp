@@ -1807,6 +1807,13 @@ HWTEST_F(OverlayManagerToastTestNg, ToastPatternAdjustOffsetForKeyboard003, Test
 }
 
 /**
+ * @tc.steps: step1. Set wrapperRect_ with top!=bottom insets + Alignment::CENTER, call GetOffsetY.
+ * @tc.steps: step2. Assert offsetY == safeTop + (rootHeight - textHeight)/2 (safe-area center).
+ * @tc.expected: Not (fullHeight - textHeight)/2; pins CENTER Y to safe-area center,
+ *           guarding against the 1ebc33d0653 re-center-against-fullHeight regression.
+ */
+
+/**
  * @tc.name: ToastPatternGetOffsetY001
  * @tc.desc: Test GetOffsetY
  * @tc.type: FUNC
