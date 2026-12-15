@@ -100,6 +100,51 @@ Design 文档：`specs/05-ui-components/03-scroll-container-components/09-tabs-t
 | 滑动切换与 Swiper 联动 | Tabs 内嵌 Swiper 实现，`tabs_pattern.cpp` 中 Swiper 交互 |
 | 多线程场景标签渲染 | `tab_bar_pattern_multi_thread.cpp` |
 
+## TabsSideBarTabListPattern（侧边栏 TabList）
+
+### 定位
+
+`TabsSideBarTabListPattern` 是 Tabs 在**侧边栏（SideBar）模式**下的 TabList 容器 Pattern，位于 `frameworks/core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.h`。它承载侧边栏形态下的标签项列表，与 `SwiperPattern` 联动实现内容切换，是非原子节点（`IsAtomicNode() == false`）。当 Tabs `barMode`/布局为侧边栏形态时由 `TabsLayoutAlgorithm` 创建。
+
+### 源码入口
+
+| 关注点 | 稳定路径 | 说明 |
+|--------|----------|------|
+| Pattern 头文件 | `frameworks/core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.h` | `TabsSideBarTabListPattern`（继承 `Pattern`），非原子节点 |
+| Pattern 实现 | `frameworks/core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.cpp` | `SetCurrentIndex`/`SyncTabItemStyle`/`InitCurrentIndex` |
+| 布局算法 | `frameworks/core/components_ng/pattern/tabs/tabs_side_bar_tab_list_layout_algorithm.h` | `TabsSideBarTabListLayoutAlgorithm`（`CreateLayoutAlgorithm` 返回） |
+| 侧边栏 Pattern | `frameworks/core/components_ng/pattern/tabs/tabs_side_bar_pattern.cpp` | 侧边栏 TabBar Pattern |
+| 引用点 | `frameworks/core/components_ng/pattern/tabs/tabs_layout_algorithm.cpp` | 布局算法中创建/引用 |
+| Tabs Pattern | `frameworks/core/components_ng/pattern/tabs/tabs_pattern.cpp` | Tabs 主 Pattern，模式切换时管理子树 |
+
+### 关键行为
+
+| 接口 | 说明 |
+|------|------|
+| `SetCurrentIndex(index)` | 设置当前选中标签索引 |
+| `SyncTabItemStyle(index)` | 同步标签项样式（选中/未选中态） |
+| `InitCurrentIndex(index)` | 初始化当前索引 |
+| `GetCurrentIndex()` | 获取当前索引 |
+| `SetSwiperController(controller)` | 设置与内容区 Swiper 的联动控制器 |
+| `CreateLayoutAlgorithm()` | 返回 `TabsSideBarTabListLayoutAlgorithm` |
+| `GetFocusPattern()` | 返回 `{ SCOPE, true }`（范围焦点） |
+
+### 与 TabsPattern/Swiper 的关系
+
+| 概念 | 角色 | 关系 |
+|------|------|------|
+| TabsPattern | Tabs 主容器 | 根据模式（Stack/SideBar）创建 TabsSideBarTabListPattern 或常规 TabBar 子树 |
+| TabsSideBarTabListPattern | 侧边栏标签列表 | 持有 SwiperController 与内容区 Swiper 联动 |
+| SwiperPattern | 内容滑动区 | 通过 SwiperController 接收索引切换通知 |
+| TabBarPattern | 常规标签栏 | 侧边栏模式下由 TabsSideBarTabListPattern 替代 |
+
+### TDD 测试落点
+
+| 测试 | 路径 | 说明 |
+|------|------|------|
+| Pattern 测试 | `test/unittest/core/pattern/tabs/` | TabsSideBarTabListPattern 的索引同步/样式更新/布局分支 |
+| 布局测试 | `test/unittest/core/pattern/tabs/` | 侧边栏布局算法、模式切换测试 |
+
 ## 调试入口
 
 - Tabs 属性搜索：在源码中 grep `TabsPattern`、`TabsModel`、`TabsLayoutProperty`

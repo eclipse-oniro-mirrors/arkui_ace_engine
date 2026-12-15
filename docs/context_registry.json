@@ -2017,7 +2017,10 @@
         "标签页组件",
         "标签容器",
         "TabsPattern",
-        "tabs"
+        "tabs",
+        "TabsSideBarTabListPattern",
+        "tabs_side_bar_tab_list",
+        "SideBarTabList"
       ],
       "kb": "docs/kb/components/container/tabs.md",
       "spec_domain": "specs/05-ui-components/03-scroll-container-components/09-tabs-tab-content",
@@ -4638,7 +4641,10 @@
         "Sheet组件",
         "半模态",
         "BindSheet",
-        "半模态弹窗"
+        "半模态弹窗",
+        "vibrancy",
+        "titleBarVibrancy",
+        "VibrancyMode"
       ],
       "kb": "docs/kb/components/overlay/sheet.md",
       "spec_domain": "specs/05-ui-components/07-modal-components/01-sheet-modal",
@@ -13127,6 +13133,270 @@
       "test_paths": [],
       "status": "active",
       "last_verified": "2026-12-11"
+    },
+    {
+      "id": "ViewContext",
+      "name": "ViewContext",
+      "name_cn": "视图上下文模式",
+      "kind": "architecture",
+      "category": "system",
+      "keywords": [
+        "ViewContext",
+        "view_context",
+        "ViewContextModel",
+        "ViewContextModelStatic",
+        "ViewContextModelNG",
+        "bindSheet",
+        "OpenBindSheet",
+        "CloseBindSheet",
+        "动画上下文"
+      ],
+      "aliases": [
+        "view_context",
+        "视图上下文"
+      ],
+      "kb": "docs/kb/architecture/view-context.md",
+      "spec_status": "active",
+      "source_paths": {
+        "base": "frameworks/core/components_ng/pattern/view_context/view_context_model.h",
+        "ng": "frameworks/core/components_ng/pattern/view_context/view_context_model_ng.cpp",
+        "static": "frameworks/core/components_ng/pattern/view_context/view_context_model_static.cpp",
+        "static_h": "frameworks/core/components_ng/pattern/view_context/view_context_model_static.h",
+        "sheet_style": "frameworks/core/components_ng/pattern/sheet/sheet_style.h"
+      },
+      "test_paths": [
+        "test/unittest/core/pattern/view_context/"
+      ],
+      "status": "active",
+      "last_verified": "2026-12-15"
+    },
+    {
+      "id": "FrameNodeAdapter",
+      "name": "FrameNodeAdapter",
+      "name_cn": "FrameNode 适配器（custom-node 路由术语）",
+      "kind": "component",
+      "category": "custom-node",
+      "keywords": [
+        "FrameNodeAdapter",
+        "FrameNode",
+        "CustomNode",
+        "CustomNodeBase",
+        "CustomMeasureLayoutNode",
+        "BuilderNode",
+        "NodeContent",
+        "ContentSlot",
+        "frame_node_adapter"
+      ],
+      "aliases": [
+        "frame_node_adapter",
+        "FrameNodeAdapter",
+        "frame node adapter"
+      ],
+      "kb": "docs/kb/components/custom-node/frame-node-adapter.md",
+      "spec_status": "active",
+      "source_paths": {
+        "custom_node": "frameworks/core/components_ng/pattern/custom/custom_node.h",
+        "custom_node_base": "frameworks/core/components_ng/pattern/custom/custom_node_base.h",
+        "custom_node_pattern": "frameworks/core/components_ng/pattern/custom/custom_node_pattern.h",
+        "custom_node_static": "frameworks/core/components_ng/pattern/custom/custom_node_static.h",
+        "custom_measure_layout": "frameworks/core/components_ng/pattern/custom/custom_measure_layout_node.h",
+        "node_content": "frameworks/core/components_ng/syntax/node_content.cpp",
+        "content_slot": "frameworks/core/components_ng/syntax/content_slot_node.cpp"
+      },
+      "test_paths": [
+        "test/unittest/core/pattern/custom/"
+      ],
+      "status": "active",
+      "last_verified": "2026-12-15"
+    },
+    {
+      "id": "SystemParameter",
+      "name": "SystemParameter",
+      "name_cn": "系统参数读取与监听",
+      "kind": "capability",
+      "category": "system",
+      "keywords": [
+        "SystemParameter",
+        "SystemParameterGet",
+        "SystemParameterSet",
+        "AddWatchSystemParameter",
+        "RemoveWatchSystemParameter",
+        "ReadSystemParametersCallOnce",
+        "IPC thread",
+        "系统参数",
+        "system parameter"
+      ],
+      "aliases": [
+        "system_parameter",
+        "SystemParameter",
+        "系统属性"
+      ],
+      "kb": "docs/kb/capabilities/system-parameter.md",
+      "spec_status": "active",
+      "source_paths": {
+        "ohos": "adapter/ohos/osal/system_properties.cpp",
+        "preview": "adapter/preview/osal/system_properties.cpp",
+        "ui_content": "adapter/ohos/entrance/ui_content_impl.cpp",
+        "ace_container": "adapter/ohos/entrance/ace_container.cpp",
+        "ace_ability": "adapter/ohos/entrance/ace_ability.cpp"
+      },
+      "test_paths": [],
+      "status": "active",
+      "last_verified": "2026-12-15"
+    },
+    {
+      "id": "Particle",
+      "name": "Particle",
+      "name_cn": "粒子动画组件",
+      "kind": "component",
+      "category": "media",
+      "keywords": [
+        "Particle",
+        "particle",
+        "粒子",
+        "粒子动画",
+        "ParticlePattern",
+        "ParticleModelNG",
+        "EmitterProperty",
+        "ParticleDisturbance",
+        "ParticleVelocityField",
+        "ParticleRippleField",
+        "emitter"
+      ],
+      "aliases": [
+        "particle",
+        "Particle组件",
+        "粒子组件"
+      ],
+      "kb": "docs/kb/components/media/particle.md",
+      "spec_status": "active",
+      "source_paths": {
+        "pattern": "frameworks/core/components_ng/pattern/particle/particle_pattern.h",
+        "pattern_cpp": "frameworks/core/components_ng/pattern/particle/particle_pattern.cpp",
+        "model_ng": "frameworks/core/components_ng/pattern/particle/particle_model_ng.cpp",
+        "model_h": "frameworks/core/components_ng/pattern/particle/particle_model.h",
+        "property": "frameworks/core/components_ng/property/particle_property.h"
+      },
+      "test_paths": [
+        "test/unittest/core/pattern/particle/"
+      ],
+      "status": "active",
+      "last_verified": "2026-12-15"
+    },
+    {
+      "id": "BridgeArchitecture",
+      "name": "Bridge Architecture",
+      "name_cn": "前端桥接层架构",
+      "kind": "frontend",
+      "category": "frontend",
+      "keywords": [
+        "bridge",
+        "Bridge",
+        "declarative_frontend",
+        "arkts_frontend",
+        "arkoala",
+        "前端桥接",
+        "JSI",
+        "arkts_native_common_bridge",
+        "koala",
+        "arkoala_generator"
+      ],
+      "aliases": [
+        "bridge",
+        "frontend bridge",
+        "前端桥接",
+        "bridge layer"
+      ],
+      "kb": "docs/kb/frontend/bridge-architecture.md",
+      "spec_status": "active",
+      "source_paths": {
+        "declarative": "frameworks/bridge/declarative_frontend/declarative_frontend.cpp",
+        "arkts": "frameworks/bridge/arkts_frontend/arkts_frontend.cpp",
+        "arkoala_generator": "frameworks/bridge/arkts_frontend/arkoala_generator/",
+        "arkoala": "frameworks/bridge/arkts_frontend/arkoala/",
+        "common": "frameworks/bridge/common/",
+        "jsi_engine": "frameworks/bridge/declarative_frontend/engine/jsi/jsi_declarative_engine.cpp",
+        "jsi_native": "frameworks/bridge/declarative_frontend/engine/jsi/nativeModule/arkts_native_common_bridge.cpp"
+      },
+      "test_paths": [
+        "frameworks/bridge/test/"
+      ],
+      "status": "active",
+      "last_verified": "2026-12-15"
+    },
+    {
+      "id": "NAPI",
+      "name": "NAPI",
+      "name_cn": "NAPI 接口层",
+      "kind": "api",
+      "category": "api",
+      "keywords": [
+        "NAPI",
+        "napi",
+        "napi_unwrap",
+        "napi_unwrap_s",
+        "NDK",
+        "native_node_napi",
+        "interfaces/napi",
+        "napi_value",
+        "NAPI kit"
+      ],
+      "aliases": [
+        "napi",
+        "NAPI接口",
+        "interfaces/napi"
+      ],
+      "kb": "docs/kb/api/napi.md",
+      "spec_status": "active",
+      "source_paths": {
+        "kits": "interfaces/napi/kits/",
+        "build": "interfaces/napi/kits/BUILD.gn",
+        "node_napi": "interfaces/native/node/native_node_napi.cpp",
+        "node_napi_h": "interfaces/native/node/native_node_napi.h",
+        "native_node_api": "interfaces/native/node/napi/native_node_api.h",
+        "node_model": "interfaces/native/node/node_model.cpp",
+        "config_manager": "interfaces/native/node/config_manager.cpp"
+      },
+      "api_paths": {
+        "kits": "interfaces/napi/kits/"
+      },
+      "test_paths": [],
+      "status": "active",
+      "last_verified": "2026-12-15"
+    },
+    {
+      "id": "AdvancedUiComponentStatic",
+      "name": "Advanced UI Component Static",
+      "name_cn": "静态高级 UI 组件聚合",
+      "kind": "frontend",
+      "category": "frontend",
+      "keywords": [
+        "advanced_ui_component_static",
+        "assembled_advanced_ui_component",
+        "静态高级组件",
+        "Ets2ABC",
+        "arkoala",
+        "@ohos.arkui.advanced",
+        "advanced_ui_component"
+      ],
+      "aliases": [
+        "advanced_ui_component_static",
+        "assembled_advanced_ui_component",
+        "静态高级UI组件"
+      ],
+      "kb": "docs/kb/frontend/advanced-ui-component-static.md",
+      "spec_status": "active",
+      "source_paths": {
+        "root": "advanced_ui_component_static/",
+        "claude": "advanced_ui_component_static/CLAUDE.md",
+        "assembled": "advanced_ui_component_static/assembled_advanced_ui_component/",
+        "build": "advanced_ui_component_static/BUILD.gn",
+        "dynamic_source": "advanced_ui_component/",
+        "arkoala_generator": "frameworks/bridge/arkts_frontend/arkoala_generator/"
+      },
+      "test_paths": [],
+      "status": "active",
+      "last_verified": "2026-12-15"
     }
   ]
 }
