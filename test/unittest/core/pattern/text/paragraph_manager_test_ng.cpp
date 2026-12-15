@@ -18,12 +18,15 @@
 #include "core/components_ng/pattern/text/paragraph_manager.h"
 #include "core/components_ng/pattern/text/paragraph_util.h"
 #include "core/components_ng/pattern/text/span_node.h"
+#include "core/components_ng/pattern/text/selection_info.h"
 
 using namespace testing;
 using namespace testing::ext;
 namespace OHOS::Ace::NG {
 namespace {
 constexpr int32_t POSITION_WITH_AFFINITY = 2;
+constexpr int32_t PARAM_NUMBER_ONE = 1;
+constexpr int32_t PARAM_NUMBER_TWO = 2;
 constexpr int32_t PARAM_NUMBER_FOUR = 4;
 constexpr int32_t PARAM_NUMBER_FIVE = 5;
 
@@ -106,7 +109,7 @@ void ParagraphManagerTestNg::ConstructParagraphs(RefPtr<ParagraphManager>& pMana
 
 /**
  * @tc.name: GetGlyphIndexByCoordinate001
- * @tc.desc: Test GetGlyphIndexByCoordinate.
+ * @tc.desc: Test GetGlyphIndexByCoordinate maps click offsets into each of three paragraphs and clamps beyond the last.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetGlyphIndexByCoordinate001, TestSize.Level1)
@@ -150,7 +153,7 @@ HWTEST_F(ParagraphManagerTestNg, GetGlyphIndexByCoordinate001, TestSize.Level1)
 
 /**
  * @tc.name: GetWordBoundary001
- * @tc.desc: Test GetWordBoundary.
+ * @tc.desc: Test GetWordBoundary delegates to the paragraph containing the index in all three paragraphs.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetWordBoundary001, TestSize.Level1)
@@ -191,7 +194,7 @@ HWTEST_F(ParagraphManagerTestNg, GetWordBoundary001, TestSize.Level1)
 
 /**
  * @tc.name: GetLongestLine001
- * @tc.desc: Test GetLongestLine.
+ * @tc.desc: Test GetLongestLine/GetLineCount aggregate longest width and line counts across paragraphs.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetLongestLine001, TestSize.Level1)
@@ -224,7 +227,7 @@ HWTEST_F(ParagraphManagerTestNg, GetLongestLine001, TestSize.Level1)
 
 /**
  * @tc.name: GetGlyphPositionAtCoordinate001
- * @tc.desc: Test GetGlyphPositionAtCoordinate.
+ * @tc.desc: Test GetGlyphPositionAtCoordinate maps click offsets to positions with per-paragraph offsets.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetGlyphPositionAtCoordinate001, TestSize.Level1)
@@ -257,7 +260,7 @@ HWTEST_F(ParagraphManagerTestNg, GetGlyphPositionAtCoordinate001, TestSize.Level
 
 /**
  * @tc.name: GetLineMetrics001
- * @tc.desc: Test GetLineMetrics.
+ * @tc.desc: Test GetLineMetrics returns per-paragraph line metrics for global line indices 0-2.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetLineMetrics001, TestSize.Level1)
@@ -290,7 +293,7 @@ HWTEST_F(ParagraphManagerTestNg, GetLineMetrics001, TestSize.Level1)
 
 /**
  * @tc.name: GetRectsForRange001
- * @tc.desc: Test GetRectsForRange.
+ * @tc.desc: Test GetRectsForRange returns rects per paragraph and empty results for out-of-scope and start>end ranges.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetRectsForRange001, TestSize.Level1)
@@ -351,7 +354,7 @@ HWTEST_F(ParagraphManagerTestNg, GetRectsForRange001, TestSize.Level1)
 
 /**
  * @tc.name: ParagraphUtil001
- * @tc.desc: test ParagraphUtil GetParagraphStyle
+ * @tc.desc: Test ParagraphUtil::GetParagraphStyle copies TextStyle font size into the paragraph style.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, ParagraphUtil001, TestSize.Level1)
@@ -365,7 +368,7 @@ HWTEST_F(ParagraphManagerTestNg, ParagraphUtil001, TestSize.Level1)
 
 /**
  * @tc.name: ParagraphUtil002
- * @tc.desc: test ParagraphUtil GetTextDirectionByContent
+ * @tc.desc: Test ParagraphUtil::GetTextDirectionByContent returns LTR for non-RTL content.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, ParagraphUtil002, TestSize.Level1)
@@ -377,7 +380,7 @@ HWTEST_F(ParagraphManagerTestNg, ParagraphUtil002, TestSize.Level1)
 
 /**
  * @tc.name: ParagraphUtil003
- * @tc.desc: test ParagraphUtil ConstructParagraphSpanGroup
+ * @tc.desc: Test ParagraphUtil::ConstructParagraphSpanGroup splits span groups at maxLines and reports hasMaxLines.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, ParagraphUtil003, TestSize.Level1)
@@ -401,7 +404,7 @@ HWTEST_F(ParagraphManagerTestNg, ParagraphUtil003, TestSize.Level1)
 
 /**
  * @tc.name: ParagraphUtil004
- * @tc.desc: test ParagraphUtil CreateImageSourceInfo
+ * @tc.desc: Test ParagraphUtil::CreateImageSourceInfo fills image/bundle/module options with optional pixelMap.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, ParagraphUtil004, TestSize.Level1)
@@ -431,7 +434,7 @@ HWTEST_F(ParagraphManagerTestNg, ParagraphUtil004, TestSize.Level1)
 
 /**
  * @tc.name: ParagraphUtil005
- * @tc.desc: test ParagraphUtil ConstructParagraphSpanGroup with tailIndents
+ * @tc.desc: Test ParagraphUtil::ConstructParagraphSpanGroup splits paragraphs when tailIndents style differs.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, ParagraphUtil005, TestSize.Level1)
@@ -489,7 +492,7 @@ HWTEST_F(ParagraphManagerTestNg, ParagraphUtil005, TestSize.Level1)
 
 /**
  * @tc.name: GetCharacterPositionAtCoordinate001
- * @tc.desc: Test GetCharacterPositionAtCoordinate.
+ * @tc.desc: Test GetCharacterPositionAtCoordinate maps click offsets accumulating stripped-newline char lengths.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetCharacterPositionAtCoordinate001, TestSize.Level1)
@@ -522,7 +525,7 @@ HWTEST_F(ParagraphManagerTestNg, GetCharacterPositionAtCoordinate001, TestSize.L
 
 /**
  * @tc.name: GetGlyphRangeForCharacterRange001
- * @tc.desc: Test GetGlyphRangeForCharacterRange.
+ * @tc.desc: Test GetGlyphRangeForCharacterRange returns per-paragraph glyph/char ranges and -1 for out-of-scope ranges.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetGlyphRangeForCharacterRange001, TestSize.Level1)
@@ -560,7 +563,7 @@ HWTEST_F(ParagraphManagerTestNg, GetGlyphRangeForCharacterRange001, TestSize.Lev
 
 /**
  * @tc.name: GetCharacterRangeForGlyphRange001
- * @tc.desc: Test GetCharacterRangeForGlyphRange.
+ * @tc.desc: Test GetCharacterRangeForGlyphRange returns per-paragraph glyph/char ranges and -1 for out-of-scope ranges.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetCharacterRangeForGlyphRange001, TestSize.Level1)
@@ -598,7 +601,7 @@ HWTEST_F(ParagraphManagerTestNg, GetCharacterRangeForGlyphRange001, TestSize.Lev
 
 /**
  * @tc.name: GetCharacterRangeForGlyphRange002
- * @tc.desc: Test GetCharacterRangeForGlyphRange.
+ * @tc.desc: Test GetCharacterRangeForGlyphRange returns -1 for a fully negative glyph range.
  * @tc.type: FUNC
  */
 HWTEST_F(ParagraphManagerTestNg, GetCharacterRangeForGlyphRange002, TestSize.Level1)
@@ -1155,5 +1158,287 @@ HWTEST_F(ParagraphManagerTestNg, GetGlyphRangeForCharacterRangeSameParagraphEndE
     auto result = manager->GetGlyphRangeForCharacterRange(10, 21, TextEncoding::UTF8);
     EXPECT_EQ(result.first.end, 21);
     EXPECT_EQ(result.second.end, 21);
+}
+/**
+ * @tc.name: ParagraphManagerIndexLengthBattery001
+ * @tc.desc: Cover cold query arms of GetParagraphLength/GetIndex/IsIndexAtParagraphEnd/GetParagraphInfo.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, ParagraphManagerIndexLengthBattery001, TestSize.Level1)
+{
+    // ===== 靶点 paragraph_manager.cpp:110 GetParagraphLength =====
+    EXPECT_EQ(pManager->GetParagraphLength(), 40);
+    // ===== 靶点 paragraph_manager.cpp:185/189/191/192 GetIndex =====
+    EXPECT_EQ(pManager->GetIndex(Offset(50.f, 80.f), true), 4);
+    EXPECT_EQ(pManager->GetIndex(Offset(50.f, -10.f), true), 0);
+    EXPECT_EQ(pManager->GetIndex(Offset(50.f, 150.f), false), 24);
+    EXPECT_EQ(pManager->GetIndex(Offset(50.f, 1000.f), true), 40);
+    EXPECT_EQ(pManager->GetIndex(Offset(50.f, 1000.f), false), 39);
+    // ===== 靶点 paragraph_manager.cpp:687/688 IsIndexAtParagraphEnd =====
+    EXPECT_TRUE(pManager->IsIndexAtParagraphEnd(20));
+    EXPECT_TRUE(pManager->IsIndexAtParagraphEnd(40));
+    EXPECT_FALSE(pManager->IsIndexAtParagraphEnd(15));
+    // ===== 靶点 paragraph_manager.cpp:863/865 GetParagraphInfo =====
+    auto info = pManager->GetParagraphInfo(25);
+    EXPECT_EQ(info.start, 20);
+    EXPECT_EQ(info.end, 35);
+    EXPECT_NE(info.ToString().find("start: 20"), std::string::npos);
+    EXPECT_EQ(pManager->GetParagraphInfo(40).end, 40);
+    EXPECT_EQ(pManager->GetParagraphInfo(5).start, 0);
+}
+
+/**
+ * @tc.name: ParagraphManagerCursorBattery001
+ * @tc.desc: Cover cold caret computation arms of ComputeCursorOffset/ComputeCursorInfoByClick.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, ParagraphManagerCursorBattery001, TestSize.Level1)
+{
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    CaretMetricsF caretMetrics(OffsetF(30.f, 10.f), 20.f);
+    EXPECT_CALL(*paragraph, ComputeOffsetForCaretDownstream(_, _, _))
+        .WillOnce(Return(false))
+        .WillRepeatedly(DoAll(SetArgReferee<PARAM_NUMBER_ONE>(caretMetrics), Return(true)));
+    EXPECT_CALL(*paragraph, ComputeOffsetForCaretUpstream(_, _, _))
+        .WillOnce(DoAll(SetArgReferee<PARAM_NUMBER_ONE>(caretMetrics), Return(true)))
+        .WillOnce(DoAll(SetArgReferee<PARAM_NUMBER_ONE>(caretMetrics), Return(false)))
+        .WillRepeatedly(DoAll(SetArgReferee<PARAM_NUMBER_ONE>(caretMetrics), Return(true)));
+    float lineHeight = 0.f;
+    // ===== 靶点 paragraph_manager.cpp:1148/1149/1167/1168 ComputeCursorOffset =====
+    auto offset = pManager->ComputeCursorOffset(25, lineHeight, true, false);
+    EXPECT_FLOAT_EQ(offset.GetY(), 110.f);
+    EXPECT_FLOAT_EQ(lineHeight, 20.f);
+    offset = pManager->ComputeCursorOffset(10, lineHeight, false, false);
+    EXPECT_FLOAT_EQ(offset.GetX(), 30.f);
+    EXPECT_FLOAT_EQ(offset.GetY(), 10.f);
+    offset = pManager->ComputeCursorOffset(40, lineHeight, true, false);
+    EXPECT_FLOAT_EQ(offset.GetX(), 30.f);
+    EXPECT_FLOAT_EQ(offset.GetY(), 210.f);
+    // ===== 靶点 paragraph_manager.cpp:1185/1186/1193 ComputeCursorInfoByClick =====
+    offset = pManager->ComputeCursorInfoByClick(25, lineHeight, OffsetF(10.f, 160.f));
+    EXPECT_FLOAT_EQ(offset.GetY(), 100.f);
+    offset = pManager->ComputeCursorInfoByClick(40, lineHeight, OffsetF(5.f, 5.f));
+    EXPECT_FLOAT_EQ(offset.GetY(), 200.f);
+}
+
+/**
+ * @tc.name: ParagraphManagerParagraphsRectsBattery001
+ * @tc.desc: Cover cold arms of GetParagraphsRects with both rect height policies.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, ParagraphManagerParagraphsRectsBattery001, TestSize.Level1)
+{
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    std::vector<RectF> tightRects = { RectF(10.f, 10.f, 40.f, 20.f) };
+    EXPECT_CALL(*paragraph, GetTightRectsForRange(_, _, _))
+        .WillRepeatedly(SetArgReferee<PARAM_NUMBER_TWO>(tightRects));
+    // ===== 靶点 paragraph_manager.cpp:877/878/881/883/884/890 GetParagraphsRects =====
+    auto rectsPair = pManager->GetParagraphsRects(0, 40, RectHeightPolicy::COVER_TEXT);
+    EXPECT_EQ(rectsPair.size(), 3u);
+    EXPECT_FLOAT_EQ(rectsPair.front().first.front().Top(), 10.f);
+    EXPECT_FLOAT_EQ(rectsPair.at(1).first.front().Top(), 110.f);
+    // second call: COVER_LINE -> GetRectsForRange (no expectation, empty rects), break arm
+    rectsPair = pManager->GetParagraphsRects(25, 30, RectHeightPolicy::COVER_LINE);
+    EXPECT_EQ(rectsPair.size(), 1u);
+    EXPECT_TRUE(rectsPair.front().first.empty());
+}
+
+/**
+ * @tc.name: ParagraphManagerRichEditorBoxesBattery001
+ * @tc.desc: Cover cold arms of GetRichEditorBoxesForSelect and MakeBlankRectsInRichEditor.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, ParagraphManagerRichEditorBoxesBattery001, TestSize.Level1)
+{
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    paragraph->caretMetrics_ = CaretMetricsF(OffsetF(3.f, 4.f), 20.f);
+    paragraph->paraStyle_.paragraphSpacing = Dimension(5.0f, DimensionUnit::PX);
+    std::vector<RectF> tightRects = { RectF(10.f, 10.f, 40.f, 20.f) };
+    EXPECT_CALL(*paragraph, GetTightRectsForRange(_, _, _))
+        .WillRepeatedly(SetArgReferee<PARAM_NUMBER_TWO>(tightRects));
+    // ===== 靶点 paragraph_manager.cpp:1014/1015/1019/1023/1042 GetRichEditorBoxesForSelect =====
+    auto boxes = pManager->GetRichEditorBoxesForSelect(0, 40, RectHeightPolicy::COVER_TEXT);
+    EXPECT_EQ(boxes.size(), 3u);
+    EXPECT_FLOAT_EQ(boxes.front().first.front().Top(), 10.f);
+    // para2 isLast + non-empty + out-by-handler -> pop_back arm (1049:1/3/5)
+    boxes = pManager->GetRichEditorBoxesForSelect(15, 30, RectHeightPolicy::COVER_TEXT);
+    EXPECT_EQ(boxes.size(), 2u);
+    EXPECT_FLOAT_EQ(boxes.at(1).first.front().Top(), 110.f);
+    // para2 isLast + non-empty + not-out -> keep arm (1049:4)
+    boxes = pManager->GetRichEditorBoxesForSelect(25, 34, RectHeightPolicy::COVER_TEXT);
+    EXPECT_EQ(boxes.size(), 1u);
+    // COVER_LINE -> GetRectsForRange no-op -> empty rects arm of 1055, 16 caret rects, no spacing rect
+    // (paragraph_manager.cpp:1033 reads ParagraphInfo by-value style copy; fixture keeps spacing 0)
+    boxes = pManager->GetRichEditorBoxesForSelect(0, 60, RectHeightPolicy::COVER_LINE);
+    EXPECT_EQ(boxes.size(), 3u);
+    EXPECT_EQ(boxes.at(1).first.size(), 16u);
+    EXPECT_FLOAT_EQ(boxes.at(1).first.front().Top(), 104.f);
+    // ===== 靶点 paragraph_manager.cpp:1048/1049 relativeEnd==0 and empty arms =====
+    boxes = pManager->GetRichEditorBoxesForSelect(20, 20, RectHeightPolicy::COVER_LINE);
+    EXPECT_EQ(boxes.size(), 1u);
+    // tail range: para3 start > end -> break arm of 1015, relativeEnd < realEnd arm of 1048
+    boxes = pManager->GetRichEditorBoxesForSelect(25, 30, RectHeightPolicy::COVER_LINE);
+    EXPECT_EQ(boxes.size(), 1u);
+}
+
+/**
+ * @tc.name: ParagraphManagerLeadingMarginBattery001
+ * @tc.desc: Cover cold arms of IsSelectLineHeadAndUseLeadingMargin with leading margin styles.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, ParagraphManagerLeadingMarginBattery001, TestSize.Level1)
+{
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    // ===== 靶点 paragraph_manager.cpp:1094-1112 default style without margins =====
+    EXPECT_FALSE(pManager->IsSelectLineHeadAndUseLeadingMargin(20));
+    EXPECT_FALSE(pManager->IsSelectLineHeadAndUseLeadingMargin(34));
+    // valid leadingMargin on current paragraph -> early return true (1098 arms)
+    LeadingMargin margin;
+    margin.size = LeadingMarginSize(Dimension(10.0f), Dimension(10.0f));
+    paragraph->paraStyle_.leadingMargin = margin;
+    EXPECT_TRUE(pManager->IsSelectLineHeadAndUseLeadingMargin(0));
+    // invalid leadingMargin (default size) -> fall through to drawable check
+    paragraph->paraStyle_.leadingMargin = LeadingMargin();
+    EXPECT_FALSE(pManager->IsSelectLineHeadAndUseLeadingMargin(0));
+    // invalid leadingMargin + invalid drawable -> both CHECK false arms
+    paragraph->paraStyle_.drawableLeadingMargin = DrawableLeadingMargin();
+    EXPECT_FALSE(pManager->IsSelectLineHeadAndUseLeadingMargin(0));
+    // valid drawableLeadingMargin -> return true (1100 arms)
+    DrawableLeadingMargin drawable;
+    drawable.size = LeadingMarginSize(Dimension(10.0f), Dimension(10.0f));
+    drawable.onDraw_ = [](DrawingContext&, LeadingMarginSpanOptions) {};
+    paragraph->paraStyle_.leadingMargin.reset();
+    paragraph->paraStyle_.drawableLeadingMargin = drawable;
+    EXPECT_TRUE(pManager->IsSelectLineHeadAndUseLeadingMargin(0));
+    // next-paragraph path (start+1): valid leadingMargin -> return true (1107 arms)
+    paragraph->paraStyle_.leadingMargin = margin;
+    paragraph->paraStyle_.drawableLeadingMargin.reset();
+    EXPECT_TRUE(pManager->IsSelectLineHeadAndUseLeadingMargin(34));
+    // next-paragraph path: valid drawable -> return true (1109 arms)
+    paragraph->paraStyle_.leadingMargin.reset();
+    paragraph->paraStyle_.drawableLeadingMargin = drawable;
+    EXPECT_TRUE(pManager->IsSelectLineHeadAndUseLeadingMargin(34));
+    // next-paragraph path: both invalid -> fall through, return false (1109 false arms)
+    paragraph->paraStyle_.drawableLeadingMargin = DrawableLeadingMargin();
+    EXPECT_FALSE(pManager->IsSelectLineHeadAndUseLeadingMargin(34));
+}
+
+/**
+ * @tc.name: ParagraphManagerBlankRectBattery001
+ * @tc.desc: Cover all six arms of AddParagraphSpacingBlankRect short-circuit chain.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, ParagraphManagerBlankRectBattery001, TestSize.Level1)
+{
+    std::vector<RectF> rects = { RectF(0.f, 0.f, 10.f, 10.f) };
+    RectF lastRect(5.f, 40.f, 10.f, 10.f);
+    ParagraphManager::SelectData selectData;
+    selectData.paragraphSpacing = 8.f;
+    // ===== 靶点 paragraph_manager.cpp:1000 spacing positive, tops differ -> emplace =====
+    ParagraphManager::AddParagraphSpacingBlankRect(rects, lastRect, selectData);
+    EXPECT_EQ(rects.size(), 2u);
+    EXPECT_FLOAT_EQ(rects.back().Top(), 32.f);
+    // tops near-equal -> third condition true arm
+    RectF sameTopRect(3.f, 32.f, 10.f, 8.f);
+    ParagraphManager::AddParagraphSpacingBlankRect(rects, sameTopRect, selectData);
+    EXPECT_EQ(rects.size(), 2u);
+    // zero spacing -> first condition true arm
+    selectData.paragraphSpacing = 0.f;
+    ParagraphManager::AddParagraphSpacingBlankRect(rects, sameTopRect, selectData);
+    EXPECT_EQ(rects.size(), 2u);
+    // empty rects -> second condition true arm
+    std::vector<RectF> emptyRects;
+    selectData.paragraphSpacing = 8.f;
+    ParagraphManager::AddParagraphSpacingBlankRect(emptyRects, lastRect, selectData);
+    EXPECT_TRUE(emptyRects.empty());
+}
+
+
+// ===================== round2 G2: selection_info.cpp battery =====================
+/**
+ * @tc.name: SymbolSpanStyleConstructBattery001
+ * @tc.desc: Cover SymbolSpanStyle TextStyle constructor color-list/size arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, SymbolSpanStyleConstructBattery001, TestSize.Level1)
+{
+    // ===== ??? selection_info.cpp:27/30/33 empty symbol color list =====
+    TextStyle emptyStyle;
+    emptyStyle.SetFontSize(30.0_vp);
+    Ace::SymbolSpanStyle emptySymbol(emptyStyle);
+    EXPECT_DOUBLE_EQ(emptySymbol.fontSize, 30.0);
+    EXPECT_TRUE(emptySymbol.symbolColor == Ace::Color::BLACK.ColorToString());
+    // ===== ??? selection_info.cpp:27/30/33 two-color list =====
+    TextStyle colorStyle;
+    colorStyle.SetFontSize(30.0_vp);
+    std::vector<Color> colorList = { Color::WHITE, Color::BLACK };
+    colorStyle.SetSymbolColorList(colorList);
+    Ace::SymbolSpanStyle colored(colorStyle);
+    EXPECT_DOUBLE_EQ(colored.fontSize, 30.0);
+    EXPECT_NE(colored.symbolColor, emptySymbol.symbolColor);
+    EXPECT_NE(colored.symbolColor.find(Color::WHITE.ColorToString()), std::string::npos);
+    EXPECT_NE(colored.symbolColor.find(Color::BLACK.ColorToString()), std::string::npos);
+    EXPECT_NE(colored.symbolColor.back(), ',');
+}
+
+/**
+ * @tc.name: SymbolSpanStyleEqualityBattery001
+ * @tc.desc: Cover SymbolSpanStyle operator==/!= and SelectionRangeInfo equality/reset arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphManagerTestNg, SymbolSpanStyleEqualityBattery001, TestSize.Level1)
+{
+    // ===== ??? selection_info.cpp:43-50 all-equal && chain =====
+    Ace::SymbolSpanStyle style;
+    Ace::SymbolSpanStyle same;
+    EXPECT_TRUE(style == same);
+    EXPECT_FALSE(style != same);
+    // ===== per-field differ arms of the && chain =====
+    style.fontSize = 1.0;
+    EXPECT_FALSE(style == same);
+    style.fontSize = 0.0;
+    style.lineHeight = 1.0;
+    EXPECT_FALSE(style == same);
+    style.lineHeight = 0.0;
+    style.letterSpacing = 1.0;
+    EXPECT_FALSE(style == same);
+    style.letterSpacing = 0.0;
+    style.lineSpacing = 1.0;
+    EXPECT_FALSE(style == same);
+    style.lineSpacing = 0.0;
+    style.symbolColor = "red";
+    EXPECT_FALSE(style == same);
+    style.symbolColor = "";
+    style.fontFeature.push_back({ "ss01", 1 });
+    EXPECT_FALSE(style == same);
+    style.fontFeature.clear();
+    style.fontWeight = 1;
+    EXPECT_FALSE(style == same);
+    style.fontWeight = 0;
+    style.renderingStrategy = 1;
+    EXPECT_FALSE(style == same);
+    style.renderingStrategy = 0;
+    style.effectStrategy = 1;
+    EXPECT_FALSE(style == same);
+    style.effectStrategy = 0;
+    EXPECT_TRUE(style == same);
+    // ===== ??? selection_info.cpp:93 SelectionRangeInfo equality =====
+    Ace::SelectionRangeInfo rangeA(0, 5);
+    Ace::SelectionRangeInfo rangeB(0, 5);
+    EXPECT_TRUE(rangeA == rangeB);
+    rangeA.start_ = 1;
+    EXPECT_FALSE(rangeA == rangeB);
+    rangeA.start_ = 0;
+    rangeA.end_ = 6;
+    EXPECT_FALSE(rangeA == rangeB);
+    rangeA.reset();
+    EXPECT_EQ(rangeA.start_, -1);
+    EXPECT_EQ(rangeA.end_, -1);
+    // ===== GetSelectionRef/SetSelectionStart/SetSelectionEnd arms =====
+    Ace::SelectionInfo info;
+    info.SetSelectionStart(2);
+    info.SetSelectionEnd(7);
+    EXPECT_EQ(info.GetSelectionRef().selection[Ace::RichEditorSpanRange::RANGESTART], 2);
+    EXPECT_EQ(info.GetSelection().selection[Ace::RichEditorSpanRange::RANGEEND], 7);
 }
 } // namespace OHOS::Ace::NG

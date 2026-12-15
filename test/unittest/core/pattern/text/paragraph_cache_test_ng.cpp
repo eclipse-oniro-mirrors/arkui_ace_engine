@@ -21,6 +21,8 @@
 #include "core/components_ng/pattern/text/text_pattern.h"
 #include "core/components_ng/pattern/text/text_layout_algorithm.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/base/view_stack_processor.h"
+#include "core/components_ng/pattern/text/text_model_ng.h"
 #include "core/components_ng/pattern/text/text_styles.h"
 #include "core/components_ng/pattern/text/span/span_string.h"
 #include "core/components_ng/pattern/stage/stage_manager.h"
@@ -1479,4 +1481,236 @@ HWTEST_F(ParagraphCacheTestNg, CreateSpanParagraphStyleFontSizeEnvClamped001, Te
     EXPECT_DOUBLE_EQ(result.fontSize, fpFontSize * maxFontScale);
 }
 
+// ===================== round3 G2: text_layout_algorithm.cpp paragraph-cache battery =====================
+// TextModelNG::Create() + Finish() yields the production Text node; the span-hash/policy pair opens
+// UpdateParagraphBySpanWithCache, whose loop exercises CombineGroupHashWithStateFlags,
+// CreateSpanParagraphStyle, BuildSpanGroup and HandleEmptyParagraphStyle.
+
+/**
+ * @tc.name: ParagraphCacheBuildAndHitBattery001
+ * @tc.desc: Cover cache-path build/store arms and the second-pass cache-hit arms.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphCacheTestNg, ParagraphCacheBuildAndHitBattery001, TestSize.Level1)
+{
+    TextModelNG textModel;
+    textModel.Create(u"Hi");
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    layoutProperty->UpdateIncrementalUpdatePolicy(IncrementalUpdatePolicy::PARAGRAPH_CACHE);
+
+    std::list<RefPtr<SpanItem>> spans;
+    auto first = AceType::MakeRefPtr<SpanItem>();
+    first->content = u"Hello\n";
+    first->textLineStyle->UpdateParagraphSpacing(Dimension(10.0, DimensionUnit::PX));
+    spans.push_back(first);
+    auto second = AceType::MakeRefPtr<SpanItem>();
+    second->SetTextStyle(TextStyle());
+    spans.push_back(second);
+    auto cache = AceType::MakeRefPtr<LRUMap<uint64_t, ParagraphCacheInfo>>();
+    // UpdateSpanGroupHash guards on the pattern's own cache; without it the hash
+    // result stays empty and UpdateParagraphBySpan falls back to the no-cache path.
+    pattern->SetParagraphCache(cache);
+    pattern->UpdateSpanGroupHash(spans);
+    auto pManager = AceType::MakeRefPtr<ParagraphManager>();
+    TextStyle textStyle;
+    TextLayoutAlgorithm alg(spans, pManager, true, textStyle, cache);
+    auto layoutWrapper = frameNode->CreateLayoutWrapper(true, true);
+    ASSERT_NE(layoutWrapper, nullptr);
+    ParagraphStyle paraStyle;
+    paraStyle.maxLines = 100;
+    // first pass: cache miss -> build span group -> HandleEmptyParagraphStyle -> store
+    EXPECT_TRUE(alg.UpdateParagraphBySpan(AceType::RawPtr(layoutWrapper), paraStyle, 500.0, textStyle));
+    EXPECT_EQ(pManager->GetParagraphs().size(), 2u);
+    EXPECT_EQ(first->paragraphIndex, 0);
+    EXPECT_EQ(second->paragraphIndex, 1);
+    // second pass: hash hit -> UpdateCachedSpanGroup + AppendCachedParagraphInfo
+    EXPECT_TRUE(alg.UpdateParagraphBySpan(AceType::RawPtr(layoutWrapper), paraStyle, 500.0, textStyle));
+    EXPECT_EQ(pManager->GetParagraphs().size(), 4u);
+    EXPECT_EQ(cache->Size(), 2u);
+}
+
+/**
+ * @tc.name: SpanGroupTypedSpanArmsBattery001
+ * @tc.desc: Cover IMAGE/CustomSpan typed-span arms of UpdateCachedSpanGroup.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphCacheTestNg, SpanGroupTypedSpanArmsBattery001, TestSize.Level1)
+{
+    auto cache = AceType::MakeRefPtr<LRUMap<uint64_t, ParagraphCacheInfo>>();
+    auto pManager = AceType::MakeRefPtr<ParagraphManager>();
+    std::list<RefPtr<SpanItem>> spans;
+    TextStyle textStyle;
+    TextLayoutAlgorithm alg(spans, pManager, true, textStyle, cache);
+
+    TextModelNG textModel;
+    textModel.Create(u"Hi");
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto hostWrapper = frameNode->CreateLayoutWrapper(true, true);
+    ASSERT_NE(hostWrapper, nullptr);
+
+    std::list<RefPtr<LayoutWrapper>> childList;
+    RecursiveLock lock;
+    ChildrenListWithGuard children(childList, lock);
+    std::vector<WeakPtr<FrameNode>> imageNodeList;
+    std::vector<CustomSpanPlaceholderInfo> customInfo;
+    int32_t spanTextLength = 0;
+    auto iterItems = children.begin();
+
+    // IMAGE span with no child wrapper: iterator-at-end bail
+    auto imageSpan = AceType::MakeRefPtr<ImageSpanItem>();
+    std::list<RefPtr<SpanItem>> imageGroup = { imageSpan };
+    alg.UpdateCachedSpanGroup(imageGroup, 0, pattern, children, iterItems, imageNodeList, customInfo,
+        spanTextLength);
+    EXPECT_EQ(spanTextLength, 0);
+    // CustomSpan without onDraw: placeholder fields filled, onDraw callback not recorded
+    auto customSpan = AceType::MakeRefPtr<CustomSpanItem>();
+    std::list<RefPtr<SpanItem>> customGroup = { customSpan };
+    alg.UpdateCachedSpanGroup(customGroup, 0, pattern, children, iterItems, imageNodeList, customInfo,
+        spanTextLength);
+    EXPECT_EQ(spanTextLength, 1);
+    // the placeholder is always recorded; without onDraw the callback stays empty
+    EXPECT_FALSE(customInfo.empty());
+    // CustomSpan with onDraw: placeholder info recorded with paragraph index
+    auto drawSpan = AceType::MakeRefPtr<CustomSpanItem>();
+    drawSpan->onDraw = [](NG::DrawingContext&, CustomSpanOptions) {};
+    std::list<RefPtr<SpanItem>> drawGroup = { drawSpan };
+    alg.UpdateCachedSpanGroup(drawGroup, 0, pattern, children, iterItems, imageNodeList, customInfo,
+        spanTextLength);
+    EXPECT_EQ(spanTextLength, 2);
+    EXPECT_EQ(customInfo.size(), 2u);
+    EXPECT_TRUE(customInfo[1].onDraw);
+    // with a child wrapper present: fake IMAGE span fails the DynamicCast
+    childList.push_back(hostWrapper);
+    iterItems = children.begin();
+    auto fakeImage = AceType::MakeRefPtr<SpanItem>();
+    fakeImage->spanItemType = SpanItemType::IMAGE;
+    std::list<RefPtr<SpanItem>> fakeImageGroup = { fakeImage };
+    alg.UpdateCachedSpanGroup(fakeImageGroup, 0, pattern, children, iterItems, imageNodeList, customInfo,
+        spanTextLength);
+    EXPECT_EQ(spanTextLength, 2);
+}
+
+/**
+ * @tc.name: BuildSpanGroupTypedBailBattery001
+ * @tc.desc: Cover IMAGE/CustomSpan typed-span bail arms of BuildSpanGroup.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphCacheTestNg, BuildSpanGroupTypedBailBattery001, TestSize.Level1)
+{
+    auto cache = AceType::MakeRefPtr<LRUMap<uint64_t, ParagraphCacheInfo>>();
+    auto pManager = AceType::MakeRefPtr<ParagraphManager>();
+    std::list<RefPtr<SpanItem>> spans;
+    TextStyle textStyle;
+    TextLayoutAlgorithm alg(spans, pManager, true, textStyle, cache);
+
+    TextModelNG textModel;
+    textModel.Create(u"Hi");
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    RefPtr<Paragraph> paragraph = MockParagraph::GetOrCreateMockParagraph();
+    auto hostWrapper = frameNode->CreateLayoutWrapper(true, true);
+    ASSERT_NE(hostWrapper, nullptr);
+
+    std::list<RefPtr<LayoutWrapper>> childList;
+    RecursiveLock lock;
+    ChildrenListWithGuard children(childList, lock);
+    std::vector<WeakPtr<FrameNode>> imageNodeList;
+    std::vector<CustomSpanPlaceholderInfo> customInfo;
+    int32_t spanTextLength = 0;
+
+    // IMAGE span with iterator at end: BuildSpanGroup returns false
+    auto imageSpan = AceType::MakeRefPtr<ImageSpanItem>();
+    std::list<RefPtr<SpanItem>> imageGroup = { imageSpan };
+    auto iterAtEnd = children.end();
+    EXPECT_FALSE(alg.BuildSpanGroup(imageGroup, 0, frameNode, paragraph, children, iterAtEnd, imageNodeList,
+        customInfo, spanTextLength));
+    // fake IMAGE span (plain SpanItem): DynamicCast to ImageSpanItem fails
+    childList.push_back(hostWrapper);
+    auto fakeImage = AceType::MakeRefPtr<SpanItem>();
+    fakeImage->spanItemType = SpanItemType::IMAGE;
+    std::list<RefPtr<SpanItem>> fakeImageGroup = { fakeImage };
+    auto iterHead = children.begin();
+    EXPECT_FALSE(alg.BuildSpanGroup(fakeImageGroup, 0, frameNode, paragraph, children, iterHead, imageNodeList,
+        customInfo, spanTextLength));
+    // fake CustomSpan (plain SpanItem): DynamicCast to CustomSpanItem fails
+    auto fakeCustom = AceType::MakeRefPtr<SpanItem>();
+    fakeCustom->spanItemType = SpanItemType::CustomSpan;
+    std::list<RefPtr<SpanItem>> fakeCustomGroup = { fakeCustom };
+    auto iterHead2 = children.begin();
+    EXPECT_FALSE(alg.BuildSpanGroup(fakeCustomGroup, 0, frameNode, paragraph, children, iterHead2, imageNodeList,
+        customInfo, spanTextLength));
+    EXPECT_EQ(imageNodeList.size(), 0u);
+}
+
+/**
+ * @tc.name: ParagraphCacheGuardVariantBattery001
+ * @tc.desc: Cover no-cache and size-mismatch guards plus multi-span/bare-empty style variants.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ParagraphCacheTestNg, ParagraphCacheGuardVariantBattery001, TestSize.Level1)
+{
+    TextModelNG textModel;
+    textModel.Create(u"Hi");
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    auto frameNode = AceType::DynamicCast<FrameNode>(element);
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    layoutProperty->UpdateIncrementalUpdatePolicy(IncrementalUpdatePolicy::PARAGRAPH_CACHE);
+    auto layoutWrapper = frameNode->CreateLayoutWrapper(true, true);
+    ASSERT_NE(layoutWrapper, nullptr);
+    TextStyle textStyle;
+    ParagraphStyle paraStyle;
+    paraStyle.maxLines = 100;
+
+    // two spans in one group: HandleEmptyParagraphStyle bails on the size!=1 guard
+    std::list<RefPtr<SpanItem>> twoSpans;
+    auto spanA = AceType::MakeRefPtr<SpanItem>();
+    spanA->content = u"Alpha";
+    twoSpans.push_back(spanA);
+    auto spanB = AceType::MakeRefPtr<SpanItem>();
+    spanB->content = u"Beta";
+    twoSpans.push_back(spanB);
+    pattern->UpdateSpanGroupHash(twoSpans);
+    auto cache = AceType::MakeRefPtr<LRUMap<uint64_t, ParagraphCacheInfo>>();
+    auto pManager = AceType::MakeRefPtr<ParagraphManager>();
+    TextLayoutAlgorithm alg(twoSpans, pManager, true, textStyle, cache);
+    EXPECT_TRUE(alg.UpdateParagraphBySpan(AceType::RawPtr(layoutWrapper), paraStyle, 500.0, textStyle));
+    EXPECT_EQ(pManager->GetParagraphs().size(), 1u);
+
+    // bare empty span without text style: HandleEmptyParagraphStyle returns at !textStyle.has_value()
+    std::list<RefPtr<SpanItem>> bareSpans;
+    auto head = AceType::MakeRefPtr<SpanItem>();
+    head->content = u"Hi\n";
+    bareSpans.push_back(head);
+    auto bareEmpty = AceType::MakeRefPtr<SpanItem>();
+    bareSpans.push_back(bareEmpty);
+    pattern->UpdateSpanGroupHash(bareSpans);
+    TextLayoutAlgorithm algBare(bareSpans, pManager, true, textStyle, cache);
+    EXPECT_TRUE(algBare.UpdateParagraphBySpan(AceType::RawPtr(layoutWrapper), paraStyle, 500.0, textStyle));
+
+    // direct WithCache calls: no-cache ctor guard and hash-size mismatch guard
+    std::list<RefPtr<SpanItem>> plainSpans;
+    auto spanC = AceType::MakeRefPtr<SpanItem>();
+    spanC->content = u"Gamma";
+    plainSpans.push_back(spanC);
+    TextLayoutAlgorithm algNoCache(plainSpans, pManager, true, textStyle);
+    EXPECT_TRUE(algNoCache.UpdateParagraphBySpanWithCache(AceType::RawPtr(layoutWrapper), paraStyle, 500.0,
+        textStyle, { 1 }, { 1 }));
+    EXPECT_TRUE(alg.UpdateParagraphBySpanWithCache(AceType::RawPtr(layoutWrapper), paraStyle, 500.0, textStyle,
+        { 1, 2, 3 }, { 1, 2, 3 }));
+}
 } // namespace OHOS::Ace::NG

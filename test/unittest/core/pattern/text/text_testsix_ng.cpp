@@ -22,6 +22,8 @@
 
 #include "core/components/common/properties/text_style_parser.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
+#include "core/components_ng/pattern/text/text_layout_algorithm.h"
+#include "core/components_v2/inspector/inspector_constants.h"
 
 namespace OHOS::Ace::NG {
 
@@ -37,7 +39,7 @@ public:
 
 /**
  * @tc.name: UseSelfStyle001
- * @tc.desc: test text_styles.cpp UseSelfStyle function
+ * @tc.desc: Test UseSelfStyle copies FontStyle font/shadow/decoration fields and SymbolStyle into TextStyle.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, UseSelfStyle001, TestSize.Level1)
@@ -87,7 +89,7 @@ HWTEST_F(TextTestSixNg, UseSelfStyle001, TestSize.Level1)
 
 /**
  * @tc.name: UseSelfStyle002
- * @tc.desc: test text_styles.cpp UseSelfStyle function
+ * @tc.desc: Test UseSelfStyle copies TextLineStyle height/spacing/align/indent fields into TextStyle.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, UseSelfStyle002, TestSize.Level1)
@@ -112,7 +114,7 @@ HWTEST_F(TextTestSixNg, UseSelfStyle002, TestSize.Level1)
 
 /**
  * @tc.name: GetLineBreakStrategyInJson001
- * @tc.desc: test text_styles.cpp GetLineBreakStrategyInJson function
+ * @tc.desc: Test GetLineBreakStrategyInJson maps each LineBreakStrategy enum to its JSON name.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, GetLineBreakStrategyInJson001, TestSize.Level1)
@@ -127,7 +129,7 @@ HWTEST_F(TextTestSixNg, GetLineBreakStrategyInJson001, TestSize.Level1)
 
 /**
  * @tc.name: TextBaseTestNG001
- * @tc.desc: test text_base.cpp UpdateSelectedBlankLineRect function
+ * @tc.desc: Test TextBase::UpdateSelectedBlankLineRect returns false for non-empty rects under all text aligns.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextBaseTestNG001, TestSize.Level1)
@@ -159,7 +161,7 @@ HWTEST_F(TextTestSixNg, TextBaseTestNG001, TestSize.Level1)
 
 /**
  * @tc.name: TextBaseTestNG002
- * @tc.desc: test text_base.cpp UpdateSelectedBlankLineRect function
+ * @tc.desc: Test TextBase::UpdateSelectedBlankLineRect expands zero-width rects to blank line width and returns true.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextBaseTestNG002, TestSize.Level1)
@@ -194,7 +196,7 @@ HWTEST_F(TextTestSixNg, TextBaseTestNG002, TestSize.Level1)
 
 /**
  * @tc.name: TextBaseTestNG003
- * @tc.desc: test text_base.cpp CheckTextAlignByDirection function
+ * @tc.desc: Test TextBase::CheckTextAlignByDirection keeps the align unchanged under AUTO and LTR directions.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextBaseTestNG003, TestSize.Level1)
@@ -242,7 +244,7 @@ HWTEST_F(TextTestSixNg, TextBaseTestNG003, TestSize.Level1)
 
 /**
  * @tc.name: TextBaseTestNG004
- * @tc.desc: test text_base.cpp CheckTextAlignByDirection function
+ * @tc.desc: Test TextBase::CheckTextAlignByDirection swaps START/END under RTL and keeps CENTER/JUSTIFY.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextBaseTestNG004, TestSize.Level1)
@@ -290,7 +292,7 @@ HWTEST_F(TextTestSixNg, TextBaseTestNG004, TestSize.Level1)
 
 /**
  * @tc.name: TextPaintMethodTestNG001
- * @tc.desc: test text_paint_method.cpp CalculateSelectedRect function
+ * @tc.desc: Test TextPaintMethod::CalculateSelectedRect skips empty inputs and returns rect counts per paragraph.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPaintMethodTestNG001, TestSize.Level1)
@@ -332,7 +334,8 @@ HWTEST_F(TextTestSixNg, TextPaintMethodTestNG001, TestSize.Level1)
 
 /**
  * @tc.name: ParagraphManagerTestNG001
- * @tc.desc: test paragraph_manager.cpp IsRectOutByHandler function
+ * @tc.desc: Test ParagraphManager::IsRectOutByHandler returns false for in-range rects and true for zero-width rects
+ * past the handler.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, ParagraphManagerTestNG001, TestSize.Level1)
@@ -531,7 +534,8 @@ HWTEST_F(TextTestSixNg, CreateOrUpdateTextEffectTest001, TestSize.Level1)
 
 /**
  * @tc.name: RelayoutResetOrUpdateTextEffect001
- * @tc.desc: Test Update When Values Change
+ * @tc.desc: Test TextPattern::RelayoutResetOrUpdateTextEffect updates direction and enableBlur when layout values
+ * change.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, RelayoutResetOrUpdateTextEffect001, TestSize.Level1)
@@ -598,7 +602,7 @@ HWTEST_F(TextTestSixNg, IsSelectableAndCopyTest001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternOnWindowHide001
- * @tc.desc: Test TextPattern OnWindowHide
+ * @tc.desc: Test TextPattern::OnWindowHide handles window hide on a bare pattern without side effects.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternOnWindowHide001, TestSize.Level1)
@@ -620,7 +624,7 @@ HWTEST_F(TextTestSixNg, TextPatternOnWindowHide001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternOnWindowShow001
- * @tc.desc: Test TextPattern OnWindowShow
+ * @tc.desc: Test TextPattern::OnWindowShow handles window show on a bare pattern without side effects.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternOnWindowShow001, TestSize.Level1)
@@ -642,7 +646,7 @@ HWTEST_F(TextTestSixNg, TextPatternOnWindowShow001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternCloseSelectOverlay001
- * @tc.desc: Test TextPattern CloseSelectOverlay
+ * @tc.desc: Test TextPattern::CloseSelectOverlay closes the overlay without animation on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternCloseSelectOverlay001, TestSize.Level1)
@@ -664,7 +668,7 @@ HWTEST_F(TextTestSixNg, TextPatternCloseSelectOverlay001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternCloseSelectOverlay002
- * @tc.desc: Test TextPattern CloseSelectOverlay with animation
+ * @tc.desc: Test TextPattern::CloseSelectOverlay with the animation flag on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternCloseSelectOverlay002, TestSize.Level1)
@@ -686,7 +690,7 @@ HWTEST_F(TextTestSixNg, TextPatternCloseSelectOverlay002, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternResetSelection001
- * @tc.desc: Test TextPattern ResetSelection
+ * @tc.desc: Test TextPattern::ResetSelection clears selection state on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternResetSelection001, TestSize.Level1)
@@ -708,7 +712,7 @@ HWTEST_F(TextTestSixNg, TextPatternResetSelection001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternGetTextContentLength001
- * @tc.desc: Test TextPattern GetTextContentLength
+ * @tc.desc: Test TextPattern::GetTextContentLength returns 0 when no span content is attached.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternGetTextContentLength001, TestSize.Level1)
@@ -730,7 +734,7 @@ HWTEST_F(TextTestSixNg, TextPatternGetTextContentLength001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternCanAIEntityDrag001
- * @tc.desc: Test TextPattern CanAIEntityDrag
+ * @tc.desc: Test TextPattern::CanAIEntityDrag returns false without an AI entity drag node.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternCanAIEntityDrag001, TestSize.Level1)
@@ -752,7 +756,7 @@ HWTEST_F(TextTestSixNg, TextPatternCanAIEntityDrag001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternCheckAIPreviewMenuEnable001
- * @tc.desc: Test TextPattern CheckAIPreviewMenuEnable
+ * @tc.desc: Test TextPattern::CheckAIPreviewMenuEnable returns false when no preview controller is set.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternCheckAIPreviewMenuEnable001, TestSize.Level1)
@@ -774,7 +778,7 @@ HWTEST_F(TextTestSixNg, TextPatternCheckAIPreviewMenuEnable001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternIsAiSelected001
- * @tc.desc: Test TextPattern IsAiSelected
+ * @tc.desc: Test TextPattern::IsAiSelected returns false when no AI entity is selected.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternIsAiSelected001, TestSize.Level1)
@@ -796,7 +800,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsAiSelected001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternIsPreviewMenuShow001
- * @tc.desc: Test TextPattern IsPreviewMenuShow
+ * @tc.desc: Test TextPattern::IsPreviewMenuShow returns false when the preview menu is not showing.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternIsPreviewMenuShow001, TestSize.Level1)
@@ -818,7 +822,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsPreviewMenuShow001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternDragNodeDetachFromParent001
- * @tc.desc: Test TextPattern DragNodeDetachFromParent
+ * @tc.desc: Test TextPattern::DragNodeDetachFromParent detaches safely when no drag node exists.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternDragNodeDetachFromParent001, TestSize.Level1)
@@ -840,7 +844,7 @@ HWTEST_F(TextTestSixNg, TextPatternDragNodeDetachFromParent001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternShowAIEntityMenuForCancel001
- * @tc.desc: Test TextPattern ShowAIEntityMenuForCancel
+ * @tc.desc: Test TextPattern::ShowAIEntityMenuForCancel returns safely with default adapters.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternShowAIEntityMenuForCancel001, TestSize.Level1)
@@ -862,7 +866,7 @@ HWTEST_F(TextTestSixNg, TextPatternShowAIEntityMenuForCancel001, TestSize.Level1
 
 /**
  * @tc.name: TextPatternIsSelectAll001
- * @tc.desc: Test TextPattern IsSelectAll
+ * @tc.desc: Test TextPattern::IsSelectAll returns false when selection is empty.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternIsSelectAll001, TestSize.Level1)
@@ -884,7 +888,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsSelectAll001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternHiddenMenu001
- * @tc.desc: Test TextPattern HiddenMenu
+ * @tc.desc: Test TextPattern::HiddenMenu hides the menu safely with no menu proxy.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternHiddenMenu001, TestSize.Level1)
@@ -906,7 +910,7 @@ HWTEST_F(TextTestSixNg, TextPatternHiddenMenu001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternOnAttachToFrameNode001
- * @tc.desc: Test TextPattern OnAttachToFrameNode
+ * @tc.desc: Test TextPattern::OnAttachToFrameNode attaches to the frame node without crash.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternOnAttachToFrameNode001, TestSize.Level1)
@@ -928,7 +932,7 @@ HWTEST_F(TextTestSixNg, TextPatternOnAttachToFrameNode001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternOnDetachFromFrameNode001
- * @tc.desc: Test TextPattern OnDetachFromFrameNode
+ * @tc.desc: Test TextPattern::OnDetachFromFrameNode detaches from the frame node without crash.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternOnDetachFromFrameNode001, TestSize.Level1)
@@ -950,7 +954,7 @@ HWTEST_F(TextTestSixNg, TextPatternOnDetachFromFrameNode001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternOnAttachToMainTree001
- * @tc.desc: Test TextPattern OnAttachToMainTree
+ * @tc.desc: Test TextPattern::OnAttachToMainTree runs safely on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternOnAttachToMainTree001, TestSize.Level1)
@@ -972,7 +976,7 @@ HWTEST_F(TextTestSixNg, TextPatternOnAttachToMainTree001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternOnDetachFromMainTree001
- * @tc.desc: Test TextPattern OnDetachFromMainTree
+ * @tc.desc: Test TextPattern::OnDetachFromMainTree runs safely on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternOnDetachFromMainTree001, TestSize.Level1)
@@ -994,7 +998,7 @@ HWTEST_F(TextTestSixNg, TextPatternOnDetachFromMainTree001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternResetAISelected001
- * @tc.desc: Test TextPattern ResetAISelected
+ * @tc.desc: Test TextPattern::ResetAISelected resets AI selection state for the close-context-menu reason.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternResetAISelected001, TestSize.Level1)
@@ -1016,7 +1020,7 @@ HWTEST_F(TextTestSixNg, TextPatternResetAISelected001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternIsAskCeliaSupported001
- * @tc.desc: Test TextPattern IsAskCeliaSupported
+ * @tc.desc: Test TextPattern::IsAskCeliaSupported returns false without Celia support.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
@@ -1038,7 +1042,7 @@ HWTEST_F(TextTestSixNg, TextPatternIsAskCeliaSupported001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternHandleOnCopy001
- * @tc.desc: Test TextPattern HandleOnCopy
+ * @tc.desc: Test TextPattern::HandleOnCopy runs safely on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
@@ -1060,7 +1064,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnCopy001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternHandleOnAskCelia001
- * @tc.desc: Test TextPattern HandleOnAskCelia
+ * @tc.desc: Test TextPattern::HandleOnAskCelia runs safely on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
@@ -1082,7 +1086,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleOnAskCelia001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternHandleAIMenuOption001
- * @tc.desc: Test TextPattern HandleAIMenuOption
+ * @tc.desc: Test TextPattern::HandleAIMenuOption ignores an unknown option without crash.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternHandleAIMenuOption001, TestSize.Level1)
@@ -1104,7 +1108,7 @@ HWTEST_F(TextTestSixNg, TextPatternHandleAIMenuOption001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternStartVibratorByLongPress001
- * @tc.desc: Test TextPattern StartVibratorByLongPress
+ * @tc.desc: Test TextPattern::StartVibratorByLongPress runs safely on a bare pattern.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternStartVibratorByLongPress001, TestSize.Level1)
@@ -1126,7 +1130,7 @@ HWTEST_F(TextTestSixNg, TextPatternStartVibratorByLongPress001, TestSize.Level1)
 
 /**
  * @tc.name: TextPatternPreviewDragNodeHideAnimation001
- * @tc.desc: Test TextPattern PreviewDragNodeHideAnimation
+ * @tc.desc: Test TextPattern::PreviewDragNodeHideAnimation runs safely when no preview node exists.
  * @tc.type: FUNC
  */
 HWTEST_F(TextTestSixNg, TextPatternPreviewDragNodeHideAnimation001, TestSize.Level1)
@@ -1455,4 +1459,115 @@ HWTEST_F(TextTestSixNg, TextPatternFontNodeTrackingAndColorReset001, TestSize.Le
     pattern->SetIsCustomFont(false);
     EXPECT_FALSE(pattern->GetIsCustomFont());
 }
+
+// ===================== round2 G3 helper =====================
+// Frame-node chain entry for adapt-font measure: create Text via TextModelNG in the view stack,
+// apply MIN_FONT_SIZE_FIRST adapt properties, then finish the node.
+RefPtr<FrameNode> CreateAdaptMeasureText()
+{
+    TextModelNG textModel;
+    textModel.Create(u"Hi");
+    auto* rawNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    if (!rawNode) {
+        return nullptr;
+    }
+    auto layoutProperty = rawNode->GetLayoutProperty<TextLayoutProperty>();
+    if (layoutProperty) {
+        layoutProperty->UpdateContent(u"Hi");
+        layoutProperty->UpdateHeightAdaptivePolicy(TextHeightAdaptivePolicy::MIN_FONT_SIZE_FIRST);
+        layoutProperty->UpdateAdaptMinFontSize(10.0_fp);
+        layoutProperty->UpdateAdaptMaxFontSize(20.0_fp);
+        layoutProperty->UpdateFontSize(10.0_fp);
+    }
+    auto element = ViewStackProcessor::GetInstance()->Finish();
+    return AceType::DynamicCast<FrameNode>(element);
+}
+
+
+// ===================== round2 G3: text_adapt_font_sizer.cpp battery =====================
+/**
+ * @tc.name: AdaptMaxFontSizeSearchBattery001
+ * @tc.desc: Cover AdaptMaxFontSize binary-search arms via MIN_FONT_SIZE_FIRST height policy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, AdaptMaxFontSizeSearchBattery001, TestSize.Level1)
+{
+    // ===== ??? text_adapt_font_sizer.cpp:45/47/49/52/58/59 fits-at-min-font search =====
+    auto frameNode = CreateAdaptMeasureText();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    EXPECT_CALL(*paragraph, GetLineCount()).WillRepeatedly(Return(1));
+    EXPECT_CALL(*paragraph, DidExceedMaxLines()).WillRepeatedly(Return(false));
+    EXPECT_CALL(*paragraph, DidExceedMaxLinesInner()).WillRepeatedly(Return(false));
+    EXPECT_CALL(*paragraph, GetLongestLine()).WillRepeatedly(Return(50.f));
+    EXPECT_CALL(*paragraph, GetLongestLineWithIndent()).WillRepeatedly(Return(50.f));
+    EXPECT_CALL(*paragraph, GetHeight()).WillRepeatedly(Return(20.f));
+    auto algorithm = AceType::DynamicCast<TextLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(frameNode, geometryNode, layoutProperty);
+    LayoutConstraintF constraint;
+    constraint.maxSize = { 400.f, 100.f };
+    auto ret = algorithm->MeasureContent(constraint, AceType::RawPtr(layoutWrapper));
+    EXPECT_TRUE(ret.has_value());
+    // ===== ??? text_adapt_font_sizer.cpp:52:1/58:1 exceed-in-search variant =====
+    int lineCountCalls = 0;
+    EXPECT_CALL(*paragraph, GetLineCount())
+        .WillRepeatedly(Invoke([&lineCountCalls]() -> size_t { return ++lineCountCalls < 2 ? 1 : 2; }));
+    auto exceeding = AceType::DynamicCast<TextLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    ASSERT_NE(exceeding, nullptr);
+    auto geometryNode2 = AceType::MakeRefPtr<GeometryNode>();
+    auto wrapper2 = AceType::MakeRefPtr<LayoutWrapperNode>(frameNode, geometryNode2, layoutProperty);
+    ret = exceeding->MeasureContent(constraint, AceType::RawPtr(wrapper2));
+    EXPECT_TRUE(ret.has_value());
+}
+
+/**
+ * @tc.name: AdaptFontSizerBaseQueryBattery001
+ * @tc.desc: Cover base TextAdaptFontSizer DidExceedMaxLines/IsAdaptExceedLimit arms after a measure.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextTestSixNg, AdaptFontSizerBaseQueryBattery001, TestSize.Level1)
+{
+    auto frameNode = CreateAdaptMeasureText();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<TextPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto paragraph = MockParagraph::GetOrCreateMockParagraph();
+    EXPECT_CALL(*paragraph, GetLineCount()).WillRepeatedly(Return(1));
+    EXPECT_CALL(*paragraph, DidExceedMaxLines()).WillRepeatedly(Return(false));
+    EXPECT_CALL(*paragraph, GetLongestLine()).WillRepeatedly(Return(50.f));
+    EXPECT_CALL(*paragraph, GetHeight()).WillRepeatedly(Return(20.f));
+    auto algorithm = AceType::DynamicCast<TextLayoutAlgorithm>(pattern->CreateLayoutAlgorithm());
+    ASSERT_NE(algorithm, nullptr);
+    auto geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    auto layoutWrapper = AceType::MakeRefPtr<LayoutWrapperNode>(frameNode, geometryNode, layoutProperty);
+    LayoutConstraintF constraint;
+    constraint.maxSize = { 400.f, 100.f };
+    // a measure first so paragraphManager_ holds a paragraph for GetParagraph()
+    auto ret = algorithm->MeasureContent(constraint, AceType::RawPtr(layoutWrapper));
+    EXPECT_TRUE(ret.has_value());
+    // ===== ??? text_adapt_font_sizer.cpp:126/127 DidExceedMaxLines fits/exceeds =====
+    EXPECT_FALSE(algorithm->TextAdaptFontSizer::DidExceedMaxLines(SizeF(400.f, 100.f)));
+    EXPECT_TRUE(algorithm->TextAdaptFontSizer::DidExceedMaxLines(SizeF(10.f, 5.f)));
+    // ===== ??? text_adapt_font_sizer.cpp:135 IsAdaptExceedLimit fits/line-count/width =====
+    EXPECT_FALSE(algorithm->TextAdaptFontSizer::IsAdaptExceedLimit(SizeF(400.f, 100.f)));
+    EXPECT_CALL(*paragraph, GetLineCount()).WillRepeatedly(Return(2));
+    EXPECT_TRUE(algorithm->TextAdaptFontSizer::IsAdaptExceedLimit(SizeF(400.f, 100.f)));
+    EXPECT_CALL(*paragraph, GetLineCount()).WillRepeatedly(Return(1));
+    EXPECT_CALL(*paragraph, GetLongestLine()).WillRepeatedly(Return(500.f));
+    EXPECT_TRUE(algorithm->TextAdaptFontSizer::IsAdaptExceedLimit(SizeF(400.f, 100.f)));
+    EXPECT_CALL(*paragraph, GetLongestLine()).WillRepeatedly(Return(50.f));
+    // line-height recording (cold function, no branch records on its body)
+    TextStyle textStyle;
+    algorithm->TextAdaptFontSizer::SetAdaptFontSizeLineHeight(20.0_vp, textStyle);
+    EXPECT_FALSE(algorithm->TextAdaptFontSizer::IsAdaptFontSizeExceedLineHeight(algorithm->GetParagraph()));
+}
+
 } // namespace OHOS::Ace::NG

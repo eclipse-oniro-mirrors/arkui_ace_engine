@@ -22,6 +22,7 @@ test_sources = [
   "search_test_update_ng.cpp",
   "search_testfive_ng.cpp",
   "search_testfour_ng.cpp",
+  "search_testsix_ng.cpp",
   "search_testthree_ng.cpp",
   "search_testtwo_ng.cpp",
   "search_text_style_optimization_test_ng.cpp",

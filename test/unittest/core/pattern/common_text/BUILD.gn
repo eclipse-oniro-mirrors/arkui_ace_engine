@@ -21,3 +21,31 @@ ace_unittest("preview_text_decoration_utils_test") {
   ]
   cflags = [ "-fno-access-control" ]
 }
+
+if (!is_host_product) {
+  ace_unittest("measure_util_test_ng") {
+    module_name = "Component-CommonText"
+    type = "new"
+    sources = [
+      "$ace_root/frameworks/base/utils/measure_util.cpp",
+      "measure_util_font_stub.cpp",
+      "measure_util_test.cpp",
+    ]
+    defines = [ "ENABLE_ROSEN_BACKEND" ]
+    external_deps = [ "graphic_2d:2d_graphics" ]
+  }
+}
+
+if (!is_host_product) {
+  ace_unittest("font_manager_test_ng") {
+    module_name = "Component-CommonText"
+    type = "new"
+    sources = [
+      "$ace_root/frameworks/core/common/font_loader.cpp",
+      "$ace_root/frameworks/core/common/font_manager.cpp",
+      "font_manager_font_stub.cpp",
+      "font_manager_test.cpp",
+    ]
+    defines = [ "NG_BUILD" ]
+  }
+}
