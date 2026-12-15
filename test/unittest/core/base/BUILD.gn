@@ -18,6 +18,9 @@ import("//foundation/arkui/ace_engine/test/unittest/ace_unittest.gni")
 ace_unittest("view_stack_processor_test_ng") {
   module_name = "EmbeddedDisPlayCrossProcess-EmbeddedComponent"
   type = "new"
+  if (is_host_product) {
+    type = "host_components"
+  }
   sources = [ "view_stack_processor_test_ng.cpp" ]
 }
 
@@ -163,6 +166,9 @@ ace_unittest("view_full_update_model_ng_test") {
 ace_unittest("view_partial_update_model_test_ng") {
   module_name = "CommonProperties-LayoutAndBorder"
   type = "new"
+  if (is_host_product) {
+    type = "host_components"
+  }
   sources = [ "view_partial_update_model_test_ng.cpp" ]
 }
 
@@ -297,6 +303,25 @@ ace_unittest("ui_tree_collector_test") {
     type = "host_components"
   }
   sources = [ "ui_tree_collector_test.cpp" ]
+}
+
+ace_unittest("js_state_mgmt_profiler_test") {
+  module_name = "Bridge-JSStateMgmtProfiler"
+  type = "new"
+  if (is_host_product) {
+    type = "host_components"
+  }
+  defines = [ "USE_ARK_ENGINE" ]
+  external_deps = [
+    "ets_runtime:libark_jsruntime",
+    "libuv:uv",
+    "napi:ace_napi",
+    "node:node_header_notice",
+  ]
+  sources = [
+    "$ace_root/frameworks/bridge/declarative_frontend/jsview/js_state_mgmt_profiler.cpp",
+    "js_state_mgmt_profiler_test.cpp",
+  ]
 }
 
 group("core_base_unittest") {
