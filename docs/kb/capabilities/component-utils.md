@@ -57,7 +57,7 @@ ComponentUtils 提供组件几何信息查询，以及形状区域图像项筛�
 |------|----------|------|
 | Inspector | `test/unittest/core/base/inspector_test_ng.cpp` | 节点查询、坐标、尺寸和变换信息验证 |
 | NAPI 构建与实现 | `interfaces/napi/kits/componentutils/` | ComponentUtils 导出和默认筛选实现入口 |
-| ArkUI-X XTS | `<OH_ROOT>/foundation/arkui/arkui_x/test/xts/arkui/crossplatform/componentutilsxts/` | 公开几何查询接口的跨平台验证入口 |
+| ArkUI-X XTS | （`<OH_ROOT>/foundation/arkui/arkui_x/` 不存在于主仓；ArkUI-X 为独立跨平台仓库） | 公开几何查询接口的跨平台验证入口 |
 
 ### 相关 Spec
 
