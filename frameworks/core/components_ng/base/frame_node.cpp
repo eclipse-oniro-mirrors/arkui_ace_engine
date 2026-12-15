@@ -9446,7 +9446,8 @@ void FrameNode::SetFrameNodeDestructorCallback(const std::function<void(int32_t)
 void FrameNode::FireFrameNodeDestructorCallback()
 {
     if (frameNodeDestructorCallback_) {
-        frameNodeDestructorCallback_(nodeId_);
+        auto cb = frameNodeDestructorCallback_;
+        cb(nodeId_);
     }
 }
 
