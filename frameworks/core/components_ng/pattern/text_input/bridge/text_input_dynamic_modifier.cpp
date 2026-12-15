@@ -269,6 +269,32 @@ void SetTextInputPlaceholderColor(ArkUINodeHandle node, ArkUI_Uint32 color, void
     TextFieldModelNG::SetPlaceholderColor(frameNode, result);
 }
 
+void SetTextInputPlaceholderColorPtr(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    Color result = *colorPtr;
+    if (SystemProperties::ConfigChangePerform()) {
+        RefPtr<ResourceObject> resObj;
+        if (!resRawPtr) {
+            ResourceParseUtils::CompleteResourceObjectFromColor(
+                resObj, result, ResourceParseUtils::MakeNativeNodeInfo(frameNode));
+        } else {
+            resObj = AceType::Claim(reinterpret_cast<ResourceObject*>(resRawPtr));
+        }
+        auto pattern = frameNode->GetPattern();
+        CHECK_NULL_VOID(pattern);
+        if (resObj) {
+            pattern->RegisterResource<Color>("placeholderColor", resObj, result, true);
+        } else {
+            pattern->UnRegisterResource("placeholderColor");
+        }
+    }
+    TextFieldModelNG::SetPlaceholderColor(frameNode, result);
+}
+
 void ResetTextInputPlaceholderColor(ArkUINodeHandle node)
 {
     auto *frameNode = reinterpret_cast<FrameNode *>(node);
@@ -1097,6 +1123,25 @@ void SetTextInputFontColor(ArkUINodeHandle node, ArkUI_Uint32 color, void* resRa
         }
     }
     TextFieldModelNG::SetTextColor(frameNode, result);
+}
+
+void SetTextInputFontColorPtr(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    if (SystemProperties::ConfigChangePerform()) {
+        auto pattern = frameNode->GetPattern();
+        CHECK_NULL_VOID(pattern);
+        auto resObj = AceType::Claim(reinterpret_cast<ResourceObject*>(resRawPtr));
+        if (resObj) {
+            pattern->RegisterResource<Color>("fontColor", resObj, *colorPtr, true);
+        } else {
+            pattern->UnRegisterResource("fontColor");
+        }
+    }
+    TextFieldModelNG::SetTextColor(frameNode, *colorPtr);
 }
 
 void ResetTextInputFontColor(ArkUINodeHandle node)
@@ -3733,6 +3778,24 @@ void SetTextInputEnablePreviewTextImpl(ArkUINodeHandle node, ArkUI_Uint32 value)
 {
     return;
 }
+
+void SetTextInputPlaceholderColorPtrImpl(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    GetTextFieldModelImpl()->SetPlaceholderColor(*colorPtr);
+}
+
+void SetTextInputFontColorPtrImpl(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    GetTextFieldModelImpl()->SetTextColor(*colorPtr);
+}
 #endif
 } // namespace
 
@@ -4062,6 +4125,8 @@ CHECK_INITIALIZED_FIELDS_BEGIN(); // don't move this line
             .setTextInputSetCancelSymbolIconJs = nullptr,
             .setTextInputCancelImageIconSize = nullptr,
             .setTextInputCancelImageIconSrcAndColor = nullptr,
+            .setTextInputPlaceholderColorPtr = SetTextInputPlaceholderColorPtrImpl,
+            .setTextInputFontColorPtr = SetTextInputFontColorPtrImpl,
         };
         CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
         return &modifier;
@@ -4387,6 +4452,8 @@ CHECK_INITIALIZED_FIELDS_BEGIN(); // don't move this line
         .setTextInputSetCancelSymbolIconJs = SetTextInputSetCancelSymbolIconJs,
         .setTextInputCancelImageIconSize = SetTextInputCancelImageIconSize,
         .setTextInputCancelImageIconSrcAndColor = SetTextInputCancelImageIconSrcAndColor,
+        .setTextInputPlaceholderColorPtr = SetTextInputPlaceholderColorPtr,
+        .setTextInputFontColorPtr = SetTextInputFontColorPtr,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

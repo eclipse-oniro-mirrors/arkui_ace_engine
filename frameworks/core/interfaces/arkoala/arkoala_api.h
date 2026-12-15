@@ -6767,6 +6767,8 @@ struct ArkUITextAreaModifier {
     void (*resetTextAreaColorShaderColor)(ArkUINodeHandle node);
     void (*setVibrancyMode)(ArkUINodeHandle node, ArkUI_Int32 vibrancyMode);
     void (*resetVibrancyMode)(ArkUINodeHandle node);
+    void (*setTextAreaPlaceholderColorPtr)(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr);
+    void (*setTextAreaFontColorPtr)(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr);
 };
 
 struct ArkUITextInputModifier {
@@ -7111,6 +7113,8 @@ struct ArkUITextInputModifier {
     void (*setTextInputCancelImageIconSize)(ArkUINodeHandle node, const struct ArkUISizeType* size, void* resRawPtr);
     void (*setTextInputCancelImageIconSrcAndColor)(ArkUINodeHandle node, ArkUI_CharPtr src, ArkUI_CharPtr bundleName,
         ArkUI_CharPtr moduleName, void* srcRawPtr, ArkUI_Uint32 color, void* colorRawPtr, bool isColorInvalid);
+    void (*setTextInputPlaceholderColorPtr)(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr);
+    void (*setTextInputFontColorPtr)(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr);
 };
 
 struct ArkUIWebModifier {

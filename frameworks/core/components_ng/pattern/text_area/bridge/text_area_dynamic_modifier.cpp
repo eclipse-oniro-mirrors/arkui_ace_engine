@@ -323,6 +323,32 @@ void SetTextAreaPlaceholderColor(ArkUINodeHandle node, ArkUI_Uint32 color, void*
     TextFieldModelNG::SetPlaceholderColor(frameNode, result);
 }
 
+void SetTextAreaPlaceholderColorPtr(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    Color result = *colorPtr;
+    auto pattern = frameNode->GetPattern();
+    CHECK_NULL_VOID(pattern);
+    if (SystemProperties::ConfigChangePerform()) {
+        RefPtr<ResourceObject> resObj;
+        if (!resRawPtr) {
+            ResourceParseUtils::CompleteResourceObjectFromColor(
+                resObj, result, ResourceParseUtils::MakeNativeNodeInfo(frameNode));
+        } else {
+            resObj = AceType::Claim(reinterpret_cast<ResourceObject*>(resRawPtr));
+        }
+        if (resObj) {
+            pattern->RegisterResource<Color>("placeholderColor", resObj, result, true);
+        } else {
+            pattern->UnRegisterResource("placeholderColor");
+        }
+    }
+    TextFieldModelNG::SetPlaceholderColor(frameNode, result);
+}
+
 void ResetTextAreaPlaceholderColor(ArkUINodeHandle node)
 {
     auto *frameNode = reinterpret_cast<FrameNode *>(node);
@@ -654,6 +680,32 @@ void SetTextAreaFontColor(ArkUINodeHandle node, ArkUI_Uint32 color, void* resRaw
         }
         if (resObj) {
             pattern->RegisterResource<Color>("fontColor", resObj, result);
+        } else {
+            pattern->UnRegisterResource("fontColor");
+        }
+    }
+    TextFieldModelNG::SetTextColor(frameNode, result);
+}
+
+void SetTextAreaFontColorPtr(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    Color result = *colorPtr;
+    if (SystemProperties::ConfigChangePerform()) {
+        auto pattern = frameNode->GetPattern();
+        CHECK_NULL_VOID(pattern);
+        RefPtr<ResourceObject> resObj;
+        if (!resRawPtr) {
+            ResourceParseUtils::CompleteResourceObjectFromColor(
+                resObj, result, ResourceParseUtils::MakeNativeNodeInfo(frameNode));
+        } else {
+            resObj = AceType::Claim(reinterpret_cast<ResourceObject*>(resRawPtr));
+        }
+        if (resObj) {
+            pattern->RegisterResource<Color>("fontColor", resObj, result, true);
         } else {
             pattern->UnRegisterResource("fontColor");
         }
@@ -3539,6 +3591,24 @@ void SetTextAreaEnablePreviewTextImpl(ArkUINodeHandle node, ArkUI_Uint32 value)
 {
     return;
 }
+
+void SetTextAreaPlaceholderColorPtrImpl(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    GetTextFieldModelImpl()->SetPlaceholderColor(*colorPtr);
+}
+
+void SetTextAreaFontColorPtrImpl(ArkUINodeHandle node, const ArkUI_InnerColor* color, void* resRawPtr)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    const auto* colorPtr = reinterpret_cast<const Color*>(color);
+    CHECK_NULL_VOID(colorPtr);
+    GetTextFieldModelImpl()->SetTextColor(*colorPtr);
+}
 #endif
 } // namespace
 namespace NodeModifier {
@@ -3840,6 +3910,8 @@ const ArkUITextAreaModifier* GetTextAreaDynamicModifier()
             .resetTextAreaColorShaderColor = nullptr,
             .setVibrancyMode = nullptr,
             .resetVibrancyMode = nullptr,
+            .setTextAreaPlaceholderColorPtr = SetTextAreaPlaceholderColorPtrImpl,
+            .setTextAreaFontColorPtr = SetTextAreaFontColorPtrImpl,
         };
         CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
         return &modifier;
@@ -4138,6 +4210,8 @@ const ArkUITextAreaModifier* GetTextAreaDynamicModifier()
         .resetTextAreaColorShaderColor = ResetTextAreaColorShaderColor,
         .setVibrancyMode = SetVibrancyMode,
         .resetVibrancyMode = ResetVibrancyMode,
+        .setTextAreaPlaceholderColorPtr = SetTextAreaPlaceholderColorPtr,
+        .setTextAreaFontColorPtr = SetTextAreaFontColorPtr,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;
