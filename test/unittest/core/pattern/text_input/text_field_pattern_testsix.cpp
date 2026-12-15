@@ -14,6 +14,7 @@
  */
 
 #include "text_input_base.h"
+#include "test/mock/frameworks/core/rosen/mock_canvas.h"
 
 #include "test/mock/frameworks/core/common/mock_container.h"
 
@@ -594,4 +595,140 @@ HWTEST_F(TextFieldPatternTestSix, ApplyInnerBorderColor001, TestSize.Level0)
     pattern->ApplyInnerBorderColor();
     EXPECT_EQ(renderContext->GetBorderColor()->leftColor.value(), Color::BLACK);
 }
-} // namespace OHOS::Ace::NG
+
+class TextFieldOverlayDrawTest : public TextInputBases {
+};
+
+/**
+ * @tc.name: OverlayModifierPaintCursor001
+ * @tc.desc: Test onDraw paints cursor when cursor width non-zero and visible
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldOverlayDrawTest, OverlayModifierPaintCursor001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        CaretStyle caretStyle;
+        caretStyle.caretWidth = Dimension(2.0);
+        model.SetCaretStyle(caretStyle);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    pattern_->CreateNodePaintMethod();
+    auto modifier = pattern_->GetTextFieldOverlayModifier();
+    ASSERT_NE(modifier, nullptr);
+    modifier->cursorWidth_->Set(2.0f);
+    modifier->cursorVisible_->Set(true);
+
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).Times(AtLeast(1)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    modifier->onDraw(context);
+}
+
+/**
+ * @tc.name: OverlayModifierPaintSelection001
+ * @tc.desc: Test onDraw paints selection when showSelect enabled
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldOverlayDrawTest, OverlayModifierPaintSelection001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    pattern_->CreateNodePaintMethod();
+    auto modifier = pattern_->GetTextFieldOverlayModifier();
+    ASSERT_NE(modifier, nullptr);
+    modifier->showSelect_->Set(true);
+
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).Times(AtLeast(1)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    modifier->onDraw(context);
+}
+
+/**
+ * @tc.name: OverlayModifierPaintFloatingCursor001
+ * @tc.desc: Test onDraw paints floating cursor when visible and width non-zero
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldOverlayDrawTest, OverlayModifierPaintFloatingCursor001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    pattern_->CreateNodePaintMethod();
+    auto modifier = pattern_->GetTextFieldOverlayModifier();
+    ASSERT_NE(modifier, nullptr);
+    modifier->cursorWidth_->Set(2.0f);
+    modifier->floatingCursorVisible_->Set(true);
+    modifier->showOriginCursor_->Set(true);
+
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).Times(AtLeast(1)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    modifier->onDraw(context);
+}
+
+/**
+ * @tc.name: OverlayModifierPaintUnderline001
+ * @tc.desc: Test onDraw paints underline in RTL and LTR layouts
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldOverlayDrawTest, OverlayModifierPaintUnderline001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateShowUnderline(true);
+    pattern_->CreateNodePaintMethod();
+    auto modifier = pattern_->GetTextFieldOverlayModifier();
+    ASSERT_NE(modifier, nullptr);
+
+    layoutProperty->UpdateLayoutDirection(TextDirection::RTL);
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).Times(AtLeast(2)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachPen()).WillRepeatedly(ReturnRef(rsCanvas));
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    modifier->onDraw(context);
+
+    layoutProperty->UpdateLayoutDirection(TextDirection::LTR);
+    modifier->onDraw(context);
+}
+
+/**
+ * @tc.name: OverlayModifierPaintUnderlineInlineFocus001
+ * @tc.desc: Test onDraw skips underline when inline state and focused
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldOverlayDrawTest, OverlayModifierPaintUnderlineInlineFocus001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        model.SetInputStyle(InputStyle::INLINE);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    layoutProperty->UpdateShowUnderline(true);
+    pattern_->CreateNodePaintMethod();
+    auto modifier = pattern_->GetTextFieldOverlayModifier();
+    ASSERT_NE(modifier, nullptr);
+    GetFocus();
+
+    Testing::MockCanvas rsCanvas;
+    EXPECT_CALL(rsCanvas, AttachBrush(_)).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, DetachBrush()).WillRepeatedly(ReturnRef(rsCanvas));
+    EXPECT_CALL(rsCanvas, AttachPen(_)).Times(0);
+    DrawingContext context { rsCanvas, 100.0f, 100.0f };
+    modifier->onDraw(context);
+}
+
+}
