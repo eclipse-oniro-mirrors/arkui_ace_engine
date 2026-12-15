@@ -71,6 +71,56 @@ struct TextInputIndex {
       title: '09-计数与校验',
       description: 'showCounter 字数统计、常用正则校验场景',
       url: 'pages/TextInput/09-CounterAndValidation'
+    },
+    {
+      title: '10-搜索场景',
+      description: '防抖搜索、搜索历史、输入联想建议',
+      url: 'pages/TextInput/10-SearchScene'
+    },
+    {
+      title: '11-焦点控制',
+      description: 'defaultFocus、focusable、输入态监听',
+      url: 'pages/TextInput/11-FocusControl'
+    },
+    {
+      title: '12-回车键类型',
+      description: 'EnterKeyType 各枚举与 onSubmit 提交流转',
+      url: 'pages/TextInput/12-EnterKeyScene'
+    },
+    {
+      title: '13-动态输入项',
+      description: '动态添加删除输入框、收集全部输入汇总',
+      url: 'pages/TextInput/13-DynamicInputs'
+    },
+    {
+      title: '14-风格变体',
+      description: '填充、描边、下划线、前后缀图标输入框',
+      url: 'pages/TextInput/14-StyleVariants'
+    },
+    {
+      title: '15-选中与光标',
+      description: 'selectedColor、caretColor、选区监听',
+      url: 'pages/TextInput/15-SelectionScene'
+    },
+    {
+      title: '16-聊天场景',
+      description: '底部输入栏、回车发送、消息列表刷新',
+      url: 'pages/TextInput/16-ChatScene'
+    },
+    {
+      title: '17-验证码输入',
+      description: '分格验证码、输满自动校验、重发倒计时',
+      url: 'pages/TextInput/17-SmsVerifyCode'
+    },
+    {
+      title: '18-数据同步',
+      description: '状态变量双向同步、保存重置回显',
+      url: 'pages/TextInput/18-DataSync'
+    },
+    {
+      title: '19-实用场景',
+      description: '数量步进器、金额换算、备注实时预览',
+      url: 'pages/TextInput/19-UtilityScenes'
     }
   ];
 
