@@ -89,6 +89,7 @@ enum class ParticleDisturbanceShapeType : uint32_t;
 enum class ScrollAlign;
 enum class TabBarDisplayMode;
 enum class SidebarDisplayStyle;
+enum class TabsSidebarStatus;
 enum class TabsCacheMode;
 enum class TextDeleteDirection;
 enum class TextInputAction;
@@ -1088,6 +1089,8 @@ namespace Converter {
     ACE_FORCE_EXPORT void AssignCast(std::optional<TabBarDisplayMode>& dst, const Ark_TabBarDisplayMode& src);
     template<>
     ACE_FORCE_EXPORT void AssignCast(std::optional<SidebarDisplayStyle>& dst, const Ark_TabsSidebarDisplayStyle& src);
+    template<>
+    ACE_FORCE_EXPORT void AssignCast(std::optional<TabsSidebarStatus>& dst, const Ark_TabsSidebarStatus& src);
     template<> void AssignCast(std::optional<TabsCacheMode>& dst, const Ark_TabsCacheMode& src);
     template<> ACE_FORCE_EXPORT void AssignCast(std::optional<TextAlign>& dst, const Ark_TextAlign& src);
     template<> void AssignCast(std::optional<TextVerticalAlign>& dst, const Ark_TextVerticalAlign& src);

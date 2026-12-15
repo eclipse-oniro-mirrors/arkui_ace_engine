@@ -425,6 +425,7 @@ BarFloatingStyleParameters Convert(const Ark_FloatingTabBarStyle& src)
     dst.adaptToHandedness = Converter::OptConvert<bool>(src.adaptToHandedness);
     dst.systemMaterial = Converter::OptConvert<UiMaterial*>(src.systemMaterial).value_or(nullptr);
     dst.vibrancyMode = Converter::OptConvert<VibrancyMode>(src.vibrancyMode);
+    dst.adaptiveTabItemLayout = Converter::OptConvert<bool>(src.adaptiveTabItemLayout);
     dst.barSideMarginObject = GetResourceObjectFromOptLength(src.barSideMargin);
     dst.barBottomMarginObject = GetResourceObjectFromOptLength(src.barBottomMargin);
     dst.maskColorObject = GetResourceObjectFromOptResourceColor(src.maskColor);
@@ -1552,6 +1553,36 @@ void SetSidebarTitleBarImpl(Ark_NativePointer node,
     auto textResObj = GetResourceObjectFromOptResourceStr(value->value.text);
     TabsModelNG::CreateWithSidebarResourceObj(frameNode, TabJsResType::SIDEBAR_TITLE_BAR_TEXT, textResObj);
 }
+
+void SetSidebarResizableImpl(Ark_NativePointer node,
+                             const Opt_Boolean* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto convValue = Converter::OptConvertPtr<bool>(value);
+    if (!convValue) {
+        TabsModelNG::SetSidebarResizable(frameNode, false);
+        return;
+    }
+    TabsModelNG::SetSidebarResizable(frameNode, *convValue);
+}
+
+void SetOnSidebarStatusChangeImpl(Ark_NativePointer node,
+                                 const Opt_Callback_TabsSidebarStatus_Void* value)
+{
+    auto frameNode = reinterpret_cast<FrameNode *>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto optValue = Converter::GetOptPtr(value);
+    if (!optValue) {
+        TabsModelNG::SetOnSidebarStatusChange(frameNode, nullptr);
+        return;
+    }
+    auto onSidebarStatusChange = [arkCallback = CallbackHelper(*optValue)](TabsSidebarStatus status) {
+        auto statusArk = Converter::ArkValue<Ark_TabsSidebarStatus>(status);
+        arkCallback.InvokeSync(statusArk);
+    };
+    TabsModelNG::SetOnSidebarStatusChange(frameNode, std::move(onSidebarStatusChange));
+}
 } // TabsAttributeModifier
 const GENERATED_ArkUITabsModifier* GetTabsModifier()
 {
@@ -1616,6 +1647,8 @@ const GENERATED_ArkUITabsModifier* GetTabsModifier()
         TabsAttributeModifier::SetOnShouldBuiltInRecognizerParallelWithImpl,
         TabsAttributeModifier::SetShowBottomBarOnSidebarCollapseImpl,
         TabsAttributeModifier::SetSidebarTitleBarImpl,
+        TabsAttributeModifier::SetSidebarResizableImpl,
+        TabsAttributeModifier::SetOnSidebarStatusChangeImpl,
         TabsAttributeModifier::SetBarModeImpl,
         TabsAttributeModifier::SetBarHeight1Impl,
         TabsAttributeModifier::SetBarBackgroundBlurStyle1Impl,

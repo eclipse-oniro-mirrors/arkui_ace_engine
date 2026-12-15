@@ -1522,4 +1522,99 @@ HWTEST_F(TabsPatternSidebarTddTestNg, UpdateLayoutModeByWidthNoSidebarResizable0
     // Guarded: layout mode must not switch.
     EXPECT_FALSE(sideBarPattern->IsCollapsedLayoutMode());
 }
+
+/**
+ * @tc.name: SetSidebarResizableViaModelNG001
+ * @tc.desc: UpdateSidebarResizable writes the property into the
+ *           TabsLayoutProperty and is readable via GetSidebarResizableValue.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, SetSidebarResizableViaModelNG001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(layoutProperty_, nullptr);
+
+    // Default: sidebarResizable unset → value_or(false) == false.
+    EXPECT_FALSE(layoutProperty_->GetSidebarResizableValue(false));
+
+    layoutProperty_->UpdateSidebarResizable(true);
+    EXPECT_TRUE(layoutProperty_->GetSidebarResizableValue(false));
+
+    layoutProperty_->UpdateSidebarResizable(false);
+    EXPECT_FALSE(layoutProperty_->GetSidebarResizableValue(false));
+}
+
+/**
+ * @tc.name: SetOnSidebarStatusChangeViaModelNG001
+ * @tc.desc: SetOnSidebarStatusChangeEvent wires the callback so that
+ *           FireSidebarStatusChangeEvent dispatches it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, SetOnSidebarStatusChangeViaModelNG001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+
+    TabsSidebarStatus received = TabsSidebarStatus::EXPANDED;
+    pattern_->SetOnSidebarStatusChangeEvent(
+        [&received](TabsSidebarStatus status) { received = status; });
+
+    // Fire EXPANDED first to confirm the callback is wired.
+    pattern_->FireSidebarStatusChangeEvent(TabsSidebarStatus::EXPANDED);
+    EXPECT_EQ(received, TabsSidebarStatus::EXPANDED);
+
+    // Fire HIDDEN next to confirm dispatch is per-call, not a one-shot.
+    pattern_->FireSidebarStatusChangeEvent(TabsSidebarStatus::HIDDEN);
+    EXPECT_EQ(received, TabsSidebarStatus::HIDDEN);
+}
+
+/**
+ * @tc.name: SetOnSidebarStatusChangeViaModelNGResetToNull001
+ * @tc.desc: Resetting the callback to nullptr makes a later
+ *           FireSidebarStatusChangeEvent a no-op.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, SetOnSidebarStatusChangeViaModelNGResetToNull001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+
+    bool called = false;
+    pattern_->SetOnSidebarStatusChangeEvent(
+        [&called](TabsSidebarStatus) { called = true; });
+
+    pattern_->FireSidebarStatusChangeEvent(TabsSidebarStatus::EXPANDED);
+    EXPECT_TRUE(called);
+
+    // Reset to nullptr; subsequent fire must not invoke the stale callback.
+    called = false;
+    pattern_->SetOnSidebarStatusChangeEvent(nullptr);
+    pattern_->FireSidebarStatusChangeEvent(TabsSidebarStatus::HIDDEN);
+    EXPECT_FALSE(called);
+}
+
+/**
+ * @tc.name: EvaluateSidebarStatusExpandedByDefault001
+ * @tc.desc: With no sidebar collapsed flag and no real-side-bar-width set,
+ *           EvaluateSidebarStatus returns EXPANDED. This is the stable default
+ *           used to seed lastSidebarStatus_ before any drag transition.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TabsPatternSidebarTddTestNg, EvaluateSidebarStatusExpandedByDefault001, TestSize.Level1)
+{
+    TabsModelNG model = CreateTabs();
+    CreateTabContents(TABCONTENT_NUMBER);
+    CreateTabsDone(model);
+    ASSERT_NE(pattern_, nullptr);
+
+    // No drag performed, sidebar not collapsed → EXPANDED.
+    EXPECT_EQ(pattern_->EvaluateSidebarStatus(), TabsSidebarStatus::EXPANDED);
+}
 } // namespace OHOS::Ace::NG

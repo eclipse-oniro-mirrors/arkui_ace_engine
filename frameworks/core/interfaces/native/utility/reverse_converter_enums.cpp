@@ -176,6 +176,19 @@ ACE_FORCE_EXPORT void AssignArkValue(Ark_TabsSidebarDisplayStyle& dst, const Sid
     }
 }
 
+ACE_FORCE_EXPORT void AssignArkValue(Ark_TabsSidebarStatus& dst, const TabsSidebarStatus& src)
+{
+    switch (src) {
+        case TabsSidebarStatus::HIDDEN: dst = ARK_TABS_SIDEBAR_STATUS_HIDDEN; break;
+        case TabsSidebarStatus::COLLAPSED: dst = ARK_TABS_SIDEBAR_STATUS_COLLAPSED; break;
+        case TabsSidebarStatus::EXPANDED: dst = ARK_TABS_SIDEBAR_STATUS_EXPANDED; break;
+        default:
+            dst = static_cast<Ark_TabsSidebarStatus>(-1);
+            LOGE("Unexpected enum value in TabsSidebarStatus: %{public}d", static_cast<int32_t>(src));
+            break;
+    }
+}
+
 void AssignArkValue(Ark_BarPosition& dst, const BarPosition& src)
 {
     switch (src) {

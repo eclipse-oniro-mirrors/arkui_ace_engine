@@ -7633,6 +7633,15 @@ typedef struct Opt_TabsSidebarDisplayStyle {
     Ark_Tag tag;
     Ark_TabsSidebarDisplayStyle value;
 } Opt_TabsSidebarDisplayStyle;
+typedef enum Ark_TabsSidebarStatus {
+    ARK_TABS_SIDEBAR_STATUS_HIDDEN = 0,
+    ARK_TABS_SIDEBAR_STATUS_COLLAPSED = 1,
+    ARK_TABS_SIDEBAR_STATUS_EXPANDED = 2,
+} Ark_TabsSidebarStatus;
+typedef struct Opt_TabsSidebarStatus {
+    Ark_Tag tag;
+    Ark_TabsSidebarStatus value;
+} Opt_TabsSidebarStatus;
 typedef enum Ark_TabVisibility {
     ARK_TAB_VISIBILITY_VISIBLE = 0,
     ARK_TAB_VISIBILITY_HIDDEN = 1,
@@ -13452,6 +13461,16 @@ typedef struct Opt_Callback_TabContentTransitionProxy_Void {
     Ark_Tag tag;
     Callback_TabContentTransitionProxy_Void value;
 } Opt_Callback_TabContentTransitionProxy_Void;
+typedef struct Callback_TabsSidebarStatus_Void {
+    /* kind: Callback */
+    Ark_CallbackResource resource;
+    void (*call)(const Ark_Int32 resourceId, Ark_TabsSidebarStatus data);
+    void (*callSync)(Ark_VMContext vmContext, const Ark_Int32 resourceId, Ark_TabsSidebarStatus data);
+} Callback_TabsSidebarStatus_Void;
+typedef struct Opt_Callback_TabsSidebarStatus_Void {
+    Ark_Tag tag;
+    Callback_TabsSidebarStatus_Void value;
+} Opt_Callback_TabsSidebarStatus_Void;
 typedef struct Callback_TerminationInfo {
     /* kind: Callback */
     Ark_CallbackResource resource;
@@ -24119,6 +24138,7 @@ typedef struct Ark_FloatingTabBarStyle {
     Opt_Length maxWidth;
     Opt_Union_Position_Edges_LocalizedEdges offset;
     Opt_VibrancyMode vibrancyMode;
+    Opt_Boolean adaptiveTabItemLayout;
 } Ark_FloatingTabBarStyle;
 typedef struct Opt_FloatingTabBarStyle {
     Ark_Tag tag;
@@ -28351,6 +28371,10 @@ typedef struct GENERATED_ArkUITabsModifier {
                                               const Opt_Boolean* value);
     void (*setSidebarTitleBar)(Ark_NativePointer node,
                                const Opt_TabsSidebarTitleBarOptions* value);
+    void (*setSidebarResizable)(Ark_NativePointer node,
+                                const Opt_Boolean* value);
+    void (*setOnSidebarStatusChange)(Ark_NativePointer node,
+                                     const Opt_Callback_TabsSidebarStatus_Void* value);
     void (*setBarMode)(Ark_NativePointer node,
                        const Opt_BarMode* value,
                        const Opt_ScrollableBarModeOptions* options);
