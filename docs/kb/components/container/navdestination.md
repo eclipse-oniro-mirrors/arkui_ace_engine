@@ -39,7 +39,7 @@ NavDestination 是 Navigation 导航体系中的目标页组件，负责承载�
 
 ### API 解析实现路径
 
-NavDestination **已组件化**（有 `bridge/` 子目录、统一 Bridge），输出独立 SO。
+NavDestination **未组件化**（无 `pattern/navrouter/bridge/` 子目录、无独立 SO）。当前 API 解析路径如下：
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|

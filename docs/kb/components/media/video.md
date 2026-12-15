@@ -40,7 +40,7 @@ Video 组件采用 Pattern + Model + Controller + 状态机 架构：`VideoPatte
 | 无障碍属性 | `frameworks/core/components_ng/pattern/video/video_accessibility_property.*` | 无障碍读屏文案 |
 | Video 主题 | `frameworks/core/components_ng/pattern/video/video_theme.h` | 内置控制条的颜色、字号、图标资源 |
 | Video 样式与工具 | `frameworks/core/components_ng/pattern/video/video_styles.h`、`video_utils.h` | 属性组 / 工具方法 |
-| Video 资源 | `frameworks/core/components_ng/pattern/video/resource/` | 控制条 SVG 图标等内置资源 |
+| Video 资源 | （`resource/` 目录不存在，图标资源内嵌于 `video_theme.h`） | 控制条 SVG 图标等内置资源 |
 | MediaPlayer 抽象 | `frameworks/core/components_ng/render/media_player.h` | Video 使用的 MediaPlayer 抽象接口 |
 | MediaPlayer 适配实现 | `frameworks/core/components_ng/render/adapter/media_player_impl.*` | MediaPlayer 抽象的适配层实现 |
 | MediaPlayer 工厂 | `frameworks/core/components_ng/render/media_player_creator.cpp` | `MediaPlayer::Create()` 实例化入口 |
