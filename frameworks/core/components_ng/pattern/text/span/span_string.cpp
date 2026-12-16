@@ -213,8 +213,10 @@ void AddSpanItemToParagraph(RefPtr<NG::Paragraph>& paragraph, const RefPtr<NG::S
     if (child->spanItemType == SpanItemType::NORMAL) {
         TextStyle spanTextStyle = CreateTextStyleUsingTheme(child->fontStyle, child->textLineStyle, theme, false);
         paragraph->PushStyle(spanTextStyle);
-        if (!child->content.empty()) {
-            auto displayText = child->content;
+        // remove the trailing '\n' marked by ConstructParagraphSpanGroup, same as
+        // SpanItem::UpdateParagraph in the real layout path
+        auto displayText = child->GetSpanContent(child->GetSpanContent());
+        if (!displayText.empty()) {
             auto textCase = spanTextStyle.GetTextCase();
             StringUtils::TransformStrCase(displayText, static_cast<int32_t>(textCase));
             UtfUtils::HandleInvalidUTF16(reinterpret_cast<uint16_t*>(displayText.data()),
