@@ -1936,7 +1936,26 @@ void WebPattern::RegisterRecoverable()
         RecoverableView::RegisterRecoverable(inspectorId.value());
         return;
     }
-    std::string path = host->GetPath();
+    // Do NOT call UINode::GetPath() here: it calls GetChildIndex() on every parent, which triggers
+    // GetChildren() and may re-enter LazyForEach::LoadChildren() while the outer
+    // AttachToMainTree recursion is iterating the same children list (use-after-free risk).
+    // Build the path locally instead: keep the sibling index for ordinary nodes (GetChildren() is
+    // a side-effect-free read there), but skip it for lazy containers, whose GetChildren() may
+    // rebuild the child list as a side effect.
+    std::string path;
+    RefPtr<UINode> current = host;
+    while (current) {
+        auto parent = current->GetParent();
+        std::string segment = current->GetTag();
+        if (parent) {
+            const auto& parentTag = parent->GetTag();
+            if (parentTag != V2::JS_LAZY_FOR_EACH_ETS_TAG && parentTag != V2::JS_REPEAT_ETS_TAG) {
+                segment += "[" + std::to_string(parent->GetChildIndex(current)) + "]";
+            }
+        }
+        path = "/" + segment + path;
+        current = parent;
+    }
     TAG_LOGI(AceLogTag::ACE_WEB, "WebPattern::RegisterRecoverable: src path: %{public}s", path.c_str());
     auto pos = path.rfind("Navigation");
     if (pos != std::string::npos) {

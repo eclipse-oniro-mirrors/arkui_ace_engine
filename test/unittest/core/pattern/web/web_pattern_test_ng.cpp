@@ -5960,6 +5960,295 @@ HWTEST_F(WebPatternTestNg, RegisterRecoverable001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: RegisterRecoverable002
+ * @tc.desc: Test RegisterRecoverable returns early when host is null (pattern not attached to a frame node).
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable002, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    // WebPattern standalone: GetHost() returns nullptr, RegisterRecoverable must return early
+    // without touching the recoverable registration state.
+    auto webPattern = AceType::MakeRefPtr<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    EXPECT_EQ(webPattern->pageId_, -1);
+    EXPECT_EQ(webPattern->callbackId_, -1);
+    EXPECT_TRUE(webPattern->globalComponentId_.empty());
+#endif
+}
+
+/**
+ * @tc.name: RegisterRecoverable003
+ * @tc.desc: Test RegisterRecoverable registers by inspectorId when the host has a non-empty inspector id.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable003, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    int32_t pageNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, pageNodeId, AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>()));
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AddChild(frameNode);
+    webPattern->SetRecoverableViewHostNode(frameNode);
+
+    // Non-empty inspector id: RegisterRecoverable must use the id branch and skip path building.
+    frameNode->UpdateInspectorId("myWebId");
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    EXPECT_EQ(webPattern->pageId_, pageNodeId);
+    EXPECT_GE(webPattern->callbackId_, 0);
+    EXPECT_EQ(webPattern->globalComponentId_, "Web-myWebId");
+    EXPECT_FALSE(webPattern->isNavigationType_);
+
+    ViewStackProcessor::GetInstance()->ClearStack();
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
+ * @tc.name: RegisterRecoverable004
+ * @tc.desc: Test RegisterRecoverable falls through to path building when the inspector id is set but empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable004, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    int32_t pageNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, pageNodeId, AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>()));
+    ASSERT_NE(pageNode, nullptr);
+    pageNode->AddChild(frameNode);
+    webPattern->SetRecoverableViewHostNode(frameNode);
+
+    // Empty inspector id must NOT take the id branch: path is built locally.
+    // Layout: page -> web. src path: /page/web[0]; dst path trims to the page content: /web[0].
+    frameNode->UpdateInspectorId("");
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    EXPECT_EQ(webPattern->pageId_, pageNodeId);
+    EXPECT_GE(webPattern->callbackId_, 0);
+    EXPECT_EQ(webPattern->globalComponentId_, "Web-/Web[0]");
+    EXPECT_FALSE(webPattern->isNavigationType_);
+
+    ViewStackProcessor::GetInstance()->ClearStack();
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
+ * @tc.name: RegisterRecoverable005
+ * @tc.desc: Test RegisterRecoverable skips the sibling index under lazy containers (LazyForEach) and
+ *           trims the path to the NavDestination content when Navigation/NavDestination ancestors exist.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable005, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    // Layout: page -> Navigation -> NavigationContent -> NavDestination -> NavDestinationContent
+    //         -> LazyForEach -> web
+    int32_t pageNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, pageNodeId, AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>()));
+    ASSERT_NE(pageNode, nullptr);
+    int32_t navNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navNode = FrameNode::CreateFrameNode(V2::NAVIGATION_VIEW_ETS_TAG, navNodeId, AceType::MakeRefPtr<Pattern>());
+    int32_t navContentNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navContentNode =
+        FrameNode::CreateFrameNode(V2::NAVIGATION_CONTENT_ETS_TAG, navContentNodeId, AceType::MakeRefPtr<Pattern>());
+    int32_t navDestNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navDestNode =
+        FrameNode::CreateFrameNode(V2::NAVDESTINATION_VIEW_ETS_TAG, navDestNodeId, AceType::MakeRefPtr<Pattern>());
+    int32_t navDestContentNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navDestContentNode = FrameNode::CreateFrameNode(
+        V2::NAVDESTINATION_CONTENT_ETS_TAG, navDestContentNodeId, AceType::MakeRefPtr<Pattern>());
+    int32_t lazyNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    // A plain frame node carrying the LazyForEach tag: the path builder only checks the parent tag,
+    // real lazy loading is not required to verify the index-skip branch.
+    auto lazyNode =
+        FrameNode::CreateFrameNode(V2::JS_LAZY_FOR_EACH_ETS_TAG, lazyNodeId, AceType::MakeRefPtr<Pattern>());
+
+    pageNode->AddChild(navNode);
+    navNode->AddChild(navContentNode);
+    navContentNode->AddChild(navDestNode);
+    navDestNode->AddChild(navDestContentNode);
+    navDestContentNode->AddChild(lazyNode);
+    lazyNode->AddChild(frameNode);
+    webPattern->SetRecoverableViewHostNode(frameNode);
+
+    // src path: /page/Navigation[0]/NavigationContent[0]/NavDestination[0]/NavDestinationContent[0]/
+    //           LazyForEach[0]/web
+    // The web segment carries no sibling index: its parent is a LazyForEach container whose
+    // GetChildren() may rebuild the child list, so the index is intentionally skipped.
+    // dst path: /NavDestinationContent[0]/LazyForEach[0]/web
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    EXPECT_EQ(webPattern->pageId_, navDestNodeId);
+    EXPECT_GE(webPattern->callbackId_, 0);
+    EXPECT_EQ(webPattern->globalComponentId_, "Web-/NavDestinationContent[0]/LazyForEach[0]/Web");
+    EXPECT_TRUE(webPattern->isNavigationType_);
+
+    ViewStackProcessor::GetInstance()->ClearStack();
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
+ * @tc.name: RegisterRecoverable006
+ * @tc.desc: Test RegisterRecoverable skips the sibling index under a Repeat container and trims the path to the
+ *           page content when no Navigation ancestor exists.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable006, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    // Layout: page -> Repeat -> web
+    int32_t pageNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, pageNodeId, AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>()));
+    ASSERT_NE(pageNode, nullptr);
+    int32_t repeatNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto repeatNode = FrameNode::CreateFrameNode(V2::JS_REPEAT_ETS_TAG, repeatNodeId, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(repeatNode, nullptr);
+
+    pageNode->AddChild(repeatNode);
+    repeatNode->AddChild(frameNode);
+    webPattern->SetRecoverableViewHostNode(frameNode);
+
+    // src path: /page/Repeat[0]/web (web index skipped under a lazy Repeat parent)
+    // dst path falls back to the page content: /Repeat[0]/web
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    EXPECT_EQ(webPattern->pageId_, pageNodeId);
+    EXPECT_GE(webPattern->callbackId_, 0);
+    EXPECT_EQ(webPattern->globalComponentId_, "Web-/Repeat[0]/Web");
+    EXPECT_FALSE(webPattern->isNavigationType_);
+
+    ViewStackProcessor::GetInstance()->ClearStack();
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
+ * @tc.name: RegisterRecoverable007
+ * @tc.desc: Test RegisterRecoverable keeps the full untrimmed path when neither Navigation nor page exists, and
+ *           RecoverableView::RegisterRecoverable leaves the view unregistered (no recoverable ancestor).
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable007, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    // Layout: Column -> web. No page/Navigation/NavDestination ancestor: the src path is untrimmed.
+    int32_t columnNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto columnNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG, columnNodeId, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(columnNode, nullptr);
+    columnNode->AddChild(frameNode);
+    webPattern->SetRecoverableViewHostNode(frameNode);
+
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    // No PAGE_ETS_TAG/NAVBAR/recoverable NavDestination ancestor: the view stays unregistered.
+    EXPECT_EQ(webPattern->pageId_, -1);
+    EXPECT_EQ(webPattern->callbackId_, -1);
+    EXPECT_TRUE(webPattern->globalComponentId_.empty());
+
+    ViewStackProcessor::GetInstance()->ClearStack();
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
+ * @tc.name: RegisterRecoverable008
+ * @tc.desc: Test RegisterRecoverable falls back to the page content when a Navigation ancestor exists but no
+ *           NavDestination follows it in the path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(WebPatternTestNg, RegisterRecoverable008, TestSize.Level1)
+{
+#ifdef OHOS_STANDARD_SYSTEM
+    MockPipelineContext::SetUp();
+    auto* stack = ViewStackProcessor::GetInstance();
+    ASSERT_NE(stack, nullptr);
+    auto nodeId = stack->ClaimNodeId();
+    auto frameNode =
+        FrameNode::GetOrCreateFrameNode(V2::WEB_ETS_TAG, nodeId, []() { return AceType::MakeRefPtr<WebPattern>(); });
+    stack->Push(frameNode);
+    auto webPattern = frameNode->GetPattern<WebPattern>();
+    ASSERT_NE(webPattern, nullptr);
+
+    // Layout: page -> Navigation -> web
+    int32_t pageNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto pageNode = FrameNode::CreateFrameNode(
+        V2::PAGE_ETS_TAG, pageNodeId, AceType::MakeRefPtr<PagePattern>(AceType::MakeRefPtr<PageInfo>()));
+    ASSERT_NE(pageNode, nullptr);
+    int32_t navNodeId = ElementRegister::GetInstance()->MakeUniqueId();
+    auto navNode = FrameNode::CreateFrameNode(V2::NAVIGATION_VIEW_ETS_TAG, navNodeId, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(navNode, nullptr);
+
+    pageNode->AddChild(navNode);
+    navNode->AddChild(frameNode);
+    webPattern->SetRecoverableViewHostNode(frameNode);
+
+    // src path: /page/Navigation[0]/web[0]; no NavDestination after Navigation: dst falls back to the
+    // page content: /Navigation[0]/web[0]
+    EXPECT_NO_FATAL_FAILURE(webPattern->RegisterRecoverable());
+    EXPECT_EQ(webPattern->pageId_, pageNodeId);
+    EXPECT_GE(webPattern->callbackId_, 0);
+    EXPECT_EQ(webPattern->globalComponentId_, "Web-/Navigation[0]/Web[0]");
+    EXPECT_FALSE(webPattern->isNavigationType_);
+
+    ViewStackProcessor::GetInstance()->ClearStack();
+    MockPipelineContext::TearDown();
+#endif
+}
+
+/**
  * @tc.name: OnSaveData001
  * @tc.desc: Test OnSaveData returns false when delegate_ is null.
  * @tc.type: FUNC
