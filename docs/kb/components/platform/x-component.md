@@ -1,7 +1,7 @@
 # XComponent Context
 
-> 文档版本：v1.0
-> 更新时间：2026-07-22
+> 文档版本：v1.2
+> 更新时间：2026-12-21
 > 来源：`docs/context_registry.json` 主题 `XComponent`
 
 ## 定位
@@ -52,10 +52,12 @@ API 检索建议：
 
 ### API 解析实现路径
 
-XComponent **尚未完成组件化改造**：无 `pattern/xcomponent/bridge/` 子目录、无独立 `libarkui_xcomponent.z.so`，属性解析采用 JSView + node_modifier 双路径，编译产物在主 `libace_compatible.z.so` 中。`declarative_frontend` 下无独立 `arkts_native_xcomponent_bridge`。
+XComponent 的属性解析通过动态模块 `XComponent` 提供（`OHOS_ACE_DynamicModule_Create_XComponent`，经 `DynamicModuleHelper::GetInstance().GetDynamicModule("XComponent")` 获取）：ArkTS 侧 JSView 取模块的 Model（`XComponentModel::GetInstance()` → `module->GetModel()`），NDK 侧 `node_xcomponent_modifier.cpp` 取模块的修饰符表（`GetDynamicModifier()`）。`declarative_frontend` 下无独立 `arkts_native_xcomponent_bridge`。
 
 | 路径 | 入口文件 | 说明 |
 |------|----------|------|
+| **动态模块与修饰符表** | `frameworks/core/components_ng/pattern/xcomponent/bridge/xcomponent_dynamic_module.cpp`、`xcomponent_dynamic_modifier.cpp` | `NodeModifier::GetXComponentDynamicModifier()` 按进程所用管线返回两张表：新管线表项齐全；旧管线表含 32 个 `nullptr` 表项（仅 NDK 会调用），NDK L1 调用点必须对表项判空 |
+| **ArkTS Bridge** | `frameworks/core/components_ng/pattern/xcomponent/bridge/arkts_native_xcomponent_bridge.cpp` | ArkTS 动态前端的 XComponent 属性解析入口 |
 | **JSView（声明式组件）** | `frameworks/bridge/declarative_frontend/jsview/js_xcomponent.cpp` | `JSXComponent::SetXxx()` → `XComponentModel::GetInstance()->SetXxx()` |
 | **JSView 控制器** | `frameworks/bridge/declarative_frontend/jsview/js_xcomponent_controller.h` | `JSXComponentController` 控制器声明 |
 | **node_modifier 层** | `frameworks/core/interfaces/native/node/node_xcomponent_modifier.cpp` | C++ 属性 Set/Reset/Get，由 C API 共用 |
@@ -102,6 +104,8 @@ NDK 侧独立功能域：`specs/08-ndk/02-xcomponent-c-api/01-native-xcomponent/
 | 布局/尺寸异常 | `xcomponent_layout_algorithm.cpp`、`xcomponent_layout_property.h` |
 | 无障碍桥接异常 | `xcomponent_accessibility_provider.cpp`、`xcomponent_accessibility_session_adapter.cpp` |
 | Dynamic 与 Static 表现不一致 | 分别核对 `xcomponent_model_ng.cpp` 与 `xcomponent_model_static.cpp` |
+| 旧管线进程内经 NDK 设置/读取 XComponent 属性崩溃 | `xcomponent_dynamic_modifier.cpp` 的 `GetXComponentDynamicModifier()` 旧表（含 `nullptr` 表项）；NDK L1 调用点需判空并返回错误码 |
+| NDK `OH_ArkUI_XComponent_StartImageAnalyzer` 完成回调在节点 dispose 后递送已释放句柄 | `xcomponent_dynamic_modifier.cpp` 的 `StartImageAnalyzer`、`interfaces/native/node/node_life_cycle.h`、`node_model.cpp` 的 `DisposeNativeSource` | 完成回调异步递送，而句柄在 `DisposeNode` 中被同步 `delete`；FrameNode 若被其他强引用保活，Pattern 的 weak 检查拦不住。异步回调不得捕获句柄裸指针，应持有句柄生命周期令牌（`NodeModel::GetNodeLifeCycle`）的 `LifeCycleObserver` 并在递送前 `Get()` 判活；令牌在 `DisposeNativeSource` 中先于句柄内存释放 |
 
 ## 调试入口
 

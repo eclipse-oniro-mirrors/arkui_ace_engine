@@ -18,6 +18,7 @@
 #include "native_interface_xcomponent.h"
 
 #include "node/config_manager.h"
+#include "node/node_life_cycle.h"
 #include "node/node_model.h"
 
 #include "base/error/error_code.h"
@@ -83,6 +84,23 @@ const ArkUIXComponentModifier* GetArkUIXComponentModifierWithMessage(const char*
     if (xComponentModifier == nullptr) {
         SET_ERROR_MESSAGE(OHOS::Ace::ERROR_CODE_PARAM_INVALID, functionName,
             "XComponent modifier is not initialized");
+        return nullptr;
+    }
+    return xComponentModifier;
+}
+
+// Some entries of the XComponent modifier are absent when the process runs the legacy pipeline,
+// calling them would be a call through a null function pointer.
+template<typename T>
+const ArkUIXComponentModifier* GetArkUIXComponentModifierWithFunction(const char* functionName, T function)
+{
+    const auto* xComponentModifier = GetArkUIXComponentModifierWithMessage(functionName);
+    if (xComponentModifier == nullptr) {
+        return nullptr;
+    }
+    if ((xComponentModifier->*function) == nullptr) {
+        SET_ERROR_MESSAGE(OHOS::Ace::ERROR_CODE_PARAM_INVALID, functionName,
+            "XComponent function is not supported");
         return nullptr;
     }
     return xComponentModifier;
@@ -464,7 +482,8 @@ OH_NativeXComponent* OH_NativeXComponent_GetNativeXComponent(ArkUI_NodeHandle no
     if (node->type != ARKUI_NODE_XCOMPONENT && node->type != ARKUI_NODE_XCOMPONENT_TEXTURE) {
         return nullptr;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::getNativeXComponent);
     if (xComponentModifier == nullptr) {
         return nullptr;
     }
@@ -505,11 +524,14 @@ int32_t OH_ArkUI_XComponent_StartImageAnalyzer(ArkUI_NodeHandle node, void* user
     if (callback == nullptr) {
         return ReturnArkUIParamError(__FUNCTION__, "callback is null");
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::startImageAnalyzer);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    xComponentModifier->startImageAnalyzer(node->uiNodeHandle, node, userData,
+    // The modifier observes the life cycle token to learn when the node handle is disposed.
+    xComponentModifier->startImageAnalyzer(node->uiNodeHandle,
+        OHOS::Ace::NodeModel::GetNodeLifeCycle(node), userData,
         reinterpret_cast<XComponentAnalyzerCallback>(callback));
     return OHOS::Ace::ERROR_CODE_NO_ERROR;
 }
@@ -521,7 +543,8 @@ int32_t OH_ArkUI_XComponent_StopImageAnalyzer(ArkUI_NodeHandle node)
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::stopImageAnalyzer);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -550,6 +573,11 @@ OH_ArkUI_SurfaceHolder* OH_ArkUI_SurfaceHolder_Create(ArkUI_NodeHandle node)
     if (xComponentModifier == nullptr) {
         SET_ERROR_MESSAGE(OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__,
             "XComponent modifier is not initialized");
+        return nullptr;
+    }
+    if (xComponentModifier->createSurfaceHolder == nullptr) {
+        SET_ERROR_MESSAGE(OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__,
+            "XComponent function is not supported");
         return nullptr;
     }
     auto* surfaceHolder =
@@ -699,7 +727,8 @@ int32_t OH_ArkUI_XComponent_SetAutoInitialize(ArkUI_NodeHandle node, bool autoIn
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::setAutoInitialize);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -715,7 +744,8 @@ int32_t OH_ArkUI_XComponent_Initialize(ArkUI_NodeHandle node)
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::initialize);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -731,7 +761,8 @@ int32_t OH_ArkUI_XComponent_Finalize(ArkUI_NodeHandle node)
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::finalize);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -749,7 +780,8 @@ int32_t OH_ArkUI_XComponent_IsInitialized(ArkUI_NodeHandle node, bool* isInitial
     if (isInitialized == nullptr) {
         return ReturnArkUIParamError(__FUNCTION__, "isInitialized is null");
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::isInitialized);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -826,7 +858,8 @@ int32_t OH_ArkUI_XComponent_SetExpectedFrameRateRange(
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::setExpectedFrameRateRange);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -849,7 +882,8 @@ int32_t OH_ArkUI_XComponent_RegisterOnFrameCallback(ArkUI_NodeHandle node,
     if (callback == nullptr) {
         return ReturnArkUIParamError(__FUNCTION__, "callback is null");
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::registerOnFrameCallback);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -866,7 +900,8 @@ int32_t OH_ArkUI_XComponent_UnregisterOnFrameCallback(ArkUI_NodeHandle node)
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::unregisterOnFrameCallback);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -882,7 +917,8 @@ int32_t OH_ArkUI_XComponent_SetNeedSoftKeyboard(ArkUI_NodeHandle node, bool need
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::setNeedSoftKeyboard);
     if (xComponentModifier == nullptr) {
         return OHOS::Ace::ERROR_CODE_PARAM_INVALID;
     }
@@ -898,7 +934,8 @@ ArkUI_AccessibilityProvider* OH_ArkUI_AccessibilityProvider_Create(ArkUI_NodeHan
     if (!CheckValidXComponentNode(node, __FUNCTION__)) {
         return nullptr;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::createAccessibilityProvider);
     if (xComponentModifier == nullptr) {
         return nullptr;
     }
@@ -918,7 +955,8 @@ void OH_ArkUI_AccessibilityProvider_Dispose(ArkUI_AccessibilityProvider* provide
         SET_ERROR_MESSAGE(OHOS::Ace::ERROR_CODE_PARAM_INVALID, __FUNCTION__, "provider is null");
         return;
     }
-    auto xComponentModifier = GetArkUIXComponentModifierWithMessage(__FUNCTION__);
+    auto xComponentModifier = GetArkUIXComponentModifierWithFunction(
+        __FUNCTION__, &ArkUIXComponentModifier::disposeAccessibilityProvider);
     if (xComponentModifier == nullptr) {
         return;
     }

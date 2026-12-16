@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include "gtest/gtest.h"
 #define private public
 #define protected public
@@ -35,6 +36,7 @@
 #include "interfaces/native/node/styled_string.h"
 #include "interfaces/native/node/node_component_snapshot.h"
 #include "interfaces/native/node/gesture_impl.h"
+#include "interfaces/native/node/node_life_cycle.h"
 #include "core/components_ng/syntax/arkoala_for_each_node.h"
 #include "test/mock/adapter/ohos/osal/mock_system_properties.h"
 #include "test/mock/frameworks/base/thread/mock_task_executor.h"
@@ -16024,5 +16026,37 @@ HWTEST_F(NativeNodeTest, NodeModelAllNodeSetTest005, TestSize.Level1)
     auto type = OHOS::Ace::NodeModel::GetNativeNodeEventType(&innerEvent, true);
     EXPECT_EQ(type, static_cast<int32_t>(ArkUI_NodeEventType::NODE_ON_SIZE_CHANGE));
     OHOS::Ace::NodeModel::DisposeNode(node);
+}
+
+/**
+ * @tc.name: NodeModelLifeCycleTest001
+ * @tc.desc: Test the life cycle token is shared per handle and released when the handle is disposed.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelLifeCycleTest001, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    auto* node = OHOS::Ace::NodeModel::CreateNode(ArkUI_NodeType::ARKUI_NODE_STACK);
+    ASSERT_NE(node, nullptr);
+    auto* lifeCycle = OHOS::Ace::NodeModel::GetNodeLifeCycle(node);
+    ASSERT_NE(lifeCycle, nullptr);
+    EXPECT_EQ(lifeCycle->node, node);
+    EXPECT_EQ(OHOS::Ace::NodeModel::GetNodeLifeCycle(node), lifeCycle);
+    std::shared_ptr<OHOS::Ace::LifeCycleObserver> observer =
+        std::make_shared<OHOS::Ace::LifeCycleObserver>(lifeCycle);
+    EXPECT_EQ(observer->Get<ArkUINodeLifeCycle>(), lifeCycle);
+    OHOS::Ace::NodeModel::DisposeNode(node);
+    EXPECT_EQ(observer->Get(), nullptr);
+}
+
+/**
+ * @tc.name: NodeModelLifeCycleTest002
+ * @tc.desc: Test a null handle has no life cycle token.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NodeModelLifeCycleTest002, TestSize.Level1)
+{
+    ASSERT_TRUE(OHOS::Ace::NodeModel::InitialFullImpl());
+    EXPECT_EQ(OHOS::Ace::NodeModel::GetNodeLifeCycle(nullptr), nullptr);
 }
 } // namespace OHOS::Ace
