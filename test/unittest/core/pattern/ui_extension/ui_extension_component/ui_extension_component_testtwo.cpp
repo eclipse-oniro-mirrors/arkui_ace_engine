@@ -2489,7 +2489,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, UIExtensionUpdateExtensionParent001, Tes
     auto pattern = uiextensionNode->GetPattern<UIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(100, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(100);
     }
 }
 
@@ -2506,7 +2506,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, UIExtensionUpdateExtensionParent002, Tes
     auto pattern = uiextensionNode->GetPattern<UIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(0, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(0);
     }
 }
 
@@ -2555,7 +2555,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, SecurityUIExtensionUpdateExtensionParent
     auto pattern = node->GetPattern<SecurityUIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(200, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(200);
     }
 }
 
@@ -2572,7 +2572,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, SecurityUIExtensionUpdateExtensionParent
     auto pattern = node->GetPattern<SecurityUIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(0, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(0);
     }
 }
 
@@ -2714,7 +2714,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, UIExtensionUpdateExtensionParent004, Tes
     auto pattern = uiextensionNode->GetPattern<UIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(99999, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(99999);
     }
 }
 
@@ -2731,9 +2731,9 @@ HWTEST_F(UIExtensionComponentTestTwoNg, UIExtensionUpdateExtensionParent005, Tes
     auto pattern = uiextensionNode->GetPattern<UIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(100, 0);
-        pattern->sessionWrapper_->UpdateExtensionParent(200, 0);
-        pattern->sessionWrapper_->UpdateExtensionParent(300, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(100);
+        pattern->sessionWrapper_->UpdateExtensionParent(200);
+        pattern->sessionWrapper_->UpdateExtensionParent(300);
     }
 }
 
@@ -2766,7 +2766,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, SecurityUIExtensionGetCallerPersistentId
     auto pattern = node->GetPattern<SecurityUIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(400, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(400);
     }
 }
 
@@ -2783,7 +2783,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, SecurityUIExtensionGetWindowSceneId001, 
     auto pattern = node->GetPattern<SecurityUIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(0, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(0);
     }
 }
 
@@ -2800,7 +2800,7 @@ HWTEST_F(UIExtensionComponentTestTwoNg, SecurityUIExtensionUpdateExtensionParent
     auto pattern = node->GetPattern<SecurityUIExtensionPattern>();
     ASSERT_NE(pattern, nullptr);
     if (pattern->sessionWrapper_ && pattern->sessionWrapper_->IsSessionValid()) {
-        pattern->sessionWrapper_->UpdateExtensionParent(88888, 0);
+        pattern->sessionWrapper_->UpdateExtensionParent(88888);
     }
 }
 

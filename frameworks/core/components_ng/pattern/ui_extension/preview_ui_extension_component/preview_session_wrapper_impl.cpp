@@ -47,6 +47,7 @@
  
 namespace OHOS::Ace::NG {
 namespace {
+constexpr int32_t INVALID_WINDOW_ID = -1;
 constexpr char START_FAIL_NAME[] = "start_ability_fail";
 constexpr char START_FAIL_MESSAGE[] = "Start ui extension ability failed, please check the want of UIextensionAbility.";
 constexpr char BACKGROUND_FAIL_NAME[] = "background_fail";
@@ -434,15 +435,15 @@ int32_t PreviewSessionWrapperImpl::GetCallerPersistentId()
 int32_t PreviewSessionWrapperImpl::GetWindowSceneId()
 {
     auto pattern = hostPattern_.Upgrade();
-    CHECK_NULL_RETURN(pattern, 0);
+    CHECK_NULL_RETURN(pattern, INVALID_WINDOW_ID);
     auto hostWindowNode = WindowSceneHelper::FindWindowScene(pattern->GetHost());
-    CHECK_NULL_RETURN(hostWindowNode, 0);
+    CHECK_NULL_RETURN(hostWindowNode, INVALID_WINDOW_ID);
     auto hostNode = AceType::DynamicCast<FrameNode>(hostWindowNode);
-    CHECK_NULL_RETURN(hostNode, 0);
+    CHECK_NULL_RETURN(hostNode, INVALID_WINDOW_ID);
     auto hostPattern = hostNode->GetPattern<SystemWindowScene>();
-    CHECK_NULL_RETURN(hostPattern, 0);
+    CHECK_NULL_RETURN(hostPattern, INVALID_WINDOW_ID);
     auto hostSession = hostPattern->GetSession();
-    CHECK_NULL_RETURN(hostSession, 0);
+    CHECK_NULL_RETURN(hostSession, INVALID_WINDOW_ID);
     return hostSession->GetPersistentId();
 }
 

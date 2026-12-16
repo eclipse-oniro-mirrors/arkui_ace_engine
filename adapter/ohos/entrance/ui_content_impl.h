@@ -110,7 +110,7 @@ public:
     void SetUIContentType(UIContentType uIContentType) override;
     void SetHostParams(const OHOS::AAFwk::WantParams& params) override;
     void SetUIExtensionDensityFollowHost(OHOS::Rosen::DpiFollowStrategy dpiFollowStrategy) override;
-    void UpdateHostWindowInfo(uint32_t hostWindowId) override;
+    void UpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId) override;
     void UpdateFontScale(const std::shared_ptr<OHOS::AppExecFwk::Configuration>& config);
     static int32_t GetUIContentWindowID(int32_t instanceId);
     static bool IsBrandColorValid(const std::string& brandColorStr);
@@ -647,6 +647,7 @@ private:
         const std::optional<NG::BrandColorStrategy>& colorStrategy);
     static void HandleBrandColorChanged(
         const std::weak_ptr<OHOS::AbilityRuntime::Context>& weakContext, int32_t instanceId);
+    void InternalUpdateHostWindowInfo(uint32_t hostWindowId, uint32_t focusWindowId);
 };
 
 } // namespace OHOS::Ace

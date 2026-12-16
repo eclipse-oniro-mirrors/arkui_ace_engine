@@ -672,7 +672,7 @@ Rosen::SessionViewportConfig ConvertToRosenSessionViewportConfig(const SessionVi
     return config_;
 }
 
-void SessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId)
+void SessionWrapperImpl::UpdateExtensionParent(uint32_t newHostWindowId)
 {
     CHECK_NULL_VOID(session_);
     auto container = Platform::AceContainer::GetContainer(instanceId_);
@@ -722,14 +722,17 @@ void SessionWrapperImpl::NotifyExtensionParentChanged()
     CHECK_NULL_VOID(container);
     auto pipeline = AceType::DynamicCast<PipelineContext>(container->GetPipelineContext());
     CHECK_NULL_VOID(pipeline);
-    auto newHostWindowId = static_cast<uint32_t>(pipeline->GetRealHostWindowId());
-    auto focusWindowId = static_cast<uint32_t>(pipeline->GetFocusWindowId());
+    auto newHostWindowId = static_cast<uint32_t>(pipeline->GetFocusWindowId());
     int32_t windowSceneId = GetWindowSceneId();
     if (container->IsSceneBoardWindow() && windowSceneId != INVALID_WINDOW_ID) {
-        focusWindowId = static_cast<uint32_t>(windowSceneId);
+        newHostWindowId = static_cast<uint32_t>(windowSceneId);
     }
-    UpdateExtensionParent(newHostWindowId, focusWindowId);
+    UpdateExtensionParent(newHostWindowId);
     ReDispatchWantParams();
+    auto pattern = hostPattern_.Upgrade();
+    if (pattern) {
+        pattern->DispatchDisplayArea(true);
+    }
 }
 
 void SessionWrapperImpl::UpdateWindowSceneId()

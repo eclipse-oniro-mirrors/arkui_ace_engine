@@ -162,7 +162,7 @@ public:
     virtual void ReDispatchWantParams() {}
 
     virtual void UpdateInstanceId(int32_t instanceId) {}
-    virtual void UpdateExtensionParent(uint32_t newHostWindowId, uint32_t windowSceneId) {}
+    virtual void UpdateExtensionParent(uint32_t newHostWindowId) {}
     virtual void NotifyExtensionParentChanged() {}
     virtual void UpdateWindowSceneId() {}
 };
