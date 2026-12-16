@@ -1273,7 +1273,7 @@ void TextPickerPattern::GetInnerFocusPaintRect(RoundRect& paintRect)
     if (layoutProperty->HasSelectedBorderRadius()) {
         SetFocusCornerRadius(paintRect, layoutProperty->GetSelectedBorderRadiusValue());
     } else {
-        SetFocusCornerRadius(paintRect, NG::BorderRadiusProperty(PRESS_RADIUS));
+        SetFocusCornerRadius(paintRect, NG::BorderRadiusProperty(selectorItemRadius_));
     }
 }
 
