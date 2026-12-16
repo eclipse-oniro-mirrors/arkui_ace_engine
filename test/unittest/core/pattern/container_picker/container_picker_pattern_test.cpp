@@ -32,6 +32,7 @@
 #include "core/components_ng/pattern/container_picker/container_picker_model.h"
 #include "core/components_ng/pattern/container_picker/container_picker_paint_method.h"
 #include "core/components_ng/pattern/container_picker/container_picker_pattern.h"
+#include "core/components_ng/pattern/container_picker/container_picker_text_style.h"
 #include "core/components_ng/pattern/container_picker/container_picker_theme.h"
 #include "core/components_ng/pattern/container_picker/container_picker_utils.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
@@ -1693,6 +1694,7 @@ HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_OnColorConfigura
      * @tc.expected: step3. The value of textColor will be change.
      */
     pattern->isUseDefaultFontColor_ = true;
+    pattern->originalItemStyle_.clear();
     pattern->OnColorConfigurationUpdate();
     EXPECT_TRUE(textLayoutProperty->GetTextColor().has_value());
     EXPECT_FALSE(textLayoutProperty->GetTextColor().value() == textColor);
@@ -5219,5 +5221,1274 @@ HWTEST_F(ContainerPickerPatternTest, ContainerPickerPatternTest_CalculateMiddleL
     pattern->itemPosition_.clear();
     float offset = pattern->CalculateMiddleLineOffset();
     EXPECT_FLOAT_EQ(offset, -250.0f);
+}
+
+/**
+ * @tc.name: FontColor_NullNode_NoOp
+ * @tc.desc: UpdateTextNodeFontColor with null textNode should be a no-op
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, FontColor_NullNode_NoOp, TestSize.Level1)
+{
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    textPattern->textStyle_ = TextStyle();
+    textPattern->UpdateFontColor(Color::BLUE);
+    UpdateTextNodeFontColor(nullptr, Color::RED, false);
+    UpdateTextNodeFontColor(nullptr, Color::RED, true);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLUE);
+}
+
+/**
+ * @tc.name: FontColor_NullTextPattern_NoOp
+ * @tc.desc: UpdateTextNodeFontColor with non-text pattern node should be a no-op
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, FontColor_NullTextPattern_NoOp, TestSize.Level1)
+{
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    textPattern->textStyle_ = TextStyle();
+    textPattern->UpdateFontColor(Color::BLUE);
+    auto imgPattern = AceType::MakeRefPtr<Pattern>();
+    auto imgNode = CreateChildNode(V2::COLUMN_ETS_TAG, imgPattern);
+    ASSERT_NE(imgNode, nullptr);
+    UpdateTextNodeFontColor(imgNode, Color::RED, true);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLUE);
+}
+
+/**
+ * @tc.name: FontColor_ForceTrue_Updates
+ * @tc.desc: Force=true updates font color to target value
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, FontColor_ForceTrue_Updates, TestSize.Level1)
+{
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    textPattern->textStyle_ = TextStyle();
+    textPattern->UpdateFontColor(Color::BLACK);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLACK);
+    UpdateTextNodeFontColor(textNode, Color::BLUE, true);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLUE);
+}
+
+/**
+ * @tc.name: FontColor_ForceFalse_Match_Skip
+ * @tc.desc: Force=false skips update when color already matches bookkeeping
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, FontColor_ForceFalse_Match_Skip, TestSize.Level1)
+{
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    textPattern->textStyle_ = TextStyle();
+    textPattern->UpdateFontColor(Color::BLUE);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLUE);
+    UpdateTextNodeFontColor(textNode, Color::BLUE, false);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLUE);
+}
+
+/**
+ * @tc.name: FontColor_ForceFalse_Differ_Updates
+ * @tc.desc: Force=false updates when color differs from bookkeeping
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, FontColor_ForceFalse_Differ_Updates, TestSize.Level1)
+{
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    textPattern->textStyle_ = TextStyle();
+    textPattern->UpdateFontColor(Color::BLUE);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::BLUE);
+    UpdateTextNodeFontColor(textNode, Color::RED, false);
+    EXPECT_EQ(textPattern->GetTextStyle().GetTextColor(), Color::RED);
+}
+
+/**
+ * @tc.name: IsCenterStyled_IndexNotInCache
+ * @tc.desc: IsCenterItemAlreadySelectedStyled returns false when index not in cache
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_IndexNotInCache, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    pattern->originalItemStyle_.clear();
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_SelectedFontSizeMatch
+ * @tc.desc: All properties match selected style, returns true
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_SelectedFontSizeMatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = false;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::BOLD);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_TRUE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_SelectedFontSizeMismatch
+ * @tc.desc: Selected fontSize set but property has different size, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_SelectedFontSizeMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_AdaptiveHasFontSize
+ * @tc.desc: Adaptive size item with fontSize set, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_AdaptiveHasFontSize, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = false;
+    orig.adaptMinFontSize = Dimension(10.0, DimensionUnit::FP);
+    orig.adaptMaxFontSize = Dimension(20.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_AdaptiveNoFontSize
+ * @tc.desc: Adaptive size item without fontSize, other props match, returns true
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_AdaptiveNoFontSize, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = false;
+    orig.adaptMinFontSize = Dimension(10.0, DimensionUnit::FP);
+    orig.adaptMaxFontSize = Dimension(20.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::BOLD);
+    textLayoutProperty->UpdateAdaptMinFontSize(Dimension(10.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateAdaptMaxFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_TRUE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_NoSelSize_MatchOrig
+ * @tc.desc: No selected fontSize, property matches orig size, returns true
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_NoSelSize_MatchOrig, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_TRUE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_NoSelSize_MismatchOrig
+ * @tc.desc: No selected fontSize, property size differs from orig, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_NoSelSize_MismatchOrig, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(22.0, DimensionUnit::FP));
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_ColorMismatch
+ * @tc.desc: Font size matches but color differs, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_ColorMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::RED);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_FontWeightSelMismatch
+ * @tc.desc: Selected fontWeight set but property differs, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_FontWeightSelMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_FontWeightNoSelMismatch
+ * @tc.desc: No selected fontWeight, property differs from orig, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_FontWeightNoSelMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::BOLD);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_AllMatch
+ * @tc.desc: All properties including overflow/adaptMin/adaptMax match, returns true
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_AllMatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.fontWeight = FontWeight::BOLD;
+    style.minFontSize = Dimension(10.0, DimensionUnit::FP);
+    style.maxFontSize = Dimension(24.0, DimensionUnit::FP);
+    style.textOverflow = TextOverflow::ELLIPSIS;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::BOLD);
+    textLayoutProperty->UpdateAdaptMinFontSize(Dimension(10.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateAdaptMaxFontSize(Dimension(24.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextOverflow(TextOverflow::ELLIPSIS);
+    textLayoutProperty->UpdateMaxLines(1);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_TRUE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_OverflowMismatch
+ * @tc.desc: Only overflow differs while fontSize/color/weight match, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_OverflowMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.textOverflow = TextOverflow::ELLIPSIS;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    textLayoutProperty->UpdateTextOverflow(TextOverflow::CLIP);
+    textLayoutProperty->UpdateMaxLines(1);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_AdaptMinMismatch
+ * @tc.desc: Only adaptMinFontSize differs, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_AdaptMinMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.minFontSize = Dimension(10.0, DimensionUnit::FP);
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    textLayoutProperty->UpdateAdaptMinFontSize(Dimension(12.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_MaxLinesMismatch
+ * @tc.desc: textOverflow set but maxLines != 1, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_MaxLinesMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.textOverflow = TextOverflow::ELLIPSIS;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    textLayoutProperty->UpdateTextOverflow(TextOverflow::ELLIPSIS);
+    textLayoutProperty->UpdateMaxLines(2);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: IsCenterStyled_AlignmentMismatch
+ * @tc.desc: Alignment is not CENTER, returns false
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, IsCenterStyled_AlignmentMismatch, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::REGULAR);
+    textLayoutProperty->UpdateAlignment(Alignment::TOP_LEFT);
+    EXPECT_FALSE(pattern->IsCenterItemAlreadySelectedStyled(textLayoutProperty, 0));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_IsDragging_Early
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure returns early when dragging
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_IsDragging_Early, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    pattern->isDragging_ = true;
+    pattern->selectedIndex_ = 0;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->originalItemStyle_[0] = ContainerPickerTextProperties();
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_IsAnimRunning_Early
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure returns early when animation running
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_IsAnimRunning_Early, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    pattern->isAnimationRunning_ = true;
+    pattern->selectedIndex_ = 0;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->originalItemStyle_[0] = ContainerPickerTextProperties();
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_NoSelectedStyle_Early
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure returns early when no selected style
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_NoSelectedStyle_Early, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    EXPECT_FALSE(pattern->HasSelectedTextStyle());
+    pattern->selectedIndex_ = 0;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->originalItemStyle_[0] = ContainerPickerTextProperties();
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_NegativeIndex_Early
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure returns early when selectedIndex negative
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_NegativeIndex_Early, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    pattern->selectedIndex_ = -1;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_IndexNotInCache_Early
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure returns early when index not in cache
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_IndexNotInCache_Early, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    pattern->selectedIndex_ = 0;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->originalItemStyle_.clear();
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_AlreadyStyled_Early
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure returns early when already styled
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_AlreadyStyled_Early, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    pattern->selectedIndex_ = 0;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::BOLD);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(20.0, DimensionUnit::FP));
+}
+
+/**
+ * @tc.name: SyncCenterStyle_StaleStyle_Applies
+ * @tc.desc: SyncCenterItemStyleBeforeMeasure applies selected style when stale
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SyncCenterStyle_StaleStyle_Applies, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    pattern->selectedIndex_ = 0;
+    pattern->totalItemCount_ = 1;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::BLACK);
+    pattern->SyncCenterItemStyleBeforeMeasure();
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(20.0, DimensionUnit::FP));
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: ApplyItemStyle_CenterNotStyled_RestoreApply
+ * @tc.desc: ApplySelectedItemTextStyle restores and applies for unstyled center
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ApplyItemStyle_CenterNotStyled_RestoreApply, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::BLACK);
+    pattern->ApplySelectedItemTextStyle(textNode, textLayoutProperty, 0, true, Color::BLACK);
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(20.0, DimensionUnit::FP));
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: ApplyItemStyle_CenterAlreadyStyled_Skip
+ * @tc.desc: ApplySelectedItemTextStyle skips restore/apply when already styled
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ApplyItemStyle_CenterAlreadyStyled_Skip, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    style.fontWeight = FontWeight::BOLD;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(20.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::GREEN);
+    textLayoutProperty->UpdateFontWeight(FontWeight::BOLD);
+    textLayoutProperty->UpdateAlignment(Alignment::CENTER);
+    pattern->ApplySelectedItemTextStyle(textNode, textLayoutProperty, 0, true, Color::BLACK);
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(20.0, DimensionUnit::FP));
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: ApplyItemStyle_NotCenter_RestoreOnly
+ * @tc.desc: ApplySelectedItemTextStyle only restores for non-center items
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ApplyItemStyle_NotCenter_RestoreOnly, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[1] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(22.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::RED);
+    pattern->ApplySelectedItemTextStyle(textNode, textLayoutProperty, 1, false, Color::BLACK);
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::BLACK);
+}
+
+/**
+ * @tc.name: ApplyItemStyle_NoTextColor_UseDefault
+ * @tc.desc: ApplySelectedItemTextStyle uses defaultColor when no text color
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ApplyItemStyle_NoTextColor_UseDefault, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::BLACK;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    pattern->ApplySelectedItemTextStyle(textNode, textLayoutProperty, 0, true, Color::BLUE);
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: ApplyItemStyle_HasTextColor_UseProperty
+ * @tc.desc: ApplySelectedItemTextStyle uses property color when available
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, ApplyItemStyle_HasTextColor_UseProperty, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    pattern->SetSelectedTextStyleVal(style);
+    ContainerPickerTextProperties orig;
+    orig.fontSize = Dimension(16.0, DimensionUnit::FP);
+    orig.hasExplicitFontSize = true;
+    orig.currentColor = Color::RED;
+    orig.fontWeight = FontWeight::REGULAR;
+    pattern->originalItemStyle_[0] = orig;
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::RED);
+    pattern->ApplySelectedItemTextStyle(textNode, textLayoutProperty, 0, true, Color::BLACK);
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::RED);
+}
+
+/**
+ * @tc.name: UpdateThemeColors_SameColor_NoUpdate
+ * @tc.desc: UpdateOriginalItemStyleThemeColors no-op when theme color unchanged
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, UpdateThemeColors_SameColor_NoUpdate, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto theme = frameNode->GetTheme<ContainerPickerTheme>(true);
+    ASSERT_NE(theme, nullptr);
+    Color themeColor = theme->GetFontColor();
+    pattern->cachedThemeFontColor_ = themeColor;
+    ContainerPickerTextProperties orig;
+    orig.currentColor = themeColor;
+    pattern->originalItemStyle_[0] = orig;
+    pattern->UpdateOriginalItemStyleThemeColors();
+    EXPECT_EQ(pattern->originalItemStyle_[0].currentColor, themeColor);
+    EXPECT_EQ(pattern->cachedThemeFontColor_, themeColor);
+}
+
+/**
+ * @tc.name: UpdateThemeColors_DiffColor_NoMatch_CacheOnly
+ * @tc.desc: UpdateOriginalItemStyleThemeColors updates cache only when no entries match
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, UpdateThemeColors_DiffColor_NoMatch_CacheOnly, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto theme = frameNode->GetTheme<ContainerPickerTheme>(true);
+    ASSERT_NE(theme, nullptr);
+    Color themeColor = theme->GetFontColor();
+    Color oldColor = Color::BLUE;
+    ASSERT_NE(oldColor, themeColor);
+    Color userColor = Color::RED;
+    pattern->cachedThemeFontColor_ = oldColor;
+    ContainerPickerTextProperties orig;
+    orig.currentColor = userColor;
+    pattern->originalItemStyle_[0] = orig;
+    pattern->UpdateOriginalItemStyleThemeColors();
+    EXPECT_EQ(pattern->originalItemStyle_[0].currentColor, userColor);
+    EXPECT_EQ(pattern->cachedThemeFontColor_, themeColor);
+}
+
+/**
+ * @tc.name: UpdateThemeColors_DiffColor_SomeMatch_Update
+ * @tc.desc: UpdateOriginalItemStyleThemeColors updates matching entries only
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, UpdateThemeColors_DiffColor_SomeMatch_Update, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto theme = frameNode->GetTheme<ContainerPickerTheme>(true);
+    ASSERT_NE(theme, nullptr);
+    Color themeColor = theme->GetFontColor();
+    Color oldColor = Color::BLUE;
+    ASSERT_NE(oldColor, themeColor);
+    Color userColor = Color::RED;
+    pattern->cachedThemeFontColor_ = oldColor;
+    ContainerPickerTextProperties orig0;
+    orig0.currentColor = oldColor;
+    pattern->originalItemStyle_[0] = orig0;
+    ContainerPickerTextProperties orig1;
+    orig1.currentColor = userColor;
+    pattern->originalItemStyle_[1] = orig1;
+    pattern->UpdateOriginalItemStyleThemeColors();
+    EXPECT_EQ(pattern->originalItemStyle_[0].currentColor, themeColor);
+    EXPECT_EQ(pattern->originalItemStyle_[1].currentColor, userColor);
+    EXPECT_EQ(pattern->cachedThemeFontColor_, themeColor);
+}
+
+/**
+ * @tc.name: UpdateThemeColors_DiffColor_AllMatch_UpdateAll
+ * @tc.desc: UpdateOriginalItemStyleThemeColors updates all matching entries
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, UpdateThemeColors_DiffColor_AllMatch_UpdateAll, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto theme = frameNode->GetTheme<ContainerPickerTheme>(true);
+    ASSERT_NE(theme, nullptr);
+    Color themeColor = theme->GetFontColor();
+    Color oldColor = Color::BLUE;
+    ASSERT_NE(oldColor, themeColor);
+    pattern->cachedThemeFontColor_ = oldColor;
+    ContainerPickerTextProperties orig0;
+    orig0.currentColor = oldColor;
+    pattern->originalItemStyle_[0] = orig0;
+    ContainerPickerTextProperties orig1;
+    orig1.currentColor = oldColor;
+    pattern->originalItemStyle_[1] = orig1;
+    pattern->UpdateOriginalItemStyleThemeColors();
+    EXPECT_EQ(pattern->originalItemStyle_[0].currentColor, themeColor);
+    EXPECT_EQ(pattern->originalItemStyle_[1].currentColor, themeColor);
+    EXPECT_EQ(pattern->cachedThemeFontColor_, themeColor);
+}
+
+/**
+ * @tc.name: SetDefaultStyle_HasSelected_SkipCenter
+ * @tc.desc: SetDefaultTextStyle(false) skips center item when selected style set
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SetDefaultStyle_HasSelected_SkipCenter, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    PickerTextStyle style;
+    style.textColor = Color::GREEN;
+    style.fontSize = Dimension(20.0, DimensionUnit::FP);
+    pattern->SetSelectedTextStyleVal(style);
+    auto textPattern0 = AceType::MakeRefPtr<TextPattern>();
+    auto textNode0 = CreateChildNode(V2::TEXT_ETS_TAG, textPattern0);
+    ASSERT_NE(textNode0, nullptr);
+    frameNode->AddChild(textNode0);
+    auto textLayoutProperty0 = textNode0->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty0, nullptr);
+    textLayoutProperty0->UpdateTextColor(Color::GREEN);
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->SetDefaultTextStyle(false);
+    EXPECT_EQ(textLayoutProperty0->GetTextColor().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: SetDefaultStyle_NoSelected_StyleAll
+ * @tc.desc: SetDefaultTextStyle(false) styles all items when no selected style
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SetDefaultStyle_NoSelected_StyleAll, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    EXPECT_FALSE(pattern->HasSelectedTextStyle());
+    auto textPattern0 = AceType::MakeRefPtr<TextPattern>();
+    auto textNode0 = CreateChildNode(V2::TEXT_ETS_TAG, textPattern0);
+    ASSERT_NE(textNode0, nullptr);
+    frameNode->AddChild(textNode0);
+    auto textLayoutProperty0 = textNode0->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty0, nullptr);
+    auto theme = frameNode->GetTheme<ContainerPickerTheme>(true);
+    ASSERT_NE(theme, nullptr);
+    Color themeColor = theme->GetFontColor();
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->SetDefaultTextStyle(false);
+    EXPECT_EQ(textLayoutProperty0->GetTextColor().value(), themeColor);
+}
+
+/**
+ * @tc.name: SetSelectedStyle_Interpolating_SkipApply
+ * @tc.desc: SetSelectedTextStyle skips ApplySelectedItemTextStyle when interpolating
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SetSelectedStyle_Interpolating_SkipApply, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(22.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::BLACK);
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->animationProperties_.clear();
+    pattern->originalItemStyle_.clear();
+    pattern->isDragging_ = true;
+    pattern->SetSelectedTextStyle(false);
+    EXPECT_FALSE(pattern->animationProperties_.empty());
+    EXPECT_FALSE(pattern->originalItemStyle_.empty());
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(16.0, DimensionUnit::FP));
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::BLACK);
+}
+
+/**
+ * @tc.name: SetSelectedStyle_NotInterpolating_Apply
+ * @tc.desc: SetSelectedTextStyle applies style when not interpolating
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SetSelectedStyle_NotInterpolating_Apply, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    PickerTextStyle style;
+    style.fontSize = Dimension(22.0, DimensionUnit::FP);
+    style.textColor = Color::GREEN;
+    pattern->SetSelectedTextStyleVal(style);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateFontSize(Dimension(16.0, DimensionUnit::FP));
+    textLayoutProperty->UpdateTextColor(Color::BLACK);
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->animationProperties_.clear();
+    pattern->originalItemStyle_.clear();
+    pattern->isDragging_ = false;
+    pattern->isAnimationRunning_ = false;
+    pattern->SetSelectedTextStyle(false);
+    EXPECT_EQ(textLayoutProperty->GetFontSize().value(), Dimension(22.0, DimensionUnit::FP));
+    EXPECT_EQ(textLayoutProperty->GetTextColor().value(), Color::GREEN);
+}
+
+/**
+ * @tc.name: SetSelectedStyle_AnimNeeded_Disable
+ * @tc.desc: SetSelectedTextStyle disables animation when needed
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, SetSelectedStyle_AnimNeeded_Disable, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    auto textLayoutProperty = textNode->GetLayoutProperty<TextLayoutProperty>();
+    ASSERT_NE(textLayoutProperty, nullptr);
+    textLayoutProperty->UpdateIsAnimationNeeded(true);
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->animationProperties_.clear();
+    pattern->originalItemStyle_.clear();
+    pattern->SetSelectedTextStyle(false);
+    EXPECT_FALSE(textLayoutProperty->GetIsAnimationNeededValue(true));
+}
+
+/**
+ * @tc.name: OnColorConfigUpdate_IndicatorChanged_Dirty
+ * @tc.desc: OnColorConfigurationUpdate marks dirty when indicator colors changed
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, OnColorConfigUpdate_IndicatorChanged_Dirty, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto layoutProperty = frameNode->GetLayoutPropertyPtr<ContainerPickerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    auto textPattern = AceType::MakeRefPtr<TextPattern>();
+    auto textNode = CreateChildNode(V2::TEXT_ETS_TAG, textPattern);
+    ASSERT_NE(textNode, nullptr);
+    frameNode->AddChild(textNode);
+    pattern->totalItemCount_ = 1;
+    pattern->selectedIndex_ = 0;
+    pattern->itemPosition_[0] = { 0.0f, 100.0f, nullptr };
+    pattern->cachedThemeFontColor_ = Color::BLUE;
+    layoutProperty->UpdateIndicatorBackgroundColor(Color::RED);
+    ASSERT_TRUE(layoutProperty->GetIndicatorBackgroundColor().has_value());
+    EXPECT_EQ(layoutProperty->GetIndicatorBackgroundColor().value(), Color::RED);
+    pattern->OnColorConfigurationUpdate();
+    EXPECT_TRUE(layoutProperty->GetIndicatorBackgroundColor().has_value());
+    EXPECT_NE(layoutProperty->GetIndicatorBackgroundColor().value(), Color::RED);
+}
+
+/**
+ * @tc.name: OnThemeScopeUpdate_UserIndicator_RefreshItem
+ * @tc.desc: UpdateOriginalItemStyleThemeColors refreshes cached item colors to new theme
+ * @tc.type: FUNC
+ */
+HWTEST_F(ContainerPickerPatternTest, OnThemeScopeUpdate_UserIndicator_RefreshItem, TestSize.Level1)
+{
+    auto frameNode = CreateContainerPickerNode();
+    ASSERT_NE(frameNode, nullptr);
+    auto pattern = frameNode->GetPattern<ContainerPickerPattern>();
+    ASSERT_NE(pattern, nullptr);
+    auto theme = frameNode->GetTheme<ContainerPickerTheme>(true);
+    ASSERT_NE(theme, nullptr);
+    Color themeColor = theme->GetFontColor();
+    Color oldColor = Color::BLUE;
+    ASSERT_NE(oldColor, themeColor);
+    pattern->cachedThemeFontColor_ = oldColor;
+    ContainerPickerTextProperties orig;
+    orig.currentColor = oldColor;
+    pattern->originalItemStyle_[0] = orig;
+    pattern->UpdateOriginalItemStyleThemeColors();
+    EXPECT_EQ(pattern->cachedThemeFontColor_, themeColor);
+    EXPECT_EQ(pattern->originalItemStyle_[0].currentColor, themeColor);
 }
 } // namespace OHOS::Ace::NG
