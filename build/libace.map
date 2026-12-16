@@ -6397,6 +6397,7 @@
       "OHOS::Ace::NG::TextAdaptFontSizer::DidExceedMaxLines(OHOS::Ace::NG::SizeT<float> const&)";
       "OHOS::Ace::NG::TextAdaptFontSizer::IsAdaptExceedLimit(OHOS::Ace::NG::SizeT<float> const&)";
       "OHOS::Ace::NG::TextAdaptFontSizer::IsNeedAdaptFontSize(OHOS::Ace::TextStyle const&, OHOS::Ace::NG::LayoutConstraintT<float> const&)";
+      "OHOS::Ace::NG::TextAdaptFontSizer::IsNeedAdaptFontSize(double const&, double const&)";
       "OHOS::Ace::NG::TextAdaptFontSizer::SetAdaptFontSizeLineHeight(OHOS::Ace::Dimension const&, OHOS::Ace::TextStyle const&)";
       "OHOS::Ace::NG::TextAdaptFontSizer::AdaptMinFontSize(OHOS::Ace::TextStyle&, std::__h::basic_string<char16_t, std::__h::char_traits<char16_t>, std::__h::allocator<char16_t>> const&, OHOS::Ace::Dimension const&, OHOS::Ace::NG::LayoutConstraintT<float> const&, OHOS::Ace::NG::LayoutWrapper*)";
       "OHOS::Ace::NG::TextAdaptFontSizer::AdaptMaxFontSize(OHOS::Ace::TextStyle&, std::__h::basic_string<char16_t, std::__h::char_traits<char16_t>, std::__h::allocator<char16_t>> const&, OHOS::Ace::Dimension const&, OHOS::Ace::NG::LayoutConstraintT<float> const&, OHOS::Ace::NG::LayoutWrapper*)";

@@ -1383,7 +1383,7 @@ bool TextFieldLayoutAlgorithm::AdaptInlineFocusFontSize(TextStyle& textStyle, co
     double maxFontSize = 0.0;
     double minFontSize = 0.0;
     GetAdaptMaxMinFontSize(textStyle, maxFontSize, minFontSize, contentConstraint);
-    if (LessNotEqual(maxFontSize, minFontSize) || LessOrEqual(minFontSize, 0.0)) {
+    if (!TextAdaptFontSizer::IsNeedAdaptFontSize(maxFontSize, minFontSize)) {
         return CreateParagraphAndLayout(textStyle, content, contentConstraint, layoutWrapper, false);
     }
     double stepSize = 0.0;
@@ -1448,7 +1448,7 @@ bool TextFieldLayoutAlgorithm::AdaptInlineFocusMinFontSize(TextStyle& textStyle,
     double maxFontSize = 0.0;
     double minFontSize = 0.0;
     GetAdaptMaxMinFontSize(textStyle, maxFontSize, minFontSize, contentConstraint);
-    if (LessNotEqual(maxFontSize, minFontSize) || LessOrEqual(minFontSize, 0.0)) {
+    if (!TextAdaptFontSizer::IsNeedAdaptFontSize(maxFontSize, minFontSize)) {
         return CreateParagraphAndLayout(textStyle, content, contentConstraint, layoutWrapper, false);
     }
     double stepSize = 0.0;

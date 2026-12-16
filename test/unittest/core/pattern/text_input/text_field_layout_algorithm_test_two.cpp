@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <limits>
+
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/components_ng/render/mock_paragraph.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
@@ -1386,6 +1388,81 @@ HWTEST_F(TextFieldLayoutAlgorithmTestTwo, IsNeedAdaptFontSize011, TestSize.Level
 
     auto constraint = CreateContentConstraint({});
     EXPECT_FALSE(textInputLayoutAlgorithm->IsNeedAdaptFontSize(textStyle, textFieldLayoutProperty, constraint));
+}
+
+/**
+ * @tc.name: MeasureContentWithInfiniteAdaptFontSizes
+ * @tc.desc: Equal infinite bounds must fall back to a normal paragraph.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, MeasureContentWithInfiniteAdaptFontSizes, TestSize.Level1)
+{
+    SetupTextFieldTest(DEFAULT_TEXT, [](TextFieldModelNG& model) {
+        const Dimension infiniteSize(std::numeric_limits<double>::infinity(), DimensionUnit::FP);
+        model.SetAdaptMinFontSize(infiniteSize);
+        model.SetAdaptMaxFontSize(infiniteSize);
+    });
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    EXPECT_TRUE(algorithm->MeasureContent(CreateContentConstraint({}), AceType::RawPtr(layoutWrapper_)).has_value());
+    EXPECT_NE(algorithm->GetParagraph(), nullptr);
+    EXPECT_FALSE(pattern_->adaptFontSize_.has_value());
+}
+
+/**
+ * @tc.name: MeasureContentWithExtremeAdaptMaxFontSize
+ * @tc.desc: An unbounded maximum must skip the descending search used by Search.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, MeasureContentWithExtremeAdaptMaxFontSize, TestSize.Level1)
+{
+    SetupTextFieldTest(DEFAULT_TEXT, [](TextFieldModelNG& model) {
+        model.SetHeightAdaptivePolicy(TextHeightAdaptivePolicy::LAYOUT_CONSTRAINT_FIRST);
+        model.SetAdaptMinFontSize(1.0_fp);
+        model.SetAdaptMaxFontSize(Dimension(std::numeric_limits<double>::max(), DimensionUnit::FP));
+    });
+    auto algorithm = GetTextFieldLayoutAlgorithm();
+    ASSERT_NE(algorithm, nullptr);
+    EXPECT_TRUE(algorithm->MeasureContent(CreateContentConstraint({}), AceType::RawPtr(layoutWrapper_)).has_value());
+    EXPECT_NE(algorithm->GetParagraph(), nullptr);
+    EXPECT_FALSE(pattern_->adaptFontSize_.has_value());
+}
+
+/**
+ * @tc.name: IsNeedAdaptFontSize012
+ * @tc.desc: Reject non-finite and unbounded pixel sizes even when passed directly to the sizer.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, IsNeedAdaptFontSize012, TestSize.Level1)
+{
+    const auto infinity = std::numeric_limits<double>::infinity();
+    EXPECT_FALSE(TextAdaptFontSizer::IsNeedAdaptFontSize(infinity, infinity));
+    EXPECT_FALSE(TextAdaptFontSizer::IsNeedAdaptFontSize(infinity, 1.0));
+    EXPECT_FALSE(TextAdaptFontSizer::IsNeedAdaptFontSize(std::numeric_limits<double>::max(), 1.0));
+    EXPECT_FALSE(TextAdaptFontSizer::IsNeedAdaptFontSize(std::numeric_limits<float>::max(), 1.0));
+    EXPECT_FALSE(TextAdaptFontSizer::IsNeedAdaptFontSize(LayoutInfinity<double>(), 1.0));
+    EXPECT_FALSE(TextAdaptFontSizer::IsNeedAdaptFontSize(20.0, std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_TRUE(TextAdaptFontSizer::IsNeedAdaptFontSize(20.0, 20.0));
+}
+
+/**
+ * @tc.name: ResetInvalidAdaptFontSize
+ * @tc.desc: An overflowing bound clears the previous style value and allows later valid updates.
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldLayoutAlgorithmTestTwo, ResetInvalidAdaptFontSize, TestSize.Level1)
+{
+    TextStyle style;
+    style.SetAdaptMinFontSize(10.0_px);
+    style.SetAdaptMaxFontSize(20.0_px);
+    style.SetAdaptMinFontSize(Dimension(std::numeric_limits<double>::infinity()));
+    style.SetAdaptMaxFontSize(Dimension(std::numeric_limits<double>::max()));
+    EXPECT_EQ(style.GetAdaptMinFontSize(), Dimension());
+    EXPECT_EQ(style.GetAdaptMaxFontSize(), Dimension());
+
+    style.SetAdaptMinFontSize(12.0_px);
+    style.SetAdaptMaxFontSize(24.0_px);
+    EXPECT_TRUE(TextAdaptFontSizer::IsNeedAdaptFontSize(style, CreateContentConstraint({})));
 }
 
 /**
