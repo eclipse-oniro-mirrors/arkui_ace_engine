@@ -33,6 +33,9 @@
 #include "interfaces/native/native_dialog.h"
 #include "interfaces/native/native_node_napi.h"
 #include "interfaces/native/native_render.h"
+#include "interfaces/native/native_styled_string_descriptor.h"
+#include "interfaces/native/node_attributes/text_common.h"
+#include "interfaces/native/native_styled_string.h"
 #include "interfaces/native/node/animate_impl.h"
 #include "interfaces/native/node/config_manager.h"
 #include "interfaces/native/node/node_model.h"
@@ -655,6 +658,48 @@ TEST_P(UiThreadAnimateTableLogTest, LogModeProducesDiagnostic)
 namespace {
 #define SCOPE_ENTRY(api) { #api, [] { CallWithDefaultArgs(api); } }
 const ScopeEntry SCOPE_ENTRIES[] = {
+    SCOPE_ENTRY(OH_ArkUI_RegisterSystemFontStyleChangeEvent),
+    SCOPE_ENTRY(OH_ArkUI_UnregisterSystemFontStyleChangeEvent),
+    SCOPE_ENTRY(OH_ArkUI_TextContentBaseController_DeleteBackward),
+    SCOPE_ENTRY(OH_ArkUI_TextContentBaseController_ScrollToVisible),
+    SCOPE_ENTRY(OH_ArkUI_TextController_SetStyledString),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinate),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetCharacterPositionAtCoordinateWithEncoding),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetCharacterRangeForGlyphRange),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetCharacterRangeForGlyphRangeWithEncoding),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetGlyphPositionAtCoordinate),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRange),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetGlyphRangeForCharacterRangeWithEncoding),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetLineCount),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetLineMetrics),
+    SCOPE_ENTRY(OH_ArkUI_TextLayoutManager_GetRectsForRange),
+    SCOPE_ENTRY(OH_ArkUI_ConvertToHtml),
+    SCOPE_ENTRY(OH_ArkUI_MarshallStyledStringDescriptor),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_AppendStyledString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_ClearStyles),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_Create),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_CreateWithCustomSpan),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_CreateWithImageAttachment),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_CreateWithString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_Destroy),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_FromHtml),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_GetLength),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_GetString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_GetStyles),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_InsertString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_InsertStyledString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_InvalidateCustomSpan),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_IsEqual),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_RemoveString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_RemoveStyle),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_ReplaceString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_ReplaceStyle),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_ReplaceStyledString),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_SetStyle),
+    SCOPE_ENTRY(OH_ArkUI_StyledString_Descriptor_SubStyledString),
+    SCOPE_ENTRY(OH_ArkUI_TextEditorChangeEvent_GetPreviewStyledString),
+    SCOPE_ENTRY(OH_ArkUI_TextEditorChangeEvent_GetReplacementStyledString),
+    SCOPE_ENTRY(OH_ArkUI_UnmarshallStyledStringDescriptor),
     SCOPE_ENTRY(OH_ArkUI_ArcSwiper_FinishAnimation),
     SCOPE_ENTRY(OH_ArkUI_ArcSwiper_ShowNext),
     SCOPE_ENTRY(OH_ArkUI_ArcSwiper_ShowPrevious),
