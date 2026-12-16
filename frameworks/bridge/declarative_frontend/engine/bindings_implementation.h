@@ -53,9 +53,20 @@ public:
         return options_;
     }
 
+    void SetClassName(const char* className)
+    {
+        className_ = className == nullptr ? "" : className;
+    }
+
+    const char* ClassName() const
+    {
+        return className_.c_str();
+    }
+
 private:
     const char* name_;
     MethodOptions options_;
+    std::string className_;
 };
 
 template<typename Class, typename ReturnType, typename... Args>
@@ -388,18 +399,6 @@ public:
      *  \return The javascript name
      */
     static const char* JSName();
-
-    /**
-     *  Set the Javascript name of class C
-     *  \param name A string literal
-     */
-    static void SetClassName(const char* name);
-
-    /**
-     *  Get the Javascript name of class C
-     *  \return The javascript name
-     */
-    static const char* ClassName();
 
     /**
      *  Create new instance of declared class

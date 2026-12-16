@@ -23,7 +23,7 @@ thread_local std::string JSClassImpl<T, ImplDetail>::jsName;
 template<typename C, template<typename> typename ImplDetail>
 void JSClassImpl<C, ImplDetail>::Declare(const char* name)
 {
-    SetClassName(name);
+    jsName = name;
     ImplDetail<C>::Declare(name);
 }
 
@@ -32,20 +32,26 @@ template<typename Base, typename R, typename... Args>
 void JSClassImpl<C, ImplDetail>::Method(const char* name, R (Base::*func)(Args...), MethodOptions options)
 {
     static_assert(std::is_base_of_v<Base, C>, "Trying to bind an unrelated method!");
-    ImplDetail<C>::Method(name, new FunctionBinding(name, options, func));
+    auto* binding = new FunctionBinding(name, options, func);
+    binding->SetClassName(jsName.c_str());
+    ImplDetail<C>::Method(name, binding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
 template<typename R, typename... Args>
 void JSClassImpl<C, ImplDetail>::StaticMethod(const char* name, R (*func)(Args...), MethodOptions options)
 {
-    ImplDetail<C>::StaticMethod(name, new StaticFunctionBinding(name, options, func));
+    auto* binding = new StaticFunctionBinding(name, options, func);
+    binding->SetClassName(jsName.c_str());
+    ImplDetail<C>::StaticMethod(name, binding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
 void JSClassImpl<C, ImplDetail>::StaticMethod(const char* name, JSFunctionCallback func)
 {
-    ImplDetail<C>::StaticMethod(name, new StaticFunctionBinding(name, MethodOptions::NONE, func));
+    auto* binding = new StaticFunctionBinding(name, MethodOptions::NONE, func);
+    binding->SetClassName(jsName.c_str());
+    ImplDetail<C>::StaticMethod(name, binding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
@@ -53,7 +59,9 @@ template<typename T>
 void JSClassImpl<C, ImplDetail>::CustomMethod(const char* name, MemberFunctionCallback<T> callback)
 {
     static_assert(std::is_base_of_v<T, C>, "Trying to bind an unrelated method!");
-    ImplDetail<C>::CustomMethod(name, new FunctionBinding(name, MethodOptions::NONE, callback));
+    auto* binding = new FunctionBinding(name, MethodOptions::NONE, callback);
+    binding->SetClassName(jsName.c_str());
+    ImplDetail<C>::CustomMethod(name, binding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
@@ -66,7 +74,9 @@ template<typename C, template<typename> typename ImplDetail>
 template<typename T>
 void JSClassImpl<C, ImplDetail>::CustomMethod(const char* name, JSMemberFunctionCallback<T> callback)
 {
-    ImplDetail<C>::CustomMethod(name, new FunctionBinding(name, MethodOptions::NONE, callback));
+    auto* binding = new FunctionBinding(name, MethodOptions::NONE, callback);
+    binding->SetClassName(jsName.c_str());
+    ImplDetail<C>::CustomMethod(name, binding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
@@ -75,8 +85,11 @@ void JSClassImpl<C, ImplDetail>::CustomProperty(
     const char* name, MemberFunctionGetCallback<T> getter, MemberFunctionSetCallback<T> setter)
 {
     static_assert(std::is_base_of_v<T, C>, "Trying to bind an unrelated method!");
-    ImplDetail<C>::CustomProperty(name, new FunctionBinding(name, MethodOptions::NONE, getter),
-        new FunctionBinding(name, MethodOptions::NONE, setter));
+    auto* getterBinding = new FunctionBinding(name, MethodOptions::NONE, getter);
+    getterBinding->SetClassName(jsName.c_str());
+    auto* setterBinding = new FunctionBinding(name, MethodOptions::NONE, setter);
+    setterBinding->SetClassName(jsName.c_str());
+    ImplDetail<C>::CustomProperty(name, getterBinding, setterBinding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
@@ -91,8 +104,11 @@ template<typename T>
 void JSClassImpl<C, ImplDetail>::CustomProperty(
     const char* name, JSMemberFunctionCallback<T> getter, JSMemberFunctionCallback<T> setter)
 {
-    ImplDetail<C>::CustomProperty(name, new FunctionBinding(name, MethodOptions::NONE, getter),
-        new FunctionBinding(name, MethodOptions::NONE, setter));
+    auto* getterBinding = new FunctionBinding(name, MethodOptions::NONE, getter);
+    getterBinding->SetClassName(jsName.c_str());
+    auto* setterBinding = new FunctionBinding(name, MethodOptions::NONE, setter);
+    setterBinding->SetClassName(jsName.c_str());
+    ImplDetail<C>::CustomProperty(name, getterBinding, setterBinding);
 }
 
 template<typename C, template<typename> typename ImplDetail>
@@ -166,18 +182,6 @@ void JSClassImpl<C, ImplDetail>::InheritAndBind(
 
 template<typename C, template<typename> typename ImplDetail>
 const char* JSClassImpl<C, ImplDetail>::JSName()
-{
-    return jsName.c_str();
-}
-
-template<typename C, template<typename> typename ImplDetail>
-void JSClassImpl<C, ImplDetail>::SetClassName(const char* name)
-{
-    jsName = name;
-}
-
-template<typename C, template<typename> typename ImplDetail>
-const char* JSClassImpl<C, ImplDetail>::ClassName()
 {
     return jsName.c_str();
 }

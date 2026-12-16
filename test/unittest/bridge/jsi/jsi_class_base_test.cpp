@@ -273,12 +273,14 @@ HWTEST_F(JsiClassBaseTest, JsiClassBaseInheritImpl002, TestSize.Level1)
 }
 
 namespace {
-struct JSClassImplTestDummyA {};
-struct JSClassImplTestDummyB {};
-struct JSClassImplTestDummyC {};
+struct JSFunctionBindingDummy {
+    void TestMethod() {}
+};
+
+void TestStaticFunction() {}
 } // namespace
 
-class JSClassImplTest : public testing::Test {
+class IFunctionBindingTest : public testing::Test {
 public:
     static void SetUpTestSuite() {}
     static void TearDownTestSuite() {}
@@ -287,34 +289,41 @@ public:
 };
 
 /**
- * @tc.name: JSClassImplClassName001
- * @tc.desc: Test SetClassName and ClassName roundtrip
+ * @tc.name: IFunctionBindingClassName001
+ * @tc.desc: Test SetClassName and ClassName roundtrip on a member function binding
  * @tc.type: FUNC
  */
-HWTEST_F(JSClassImplTest, JSClassImplClassName001, TestSize.Level1)
+HWTEST_F(IFunctionBindingTest, IFunctionBindingClassName001, TestSize.Level1)
 {
-    JSClass<JSClassImplTestDummyA>::SetClassName("RoundTripClass");
-    EXPECT_STREQ(JSClass<JSClassImplTestDummyA>::ClassName(), "RoundTripClass");
+    // Bindings self-register into a thread-local registry that owns them; do not delete.
+    auto* binding = new FunctionBinding<JSFunctionBindingDummy, void>(
+        "TestMethod", MethodOptions::NONE, &JSFunctionBindingDummy::TestMethod);
+    binding->SetClassName("DummyClass");
+    EXPECT_STREQ(binding->ClassName(), "DummyClass");
+    EXPECT_STREQ(binding->Name(), "TestMethod");
 }
 
 /**
- * @tc.name: JSClassImplClassName002
- * @tc.desc: Test ClassName is consistent with JSName
- * @tc.type: FUNC
- */
-HWTEST_F(JSClassImplTest, JSClassImplClassName002, TestSize.Level1)
-{
-    JSClass<JSClassImplTestDummyB>::SetClassName("CompatClass");
-    EXPECT_STREQ(JSClass<JSClassImplTestDummyB>::ClassName(), JSClass<JSClassImplTestDummyB>::JSName());
-}
-
-/**
- * @tc.name: JSClassImplClassName003
+ * @tc.name: IFunctionBindingClassName002
  * @tc.desc: Test ClassName returns empty string before SetClassName
  * @tc.type: FUNC
  */
-HWTEST_F(JSClassImplTest, JSClassImplClassName003, TestSize.Level1)
+HWTEST_F(IFunctionBindingTest, IFunctionBindingClassName002, TestSize.Level1)
 {
-    EXPECT_STREQ(JSClass<JSClassImplTestDummyC>::ClassName(), "");
+    auto* binding = new FunctionBinding<JSFunctionBindingDummy, void>(
+        "TestMethod", MethodOptions::NONE, &JSFunctionBindingDummy::TestMethod);
+    EXPECT_STREQ(binding->ClassName(), "");
+}
+
+/**
+ * @tc.name: IFunctionBindingClassName003
+ * @tc.desc: Test SetClassName and ClassName on a static function binding
+ * @tc.type: FUNC
+ */
+HWTEST_F(IFunctionBindingTest, IFunctionBindingClassName003, TestSize.Level1)
+{
+    auto* binding = new StaticFunctionBinding<void>("TestStatic", MethodOptions::NONE, &TestStaticFunction);
+    binding->SetClassName("DummyClass");
+    EXPECT_STREQ(binding->ClassName(), "DummyClass");
 }
 
