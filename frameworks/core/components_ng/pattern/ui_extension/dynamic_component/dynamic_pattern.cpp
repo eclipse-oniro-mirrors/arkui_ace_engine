@@ -255,6 +255,14 @@ void DynamicPattern::OnAccessibilityParentRectInfoUpdate()
     dynamicComponentRenderer_->OnAccessibilityParentRectInfoUpdate();
 }
 
+void DynamicPattern::OnWindowPurgableChange(bool pin)
+{
+    PLATFORM_LOGI("OnWindowPurgableChange, pin: %{public}d, hasRenderer: %{public}d", pin,
+        dynamicComponentRenderer_ != nullptr);
+    CHECK_NULL_VOID(dynamicComponentRenderer_);
+    dynamicComponentRenderer_->OnWindowPurgableChange(pin);
+}
+
 void DynamicPattern::FireOnErrorCallbackOnUI(
     int32_t code, const std::string& name, const std::string& msg)
 {

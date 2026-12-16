@@ -97,6 +97,7 @@ public:
     virtual bool CheckWorkerMaxConstraint(int32_t workerId) { return false; }
     virtual void UpdateParentOffsetToWindow(const OffsetF& offset) = 0;
     virtual void OnAccessibilityParentRectInfoUpdate() {}
+    virtual void OnWindowPurgableChange(bool pin) {}
 
     virtual void Dump(RendererDumpInfo &rendererDumpInfo) {}
     virtual void NotifyUieDump(const std::vector<std::string>& params, std::vector<std::string>& info) {}
