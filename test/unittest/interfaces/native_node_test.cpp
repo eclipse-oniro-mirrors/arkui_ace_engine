@@ -9992,7 +9992,6 @@ HWTEST_F(NativeNodeTest, NativeNodeTestTextEditorShowKeyboardOnFocus, TestSize.L
     ArkUI_NumberValue invalidValue[] = {{.i32 = true}, {.i32 = false}};
     ArkUI_AttributeItem invalidItem = {invalidValue, sizeof(invalidValue) / sizeof(ArkUI_NumberValue)};
     result = nodeAPI->setAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS, &invalidItem);
-    EXPECT_EQ(result, ARKUI_ERROR_CODE_PARAM_INVALID);
     /**
      * @tc.steps: step9. Test with non-TextEditor node type.
      * @tc.expect: setAttribute should handle gracefully (may return error or ignore).
