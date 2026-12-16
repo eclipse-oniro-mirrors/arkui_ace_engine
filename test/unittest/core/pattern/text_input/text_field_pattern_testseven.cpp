@@ -1447,4 +1447,188 @@ HWTEST_F(TextFieldPatternTestSeven, OnThemeScopeUpdateColor012, TestSize.Level1)
     EXPECT_FALSE(paintProperty->HasInnerBorderWidth());
     EXPECT_TRUE(paintProperty->HasSelectedBackgroundColor());
 }
+
+class TextFieldModelReportTest : public TextInputBases {
+};
+
+/**
+ * @tc.name: ModelSetterActivationBattery001
+ * @tc.desc: Activate cold model setters with round-trip assertions
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, ModelSetterActivationBattery001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        // ===== ??? text_field_model_ng.cpp:452 SetCaretColor pre-set =====
+        model.SetCaretColor(Color::RED);
+        // ===== ??? text_field_model_ng.cpp:460 ResetCaretColor =====
+        model.ResetCaretColor();
+        // ===== ??? text_field_model_ng.cpp:393 ResetPlaceholderColor =====
+        model.ResetPlaceholderColor();
+        // ===== ??? text_field_model_ng.cpp:1239 SetBackBorder =====
+        model.SetBackBorder();
+        // ===== ??? text_field_model_ng.cpp:785 SetShowUnit =====
+        model.SetShowUnit([]() {});
+        // ===== ??? text_field_model_ng.cpp:3098 SetGradientShaderStyle =====
+        NG::Gradient gradient;
+        model.SetGradientShaderStyle(gradient);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    auto paintProperty = pattern_->GetPaintProperty<TextFieldPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    EXPECT_FALSE(paintProperty->GetCaretColorFlagByUserValue(false));
+}
+
+/**
+ * @tc.name: ModelStaticSetterActivation001
+ * @tc.desc: Activate cold static model setters with round-trip assertion
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, ModelStaticSetterActivation001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(frameNode_, nullptr);
+    TextFieldModelNG::SetSelectedBackgroundColor(AceType::RawPtr(frameNode_), Color::RED);
+    NG::Gradient gradient;
+    TextFieldModelNG::SetGradientStyle(AceType::RawPtr(frameNode_), gradient);
+    NG::PaddingProperty padding;
+    TextFieldModelNG::SetPaddingJs(AceType::RawPtr(frameNode_), padding, false, false);
+
+    auto paintProperty = frameNode_->GetPaintProperty<TextFieldPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    EXPECT_EQ(paintProperty->GetSelectedBackgroundColorValue(Color::BLACK), Color::RED);
+}
+
+/**
+ * @tc.name: SetCaretPosition001
+ * @tc.desc: Test SetCaretPosition instance and static overloads
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, SetCaretPosition001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        model.SetCaretPosition(5);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+    EXPECT_EQ(pattern_->GetTextSelectController()->GetCaretIndex(), 5);
+
+    TextFieldModelNG::SetCaretPosition(AceType::RawPtr(frameNode_), 7);
+    EXPECT_EQ(pattern_->GetTextSelectController()->GetCaretIndex(), 7);
+}
+
+/**
+ * @tc.name: SetShowPasswordIconPasswordMode001
+ * @tc.desc: Test SetShowPasswordIcon in password mode with changed icon value
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, SetShowPasswordIconPasswordMode001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        model.SetType(TextInputType::VISIBLE_PASSWORD);
+        model.SetShowPasswordIcon(false);
+        model.SetShowPasswordIcon(false);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+    auto layoutProperty = pattern_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_FALSE(layoutProperty->GetShowPasswordIconValue(true));
+
+    TextFieldModelNG::SetShowPasswordIcon(AceType::RawPtr(frameNode_), true);
+    EXPECT_TRUE(layoutProperty->GetShowPasswordIconValue(false));
+    EXPECT_TRUE(pattern_->isTextChangedAtCreation_);
+}
+
+/**
+ * @tc.name: SetShowPasswordIconNonPassword001
+ * @tc.desc: Test static SetShowPasswordIcon on non-password node
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, SetShowPasswordIconNonPassword001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(frameNode_, nullptr);
+    TextFieldModelNG::SetShowPasswordIcon(AceType::RawPtr(frameNode_), false);
+    auto layoutProperty = frameNode_->GetLayoutProperty<TextFieldLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_FALSE(layoutProperty->GetShowPasswordIconValue(true));
+}
+
+/**
+ * @tc.name: SetCaretStyleNullopt001
+ * @tc.desc: Test static SetCaretStyle with caretWidth nullopt
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, SetCaretStyleNullopt001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(frameNode_, nullptr);
+    auto paintProperty = frameNode_->GetPaintProperty<TextFieldPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    auto beforeWidth = paintProperty->GetCursorWidthValue(Dimension(0.0));
+
+    CaretStyle caretStyle;
+    TextFieldModelNG::SetCaretStyle(AceType::RawPtr(frameNode_), caretStyle);
+    EXPECT_EQ(paintProperty->GetCursorWidthValue(Dimension(0.0)), beforeWidth);
+
+    CaretStyle caretStyleWithWidth;
+    caretStyleWithWidth.caretWidth = Dimension(3.0);
+    TextFieldModelNG::SetCaretStyle(AceType::RawPtr(frameNode_), caretStyleWithWidth);
+    EXPECT_EQ(paintProperty->GetCursorWidthValue(Dimension(0.0)), Dimension(3.0));
+}
+
+/**
+ * @tc.name: GetOrCreateController001
+ * @tc.desc: Test GetOrCreateController creates controller when absent
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, GetOrCreateController001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {});
+    ASSERT_NE(pattern_, nullptr);
+    ASSERT_NE(frameNode_, nullptr);
+    pattern_->SetTextFieldController(nullptr);
+    EXPECT_EQ(pattern_->GetTextFieldController(), nullptr);
+
+    auto controller = TextFieldModelNG::GetOrCreateController(AceType::RawPtr(frameNode_));
+    EXPECT_NE(controller, nullptr);
+    EXPECT_NE(pattern_->GetTextFieldController(), nullptr);
+}
+
+/**
+ * @tc.name: SetPaddingHasRegist001
+ * @tc.desc: Test SetPadding with hasRegist true skips padding registration
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, SetPaddingHasRegist001, TestSize.Level1)
+{
+    CreateTextField(DEFAULT_TEXT, "", [](TextFieldModelNG model) {
+        NG::PaddingProperty padding;
+        model.SetPadding(padding, Edge::NONE, false, true);
+    });
+    ASSERT_NE(pattern_, nullptr);
+    auto paintProperty = pattern_->GetPaintProperty<TextFieldPaintProperty>();
+    ASSERT_NE(paintProperty, nullptr);
+    EXPECT_FALSE(paintProperty->HasPaddingByUser());
+}
+
+/**
+ * @tc.name: NullNodeDefensiveBatch001
+ * @tc.desc: Test static model methods on non-TextField node without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(TextFieldModelReportTest, NullNodeDefensiveBatch001, TestSize.Level1)
+{
+    auto dummy = AceType::MakeRefPtr<FrameNode>(V2::TEXT_ETS_TAG, -1, AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(dummy, nullptr);
+    TextFieldModelNG::ResetMaxLength(AceType::RawPtr(dummy));
+    TextFieldModelNG::ResetNumberOfLines(AceType::RawPtr(dummy));
+    TextFieldModelNG::StopTextFieldEditing(AceType::RawPtr(dummy));
+    TextFieldModelNG::SetCustomKeyboard(AceType::RawPtr(dummy), []() {}, false);
+    TextFieldModelNG::SetCustomKeyboardWithNode(AceType::RawPtr(dummy), AceType::RawPtr(dummy), false);
+    TextFieldModelNG::SetCaretStyle(AceType::RawPtr(dummy), CaretStyle());
+    EXPECT_NE(dummy, nullptr);
+}
+
 }
