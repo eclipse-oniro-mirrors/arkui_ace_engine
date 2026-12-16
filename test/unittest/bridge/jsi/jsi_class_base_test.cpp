@@ -177,3 +177,97 @@ HWTEST_F(JsiClassBaseTest, JsiClassBaseDeclareImpl002, TestSize.Level1)
     EXPECT_TRUE(staticFns.empty());
 }
 
+/**
+ * @tc.name: JsiClassBaseUnDeclareImpl001
+ * @tc.desc: Test UnDeclareImpl clears className and all function maps
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseUnDeclareImpl001, TestSize.Level1)
+{
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    panda::Global<panda::FunctionRef> classFn;
+    std::string className = "someClass";
+
+    // Insert dummy entries (empty Global handles are safe to clear)
+    staticFns.emplace("staticMethod", panda::Global<panda::FunctionRef>());
+    customFns.emplace("customMethod", panda::Global<panda::FunctionRef>());
+    customGetFns.emplace("getter", panda::Global<panda::FunctionRef>());
+    customSetFns.emplace("setter", panda::Global<panda::FunctionRef>());
+
+    JsiClassBase::UnDeclareImpl(className, staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    EXPECT_TRUE(className.empty());
+    EXPECT_TRUE(staticFns.empty());
+    EXPECT_TRUE(customFns.empty());
+    EXPECT_TRUE(customGetFns.empty());
+    EXPECT_TRUE(customSetFns.empty());
+}
+
+/**
+ * @tc.name: JsiClassBaseUnDeclareImpl002
+ * @tc.desc: Test UnDeclareImpl with already-empty maps (should be safe)
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseUnDeclareImpl002, TestSize.Level1)
+{
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+    JsiFunctionMap customGetFns;
+    JsiFunctionMap customSetFns;
+    panda::Global<panda::FunctionRef> classFn;
+    std::string className;
+
+    JsiClassBase::UnDeclareImpl(className, staticFns, customFns, customGetFns, customSetFns, classFn);
+
+    EXPECT_TRUE(className.empty());
+    EXPECT_TRUE(staticFns.empty());
+}
+
+/**
+ * @tc.name: JsiClassBaseInheritImpl001
+ * @tc.desc: Test InheritImpl copies base functions without overriding existing ones
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseInheritImpl001, TestSize.Level1)
+{
+    JsiFunctionMap baseStaticFns;
+    JsiFunctionMap baseCustomFns;
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+
+    // Insert dummy entries (empty Global handles are safe to clear)
+    staticFns.emplace("existingStatic", panda::Global<panda::FunctionRef>());
+    customFns.emplace("existingCustom", panda::Global<panda::FunctionRef>());
+    baseStaticFns.emplace("existingStatic", panda::Global<panda::FunctionRef>());
+    baseStaticFns.emplace("newStatic", panda::Global<panda::FunctionRef>());
+    baseCustomFns.emplace("newCustom", panda::Global<panda::FunctionRef>());
+
+    JsiClassBase::InheritImpl(baseStaticFns, baseCustomFns, staticFns, customFns);
+
+    EXPECT_EQ(staticFns.size(), 2); // existingStatic kept, newStatic added
+    EXPECT_EQ(customFns.size(), 2);
+    EXPECT_NE(staticFns.find("newStatic"), staticFns.end());
+    EXPECT_NE(customFns.find("newCustom"), customFns.end());
+}
+
+/**
+ * @tc.name: JsiClassBaseInheritImpl002
+ * @tc.desc: Test InheritImpl with empty base maps (should be safe no-op)
+ * @tc.type: FUNC
+ */
+HWTEST_F(JsiClassBaseTest, JsiClassBaseInheritImpl002, TestSize.Level1)
+{
+    JsiFunctionMap baseStaticFns;
+    JsiFunctionMap baseCustomFns;
+    JsiFunctionMap staticFns;
+    JsiFunctionMap customFns;
+
+    JsiClassBase::InheritImpl(baseStaticFns, baseCustomFns, staticFns, customFns);
+
+    EXPECT_TRUE(staticFns.empty());
+    EXPECT_TRUE(customFns.empty());
+}
+

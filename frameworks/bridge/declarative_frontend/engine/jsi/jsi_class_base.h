@@ -25,12 +25,31 @@
 namespace OHOS::Ace::Framework {
 using JsiFunctionMap = std::unordered_map<std::string, panda::Global<panda::FunctionRef>>;
 
+struct JsiClassConstructorBinding {
+    JSFunctionCallback jsConstructor = nullptr;
+    JSDestructorCallbackErased jsDestructorErased = nullptr;
+    JSGCMarkCallbackErased jsGcMarkErased = nullptr;
+};
+
 class JsiClassBase {
 public:
     static void DeclareImpl(const char* name, std::string& className,
         JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
         JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
         panda::Global<panda::FunctionRef>& classFn);
+
+    static void UnDeclareImpl(std::string& className,
+        JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
+        JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
+        panda::Global<panda::FunctionRef>& classFn);
+
+    static void AddMethodImpl(const char* name, FunctionCallback callback, void* data, JsiFunctionMap& customFns);
+
+    static void AddStaticMethodImpl(const char* name, FunctionCallback callback, void* data,
+        JsiFunctionMap& staticFns);
+
+    static void AddGetterSetterImpl(const char* name, FunctionCallback getCb, void* getData,
+        FunctionCallback setCb, void* setData, JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns);
 
     static void AddStaticMethodJSImpl(const char* name,
         StaticFunctionBinding<void, const JSCallbackInfo&>* binding,
@@ -42,10 +61,24 @@ public:
     static void AddCustomStaticMethodImpl(const char* name,
         FunctionCallback callback, JsiFunctionMap& staticFns);
 
+    static void StaticConstantImpl(const char* name, const std::string& val,
+        panda::Global<panda::FunctionRef>& classFn);
+
     static void BindImpl(BindingTarget t, const char* jsName, const std::string& classDisplayName,
-        FunctionCallback classNativeCallback, JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
+        FunctionCallback classNativeCallback, void* ctorData, JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
         JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
         panda::Global<panda::FunctionRef>& classFn);
+
+    static void InheritImpl(JsiFunctionMap& baseStaticFns, JsiFunctionMap& baseCustomFns,
+        JsiFunctionMap& staticFns, JsiFunctionMap& customFns);
+
+    static void InheritAndBindImpl(BindingTarget t, const char* jsName, const std::string& classDisplayName,
+        const char* baseJsName, FunctionCallback ctorInterceptor, JsiClassConstructorBinding& jsCtorBinding,
+        JSFunctionCallback ctor, JSDestructorCallbackErased dtor, JSGCMarkCallbackErased gcMark,
+        JsiFunctionMap& staticFns, JsiFunctionMap& customFns, JsiFunctionMap& customGetFns,
+        JsiFunctionMap& customSetFns, panda::Global<panda::FunctionRef>& classFn);
+
+    static panda::Local<panda::JSValueRef> NewInstanceImpl(panda::Global<panda::FunctionRef>& classFn);
 
     using UnDeclareFunc = void (*)();
     static void RegisterUnDeclare(UnDeclareFunc func);
