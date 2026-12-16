@@ -306,6 +306,19 @@ int32_t UiContentStub::OnRemoteRequest(uint32_t code, MessageParcel& data, Messa
     return 0;
 }
 
+namespace {
+// Read the trailing windowId field. It is always appended by the matching proxy
+// of the same image. A failed read keeps the original routing (-1).
+int32_t ReadWindowId(MessageParcel& data)
+{
+    int32_t windowId = -1;
+    if (!data.ReadInt32(windowId)) {
+        return -1;
+    }
+    return windowId;
+}
+} // namespace
+
 int32_t UiContentStub::GetUIExtensionPersistentIdInner(MessageParcel& data, MessageParcel& reply)
 {
     int32_t componentNodeId = -1;
@@ -337,7 +350,8 @@ int32_t UiContentStub::GetInspectorTreeInner(MessageParcel& data, MessageParcel&
     }
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManager::GetInstance()->SaveProcessId("getInspectorTree", processId);
-    GetInspectorTree(nullptr, configImplPtr->GetConfig());
+    GetInspectorTree(nullptr, configImplPtr->GetConfig(),
+        DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS, ReadWindowId(data));
     delete configImplPtr;
     return NO_ERROR;
 }
@@ -499,7 +513,8 @@ int32_t UiContentStub::SendCommandInner(
 {
     int32_t id = data.ReadInt32();
     std::string command = data.ReadString();
-    reply.WriteInt32(SendCommand(id, command, ReadSecurityAuthInfo(data)));
+    SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
+    reply.WriteInt32(SendCommand(id, command, securityAuth, ReadWindowId(data)));
     return NO_ERROR;
 }
 
@@ -508,7 +523,8 @@ int32_t UiContentStub::SendCommandInnerSync(
 {
     int32_t id = data.ReadInt32();
     std::string command = data.ReadString();
-    int32_t result = SendCommandSync(id, command, ReadSecurityAuthInfo(data));
+    SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
+    int32_t result = SendCommandSync(id, command, securityAuth, ReadWindowId(data));
     if (!reply.WriteInt32(result)) {
         LOGE("SendCommandInnerSync write reply failed");
         return FAILED;
@@ -519,7 +535,8 @@ int32_t UiContentStub::SendCommandInnerSync(
 int32_t UiContentStub::SendCommandKeyCodeInner(MessageParcel& data, MessageParcel& reply, MessageOption& option)
 {
     std::string command = data.ReadString();
-    reply.WriteInt32(SendCommand(command, ReadSecurityAuthInfo(data)));
+    SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
+    reply.WriteInt32(SendCommand(command, securityAuth, ReadWindowId(data)));
     return NO_ERROR;
 }
 
@@ -537,9 +554,10 @@ int32_t UiContentStub::SendCommandWithFinishCallbackInner(
         return FAILED;
     }
     SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
+    int32_t windowId = ReadWindowId(data);
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     auto callback = UiSessionManager::GetInstance()->MakeCommandResultCallback(processId, requestId);
-    return callback ? SendCommand(id, command, callback, securityAuth) : FAILED;
+    return callback ? SendCommand(id, command, callback, securityAuth, windowId) : FAILED;
 }
 
 int32_t UiContentStub::SendCommandKeyCodeWithFinishCallbackInner(
@@ -555,9 +573,10 @@ int32_t UiContentStub::SendCommandKeyCodeWithFinishCallbackInner(
         return FAILED;
     }
     SecurityAuthInfo securityAuth = ReadSecurityAuthInfo(data);
+    int32_t windowId = ReadWindowId(data);
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     auto callback = UiSessionManager::GetInstance()->MakeCommandResultCallback(processId, requestId);
-    return callback ? SendCommand(command, callback, securityAuth) : FAILED;
+    return callback ? SendCommand(command, callback, securityAuth, windowId) : FAILED;
 }
 
 int32_t UiContentStub::UnregisterClickEventCallbackInner(
@@ -735,7 +754,8 @@ int32_t UiContentStub::GetVisibleInspectorTreeInner(MessageParcel& data, Message
     }
     int32_t processId = IPCSkeleton::GetCallingRealPid();
     UiSessionManager::GetInstance()->SaveProcessId("getInspectorTree", processId);
-    GetVisibleInspectorTree(nullptr, configImplPtr->GetConfig());
+    GetVisibleInspectorTree(nullptr, configImplPtr->GetConfig(),
+        DEFAULT_INSPECTOR_TREE_CALLBACK_TIMEOUT_MS, ReadWindowId(data));
     delete configImplPtr;
     return NO_ERROR;
 }

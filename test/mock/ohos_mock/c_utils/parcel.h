@@ -528,6 +528,11 @@ public:
         return writeCursor_;
     }
 
+    void EnableParcelableRead()
+    {
+        parcelableReadEnabled_ = true;
+    }
+
     template<typename T>
     T* ReadParcelable();
 
@@ -913,6 +918,7 @@ private:
     size_t objectsCapacity_;
     Allocator* allocator_;
     std::vector<sptr<Parcelable>> objectHolder_;
+    bool parcelableReadEnabled_ = false;
     bool writable_;
 };
 
@@ -939,7 +945,7 @@ template<typename T>
 T* Parcel::ReadParcelable()
 {
     int32_t size = this->ReadInt32();
-    if (size == 0) {
+    if (size == 0 && !parcelableReadEnabled_) {
         return nullptr;
     }
     return T::Unmarshalling(*this);

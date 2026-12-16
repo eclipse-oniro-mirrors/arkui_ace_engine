@@ -81,6 +81,7 @@ template("ui_session_unittest") {
       sources += [
         "$ace_root/adapter/ohos/entrance/ui_session/ui_session_manager_ohos.cpp",
         "ui_session_page_scene_test.cpp",
+        "ui_session_window_route_test.cpp",
       ]
     } else {
       sources += [
@@ -92,6 +93,7 @@ template("ui_session_unittest") {
         "ui_content_stub_test.cpp",
         "ui_session_batch_command_test.cpp",
         "ui_session_send_command_test.cpp",
+        "ui_session_window_id_ipc_test.cpp",
       ]
     }
 

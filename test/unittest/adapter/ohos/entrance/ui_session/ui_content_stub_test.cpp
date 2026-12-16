@@ -2457,9 +2457,9 @@ HWTEST_F(UIContentStubTest, SendCommandWithFinishCallback_002, TestSize.Level1)
     const std::string command = R"({"cmd":"setText","params":{"value":"test"}})";
     const std::string resultJson = R"({"result":"SUCCESS"})";
 
-    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _, _))
+    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _, _, -1))
         .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback,
-                             const SecurityAuthInfo&) {
+                             const SecurityAuthInfo&, int32_t) {
             callback(resultJson);
         }));
     int reportCount = 0;
@@ -2478,9 +2478,9 @@ HWTEST_F(UIContentStubTest, SendCommandWithFinishCallback_002, TestSize.Level1)
     EXPECT_EQ(stub->OnRemoteRequest(IUiContentService::SENDCOMMAND_EVENT_WITH_FINISH_CALLBACK, data, reply, option),
         NO_ERROR);
 
-    EXPECT_CALL(*manager, SendCommandWithResult(command, _, _))
+    EXPECT_CALL(*manager, SendCommandWithResult(command, _, _, -1))
         .WillOnce(Invoke([&](const std::string&, const UiSessionManager::CommandResultCallback& callback,
-                             const SecurityAuthInfo&) {
+                             const SecurityAuthInfo&, int32_t) {
             callback(resultJson);
         }));
     MessageParcel keyData;
@@ -2545,9 +2545,9 @@ HWTEST_F(UIContentStubTest, SendCommandAccessibilityEnvelopeForwarded, TestSize.
         R"("action":"ACTION_CLICK","arguments":{}})";
     const std::string resultJson = R"({"result":"SUCCESS"})";
     int reportCount = 0;
-    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(hostId, command, _, _))
+    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(hostId, command, _, _, -1))
         .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback,
-                             const SecurityAuthInfo&) {
+                             const SecurityAuthInfo&, int32_t) {
             callback(resultJson);
         }));
     EXPECT_CALL(*manager, MakeCommandResultCallback(_, requestId))
@@ -2581,9 +2581,9 @@ HWTEST_F(UIContentStubTest, SendCommandLegacyParcelKeepsDefaults001, TestSize.Le
     const std::string command = R"({"cmd":"setText","params":{"value":"x"}})";
 
     SecurityAuthInfo legacy;
-    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _, _))
+    EXPECT_CALL(*manager, NotifySendCommandPatternWithResult(nodeId, command, _, _, -1))
         .WillOnce(Invoke([&](int32_t, const std::string&, const UiSessionManager::CommandResultCallback& callback,
-                             const SecurityAuthInfo& securityAuth) {
+                             const SecurityAuthInfo& securityAuth, int32_t) {
             legacy = securityAuth;
             callback(R"({"result":"SUCCESS"})");
         }));
