@@ -82,7 +82,16 @@ JSNavigationStackExtend::JSNavigationStackExtend(napi_value navPathStackExtendOb
     if (!env) {
         return;
     }
+    env_ = env;
     napi_create_reference(env, navPathStackExtendObj, 1, &navPathStackExtendObjRef_);
+}
+
+JSNavigationStackExtend::~JSNavigationStackExtend()
+{
+    if (env_ && navPathStackExtendObjRef_) {
+        napi_delete_reference(env_, navPathStackExtendObjRef_);
+        navPathStackExtendObjRef_ = nullptr;
+    }
 }
 
 std::string JSNavigationStackExtend::GetSerializedParamByIndex(int32_t index)

@@ -44,6 +44,8 @@ const std::string ANIMATOR_DIRECTION_ALTERNATE = "alternate";
 const std::string ANIMATOR_DIRECTION_REVERSE = "reverse";
 const std::string ANIMATOR_DIRECTION_ALTERNATE_REVERSE = "alternate-reverse";
 const std::string ANIMATOR_SIMPLE_ANIMATOR_OPTIONS_NAME = "SimpleAnimatorOptions";
+constexpr napi_type_tag ANIMATOR_RESULT_TYPE_TAG = { 0x6B2F8D4A9E7C1F3B, 0x1D5A8C3E7F9B4D6E };
+constexpr napi_type_tag SIMPLE_ANIMATOR_OPTIONS_TYPE_TAG = { 0x4E8A1C6D3B7F9E2A, 0x8C3E5B7D1A9F4C6B };
 } // namespace
 
 static void ParseString(napi_env env, napi_value propertyNapi, std::string& property)
@@ -179,7 +181,7 @@ void* GetNapiCallbackInfoAndThis(napi_env env, napi_callback_info info)
         return nullptr;
     }
     void* result = nullptr;
-    status = napi_unwrap(env, value, &result);
+    status = napi_unwrap_s(env, value, &SIMPLE_ANIMATOR_OPTIONS_TYPE_TAG, &result);
     if (status != napi_ok) {
         return nullptr;
     }
@@ -235,7 +237,10 @@ bool IsSimpleAnimatorOptions(napi_env env, napi_value argv)
 void SetSimpleAnimatorOptions(napi_env env, napi_value argv, std::shared_ptr<AnimatorOption>& option)
 {
     void* result = nullptr;
-    napi_unwrap(env, argv, &result);
+    napi_status status = napi_unwrap_s(env, argv, &SIMPLE_ANIMATOR_OPTIONS_TYPE_TAG, &result);
+    if (status != napi_ok) {
+        return;
+    }
     JsSimpleAnimatorOption* me = static_cast<JsSimpleAnimatorOption*>(result);
     if (me == nullptr) {
         return;
@@ -318,13 +323,22 @@ static void ParseAnimatorOption(napi_env env, napi_callback_info info, std::shar
     option->direction = direction;
 }
 
-static AnimatorResult* GetAnimatorResult(napi_env env, napi_callback_info info)
+static AnimatorResult* UnwrapAnimatorResult(napi_env env, napi_value thisVar)
 {
     AnimatorResult* animatorResult = nullptr;
+    napi_status status =
+        napi_unwrap_s(env, thisVar, &ANIMATOR_RESULT_TYPE_TAG, reinterpret_cast<void**>(&animatorResult));
+    if (status != napi_ok) {
+        return nullptr;
+    }
+    return animatorResult;
+}
+
+static AnimatorResult* GetAnimatorResult(napi_env env, napi_callback_info info)
+{
     napi_value thisVar;
     napi_get_cb_info(env, info, nullptr, nullptr, &thisVar, nullptr);
-    napi_unwrap(env, thisVar, reinterpret_cast<void**>(&animatorResult));
-    return animatorResult;
+    return UnwrapAnimatorResult(env, thisVar);
 }
 
 static RefPtr<Animator> GetAnimatorInResult(napi_env env, napi_callback_info info)
@@ -338,10 +352,9 @@ static RefPtr<Animator> GetAnimatorInResult(napi_env env, napi_callback_info inf
 
 static napi_value JSReset(napi_env env, napi_callback_info info)
 {
-    AnimatorResult* animatorResult = nullptr;
     napi_value thisVar;
     napi_get_cb_info(env, info, NULL, NULL, &thisVar, NULL);
-    napi_unwrap(env, thisVar, (void**)&animatorResult);
+    AnimatorResult* animatorResult = UnwrapAnimatorResult(env, thisVar);
     if (!animatorResult) {
         NapiThrow(env, "Internal error. Unwrap animator result is failed.", ERROR_CODE_INTERNAL_ERROR);
         return nullptr;
@@ -607,12 +620,11 @@ static napi_value JSSetExpectedFrameRateRange(napi_env env, napi_callback_info i
 
 static napi_value SetOnframe(napi_env env, napi_callback_info info)
 {
-    AnimatorResult* animatorResult = nullptr;
     size_t argc = 1;
     napi_value thisVar = nullptr;
     napi_value onframe = nullptr;
     napi_get_cb_info(env, info, &argc, &onframe, &thisVar, NULL);
-    napi_unwrap(env, thisVar, (void**)&animatorResult);
+    AnimatorResult* animatorResult = UnwrapAnimatorResult(env, thisVar);
     if (!animatorResult) {
         return nullptr;
     }
@@ -684,12 +696,11 @@ static napi_value SetOnFrame(napi_env env, napi_callback_info info)
 
 static napi_value SetOnfinish(napi_env env, napi_callback_info info)
 {
-    AnimatorResult* animatorResult = nullptr;
     size_t argc = 1;
     napi_value thisVar = nullptr;
     napi_value onfinish = nullptr;
     napi_get_cb_info(env, info, &argc, &onfinish, &thisVar, NULL);
-    napi_unwrap(env, thisVar, (void**)&animatorResult);
+    AnimatorResult* animatorResult = UnwrapAnimatorResult(env, thisVar);
     if (!animatorResult) {
         return nullptr;
     }
@@ -746,12 +757,11 @@ static napi_value SetOnFinish(napi_env env, napi_callback_info info)
 
 static napi_value SetOncancel(napi_env env, napi_callback_info info)
 {
-    AnimatorResult* animatorResult = nullptr;
     size_t argc = 1;
     napi_value thisVar = nullptr;
     napi_value oncancel = nullptr;
     napi_get_cb_info(env, info, &argc, &oncancel, &thisVar, NULL);
-    napi_unwrap(env, thisVar, (void**)&animatorResult);
+    AnimatorResult* animatorResult = UnwrapAnimatorResult(env, thisVar);
     if (!animatorResult) {
         return nullptr;
     }
@@ -797,12 +807,11 @@ static napi_value SetOnCancel(napi_env env, napi_callback_info info)
 
 static napi_value SetOnrepeat(napi_env env, napi_callback_info info)
 {
-    AnimatorResult* animatorResult = nullptr;
     size_t argc = 1;
     napi_value thisVar = nullptr;
     napi_value onrepeat = nullptr;
     napi_get_cb_info(env, info, &argc, &onrepeat, &thisVar, NULL);
-    napi_unwrap(env, thisVar, (void**)&animatorResult);
+    AnimatorResult* animatorResult = UnwrapAnimatorResult(env, thisVar);
     if (!animatorResult) {
         return nullptr;
     }
@@ -858,7 +867,7 @@ static napi_value JSCreate(napi_env env, napi_callback_info info)
     AnimatorResult* animatorResult = new AnimatorResult(animator, option);
     napi_value jsAnimator = nullptr;
     napi_create_object(env, &jsAnimator);
-    napi_wrap(
+    napi_wrap_s(
         env, jsAnimator, animatorResult,
         [](napi_env env, void* data, void* hint) {
             AnimatorResult* animatorResult = (AnimatorResult*)data;
@@ -866,7 +875,7 @@ static napi_value JSCreate(napi_env env, napi_callback_info info)
             animatorResult->Destroy(env);
             delete animatorResult;
         },
-        nullptr, nullptr);
+        nullptr, &ANIMATOR_RESULT_TYPE_TAG, nullptr);
     napi_property_descriptor resultFuncs[] = {
         DECLARE_NAPI_FUNCTION("update", JSUpdate),
         DECLARE_NAPI_FUNCTION("reset", JSReset),
@@ -1118,13 +1127,13 @@ static napi_value SimpleOptionsConstructor(napi_env env, napi_callback_info info
     auto me = new JsSimpleAnimatorOption();
     me->SetBegin(begin);
     me->SetEnd(end);
-    napi_wrap(
+    napi_wrap_s(
         env, thisArg, me,
         [](napi_env env, void* data, void* hint) {
             auto me = reinterpret_cast<JsSimpleAnimatorOption*>(data);
             delete me;
         },
-        nullptr, nullptr);
+        nullptr, &SIMPLE_ANIMATOR_OPTIONS_TYPE_TAG, nullptr);
     return thisArg;
 }
 
