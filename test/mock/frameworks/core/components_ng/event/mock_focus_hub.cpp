@@ -68,6 +68,11 @@ bool FocusHub::TriggerFocusScroll()
     return false;
 }
 
+bool FocusHub::CanProcessConfiguredFocusScroll(const RefPtr<FrameNode>&) const
+{
+    return false;
+}
+
 WeakPtr<FocusHub> FocusHub::GetUnfocusableParentFocusNode()
 {
     return nullptr;

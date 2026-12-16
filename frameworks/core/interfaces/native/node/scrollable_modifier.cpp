@@ -556,6 +556,19 @@ void CreateWithResourceObjContentEndOffset(ArkUINodeHandle node, void* resObj)
     auto* resourceObj = reinterpret_cast<ResourceObject*>(resObj);
     ScrollableModelNG::CreateWithResourceObjContentEndOffset(frameNode, AceType::Claim(resourceObj));
 }
+
+void SetFocusScrollAlign(ArkUINodeHandle node, ArkUI_Int32 align, ArkUI_Int32 mode)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ScrollableModelNG::SetFocusScrollAlign(
+        frameNode, static_cast<ScrollAlign>(align), static_cast<FocusScrollMode>(mode));
+}
+
+void ResetFocusScrollAlign(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    ScrollableModelNG::ResetFocusScrollAlign(frameNode);
+}
 } // namespace
 
 namespace NodeModifier {
@@ -626,6 +639,8 @@ const ArkUIScrollableModifier* GetScrollableModifier()
         .createWithResourceObjContentStartOffset = CreateWithResourceObjContentStartOffset,
         .createWithResourceObjContentEndOffset = CreateWithResourceObjContentEndOffset,
         .getScrollState = GetScrollState,
+        .setFocusScrollAlign = SetFocusScrollAlign,
+        .resetFocusScrollAlign = ResetFocusScrollAlign,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;

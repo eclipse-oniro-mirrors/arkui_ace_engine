@@ -5603,6 +5603,8 @@ struct ArkUIScrollableModifier {
     void (*resetEnableScrollWithKeyboard)(ArkUINodeHandle node);
     ArkUI_Int32 (*getEnableScrollWithKeyboard)(ArkUINodeHandle node);
     ArkUI_Int32 (*getScrollState)(ArkUINodeHandle node);
+    void (*setFocusScrollAlign)(ArkUINodeHandle node, ArkUI_Int32 align, ArkUI_Int32 mode);
+    void (*resetFocusScrollAlign)(ArkUINodeHandle node);
 };
 
 struct ArkUIScrollModifier {

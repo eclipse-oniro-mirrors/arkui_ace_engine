@@ -17,8 +17,10 @@
 #include <unordered_map>
 #include "core/components_ng/base/frame_node.h"
 #include "core/components_ng/pattern/image/image_pattern.h"
+#include "core/components/scroll/scroll_controller_base.h"
 #include "core/components_ng/pattern/scrollable/scrollable_accessibility_utils.h"
 #include "core/components_ng/pattern/scrollable/scrollable_paint_property.h"
+#include "core/components_ng/property/measure_utils.h"
 #include "core/components_ng/syntax/if_else_node.h"
 #include "core/components_ng/syntax/lazy_for_each_node.h"
 #include "core/components_ng/syntax/repeat_virtual_scroll_2_node.h"
@@ -29,6 +31,31 @@ constexpr int32_t LOW_MEMORY_DECODE_THRESHOLD_GB = 8; // 8 : GiB
 
 namespace {
 Dimension FOCUS_SCROLL_MARGIN = 5.0_vp;
+
+bool IsFocusTargetExposed(double start, double length, double safeStart, double safeEnd)
+{
+    const auto end = start + length;
+    if (LessOrEqual(length, safeEnd - safeStart)) {
+        return GreatOrEqual(start, safeStart) && LessOrEqual(end, safeEnd);
+    }
+    // A target larger than the effective viewport is exposed when it covers the entire interval.
+    return LessOrEqual(start, safeStart) && GreatOrEqual(end, safeEnd);
+}
+
+std::optional<double> GetFocusAlignmentStart(
+    ScrollAlign align, double viewportLength, double targetLength, double safeStart, double safeEnd)
+{
+    switch (align) {
+        case ScrollAlign::START:
+            return safeStart;
+        case ScrollAlign::CENTER:
+            return (viewportLength - targetLength) / 2.0;
+        case ScrollAlign::END:
+            return safeEnd - targetLength;
+        default:
+            return std::nullopt;
+    }
+}
 
 std::optional<float> GetAccessibilityCenterLimitMoveOffset(
     const RefPtr<FrameNode>& parentFrameNode, const RefPtr<FrameNode>& curFrameNode, const MoveOffsetParam& param,
@@ -188,6 +215,72 @@ void ScrollableUtils::RecycleItemsOutOfBoundary(
         }
         RecycleItemsByIndex(start, outIndex, foreachNodes, wrapper);
     }
+}
+
+std::optional<FocusScrollGeometry> ScrollableUtils::GetFocusScrollGeometry(
+    const RefPtr<FrameNode>& container, const RefPtr<FrameNode>& target, Axis axis)
+{
+    if ((axis != Axis::VERTICAL && axis != Axis::HORIZONTAL) || !container || !target ||
+        !container->GetRenderContext() || !target->GetRenderContext() || !target->GetGeometryNode()) {
+        return std::nullopt;
+    }
+    auto layout = container->GetGeometryNode();
+    CHECK_NULL_RETURN(layout, std::nullopt);
+    // Match GetMoveOffset: the origin includes the safe-area adjustment, the padding size does not.
+    const auto padding = layout->GetPaddingOffset(true) - layout->GetFrameOffset();
+    const auto origin = container->GetTransformRelativeOffset() + padding;
+    const auto viewportLength = layout->GetPaddingSize().MainSize(axis);
+    const auto targetStartInViewport = GetMainAxisOffset(target->GetTransformRelativeOffset() - origin, axis);
+    const auto targetLength = target->GetPaintRectWithTransform().GetSize().MainSize(axis);
+    const auto focusMargin = static_cast<float>(FOCUS_SCROLL_MARGIN.ConvertToPx());
+    if (!std::isfinite(viewportLength) || !Positive(viewportLength) || !std::isfinite(targetLength) ||
+        Negative(targetLength) || !std::isfinite(targetStartInViewport) || !std::isfinite(focusMargin)) {
+        return std::nullopt;
+    }
+    return FocusScrollGeometry { GetMainAxisOffset(origin, axis), viewportLength, targetStartInViewport, targetLength,
+        focusMargin };
+}
+
+std::optional<float> ScrollableUtils::GetFocusMoveOffset(const RefPtr<FrameNode>& parentFrameNode,
+    const RefPtr<FrameNode>& targetNode, const FocusMoveOffsetParam& param)
+{
+    auto geometry = GetFocusScrollGeometry(parentFrameNode, targetNode, param.axis);
+    CHECK_NULL_RETURN(geometry, std::nullopt);
+    return GetFocusMoveOffset(*geometry, param);
+}
+
+std::optional<float> ScrollableUtils::GetFocusMoveOffset(const FocusScrollGeometry& geometry,
+    const FocusMoveOffsetParam& param)
+{
+    if (!std::isfinite(param.contentStartOffset) || !std::isfinite(param.contentEndOffset)) {
+        return std::nullopt;
+    }
+    const double viewportLength = geometry.viewportLength;
+    const double targetLength = geometry.targetLength;
+    const double physicalTargetStart = geometry.targetStartInViewport;
+    const double focusMargin = geometry.focusMargin;
+    const double safeStart = std::max(focusMargin, static_cast<double>(param.contentStartOffset));
+    const double safeEnd = viewportLength - std::max(focusMargin, static_cast<double>(param.contentEndOffset));
+    if (LessOrEqual(safeEnd, safeStart)) {
+        return std::nullopt;
+    }
+
+    const double logicalStart =
+        param.isReverse ? viewportLength - (physicalTargetStart + targetLength) : physicalTargetStart;
+    if (param.mode == FocusScrollMode::WHEN_NEEDED &&
+        IsFocusTargetExposed(logicalStart, targetLength, safeStart, safeEnd)) {
+        return std::nullopt;
+    }
+
+    const auto alignedTargetStart =
+        GetFocusAlignmentStart(param.align, viewportLength, targetLength, safeStart, safeEnd);
+    CHECK_NULL_RETURN(alignedTargetStart, std::nullopt);
+    const double logicalDelta = *alignedTargetStart - logicalStart;
+    const double physicalDelta = param.isReverse ? -logicalDelta : logicalDelta;
+    if (GreatNotEqual(std::abs(physicalDelta), std::numeric_limits<float>::max())) {
+        return std::nullopt;
+    }
+    return static_cast<float>(physicalDelta);
 }
 
 float ScrollableUtils::GetMoveOffset(

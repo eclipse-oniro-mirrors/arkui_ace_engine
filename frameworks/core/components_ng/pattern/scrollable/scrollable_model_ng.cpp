@@ -693,6 +693,32 @@ bool ScrollableModelNG::GetEnableScrollWithKeyboard(FrameNode* frameNode)
     return pattern->GetIsAllowKeyboard();
 }
 
+void ScrollableModelNG::SetFocusScrollAlign(ScrollAlign align, FocusScrollMode mode)
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    SetFocusScrollAlign(frameNode, align, mode);
+}
+
+void ScrollableModelNG::ResetFocusScrollAlign()
+{
+    auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();
+    ResetFocusScrollAlign(frameNode);
+}
+
+void ScrollableModelNG::SetFocusScrollAlign(FrameNode* frameNode, ScrollAlign align, FocusScrollMode mode)
+{
+    auto pattern = ScrollablePattern::GetFocusScrollPattern(frameNode);
+    CHECK_NULL_VOID(pattern);
+    pattern->SetFocusScrollAlign(align, mode);
+}
+
+void ScrollableModelNG::ResetFocusScrollAlign(FrameNode* frameNode)
+{
+    auto pattern = ScrollablePattern::GetFocusScrollPattern(frameNode);
+    CHECK_NULL_VOID(pattern);
+    pattern->ResetFocusScrollAlign();
+}
+
 void ScrollableModelNG::SetScrollBarMargin(const ScrollBarMargin& scrollBarMargin)
 {
     auto frameNode = ViewStackProcessor::GetInstance()->GetMainFrameNode();

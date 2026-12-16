@@ -25,6 +25,11 @@
 #include "core/components/common/layout/constants.h"
 #include "core/components_ng/layout/layout_property.h"
 
+namespace OHOS::Ace {
+enum class FocusScrollMode;
+enum class ScrollAlign;
+} // namespace OHOS::Ace
+
 namespace OHOS::Ace::NG {
 class LayoutWrapper;
 class ScrollablePaintProperty;
@@ -36,6 +41,24 @@ struct MoveOffsetParam {
     float contentEndOffset = 0;
     bool noNeedMargin = false;
     bool isFromAccessibility = false;
+};
+
+struct FocusMoveOffsetParam {
+    Axis axis;
+    ScrollAlign align;
+    FocusScrollMode mode;
+    bool isReverse = false;
+    float contentStartOffset = 0.0f;
+    float contentEndOffset = 0.0f;
+};
+
+// Main-axis coordinates use the physical axis direction before logical reversal.
+struct FocusScrollGeometry {
+    float viewportStartInWindow;
+    float viewportLength;
+    float targetStartInViewport;
+    float targetLength;
+    double focusMargin;
 };
 
 struct ScrollableUtils {
@@ -82,6 +105,14 @@ struct ScrollableUtils {
         const RefPtr<FrameNode>& curFrameNode,
         const MoveOffsetParam& param);
 
+    static std::optional<FocusScrollGeometry> GetFocusScrollGeometry(
+        const RefPtr<FrameNode>& container, const RefPtr<FrameNode>& target, Axis axis);
+
+    // Nullopt skips alignment. Zero selects alignment without requesting movement.
+    static std::optional<float> GetFocusMoveOffset(const RefPtr<FrameNode>& parentFrameNode,
+        const RefPtr<FrameNode>& targetNode, const FocusMoveOffsetParam& param);
+    static std::optional<float> GetFocusMoveOffset(const FocusScrollGeometry& geometry,
+        const FocusMoveOffsetParam& param);
     /**
      * @brief get whether the main thread is busy.
      */

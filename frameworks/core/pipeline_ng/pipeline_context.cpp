@@ -1419,6 +1419,7 @@ void PipelineContext::FlushVsync(uint64_t nanoTimestamp, uint64_t frameCount, in
     if (hasRunningAnimation || window_->HasUIRunningAnimation()) {
         RequestFrame();
     }
+    TryFlushFocusScrollBeforeSubmit();
     window_->FlushModifier();
     FlushFrameRate();
     FlushDragWindowVisibleCallback();
@@ -2012,9 +2013,27 @@ void PipelineContext::FlushFocusView()
     }
 }
 
+void PipelineContext::TryFlushFocusScrollBeforeSubmit()
+{
+    if (!focusManager_ || !focusManager_->HasPendingConfiguredFocusScroll()) {
+        return;
+    }
+    if (isFormRender_) {
+        auto container = Container::Current();
+        if (!container || !container->IsDynamicRender()) {
+            focusManager_->ClearPendingConfiguredFocusScroll();
+            return;
+        }
+    }
+    focusManager_->TryFlushConfiguredFocusScroll();
+}
+
 void PipelineContext::FlushFocusScroll()
 {
     CHECK_NULL_VOID(focusManager_);
+    if (focusManager_->TryFlushConfiguredFocusScroll()) {
+        return;
+    }
     if (!focusManager_->GetNeedTriggerScroll()) {
         return;
     }

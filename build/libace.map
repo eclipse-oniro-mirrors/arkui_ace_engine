@@ -2346,6 +2346,7 @@
       "OHOS::Ace::NG::ScrollablePattern::GetEnableEditMode() const";
       "OHOS::Ace::NG::ScrollablePattern::GetEventDumpInfo()";
       "OHOS::Ace::NG::ScrollablePattern::GetEventDumpInfo(std::__h::unique_ptr<OHOS::Ace::JsonValue, std::__h::default_delete<OHOS::Ace::JsonValue>>&)";
+      "OHOS::Ace::NG::ScrollablePattern::GetFocusMoveOffset(OHOS::Ace::RefPtr<OHOS::Ace::NG::FrameNode> const&, OHOS::Ace::NG::FocusMoveOffsetParam const&) const";
       "OHOS::Ace::NG::ScrollablePattern::GetIsAllowMouse() const";
       "OHOS::Ace::NG::ScrollablePattern::GetIsOverScroll() const";
       "OHOS::Ace::NG::ScrollablePattern::GetMainContentSize() const";

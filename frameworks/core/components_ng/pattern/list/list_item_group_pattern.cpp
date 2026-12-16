@@ -272,6 +272,10 @@ bool ListItemGroupPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>&
                                                  cacheParam.value().backwardCachedIndex;
         layoutAlgorithm->SetCacheParam(std::nullopt);
     }
+    if (!config.skipLayout) {
+        stickyHeaderOffset_ = layoutAlgorithm->GetStickyOffset(true);
+        stickyFooterOffset_ = layoutAlgorithm->GetStickyOffset(false);
+    }
     MappingPropertiesFromLayoutAlgorithm(layoutAlgorithm);
     CheckListDirectionInCardStyle();
     auto host = GetHost();

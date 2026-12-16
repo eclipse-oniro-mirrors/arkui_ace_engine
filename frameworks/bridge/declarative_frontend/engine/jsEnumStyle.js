@@ -4530,6 +4530,12 @@ let FastScrollMode;
   FastScrollMode[FastScrollMode.SKIP_CREATE_AND_MEASURE = 2] = 'SKIP_CREATE_AND_MEASURE';
 })(FastScrollMode || (FastScrollMode = {}));
 
+let FocusScrollMode;
+(function (FocusScrollMode) {
+  FocusScrollMode[FocusScrollMode.WHEN_NEEDED = 0] = 'WHEN_NEEDED';
+  FocusScrollMode[FocusScrollMode.ALWAYS = 1] = 'ALWAYS';
+})(FocusScrollMode || (FocusScrollMode = {}));
+
 let SafeAreaType;
 (function (SafeAreaType) {
   SafeAreaType[SafeAreaType.SYSTEM = 0] = 'SYSTEM';

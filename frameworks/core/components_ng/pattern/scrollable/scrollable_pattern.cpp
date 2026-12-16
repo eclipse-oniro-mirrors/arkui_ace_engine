@@ -52,6 +52,7 @@
 #include "core/components_ng/manager/select_overlay/select_overlay_scroll_notifier.h"
 #include "core/interfaces/native/node/node_arc_scroll_bar_modifier.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_pattern.h"
+#include "core/components_ng/pattern/list/list_pattern.h"
 #include "core/components_ng/pattern/navigation/navdestination_pattern_base.h"
 #include "core/components_ng/pattern/navrouter/navdestination_event_hub.h"
 #include "core/components_ng/pattern/navrouter/navdestination_pattern.h"
@@ -59,6 +60,7 @@
 #include "core/components_ng/pattern/scroll/inner/scroll_bar.h"
 #include "core/components_ng/pattern/scroll/inner/scroll_bar_overlay_modifier.h"
 #include "core/components_ng/pattern/scroll/scroll_event_hub.h"
+#include "core/components_ng/pattern/scroll/scroll_pattern.h"
 #include "core/components_ng/pattern/scroll/scroll_spring_effect.h"
 #include "core/components_ng/pattern/scroll_bar/proxy/scroll_bar_proxy.h"
 #include "core/components_ng/property/measure_utils.h"
@@ -71,6 +73,7 @@
 #include "core/components_ng/pattern/scrollable/scrollable_paint_property.h"
 #include "core/components_ng/pattern/scrollable/scroll_snap_utils.h"
 #include "core/components_ng/pattern/scrollable/scrollable_theme.h"
+#include "core/components_ng/pattern/scrollable/scrollable_utils.h"
 #include "core/components_ng/syntax/arkoala_lazy_node.h"
 #include "core/components_ng/syntax/arkoala_parallelize_ui_adapter_node.h"
 #include "core/components_ng/syntax/for_each_node.h"
@@ -5561,6 +5564,30 @@ void ScrollablePattern::SetAccessibilityAction()
         pattern->SetAccessibilityScrollSource(AccessibilityScrollSource::ACCESSIBILITY);
         pattern->ScrollPage(true, true, scrollType);
     });
+}
+
+RefPtr<ScrollablePattern> ScrollablePattern::GetFocusScrollPattern(const FrameNode* frameNode)
+{
+    CHECK_NULL_RETURN(frameNode, nullptr);
+    const auto& tag = frameNode->GetTag();
+    if (tag == V2::LIST_ETS_TAG) {
+        return frameNode->GetPattern<ListPattern>();
+    }
+    if (tag == V2::SCROLL_ETS_TAG) {
+        return frameNode->GetPattern<ScrollPattern>();
+    }
+    return nullptr;
+}
+
+std::optional<float> ScrollablePattern::GetFocusMoveOffset(
+    const RefPtr<FrameNode>& target, const FocusMoveOffsetParam& param) const
+{
+    return ScrollableUtils::GetFocusMoveOffset(GetHost(), target, param);
+}
+
+void ScrollablePattern::SetFocusScrollAlign(ScrollAlign align, FocusScrollMode mode)
+{
+    focusScrollConfig_ = FocusScrollConfig { align, mode };
 }
 
 void ScrollablePattern::ScrollAtFixedVelocity(float velocity)
