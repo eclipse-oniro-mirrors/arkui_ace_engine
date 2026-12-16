@@ -477,7 +477,7 @@ void SideBarContainerLayoutAlgorithm::AutoMode(
      * When the component width is smaller than minNavBarWidth+minContentWidth,
      * it is displayed in Overlay mode.
      */
-    if (parentWidth < typeUpdateWidth_) {
+    if (LessNotEqual(parentWidth, typeUpdateWidth_)) {
         type_ = SideBarContainerType::OVERLAY;
     } else {
         type_ = SideBarContainerType::EMBED;
