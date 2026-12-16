@@ -816,6 +816,9 @@ public:
     void UpdateSelectedTextStyle(const PickerTextStyle& textStyle);
     void UpdateDateOrder();
     bool IsNotSetStartEndDate();
+    LunarDate GetCurrentLunarDateFromColumn() const;
+    uint32_t GetCurrentLunarYearFromColumn() const;
+    RefPtr<DatePickerColumnPattern> GetYearColumnPattern() const;
     int32_t OnInjectionEvent(const std::string& command) override;
     CommandResult OnInjectionEventWithResult(const std::string& command) override;
     static bool ReportDateChangeEvent(int32_t nodeId, const std::string& compName,
