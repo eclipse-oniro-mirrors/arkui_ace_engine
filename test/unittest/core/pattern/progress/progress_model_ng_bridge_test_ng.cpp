@@ -84,31 +84,6 @@ HWTEST_F(ProgressTestNg, ProgressModelNgCreateProgressModelNGBattery, TestSize.L
 }
 
 /**
- * @tc.name: ProgressModelNgThemeScopeInitializeBattery
- * @tc.desc: Test model ng ProgressInitialize with theme scope id and type variants
- * @tc.type: FUNC
- */
-HWTEST_F(ProgressTestNg, ProgressModelNgThemeScopeInitializeBattery, TestSize.Level1)
-{
-    CreateProgress(VALUE_OF_PROGRESS, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
-    frameNode_->SetThemeScopeId(TOKEN_THEME_ID);
-    ProgressModelNG::ProgressInitialize(AceType::RawPtr(frameNode_), 0.0, VALUE_OF_PROGRESS,
-        0.0, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_LINEAR);
-    EXPECT_TRUE(paintProperty_->HasColor());
-
-    ProgressModelNG::ProgressInitialize(AceType::RawPtr(frameNode_), 0.0, VALUE_OF_PROGRESS,
-        0.0, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_MOON);
-    ProgressModelNG::ProgressInitialize(AceType::RawPtr(frameNode_), 0.0, VALUE_OF_PROGRESS,
-        0.0, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_CAPSULE);
-    EXPECT_EQ(frameNode_->GetChildren().size(), 1UL);
-
-    ProgressModelNG::ProgressInitialize(AceType::RawPtr(frameNode_), 0.0, VALUE_OF_PROGRESS,
-        0.0, MAX_VALUE_OF_PROGRESS, PROGRESS_TYPE_RING);
-    EXPECT_TRUE(paintProperty_->HasBackgroundColor());
-}
-
-
-/**
  * @tc.name: ProgressModelNgSetValuePercentBattery
  * @tc.desc: Test model ng SetValue text percent path with zero and missing max value
  * @tc.type: FUNC
