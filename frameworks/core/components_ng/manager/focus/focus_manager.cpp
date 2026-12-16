@@ -31,6 +31,11 @@ RefPtr<FocusManager> GetCurrentFocusManager()
     auto focusManager = context->GetFocusManager();
     return focusManager;
 }
+
+bool IsConfiguredFocusScrollContextReady(const FocusManager& manager, const RefPtr<PipelineContext>& context)
+{
+    return context && context->GetOnShow() && context->IsWindowFocused() && manager.GetIsFocusActive();
+}
 }
 
 FocusManager::FocusManager(const RefPtr<PipelineContext>& pipeline) : pipeline_(pipeline)
@@ -92,7 +97,7 @@ bool FocusManager::TryFlushConfiguredFocusScroll()
         return false;
     }
     auto context = pipeline_.Upgrade();
-    if (!context || !context->GetOnShow() || !context->IsWindowFocused() || !GetIsFocusActive()) {
+    if (!IsConfiguredFocusScrollContextReady(*this, context)) {
         return false;
     }
     auto focus = GetCurrentFocus();

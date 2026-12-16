@@ -31,6 +31,7 @@ constexpr int32_t LOW_MEMORY_DECODE_THRESHOLD_GB = 8; // 8 : GiB
 
 namespace {
 Dimension FOCUS_SCROLL_MARGIN = 5.0_vp;
+constexpr double FOCUS_ALIGN_CENTER_DIVISOR = 2.0;
 
 bool IsFocusTargetExposed(double start, double length, double safeStart, double safeEnd)
 {
@@ -49,7 +50,7 @@ std::optional<double> GetFocusAlignmentStart(
         case ScrollAlign::START:
             return safeStart;
         case ScrollAlign::CENTER:
-            return (viewportLength - targetLength) / 2.0;
+            return (viewportLength - targetLength) / FOCUS_ALIGN_CENTER_DIVISOR;
         case ScrollAlign::END:
             return safeEnd - targetLength;
         default:
