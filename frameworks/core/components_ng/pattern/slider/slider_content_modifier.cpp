@@ -509,8 +509,12 @@ void SliderContentModifier::DrawStep(DrawingContext& context)
 void SliderContentModifier::DrawSelect(DrawingContext& context)
 {
     auto& canvas = context.canvas;
-    if (!NearEqual(selectStart_->Get().GetX(), selectEnd_->Get().GetX(), HALF) ||
-        !NearEqual(selectStart_->Get().GetY(), selectEnd_->Get().GetY(), HALF)) {
+    bool isSelect = !NearEqual(selectStart_->Get().GetX(), selectEnd_->Get().GetX(), HALF) ||
+        !NearEqual(selectStart_->Get().GetY(), selectEnd_->Get().GetY(), HALF);
+    if (lightIntensityCallback_) {
+        lightIntensityCallback_(isSelect);
+    }
+    if (isSelect) {
         auto selectedBorderRadius = selectedBorderRadius_->Get();
         auto direction = static_cast<Axis>(directionAxis_->Get());
         auto blockCenter = GetBlockCenter();

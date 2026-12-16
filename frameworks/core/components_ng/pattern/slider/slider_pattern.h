@@ -434,9 +434,9 @@ private:
     void CreateBlurCoverNode();
     void CreateSelectedTrackFrameNode();
     void CreateParticleFrameNode();
-    void CalculateEmitterPosition(float& emitterNodeX, float& emitterNodeY, float& emitterLength);
     void UpdateDragFrameNode();
     void UpdateDragPointNode();
+    void UpdatePointLightIntensity(bool isSelect);
     void UpdateBlurCoverNode();
     void UpdateSelectedTrackFrameNode();
     void UpdateParticleFrameNode(float centerX, float centerY);

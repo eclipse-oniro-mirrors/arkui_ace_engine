@@ -90,6 +90,8 @@ constexpr int32_t DRAG_DEFORM_RESTORE_DELAY_MS = 150;
 constexpr int32_t DRAG_FRAME_ANIMATION_DURATION = 150;
 constexpr int32_t LONG_PRESS_DELAY_MS = 400;
 constexpr float LIGHT_POSITION_Z_SCALE = 5.0f;
+constexpr float LIGHT_INTENSITY_ON = 4.0f;
+constexpr float LIGHT_INTENSITY_OFF = 1.0f;
 
 constexpr float SPRING_VELOCITY = 0.0f;
 constexpr float SPRING_MASS = 1.0f;
@@ -3788,7 +3790,14 @@ void SliderPattern::UpdateDragPointNode()
         CalcDimension(blockRadius, DimensionUnit::PX), CalcDimension(blockRadius, DimensionUnit::PX),
         CalcDimension(blockRadius * LIGHT_POSITION_Z_SCALE, DimensionUnit::PX));
     ViewAbstract::SetLightColor(AceType::RawPtr(dragPointNode_), blockColor);
-    ViewAbstract::SetLightIntensity(AceType::RawPtr(dragPointNode_), 4.0f);
+    ViewAbstract::SetLightIntensity(AceType::RawPtr(dragPointNode_), LIGHT_INTENSITY_OFF);
+}
+
+void SliderPattern::UpdatePointLightIntensity(bool isSelect)
+{
+    CHECK_NULL_VOID(dragPointNode_);
+    float intensity = isSelect ? LIGHT_INTENSITY_ON : LIGHT_INTENSITY_OFF;
+    ViewAbstract::SetLightIntensity(AceType::RawPtr(dragPointNode_), intensity);
 }
 
 void SliderPattern::CreateBlurCoverNode()
@@ -3852,46 +3861,6 @@ void SliderPattern::CreateSelectedTrackFrameNode()
     }
 
     UpdateSelectedTrackFrameNode();
-}
-
-void SliderPattern::CalculateEmitterPosition(float& emitterNodeX, float& emitterNodeY, float& emitterLength)
-{
-    auto host = GetHost();
-    CHECK_NULL_VOID(host);
-    
-    auto layoutProperty = host->GetLayoutProperty<SliderLayoutProperty>();
-    CHECK_NULL_VOID(layoutProperty);
-    
-    auto direction = GetDirection();
-    auto reverse = GetReverseValue(layoutProperty);
-    auto blockRadius = GetBlockRadius();
-    auto blockDiameter = blockRadius * NUMBER_TWO;
-    auto dragFrameSize = blockDiameter * GetDragFrameBaseScale();
-    auto maxEmitterLength = dragFrameSize * NUMBER_TWO;
-    
-    auto trackRect = sliderContentModifier_->GetTrackRect();
-    float trackX = trackRect.GetLeft();
-    float trackY = trackRect.GetTop();
-    
-    emitterLength = maxEmitterLength;
-    emitterNodeX = 0.0f;
-    emitterNodeY = 0.0f;
-    
-    if (direction == Axis::HORIZONTAL) {
-        if (!reverse) {
-            emitterNodeX = circleCenter_.GetX() - emitterLength;
-        } else {
-            emitterNodeX = circleCenter_.GetX();
-        }
-        emitterNodeY = trackY;
-    } else {
-        if (!reverse) {
-            emitterNodeY = circleCenter_.GetY() - emitterLength;
-        } else {
-            emitterNodeY = circleCenter_.GetY();
-        }
-        emitterNodeX = trackX;
-    }
 }
 
 void SliderPattern::CreateParticleFrameNode()
@@ -4134,6 +4103,12 @@ void SliderPattern::RegisterMaterialNodePositionCallback()
             auto pattern = weak.Upgrade();
             CHECK_NULL_VOID(pattern);
             pattern->UpdateMaterialNodePosition(centerX, centerY, blockRadius, true);
+        });
+    sliderContentModifier_->SetLightIntensityCallback(
+        [weak = WeakClaim(this)](bool isSelect) {
+            auto pattern = weak.Upgrade();
+            CHECK_NULL_VOID(pattern);
+            pattern->UpdatePointLightIntensity(isSelect);
         });
 }
 
