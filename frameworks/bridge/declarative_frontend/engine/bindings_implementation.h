@@ -390,6 +390,18 @@ public:
     static const char* JSName();
 
     /**
+     *  Set the Javascript name of class C
+     *  \param name A string literal
+     */
+    static void SetClassName(const char* name);
+
+    /**
+     *  Get the Javascript name of class C
+     *  \return The javascript name
+     */
+    static const char* ClassName();
+
+    /**
      *  Create new instance of declared class
      *  \return new JS object instance
      */

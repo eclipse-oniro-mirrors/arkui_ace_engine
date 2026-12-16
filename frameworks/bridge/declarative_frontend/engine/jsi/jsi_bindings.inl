@@ -153,7 +153,7 @@ template<typename C>
 void JsiClass<C>::Bind(BindingTarget t, FunctionCallback ctor)
 {
     constructor_ = ctor;
-    JsiClassBase::BindImpl(t, ThisJSClass::JSName(), className_, ConstructorInterceptor, nullptr, staticFunctions_,
+    JsiClassBase::BindImpl(t, ThisJSClass::ClassName(), className_, ConstructorInterceptor, staticFunctions_,
         customFunctions_, customGetFunctions_, customSetFunctions_, classFunction_);
 }
 
@@ -166,7 +166,7 @@ void JsiClass<C>::Bind(
         dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor);
     jsConstructorBinding_.jsGcMarkErased =
         gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark);
-    JsiClassBase::BindImpl(t, ThisJSClass::JSName(), className_, JsiJSConstructorInterceptor,
+    JsiClassBase::BindWithCtorImpl(t, ThisJSClass::ClassName(), className_, JsiJSConstructorInterceptor,
         reinterpret_cast<void*>(&jsConstructorBinding_), staticFunctions_, customFunctions_,
         customGetFunctions_, customSetFunctions_, classFunction_);
 }
@@ -179,8 +179,8 @@ void JsiClass<C>::Bind(BindingTarget t, JSDestructorCallback<C> dtor, JSGCMarkCa
         dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor);
     jsConstructorBinding_.jsGcMarkErased =
         gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark);
-    JsiClassBase::BindImpl(t, ThisJSClass::JSName(), className_, InternalConstructor<Args...>, nullptr,
-        staticFunctions_, customFunctions_, customGetFunctions_, customSetFunctions_, classFunction_);
+    JsiClassBase::BindImpl(t, ThisJSClass::ClassName(), className_, InternalConstructor<Args...>, staticFunctions_,
+        customFunctions_, customGetFunctions_, customSetFunctions_, classFunction_);
 }
 
 template<typename C>
@@ -196,8 +196,8 @@ template<typename Base>
 void JsiClass<C>::InheritAndBind(
     BindingTarget t, JSFunctionCallback ctor, JSDestructorCallback<C> dtor, JSGCMarkCallback<C> gcMark)
 {
-    JsiClassBase::InheritAndBindImpl(t, ThisJSClass::JSName(), className_,
-        JSClassImpl<Base, JsiClass>::JSName(), JsiJSConstructorInterceptor, jsConstructorBinding_, ctor,
+    JsiClassBase::InheritAndBindImpl(t, ThisJSClass::ClassName(), className_,
+        JSClassImpl<Base, JsiClass>::ClassName(), JsiJSConstructorInterceptor, jsConstructorBinding_, ctor,
         dtor == nullptr ? nullptr : reinterpret_cast<JSDestructorCallbackErased>(dtor),
         gcMark == nullptr ? nullptr : reinterpret_cast<JSGCMarkCallbackErased>(gcMark),
         staticFunctions_, customFunctions_, customGetFunctions_, customSetFunctions_, classFunction_);
@@ -230,7 +230,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::InternalMemberFunctionCallback(pand
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     panda::Local<panda::JSValueRef> retVal = (instance->*fnPtr)(runtimeCallInfo);
     ACE_BUILD_TRACE_END()
@@ -259,7 +259,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::InternalJSMemberFunctionCallback(
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     JsiCallbackInfo info(runtimeCallInfo);
     (instance->*fnPtr)(info);
@@ -287,7 +287,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::MethodCallback(panda::JsiRuntimeCal
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     auto tuple = __detail__::ToTuple<std::decay_t<Args>...>(runtimeCallInfo);
     bool returnSelf = binding->Options() & MethodOptions::RETURN_SELF;
@@ -329,7 +329,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::StaticMethodCallback(panda::JsiRunt
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     auto tuple = __detail__::ToTuple<std::decay_t<Args>...>(runtimeCallInfo);
     bool returnSelf = binding->Options() & MethodOptions::RETURN_SELF;
@@ -371,7 +371,7 @@ panda::Local<panda::JSValueRef> JsiClass<C>::JSStaticMethodCallback(panda::JsiRu
         return panda::Local<panda::JSValueRef>(panda::JSValueRef::Undefined(vm));
     }
     STATIC_API_DURATION();
-    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::JSName(), binding->Name());
+    ACE_BUILD_TRACE_BEGIN("[%s][%s]", ThisJSClass::ClassName(), binding->Name());
     auto fnPtr = binding->Get();
     JsiCallbackInfo info(runtimeCallInfo);
     fnPtr(info);

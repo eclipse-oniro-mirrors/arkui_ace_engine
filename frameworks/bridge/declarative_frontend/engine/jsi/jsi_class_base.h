@@ -65,6 +65,11 @@ public:
         panda::Global<panda::FunctionRef>& classFn);
 
     static void BindImpl(BindingTarget t, const char* jsName, const std::string& classDisplayName,
+        FunctionCallback classNativeCallback, JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
+        JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
+        panda::Global<panda::FunctionRef>& classFn);
+
+    static void BindWithCtorImpl(BindingTarget t, const char* jsName, const std::string& classDisplayName,
         FunctionCallback classNativeCallback, void* ctorData, JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
         JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
         panda::Global<panda::FunctionRef>& classFn);

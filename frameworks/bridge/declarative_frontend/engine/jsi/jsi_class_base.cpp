@@ -154,6 +154,40 @@ void JsiClassBase::AddCustomStaticMethodImpl(const char* name,
 }
 
 void JsiClassBase::BindImpl(BindingTarget t, const char* jsName, const std::string& classDisplayName,
+    FunctionCallback classNativeCallback, JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
+    JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
+    panda::Global<panda::FunctionRef>& classFn)
+{
+    auto runtime = std::static_pointer_cast<ArkJSRuntime>(JsiDeclarativeEngineInstance::GetCurrentRuntime());
+    auto vm = const_cast<EcmaVM*>(runtime->GetEcmaVm());
+    panda::LocalScope scope(vm);
+    classFn = panda::Global<panda::FunctionRef>(
+        vm, panda::FunctionRef::NewClassFunction(vm, classNativeCallback, nullptr, nullptr));
+    classFn->SetName(vm, panda::StringRef::NewFromUtf8(vm, classDisplayName.c_str()));
+    auto prototype = panda::Local<panda::ObjectRef>(classFn->GetFunctionPrototype(vm));
+    prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, "constructor"),
+        panda::Local<panda::JSValueRef>(classFn.ToLocal()));
+    for (const auto& [fnName, val] : staticFns) {
+        classFn->Set(vm, panda::StringRef::NewFromUtf8(vm, fnName.c_str()), val.ToLocal());
+    }
+    for (const auto& [fnName, val] : customFns) {
+        prototype->Set(vm, panda::StringRef::NewFromUtf8(vm, fnName.c_str()), val.ToLocal());
+    }
+
+    for (const auto& [nameGet, valGet] : customGetFns) {
+        for (const auto& [nameSet, valSet] : customSetFns) {
+            if (nameGet == nameSet) {
+                prototype->SetAccessorProperty(
+                    vm, panda::StringRef::NewFromUtf8(vm, nameGet.c_str()), valGet.ToLocal(), valSet.ToLocal());
+            }
+        }
+    }
+
+    t->Set(vm, panda::StringRef::NewFromUtf8(vm, jsName),
+        panda::Local<panda::JSValueRef>(classFn.ToLocal()));
+}
+
+void JsiClassBase::BindWithCtorImpl(BindingTarget t, const char* jsName, const std::string& classDisplayName,
     FunctionCallback classNativeCallback, void* ctorData, JsiFunctionMap& staticFns, JsiFunctionMap& customFns,
     JsiFunctionMap& customGetFns, JsiFunctionMap& customSetFns,
     panda::Global<panda::FunctionRef>& classFn)

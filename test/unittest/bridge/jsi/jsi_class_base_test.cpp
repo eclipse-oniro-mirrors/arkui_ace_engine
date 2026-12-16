@@ -19,6 +19,7 @@
 #include <unordered_map>
 
 #include "frameworks/bridge/declarative_frontend/engine/bindings_defines.h"
+#include "frameworks/bridge/declarative_frontend/engine/jsi/jsi_bindings.h"
 #include "frameworks/bridge/declarative_frontend/engine/jsi/jsi_class_base.h"
 
 using namespace testing;
@@ -269,5 +270,51 @@ HWTEST_F(JsiClassBaseTest, JsiClassBaseInheritImpl002, TestSize.Level1)
 
     EXPECT_TRUE(staticFns.empty());
     EXPECT_TRUE(customFns.empty());
+}
+
+namespace {
+struct JSClassImplTestDummyA {};
+struct JSClassImplTestDummyB {};
+struct JSClassImplTestDummyC {};
+} // namespace
+
+class JSClassImplTest : public testing::Test {
+public:
+    static void SetUpTestSuite() {}
+    static void TearDownTestSuite() {}
+    void SetUp() override {}
+    void TearDown() override {}
+};
+
+/**
+ * @tc.name: JSClassImplClassName001
+ * @tc.desc: Test SetClassName and ClassName roundtrip
+ * @tc.type: FUNC
+ */
+HWTEST_F(JSClassImplTest, JSClassImplClassName001, TestSize.Level1)
+{
+    JSClass<JSClassImplTestDummyA>::SetClassName("RoundTripClass");
+    EXPECT_STREQ(JSClass<JSClassImplTestDummyA>::ClassName(), "RoundTripClass");
+}
+
+/**
+ * @tc.name: JSClassImplClassName002
+ * @tc.desc: Test ClassName is consistent with JSName
+ * @tc.type: FUNC
+ */
+HWTEST_F(JSClassImplTest, JSClassImplClassName002, TestSize.Level1)
+{
+    JSClass<JSClassImplTestDummyB>::SetClassName("CompatClass");
+    EXPECT_STREQ(JSClass<JSClassImplTestDummyB>::ClassName(), JSClass<JSClassImplTestDummyB>::JSName());
+}
+
+/**
+ * @tc.name: JSClassImplClassName003
+ * @tc.desc: Test ClassName returns empty string before SetClassName
+ * @tc.type: FUNC
+ */
+HWTEST_F(JSClassImplTest, JSClassImplClassName003, TestSize.Level1)
+{
+    EXPECT_STREQ(JSClass<JSClassImplTestDummyC>::ClassName(), "");
 }
 

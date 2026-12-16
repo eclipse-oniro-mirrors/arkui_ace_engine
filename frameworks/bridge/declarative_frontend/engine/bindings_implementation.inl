@@ -23,7 +23,7 @@ thread_local std::string JSClassImpl<T, ImplDetail>::jsName;
 template<typename C, template<typename> typename ImplDetail>
 void JSClassImpl<C, ImplDetail>::Declare(const char* name)
 {
-    jsName = name;
+    SetClassName(name);
     ImplDetail<C>::Declare(name);
 }
 
@@ -166,6 +166,18 @@ void JSClassImpl<C, ImplDetail>::InheritAndBind(
 
 template<typename C, template<typename> typename ImplDetail>
 const char* JSClassImpl<C, ImplDetail>::JSName()
+{
+    return jsName.c_str();
+}
+
+template<typename C, template<typename> typename ImplDetail>
+void JSClassImpl<C, ImplDetail>::SetClassName(const char* name)
+{
+    jsName = name;
+}
+
+template<typename C, template<typename> typename ImplDetail>
+const char* JSClassImpl<C, ImplDetail>::ClassName()
 {
     return jsName.c_str();
 }
