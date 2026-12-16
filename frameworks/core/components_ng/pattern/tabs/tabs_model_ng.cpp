@@ -2679,6 +2679,13 @@ void TabsModelNG::SetBarFloatingStyle(FrameNode* frameNode, const BarFloatingSty
         ProcessDimensionWithResourceObj(frameNode, "offsetX", parameters.offsetXObject);
         ProcessDimensionWithResourceObj(frameNode, "offsetY", parameters.offsetYObject);
         ProcessDimensionWithResourceObj(frameNode, "maxWidth", parameters.maxWidthObject);
+        const auto& miniBarObject = parameters.miniBar;
+        ProcessDimensionWithResourceObj(frameNode, "miniBar.smallBarWidth",
+            miniBarObject.has_value() ? miniBarObject->smallWidthObject : nullptr);
+        ProcessDimensionWithResourceObj(frameNode, "miniBar.mediumBarWidth",
+            miniBarObject.has_value() ? miniBarObject->mediumWidthObject : nullptr);
+        ProcessDimensionWithResourceObj(frameNode, "miniBar.largeBarWidth",
+            miniBarObject.has_value() ? miniBarObject->largeWidthObject : nullptr);
     }
 }
 
@@ -2803,6 +2810,48 @@ void TabsModelNG::ProcessTopColorWithResourceObj(
     }
 }
 
+namespace {
+// Applies a parsed resource dimension to the named field of the floating
+// style; returns false when there is nothing to update (no miniBar section
+// for a miniBar.* field).
+bool UpdateBarFloatingStyleDimensionByName(
+    BarFloatingStyleParameters& param, const std::string& name, const std::optional<Dimension>& optResult)
+{
+    if (name == "smallBarWidth") {
+        param.smallBarWidth = optResult;
+    } else if (name == "mediumBarWidth") {
+        param.mediumBarWidth = optResult;
+    } else if (name == "largeBarWidth") {
+        param.largeBarWidth = optResult;
+    } else if (name == "miniBar.smallBarWidth" || name == "miniBar.mediumBarWidth" ||
+        name == "miniBar.largeBarWidth") {
+        if (!param.miniBar.has_value()) {
+            return false;
+        }
+        if (name == "miniBar.smallBarWidth") {
+            param.miniBar->smallWidth = optResult;
+        } else if (name == "miniBar.mediumBarWidth") {
+            param.miniBar->mediumWidth = optResult;
+        } else {
+            param.miniBar->largeWidth = optResult;
+        }
+    } else if (name == "barSideMargin") {
+        param.barSideMargin = optResult;
+    } else if (name == "barBottomMargin") {
+        param.barBottomMargin = optResult;
+    } else if (name == "maskHeight") {
+        param.maskHeight = optResult;
+    } else if (name == "offsetX") {
+        param.offsetX = optResult;
+    } else if (name == "offsetY") {
+        param.offsetY = optResult;
+    } else if (name == "maxWidth") {
+        param.maxWidth = optResult;
+    }
+    return true;
+}
+} // namespace
+
 void TabsModelNG::ProcessDimensionWithResourceObj(
     FrameNode* frameNode, const std::string& name, const RefPtr<ResourceObject>& resObj)
 {
@@ -2818,32 +2867,11 @@ void TabsModelNG::ProcessDimensionWithResourceObj(
             BarFloatingStyleParameters param;
             ACE_GET_NODE_LAYOUT_PROPERTY_WITH_DEFAULT_VALUE(
                 TabsLayoutProperty, BarFloatingStyle, param, AceType::RawPtr(node), param);
-            std::optional<Dimension> optResult;
-            if (parseOk) {
-                optResult = result;
-            } else {
-                optResult = std::nullopt;
+            std::optional<Dimension> optResult = parseOk ? std::optional<Dimension>(result) : std::nullopt;
+            if (UpdateBarFloatingStyleDimensionByName(param, name, optResult)) {
+                ACE_UPDATE_NODE_LAYOUT_PROPERTY(
+                    TabsLayoutProperty, BarFloatingStyle, param, AceType::RawPtr(node));
             }
-            if (name == "smallBarWidth") {
-                param.smallBarWidth = optResult;
-            } else if (name == "mediumBarWidth") {
-                param.mediumBarWidth = optResult;
-            } else if (name == "largeBarWidth") {
-                param.largeBarWidth = optResult;
-            } else if (name == "barSideMargin") {
-                param.barSideMargin = optResult;
-            } else if (name == "barBottomMargin") {
-                param.barBottomMargin = optResult;
-            } else if (name == "maskHeight") {
-                param.maskHeight = optResult;
-            } else if (name == "offsetX") {
-                param.offsetX = optResult;
-            } else if (name == "offsetY") {
-                param.offsetY = optResult;
-            } else if (name == "maxWidth") {
-                param.maxWidth = optResult;
-            }
-            ACE_UPDATE_NODE_LAYOUT_PROPERTY(TabsLayoutProperty, BarFloatingStyle, param, AceType::RawPtr(node));
         };
         pattern->AddResObj("tabs." + name, resObj, std::move(updateFunc));
     } else {

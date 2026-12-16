@@ -61,6 +61,7 @@
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_declaration.h"
 #include "core/components_ng/pattern/tabs/tabs_controller.h"
+#include "core/components_ng/pattern/tabs/mini_bar_handler.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_side_bar_tab_list_pattern.h"
@@ -127,6 +128,7 @@ constexpr float FLOATING_BAR_ENTER_SCALE = 0.4f;
 constexpr int32_t SIDEBAR_COLLAPSE_SWITCH_ANIM_DURATION = 300; // ms
 constexpr float FLOATING_BAR_PHASE1_SCALE_X = 0.95f;
 constexpr float FLOATING_BAR_PHASE1_SCALE_Y = 1.05f;
+
 // Color invert constants for auto-inversion
 constexpr uint32_t LUMINANCE_SAMPLER_INTERVAL = 200;
 constexpr uint32_t LUMINANCE_THRESHOLD_LOW = 150;
@@ -139,6 +141,15 @@ const char TABS_SIDE_BAR_TAG[] = "TabsSideBar";
 
 constexpr Dimension DEFAULT_DIVIDER_STROKE_WIDTH = 1.0_vp;
 } // namespace
+
+TabsPattern::TabsPattern() = default;
+
+TabsPattern::~TabsPattern() = default;
+
+RefPtr<MiniBarHandler> TabsPattern::GetMiniBarHandler() const
+{
+    return miniBarHandler_;
+}
 
 void TabsPattern::OnAttachToFrameNode()
 {
@@ -1559,6 +1570,11 @@ void TabsPattern::OnColorModeChange(uint32_t colorMode)
         dividerRenderProperty->UpdateDividerColor(currentDivider.color);
     }
     UpdateBackBlurStyle(tabBarNode);
+    // Re-apply the MiniBar substrate: it reads theme-dependent colors that
+    // change with the color mode.
+    if (miniBarHandler_) {
+        miniBarHandler_->SetupMiniBarSubstrate();
+    }
     UpdateBgMaskNode();
     if (isFloatingTopBar_) {
         UpdateTopBgMaskNode();
@@ -1792,6 +1808,18 @@ void TabsPattern::InitFloatingBar()
             renderContext->ResetBorder();
         }
         ApplySystemMaterial();
+        auto barFloatingStyle = property->GetBarFloatingStyleValue();
+        if (barFloatingStyle.miniBar.has_value()) {
+            if (!miniBarHandler_) {
+                miniBarHandler_ = MakeRefPtr<MiniBarHandler>(WeakPtr<TabsPattern>(AceType::Claim(this)));
+            }
+            auto miniBarParams = miniBarHandler_->AdjustParamsForWideWidth(barFloatingStyle.miniBar.value());
+            miniBarHandler_->Init(miniBarParams);
+            miniBarHandler_->BindController();
+            miniBarHandler_->InitClickEvent();
+        } else if (miniBarHandler_) {
+            miniBarHandler_->Teardown(baseFloatingScale_);
+        }
     } else if (shouldTopFloating) {
         isFloatingBar_ = false;
         isFloatingTopBar_ = true;
@@ -1833,11 +1861,22 @@ void TabsPattern::InitFloatingBar()
                 renderContext->UpdateBorderColor(borderColor);
             }
         }
+        if (miniBarHandler_) {
+            miniBarHandler_->Reset();
+            miniBarHandler_->ResetClickEvent();
+            miniBarHandler_->ResetFoldProperties();
+        }
     } else {
         isFloatingBar_ = false;
         isFloatingTopBar_ = false;
         SetTabBarIsFloating(false);
         SetTabBarIsFloatingTopBar(false);
+
+        if (miniBarHandler_) {
+            miniBarHandler_->Reset();
+            miniBarHandler_->ResetClickEvent();
+            miniBarHandler_->ResetFoldProperties();
+        }
         if (tabsNode->HasBackgroundMaskNode()) {
             auto backgroundMaskNode = AceType::DynamicCast<FrameNode>(tabsNode->GetBackgroundMask());
             CHECK_NULL_VOID(backgroundMaskNode);
@@ -1861,6 +1900,22 @@ void TabsPattern::InitFloatingBar()
     if (isFloatingBar_ != lastFloatingBar_ || isFloatingTopBar_ != lastFloatingTopBar_) {
         tabsNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
     }
+}
+
+// MiniBar state machine moved to MiniBarHandler. Retained forwarding stubs
+// are only those with external callers; the rest were removed together with
+// their declarations in the header.
+
+void TabsPattern::OnTabBarClicked()
+{
+    CHECK_NULL_VOID(miniBarHandler_);
+    miniBarHandler_->OnTabBarClicked();
+}
+
+bool TabsPattern::IsTabBarFoldedToCircle() const
+{
+    CHECK_NULL_RETURN(miniBarHandler_, false);
+    return miniBarHandler_->IsTabBarFoldedToCircle();
 }
 
 void TabsPattern::UpdateBgMaskNode()
@@ -1965,7 +2020,9 @@ void TabsPattern::InitTouchEvent()
     auto property = GetLayoutProperty<TabsLayoutProperty>();
     CHECK_NULL_VOID(property);
     auto style = property->GetBarFloatingStyle();
-    if (!style.has_value() || !style->adaptToHandedness.value_or(false)) {
+    // Per spec adaptToHandedness has no effect while the MiniBar is displayed.
+    bool enabled = style.has_value() && style->adaptToHandedness.value_or(false) && !IsMiniBarDisplayed();
+    if (!enabled) {
         if (floatingBarPosition_ != FloatingBarPosition::CENTER) {
             ResetTabBarFollowHandPosition();
         }
@@ -1985,6 +2042,11 @@ void TabsPattern::InitTouchEvent()
     };
     touchListener_ = MakeRefPtr<TouchEventImpl>(std::move(touchCallback));
     gesture->AddTouchEvent(touchListener_);
+}
+
+bool TabsPattern::IsMiniBarDisplayed() const
+{
+    return miniBarHandler_ && miniBarHandler_->IsDisplayed();
 }
 
 void TabsPattern::OnAttachToMainTree()
@@ -2029,6 +2091,9 @@ void TabsPattern::OnDetachFromMainTree()
 
 void TabsPattern::OnTouchEvent(const TouchEventInfo& info)
 {
+    if (IsMiniBarDisplayed()) {
+        return;
+    }
     auto touchEvent = info.ConvertToTouchEvent();
     if (info.GetTouches().empty()) {
         return;
@@ -2107,6 +2172,28 @@ void TabsPattern::OnWindowSizeChanged(int32_t /*width*/, int32_t /*height*/, Win
         return;
     }
     ResetTabBarFollowHandPosition();
+    auto handler = miniBarHandler_;
+    if (!handler || !handler->GetParameters().contentNode) {
+        return;
+    }
+    auto host = GetHost();
+    auto context = host ? host->GetContextRefPtr() : nullptr;
+    if (!context) {
+        return;
+    }
+    context->AddAfterLayoutTask([weak = WeakClaim(this)]() {
+        auto pattern = weak.Upgrade();
+        CHECK_NULL_VOID(pattern);
+        auto handler = pattern->GetMiniBarHandler();
+        CHECK_NULL_VOID(handler);
+        handler->EnforceExpandedAtWideWidth();
+    });
+}
+
+void TabsPattern::ScheduleMiniBarWidthEnforce(float widthPx)
+{
+    CHECK_NULL_VOID(miniBarHandler_);
+    miniBarHandler_->ScheduleWidthEnforce(widthPx);
 }
 
 void TabsPattern::HandleOnTouchScaleAnimation()
@@ -2184,7 +2271,7 @@ void TabsPattern::FollowHandAnimation()
     auto property = GetLayoutProperty<TabsLayoutProperty>();
     CHECK_NULL_VOID(property);
     auto style = property->GetBarFloatingStyle();
-    if (!style.has_value() || !style->adaptToHandedness.value_or(false)) {
+    if (!style.has_value() || !style->adaptToHandedness.value_or(false) || IsMiniBarDisplayed()) {
         return;
     }
     // Tab width greater than 600vp is required to fllow hand.

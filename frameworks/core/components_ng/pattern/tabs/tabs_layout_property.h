@@ -246,7 +246,34 @@ public:
         auto maxWidth = propBarFloatingStyle_.value().maxWidth;
         root->Put("maxWidth", maxWidth.has_value() ? maxWidth.value().ToString().c_str() : "");
         root->Put("adaptiveTabItemLayout", propBarFloatingStyle_.value().adaptiveTabItemLayout.value_or(false));
+        ToJsonValueWithMiniBar(root, filter);
         json->PutExtAttr("barFloatingStyle", root, filter);
+    }
+
+    void ToJsonValueWithMiniBar(const std::unique_ptr<JsonValue>& root, const InspectorFilter& filter) const
+    {
+        if (!propBarFloatingStyle_.has_value() || !propBarFloatingStyle_.value().miniBar.has_value()) {
+            return;
+        }
+        const auto& miniBarOpt = propBarFloatingStyle_.value().miniBar.value();
+        auto miniBar = JsonUtil::Create(true);
+        auto miniBarWidth = JsonUtil::Create(true);
+        const auto& smallWidth = miniBarOpt.smallWidth;
+        miniBarWidth->Put("smallBarWidth", smallWidth.has_value() ? smallWidth.value().ToString().c_str() : "");
+        const auto& mediumWidth = miniBarOpt.mediumWidth;
+        miniBarWidth->Put("mediumBarWidth", mediumWidth.has_value() ? mediumWidth.value().ToString().c_str() : "");
+        const auto& largeWidth = miniBarOpt.largeWidth;
+        miniBarWidth->Put("largeBarWidth", largeWidth.has_value() ? largeWidth.value().ToString().c_str() : "");
+        miniBar->Put("miniBarWidth", miniBarWidth);
+        miniBar->Put("miniBarStyle",
+            miniBarOpt.miniBarStyle.value_or(TabsMiniBarStyle::COLLAPSE) == TabsMiniBarStyle::EXPAND
+                ? "TabsMiniBarStyle.EXPAND"
+                : "TabsMiniBarStyle.COLLAPSE");
+        miniBar->Put("barLayoutMode",
+            miniBarOpt.barLayoutMode.value_or(TabsMiniBarLayoutMode::VERTICAL) == TabsMiniBarLayoutMode::HORIZONTAL
+                ? "TabsMiniBarLayoutMode.HORIZONTAL"
+                : "TabsMiniBarLayoutMode.VERTICAL");
+        root->Put("miniBar", miniBar);
     }
 
     void ToJsonValueWithBarTopFloatingStyle(std::unique_ptr<JsonValue>& json, const InspectorFilter& filter) const

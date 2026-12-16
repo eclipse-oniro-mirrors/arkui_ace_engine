@@ -31,10 +31,12 @@
 #include "core/components_ng/layout/layout_algorithm.h"
 #include "core/components_ng/pattern/image/image_layout_property.h"
 #include "core/components_ng/pattern/linear_layout/linear_layout_property.h"
+#include "core/components_ng/pattern/tabs/mini_bar_handler.h"
 #include "core/components_ng/pattern/tabs/tab_bar_paint_property.h"
 #include "core/components_ng/pattern/tabs/tab_bar_pattern.h"
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
+#include "core/components_ng/pattern/tabs/tabs_pattern.h"
 #include "core/components_ng/pattern/badge/badge_model_ng.h"
 #include "core/components_ng/pattern/text/text_layout_property.h"
 #include "core/components_ng/property/layout_constraint.h"
@@ -63,6 +65,19 @@ constexpr float ADAPTIVE_WIDTH_HEIGHT_RATIO = 0.8f;
 constexpr float ADAPTIVE_TIER2_SCALE = 1.15f;
 // Min item padding when the natural-width bar overflows: pads shrink 16vp → 8vp before truncation.
 const Dimension ADAPTIVE_MIN_PADDING = Dimension(8, Ace::DimensionUnit::VP);
+
+bool HasSymmetricExtensibleItem(const RefPtr<TabBarPattern>& tabBarPattern,
+    const std::vector<int32_t>& effectiveChildIndices, int32_t effectiveChildCount)
+{
+    for (int32_t index = 0; index < effectiveChildCount && effectiveChildCount > TWO; index++) {
+        auto childIndex = effectiveChildIndices[index];
+        if (tabBarPattern->GetTabBarStyle(childIndex) == TabBarStyle::BOTTOMTABBATSTYLE &&
+            tabBarPattern->GetBottomTabBarStyle(childIndex).symmetricExtensible) {
+            return true;
+        }
+    }
+    return false;
+}
 } // namespace
 
 void TabBarLayoutAlgorithm::Measure(LayoutWrapper* layoutWrapper)
@@ -270,6 +285,22 @@ void TabBarLayoutAlgorithm::UpdateEffectiveChildIndices(LayoutWrapper* layoutWra
     }
 }
 
+void TabBarLayoutAlgorithm::MeasureFixedItems(
+    LayoutWrapper* layoutWrapper, const LayoutConstraintF& childLayoutConstraint, float allocatedWidth,
+    int32_t squeezeIndex)
+{
+    int32_t effectiveChildCount = static_cast<int32_t>(effectiveChildIndices_.size());
+    for (int32_t index = 0; index < effectiveChildCount; index++) {
+        auto childIndex = effectiveChildIndices_[index];
+        auto itemConstraint = childLayoutConstraint;
+        if (squeezeIndex >= 0) {
+            itemConstraint.selfIdealSize.SetWidth(childIndex == squeezeIndex ? contentMainSize_ : 0.0f);
+        }
+        MeasureItem(layoutWrapper, itemConstraint, childIndex);
+        visibleItemPosition_[childIndex] = { allocatedWidth * index, allocatedWidth * (index + 1) };
+    }
+}
+
 void TabBarLayoutAlgorithm::MeasureFixedMode(LayoutWrapper* layoutWrapper, SizeF frameSize)
 {
     auto childLayoutConstraint = GetChildConstraint(layoutWrapper, frameSize);
@@ -278,29 +309,29 @@ void TabBarLayoutAlgorithm::MeasureFixedMode(LayoutWrapper* layoutWrapper, SizeF
     int32_t effectiveChildCount = static_cast<int32_t>(effectiveChildIndices_.size());
     if (axis_ == Axis::HORIZONTAL) {
         auto allocatedWidth = contentMainSize_ / effectiveChildCount;
-        ApplyLayoutMode(layoutWrapper, allocatedWidth);
 
         auto host = layoutWrapper->GetHostNode();
         CHECK_NULL_VOID(host);
         auto tabBarPattern = host->GetPattern<TabBarPattern>();
         CHECK_NULL_VOID(tabBarPattern);
-        auto isApplySymmetricExtensible = false;
-        for (int32_t index = 0; index < effectiveChildCount && effectiveChildCount > TWO; index++) {
-            auto childIndex = effectiveChildIndices_[index];
-            if (tabBarPattern->GetTabBarStyle(childIndex) == TabBarStyle::BOTTOMTABBATSTYLE &&
-                tabBarPattern->GetBottomTabBarStyle(childIndex).symmetricExtensible) {
-                isApplySymmetricExtensible = true;
-                break;
-            }
-        }
-        if (!isApplySymmetricExtensible) {
+        auto tabsNode = AceType::DynamicCast<TabsNode>(host->GetParent());
+        auto tabsPattern = tabsNode ? tabsNode->GetPattern<TabsPattern>() : nullptr;
+        auto miniBarHandler = tabsPattern ? tabsPattern->GetMiniBarHandler() : nullptr;
+        bool shouldSqueeze = isFloatingBar_ && effectiveChildCount > 0 && miniBarHandler &&
+            miniBarHandler->ShouldSqueezeTabBarItems();
+        int32_t squeezeIndex = shouldSqueeze
+            ? miniBarHandler->GetSqueezeItemIndex(
+                allocatedWidth, tabBarPattern->GetIndicator(),
+                static_cast<int32_t>(layoutWrapper->GetTotalChildCount()))
+            : -1;
+        ApplyLayoutMode(layoutWrapper, squeezeIndex >= 0 ? contentMainSize_ : allocatedWidth);
+
+        auto isApplySymmetricExtensible =
+            HasSymmetricExtensibleItem(tabBarPattern, effectiveChildIndices_, effectiveChildCount);
+        if (!isApplySymmetricExtensible && squeezeIndex < 0) {
             childLayoutConstraint.selfIdealSize.SetWidth(allocatedWidth);
         }
-        for (int32_t index = 0; index < effectiveChildCount; index++) {
-            auto childIndex = effectiveChildIndices_[index];
-            MeasureItem(layoutWrapper, childLayoutConstraint, childIndex);
-            visibleItemPosition_[childIndex] = { allocatedWidth * index, allocatedWidth * (index + 1) };
-        }
+        MeasureFixedItems(layoutWrapper, childLayoutConstraint, allocatedWidth, squeezeIndex);
         if (isApplySymmetricExtensible) {
             ApplySymmetricExtensible(layoutWrapper, allocatedWidth);
             if (isBarAdaptiveHeight_) {

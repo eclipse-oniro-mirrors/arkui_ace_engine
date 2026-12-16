@@ -46,6 +46,7 @@
 #include "core/components_ng/pattern/tabs/tabs_layout_property.h"
 #include "core/components_ng/pattern/tabs/tabs_node.h"
 #include "core/components_ng/pattern/tabs/tabs_pattern.h"
+#include "core/components_ng/pattern/tabs/mini_bar_handler.h"
 #include "core/components_ng/pattern/tabs/tab_content_model_ng.h"
 #include "core/components_ng/pattern/tabs/tab_content_pattern.h"
 #include "core/components_ng/pattern/badge/badge_model_ng.h"
@@ -1625,6 +1626,7 @@ void TabBarPattern::ApplyAdaptiveVerticalItemLayout(const RefPtr<FrameNode>& col
     columnNode->MarkDirtyNode(PROPERTY_UPDATE_MEASURE);
 }
 
+// UpdateMiniBarFoldedItemLayout moved to MiniBarHandler::UpdateFoldedTabBarItems.
 // Spring icon/text from old offset/size to new (post-measure). Visually holds each
 // node at its old spot via transformTranslate/scale, then springs both to 0/1.0.
 // Curve: InterpolatingSpring(0,1,228,24), mirroring the sidebar breakpoint switch.
@@ -1933,6 +1935,26 @@ bool TabBarPattern::OnDirtyLayoutWrapperSwap(const RefPtr<LayoutWrapper>& dirty,
             });
         }
     }
+    {
+        auto weakHost = WeakClaim(RawPtr(adaptiveHost));
+        auto pipeline = PipelineContext::GetCurrentContext();
+        auto tabsNodeForGuard = AceType::DynamicCast<TabsNode>(adaptiveHost->GetParent());
+        auto tabsPatternForGuard = tabsNodeForGuard ? tabsNodeForGuard->GetPattern<TabsPattern>() : nullptr;
+        auto handlerForGuard = tabsPatternForGuard ? tabsPatternForGuard->GetMiniBarHandler() : nullptr;
+        if (pipeline && handlerForGuard && handlerForGuard->GetParameters().contentNode) {
+            pipeline->AddAfterLayoutTask([weakHost]() {
+                auto host = weakHost.Upgrade();
+                CHECK_NULL_VOID(host);
+                auto tabsNode = AceType::DynamicCast<TabsNode>(host->GetParent());
+                CHECK_NULL_VOID(tabsNode);
+                auto tabsPattern = tabsNode->GetPattern<TabsPattern>();
+                CHECK_NULL_VOID(tabsPattern);
+                auto handler = tabsPattern->GetMiniBarHandler();
+                CHECK_NULL_VOID(handler);
+                handler->UpdateFoldedTabBarItems();
+            });
+        }
+    }
     auto layoutAlgorithmWrapper = dirty->GetLayoutAlgorithm();
     CHECK_NULL_RETURN(layoutAlgorithmWrapper, false);
     auto tabBarLayoutAlgorithm = DynamicCast<TabBarLayoutAlgorithm>(layoutAlgorithmWrapper->GetLayoutAlgorithm());
@@ -2144,6 +2166,14 @@ void TabBarPattern::DoHandleClick(const RefPtr<FrameNode>& host, int32_t index)
     }
 
     TAG_LOGI(AceLogTag::ACE_TABS, "Clicked tabBarIndex: %{public}d", index);
+    auto tabsNode = AceType::DynamicCast<TabsNode>(host->GetParent());
+    auto tabsPattern = tabsNode ? tabsNode->GetPattern<TabsPattern>() : nullptr;
+    if (tabsPattern) {
+        tabsPattern->OnTabBarClicked();
+    }
+    if (tabsPattern && tabsPattern->IsTabBarFoldedToCircle()) {
+        return;
+    }
     if (index < 0 || index >= totalCount || !swiperController_ ||
         indicator_ >= static_cast<int32_t>(tabBarStyles_.size()) ||
         index >= static_cast<int32_t>(tabBarStyles_.size())) {

@@ -46,13 +46,14 @@ constexpr float FLOATING_BAR_SCALE_ENLARGED = 1.15f;
 
 class TabsNode;
 class TabContentNode;
+class MiniBarHandler;
 
 class TabsPattern : public Pattern, public virtual RecoverableView {
     DECLARE_ACE_TYPE(TabsPattern, Pattern, RecoverableView);
 
 public:
-    TabsPattern() = default;
-    ~TabsPattern() override = default;
+    TabsPattern();
+    ~TabsPattern() override;
 
     bool IsAtomicNode() const override
     {
@@ -234,6 +235,10 @@ public:
     {
         return isFloatingBar_;
     }
+    RefPtr<MiniBarHandler> GetMiniBarHandler() const;
+    void OnTabBarClicked();
+    bool IsTabBarFoldedToCircle() const;
+    void ScheduleMiniBarWidthEnforce(float widthPx);
     bool LastFloatingBar() const
     {
         return lastFloatingBar_;
@@ -686,6 +691,8 @@ private:
     void HandleOnTouchScaleAnimation();
     void HandleOnTouchDelayScaleAnimation();
     void OnFollowHandAnimationFinish();
+    // Per spec adaptToHandedness has no effect while the MiniBar is displayed.
+    bool IsMiniBarDisplayed() const;
     void ApplySystemMaterial();
     void ResetSystemMaterial();
     void InitColorPickerIfNeeded();
@@ -834,6 +841,7 @@ private:
     std::list<std::shared_ptr<AnimationUtils::Animation>> floatTabBarFollowHandAnimations_;
     std::optional<float> floatingBarMargin_ = 0.0f;
     float baseFloatingScale_ = FLOATING_BAR_SCALE;
+    RefPtr<MiniBarHandler> miniBarHandler_;
 
     bool isFloatingTopBar_ = false;
     bool lastFloatingTopBar_ = false;

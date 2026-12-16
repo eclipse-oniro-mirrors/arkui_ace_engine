@@ -127,6 +127,17 @@ int32_t GetBarDisplayModeImpl(const RefPtr<AceType>& controller)
     return static_cast<int32_t>(tabsController->GetBarDisplayMode());
 }
 
+void ChangeMiniBarStyleImpl(const RefPtr<AceType>& controller, int32_t style)
+{
+    auto* tabsController = ToController(controller);
+    CHECK_NULL_VOID(tabsController);
+    if (style < static_cast<int32_t>(OHOS::Ace::NG::TabsMiniBarStyle::COLLAPSE) ||
+        style > static_cast<int32_t>(OHOS::Ace::NG::TabsMiniBarStyle::EXPAND)) {
+        return;
+    }
+    tabsController->ChangeMiniBarStyle(static_cast<OHOS::Ace::NG::TabsMiniBarStyle>(style));
+}
+
 int32_t TransitionGetFromIndexImpl(const RefPtr<AceType>& proxy)
 {
     auto p = AceType::DynamicCast<TabContentTransitionProxy>(proxy);
@@ -164,6 +175,7 @@ const ArkUITabsControllerModifier* GetTabsControllerModifier()
         .updateTabBarHiddenOffset = UpdateTabBarHiddenOffsetImpl,
         .setOnChangeImpl = SetOnChangeImplImpl,
         .getBarDisplayMode = GetBarDisplayModeImpl,
+        .changeMiniBarStyle = ChangeMiniBarStyleImpl,
     };
     return &modifier;
 }
