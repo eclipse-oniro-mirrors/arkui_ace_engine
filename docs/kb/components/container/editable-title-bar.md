@@ -40,7 +40,7 @@ API 检索建议：
 
 - API 声明：在 SDK 文件中搜索 `EditableTitleBar`、`EditableTitleBarMenuItem`、`EditableTitleBarOptions`。
 - 模块导入：搜索 `@ohos.arkui.advanced.EditableTitleBar`。
-- V2 类型：搜索 `EditableLeftIconV2`、`EditableTitleV2`、`EditableMenuItemV2`。
+- V2 类型：搜索 `EditableLeftIconV2`、`EditableTitleV2`、`EditableTitleBarMenuItemV2`（别名 `EditableTitleBarItemV2`）。
 
 ### API 解析实现路径
 

@@ -49,8 +49,9 @@ ViewContext 采用**双实现架构**：
 
 | 测试 | 路径 | 说明 |
 |------|------|------|
-| 静态模型测试 | `test/unittest/core/pattern/view_context/view_context_model_static_test.cpp` | `ViewContextModelStatic` 的 `OpenAnimation`/`CloseAnimation` 分支覆盖 |
+| 测试目录 | `test/unittest/core/pattern/view_context/` | 含 `view_context_test_ng.cpp`、`view_context_model_ng_test.cpp`、`view_context_integration_test.cpp` 等 |
 | BUILD 注册 | `test/unittest/core/pattern/view_context/BUILD.gn` | 注册到 `view_context_test_ng` |
+| OpenAnimation/CloseAnimation | 暂无对应单元测试 | `ViewContextModelStatic` 的动画接口当前无专属测试覆盖 |
 
 ## 常见问题定位
 
