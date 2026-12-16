@@ -1,4 +1,4 @@
-# Copyright (c) 2023 Huawei Device Co., Ltd.
+# Copyright (c) 2023-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -48,6 +48,13 @@ ohos_unittest("security_component_test_ng") {
       "$ace_root/frameworks/core/components_ng/pattern/security_component/security_component_probe.cpp",
       "$ace_root/frameworks/core/components_ng/pattern/window_scene/scene/system_window_scene.cpp",
       "$ace_root/test/mock/adapter/ohos/entrance/mock_ace_container.cpp",
+      "mock/security_component_handler_mock.cpp",
+    ]
+    ldflags = [
+      "-Wl,--wrap=_ZN4OHOS3Ace2NG24SecurityComponentHandler14InitButtonRectERNS_8Security17SecurityComponent11SecCompBaseERNS0_6RefPtrINS1_9FrameNodeEEEb",
+      "-Wl,--wrap=_ZN4OHOS3Ace2NG24SecurityComponentHandler12InitBaseInfoERNS_8Security17SecurityComponent11SecCompBaseERNS0_6RefPtrINS1_9FrameNodeEEEb",
+      "-Wl,--wrap=_ZN4OHOS3Ace2NG24SecurityComponentHandler13InitChildInfoERNS_8Security17SecurityComponent11SecCompBaseERNS0_6RefPtrINS1_9FrameNodeEEEb",
+      "-Wl,--wrap=_ZN4OHOS3Ace2NG24SecurityComponentHandler19InitButtonInfoValueERNS0_6RefPtrINS1_9FrameNodeEEERNS_8Security17SecurityComponent11SecCompBaseERKNS8_11SecCompTypeERNSt3__h12basic_stringIcNSE_11char_traitsIcEENSE_9allocatorIcEEEEb",
     ]
     external_deps += [
       "ability_runtime:abilitykit_native",
