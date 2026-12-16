@@ -382,15 +382,22 @@ void TokenThemeStorage::StoreInstanceBrandColor(int32_t instanceId, const BrandC
 void TokenThemeStorage::UpdateInstanceDefaultTheme(int32_t instanceId)
 {
     std::lock_guard<std::mutex> lock(instanceBrandColorMutex_);
-    ContainerScope scope(instanceId);
-    auto theme = CreateSystemTokenTheme(CheckLocalAndSystemColorMode());
-    if (theme) {
-        instanceDefaultThemerMap_[instanceId] = theme;
-    } else {
-        instanceDefaultThemerMap_.erase(instanceId);
+    auto it = instanceDefaultThemerMap_.find(instanceId);
+    if (it == instanceDefaultThemerMap_.end()) {
+        TAG_LOGD(AceLogTag::ACE_THEME, "UpdateInstanceDefaultTheme skip, no instance theme: %{public}d", instanceId);
+        return;
     }
-    TAG_LOGI(AceLogTag::ACE_THEME, "UpdateInstanceDefaultTheme instanceId: %{public}d, rebuilt: %{public}d",
-        instanceId, theme != nullptr);
+    ContainerScope scope(instanceId);
+    auto colorMode = CheckLocalAndSystemColorMode();
+    auto themeId = colorMode == ColorMode::DARK ?
+        TokenThemeStorage::SYSTEM_THEME_DARK_ID : TokenThemeStorage::SYSTEM_THEME_LIGHT_ID;
+    auto theme = CreateSystemTokenTheme(colorMode, themeId);
+    if (theme) {
+        it->second = theme;
+    } else {
+        instanceDefaultThemerMap_.erase(it);
+        TAG_LOGI(AceLogTag::ACE_THEME, "UpdateInstanceDefaultTheme instanceId: %{public}d, rebuilt: 0", instanceId);
+    }
 }
 
 BrandColorInfo TokenThemeStorage::GetInstanceBrandColor(int32_t instanceId)

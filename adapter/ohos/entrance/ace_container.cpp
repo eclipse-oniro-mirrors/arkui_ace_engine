@@ -3995,6 +3995,9 @@ void AceContainer::UpdateConfiguration(
             GetBundleName(), GetModuleName(), instanceId_, resConfig, !parsedConfig.themeTag.empty());
     }
     themeManager->LoadResourceThemes();
+    if (configurationChange.colorModeUpdate) {
+        NG::TokenThemeStorage::GetInstance()->UpdateInstanceDefaultTheme(instanceId_);
+    }
     if (parsedConfig.hasBrandColorChanged) {
         ReloadThemeCacheForSkin();
     }
