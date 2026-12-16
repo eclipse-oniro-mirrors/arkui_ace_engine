@@ -88,9 +88,9 @@ NG 的 `FlushAnimation` 当前不执行动画计算；Scheduler 的动画帧回�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 说明 |
 |----------|----------|------------|------|
-| Rosen 渲染服务 | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp`, `rosen_window.cpp` | `foundation/graphic/graphic_2d` | RSUIDirector IPC；RSNode 创建/SyncGeometryProperties/SendMessages |
-| Rosen 窗口 | `frameworks/core/components_ng/render/adapter/rosen_window.cpp` | `foundation/graphic/graphic_2d`, `<OH_ROOT>/foundation/window/window_manager` | VSync 回调注册/RequestFrame/帧超时 DFX |
-| Rosen 渲染服务（旧管线） | `frameworks/core/pipeline/base/rosen_render_context.cpp` | `foundation/graphic/graphic_2d` | 旧管线 RSNode 创建/SyncGeometryProperties |
+| Rosen 渲染服务 | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp`, `rosen_window.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | RSUIDirector IPC；RSNode 创建/SyncGeometryProperties/SendMessages |
+| Rosen 窗口 | `frameworks/core/components_ng/render/adapter/rosen_window.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d`, `<OH_ROOT>/foundation/window/window_manager` | VSync 回调注册/RequestFrame/帧超时 DFX |
+| Rosen 渲染服务（旧管线） | `frameworks/core/pipeline/base/rosen_render_context.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | 旧管线 RSNode 创建/SyncGeometryProperties |
 
 ### 测试入口
 
