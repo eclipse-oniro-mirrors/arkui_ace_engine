@@ -36,6 +36,16 @@
 
 namespace OHOS::Ace::NG::Converter {
 template<>
+void AssignCast(std::optional<FocusScrollMode>& dst, const Ark_FocusScrollMode& src)
+{
+    switch (src) {
+        case ARK_FOCUS_SCROLL_MODE_WHEN_NEEDED: dst = FocusScrollMode::WHEN_NEEDED; break;
+        case ARK_FOCUS_SCROLL_MODE_ALWAYS: dst = FocusScrollMode::ALWAYS; break;
+        default: break;
+    }
+}
+
+template<>
 void AssignCast(std::optional<ContentClipMode>& dst, const Ark_ContentClipMode& src)
 {
     switch (src) {
@@ -444,6 +454,21 @@ void SetFadingEdgeImpl(Ark_NativePointer node,
     Validator::ValidateNonNegative(fadingEdgeLength);
     ScrollableModelStatic::SetFadingEdge(frameNode, fadingEdge, fadingEdgeLength);
 }
+
+void SetFocusScrollAlignImpl(
+    Ark_NativePointer node, const Opt_ScrollAlign* align, const Opt_FocusScrollOptions* options)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    auto scrollAlign = Converter::OptConvertPtr<ScrollAlign>(align);
+    if (!scrollAlign) {
+        ScrollableModelStatic::ResetFocusScrollAlign(frameNode);
+        return;
+    }
+    auto scrollOptions = Converter::GetOptPtr(options);
+    auto mode = scrollOptions ? Converter::OptConvert<FocusScrollMode>(scrollOptions->mode) : std::nullopt;
+    ScrollableModelStatic::SetFocusScrollAlign(frameNode, *scrollAlign, mode.value_or(FocusScrollMode::WHEN_NEEDED));
+}
 } // ScrollableCommonMethodModifier
 const GENERATED_ArkUIScrollableCommonMethodModifier* GetScrollableCommonMethodModifier()
 {
@@ -478,6 +503,7 @@ const GENERATED_ArkUIScrollableCommonMethodModifier* GetScrollableCommonMethodMo
         ScrollableCommonMethodModifier::SetEnableScrollWithKeyboardImpl,
         ScrollableCommonMethodModifier::SetEdgeEffectImpl,
         ScrollableCommonMethodModifier::SetFadingEdgeImpl,
+        ScrollableCommonMethodModifier::SetFocusScrollAlignImpl,
     };
     return &ArkUIScrollableCommonMethodModifierImpl;
 }

@@ -431,6 +431,21 @@ void ScrollableModelStatic::ResetEnableScrollWithKeyboard(FrameNode* frameNode)
     CHECK_NULL_VOID(pattern);
     pattern->SetIsAllowKeyboard(false);
 }
+void ScrollableModelStatic::SetFocusScrollAlign(FrameNode* frameNode, ScrollAlign align, FocusScrollMode mode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = ScrollablePattern::GetFocusScrollPattern(frameNode);
+    CHECK_NULL_VOID(pattern);
+    pattern->SetFocusScrollAlign(align, mode);
+}
+
+void ScrollableModelStatic::ResetFocusScrollAlign(FrameNode* frameNode)
+{
+    CHECK_NULL_VOID(frameNode);
+    auto pattern = ScrollablePattern::GetFocusScrollPattern(frameNode);
+    CHECK_NULL_VOID(pattern);
+    pattern->ResetFocusScrollAlign();
+}
 
 void ScrollableModelStatic::SetAutoAdjustScrollBarMargin(FrameNode* frameNode, std::optional<bool> autoAdjust)
 {

@@ -2438,6 +2438,8 @@ typedef struct Ark_FirstScreenPaint Ark_FirstScreenPaint;
 typedef struct Opt_FirstScreenPaint Opt_FirstScreenPaint;
 typedef struct Ark_FocusMovement Ark_FocusMovement;
 typedef struct Opt_FocusMovement Opt_FocusMovement;
+typedef struct Ark_FocusScrollOptions Ark_FocusScrollOptions;
+typedef struct Opt_FocusScrollOptions Opt_FocusScrollOptions;
 typedef struct Ark_FolderStackOptions Ark_FolderStackOptions;
 typedef struct Opt_FolderStackOptions Opt_FolderStackOptions;
 typedef struct Ark_font_FontInfo Ark_font_FontInfo;
@@ -5323,6 +5325,14 @@ typedef struct Opt_FocusPriority {
     Ark_Tag tag;
     Ark_FocusPriority value;
 } Opt_FocusPriority;
+typedef enum Ark_FocusScrollMode {
+    ARK_FOCUS_SCROLL_MODE_WHEN_NEEDED = 0,
+    ARK_FOCUS_SCROLL_MODE_ALWAYS = 1,
+} Ark_FocusScrollMode;
+typedef struct Opt_FocusScrollMode {
+    Ark_Tag tag;
+    Ark_FocusScrollMode value;
+} Opt_FocusScrollMode;
 typedef enum Ark_FocusWrapMode {
     ARK_FOCUS_WRAP_MODE_DEFAULT = 0,
     ARK_FOCUS_WRAP_MODE_WRAP_WITH_ARROW = 1,
@@ -16787,6 +16797,14 @@ typedef struct Opt_FocusMovement {
     Ark_Tag tag;
     Ark_FocusMovement value;
 } Opt_FocusMovement;
+typedef struct Ark_FocusScrollOptions {
+    /* kind: Interface */
+    Opt_FocusScrollMode mode;
+} Ark_FocusScrollOptions;
+typedef struct Opt_FocusScrollOptions {
+    Ark_Tag tag;
+    Ark_FocusScrollOptions value;
+} Opt_FocusScrollOptions;
 typedef struct Ark_FolderStackOptions {
     /* kind: Interface */
     Opt_Array_String upperItems;
@@ -27652,6 +27670,9 @@ typedef struct GENERATED_ArkUIScrollableCommonMethodModifier {
     void (*setFadingEdge)(Ark_NativePointer node,
                           const Opt_Boolean* enabled,
                           const Opt_FadingEdgeOptions* options);
+    void (*setFocusScrollAlign)(Ark_NativePointer node,
+                                const Opt_ScrollAlign* align,
+                                const Opt_FocusScrollOptions* options);
 } GENERATED_ArkUIScrollableCommonMethodModifier;
 
 typedef struct GENERATED_ArkUIScrollBarModifier {
