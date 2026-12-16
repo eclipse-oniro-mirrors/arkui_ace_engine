@@ -54,6 +54,7 @@ constexpr float SIZEF_HEIGHT = 3.0f;
 constexpr float PARENT_WIDTH = 4.0f;
 constexpr float MIN_PARENT_WIDTH = 0.0f;
 constexpr float MAX_PARENT_WIDTH = 50.0f;
+constexpr float TYPE_UPDATE_WIDTH = 10.0f;
 constexpr static int32_t TEST_VALUE = 12;
 constexpr Dimension DEFAULT_MIN_SIDE_BAR_WIDTH = 290.0_vp;
 constexpr Dimension DEFAULT_MAX_SIDE_BAR_WIDTH = 200.0_vp;
@@ -897,5 +898,46 @@ HWTEST_F(SideBarLayoutTestNg, SideBarLayoutTestNg031, TestSize.Level0)
     currentMaskColor = maskProperty.GetMaskColor();
     EXPECT_EQ(currentShowMask, false);
     EXPECT_EQ(currentMaskColor, Color(DEFAULT_MASK_COLOR_2));
+}
+
+/**
+ * @tc.name: SideBarLayoutTestNg032
+ * @tc.desc: Test SideBar AutoMode with float typeUpdateWidth comparison
+ * @tc.type: FUNC
+ */
+HWTEST_F(SideBarLayoutTestNg, SideBarLayoutTestNg032, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. create SideBar and frameNode.
+     */
+    auto sideBarFrameNode =
+        FrameNode::CreateFrameNode(V2::SIDE_BAR_ETS_TAG, 0, AceType::MakeRefPtr<SideBarContainerPattern>());
+    ASSERT_NE(sideBarFrameNode, nullptr);
+    RefPtr<GeometryNode> geometryNode = AceType::MakeRefPtr<GeometryNode>();
+    ASSERT_NE(geometryNode, nullptr);
+    RefPtr<LayoutWrapperNode> layoutWrapper =
+        AceType::MakeRefPtr<LayoutWrapperNode>(sideBarFrameNode, geometryNode, sideBarFrameNode->GetLayoutProperty());
+    ASSERT_NE(layoutWrapper, nullptr);
+    auto layoutAlgorithm = AceType::MakeRefPtr<SideBarContainerLayoutAlgorithm>();
+    ASSERT_NE(layoutAlgorithm, nullptr);
+    auto layoutProperty = AceType::DynamicCast<SideBarContainerLayoutProperty>(layoutWrapper->GetLayoutProperty());
+    ASSERT_NE(layoutProperty, nullptr);
+
+    /**
+     * @tc.steps: step2. set parentWidth less than typeUpdateWidth
+     * @tc.expected: branch LessNotEqual(parentWidth, typeUpdateWidth_) is true, type_ == OVERLAY
+     */
+    layoutAlgorithm->SetTypeUpdateWidth(TYPE_UPDATE_WIDTH);
+    auto parentWidth = PARENT_WIDTH;
+    layoutAlgorithm->AutoMode(layoutProperty, parentWidth);
+    EXPECT_EQ(layoutAlgorithm->GetSideBarContainerType(), SideBarContainerType::OVERLAY);
+
+    /**
+     * @tc.steps: step3. set parentWidth greater than typeUpdateWidth
+     * @tc.expected: branch LessNotEqual(parentWidth, typeUpdateWidth_) is false, type_ == EMBED
+     */
+    parentWidth = MAX_PARENT_WIDTH;
+    layoutAlgorithm->AutoMode(layoutProperty, parentWidth);
+    EXPECT_EQ(layoutAlgorithm->GetSideBarContainerType(), SideBarContainerType::EMBED);
 }
 } // namespace OHOS::Ace::NG
