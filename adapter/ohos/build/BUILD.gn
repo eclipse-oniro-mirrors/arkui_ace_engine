@@ -24,8 +24,8 @@ component_modules = [
   "video",
   "canvas",
   "relative_container",
-  "waterflow",
-  "lazy_waterflow_layout",
+  "scrollable_component",
+  "lazylayout",
   "linear_split",
   "side_bar",
   "spacing",
@@ -37,13 +37,9 @@ component_modules = [
   "calendar_picker",
   "indexer",
   "toolbaritem",
-  "lazy_column_layout",
   "tabswiper",
   "dialog",
   "image_animator",
-  "lazy_grid_layout",
-  "refresh",
-  "grid",
   "xcomponent",
   "textdisplay",
   "timedisplay",
@@ -63,6 +59,8 @@ if (is_arkui_x) {
         "arc_scroll_bar",
     ]
 }
+
+modules_with_fixed_names = [ "scrollable_component" ]
 
 component_modules_libs = []
 
@@ -84,7 +82,10 @@ config("dtp_config") {
 }
 
 foreach(module, component_modules) {
-  sub_name = string_replace(module, "_", "")
+  sub_name = module
+  if (filter_include(modules_with_fixed_names, [ module ]) == []) {
+    sub_name = string_replace(module, "_", "")
+  }
   module_name = "arkui_$sub_name"
   module_path = module
 
