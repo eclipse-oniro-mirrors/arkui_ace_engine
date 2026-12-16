@@ -58,7 +58,7 @@
 | HiLog | `BUILD.gn` ace_config USE_HILOG | `base/hiviewdfx/hilog` | `hilog:libhilog` | 日志编译依赖 |
 | FFRT | `adapter/ohos/build/common.gni` | `foundation/resourceschedule/ffrt` | `ffrt:libffrt` | 异步任务调度编译依赖 |
 | EventHandler | `components.gni` | `<OH_ROOT>/base/notification/eventhandler` | `eventhandler:libeventhandler` | 事件分发编译依赖 |
-| EGL/OpenGL | `components.gni` | `<OH_ROOT>/third_party/openGLES` | `opengles:libGLES` | GPU 渲染编译依赖 |
+| EGL/OpenGL | `components.gni` | `<OH_ROOT>/third_party/opengles` | `opengles:libGLES` | GPU 渲染编译依赖 |
 
 ### 测试入口
 
