@@ -17,29 +17,18 @@ import("//foundation/arkui/ace_engine/build/ace_controller.gni")
 
 component_modules = [
   "formcontrols",
-  "badge",
   "container_reader",
   "dynamiclayout",
-  "counter",
-  "data_panel",
-  "gauge",
   "gridlayout",
-  "hyperlink",
-  "text_clock",
   "textfield",
   "video",
   "canvas",
-  "patternlock",
-  "qrcode",
   "relative_container",
   "waterflow",
   "lazy_waterflow_layout",
   "linear_split",
   "side_bar",
   "spacing",
-  "marquee",
-  "progress",
-  "texttimer",
   "navigator",
   "sheet",
   "stepper",
@@ -47,9 +36,6 @@ component_modules = [
   "time_picker",
   "calendar_picker",
   "indexer",
-  "loading_progress",
-  "symbol",
-  "span",
   "toolbaritem",
   "lazy_column_layout",
   "tabswiper",
@@ -61,6 +47,10 @@ component_modules = [
   "text_picker",
   "grid",
   "xcomponent",
+  "textdisplay",
+  "timedisplay",
+  "datadisplay",
+  "infodisplay",
 ]
 
 if (!ace_engine_feature_wearable) {
@@ -99,9 +89,6 @@ foreach(module, component_modules) {
   sub_name = string_replace(module, "_", "")
   module_name = "arkui_$sub_name"
   module_path = module
-  if (module == "span") {
-    module_path = "text/span"
-  }
 
   ohos_shared_library(module_name) {
     branch_protector_ret = "pac_ret"

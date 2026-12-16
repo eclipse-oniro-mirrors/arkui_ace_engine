@@ -41,7 +41,7 @@ namespace OHOS::Ace::NG {
 constexpr uint32_t DEFAULT_BG_COLOR = 0xffffffff;
 constexpr double DEFAULT_OPACITY = 1.0;
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -166,7 +166,7 @@ void SetQRValue(ArkUINodeHandle node, ArkUI_CharPtr value)
     QRCodeModelNG::SetQRCodeValue(frameNode, std::string(value));
 }
 
-ArkUINodeHandle CreateFrameNode(int32_t nodeId)
+static ArkUINodeHandle CreateFrameNode(int32_t nodeId)
 {
     auto frameNode = QRCodeModelNG::CreateFrameNode(nodeId);
     CHECK_NULL_RETURN(frameNode, nullptr);

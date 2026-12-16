@@ -32,12 +32,12 @@ Framework::PatternLockModelImpl* GetPatternLockModelImpl()
 } // namespace OHOS::Ace
 
 namespace OHOS::Ace::NG {
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
 
-ArkUINodeHandle CreateFrameNode(int32_t nodeId)
+static ArkUINodeHandle CreateFrameNode(int32_t nodeId)
 {
     return nullptr;
 }

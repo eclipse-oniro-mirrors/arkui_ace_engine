@@ -33,7 +33,7 @@ template<typename T>
 void ProcessResourceObj(FrameNode* frameNode, std::string key, T value, void* objRawPtr);
 } // namespace NodeModifier
 namespace {
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -491,7 +491,7 @@ void SetFontColor(FrameNode* frameNode, const std::vector<Color>& symbolColor)
     CHECK_NULL_VOID(frameNode);
     SymbolModelNG::SetFontColor(frameNode, symbolColor);
 }
-ArkUINodeHandle CreateFrameNode(ArkUI_Int32 nodeId)
+static ArkUINodeHandle CreateFrameNode(ArkUI_Int32 nodeId)
 {
     auto frameNode = SymbolModelNG::CreateFrameNode(static_cast<int32_t>(nodeId));
     CHECK_NULL_RETURN(frameNode, nullptr);

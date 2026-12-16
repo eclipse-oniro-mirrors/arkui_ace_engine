@@ -37,7 +37,7 @@ constexpr float DEFAULT_START_ANGLE = 0.0f;
 constexpr float DEFAULT_END_ANGLE = 360.0f;
 constexpr int32_t DEFAULT_STROKE_WIDTH = 4;
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
@@ -725,7 +725,7 @@ void SetIsShowDescriptionImpl(ArkUINodeHandle node, ArkUI_Bool isShowDescription
 void SetDescriptionImpl() {}
 #endif
 
-ArkUINodeHandle CreateFrameNode(int32_t nodeId)
+static ArkUINodeHandle CreateFrameNode(int32_t nodeId)
 {
     return nullptr;
 }

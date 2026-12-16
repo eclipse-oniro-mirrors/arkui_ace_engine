@@ -54,7 +54,7 @@ constexpr int NUM_3 = 3;
 constexpr int NUM_4 = 4;
 } // namespace
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     if (node) {
         return reinterpret_cast<FrameNode*>(node);

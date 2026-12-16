@@ -42,7 +42,7 @@ constexpr std::string_view DEFAULT_FONT_FAMILY = "cursive";
 constexpr int32_t DEFAULT_MARQUEE_LOOP = -1;
 constexpr double DEFAULT_STEP = 6.0;
 
-FrameNode* GetFrameNode(ArkUINodeHandle node)
+static FrameNode* GetFrameNode(ArkUINodeHandle node)
 {
     return node ? reinterpret_cast<FrameNode*>(node) : ViewStackProcessor::GetInstance()->GetMainFrameNode();
 }
