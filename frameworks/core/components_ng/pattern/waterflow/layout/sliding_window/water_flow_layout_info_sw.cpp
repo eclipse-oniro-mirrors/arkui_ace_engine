@@ -1123,7 +1123,10 @@ std::optional<float> WaterFlowLayoutInfoSW::EstimateFastScrollPosition(int32_t i
             if (target <= segmentTails_[section]) {
                 // Items of the target section start after that section's leading margin.
                 const auto& start = axis_ == Axis::VERTICAL ? margins_[section].top : margins_[section].left;
-                position += static_cast<float>(count / columns) * (average + mainGap_[section]) + start.value_or(0.0f);
+                // Integer division is intentional: count / columns is the target's row
+                // index, so only complete rows sit above it (unlike the ceil below).
+                const int32_t rows = count / static_cast<int32_t>(columns);
+                position += static_cast<float>(rows) * (average + mainGap_[section]) + start.value_or(0.0f);
                 break;
             }
             position += std::ceil(static_cast<float>(count) / columns) * (average + mainGap_[section]) + margin;
