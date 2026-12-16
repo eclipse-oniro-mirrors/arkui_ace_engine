@@ -668,31 +668,39 @@ void registerGestureEvent(
     if (recognizer) {
         observer = std::make_shared<LifeCycleObserver>(const_cast<ArkUIGestureRecognizer*>(recognizer));
     }
+    std::shared_ptr<LifeCycleObserver> extraParamObserver;
+    if (extraParam) {
+        extraParamObserver = std::make_shared<LifeCycleObserver>(static_cast<LifeCycleObservable*>(extraParam));
+    }
     if (actionTypeMask & ARKUI_GESTURE_EVENT_ACTION_ACCEPT) {
-        auto onActionAccept = [extraParam, observer](GestureEvent& info) {
-            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_START), extraParam,
+        auto onActionAccept = [observer, extraParamObserver](GestureEvent& info) {
+            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_START),
+                extraParamObserver ? extraParamObserver->Get() : nullptr,
                 observer ? observer->Get<ArkUIGestureRecognizer>() : nullptr);
         };
         gestureRef->SetOnActionId(onActionAccept);
         gestureRef->SetOnActionStartId(onActionAccept);
     }
     if (actionTypeMask & ARKUI_GESTURE_EVENT_ACTION_UPDATE) {
-        auto onActionUpdate = [extraParam, observer](GestureEvent& info) {
-            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_UPDATE), extraParam,
+        auto onActionUpdate = [observer, extraParamObserver](GestureEvent& info) {
+            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_UPDATE),
+                extraParamObserver ? extraParamObserver->Get() : nullptr,
                 observer ? observer->Get<ArkUIGestureRecognizer>() : nullptr);
         };
         gestureRef->SetOnActionUpdateId(onActionUpdate);
     }
     if (actionTypeMask & ARKUI_GESTURE_EVENT_ACTION_END) {
-        auto onActionEnd = [extraParam, observer](GestureEvent& info) {
-            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_END), extraParam,
+        auto onActionEnd = [observer, extraParamObserver](GestureEvent& info) {
+            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_END),
+                extraParamObserver ? extraParamObserver->Get() : nullptr,
                 observer ? observer->Get<ArkUIGestureRecognizer>() : nullptr);
         };
         gestureRef->SetOnActionEndId(onActionEnd);
     }
     if (actionTypeMask & ARKUI_GESTURE_EVENT_ACTION_CANCEL) {
-        auto onActionCancel = [extraParam, observer](GestureEvent& info) {
-            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_CANCEL), extraParam,
+        auto onActionCancel = [observer, extraParamObserver](GestureEvent& info) {
+            SendGestureEvent(info, static_cast<int32_t>(ON_ACTION_CANCEL),
+                extraParamObserver ? extraParamObserver->Get() : nullptr,
                 observer ? observer->Get<ArkUIGestureRecognizer>() : nullptr);
         };
         gestureRef->SetOnActionCancelId(onActionCancel);
