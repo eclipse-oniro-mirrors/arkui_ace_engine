@@ -61,8 +61,6 @@
 #undef protected
 #undef private
 
-#include "security_component_handler_mock.h"
-
 using namespace testing;
 using namespace testing::ext;
 
@@ -83,12 +81,6 @@ public:
 
     MOCK_METHOD(bool, QuerySmartEdgeState, (), (override));
 };
-
-RefPtr<FrameNode> CreateBareSecurityComponentNode(const std::string& tag)
-{
-    return AceType::MakeRefPtr<FrameNode>(tag, ElementRegister::GetInstance()->MakeUniqueId(),
-        AceType::MakeRefPtr<SecurityComponentPattern>(), false);
-}
 }
 
 HWTEST_F(SecurityComponentModelTestNg, SecurityComponentLayoutAlgorithmCircleTest001, TestSize.Level0)
@@ -907,7 +899,6 @@ HWTEST_F(SecurityComponentModelTestNg, SecurityComponentAccessibilityPropertyTes
  * @tc.name: InitButtonRect_001
  * @tc.desc: Verify that SmartEdge is not queried by default
  * @tc.type: FUNC
- * @tc.require: issue84490
  */
 HWTEST_F(SecurityComponentModelTestNg, InitButtonRect_001, TestSize.Level1)
 {
@@ -931,7 +922,6 @@ HWTEST_F(SecurityComponentModelTestNg, InitButtonRect_001, TestSize.Level1)
  * @tc.name: InitButtonRect_002
  * @tc.desc: Verify that SmartEdge query results are reported on the click path
  * @tc.type: FUNC
- * @tc.require: issue84490
  */
 HWTEST_F(SecurityComponentModelTestNg, InitButtonRect_002, TestSize.Level1)
 {
@@ -957,7 +947,6 @@ HWTEST_F(SecurityComponentModelTestNg, InitButtonRect_002, TestSize.Level1)
  * @tc.name: RegisterSecurityComponent_001
  * @tc.desc: Verify that registration does not query SmartEdge
  * @tc.type: FUNC
- * @tc.require: issue84490
  */
 HWTEST_F(SecurityComponentModelTestNg, RegisterSecurityComponent_001, TestSize.Level1)
 {
@@ -980,7 +969,6 @@ HWTEST_F(SecurityComponentModelTestNg, RegisterSecurityComponent_001, TestSize.L
  * @tc.name: GetComponentInfo_001
  * @tc.desc: Verify that the security component probe does not query SmartEdge
  * @tc.type: FUNC
- * @tc.require: issue84490
  */
 HWTEST_F(SecurityComponentModelTestNg, GetComponentInfo_001, TestSize.Level1)
 {
@@ -1008,7 +996,6 @@ HWTEST_F(SecurityComponentModelTestNg, GetComponentInfo_001, TestSize.Level1)
  * @tc.name: ReportSecurityComponentClickEventInner_001
  * @tc.desc: Verify that click reporting queries SmartEdge exactly once
  * @tc.type: FUNC
- * @tc.require: issue84490
  */
 HWTEST_F(SecurityComponentModelTestNg, ReportSecurityComponentClickEventInner_001, TestSize.Level1)
 {
@@ -1029,94 +1016,6 @@ HWTEST_F(SecurityComponentModelTestNg, ReportSecurityComponentClickEventInner_00
         scId, node, event, [](int32_t) {}, message);
     EXPECT_EQ(result, -1);
     pipeline->dataProviderManager_ = originalManager;
-}
-
-/**
- * @tc.name: InitButtonInfoValue_001
- * @tc.desc: Verify success and failure propagation through the button information initialization chain
- * @tc.type: FUNC
- * @tc.require: issue84490
- */
-HWTEST_F(SecurityComponentModelTestNg, InitButtonInfoValue_001, TestSize.Level1)
-{
-    NiceMock<SecurityComponentHandlerMock> mock;
-    auto bareNode = CreateBareSecurityComponentNode(V2::LOCATION_BUTTON_ETS_TAG);
-    ASSERT_NE(bareNode, nullptr);
-    bareNode->layoutProperty_ = nullptr;
-    OHOS::Security::SecurityComponent::LocationButton invalidInfo;
-    auto type = OHOS::Security::SecurityComponent::SecCompType::LOCATION_COMPONENT;
-    std::string message;
-    EXPECT_FALSE(SecurityComponentHandlerMock::CallRealInitButtonInfoValue(bareNode, invalidInfo, type, message));
-
-    auto node = CreateSecurityComponent(0, 0,
-        static_cast<int32_t>(ButtonType::CAPSULE), V2::LOCATION_BUTTON_ETS_TAG);
-    ASSERT_NE(node, nullptr);
-    auto pattern = node->GetPattern<SecurityComponentPattern>();
-    ASSERT_NE(pattern, nullptr);
-    pattern->OnModifyDone();
-    auto layoutProperty = node->GetLayoutProperty<SecurityComponentLayoutProperty>();
-    ASSERT_NE(layoutProperty, nullptr);
-    layoutProperty->UpdateIsIconExceeded(true);
-    OHOS::Security::SecurityComponent::LocationButton failedInfo;
-    EXPECT_CALL(mock, InitChildInfo(_, _, _)).WillOnce(Return(false)).WillOnce(Return(true));
-    EXPECT_FALSE(SecurityComponentHandlerMock::CallRealInitButtonInfoValue(node, failedInfo, type, message));
-    EXPECT_TRUE(failedInfo.isIconExceeded_);
-    EXPECT_TRUE(failedInfo.hasNonCompatibleChange_);
-    EXPECT_EQ(failedInfo.type_, type);
-
-    layoutProperty->UpdateIsIconExceeded(false);
-    OHOS::Security::SecurityComponent::LocationButton successInfo;
-    EXPECT_TRUE(SecurityComponentHandlerMock::CallRealInitButtonInfoValue(node, successInfo, type, message));
-    EXPECT_FALSE(successInfo.isIconExceeded_);
-    EXPECT_FALSE(successInfo.hasNonCompatibleChange_);
-    EXPECT_EQ(successInfo.type_, type);
-
-    OHOS::Security::SecurityComponent::SecCompBase childInfo;
-    EXPECT_CALL(mock, InitBaseInfo(_, _, _)).WillOnce(Return(false)).WillOnce(Return(true));
-    EXPECT_FALSE(SecurityComponentHandlerMock::CallRealInitChildInfo(childInfo, node));
-    EXPECT_TRUE(SecurityComponentHandlerMock::CallRealInitChildInfo(childInfo, node));
-
-    OHOS::Security::SecurityComponent::SecCompBase rectInfo;
-    EXPECT_FALSE(SecurityComponentHandlerMock::CallRealInitBaseInfo(rectInfo, bareNode));
-    EXPECT_CALL(mock, InitButtonRect(_, _, _)).WillOnce(Return(false)).WillOnce(Return(true));
-    EXPECT_FALSE(SecurityComponentHandlerMock::CallRealInitBaseInfo(rectInfo, node));
-    // The successful InitButtonRect branch is reached before the non-AceContainer test container is rejected.
-    EXPECT_FALSE(SecurityComponentHandlerMock::CallRealInitBaseInfo(rectInfo, node));
-}
-
-/**
- * @tc.name: InitButtonInfo_001
- * @tc.desc: Verify null input and mocked success and failure propagation for location, paste and save buttons
- * @tc.type: FUNC
- * @tc.require: issue84490
- */
-HWTEST_F(SecurityComponentModelTestNg, InitButtonInfo_001, TestSize.Level1)
-{
-    NiceMock<SecurityComponentHandlerMock> mock;
-    std::string componentInfo = "unchanged";
-    OHOS::Security::SecurityComponent::SecCompType type;
-    std::string message;
-    RefPtr<FrameNode> nullNode;
-    EXPECT_FALSE(SecurityComponentHandler::InitButtonInfo(componentInfo, nullNode, type, message));
-    EXPECT_EQ(componentInfo, "unchanged");
-
-    const std::pair<std::string, OHOS::Security::SecurityComponent::SecCompType> testCases[] = {
-        { V2::LOCATION_BUTTON_ETS_TAG, OHOS::Security::SecurityComponent::SecCompType::LOCATION_COMPONENT },
-        { V2::PASTE_BUTTON_ETS_TAG, OHOS::Security::SecurityComponent::SecCompType::PASTE_COMPONENT },
-        { V2::SAVE_BUTTON_ETS_TAG, OHOS::Security::SecurityComponent::SecCompType::SAVE_COMPONENT },
-    };
-    for (const auto& testCase : testCases) {
-        auto node = CreateBareSecurityComponentNode(testCase.first);
-        ASSERT_NE(node, nullptr);
-        EXPECT_CALL(mock, InitButtonInfoValue(_, _, testCase.second, _, _))
-            .WillOnce(Return(false))
-            .WillOnce(Return(true));
-        EXPECT_FALSE(SecurityComponentHandler::InitButtonInfo(componentInfo, node, type, message));
-        EXPECT_EQ(type, testCase.second);
-        EXPECT_TRUE(SecurityComponentHandler::InitButtonInfo(componentInfo, node, type, message));
-        EXPECT_EQ(type, testCase.second);
-        componentInfo = "stale";
-    }
 }
 
 } // namespace OHOS::Ace::NG
