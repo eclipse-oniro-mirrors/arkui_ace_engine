@@ -1,7 +1,7 @@
 # Component Screenshot Context
 
-> 文档版本：v1.1
-> 更新时间：2026-12-09
+> 文档版本：v1.0
+> 更新时间：2026-08-01
 > 来源：`docs/context_registry.json` 主题 `ComponentScreenshot`
 
 ## 定位
@@ -16,7 +16,7 @@
 
 | 关注点 | 稳定路径 | 说明 |
 |--------|----------|------|
-| 核心截图服务 | `frameworks/core/components_ng/render/adapter/component_snapshot.*` | 已挂载节点、离屏节点、同步/异步截图及渲染后端调用入口；`GetSoloNode`（IDE 专用）支持按 `stopNodeId` 断点续传，单轮结果含错误码与停止位置节点（对应 graphic_2d `RSSurfaceCaptureSoloResult`），`LayoutInspector::GetSoloNodeSnapshots` 负责续传聚合。 |
+| 核心截图服务 | `frameworks/core/components_ng/render/adapter/component_snapshot.*` | 已挂载节点、离屏节点、同步/异步截图及渲染后端调用入口。 |
 | 截图参数模型 | `frameworks/core/components_ng/render/snapshot_param.h` | SnapshotOptions、离屏延迟和图片状态检查参数。 |
 | 声明式前端委托 | `frameworks/bridge/declarative_frontend/ng/frontend_delegate_declarative_ng.cpp` | Builder/ComponentContent 与核心截图服务之间的路由。 |
 | 独立动态模块 | `interfaces/napi/kits/component_snapshot/` | `@ohos.arkui.componentSnapshot` NAPI 导出和参数解析。 |
