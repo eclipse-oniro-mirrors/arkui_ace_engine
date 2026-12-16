@@ -112,6 +112,15 @@ def _score_string(value: str, keyword: str, exact: int, prefix: int, contains: i
         return prefix
     if keyword in vl:
         return contains
+    # 归一化匹配：去除下划线后比较（如 ui_extension -> uiextension 匹配 UIExtensionComponent）
+    vl_norm = vl.replace("_", "")
+    kw_norm = keyword.replace("_", "")
+    if vl_norm == kw_norm:
+        return exact
+    if vl_norm.startswith(kw_norm):
+        return prefix
+    if kw_norm in vl_norm:
+        return contains
     return 0
 
 

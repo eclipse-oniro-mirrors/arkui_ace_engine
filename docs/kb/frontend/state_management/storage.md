@@ -1,7 +1,7 @@
 # State Management — 存储体系 Context
 
-> 文档版本：v1.3
-> 更新时间：2026-10-31
+> 文档版本：v1.4
+> 更新时间：2026-12-11
 > 来源：`docs/context_registry.json` 主题 `StateMgmtStorage`
 
 ## 定位
@@ -211,6 +211,72 @@ PersistenceV2 的磁盘持久化通过 `DataCoder` 编解码，支持 JSON2 与 
 - **持久化恢复验证**：`persistProp` → 修改 → 重启 → 检查恢复值。
 - **V2 持久化排查**：`PersistenceV2.connect` 的 `keyItemName`/`type`、`StorageHelper.isKeyValid`、`DataCoder` 输入输出对比。
 - **V2 序列化排查**：检查磁盘 JSON 是否以 `JSON2` 前缀开头（区分格式）；`@Type` 的 `alias`/`disabled` 经 `Meta.gets(obj)` 查看；`restoreTo` 类型不匹配看 `PERSISTENCE_V2_MISMATCH_BETWEEN_KEY_AND_TYPE`；注册 `PersistenceV2.notifyOnError` 捕获 `serialization`/`quota`/`unknown` 及 `oldValue`。
+
+## RecoverableStorage（可恢复存储）
+
+### 定位
+
+RecoverableStorage 提供**应用被杀/异常退出后的状态快照与恢复**能力。与 PersistenceV2 的区别在于：PersistenceV2 是**写穿透**（变量变化时自动持久化到磁盘），而 RecoverableStorage 是**快照模型**——仅在 save 链触发（`GetContentInfo`，`ContentInfoType 2/3`）时提取已声明状态变量的值，不随变量变化写入磁盘。恢复时机为应用重新启动后 `FrontendDelegateDeclarative::RestoreRouterStack` 解析 `recoverableStorage` 字段并通过 `__RecoverableStorageHook__` 注入。
+
+### 与 AppStorage/LocalStorage/PersistentStorage 的边界
+
+| 概念 | 作用域 | 触发时机 | 数据生命周期 |
+|------|--------|----------|-------------|
+| LocalStorage | 页面级 | 运行时 | 随页面生命周期 |
+| AppStorage | 应用级全局 | 运行时 | 随应用进程生命周期 |
+| PersistentStorage | 磁盘持久化 | 变量变化时写穿透 | 跨正常重启 |
+| PersistenceV2 | 磁盘持久化（V2） | `@Trace` 变化自动写 | 跨正常重启 |
+| **RecoverableStorage** | 窗口级 instanceId 隔离 | 仅 save 链触发快照 | 仅跨异常退出/被杀恢复 |
+
+RecoverableStorage **不替代** PersistentStorage/PersistenceV2：前者仅保证异常退出后恢复到快照时刻的状态，后者保证正常场景的持久化。两者可共存。
+
+### 源码入口
+
+| 关注点 | 稳定路径 | 说明 |
+|--------|----------|------|
+| 核心实现 | `frameworks/bridge/declarative_frontend/state_mgmt/src/lib/sdk/recoverable_storage.ts` | `RecoverableStorageImpl extends StorageHelper`，单例模式 |
+| 序列化 | `frameworks/bridge/declarative_frontend/state_mgmt/src/lib/v2/v2_data_coder/data_coder.ts` | 复用 `DataCoder.stringify`/`restoreTo`，`allowNullPropertyValues=true` |
+| 构建配置 | `frameworks/bridge/declarative_frontend/state_mgmt/files_to_watch.gni` | 源文件注册 |
+| TypeScript 配置 | `frameworks/bridge/declarative_frontend/state_mgmt/tsconfig.base.json` | 编译配置 |
+
+### 关键机制锚点
+
+| 机制 | 源码位置 |
+|------|----------|
+| `connect(options)` 单对象参数入口 | `recoverable_storage.ts:125` — `RecoverableConnectOptions<T,S>` |
+| 按 instanceId 分区注册 | `recoverable_storage.ts:101` — `instances_: Map<number, Map<string, RecoverableEntry>>` |
+| 一次性恢复缓存 | `recoverable_storage.ts:105` — `restored_: Map<number, Map<string, string>>`（序列化字符串，consume 时反序列化） |
+| 快照提取 | `recoverable_storage.ts:288` `buildPartitionValues` — 按 instanceId 序列化分区，150KB 预算 |
+| 恢复数据注入 | `recoverable_storage.ts:348` `setRestoredData` — 解析 JSON section → 缓存到 `restored_` |
+| Native 桥接钩子 | `recoverable_storage.ts:635` `__RecoverableStorageHook__` — `{ extractSnapshot, setRestoredData }` |
+| 实例注销 | `recoverable_storage.ts:647` `unregisterInstanceIdForRecoverable` — `JsiDeclarativeEngine::JsUnregisterInstanceId` 调用 |
+| 只读属性跳过 | `recoverable_storage.ts:590` `readOnlyFilter_` — getter-only / `@Computed` / non-writable 属性跳过 |
+| null 值往返 | `DataCoder.stringify(value, false, readOnlyFilter_, true)` — `allowNullPropertyValues=true`（RecoverableStorage 专属） |
+| 字节预算 | `recoverable_storage.ts:94` — 150KB per instance（400KB 与系统数据共享） |
+| 不支持的类型 | `recoverable_storage.ts:97` — WeakSet/WeakMap/Boolean/Number/String/Symbol/BigInt/RegExp/Function/Promise/ArrayBuffer |
+
+### 恢复触发链路
+
+1. **保存**（应用被杀/异常退出前）：系统调用 `GetContentInfo`（`ContentInfoType 2/3`）→ `FrontendDelegateDeclarative` → `__RecoverableStorageHook__.extractSnapshot(instanceId)` → `RecoverableStorageImpl.buildPartitionValues` → JSON 序列化 → 嵌入 `recoverableStorage` 字段。
+2. **恢复**（应用重启后）：`FrontendDelegateDeclarative::RestoreRouterStack` 解析 `recoverableStorage` 字段 → `__RecoverableStorageHook__.setRestoredData(instanceId, json)` → `RecoverableStorageImpl.setRestoredData` → 缓存到 `restored_`。
+3. **消费**（组件第一次 `connect` 时）：`connect` 检查 `restored_` 缓存 → `DataCoder.restoreTo` 反序列化到 `defaultCreator` 创建的实例 → 返回恢复后的值。
+
+### 错误码
+
+| 错误码 | 触发条件 | 源码位置 |
+|--------|----------|----------|
+| `140124` (`RECOVERABLE_STORAGE_UNSUPPORTED_TYPE`) | connect 入口参数无效（missing component/unsupported type/invalid key） | `recoverable_storage.ts:148` |
+
+序列化/反序列化错误**不抛异常**，通过 `notifyOnError` 回调通知（`reason: 'serialization'`/`'deserialization'`）。
+
+### 常见问题
+
+| 问题 | 优先查看 |
+|------|----------|
+| 状态未恢复 | 检查 `connect` 的 `component` 参数是否提供有效 `getInstanceId()`；确认 `setRestoredData` 被调用 |
+| 恢复数据类型不匹配 | `DataCoder.restoreTo` 的类型校验（与 PersistenceV2 相同的错误码） |
+| 快照被截断 | 检查 150KB 预算是否超限（`buildPartitionValues` 的 `overLimitKeys`） |
+| 只读属性未出现在快照 | `readOnlyFilter_` 跳过 getter-only/`@Computed`/non-writable 属性（设计如此，非错误） |
 
 ## 相关主题
 
