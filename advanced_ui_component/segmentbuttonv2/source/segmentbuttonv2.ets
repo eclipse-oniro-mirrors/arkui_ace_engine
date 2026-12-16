@@ -220,7 +220,7 @@ export class SegmentButtonV2Items extends Array<SegmentButtonV2Item> {
 
   @Computed
   get hasHybrid(): boolean {
-    return this.some((item) => item.isHybrid);
+    return this.some((item) => item?.isHybrid);
   }
 }
 
@@ -1785,26 +1785,26 @@ struct SegmentButtonV2ItemContent {
 
   build() {
     Column({ space: 2 }) {
-      if (this.item.symbol || this.item.symbolModifier) {
-        SymbolGlyph(this.item.symbol)
+      if (this.item?.symbol || this.item?.symbolModifier) {
+        SymbolGlyph(this.item?.symbol)
           .fontSize(this.getSymbolFontSize())
           .fontColor([this.getItemSymbolFillColor()])
           .direction(this.languageDirection)
-          .attributeModifier(this.item.symbolModifier)
+          .attributeModifier(this.item?.symbolModifier)
           .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
-      } else if (this.item.icon) {
-        Image(this.item.icon)
+      } else if (this.item?.icon) {
+        Image(this.item?.icon)
           .fillColor(this.getItemIconFillColor())
           .width(this.getItemIconWidth())
           .height(this.getItemIconHeight())
           .direction(this.languageDirection)
           .draggable(false)
-          .attributeModifier(this.item.iconModifier)
+          .attributeModifier(this.item?.iconModifier)
           .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
       }
 
-      if (this.item.text) {
-        Text(this.item.text)
+      if (this.item?.text) {
+        Text(this.item?.text)
           .direction(this.languageDirection)
           .fontSize(this.getItemFontSize())
           .fontColor(this.getItemFontColor())
@@ -1813,7 +1813,7 @@ struct SegmentButtonV2ItemContent {
           .maxLines(1)
           .maxFontScale(this.getItemMaxFontScale())
           .minFontScale(this.getItemMinFontScale())
-          .attributeModifier(this.item.textModifier)
+          .attributeModifier(this.item?.textModifier)
           .includeFontPadding(this.useAdaptiveLineHeight)
           .fallbackLineSpacing(this.useAdaptiveLineHeight)
           .vibrancyMode(this.selected ? (this.selectedVibrancyMode ?? VibrancyMode.DISABLED) : VibrancyMode.DISABLED)
@@ -2034,27 +2034,27 @@ function normalize(value: number, min: number, max: number): number {
 function generateUniqueKye(groupId: string) {
   return (item: SegmentButtonV2Item, index: number): string => {
     let key = `${groupId}_${index}`;
-    if (item.text) {
-      if (typeof item.text === 'string') {
+    if (item?.text) {
+      if (typeof item?.text === 'string') {
         key += '_';
-        key += item.text;
+        key += item?.text;
       } else {
         key += '_';
-        key += getResourceUniqueId(item.text);
+        key += getResourceUniqueId(item?.text);
       }
     }
-    if (item.icon) {
-      if (typeof item.icon === 'string') {
+    if (item?.icon) {
+      if (typeof item?.icon === 'string') {
         key += '_';
-        key += item.icon;
+        key += item?.icon;
       } else {
         key += '_';
-        key += getResourceUniqueId(item.icon);
+        key += getResourceUniqueId(item?.icon);
       }
     }
-    if (item.symbol) {
+    if (item?.symbol) {
       key += '_';
-      key += getResourceUniqueId(item.symbol);
+      key += getResourceUniqueId(item?.symbol);
     }
     return key;
   }

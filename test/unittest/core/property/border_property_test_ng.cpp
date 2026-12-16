@@ -37,6 +37,7 @@ const InspectorFilter filter;
  * @tc.name: BorderPropertyTestNg001
  * @tc.desc: Test BorderStyleProperty::ToJsonValue function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg001, TestSize.Level0)
 {
@@ -86,6 +87,7 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg001, TestSize.Level0)
  * @tc.name: BorderPropertyTestNg002
  * @tc.desc: Test BorderWidthPropertyT<Dimension>::ToString function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg002, TestSize.Level0)
 {
@@ -105,6 +107,7 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg002, TestSize.Level0)
  * @tc.name: BorderPropertyTestNg003
  * @tc.desc: Test BorderWidthPropertyT<Dimension>::ToJsonValue function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg003, TestSize.Level0)
 {
@@ -152,6 +155,7 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg003, TestSize.Level0)
  * @tc.name: BorderPropertyTestNg004
  * @tc.desc: Test BorderColorProperty::ToJsonValue function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg004, TestSize.Level0)
 {
@@ -200,6 +204,7 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg004, TestSize.Level0)
  * @tc.name: BorderPropertyTestNg005
  * @tc.desc: Test BorderRadiusPropertyT<Dimension>::ToJsonValue function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg005, TestSize.Level0)
 {
@@ -235,6 +240,7 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg005, TestSize.Level0)
  * @tc.name: BorderPropertyTestNg006
  * @tc.desc: Test BorderRadiusPropertyT<Dimension>::UpdateWithCheck function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg006, TestSize.Level0)
 {
@@ -293,6 +299,7 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg006, TestSize.Level0)
  * @tc.name: BorderPropertyTestNg007
  * @tc.desc: Test BorderRadiusPropertyT<Dimension>::ToString function.
  * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
  */
 HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg007, TestSize.Level0)
 {
@@ -317,5 +324,345 @@ HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg007, TestSize.Level0)
     EXPECT_TRUE(borderWidthProperty.bottomDimen.has_value());
     borderWidthProperty2.SetBorderWidth(dimenTemp);
     EXPECT_EQ(borderWidthProperty, borderWidthProperty2);
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg008
+ * @tc.desc: Test BorderStyleProperty::ToJsonValue with multiValued false.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg008, TestSize.Level0)
+{
+    BorderStyleProperty borderStyleProperty;
+    borderStyleProperty.multiValued = false;
+    borderStyleProperty.styleLeft = BorderStyle::DASHED;
+
+    /**
+     * @tc.steps: step1. set multiValued is false, set styleLeft dashed and call ToJsonValue
+     * @tc.expected: the borderStyle is BorderStyle.Dashed.
+     */
+    auto json = JsonUtil::Create(true);
+    auto borderJson = JsonUtil::Create(true);
+    borderStyleProperty.ToJsonValue(json, borderJson, filter);
+    EXPECT_EQ(json->GetString("borderStyle"), "BorderStyle.Dashed");
+    EXPECT_EQ(borderJson->GetString("style"), "BorderStyle.Dashed");
+}
+
+
+/**
+ * @tc.name: BorderPropertyTestNg011
+ * @tc.desc: Test BorderStyleProperty::SetBorderStyle and operator==.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg011, TestSize.Level0)
+{
+    BorderStyleProperty borderStyleProperty;
+    borderStyleProperty.SetBorderStyle(BorderStyle::DOTTED);
+    EXPECT_EQ(borderStyleProperty.styleLeft.value_or(BorderStyle::SOLID), BorderStyle::DOTTED);
+    EXPECT_EQ(borderStyleProperty.styleRight.value_or(BorderStyle::SOLID), BorderStyle::DOTTED);
+    EXPECT_EQ(borderStyleProperty.styleTop.value_or(BorderStyle::SOLID), BorderStyle::DOTTED);
+    EXPECT_EQ(borderStyleProperty.styleBottom.value_or(BorderStyle::SOLID), BorderStyle::DOTTED);
+
+    BorderStyleProperty other;
+    other.SetBorderStyle(BorderStyle::DOTTED);
+    EXPECT_TRUE(borderStyleProperty == other);
+    other.SetBorderStyle(BorderStyle::NONE);
+    EXPECT_FALSE(borderStyleProperty == other);
+}
+
+
+/**
+ * @tc.name: BorderPropertyTestNg014
+ * @tc.desc: Test BorderWidthPropertyT<Dimension>::UpdateWithCheck.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg014, TestSize.Level0)
+{
+    BorderWidthPropertyT<Dimension> borderWidthProperty;
+    BorderWidthPropertyT<Dimension> newBorderWidthProperty;
+    newBorderWidthProperty.leftDimen = Dimension(1.0f);
+    newBorderWidthProperty.rightDimen = Dimension(2.0f);
+    newBorderWidthProperty.topDimen = Dimension(3.0f);
+    newBorderWidthProperty.bottomDimen = Dimension(4.0f);
+
+    /**
+     * @tc.steps: step1. update all four sides with different values
+     * @tc.expected: the return value is true and values are equal.
+     */
+    EXPECT_TRUE(borderWidthProperty.UpdateWithCheck(newBorderWidthProperty));
+    EXPECT_EQ(borderWidthProperty, newBorderWidthProperty);
+
+    /**
+     * @tc.steps: step2. update with the same values
+     * @tc.expected: the return value is false.
+     */
+    EXPECT_FALSE(borderWidthProperty.UpdateWithCheck(newBorderWidthProperty));
+
+    /**
+     * @tc.steps: step3. update with an empty property
+     * @tc.expected: the return value is false.
+     */
+    BorderWidthPropertyT<Dimension> emptyProperty;
+    EXPECT_FALSE(borderWidthProperty.UpdateWithCheck(emptyProperty));
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg015
+ * @tc.desc: Test BorderColorProperty::ToJsonValue with single value and outline.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg015, TestSize.Level0)
+{
+    BorderColorProperty borderColorProperty;
+    borderColorProperty.multiValued = false;
+    borderColorProperty.SetColor(Color::BLUE);
+
+    /**
+     * @tc.steps: step1. set multiValued is false, call ToJsonValue with normal filter
+     * @tc.expected: the borderColor is blue.
+     */
+    auto json = JsonUtil::Create(true);
+    auto borderJson = JsonUtil::Create(true);
+    borderColorProperty.ToJsonValue(json, borderJson, filter);
+    EXPECT_EQ(json->GetString("borderColor"), "#FF0000FF");
+    EXPECT_EQ(borderJson->GetString("color"), "#FF0000FF");
+
+    /**
+     * @tc.steps: step2. call ToJsonValue with isOutline
+     * @tc.expected: the outlineColor is blue.
+     */
+    json = JsonUtil::Create(true);
+    borderJson = JsonUtil::Create(true);
+    borderColorProperty.ToJsonValue(json, borderJson, filter, true);
+    EXPECT_EQ(json->GetString("outlineColor"), "#FF0000FF");
+
+    /**
+     * @tc.steps: step3. set multiValued is true, call ToJsonValue with isOutline
+     * @tc.expected: the outlineColor contains left value.
+     */
+    borderColorProperty.multiValued = true;
+    json = JsonUtil::Create(true);
+    borderJson = JsonUtil::Create(true);
+    borderColorProperty.ToJsonValue(json, borderJson, filter, true);
+    EXPECT_EQ(json->GetValue("outlineColor")->GetString("left", ""), "#FF0000FF");
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg016
+ * @tc.desc: Test BorderColorProperty::ToString with partial values.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg016, TestSize.Level0)
+{
+    BorderColorProperty borderColorProperty;
+    borderColorProperty.leftColor = Color::RED;
+
+    /**
+     * @tc.steps: step1. only set leftColor and call ToString
+     * @tc.expected: the leftColor is red and others are NA.
+     */
+    auto ret = borderColorProperty.ToString();
+    EXPECT_NE(ret.find("leftColor: [#FFFF0000]"), std::string::npos);
+    EXPECT_NE(ret.find("rightColor: [NA]"), std::string::npos);
+    EXPECT_NE(ret.find("topColor: [NA]"), std::string::npos);
+    EXPECT_NE(ret.find("bottomColor: [NA]"), std::string::npos);
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg017
+ * @tc.desc: Test BorderRadiusPropertyT<Dimension>::ToJsonValue with multiValued and outline.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg017, TestSize.Level0)
+{
+    BorderRadiusProperty borderRadiusProperty;
+    borderRadiusProperty.multiValued = true;
+    borderRadiusProperty.SetRadius(Dimension(3.0f));
+
+    /**
+     * @tc.steps: step1. set multiValued is true, call ToJsonValue with normal filter
+     * @tc.expected: the borderRadius contains all corners.
+     */
+    auto json = JsonUtil::Create(true);
+    auto borderJson = JsonUtil::Create(true);
+    borderRadiusProperty.ToJsonValue(json, borderJson, filter);
+    auto radius = json->GetValue("borderRadius");
+    EXPECT_EQ(radius->GetString("topLeft", ""), "3.00px");
+    EXPECT_EQ(radius->GetString("topRight", ""), "3.00px");
+    EXPECT_EQ(radius->GetString("bottomLeft", ""), "3.00px");
+    EXPECT_EQ(radius->GetString("bottomRight", ""), "3.00px");
+    EXPECT_EQ(borderJson->GetValue("radius")->GetString("topLeft", ""), "3.00px");
+
+    /**
+     * @tc.steps: step2. call ToJsonValue with isOutline and multiValued
+     * @tc.expected: the outlineRadius contains corners.
+     */
+    json = JsonUtil::Create(true);
+    borderJson = JsonUtil::Create(true);
+    borderRadiusProperty.ToJsonValue(json, borderJson, filter, true);
+    EXPECT_EQ(json->GetValue("outlineRadius")->GetString("topLeft", ""), "3.00px");
+
+    /**
+     * @tc.steps: step3. set multiValued is false, call ToJsonValue with isOutline
+     * @tc.expected: the outlineRadius is a single value.
+     */
+    borderRadiusProperty.multiValued = false;
+    json = JsonUtil::Create(true);
+    borderJson = JsonUtil::Create(true);
+    borderRadiusProperty.ToJsonValue(json, borderJson, filter, true);
+    EXPECT_EQ(json->GetString("outlineRadius"), "3.00px");
+    EXPECT_EQ(borderJson->GetString("radius"), "3.00px");
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg018
+ * @tc.desc: Test BorderRadiusPropertyT<Dimension>::UpdateWithCheck with start/end fields.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg018, TestSize.Level0)
+{
+    BorderRadiusProperty borderRadiusProperty;
+
+    /**
+     * @tc.steps: step1. update radiusTopStart only
+     * @tc.expected: the return value is true.
+     */
+    BorderRadiusProperty newBorderRadiusProperty;
+    newBorderRadiusProperty.radiusTopStart = Dimension(1.0f);
+    EXPECT_TRUE(borderRadiusProperty.UpdateWithCheck(newBorderRadiusProperty));
+
+    /**
+     * @tc.steps: step2. update radiusTopEnd only
+     * @tc.expected: the return value is true.
+     */
+    borderRadiusProperty = BorderRadiusProperty();
+    newBorderRadiusProperty = BorderRadiusProperty();
+    newBorderRadiusProperty.radiusTopEnd = Dimension(2.0f);
+    EXPECT_TRUE(borderRadiusProperty.UpdateWithCheck(newBorderRadiusProperty));
+
+    /**
+     * @tc.steps: step3. update radiusBottomEnd only
+     * @tc.expected: the return value is true.
+     */
+    borderRadiusProperty = BorderRadiusProperty();
+    newBorderRadiusProperty = BorderRadiusProperty();
+    newBorderRadiusProperty.radiusBottomEnd = Dimension(3.0f);
+    EXPECT_TRUE(borderRadiusProperty.UpdateWithCheck(newBorderRadiusProperty));
+
+    /**
+     * @tc.steps: step4. update radiusBottomStart only
+     * @tc.expected: the return value is true.
+     */
+    borderRadiusProperty = BorderRadiusProperty();
+    newBorderRadiusProperty = BorderRadiusProperty();
+    newBorderRadiusProperty.radiusBottomStart = Dimension(4.0f);
+    EXPECT_TRUE(borderRadiusProperty.UpdateWithCheck(newBorderRadiusProperty));
+
+    /**
+     * @tc.steps: step5. update with the same value
+     * @tc.expected: the return value is false.
+     */
+    EXPECT_FALSE(borderRadiusProperty.UpdateWithCheck(newBorderRadiusProperty));
+
+    /**
+     * @tc.steps: step6. update with an empty property
+     * @tc.expected: the return value is false.
+     */
+    BorderRadiusProperty emptyProperty;
+    EXPECT_FALSE(borderRadiusProperty.UpdateWithCheck(emptyProperty));
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg019
+ * @tc.desc: Test BorderRadiusPropertyT<Dimension>::operator== and operator!=.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg019, TestSize.Level0)
+{
+    BorderRadiusProperty radiusFirst;
+    BorderRadiusProperty radiusSecond;
+    radiusFirst.SetRadius(Dimension(5.0f));
+    radiusSecond.SetRadius(Dimension(5.0f));
+
+    /**
+     * @tc.steps: step1. compare two equal properties
+     * @tc.expected: operator== is true and operator!= is false.
+     */
+    EXPECT_TRUE(radiusFirst == radiusSecond);
+    EXPECT_FALSE(radiusFirst != radiusSecond);
+
+    /**
+     * @tc.steps: step2. modify one corner and compare again
+     * @tc.expected: operator== is false and operator!= is true.
+     */
+    radiusSecond.radiusTopLeft = Dimension(6.0f);
+    EXPECT_FALSE(radiusFirst == radiusSecond);
+    EXPECT_TRUE(radiusFirst != radiusSecond);
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg020
+ * @tc.desc: Test all ToJsonValue methods with fast filter.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg020, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. call all ToJsonValue methods with fast filter
+     * @tc.expected: nothing is written to json.
+     */
+    InspectorFilter fastFilter;
+    fastFilter.AddFilterAttr("id");
+
+    BorderStyleProperty borderStyleProperty;
+    borderStyleProperty.multiValued = true;
+    BorderWidthPropertyT<Dimension> borderWidthProperty;
+    borderWidthProperty.multiValued = true;
+    BorderColorProperty borderColorProperty;
+    borderColorProperty.multiValued = true;
+    BorderRadiusProperty borderRadiusProperty;
+    borderRadiusProperty.multiValued = true;
+
+    auto json = JsonUtil::Create(true);
+    auto borderJson = JsonUtil::Create(true);
+    borderStyleProperty.ToJsonValue(json, borderJson, fastFilter);
+    borderWidthProperty.ToJsonValue(json, borderJson, fastFilter);
+    borderWidthProperty.ToDashJsonValue(json, borderJson, fastFilter, "dashWidth");
+    borderColorProperty.ToJsonValue(json, borderJson, fastFilter);
+    borderRadiusProperty.ToJsonValue(json, borderJson, fastFilter);
+
+    EXPECT_EQ(json->GetString("borderStyle"), "");
+    EXPECT_EQ(json->GetString("borderWidth"), "");
+    EXPECT_EQ(json->GetString("borderColor"), "");
+    EXPECT_EQ(json->GetString("borderRadius"), "");
+    EXPECT_EQ(borderJson->GetString("dashWidth"), "");
+}
+
+/**
+ * @tc.name: BorderPropertyTestNg021
+ * @tc.desc: Test ToString methods without any value.
+ * @tc.type: FUNC
+ * @tc.target: border_property.cpp:1:0
+ */
+HWTEST_F(BorderPropertyTestNg, BorderPropertyTestNg021, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. call ToString on default constructed properties
+     * @tc.expected: all sides are NA.
+     */
+    BorderWidthPropertyT<Dimension> borderWidthProperty;
+    EXPECT_EQ(borderWidthProperty.ToString(), "[NA,NA,NA,NA]");
+ 
+    BorderColorProperty borderColorProperty;
+    EXPECT_EQ(borderColorProperty.ToString(), "leftColor: [NA]rightColor: [NA]topColor: [NA]bottomColor: [NA]");
 }
 } // namespace OHOS::Ace::NG

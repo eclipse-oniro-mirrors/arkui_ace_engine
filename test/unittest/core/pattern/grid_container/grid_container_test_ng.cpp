@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -96,6 +97,7 @@ private:
  * @tc.name: DefaultProperty001
  * @tc.desc: Test default properties of grid-container.
  * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
  */
 HWTEST_F(GridContainerTestNg, DefaultProperty001, TestSize.Level0)
 {
@@ -120,6 +122,7 @@ HWTEST_F(GridContainerTestNg, DefaultProperty001, TestSize.Level0)
  * @tc.name: BuildContainer001
  * @tc.desc: Test GridContainer build width.
  * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
  */
 HWTEST_F(GridContainerTestNg, BuildContainer001, TestSize.Level0)
 {
@@ -142,5 +145,184 @@ HWTEST_F(GridContainerTestNg, BuildContainer001, TestSize.Level0)
     auto rect = textWrapper->GetHostNode()->GetGeometryNode()->GetFrameRect();
     EXPECT_EQ(rect.Width(), 0);
     EXPECT_EQ(rect.GetX(), DEFAULT_COLUMN_WIDTH);
+}
+
+/**
+ * @tc.name: GridContainerToJsonValue001
+ * @tc.desc: Test GridContainerLayoutProperty::ToJsonValue without container info.
+ * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
+ */
+HWTEST_F(GridContainerTestNg, GridContainerToJsonValue001, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. create a layout property without container info and call ToJsonValue
+     * @tc.expected: return safely without constructor json.
+     */
+    auto layoutProperty = AceType::MakeRefPtr<GridContainerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+    EXPECT_FALSE(layoutProperty->HasContainerInfo());
+    auto json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, filter);
+    EXPECT_EQ(json->GetValue("constructor")->GetString("columns", ""), "");
+}
+
+/**
+ * @tc.name: GridContainerToJsonValue002
+ * @tc.desc: Test GridContainerLayoutProperty::ToJsonValue with fast filter.
+ * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
+ */
+HWTEST_F(GridContainerTestNg, GridContainerToJsonValue002, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. call ToJsonValue with fast filter
+     * @tc.expected: return before writing constructor json.
+     */
+    GridContainerInfo::Builder builder;
+    builder.SetColumns(DEFAULT_COLUMN_NUM);
+    GridContainerModelNG modelNG;
+    modelNG.Create(builder.Build());
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<GridContainerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    InspectorFilter fastFilter;
+    fastFilter.AddFilterAttr("id");
+    auto json = JsonUtil::Create(true);
+    layoutProperty->ToJsonValue(json, fastFilter);
+    EXPECT_EQ(json->GetValue("constructor")->GetString("columns", ""), "");
+}
+
+
+/**
+ * @tc.name: GridContainerBuildWidth001
+ * @tc.desc: Test GridContainerLayoutProperty::BuildWidth with finite and infinite width.
+ * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
+ */
+HWTEST_F(GridContainerTestNg, GridContainerBuildWidth001, TestSize.Level0)
+{
+    GridContainerInfo::Builder builder;
+    builder.SetColumns(DEFAULT_COLUMN_NUM);
+    builder.SetGutterWidth(Dimension(2.0));
+    builder.SetMarginLeft(Dimension(2.0));
+    builder.SetMarginRight(Dimension(2.0));
+    builder.SetPaddingLeft(Dimension(2.0));
+    builder.SetPaddingRight(Dimension(2.0));
+    GridContainerModelNG modelNG;
+    modelNG.Create(builder.Build());
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<GridContainerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    /**
+     * @tc.steps: step1. build width with a finite value
+     * @tc.expected: column width is built with the given width.
+     */
+    layoutProperty->BuildWidth(DEFAULT_WIDTH);
+
+    /**
+     * @tc.steps: step2. build width with an infinite value
+     * @tc.expected: column width is built with system screen width.
+     */
+    layoutProperty->BuildWidth(std::numeric_limits<float>::infinity());
+}
+
+/**
+ * @tc.name: GridContainerChildUpdate001
+ * @tc.desc: Test OnContainerInfoUpdate with valid and expired children.
+ * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
+ */
+HWTEST_F(GridContainerTestNg, GridContainerChildUpdate001, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. create container and register a live child and a temp child
+     * @tc.expected: children are stored in the layout property.
+     */
+    GridContainerInfo::Builder builder;
+    builder.SetColumns(DEFAULT_COLUMN_NUM);
+    GridContainerModelNG modelNG;
+    modelNG.Create(builder.Build());
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<GridContainerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    auto child = FrameNode::CreateFrameNode("gridChild1", ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<Pattern>());
+    ASSERT_NE(child, nullptr);
+    layoutProperty->RegistGridChild(child);
+    {
+        auto tempChild = FrameNode::CreateFrameNode("gridChild2", ElementRegister::GetInstance()->MakeUniqueId(),
+            AceType::MakeRefPtr<Pattern>());
+        ASSERT_NE(tempChild, nullptr);
+        layoutProperty->RegistGridChild(tempChild);
+    }
+
+    /**
+     * @tc.steps: step2. update container info to trigger OnContainerInfoUpdate
+     * @tc.expected: valid child is marked dirty and all children are erased.
+     */
+    GridContainerInfo::Builder newBuilder;
+    newBuilder.SetColumns(DEFAULT_COLUMN_NUM + 1);
+    layoutProperty->UpdateContainerInfo(*newBuilder.Build());
+
+    /**
+     * @tc.steps: step3. update container info again with no children
+     * @tc.expected: return safely.
+     */
+    GridContainerInfo::Builder anotherBuilder;
+    anotherBuilder.SetColumns(DEFAULT_COLUMN_NUM + 2);
+    layoutProperty->UpdateContainerInfo(*anotherBuilder.Build());
+}
+
+/**
+ * @tc.name: GridContainerProperty001
+ * @tc.desc: Test GridContainerLayoutProperty clone, compare and global offset.
+ * @tc.type: FUNC
+ * @tc.target: grid_container_layout_property.cpp:1:0
+ */
+HWTEST_F(GridContainerTestNg, GridContainerProperty001, TestSize.Level0)
+{
+    /**
+     * @tc.steps: step1. create container and clone its layout property
+     * @tc.expected: clone keeps the same container info.
+     */
+    GridContainerInfo::Builder builder;
+    builder.SetColumns(DEFAULT_COLUMN_NUM);
+    GridContainerModelNG modelNG;
+    modelNG.Create(builder.Build());
+    auto frameNode = AceType::DynamicCast<FrameNode>(ViewStackProcessor::GetInstance()->Finish());
+    ASSERT_NE(frameNode, nullptr);
+    auto layoutProperty = frameNode->GetLayoutProperty<GridContainerLayoutProperty>();
+    ASSERT_NE(layoutProperty, nullptr);
+
+    auto clone = AceType::DynamicCast<GridContainerLayoutProperty>(layoutProperty->Clone());
+    ASSERT_NE(clone, nullptr);
+    EXPECT_TRUE(*clone == *layoutProperty);
+
+    /**
+     * @tc.steps: step2. set global offset and reserve object
+     * @tc.expected: getters return the same values.
+     */
+    OffsetF offset(10.0f, 20.0f);
+    clone->SetGlobalOffset(offset);
+    EXPECT_EQ(clone->GetGlobalOffset(), offset);
+
+    auto reserve = clone->GetReserveObj();
+    ASSERT_NE(reserve, nullptr);
+    clone->SetReserveObj(layoutProperty);
+    EXPECT_EQ(clone->GetReserveObj(), layoutProperty);
+
+    /**
+     * @tc.steps: step3. reset clone
+     * @tc.expected: clone has no container info after reset.
+     */
+    clone->Reset();
+    EXPECT_FALSE(clone->HasContainerInfo());
 }
 } // namespace OHOS::Ace::NG
