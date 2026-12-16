@@ -35,6 +35,7 @@
 #include "core/pipeline/base/element_register.h"
 #include "core/pipeline_ng/pipeline_context.h"
 #include "core/components_ng/manager/navigation/navigation_manager.h"
+#include "interfaces/inner_api/ace/ui_content_config.h"
 
 namespace OHOS::Ace::NG {
 
@@ -654,6 +655,18 @@ bool ForceSplitUtils::ParseForceSplitParam(
         return true;
     }
     return ParseNavigationOptions(configJson, config);
+}
+
+std::optional<ForceSplitParam> ForceSplitUtils::BuildForceSplitParam(const ForceSplitConfig& config)
+{
+    ForceSplitParam param;
+    param.isRouter = config.isRouter;
+    param.lastWideDragRatio = config.lastWideDragRatio;
+    param.lastSquareDragRatio = config.lastSquareDragRatio;
+    if (!ParseForceSplitParam(config.isRouter, config.configJsonStr, param)) {
+        return std::nullopt;
+    }
+    return param;
 }
 
 bool ForceSplitUtils::ParseHomePageAndRelatedPageConfig(

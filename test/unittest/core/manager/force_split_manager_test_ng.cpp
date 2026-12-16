@@ -2037,4 +2037,308 @@ HWTEST_F(ForceSplitManagerTestNg, UpdateIsTopPageSplitDisabled002, TestSize.Leve
     EXPECT_TRUE(manager->IsTopPageSplitDisabled());
 }
 
+/**
+ * @tc.name: ForceSplitManagerConstructor004
+ * @tc.desc: Test ForceSplitManager constructor initializes last drag ratios to 0.5f
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, ForceSplitManagerConstructor004, TestSize.Level1)
+{
+    auto manager = AceType::MakeRefPtr<ForceSplitManager>();
+    ASSERT_NE(manager, nullptr);
+    constexpr float defaultSplitRatio = 0.5f;
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, defaultSplitRatio);
+    EXPECT_FLOAT_EQ(manager->lastSquareDragRatio_, defaultSplitRatio);
+}
+
+/**
+ * @tc.name: SetForceSplitEnable011
+ * @tc.desc: Test SetForceSplitEnable uses lastWideDragRatio_ when no wideSplitRatio_ is
+ *           configured and wide split is draggable
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, SetForceSplitEnable011, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->SetWideSplitRatio(std::nullopt);
+    manager->SetWideSplitIsDraggable(true);
+    manager->SetLastWideDragRatio(0.4f);
+
+    manager->SetForceSplitEnable(true, ForceSplitMode::WIDE_SPLIT);
+    EXPECT_FLOAT_EQ(manager->GetSplitRatio(), 0.4f);
+}
+
+/**
+ * @tc.name: SetLastWideDragRatio001
+ * @tc.desc: Test SetLastWideDragRatio sets and overwrites lastWideDragRatio_ correctly
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, SetLastWideDragRatio001, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->SetLastWideDragRatio(0.4f);
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, 0.4f);
+
+    manager->SetLastWideDragRatio(0.6f);
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, 0.6f);
+}
+
+/**
+ * @tc.name: SetLastWideDragRatio002
+ * @tc.desc: Test SetLastWideDragRatio with drag boundary values
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, SetLastWideDragRatio002, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    constexpr float minSplitDragRatio = 1.0f / 7.0f;
+    constexpr float maxSplitDragRatio = 6.0f / 7.0f;
+
+    manager->SetLastWideDragRatio(minSplitDragRatio);
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, minSplitDragRatio);
+
+    manager->SetLastWideDragRatio(maxSplitDragRatio);
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, maxSplitDragRatio);
+}
+
+/**
+ * @tc.name: SetLastSquareDragRatio001
+ * @tc.desc: Test SetLastSquareDragRatio sets and overwrites lastSquareDragRatio_ correctly
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, SetLastSquareDragRatio001, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->SetLastSquareDragRatio(0.45f);
+    EXPECT_FLOAT_EQ(manager->lastSquareDragRatio_, 0.45f);
+
+    manager->SetLastSquareDragRatio(0.65f);
+    EXPECT_FLOAT_EQ(manager->lastSquareDragRatio_, 0.65f);
+}
+
+/**
+ * @tc.name: SetLastSquareDragRatio002
+ * @tc.desc: Test SetLastSquareDragRatio with drag boundary values
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, SetLastSquareDragRatio002, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    constexpr float minSplitDragRatio = 1.0f / 7.0f;
+    constexpr float maxSplitDragRatio = 6.0f / 7.0f;
+
+    manager->SetLastSquareDragRatio(minSplitDragRatio);
+    EXPECT_FLOAT_EQ(manager->lastSquareDragRatio_, minSplitDragRatio);
+
+    manager->SetLastSquareDragRatio(maxSplitDragRatio);
+    EXPECT_FLOAT_EQ(manager->lastSquareDragRatio_, maxSplitDragRatio);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio010
+ * @tc.desc: Test CalcCurrentSplitRatio with WIDE_SPLIT, no wideSplitRatio_ configured
+ *           and draggable, returns lastWideDragRatio_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio010, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->mode_ = ForceSplitMode::WIDE_SPLIT;
+    manager->SetWideSplitRatio(std::nullopt);
+    manager->SetWideSplitIsDraggable(true);
+    manager->SetLastWideDragRatio(0.4f);
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), 0.4f);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio011
+ * @tc.desc: Test CalcCurrentSplitRatio with WIDE_SPLIT, no wideSplitRatio_ configured
+ *           and not draggable, returns DEFAULT_SPLIT_RATIO instead of lastWideDragRatio_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio011, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->mode_ = ForceSplitMode::WIDE_SPLIT;
+    manager->SetWideSplitRatio(std::nullopt);
+    manager->SetWideSplitIsDraggable(false);
+    manager->SetLastWideDragRatio(0.4f);
+    constexpr float defaultSplitRatio = 0.5f;
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), defaultSplitRatio);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio012
+ * @tc.desc: Test CalcCurrentSplitRatio with WIDE_SPLIT, wideSplitRatio_ configured
+ *           takes precedence over lastWideDragRatio_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio012, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->mode_ = ForceSplitMode::WIDE_SPLIT;
+    manager->SetWideSplitRatio(0.6f);
+    manager->SetWideSplitIsDraggable(true);
+    manager->SetLastWideDragRatio(0.4f);
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), 0.6f);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio013
+ * @tc.desc: Test CalcCurrentSplitRatio with WIDE_SPLIT and draggable returns
+ *           lastWideDragRatio_ at drag boundary values
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio013, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    constexpr float minSplitDragRatio = 1.0f / 7.0f;
+    constexpr float maxSplitDragRatio = 6.0f / 7.0f;
+
+    manager->mode_ = ForceSplitMode::WIDE_SPLIT;
+    manager->SetWideSplitRatio(std::nullopt);
+    manager->SetWideSplitIsDraggable(true);
+
+    manager->SetLastWideDragRatio(minSplitDragRatio);
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), minSplitDragRatio);
+
+    manager->SetLastWideDragRatio(maxSplitDragRatio);
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), maxSplitDragRatio);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio014
+ * @tc.desc: Test CalcCurrentSplitRatio with SQUARE_SPLIT, no squareSplitRatio_ configured
+ *           and draggable, returns lastSquareDragRatio_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio014, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->mode_ = ForceSplitMode::SQUARE_SPLIT;
+    manager->SetSquareSplitRatio(std::nullopt);
+    manager->SetSquareSplitIsDraggable(true);
+    manager->SetLastSquareDragRatio(0.45f);
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), 0.45f);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio015
+ * @tc.desc: Test CalcCurrentSplitRatio with SQUARE_SPLIT, no squareSplitRatio_ configured
+ *           and not draggable, returns DEFAULT_SPLIT_RATIO instead of lastSquareDragRatio_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio015, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->mode_ = ForceSplitMode::SQUARE_SPLIT;
+    manager->SetSquareSplitRatio(std::nullopt);
+    manager->SetSquareSplitIsDraggable(false);
+    manager->SetLastSquareDragRatio(0.45f);
+    constexpr float defaultSplitRatio = 0.5f;
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), defaultSplitRatio);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio016
+ * @tc.desc: Test CalcCurrentSplitRatio with SQUARE_SPLIT, squareSplitRatio_ configured
+ *           takes precedence over lastSquareDragRatio_
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio016, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->mode_ = ForceSplitMode::SQUARE_SPLIT;
+    manager->SetSquareSplitRatio(0.55f);
+    manager->SetSquareSplitIsDraggable(true);
+    manager->SetLastSquareDragRatio(0.45f);
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), 0.55f);
+}
+
+/**
+ * @tc.name: CalcCurrentSplitRatio017
+ * @tc.desc: Test CalcCurrentSplitRatio uses lastWideDragRatio_ only for WIDE_SPLIT and
+ *           lastSquareDragRatio_ only for SQUARE_SPLIT
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, CalcCurrentSplitRatio017, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    manager->SetWideSplitRatio(std::nullopt);
+    manager->SetSquareSplitRatio(std::nullopt);
+    manager->SetWideSplitIsDraggable(true);
+    manager->SetSquareSplitIsDraggable(true);
+    manager->SetLastWideDragRatio(0.4f);
+    manager->SetLastSquareDragRatio(0.45f);
+
+    manager->mode_ = ForceSplitMode::WIDE_SPLIT;
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), 0.4f);
+
+    manager->mode_ = ForceSplitMode::SQUARE_SPLIT;
+    EXPECT_FLOAT_EQ(manager->CalcCurrentSplitRatio(), 0.45f);
+}
+
+/**
+ * @tc.name: ApplyForceSplitParam001
+ * @tc.desc: Test ApplyForceSplitParam applies the whole param atomically and the
+ *           set-once guard rejects a second apply
+ * @tc.type: FUNC
+ */
+HWTEST_F(ForceSplitManagerTestNg, ApplyForceSplitParam001, TestSize.Level1)
+{
+    auto manager = GetForceSplitManager();
+    ASSERT_NE(manager, nullptr);
+
+    ForceSplitParam param;
+    param.isRouter = false;
+    param.wideSplitIsDraggable = true;
+    param.squareSplitIsDraggable = true;
+    param.lastWideDragRatio = 0.4f;
+    param.lastSquareDragRatio = 0.45f;
+    param.homePage = "home";
+    manager->ApplyForceSplitParam(param);
+
+    EXPECT_TRUE(manager->hasSetForceSplitConfig_);
+    EXPECT_TRUE(manager->isForceSplitSupported_);
+    EXPECT_FALSE(manager->isRouter_);
+    EXPECT_TRUE(manager->wideSplitIsDraggable_);
+    EXPECT_TRUE(manager->squareSplitIsDraggable_);
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, 0.4f);
+    EXPECT_FLOAT_EQ(manager->lastSquareDragRatio_, 0.45f);
+    EXPECT_EQ(manager->homePageName_, "home");
+
+    ForceSplitParam second;
+    second.isRouter = true;
+    second.lastWideDragRatio = 0.6f;
+    manager->ApplyForceSplitParam(second);
+    EXPECT_FLOAT_EQ(manager->lastWideDragRatio_, 0.4f);
+    EXPECT_FALSE(manager->isRouter_);
+}
+
 } // namespace OHOS::Ace::NG

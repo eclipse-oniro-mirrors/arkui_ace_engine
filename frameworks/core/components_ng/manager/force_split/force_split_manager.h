@@ -31,6 +31,8 @@ namespace OHOS::Ace::NG {
 
 using OHOS::Ace::ForceSplitMode;
 
+struct ForceSplitParam;
+
 class ForceSplitManager : public AceType {
     DECLARE_ACE_TYPE(ForceSplitManager, AceType);
 public:
@@ -58,6 +60,7 @@ public:
         isForceSplitSupported_ = isForceSplitSupported;
         hasSetForceSplitConfig_ = true;
     }
+    void ApplyForceSplitParam(ForceSplitParam& param);
     bool IsForceSplitSupported(bool isRouter) const
     {
         return isForceSplitSupported_ && isRouter_ == isRouter;
@@ -224,6 +227,14 @@ public:
     {
         squareSplitIsDraggable_ = isDraggable;
     }
+    void SetLastWideDragRatio(float ratio)
+    {
+        lastWideDragRatio_ = ratio;
+    }
+    void SetLastSquareDragRatio(float ratio)
+    {
+        lastSquareDragRatio_ = ratio;
+    }
     bool IsSplitDraggable() const;
     void SetIsForceSplitDragging(bool isDragging)
     {
@@ -315,6 +326,8 @@ private:
     std::optional<float> wideSplitRatio_;
     bool squareSplitIsDraggable_ = false;
     std::optional<float> squareSplitRatio_;
+    float lastWideDragRatio_ = 0.5f;
+    float lastSquareDragRatio_ = 0.5f;
     bool isForceSplitDragging_ = false;
     std::optional<float> temporarySplitRatio_;
     float splitRatio_;

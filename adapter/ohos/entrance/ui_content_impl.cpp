@@ -6457,21 +6457,14 @@ void UIContentImpl::SetForceSplitConfig(const std::optional<ForceSplitConfig>& s
     CHECK_NULL_VOID(context);
     auto forceSplitMgr = context->GetForceSplitManager();
     CHECK_NULL_VOID(forceSplitMgr);
-    if (forceSplitMgr->HasSetForceSplitConfig()) {
-        TAG_LOGW(AceLogTag::ACE_NAVIGATION, "ForceSplit config can only be setted for once time!");
-        return;
-    }
-    auto navManager = context->GetNavigationManager();
-    CHECK_NULL_VOID(navManager);
     if (!splitConfig.has_value()) {
         TAG_LOGI(AceLogTag::ACE_NAVIGATION, "forceSplit is not supported.");
         context->SetIsArkUIHookEnabled(false);
-        forceSplitMgr->IsForceSplitEnable(false);
         return;
     }
     TAG_LOGI(AceLogTag::ACE_NAVIGATION, "forceSplit is supported.");
-    NG::ForceSplitParam config;
-    if (!NG::ForceSplitUtils::ParseForceSplitParam(splitConfig->isRouter, splitConfig->configJsonStr, config)) {
+    auto param = NG::ForceSplitUtils::BuildForceSplitParam(*splitConfig);
+    if (!param) {
         TAG_LOGE(AceLogTag::ACE_NAVIGATION, "Failed to parse forceSplit config!");
         return;
     }
@@ -6479,40 +6472,9 @@ void UIContentImpl::SetForceSplitConfig(const std::optional<ForceSplitConfig>& s
      * As long as the application supports force split, regardless of whether it is enabled or not,
      * the SetForceSplitEnable interface will be called.
      */
-    forceSplitMgr->SetForceSplitSupported(true);
-    NG::ForceSplitUtils::LogForceSplitParam(splitConfig->isRouter, config);
-    context->SetIsArkUIHookEnabled(config.isArkUIHookEnabled);
-    ApplyForceSplitParams(forceSplitMgr, config, splitConfig->isRouter);
-    if (!(splitConfig->isRouter)) {
-        navManager->SetForceSplitNavigationId(config.navigationId);
-        navManager->SetForceSplitNavigationDepth(config.navigationDepth);
-        // page-level split: no placeholder, keep the right column empty
-        navManager->SetPlaceholderDisabled(config.navigationDisablePlaceholder ||
-            config.enablePageLevelSplit);
-        navManager->SetDividerDisabled(config.navigationDisableDivider);
-    }
-}
-
-void UIContentImpl::ApplyForceSplitParams(
-    const RefPtr<NG::ForceSplitManager>& forceSplitMgr, NG::ForceSplitParam& config, bool isRouter)
-{
-    forceSplitMgr->SetIsRouter(isRouter);
-    forceSplitMgr->SetDialogSupportSplit(config.dialogSupportSplit);
-    forceSplitMgr->SetHomePageName(config.homePage);
-    forceSplitMgr->SetRelatedPageName(config.relatedPage);
-    forceSplitMgr->SetFullScreenPages(std::move(config.fullScreenPages));
-    forceSplitMgr->SetWideSplitRatio(config.wideSplitRatio);
-    forceSplitMgr->SetSquareSplitRatio(config.squareSplitRatio);
-    forceSplitMgr->SetWideSplitIsDraggable(config.wideSplitIsDraggable);
-    forceSplitMgr->SetSquareSplitIsDraggable(config.squareSplitIsDraggable);
-    forceSplitMgr->SetSplitDividerColor(config.splitDividerColorLight,
-        config.splitDividerColorDark);
-    forceSplitMgr->SetBehaviorMode(config.behaviorMode);
-    forceSplitMgr->SetPagePairs(std::move(config.pagePairs));
-    forceSplitMgr->SetTransPages(std::move(config.transPages));
-    forceSplitMgr->SetEnablePageLevelSplit(config.enablePageLevelSplit);
-    forceSplitMgr->SetPageSplitOptions(std::move(config.pageSplitOptions));
-    forceSplitMgr->SetEnableInheritSplitStrategy(config.enableInheritSplitStrategy);
+    NG::ForceSplitUtils::LogForceSplitParam(param->isRouter, *param);
+    context->SetIsArkUIHookEnabled(param->isArkUIHookEnabled);
+    forceSplitMgr->ApplyForceSplitParam(*param);
 }
 
 void UIContentImpl::ProcessDestructCallbacks()
