@@ -2414,4 +2414,34 @@ HWTEST_F(FormPatternTest, FormPatternTest_HandleDetachSnapshot_001, TestSize.Lev
     pattern->HandleDetachSnapshot(mockPixelMap);
     EXPECT_FALSE(pattern->isFrsNodeDetached_);
 }
+
+/**
+ * @tc.name: FormPatternTest_ProcDeleteImageNode_001
+ * @tc.desc: Drop the snapshot image in the same frame only when the host opted in
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormPatternTest, FormPatternTest_ProcDeleteImageNode_001, TestSize.Level1)
+{
+    RefPtr<FormNode> formNode = CreateFromNode();
+    auto pattern = formNode->GetPattern<FormPattern>();
+    ASSERT_NE(pattern, nullptr);
+
+    // A snapshot image node is mounted; AddFormChildNode only touches the map.
+    RefPtr<FrameNode> childNode = FrameNode::CreateFrameNode(V2::COLUMN_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), AceType::MakeRefPtr<LinearLayoutPattern>(true));
+    ASSERT_NE(childNode, nullptr);
+    pattern->AddFormChildNode(FormChildNodeType::FORM_STATIC_IMAGE_NODE, childNode);
+    EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 1);
+
+    // Not opted in: a plain arrival keeps the delayed choreography, the node stays.
+    pattern->enableSnapshotOnDetach_ = false;
+    AAFwk::Want want;
+    pattern->ProcDeleteImageNode(want);
+    EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 1);
+
+    // Opted in: the snapshot image drops in the same frame.
+    pattern->enableSnapshotOnDetach_ = true;
+    pattern->ProcDeleteImageNode(want);
+    EXPECT_EQ(pattern->formChildrenNodeMap_.size(), 0);
+}
 } // namespace OHOS::Ace::NG
