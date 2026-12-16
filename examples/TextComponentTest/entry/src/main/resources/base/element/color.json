@@ -35,6 +35,18 @@
     {
       "name": "green",
       "value": "#00FF00"
+    },
+    {
+      "name": "pink",
+      "value": "#FFF38FEA"
+    },
+    {
+      "name": "ColorRed",
+      "value": "#FF0000"
+    },
+    {
+      "name": "ColorGreen",
+      "value": "#008000"
     }
   ]
 }

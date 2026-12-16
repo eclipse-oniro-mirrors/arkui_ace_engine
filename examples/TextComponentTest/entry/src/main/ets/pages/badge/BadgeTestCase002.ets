@@ -98,4 +98,4 @@ struct BadgeExample002 {
     }
     .margin({ top: 20 })
   }
-}
+}
