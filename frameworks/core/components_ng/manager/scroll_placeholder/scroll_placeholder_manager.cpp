@@ -497,6 +497,13 @@ void ScrollPlaceholderManager::EnqueueRealBuild(const ScrollPlaceholderPredictPa
     RealBuildTask pendingTask;
     pendingTask.params = params;
     pendingTask.templateGeneration = templateGeneration;
+    // Degraded-shell path: the id was never registered when this task was queued
+    // (snapshot lookup failed, generation 0). Generations start at 1, so a late
+    // RegisterTemplate would otherwise make the flush-time stale check drop this
+    // task and leave the already-mounted shell permanently blank.
+    pendingTask.unregisteredAtEnqueue = !pendingTask.params.templateId.empty() &&
+                                        templateGeneration == 0 &&
+                                        !registry_.IsRegistered(pendingTask.params.templateId);
     pendingTask.sequence = nextTaskSequence_++;
     pendingTask.priority = priority;
     pendingTask.task = std::move(task);
@@ -546,7 +553,7 @@ void ScrollPlaceholderManager::FlushRealBuild(int64_t deadlineNs)
             budgetExhausted = true;
             break;
         }
-        if (!pendingTask.params.templateId.empty() &&
+        if (!pendingTask.params.templateId.empty() && !pendingTask.unregisteredAtEnqueue &&
             registry_.GetCurrentGeneration(pendingTask.params.templateId) != pendingTask.templateGeneration) {
             TAG_LOGD(AceLogTag::ACE_SCROLL,
                 "ScrollPH flush: drop stale generation idx=%{public}d, templateId='%{public}s'",
@@ -908,7 +915,8 @@ void ScrollPlaceholderManager::PurgeTemplateRealBuilds(
     size_t cancelled = 0;
     std::deque<RealBuildTask> kept;
     for (auto& pending : pendingRealBuilds_) {
-        if (pending.params.templateId == templateId) {
+        // A degraded shell never acquired template content; keep its real item build pending.
+        if (pending.params.templateId == templateId && !pending.unregisteredAtEnqueue) {
             cancelled++;
         } else {
             kept.push_back(std::move(pending));

@@ -181,18 +181,6 @@ std::optional<ScrollPlaceholderOptions> GridPattern::PredictScrollPlaceholderDef
     if (!options.has_value()) {
         return std::nullopt;
     }
-    if (!options->id.empty() && !manager->IsTemplateRegistered(options->id)) {
-        // A provider id without a registered template can never fill the shell:
-        // mounting it anyway renders a content-less cell (a blank white grid
-        // cell that is neither a placeholder nor a real item — the device
-        // evidence of the "third state"). Refuse the deferral instead so this
-        // index keeps the synchronous real-build path.
-        TAG_LOGW(AceLogTag::ACE_SCROLL,
-            "ScrollPlaceholder defer refused: templateId=%{public}s is not registered "
-            "(check the provider id matches PlaceholderRegister.register), index=%{public}d",
-            options->id.c_str(), index);
-        return std::nullopt;
-    }
     params.templateId = options->id;
     if (manager->Predict(params, deadline).decision != ScrollPlaceholderDecision::USE_PLACEHOLDER) {
         return std::nullopt;

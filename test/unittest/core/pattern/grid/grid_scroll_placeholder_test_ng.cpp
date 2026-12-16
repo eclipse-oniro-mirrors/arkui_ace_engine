@@ -423,6 +423,45 @@ HWTEST_F(GridScrollPlaceholderTestNg, GridScrollPlaceholderRegisteredTemplateFlo
 }
 
 /**
+ * @tc.name: GridScrollPlaceholderUnregisteredIdFallback001
+ * @tc.desc: A provider id that was never registered degrades to the size-only
+ *           default shell (SE-confirmed behavior) instead of refusing the
+ *           deferral: the shell mounts without template content with
+ *           generation 0 and the real build still enters the framed queue.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GridScrollPlaceholderTestNg, GridScrollPlaceholderUnregisteredIdFallback001, TestSize.Level1)
+{
+    auto manager = MockPipelineContext::GetCurrent()->GetOrCreateScrollPlaceholderManager();
+    ASSERT_TRUE(manager);
+    ASSERT_FALSE(manager->IsTemplateRegistered("grid-tpl-never-registered"));
+    auto model = CreatePlaceholderGrid(
+        [](int32_t index) -> std::optional<ScrollPlaceholderOptions> {
+            return MakeSizedGridPlaceholderOptions("grid-tpl-never-registered");
+        },
+        true);
+    CreateItemsAndDone();
+
+    // Unregistered id: no template content and generation 0, but the shell and
+    // the framed real-build queue must still engage (fallback, not refusal).
+    ASSERT_FALSE(pattern_->scrollPlaceholderItems_.empty());
+    pattern_->ReconcileScrollPlaceholderItems(pattern_->info_);
+    int32_t index = FindUnbuiltSlot();
+    ASSERT_GE(index, 0);
+    auto shell = pattern_->CreateScrollPlaceholderShell(index);
+    ASSERT_TRUE(shell);
+    const auto& info = pattern_->scrollPlaceholderItems_[index];
+    EXPECT_EQ(info.templateId, "grid-tpl-never-registered");
+    EXPECT_EQ(info.templateGen, 0u);
+    EXPECT_TRUE(info.shell->GetChildren().empty());
+    EXPECT_EQ(info.shell->FrameCount(), 0);
+
+    EXPECT_TRUE(pattern_->CommitScrollPlaceholderRealBuild(index));
+    pattern_->ReconcileScrollPlaceholderItems(pattern_->info_);
+    EXPECT_FALSE(pattern_->HasScrollPlaceholderItem(index));
+}
+
+/**
  * @tc.name: GridScrollPlaceholderShellMeasure001
  * @tc.desc: The provider size lands on the shell as its user-defined ideal size
  *           and the template content measures through the shell's own measure;
@@ -687,39 +726,6 @@ HWTEST_F(GridScrollPlaceholderTestNg, GridScrollPlaceholderGetGridItemFunnel001,
 
     pattern_->ResetScrollPlaceholder();
     EXPECT_TRUE(pattern_->scrollPlaceholderItems_.empty());
-}
-
-/**
- * @tc.name: GridScrollPlaceholderUnregisteredTemplateRefused001
- * @tc.desc: A provider id that is not registered never mounts a shell: the
- *           deferral is refused (a content-less shell would render a blank
- *           cell that is neither a placeholder nor a real item) and the slot
- *           keeps the synchronous real-build path, so no third cell state and
- *           no deferred task is left behind.
- * @tc.type: FUNC
- */
-HWTEST_F(GridScrollPlaceholderTestNg, GridScrollPlaceholderUnregisteredTemplateRefused001, TestSize.Level1)
-{
-    auto manager = MockPipelineContext::GetCurrent()->GetOrCreateScrollPlaceholderManager();
-    ASSERT_TRUE(manager);
-    int32_t providerCalls = 0;
-    auto model = CreatePlaceholderGrid(
-        [&providerCalls](int32_t index) -> std::optional<ScrollPlaceholderOptions> {
-            providerCalls++;
-            return MakeSizedGridPlaceholderOptions("grid-tpl-missing");
-        },
-        true);
-    CreateItemsAndDone();
-
-    // Stage-1 pressure consults the provider, but the unregistered id refuses
-    // the deferral: no shell, no deferral, no queued real-build duplication.
-    EXPECT_GE(providerCalls, 1);
-    EXPECT_TRUE(pattern_->scrollPlaceholderItems_.empty());
-    EXPECT_TRUE(pattern_->mountedPlaceholderShells_.empty());
-    EXPECT_EQ(manager->QueryDeferredShell(frameNode_->GetId(), 0), nullptr);
-    // The slots keep the normal real-build path: the visible ones built really.
-    int32_t builtSlot = FindBuiltSlot();
-    EXPECT_GE(builtSlot, 0);
 }
 
 /**
