@@ -890,6 +890,44 @@ HWTEST_F(SessionWrapperImplNewTestNg, SessionWrapperImplNewParseDpiFollowStrateg
 }
 
 /**
+ * @tc.name: SessionWrapperImplNewResolveDpiFollowStrategy001
+ * @tc.desc: Test GetFallbackDpiFollowStrategy and ResolveEffectiveDpiFollowStrategy: the configured option
+ *           wins, otherwise only FOLLOW_HOST_DPI_ALL of the host is inherited.
+ * @tc.type: FUNC
+ */
+HWTEST_F(SessionWrapperImplNewTestNg, SessionWrapperImplNewResolveDpiFollowStrategy001, TestSize.Level1)
+{
+    const DpiFollowStrategy strategies[] = {
+        DpiFollowStrategy::FOLLOW_HOST_DPI,
+        DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI,
+        DpiFollowStrategy::FOLLOW_HOST_DPI_ALL,
+    };
+
+    /**
+     * @tc.steps: step1. the developer did not configure the option, host strategy is each member
+     * @tc.expected: only FOLLOW_HOST_DPI_ALL is inherited, the other host values keep the default
+     */
+    for (const auto hostStrategy : strategies) {
+        auto expectedStrategy = hostStrategy == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
+            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
+            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+        EXPECT_EQ(GetFallbackDpiFollowStrategy(hostStrategy), expectedStrategy);
+        // The stored strategy is ignored while the option is not configured.
+        EXPECT_EQ(ResolveEffectiveDpiFollowStrategy(false, DpiFollowStrategy::FOLLOW_HOST_DPI_ALL, hostStrategy),
+            expectedStrategy);
+    }
+
+    /**
+     * @tc.steps: step2. the developer configured each strategy while the host strategy is FOLLOW_HOST_DPI_ALL
+     * @tc.expected: the configured strategy wins, also when it is the default value
+     */
+    for (const auto configuredStrategy : strategies) {
+        EXPECT_EQ(ResolveEffectiveDpiFollowStrategy(true, configuredStrategy, DpiFollowStrategy::FOLLOW_HOST_DPI_ALL),
+            configuredStrategy);
+    }
+}
+
+/**
  * @tc.name: SessionWrapperImplNewConvertFromRosenDpiFollowStrategy001
  * @tc.desc: Test ConvertFromRosenDpiFollowStrategy maps Rosen strategy values to native enum
  *           with default fallback (mirrors window_manager wm_layout_common.h values).

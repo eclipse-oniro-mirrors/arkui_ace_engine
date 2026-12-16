@@ -47,6 +47,7 @@
 #include "core/components_ng/pattern/ui_extension/ui_extension_container_handler.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_layout_algorithm.h"
 #include "core/components_ng/pattern/ui_extension/ui_extension_surface_pattern.h"
+#include "core/components_ng/pattern/ui_extension/ui_extension_utils.h"
 #include "core/components_ng/pattern/window_scene/helper/window_scene_helper.h"
 #include "core/components_ng/pattern/window_scene/scene/system_window_scene.h"
 #include "core/components_ng/pattern/window_scene/scene/window_pattern.h"
@@ -1894,18 +1895,15 @@ DpiFollowStrategy UIExtensionPattern::GetEffectiveDpiFollowStrategy()
 {
     ContainerScope scope(instanceId_);
     auto context = PipelineBase::GetCurrentContext();
-    DpiFollowStrategy fallbackDpiFollowStrategy =
-        (context && context->GetUIExtensionDensityFollowHost() == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL)
-            ? DpiFollowStrategy::FOLLOW_HOST_DPI_ALL
-            : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
-    // Developer-configured strategy takes precedence (even when it is the default value,
-    // i.e. an explicit opt-out); when not configured at all, honor the host strategy only
-    // when it is FOLLOW_HOST_DPI_ALL, otherwise FOLLOW_UI_EXTENSION_ABILITY_DPI.
-    DpiFollowStrategy effectiveStrategy = isDpiFollowStrategySet_ ? dpiFollowStrategy_ : fallbackDpiFollowStrategy;
+    DpiFollowStrategy hostDpiFollowStrategy =
+        context ? context->GetUIExtensionDensityFollowHost() : DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+    DpiFollowStrategy effectiveStrategy =
+        ResolveEffectiveDpiFollowStrategy(isDpiFollowStrategySet_, dpiFollowStrategy_, hostDpiFollowStrategy);
     UIEXT_LOGI("GetEffectiveDpiFollowStrategy: dpiFollowStrategy=%{public}d, isDpiFollowStrategySet=%{public}d, "
                "fallbackDpiFollowStrategy=%{public}d, effective=%{public}d, instanceId=%{public}d.",
         static_cast<int32_t>(dpiFollowStrategy_), isDpiFollowStrategySet_,
-        static_cast<int32_t>(fallbackDpiFollowStrategy), static_cast<int32_t>(effectiveStrategy), instanceId_);
+        static_cast<int32_t>(GetFallbackDpiFollowStrategy(hostDpiFollowStrategy)),
+        static_cast<int32_t>(effectiveStrategy), instanceId_);
     return effectiveStrategy;
 }
 
@@ -2235,6 +2233,19 @@ void UIExtensionPattern::DumpDpiFollowInfo()
         .append(std::to_string(static_cast<int32_t>(GetEffectiveDpiFollowStrategy()))));
 }
 
+void UIExtensionPattern::DumpDpiFollowInfo(std::unique_ptr<JsonValue>& json)
+{
+    CHECK_NULL_VOID(json);
+    ContainerScope dpiScope(instanceId_);
+    auto dpiContext = PipelineBase::GetCurrentContext();
+    json->Put("dpiFollowStrategy: ", std::to_string(static_cast<int32_t>(dpiFollowStrategy_)).c_str());
+    json->Put("isDpiFollowStrategySet: ", std::to_string(isDpiFollowStrategySet_).c_str());
+    json->Put("uiExtensionDpiFollowHost: ",
+        std::to_string(dpiContext ? static_cast<int32_t>(dpiContext->GetUIExtensionDensityFollowHost()) : -1).c_str());
+    json->Put("dpiFollowStrategyEffective: ",
+        std::to_string(static_cast<int32_t>(GetEffectiveDpiFollowStrategy())).c_str());
+}
+
 void UIExtensionPattern::DumpInfo()
 {
     CHECK_NULL_VOID(sessionWrapper_);
@@ -2299,14 +2310,7 @@ void UIExtensionPattern::DumpInfo(std::unique_ptr<JsonValue>& json)
     json->Put("reason: ", std::to_string(sessionWrapper_->GetReasonDump()).c_str());
     json->Put("focusStatus: ", std::to_string(focusState_).c_str());
     json->Put("abilityState: ", ToString(state_));
-    ContainerScope dpiScope(instanceId_);
-    auto dpiContext = PipelineBase::GetCurrentContext();
-    json->Put("dpiFollowStrategy: ", std::to_string(static_cast<int32_t>(dpiFollowStrategy_)).c_str());
-    json->Put("isDpiFollowStrategySet: ", std::to_string(isDpiFollowStrategySet_).c_str());
-    json->Put("uiExtensionDpiFollowHost: ",
-        std::to_string(dpiContext ? static_cast<int32_t>(dpiContext->GetUIExtensionDensityFollowHost()) : -1).c_str());
-    json->Put("dpiFollowStrategyEffective: ",
-        std::to_string(static_cast<int32_t>(GetEffectiveDpiFollowStrategy())).c_str());
+    DumpDpiFollowInfo(json);
     std::string eventProxyStr = "[]";
     if (platformEventProxy_) {
         eventProxyStr = platformEventProxy_->GetCurEventProxyToString();

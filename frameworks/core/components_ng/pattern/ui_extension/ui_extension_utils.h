@@ -59,6 +59,24 @@ inline DpiFollowStrategy ParseDpiFollowStrategy(int32_t value)
     }
 }
 
+// Strategy a component applies when the developer did not configure dpiFollowStrategy: only
+// FOLLOW_HOST_DPI_ALL saved from the host window is inherited, any other host value keeps the default.
+inline DpiFollowStrategy GetFallbackDpiFollowStrategy(DpiFollowStrategy hostDpiFollowStrategy)
+{
+    if (hostDpiFollowStrategy == DpiFollowStrategy::FOLLOW_HOST_DPI_ALL) {
+        return DpiFollowStrategy::FOLLOW_HOST_DPI_ALL;
+    }
+    return DpiFollowStrategy::FOLLOW_UI_EXTENSION_ABILITY_DPI;
+}
+
+// Effective strategy of a component. The option of the developer wins whenever it was configured,
+// even when it is the default value (an explicit opt-out); otherwise the fallback applies.
+inline DpiFollowStrategy ResolveEffectiveDpiFollowStrategy(
+    bool isDpiFollowStrategySet, DpiFollowStrategy dpiFollowStrategy, DpiFollowStrategy hostDpiFollowStrategy)
+{
+    return isDpiFollowStrategySet ? dpiFollowStrategy : GetFallbackDpiFollowStrategy(hostDpiFollowStrategy);
+}
+
 // Mirrors Rosen::DpiFollowStrategy enumerator values (window_manager wm_layout_common.h):
 // NONE = 0, FOLLOW_HOST_DPI_UEA = 1, FOLLOW_HOST_DPI_ALL = 2. The Rosen enum is only
 // forward declared, so ConvertToRosenDpiFollowStrategy maps by its underlying values.
