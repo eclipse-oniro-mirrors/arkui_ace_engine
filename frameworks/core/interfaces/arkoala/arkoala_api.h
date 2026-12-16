@@ -9726,6 +9726,9 @@ struct ArkUIRichEditorModifier {
     void (*setRichEditorEnableFillAnimation)(ArkUINodeHandle node, ArkUI_Uint32 enableFillAnimation);
     ArkUI_Int32 (*getRichEditorEnableFillAnimation)(ArkUINodeHandle node);
     void (*resetRichEditorEnableFillAnimation)(ArkUINodeHandle node);
+    void (*setRichEditorShowKeyboardOnFocus)(ArkUINodeHandle node, ArkUI_Bool value);
+    ArkUI_Int32 (*getRichEditorShowKeyboardOnFocus)(ArkUINodeHandle node);
+    void (*resetRichEditorShowKeyboardOnFocus)(ArkUINodeHandle node);
 };
 
 struct ArkUIRichEditorControllerModifier {

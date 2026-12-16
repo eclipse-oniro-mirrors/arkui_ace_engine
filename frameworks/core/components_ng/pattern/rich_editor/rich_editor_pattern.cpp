@@ -6796,6 +6796,9 @@ bool RichEditorPattern::RequestKeyboard(bool isFocusViewChanged, bool needStartT
     CHECK_NULL_RETURN(host, false);
     auto context = host->GetContext();
     CHECK_NULL_RETURN(context, false);
+    if (!showKeyboardOnFocus_) {
+        return false;
+    }
     if (!needSoftKeyboard) {
         InputMethodManager::GetInstance()->CloseKeyboardInProcess();
         return false;
@@ -17103,6 +17106,28 @@ void RichEditorPattern::SetRequestKeyboardOnFocus(bool needToRequest)
 bool RichEditorPattern::GetRequestKeyboardOnFocus()
 {
     return needToRequestKeyboardOnFocus_;
+}
+
+void RichEditorPattern::SetShowKeyboardOnFocus(bool value)
+{
+    TAG_LOGI(AceLogTag::ACE_RICH_TEXT, "SetShowKeyboardOnFocus=%{public}d", value);
+    if (showKeyboardOnFocus_ == value) {
+        return;
+    }
+    showKeyboardOnFocus_ = value;
+    if (!HasFocus()) {
+        return;
+    }
+    if (value) {
+        RequestKeyboard(false, true, true);
+    } else {
+        CloseKeyboard(true);
+    }
+}
+
+bool RichEditorPattern::GetShowKeyboardOnFocus()
+{
+    return showKeyboardOnFocus_;
 }
 
 void RichEditorPattern::RequestFocusWhenSelected()

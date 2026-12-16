@@ -957,6 +957,8 @@ public:
     void HandlePageScroll(bool isPageUp);
     void SetRequestKeyboardOnFocus(bool needToRequest);
     bool GetRequestKeyboardOnFocus();
+    void SetShowKeyboardOnFocus(bool value);
+    bool GetShowKeyboardOnFocus();
     bool IsTextEditableForStylus() const override;
     NG::DragDropInfo HandleDragStart(const RefPtr<Ace::DragEvent>& event, const std::string& extraParams);
     void SetPreviewMenuParam(TextSpanType spanType, std::function<void()>& builder, const SelectMenuParam& menuParam);
@@ -1833,6 +1835,7 @@ private:
     std::queue<std::function<void()>> tasks_;
     bool isModifyingContent_ = false;
     bool needToRequestKeyboardOnFocus_ = true;
+    bool showKeyboardOnFocus_ = true;
     float maxLinesHeight_ = FLT_MAX;
     int32_t maxLines_ = INT32_MAX;
     std::unordered_map<std::u16string, RefPtr<SpanItem>> placeholderSpansMap_;
