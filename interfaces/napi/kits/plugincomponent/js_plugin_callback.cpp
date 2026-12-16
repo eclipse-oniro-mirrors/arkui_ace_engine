@@ -14,7 +14,6 @@
  */
 #include "js_plugin_callback.h"
 
-
 #include "js_plugin_callback_mgr.h"
 #include "js_plugin_util.h"
 #include "js_plugin_want.h"

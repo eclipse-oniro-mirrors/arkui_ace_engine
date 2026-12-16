@@ -18,6 +18,7 @@
 #include "core/common/event_manager.h"
 
 #include "ability_info.h"
+#include "core/components/theme/resource_adapter.h"
 
 #include "adapter/ohos/entrance/ace_application_info.h"
 #include "adapter/ohos/entrance/file_asset_provider_impl.h"
@@ -27,11 +28,12 @@
 #include "core/common/container_scope.h"
 #include "core/common/plugin_manager.h"
 #include "core/common/resource/resource_manager.h"
-#include "core/components/theme/resource_adapter.h"
 #include "core/components/plugin/hap_asset_provider_impl.h"
 #include "core/components/plugin/plugin_element.h"
 #include "core/components/plugin/plugin_window.h"
 #include "core/components/plugin/render_plugin.h"
+#include "bridge/arkts_frontend/arkts_plugin_frontend.h"
+#include "ability_info.h"
 
 namespace OHOS::Ace {
 namespace {
