@@ -64,6 +64,7 @@ public:
           source_(source)
     {
         auto host = source->GetHostNode();
+        CHECK_NULL_VOID(host);
         RefPtr<LayoutAlgorithm> algorithm;
         if (AceType::InstanceOf<FrameNode>(source)) {
             auto pattern = host->GetPattern();

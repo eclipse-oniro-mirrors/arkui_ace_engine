@@ -3206,6 +3206,27 @@ HWTEST_F(LazyGridLayoutTest, PremeasureSuffixKeepsWindow001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: PremeasureWithNullHostReturnsNullopt
+ * @tc.desc: Premeasure must return std::nullopt for a wrapper whose host is null,
+ *           via the top-level host check of LazyLayoutUtils::Premeasure
+ *           (wrapper->GetHostNode() null early return before any wrapper work).
+ * @tc.type: FUNC
+ */
+HWTEST_F(LazyGridLayoutTest, PremeasureWithNullHostReturnsNullopt, TestSize.Level1)
+{
+    // A wrapper whose host is null must short-circuit to nullopt at Premeasure's
+    // top-level host check instead of dereferencing it downstream.
+    auto wrapper = AceType::MakeRefPtr<LayoutWrapperNode>(nullptr,
+        AceType::MakeRefPtr<GeometryNode>(), AceType::MakeRefPtr<LayoutProperty>());
+    LayoutConstraintF constraint;
+    constraint.viewPosRef = ViewPosReference {
+        .viewPosStart = 0.0f, .viewPosEnd = 100.0f, .referencePos = 0.0f,
+        .referenceEdge = ReferenceEdge::END, .axis = Axis::VERTICAL,
+    };
+    EXPECT_EQ(LazyLayoutUtils::Premeasure(wrapper, constraint), std::nullopt);
+}
+
+/**
  * @tc.name: PremeasureColdSuffixNormalForwardSkipsMiddle001
  * @tc.desc: A cold grid uses its prepared tail when normal forward layout enters that tail.
  * @tc.type: FUNC
