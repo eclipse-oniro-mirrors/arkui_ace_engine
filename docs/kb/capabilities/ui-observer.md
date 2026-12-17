@@ -51,7 +51,7 @@ UIObserver（无感监听）是 ArkUI 引擎的 UI 生命周期和状态变化�
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
 | NAPI | `interfaces/napi/kits/observer/BUILD.gn` | ace_napi | `napi:ace_napi` | NAPI 绑定层（编译依赖） |
-| HiLog | `interfaces/napi/kits/observer/BUILD.gn` | `<OH_ROOT>/base/hiviewdfx/hilog` | `hilog:libhilog` | 日志（`base/hiviewdfx/hiappevent` `adapter/ohos/entrance/ui_event_impl.cpp` 条件编译 use_hilog） |
+| HiLog | `interfaces/napi/kits/observer/BUILD.gn` | `<OH_ROOT>/base/hiviewdfx/hilog` | `hilog:libhilog` | 日志（条件编译 use_hilog） |
 | ANI | `interfaces/ets/ani/observer/BUILD.gn` | `<OH_ROOT>/arkcompiler/runtime_core` | `runtime_core:ani` | ANI 运行时接口（编译依赖） |
 | HA Client（hiviewdfx） | `adapter/ohos/entrance/ui_event_impl.cpp` (dlopen) | `<OH_ROOT>/base/hiviewdfx/hiappevent` (推测) | `libha_ace_engine.z.so` | UIEvent 外部 observer 注册；dlopen 动态加载 Register/UnregisterUIEventObserver 符号 |
 
