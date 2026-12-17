@@ -3958,12 +3958,4 @@ void DialogPattern::SetCachedPopupSide(PopupSide side)
     cachedPopupSideValue_ = static_cast<int32_t>(side);
 }
 
-void DialogPattern::ResetHandednessCache()
-{
-    handednessLayoutCaptured_ = false;
-    needRefreshAnchorPos_ = false;
-    cachedPopupSideValue_ = static_cast<int32_t>(PopupSide::CENTER);
-    cachedAnchorPos_.reset();
-    cachedAnchorNodeId_ = -1;
-}
 } // namespace OHOS::Ace::NG

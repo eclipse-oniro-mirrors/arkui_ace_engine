@@ -1441,19 +1441,43 @@ void EventManager::CheckUpEvent(const TouchEvent& touchEvent)
     }
 }
 
+RefPtr<NG::PipelineContext> EventManager::GetHandednessMainPipeline(const RefPtr<NG::PipelineContext>& pipeline)
+{
+    if (instanceId_ < MIN_SUBCONTAINER_ID) {
+        return pipeline;
+    }
+    ContainerScope scope(instanceId_);
+    return NG::PipelineContext::GetMainPipelineContext();
+}
+
 void EventManager::UpdateHandednessOnTouchDown(const TouchEvent& event)
 {
-    auto container = Container::GetContainer(instanceId_);
-    CHECK_NULL_VOID(container);
-    auto pipeline = AceType::DynamicCast<NG::PipelineContext>(container->GetPipelineContext());
+    auto pipeline = NG::PipelineContext::GetContextByContainerId(instanceId_);
     CHECK_NULL_VOID(pipeline);
     auto handednessMgr = pipeline->GetHandednessManager();
     CHECK_NULL_VOID(handednessMgr);
+    handednessMgr->ResetResponseSequence();
+    auto mainPipeline = GetHandednessMainPipeline(pipeline);
+    if (mainPipeline && mainPipeline != pipeline) {
+        auto mainMgr = mainPipeline->GetHandednessManager();
+        if (mainMgr) {
+            mainMgr->ResetResponseSequence();
+        }
+    }
     const auto& resultIter = touchTestResults_.find(event.id);
-    if (resultIter != touchTestResults_.end() && !resultIter->second.empty()) {
-        auto frameNode = resultIter->second.front()->GetAttachedNode().Upgrade();
-        if (frameNode) {
-            handednessMgr->SetLastFocusNodeId(frameNode->GetId());
+    if (resultIter == touchTestResults_.end() || resultIter->second.empty()) {
+        return;
+    }
+    auto frameNode = resultIter->second.front()->GetAttachedNode().Upgrade();
+    if (!frameNode) {
+        return;
+    }
+    auto touchPointDisplay = NG::OffsetF(event.screenX, event.screenY);
+    handednessMgr->SetLastFocusNodeId(frameNode->GetId(), touchPointDisplay);
+    if (mainPipeline && mainPipeline != pipeline) {
+        auto mainMgr = mainPipeline->GetHandednessManager();
+        if (mainMgr) {
+            mainMgr->SetLastFocusNodeId(frameNode->GetId(), touchPointDisplay);
         }
     }
 }
@@ -1467,6 +1491,26 @@ void EventManager::UpdateHandednessOnTouchUp(const TouchEvent& event)
     auto handednessMgr = pipeline->GetHandednessManager();
     CHECK_NULL_VOID(handednessMgr);
     handednessMgr->SetOperatingHand(event.operatingHand);
+}
+
+void EventManager::UpdateHandednessOnGestureAccepted(
+    const RefPtr<NG::FrameNode>& frameNode, const NG::OffsetF& touchPointDisplay)
+{
+    if (!frameNode) {
+        return;
+    }
+    auto pipeline = NG::PipelineContext::GetContextByContainerId(instanceId_);
+    CHECK_NULL_VOID(pipeline);
+    auto handednessMgr = pipeline->GetHandednessManager();
+    CHECK_NULL_VOID(handednessMgr);
+    handednessMgr->SetResponseNodeId(frameNode->GetId(), touchPointDisplay);
+    auto mainPipeline = GetHandednessMainPipeline(pipeline);
+    if (mainPipeline && mainPipeline != pipeline) {
+        auto mainMgr = mainPipeline->GetHandednessManager();
+        if (mainMgr) {
+            mainMgr->SetResponseNodeId(frameNode->GetId(), touchPointDisplay);
+        }
+    }
 }
 
 void EventManager::UpdateDragInfo(TouchEvent& point)

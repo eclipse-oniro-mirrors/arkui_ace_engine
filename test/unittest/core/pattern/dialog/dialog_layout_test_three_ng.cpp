@@ -22,6 +22,7 @@
 #include "test/mock/frameworks/core/common/mock_container.h"
 #include "test/mock/frameworks/core/common/mock_theme_manager.h"
 #include "test/mock/frameworks/core/pipeline/mock_pipeline_context.h"
+#include "core/common/ace_engine.h"
 
 #include "core/common/recorder/event_recorder.h"
 #include "core/components/button/button_theme.h"
@@ -1879,8 +1880,13 @@ HWTEST_F(DialogLayoutFiveTestNg, ComputeTopLeftPoint003, TestSize.Level1)
     auto [prop, dialogPattern, dialogNode] = CreateDialogProp(dialogTheme_);
     ASSERT_NE(prop, nullptr);
     ASSERT_NE(dialogPattern, nullptr);
+    auto pipeline = MockPipelineContext::GetCurrent();
+    dialogNode->AttachContext(AceType::RawPtr(pipeline), false);
+    AceEngine::Get().AddContainer(pipeline->GetInstanceId(), MockContainer::Current());
+    pipeline->handednessManager_ = AceType::MakeRefPtr<HandednessManager>(WeakPtr(pipeline));
     // Cached anchor avoids the HandednessManager query in unit test environment.
     dialogPattern->MarkHandednessLayoutCaptured();
+    dialogPattern->SetCachedAnchorNodeId(0);
     dialogPattern->SetCachedAnchorPos(OffsetF(300.0f, 200.0f));
     dialogPattern->SetNeedRefreshAnchorPos(false);
     OffsetF topLeftPoint;
@@ -1890,5 +1896,10 @@ HWTEST_F(DialogLayoutFiveTestNg, ComputeTopLeftPoint003, TestSize.Level1)
     // Handedness anchor layout: target = anchor - child / 2, clamped to safe area bounds.
     EXPECT_NEAR(topLeftPoint.GetX(), 300.0f - CHILD_WIDTH / 2.0f, 16.0f);
     EXPECT_NEAR(topLeftPoint.GetY(), 200.0f - ANCHOR_CHILD_HEIGHT / 2.0f, 16.0f);
+    pipeline->SetIsCurrentInForceSplitMode(true);
+    EXPECT_FALSE(algo.ComputeHandednessOffset(SizeF(CHILD_WIDTH, ANCHOR_CHILD_HEIGHT),
+        SizeF(SELF_WIDTH, SELF_HEIGHT), prop, dialogPattern).first);
+    pipeline->SetIsCurrentInForceSplitMode(false);
+    AceEngine::Get().RemoveContainer(pipeline->GetInstanceId());
 }
 } // namespace OHOS::Ace::NG

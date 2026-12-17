@@ -836,6 +836,7 @@ ohos_static_library("ace_core_extra") {
     "$ace_root/frameworks/core/components/theme/theme_attributes.cpp",
     "$ace_root/frameworks/core/components/theme/ui_material_theme.cpp",
     "$ace_root/frameworks/core/components_ng/image_provider/image_object.cpp",
+    "$ace_root/frameworks/core/components_ng/manager/handedness/handedness_config.cpp",
     "$ace_root/frameworks/core/components_ng/manager/handedness/handedness_manager.cpp",
     "$ace_root/frameworks/core/components_ng/pattern/gridlayout/grid_container_utils.cpp",
     "$ace_root/frameworks/core/components_v2/grid/grid_event.cpp",
@@ -876,6 +877,7 @@ ohos_static_library("ace_core_extra") {
   ]
   if (!is_host_product) {
     external_deps += [ "ipc:ipc_single" ]
+    external_deps += [ "init:libbegetutil" ]
   }
   defines = [ "GESTURE_DEBUG_BOUNDARY_SUPPORTED" ]
   defines += [ "SMART_GESTURE_SUPPORTED" ]

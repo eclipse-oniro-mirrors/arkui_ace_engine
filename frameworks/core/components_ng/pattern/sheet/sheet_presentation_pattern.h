@@ -1113,6 +1113,33 @@ public:
     std::optional<Dimension> GetSheetMiniDeviceMarginWidth();
     std::optional<Dimension> GetSheetMiniDeviceMarginHeight();
 
+    bool IsHandednessAnchorCaptured(float windowWidth) const
+    {
+        return capturedHandednessWindowWidth_.has_value() &&
+            NearEqual(capturedHandednessWindowWidth_.value(), windowWidth, 1.0f);
+    }
+
+    void CaptureHandednessAnchor(int32_t nodeId, const OffsetF& anchor, float windowWidth)
+    {
+        SetHandednessAnchorNodeId(nodeId);
+        cachedHandednessAnchor_ = anchor;
+        capturedHandednessWindowWidth_ = windowWidth;
+    }
+
+    const OffsetF& GetCachedHandednessAnchor() const
+    {
+        return cachedHandednessAnchor_;
+    }
+
+    bool MarkHandednessReported()
+    {
+        if (handednessReported_) {
+            return false;
+        }
+        handednessReported_ = true;
+        return true;
+    }
+
     RefPtr<SheetObject> GetSheetObject() const
     {
         return sheetObject_;
@@ -1459,6 +1486,9 @@ private:
     std::optional<DisplayMode> preScrollBarState_ = std::nullopt;
     std::optional<float> preScrollSelfHeight_ = std::nullopt;
     std::list<WeakPtr<FrameNode>> nestedScrollNodeList_;
+    bool handednessReported_ = false;
+    OffsetF cachedHandednessAnchor_;
+    std::optional<float> capturedHandednessWindowWidth_;
 };
 } // namespace OHOS::Ace::NG
 

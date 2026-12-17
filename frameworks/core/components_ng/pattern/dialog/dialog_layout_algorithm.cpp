@@ -18,6 +18,8 @@
 #include "core/components_ng/property/measure_utils.h"
 #include "core/pipeline/container_window_manager.h"
 
+#include "base/hiviewdfx/histogram_wrapper.h"
+#include "core/components_ng/manager/handedness/handedness_config.h"
 #include "base/image/image_color_filter.h"
 #include "base/subwindow/subwindow_manager.h"
 #include "base/utils/feature_param.h"
@@ -60,12 +62,8 @@ constexpr Dimension AVOID_LIMIT_PADDING = 8.0_vp;
 // Handedness layout safe-area clearances.
 constexpr Dimension HANDEDNESS_TOP_SAFE_PADDING = 8.0_vp;
 constexpr Dimension HANDEDNESS_BOTTOM_SAFE_PADDING = 16.0_vp;
-constexpr Dimension HANDEDNESS_HORIZONTAL_MARGIN_SM = 16.0_vp;
 constexpr Dimension HANDEDNESS_HORIZONTAL_MARGIN_MD = 24.0_vp;
 constexpr Dimension HANDEDNESS_HORIZONTAL_MARGIN_LG = 32.0_vp;
-constexpr int32_t WIDTH_BREAKPOINT_SM = 1;
-constexpr int32_t WIDTH_BREAKPOINT_MD = 2;
-constexpr int32_t WIDTH_BREAKPOINT_LG = 3;
 constexpr double EXPAND_DISPLAY_WINDOW_HEIGHT_RATIO = 0.67;
 constexpr double EXPAND_DISPLAY_DIALOG_HEIGHT_RATIO = 0.9;
 // Mirrors ParallelStageLayoutAlgorithm::SizeCalculationForForceSplit: the real split subtracts the
@@ -342,17 +340,15 @@ std::pair<bool, OffsetF> DialogLayoutAlgorithm::ComputeHandednessOffset(
     CHECK_NULL_RETURN(dialogTheme_, std::make_pair(false, OffsetF()));
     CHECK_NULL_RETURN(dialogPattern, std::make_pair(false, OffsetF()));
 
-    Dimension horizontalMargin = HANDEDNESS_HORIZONTAL_MARGIN_SM;
-    auto widthBp = ViewAbstract::GetWindowWidthBreakpoint();
-    if (widthBp >= 0) {
-        if (widthBp <= WIDTH_BREAKPOINT_SM) {
-            horizontalMargin = HANDEDNESS_HORIZONTAL_MARGIN_SM;
-        } else if (widthBp == WIDTH_BREAKPOINT_MD) {
-            horizontalMargin = HANDEDNESS_HORIZONTAL_MARGIN_MD;
-        } else if (widthBp >= WIDTH_BREAKPOINT_LG) {
-            horizontalMargin = HANDEDNESS_HORIZONTAL_MARGIN_LG;
-        }
+    auto mainPipeline = DialogManager::GetMainPipelineContext(dialogProp->GetHost());
+    CHECK_NULL_RETURN(mainPipeline, std::make_pair(false, OffsetF()));
+    const auto& handednessManager = mainPipeline->GetHandednessManager();
+    WidthBreakpoint widthBp;
+    if (!handednessManager || !handednessManager->IsHandednessEnabled(&widthBp)) {
+        return std::make_pair(false, OffsetF());
     }
+    const auto& horizontalMargin = widthBp == WidthBreakpoint::WIDTH_MD ? HANDEDNESS_HORIZONTAL_MARGIN_MD
+                                                                        : HANDEDNESS_HORIZONTAL_MARGIN_LG;
     float horizontalMarginPx = static_cast<float>(pipeline->NormalizeToPx(horizontalMargin));
     // Top: 8vp clearance from the top safe-area edge.
     float topPaddingPx = static_cast<float>(pipeline->NormalizeToPx(HANDEDNESS_TOP_SAFE_PADDING));
@@ -369,6 +365,10 @@ std::pair<bool, OffsetF> DialogLayoutAlgorithm::ComputeHandednessOffset(
     // If the dialog is too large to honor the safe-area bounds, handedness degrades to default layout.
     if (GreatNotEqual(childSize.Width(), rightBound - leftBound) ||
         GreatNotEqual(childSize.Height(), bottomBound - topBound)) {
+        TAG_LOGW(AceLogTag::ACE_DIALOG,
+            "Handedness: degrade, reason=dialog_too_large, childSize=(%{public}f, %{public}f), "
+            "bounds=(%{public}f x %{public}f)",
+            childSize.Width(), childSize.Height(), rightBound - leftBound, bottomBound - topBound);
         return std::make_pair(false, OffsetF());
     }
 
@@ -379,66 +379,31 @@ std::pair<bool, OffsetF> DialogLayoutAlgorithm::ComputeHandednessOffset(
         return OffsetF(clampedX, clampedY);
     };
 
-    // HandednessManager always lives on the main window's pipeline, even when the dialog
-    // is displayed in a sub-window. Fetch the main pipeline context to obtain it.
-    auto mainPipeline = DialogManager::GetMainPipelineContext(dialogProp->GetHost());
-
     if (handednessMode_ == HandednessFollowMode::FOLLOW_ANCHOR) {
         // On first layout, query HandednessManager for the anchor position and cache the
         // returned nodeId on the pattern. On subsequent re-layouts, reuse the cached anchor
         // so the dialog position stays stable. If the window size changed since the last
         // layout (needRefreshAnchorPos_), re-query using the saved nodeId so the dialog
         // follows the same anchor component instead of whatever lastFocusNodeId_ points to now.
-        std::optional<OffsetF> anchor;
-        bool needRefresh = dialogPattern->NeedRefreshAnchorPos();
-        if (cacheValid && !needRefresh) {
-            anchor = dialogPattern->GetCachedAnchorPos();
-        } else {
-            CHECK_NULL_RETURN(mainPipeline, std::make_pair(false, OffsetF()));
-            auto handednessManager = mainPipeline->GetHandednessManager();
-            if (!handednessManager) {
-                return std::make_pair(false, OffsetF());
-            }
-            int32_t queryNodeId = dialogPattern->GetCachedAnchorNodeId();
-            auto [nodeId, anchorOffset] = handednessManager->QueryAnchorPosition(queryNodeId);
-            TAG_LOGI(AceLogTag::ACE_DIALOG,
-                "FOLLOW_ANCHOR query anchor, nodeId: %{public}d, anchorOffset: %{public}s, cacheValid: %{public}d, "
-                "needRefresh: %{public}d",
-                nodeId, anchorOffset.ToString().c_str(), cacheValid, needRefresh);
-            if (nodeId < 0) {
-                return std::make_pair(false, OffsetF());
-            }
-            anchor = anchorOffset;
-            dialogPattern->SetCachedAnchorNodeId(nodeId);
-            dialogPattern->SetCachedAnchorPos(anchor.value());
-            dialogPattern->SetNeedRefreshAnchorPos(false);
+        auto anchor = ResolveHandednessAnchor(dialogPattern, handednessManager);
+        if (!anchor.has_value()) {
+            return std::make_pair(false, OffsetF());
         }
         float anchorX = anchor->GetX();
         float anchorY = anchor->GetY();
         // When the dialog is displayed in a sub-window, the anchor position returned by
-        // HandednessManager is in the main window's coordinate system. Add the offset
-        // delta (mainWindow top-left - subWindow top-left) to convert it into the
+        // HandednessManager is in the main window's coordinate system. Convert it into the
         // sub-window's coordinate system.
-        if (isShowInSubWindow_ && mainPipeline) {
-            auto host = dialogProp->GetHost();
-            if (host) {
-                auto subPipeline = host->GetContext();
-                if (subPipeline) {
-                    auto mainWindowOffset = mainPipeline->GetCurrentWindowRect().GetOffset();
-                    auto subWindowOffset = subPipeline->GetCurrentWindowRect().GetOffset();
-                    anchorX += (mainWindowOffset.GetX() - subWindowOffset.GetX());
-                    anchorY += (mainWindowOffset.GetY() - subWindowOffset.GetY());
-                }
-            }
-        }
+        AdjustAnchorForSubWindow(anchorX, anchorY, dialogProp, mainPipeline);
         float targetX = anchorX - childSize.Width() / HALF;
         float targetY = anchorY - childSize.Height() / HALF;
         auto finalOffset = clampToBounds(targetX, targetY, childSize);
         TAG_LOGI(AceLogTag::ACE_DIALOG,
-            "FOLLOW_ANCHOR layout, anchor: (%{public}f, %{public}f), childSize: (%{public}f, %{public}f), "
-            "isShowInSubWindow: %{public}d, target: (%{public}f, %{public}f), finalOffset: %{public}s",
-            anchorX, anchorY, childSize.Width(), childSize.Height(), isShowInSubWindow_,
-            targetX, targetY, finalOffset.ToString().c_str());
+            "Handedness: layout, mode=FOLLOW_ANCHOR, nodeId=%{public}d, anchor=(%{public}f, %{public}f), "
+            "childSize=(%{public}f, %{public}f), isShowInSubWindow=%{public}d, "
+            "finalOffset=%{public}s",
+            dialogPattern->GetCachedAnchorNodeId(), anchorX, anchorY, childSize.Width(), childSize.Height(),
+            isShowInSubWindow_, finalOffset.ToString().c_str());
         return std::make_pair(true, finalOffset);
     }
     if (handednessMode_ == HandednessFollowMode::FOLLOW_GRIP_HAND) {
@@ -448,15 +413,11 @@ std::pair<bool, OffsetF> DialogLayoutAlgorithm::ComputeHandednessOffset(
         if (cacheValid) {
             side = dialogPattern->GetCachedPopupSide();
         } else {
-            CHECK_NULL_RETURN(mainPipeline, std::make_pair(false, OffsetF()));
-            auto handednessManager = mainPipeline->GetHandednessManager();
-            if (!handednessManager) {
-                return std::make_pair(false, OffsetF());
-            }
             side = handednessManager->QueryPopupSideByHoldingHand();
             TAG_LOGI(AceLogTag::ACE_DIALOG,
                 "FOLLOW_GRIP_HAND query popup side: %{public}s, cacheValid: %{public}d",
                 PopupSideToString(side).c_str(), cacheValid);
+            ACE_ENGINE_HISTOGRAM_ENUMERATION("Handedness.Dialog.Follow", static_cast<int32_t>(side), 3);
             dialogPattern->SetCachedPopupSide(side);
         }
         float centerY = (topBound + bottomBound - childSize.Height()) / HALF;
@@ -469,13 +430,50 @@ std::pair<bool, OffsetF> DialogLayoutAlgorithm::ComputeHandednessOffset(
         }
         auto finalOffset = clampToBounds(offsetX, centerY, childSize);
         TAG_LOGI(AceLogTag::ACE_DIALOG,
-            "FOLLOW_GRIP_HAND layout, side: %{public}s, childSize: (%{public}f, %{public}f), "
-            "offset: (%{public}f, %{public}f), finalOffset: %{public}s",
+            "Handedness: layout, mode=FOLLOW_GRIP_HAND, side=%{public}s, childSize=(%{public}f, %{public}f), "
+            "finalOffset=%{public}s",
             PopupSideToString(side).c_str(), childSize.Width(), childSize.Height(),
-            offsetX, centerY, finalOffset.ToString().c_str());
+            finalOffset.ToString().c_str());
         return std::make_pair(true, finalOffset);
     }
     return std::make_pair(false, OffsetF());
+}
+
+std::optional<OffsetF> DialogLayoutAlgorithm::ResolveHandednessAnchor(const RefPtr<DialogPattern>& dialogPattern,
+    const RefPtr<HandednessManager>& manager)
+{
+    const auto queryNodeId = dialogPattern->GetCachedAnchorNodeId();
+    if (dialogPattern->IsHandednessLayoutCaptured() && !dialogPattern->NeedRefreshAnchorPos()) {
+        return queryNodeId == -1 ? std::nullopt : dialogPattern->GetCachedAnchorPos();
+    }
+    auto [nodeId, anchorOffset] = manager->QueryLayoutAnchor(queryNodeId);
+    dialogPattern->SetNeedRefreshAnchorPos(false);
+    if (nodeId == -1) {
+        dialogPattern->MarkHandednessLayoutCaptured();
+        return dialogPattern->GetCachedAnchorPos();
+    }
+    if (!dialogPattern->IsHandednessLayoutCaptured()) {
+        ACE_ENGINE_HISTOGRAM_ENUMERATION("Handedness.Dialog.Follow", 3, 3);
+    }
+    dialogPattern->SetCachedAnchorNodeId(nodeId);
+    dialogPattern->SetCachedAnchorPos(anchorOffset);
+    return anchorOffset;
+}
+
+void DialogLayoutAlgorithm::AdjustAnchorForSubWindow(float& anchorX, float& anchorY,
+    const RefPtr<DialogLayoutProperty>& dialogProp, const RefPtr<PipelineContext>& mainPipeline)
+{
+    if (!isShowInSubWindow_ || !mainPipeline) {
+        return;
+    }
+    auto host = dialogProp->GetHost();
+    CHECK_NULL_VOID(host);
+    auto subPipeline = host->GetContext();
+    CHECK_NULL_VOID(subPipeline);
+    auto mainWindowOffset = mainPipeline->GetCurrentWindowRect().GetOffset();
+    auto subWindowOffset = subPipeline->GetCurrentWindowRect().GetOffset();
+    anchorX += (mainWindowOffset.GetX() - subWindowOffset.GetX());
+    anchorY += (mainWindowOffset.GetY() - subWindowOffset.GetY());
 }
 
 void DialogLayoutAlgorithm::ResizeDialogSubwindow(
@@ -1051,6 +1049,34 @@ void DialogLayoutAlgorithm::Layout(LayoutWrapper* layoutWrapper)
     dialogOffset_ = dialogProp->GetDialogOffset().value_or(DimensionOffset());
     alignment_ = dialogProp->GetDialogAlignment().value_or(DialogAlignment::DEFAULT);
     handednessMode_ = dialogProp->GetAdaptToHandedness().value_or(HandednessFollowMode::NONE);
+    {
+        auto debugMode = NG::GetHandednessDebugMode();
+        if (debugMode == static_cast<int32_t>(HandednessFollowMode::FOLLOW_ANCHOR) ||
+            debugMode == static_cast<int32_t>(HandednessFollowMode::FOLLOW_GRIP_HAND)) {
+            TAG_LOGI(AceLogTag::ACE_DIALOG,
+                "Handedness: debug_override, appMode=%{public}d -> debugMode=%{public}d",
+                static_cast<int32_t>(handednessMode_), debugMode);
+            handednessMode_ = static_cast<HandednessFollowMode>(debugMode);
+        }
+    }
+    if (!handednessStateLogged_) {
+        handednessStateLogged_ = true;
+        bool active = true;
+        const char* reason = "none";
+        if (handednessMode_ == HandednessFollowMode::NONE) {
+            active = false;
+            reason = "mode_none";
+        } else if (!IsDefaultPosition(dialogProp)) {
+            active = false;
+            reason = "custom_placement";
+        } else if (dialogProp->GetUseCustomStyle().value_or(false)) {
+            active = false;
+            reason = "custom_style";
+        }
+        TAG_LOGI(AceLogTag::ACE_DIALOG,
+            "Handedness: mode, adapt=%{public}d, active=%{public}d, reason=%{public}s",
+            static_cast<int32_t>(handednessMode_), active ? 1 : 0, reason);
+    }
     topLeftPoint_ = ComputeChildPosition(childSize, dialogProp, selfSize, dialogPattern);
     auto isNonUIExtensionSubwindow = isShowInSubWindow_ && !isUIExtensionSubWindow_;
     if ((!isModal_ || isNonUIExtensionSubwindow) && !dialogProp->GetIsSceneBoardDialog().value_or(false)) {
@@ -1221,6 +1247,13 @@ void DialogLayoutAlgorithm::MultipleDialog(const RefPtr<DialogLayoutProperty>& d
         dialogOffset_ = dialogProp->GetDialogOffset().value_or(DimensionOffset());
         alignment_ = dialogProp->GetDialogAlignment().value_or(DialogAlignment::DEFAULT);
         handednessMode_ = dialogProp->GetAdaptToHandedness().value_or(HandednessFollowMode::NONE);
+        {
+            auto debugMode = NG::GetHandednessDebugMode();
+            if (debugMode == static_cast<int32_t>(HandednessFollowMode::FOLLOW_ANCHOR) ||
+                debugMode == static_cast<int32_t>(HandednessFollowMode::FOLLOW_GRIP_HAND)) {
+                handednessMode_ = static_cast<HandednessFollowMode>(debugMode);
+            }
+        }
         topLeftPoint_ = ComputeChildPosition(childSize, dialogProp, selfSize, dialogPattern);
         if (IsDialogTouchingBoundary(topLeftPoint_, childSize, selfSize)) {
             if (touchingBoundaryFlag_ == TouchingBoundaryType::TouchBottomBoundary) {
