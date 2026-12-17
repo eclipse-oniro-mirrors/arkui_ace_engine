@@ -6253,6 +6253,10 @@ bool NavigationPattern::IsLastStdChange()
         return false;
     }
     if (preLastStdIndex != -1 && lastStdIndex != -1) {
+        if (preLastStdIndex >= static_cast<int32_t>(preNavPathList.size()) ||
+            lastStdIndex >= static_cast<int32_t>(navPathList.size())) {
+            return true;
+        }
         // check new and pre std navdestination id changed or not
         auto preStd = NavigationGroupNode::GetNavDestinationNode(preNavPathList[preLastStdIndex].second.Upgrade());
         auto newStd = NavigationGroupNode::GetNavDestinationNode(navPathList[lastStdIndex].second);

@@ -611,6 +611,98 @@ HWTEST_F(NavigationPatternTestThreeNg, IsLastStdChange006, TestSize.Level1)
 }
 
 /**
+ * @tc.name: IsLastStdChange007
+ * @tc.desc: Branch: if (preLastStdIndex == -1 && lastStdIndex == -1) = false
+ *           Branch: if (preLastStdIndex != -1 && lastStdIndex != -1) = true
+ *           Branch: if (preLastStdIndex >= preNavPathList.size()) = true
+ *           Condition: pre index is out of bounds of preNavPathList
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestThreeNg, IsLastStdChange007, TestSize.Level1)
+{
+    NavigationPatternTestThreeNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    // pre list is shorter than the cached pre index
+    navigationNode->preLastStandardIndex_ = 1;
+    navigationNode->lastStandardIndex_ = 0;
+    navigationStack->navPathListBeforePoped_.emplace_back(std::make_pair(PAGE01, nullptr));
+    auto navDestinationNode = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    navigationStack->navPathList_.emplace_back(std::make_pair(PAGE02, navDestinationNode));
+
+    bool ret = navigationPattern->IsLastStdChange();
+    EXPECT_TRUE(ret);
+    NavigationPatternTestThreeNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: IsLastStdChange008
+ * @tc.desc: Branch: if (preLastStdIndex == -1 && lastStdIndex == -1) = false
+ *           Branch: if (preLastStdIndex != -1 && lastStdIndex != -1) = true
+ *           Branch: if (lastStdIndex >= navPathList.size()) = true
+ *           Condition: current index is out of bounds of navPathList
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestThreeNg, IsLastStdChange008, TestSize.Level1)
+{
+    NavigationPatternTestThreeNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    // current list is shorter than the cached current index
+    navigationNode->preLastStandardIndex_ = 0;
+    navigationNode->lastStandardIndex_ = 1;
+    auto navDestination01Node = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    navigationStack->navPathListBeforePoped_.emplace_back(
+        std::make_pair(PAGE01, WeakPtr<UINode>(navDestination01Node)));
+    navigationStack->navPathList_.emplace_back(std::make_pair(PAGE02, nullptr));
+
+    bool ret = navigationPattern->IsLastStdChange();
+    EXPECT_TRUE(ret);
+    NavigationPatternTestThreeNg::TearDownTestSuite();
+}
+
+/**
+ * @tc.name: IsLastStdChange009
+ * @tc.desc: Branch: if (preLastStdIndex == -1 && lastStdIndex == -1) = false
+ *           Branch: if (preLastStdIndex != -1 && lastStdIndex != -1) = true
+ *           Branch: if (preStd && newStd) = true
+ *           Condition: preStd = newStd, last standard navdestination is not changed
+ * @tc.type: FUNC
+ */
+HWTEST_F(NavigationPatternTestThreeNg, IsLastStdChange009, TestSize.Level1)
+{
+    NavigationPatternTestThreeNg::SetUpTestSuite();
+    auto navigationNode = NavigationGroupNode::GetOrCreateGroupNode(V2::NAVIGATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavigationPattern>(); });
+    auto navigationPattern = navigationNode->GetPattern<NavigationPattern>();
+    ASSERT_NE(navigationPattern, nullptr);
+    auto navigationStack = AceType::MakeRefPtr<NavigationStack>();
+    navigationPattern->SetNavigationStack(navigationStack);
+    navigationNode->preLastStandardIndex_ = 0;
+    navigationNode->lastStandardIndex_ = 0;
+    // make preStd and newStd the same node
+    auto navDestination01Node = NavDestinationGroupNode::GetOrCreateGroupNode(V2::NAVDESTINATION_VIEW_ETS_TAG,
+        ElementRegister::GetInstance()->MakeUniqueId(), []() { return AceType::MakeRefPtr<NavDestinationPattern>(); });
+    navigationStack->navPathListBeforePoped_.emplace_back(
+        std::make_pair(PAGE01, WeakPtr<UINode>(navDestination01Node)));
+    navigationStack->navPathList_.emplace_back(std::make_pair(PAGE02, navDestination01Node));
+
+    bool ret = navigationPattern->IsLastStdChange();
+    EXPECT_FALSE(ret);
+    NavigationPatternTestThreeNg::TearDownTestSuite();
+}
+
+/**
  * @tc.name: isNodeVisible
  * @tc.desc: Test node visible
  * @tc.type: FUNC
