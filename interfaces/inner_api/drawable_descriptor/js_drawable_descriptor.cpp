@@ -1209,6 +1209,16 @@ void JsDrawableDescriptor::ParseHdrCompositionOptions(
 napi_value JsDrawableDescriptor::SetHdrComposition(napi_env env, napi_callback_info info)
 {
     ScopeRAII scope(env);
+#ifdef IS_EMULATOR
+    napi_value errorCode = nullptr;
+    napi_value errorMsg = nullptr;
+    napi_create_int32(env, ERROR_CODE_EMULATOR_NOT_SUPPORTED, &errorCode);
+    napi_create_string_utf8(env, ERROR_MSG_EMULATOR_NOT_SUPPORTED, NAPI_AUTO_LENGTH, &errorMsg);
+    napi_value error = nullptr;
+    napi_create_error(env, errorCode, errorMsg, &error);
+    napi_throw(env, error);
+    return nullptr;
+#endif
     size_t argc = PARAMS_NUM_ONE;
     napi_value argv[PARAMS_NUM_ONE] = { nullptr };
     napi_value thisVar = nullptr;
