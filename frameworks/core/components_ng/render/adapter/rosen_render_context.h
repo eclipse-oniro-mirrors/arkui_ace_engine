@@ -582,7 +582,7 @@ public:
     bool AddNodeToRsTree() override;
     static std::shared_ptr<Rosen::RSNode> GetRsNodeByFrame(const RefPtr<FrameNode>& frameNode);
     RefPtr<FrameNode> GetFrameNodeById(int32_t frameNodeId);
-    bool CanNodeBeDeleted(const RefPtr<FrameNode>& node) const;
+    bool CanNodeBeDeleted(const RefPtr<FrameNode>& node) const override;
     void GetLiveChildren(const RefPtr<FrameNode>& node, std::vector<RefPtr<FrameNode>>& childNodes);
     void AddCornerMarkNodeToChildren(const RefPtr<FrameNode>& node, std::vector<RefPtr<FrameNode>>& childNodes);
     void AddRsNodeForCapture();

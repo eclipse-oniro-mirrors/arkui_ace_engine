@@ -3113,7 +3113,8 @@ bool FrameNode::IsFrameDisappear(std::pair<uint64_t, int32_t> timestampInstanceI
     auto isOnMainTree = AllowVisibleAreaCheck();
     auto isSelfVisible = IsVisible();
     const auto& renderContext = GetRenderContext();
-    auto isOnRenderTree = !renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree();
+    auto isOnRenderTree = !renderContext || !renderContext->HasRenderNode() || renderContext->IsOnRenderTree()
+        || renderContext->CanNodeBeDeleted(Claim(this));
     if (!isSelfVisible) {
         SetVisibleAreaChangeTriggerReason(VisibleAreaChangeTriggerReason::SELF_INVISIBLE);
     }
