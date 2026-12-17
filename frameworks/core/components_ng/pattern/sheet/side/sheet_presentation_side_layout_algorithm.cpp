@@ -275,7 +275,8 @@ void SheetPresentationSideLayoutAlgorithm::LayoutCloseIcon(LayoutWrapper* layout
     if (AceApplicationInfo::GetInstance().IsRightToLeft()) {
         closeIconX = static_cast<float>(sheetTheme->GetTitleTextMargin().ConvertToPx()) + padding.left.value_or(0.0f);
     }
-    auto closeIconY = static_cast<float>(sheetTheme->GetTitleTextMargin().ConvertToPx()) + padding.top.value_or(0.0f);
+    auto closeIconY =
+        static_cast<float>(sheetTheme->GetTitleTextVerticalMargin().ConvertToPx()) + padding.top.value_or(0.0f);
     OffsetF positionOffset;
     positionOffset.SetX(closeIconX);
     positionOffset.SetY(closeIconY);

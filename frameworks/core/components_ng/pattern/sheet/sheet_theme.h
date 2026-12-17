@@ -97,6 +97,7 @@ public:
             theme->sheetSideRadius_ = sheetPattern->GetAttr<Dimension>("corner_radius_none", 0.0_vp);
             theme->titleTextFontSize_ = sheetPattern->GetAttr<Dimension>("title_text_font_size", 20.0_vp);
             theme->titleTextMargin_ = sheetPattern->GetAttr<Dimension>("title_text_margin", 16.0_vp);
+            theme->titleTextVerticalMargin_ = sheetPattern->GetAttr<Dimension>("title_text_vertical_margin", 16.0_vp);
             theme->subtitleTextFontSize_ = sheetPattern->GetAttr<Dimension>("subtitle_text_font_size", 14.0_fp);
             theme->subtitleTextMargin_ = sheetPattern->GetAttr<Dimension>("subtitle_text_margin", 2.0_fp);
             theme->titleTextFontColor_ = sheetPattern->GetAttr<Color>("title_text_font_color", Color(0xff182431));
@@ -187,6 +188,11 @@ public:
     const Dimension& GetTitleTextMargin() const
     {
         return titleTextMargin_;
+    }
+
+    const Dimension& GetTitleTextVerticalMargin() const
+    {
+        return titleTextVerticalMargin_;
     }
 
     const Dimension& GetTitleTextHorizMargin() const
@@ -442,6 +448,7 @@ private:
     Dimension sheetSideRadius_;
     Dimension titleTextFontSize_;
     Dimension titleTextMargin_;
+    Dimension titleTextVerticalMargin_;
     Dimension subtitleTextFontSize_;
     Dimension subtitleTextMargin_;
     Dimension sheetDragBarHeight_;
