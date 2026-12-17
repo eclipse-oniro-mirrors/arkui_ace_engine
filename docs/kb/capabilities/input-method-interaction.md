@@ -47,7 +47,7 @@
 | 单测（IME 管理器） | `test/mock/frameworks/core/common/ime/mock_input_method_manager.cpp`、`test/unittest/core/pipeline/mock_input_method_manager.cpp` | InputMethodManager mock |
 | 单测（输入框 attach/避让） | `test/unittest/core/pattern/text_input/`、`.../text_field/` | RequestKeyboard/CloseKeyboard/TriggerAvoidOnCaretChange |
 | 单测（RichEditor） | `test/unittest/core/pattern/rich_editor/` | RequestKeyboard/ForceTriggerAvoidOnCaretChange |
-| 单测（原路径 `test/unittest/core/pattern/text_field/`；IME 桥） | `test/unittest/core/pattern/text_input/`（on_text_changed_listener 相关） | OnTextChangedListenerImpl 桥 |
+| 单测（IME 桥） | `test/unittest/core/pattern/text_input/`（on_text_changed_listener 相关） | OnTextChangedListenerImpl 桥 |
 
 ### 相关 Spec
 
