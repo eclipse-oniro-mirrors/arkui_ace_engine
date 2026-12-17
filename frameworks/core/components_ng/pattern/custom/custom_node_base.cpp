@@ -71,7 +71,8 @@ void CustomNodeBase::FireOnDisappear()
 {
     if (destroyFunc_) {
         FireTriggerLifecycleFunc(LifeCycleEvent::ON_DISAPPEAR);
-        destroyFunc_();
+        auto callback = destroyFunc_;
+        callback();
     }
 }
 
@@ -622,7 +623,8 @@ void CustomNodeBase::SetThisFunc(std::function<void*()>&& getThisFunc)
 void* CustomNodeBase::FireThisFunc()
 {
     if (getThisFunc_) {
-        return getThisFunc_();
+        auto callback = getThisFunc_;
+        return callback();
     }
     return nullptr;
 }
@@ -632,7 +634,8 @@ void CustomNodeBase::FireClearAllRecycleFunc()
     if (clearAllRecycleFunc_) {
         ACE_SCOPED_TRACE("CustomNode:FireClearAllRecycleFunc %s", GetJSViewName().c_str());
         RecycleManager::ClearAll();
-        clearAllRecycleFunc_();
+        auto callback = clearAllRecycleFunc_;
+        callback();
     }
 }
 
@@ -769,7 +772,8 @@ void CustomNodeBase::SetOnReuseFunc(std::function<void(void*)>&& func)
 void CustomNodeBase::FireOnRecycleFunc()
 {
     if (onRecycleFunc_) {
-        onRecycleFunc_();
+        auto callback = onRecycleFunc_;
+        callback();
     }
 }
 
