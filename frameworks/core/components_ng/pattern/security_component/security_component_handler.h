@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -47,9 +47,11 @@ public:
         RefPtr<FrameNode>& node, const SecCompEnhanceEvent& event,
         Security::SecurityComponent::OnFirstUseDialogCloseFunc&& callback, std::string& message);
     static bool InitButtonInfoValue(RefPtr<FrameNode>& node, OHOS::Security::SecurityComponent::SecCompBase& buttonInfo,
-        const Security::SecurityComponent::SecCompType& scType, std::string& message);
+        const Security::SecurityComponent::SecCompType& scType, std::string& message,
+        bool needQuerySmartEdgeState = false);
     static bool InitButtonInfo(std::string& componentInfo,
-        RefPtr<FrameNode>& node, Security::SecurityComponent::SecCompType& scType, std::string& message);
+        RefPtr<FrameNode>& node, Security::SecurityComponent::SecCompType& scType, std::string& message,
+        bool needQuerySmartEdgeState = false);
     static bool GetDisplayOffset(RefPtr<FrameNode>& node, double& offsetX, double& offsetY);
     static bool GetWindowRect(RefPtr<FrameNode>& node, OHOS::Security::SecurityComponent::SecCompRect& winRect,
         bool isSmartEdgeState);
@@ -123,11 +125,14 @@ private:
     static bool IsOutOfParentWithRound(const RectF& visibleRect, const RectF& renderRect,
         OHOS::Security::SecurityComponent::SecCompBase& buttonInfo);
     static bool GetWindowSceneWindowId(RefPtr<FrameNode>& node, uint32_t& windId);
-    static bool InitButtonRect(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node);
-    static bool InitBaseInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node);
+    static bool InitButtonRect(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node,
+        bool needQuerySmartEdgeState = false);
+    static bool InitBaseInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node,
+        bool needQuerySmartEdgeState = false);
     static bool GetPaddingInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node);
     static bool GetSizeWithScale(RefPtr<FrameNode>& node, double& width, double& height);
-    static bool InitChildInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node);
+    static bool InitChildInfo(OHOS::Security::SecurityComponent::SecCompBase& buttonInfo, RefPtr<FrameNode>& node,
+        bool needQuerySmartEdgeState = false);
     static NG::RectF UpdateClipRect(NG::RectF& clipRect, NG::RectF& paintRect);
     static NG::RectF UpdatePaintRect(NG::RectF& paintRect, NG::RectF& clipRect);
     static bool IsNodeSkipCheck(const RefPtr<FrameNode>& frameNode);

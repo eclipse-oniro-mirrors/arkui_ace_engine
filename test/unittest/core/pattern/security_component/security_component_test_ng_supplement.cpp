@@ -15,7 +15,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "gtest/gtest.h"
@@ -26,6 +28,7 @@
 #include "base/geometry/dimension.h"
 #include "base/memory/ace_type.h"
 #include "base/memory/referenced.h"
+#include "base/resource/data_provider_manager.h"
 #include "base/utils/system_properties.h"
 #include "core/common/ace_engine.h"
 #include "core/components/common/layout/constants.h"
@@ -71,6 +74,13 @@ constexpr float DEFAULT_ICON_MIN_SIZE = 12.0f;
 constexpr float TEST_FONT_SCALE = 2.0f;
 constexpr int32_t TEST_MAX_LINES = 5;
 constexpr float TEST_ADAPT_FONT_SIZE = 14.0f;
+
+class MockDataProviderManager : public DataProviderManager {
+public:
+    MockDataProviderManager() : DataProviderManager({}) {}
+
+    MOCK_METHOD(bool, QuerySmartEdgeState, (), (override));
+};
 }
 
 HWTEST_F(SecurityComponentModelTestNg, SecurityComponentLayoutAlgorithmCircleTest001, TestSize.Level0)
@@ -883,6 +893,129 @@ HWTEST_F(SecurityComponentModelTestNg, SecurityComponentAccessibilityPropertyTes
     ASSERT_NE(accessibilityProperty, nullptr);
     auto scAccessibility = AceType::DynamicCast<SecurityComponentAccessibilityProperty>(accessibilityProperty);
     ASSERT_NE(scAccessibility, nullptr);
+}
+
+/**
+ * @tc.name: InitButtonRect_001
+ * @tc.desc: Verify that SmartEdge is not queried by default
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityComponentModelTestNg, InitButtonRect_001, TestSize.Level1)
+{
+    auto node = CreateSecurityComponent(0, 0,
+        static_cast<int32_t>(ButtonType::CAPSULE), V2::LOCATION_BUTTON_ETS_TAG);
+    ASSERT_NE(node, nullptr);
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto originalManager = pipeline->GetDataProviderManager();
+    auto mockManager = AceType::MakeRefPtr<MockDataProviderManager>();
+    pipeline->dataProviderManager_ = mockManager;
+    EXPECT_CALL(*mockManager, QuerySmartEdgeState()).Times(0);
+
+    OHOS::Security::SecurityComponent::SecCompBase buttonInfo;
+    EXPECT_TRUE(SecurityComponentHandler::InitButtonRect(buttonInfo, node));
+    EXPECT_FALSE(buttonInfo.isSmartEdgeState_);
+    pipeline->dataProviderManager_ = originalManager;
+}
+
+/**
+ * @tc.name: InitButtonRect_002
+ * @tc.desc: Verify that SmartEdge query results are reported on the click path
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityComponentModelTestNg, InitButtonRect_002, TestSize.Level1)
+{
+    auto node = CreateSecurityComponent(0, 0,
+        static_cast<int32_t>(ButtonType::CAPSULE), V2::LOCATION_BUTTON_ETS_TAG);
+    ASSERT_NE(node, nullptr);
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto originalManager = pipeline->GetDataProviderManager();
+    auto mockManager = AceType::MakeRefPtr<MockDataProviderManager>();
+    pipeline->dataProviderManager_ = mockManager;
+    EXPECT_CALL(*mockManager, QuerySmartEdgeState()).WillOnce(Return(true)).WillOnce(Return(false));
+
+    OHOS::Security::SecurityComponent::SecCompBase buttonInfo;
+    EXPECT_TRUE(SecurityComponentHandler::InitButtonRect(buttonInfo, node, true));
+    EXPECT_TRUE(buttonInfo.isSmartEdgeState_);
+    EXPECT_TRUE(SecurityComponentHandler::InitButtonRect(buttonInfo, node, true));
+    EXPECT_FALSE(buttonInfo.isSmartEdgeState_);
+    pipeline->dataProviderManager_ = originalManager;
+}
+
+/**
+ * @tc.name: RegisterSecurityComponent_001
+ * @tc.desc: Verify that registration does not query SmartEdge
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityComponentModelTestNg, RegisterSecurityComponent_001, TestSize.Level1)
+{
+    auto node = CreateSecurityComponent(0, 0,
+        static_cast<int32_t>(ButtonType::CAPSULE), V2::LOCATION_BUTTON_ETS_TAG);
+    ASSERT_NE(node, nullptr);
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto originalManager = pipeline->GetDataProviderManager();
+    auto mockManager = AceType::MakeRefPtr<MockDataProviderManager>();
+    pipeline->dataProviderManager_ = mockManager;
+    EXPECT_CALL(*mockManager, QuerySmartEdgeState()).Times(0);
+
+    int32_t scId = 0;
+    EXPECT_EQ(SecurityComponentHandler::RegisterSecurityComponent(node, scId), -1);
+    pipeline->dataProviderManager_ = originalManager;
+}
+
+/**
+ * @tc.name: GetComponentInfo_001
+ * @tc.desc: Verify that the security component probe does not query SmartEdge
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityComponentModelTestNg, GetComponentInfo_001, TestSize.Level1)
+{
+    auto node = CreateSecurityComponent(0, 0,
+        static_cast<int32_t>(ButtonType::CAPSULE), V2::LOCATION_BUTTON_ETS_TAG);
+    ASSERT_NE(node, nullptr);
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    pipeline->taskExecutor_ = AceType::MakeRefPtr<MockTaskExecutor>();
+    SecurityComponentProbe probe;
+    probe.InitProbeTask();
+    ASSERT_TRUE(probe.taskExec_.has_value());
+    auto originalManager = pipeline->GetDataProviderManager();
+    auto mockManager = AceType::MakeRefPtr<MockDataProviderManager>();
+    pipeline->dataProviderManager_ = mockManager;
+    EXPECT_CALL(*mockManager, QuerySmartEdgeState()).Times(0);
+
+    std::string compInfo;
+    probe.GetComponentInfo(node->GetId(), compInfo);
+    EXPECT_TRUE(compInfo.empty());
+    pipeline->dataProviderManager_ = originalManager;
+}
+
+/**
+ * @tc.name: ReportSecurityComponentClickEventInner_001
+ * @tc.desc: Verify that click reporting queries SmartEdge exactly once
+ * @tc.type: FUNC
+ */
+HWTEST_F(SecurityComponentModelTestNg, ReportSecurityComponentClickEventInner_001, TestSize.Level1)
+{
+    auto node = CreateSecurityComponent(0, 0,
+        static_cast<int32_t>(ButtonType::CAPSULE), V2::LOCATION_BUTTON_ETS_TAG);
+    ASSERT_NE(node, nullptr);
+    auto pipeline = PipelineBase::GetCurrentContext();
+    ASSERT_NE(pipeline, nullptr);
+    auto originalManager = pipeline->GetDataProviderManager();
+    auto mockManager = AceType::MakeRefPtr<MockDataProviderManager>();
+    pipeline->dataProviderManager_ = mockManager;
+    EXPECT_CALL(*mockManager, QuerySmartEdgeState()).WillOnce(Return(true));
+
+    int32_t scId = 1;
+    OHOS::Security::SecurityComponent::SecCompClickEvent event = {};
+    std::string message;
+    auto result = SecurityComponentHandler::ReportSecurityComponentClickEventInner(
+        scId, node, event, [](int32_t) {}, message);
+    EXPECT_EQ(result, -1);
+    pipeline->dataProviderManager_ = originalManager;
 }
 
 } // namespace OHOS::Ace::NG
