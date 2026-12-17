@@ -38,6 +38,11 @@ void SetMockSerializeWebState(const std::vector<uint8_t>& result);
 void ResetMockSerializeWebState();
 void SetMockRestoreWebState(bool result);
 void ResetMockRestoreWebState();
+// Test-only record of every WebDelegate::SendPipEvent call, appended in call order. Each
+// entry is {delegate_id, child_id, frame_routing_id, event}. Read via GetSentPipEvents and
+// clear via ResetSentPipEvents so cases stay independent of each other.
+const std::vector<std::vector<int>>& GetSentPipEvents();
+void ResetSentPipEvents();
 void SetMockCommandActionDeferred(bool deferred);
 void CompleteMockCommandAction(const std::string& result);
 // Test-only recording for WebDelegate::GetElementInfoForSecurityHitTest. GetRecordedSecurityHitTestInfo

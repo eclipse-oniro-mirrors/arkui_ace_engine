@@ -390,6 +390,7 @@ enum PictureInPictureState {
     PIP_STATE_NONE,
     PIP_STATE_UPDATE_SURFACE,
     PIP_STATE_PAGE_CLOSE,
+    PIP_STATE_ABOUT_TO_STOP = 99,
 };
 
 struct PipData {
@@ -716,6 +717,9 @@ void PipLifecycleCallback(uint32_t controllerId, PictureInPicture_PipState state
                 case PictureInPicture_PipState::ABOUT_TO_RESTORE:
                     event = PIP_STATE_RESTORE;
                     break;
+                case PictureInPicture_PipState::ABOUT_TO_STOP:
+                    event = PIP_STATE_ABOUT_TO_STOP;
+                    break;
                 default:
                     event = PIP_STATE_NONE;
             }
@@ -954,6 +958,11 @@ WebPattern::~WebPattern()
     {
         std::lock_guard<std::mutex> lock(pipCallbackMapMutex_);
         for (auto& it: pipController_) {
+            auto pipDataIt = pipCallbackMap_.find(it);
+            if (pipDataIt != pipCallbackMap_.end()) {
+                SendPipEvent(pipDataIt->second.delegateId, pipDataIt->second.childId,
+                    pipDataIt->second.frameRoutingId, PIP_STATE_ABOUT_TO_STOP);
+            }
             OH_PictureInPicture_StopPip(it);
             OH_PictureInPicture_UnregisterAllResizeListeners(it);
             OH_PictureInPicture_DeletePip(it);
