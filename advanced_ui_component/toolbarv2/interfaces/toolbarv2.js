@@ -4499,7 +4499,7 @@ export class ToolBarV2 extends ViewV2 {
         const effectiveSize = item?.itemSize ?? styleItemSize;
         if (effectiveSize) {
             if (this.isVertical()) {
-                return LengthMetrics.vp(this.clampCrossAxis(Math.max(0, effectiveSize.width)));
+                return LengthMetrics.vp(this.clampCrossAxis(Math.max(0, effectiveSize.height)));
             }
             return LengthMetrics.vp(this.clampMainAxis(Math.max(0, effectiveSize.width), item));
         }
@@ -4518,7 +4518,7 @@ export class ToolBarV2 extends ViewV2 {
         const effectiveSize = item?.itemSize ?? styleItemSize;
         if (effectiveSize) {
             if (this.isVertical()) {
-                return LengthMetrics.vp(this.clampMainAxis(Math.max(0, effectiveSize.height), item));
+                return LengthMetrics.vp(this.clampMainAxis(Math.max(0, effectiveSize.width), item));
             }
             return LengthMetrics.vp(this.clampCrossAxis(Math.max(0, effectiveSize.height)));
         }
@@ -4663,6 +4663,9 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     isAdvEntryVisible(entry) {
+        if (this.shouldRenderAdvAreaResizeEntry(entry)) {
+            return true;
+        }
         if (this.isToolBarItemGroup(entry)) {
             return this.hasVisibleGroupChild(entry);
         }
@@ -4721,7 +4724,7 @@ export class ToolBarV2 extends ViewV2 {
         } else {
             for (let i = index + 1; i < items.length; i++) {
                 const child = items[i];
-                if (!hidden.has(child) && !(this.isAdvOverflowTrigger(child) && hidden.size === 0)) {
+                if (!hidden.has(child) && !(this.isAdvOverflowTrigger(child) && !this.isAdvOverflowNeeded(hidden))) {
                     return true;
                 }
             }
@@ -5753,7 +5756,12 @@ export class ToolBarV2 extends ViewV2 {
     }
 
     getAdvZoneMargin(placement) {
-        const padding = {};
+        const padding = {
+            start: LengthMetrics.vp(0),
+            end: LengthMetrics.vp(0),
+            top: LengthMetrics.vp(0),
+            bottom: LengthMetrics.vp(0)
+        };
         const renderMetrics = this.getRenderMetrics();
         const l = renderMetrics.leading;
         const m = renderMetrics.main;
@@ -6263,7 +6271,7 @@ export class ToolBarV2 extends ViewV2 {
                                     new BuoyCustomBuilderHost(this, { content: this.bridge.buoyBuilder }, undefined,
                                         elmtId, () => {
                                         },
-                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5584, col: 9 });
+                                        { page: 'library/src/main/ets/components/toolbarV2.ets', line: 5599, col: 9 });
                                 ViewV2.create(componentCall);
                                 let paramsLambda = () => {
                                     return {

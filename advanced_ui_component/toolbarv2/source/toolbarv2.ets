@@ -3813,7 +3813,7 @@ export struct ToolBarV2 {
 
     if (effectiveSize) {
       if (this.isVertical()) {
-        return LengthMetrics.vp(this.clampCrossAxis(Math.max(0, effectiveSize.width)));
+        return LengthMetrics.vp(this.clampCrossAxis(Math.max(0, effectiveSize.height)));
       }
       return LengthMetrics.vp(this.clampMainAxis(Math.max(0, effectiveSize.width), item));
     }
@@ -3833,7 +3833,7 @@ export struct ToolBarV2 {
 
     if (effectiveSize) {
       if (this.isVertical()) {
-        return LengthMetrics.vp(this.clampMainAxis(Math.max(0, effectiveSize.height), item));
+        return LengthMetrics.vp(this.clampMainAxis(Math.max(0, effectiveSize.width), item));
       }
       return LengthMetrics.vp(this.clampCrossAxis(Math.max(0, effectiveSize.height)));
     }
@@ -3939,8 +3939,8 @@ export struct ToolBarV2 {
     return false;
   }
 
-  // 该函数在渲染路径上被频繁调用，直接在数组上判断，避免每次新建 Set
   private hasAdvOverflowItems(): boolean {
+    // 该函数在渲染路径上被频繁调用，直接在数组上判断，避免每次新建 Set
     for (let i = 0; i < this.advHiddenItems.length; i++) {
       if (this.advHiddenItems[i].builder === undefined) {
         return true;
@@ -3990,6 +3990,9 @@ export struct ToolBarV2 {
   }
 
   private isAdvEntryVisible(entry: AdvancedToolBarV2Entry): boolean {
+    if (this.shouldRenderAdvAreaResizeEntry(entry)) {
+      return true;
+    }
     if (this.isToolBarItemGroup(entry)) {
       return this.hasVisibleGroupChild(entry as ToolBarV2ItemGroup);
     }
@@ -4052,7 +4055,7 @@ export struct ToolBarV2 {
     } else {
       for (let i = index + 1; i < items.length; i++) {
         const child = items[i];
-        if (!hidden.has(child) && !(this.isAdvOverflowTrigger(child) && hidden.size === 0)) {
+        if (!hidden.has(child) && !(this.isAdvOverflowTrigger(child) && !this.isAdvOverflowNeeded(hidden))) {
           return true;
         }
       }
@@ -4806,7 +4809,8 @@ export struct ToolBarV2 {
     const items = this.getAdvAreaItems(placement);
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      // 不再有"达到某个优先级就恒显示"的项；自定义 builder 项同样参与收纳，只有溢出触发按钮恒占位
+      // 不再有"达到某个优先级就恒显示"的项；自定义 builder 项同样参与收纳，
+      // 只有溢出触发按钮恒占位
       if (item.isShowOverflowMenu === true) {
         count++;
       }
@@ -5138,7 +5142,12 @@ export struct ToolBarV2 {
   }
 
   private getAdvZoneMargin(placement: ToolBarV2ItemPlacement): LocalizedPadding {
-    const padding: LocalizedPadding = {};
+    const padding: LocalizedPadding = {
+      start: LengthMetrics.vp(0), //主动配置为0，避免ace_engine后端bug，新设置的属性不清除旧的分量
+      end: LengthMetrics.vp(0),
+      top: LengthMetrics.vp(0),
+      bottom: LengthMetrics.vp(0)
+    };
     const renderMetrics = this.getRenderMetrics();
     const l = renderMetrics.leading;
     const m = renderMetrics.main;
@@ -5269,12 +5278,12 @@ export struct ToolBarV2 {
     return this.isValidDivider(divider) ? divider : undefined;
   }
 
-  // builder 项渲染的是自定义内容，菜单里没有对应的文本/图标，跳过以免出现空行
   private getAdvOverflowMenuItems(): AdvancedToolBarV2Item[] {
     const result: AdvancedToolBarV2Item[] = [];
     const seen: Set<AdvancedToolBarV2Item> = new Set();
     for (let i = 0; i < this.advHiddenItems.length; i++) {
       const item = this.advHiddenItems[i];
+      // builder 项渲染的是自定义内容，菜单里没有对应的文本/图标，跳过以免出现空行
       if (item.builder !== undefined) {
         continue;
       }
