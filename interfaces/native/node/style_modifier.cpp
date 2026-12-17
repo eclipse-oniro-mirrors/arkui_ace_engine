@@ -5304,6 +5304,34 @@ void ResetPunctuationOverflow(ArkUI_NodeHandle node)
     }
 }
 
+// —— ShowKeyboardOnFocus ——
+int32_t SetRichEditorShowKeyboardOnFocus(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
+{
+    if (item == nullptr || item->size != 1 || !InRegion(DEFAULT_FALSE, DEFAULT_TRUE, item->value[0].i32)) {
+        return ARKUI_ERROR_CODE_PARAM_INVALID;
+    }
+    auto* fullImpl = GetFullImpl();
+    CHECK_NULL_RETURN(fullImpl, ARKUI_ERROR_CODE_ATTRIBUTE_OR_EVENT_NOT_SUPPORTED);
+    fullImpl->getNodeModifiers()->getRichEditorModifier()->setRichEditorShowKeyboardOnFocus(
+        node->uiNodeHandle, item->value[0].i32);
+    return ARKUI_ERROR_CODE_NO_ERROR;
+}
+
+const ArkUI_AttributeItem* GetRichEditorShowKeyboardOnFocus(ArkUI_NodeHandle node)
+{
+    auto resultValue = GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        getRichEditorShowKeyboardOnFocus(node->uiNodeHandle);
+    g_numberValues[0].i32 = resultValue;
+    g_attributeItem.size = NUM_1;
+    return &g_attributeItem;
+}
+
+void ResetRichEditorShowKeyboardOnFocus(ArkUI_NodeHandle node)
+{
+    GetFullImpl()->getNodeModifiers()->getRichEditorModifier()->
+        resetRichEditorShowKeyboardOnFocus(node->uiNodeHandle);
+}
+
 int32_t SetRichEditorInputType(ArkUI_NodeHandle node, const ArkUI_AttributeItem* item)
 {
     auto actualSize = CheckAttributeItemArray(item, REQUIRED_ONE_PARAM);

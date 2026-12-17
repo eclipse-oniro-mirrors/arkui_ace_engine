@@ -9936,6 +9936,80 @@ HWTEST_F(NativeNodeTest, NativeNodeTestTextEditorPunctuationOverflow, TestSize.L
 }
 
 /**
+ * @tc.name: NativeNodeTestTextEditorShowKeyboardOnFocus
+ * @tc.desc: Test NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute set, reset and get functions.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NativeNodeTest, NativeNodeTestTextEditorShowKeyboardOnFocus, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. Create TextEditor node and get nodeAPI.
+     * @tc.expect: node and nodeAPI are not nullptr.
+     */
+    auto nodeAPI = reinterpret_cast<ArkUI_NativeNodeAPI_1*>(
+        OH_ArkUI_QueryModuleInterfaceByName(ARKUI_NATIVE_NODE, "ArkUI_NativeNodeAPI_1"));
+    ASSERT_NE(nodeAPI, nullptr);
+    auto rootNode = new ArkUI_Node({ .type = ARKUI_NODE_TEXT_EDITOR,
+        .uiNodeHandle = nullptr, .cNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
+    ASSERT_NE(rootNode, nullptr);
+    /**
+     * @tc.steps: step2. Set NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute with value true.
+     * @tc.expect: setAttribute returns ARKUI_ERROR_CODE_NO_ERROR.
+     */
+    ArkUI_NumberValue value[] = {{.i32 = true}};
+    ArkUI_AttributeItem item = {value, sizeof(value) / sizeof(ArkUI_NumberValue)};
+    auto result = nodeAPI->setAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS, &item);
+    EXPECT_EQ(result, ARKUI_ERROR_CODE_NO_ERROR);
+    /**
+     * @tc.steps: step3. Get NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute.
+     * @tc.expect: getAttribute returns valid value.
+     */
+    auto attrValue = nodeAPI->getAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS);
+    EXPECT_NE(attrValue, nullptr);
+    /**
+     * @tc.steps: step4. Set NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute with value false.
+     * @tc.expect: setAttribute returns ARKUI_ERROR_CODE_NO_ERROR.
+     */
+    value[0].i32 = false;
+    result = nodeAPI->setAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS, &item);
+    EXPECT_EQ(result, ARKUI_ERROR_CODE_NO_ERROR);
+    /**
+     * @tc.steps: step5. Get NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute.
+     * @tc.expect: getAttribute returns valid value and value[0].i32 equals false.
+     */
+    attrValue = nodeAPI->getAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS);
+    EXPECT_NE(attrValue, nullptr);
+    EXPECT_EQ(attrValue->value[0].i32, false);
+    /**
+     * @tc.steps: step6. Reset NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute.
+     * @tc.expect: resetAttribute returns ARKUI_ERROR_CODE_NO_ERROR.
+     */
+    result = nodeAPI->resetAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS);
+    EXPECT_EQ(result, ARKUI_ERROR_CODE_NO_ERROR);
+    /**
+     * @tc.steps: step7. Get NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS attribute after reset.
+     * @tc.expect: getAttribute returns valid value (default value should be true).
+     */
+    attrValue = nodeAPI->getAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS);
+    EXPECT_NE(attrValue, nullptr);
+
+    /**
+     * @tc.steps: step9. Test with non-TextEditor node type.
+     * @tc.expect: setAttribute should handle gracefully (may return error or ignore).
+     */
+    auto nonTextEditorNode = new ArkUI_Node({ .type = ARKUI_NODE_STACK,
+        .uiNodeHandle = nullptr, .cNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
+    nodeAPI->setAttribute(nonTextEditorNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS, &item);
+    nodeAPI->disposeNode(nonTextEditorNode);
+
+    /**
+     * @tc.steps: step11. Dispose the TextEditor node.
+     * @tc.expect: node is disposed successfully.
+     */
+    nodeAPI->disposeNode(rootNode);
+}
+
+/**
  * @tc.name: NativeNodeTest_OutlineColor001
  * @tc.desc: Test customNode function.
  * @tc.type: FUNC

@@ -177,6 +177,8 @@ public:
         FrameNode* frameNode, std::function<bool(const RichEditorInsertValue&)>&& callback, bool isJsView = false);
     static void SetRequestKeyboardOnFocus(FrameNode* frameNode, bool needToRequest);
     static bool GetRequestKeyboardOnFocus(FrameNode* frameNode);
+    static void SetShowKeyboardOnFocus(FrameNode* frameNode, bool value);
+    static bool GetShowKeyboardOnFocus(FrameNode* frameNode);
     static void SetSupportPreviewText(FrameNode* frameNode, bool value);
     static bool IsSupportPreviewText(FrameNode* frameNode);
     static void SetSelectionMenuOptions(FrameNode* frameNode,

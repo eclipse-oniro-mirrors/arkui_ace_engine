@@ -814,6 +814,27 @@ void ResetRichEditorEnableKeyboardOnFocus(ArkUINodeHandle node)
     RichEditorModelNG::SetRequestKeyboardOnFocus(frameNode, true);
 }
 
+void SetRichEditorShowKeyboardOnFocus(ArkUINodeHandle node, ArkUI_Bool value)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    RichEditorModelNG::SetShowKeyboardOnFocus(frameNode, value);
+}
+
+ArkUI_Int32 GetRichEditorShowKeyboardOnFocus(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_RETURN(frameNode, false);
+    return static_cast<ArkUI_Int32>(RichEditorModelNG::GetShowKeyboardOnFocus(frameNode));
+}
+
+void ResetRichEditorShowKeyboardOnFocus(ArkUINodeHandle node)
+{
+    auto* frameNode = reinterpret_cast<FrameNode*>(node);
+    CHECK_NULL_VOID(frameNode);
+    RichEditorModelNG::SetShowKeyboardOnFocus(frameNode, true);
+}
+
 void SetRichEditorEnablePreviewText(ArkUINodeHandle node, ArkUI_Bool value)
 {
     auto* frameNode = reinterpret_cast<FrameNode*>(node);
@@ -3178,6 +3199,9 @@ const ArkUIRichEditorModifier* GetRichEditorDynamicModifier()
             .setRichEditorEnableFillAnimation = nullptr,
             .getRichEditorEnableFillAnimation = nullptr,
             .resetRichEditorEnableFillAnimation = nullptr,
+            .setRichEditorShowKeyboardOnFocus = nullptr,
+            .getRichEditorShowKeyboardOnFocus = nullptr,
+            .resetRichEditorShowKeyboardOnFocus = nullptr,
         };
         CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
         return &modifier;
@@ -3418,6 +3442,9 @@ const ArkUIRichEditorModifier* GetRichEditorDynamicModifier()
         .setRichEditorEnableFillAnimation = SetRichEditorEnableFillAnimation,
         .getRichEditorEnableFillAnimation = GetRichEditorEnableFillAnimation,
         .resetRichEditorEnableFillAnimation = ResetRichEditorEnableFillAnimation,
+        .setRichEditorShowKeyboardOnFocus = SetRichEditorShowKeyboardOnFocus,
+        .getRichEditorShowKeyboardOnFocus = GetRichEditorShowKeyboardOnFocus,
+        .resetRichEditorShowKeyboardOnFocus = ResetRichEditorShowKeyboardOnFocus,
     };
     CHECK_INITIALIZED_FIELDS_END(modifier, 0, 0, 0); // don't move this line
     return &modifier;
