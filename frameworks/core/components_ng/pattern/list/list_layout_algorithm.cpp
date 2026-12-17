@@ -4044,7 +4044,7 @@ int32_t ListLayoutAlgorithm::UpdateDefaultCachedCount(const int32_t oldCacheCoun
     constexpr int32_t MAX_DEFAULT_CACHED_COUNT = 16;
     int32_t newCachedCount = static_cast<int32_t>(ceil(pageCount * itemCount));
     if (newCachedCount > MAX_DEFAULT_CACHED_COUNT) {
-        TAG_LOGI(AceLogTag::ACE_LIST, "Default cachedCount exceed 16");
+        TAG_LOGD(AceLogTag::ACE_LIST, "Default cachedCount exceed 16");
         return MAX_DEFAULT_CACHED_COUNT;
     } else {
         return std::max(newCachedCount, oldCacheCount);
