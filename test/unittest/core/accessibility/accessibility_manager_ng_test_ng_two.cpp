@@ -26,6 +26,7 @@
 #include "frameworks/core/accessibility/accessibility_constants.h"
 #include "frameworks/core/accessibility/accessibility_manager.h"
 #include "frameworks/core/accessibility/accessibility_manager_ng.h"
+#include "core/components_ng/property/accessibility_property.h"
 #include "frameworks/core/components_ng/event/touch_event.h"
 #include "frameworks/core/components_ng/pattern/pattern.h"
 #include "frameworks/core/components_ng/pattern/text/text_pattern.h"
@@ -603,5 +604,218 @@ HWTEST_F(AccessibilityManagerNgTestNg, HandleAccessibilityHoverTransparentCallba
     auto ret = manager.HandleAccessibilityHoverTransparentCallback(
         false, frameNode, param, touchEvent, hoverState);
     EXPECT_FALSE(ret);
+}
+
+namespace {
+// Build a deterministic hover-test node: active state, fixed paint rect and optional focusability.
+RefPtr<FrameNode> MakeGapHoverNode(const std::string& tag, bool active, const RectF& rect, bool focusable)
+{
+    auto node = FrameNode::CreateFrameNode(tag, ElementRegister::GetInstance()->MakeUniqueId(),
+        AceType::MakeRefPtr<TextPattern>());
+    node->isActive_ = active;
+    auto context = AceType::MakeRefPtr<MockRenderContextForTdd>();
+    context->rect_ = std::make_shared<RectF>(rect);
+    node->renderContext_ = context;
+    context->SetHostNode(node);
+    node->GetGeometryNode()->SetFrameOffset(rect.GetOffset());
+    node->GetGeometryNode()->SetFrameSize(rect.GetSize());
+    if (focusable) {
+        auto property = node->GetAccessibilityProperty<AccessibilityProperty>();
+        if (property != nullptr) {
+            property->SetAccessibilityLevel(AccessibilityProperty::Level::YES_STR);
+        }
+    }
+    return node;
+}
+} // namespace
+
+/**
+ * @tc.name: AccessibilityMgrGap001
+ * @tc.desc: Touch hover enter drives IsTouchExplorationEnabled, HoverTest, CheckAndSendHoverEnterEvent
+ *           and NotifyHoverEventToNodeSession through the public entry.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap001, TestSize.Level1)
+{
+    MockPipelineContext::SetUp();
+    auto pipe = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipe, nullptr);
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(true);
+
+    auto container = MakeGapHoverNode("container", true, RectF(0, 0, 200, 200), false);
+    container->context_ = AceType::RawPtr(pipe);
+    auto focusable = MakeGapHoverNode(V2::TEXT_ETS_TAG, true, RectF(0, 0, 100, 100), true);
+    focusable->MountToParent(container);
+
+    AccessibilityManagerNG manager;
+    TouchEvent event;
+    event.type = TouchType::HOVER_ENTER;
+    event.sourceType = SourceType::TOUCH;
+
+    manager.HandleAccessibilityHoverEvent(container, event);
+
+    auto& hoverState = manager.hoverStateManager_.GetHoverState(container->GetAccessibilityId());
+    EXPECT_FALSE(hoverState.nodesHovering.empty());
+
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(false);
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: AccessibilityMgrGap002
+ * @tc.desc: ResetHoverStateWithSessionExit notifies a stale session host, and
+ *           CheckAndSendHoverEnterByAncestor covers both form-render and non-form branches.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap002, TestSize.Level1)
+{
+    MockPipelineContext::SetUp();
+    auto pipe = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipe, nullptr);
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(true);
+    pipe->SetIsFormRender(true);
+
+    AccessibilityManagerNG manager;
+    auto container = MakeGapHoverNode("container", true, RectF(0, 0, 200, 200), false);
+    container->context_ = AceType::RawPtr(pipe);
+    auto seed = MakeGapHoverNode("seed", true, RectF(0, 0, 10, 10), false);
+    seed->context_ = AceType::RawPtr(pipe);
+
+    auto& hoverState = manager.hoverStateManager_.GetHoverState(container->GetAccessibilityId());
+    hoverState.sessionNeedsExit = true;
+    hoverState.nodesHovering.push_back(seed);
+
+    HandleHoverEventParam param;
+    param.point = PointF(10, 10);
+    param.sourceType = SourceType::TOUCH;
+    param.eventType = AccessibilityHoverEventType::ENTER;
+    TouchEvent event;
+    event.type = TouchType::HOVER_ENTER;
+    event.sourceType = SourceType::TOUCH;
+
+    // Form render ancestor -> CheckAndSendHoverEnterByAncestor true branch.
+    auto ret = manager.HandleAccessibilityHoverEventInner(container, param, event);
+    EXPECT_TRUE(ret == HandleHoverRet::HOVER_HIT || ret == HandleHoverRet::HOVER_FAIL);
+    EXPECT_FALSE(hoverState.sessionNeedsExit);
+
+    // Non form render ancestor -> CheckAndSendHoverEnterByAncestor false branch.
+    pipe->SetIsFormRender(false);
+    auto& hoverState2 = manager.hoverStateManager_.GetHoverState(seed->GetAccessibilityId());
+    hoverState2.idle = true;
+    auto ret2 = manager.HandleAccessibilityHoverEventInner(seed, param, event);
+    EXPECT_TRUE(ret2 == HandleHoverRet::HOVER_HIT || ret2 == HandleHoverRet::HOVER_FAIL);
+
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(false);
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: AccessibilityMgrGap003
+ * @tc.desc: HandleAccessibilityHoverTransparentCallback covers CheckPointIsInNode,
+ *           ConvertTouchEvent2TouchEventInfo and IsHoverTransparentCallbackListEmpty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap003, TestSize.Level1)
+{
+    MockPipelineContext::SetUp();
+    auto pipe = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipe, nullptr);
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(true);
+
+    auto root = MakeGapHoverNode("root", true, RectF(0, 0, 200, 200), false);
+    root->context_ = AceType::RawPtr(pipe);
+    auto transparent = MakeGapHoverNode(V2::TEXT_ETS_TAG, true, RectF(0, 0, 10, 10), false);
+    transparent->context_ = AceType::RawPtr(pipe);
+    transparent->MountToParent(root);
+    auto property = transparent->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    bool callbackInvoked = false;
+    property->SetAccessibilityTransparentCallback([&callbackInvoked](TouchEventInfo& info) {
+        callbackInvoked = true;
+    });
+
+    AccessibilityManagerNG manager;
+    AccessibilityHoverState hoverState;
+    hoverState.nodeTransparent.push_back(transparent);
+    TouchEvent event;
+    event.type = TouchType::HOVER_MOVE;
+    event.sourceType = SourceType::TOUCH;
+    AccessibilityManagerNG::HandleTransparentCallbackParam param;
+    param.currentHoveringId = INVALID_NODE_ID_VALUE;
+    param.lastHoveringId = 999;
+    param.point = PointF(50, 50);
+
+    auto ret = manager.HandleAccessibilityHoverTransparentCallback(false, root, param, event, hoverState);
+    EXPECT_TRUE(callbackInvoked);
+    EXPECT_TRUE(hoverState.nodeTransparent.empty());
+    EXPECT_FALSE(ret);
+
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(false);
+    MockPipelineContext::TearDown();
+}
+
+/**
+ * @tc.name: AccessibilityMgrGap004
+ * @tc.desc: ExecuteChildNodeHoverTransparentCallback with a real paint rect invokes the transparent
+ *           callback and records the node, and the cancel branch reuses ConvertTouchEvent2TouchEventInfo.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap004, TestSize.Level1)
+{
+    AccessibilityManagerNG manager;
+    auto root = MakeGapHoverNode("root", true, RectF(0, 0, 200, 200), false);
+    auto child = MakeGapHoverNode(V2::TEXT_ETS_TAG, true, RectF(0, 0, 100, 100), false);
+    child->MountToParent(root);
+    auto property = child->GetAccessibilityProperty<AccessibilityProperty>();
+    ASSERT_NE(property, nullptr);
+    bool callbackInvoked = false;
+    property->SetAccessibilityTransparentCallback([&callbackInvoked](TouchEventInfo& info) {
+        callbackInvoked = true;
+    });
+
+    AccessibilityHoverState hoverState;
+    TouchEvent event;
+    event.type = TouchType::HOVER_MOVE;
+    event.sourceType = SourceType::TOUCH;
+    auto ret = manager.ExecuteChildNodeHoverTransparentCallback(root, PointF(10, 10), event, hoverState);
+    EXPECT_TRUE(ret);
+    EXPECT_TRUE(callbackInvoked);
+    EXPECT_FALSE(hoverState.nodeTransparent.empty());
+
+    // Already sent + cancel event -> else branch re-converts the raw event.
+    event.type = TouchType::HOVER_CANCEL;
+    ret = manager.ExecuteChildNodeHoverTransparentCallback(root, PointF(10, 10), event, hoverState);
+    EXPECT_TRUE(ret);
+}
+
+/**
+ * @tc.name: AccessibilityMgrGap005
+ * @tc.desc: Mouse hover entry with a pipeline context covers IsTouchExplorationEnabled and the
+ *           mouse ENTER/EXIT/default branches of HandleAccessibilityHoverEvent.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AccessibilityManagerNgTestNg, AccessibilityMgrGap005, TestSize.Level1)
+{
+    MockPipelineContext::SetUp();
+    auto pipe = MockPipelineContext::GetCurrent();
+    ASSERT_NE(pipe, nullptr);
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(true);
+
+    auto container = MakeGapHoverNode("container", true, RectF(0, 0, 200, 200), false);
+    container->context_ = AceType::RawPtr(pipe);
+
+    AccessibilityManagerNG manager;
+    MouseEvent mouseEvent;
+    mouseEvent.sourceType = SourceType::MOUSE;
+    mouseEvent.action = MouseAction::WINDOW_ENTER;
+    manager.HandleAccessibilityHoverEvent(container, mouseEvent);
+    mouseEvent.action = MouseAction::WINDOW_LEAVE;
+    manager.HandleAccessibilityHoverEvent(container, mouseEvent);
+    mouseEvent.action = MouseAction::PRESS;
+    manager.HandleAccessibilityHoverEvent(container, mouseEvent);
+    SUCCEED();
+
+    AceApplicationInfo::GetInstance().SetAccessibilityEnabled(false);
+    MockPipelineContext::TearDown();
 }
 } // namespace OHOS::Ace::NG
