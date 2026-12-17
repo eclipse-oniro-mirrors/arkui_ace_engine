@@ -9126,6 +9126,10 @@ void PipelineContext::FlushAsyncLoadTask()
     // backstop). Existing queue semantics are untouched.
     GetAsyncLoadScheduler()->OnVsyncFlush(GetSysTimestamp());
     auto asyncLoadTasks = std::move(asyncLoadTasks_);
+    if (asyncLoadTasks.empty()) {
+        return; // no forced build this frame: no trace, nothing to run
+    }
+    ACE_SCOPED_TRACE("PipelineContext::FlushAsyncLoadTask [%zu]", asyncLoadTasks.size());
     for (auto& task : asyncLoadTasks) {
         task();
     }

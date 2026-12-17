@@ -64,7 +64,7 @@ void CustomNode::OnAttachToMainTree(bool recursive)
         auto context = GetContext();
         if (context) {
             context->RegisterAsyncLoadIdleEntry(WeakClaim(this));
-            TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+            TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
                 "AsyncLoad resume on remount: node %{public}d, timer reset", GetId());
         }
     }
@@ -90,7 +90,7 @@ void CustomNode::OnDetachFromMainTree(bool recursive, PipelineContext* context)
     // to asynchronous loading.
     if (IsAsyncLoadPending() && context) {
         context->RemoveAsyncLoadIdleEntry(WeakClaim(this));
-        TAG_LOGI(AceLogTag::ACE_STATE_MGMT,
+        TAG_LOGD(AceLogTag::ACE_STATE_MGMT,
             "AsyncLoad suspend on detach: node %{public}d, state kept for remount resume", GetId());
     }
     auto callback = onEnvTreeStateChangeFunc_;
