@@ -46,8 +46,8 @@ API 检索建议：
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| XML DOM 与矢量绘制基础 | `frameworks/core/components_ng/svg/svg_dom.cpp` | `third_party/skia` | SkDOM、SkStream 及相关图形类型 | SVG XML 解析和底层图形数据入口 |
-| 图形绘制 | `frameworks/core/components_ng/svg/`、`frameworks/core/components_ng/render/adapter/svg_canvas_image.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/` | SVG 节点绘制、滤镜和 Canvas 适配入口 |
+| XML DOM 与矢量绘制基础 | `frameworks/core/components_ng/svg/svg_dom.cpp` | `<OH_ROOT>/third_party/skia` | SkDOM、SkStream 及相关图形类型 | SVG XML 解析和底层图形数据入口 |
+| 图形绘制 | `frameworks/core/components_ng/svg/`、`frameworks/core/components_ng/render/adapter/svg_canvas_image.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/` | SVG 节点绘制、滤镜和 Canvas 适配入口 |
 
 ### 测试入口
 

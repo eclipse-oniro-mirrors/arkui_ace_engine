@@ -54,7 +54,7 @@ AbilityComponent **尚未进行组件化改造**，属性解析为单路径（�
 | 类型 | 稳定路径 | 用途 |
 |------|----------|------|
 | UT | `test/unittest/core/pattern/ability_component/`（如存在） | Pattern OnModifyDone / SceneBoard 分支、EventHub、Model |
-| XTS | `test/xts` | 废弃组件端到端兼容 |
+| XTS | `<OH_ROOT>/test/xts` | 废弃组件端到端兼容 |
 | Spec 功能域 | `specs/05-ui-components/12-embedded-display-components/02-ability-component/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `05-12-02` 功能域注册入口 |
 

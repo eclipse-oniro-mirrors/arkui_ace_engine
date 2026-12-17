@@ -62,7 +62,7 @@ Divider **已完成组件化改造**，前端组件定义和属性解析统一�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图形绘制 | `frameworks/core/components_ng/pattern/divider/divider_modifier.cpp`、`frameworks/core/components_ng/render/divider_painter.cpp`、`frameworks/core/components_ng/render/divider_painter.h`、`frameworks/core/components_ng/render/drawing_forward.h` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/` | Divider 通过 ArkUI 绘制抽象进入 Drawing Canvas 的线段绘制入口 |
+| 图形绘制 | `frameworks/core/components_ng/pattern/divider/divider_modifier.cpp`、`frameworks/core/components_ng/render/divider_painter.cpp`、`frameworks/core/components_ng/render/divider_painter.h`、`frameworks/core/components_ng/render/drawing_forward.h` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/` | Divider 通过 ArkUI 绘制抽象进入 Drawing Canvas 的线段绘制入口 |
 
 ### 测试入口
 

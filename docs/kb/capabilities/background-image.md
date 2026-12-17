@@ -43,8 +43,8 @@ API 检索建议：在 SDK 与 Native 头文件中搜索 `backgroundImage`、`ba
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图片解码与 PixelMap | `frameworks/core/components_ng/render/`、`frameworks/core/image/` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/` | 背景图片数据和 PixelMap 处理入口 |
-| 图形渲染 | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/`、`rosen/modules/2d_graphics/` | 背景图片绘制和图形节点属性入口 |
+| 图片解码与 PixelMap | `frameworks/core/components_ng/render/`、`frameworks/core/image/` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/` | 背景图片数据和 PixelMap 处理入口 |
+| 图形渲染 | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/`、`rosen/modules/2d_graphics/` | 背景图片绘制和图形节点属性入口 |
 
 ### 测试入口
 

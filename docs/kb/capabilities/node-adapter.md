@@ -40,7 +40,7 @@ API 检索建议：在 SDK 文件中搜索 `class NodeAdapter`、`attachNodeAdap
 |------|----------|------|
 | UT | `test/unittest/core/pattern/node_container/ui_node_adapter_test.cpp` | `UINodeAdapter` 包装、回调绑定、负参守卫、attach 预校验 |
 | UT | `test/unittest/core/interfaces/native/node/node_adapter_impl_test.cpp` | native `node_adapter_impl` 行为 |
-| XTS | `test/xts` | ArkTS 端到端 NodeAdapter 绑定容器 |
+| XTS | `<OH_ROOT>/test/xts` | ArkTS 端到端 NodeAdapter 绑定容器 |
 | Spec 功能域 | `specs/04-common-capability/06-custom-node/06-node-adapter/` | NodeAdapter 设计、验收契约 |
 | Spec 总索引 | `specs/index.md` | `04-06-06` 功能域注册入口 |
 

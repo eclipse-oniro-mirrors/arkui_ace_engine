@@ -42,7 +42,7 @@ XComponent 是 ArkUI 的平台类绘制承载组件，为应用提供独立的 S
 | 经典 NDK（OH_NativeXComponent） | `interfaces/native/native_interface_xcomponent.h` | 面向 NDK 的 `OH_NativeXComponent` C API |
 | Node C API / NDK | `interfaces/native/native_node.h` | `ARKUI_NODE_XCOMPONENT`、`NODE_XCOMPONENT_*` 节点属性枚举 |
 
-> SDK `.d.ts` / `.d.ets` 声明位于 `interface/sdk-js` 仓（ace_engine 仓内不持有），上述路径为命名约定，落地以 SDK 仓实际文件为准。
+> SDK `.d.ts` / `.d.ets` 声明位于 `<OH_ROOT>/interface/sdk-js` 仓（ace_engine 仓内不持有），上述路径为命名约定，落地以 SDK 仓实际文件为准。
 
 API 检索建议：
 

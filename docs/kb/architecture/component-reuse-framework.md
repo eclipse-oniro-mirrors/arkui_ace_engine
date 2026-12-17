@@ -42,7 +42,7 @@ API 检索建议：在 SDK 中搜索 `ReusePoolOwnership`、`IReusePool`、`preR
 |------|----------|------|
 | UT | `test/unittest/core/pattern/custom/`、`test/unittest/core/pattern/custom_node_ext/` | CustomNodeBase / RecycleManager / CustomNode 复用行为 |
 | TS 单测 | state-mgmt 单测（`__ReusePool__Internal` / preRender / maxCount） | 全局池逻辑 |
-| XTS | `test/xts` | 端到端复用与内存优化 |
+| XTS | `<OH_ROOT>/test/xts` | 端到端复用与内存优化 |
 | Spec 功能域 | `specs/04-common-capability/19-component-reuse/01-component-reuse-framework/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `04-19-01` 功能域注册入口 |
 

@@ -42,14 +42,14 @@ OH 平台适配层是引擎内部架构，没有独立 SDK API。Container/UICon
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 说明 |
 |----------|----------|------------|------|
-| Rosen 渲染服务 | `adapter/ohos/entrance/ace_container.cpp` SetView/SetViewNew | `foundation/graphic/graphic_2d` | RSUIDirector IPC 通信；Rosen::Window 窗口绑定 |
+| Rosen 渲染服务 | `adapter/ohos/entrance/ace_container.cpp` SetView/SetViewNew | `<OH_ROOT>/foundation/graphic/graphic_2d` | RSUIDirector IPC 通信；Rosen::Window 窗口绑定 |
 | Ability 框架 | `adapter/ohos/entrance/ui_content_impl.cpp` | `<OH_ROOT>/foundation/ability/ability_runtime` | AbilityContext/AceAbility/AceFormAbility 系统入口 |
 | 窗口管理 | `adapter/ohos/entrance/ace_container.cpp` | `<OH_ROOT>/foundation/window/window_manager` | Rosen::Window 创建/销毁/SceneSession |
 | 输入管理 | `adapter/ohos/osal/` MMI 事件转换 | `multimodalinput/input` | libmmi-client 触控/按键/鼠标事件 |
 | 资源管理 | `adapter/ohos/osal/resource_adapter_impl.cpp` | `global/i18n`, `global/resource_management` | ResourceManager locale + 资源适配 |
-| HiLog/HiTrace/HiSysEvent | `adapter/ohos/osal/log_wrapper.cpp`, `event_report.cpp`, `ace_trace.cpp` | `base/hiviewdfx/hilog`, `hitrace`, `hisysevent` | 日志/打点/事件上报 |
-| HiCollie | `adapter/ohos/osal/perf_interfaces.cpp` | `base/hiviewdfx/hicollie` | Watchdog/ANR 检测 |
-| FFRT | `adapter/ohos/osal/` 条件编译 | `foundation/resourceschedule/ffrt` | 异步任务调度 |
+| HiLog/HiTrace/HiSysEvent | `adapter/ohos/osal/log_wrapper.cpp`, `event_report.cpp`, `ace_trace.cpp` | `<OH_ROOT>/base/hiviewdfx/hilog`, `hitrace`, `hisysevent` | 日志/打点/事件上报 |
+| HiCollie | `adapter/ohos/osal/perf_interfaces.cpp` | `<OH_ROOT>/base/hiviewdfx/hicollie` | Watchdog/ANR 检测 |
+| FFRT | `adapter/ohos/osal/` 条件编译 | `<OH_ROOT>/foundation/resourceschedule/ffrt` | 异步任务调度 |
 | 图片框架 | `adapter/ohos/osal/image_source_ohos.cpp` | `multimedia/image_framework` | ImageSource/PixelMap 解码 |
 | dlopen 动态加载 | `adapter/ohos/osal/dynamic_module_helper.cpp` 等 | 各独立 .so（libai_adapter/libimage_analyzer/libace_network 等） | 组件模块/AI/网络等延迟加载 |
 

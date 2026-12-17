@@ -31,7 +31,7 @@ DFX Dump Mechanism 是引擎内部能力，没有独立 SDK API。Inspector 功�
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
 | zlib 压缩 | `frameworks/base/log/dump_log.cpp` | third_party/zlib | `zlib.h` | deflateInit/deflate/deflateEnd dump 输出压缩（条件编译 OHOS_PLATFORM） |
-| RenderService RSUIDirector | `frameworks/core/pipeline_ng/pipeline_context.cpp` | `foundation/graphic/graphic_2d` | `render_service_client/core/ui/rs_ui_context.h` | Dump 时 GetRSUIDirector → GetIndex 写入 transactionFlags |
+| RenderService RSUIDirector | `frameworks/core/pipeline_ng/pipeline_context.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `render_service_client/core/ui/rs_ui_context.h` | Dump 时 GetRSUIDirector → GetIndex 写入 transactionFlags |
 | Accessibility 框架 | `adapter/ohos/osal/js_accessibility_manager.cpp` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility/accessibility_hidumper_osal.h` | 可访问性 hidumper 适配层 |
 | hidumper 系统命令 | `adapter/ohos/entrance/ace_container.cpp` | 系统 hidumper 工具 | 命令行 → AceContainer::Dump binder 入口 | 外部 hidumper 命令通过 binder 线程调入引擎 |
 

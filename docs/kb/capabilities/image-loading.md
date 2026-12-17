@@ -49,9 +49,9 @@ API 检索建议：
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图片解码与 PixelMap | `frameworks/core/components_ng/image_provider/`、`frameworks/core/image/image_loader.cpp` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/` | ImageSource、PixelMap 和图片解码入口 |
-| 图形绘制 | `frameworks/core/components_ng/image_provider/drawing_image_data.cpp`、`frameworks/core/components_ng/render/adapter/` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/` | 图片数据转换和 CanvasImage 绘制入口 |
-| 资源管理 | `frameworks/core/image/image_loader.cpp` | `base/global/resource_management` | `interfaces/inner_api/include/resource_manager.h` | Resource 类型图片数据读取入口 |
+| 图片解码与 PixelMap | `frameworks/core/components_ng/image_provider/`、`frameworks/core/image/image_loader.cpp` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/` | ImageSource、PixelMap 和图片解码入口 |
+| 图形绘制 | `frameworks/core/components_ng/image_provider/drawing_image_data.cpp`、`frameworks/core/components_ng/render/adapter/` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/` | 图片数据转换和 CanvasImage 绘制入口 |
+| 资源管理 | `frameworks/core/image/image_loader.cpp` | `<OH_ROOT>/base/global/resource_management` | `interfaces/inner_api/include/resource_manager.h` | Resource 类型图片数据读取入口 |
 
 ### 测试入口
 

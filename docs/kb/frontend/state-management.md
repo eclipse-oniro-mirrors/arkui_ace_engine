@@ -65,7 +65,7 @@ State Management（状态管理）是 ArkUI 声明式前端的引擎内部子系
 
 ### API 入口
 
-状态管理没有 C API / Modifier / NAPI 范式，对外通过 ArkTS 装饰器语法和 `@ohos.arkui.StateManagement` 模块暴露。SDK 声明文件位于 `interface/sdk-js` 仓（不在本仓内），以下路径以 `<OH_ROOT>` 表示 OpenHarmony 根目录。
+状态管理没有 C API / Modifier / NAPI 范式，对外通过 ArkTS 装饰器语法和 `@ohos.arkui.StateManagement` 模块暴露。SDK 声明文件位于 `<OH_ROOT>/interface/sdk-js` 仓（不在本仓内），以下路径以 `<OH_ROOT>` 表示 OpenHarmony 根目录。
 
 | 范式 | 稳定路径 | 说明 |
 |------|----------|------|

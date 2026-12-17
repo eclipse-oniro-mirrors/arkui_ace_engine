@@ -64,7 +64,7 @@ GridRow **已完成组件化改造**，前端组件定义和属性解析统一�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 窗口模式 | `frameworks/core/components_ng/pattern/grid_row/grid_row_layout_algorithm.cpp`、`frameworks/core/pipeline/container_window_manager.h`、`adapter/ohos/entrance/ace_container.cpp` | `foundation/window/window_manager` | `window_manager:libwm` | GridRow 通过 Pipeline 的 WindowManager 抽象取得窗口模式，参与响应式断点计算 |
+| 窗口模式 | `frameworks/core/components_ng/pattern/grid_row/grid_row_layout_algorithm.cpp`、`frameworks/core/pipeline/container_window_manager.h`、`adapter/ohos/entrance/ace_container.cpp` | `<OH_ROOT>/foundation/window/window_manager` | `window_manager:libwm` | GridRow 通过 Pipeline 的 WindowManager 抽象取得窗口模式，参与响应式断点计算 |
 
 ### 测试入口
 

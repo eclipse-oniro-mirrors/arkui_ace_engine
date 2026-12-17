@@ -61,7 +61,7 @@ Blank **已完成组件化改造**，前端组件定义和属性解析统一路�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图形绘制与 RenderService | `frameworks/core/components_ng/pattern/blank/blank_paint_method.cpp`、`frameworks/core/components_ng/render/drawing.h`、`frameworks/core/components_ng/render/adapter/rosen_render_context.cpp`、`frameworks/core/components_ng/render/adapter/rosen_render_context.h` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/`、`rosen/modules/render_service_client/core/` | Blank 的内容区域绘制及 Rosen 绘制区域同步入口 |
+| 图形绘制与 RenderService | `frameworks/core/components_ng/pattern/blank/blank_paint_method.cpp`、`frameworks/core/components_ng/render/drawing.h`、`frameworks/core/components_ng/render/adapter/rosen_render_context.cpp`、`frameworks/core/components_ng/render/adapter/rosen_render_context.h` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/`、`rosen/modules/render_service_client/core/` | Blank 的内容区域绘制及 Rosen 绘制区域同步入口 |
 
 ### 测试入口
 

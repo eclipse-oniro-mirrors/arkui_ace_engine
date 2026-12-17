@@ -72,9 +72,9 @@ Search 组件**已完成组件化改造**，属性解析统一到 `pattern/searc
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 震感反馈 | `adapter/ohos/entrance/vibrator/vibrator_utils.cpp`、`frameworks/core/common/vibrator/vibrator_utils.h` | `base/sensors/miscdevice` | `interfaces/inner_api/vibrator/vibrator_agent.h` | `enableHapticFeedback` 门控 `VibratorUtils::StartVibraFeedback` → `Sensors::StartVibrator`；需 `ohos.permission.VIBRATE` |
-| 图形绘制 / 排版 | 经子 `TextFieldPattern` 间接依赖 | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/`、`frameworks/text/interface/export/rosen_text/` | Search 将文本渲染委托给子 TextField，间接依赖 Rosen 绘制和排版 |
-| 剪贴板 / UDMF | 经子 `TextFieldPattern` 间接依赖 | `foundation/distributeddatamgr/pasteboard`、`foundation/distributeddatamgr/udmf` | — | 复制/剪切/粘贴/拖拽经子 TextField 间接依赖 |
+| 震感反馈 | `adapter/ohos/entrance/vibrator/vibrator_utils.cpp`、`frameworks/core/common/vibrator/vibrator_utils.h` | `<OH_ROOT>/base/sensors/miscdevice` | `interfaces/inner_api/vibrator/vibrator_agent.h` | `enableHapticFeedback` 门控 `VibratorUtils::StartVibraFeedback` → `Sensors::StartVibrator`；需 `ohos.permission.VIBRATE` |
+| 图形绘制 / 排版 | 经子 `TextFieldPattern` 间接依赖 | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/`、`frameworks/text/interface/export/rosen_text/` | Search 将文本渲染委托给子 TextField，间接依赖 Rosen 绘制和排版 |
+| 剪贴板 / UDMF | 经子 `TextFieldPattern` 间接依赖 | `<OH_ROOT>/foundation/distributeddatamgr/pasteboard`、`<OH_ROOT>/foundation/distributeddatamgr/udmf` | — | 复制/剪切/粘贴/拖拽经子 TextField 间接依赖 |
 
 ### 测试入口
 

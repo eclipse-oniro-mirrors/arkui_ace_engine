@@ -68,7 +68,7 @@ Bubble Pattern 已完成组件化改造，`bridge/` 目录存在动态模块入�
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
 | 窗口子系统 | `frameworks/core/components_ng/pattern/bubble/bubble_pattern.cpp` | `window_manager` | `interfaces/innerkits/wm/window_manager.h` | 气泡子窗口创建与管理 |
-| 图形渲染 | `frameworks/core/components_ng/pattern/bubble/bubble_paint_method.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制气泡背景、圆角、阴影、箭头 |
+| 图形渲染 | `frameworks/core/components_ng/pattern/bubble/bubble_paint_method.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制气泡背景、圆角、阴影、箭头 |
 | 无障碍框架 | `frameworks/core/components_ng/pattern/bubble/bubble_accessibility_property.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | 气泡无障碍属性上报和操作响应 |
 
 ### 测试入口

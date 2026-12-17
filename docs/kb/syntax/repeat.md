@@ -45,7 +45,7 @@ API 检索建议：在 SDK 中搜索 `Repeat`、`RepeatAttribute`、`virtualScro
 | UT（v2） | `test/unittest/core/syntax/repeat_virtual_2_test_ng.cpp`、`repeat_virtual_2_syntax_test_ng_advanced.cpp`、`repeat_virtual_2_model_test_ng.cpp`、`repeat_virtual_2_caches_test_ng.cpp` | v2 RID 缓存 / active range / recycle |
 | UT（v1） | `test/unittest/core/syntax/repeat_virtual_test_ng.cpp`、`repeat_virtual_test_ng_2.cpp`、`repeat_virtual_model_test_ng.cpp`、`repeat_virtual_scroll_syntax_test_ng_advanced.cpp` | v1（已废弃）兼容回归 |
 | TS 单测 | state-mgmt 单测（`pu_repeat_impl.ts`） | key 生成 / diff 三 case / 复用抑制 |
-| XTS | `test/xts` | dynamic/static 双范式端到端 |
+| XTS | `<OH_ROOT>/test/xts` | dynamic/static 双范式端到端 |
 | Spec 功能域 | `specs/07-frontend/05-render-control/03-repeat/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `07-05-03` 功能域注册入口 |
 

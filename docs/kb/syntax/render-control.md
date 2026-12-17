@@ -43,7 +43,7 @@ API 检索建议：在 SDK 中搜索 `ForEach`、`ForEachAttribute`、`If`、`If
 | UT | `test/unittest/core/syntax/for_each_syntax_test_ng.cpp`、`for_each_test_ng_ai.cpp` | ForEach id-diff / MoveData / 脏标记 |
 | UT | `test/unittest/core/syntax/arkoala_for_each_test_ng.cpp`、`arkoala_for_each_test_ng_ai.cpp` | C-API（Arkoala）ForEach 节点 |
 | TS 单测 | state-mgmt 单测（`ifElseBranchUpdateFunction` / ForEach diff） | TS 分支 / diff |
-| XTS | `test/xts` | static 范式 If/ElseIf/Else、ForEach 端到端 |
+| XTS | `<OH_ROOT>/test/xts` | static 范式 If/ElseIf/Else、ForEach 端到端 |
 | Spec 功能域 | `specs/07-frontend/05-render-control/01-render-control-syntax/` | 设计与验收契约 |
 | Spec 总索引 | `specs/index.md` | `07-05-01` 功能域注册入口 |
 

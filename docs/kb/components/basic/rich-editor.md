@@ -80,12 +80,12 @@ RichEditor **已完成组件化改造**，`bridge/` 子目录存在于 pattern �
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图形绘制 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_paint_method.cpp`、`rich_editor_content_modifier.cpp` | `foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/*`、`rosen/modules/render_service_base/include/*` | Rosen + Skia 绘制、Canvas 绑定 |
-| 排版引擎 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_layout_algorithm.cpp` | `foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | 段落排版、文本测量、命中检测 |
-| IME 输入法 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（TextInputClient 实现） | `foundation/multimodalinput/input` | `interfaces/innerkits/include/` | IME 连接、文本插入/删除、预上屏 |
-| 剪贴板 | `frameworks/core/common/clipboard/`、`adapter/ohos/capability/clipboard/` | `foundation/distributeddatamgr/pasteboard` | `framework/innerkits/include/pasteboard_client.h` | 复制/剪切/粘贴、富文本剪贴板 |
-| UDMF / 拖拽数据 | `frameworks/core/common/udmf/udmf_client.h`、`adapter/ohos/capability/udmf/` | `foundation/distributeddatamgr/udmf` | `interfaces/innerkits/client/udmf_client.h` | 文本拖拽、跨应用数据交换 |
-| 图片 / PixelMap | `frameworks/core/components_ng/render/adapter/pixelmap_image.*` | `foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h` | ImageSpan 图片内容、拖拽预览 |
+| 图形绘制 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_paint_method.cpp`、`rich_editor_content_modifier.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/*`、`rosen/modules/render_service_base/include/*` | Rosen + Skia 绘制、Canvas 绑定 |
+| 排版引擎 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_layout_algorithm.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | 段落排版、文本测量、命中检测 |
+| IME 输入法 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（TextInputClient 实现） | `<OH_ROOT>/foundation/multimodalinput/input` | `interfaces/innerkits/include/` | IME 连接、文本插入/删除、预上屏 |
+| 剪贴板 | `frameworks/core/common/clipboard/`、`adapter/ohos/capability/clipboard/` | `<OH_ROOT>/foundation/distributeddatamgr/pasteboard` | `framework/innerkits/include/pasteboard_client.h` | 复制/剪切/粘贴、富文本剪贴板 |
+| UDMF / 拖拽数据 | `frameworks/core/common/udmf/udmf_client.h`、`adapter/ohos/capability/udmf/` | `<OH_ROOT>/foundation/distributeddatamgr/udmf` | `interfaces/innerkits/client/udmf_client.h` | 文本拖拽、跨应用数据交换 |
+| 图片 / PixelMap | `frameworks/core/components_ng/render/adapter/pixelmap_image.*` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h` | ImageSpan 图片内容、拖拽预览 |
 | 振动反馈 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（enableHapticFeedback） | `<OH_ROOT>/base/sensors/miscdevice` | `<OH_ROOT>/base/sensors/miscdevice/interfaces/inner_api/vibrator/vibrator_agent.h` | 长按/滑动触觉反馈 |
 | AI 数据检测 | `frameworks/core/components_ng/pattern/rich_editor/rich_editor_pattern.cpp`（DataDetectorAdapter） | AI 服务适配层 | — | 电话/邮箱/网址实体识别 |
 

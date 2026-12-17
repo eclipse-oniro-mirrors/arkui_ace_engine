@@ -84,10 +84,10 @@ UISession 是框架内部 IPC 通道，没有独立 SDK API。IPC 接口通过 `
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 说明 |
 |----------|----------|-----------|------|
-| WMS 窗口管理 | `adapter/ohos/entrance/ui_session/ui_content_proxy.cpp` | `foundation/window/window_manager` | GetUIContentRemoteObj 获取焦点窗口 IUiContentService |
-| Samgr 系统能力 | `adapter/ohos/entrance/ui_session/ui_session_manager_ohos.cpp` | `foundation/systemabilitymgr` | SA 注册/死亡监听/IPC 代理获取 |
+| WMS 窗口管理 | `adapter/ohos/entrance/ui_session/ui_content_proxy.cpp` | `<OH_ROOT>/foundation/window/window_manager` | GetUIContentRemoteObj 获取焦点窗口 IUiContentService |
+| Samgr 系统能力 | `adapter/ohos/entrance/ui_session/ui_session_manager_ohos.cpp` | `<OH_ROOT>/foundation/systemabilitymgr` | SA 注册/死亡监听/IPC 代理获取 |
 | Ashmem 共享内存 | `interfaces/inner_api/ui_session/ui_session_ipc_util.h` | `commonlibrary/c_utils` | 大字符串跨进程传输 |
-| ArkWeb | `adapter/ohos/entrance/ace_translate_manager.cpp` | `foundation/arkui/ace_engine`（Web 组件） | WebView 翻译通道 |
+| ArkWeb | `adapter/ohos/entrance/ace_translate_manager.cpp` | `<OH_ROOT>/foundation/arkui/ace_engine`（Web 组件） | WebView 翻译通道 |
 
 ### Spec 路由
 

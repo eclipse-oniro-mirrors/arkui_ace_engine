@@ -59,8 +59,8 @@ TextPickerDialog 已组件化，`adapter/ohos/osal/dynamic_module_helper.cpp` �
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 触觉反馈 | `frameworks/core/components_ng/pattern/text_picker/textpicker_column_pattern.cpp` | `foundation/multimedia/player_framework` | `audio_haptic` | 选择列滚动的音频触觉控制入口 |
-| 振动适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `base/sensors/miscdevice` | `vibrator_interface_native` | OHOS 平台振动适配入口 |
+| 触觉反馈 | `frameworks/core/components_ng/pattern/text_picker/textpicker_column_pattern.cpp` | `<OH_ROOT>/foundation/multimedia/player_framework` | `audio_haptic` | 选择列滚动的音频触觉控制入口 |
+| 振动适配 | `adapter/ohos/entrance/picker/`、`adapter/ohos/entrance/vibrator/` | `<OH_ROOT>/base/sensors/miscdevice` | `vibrator_interface_native` | OHOS 平台振动适配入口 |
 
 ### 测试入口
 

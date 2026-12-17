@@ -57,7 +57,7 @@ Layout Framework 本身是引擎内部机制，没有独立 SDK API。应用侧�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| Rosen / RenderService | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp`、`frameworks/core/components_ng/render/adapter/rosen_render_context.h` | `foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/`、`rosen/modules/render_service_base/include/` | `FrameNode` 完成布局后经 `RenderContext` 抽象同步几何属性，Rosen 适配层持有并更新 RS 节点 |
+| Rosen / RenderService | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp`、`frameworks/core/components_ng/render/adapter/rosen_render_context.h` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/`、`rosen/modules/render_service_base/include/` | `FrameNode` 完成布局后经 `RenderContext` 抽象同步几何属性，Rosen 适配层持有并更新 RS 节点 |
 
 ### 测试入口
 
