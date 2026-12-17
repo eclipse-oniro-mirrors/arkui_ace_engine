@@ -2782,7 +2782,14 @@ void FormPattern::InitAddFormSurfaceChangeAndDetachCallback(int32_t instanceID)
     formManagerBridge_->AddFormSurfaceDetachCallback([weak = WeakClaim(this), instanceID]() {
         auto formPattern = weak.Upgrade();
         CHECK_NULL_VOID(formPattern);
-        formPattern->FireFormSurfaceDetachCallback();
+        formPattern->formTaskExecutor_->PostUITask(
+            [weak, instanceID] {
+                ContainerScope scope(instanceID);
+                auto form = weak.Upgrade();
+                CHECK_NULL_VOID(form);
+                form->FireFormSurfaceDetachCallback();
+            },
+            "ArkUIFormFireSurfaceDetach");
     });
 
     formManagerBridge_->AddActionEventHandle([weak = WeakClaim(this), instanceID](const std::string& action) {
