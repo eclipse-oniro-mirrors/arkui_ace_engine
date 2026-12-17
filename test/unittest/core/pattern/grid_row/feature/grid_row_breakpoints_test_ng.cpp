@@ -417,6 +417,9 @@ HWTEST_F(GridRowBreakPointsTestNG, ProcessGridSizeType_WindowSize08, TestSize.Le
     container->SetApiTargetVersion((int32_t)PlatformVersion::VERSION_TWENTY);
     EXPECT_TRUE(Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY));
     V2::GridSizeType result = V2::GridContainerUtils::ProcessGridSizeType(breakpoints, size, mode, pipeline);
+    /**
+     * @tc.expected: result == LG
+     */
     EXPECT_EQ(result, V2::GridSizeType::LG);
 }
 
@@ -438,6 +441,9 @@ HWTEST_F(GridRowBreakPointsTestNG, ProcessGridSizeType_WindowSize09, TestSize.Le
     auto container = Container::Current();
     ASSERT_NE(container, nullptr);
     container->SetApiTargetVersion((int32_t)PlatformVersion::VERSION_TWENTY);
+    /**
+     * @tc.expected: APITargetVersion >= 20
+     */
     EXPECT_TRUE(Container::GreatOrEqualAPITargetVersion(PlatformVersion::VERSION_TWENTY));
     V2::GridSizeType result = V2::GridContainerUtils::ProcessGridSizeType(breakpoints, size, mode, pipeline);
     /**

@@ -1162,6 +1162,25 @@ struct SimpleSegmentButtonV2 {
     .direction(this.languageDirection)
   }
 
+  @Monitor('items')
+  onItemsChange(): void {
+    this.logInvalidItems();
+  }
+
+  aboutToAppear(): void {
+    this.logInvalidItems();
+  }
+
+  private logInvalidItems(): void {
+    const items = this.items ?? EMPTY_ITEMS;
+    const firstInvalidIndex: number = items.findIndex(
+      (item: SegmentButtonV2Item | undefined): boolean => item === undefined || item === null);
+    if (firstInvalidIndex !== -1) {
+      console.error(`[SegmentButtonV2][Simple] items contains invalid (undefined/null) entry ` +
+        `at index ${firstInvalidIndex}, total length ${items.length}`);
+    }
+  }
+
   private getItems(): SegmentButtonV2Items {
     return this.items ?? EMPTY_ITEMS;
   }
@@ -1594,6 +1613,25 @@ export struct MultiCapsuleSegmentButtonV2 {
   private getFocusPriority(repeatItem: RepeatItem<SegmentButtonV2Item>): FocusPriority | undefined {
     const selectedIndexes = this.selectedIndexes ?? [];
     return Math.min(...selectedIndexes) === repeatItem.index ? FocusPriority.PREVIOUS : FocusPriority.AUTO;
+  }
+
+  @Monitor('items')
+  onItemsChange(): void {
+    this.logInvalidItems();
+  }
+
+  aboutToAppear(): void {
+    this.logInvalidItems();
+  }
+
+  private logInvalidItems(): void {
+    const items = this.items ?? EMPTY_ITEMS;
+    const firstInvalidIndex: number = items.findIndex(
+      (item: SegmentButtonV2Item | undefined): boolean => item === undefined || item === null);
+    if (firstInvalidIndex !== -1) {
+      console.error(`[SegmentButtonV2][MultiCapsule] items contains invalid (undefined/null) entry ` +
+        `at index ${firstInvalidIndex}, total length ${items.length}`);
+    }
   }
 
   getItems(): SegmentButtonV2Items {
