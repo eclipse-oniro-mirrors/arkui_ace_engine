@@ -626,6 +626,14 @@ bool AceContainer::MaybeRelease()
     }
 }
 
+RefPtr<PipelineBase> AceContainer::ExchangePipelineContext(RefPtr<PipelineBase> context)
+{
+    // Match GetPipelineContext(). Construct the new pipeline and release the old one outside the lock.
+    std::lock_guard<std::mutex> lock(pipelineMutex_);
+    context.Swap(pipelineContext_);
+    return context;
+}
+
 void AceContainer::Destroy()
 {
     LOGI("AceContainer Destroy begin");
@@ -637,13 +645,8 @@ void AceContainer::Destroy()
     RemoveWatchSystemParameter();
     RemoveUISessionCallbacks();
     ReleaseResourceAdapter();
-    if (pipelineContext_ && taskExecutor_) {
+    if (auto context = taskExecutor_ ? ExchangePipelineContext(nullptr) : nullptr) {
         // 1. Destroy Pipeline on UI thread.
-        RefPtr<PipelineBase> context;
-        {
-            std::lock_guard<std::mutex> lock(pipelineMutex_);
-            context.Swap(pipelineContext_);
-        }
         auto uiTask = [context]() { context->Destroy(); };
         if (GetSettings().usePlatformAsUIThread) {
             uiTask();
@@ -2964,8 +2967,8 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
     auto uiTranslateManager = std::make_shared<UiTranslateManagerImpl>(taskExecutor_);
 #ifndef NG_BUILD
     if (useNewPipeline_) {
-        pipelineContext_ = AceType::MakeRefPtr<NG::PipelineContext>(
-            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId);
+        ExchangePipelineContext(AceType::MakeRefPtr<NG::PipelineContext>(
+            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId));
         pipelineContext_->SetTextFieldManager(AceType::MakeRefPtr<NG::TextFieldManagerNG>());
         auto pipeline = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
         UiSessionManager::GetInstance()->SaveTranslateManager(uiTranslateManager, instanceId_);
@@ -2976,13 +2979,13 @@ void AceContainer::AttachView(std::shared_ptr<Window> window, const RefPtr<AceVi
         }
     } else {
         LOGI("Create old pipeline.");
-        pipelineContext_ = AceType::MakeRefPtr<PipelineContext>(
-            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId);
+        ExchangePipelineContext(AceType::MakeRefPtr<PipelineContext>(
+            window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId));
         pipelineContext_->SetTextFieldManager(AceType::MakeRefPtr<TextFieldManager>());
     }
 #else
-    pipelineContext_ = AceType::MakeRefPtr<NG::PipelineContext>(
-        window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId);
+    ExchangePipelineContext(AceType::MakeRefPtr<NG::PipelineContext>(
+        window, taskExecutor_, assetManager_, resRegister_, frontend_, instanceId));
     pipelineContext_->SetTextFieldManager(AceType::MakeRefPtr<NG::TextFieldManagerNG>());
     auto pipeline = AceType::DynamicCast<NG::PipelineContext>(pipelineContext_);
     UiSessionManager::GetInstance()->SaveTranslateManager(uiTranslateManager, instanceId_);
