@@ -30,7 +30,7 @@ DFX Trace 是引擎内部能力，没有独立 SDK API。PerfMonitor 通过 C AP
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
-| HiTraceMeter | `adapter/ohos/osal/ace_trace.cpp` | `<OH_ROOT>/base/hiviewdfx/hitrace` | `hitrace_meter.h` | StartTrace/FinishTrace/StartAsyncTrace/CountTrace/StartTraceEx/FinishTraceEx，HITRACE_TAG_ACE （原：`adapter/ohos/osal/frame_trace_adapter_impl.cpp`） （原：`base/startup/init`）|
+| HiTraceMeter | `adapter/ohos/osal/ace_trace.cpp` | `<OH_ROOT>/base/hiviewdfx/hitrace` | `hitrace_meter.h` | StartTrace/FinishTrace/StartAsyncTrace/CountTrace/StartTraceEx/FinishTraceEx，HITRACE_TAG_ACE|
 | HiTraceChain | `adapter/ohos/osal/trace_id_impl.cpp` | `<OH_ROOT>/base/hiviewdfx/hitrace` | `hitrace/trace.h` | HiTraceChain::GetId/SetId/ClearId 跨线程 trace ID 传播 |
 | FFRT 帧感知调度 | `adapter/ohos/osal/frame_trace_adapter_impl.cpp` | `<OH_ROOT>/foundation/resourceschedule/frame_aware_sched` | `frame_trace.h` | FRAME_TRACE::TraceAndExecute/FrameAwareTraceEnable/IsEnabled |
 | HiCollie Watchdog | `adapter/ohos/osal/perf_interfaces.cpp` | `<OH_ROOT>/base/hiviewdfx/hicollie` | `xcollie/watchdog.h` | Watchdog::GetInstance().SetScrollState() 滚动状态监控 |

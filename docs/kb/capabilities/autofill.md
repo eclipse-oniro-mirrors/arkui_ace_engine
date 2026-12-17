@@ -58,7 +58,7 @@ AutoFill 是跨组件通用能力，覆盖 TextInput（主载体）、TextArea�
 | 单元测试 | `test/unittest/core/pattern/text_input/text_field_content_modifier_test.cpp` | Content Modifier |
 | 单元测试 | `test/unittest/core/pattern/text_input/text_field_model_static_test.cpp` | 静态 Model nullopt 行为 |
 | 单元测试 | `test/unittest/core/pattern/text_input/text_field_manager_test_ng.cpp`、`text_field_manager_test_ng_two.cpp` | TextFieldManager 触发管线 |
-| C-API 测试 | `test/unittest/capi/modifiers/`（GN target: `capi_all_modifiers_test`） | NDK AutoFill 属性设置/查询/重置 （原：`test/unittest/capi/accessors/capi_all_modifiers_test`）|
+| C-API 测试 | `test/unittest/capi/modifiers/`（GN target: `capi_all_modifiers_test`） | NDK AutoFill 属性设置/查询/重置|
 
 ### 相关 Spec
 

@@ -58,7 +58,7 @@ IsolatedComponent 暂无独立的 ArkTS Bridge 文件和 node_modifier 文件；
 | 类型 | 稳定路径 | 用途 |
 |------|----------|------|
 | Isolated Pattern 单元测试 | `test/unittest/core/pattern/ui_extension/isolated_pattern_test_ng.cpp` | IsolatedPattern 回归 |
-| IsolatedComponent 组件单测 | `test/unittest/core/pattern/ui_extension/`（`isolated_component/` 子目录尚未创建，测试合入 `isolated_pattern_test_ng.cpp`） | IsolatedComponent 组件级回归 （原：`test/unittest/core/pattern/ui_extension/isolated_component/`）|
+| IsolatedComponent 组件单测 | `test/unittest/core/pattern/ui_extension/`（`isolated_component/` 子目录尚未创建，测试合入 `isolated_pattern_test_ng.cpp`） | IsolatedComponent 组件级回归|
 | Accessibility 适配测试 | `test/unittest/core/pattern/ui_extension/accessibility_session_adapter_isolated_component_test_ng.cpp` | Isolated 无障碍适配回归 |
 | UIExtension 家族共享测试 | `test/unittest/core/pattern/ui_extension/` | Platform、Surface、Session 等共享基础设施回归 |
 | Context registry | `docs/context_registry.json` | IsolatedComponent 的 KB、Spec、源码、API 和测试统一路由 |
