@@ -17,9 +17,12 @@ idlize_gen_bridges_output_path = "$idlize_gen_output_path/sig/arkoala-arkts/fram
 
 declare_args() {
   # Suffix of the ArkTS files written by idlize: "ets" or "ats".
-  # "ats" is not enabled yet: the deployment configuration
-  # (generation_config/instructive-config.json) and the ArkTS build of
-  # koala_projects/arkoala-arkts still assume .ets files.
+  # This is the single switch that enables the .ats flow: it is forwarded to
+  # the idlize runner (--arkts-extension) so arkgen/ohosgen emit .ats files,
+  # and it also maps the deployment configuration
+  # (generation_config/instructive-config.json) to .ats file names.
+  # "ats" is not enabled yet: the API declaration files are still .d.ets and
+  # the ArkTS build of koala_projects/arkoala-arkts still assumes .ets files.
   idlize_arkts_extension = "ets"
 }
 

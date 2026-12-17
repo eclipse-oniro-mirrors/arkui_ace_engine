@@ -62,7 +62,7 @@ def write_content_signature(stamp, files):
         destination.write_text(content, encoding="utf-8")
 
 
-def load_config(config_path):
+def load_config(config_path, arkts_extension='ets'):
     """
     Load configuration from JSON file.
 
@@ -76,6 +76,10 @@ def load_config(config_path):
             ...
         ]
     }
+
+    Managed ignore entries name generated ArkTS files with the `.ets` suffix;
+    when the generator is configured to emit `.ats` files (arkts_extension
+    "ats"), the entries are rewritten to `.ats` accordingly.
 
     Returns (ignore_set, native_list). Both empty if file missing or invalid.
     """
@@ -98,6 +102,8 @@ def load_config(config_path):
         if isinstance(managed.get('ignore'), list):
             for item in managed['ignore']:
                 normalized = str(item).replace('\\', '/')
+                if arkts_extension == 'ats' and normalized.endswith('.ets'):
+                    normalized = normalized[:-len('.ets')] + '.ats'
                 ignore_list.add(normalized)
             print(f"Loaded {len(ignore_list)} files from managed ignore list")
 
@@ -350,6 +356,12 @@ def main():
 
     parser.add_argument('--native-stamp')
     parser.add_argument('--depfile')
+    parser.add_argument(
+        '--arkts-extension',
+        default='ets',
+        choices=['ets', 'ats'],
+        help='Suffix of the generated ArkTS files (default: ets)'
+    )
     args = parser.parse_args()
 
     print("=" * 60)
@@ -357,7 +369,7 @@ def main():
     print("=" * 60)
     print()
 
-    ignore_list, native_list = load_config(args.config)
+    ignore_list, native_list = load_config(args.config, args.arkts_extension)
     if ignore_list:
         print(f"Ignore list: {sorted(ignore_list)}")
         print()

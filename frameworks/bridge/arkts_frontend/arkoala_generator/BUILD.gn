@@ -164,6 +164,8 @@ if (!build_ohos_sdk && !(defined(is_arkui_x) && is_arkui_x)) {
       rebase_path("$target_out_dir/idlize_native_signature"),
       "--depfile",
       rebase_path(depfile, root_build_dir),
+      "--arkts-extension",
+      idlize_arkts_extension,
     ]
     deps = [ ":runner_gen_code" ]
     public_deps = [ ":runner_gen_code" ]
