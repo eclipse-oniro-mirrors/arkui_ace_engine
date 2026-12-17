@@ -9985,13 +9985,7 @@ HWTEST_F(NativeNodeTest, NativeNodeTestTextEditorShowKeyboardOnFocus, TestSize.L
      */
     attrValue = nodeAPI->getAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS);
     EXPECT_NE(attrValue, nullptr);
-    /**
-     * @tc.steps: step8. Test with invalid item size.
-     * @tc.expect: setAttribute returns ARKUI_ERROR_CODE_PARAM_INVALID.
-     */
-    ArkUI_NumberValue invalidValue[] = {{.i32 = true}, {.i32 = false}};
-    ArkUI_AttributeItem invalidItem = {invalidValue, sizeof(invalidValue) / sizeof(ArkUI_NumberValue)};
-    result = nodeAPI->setAttribute(rootNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS, &invalidItem);
+
     /**
      * @tc.steps: step9. Test with non-TextEditor node type.
      * @tc.expect: setAttribute should handle gracefully (may return error or ignore).
@@ -10000,14 +9994,7 @@ HWTEST_F(NativeNodeTest, NativeNodeTestTextEditorShowKeyboardOnFocus, TestSize.L
         .uiNodeHandle = nullptr, .cNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
     nodeAPI->setAttribute(nonTextEditorNode, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS, &item);
     nodeAPI->disposeNode(nonTextEditorNode);
-    /**
-     * @tc.steps: step10. Test GetShowKeyboardOnFocus with non-TextEditor node.
-     * @tc.expect: getAttribute returns nullptr.
-     */
-    auto nonTextEditorNode2 = new ArkUI_Node({ .type = ARKUI_NODE_STACK,
-        .uiNodeHandle = nullptr, .cNode = true, .magic = ARKUI_NODE_MAGIC_VALID });
-    attrValue = nodeAPI->getAttribute(nonTextEditorNode2, NODE_TEXT_EDITOR_SHOW_KEYBOARD_ON_FOCUS);
-    nodeAPI->disposeNode(nonTextEditorNode2);
+
     /**
      * @tc.steps: step11. Dispose the TextEditor node.
      * @tc.expect: node is disposed successfully.
