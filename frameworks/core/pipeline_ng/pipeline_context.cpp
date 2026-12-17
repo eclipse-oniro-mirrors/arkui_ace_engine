@@ -6066,6 +6066,9 @@ void PipelineContext::WindowFocus(bool isFocus)
         TAG_LOGI(AceLogTag::ACE_FOCUS, "Window: %{public}d lost focus.", windowId_);
         RestoreDefault(0, MouseStyleChangeReason::WINDOW_LOST_FOCUS_RESET_MOUSESTYLE);
         RootLostFocus(BlurReason::WINDOW_BLUR);
+        if (eventManager_) {
+            eventManager_->ClearRelaxedRealKeys();
+        }
         NotifyPopupDismiss();
         if (isRightMouseMappingActive_ && onRightMouseMappingCancel_) {
             onRightMouseMappingCancel_();

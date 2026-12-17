@@ -1411,29 +1411,69 @@ HWTEST_F(PcCommandEntryTest, StandardEntry_ClosesAxisSessionWhenWheelScrollIsInt
     EXPECT_FALSE(manager_->HasPendingWorkflow());
 }
 
-HWTEST_F(PcCommandEntryTest, StandardEntry_RejectsEveryCommandWhileRealOperationIsActive, TestSize.Level1)
+HWTEST_F(PcCommandEntryTest, StandardEntry_AdmissionMatchesRealInputClass, TestSize.Level1)
 {
+    // Conflict-matrix admission: a real key in flight only rejects press_key; real
+    // pointer input in flight only rejects pointer-class commands. Classes do not
+    // cross-block (R-8.2/R-8.3). Key input is RealInput(3); pointer inputs are
+    // touch(0) / mouse(1) / axis(2).
     for (size_t input = 0; input < 4; ++input) {
-        for (const auto& command : PC_ENTRY_COMMANDS) {
+        for (size_t command = 0; command < PC_ENTRY_COMMANDS.size(); ++command) {
             Reset();
             // Track the DOWN even when no relaxed manager has been created yet.
             events_->relaxedInteractionManager_.Reset();
             RealInput(input);
             events_->relaxedInteractionManager_ = manager_;
-            Submit(command);
-            ASSERT_EQ(results_.size(), 1U);
-            EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::USER_ACTION_PRIORITY);
-            EXPECT_EQ(frames_, 0U);
-            EXPECT_FALSE(manager_->HasPendingWorkflow());
-            EXPECT_TRUE(context_->touches.empty());
-            EXPECT_TRUE(context_->mice.empty());
-            EXPECT_TRUE(context_->keys.empty());
+            Submit(PC_ENTRY_COMMANDS[command]);
+            const bool commandIsKeyClass = command == 3; // press_key
+            const bool inputIsKeyClass = input == 3;
+            if (commandIsKeyClass == inputIsKeyClass) {
+                // Same class: the command is rejected with USER_ACTION_PRIORITY.
+                ASSERT_EQ(results_.size(), 1U) << command << ':' << input;
+                EXPECT_EQ(results_.front().errorType,
+                    RelaxedCommandErrorType::USER_ACTION_PRIORITY) << command << ':' << input;
+                EXPECT_EQ(frames_, 0U) << command << ':' << input;
+                EXPECT_FALSE(manager_->HasPendingWorkflow()) << command << ':' << input;
+                EXPECT_TRUE(context_->touches.empty()) << command << ':' << input;
+                EXPECT_TRUE(context_->keys.empty()) << command << ':' << input;
+            } else {
+                // Cross class: the command is admitted and keeps running.
+                EXPECT_TRUE(results_.empty()) << command << ':' << input;
+                EXPECT_TRUE(manager_->HasPendingWorkflow()) << command << ':' << input;
+                EXPECT_TRUE(context_->touches.empty()) << command << ':' << input;
+                EXPECT_TRUE(context_->keys.empty()) << command << ':' << input;
+            }
+            // Once the real input ends, the same command is admitted again.
+            manager_->Clear();
             RealInput(input, false, true);
-            Submit(command);
-            EXPECT_EQ(results_.size(), 1U);
-            EXPECT_TRUE(manager_->HasPendingWorkflow());
-            EXPECT_EQ(frames_, 1U);
+            size_t resultCount = results_.size();
+            Submit(PC_ENTRY_COMMANDS[command]);
+            EXPECT_EQ(results_.size(), resultCount) << command << ':' << input;
+            EXPECT_TRUE(manager_->HasPendingWorkflow()) << command << ':' << input;
         }
+    }
+}
+
+HWTEST_F(PcCommandEntryTest, InterruptMatrix_KeyboardDoesNotInterruptPointerCommands, TestSize.Level1)
+{
+    // Execution side of the conflict matrix (R-8.2/R-8.3): real keyboard input does
+    // not interrupt the running wheel_scroll / press_and_move (pointer-class)
+    // commands; only real pointer input preempts them.
+    for (size_t command : {1U, 2U}) { // wheel_scroll, press_and_move
+        Reset();
+        Submit(PC_ENTRY_COMMANDS[command]);
+        Flush();
+        EXPECT_TRUE(results_.empty()) << command;
+        EXPECT_TRUE(manager_->HasPendingWorkflow()) << command;
+        KeyEvent realKey(KeyCode::KEY_B, KeyAction::DOWN);
+        events_->HandleRelaxedInteractionKey(realKey);
+        EXPECT_TRUE(results_.empty()) << command;
+        EXPECT_TRUE(manager_->HasPendingWorkflow()) << command;
+        RealInput(TOUCH_INPUT); // a real touch preempts the pointer command
+        ASSERT_EQ(results_.size(), 1U) << command;
+        EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::USER_ACTION_PRIORITY) << command;
+        EXPECT_FALSE(manager_->HasPendingWorkflow()) << command;
+        manager_->Clear();
     }
 }
 
@@ -1490,18 +1530,25 @@ HWTEST_F(PcCommandEntryTest, StandardEntry_IgnoresAgentControllerInput, TestSize
 
 HWTEST_F(PcCommandEntryTest, StandardEntry_TracksIndependentDevicesUntilAllInputsEnd, TestSize.Level1)
 {
-    for (size_t input = 0; input < 4; ++input) {
+    // Real input is tracked per device: the command stays rejected until the last
+    // active device ends. Admission is class-separated, so the command class pairs
+    // with the input class: pointer inputs (touch / mouse / axis) pair with the
+    // click command, the key input pairs with press_key.
+    const std::vector<std::pair<size_t, size_t>> inputCommandPairs = {
+        { 0U, 0U }, { 1U, 0U }, { 2U, 0U }, { 3U, 3U },
+    };
+    for (const auto& [input, command] : inputCommandPairs) {
         Reset();
         RealInput(input, false, false, 1);
         RealInput(input, false, false, 2);
         RealInput(input, false, true, 1);
-        Submit(PC_ENTRY_COMMANDS[0]);
-        ASSERT_EQ(results_.size(), 1U);
-        EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::USER_ACTION_PRIORITY);
+        Submit(PC_ENTRY_COMMANDS[command]);
+        ASSERT_EQ(results_.size(), 1U) << input << ':' << command;
+        EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::USER_ACTION_PRIORITY) << input << ':' << command;
         RealInput(input, false, true, 2);
-        Submit(PC_ENTRY_COMMANDS[0]);
-        EXPECT_EQ(results_.size(), 1U);
-        EXPECT_TRUE(manager_->HasPendingWorkflow());
+        Submit(PC_ENTRY_COMMANDS[command]);
+        EXPECT_EQ(results_.size(), 1U) << input << ':' << command;
+        EXPECT_TRUE(manager_->HasPendingWorkflow()) << input << ':' << command;
     }
 }
 
@@ -1852,6 +1899,24 @@ HWTEST_F(PcCommandEntryTest, DenySeam_ReplacesCallerPolicyOnReinstall, TestSize.
     EXPECT_TRUE(results_.empty());
     ASSERT_EQ(context_->keys.size(), 1U);
     EXPECT_EQ(consultations, 1U);
+}
+
+HWTEST_F(PcCommandEntryTest, StandardEntry_WindowBlurClearsStaleRealKeyState, TestSize.Level1)
+{
+    // A blurred window cannot receive the UP for a recorded real key DOWN: blur must
+    // clear the real key state, otherwise the stale DOWN keeps rejecting press_key
+    // commands with USER_ACTION_PRIORITY forever.
+    KeyEvent realKey(KeyCode::KEY_B, KeyAction::DOWN);
+    events_->HandleRelaxedInteractionKey(realKey);
+    Submit(PC_ENTRY_COMMANDS[3]);
+    ASSERT_EQ(results_.size(), 1U);
+    EXPECT_EQ(results_.front().errorType, RelaxedCommandErrorType::USER_ACTION_PRIORITY);
+
+    context_->WindowFocus(false);
+    Submit(PC_ENTRY_COMMANDS[3]);
+    EXPECT_EQ(results_.size(), 1U);
+    EXPECT_TRUE(manager_->HasPendingWorkflow());
+    manager_->Clear();
 }
 
 HWTEST_F(PcCommandEntryTest, InterruptMatrix_PointerInputNeverInterruptsPressKey, TestSize.Level1)

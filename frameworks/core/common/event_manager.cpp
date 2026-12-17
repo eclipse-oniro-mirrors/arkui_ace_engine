@@ -4534,18 +4534,23 @@ void EventManager::ClearRelaxedInteraction(NG::ExecutionState reason)
 
 namespace {
 #ifdef RELAXED_INTERACTION_SUPPORT
-bool IsPcCommand(const std::string& command)
+// Parses the PC command type (click / press_key / wheel_scroll / press_and_move);
+// empty for anything else (non-PC or malformed).
+std::string GetPcCommandType(const std::string& command)
 {
     auto json = JsonUtil::ParseJsonString(command);
     if (!json || !json->IsObject() || json->Contains(NG::FALLBACK_CMD_KEY)) {
-        return false;
+        return "";
     }
     auto cmd = json->GetValue(NG::CMD_KEY);
     if (!cmd || !cmd->IsObject()) {
-        return false;
+        return "";
     }
     auto type = cmd->GetString(NG::TYPE_KEY);
-    return type == NG::CLICK || type == NG::PRESS_KEY || type == NG::WHEEL_SCROLL || type == NG::PRESS_AND_MOVE;
+    if (type == NG::CLICK || type == NG::PRESS_KEY || type == NG::WHEEL_SCROLL || type == NG::PRESS_AND_MOVE) {
+        return type;
+    }
+    return "";
 }
 
 NG::RelaxedCommandResult PcCommandError(NG::RelaxedCommandErrorType type)
@@ -4615,15 +4620,24 @@ void EventManager::ProcessCommandWithResult(const std::string& command, std::fun
 {
     ContainerScope scope(instanceId_);
 #ifdef RELAXED_INTERACTION_SUPPORT
-    const bool pcCommand = IsPcCommand(command);
+    const std::string commandType = GetPcCommandType(command);
+    const bool pcCommand = !commandType.empty();
     auto errorResult = [pcCommand](NG::RelaxedCommandErrorType type) {
         return pcCommand ? PcCommandError(type) : NG::RelaxedCommandResult::Error(type);
     };
-    // Record real input before callbacks can reenter this admission check.
-    if (pcCommand && (!relaxedRealTouches_.empty() || !relaxedRealKeys_.empty() ||
-        !relaxedRealAxes_.empty() || !relaxedRealMouseButtons_.empty())) {
-        finishCallback(errorResult(NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY));
-        return;
+    // Conflict-matrix admission: a real key in flight only rejects key-class PC
+    // commands (press_key); real pointer input in flight only rejects pointer-class
+    // commands (click / wheel_scroll / press_and_move). The classes do not
+    // cross-block, mirroring the execution-side interruption matrix (R-8.2/R-8.3).
+    if (pcCommand) {
+        const bool realKeyInFlight = !relaxedRealKeys_.empty();
+        const bool realPointerInFlight = !relaxedRealTouches_.empty() || !relaxedRealAxes_.empty() ||
+            !relaxedRealMouseButtons_.empty();
+        const bool keyClassCommand = commandType == NG::PRESS_KEY;
+        if (keyClassCommand ? realKeyInFlight : realPointerInFlight) {
+            finishCallback(errorResult(NG::RelaxedCommandErrorType::USER_ACTION_PRIORITY));
+            return;
+        }
     }
     auto relaxedInteractionManager = GetOrCreateRelaxedInteractionManager();
     if (!relaxedInteractionManager || (pcCommand && !relaxedInteractionManager->IsContextAvailable())) {
@@ -4745,6 +4759,13 @@ void EventManager::HandleRelaxedInteractionAxis(const AxisEvent& event)
     if (manager) {
         manager->InterruptForUserInput(NG::RelaxedInteractionManager::UserInput::POINTER);
     }
+#endif
+}
+
+void EventManager::ClearRelaxedRealKeys()
+{
+#ifdef RELAXED_INTERACTION_SUPPORT
+    relaxedRealKeys_.clear();
 #endif
 }
 

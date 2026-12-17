@@ -519,6 +519,10 @@ public:
     void HandleRelaxedInteractionMouse(const MouseEvent& event);
     void HandleRelaxedInteractionAxis(const AxisEvent& event);
     void HandleRelaxedInteractionKey(const NonPointerEvent& event);
+    // Window blur: a blurred window receives no further key events, so a recorded key
+    // DOWN would never see its UP - drop the real key state instead of letting the
+    // stale entry keep rejecting PC key commands.
+    void ClearRelaxedRealKeys();
 
 #ifdef RELAXED_INTERACTION_SUPPORT
     // P1 drag suppression seam: while a press_and_move injection runs, system drag start is rejected.
