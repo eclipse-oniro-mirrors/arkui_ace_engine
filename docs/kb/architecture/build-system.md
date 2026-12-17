@@ -50,7 +50,7 @@
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
-| 图形渲染 | `build/ace_lib.gni` deps, `components.gni` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `2d_graphics`, `librender_service_client`, `librender_service_base` | 主库和组件 source_set 编译依赖 |
+| 图形渲染 | `build/ace_lib.gni` deps, `components.gni` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `2d_graphics`, `librender_service_client`, `librender_service_base` | 主库和组件 source_set 编译依赖 （原：`third_party/opengles`）|
 | Skia | `ace_config.gni` Skia 路径 | `<OH_ROOT>/third_party/skia` | Skia 头文件和库 | 条件编译 USE_ROSEN_DRAWING |
 | Ark 运行时 | `adapter/ohos/build/common.gni` js_engines | `<OH_ROOT>/arkcompiler/ets_runtime` | `ets_runtime:ark_js_runtime` | 分离引擎库依赖 |
 | NAPI | `interfaces/napi/kits/BUILD.gn` | `<OH_ROOT>/foundation/arkui/napi` | `napi:ace_napi` | NAPI 模块编译依赖 |

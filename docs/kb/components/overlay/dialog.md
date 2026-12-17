@@ -120,7 +120,7 @@ SO 包含范围（依据 `frameworks/core/components_ng/pattern/dialog/BUILD.gn`
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
 | 窗口子系统 | `frameworks/core/components_ng/pattern/overlay/overlay_manager.cpp` | `window_manager` | `interfaces/innerkits/wm/window_manager.h` | 弹窗子窗口创建与管理 |
-| 图形渲染 | `frameworks/core/components_ng/pattern/dialog/dialog_layout_algorithm.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制弹窗背景、圆角、阴影 |
+| 图形渲染 | `frameworks/core/components_ng/pattern/dialog/dialog_layout_algorithm.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_base/include/` | RSNode / RSCanvas 绘制弹窗背景、圆角、阴影 （原：`frameworks/core/components_ng/pattern/dialog/dialog_accessibility_property.*`） （原：`base/accessibility`）|
 | 无障碍框架 | `frameworks/core/components_ng/pattern/dialog/dialog_accessibility_property.*` | `<OH_ROOT>/foundation/barrierfree/accessibility` | `accessibility:accessibility_common` | 弹窗无障碍属性上报和操作响应 |
 
 ### 测试入口

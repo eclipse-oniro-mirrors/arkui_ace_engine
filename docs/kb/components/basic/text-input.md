@@ -70,7 +70,7 @@ TextInput 已完成组件化改造（在 `adapter/ohos/osal/dynamic_module_helpe
 | 类型 | 稳定路径 | 用途 |
 |------|----------|------|
 | 单测（单行） | `test/unittest/core/pattern/text_input/` | TextInput 单行 + onTextChangeListener |
-| 单测（共享 Pattern） | `test/unittest/core/pattern/text_input/` | TextFieldPattern 共享逻辑 |
+| 单测（原路径 `test/unittest/core/pattern/text_field/`；共享 Pattern） | `test/unittest/core/pattern/text_input/` | TextFieldPattern 共享逻辑 |
 | C-API 单测 | `test/unittest/capi/modifiers/text_input_modifier_test.cpp`、`text_input_modifier_test2.cpp` | NDK 属性/事件 |
 
 ### 相关 Spec

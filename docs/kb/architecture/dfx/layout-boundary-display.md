@@ -30,7 +30,7 @@ DFX Layout Boundary Display 是引擎内部调试能力，没有独立 SDK API�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件/目标路径 | 说明 |
 |----------|----------|------------|----------------------------|------|
-| Rosen RenderService | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `render_service_client/core/modifier_ng/`, `render_service_client/core/ui/` | RSForegroundStyleModifier 继承、RSProperty、RSCanvasNode、DebugBoundaryModifier/GestureDebugBoundaryModifier 创建与绘制 |
+| Rosen RenderService | `frameworks/core/components_ng/render/adapter/rosen_render_context.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `render_service_client/core/modifier_ng/`, `render_service_client/core/ui/` | RSForegroundStyleModifier 继承、RSProperty、RSCanvasNode、DebugBoundaryModifier/GestureDebugBoundaryModifier 创建与绘制 （原：`adapter/ohos/osal/system_properties.cpp`） （原：`base/startup/init`）|
 | Rosen Drawing API | `frameworks/core/components_ng/render/drawing.h` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `2d_graphics: draw/canvas.h`, `draw/clip.h`, `image/image.h`, `utils/` | RSCanvas/RSPen/RSBrush/RSRect/RSPoint 全部 Drawing 类型别名 |
 | 系统参数服务 | `adapter/ohos/osal/system_properties.cpp` | `<OH_ROOT>/base/startup/init` | `parameters.h` → GetParameter/WatchParameter | 读取和监听 `persist.ace.debug.boundary.enabled` 调试开关 |
 

@@ -62,7 +62,7 @@ ContainerSpan 无独立布局/渲染层，外部依赖经父级 Text/RichEditor 
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 排版/段落构建 | `frameworks/core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | ContainerSpan 及其子 span 经父级 Paragraph 排版 |
+| 排版/段落构建 | `frameworks/core/components_ng/pattern/text/multiple_paragraph_layout_algorithm.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `frameworks/text/interface/export/rosen_text/export/rosen_text/typography*.h` | ContainerSpan 及其子 span 经父级 Paragraph 排版 （原：`frameworks/core/components_ng/render/adapter/drawing_decoration_painter.*`） （原：`rosen/modules/2d_graphics/include/draw/*`）|
 | 背景绘制 | `frameworks/core/components_ng/render/adapter/drawing_decoration_painter.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/*` | textBackgroundStyle 圆角矩形背景绘制 |
 
 ### 测试入口

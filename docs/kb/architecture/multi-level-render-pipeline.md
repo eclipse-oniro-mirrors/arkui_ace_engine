@@ -70,11 +70,11 @@
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 说明 |
 |----------|----------|------------|------|
-| Rosen 渲染服务 | `frameworks/core/components_ng/render/adapter/rosen_window.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | RSUIDirector IPC；RS Surface Node/Transaction/SyncTransactionController |
+| Rosen 渲染服务 | `frameworks/core/components_ng/render/adapter/rosen_window.cpp` | `<OH_ROOT>/foundation/graphic/graphic_2d` | RSUIDirector IPC；RS Surface Node/Transaction/SyncTransactionController （原：`frameworks/core/components_ng/pattern/ui_extension/ui_extension_component/session_wrapper_impl.cpp`） （原：`foundation/window_manager`）|
 | Ability 运行时 | `adapter/ohos/entrance/dynamic_component/dynamic_component_renderer_impl.cpp` | `<OH_ROOT>/foundation/ability/ability_runtime` | AbilityContext/AceAbility UIExtension 能力加载 |
 | 窗口管理 | `frameworks/core/components_ng/pattern/ui_extension/ui_extension_component/session_wrapper_impl.cpp` | `<OH_ROOT>/foundation/window/window_manager` | ExtensionSession/Session/SceneSession IPC 通信 |
 | MMI 输入 | `frameworks/core/event/touch_event.cpp` SetSubPipelineGlobalOffset | `multimodalinput/input` | libmmi-client 触控事件坐标偏移 |
-| IPC | `frameworks/core/components_ng/pattern/ui_extension/session_wrapper_factory.cpp` | `<OH_ROOT>/foundation/communication/ipc` | ipc_single/ipc_core IPC Session 管理 |
+| IPC | `frameworks/core/components_ng/pattern/ui_extension/session_wrapper_factory.cpp` | `<OH_ROOT>/foundation/communication/ipc` | ipc_single/ipc_core IPC Session 管理 （原：`adapter/ohos/entrance/ace_container.cpp`） （原：`base/startup/init`）|
 | Form 框架 | `frameworks/core/components/form/sub_container.cpp` | `<OH_ROOT>/foundation/ability/form_fwk` | fmskit_native/form_render_info Form 管理与渲染 |
 | Bundle 框架 | `frameworks/core/components/form/sub_container.cpp` | `<OH_ROOT>/foundation/bundlemanager/bundle_framework` | appexecfwk_core Bundle 信息 |
 | HiLog | `adapter/ohos/entrance/dynamic_component/` | `<OH_ROOT>/base/hiviewdfx/hilog` | libhilog 日志 |

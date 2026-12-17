@@ -32,7 +32,7 @@ Preview Platform Adaptation 是 ArkUI 面向 IDE Previewer 的宿主平台适配
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的目标路径 | 说明 |
 |----------|----------|------------|----------------------|------|
-| Previewer 窗口 | `adapter/preview/entrance/BUILD.gn`、`adapter/preview/osal/BUILD.gn` | `<OH_ROOT>/foundation/window/window_manager` | `previewer:previewer_window` | 预览窗口适配依赖。 |
+| Previewer 窗口 | `adapter/preview/entrance/BUILD.gn`、`adapter/preview/osal/BUILD.gn` | `<OH_ROOT>/foundation/window/window_manager` | `previewer:previewer_window` | 预览窗口适配依赖。 （原：`base/global/resource_management`） （原：`frameworks/resmgr:global_resmgr_win`）|
 | RenderService | `adapter/preview/entrance/BUILD.gn`、`adapter/preview/external/BUILD.gn` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `librender_service_client` | 启用 Rosen 后端时的渲染服务客户端依赖。 |
 | IDE Previewer | `adapter/preview/entrance/samples/BUILD.gn`、`adapter/preview/sdk/sharedlib_config.gni` | `<OH_ROOT>/ide/tools/previewer` | `ide_extension`、`ide_util` | Previewer 示例及 SDK 打包引用的 IDE 侧库。 |
 | 资源管理 | `adapter/preview/entrance/BUILD.gn`、`adapter/preview/osal/BUILD.gn` | `<OH_ROOT>/base/global/resource_management` | `frameworks/resmgr:global_resmgr_win`、`global_resmgr_mac`、`global_resmgr_linux` | 各宿主平台的资源管理实现。 |

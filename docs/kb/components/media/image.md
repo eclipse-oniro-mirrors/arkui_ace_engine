@@ -94,7 +94,7 @@ Image 组件**尚未进行组件化改造**，属性解析仍采用双路径架�
 
 | 依赖方向 | 本仓入口 | 外部仓路径 | 相对外部仓的头文件 / 目标路径 | 说明 |
 |----------|----------|------------|--------------------------------|------|
-| 图片解码框架 | `frameworks/core/components_ng/image_provider/image_decoder.*`、`frameworks/core/image/image_loader.*` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h`、`interfaces/innerkits/include/image_source.h` | 图片解码、PixelMap 创建、格式识别等图片基础能力入口 |
+| 图片解码框架 | `frameworks/core/components_ng/image_provider/image_decoder.*`、`frameworks/core/image/image_loader.*` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits/include/pixel_map.h`、`interfaces/innerkits/include/image_source.h` | 图片解码、PixelMap 创建、格式识别等图片基础能力入口 （原：`interfaces/native/BUILD.gn`） （原：`interfaces/innerkits:image_native`） （原：`interfaces/innerkits:image_external_config`）|
 | 图形绘制 | `frameworks/core/components_ng/render/canvas_image.h`、`frameworks/core/components_ng/render/adapter/drawing_image.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/2d_graphics/include/draw/*` | Canvas、Brush、Image 等绘制类型入口 |
 | Rosen / RenderService | `frameworks/core/components_ng/render/adapter/pixelmap_image.*` | `<OH_ROOT>/foundation/graphic/graphic_2d` | `rosen/modules/render_service_client/core/*` | 渲染上下文和 GPU 纹理上传入口 |
 | NDK PixelMap | `interfaces/native/BUILD.gn` | `<OH_ROOT>/foundation/multimedia/image_framework` | `interfaces/innerkits:image_native`、`interfaces/innerkits:image_external_config` | C API 层 PixelMap 和 ImageSource 的 NDK 依赖 |
